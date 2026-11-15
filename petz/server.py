@@ -72,6 +72,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-native-resource-labels.js": ("browser-native-resource-labels.js", "text/javascript; charset=utf-8"),
           "/browser-pet-limit-setting.js": ("browser-pet-limit-setting.js", "text/javascript; charset=utf-8"),
           "/content/ui-en.json": ("content/ui-en.json", "application/json; charset=utf-8"),
+          "/content/changelog.json": ("content/changelog.json", "application/json; charset=utf-8"),
           "/browser-pet-names.js": ("browser-pet-names.js", "text/javascript; charset=utf-8"),
           "/browser-audio-unlock.js": ("browser-audio-unlock.js", "text/javascript; charset=utf-8"),
           "/browser-capabilities.js": ("browser-capabilities.js", "text/javascript; charset=utf-8"),

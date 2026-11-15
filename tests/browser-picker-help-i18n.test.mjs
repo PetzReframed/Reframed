@@ -2,6 +2,8 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createBrowserI18n} from '../web/browser-i18n.js';
 import {createBrowserOpenFilePicker} from '../web/browser-open-file-picker.js';
 import {createBrowserHelpViewer} from '../web/browser-help-viewer.js';
+import {loadBrowserPictureJxl,browserPictureJxlPack,writeBrowserPictureJxlPackage} from '../web/browser-picture-jxl.js';
+import {resolveObjectURL} from 'node:buffer';
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function dom(){
  const doc={activeElement:null,adoptedStyleSheets:[],addEventListener(){},timers:[],defaultView:{navigator:{clipboard:{writeText:async()=>{}}},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};
@@ -44,4 +46,23 @@ test('Help default English and parameterized failure keep arbitrary error values
  const f=dom(),viewer=createBrowserHelpViewer({...f,load:async()=>helpData()});await viewer.request({file:'missing {file}.hlp',command:3});assert.equal(find(f,'p').textContent,'Cannot find the missing {file}.hlp file.');assert.ok(find(f,'button','Help Topics'));
  const g=dom(),failed=createBrowserHelpViewer({...g,i18n:createBrowserI18n({messages:{'helpViewer.loadError':'Load test: {error}'}}),load:async()=>{throw Error('<bad> {error}');}});await failed.request({file:'Petz5.hlp',command:3});assert.equal(find(g,'p').textContent,'Load test: <bad> {error}');
  for(const count of [0,1,2])assert.equal(createBrowserI18n().t('helpViewer.foundCount',{count}),`${count} Topic${count===1?'':'s'} Found`);
+});
+// A Help picture travels as a JPEG XL package (tools/bundle_jxl.py help_pictures): the viewer rebuilds its BMP in memory.
+function helpBmp(){
+ const width=5,height=3,stride=8,palette=[[0,0,0],[255,0,0],[0,128,255],[255,255,255]],out=new Uint8Array(54+16+stride*height),v=new DataView(out.buffer);
+ out[0]=0x42;out[1]=0x4d;v.setUint32(2,out.length,true);v.setUint32(10,70,true);v.setUint32(14,40,true);v.setInt32(18,width,true);v.setInt32(22,height,true);v.setUint16(26,1,true);v.setUint16(28,8,true);v.setUint32(34,stride*height,true);v.setUint32(46,4,true);
+ palette.forEach(([r,g,b],k)=>{out[54+k*4]=b;out[55+k*4]=g;out[56+k*4]=r;});
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)out[70+y*stride+x]=(x+y)%4;return out;
+}
+test('a Help picture sent as a JPEG XL package is rebuilt into its exact BMP when the Help opens; one that does not rebuild is reported',async()=>{
+ await loadBrowserPictureJxl({encoder:true});
+ const bmp=helpBmp(),pkg=writeBrowserPictureJxlPackage(browserPictureJxlPack(bmp)),data=helpData();
+ data.topics[0].body=[{spaceAbove:0,rightIndent:0,spaceBelow:0,leftIndent:0,firstIndent:0,align:'left',tabs:[],runs:[{t:'image',bitmap:0,align:'inline'}]}];
+ data.bitmaps=[{name:'bm0',width:5,height:3,mime:'image/bmp',jxl:Buffer.from(pkg).toString('base64')}];
+ const f=dom(),viewer=createBrowserHelpViewer({...f,load:async()=>structuredClone(data)});await viewer.request({file:'Petz5.hlp',command:3});
+ const img=find(f,'img'),blob=resolveObjectURL(img.src);assert.equal(blob.type,'image/bmp');assert.deepEqual(new Uint8Array(await blob.arrayBuffer()),bmp);
+ const damaged=structuredClone(data);damaged.bitmaps[0].jxl=Buffer.from(pkg.subarray(0,pkg.length-4)).toString('base64');
+ const g=dom(),said=[],error=console.error;console.error=(...a)=>said.push(a.map(String).join(' '));
+ try{await createBrowserHelpViewer({...g,load:async()=>damaged}).request({file:'Petz5.hlp',command:3});}finally{console.error=error;}
+ assert.match(find(g,'p').textContent,/the help picture bm0 cannot be shown/);assert.equal(said.length,1);assert.match(said[0],/Help picture bm0/);assert.equal(find(g,'img'),undefined);
 });

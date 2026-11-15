@@ -102,5 +102,6 @@ def indexed_files(root: Path = GAME_ROOT) -> list:
     names |= {f"{row['tree']}/module.json" for row in index["modules"]}
     names |= {row["path"] for row in index["assets"] if "storedAt" not in row}
     names |= {row["tree"] for row in index["files"]}
+    names |= {item["file"] for row in index["files"] for item in row.get("pictures", ())}  # the help's, the Petz 4 rows'
     names |= {f"fonts/{path}" for path in index.get("fonts", {}).get("files", [])}
     return sorted(root / name for name in names)

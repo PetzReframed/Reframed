@@ -15,10 +15,12 @@ from petz.native_font_transport import load_native_font_packet
 
 FORMAT = 'petz-native-application-v2'
 # Packets whose resource loaders accept transported bytes in place of their
-# canonical base64 `encoded` text (web/native-base64.js).
+# canonical base64 `encoded` text (web/native-base64.js). The pictures of 'ui',
+# 'splash', 'media', 'palette' and 'bunnyLooks' travel so too: in byte files, which
+# their JPEG XL forms replace (tools/bundle_jxl.py), not as text in the strings.
 BYTE_KEYS = frozenset({'breeds', 'case', 'family', 'adoption', 'nursery', 'kitchen', 'arabia', 'backYard', 'asianTemple', 'fantasyCastle', 'beach', 'salon', 'hauntedMansion', 'southSeas', 'snowScene', 'circus', 'miniGames', 'scarabCrunch', 'mrBonez', 'mrKnight', 'obstacleCourse', 'garments', 'enchantedBox', 'wildWest', 'familyToys',
                        'adoptionToys', 'sounds', 'files', 'gotoIcons', 'intro', 'editor', 'suitcase',
-                       'mouse', 'clothes'})
+                       'mouse', 'clothes', 'ui', 'splash', 'media', 'palette', 'bunnyLooks'})
 # Modules shipped whole in the `files` packet. Each is one byte file; a verified resource inside one is a range of it.
 CONTAINERS = ('.env', '.toy', '.clo', '.cat', '.dog')
 RESOURCE_ROOT = 'C:/Petz/Resource/'

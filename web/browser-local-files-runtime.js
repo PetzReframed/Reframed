@@ -30,7 +30,7 @@
 // - Hosts holds no files: snapshot() lists the room hosts as the game's own (hostRows).
 // - A skin the store keeps as its JPEG XL package (packed) reaches the game as its BMP: on the page the store unpacks
 //   it as it reads it; in a worker its package is read and unpacked when the game first opens it (keeper.unpackNow).
-//   After a start, the skins still stored as BMP are packed in the background (store.convert).
+//   After a start, the skins and palettes a browser stored as BMP before are packed in the background (store.convert).
 // Loaded only when the settings key says the store holds files, or when File > Local Files... is opened.
 import {LOCAL_FILE_FOLDERS,LocalFileError,checkStoredLocalFile,localFileFolder,localFilesOff,localFileOffKey,localFileKept} from './browser-local-files-types.js';
 import {localFileKey,openBrowserLocalFilesStore} from './browser-local-files-store.js';

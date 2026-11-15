@@ -112,7 +112,17 @@ export function createBrowserHelpViewer({container,load,portTopic=null,i18n=crea
  }
  const font=i=>help.fonts[i]??help.fonts[0];
  function textStyle(node,index){const f=font(index);Object.assign(node.style,{fontFamily:`"${f.face}", Arial, sans-serif`,fontSize:`${f.size*96/72}px`,fontWeight:f.bold?'bold':'normal',fontStyle:f.italic?'italic':'normal',textDecoration:[f.underline&&'underline',f.strike&&'line-through'].filter(Boolean).join(' ')||'none',color:f.color});}
- const bitmap=(b,i)=>blob('bitmap:'+i,Uint8Array.from(atob(b.data),c=>c.charCodeAt(0)),b.mime);
+ const bitmap=(b,i)=>blob('bitmap:'+i,b.bytes??Uint8Array.from(atob(b.data),c=>c.charCodeAt(0)),b.mime);
+ // A picture travels as a JPEG XL package ("jxl": tools/bundle_jxl.py help_pictures). Its BMP is rebuilt in memory,
+ // checked by the SHA-256 the package names, when the help is first opened (browser-picture-keep.js); one that does
+ // not rebuild is named on the console and the help says it cannot be loaded.
+ async function rebuildPictures(value){
+  const packed=(Array.isArray(value?.bitmaps)?value.bitmaps:[]).filter(b=>typeof b?.jxl==='string');if(!packed.length)return value;
+  const {browserPictureKeeper}=await import('./browser-picture-keep.js'),keeper=browserPictureKeeper();
+  await Promise.all(packed.map(async b=>{try{b.bytes=await keeper.unpack(Uint8Array.from(atob(b.jxl),c=>c.charCodeAt(0)));}
+   catch(error){console.error(`Help picture ${b.name}: its JPEG XL package does not rebuild it.`,error);throw Error(`the help picture ${b.name} cannot be shown (${error?.reason??error?.message??error})`,{cause:error});}}));
+  return value;
+ }
  function runs(list,paragraph,parent){
   let leading=0,atStart=true;
   for(const run of list){
@@ -270,7 +280,7 @@ export function createBrowserHelpViewer({container,load,portTopic=null,i18n=crea
  }
  function failure(message){if(!root)build();titleText.textContent=t('helpViewer.title');root.setAttribute('aria-label',t('helpViewer.title'));header.style.display='none';topicsDialog.style.display='none';topicWindow.style.display='flex';body.replaceChildren(el('p',{},message));for(const b of Object.values(buttons))b.disabled=true;}
  async function open(command){
-  help??=await (loading??=Promise.resolve(load()));
+  help??=await (loading??=Promise.resolve(load()).then(rebuildPictures));
   if(portTopic)await port();
   if(!root)build();
   for(const b of Object.values(buttons))b.disabled=false;

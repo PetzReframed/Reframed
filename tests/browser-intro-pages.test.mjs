@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {INTRO_PAGES,introPageFile,parseIntroPage,loadIntroPages,decodeIntroPicture,introPictureDib,INTRO_PICTURE_FACE,createIntroPictureDraw,introHowToOrderLayout,introNextLayout,introPageLayout,createIntroDiscordExtension,INTRO_DISCORD_URL} from '../web/browser-intro-pages.js';
+import {INTRO_PAGES,introPageFile,parseIntroPage,loadIntroPages,decodeIntroPicture,introPictureDib,INTRO_PICTURE_FACE,createIntroPictureDraw,introHowToOrderLayout,introNextLayout,introPageLayout,introHelpLayout,introPageLabels,createIntroWelcomeExtension,introFilesAccess,introLogoLayout,INTRO_WELCOME_LOGO_SCALE,introWelcomeSizeLayout,INTRO_WELCOME_EXTRA_WIDTH,INTRO_WELCOME_EXTRA_HEIGHT,INTRO_DISCORD_URL,INTRO_CHANGELOG_FILE,INTRO_VERSION,parseIntroChangelog,loadIntroChangelog,introVersionLine} from '../web/browser-intro-pages.js';
 import {createUiAvailability} from '../web/ui-availability.js';
 const content=name=>readFileSync(new URL('../web/content/'+name,import.meta.url),'utf8');
 test('pages are numbered in the Startup Screens order (Intro string 1013)',()=>{
@@ -43,13 +43,14 @@ test('the original pages written as files parse to their shown captions and text
 });
 test('pages and images load uncached; a missing page is left out; a bad image keeps the original picture with a warning',async()=>{
  const files={'/content/intro-page-1.md':'---\ntitle: W\n---\nA\n![a](images/ok.png)\n![b](images/missing.png)\n![c](https://example.com/x.png)\n![d](images/broken.gif)',
-  '/content/intro-page-2.md':null,'/content/intro-page-3.md':' \n','/content/images/ok.png':'PNG','/content/images/missing.png':null,'/content/images/broken.gif':'GIF'},seen=[],warnings=[];
+  '/content/intro-page-2.md':null,'/content/intro-page-3.md':' \n','/content/images/ok.png':'PNG','/content/images/missing.png':null,'/content/images/broken.gif':'GIF','/content/changelog.json':null},seen=[],warnings=[];
  const fetch=async(url,options)=>{seen.push([url,options.cache]);const body=files[url];return body===null?{ok:false,status:404}:{ok:true,status:200,text:async()=>body,blob:async()=>body};};
  const decode=async blob=>{if(blob==='GIF')throw Error('undecodable');return{width:1,height:1,rgba:new Uint8ClampedArray(4)};};
  const pages=await loadIntroPages(fetch,decode,(...a)=>warnings.push(a[0]));
- assert.deepEqual(Object.keys(pages),['2006']);assert.equal(pages[2006].title,'W');assert.deepEqual(pages[2006].texts,['A']);
+ // The Welcome page's paragraphs are its extension's (its own texts stay blank); without changelog.json, no version line.
+ assert.deepEqual(Object.keys(pages),['2006']);assert.equal(pages[2006].title,'W');assert.deepEqual([pages[2006].texts,pages[2006].paragraphs,pages[2006].changelog],[[],['A'],null]);
  assert.deepEqual(pages[2006].pictures.map(p=>p&&p.width),[1,null,null,null]);
- assert.equal(warnings.length,3);assert.ok(warnings.some(w=>w.includes('https://example.com/x.png is not an images/')),warnings);
+ assert.equal(warnings.length,4);assert.ok(warnings.some(w=>w.includes('https://example.com/x.png is not an images/')),warnings);assert.ok(warnings.includes('changelog.json: cannot read it, so the Welcome page shows no version line.'),warnings);
  assert.ok(seen.every(([,cache])=>cache==='no-store'));assert.ok(!seen.some(([url])=>url.includes('example.com')));
  await assert.rejects(loadIntroPages(async()=>({ok:false,status:500})),/Cannot load intro-page-/);
 });
@@ -61,7 +62,7 @@ test('an image may be a JPEG XL file: decoded by the picture module, bare or in 
  const boxed=Uint8Array.from([0,0,0,12,0x4a,0x58,0x4c,0x20,13,10,0x87,10,...box('ftyp',Uint8Array.from([...'jxl ',0,0,0,0,...'jxl '].map(x=>typeof x==='string'?x.charCodeAt(0):x))),...box('jxlc',bare)]);
  const cut=bare.slice(0,bare.length>>1),wide=browserPictureJxlPack(bmp(4097,1),{trusted:true}).jxl,logo=new Uint8Array(readFileSync(new URL('../web/content/images/petz5-reframed-logo.jxl',import.meta.url)));
  assert.ok(browserPictureJxlFile(bare)&&browserPictureJxlFile(boxed)&&browserPictureJxlFile(logo)&&!browserPictureJxlFile(bmp(4,4)));
- const files={'/content/intro-page-1.md':'A\n![a](images/bare.jxl)\n![b](images/boxed.JXL)\n![c](images/cut.jxl)\n![d](images/wide.jxl)\n![e](images/logo.jxl)\n![f](images/text.jxl)','/content/intro-page-2.md':null,'/content/intro-page-3.md':null,
+ const files={'/content/intro-page-1.md':'A\n![a](images/bare.jxl)\n![b](images/boxed.JXL)\n![c](images/cut.jxl)\n![d](images/wide.jxl)\n![e](images/logo.jxl)\n![f](images/text.jxl)','/content/intro-page-2.md':null,'/content/intro-page-3.md':null,'/content/changelog.json':content('changelog.json'),
   '/content/images/bare.jxl':bare,'/content/images/boxed.JXL':boxed,'/content/images/cut.jxl':cut,'/content/images/wide.jxl':wide,'/content/images/logo.jxl':logo,'/content/images/text.jxl':Uint8Array.from([0xff,0x0a,1,2,3,4,5,6,7,8,9,10,11,12])},warnings=[];
  const fetch=async url=>{const body=files[url];return body===null?{ok:false,status:404}:{ok:true,status:200,text:async()=>body,blob:async()=>new Blob([body])};};
  const pages=await loadIntroPages(fetch,undefined,(...a)=>warnings.push(a)),[first,second,third,fourth,fifth,sixth]=pages[2006].pictures;
@@ -78,12 +79,12 @@ test('an image may be a JPEG XL file: decoded by the picture module, bare or in 
 test('the page start does not wait for a JPEG XL picture: its place holds null until the work it is handed has run',async()=>{
  const {loadBrowserPictureJxl,browserPictureJxlPack}=await import('../web/browser-picture-jxl.js');await loadBrowserPictureJxl({encoder:true});
  const bmp=(width,height)=>{const stride=(width*3+3)&~3,b=new Uint8Array(54+stride*height),d=new DataView(b.buffer);d.setUint16(0,0x4d42,true);d.setUint32(2,b.length,true);d.setUint32(10,54,true);d.setUint32(14,40,true);d.setInt32(18,width,true);d.setInt32(22,height,true);d.setUint16(26,1,true);d.setUint16(28,24,true);for(let y=0;y<height;y++)for(let x=0;x<width;x++)b[54+y*stride+x*3+2]=x*9&255;return b;};
- const files={'/content/intro-page-1.md':'![a](images/a.jxl)','/content/intro-page-2.md':'B\n![b](images/b.png)\n![c](images/c.jxl)','/content/intro-page-3.md':null,
+ const files={'/content/intro-page-1.md':'![a](images/a.jxl)','/content/intro-page-2.md':'B\n![b](images/b.png)\n![c](images/c.jxl)','/content/intro-page-3.md':null,'/content/changelog.json':'{"entries":[{"version":"2.0.0","date":null,"summary":"S","changes":["C"]}]}',
   '/content/images/a.jxl':browserPictureJxlPack(bmp(24,10)).jxl,'/content/images/b.png':'PNG','/content/images/c.jxl':Uint8Array.of(0xff,0x0a,1,2,3)},seen=[],warnings=[],later=[];
  const fetch=async url=>{seen.push(url);const body=files[url];return body===null?{ok:false,status:404}:{ok:true,status:200,text:async()=>body,blob:async()=>new Blob([body])};};
  const decode=async(blob,src)=>src.endsWith('.png')?{width:1,height:1,rgba:new Uint8ClampedArray(4)}:decodeIntroPicture(blob,src);
  const pages=await loadIntroPages(fetch,decode,(...a)=>warnings.push(a[0]),{later:work=>later.push(work)});
- assert.deepEqual(Object.keys(pages).sort(),['2006','2007'],'a page with only a JPEG XL picture is kept');assert.deepEqual(pages[2006],{title:null,texts:null,pictures:[null]});
+ assert.deepEqual(Object.keys(pages).sort(),['2006','2007'],'a page with only a JPEG XL picture is kept');assert.deepEqual(pages[2006],{title:null,texts:[],paragraphs:[],pictures:[null],changelog:[{version:'2.0.0',date:null,summary:'S',changes:['C']}]});
  assert.deepEqual(pages[2007].pictures.map(p=>p&&p.width),[1,null]);assert.equal(later.length,2);assert.ok(!seen.some(url=>url.endsWith('.jxl')),'nothing of it is fetched before the page runs the work');
  await Promise.all(later.map(work=>work()));
  assert.deepEqual([pages[2006].pictures[0].width,pages[2006].pictures[0].height],[24,10]);assert.equal(pages[2007].pictures[1],null);
@@ -145,14 +146,127 @@ test('intro.next disables or hides the Next button and makes Done the default, a
  assert.deepEqual(introPageLayout(template,policy({hidden:['intro.how_to_order']})).controls.map(c=>c.style),[0x50010001,0x50010000,0x50010000,0x48010000,0x50020000]);
  assert.deepEqual(introPageLayout(template,policy({disabled:['intro.next']})).controls.map(c=>c.style),[0x58010000,0x50010000,0x50010001,0x50010000,0x50020000]);
 });
-test('the Welcome page gains a Join our Discord link above its button row',()=>{
- const element=tag=>({tag,style:{},dataset:{},children:[],appendChild(child){this.children.push(child);return child;}}),doc={createElement:element};
- const panel=createIntroDiscordExtension(doc),next={style:{left:'38px',top:'373px'}};
- assert.equal(panel.dataset.nativeDialogClient,'true','shares the dialog client');assert.equal(panel.style.pointerEvents,'none');assert.deepEqual(panel.focusable(),[]);
- panel.mount({control:id=>id===10001?next:null});const [link]=panel.children;
- assert.equal(link.tag,'a');assert.equal(link.href,INTRO_DISCORD_URL);assert.equal(INTRO_DISCORD_URL,'https://discord.gg/6YS8SAqZsV');assert.equal(link.target,'_blank');assert.equal(link.rel,'noopener noreferrer');assert.equal(link.textContent,'Join our Discord');
- assert.equal(link.style.left,'38px');assert.equal(link.style.top,'345px');assert.equal(link.style.pointerEvents,'auto');assert.deepEqual(panel.focusable(),[link],'joins the dialog keyboard cycle');
- const without=createIntroDiscordExtension(doc);without.mount({control:()=>null});assert.deepEqual(without.children,[]);assert.deepEqual(without.focusable(),[]);
- // The Run overlay no longer carries the link.
+test('no Intro page has a Help button; Done reads Play',()=>{
+ const push=(id,title,style)=>({id,className:{ordinal:128},style,title}),help=push(9,'Help',0x50010000),done=push(10002,'Exit',0x50010000),ok=push(1,'OK',0x50010001),text={id:65535,className:{ordinal:130},style:0x50020000,title:'A'};
+ const policy=createUiAvailability({hidden:[],disabled:[]}),welcome=Object.freeze({title:'Welcome to Petz 5',controls:Object.freeze([done,help,text])}),order=Object.freeze({title:'How To Order',controls:Object.freeze([ok,help,text])});
+ for(const template of [welcome,order]){
+  // Without any key, every page still changes: Help is created without WS_VISIBLE and with WS_DISABLED.
+  const shown=introPageLayout(template,policy);assert.deepEqual(shown.controls.map(c=>c.style),template.controls.map(c=>c===help?0x48010000:c.style));
+  assert.deepEqual(introHelpLayout(template).controls,shown.controls);assert.equal(help.style,0x50010000);
+ }
+ assert.equal(introHelpLayout({controls:[done,text]}),null);assert.equal(introPageLayout({controls:[done,text]},policy),null);
+ // The Welcome page's own logo: its picture control two thirds as large (one constant), top kept, centre kept.
+ const logo={id:6000,className:{ordinal:130},style:0x4002000b,title:'2060',x:31,y:16,width:275,height:127},page=Object.freeze({title:'W',width:338,height:252,controls:Object.freeze([logo,{...done,x:84,y:236,width:50,height:14},{...help,x:144,y:236,width:50,height:14}])});
+ assert.equal(INTRO_WELCOME_LOGO_SCALE,2/3);
+ const shift=INTRO_WELCOME_EXTRA_WIDTH/2,grown=introPageLayout(page,policy,{id:2006,page:{pictures:[null]}}),small=grown.controls[0];
+ assert.deepEqual([small.x,small.y,small.width,small.height],[77+shift,16,183,85]);assert.equal(small.x+small.width/2,logo.x+logo.width/2+shift);
+ // ...on a page wider and taller by two constants (about 200 and 180 pixels): everything moves right by half the extra
+ // width, so the logo stays centred, and the buttons move down by the extra height.
+ assert.deepEqual([INTRO_WELCOME_EXTRA_WIDTH,INTRO_WELCOME_EXTRA_HEIGHT,grown.width,grown.height],[134,111,338+134,252+111]);
+ assert.deepEqual(grown.controls.slice(1).map(c=>[c.x,c.y,c.width,c.height]),[[84+shift,236+111,50,14],[144+shift,236+111,50,14]]);
+ assert.deepEqual(introLogoLayout(page,1),null);assert.equal(introWelcomeSizeLayout(page,0,0),null);assert.deepEqual([logo.height,page.width],[127,338],'the template itself is not changed');
+ // Without its own logo the Welcome page still grows (its picture control moves and keeps its size); the other pages keep their template.
+ for(const options of [{id:2006,page:{pictures:[]}},{id:2006,page:null}]){const c=introPageLayout(page,policy,options).controls[0];assert.deepEqual([c.x,c.y,c.width,c.height],[31+shift,16,275,127],JSON.stringify(options));}
+ for(const options of [{id:2007,page:{pictures:[null]}},{}])assert.equal(introPageLayout(page,policy,options).controls[0],logo,JSON.stringify(options));
+ // Play: the label shown for the Intro dialogs' control 10002, before and during WM_INITDIALOG (the page sets Done or Exit there).
+ const entry={address:0x419240},asked=[],labels=introPageLabels(query=>{asked.push(query);return 'other';},{entry});
+ const query=(part,more={})=>({module:7,resourceType:5,id:2006,entry,part,controlId:10002,controlClass:128,controlStyle:0x50010000,original:'Exit',...more});
+ assert.equal(labels(query('control')),'Play');assert.equal(labels(query('initializedControl',{nativeText:'Done'})),'Play');assert.equal(labels(query('initializedControl',{id:2007,nativeText:'Exit'})),'Play');
+ assert.equal(asked.length,0);
+ for(const other of [query('control',{entry:{address:1}}),query('control',{controlId:10001}),query('title'),query('control',{controlClass:130})])assert.equal(labels(other),'other');
+ assert.equal(asked.length,4,'every other label is the other labels\'');
+ assert.equal(JSON.parse(content('ui-en.json'))['intro.play'],'Play');
+});
+test('changelog.json: every entry, newest first, by MAJOR.MINOR.PATCH; a bad entry is left out with a warning; a missing or invalid file gives no version line',async()=>{
+ const entry=(version,more={})=>({version,date:null,summary:'S '+version,changes:['One','  Two  ',''],...more}),text=value=>JSON.stringify(value);
+ // Kept, trimmed, empty change lines dropped, ordered by version newest first whatever the file's order.
+ const said=[],kept=parseIntroChangelog(text({entries:[entry('1.2.0',{version:' 1.2.0 ',summary:' S 1.2.0 '}),entry('0.10.0',{date:'2026-10-01'}),entry('1.10.2',{date:'2026-12-01'}),entry('0.9.12',{date:'2026-09-01'})]}),(...a)=>said.push(a[0]));
+ assert.deepEqual(kept.map(e=>e.version),['1.10.2','1.2.0','0.10.0','0.9.12']);assert.deepEqual(kept[1],{version:'1.2.0',date:null,summary:'S 1.2.0',changes:['One','Two']});assert.deepEqual(said,[]);
+ assert.equal(introVersionLine({version:'1.1.0',date:null,summary:'Welcome page update and fixes.'}),'VERSION 1.1.0 - Welcome page update and fixes. (Unreleased)');
+ assert.equal(introVersionLine({version:'1.0.0',date:'2026-11-14',summary:'Working version.'}),'VERSION 1.0.0 - Working version. (2026-11-14)');assert.equal(introVersionLine({version:'2.0.0',date:null,summary:''}),'VERSION 2.0.0 (Unreleased)');
+ assert.equal(JSON.parse(content('ui-en.json'))['intro.unreleased'],'Unreleased');
+ // Each bad entry is left out with one warning; the others stay.
+ const bad=['1.1','1','v1.0.0','1.0.0-beta','01.0.0','1.0.0.0','',7,null];const warned=[];
+ const left=parseIntroChangelog(text({entries:[...bad.map(version=>entry(version)),entry('1.0.1',{date:'14/11/2026'}),entry('1.0.2',{summary:3}),entry('1.0.3',{changes:'x'}),entry('1.0.4',{changes:[1]}),null,entry('1.0.0')]}),(...a)=>warned.push(a[0]));
+ assert.deepEqual(left.map(e=>e.version),['1.0.0']);assert.equal(warned.length,bad.length+5,warned.join('\n'));
+ assert.ok(warned.includes('changelog.json: entry 1 is left out: its version "1.1" is not MAJOR.MINOR.PATCH.'),warned);assert.ok(warned.includes('changelog.json: version 1.0.1 is left out: it needs a date (YYYY-MM-DD or null), a summary and a list of changes.'),warned);
+ for(const broken of ['','{','[]',text({}),text({entries:{}})])assert.throws(()=>parseIntroChangelog(broken),broken);
+ assert.deepEqual(parseIntroChangelog(text({entries:[]})),[]);
+ // The shipped file, by its rules (its lines change with every version): it parses with no entry left out; versions
+ // fall strictly in the file's order, compared by number (0.10.0 above 0.9.0), so the page's order is the file's; dates
+ // fall too (equal on one day); no entry is unreleased (date null): what is not released yet waits in
+ // changelog-pending.json (tools/release_changelog.py); 1.0.0 was released on 2026-11-14.
+ const shipped=JSON.parse(content(INTRO_CHANGELOG_FILE)).entries,parsed=parseIntroChangelog(content(INTRO_CHANGELOG_FILE),reason=>assert.fail('the shipped file has no bad entry: '+reason));
+ assert.ok(shipped.length>=1);assert.equal(parsed.length,shipped.length);assert.ok(shipped.every(e=>INTRO_VERSION.test(e.version)),'MAJOR.MINOR.PATCH');
+ const number=v=>v.split('.').map(Number),above=(a,b)=>{const x=number(a),y=number(b);return x[0]-y[0]||x[1]-y[1]||x[2]-y[2];};
+ shipped.forEach((entry,i)=>{
+  assert.notEqual(entry.date,null,`no entry is unreleased (${entry.version})`);
+  if(i){assert.ok(above(shipped[i-1].version,entry.version)>0,`${shipped[i-1].version} above ${entry.version}`);assert.ok(shipped[i-1].date>=entry.date,`${shipped[i-1].version} not dated before ${entry.version}`);}
+  assert.equal(parsed[i].version,entry.version);
+ });
+ assert.equal(shipped.find(e=>e.version==='1.0.0')?.date,'2026-11-14');
+ assert.ok(above('0.10.0','0.9.0')>0&&above('1.0.0','0.20.0')>0,'by number, not by text');
+ // Loaded uncached, so an edit shows after a reload; a file that cannot be read: null and one console warning.
+ const answers=[{ok:false,status:404},{ok:false,status:500},{ok:true,status:200,text:async()=>'not json'},{ok:true,status:200,text:async()=>text({entries:{}})},null];
+ for(const answer of answers){const seen=[],warnings=[];const got=await loadIntroChangelog(async(url,options)=>{seen.push([url,options.cache]);if(!answer)throw TypeError('offline');return answer;},(...a)=>warnings.push(a[0]));
+  assert.equal(got,null);assert.deepEqual(seen,[['/content/changelog.json','no-store']]);assert.deepEqual(warnings,['changelog.json: cannot read it, so the Welcome page shows no version line.']);}
+ const loadWarnings=[];assert.deepEqual(await loadIntroChangelog(async()=>({ok:true,status:200,text:async()=>text({entries:[entry('3.0.0'),entry('3')]})}),(...a)=>loadWarnings.push(a[0])),[{version:'3.0.0',date:null,summary:'S 3.0.0',changes:['One','Two']}]);
+ assert.deepEqual(loadWarnings,['changelog.json: entry 2 is left out: its version "3" is not MAJOR.MINOR.PATCH.']);
+});
+test('the Welcome page\'s own texts never come back: blank with no paragraph, and with its file missing',async()=>{
+ const load=files=>loadIntroPages(async url=>{const body=files[url]??null;return body===null?{ok:false,status:404}:{ok:true,status:200,text:async()=>body,blob:async()=>body};},async()=>null,()=>{});
+ const only=await load({'/content/intro-page-1.md':'---\ntitle: Welcome to Petz 5 Reframed\n---\n'});
+ assert.deepEqual(only[2006],{title:'Welcome to Petz 5 Reframed',texts:[],paragraphs:[],pictures:[],changelog:null});
+ const missing=await load({});assert.deepEqual(Object.keys(missing),['2006']);assert.deepEqual(missing[2006],{title:null,texts:[],paragraphs:[],pictures:[],changelog:null});
+ // The shipped Welcome page has its title and logo only: its version line is the changelog's.
+ assert.deepEqual(parseIntroPage(content(introPageFile(1))),{title:'Welcome to Petz 5 Reframed',texts:null,images:['images/petz5-reframed-logo.jxl']});
+});
+test('the Welcome page: Files and then Discord in the button row after Play, the whole history in a scrolling box above it',()=>{
+ const element=tag=>({tag,style:{},dataset:{},children:[],listeners:{},appendChild(child){this.children.push(child);return child;},addEventListener(type,fn){this.listeners[type]=fn;}}),doc={createElement:element};
+ const at=(left,display='')=>({style:{left,top:'374px',width:'75px',height:'23px',display}});
+ const controls=({next=false,order=false}={})=>({10001:at('36px',next?'':'none'),10000:at('126px'),10002:at('216px'),9:at('306px','none'),2000:at('396px',order?'':'none'),6000:{style:{left:'116px',top:'26px',width:'275px',height:'138px'}}});
+ const entries=n=>Array.from({length:n},(_,i)=>({version:`0.${n-i}.0`,date:i?`2026-10-${String(1+i%28).padStart(2,'0')}`:null,summary:'Summary '+(n-i),changes:['Change a of '+(n-i),'Change b of '+(n-i)]}));
+ const opened=[],files=allowed=>({open:()=>opened.push('open'),hidden:false,allowed:()=>allowed}),mount=(panel,set,client=708)=>{panel.parentElement={querySelector:s=>s==='canvas'?{style:{width:`${client}px`}}:null};panel.mount({control:id=>set[id]??null});return panel;};
+ // The owner's live keys (Next and How to Order hidden): Previous, Play, Files, Discord side by side, centred in the
+ // (grown) client, 708 pixels wide here, as far apart as the template's Help and How to Order (15 pixels).
+ const page={paragraphs:['Hello'],pictures:[null],changelog:entries(2)},live=controls(),panel=createIntroWelcomeExtension(doc,{page,files:files(true)});
+ assert.equal(panel.dataset.nativeDialogClient,'true','shares the dialog client');assert.equal(panel.style.pointerEvents,'none');assert.deepEqual(panel.focusable(),[]);assert.equal(panel.dataset.introLogoScale,String(INTRO_WELCOME_LOGO_SCALE));
+ mount(panel,live);const [button,link,notes]=panel.children;
+ assert.equal(link.tag,'a');assert.equal(link.href,INTRO_DISCORD_URL);assert.equal(INTRO_DISCORD_URL,'https://discord.gg/6YS8SAqZsV');assert.equal(link.target,'_blank');assert.equal(link.rel,'noopener noreferrer');
+ assert.equal(link.textContent,'Discord');assert.equal(JSON.parse(content('ui-en.json'))['action.discord'],'Discord');assert.equal(link.className,'nd-push');assert.equal(link.dataset.introDiscord,'true');
+ assert.deepEqual([link.style.left,link.style.top,link.style.width,link.style.height,link.style.pointerEvents],['452px','374px','75px','23px','auto'],'last in the row, the size of the others');
+ assert.equal(button.tag,'button');assert.equal(button.type,'button');assert.equal(button.className,'nd-push');assert.equal(button.textContent,'Files');assert.equal(JSON.parse(content('ui-en.json'))['intro.files'],'Files');assert.equal(button.disabled,false);
+ assert.deepEqual([button.style.left,button.style.top,button.style.width,button.style.height],['362px','374px','75px','23px'],'after Play, Help\'s size');
+ assert.deepEqual([live[10000].style.left,live[10002].style.left],['182px','272px'],'the shown buttons move into the centred row');
+ button.listeners.click();assert.deepEqual(opened,['open'],'Files opens Local Files through the page');
+ assert.deepEqual(panel.focusable(),[notes,button,link],'the box, Files and Discord join the keyboard cycle');
+ // The box: from below the (smaller) logo to above the buttons, across the row; the dialog's classic scroll bar, always shown; it takes the focus.
+ assert.equal(notes.dataset.introChangelog,'true');assert.equal(notes.className,'nd-scroll');assert.equal(notes.tabIndex,0);assert.deepEqual([notes.style.overflowY,notes.style.overflowX,notes.style.touchAction],['scroll','hidden','pan-y']);
+ assert.deepEqual([notes.style.left,notes.style.top,notes.style.width,notes.style.height],['16px','172px','676px','194px'],'16 pixels in from each side of the client, 8 below the logo and 8 above the row');
+ const [paragraph,...groups]=notes.children;assert.equal(paragraph.textContent,'Hello');assert.deepEqual(groups.map(g=>g.dataset.introEntry),['0.2.0','0.1.0']);
+ assert.deepEqual(groups.map(g=>g.children.map(c=>c.textContent)),[['VERSION 0.2.0 - Summary 2 (Unreleased)','\u2022 Change a of 2','\u2022 Change b of 2'],['VERSION 0.1.0 - Summary 1 (2026-10-02)','\u2022 Change a of 1','\u2022 Change b of 1']]);
+ assert.deepEqual([groups[0].style.marginTop,groups[1].style.marginTop],[undefined,'8px'],'space between entries');assert.equal(groups[0].children[0].dataset.introVersion,'true');assert.equal(groups[0].children[1].dataset.introChange,'true');
+ // A long history (the fixture's 40 entries): every entry in the box, which keeps its size and scrolls.
+ const long=mount(createIntroWelcomeExtension(doc,{page:{paragraphs:[],pictures:[null],changelog:entries(40)},files:files(true)}),controls()).children[2];
+ assert.equal(long.children.length,40);assert.deepEqual([long.children[0].dataset.introEntry,long.children[39].dataset.introEntry],['0.40.0','0.1.0']);assert.deepEqual([long.style.height,long.style.overflowY],['194px','scroll']);
+ // The default keys (Next and How to Order shown): the row's six buttons, centred, evenly apart; in a client too narrow
+ // for the template's gap (the template's own 507 pixels) the gap shrinks, nothing overlapping.
+ const all=controls({next:true,order:true}),wide=mount(createIntroWelcomeExtension(doc,{page,files:files(true)}),all),[b2,l2]=wide.children;
+ const lefts=[all[10001],all[10000],all[10002],b2,l2,all[2000]].map(n=>parseFloat(n.style.left));
+ assert.deepEqual(lefts,[92,182,272,362,452,542]);
+ const tight=controls({next:true,order:true}),narrow=mount(createIntroWelcomeExtension(doc,{page,files:files(true)}),tight,507).children,near=[tight[10001],tight[10000],tight[10002],narrow[0],narrow[1],tight[2000]].map(n=>parseFloat(n.style.left));
+ assert.ok(near.every((x,i)=>!i||x-near[i-1]>=75+2)&&near[0]>=0&&near[5]+75<=507,near.join());
+ // A deployment that disables Local Files greys Files (and a click opens nothing); one that hides it leaves Files out.
+ opened.length=0;const grey=mount(createIntroWelcomeExtension(doc,{page,files:files(false)}),controls()).children[0];assert.equal(grey.disabled,true);grey.listeners.click();assert.deepEqual(opened,[]);
+ const hidden=mount(createIntroWelcomeExtension(doc,{page,files:{...files(true),hidden:true}}),controls());assert.equal(hidden.children.filter(c=>c.dataset.introFiles).length,0);assert.equal(hidden.children[0].style.left,'407px','without Files: Previous, Play and Discord, centred');
+ assert.equal(mount(createIntroWelcomeExtension(doc,{page}),controls()).children.filter(c=>c.dataset.introFiles).length,0,'no way to open Local Files: no Files button');
+ // Files' access: the deployment's keys of File > Local Files...
+ const policy=createUiAvailability({hidden:[],disabled:['menu.file.local_files']}),keys=['menu.file','menu.file.local_files','command.61403'];
+ const access=introFilesAccess({availability:policy,keys,open:()=>{}});assert.deepEqual([access.hidden,access.allowed()],[false,false]);
+ assert.equal(introFilesAccess({availability:createUiAvailability({hidden:['command.61403'],disabled:[]}),keys,open:()=>{}}).hidden,true);assert.equal(introFilesAccess({availability:policy,keys,open:null}),null);
+ // Without a changelog or paragraphs: no box. Without Help's place: nothing.
+ const empty=mount(createIntroWelcomeExtension(doc,{files:files(true)}),controls());assert.deepEqual(empty.children.map(c=>c.tag),['button','a']);assert.equal(empty.dataset.introLogoScale,'1');
+ const without=createIntroWelcomeExtension(doc,{page});without.mount({control:()=>null});assert.deepEqual(without.children,[]);assert.deepEqual(without.focusable(),[]);
+ // The Run overlay does not carry the link.
  assert.equal(/discord/i.test(readFileSync(new URL('../web/native-application-page.js',import.meta.url),'utf8')),false);
 });

@@ -18,7 +18,12 @@ async function digest(bytes) {
   return [...new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", bytes))]
     .map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
+// encoded: the bundle's bytes (a Uint8Array from a byte file, petz/native_application_bundle.py BYTE_KEYS) or canonical base64 text.
 function decode(encoded, size) {
+  if (encoded instanceof Uint8Array) {
+    if (encoded.length !== size) fail("byte length mismatch");
+    return encoded.slice();
+  }
   if (typeof encoded !== "string" || encoded.length !== 4 * Math.ceil(size / 3) ||
       !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
     fail("invalid bounded base64");

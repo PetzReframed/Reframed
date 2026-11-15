@@ -3,8 +3,8 @@
 Runs on an isolated Wild West candidate server/profile. No actor, RNG, command
 or dialog result is injected; only a generated BMP is supplied to the file input.
 Refresh occurs before native room exit, testing the browser filename checkpoint.
-Before the refresh the stored BMP has become its JPEG XL package (browser-picture-keep.js),
-so the refreshed game shows the poster from the bitmap it rebuilt.
+The picture is stored only as its JPEG XL package (browser-picture-keep.js), packed before it is written, so the
+refreshed game shows the poster from the bitmap it rebuilt.
 """
 import argparse
 import hashlib
@@ -97,18 +97,18 @@ def run(browser, origin, runtime):
         assert selected['file'].startswith('C:\\Petz\\Pictures\\') and selected['file'].endswith('.bmp'), selected
         assert (selected['type'], selected['width'], selected['height'], selected['depth'], selected['pixels']) == (2,32,24,24,digest), selected
         assert selected['runtime']['stack'] == {'frames':0,'bytes':0} and not selected['modal'], selected
-        assert page.evaluate(STORED) == [{'path':selected['file'],'size':len(data)}]
         page.screenshot(path=f'local/picture-selection-{runtime}-selected.png')
-        # The picture is committed as its BMP and exchanged for its JPEG XL package in the background, in the codec
-        # worker this runtime starts; the reload below then shows the poster from the BMP rebuilt from that package.
-        kept = page.evaluate(ROWS)
-        assert kept == [{'id':selected['file'][len('C:\\Petz\\Pictures\\'):-4],'bytes':True,'jxl':False,'size':None,'upload':False}], kept
-        until = time.monotonic()+120
-        while not page.evaluate(ROWS)[0]['jxl']:
-            assert time.monotonic() < until, page.evaluate(ROWS)
-            page.wait_for_timeout(500)
+        # The poster shows the picture at once; its row is written once the picture is packed, in the codec worker this
+        # runtime starts: never as its BMP (sampled while it waits). The reload below shows the poster from the BMP
+        # rebuilt from that package.
+        until, seen = time.monotonic()+120, []
+        while not seen or not seen[-1]:
+            assert time.monotonic() < until, seen
+            seen.append(page.evaluate(ROWS)); page.wait_for_timeout(100)
+        assert not any(row['bytes'] for rows in seen for row in rows), seen
         packed = page.evaluate(ROWS)
-        assert packed == [{**kept[0],'bytes':False,'jxl':True,'size':len(data)}], packed
+        assert packed == [{'id':selected['file'][len('C:\\Petz\\Pictures\\'):-4],'bytes':False,'jxl':True,'size':len(data),'upload':False}], packed
+        assert page.evaluate(STORED) == [{'path':selected['file'],'size':len(data)}]
         assert native(page, PICTURE)['pixels'] == selected['pixels'] and not errors, errors
         assert page.evaluate(STORED) == [{'path':selected['file'],'size':len(data)}]
         # Refresh while the poster is still alive: its native destructor has

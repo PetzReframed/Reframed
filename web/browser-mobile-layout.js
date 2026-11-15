@@ -176,25 +176,29 @@ function pledgeDialog(dialog,width,height,menuRow,scale,style,scroll){
 // the game and not the empty space next to it.
 // The Intro pages (Welcome 2006, gift 2007, How To Order 2000) become one readable column: the picture
 // (the native paint surface, shrunk as a whole so its picture box spans the panel; the rest of it is plain
-// dialog face), the texts at 16 pixels, the Welcome page's Discord link, then the page's own buttons as
-// 44-pixel targets, two to a row. Control identities, commands and the native rectangles are unchanged.
+// dialog face; the Welcome page's smaller logo keeps its proportion, data-intro-logo-scale), the texts at 16 pixels
+// (on the Welcome page its paragraphs and changelog in their box, as tall as the room above the buttons allows,
+// scrolling inside with its scroll bar), then the page's own buttons as 44-pixel targets, two to a row, the Welcome
+// page's Files and Discord buttons after Play. Control identities, commands and the native rectangles are unchanged.
 function introPage(dialog,width,height,menuRow,scale,style,scroll){
  if(!['2006','2007','2000'].includes(dialog.dataset.nativeDialogId))return false;
  const control=id=>dialog.querySelector(`[data-native-control-id="${id}"]`),first=control(10002)??control(1),client=first?.parentElement,canvas=client?.querySelector(':scope > canvas');
  if(!first||!canvas)return false;
  const rect=node=>({x:parseFloat(node.style.left)||0,y:parseFloat(node.style.top)||0,w:parseFloat(node.style.width)||0,h:parseFloat(node.style.height)||0}),shown=node=>!node.hidden&&node.style.display!=='none'&&node.style.visibility!=='hidden';
- const picture=control(6000),buttons=[...client.querySelectorAll(':scope > button[data-native-control-id]')].filter(shown),texts=[...client.querySelectorAll(':scope > .nd-static')].filter(n=>n!==picture&&shown(n)),link=client.querySelector('[data-intro-discord] a');
+ const picture=control(6000),buttons=[...client.querySelectorAll(':scope > button[data-native-control-id]')].filter(shown),texts=[...client.querySelectorAll(':scope > .nd-static')].filter(n=>n!==picture&&shown(n)),link=client.querySelector('a[data-intro-discord]'),files=client.querySelector('button[data-intro-files]'),notes=client.querySelector('[data-intro-changelog]'),logoScale=Number(client.querySelector('[data-intro-welcome]')?.dataset.introLogoScale)||1;
+ for(const extra of [files,link].filter(Boolean)){const at=extra===link&&files?buttons.indexOf(files):buttons.findIndex(b=>b.dataset.nativeControlId==='10002');buttons.splice(at<0?buttons.length:at+1,0,extra);} //Play, Files, Discord
  const panelWidth=Math.min(480,width-16),inner=panelWidth-28;
  style(dialog,{width:panelWidth+'px',height:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'52px',bottom:'8px',overflowX:'hidden',overflowY:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
  const caption=dialog.querySelector('.nd-caption');if(caption)style(caption,{height:'46px',lineHeight:'46px',fontSize:'16px'});
  let y=8;
- if(picture){const box=rect(picture),whole=rect(canvas),k=Math.min(1,inner/box.w),left=8+(inner-box.w*k)/2;style(canvas,{left:(left-box.x*k)+'px',top:(y-box.y*k)+'px',width:whole.w*k+'px',height:whole.h*k+'px'});y+=box.h*k+8;}
+ if(picture){const box=rect(picture),whole=rect(canvas),k=Math.min(1,inner/(box.w/logoScale)),left=8+(inner-box.w*k)/2;style(canvas,{left:(left-box.x*k)+'px',top:(y-box.y*k)+'px',width:whole.w*k+'px',height:whole.h*k+'px'});y+=box.h*k+8;}
  for(const node of texts.sort((a,b)=>rect(a).y-rect(b).y)){
   if(!node.textContent.trim()){style(node,{display:'none'});continue;}
   style(node,{left:'8px',top:y+'px',width:inner+'px',height:'auto',minHeight:'22px',fontSize:'16px',lineHeight:'22px',whiteSpace:'pre-wrap',overflowWrap:'anywhere',textAlign:'left',overflow:'visible'});y+=node.offsetHeight+8;
  }
- if(link){style(link,{left:'8px',top:y+'px',padding:'11px 0',fontSize:'16px',lineHeight:'22px'});y+=52;}
+ if(notes){const room=Math.max(80,height-16)-68-y-Math.ceil(buttons.length/2)*52-8;style(notes,{left:'8px',top:y+'px',width:inner+'px',height:'auto',fontSize:'16px',lineHeight:'22px'});
+  style(notes,{height:Math.min(notes.scrollHeight+2,Math.max(3*22+8,room))+'px'});y+=notes.offsetHeight+8;} //the box takes the room left above the buttons, at least three lines
  const half=(inner-8)/2;
  for(const [i,button]of buttons.entries()){style(button,{left:(8+(i%2)*(half+8))+'px',top:y+'px',width:(i===buttons.length-1&&i%2===0?inner:half)+'px',height:'44px',fontSize:'16px',lineHeight:'20px',whiteSpace:'normal',padding:'4px'});if(i%2===1||i===buttons.length-1)y+=52;}
  style(dialog,{height:Math.min(y+68,Math.max(80,height-16))+'px'});client.scrollTop=scroll?.top??0;return true;

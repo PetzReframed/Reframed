@@ -1,7 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {BROWSER_PICTURE_JXL_FORMAT,BROWSER_PICTURE_JXL_LIMITS,BROWSER_PICTURE_JXL_SETTINGS,loadBrowserPictureJxl,browserPictureJxlLayout,browserPictureJxlPack,browserPictureJxlUnpack,writeBrowserPictureJxlPackage,readBrowserPictureJxlPackage} from '../web/browser-picture-jxl.js';
+import {BROWSER_PICTURE_JXL_FORMAT,BROWSER_PICTURE_PNG_FORMAT,BROWSER_PICTURE_GIF_FORMAT,BROWSER_PICTURE_JXL_LIMITS,BROWSER_PICTURE_JXL_BAND,BROWSER_PICTURE_JXL_SETTINGS,loadBrowserPictureJxl,browserPictureJxlLayout,browserPictureJxlPack,browserPictureJxlUnpack,browserPictureJxlPackTurns,browserPictureJxlUnpackTurns,browserPictureJxlThumbTurns,browserPictureJxlPixels,writeBrowserPictureJxlPackage,readBrowserPictureJxlPackage} from '../web/browser-picture-jxl.js';
+import {encodePhotoPng,encodePhotoGif} from '../web/browser-photo-encoding.js';
+import {zlibSync} from '../web/vendor/fflate.js';
 // Synthetic bitmaps only: no original installation or asset tree is read.
 // bitmap(): a BMP file (file:true) or packed DIB. palette [[r,g,b,reserved?],...] (biClrUsed = used, by default its
 // length); at(x,y) is a pixel's index or [r,g,b], top row first; pad(row,i) the byte after the pixels of file row
@@ -101,8 +103,8 @@ test('colours the decoder gives back one level off are listed with their own col
 test('bitmaps the recipe cannot rebuild exactly give null, and the layout says why',()=>{
  const ok={bits:8,width:4,height:2,palette:grey(4),at:()=>1};
  const cases=[
-  ['compression',bitmap({...ok,compression:1})],['compression',bitmap({...ok,bits:32,palette:[],compression:3,at:()=>0})],
-  ['bits',bitmap({...ok,bits:16,palette:[],at:()=>0})],['bits',bitmap({...ok,bits:32,palette:[],at:()=>0})],['bits',bitmap({...ok,bits:2})],
+  ['compression',bitmap({...ok,compression:1})],['compression',bitmap({...ok,compression:2})],['compression',bitmap({...ok,bits:24,palette:[],compression:3,at:()=>[0,0,0]})],
+  ['bits',bitmap({...ok,bits:32,palette:[],compression:3,at:()=>0})] /*bit fields with no masks*/,['bits',bitmap({...ok,bits:2})],
   ['header',bitmap({...ok,header:12})],['header',bitmap({...ok,header:64})],['header',bitmap({...ok,planes:2})],
   ['dimensions',bitmap({...ok,width:0})],['dimensions',bitmap({...ok,height:0})],
   ['corrupt',bitmap({...ok,offset:60})],['corrupt',bitmap({...ok,used:300})],['corrupt',bitmap(ok).subarray(0,75)],['corrupt',Uint8Array.of(0x42,0x4d,1,2)],
@@ -177,4 +179,93 @@ test('the vendored codec files are the published package files the notice lists'
  for(const [,name,size,sha]of rows){const bytes=await readFile(new URL('../web/vendor/'+name,import.meta.url));assert.equal(bytes.length,Number(size),name);assert.equal(createHash('sha256').update(bytes).digest('hex'),sha,name);}
  assert.match(notice,/sha512-IVOPTneyOd9eBAuow\+FnCYIP6wkIc7CjrCDnZGiqAPyJ63vMVxv3zoWiucGiZVh6u9vi\/l40AkcS9QwkoVSAqA==/);
  for(const part of['libjxl LICENSE (BSD-3-Clause)','libjxl PATENTS','brotli LICENSE (MIT)','skcms LICENSE (BSD-3-Clause)','highway LICENSE (Apache-2.0)'])assert.ok(notice.includes(part),part);
+});
+// 16- and 32-bit bitmaps: masks (BI_BITFIELDS, after a 40-byte header or inside a 108-byte one) or Windows' defaults.
+function deep({bits,width,height,masks=null,header=40,topDown=false,value,tail=[]}){
+ const stride=Math.ceil(width*bits/32)*4,fields=masks&&header===40?12:0,start=14+header+fields,out=new Uint8Array(start+stride*height+tail.length),v=new DataView(out.buffer);
+ out[0]=0x42;out[1]=0x4d;v.setUint32(2,out.length,true);v.setUint32(10,start,true);v.setUint32(14,header,true);v.setInt32(18,width,true);v.setInt32(22,topDown?-height:height,true);v.setUint16(26,1,true);v.setUint16(28,bits,true);v.setUint32(30,masks?3:0,true);v.setUint32(34,stride*height,true);
+ if(masks)masks.forEach((m,i)=>v.setUint32(54+i*4,m,true));
+ for(let y=0;y<height;y++){const row=start+(topDown?y:height-1-y)*stride;for(let x=0;x<width;x++){const n=value(x,y);if(bits===16)v.setUint16(row+x*2,n,true);else v.setUint32(row+x*4,n,true);}}
+ out.set(tail,out.length-tail.length);return out;
+}
+test('16- and 32-bit bitmaps: every channel and the unused bits come back exactly, as alpha when they vary',()=>{
+ const n16=(x,y)=>(x*977+y*131)&0x7fff;
+ assert.equal(roundTrip(deep({bits:16,width:9,height:5,value:n16})).recipe.alpha,undefined); //5-5-5, top bit always 0
+ const top=roundTrip(deep({bits:16,width:9,height:5,value:(x,y)=>n16(x,y)|((x+y)%3?0x8000:0)})).recipe;assert.equal(top.alpha,true);
+ assert.equal(roundTrip(deep({bits:16,width:7,height:3,value:(x,y)=>n16(x,y)|0x8000})).recipe.rest,1);
+ const p565=roundTrip(deep({bits:16,width:6,height:4,masks:[0xf800,0x7e0,0x1f],value:(x,y)=>(x*4099+y*257)&0xffff,tail:[7]}));assert.equal(p565.recipe.tail,'07');
+ const image=viewer(p565.jxl),n=(0*4099+0*257)&0xffff;assert.deepEqual(colourAt(image,0,0).slice(0,3),[(n>>11)<<3|(n>>11)>>2,((n>>5)&63)<<2|((n>>5)&63)>>4,(n&31)<<3|(n&31)>>2]);
+ const n32=(x,y)=>((x*61+y*7)&255)<<16|((x*3+y*29)&255)<<8|((x*y*5+11)&255);
+ assert.equal(roundTrip(deep({bits:32,width:5,height:5,value:n32})).recipe.rest,undefined); //fourth byte 0
+ assert.equal(roundTrip(deep({bits:32,width:5,height:5,value:(x,y)=>(n32(x,y)|0x7f000000)>>>0})).recipe.rest,0x7f);
+ const alpha=roundTrip(deep({bits:32,width:6,height:5,topDown:true,value:(x,y)=>(n32(x,y)|((x*40+y*9)&255)<<24)>>>0})).recipe;assert.equal(alpha.alpha,true);
+ roundTrip(deep({bits:32,width:4,height:3,header:108,masks:[0xff00,0xff0000,0xff000000],value:(x,y)=>(n32(x,y)<<8|x+y)>>>0})); //masks in a V4 header, rest in the low byte
+ for(const masks of[[0x3ff00000,0xffc00,0x3ff],[0xf0f0,0x0f00,0x000f],[0xff,0xff,0xff00]])reason(()=>browserPictureJxlLayout(deep({bits:32,width:2,height:2,masks,value:()=>0})),'bits');
+});
+// A photo's DIB as the game makes it (24 bits, bottom-up), the input of the photo writers (browser-photo-encoding.js).
+const photoDib=(width,height,at)=>bitmap({bits:24,width,height,file:false,at});
+const crcOf=(bytes,from,to)=>{let c=0xffffffff;for(let i=from;i<to;i++){c^=bytes[i];for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;}return(c^0xffffffff)>>>0;};
+const pngChunk=(type,data)=>{const out=new Uint8Array(12+data.length),w=new DataView(out.buffer);w.setUint32(0,data.length);out.set([...type].map(c=>c.charCodeAt(0)),4);out.set(data,8);w.setUint32(8+data.length,crcOf(out,4,8+data.length));return out;};
+// A PNG of 8-bit RGB rows (raw: each row after its filter byte), its zlib stream in the given IDAT sizes.
+const pngOf=(width,height,raw,{stream=zlibSync(raw),split=[stream.length],extra=[],colour=2}={})=>{const ihdr=new Uint8Array(13),v=new DataView(ihdr.buffer);v.setUint32(0,width);v.setUint32(4,height);ihdr[8]=8;ihdr[9]=colour;
+ const parts=[];for(let at=0,i=0;i<split.length;at+=split[i++])parts.push(pngChunk('IDAT',stream.subarray(at,at+split[i])));
+ return new Uint8Array(Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),pngChunk('IHDR',ihdr),...extra,...parts,pngChunk('IEND',new Uint8Array(0))]));};
+test('PNG photos: the writer\'s file is rebuilt byte for byte, its IDAT chunks as they were; another PNG is not packed',()=>{
+ for(const [w,h,at]of[[1,1,rgb],[17,9,rgb],[64,48,(x,y)=>[x*4,255-y*5,(x^y)&255]],[160,120,(x,y)=>(x+y)%7?[1,255,1]:rgb(x,y)],[300,200,(x,y)=>[(x*y)&255,(x*3)&255,(y*7)&255]]]){
+  const png=encodePhotoPng(photoDib(w,h,at)),packed=roundTrip(png);assert.equal(packed.recipe.format,BROWSER_PICTURE_PNG_FORMAT);
+  assert.deepEqual(Object.keys(packed.recipe).filter(k=>k!=='fixes'),['format','sha256','size','width','height','head']);
+  const image=viewer(packed.jxl);assert.ok(colourAt(image,w-1,h-1).slice(0,3).every((c,i)=>Math.abs(c-at(w-1,h-1)[i])<=1));}
+ // The same image data in three IDAT chunks (as another writer may split it): their sizes are kept.
+ const raw=new Uint8Array(20*(3*30+1));for(let i=0;i<raw.length;i++)raw[i]=i%91?(i*37)&255:0;const stream=zlibSync(raw),split=[100,200,stream.length-300];
+ assert.deepEqual(roundTrip(pngOf(30,20,raw,{split})).recipe.idat,split);roundTrip(pngOf(30,20,raw));
+ // Not the writer's: other compression, a row filter, another chunk, another colour type.
+ const level1=zlibSync(raw,{level:1});assert.ok(level1.length!==stream.length||level1.some((x,i)=>x!==stream[i]));assert.equal(browserPictureJxlPack(pngOf(30,20,raw,{stream:level1})),null);
+ const filtered=raw.slice();filtered[91]=1;assert.equal(browserPictureJxlPack(pngOf(30,20,filtered)),null,'a row filter');
+ assert.equal(browserPictureJxlPack(pngOf(30,20,raw,{extra:[pngChunk('tEXt',Uint8Array.of(65,0,66))]})),null,'a chunk the writer does not write');
+ assert.equal(browserPictureJxlPack(pngOf(30,20,raw,{colour:6})),null);
+ // The recipe is checked like a bitmap's.
+ const p=browserPictureJxlPack(encodePhotoPng(photoDib(17,9,rgb)));
+ for(const patch of[{head:p.recipe.head.slice(0,-2)},{head:p.recipe.head.replace(/^89/,'88')},{idat:[1]},{idat:[0,5]},{extra:1},{bits:24},{width:18}])reason(()=>browserPictureJxlUnpack({recipe:{...p.recipe,...patch},jxl:p.jxl}),'recipe');
+ reason(()=>browserPictureJxlUnpack({recipe:{...p.recipe,idat:[5,6]},jxl:p.jxl}),'checksum');reason(()=>browserPictureJxlUnpack({recipe:{...p.recipe,size:p.recipe.size+1},jxl:p.jxl}),'checksum');
+});
+test('the vendored deflate still gives the photo writer\'s PNG bytes (PNG photos are rebuilt with it; a refresh of fflate must keep them)',()=>{
+ assert.equal(createHash('sha256').update(encodePhotoPng(photoDib(64,48,(x,y)=>[x*4,y*5,(x*y)&255]))).digest('hex'),'87459cfb15de358637f39f4ee3e34185218835597a761ff940766f279440a983');
+});
+test('GIF photos: the writer\'s file is rebuilt byte for byte, exact colours or quantized; another GIF is not packed',()=>{
+ const few=(x,y)=>[[0,0,0],[255,255,255],[1,255,1],[200,10,10],[0,0,0]][(x+y*3)%5],many=(x,y)=>[x*5&255,y*3&255,(x*y)&255];
+ for(const [w,h,at]of[[1,1,few],[10,7,few],[33,21,many],[120,90,many],[5,4,(x,y)=>x?[9,9,9]:[0,0,0]]]){const packed=roundTrip(encodePhotoGif(photoDib(w,h,at)));assert.equal(packed.recipe.format,BROWSER_PICTURE_GIF_FORMAT);}
+ // Not the writer's: other LZW codes, an extension block, an interlaced image.
+ const gif=encodePhotoGif(photoDib(10,7,few)),start=13+(2<<(gif[10]&7))*3+11;
+ const n=gif[start],split=new Uint8Array(Buffer.concat([gif.subarray(0,start),Buffer.from([10]),gif.subarray(start+1,start+11),Buffer.from([n-10]),gif.subarray(start+11)])); //the same LZW data in two sub-blocks
+ assert.ok(n>20);assert.equal(browserPictureJxlPack(split),null);
+ assert.equal(browserPictureJxlPack(new Uint8Array(Buffer.concat([gif.subarray(0,start-11),Buffer.from([0x21,0xf9,4,0,0,0,0,0]),gif.subarray(start-11)]))),null);
+ const laced=gif.slice();laced[start-2]=0x40;assert.equal(browserPictureJxlPack(laced),null);
+ const q=browserPictureJxlPack(gif);
+ for(const patch of[{head:q.recipe.head.slice(2)},{head:q.recipe.head.replace(/^47/,'48')},{defaults:[999]},{indices:[0]},{bits:8},{pad:'00'},{height:8}])reason(()=>browserPictureJxlUnpack({recipe:{...q.recipe,...patch},jxl:q.jxl}),'recipe');
+});
+test('a picture over a band is packed as bands of rows, each its own codestream; the tree\'s pictures never are',async()=>{
+ const width=320,rows=Math.floor(BROWSER_PICTURE_JXL_BAND/width),height=rows+150,big=bitmap({bits:24,width,height,at:(x,y)=>(x*7+y*13)%997?[x&255,y&255,(x*y)&255]:[1,255,1]});
+ const packed=roundTrip(big);assert.equal(packed.recipe.band,rows);assert.equal(packed.recipe.streams.length,2);assert.equal(packed.recipe.streams.reduce((a,b)=>a+b),packed.jxl.length);
+ assert.ok(packed.recipe.fixes.some((v,i)=>i%4===0&&v>=rows*width),'fixes count from the top left across bands');
+ assert.deepEqual(await browserPictureJxlUnpackTurns(readBrowserPictureJxlPackage(writeBrowserPictureJxlPackage(packed))),big);
+ const turned=await browserPictureJxlPackTurns(big);assert.deepEqual(turned.recipe,packed.recipe);assert.deepEqual(turned.jxl,packed.jxl);
+ const bad=patch=>reason(()=>browserPictureJxlUnpack({recipe:{...packed.recipe,...patch},jxl:packed.jxl}),'recipe');
+ bad({band:0});bad({band:height});bad({streams:[packed.jxl.length]});bad({streams:[...packed.recipe.streams,1]});bad({streams:undefined});
+ reason(()=>browserPictureJxlUnpack({recipe:{...packed.recipe,band:rows+1},jxl:packed.jxl}),'dimensions');
+ assert.throws(()=>browserPictureJxlUnpack({recipe:{...packed.recipe,streams:[packed.recipe.streams[0]+1,packed.recipe.streams[1]-1]},jxl:packed.jxl}),e=>['codestream','corrupt'].includes(e.reason));
+ reason(()=>browserPictureJxlUnpack({recipe:{...packed.recipe,streams:undefined,band:undefined},jxl:packed.jxl}),'dimensions');
+ assert.equal(browserPictureJxlPack(big,{trusted:true}).recipe.band,undefined,'trusted: one codestream');
+ // One encoder and one decoder for the whole job, whatever the number of bands: an instance made for each band kept
+ // its memory until a garbage collection.
+ const Real=WebAssembly.Instance;let made=0;WebAssembly.Instance=class extends Real{constructor(...given){super(...given);made++;}};
+ try{assert.ok(browserPictureJxlPack(big,{thumb:64}).thumb);assert.equal(made,2,'a pack with its rebuild check and thumbnail');made=0;
+  await browserPictureJxlPackTurns(big);assert.equal(made,2);made=0;browserPictureJxlUnpack(packed);assert.equal(made,1,'an unpack');}finally{WebAssembly.Instance=Real;}
+});
+test('thumbnails: a small opaque JPEG XL picture fitted in the asked size, made with the package or from it',async()=>{
+ const dib=photoDib(200,100,(x,y)=>x<100?[200,0,0]:[0,0,200]),{thumb,recipe}=browserPictureJxlPack(dib,{thumb:160});
+ const small=browserPictureJxlPixels(thumb);assert.deepEqual([small.width,small.height],[160,80]);assert.deepEqual(Array.from(small.rgba.subarray(0,4)),[200,0,0,255]);assert.deepEqual(Array.from(small.rgba.subarray(159*4,160*4)),[0,0,200,255]);
+ assert.deepEqual([browserPictureJxlPixels(browserPictureJxlPack(photoDib(20,10,rgb),{thumb:160}).thumb).width,browserPictureJxlPixels(browserPictureJxlPack(photoDib(20,10,rgb),{thumb:160}).thumb).height],[20,10],'never enlarged');
+ assert.deepEqual(await browserPictureJxlThumbTurns(readBrowserPictureJxlPackage(writeBrowserPictureJxlPackage(browserPictureJxlPack(dib))),160),thumb);
+ for(const bytes of[encodePhotoPng(dib),encodePhotoGif(dib)])assert.equal(browserPictureJxlPixels(browserPictureJxlPack(bytes,{thumb:64}).thumb).width,64);
+ assert.equal(recipe.thumb,undefined,'the thumbnail is not part of the recipe');
 });

@@ -10,14 +10,16 @@
 //   total: localFileLimits) inside its own transaction; a failed write changes nothing. Reads verify the bytes against
 //   their content ID.
 // - A backup names each file by its path below C:\Petz (Skinz\<name>, Resource\Songz\<name>).
-// - A Case skin is added as its BMP and kept as its JPEG XL package afterwards (browser-picture-keep.js): its record
-//   then says packed, "bytes" holds the package, and id and size stay the BMP's, so the bounds, the window, a download
-//   and a backup see the BMP; plain marks a skin that does not pack. Palette bitmaps (small) and every other kind stay
-//   as they are.
+// - A Case skin and a palette bitmap are kept only as their JPEG XL package (browser-picture-keep.js), packed before
+//   they are written: the record says packed, "bytes" holds the package, and id and size stay the BMP's, so the bounds,
+//   the window, a download and a backup see the BMP. One stored as its BMP before this form is packed after a start
+//   (plain marked a skin that did not pack then; it is tried again). Songs and breed files stay as they are.
 // One settings key says whether the store holds anything: a game start reads it and loads no Local Files module
 // without it (browser-local-files-runtime.js). It is not a player setting, so its name is outside the prefixes
 // Back Up, Restore and the resets carry.
 import {browserPictureKeeper,browserPictureKeptInfo,createBrowserPictureConversion} from './browser-picture-keep.js';
+// The folders whose files are pictures, kept as packages.
+const pictured=folder=>['skin','palette'].includes(localFileFolder(folder)?.accepts);
 import {LOCAL_FILE_FOLDERS,LOCAL_FILE_LIMITS,LOCAL_FILE_HEAD_BYTES,localFileLimits,LocalFileError,checkLocalFile,checkLocalFileHead,checkStoredLocalFile,identifyLocalFile,localFileFolder,localFilesOff,localFileOffKey,loadLocalBreedTools,localFolderNeedsBreedTools} from './browser-local-files-types.js';
 export const BROWSER_LOCAL_FILES_DATABASE='petz-local-files.v1',BROWSER_LOCAL_FILES_ACTIVE_KEY='petz-local-files.active';
 const FILES='files',BYTES='bytes';
@@ -151,12 +153,16 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
  // nothing is added while the others already pass one (store-count-over, store-over). Adding nothing is never refused;
  // a file larger than the whole total (a total under the 32 MiB of one file) is too large, whatever is stored.
  const bounded=(rows,adding)=>{if(!adding.length)return;const kept=rows.filter(row=>!adding.some(a=>a.key===row.key)),held=kept.reduce((n,row)=>n+row.size,0),total=String(limits.totalBytes/1048576);if(kept.length+adding.length>limits.files)reject(kept.length>limits.files?'store-count-over':'store-count',String(limits.files));if(adding.some(a=>a.size>limits.totalBytes))reject('too-large',total);if(held+adding.reduce((n,a)=>n+a.size,0)>limits.totalBytes)reject(held>limits.totalBytes?'store-over':'store-quota',total);};
- // Adds a file, or with replace takes the place of the stored file of that name (whatever its capitals).
+ // A picture's package as the Blob it is kept as; a picture the packer cannot describe exactly is refused ('store').
+ async function packedBlob(bytes){const made=await keeper.pack(bytes);if(made===undefined)reject('store','codec');if(made.reason)reject('store','picture');return new Blob([made.packed]);}
+ // Adds a file, or with replace takes the place of the stored file of that name (whatever its capitals). A picture is
+ // packed first.
  async function put({folder,name,bytes,stat,replace=false}){
-  await toolsFor([folder]);checkLocalFile(folder,name,bytes);const times=timestamps(stat),owned=bytes.slice(),id=await digest(owned),key=localFileKey(folder,name),next={key,folder,name,id,size:owned.length,stat:times};
+  await toolsFor([folder]);checkLocalFile(folder,name,bytes);const times=timestamps(stat),owned=bytes.slice(),id=await digest(owned),key=localFileKey(folder,name),packed=pictured(folder),next={key,folder,name,id,size:owned.length,stat:times,...(packed?{packed:true}:{})};
+  const value=packed?await packedBlob(owned):asBlob(owned);
   return transaction('readwrite',(files,data,done,observe)=>observe(files.getAll(),rows=>{
    if(!replace&&rows.some(row=>row.key===key))reject('exists',name);bounded(rows,[next]);
-   files.put(next);observe(data.put(asBlob(owned),key),()=>done(record(next)));
+   files.put(next);observe(data.put(value,key),()=>done(record(next)));
   }));
  }
  // The same bytes under another name of the same folder: the file is read and checked under its new name first, and
@@ -176,21 +182,25 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
  const fits=entries=>transaction('readonly',(files,_data,done,observe)=>observe(files.getAll(),rows=>{const have=new Set(rows.map(row=>row.key));bounded(rows,entries.filter(entry=>!have.has(entry.key)));done(true);}));
  // Player-backup restore of checked entries: every name not stored yet is added in one transaction; a stored name is
  // kept, whatever its content. Nothing is added when the additions would not fit the store. An entry carries its
- // bytes as a Blob (a slice of the backup file), which the browser copies into the store without this page reading it.
- function restoreFiles(entries){
+ // bytes as a Blob (a slice of the backup file), which the browser copies into the store without this page reading it;
+ // a picture (a skin, a palette) is read and packed first.
+ async function restoreFiles(entries){
+  const have=new Set((await list()).map(row=>row.key)),packed=new Map();
+  for(const entry of entries)if(!have.has(entry.key)&&pictured(entry.folder))packed.set(entry.key,await packedBlob(await asBytes(entry.blob??entry.bytes)));
   return transaction('readwrite',(files,data,done,observe)=>observe(files.getAll(),rows=>{
    const have=new Map(rows.map(row=>[row.key,row])),adding=entries.filter(entry=>!have.has(entry.key));bounded(rows,adding);
-   let duplicates=0,kept=0;for(const entry of entries){const old=have.get(entry.key);if(!old){files.put({key:entry.key,folder:entry.folder,name:entry.name,id:entry.id,size:entry.size,stat:entry.stat});data.put(asBlob(entry.blob??entry.bytes),entry.key);}else if(old.id===entry.id)duplicates++;else kept++;}
+   let duplicates=0,kept=0;for(const entry of entries){const old=have.get(entry.key);if(!old){const value=packed.get(entry.key);if(pictured(entry.folder)&&!value)reject('store','picture');files.put({key:entry.key,folder:entry.folder,name:entry.name,id:entry.id,size:entry.size,stat:entry.stat,...(value?{packed:true}:{})});data.put(value??asBlob(entry.blob??entry.bytes),entry.key);}else if(old.id===entry.id)duplicates++;else kept++;}
    done({imported:adding.length,duplicates,kept,total:entries.length});
   }));
  }
- // convert() packs every skin still kept as its BMP, convert([key, ...]) those (createBrowserPictureConversion): the
- // record and the bytes change in one transaction, only while the record is still that file.
- const waits=row=>localFileFolder(row?.folder)?.accepts==='skin'&&row.packed!==true&&row.plain!==true;
+ // convert() packs every skin and palette a start finds still kept as its BMP, convert([key, ...]) those
+ // (createBrowserPictureConversion): the record and the bytes change in one transaction, only while the record is still
+ // that file, and the BMP goes only once its package has been rebuilt exactly.
+ const waits=row=>pictured(row?.folder)&&row.packed!==true;
  const convert=createBrowserPictureConversion({keeper,stopped:()=>closed,
   pending:()=>transaction('readonly',(files,_bytes,done,observe)=>observe(files.getAll(),rows=>done(rows.filter(waits).map(row=>row.key)))),
   read:async key=>{const pair=await transaction('readonly',(files,bytes,done,observe)=>observe(files.get(key),row=>{if(!waits(row)){done(null);return;}observe(bytes.get(key),data=>done([row,data]));}));if(!pair)return null;const bytes=await asBytes(pair[1]);return bytes instanceof Uint8Array?{id:pair[0].id,bytes}:null;},
-  write:(key,value,form)=>transaction('readwrite',(files,data,done,observe)=>observe(files.get(key),now=>{if(!waits(now)||now.id!==value.id)return;if(form){files.put({...now,packed:true});data.put(new Blob([form.jxl]),key);}else files.put({...now,plain:true});}))});
+  write:(key,value,form)=>transaction('readwrite',(files,data,done,observe)=>observe(files.get(key),now=>{if(!waits(now)||now.id!==value.id||!form.jxl)return;const {plain:_plain,...rest}=now;files.put({...rest,packed:true});data.put(new Blob([form.jxl]),key);}))});
  return{list,records,read,loadFiles,handles,backupEntry,put,rename,remove,fits,restoreFiles,convert,close,limits};
 }
 // The breed and palette files a starting game hands to its breed loader: [{fileName, bytes}], each verified against

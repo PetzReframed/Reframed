@@ -59,6 +59,9 @@ def tree_pictures(tree: Path) -> dict:
     for row in index["files"]:
         if "picture" in row and row["sha256"] not in found:
             found[row["sha256"]] = (row["size"], expand(row["picture"], table), tree / row.get("storedAt", row["tree"]))
+        for item in row.get("pictures", ()):  # the help's pictures, the Petz 4 rows' bitmaps (a DIB recorded as one)
+            if item["sha256"] not in found:
+                found[item["sha256"]] = (item["size"], expand(item["picture"], table), tree / item["file"])
     return found
 
 
@@ -166,6 +169,34 @@ def check_forms(tasks: list) -> None:
                                     f"({result.get('error', 'unknown')})")
     if failures:
         raise FormError("; ".join(failures))
+
+
+def help_pictures(packet: bytes, tree: Path) -> bytes:
+    """The help packet (petz/native_help_resources.py) as shipped: each picture's BMP ("data", base64) gives way to the
+    package of the tree's picture recorded for it ("jxl", base64; tools/assets/pictures.py help_records, which
+    python -m tools.assets pictures stores with libjxl's cjxl), checked to rebuild that BMP exactly with the vendored
+    decoder. The help viewer rebuilds the BMP in memory (web/browser-help-viewer.js). A picture the tree does not hold
+    stops the build."""
+    import base64
+    from tools.assets.pictures import help_records, unpack
+    value = json.loads(packet)
+    bitmaps = [item for item in value.get("bitmaps") or () if "data" in item]
+    if not bitmaps:
+        return packet
+    records, items = help_records(tree), []
+    for item in bitmaps:
+        bitmap = base64.b64decode(item["data"], validate=True)
+        if digest(bitmap) not in records:
+            raise FormError(f"the help picture {item['name']} is not among the tree's pictures: python -m tools.assets "
+                            "pictures --jxl-tools DIR stores it")
+        recipe, path = records[digest(bitmap)]
+        items.append((item, bitmap, recipe, Path(path).read_bytes()))
+    for (item, bitmap, recipe, jxl), made in zip(items, unpack([(jxl, recipe) for _, _, recipe, jxl in items])):
+        if made != bitmap:
+            raise FormError(f"the tree's picture of the help's {item['name']} does not rebuild it")
+        del item["data"]
+        item["jxl"] = base64.b64encode(package(recipe, jxl)).decode("ascii")
+    return json.dumps(value, separators=(",", ":")).encode("utf-8")
 
 
 def rebuilt(path: Path, size: int, sha256_hex: str) -> bytes:

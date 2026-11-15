@@ -27,7 +27,7 @@
   ['workers','worker','Web Workers',function(v){return typeof v.Worker==='function';}],
   ['offscreenCanvas','worker','OffscreenCanvas with a 2D context',function(v){return typeof v.OffscreenCanvas==='function'&&typeof v.OffscreenCanvasRenderingContext2D==='function';}],
   ['waitAsync','optional','Atomics.waitAsync',function(v){return typeof v.Atomics==='object'&&typeof v.Atomics.waitAsync==='function';}],
-  ['webAssembly','optional','WebAssembly',function(v){return typeof v.WebAssembly==='object'&&typeof v.WebAssembly.instantiate==='function';}],
+  ['webAssembly','required','WebAssembly (JPEG XL pictures)',function(v){return typeof v.WebAssembly==='object'&&typeof v.WebAssembly.instantiate==='function';}],
   ['webgl2','optional','WebGL2 (GPU drawing)',function(v){return typeof v.WebGL2RenderingContext==='function';}],
   ['cacheStorage','optional','Cache storage (keeps the downloaded game files)',function(v){return !!v.caches&&typeof v.caches.open==='function';}],
   ['storageEstimate','optional','navigator.storage.estimate',function(v){return !!v.navigator.storage&&typeof v.navigator.storage.estimate==='function';}],

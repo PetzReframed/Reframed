@@ -1,6 +1,7 @@
 import {validateEncodedPhoto} from './browser-photo-encoding.js';
 import {nativeUnixTime} from './browser-system-time.js';
-import {browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptSize,createBrowserPictureFiles,createBrowserPictureConversion} from './browser-picture-keep.js';
+import {browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptSize,browserPictureKeptForm,createBrowserPictureFiles,createBrowserPictureConversion} from './browser-picture-keep.js';
+import {BROWSER_PICTURE_JXL_THUMB} from './browser-picture-jxl.js';
 // Browser-saved Petz Photo files (C:\Petz\PetzPix\<name>.bmp: the photo and
 // postcard saves, 417920/WriteDIB 43cd10), kept apart from the native pet
 // store. The original only writes this folder; its free-name search (417b30,
@@ -11,9 +12,11 @@ import {browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptSize,crea
 // only while it still names the content its writer started from, so two tabs
 // cannot silently overwrite each other's newer copy; a failed or conflicting
 // commit keeps the prior record (browser-native-playscene-storage.js).
-// A BMP photo is committed with its bytes and kept as its JPEG XL package afterwards ({jxl, sum, size} in place of
-// bytes, browser-picture-keep.js; plain marks one that does not pack); its content ID stays the BMP's SHA-256, and
-// the game, the backup and loadFiles get the BMP. GIF and PNG photos are kept as they are.
+// A photo, BMP, PNG or GIF, is kept only as its JPEG XL package ({jxl, sum, size} in place of bytes, with its thumbnail
+// thumb; browser-picture-keep.js), packed before it is written: its file is in memory only until then (the game's own,
+// which the page also downloaded when the game saved it). Its content ID stays the file's SHA-256, and the game, the
+// backup and loadFiles get the file's own bytes. A record stored before this form holds bytes and is packed after a
+// start (plain marked a BMP that did not pack then; it is tried again), and a package without a thumbnail is given one.
 export const BROWSER_PHOTO_DATABASE='petz-native.photos.v1';
 export const BROWSER_PHOTO_DIRECTORY='C:\\Petz\\PetzPix';
 export const BROWSER_PHOTO_MAX_BYTES=64*1024*1024;
@@ -27,9 +30,10 @@ function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger
 // WriteDIB 43cd10 writes "BM", a size field of the whole file, then the DIB.
 function photo(bytes,name){const extension=name.split('.').at(-1).toLowerCase();if(extension!=='bmp'){validateEncodedPhoto(bytes,extension);return;}if(!(bytes instanceof Uint8Array)||bytes.length<14||bytes.length>BROWSER_PHOTO_MAX_BYTES||bytes[0]!==0x42||bytes[1]!==0x4d||new DataView(bytes.buffer,bytes.byteOffset,14).getUint32(2,true)!==bytes.length)throw Error('Photo storage requires a saved Petz Photo bitmap of at most 64 MiB.');}
 function record(row){if(!row||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||filename(row.name)!==row.key||!hash(row.id))throw Error('Invalid photo storage record.');return{ordinal:row.ordinal,key:row.key,name:row.name,id:row.id,stat:timestamps(row.stat),path:BROWSER_PHOTO_DIRECTORY+'\\'+nativeName(row.name)};}
-const bitmapName=name=>/\.bmp$/i.test(String(name)),waits=row=>row?.bytes instanceof Uint8Array&&!row.plain&&bitmapName(row.name);
+const waits=row=>row?.bytes instanceof Uint8Array||row?.jxl instanceof Uint8Array&&!(row.thumb instanceof Uint8Array);
+const unavailable=()=>Object.assign(Error('The picture codec is unavailable.'),{unavailable:true});
 // A row at rest: its record, and that it holds the photo of its ID (a package by its own SHA-256, not decoded).
-async function rested(row){const entry=record(row);if(row.jxl===undefined)photo(row.bytes,row.name);else if(!bitmapName(row.name)||browserPictureKeptSize(row)===null)throw Error('Invalid photo storage record.');if(!await browserPictureKeptCheck(row,entry.id))throw Error('Stored photo checksum mismatch.');return entry;}
+async function rested(row){const entry=record(row);if(row.jxl===undefined)photo(row.bytes,row.name);else if(browserPictureKeptSize(row)===null)throw Error('Invalid photo storage record.');if(!await browserPictureKeptCheck(row,entry.id))throw Error('Stored photo checksum mismatch.');return entry;}
 async function verified(row,keeper){const entry=await rested(row);if(row.bytes)return{...entry,bytes:row.bytes.slice()};let bytes;try{bytes=await keeper.unpack(row.jxl);}catch(error){throw error?.unavailable?error:Error('Stored photo checksum mismatch.');}photo(bytes,row.name);return{...entry,bytes};}
 const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
 // A backup names each photo by its path below C:\Petz; only one PetzPix
@@ -75,28 +79,35 @@ export async function openBrowserNativePhotoStorage({name=BROWSER_PHOTO_DATABASE
   for(const row of rows){const entry=await rested(row);if(row.bytes)files.push({...entry,bytes:row.bytes,owned:true});else{packed=true;files.push({...entry,...lazy.file({path:entry.path,size:row.size,stat:entry.stat,packed:row.jxl,check:bytes=>photo(bytes,row.name)})});}}
   if(packed)void keeper.ready().catch(()=>{});keeper.later(()=>convert());return files;
  }
- // convert() packs every BMP photo still kept as bytes, convert([ordinal, ...]) those (createBrowserPictureConversion).
- const convert=createBrowserPictureConversion({keeper,stopped:()=>closed,
+ // convert() packs every photo a start finds still kept as bytes, and gives a package stored without a thumbnail one;
+ // convert([ordinal, ...]) those (createBrowserPictureConversion). The bytes go only once their package has been
+ // rebuilt exactly; a file the packer cannot describe is said on the console and stays.
+ const convert=createBrowserPictureConversion({keeper,stopped:()=>closed,thumb:BROWSER_PICTURE_JXL_THUMB,
   pending:()=>transaction('readonly',(store,done,observe)=>observe(store.getAll(),rows=>done(rows.filter(waits).map(row=>row.ordinal)))),
-  read:async ordinal=>{const row=await transaction('readonly',(store,done,observe)=>observe(store.get(ordinal),done));return waits(row)?{id:row.id,bytes:row.bytes}:null;},
-  write:(ordinal,value,form)=>transaction('readwrite',(store,done,observe)=>observe(store.get(ordinal),now=>{if(!waits(now)||now.id!==value.id)return;const {bytes,...rest}=now;store.put(form?{...rest,...form}:{...now,plain:true});}))});
- async function commit(file){const entry=await write(file);if(bitmapName(entry.name))keeper.later(()=>convert([entry.ordinal]));return entry;}
+  read:async ordinal=>{const row=await transaction('readonly',(store,done,observe)=>observe(store.get(ordinal),done));return!waits(row)?null:row.bytes?{id:row.id,bytes:row.bytes}:{id:row.id,jxl:row.jxl,sum:row.sum};},
+  write:(ordinal,value,form)=>transaction('readwrite',(store,done,observe)=>observe(store.get(ordinal),now=>{if(!waits(now)||now.id!==value.id||value.jxl&&now.sum!==value.sum)return;const {bytes:_bytes,plain:_plain,...rest}=now;store.put(form.jxl?{...rest,...form}:{...now,thumb:form.thumb});}))});
+ // A photo's package and thumbnail: the form it is stored in.
+ async function form(bytes,name){const made=await keeper.pack(bytes,{thumb:BROWSER_PICTURE_JXL_THUMB});if(made===undefined)throw unavailable();if(made.reason)throw Error('Photo storage cannot keep '+name+' as JPEG XL ('+made.reason+').');return{...await browserPictureKeptForm(made.packed),...(made.thumb?{thumb:made.thumb}:{})};}
+ const commit=file=>write(file);
  async function write({name,bytes,stat,expectedId}){
   if(closed)throw Error('Photo storage is closed.');
   const key=filename(name),times=timestamps(stat);if(expectedId!==null&&!hash(expectedId))throw Error('Photo commit requires its expected prior content ID.');photo(bytes,name);
-  const owned=bytes.slice(),id=await digest(owned);
+  const owned=bytes.slice(),id=await digest(owned),kept=await form(owned,name);
   return transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),previous=>{
    const old=previous===undefined?null:record(previous);if((old?.id??null)!==expectedId)throw Error('Photo save conflicts with a newer browser copy.');
-   const next={key,name,id,bytes:owned,stat:times};if(old)next.ordinal=old.ordinal;
+   const next={key,name,id,stat:times,...kept};if(old)next.ordinal=old.ordinal;
    observe(store.put(next),ordinal=>done(record({...next,ordinal})));
   }));
  }
- // Player-backup restore of checked entries: every name not stored yet is
- // added in one transaction; a stored name is kept, whatever its content.
- function restoreFiles(entries){
+ // Player-backup restore of checked entries: every name not stored yet is packed, then all are added in one
+ // transaction; a stored name is kept, whatever its content. A photo the packer cannot describe exactly (one another
+ // program wrote) is left out and named in skipped.
+ async function restoreFiles(entries){
+  const stored=new Set(await transaction('readonly',(store,done,observe)=>observe(store.getAll(),rows=>done(rows.map(row=>row.key))))),forms=new Map(),skipped=[];
+  for(const entry of entries)if(!stored.has(entry.key)){try{forms.set(entry.key,await form(entry.bytes,entry.name));}catch(error){if(error?.unavailable)throw error;skipped.push(entry.name);console.warn(error?.message??error);}}
   return transaction('readwrite',(store,done,observe)=>{let index=0,imported=0,duplicates=0,kept=0;
-   const next=()=>{if(index===entries.length){done({imported,duplicates,kept,total:entries.length});return;}const entry=entries[index++];
-    observe(store.index('key').get(entry.key),previous=>{if(previous===undefined){store.put({key:entry.key,name:entry.name,id:entry.id,bytes:entry.bytes,stat:entry.stat});imported++;}else if(record(previous).id===entry.id)duplicates++;else kept++;next();});};
+   const next=()=>{if(index===entries.length){done({imported,duplicates,kept,total:entries.length,...(skipped.length?{skipped}:{})});return;}const entry=entries[index++];
+    observe(store.index('key').get(entry.key),previous=>{if(previous===undefined){if(forms.has(entry.key)){store.put({key:entry.key,name:entry.name,id:entry.id,stat:entry.stat,...forms.get(entry.key)});imported++;}}else if(record(previous).id===entry.id)duplicates++;else kept++;next();});};
    next();
   });
  }

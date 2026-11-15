@@ -4,10 +4,12 @@ import {encodeBackupArchive} from '../web/browser-file-backup.js';
 import {createBrowserI18n} from '../web/browser-i18n.js';
 import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,browserRestoreNotice,BROWSER_PLAYER_BACKUP_FORMAT,BROWSER_PLAYER_BACKUP_VERSION} from '../web/browser-player-backup.js';
 import {openBrowserPictureStorage,browserPictureBackupEntries,browserPictureBackupPath,browserPictureBackupMember,BROWSER_PICTURE_BACKUP_VERSION,BROWSER_PICTURE_BACKUP_LIMITS,BROWSER_PICTURE_ROOT} from '../web/browser-picture-storage.js';
+import {createBrowserPictureKeeper,unpackBrowserPictureNow} from '../web/browser-picture-keep.js';
 // The player backup's frame pictures section: the pictures a player put into picture frames (browser-picture-storage.js),
 // each Frame Pictures/<SHA-256>.bmp, listed in backup.json's framePictures. The picture store here is the real module
 // over a small in-memory model of its one IndexedDB object store; real IndexedDB, the File menu and the game showing a
-// restored picture are covered by tests/check_browser_frame_picture_backup.py.
+// restored picture are covered by tests/check_browser_frame_picture_backup.py. A restored picture is packed before it is
+// written (browser-picture-keep.js; here on the calling thread), so its stored bytes are read back by unpacking it.
 function memoryIndexedDB(){
  const rows=new Map();let made=false;
  const db={createObjectStore(){made=true;},close(){},transaction(_names,mode){
@@ -21,13 +23,13 @@ function memoryIndexedDB(){
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 // The BMP the picture picker stores (normalizeBrowserPicture): 24 bits, a width that is a multiple of four, bottom-up rows.
 function picture(width,height,seed){const b=new Uint8Array(54+width*height*3),d=new DataView(b.buffer);d.setUint16(0,0x4d42,true);d.setUint32(2,b.length,true);d.setUint32(10,54,true);d.setUint32(14,40,true);d.setInt32(18,width,true);d.setInt32(22,height,true);d.setUint16(26,1,true);d.setUint16(28,24,true);d.setUint32(34,width*height*3,true);for(let i=54;i<b.length;i++)b[i]=(i*31+seed*17)&255;return b;}
-async function pictureStore(pictures=[]){const model=memoryIndexedDB();for(const [bytes,time]of pictures)model.rows.set(await sha(bytes),{id:await sha(bytes),bytes,time});return{model,store:await openBrowserPictureStorage({name:'test',indexedDB:model.indexedDB})};}
+async function pictureStore(pictures=[]){const model=memoryIndexedDB();for(const [bytes,time]of pictures)model.rows.set(await sha(bytes),{id:await sha(bytes),bytes,time});return{model,store:await openBrowserPictureStorage({name:'test',indexedDB:model.indexedDB,keeper:createBrowserPictureKeeper({Worker:null,quiet:0})})};}
 function stores(){const calls=[],store=kind=>({async loadFiles(){return[];},async restoreFiles(entries){calls.push([kind,entries]);return{imported:entries.length,duplicates:0,kept:0,total:entries.length};}});return{calls,pets:store('pets'),playscenes:store('playscenes'),photos:store('photos')};}
 const plain={format:BROWSER_PLAYER_BACKUP_FORMAT,version:BROWSER_PLAYER_BACKUP_VERSION,pets:[],playscenes:[],photos:[]};
 const archive=(manifest,members)=>new File([encodeBackupArchive('backup.json',manifest,members)],'petz-player-backup.zip');
 const row=async(bytes,time=7)=>{const id=await sha(bytes);return{id,path:browserPictureBackupPath(id),size:bytes.length,ctime:time,mtime:time};};
 const section=(...files)=>({framePictures:{version:1,files}});
-const rowsOf=model=>[...model.rows.values()].map(r=>({id:r.id,time:r.time,bytes:[...r.bytes]})).sort((a,b)=>a.id<b.id?-1:1);
+const bytesOf=r=>r.bytes??unpackBrowserPictureNow(r.jxl),rowsOf=model=>[...model.rows.values()].map(r=>({id:r.id,time:r.time,bytes:[...bytesOf(r)]})).sort((a,b)=>a.id<b.id?-1:1);
 const A=picture(4,2,1),B=picture(8,3,2),C=picture(4,1,3);
 
 test('Back Up carries each stored frame picture as its own checked member, newest first; Restore returns them to an empty store with the same bytes, names and times',async()=>{
@@ -51,7 +53,7 @@ test('a picture this browser already stores is kept as it is and counted; only t
  const target=await pictureStore([[A,5],[C,6]]),before=rowsOf(target.model).filter(r=>r.bytes.length!==B.length),result=await restoreBrowserPlayerBackup({...stores(),framePictures:target.store,file:zip});
  assert.deepEqual(result.framePictures,{imported:1,duplicates:1,kept:0,total:2});
  assert.deepEqual(rowsOf(target.model).filter(r=>r.bytes.length!==B.length),before,'the stored picture keeps its own time and bytes; another stored picture is untouched');
- assert.deepEqual(target.model.rows.get(await sha(B)),{id:await sha(B),bytes:B,time:300});
+ const added=target.model.rows.get(await sha(B));assert.deepEqual([added.id,added.time,added.bytes,[...bytesOf(added)]],[await sha(B),300,undefined,[...B]],'added as its package');
  assert.deepEqual((await restoreBrowserPlayerBackup({...stores(),framePictures:target.store,file:zip})).framePictures,{imported:0,duplicates:2,kept:0,total:2});
  const i18n=createBrowserI18n(),n=(imported,duplicates=0)=>({imported,duplicates,kept:0,total:imported+duplicates});
  assert.equal(browserRestoreNotice({pets:n(1),playscenes:n(0),photos:n(0),framePictures:n(1,1),settings:{keys:3}},i18n),'Restored 1 pet, 0 playscenes, 0 photos, 1 frame picture and game settings, room contents and Case toys. 1 item already stored under the same name was kept.');
@@ -117,7 +119,7 @@ test('a backup another ZIP tool compressed restores the same pictures; each entr
  const idA=await sha(A),flat=picture(64,64,0).fill(9,54),idF=await sha(flat),manifest={...plain,...section(await row(A),await row(flat))};
  const zip=new File([zipSync({'backup.json':new TextEncoder().encode(JSON.stringify(manifest)),[browserPictureBackupMember(idA)]:[A,{level:0}],[browserPictureBackupMember(idF)]:[flat,{level:9}]})],'x.zip');assert.ok(zip.size<flat.length);
  const target=await pictureStore();assert.deepEqual((await restoreBrowserPlayerBackup({...stores(),framePictures:target.store,file:zip})).framePictures,{imported:2,duplicates:0,kept:0,total:2});
- assert.deepEqual([...target.model.rows.get(idF).bytes],[...flat]);assert.deepEqual([...target.model.rows.get(idA).bytes],[...A]);
+ assert.deepEqual([...bytesOf(target.model.rows.get(idF))],[...flat]);assert.deepEqual([...bytesOf(target.model.rows.get(idA))],[...A]);
  // One member at a time: read() is asked for a picture only after the one before it was checked, and nothing but its Blob is kept.
  const log=[],member=bytes=>({size:bytes.length,async read(){log.push('read '+bytes.length);return bytes.slice();},blob:()=>new Blob([bytes])});
  const entries=await browserPictureBackupEntries(manifest.framePictures,async name=>{log.push('ask');return name===browserPictureBackupMember(idA)?member(A):member(flat);});

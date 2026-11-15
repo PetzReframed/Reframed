@@ -12,7 +12,7 @@ class GameBuildArtifactTests(unittest.TestCase):
     def files(self):
         return {name: b'fixture' for name in ['petz/server.py', 'web/native-application-page.js',
                 'web/native-wasm-kernels.wasm', 'web/native-wasm-kernels-scalar.wasm',
-                'web/content/ui-en.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
+                'web/content/ui-en.json', 'web/content/changelog.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
                 'web/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm', 'web/vendor/jxl_enc.wasm',
                 'web/vendor/jxl.LICENSE', 'web/vendor/jxl-third-party.LICENSE', 'web/content/images/petz5-reframed-logo.jxl',
                 'deploy/server.py', 'deploy/healthcheck.py', 'deploy/compression.py', 'deploy/web_releases.py',
@@ -56,7 +56,8 @@ class GameBuildArtifactTests(unittest.TestCase):
                      'deploy/web_releases.py', 'tools/build_web_release.mjs',
                      'tools/prepare_http_compression.py', 'tools/http_brotli.mjs', 'tools/verify-native-wasm.cjs',
                      'package.json', 'package-lock.json', 'web/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm',
-                     'web/vendor/jxl_enc.wasm', 'web/vendor/jxl.LICENSE', 'web/vendor/jxl-third-party.LICENSE']:
+                     'web/vendor/jxl_enc.wasm', 'web/vendor/jxl.LICENSE', 'web/vendor/jxl-third-party.LICENSE',
+                     'web/content/changelog.json']:
             with self.subTest(missing=name), tempfile.TemporaryDirectory() as tmp:
                 files = self.files()
                 del files[name]

@@ -1,7 +1,8 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createBrowserI18n} from './browser-i18n.js';
 // Port addition: editable Intro pages, deployment keys for their How to Order
-// and Next buttons, and the Welcome page's Discord link. web/content/intro-page-<n>.md is Intro page n in the Startup
+// and Next buttons, no Help button, Play for Done, and the Welcome page's Discord button and changelog
+// (web/content/changelog.json). web/content/intro-page-<n>.md is Intro page n in the Startup
 // Screens order (Intro string 1013, "2006 2007 2000"): 1 Welcome to Petz 5,
 // 2 the gift page, 3 How To Order. A file may start with front matter ("---",
 // "title: ...", "---"); the title is the dialog caption. A line holding only a
@@ -13,8 +14,9 @@ import {createBrowserI18n} from './browser-i18n.js';
 // the lines of one paragraph join with a space, a line ending in "\" ends with
 // a line break instead, and paragraph n goes to the page's n-th text Static.
 // A missing file, a blank title, no paragraphs or no image line keeps the
-// original caption, texts or picture. Text is shown as written (other Markdown
-// is not rendered).
+// original caption, texts or picture, except the Welcome page's texts, which never show: its paragraphs and the
+// newest changelog entry fill its text area instead (createIntroWelcomeExtension). Text is shown as written (other
+// Markdown is not rendered).
 export const INTRO_PAGES=Object.freeze({1:2006,2:2007,3:2000});
 export const introPageFile=n=>`intro-page-${n}.md`;
 export const INTRO_HOW_TO_ORDER_KEYS=Object.freeze(['intro.how_to_order','command.2000']);
@@ -51,24 +53,56 @@ export async function decodeIntroPicture(blob,src=''){
 // later (the page's start, app.js): a JPEG XL image is not waited for. Its place holds null, and later(work) is handed a
 // function that fetches and decodes it into its place, which the page runs once it has started; until then, and if
 // it fails, the original picture is shown.
+// The Welcome page (2006) is always among the pages: its texts are blank ([]); its paragraphs and the changelog's newest
+// entry (loadIntroChangelog, null without one) are shown by its extension.
 export async function loadIntroPages(fetchImpl=globalThis.fetch,decode=decodeIntroPicture,warn=(...a)=>console.warn(...a),{later=null}={}){
- const pages={};
+ const pages={},welcome=INTRO_PAGES[1];let changelog=null;
  async function picture(name,src){
   if(!IMAGE_PATH.test(src)){warn(`${name}: ${src} is not an images/ PNG, JPG, GIF or JXL file; the original picture stays.`);return null;}
   try{const response=await fetchImpl('/content/'+src,{cache:'no-store'});if(!response.ok)throw Error(`HTTP ${response.status}`);return await decode(await response.blob(),src);}
   catch(error){warn(`${name}: cannot show ${src}; the original picture stays.`,error);return null;}
  }
- await Promise.all(Object.entries(INTRO_PAGES).map(async([n,dialog])=>{
-  const name=introPageFile(n),response=await fetchImpl('/content/'+name,{cache:'no-store'});if(response.status===404)return;
+ await Promise.all([...Object.entries(INTRO_PAGES).map(async([n,dialog])=>{
+  const name=introPageFile(n),response=await fetchImpl('/content/'+name,{cache:'no-store'});
+  if(response.status===404){if(dialog===welcome)pages[dialog]={title:null,texts:[],paragraphs:[],pictures:[]};return;}
   if(!response.ok)throw Error(`Cannot load ${name}.`);
   const {title,texts,images}=parseIntroPage(await response.text()),deferred=images.map(src=>later!==null&&JXL_FILE.test(src));
   const pictures=await Promise.all(images.map((src,i)=>deferred[i]?null:picture(name,src)));
-  if(title===null&&texts===null&&!pictures.some(Boolean)&&!deferred.some(Boolean))return;
-  const page=pages[dialog]={title,texts,pictures};
+  if(dialog!==welcome&&title===null&&texts===null&&!pictures.some(Boolean)&&!deferred.some(Boolean))return;
+  const page=pages[dialog]=dialog===welcome?{title,texts:[],paragraphs:texts??[],pictures}:{title,texts,pictures};
   images.forEach((src,i)=>{if(deferred[i])later(async()=>{page.pictures[i]=await picture(name,src);});});
- }));
+ }),loadIntroChangelog(fetchImpl,warn).then(entry=>{changelog=entry;})]);
+ pages[welcome].changelog=changelog;
  return pages;
 }
+// web/content/changelog.json, the history of the port's versions: {"entries":[{"version":"1.1.0","date":null|
+// "YYYY-MM-DD","summary":"...","changes":["...", ...]}, ...]}, newest first. Read when the game page loads (no caching),
+// so an edit shows after a reload; the Welcome page shows every entry, newest first. A version is MAJOR.MINOR.PATCH
+// (INTRO_VERSION); an entry with another version, or without a date (or null), a summary and its list of changes, is
+// left out with one console warning. parseIntroChangelog returns the entries kept ({version, date, summary, changes}),
+// ordered by version, newest first.
+export const INTRO_CHANGELOG_FILE='changelog.json';
+export const INTRO_VERSION=/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const newer=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);return y[0]-x[0]||y[1]-x[1]||y[2]-x[2];};
+export function parseIntroChangelog(text,warn=()=>{}){
+ const entries=JSON.parse(text)?.entries,kept=[];
+ if(!Array.isArray(entries))throw Error(`${INTRO_CHANGELOG_FILE} needs "entries", newest first.`);
+ entries.forEach((entry,i)=>{
+  const version=typeof entry?.version==='string'?entry.version.trim():entry?.version;
+  if(typeof version!=='string'||!INTRO_VERSION.test(version)){warn(`${INTRO_CHANGELOG_FILE}: entry ${i+1} is left out: its version ${JSON.stringify(version??null)} is not MAJOR.MINOR.PATCH.`);return;}
+  if(!(entry.date===null||typeof entry.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(entry.date))||typeof entry.summary!=='string'||!Array.isArray(entry.changes)||!entry.changes.every(x=>typeof x==='string')){warn(`${INTRO_CHANGELOG_FILE}: version ${version} is left out: it needs a date (YYYY-MM-DD or null), a summary and a list of changes.`);return;}
+  kept.push({version,date:entry.date,summary:entry.summary.trim(),changes:entry.changes.map(x=>x.trim()).filter(Boolean)});
+ });
+ return kept.sort((a,b)=>newer(a.version,b.version));
+}
+// A missing file, or one that is not JSON or has no "entries" list: no version lines, and a console warning; the page
+// works as without it.
+export async function loadIntroChangelog(fetchImpl=globalThis.fetch,warn=(...a)=>console.warn(...a)){
+ try{const response=await fetchImpl('/content/'+INTRO_CHANGELOG_FILE,{cache:'no-store'});if(!response.ok)throw Error(`HTTP ${response.status}`);return parseIntroChangelog(await response.text(),warn);}
+ catch(error){warn(`${INTRO_CHANGELOG_FILE}: cannot read it, so the Welcome page shows no version line.`,error);return null;}
+}
+// An entry's heading: "VERSION <version> - <summary> (<date>)", Unreleased while its date is null.
+export const introVersionLine=(entry,i18n=createBrowserI18n())=>`VERSION ${entry.version}${entry.summary?` - ${entry.summary}`:''} (${entry.date??i18n.t('intro.unreleased')})`;
 // A 24-bit bottom-up DIB of a picture for a box: a larger picture shrinks to
 // fit inside it, keeping its aspect ratio (each pixel averages the pixels it
 // covers); a smaller one keeps its size. Transparency shows the face colour
@@ -117,18 +151,94 @@ export function introNextLayout(template,policy){
  if(!hidden&&!disabled||!template.controls.some(c=>c.id===NEXT&&button(c)))return null;
  return{...template,controls:template.controls.map(c=>!button(c)?c:c.id===NEXT?{...c,style:(((hidden?c.style&~WS_VISIBLE:c.style)&~15)|WS_DISABLED)>>>0}:c.id===DONE?{...c,style:((c.style&~15)|1)>>>0}:c)};
 }
-// Both keys on one Intro page template; null keeps the original template.
-export function introPageLayout(template,policy){const order=introHowToOrderLayout(template,policy);return introNextLayout(order??template,policy)??order;}
-// Port addition: a Join our Discord link on the Welcome page (Intro dialog 2006), on the row above its
-// buttons. It is an ordinary link: the browser opens it in a new tab itself, in either runtime.
+// Port change (the owner's): no Intro page has a Help button. Control 9 of every Intro page is created hidden and
+// disabled; the Welcome page shows its Discord button in that place (createIntroWelcomeExtension).
+const HELP=9;
+export function introHelpLayout(template){
+ const help=c=>c.id===HELP&&c.className?.ordinal===128;
+ if(!template.controls.some(help))return null;
+ return{...template,controls:template.controls.map(c=>help(c)?{...c,style:((c.style&~WS_VISIBLE)|WS_DISABLED)>>>0}:c)};
+}
+// Port change (the owner's): the Welcome page's own logo (an image line of intro-page-1.md) is drawn at
+// INTRO_WELCOME_LOGO_SCALE of its former size. Its picture control (6000) is that much smaller, its top kept and its
+// centre too, so the picture is drawn at that size and the text area below it starts higher (createIntroWelcomeExtension).
+// The phone layout keeps the same proportion (browser-mobile-layout.js reads it from the page's data-intro-logo-scale).
+export const INTRO_WELCOME_LOGO_SCALE=2/3;
+export function introLogoLayout(template,scale=INTRO_WELCOME_LOGO_SCALE){
+ const logo=c=>c.id===6000&&c.className?.ordinal===130;
+ if(scale===1||!template.controls.some(logo))return null;
+ return{...template,controls:template.controls.map(c=>logo(c)?{...c,x:Math.round(c.x+c.width*(1-scale)/2),width:Math.round(c.width*scale),height:Math.round(c.height*scale)}:c)};
+}
+// Port change (the owner's): the Welcome page is wider and taller than its template, by INTRO_WELCOME_EXTRA_WIDTH and
+// INTRO_WELCOME_EXTRA_HEIGHT dialog units (about 200 and 180 pixels). Everything on it moves right by half the extra
+// width, so it stays centred, and its buttons move down with its bottom edge; the box above them takes the room
+// (createIntroWelcomeExtension spans it over the client and centres the row).
+export const INTRO_WELCOME_EXTRA_WIDTH=134,INTRO_WELCOME_EXTRA_HEIGHT=111;
+export function introWelcomeSizeLayout(template,width=INTRO_WELCOME_EXTRA_WIDTH,height=INTRO_WELCOME_EXTRA_HEIGHT){
+ if(!width&&!height)return null;const shift=Math.round(width/2);
+ return{...template,width:template.width+width,height:template.height+height,controls:template.controls.map(c=>({...c,x:c.x+shift,y:c.className?.ordinal===128?c.y+height:c.y}))};
+}
+// Help removed, the Welcome page's size and logo (with a page that names its own: {id, page} of loadIntroPages) and
+// both keys on one Intro page template; null keeps the original template.
+export function introPageLayout(template,policy,{id=null,page=null}={}){
+ const help=introHelpLayout(template)??template,welcome=id===INTRO_PAGES[1],logo=welcome&&page?.pictures?.length?introLogoLayout(help)??help:help,size=welcome?introWelcomeSizeLayout(logo)??logo:logo;
+ const order=introHowToOrderLayout(size,policy)??size,next=introNextLayout(order,policy)??order;
+ return next===template?null:next;
+}
+// Port change (the owner's): the Intro pages' Done button (control 10002: its template says Exit and the page sets Done
+// or Exit while it starts) reads Play, from the browser catalog (intro.play). It changes what is shown only: the
+// button's own text (GetWindowTextA) stays what the game set. labels answers every other label.
+export function introPageLabels(labels,{entry,i18n=createBrowserI18n()}){
+ const play=i18n.t('intro.play');
+ return query=>query.entry===entry&&query.controlId===DONE&&query.controlClass===128&&(query.part==='control'||query.part==='initializedControl')?play:labels(query);
+}
+// Port addition (the owner's): the Welcome page (Intro dialog 2006). Its bottom row gains, after Play, of the size of
+// the page's other buttons and in the dialog's own button style, a Files button (intro.files), which
+// opens File > Local Files... through the page as the menu row does (files: introFilesAccess), hidden or greyed by the
+// same keys, the window coming over the page; and a Discord push button, an ordinary link (an <a> drawn as the push
+// button) the browser opens in a new tab itself, in either runtime. The row's shown buttons are centred, evenly apart.
+// Above the buttons, from below the logo, the page's paragraphs (intro-page-1.md) and then every
+// changelog entry, newest first (introVersionLine, then its change lines), in the page's own text style, in a box as
+// wide as the client less 16 pixels on each side, with the dialog's classic scroll bar at its right edge: the wheel, the
+// bar's arrows and thumb, the keyboard (the box takes the focus) and touch scroll it, and it never grows the dialog.
 export const INTRO_DISCORD_URL='https://discord.gg/6YS8SAqZsV';
-export function createIntroDiscordExtension(doc,{i18n=createBrowserI18n()}={}){
- const panel=doc.createElement('div'),link=doc.createElement('a');let mounted=false;
- panel.dataset.nativeDialogClient='true';panel.dataset.introDiscord='true';
+const PREVIOUS=10000;
+// What the Files button needs: open, the page's opening of Local Files; availability and keys, the deployment's
+// controls of File > Local Files... (browserLocalFilesKeys). Without open there is no Files button.
+export function introFilesAccess({availability,keys,open}){
+ return typeof open==='function'?{open,hidden:keys.some(key=>availability.hidden(key)),allowed:()=>keys.every(key=>availability.allowed(key))}:null;
+}
+export function createIntroWelcomeExtension(doc,{page=null,files=null,i18n=createBrowserI18n()}={}){
+ const panel=doc.createElement('div'),link=doc.createElement('a'),notes=doc.createElement('div'),button=files&&!files.hidden?doc.createElement('button'):null;let mounted=false,rows=0;
+ panel.dataset.nativeDialogClient='true';panel.dataset.introWelcome='true';panel.dataset.introLogoScale=String(page?.pictures?.length?INTRO_WELCOME_LOGO_SCALE:1);
  Object.assign(panel.style,{position:'absolute',inset:'0',pointerEvents:'none'});
- link.href=INTRO_DISCORD_URL;link.target='_blank';link.rel='noopener noreferrer';link.textContent=i18n.t('action.discord');
- Object.assign(link.style,{position:'absolute',pointerEvents:'auto',padding:'4px 0',color:'#0000ff',textDecoration:'underline',cursor:'pointer',whiteSpace:'nowrap'});
- panel.focusable=()=>mounted?[link]:[];
- panel.mount=api=>{const next=api.control(NEXT);if(!next)return;Object.assign(link.style,{left:next.style.left,top:`${parseFloat(next.style.top)-28}px`});panel.appendChild(link);mounted=true;};
+ const push={position:'absolute',pointerEvents:'auto',display:'flex',alignItems:'center',justifyContent:'center',textDecoration:'none',whiteSpace:'nowrap'};
+ link.href=INTRO_DISCORD_URL;link.target='_blank';link.rel='noopener noreferrer';link.className='nd-push';link.dataset.introDiscord='true';link.textContent=i18n.t('action.discord');Object.assign(link.style,push);
+ if(button){button.type='button';button.className='nd-push';button.dataset.introFiles='true';button.textContent=i18n.t('intro.files');Object.assign(button.style,push);button.addEventListener('click',()=>{if(files.allowed())files.open();});}
+ notes.dataset.introChangelog='true';notes.className='nd-scroll';notes.tabIndex=0;
+ Object.assign(notes.style,{position:'absolute',boxSizing:'border-box',pointerEvents:'auto',overflowX:'hidden',overflowY:'scroll',touchAction:'pan-y',overscrollBehavior:'contain',paddingRight:'4px',outline:'none'});
+ const line=(text,parent,style={})=>{const row=doc.createElement('div');row.textContent=text;Object.assign(row.style,{whiteSpace:'pre-wrap',overflowWrap:'anywhere',...style});parent.appendChild(row);rows++;return row;};
+ for(const text of page?.paragraphs??[])line(text,notes,{marginBottom:'4px'});
+ (page?.changelog??[]).forEach((entry,i)=>{
+  const group=doc.createElement('div');group.dataset.introEntry=entry.version;if(i)group.style.marginTop='8px';notes.appendChild(group);
+  line(introVersionLine(entry,i18n),group).dataset.introVersion='true';
+  for(const change of entry.changes)line(`• ${change}`,group,{paddingLeft:'10px',textIndent:'-10px'}).dataset.introChange='true';
+ });
+ panel.focusable=()=>mounted?[...(rows?[notes]:[]),...(button&&!button.disabled?[button]:[]),link]:[];
+ panel.mount=api=>{
+  const help=api.control(HELP),picture=api.control(6000),px=value=>parseFloat(value)||0,shown=node=>Boolean(node)&&node.style.display!=='none';if(!help)return;
+  for(const node of [button,link].filter(Boolean)){Object.assign(node.style,{left:help.style.left,top:help.style.top,width:help.style.width,height:help.style.height});panel.appendChild(node);}
+  mounted=true;if(button)button.disabled=!files.allowed();
+  // The shown buttons in one row centred in the client, as far apart as the template's Help and How to Order (less where
+  // the client is too narrow). The client's width is its canvas's (the dialog is not in the page yet while it mounts, so
+  // nothing can be measured).
+  const order=api.control(HOW_TO_ORDER),width=px(help.style.width),span=px(panel.parentElement?.querySelector('canvas')?.style.width);
+  const row=[api.control(NEXT),api.control(PREVIOUS),api.control(DONE),button,link,order].filter(node=>node&&(node===link||node===button||shown(node)));
+  const gap=Math.max(2,Math.min(px(order?.style.left)-px(help.style.left)-width,(span-16-row.length*width)/(row.length-1))),start=(span-row.length*width-(row.length-1)*gap)/2;
+  row.forEach((node,i)=>{node.style.left=`${Math.round(start+i*(width+gap))}px`;});
+  // The box: the client's width less 16 pixels on each side, from just below the logo to 8 pixels above the row.
+  if(rows){const top=picture?px(picture.style.top)+px(picture.style.height)+8:8;
+   Object.assign(notes.style,{left:'16px',width:`${Math.max(0,span-32)}px`,top:`${top}px`,height:`${Math.max(0,px(help.style.top)-8-top)}px`});panel.appendChild(notes);}
+ };
  return panel;
 }

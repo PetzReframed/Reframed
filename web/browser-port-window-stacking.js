@@ -9,6 +9,9 @@
 // - takes no input (inert) and looks unavailable: its caption in the Windows 2000 inactive colours, its face veiled;
 // - stays open. When the game's last modal dialog closes it is as it was, and the focus the dialog could not give back
 //   to it (it was inert then) returns to where it was in it.
+// A window the open dialog itself opens (its holder marked data-port-owned: Local Files from the Welcome page's Files
+// button, native-application-page.js) is that dialog's own, as a dialog's owned window is in Windows: it stays above
+// the dialog and takes the input, and the dialog is under it until it closes.
 // The phone layout scales the game area with a transform, which makes the game area a layer of its own, so a window
 // outside it (the Jukebox and the Licence window in the game view, the note on the page) cannot lie between the game's
 // picture and an original dialog: it is hidden while one is open. Message boxes and the boxes the page draws for the
@@ -31,7 +34,7 @@ export function createBrowserPortWindowStacking({workspace,viewport}){
  function sync(){
   const original=workspace.querySelector(MODAL)!==null,open=original||doc.body.querySelector(BOX)!==null,scaled=original&&view.getComputedStyle(workspace).transform!=='none';
   for(const holder of holders()){
-   const mode=!open?null:scaled&&!workspace.contains(holder)?'hidden':Number(holder.style.zIndex)>UNDER?'under':'veiled';
+   const mode=!open||holder.dataset.portOwned==='true'?null:scaled&&!workspace.contains(holder)?'hidden':Number(holder.style.zIndex)>UNDER?'under':'veiled';
    if(mode===null){if(holder.dataset.portCovered!==undefined)delete holder.dataset.portCovered;if(mine.delete(holder))holder.inert=false;continue;}
    if(holder.dataset.portCovered!==mode)holder.dataset.portCovered=mode;if(!holder.inert){holder.inert=true;mine.add(holder);}
   }

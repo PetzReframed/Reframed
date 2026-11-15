@@ -23,13 +23,14 @@ def prepare(destination=DEFAULT_DESTINATION):
     from petz.native_font_transport import load_native_font_packet
     from petz.native_application_resources import application_startup_payload
     from petz.native_application_bundle import export_application_bundle
+    from tools.bundle_jxl import tree_pictures
     destination=Path(destination).resolve()
     if destination==ROOT/'build/assets/native-application' or ROOT/'assets' in destination.parents or ROOT/'build/assets' in destination.parents:raise ValueError('Candidate output must be outside published assets')
     protected=ROOT/'build/assets/native-application/manifest.json';before=sha256(protected.read_bytes()).hexdigest()
     payload=application_startup_payload(load_project_assets(),fonts=load_native_font_packet(ROOT/'build/assets/native-application-fonts.json'))
     names={r['name'] for r in payload['mrBonez']['modules'][0]['resources']}
     assert names=={'MRBONEZ_NOTES','MRBONEZ_TILES'},names
-    manifest=export_application_bundle(payload,destination)
+    manifest=export_application_bundle(payload,destination,pictures=tree_pictures(ROOT/'assets'))
     assert before==sha256(protected.read_bytes()).hexdigest(),'Published manifest changed'
     return {'bundle':str(destination),'packets':len(manifest['entries']),'mrBonezResources':len(names),'manifestSha256':sha256((destination/'manifest.json').read_bytes()).hexdigest()}
 

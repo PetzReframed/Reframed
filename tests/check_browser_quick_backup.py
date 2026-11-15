@@ -265,7 +265,9 @@ def desktop(browser,origin,runtime,out,result):
   page.screenshot(path=str(out/'desktop-saved.png'),clip={'x':0,'y':0,'width':1200,'height':200})
   stored=page.evaluate(STORES);pets={f['name']:bytes(f['bytes']) for f in stored['pets'] if f['path'].startswith('C:\\Petz\\Adopted Petz\\')};assert len(pets)>=1,list(pets)
   # The photo.
-  take(page,poll);shot=save(page,'petz0.png');stored=page.evaluate(STORES)
+  take(page,poll);shot=save(page,'petz0.png')
+  # The photo is stored once it is packed (browser-native-photo-storage.js), a moment after its save.
+  stored=wait_for(page,lambda:(s:=page.evaluate(STORES))['photos'] and s,'the photo to be stored')
   pets={f['name']:bytes(f['bytes']) for f in stored['pets'] if f['path'].startswith('C:\\Petz\\Adopted Petz\\')}
   assert len(pets)>=1 and [f['name'] for f in stored['photos']]==['petz0.png'] and bytes(stored['photos'][0]['bytes'])==shot,(list(pets),[f['name'] for f in stored['photos']])
   result['content']={'pets':sorted(pets),'photo':len(shot)}

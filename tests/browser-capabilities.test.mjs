@@ -26,7 +26,7 @@ test('a browser with everything starts the worker runtime, and every listed capa
 });
 test('each required capability, removed alone, stops every runtime and is named',()=>{
  const remove={webAudio:v=>delete v.AudioContext,indexedDB:v=>{v.indexedDB=undefined;},localStorage:v=>Object.defineProperty(v,'localStorage',{get(){throw Error('denied');}}),webCrypto:v=>{v.crypto={};},
-  transport:v=>delete v.XMLHttpRequest,structuredClone:v=>delete v.structuredClone,library:v=>{v.Object={};},styleSheets:v=>{v.CSSStyleSheet=class{};},dialog:v=>{v.HTMLDialogElement=class{};},pointerEvents:v=>delete v.PointerEvent,canvas:v=>delete v.createImageBitmap};
+  transport:v=>delete v.XMLHttpRequest,structuredClone:v=>delete v.structuredClone,library:v=>{v.Object={};},styleSheets:v=>{v.CSSStyleSheet=class{};},dialog:v=>{v.HTMLDialogElement=class{};},pointerEvents:v=>delete v.PointerEvent,canvas:v=>delete v.createImageBitmap,webAssembly:v=>delete v.WebAssembly};
  assert.deepEqual(Object.keys(remove).sort(),api.list.filter(item=>item.need==='required').map(item=>item.key).sort());
  for(const [key,change]of Object.entries(remove)){
   const view=fullView();change(view);const result=api.probe(view),label=api.list.find(item=>item.key===key).label;
@@ -43,7 +43,7 @@ test('what only the worker runtime needs, removed alone, leaves the main-thread 
  const noWait=fullView();delete noWait.Atomics.wait;assert.equal(api.probe(noWait).runtime,'main'); //the worker blocks on Atomics.wait
 });
 test('optional capabilities never change the runtime',()=>{
- const view=fullView();delete view.Atomics.waitAsync;delete view.WebAssembly;delete view.WebGL2RenderingContext;delete view.caches;view.navigator={userAgent:'x'};view.document.fullscreenEnabled=false;
+ const view=fullView();delete view.Atomics.waitAsync;delete view.WebGL2RenderingContext;delete view.caches;view.navigator={userAgent:'x'};view.document.fullscreenEnabled=false;
  for(const name of ['WeakRef','ResizeObserver','visualViewport','BroadcastChannel','DecompressionStream','AudioWorkletNode'])delete view[name];
  const result=api.probe(view);assert.equal(result.runtime,'worker');
  assert.deepEqual(missing(result).sort(),api.list.filter(item=>item.need==='optional').map(item=>item.key).sort());

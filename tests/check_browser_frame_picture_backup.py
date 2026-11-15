@@ -21,6 +21,7 @@ import argparse
 import io
 import json
 import threading
+import time
 import zipfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -122,7 +123,12 @@ class Game:
         dialog.locator('input[type=file]').set_input_files({'name': name, 'mimeType': mime, 'buffer': data})
         self.poll("()=>{const d=document.querySelector('dialog[open]');return d&&[...d.querySelectorAll('button')].some(b=>b.textContent==='Use picture'&&!b.disabled);}")
         dialog.get_by_role('button', name='Use picture', exact=True).click(); self.wait(8)
-        return self.photo()
+        chosen = self.photo()
+        # The picture's row is written once it is packed (browser-picture-storage.js), a moment after the frame shows it.
+        until = time.monotonic() + 120
+        while chosen['file'] and chosen['file'] not in [s['path'] for s in self.page.evaluate(STORED)]:
+            assert time.monotonic() < until, chosen['file']; self.page.wait_for_timeout(200)
+        return chosen
 
     def close(self):
         self.context.close()

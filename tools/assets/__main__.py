@@ -50,14 +50,19 @@ def main() -> int:
     eight = commands.add_parser("pictures", help="store the bitmaps assets/ still holds as .bmp files as JPEG XL (jpeg-xl-pictures.md)")
     eight.add_argument("--game", type=Path, default=GAME_ROOT)
     for command in (one, five, eight):
-        command.add_argument("--jxl-tools", type=Path, help="the folder holding libjxl's cjxl and djxl (default: PETZ_JXL_TOOLS; "
-                             "without them the vendored encoder packs and an edited .jxl cannot be read)")
+        command.add_argument("--jxl-tools", type=Path, help="the folder holding libjxl's cjxl and djxl (default: PETZ_JXL_TOOLS); "
+                             "without them no picture is stored and an edited .jxl cannot be read")
     args = parser.parse_args()
     if getattr(args, "jxl_tools", None):
         os.environ["PETZ_JXL_TOOLS"] = str(args.jxl_tools)
     started = time.time()
     if args.command == "extract":
-        index = extract(args.game_dir, args.project, args.out)
+        from tools.assets.pictures import PictureError
+        try:
+            index = extract(args.game_dir, args.project, args.out)
+        except PictureError as error:
+            print("NOT EXTRACTED", error)
+            return 1
         print(f"Extracted {len(index['modules'])} modules, {len(index['files'])} plain files and "
               f"{len(index['assets'])} module files into {args.out} ({time.time() - started:.0f} s)")
         return 0
@@ -89,8 +94,13 @@ def main() -> int:
               "python -m tools.assets build makes the game's files from them")
         return 0
     if args.command == "pictures":
-        from tools.assets.pictures import convert
-        print(f"Converted {convert(args.game)} bitmaps of {args.game} ({time.time() - started:.0f} s); "
+        from tools.assets.pictures import PictureError, convert
+        try:
+            converted = convert(args.game)
+        except PictureError as error:
+            print("NOT CONVERTED", error)
+            return 1
+        print(f"Converted {converted} bitmaps of {args.game} ({time.time() - started:.0f} s); "
               "python -m tools.assets build makes the game's files from them")
         return 0
     if args.command == "pins":

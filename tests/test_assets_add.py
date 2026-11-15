@@ -2,6 +2,7 @@
 tree (assets/) where extract would put it, marked as a legacy download, and the build makes it like any other file."""
 
 import json
+import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -27,6 +28,9 @@ LEGACY = {"provenance": "Legacy Petz download collection; original container pre
                      "the built asset directory (python -m tools.assets build) is missing")
 class AddToTreeTests(unittest.TestCase):
     def setUp(self):
+        environment = patch.dict(os.environ, {pictures.VENDORED: "vendored"})  # the vendored encoder, asked for
+        environment.start()
+        self.addCleanup(environment.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.tree = Path(self.temp.name).resolve() / "assets"

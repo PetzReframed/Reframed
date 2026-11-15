@@ -29,6 +29,7 @@ def prepare(destination=DEFAULT_DESTINATION):
  import petz.native_family_room_toy_resources as family
  import petz.native_fixed_resources as fixed
  from petz.native_application_bundle import export_application_bundle
+ from tools.bundle_jxl import tree_pictures
  destination=Path(destination).resolve()
  if destination!=DEFAULT_DESTINATION.resolve():raise ValueError('Use the isolated legacy-feeder-candidate destination')
  protected=[ROOT/p for p in ['build/assets/native-application/manifest.json','build/assets/source/manifest.json','web/native-family-room-toy-resource-inventory.js','petz/native_family_room_toy_inventory.py']]
@@ -42,7 +43,7 @@ def prepare(destination=DEFAULT_DESTINATION):
    return packet(*args,**kwargs)
   family.native_fixed_resource_packet=candidate_packet;fixed.MAX_RESOURCES=max(maximum,count)
   payload=application_startup_payload(load_project_assets(),fonts=load_native_font_packet(ROOT/'build/assets/native-application-fonts.json'))
-  manifest=export_application_bundle(payload,destination)
+  manifest=export_application_bundle(payload,destination,pictures=tree_pictures(ROOT/'assets'))
   with rows():overlays=shared.module_overlays()
   (destination/'test-module-overlays.json').write_text(json.dumps({p:b.decode('utf8')for p,b in overlays.items()}))
   return {'bundle':str(destination),'breeds':len(payload['breeds']),'packets':len(manifest['entries']),'familyModules':len(INVENTORY),'familyResources':count,'familyBytes':total,'manifestSha256':sha256((destination/'manifest.json').read_bytes()).hexdigest()}

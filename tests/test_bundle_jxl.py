@@ -6,6 +6,7 @@ code before the manifest names it, and readers rebuild it in memory. Needs Node.
 import base64
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import struct
@@ -40,6 +41,11 @@ def bmp8(width, height):
 
 @unittest.skipUnless(shutil.which('node'), 'needs Node.js')
 class BundleJxlTests(unittest.TestCase):
+    def setUp(self):
+        environment = patch.dict(os.environ, {"PETZ_JXL_ENCODER": "vendored"})  # the test's pictures: the vendored encoder, asked for
+        environment.start()
+        self.addCleanup(environment.stop)
+
     def fixture(self, root):
         """A tree with a room module (a BMP resource and an RT_BITMAP icon) and a loose wallpaper, and a payload whose
         room rows go to the byte file '@breeds' (with a text row between the pictures), the wallpaper to 'Wallpaper' and
@@ -112,6 +118,33 @@ class BundleJxlTests(unittest.TestCase):
             with self.assertRaisesRegex(AssetError, 'does not rebuild'):
                 export_application_bundle(payload, other, pictures=bundle_jxl.tree_pictures(tree))
             self.assertFalse((other / 'manifest.json').exists(), 'no manifest names a form that failed')
+
+    def test_the_help_packet_sends_the_trees_pictures_of_its_bitmaps(self):
+        from tools import bundle_jxl
+        from tools.assets.pictures import compact, pack, unpack
+        with tempfile.TemporaryDirectory() as temp:
+            tree = Path(temp) / 'tree'
+            (tree / 'help/pictures').mkdir(parents=True)
+            shown, missing = bmp8(15, 16), bmp8(11, 10)
+            (recipe, jxl), = pack([shown])
+            table = {}
+            (tree / 'help/pictures/bm0.jxl').write_bytes(jxl)
+            row = {'tree': 'help/Petz5.hlp', 'install': 'Petz5.hlp', 'size': 1, 'sha256': 'x',
+                   'pictures': [{'name': 'bm0', 'file': 'help/pictures/bm0.jxl', 'size': len(shown), 'sha256': sha(shown), 'picture': compact(recipe, table)}]}
+            index = {'modules': [], 'files': [row], 'pictures': {'format': 'petz-picture-jxl-v1', 'palettes': table}}
+            (tree / 'index.json').write_text(json.dumps(index), encoding='utf-8')
+            packet = {'format': 'petz-help-v1', 'title': 'T', 'bitmaps': [{'name': 'bm0', 'width': 15, 'height': 16, 'mime': 'image/bmp', 'data': enc(shown)}]}
+            sent = json.loads(bundle_jxl.help_pictures(json.dumps(packet, separators=(',', ':')).encode(), tree))
+            item = sent['bitmaps'][0]
+            self.assertEqual(list(item), ['name', 'width', 'height', 'mime', 'jxl'], 'no BMP is sent')
+            blob = base64.b64decode(item['jxl'])
+            self.assertEqual(blob[:8], b'PZJX\x01\0\0\0')
+            length = struct.unpack_from('<I', blob, 8)[0]
+            got = json.loads(blob[12:12 + length])
+            self.assertEqual(unpack([(blob[12 + length:], got)]), [shown], 'the package rebuilds the exact BMP')
+            packet['bitmaps'].append({'name': 'bm1', 'width': 11, 'height': 10, 'mime': 'image/bmp', 'data': enc(missing)})
+            with self.assertRaisesRegex(bundle_jxl.FormError, 'bm1 is not among the tree'):
+                bundle_jxl.help_pictures(json.dumps(packet).encode(), tree)
 
     def test_the_export_copies_the_forms_and_no_plain_copy(self):
         from tools import bundle_jxl

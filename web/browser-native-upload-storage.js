@@ -9,10 +9,14 @@
 // started from, and a removal removes it only then, so two tabs cannot silently undo each other's copy; a failed or
 // conflicting write keeps the prior record (browser-native-photo-storage.js). A file deleted from its folder in the
 // game (DeleteFileA, or MoveFileA away) is removed from the store, so it stays gone after a reload.
-// A BMP in Uploads is committed with its bytes and kept as its JPEG XL package afterwards ({jxl, sum, size} in place
-// of bytes, browser-picture-keep.js; plain marks one that does not pack); its content ID stays the file's SHA-256, and
-// the game, the backup and loadFiles get the file's own bytes.
-import {browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptSize,createBrowserPictureFiles,createBrowserPictureConversion} from './browser-picture-keep.js';
+// A picture in Uploads (a BMP; a PNG or GIF chosen past the dialog's filter) is kept only as its JPEG XL package
+// ({jxl, sum, size} in place of bytes, browser-picture-keep.js), packed before it is written: until then it is in
+// memory only (the game's file). Its content ID stays the file's SHA-256, and the game, the backup and loadFiles get
+// the file's own bytes. One the packer cannot describe exactly (a BMP with run-length coding, 2 bits, another header,
+// over 16 MB or 4096 pixels a side; a PNG or GIF the game's photo writers did not make) is not kept: the game has it
+// until it is closed, and the console says so. A record stored before this form holds bytes and is packed after a
+// start.
+import {browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptSize,browserPictureKeptForm,createBrowserPictureFiles,createBrowserPictureConversion} from './browser-picture-keep.js';
 export const BROWSER_UPLOAD_DATABASE='petz-native.uploads.v1';
 export const BROWSER_UPLOAD_FOLDERS=Object.freeze({'Uploads':'C:\\Uploads','Playscene Editor':'C:\\Petz\\Resource\\Playscene Editor'});
 export const BROWSER_UPLOAD_MAX_BYTES=64*1024*1024;
@@ -29,7 +33,8 @@ function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger
 // The Add Sound Files panel keeps only files CWave::QuickCheckValid 43c180 accepts (RIFF....WAVE).
 function contents(folder,bytes){if(!(bytes instanceof Uint8Array)||bytes.length>BROWSER_UPLOAD_MAX_BYTES)throw Error('Upload storage requires a file of at most 64 MiB.');if(folder==='Playscene Editor'&&!(bytes.length>=12&&String.fromCharCode(...bytes.subarray(0,4))==='RIFF'&&String.fromCharCode(...bytes.subarray(8,12))==='WAVE'))throw Error('Upload storage keeps only RIFF/WAVE files in the Playscene Editor folder.');}
 function record(row){if(!row||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||keyOf(row.folder,row.name)!==row.key||!hash(row.id))throw Error('Invalid upload storage record.');return{ordinal:row.ordinal,key:row.key,folder:row.folder,name:row.name,id:row.id,stat:timestamps(row.stat),path:BROWSER_UPLOAD_FOLDERS[row.folder]+'\\'+nativeName(row.name)};}
-const waits=row=>row?.bytes instanceof Uint8Array&&!row.plain&&row.folder==='Uploads'&&row.bytes[0]===0x42&&row.bytes[1]===0x4d;
+// A picture: a BMP, PNG or GIF file (by its signature).
+const picture=(folder,bytes)=>folder==='Uploads'&&[[0x42,0x4d],[0x89,0x50,0x4e,0x47],[0x47,0x49,0x46,0x38]].some(sign=>sign.every((x,i)=>bytes?.[i]===x)),waits=row=>row?.bytes instanceof Uint8Array&&picture(row.folder,row.bytes);
 // A row at rest: its record, and that it holds the file of its ID (a package by its own SHA-256, not decoded).
 async function rested(row){const entry=record(row);if(row.jxl===undefined)contents(entry.folder,row.bytes);else if(entry.folder!=='Uploads'||browserPictureKeptSize(row)===null)throw Error('Invalid upload storage record.');if(!await browserPictureKeptCheck(row,entry.id))throw Error('Stored upload checksum mismatch.');return entry;}
 async function verified(row,keeper){const entry=await rested(row);if(row.bytes)return{...entry,bytes:row.bytes.slice()};let bytes;try{bytes=await keeper.unpack(row.jxl);}catch(error){throw error?.unavailable?error:Error('Stored upload checksum mismatch.');}contents(entry.folder,bytes);return{...entry,bytes};}
@@ -79,19 +84,23 @@ export async function openBrowserNativeUploadStorage({name=BROWSER_UPLOAD_DATABA
   if(packed){try{await keeper.ready();}catch(error){console.warn('Stored uploads kept as JPEG XL cannot be opened: the picture decoder did not load.',error);}}
   keeper.later(()=>convert());return files;
  }
- // convert() packs every bitmap of Uploads still kept as bytes, convert([ordinal, ...]) those (createBrowserPictureConversion).
+ // convert() packs every bitmap of Uploads a start finds still kept as bytes, convert([ordinal, ...]) those
+ // (createBrowserPictureConversion); the bytes go only once their package has been rebuilt exactly.
  const convert=createBrowserPictureConversion({keeper,stopped:()=>closed,
   pending:()=>transaction('readonly',(store,done,observe)=>observe(store.getAll(),rows=>done(rows.filter(waits).map(row=>row.ordinal)))),
   read:async ordinal=>{const row=await transaction('readonly',(store,done,observe)=>observe(store.get(ordinal),done));return waits(row)?{id:row.id,bytes:row.bytes}:null;},
-  write:(ordinal,value,form)=>transaction('readwrite',(store,done,observe)=>observe(store.get(ordinal),now=>{if(!waits(now)||now.id!==value.id)return;const {bytes,...rest}=now;store.put(form?{...rest,...form}:{...now,plain:true});}))});
- async function commit(file){const entry=await write(file);if(entry.folder==='Uploads')keeper.later(()=>convert([entry.ordinal]));return entry;}
+  write:(ordinal,value,form)=>transaction('readwrite',(store,done,observe)=>observe(store.get(ordinal),now=>{if(!waits(now)||now.id!==value.id||!form.jxl)return;const {bytes:_bytes,plain:_plain,...rest}=now;store.put({...rest,...form});}))});
+ // A bitmap's package; null, and said on the console, for one the packer cannot describe exactly.
+ async function form(bytes,name){const made=await keeper.pack(bytes);if(made===undefined)throw Object.assign(Error('The picture codec is unavailable.'),{unavailable:true});if(made.reason){console.warn('C:\\Uploads\\'+name+' is not kept in this browser: it cannot be kept as JPEG XL ('+made.reason+').');return null;}return browserPictureKeptForm(made.packed);}
+ // A bitmap of Uploads is packed before it is written; null when it cannot be kept (form).
+ const commit=file=>write(file);
  async function write({folder,name,bytes,stat,expectedId}){
   if(closed)throw Error('Upload storage is closed.');
   const key=keyOf(folder,name),times=timestamps(stat);if(expectedId!==null&&!hash(expectedId))throw Error('Upload commit requires its expected prior content ID.');contents(folder,bytes);
-  const owned=bytes.slice(),id=await digest(owned);
+  const owned=bytes.slice(),id=await digest(owned),kept=picture(folder,owned)?await form(owned,name):{bytes:owned};if(!kept)return null;
   return transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),previous=>{
    const old=previous===undefined?null:record(previous);if((old?.id??null)!==expectedId)throw Error('Upload save conflicts with a newer browser copy.');
-   const next={key,folder,name,id,bytes:owned,stat:times};if(old)next.ordinal=old.ordinal;
+   const next={key,folder,name,id,stat:times,...kept};if(old)next.ordinal=old.ordinal;
    observe(store.put(next),ordinal=>done(record({...next,ordinal})));
   }));
  }
@@ -102,12 +111,15 @@ export async function openBrowserNativeUploadStorage({name=BROWSER_UPLOAD_DATABA
    observe(store.delete(previous.ordinal),()=>done(true));
   }));
  }
- // Player-backup restore of checked entries: every name not stored yet is added in one transaction; a stored name is
- // kept, whatever its content.
- function restoreFiles(entries){
+ // Player-backup restore of checked entries: every name not stored yet is added in one transaction, a bitmap of
+ // Uploads packed first (one the packer cannot describe is left out and named in skipped); a stored name is kept,
+ // whatever its content.
+ async function restoreFiles(entries){
+  const stored=new Set(await transaction('readonly',(store,done,observe)=>observe(store.getAll(),rows=>done(rows.map(row=>row.key))))),forms=new Map(),skipped=[];
+  for(const entry of entries)if(!stored.has(entry.key)){const kept=picture(entry.folder,entry.bytes)?await form(entry.bytes,entry.name):{bytes:entry.bytes};if(kept)forms.set(entry.key,kept);else skipped.push(entry.name);}
   return transaction('readwrite',(store,done,observe)=>{let index=0,imported=0,duplicates=0,kept=0;
-   const next=()=>{if(index===entries.length){done({imported,duplicates,kept,total:entries.length});return;}const entry=entries[index++];
-    observe(store.index('key').get(entry.key),previous=>{if(previous===undefined){store.put({key:entry.key,folder:entry.folder,name:entry.name,id:entry.id,bytes:entry.bytes,stat:entry.stat});imported++;}else if(record(previous).id===entry.id)duplicates++;else kept++;next();});};
+   const next=()=>{if(index===entries.length){done({imported,duplicates,kept,total:entries.length,...(skipped.length?{skipped}:{})});return;}const entry=entries[index++];
+    observe(store.index('key').get(entry.key),previous=>{if(previous===undefined){if(forms.has(entry.key)){store.put({key:entry.key,folder:entry.folder,name:entry.name,id:entry.id,stat:entry.stat,...forms.get(entry.key)});imported++;}}else if(record(previous).id===entry.id)duplicates++;else kept++;next();});};
    next();
   });
  }
@@ -125,7 +137,7 @@ export async function createBrowserNativeUploadPersistence({store,filesystem,onF
  let queue=Promise.resolve(),failure=null;
  const run=work=>{queue=queue.then(async()=>{if(!failure)await work();}).catch(error=>{failure=error;if(typeof onFailure==='function')onFailure(error);});};
  function added(path,bytes,stat){const at=place(path);if(!at)throw Error('Upload persistence requires a file in the Uploads or Playscene Editor folder.');const key=keyOf(at.folder,at.name),copy=bytes.slice();
-  run(async()=>{const prior=heads.get(key);heads.set(key,await store.commit({folder:at.folder,name:at.name,bytes:copy,stat,expectedId:prior?.id??null}));});}
+  run(async()=>{const prior=heads.get(key),entry=await store.commit({folder:at.folder,name:at.name,bytes:copy,stat,expectedId:prior?.id??null});if(entry)heads.set(key,entry);});} //null: a bitmap that cannot be kept (the store says why)
  const unsubscribe=filesystem.subscribeDirectoryChanges(event=>{if(event.kind!=='file'||event.action!=='remove')return;const at=place(event.path);if(!at)return;let key;try{key=keyOf(at.folder,at.name);}catch{return;} //a name the store cannot hold was never stored
   run(async()=>{const prior=heads.get(key);if(!prior)return;heads.delete(key);await store.remove({folder:prior.folder,name:prior.name,expectedId:prior.id});});});
  async function settled(){await queue;if(failure)throw failure;}

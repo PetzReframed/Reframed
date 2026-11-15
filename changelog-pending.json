@@ -1,1 +1,4 @@
-{"bump":"patch","summary":"","changes":[]}
+{"bump":"patch","summary":"A larger Welcome page.","changes":[
+ "The Welcome page is larger, so more of what is new shows at once.",
+ "Files on the Welcome page now lists your pets and files."
+]}

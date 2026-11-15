@@ -23,6 +23,7 @@ def main():
         if path=='/':request.fulfill(content_type='text/html',body='<body><button id="before">Before</button></body>')
         elif path=='/content/ui-en.json':request.fulfill(content_type='application/json',body=(ROOT/'web/content/ui-en.json').read_bytes())
         elif re.fullmatch(r'/(?:vendor/)?[a-z0-9_-]+\.js',path) and (ROOT/'web'/path[1:]).is_file():request.fulfill(content_type='text/javascript',body=(ROOT/'web'/path[1:]).read_bytes())
+        elif re.fullmatch(r'/vendor/[a-z0-9_-]+\.wasm',path) and (ROOT/'web'/path[1:]).is_file():request.fulfill(content_type='application/wasm',body=(ROOT/'web'/path[1:]).read_bytes()) #the picture codec: a picture is packed before it is stored
         else:request.fulfill(status=404,body='No resource')
     with sync_playwright() as p:
         browser=p.chromium.launch(channel='msedge',headless=True)
@@ -39,9 +40,9 @@ def main():
  const name='picture-test-'+crypto.randomUUID();let store=await openBrowserPictureStorage({name});const first=await store.commit(bytes);bytes[54]^=1;
  const original=(await store.loadFiles())[0];check(original.bytes[54]!==bytes[54],'owned bytes');await store.commit(original.bytes);check((await store.loadFiles()).length===1,'same content deduplicated');
  const put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){if(this.transaction.db.name===name)throw new DOMException('Injected picture quota','QuotaExceededError');return put.apply(this,args);};
- try{await fail(()=>store.commit(bytes),'quota');}finally{IDBObjectStore.prototype.put=put;}
+ try{await fail(async()=>(await store.commit(bytes)).stored,'quota');}finally{IDBObjectStore.prototype.put=put;} //the game has its file at once; stored settles with the write
  check((await store.loadFiles()).length===1,'quota preserves old picture');store.close();store=await openBrowserPictureStorage({name});const restored=(await store.loadFiles())[0];check(restored.path===first.path&&equal(restored.bytes,original.bytes),'reopened exact path/bytes');store.close();
- const db=await new Promise((yes,no)=>{const r=indexedDB.open(name);r.onsuccess=()=>yes(r.result);r.onerror=()=>no(r.error);});await new Promise((yes,no)=>{const t=db.transaction('pictures','readwrite'),s=t.objectStore('pictures'),r=s.getAll();r.onsuccess=()=>{const row=r.result[0];row.bytes[54]^=1;s.put(row);};t.oncomplete=yes;t.onabort=()=>no(t.error);});db.close();store=await openBrowserPictureStorage({name});await fail(()=>store.loadFiles(),'checksum mismatch');store.close();
+ const db=await new Promise((yes,no)=>{const r=indexedDB.open(name);r.onsuccess=()=>yes(r.result);r.onerror=()=>no(r.error);});await new Promise((yes,no)=>{const t=db.transaction('pictures','readwrite'),s=t.objectStore('pictures'),r=s.getAll();r.onsuccess=()=>{const row=r.result[0];row.jxl[row.jxl.length-1]^=1;s.put(row);};t.oncomplete=yes;t.onabort=()=>no(t.error);});db.close();store=await openBrowserPictureStorage({name});await fail(()=>store.loadFiles(),'checksum mismatch');store.close();
  return{conversion:true,orientation:true,ownedBytes:true,deduplicated:true,reopened:true,quotaRollback:true,checksumRejection:true};
 }''',list(bitmap()))
             page.evaluate("document.querySelector('#before').focus();window.selection=picker.open({kind:'open-picture'});void 0;")

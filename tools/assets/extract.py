@@ -128,12 +128,16 @@ class Placer:
         return (first if first != path else None), False
 
     def plain(self, tree: str, key: str, data: bytes, origin: str, row: dict | None) -> None:
-        stored, picture = data, None
+        stored, picture, held = data, None, None
         if tree.lower().endswith(".bmp") and pictures.packs(data):  # a bitmap is stored as JPEG XL
             tree = pictures.stored_name(tree)
             files = {tree: data}
             picture = pictures.store(files, {tree}, self.palettes)[tree]
             stored = files[tree]
+        if tree == pictures.PETZ4_FILE:  # the bitmaps its rows carry are pictures of their own
+            stored, held, files = pictures.petz4_store(data, self.palettes)
+            for path, jxl in files.items():
+                put(self.out / path, jxl, self.written)
         same, _ = self.store(tree, stored, "file")
         entry = {"tree": tree, "install": key, "target": target(key), "origin": origin,
                  "size": len(data), "sha256": digest(data)}
@@ -145,6 +149,8 @@ class Placer:
             entry["sameAs"] = same
         if picture:
             entry["picture"] = picture
+        if held:
+            entry["pictures"] = held
         self.rows["files"].append({k: v for k, v in entry.items() if v is not None})
 
     def module(self, tree: str, key: str, data: bytes, origin: str, row: dict | None, module, manifest: dict) -> dict:
@@ -225,6 +231,7 @@ def read_module(tree: str, key: str, data: bytes):
 
 
 def extract(game_dir: Path, project: Path = PROJECT, out: Path = GAME_ROOT) -> dict:
+    pictures.encoder()  # its bitmaps are stored with libjxl's tools: refused before anything is written without them
     game_dir, project, out = Path(game_dir).resolve(), Path(project).resolve(), Path(out).resolve()
     manifest, rows = inventory(game_dir, project)
     font_packets = {key: data for key, data, _, _ in rows if key in FONTS}

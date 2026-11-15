@@ -17,7 +17,10 @@ READ="""async()=>{const {openBrowserNativePhotoStorage}=await import('/browser-n
 def idle(page):
  page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
  page.wait_for_function("()=>entryModule.applicationSession?.snapshot().phase==='idle'",timeout=30000)
- state=page.evaluate('entryModule.applicationSession.snapshot()');assert state['phase']=='idle' and state['application'] is None,state;assert not page.workers
+ state=page.evaluate('entryModule.applicationSession.snapshot()');assert state['phase']=='idle' and state['application'] is None,state
+ # No engine worker; the picture codec's worker (browser-picture-keep-worker.js), started for a photo's JPEG XL package
+ # and ended a few seconds after its last job, is not the engine.
+ assert not [w.url for w in page.workers if not w.url.endswith('/browser-picture-keep-worker.js')],[w.url for w in page.workers]
  assert page.get_by_role('button',name='Run',exact=True).is_visible()
  return state
 

@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import struct
 import threading
+import time
 
 import pefile
 from playwright.sync_api import sync_playwright
@@ -140,7 +141,9 @@ def run(browser,origin,runtime,out,fallback=False):
             choose(good,'distinctive-skin.bmp');wait(5)
             selected=state();save('selected',state=selected)
             assert selected['path'].lower()=='c:\\uploads\\distinctive-skin.bmp' and selected['sample']==COLOR and selected['frames']!=baseline['frames'] and selected['frameCount']==47
-            assert any(r['path']==selected['path'] and r['size']==len(good) for r in page.evaluate(STORED))
+            # The upload is stored once it is packed (browser-native-upload-storage.js), a moment after the game has it.
+            until=time.monotonic()+120
+            while not any(r['path']==selected['path'] and r['size']==len(good) for r in page.evaluate(STORED)):assert time.monotonic()<until,page.evaluate(STORED);page.wait_for_timeout(200)
             closed=close_game(page,poll);assert not errors,errors
             result['status']='passed';save('accepted',closed=closed);return
         # The menu has Local Files... in Select Skinz...'s place. Opening the window and leaving it changes nothing.

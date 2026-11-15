@@ -4,16 +4,20 @@ The page reads web/content/intro-page-<n>.md (1 Welcome to Petz 5, dialog
 2006; 2 the gift page, 2007; 3 How To Order, 2000) and their images in
 web/content/images when it loads. A page takes its caption from the front
 matter title, its text Statics from the paragraphs and its pictures from the
-image lines, after WM_INITDIALOG. Each case loads the page, presses Run and
+image lines, after WM_INITDIALOG. The Welcome page's own texts never show: its
+paragraphs and the newest entry of web/content/changelog.json fill its text
+area (VERSION <v> - <summary>). No page shows Help; Done reads Play. Each case loads the page, presses Run and
 walks the opening pages 2006 and 2007; where How to Order is available it also
 opens page 3 from 2006 and closes it with OK.
 1. edited: all three files served with test text, pages 1 and 2 with a test
    image: the edited captions, texts and pictures show (a small picture at its
    size in the middle of the picture control; a wide one shrunk to the
-   control's width, keeping its aspect ratio).
+   control's width, keeping its aspect ratio); all four Welcome paragraphs
+   show in its text area, above the version line.
 2. blank and missing: pages 1 and 3 answer 404; page 2 has a blank title, no
    paragraphs and an image that answers 404; PETZ_UI_DISABLED=intro.how_to_order.
-   The original captions, texts and pictures show, the missing image is
+   The original captions, texts and pictures show (the Welcome page's texts
+   blank, with its version line), the missing image is
    reported with a console warning, and How to Order is visible but disabled:
    a script click opens nothing.
 3. shipped: the files as they are in web/content; each page shows its file's
@@ -32,12 +36,16 @@ from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.native_dialog_geometry import check_dialog_geometry, template
 
+WELCOME = "d=>{const n=d.querySelector('[data-intro-changelog]');if(!n)return null;const own=e=>!('introEntry' in e.dataset),first=n.querySelector('[data-intro-entry]');return{rows:[...n.children].filter(own).map(e=>e.textContent),version:n.querySelector('[data-intro-version]')?.textContent??null,changes:first?[...first.querySelectorAll('[data-intro-change]')].map(e=>e.textContent):[],entries:n.querySelectorAll('[data-intro-entry]').length};}"
 TEXTS = "d=>[...d.querySelectorAll('.nd-static')].filter(e=>e.offsetParent).sort((a,b)=>parseFloat(a.style.top)-parseFloat(b.style.top)||parseFloat(a.style.left)-parseFloat(b.style.left)).map(e=>e.textContent)"
 # The dialog canvas inside picture control 6000: its size, distinct colours and the box of pixels near a colour.
 PICTURE = """([id,rgb])=>{const d=document.querySelector(`[role=dialog][data-native-dialog-id="${id}"]`),canvas=d.querySelector('canvas'),node=d.querySelector('[data-native-control-id="6000"]'),px=v=>Number.parseFloat(v)||0;
  const x=px(node.style.left),y=px(node.style.top),w=px(node.style.width),h=px(node.style.height),copy=document.createElement('canvas');copy.width=canvas.width;copy.height=canvas.height;const g=copy.getContext('2d');g.drawImage(canvas,0,0);
  const p=g.getImageData(x,y,w,h).data,colors=new Set();let box=null;for(let i=0;i<p.length;i+=4){colors.add((p[i]<<16)|(p[i+1]<<8)|p[i+2]);if(rgb&&[0,1,2].every(k=>Math.abs(p[i+k]-rgb[k])<=8)){const cx=(i/4)%w,cy=Math.floor(i/4/w);box=box?[Math.min(box[0],cx),Math.min(box[1],cy),Math.max(box[2],cx+1),Math.max(box[3],cy+1)]:[cx,cy,cx+1,cy+1];}}
  return{control:[w,h],colors:colors.size,box};}"""
+# The Welcome page's port layout (browser-intro-pages.js): larger than its template, every control moved, its logo
+# control smaller and its row centred.
+WELCOME_LAYOUT = True
 FILES = "async()=>{const m=await import('/browser-intro-pages.js'),out={};for(const [n,id] of Object.entries(m.INTRO_PAGES)){const r=await fetch('/content/'+m.introPageFile(n),{cache:'no-store'});out[id]=r.ok?m.parseIntroPage(await r.text()):null;}return out;}"
 
 
@@ -55,7 +63,7 @@ EDITED_FILES = {
     'images/test-red.png': png(120, 60, RED),
     'images/test-blue.png': png(1000, 200, BLUE),
 }
-EDITED = {2006: ('Custom & welcome caption', ['Custom first & line continues here.', 'Custom second', 'Custom third']),
+EDITED = {2006: ('Custom & welcome caption', ['', '', '']),
           2007: ('Custom gift caption', ['Gift line one', 'Gift line two']),
           2000: ('Custom order caption', ['Order line\ntwo', 'Order second', '', '', ''])}
 BLANK_FILES = {'intro-page-1.md': None, 'intro-page-2.md': '---\ntitle:   \n---\n\n![box](images/missing-box.png)\n \n',
@@ -88,8 +96,12 @@ def walk(browser, origin, runtime, files, order):
         def read(id):
             dialog = page.locator(f'[role=dialog][data-native-dialog-id="{id}"]')
             dialog.wait_for(timeout=300000); page.wait_for_timeout(500)  # its first WM_PAINT
+            done = dialog.locator('[data-native-control-id="10002"]')
             out = {'title': dialog.get_attribute('aria-label'), 'caption': dialog.locator('.nd-caption span').first.text_content(),
-                   'texts': dialog.evaluate(TEXTS), 'layout': check_dialog_geometry(page, id)}
+                   'texts': dialog.evaluate(TEXTS), 'layout': check_dialog_geometry(page, id, WELCOME_LAYOUT if id == 2006 else ()),
+                   'help': dialog.locator('[data-native-control-id="9"]').is_visible(), 'play': done.text_content() if done.count() else None}
+            if id == 2006:
+                out['welcome'] = dialog.evaluate(WELCOME)
             if id != 2000:
                 button = dialog.locator('[data-native-control-id="2000"]')
                 out['order'] = {'visible': button.is_visible(), 'disabled': button.is_disabled()}
@@ -121,6 +133,9 @@ def walk(browser, origin, runtime, files, order):
 def expect(shown, pages, order):
     for id, (title, texts) in pages.items():
         assert shown[id]['title'] == title and shown[id]['caption'] == title and shown[id]['texts'] == texts, (id, shown[id], title, texts)
+        assert not shown[id]['help'] and shown[id]['play'] == (None if id == 2000 else 'Play'), (id, shown[id])
+        if id == 2006:
+            assert shown[id]['welcome'] and shown[id]['welcome']['version'].startswith('VERSION '), shown[id]
         if id != 2000:
             assert shown[id]['order'] == order and not shown[id].get('orderOpened'), (id, shown[id])
 
@@ -139,7 +154,7 @@ def from_files(shown):
         if page:
             title = page['title'] or title
             texts = [page['texts'][i] if i < len(page['texts']) else '' for i in range(len(texts))] if page['texts'] else texts
-        out[id] = (title, texts)
+        out[id] = (title, [''] * len(texts) if id == 2006 else texts)  # the Welcome page's own texts never show
     return out
 
 
@@ -147,6 +162,7 @@ def run(browser, runtime, serve):
     out = {}; origin = serve()
     out['edited'] = walk(browser, origin, runtime, EDITED_FILES, 'open')
     expect(out['edited'], EDITED, {'visible': True, 'disabled': False})
+    assert out['edited'][2006]['welcome']['rows'] == ['Custom first & line continues here.', 'Custom second', 'Custom third', 'Not shown'], out['edited'][2006]
     red, blue = out['edited'][2006]['picture']['red'], out['edited'][2007]['picture']['blue']
     (w, h), box = red['control'], red['box']
     assert box and [box[2] - box[0], box[3] - box[1]] == [120, 60] and abs((box[0] + box[2]) - w) <= 1 and abs((box[1] + box[3]) - h) <= 1, red
@@ -154,7 +170,8 @@ def run(browser, runtime, serve):
     assert box and box[2] - box[0] == w - 4 and box[3] - box[1] == round(200 * (w - 4) / 1000) and abs((box[1] + box[3]) - h) <= 1, blue
     origin = serve(disabled=['intro.how_to_order'])
     out['blank'] = walk(browser, origin, runtime, BLANK_FILES, 'script')
-    expect(out['blank'], {id: original(id) for id in (2006, 2007)}, {'visible': True, 'disabled': True})
+    expect(out['blank'], {2006: (original(2006)[0], ['', '', '']), 2007: original(2007)}, {'visible': True, 'disabled': True})
+    assert out['blank'][2006]['welcome']['rows'] == [], out['blank'][2006]
     original_picture(out['blank'], 2006); original_picture(out['blank'], 2007)
     assert any('cannot show images/missing-box.png' in w for w in out['blank']['warnings']), out['blank']['warnings']
     origin = serve()

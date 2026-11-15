@@ -189,7 +189,11 @@ def _build(game: Path, out: Path, index: dict, registered: list, bundle: bool, m
     log(f"Wrote {len(index['files'])} plain files, {len(packets.load())} packets and source/manifest.json")
     from petz.import_assets import HELP_PACKET, help_packet, load_project_assets
     store = load_project_assets(out)  # the server's own startup checks, including every packet decoder
-    help_bytes = help_packet(out / "source")
+    from tools.bundle_jxl import FormError, help_pictures
+    try:  # the help's pictures as the tree's JPEG XL pictures, never as BMP (tools/bundle_jxl.py)
+        help_bytes = help_pictures(help_packet(out / "source"), game)
+    except FormError as error:
+        raise BuildError(str(error)) from error
     write(out / HELP_PACKET, help_bytes)
     expected[HELP_PACKET] = digest(help_bytes)
     removed += prune(out, "help", expected)

@@ -5,7 +5,10 @@ Each named file is read back by the kind converter that wrote it and checked (to
 still an uncompressed Windows bitmap with the original's colour depth and palette, a sound is a WAVE the game's
 decoder plays, JSON and every other kind make resource bytes that convert back to the same file). A picture is a
 .jxl file (tools/assets/pictures.py): one that a paint program saved is decoded with libjxl's djxl (PETZ_JXL_TOOLS),
-put into the recorded bitmap's layout and palette, and stored again as the tree's own lossless stream. The module is then
+put into the recorded bitmap's layout and palette, and stored again as the tree's own lossless stream. A BMP saved in a
+picture's place (X.bmp beside X.jxl, named instead of it) is that picture's new bitmap: it is stored as X.jxl with its
+recipe by libjxl's cjxl, checked to rebuild the BMP exactly, and the BMP is removed; without the tools nothing is taken.
+The module is then
 put together again: a resource that changed size gets a new place in the resource section (pe.relayout) and the parts
 of the module that move are stored beside the original ones under pe/edited/, so the original parts stay as they
 were. module.json and index.json record the new sizes and SHA-256 and, under "edited", the original ones; when every
@@ -89,6 +92,7 @@ class Session:
         self.pending: dict = {}  # path -> bytes to write, or None to remove; nothing is written before every check passed
         self.palettes = dict(self.index.get("pictures", {}).get("palettes", {}))  # the pictures' colour tables
         self.repack: set = set()  # (module folder, path) of pictures a paint program saved: stored again as the tree's form
+        self.dropped: dict = {}  # tree path of a picture (.jxl) -> the bytes of the BMP dropped beside it in its place
 
     def write(self, path: Path, data: bytes) -> None:
         self.pending[path] = data
@@ -115,6 +119,8 @@ class Session:
         touched, files, font, table_files = {}, [], False, []
         for path in paths:
             name = tree_relative(path, self.game)
+            if name.lower().endswith(".bmp") and name not in plain and name not in assets:
+                name = self.drop(name, plain, assets)
             if name in plain:
                 files.append(plain[name])
             elif name in fonts:
@@ -132,6 +138,18 @@ class Session:
             else:
                 raise AcceptError(f"{name} is not a file of the asset tree's index")
         return touched, files, font, table_files
+
+    def drop(self, name: str, plain: dict, assets: dict) -> str:
+        """A BMP dropped in the place of one of the tree's pictures (the same folder and stem as its .jxl): its bytes are
+        that picture's new bitmap, stored as its .jxl and recipe when every check passes, and the BMP is then removed.
+        Returns the picture's tree path."""
+        picture = pictures.stored_name(name)
+        row = plain.get(picture) or assets.get(picture)
+        if row is None or (picture in plain and "picture" not in row) or (picture in assets and row["kind"] in ("pe", "tables")):
+            raise AcceptError(f"{name}: the tree has no picture {PurePosixPath(picture).name} in its place to take it as")
+        self.dropped[picture] = (self.game / name).read_bytes()
+        self.delete(self.game / name)
+        return picture
 
     # --- the game's code ----------------------------------------------------------------------------------------
     def pinned(self, label: str, checksums: list) -> None:
@@ -175,7 +193,11 @@ class Session:
         files = kind_files(self.game, tree, kind, shared)
         made = pictures.bitmaps(self.game, tree, doc["entries"], files, strict=False)
         for path, value in made.items():
-            if isinstance(value, pictures.PictureError):
+            if f"{tree}/{path}" in self.dropped:  # a BMP dropped in its place: its bitmap, stored again as the tree's form
+                made[path] = self.dropped[f"{tree}/{path}"]
+                if made[path] != value:
+                    self.repack.add((tree, path))
+            elif isinstance(value, pictures.PictureError):
                 if path not in named:
                     raise AcceptError(f"{tree}/{path} changed too; name it to accept it")
                 row = next(row for row in doc["entries"] if row["file"] == path)
@@ -422,10 +444,13 @@ class Session:
     # --- plain files, fonts, tables -------------------------------------------------------------------------------
     def plain(self, row: dict) -> None:
         data, name, repack = (self.game / row["tree"]).read_bytes(), row["tree"], False
+        if row["tree"] == pictures.PETZ4_FILE and "pictures" in row:  # the file with its bitmaps put back
+            data = pictures.plain(self.game, row)
         if "picture" in row:  # the bitmap the picture rebuilds; djxl reads one a paint program saved
             name = name[:-len(pictures.SUFFIX)] + ".bmp"
             stored = data
-            data = pictures.unpack([(stored, pictures.expand(row["picture"], self.palettes))], strict=False)[0]
+            data = self.dropped.get(row["tree"]) or pictures.unpack([(stored, pictures.expand(row["picture"], self.palettes))], strict=False)[0]
+            repack = row["tree"] in self.dropped and digest(data) != row["sha256"]  # a dropped BMP: stored as the tree's form
             if isinstance(data, pictures.PictureError):
                 data, repack = self.edited(row["tree"], stored, row["picture"], (row.get("edited") or {}).get("originalPicture")), True
         first_picture = (row.get("edited") or {}).get("originalPicture", row.get("picture"))

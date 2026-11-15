@@ -94,6 +94,7 @@ def prepare(destination=DEFAULT_DESTINATION):
     from petz.native_fixed_resources import native_fixed_resource_packet
     import petz.native_application_resources as resources
     from petz.native_application_bundle import export_application_bundle
+    from tools.bundle_jxl import tree_pictures
     destination = Path(destination).resolve()
     if destination != DEFAULT_DESTINATION.resolve(): raise ValueError('Use the isolated garment-candidate destination')
     protected = [ROOT / p for p in PROTECTED]
@@ -109,7 +110,7 @@ def prepare(destination=DEFAULT_DESTINATION):
         payload = resources.application_startup_payload(assets, fonts=load_native_font_packet(ROOT / 'build/assets/native-application-fonts.json'))
         import base64
         payload['files'].extend({'path': 'C:/Petz/Resource/Downloaded_Textures/' + p.name, 'encoded': base64.b64encode(p.read_bytes()).decode()} for p in loose_textures(assets))
-        manifest = export_application_bundle(payload, destination)
+        manifest = export_application_bundle(payload, destination, pictures=tree_pictures(ROOT / 'assets'))
         (destination / 'test-module-overlays.json').write_text(json.dumps({p: b.decode('utf8') for p, b in module_overlays().items()}))
         size = manifest['strings']['size'] + manifest.get('bytes', {}).get('size', 0) + sum(e['size'] for e in manifest['entries'])
         return {'bundle': str(destination), 'packets': len(manifest['entries']), 'bytes': size, 'garmentModules': len(rows), 'garmentResources': count,

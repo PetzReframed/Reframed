@@ -59,6 +59,7 @@ def candidate_payload(assets, fonts):
 def prepare(destination=DEFAULT_DESTINATION):
     from petz.import_assets import load_project_assets
     import petz.native_application_bundle as bundle
+    from tools.bundle_jxl import tree_pictures
     from petz.native_family_room_toy_inventory import INVENTORY
     from petz.native_font_transport import load_native_font_packet
     destination=Path(destination).resolve()
@@ -79,7 +80,7 @@ def prepare(destination=DEFAULT_DESTINATION):
         fonts=load_native_font_packet(ROOT/'build/assets/native-application-fonts.json')
         payload=candidate_payload(assets,fonts)
         bundle.BYTE_KEYS=original_byte_keys|{'circus'}
-        manifest=bundle.export_application_bundle(payload,destination)
+        manifest=bundle.export_application_bundle(payload,destination,pictures=tree_pictures(ROOT/'assets'))
         total=manifest['strings']['size']+manifest.get('bytes',{}).get('size',0)+sum(e['size'] for e in manifest['entries'])
         result={'bundle':str(destination),'breeds':len(payload['breeds']),'packets':len(manifest['entries']),
                 'bytes':total,'candidateToys':[r['container'] for r in candidate_rows()],

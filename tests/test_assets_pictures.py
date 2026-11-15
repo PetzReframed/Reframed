@@ -154,11 +154,23 @@ class CodecTests(unittest.TestCase):
         environment = patch.dict(os.environ)
         environment.start()
         self.addCleanup(environment.stop)
-        os.environ.pop(pictures.TOOLS, None)  # the vendored encoder
+        os.environ.pop(pictures.TOOLS, None)
+        os.environ[pictures.VENDORED] = "vendored"  # the vendored encoder, asked for (a test only)
         pictures._PACKED.clear()
         pictures.forget()
         self.addCleanup(pictures._PACKED.clear)
         self.addCleanup(pictures.forget)
+
+    def test_without_libjxl_tools_nothing_is_stored(self):
+        os.environ.pop(pictures.VENDORED)
+        with self.assertRaisesRegex(pictures.PictureError, "PETZ_JXL_TOOLS"):
+            pictures.pack([samples()["colour"]])
+        self.assertEqual(pictures.pack([]), [])  # nothing to store asks for nothing
+        with tempfile.TemporaryDirectory() as temp:  # extract refuses before it writes anything
+            from tools.assets.extract import extract
+            with self.assertRaisesRegex(pictures.PictureError, "--jxl-tools"):
+                extract(Path(temp) / "no-game", Path(temp) / "no-project", Path(temp) / "out")
+            self.assertFalse((Path(temp) / "out").exists())
 
     def test_every_depth_comes_back_byte_for_byte(self):
         made = samples()
@@ -251,6 +263,108 @@ class CodecTests(unittest.TestCase):
             pictures.plain(root, row)
         with self.assertRaisesRegex(AcceptError, "wallpaper/Stripes.jxl: reading an edited .jxl needs libjxl's djxl"):
             accept([root / "wallpaper/Stripes.jxl"], root, built=root, log=lambda *_: None)
+
+    def test_a_bmp_dropped_in_a_pictures_place_is_stored_as_its_jxl(self):
+        from tools.assets.add import add
+        from tools.assets.edit import AcceptError, accept
+        made = samples()
+        root = self.tree()
+        (root / "index.json").write_text(json.dumps(EMPTY_INDEX), encoding="utf-8")
+        add([("Resource/Wallpaper/Stripes.bmp", made["palette"], "port addition", None)], root, log=lambda *_: None)
+        # A paint program saved the picture as a BMP beside its .jxl: other pixels, the same size, depth and palette.
+        edited = bmp(30, 12, 8, lambda x, y: (x + 2 * y) % 5, SHARED, tail=b"\0\0", pad=0xFF)
+        (root / "wallpaper/Stripes.bmp").write_bytes(edited)
+        accepted = accept([root / "wallpaper/Stripes.bmp"], root, built=root, force=True, log=lambda *_: None)
+        self.assertEqual([item["file"] for item in accepted], ["wallpaper/Stripes.jxl"])
+        self.assertFalse((root / "wallpaper/Stripes.bmp").exists(), "only the .jxl and its recipe are kept")
+        row = next(r for r in json.loads((root / "index.json").read_text(encoding="utf-8"))["files"] if r["tree"] == "wallpaper/Stripes.jxl")
+        self.assertEqual((row["size"], row["sha256"]), (len(edited), pictures.digest(edited)))
+        pictures.forget()
+        self.assertEqual(pictures.plain(root, row), edited, "the stored picture rebuilds the dropped BMP exactly")
+        # A BMP where the tree has no picture of that name is not taken.
+        (root / "wallpaper/Other.bmp").write_bytes(made["palette"])
+        with self.assertRaisesRegex(AcceptError, "no picture Other.jxl"):
+            accept([root / "wallpaper/Other.bmp"], root, built=root, log=lambda *_: None)
+        # Without libjxl's tools (and no test asking for the vendored encoder) nothing is stored and the BMP stays.
+        os.environ.pop(pictures.VENDORED)
+        pictures._PACKED.clear()  # no stream of this run to reuse
+        (root / "wallpaper/Stripes.bmp").write_bytes(made["palette"])
+        with self.assertRaisesRegex(AcceptError, "PETZ_JXL_TOOLS"):
+            accept([root / "wallpaper/Stripes.bmp"], root, built=root, force=True, log=lambda *_: None)
+        self.assertTrue((root / "wallpaper/Stripes.bmp").exists())
+        self.assertEqual(pictures.plain(root, row), edited)
+
+    def test_convert_stores_the_help_files_pictures(self):
+        made = samples()
+        root = self.tree()
+        (root / "help").mkdir()
+        (root / "help/Petz5.hlp").write_bytes(b"help file")
+        row = {"tree": "help/Petz5.hlp", "install": "Petz5.hlp", "origin": "installation", "size": 9, "sha256": pictures.digest(b"help file")}
+        (root / "index.json").write_text(json.dumps(EMPTY_INDEX | {"files": [row]}), encoding="utf-8")
+        found = [("bm0", made["palette"]), ("bm1", made["two"])]
+        with patch.object(pictures, "help_bitmaps", lambda game, index: found):  # the converter's BMPs of the help file
+            self.assertEqual(pictures.convert(root, log=lambda *_: None), 2)
+            self.assertEqual(pictures.convert(root, log=lambda *_: None), 0)  # held already
+        index = json.loads((root / "index.json").read_text(encoding="utf-8"))
+        items = index["files"][0]["pictures"]
+        self.assertEqual([(i["name"], i["file"], i["size"], i["sha256"]) for i in items],
+                         [(name, f"help/pictures/{name}.jxl", len(data), pictures.digest(data)) for name, data in found])
+        self.assertEqual(sorted(p.relative_to(root).as_posix() for p in (root / "help/pictures").iterdir()), ["help/pictures/bm0.jxl", "help/pictures/bm1.jxl"])
+        records = pictures.help_records(root)
+        self.assertEqual(pictures.unpack([(path.read_bytes(), recipe) for recipe, path in (records[pictures.digest(d)] for _, d in found)]),
+                         [data for _, data in found])
+        problems = []
+        self.assertEqual((pictures.check(root, problems), problems), (2, []))
+        from tools.assets.tree import indexed_files
+        self.assertIn(root / "help/pictures/bm1.jxl", indexed_files(root))
+
+    def test_the_petz4_rows_keep_their_bitmaps_as_pictures(self):
+        import base64
+        from tools.assets.add import add
+        from tools.assets.edit import accept
+        from tools.assets.tree import indexed_files
+        from tools.bundle_jxl import tree_pictures
+        made = samples()
+        dib, cotton = made["palette"][14:], made["sixteen"]  # RT_BITMAP 1050 (a packed DIB) and BMP COTTONGREY
+
+        def row(container, kind, name, data):
+            return {"container": container, "type": kind, "name": name, "language": "1033", "size": len(data),
+                    "sha256": pictures.digest(data), "source": f"Petz 4 {container}",
+                    "encoded": base64.b64encode(data).decode("ascii")}
+        rows = [row("Dogz/Pig.dog", "6", "69", b"life stages"), row("Dogz/Pig.dog", "2", "1050", dib),
+                row("Catz/Bunny.cat", "2", "1050", dib), row("Catz/Bunny.cat", "BMP", "COTTONGREY", cotton)]
+        data = json.dumps({"version": 1, "rows": rows}, indent=1, sort_keys=True).encode("utf-8")  # as the importer writes it
+        root = self.tree()  # a tree whose file still carries the bitmaps
+        (root / "breeds").mkdir()
+        (root / pictures.PETZ4_FILE).write_bytes(data)
+        entry = {"tree": pictures.PETZ4_FILE, "target": "source/petz4-breed-resources.json", "origin": "port addition",
+                 "size": len(data), "sha256": pictures.digest(data)}
+        (root / "index.json").write_text(json.dumps(EMPTY_INDEX | {"files": [entry]}), encoding="utf-8")
+        self.assertEqual(pictures.convert(root, log=lambda *_: None), 2)
+        self.assertEqual(pictures.convert(root, log=lambda *_: None), 0)  # held already
+        entry = json.loads((root / "index.json").read_text(encoding="utf-8"))["files"][0]
+        self.assertEqual([(i["name"], i["file"], i["size"], i["sha256"]) for i in entry["pictures"]],
+                         [("1050", "breeds/petz4-pictures/1050.jxl", len(dib), pictures.digest(dib)),
+                          ("COTTONGREY", "breeds/petz4-pictures/COTTONGREY.jxl", len(cotton), pictures.digest(cotton))])
+        stored = (root / pictures.PETZ4_FILE).read_bytes()
+        self.assertEqual(["encoded" in r for r in json.loads(stored)["rows"]], [True, False, False, False], "no bitmap stays in it")
+        self.assertEqual(pictures.plain(root, entry), data)
+        problems = []
+        self.assertEqual((pictures.check(root, problems), problems), (2, []))
+        self.assertEqual({key: value[0] for key, value in tree_pictures(root).items()},
+                         {pictures.digest(dib): len(dib), pictures.digest(cotton): len(cotton)})  # the DIB as the bundle holds it
+        self.assertIn(root / "breeds/petz4-pictures/1050.jxl", indexed_files(root))
+        self.assertEqual(accept([root / pictures.PETZ4_FILE], root, built=root, log=lambda *_: None), [])  # unchanged
+        other = self.tree()  # add (and extract) store the file the importer writes the same way
+        (other / "index.json").write_text(json.dumps(EMPTY_INDEX), encoding="utf-8")
+        add([("petz4-breed-resources.json", data, "port addition", None)], other, log=lambda *_: None)
+        added = json.loads((other / "index.json").read_text(encoding="utf-8"))["files"][0]
+        self.assertEqual(((other / pictures.PETZ4_FILE).read_bytes(), added["pictures"]), (stored, entry["pictures"]))
+        self.assertEqual(pictures.plain(other, added), data)
+        (other / "breeds/petz4-pictures/COTTONGREY.jxl").write_bytes((root / "breeds/petz4-pictures/1050.jxl").read_bytes())
+        pictures.forget()
+        with self.assertRaisesRegex(pictures.PictureError, "petz4-breed-resources.json: a picture does not rebuild"):
+            pictures.plain(other, added)
 
     def test_convert_stores_a_bmp_tree_as_pictures(self):
         made = samples()

@@ -42,7 +42,7 @@ def package(files, commit, out):
                 'tools/verify-native-wasm.cjs', 'package.json', 'package-lock.json',
                 'web/native-application-page.js',
                 'web/native-wasm-kernels.wasm', 'web/native-wasm-kernels-scalar.wasm',
-                'web/content/ui-en.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
+                'web/content/ui-en.json', 'web/content/changelog.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
                 # the JPEG XL codec and the picture worker the release build copies and builds (tools/build_web_release.mjs)
                 'web/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm', 'web/vendor/jxl_enc.wasm',
                 'web/vendor/jxl.LICENSE', 'web/vendor/jxl-third-party.LICENSE'}

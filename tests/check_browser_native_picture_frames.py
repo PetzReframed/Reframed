@@ -110,7 +110,9 @@ def run(browser,origin,runtime):
    poll("()=>{const d=document.querySelector('dialog[open]');return d&&[...d.querySelectorAll('button')].some(b=>b.textContent==='Use picture'&&!b.disabled);}")
    dialog.get_by_role('button',name='Use picture',exact=True).click();wait(5);selected=native(page,PHOTO,name)
    assert(selected['type'],selected['width'],selected['height'],selected['depth'],selected['pixels'])==(2,32,24,24,digest),selected
-   assert page.evaluate(STORED)==[{'path':selected['file'],'size':len(data)}]
+   # The row is written once the picture is packed (browser-picture-storage.js), a moment after the frame shows it.
+   until=time.monotonic()+120
+   while page.evaluate(STORED)!=[{'path':selected['file'],'size':len(data)}]:assert time.monotonic()<until,page.evaluate(STORED);page.wait_for_timeout(100)
    # PNG (port addition): unusable files are refused in the picker and the frame keeps its picture; the same
    # picture as the PNG the game saves for a photo (its photo encoder) is the same frame picture and stored file.
    png=bytes(page.evaluate(ENCODE,list(data[14:])));result['png']={'size':len(png),'refused':[]}

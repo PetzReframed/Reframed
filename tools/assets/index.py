@@ -18,7 +18,7 @@ startup when this tree changed. `python -m tools.assets verify` proves it. Full 
 | `common/` | Art and data the whole game shares (Petz 5 Rez.dll): sprites, textures, animations, scripts, mini-games |
 | `species/catz/`, `species/dogz/` | What every cat or dog breed shares: animations, behaviour scripts, base looks |
 | `breeds/catz/<breed>/`, `breeds/dogz/<breed>/` | One folder per breed |
-| `breeds/pigz/Pig/`, `breeds/bunnyz/Bunny/` | The pig and the bunny (port addition: the port makes them adoptable); `breeds/petz4-breed-resources.json` restores their Petz 4 rows |
+| `breeds/pigz/Pig/`, `breeds/bunnyz/Bunny/` | The pig and the bunny (port addition: the port makes them adoptable); `breeds/petz4-breed-resources.json` restores their Petz 4 rows (their bitmaps: `breeds/petz4-pictures/`) |
 | `sounds/` | The sound libraries (`common`, `catz`, `dogz`), the Editor's loose sounds, the bunny's own sounds (`bunny/`, port addition) |
 | `intro/`, `editor/` | The intro; the Playscene Editor's area |
 | `rooms/<room>/`, `toys/<toy>/`, `clothes/<garment>/` | One folder per room, toy and garment |
@@ -37,8 +37,9 @@ tools.assets previews` writes them); Git does not track them and the build never
 
 Pictures are JPEG XL files (`.jxl`), lossless, which image viewers and paint programs open. The game reads
 Windows bitmaps: the build rebuilds each one byte for byte from its picture and the recipe kept in the record that
-describes the file (`"picture"` in `module.json`, or in `index.json` for a plain file), and checks it against the
-recorded SHA-256. A picture of a 256-colour bitmap shows its palette colours and must keep to them.
+describes the file (`"picture"` in `module.json`, or in `index.json` for a plain file; the help's pictures and the
+Petz 4 rows' bitmaps under `"pictures"` in their file's row), and checks it against the recorded SHA-256. A picture
+of a 256-colour bitmap shows its palette colours and must keep to them.
 
 To change an asset, edit its file here and run `python -m tools.assets accept <file>`: it checks the file is
 something the game reads, records it (index.json and module.json keep the original values under "edited") and the

@@ -33,9 +33,10 @@ PETZ_SKIP_PREGAME starts the page in the Adoption Center.
   must show the Intro module's order page; OK ends it. Help > Startup
   Screens... (0x4e36 -> DoIntroExitDialogs(2, true, false)) must walk the
   startup pages with Next to the end. Both hold the world still. The Welcome
-  page (2006) must show the paragraphs of web/content/intro-page-1.md (port
-  addition; the original text when it has none) in its three text Statics,
-  top to bottom; tests/check_browser_intro_pages.py covers the page files.
+  page (2006) must show the paragraphs of web/content/intro-page-1.md and the
+  newest entry of web/content/changelog.json in its text area (port addition),
+  and its own three text Statics blank, never the original text;
+  tests/check_browser_intro_pages.py covers the page files.
 - Every dialog (129, 190, 2000, 2006, 2007) must have its template's classic
   layout (tests/native_dialog_geometry.py).
 PETZ_GAME_DIR names the original installation whose string table gives the
@@ -54,12 +55,13 @@ from tests.check_browser_native_options import start
 from tests.native_dialog_geometry import check_dialog_geometry
 
 MODAL = "R=>R.owners.world.getShlGlobals().field550"
+# The Welcome page's port layout (browser-intro-pages.js): larger than its template, every control moved, its logo
+# control smaller and its row centred.
+WELCOME_LAYOUT = True
 # Whether a room shows Help > About Host...: browser-host-about.js available() for its host key (native-room-hosts.js).
 ABOUT_HOST = "async name=>{const m=await import('/native-room-hosts.js'),key=m.nativeRoomHostKey(name),room=key?m.nativeRoomHostInfo(key):null;return Boolean(room&&(room.original.length||room.modded.length));}"
-# The Welcome page's original text as shown, and web/content/intro-page-1.md's paragraphs (null without any).
-WELCOME_SHOWN = ['DAY  NIGHT CYCLES - Spend Day and Night playing with your petz in all the scenes.',
-                 'NEW LITTERZ - Dogz and Catz can now have 1-4 unique Puppyz and Kittenz.',
-                 'MINI GAMES - Now you can play 5 different mini games with your Petz!']
+# web/content/intro-page-1.md's paragraphs (null without any), and what the Welcome page's text area shows.
+WELCOME = "d=>{const n=d.querySelector('[data-intro-changelog]');if(!n)return null;const own=e=>!('introEntry' in e.dataset),first=n.querySelector('[data-intro-entry]');return{rows:[...n.children].filter(own).map(e=>e.textContent),version:n.querySelector('[data-intro-version]')?.textContent??null,changes:first?[...first.querySelectorAll('[data-intro-change]')].map(e=>e.textContent):[],entries:n.querySelectorAll('[data-intro-entry]').length};}"
 WELCOME_FILE = "async()=>{const m=await import('/browser-intro-pages.js'),r=await fetch('/content/intro-page-1.md',{cache:'no-store'});return r.ok?m.parseIntroPage(await r.text()).texts:null;}"
 TEXTS = "d=>[...d.querySelectorAll('.nd-static')].filter(e=>e.offsetParent).sort((a,b)=>parseFloat(a.style.top)-parseFloat(b.style.top)||parseFloat(a.style.left)-parseFloat(b.style.left)).map(e=>e.textContent)"
 # Distinct colours of the dialog canvas inside a control's own rectangle (the window platform positions hidden controls too).
@@ -368,10 +370,10 @@ def intro_pages(page, tick):
     pages = []
     while page.locator('[role=dialog][data-native-dialog-id]').count():
         dialog, shown = intro_dialog(page); shown['modal'] = native(page, MODAL); pages.append(shown)
-        shown['layout'] = check_dialog_geometry(page, int(shown['id']))
+        shown['layout'] = check_dialog_geometry(page, int(shown['id']), WELCOME_LAYOUT if shown['id'] == '2006' else ())
         if shown['id'] == '2006':
-            shown['texts'] = dialog.evaluate(TEXTS); edited = page.evaluate(WELCOME_FILE)
-            assert shown['texts'] == ([(edited + ['', '', ''])[i] for i in range(3)] if edited else WELCOME_SHOWN), shown
+            shown['texts'] = dialog.evaluate(TEXTS); edited = page.evaluate(WELCOME_FILE); shown['welcome'] = dialog.evaluate(WELCOME)
+            assert shown['texts'] == ['', '', ''] and shown['welcome']['rows'] == (edited or []) and shown['welcome']['version'].startswith('VERSION '), shown
         assert len(pages) < 20 and shown['modal'] == 1, pages
         shown['buttons'] = dialog.locator('button[data-native-control-id]').evaluate_all('b=>b.filter(x=>!x.disabled&&x.offsetParent).map(x=>[Number(x.dataset.nativeControlId),x.textContent])')
         # Next (10001), else Finish (10002), else the page's own OK.

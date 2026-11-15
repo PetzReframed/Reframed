@@ -13,11 +13,13 @@ tools/picture_jxl.mjs, so the build needs Node.js and nothing else. Encoding use
 that a paint program saved uses its djxl; both are development tools that are not part of the repository: their
 folder comes from PETZ_JXL_TOOLS (python -m tools.assets ... --jxl-tools DIR sets it). cjxl's stream is checked
 exact with djxl, and its recipe is made with the vendored decoder, which gives a few colours back one step off
-(the recipe's "fixes"). Without the tools the vendored encoder packs (tests; its streams decode more slowly).
+(the recipe's "fixes"). Without the tools nothing is stored: packing refuses and says how to point at them. Only a
+test may pack with the vendored encoder, by asking for it: PETZ_JXL_ENCODER=vendored (its streams decode more slowly).
 """
 
 from __future__ import annotations
 
+import base64
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
@@ -31,6 +33,7 @@ import tempfile
 FORMAT = "petz-picture-jxl-v1"
 SUFFIX = ".jxl"
 TOOLS = "PETZ_JXL_TOOLS"
+VENDORED = "PETZ_JXL_ENCODER"  # tests only: "vendored" packs with the codec the game ships instead of libjxl's cjxl
 # Lossless, effort 7, the second faster-decoding tier (jpeg-xl-pictures.md gives the measurements); one thread, so
 # that the same bitmap always makes the same stream.
 ENCODER = ("-d", "0", "-e", "7", "--faster_decoding=2", "--num_threads=0")
@@ -270,6 +273,16 @@ def tools() -> Path | None:
     return Path(folder)
 
 
+def encoder() -> Path | None:
+    """The folder of libjxl's tools a picture is stored with, or None for the vendored encoder when a test asked for it
+    (PETZ_JXL_ENCODER=vendored). Without either, storing a picture is refused: there is no silent fallback."""
+    where = tools()
+    if where is None and os.environ.get(VENDORED) != "vendored":
+        raise PictureError("storing a picture as JPEG XL needs libjxl's cjxl and djxl (version 0.12): set PETZ_JXL_TOOLS to "
+                           r"their folder, for example C:\Tools\libjxl-0.12.0\x64-windows-static\bin, or pass --jxl-tools DIR")
+    return where
+
+
 def _workers(count: int) -> int:
     return max(1, min(count, (os.cpu_count() or 2) // 2, 6))
 
@@ -354,11 +367,12 @@ _PACKED: dict = {}  # sha256 of a bitmap -> (full recipe, jxl): equal bitmaps ar
 
 
 def pack(bitmaps: list) -> list:
-    """[(full recipe, jxl bytes)] for bitmaps that pack (packs()); each pair is unpacked again and compared."""
-    where = tools()
+    """[(full recipe, jxl bytes)] for bitmaps that pack (packs()); each pair is unpacked again and compared. Encoding
+    needs libjxl's tools (encoder())."""
     wanted = {digest(bitmap): bitmap for bitmap in bitmaps}
     wanted = {key: bitmap for key, bitmap in wanted.items() if key not in _PACKED}
     if wanted:
+        where = encoder()
         with tempfile.TemporaryDirectory(prefix="petz-jxl-") as temp:
             folder, tasks, weights = Path(temp), [], []
             for number, bitmap in enumerate(wanted.values()):
@@ -489,8 +503,16 @@ def bitmaps(game: Path, folder: str, rows: list, files: dict, strict: bool = Tru
 
 
 def plain(game: Path, row: dict) -> bytes:
-    """A plain file of the tree as the build copies it: the file's bytes, or for a picture the bitmap it rebuilds."""
+    """A plain file of the tree as the build copies it: the file's bytes, for a picture the bitmap it rebuilds, and for
+    the Petz 4 rows' file the file with its bitmaps put back (petz4_store)."""
     data = (Path(game) / row.get("storedAt", row["tree"])).read_bytes()
+    if row["tree"] == PETZ4_FILE and "pictures" in row:
+        items, table = row["pictures"], palettes(game)
+        try:
+            made = unpack([((Path(game) / item["file"]).read_bytes(), expand(item["picture"], table)) for item in items])
+        except PictureError as error:
+            raise PictureError(f"{row['tree']}: a picture does not rebuild its recorded bitmap ({error})") from error
+        return petz4_join(data, {item["sha256"]: bitmap for item, bitmap in zip(items, made)})
     if "picture" not in row:
         return data
     try:
@@ -509,7 +531,84 @@ def recorded(game: Path, index: dict) -> list:
     for row in index["files"]:
         if "picture" in row:
             found.append((row["tree"], (game / row["tree"]).read_bytes(), expand(row["picture"], table)))
+        for item in row.get("pictures", ()):  # the help file's pictures (help_records), the Petz 4 rows' (petz4_store)
+            found.append((item["file"], (game / item["file"]).read_bytes(), expand(item["picture"], table)))
     return found
+
+
+# The help (help/Petz5.hlp) holds its pictures in WinHelp's own form; the converter (petz/native_help_resources.py) makes
+# each a BMP for the help viewer. The tree keeps each as a picture of its own, help/pictures/<name>.jxl, recorded in the
+# help file's row of index.json under "pictures" ({name, file, size, sha256, picture}); the build sends the viewer these
+# pictures (tools/bundle_jxl.py help_pictures), never the BMPs.
+HELP_PICTURES = "help/pictures"
+
+
+def help_bitmaps(game: Path, index: dict) -> list:
+    """[(name, BMP bytes)] of the pictures the tree's help file converts to (none without a help file)."""
+    from petz.native_help_resources import HELP_CONTENTS_FILE, HELP_FILE, convert_help
+    rows = {row.get("install"): row for row in index["files"]}
+    if HELP_FILE not in rows or HELP_CONTENTS_FILE not in rows:
+        return []
+    packet = convert_help(plain(Path(game), rows[HELP_FILE]), plain(Path(game), rows[HELP_CONTENTS_FILE]))
+    return [(item["name"], base64.b64decode(item["data"], validate=True)) for item in packet["bitmaps"]]
+
+
+def help_records(game: Path) -> dict:
+    """{SHA-256 of a picture's bitmap: (its full recipe, the .jxl path)} for the pictures recorded under "pictures" in
+    the rows of index.json (the help file's; the Petz 4 rows' file's)."""
+    game = Path(game)
+    index = json.loads((game / "index.json").read_text(encoding="utf-8"))
+    table = index.get("pictures", {}).get("palettes", {})
+    return {item["sha256"]: (expand(item["picture"], table), game / item["file"])
+            for row in index["files"] for item in row.get("pictures", ())}
+
+
+# The Petz 4 rows restored to the pig and the bunny (petz/native_petz4_breed_resources.py) carry their bitmaps base64 in
+# "encoded": RT_BITMAP 1050 (a packed DIB, the same for both) and the bunny's BMP COTTONGREY. The tree keeps each as a
+# picture of its own, breeds/petz4-pictures/<name>.jxl, recorded in the file's row of index.json under "pictures"
+# ({name, file, size, sha256, picture}); the tree's breeds/petz4-breed-resources.json leaves those rows' "encoded" out,
+# and plain() puts the rebuilt bitmaps back (the file's recorded SHA-256 checks the whole).
+PETZ4_FILE, PETZ4_PICTURES = "breeds/petz4-breed-resources.json", "breeds/petz4-pictures"
+
+
+def _petz4_text(value: dict) -> bytes:
+    return json.dumps(value, indent=1, sort_keys=True).encode("utf-8")  # as the importer writes the file
+
+
+def petz4_join(data: bytes, bitmaps: dict) -> bytes:
+    """The Petz 4 rows' file that the tree's file (data) stands for, with the bitmaps {SHA-256: bitmap} put back."""
+    value = json.loads(data)
+    for row in value["rows"]:
+        if "encoded" not in row:
+            if row.get("sha256") not in bitmaps:
+                raise PictureError(f"{PETZ4_FILE}: no picture holds the bitmap of row {row.get('type')}/{row.get('name')}")
+            row["encoded"] = base64.b64encode(bitmaps[row["sha256"]]).decode("ascii")
+    return _petz4_text(value)
+
+
+def petz4_store(data: bytes, table: dict) -> tuple[bytes, list, dict]:
+    """The Petz 4 rows' file as the tree keeps it: (the file without the bitmaps its rows carry, the records of its
+    row's "pictures", {tree path: .jxl bytes}); data itself when it carries none. PictureError when the parts would not
+    give the file back exactly."""
+    value, found = json.loads(data), {}
+    for row in value["rows"]:
+        bitmap = base64.b64decode(row["encoded"]) if "encoded" in row and row.get("type") in ("2", "BMP") else b""
+        if packs(bitmap) and digest(bitmap) == row.get("sha256"):
+            found.setdefault(row["sha256"], (row["name"], bitmap))
+            del row["encoded"]
+    if not found:
+        return data, [], {}
+    stripped = _petz4_text(value)
+    if petz4_join(stripped, {key: bitmap for key, (_, bitmap) in found.items()}) != data:
+        raise PictureError(f"{PETZ4_FILE} is not written as the importer writes it; its bitmaps stay in it")
+    items, files = [], {}
+    for (name, bitmap), (recipe, jxl) in zip(found.values(), pack([bitmap for _, bitmap in found.values()])):
+        target = f"{PETZ4_PICTURES}/{name}{SUFFIX}"
+        if target in files:
+            raise PictureError(f"two bitmaps of {PETZ4_FILE} would both be {target}")
+        files[target] = jxl
+        items.append({"name": name, "file": target, "size": len(bitmap), "sha256": digest(bitmap), "picture": compact(recipe, table)})
+    return stripped, sorted(items, key=lambda item: item["name"]), files
 
 
 def warm(game: Path, index: dict) -> int:
@@ -532,8 +631,10 @@ def check(game: Path, problems: list) -> int:
 
 def convert(game: Path, log=print) -> int:
     """python -m tools.assets pictures: store every bitmap the tree still holds as a .bmp file as <stem>.jxl with its
-    recipe in the records, and remove the .bmp. Returns the number of files converted. Every picture is unpacked and
-    compared with its bitmap before anything in the tree changes."""
+    recipe in the records, and remove the .bmp; each picture of the help file the tree does not hold yet as
+    help/pictures/<name>.jxl (help_bitmaps); and the bitmaps the Petz 4 rows' file still carries as
+    breeds/petz4-pictures/<name>.jxl (petz4_store). Returns the number of pictures stored. Every picture is unpacked
+    and compared with its bitmap before anything in the tree changes."""
     from tools.assets.add import mark_same
     from tools.assets.edit import edits
     from tools.assets.extract import module_json, put
@@ -555,7 +656,26 @@ def convert(game: Path, log=print) -> int:
             jobs.append((row["tree"], row, "tree", None))
     data = {path: (game / path).read_bytes() for path, *_ in jobs}
     jobs = [job for job in jobs if packs(data[job[0]])]
-    packed = dict(zip((job[0] for job in jobs), pack([data[job[0]] for job in jobs])))
+    petz4_row = next((row for row in index["files"] if row["tree"] == PETZ4_FILE), None)
+    petz4 = petz4_store((game / PETZ4_FILE).read_bytes(), table) if petz4_row is not None else (b"", [], {})
+    # The help file's pictures the tree does not hold yet (help_bitmaps): stored as help/pictures/<name>.jxl.
+    help_row = next((row for row in index["files"] if row["tree"].lower().endswith(".hlp")), None)
+    known = {item["sha256"] for item in (help_row or {}).get("pictures", ())}
+    helps = [(name, bitmap) for name, bitmap in help_bitmaps(game, index) if digest(bitmap) not in known and packs(bitmap)]
+    packed = dict(zip((job[0] for job in jobs), pack([data[job[0]] for job in jobs] + [bitmap for _, bitmap in helps])))
+    for name, bitmap in helps:
+        recipe, jxl = pack([bitmap])[0]  # packed above: the same stream, from the cache
+        target = f"{HELP_PICTURES}/{name}{SUFFIX}"
+        put(game / target, jxl, set())
+        items = [item for item in help_row.get("pictures", ()) if item["name"] != name]
+        items.append({"name": name, "file": target, "size": len(bitmap), "sha256": digest(bitmap), "picture": compact(recipe, table)})
+        help_row["pictures"] = sorted(items, key=lambda item: item["name"])
+    stripped, petz4_items, petz4_files = petz4
+    for path, jxl in petz4_files.items():
+        put(game / path, jxl, set())
+    if petz4_items:
+        petz4_row["pictures"] = petz4_items
+        put(game / PETZ4_FILE, stripped, set())
     assets = {row["path"]: row for row in index["assets"]}
     changed = set()
     for path, record, key, tree in jobs:
@@ -577,5 +697,7 @@ def convert(game: Path, log=print) -> int:
     for path, *_ in jobs:
         (game / path).unlink()
     log(f"Stored {len(jobs)} bitmaps as JPEG XL ({len({digest(data[job[0]]) for job in jobs})} different pictures, "
-        f"{sum(len(data[job[0]]) for job in jobs)} -> {sum(len(packed[job[0]][1]) for job in jobs)} bytes)")
-    return len(jobs)
+        f"{sum(len(data[job[0]]) for job in jobs)} -> {sum(len(packed[job[0]][1]) for job in jobs)} bytes)"
+        + (f" and {len(helps)} pictures of the help" if helps else "")
+        + (f" and {len(petz4_items)} bitmaps of the Petz 4 rows" if petz4_items else ""))
+    return len(jobs) + len(helps) + len(petz4_items)
