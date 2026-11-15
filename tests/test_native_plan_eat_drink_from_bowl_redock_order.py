@@ -17,6 +17,8 @@ import pefile
 # walk, while the pet may still stand in front of the bowl. This pins that
 # original defect; the port applies the order once docked (phase 8) and clears
 # its own order on re-approach (bug-fixes.md, tests/native-plan-batch-h.test.mjs).
+# With no order at all, the scene sort still keeps a pet that walks across its
+# bowl in the place it had while they overlap; the port marks the walking pet.
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'original executable required')
 class EatDrinkFromBowlRedockOrderEvidence(unittest.TestCase):
     def setUp(self):
@@ -81,6 +83,23 @@ class EatDrinkFromBowlRedockOrderEvidence(unittest.TestCase):
                 self.assertEqual(struct.unpack('<I', self.read(table + slot, 4))[0], body)
         for body, size in [(0x4f5a70, 295), (0x4f5ba0, 151), (0x4f4990, 109), (0x4f3cb0, 378), (0x558dfc, 0x71)]:
             self.assertFalse([i for i in self.code(body, size) if '+ 0x3b8c]' in i[2]], hex(body))
+
+    def test_sort_keeps_an_overlapping_pair_unless_one_is_marked(self):
+        # Host::FixZOrder (4c1ce0) compares two neighbours by depth only when the
+        # sort is forced, when either has the re-sort byte +3b78, or when their
+        # rectangles do not overlap (4c1d82..4c1dd3); an overlapping pair keeps its
+        # order. Neither Plan 24 nor the walk it starts ever sets +3b78, so a pet
+        # crossing its bowl from behind stays drawn behind it. The port marks the
+        # pet on every update of phase 1 (bug-fixes.md).
+        rule = [(m, o) for _, m, o in self.code(0x4c1d82, 0x53)]
+        self.assertEqual(rule[:9], [('mov', 'al, byte ptr [esp + 0x4c]'), ('test', 'al, al'), ('jne', '0x4c1dd5'),
+                                    ('mov', 'al, byte ptr [esi + 0x3b78]'), ('test', 'al, al'), ('jne', '0x4c1dd5'),
+                                    ('mov', 'al, byte ptr [edi + 0x3b78]'), ('test', 'al, al'), ('jne', '0x4c1dd5')])
+        self.assertEqual([o for m, o in rule if m.startswith('j')][3:], ['0x4c1dd5', '0x4c1dd5', '0x4c1dd5', '0x4c1e34'])
+        self.assertEqual(rule[-1], ('jg', '0x4c1e34'))
+        self.assertEqual(self.code(0x4c1dd5, 6), [(0x4c1dd5, 'mov', 'eax, dword ptr [esi + 0x3b6c]')])
+        for body, size in [(0x558da0, 0x59f), (0x4f5a70, 295), (0x4f4990, 109), (0x4f5ba0, 151), (0x4f3cb0, 378)]:
+            self.assertFalse([i for i in self.code(body, size) if '+ 0x3b78]' in i[2]], hex(body))
 
 
 if __name__ == '__main__':

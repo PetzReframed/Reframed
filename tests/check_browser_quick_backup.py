@@ -219,7 +219,7 @@ def idle(browser,origin,result):
   page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click();page.locator('[role=menubar] [role=menu]').first.wait_for()
   row['fileRows']=page.evaluate(FILE_ROWS);result['beforePlay']=row
   # Local Files... comes first: before Run the page's File menu opens the window on the stored files alone.
-  assert [(r['text'],r['disabled']) for r in row['fileRows']]==[('Local Files...',False),('Save Petz',True),('Back Up...',False),('Restore...',False)],row
+  assert [(r['text'],r['disabled']) for r in row['fileRows']]==[('Local Files...',False),('Picture Gallery...',False),('Save Petz',True),('Back Up...',False),('Restore...',False)],row
   assert not errors,errors
  finally:context.close()
 

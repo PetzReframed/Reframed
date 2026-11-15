@@ -55,9 +55,11 @@ def bunny_sound_rows(assets, container: str, module_sha256: str) -> list[dict]:
     and for a store without the folder (the --game-dir research mode)."""
     if container != BUNNY_SOUND_CONTAINER or module_sha256 != BUNNY_SOUND_MODULE_SHA256:
         return []
-    if getattr(assets, "root", None) is None or not (Path(assets.root) / BUNNY_SOUND_FOLDER).is_dir():
+    if getattr(assets, "root", None) is None:
         return []
-    folder = Path(assets.root) / BUNNY_SOUND_FOLDER
+    folder = (Path(assets.root) if isinstance(assets.root, str) else assets.root) / BUNNY_SOUND_FOLDER
+    if not folder.is_dir():
+        return []
     rows = []
     for name, size, digest in BUNNY_SOUND_FILES:
         try:

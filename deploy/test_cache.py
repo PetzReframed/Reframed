@@ -131,13 +131,16 @@ class CacheTests(unittest.TestCase):
                      ('/.env', None), ('/api/native-application/' + '0' * 64 + '.bin', None),
                      (next(iter(packets)) + '?unexpected=1', None),
                      ('/api/crash-reports', b'{}')]
-            for path, data in cases:
-                with self.subTest(path=path):
-                    status, headers, body = request(path, {'If-None-Match': '*'}, data)
-                    self.assertNotEqual(status, 304)
-                    self.assertTrue(body)
-                    self.assertEqual(headers['Cache-Control'], 'no-store')
-                    self.assertIsNone(headers['ETag'])
+            with self.assertLogs('petz', 'WARNING') as logged:  # the two refused packet requests each leave a warning
+                for path, data in cases:
+                    with self.subTest(path=path):
+                        status, headers, body = request(path, {'If-None-Match': '*'}, data)
+                        self.assertNotEqual(status, 304)
+                        self.assertTrue(body)
+                        self.assertEqual(headers['Cache-Control'], 'no-store')
+                        self.assertIsNone(headers['ETag'])
+            self.assertEqual(logged.output, ['WARNING:petz:Asset request failed: Native application resources are missing; run python -m petz.native_application_bundle',
+                                             'WARNING:petz:Invalid request: Invalid native application resource name'])
 
     def test_static_responses_revalidate_with_security_headers(self):
         with fixture() as (_, _, request):

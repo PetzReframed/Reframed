@@ -47,6 +47,14 @@ export function createNativePlanEatDrinkFromBowl(world){
     // mark the pet for re-sorting, as SetHolder 4a87c6..4a87f7 releases one.
     if(!nil(plan.field14)&&s.field3b7c.fieldc===plan.field14){s.flag3b78=1;createNativeReferenceLink(world).assign(s.field3b7c,null);s.field3b8c=-1;}
     if(low(v(0x36c,plan.field14)))v(0x3a0,-1,666);v(0x740);const roll=draw()%100;s.field3da4=1;s.field3d68=64;s.flag3d70=Number(roll<10);s.flag3d74=plan.flag6c;yield* vt(0x6b8,plan.field14);break;}
+   case 1:
+    // Bug fix (bug-fixes.md): the walk up to the bowl that phase 0 starts. The
+    // scene sort (4c1ce0) keeps an overlapping pair in its old order unless one
+    // of them has the one-shot re-sort byte +3b78, so a pet walking across its
+    // bowl from behind stays drawn behind it and, once its bottom is more than
+    // 10 pixels nearer the camera, the bowl's physics shoves the bowl. The pet
+    // is marked on every update of the walk and sorted by depth instead.
+    s.flag3b78=1;break;
    case 4:{
     v(0x3a0,-1,666);plan.field4c=0;v(0x744);s.field3c6c=0x49;s.field3cb0=v(0xe8,10);v(0x3ac);v(0x68c,plan.field14);
     const heading=v(0x374,actor),target=plan.field14;

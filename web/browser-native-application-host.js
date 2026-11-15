@@ -8,6 +8,7 @@ import {createBrowserRemoteChannelBuffer,createBrowserRemotePageChannel,browserR
 import {createBrowserRemotePageObjects} from './browser-remote-objects.js';
 import {createBrowserFramePresenter} from './browser-frame-presenter.js';
 import {createBrowserPageSound,mirrorBrowserAudioState} from './browser-remote-audio.js';
+import {createBrowserBallzPoseWorker} from './browser-ballz-pose-link.js';
 
 export const browserNativeApplicationWorkerAvailable=view=>browserRemoteChannelAvailable(view)&&typeof view.Worker==='function'&&typeof view.OffscreenCanvas==='function';
 
@@ -15,8 +16,19 @@ export const browserNativeApplicationWorkerAvailable=view=>browserRemoteChannelA
 // page objects the worker receives as proxies (connectBrowserWorkerPage);
 // onMessage receives the worker's other messages. gpuDrawing: the presenter's Use GPU drawing setting; the
 // worker's General Options gets whether a GPU was detected and the stored choice, and sends back each new choice.
-export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpuDrawing=null}){
+// poses: whether the game shows in-between poses; the pose drawing worker (browser-ballz-pose-link.js) is then
+// started, where the page allows it, when the game worker asks for it ({k:'poseWorker'}): the game worker gets one
+// port of a channel to it, the pose worker the other, and the poses it draws come to this page's presenter.
+export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpuDrawing=null,poses=false}){
  const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFramePresenter(view,{gpuDrawing});let channel=null,refreshAudioState=null;
+ let poseWorker=null,poseAsked=false;
+ function startPoseWorker(){
+  if(poseAsked||!poses)return;poseAsked=true;
+  poseWorker=createBrowserBallzPoseWorker(view);if(!poseWorker)return;
+  const pair=new view.MessageChannel();
+  poseWorker.addEventListener('message',event=>{if(event.data?.k==='pose')presenter.submitPose(event.data);});
+  poseWorker.postMessage({k:'port',port:pair.port2},[pair.port2]);worker.postMessage({k:'posePort',port:pair.port1},[pair.port1]);
+ }
  const objects=createBrowserRemotePageObjects({nested:message=>channel.nested(message),isServing:()=>channel.serving,post:message=>worker.postMessage(message),awaitEvent:(sequence,timeout)=>channel.awaitEvent(sequence,timeout)});
  // The worker reads the AudioContext state from shared memory; it is refreshed
  // on statechange and whenever the page serves the worker.
@@ -27,13 +39,15 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
   channel.drain();
   if(data.k==='frame')presenter.submit(objects.object(data.i),data.b,data.m,data.f,data.o?data.o.map(o=>({...o,element:objects.object(o.element),styles:o.styles.map(([e,k,v])=>[objects.object(e),k,v])})):null);
   else if(data.k==='poses')presenter.submitPoses(objects.object(data.i),data.p);
+  else if(data.k==='pose')presenter.submitPose(data.p);
+  else if(data.k==='poseWorker')startPoseWorker();
   else onMessage(data);
  };
  const ids={};for(const [name,value] of Object.entries(roots))if(value!==undefined)ids[name]=objects.register(value);
  // Sound playback helpers for the worker's AudioContext (browser-remote-audio.js).
  if(ids.audioContext!==undefined&&ids.audioSound===undefined)ids.audioSound=objects.register(createBrowserPageSound());
  if(ids.audioContext!==undefined)refreshAudioState=mirrorBrowserAudioState(roots.audioContext,createBrowserRemoteSharedWord(buffer));
- return {buffer,roots:ids,presenter};
+ return {buffer,roots:ids,presenter,endPoseWorker(){poseWorker?.terminate();}};
 }
 
 export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,language=null,photoFormat=null,petAutosave=null,onAutosaveStatus=()=>{},onProgress=()=>{},onAssetStatus=()=>{},onSceneLoad=()=>{},onImportRequest=null,onPlayerFilesRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,onJukeboxRequest=null,onRehomeRequest=null,onRehomeConfirm=null,onVaseSendRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,weatherFast=null,pigsBunnies=null,neglectOffline=null,neglectPutAway=null,catsEatMice=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
@@ -44,7 +58,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
  let latest={state:'prepared'},nextCommand=1,terminated=false;const results=new Map();
  const error=e=>Object.assign(Error(e.m),{name:e.n,stack:e.s||undefined},Number.isInteger(e.nativeCode)?{nativeCode:e.nativeCode}:{});
  function fail(reason){latest={...latest,state:'failed'};for(const {reject}of results.values())reject(reason);results.clear();if(typeof onFailure==='function')onFailure(reason);else view.reportError(reason);}
- const bridge=connectBrowserPageWorker({view,worker,gpuDrawing,roots:{container,optionStorage,viewport,audioContext,view},onMessage:data=>{
+ const bridge=connectBrowserPageWorker({view,worker,gpuDrawing,poses:(uiConfiguration?.frameInterpolation??'pose')==='pose',roots:{container,optionStorage,viewport,audioContext,view},onMessage:data=>{
   switch(data.k){
    case 'snapshot':latest=data.v;break;
    case 'result':{const pending=results.get(data.i);results.delete(data.i);if(!pending)break;if(data.e)pending.reject(error(data.e));else pending.resolve(data.v);break;}
@@ -101,10 +115,11 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   cheatOptions:{snapshot:()=>command('cheatSnapshot'),apply:value=>command('cheatApply',value),hostStatus:()=>command('cheatHostStatus')},
   rehoming:{snapshot:()=>command('rehomeSnapshot'),file:id=>command('rehomeFile',id),describe:pet=>command('rehomeDescribe',pet),surrender:id=>command('rehomeSurrender',id),visit:text=>command('rehomeVisit',text),visitor:()=>command('rehomeVisitor'),sendHome:()=>command('rehomeSendHome'),forget:()=>command('rehomeForget')},
   vaseSend:{move:(token,name)=>command('vaseSendMove',token,name)},
+  pictureGallery:{frames:()=>command('pictureGalleryFrames'),references:()=>command('pictureGalleryReferences'),put:request=>command('pictureGalleryPut',request),removePicture:request=>command('pictureGalleryRemovePicture',request),removePhoto:request=>command('pictureGalleryRemovePhoto',request)},
   localFiles:{snapshot:()=>command('localFilesSnapshot'),sync:entry=>command('localFilesSync',entry),skin:request=>command('localFilesSkin',request),switch:request=>command('localFilesSwitch',request),playscene:async(action,request)=>{const answer=await command('localFilesPlayscene',action,request);if(typeof answer?.bytes!=='string')return answer;const text=atob(answer.bytes),bytes=new Uint8Array(text.length);for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);return{...answer,bytes};},pets:async(action,request)=>{const answer=await command('localFilesPets',action,request);if(typeof answer?.bytes!=='string')return answer;const text=atob(answer.bytes),bytes=new Uint8Array(text.length);for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);return{...answer,bytes};}},
   voiceOptions:{enable:value=>command('voiceEnable',value),disable:()=>command('voiceDisable'),words:value=>command('voiceWords',value),snapshot:()=>command('voiceSnapshot')},
   debugOptions:Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>command('debug',name)])),
-  close:async(request=null)=>{const closed=await command('close',request?.id??null);if(closed===true){terminated=true;worker.terminate();}return closed;},
+  close:async(request=null)=>{const closed=await command('close',request?.id??null);if(closed===true){terminated=true;worker.terminate();bridge.endPoseWorker();}return closed;},
   snapshot:()=>latest,
   presentation:()=>bridge.presenter.stats(),
   // FPS / TPS overlay: presented frames here, native updates from the snapshot the worker already posts every 50 ms.

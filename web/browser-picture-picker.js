@@ -37,7 +37,9 @@ export async function normalizeBrowserPicture(file,view,i18n=createBrowserI18n()
 // The caption moves the dialog inside area, the game area (browserCaptionMove). Use picture answers {picture, upload}:
 // the normalized BMP the game reads and, for a BMP file, the file as the player chose it ({name, bytes}; null for a
 // PNG), which the picture store keeps to give back when it is not the same bytes (browser-picture-storage.js).
-export function createBrowserPicturePicker({container,area=container,i18n=createBrowserI18n()}){
+// gallery(): the Picture Gallery as a picker (browser-picture-gallery-panel.js choose), answering a stored picture's BMP as
+// the frame reads it, or null; its button (Picture Gallery...) is there when it is given.
+export function createBrowserPicturePicker({container,area=container,i18n=createBrowserI18n(),gallery=null}){
  const doc=container.ownerDocument,view=doc.defaultView,{t}=i18n;let active=null;
  function open(intent){
   if(intent?.kind!=='open-picture'||active)throw Error('Picture picker requires one active picture request.');
@@ -45,7 +47,9 @@ export function createBrowserPicturePicker({container,area=container,i18n=create
   installFilePickerStyle(doc);dialog.dataset.nativeFilePicker='picture';dialog.className='nd-window nd-frame3';title.className='nd-caption';title.id='native-picture-title';title.textContent=t('picturePicker.title');dialog.setAttribute('aria-labelledby',title.id);body.className='nd-msg-body';body.style.display='block';label.textContent=t('picturePicker.file');input.type='file';input.accept='.bmp,.png,image/bmp,image/png';label.append(input);status.setAttribute('role','status');status.textContent=t('picturePicker.choose');buttons.className='nd-msg-buttons';use.type=cancel.type='button';use.className=cancel.className='nd-push';use.textContent=t('picturePicker.use');use.disabled=true;cancel.textContent=t('picturePicker.cancel');buttons.append(use,cancel);body.append(label,status);dialog.append(title,body,buttons);browserCaptionMove(title,dialog,{area:()=>area});container.append(dialog);
   return new Promise((resolve,reject)=>{active=dialog;let selected=null,version=0;const finish=value=>{if(active!==dialog)return;active=null;version++;dialog.close();dialog.remove();if(previous?.isConnected)previous.focus();resolve(value);};
    input.addEventListener('change',async()=>{const current=++version;selected=null;use.disabled=true;const file=input.files?.[0];if(!file)return;status.textContent=t('picturePicker.reading');try{const picture=await normalizeBrowserPicture(file,view,i18n),given=new Uint8Array(await file.arrayBuffer());if(active!==dialog||current!==version)return;selected={picture,upload:browserPictureKind(given)==='bmp'?{name:file.name,bytes:given}:null};status.textContent=file.name;use.disabled=false;}catch(error){if(active===dialog&&current===version)status.textContent=error.message;}});
-   use.addEventListener('click',()=>{if(selected)finish(selected);});cancel.addEventListener('click',()=>finish(null));dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});try{dialog.showModal();input.focus();}catch(error){active=null;dialog.remove();reject(error);}
+   use.addEventListener('click',()=>{if(selected)finish(selected);});
+   if(gallery){const stored=doc.createElement('button');stored.type='button';stored.className='nd-push';stored.textContent=t('picturePicker.gallery');stored.dataset.pictureGallery='';buttons.prepend(stored);
+    stored.addEventListener('click',async()=>{if(active!==dialog)return;dialog.close();let picture=null;try{picture=await gallery();}catch{}if(active!==dialog)return;if(picture)finish({picture,upload:null});else{dialog.showModal();stored.focus();}});}cancel.addEventListener('click',()=>finish(null));dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});try{dialog.showModal();input.focus();}catch(error){active=null;dialog.remove();reject(error);}
   });
  }
  return{open};

@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from petz.runtime_config import load_runtime_config
 from petz.browser_i18n import browser_i18n_module
-from petz.crash_reports import CrashReportStore, ReportRejected, load_crash_report_config, report_build_id, validate_crash_report_json
+from petz.crash_reports import CrashReportStore, ReportRejected, load_crash_report_config, report_build_id, validate_crash_report_json, warn_crash_report_storage
 from petz.rehoming import RehomingRejected, RehomingStore, load_breeds, load_rehoming_config
 from petz.mods import load_mods_config
 from petz.public_url import load_public_url, with_public_url
@@ -164,6 +164,9 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-picture-jxl.js": ("browser-picture-jxl.js", "text/javascript; charset=utf-8"),
           "/browser-picture-keep.js": ("browser-picture-keep.js", "text/javascript; charset=utf-8"),
           "/browser-picture-keep-worker.js": ("browser-picture-keep-worker.js", "text/javascript; charset=utf-8"),
+          "/browser-picture-gallery.js": ("browser-picture-gallery.js", "text/javascript; charset=utf-8"),
+          "/browser-picture-gallery-panel.js": ("browser-picture-gallery-panel.js", "text/javascript; charset=utf-8"),
+          "/browser-picture-gallery-runtime.js": ("browser-picture-gallery-runtime.js", "text/javascript; charset=utf-8"),
           "/vendor/jxl_dec.js": ("vendor/jxl_dec.js", "text/javascript; charset=utf-8"),
           "/vendor/jxl_dec.wasm": ("vendor/jxl_dec.wasm", "application/wasm"),
           "/vendor/jxl_enc.js": ("vendor/jxl_enc.js", "text/javascript; charset=utf-8"),
@@ -1353,6 +1356,11 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-remote-channel.js": ("browser-remote-channel.js", "text/javascript; charset=utf-8"),
           "/browser-frame-motion.js": ("browser-frame-motion.js", "text/javascript; charset=utf-8"),
           "/browser-ballz-pose-frames.js": ("browser-ballz-pose-frames.js", "text/javascript; charset=utf-8"),
+          "/browser-ballz-pose-source.js": ("browser-ballz-pose-source.js", "text/javascript; charset=utf-8"),
+          "/browser-ballz-pose-replica.js": ("browser-ballz-pose-replica.js", "text/javascript; charset=utf-8"),
+          "/browser-ballz-pose-drawer.js": ("browser-ballz-pose-drawer.js", "text/javascript; charset=utf-8"),
+          "/browser-ballz-pose-worker.js": ("browser-ballz-pose-worker.js", "text/javascript; charset=utf-8"),
+          "/browser-ballz-pose-link.js": ("browser-ballz-pose-link.js", "text/javascript; charset=utf-8"),
           "/browser-remote-objects.js": ("browser-remote-objects.js", "text/javascript; charset=utf-8"),
           "/browser-worker-canvas.js": ("browser-worker-canvas.js", "text/javascript; charset=utf-8"),
           "/browser-remote-audio.js": ("browser-remote-audio.js", "text/javascript; charset=utf-8"),
@@ -2393,7 +2401,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     if served is None:
                         self.send_json(404, {"error": "Voice engine file not found"})
                         return
-                    self.send_data(200, served[0].read_bytes(), served[1])
+                    self.send_file(served[0], served[1])
                 elif parsed.path == "/api/catalog":
                     self.send_json(200, store.catalog())
                 elif parsed.path == "/api/ui/toolbox":
@@ -2767,6 +2775,7 @@ def main() -> None:
         parser.exit(1, f"Cannot start Petz server: {exc}\n")
     LOG.info("Assets: %s (%s)", store.root, "original-install research mode" if args.game_dir else "project-local")
     LOG.info("Modules: %s", "checked source (web/)" if web_root == WEB_ROOT else f"release build ({web_root})")
+    warn_crash_report_storage(load_crash_report_config())
     LOG.info("Open http://127.0.0.1:%s in Edge.", args.port)
     try:
         server.serve_forever()

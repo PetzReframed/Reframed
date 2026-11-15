@@ -32,7 +32,10 @@ def main():
     page=browser.new_page(viewport={'width':1200,'height':900});errors=[];offline=[]
     page.on('pageerror',lambda e:errors.append(str(e)));page.on('console',lambda e:errors.append(e.text) if e.type=='error' and not e.text.startswith('Failed to load resource:') else None)
     probe.page=page
-    def block(route):offline.append(route.request.url);route.abort()
+    # The browser's own request for the page icon (index.html) is not the game's.
+    def block(route):
+     if not route.request.url.endswith('/icons/favicon-32.png'):offline.append(route.request.url)
+     route.abort()
     def check():
      failure=evaluate('()=>entryModule.applicationSession.snapshot().error?.stack??null')
      if errors or failure:raise AssertionError(errors or failure)

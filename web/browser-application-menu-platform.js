@@ -31,6 +31,10 @@ export const BROWSER_PLAYER_FILE_COMMANDS=Object.freeze([{kind:'save',id:61402,t
 // which was Cheat Options' Delete pet..., keeps that button's key (BROWSER_LOCAL_PET_DELETE_KEY).
 export const BROWSER_LOCAL_PET_DELETE_KEY='menu.options.cheat_options.delete_pet';
 export const BROWSER_LOCAL_FILES_COMMAND=Object.freeze({id:61403,text:'Local Files...',parent:'menu.file',after:20114});
+// Port addition: File > Picture Gallery... (command 61404, browser-picture-gallery-panel.js), right under Local Files...;
+// it asks the page for its window through optionsPanels.pictureGallery and never reaches the window procedure.
+export const BROWSER_PICTURE_GALLERY_COMMAND=Object.freeze({id:61404,text:'Picture Gallery...',parent:'menu.file'});
+export const browserPictureGalleryKeys=()=>[BROWSER_PICTURE_GALLERY_COMMAND.parent,menuControlKey(BROWSER_PICTURE_GALLERY_COMMAND.parent,BROWSER_PICTURE_GALLERY_COMMAND.text),'command.'+BROWSER_PICTURE_GALLERY_COMMAND.id];
 export const browserSelectSkinzKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.parent+'.select_skinz','command.'+BROWSER_LOCAL_FILES_COMMAND.after];
 export const browserLocalFilesKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,menuControlKey(BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.text),'command.'+BROWSER_LOCAL_FILES_COMMAND.id];
 export const browserPlayerFileKeys=kind=>{const row=BROWSER_PLAYER_FILE_COMMANDS.find(row=>row.kind===kind);return row?['menu.file',row.key,row.alias,'command.'+row.id]:[];};
@@ -132,7 +136,16 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();importPet();});parent.appendChild(item);
   }
   const localFilesUsable=parentPath=>!editorFileMenu&&parentPath===BROWSER_LOCAL_FILES_COMMAND.parent&&typeof optionsPanels?.localFiles==='function'&&browserLocalFilesKeys().every(key=>!policy.hidden(key)&&policy.allowed(key));
-  function localFilesRow(parent,parentPath,anchor,separate){
+  // The Picture Gallery's row follows the Local Files row wherever that row's place is (shown or not).
+  function galleryRow(parent,parentPath,anchor,separate){
+   const {id,text,parent:fileMenu}=BROWSER_PICTURE_GALLERY_COMMAND,keys=browserPictureGalleryKeys();
+   if(editorFileMenu||parentPath!==fileMenu||typeof optionsPanels?.pictureGallery!=='function'||keys.some(policy.hidden))return false;
+   if(separate)separator(parent);
+   const allowed=()=>keys.every(policy.allowed),item=button({text,flags:0,id},{key:keys[1],allowed:allowed()});item.dataset.portCommand='picture-gallery';
+   item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();optionsPanels.pictureGallery();});parent.appendChild(item);return true;
+  }
+  function localFilesRow(parent,parentPath,anchor,separate){const shown=localFilesOnly(parent,parentPath,anchor,separate);return galleryRow(parent,parentPath,anchor,separate&&!shown)||shown;}
+  function localFilesOnly(parent,parentPath,anchor,separate){
    const {id,text,parent:fileMenu}=BROWSER_LOCAL_FILES_COMMAND,keys=browserLocalFilesKeys();
    if(editorFileMenu||parentPath!==fileMenu||typeof optionsPanels?.localFiles!=='function'||keys.some(policy.hidden))return false;
    if(separate)separator(parent);

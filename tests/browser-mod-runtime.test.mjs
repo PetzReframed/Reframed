@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {mountModPacks,openBrowserModRuntime,modContentPath,modContentLabel,modMountedLockName,MOD_MOUNT_FOLDERS} from '../web/browser-mod-runtime.js';
 import {createModPackStore,openModPackBackend} from '../web/browser-mod-store.js';
 import {createBrowserModService} from '../web/browser-mod-service.js';
-import {prepareMusicMountPlan} from '../web/browser-mod-music-mount-plan.js';
+import {createHash} from 'node:crypto';
 import {validateModPack} from '../web/browser-mod-pack.js';
 import {ModPackError} from '../web/browser-mod-content-types.js';
 import {createBrowserRuntimeFilesystem} from '../web/browser-runtime-filesystem.js';
@@ -26,10 +26,10 @@ test('a pack is mounted under names of its own; shipped files stay as they were'
  assert(!track.path.slice(track.path.lastIndexOf('\\')+1).toLowerCase().startsWith('love'),'a pack track is never a romance song by name');
  assert.equal(modContentLabel('mix.pack@1.0.0','mix.pack:night'),'night');assert.equal(modMountedLockName('a.b@1.0.0'),'petz-mods.mounted.a.b@1.0.0');
 });
-test('the music path is the one the music mount planner gives the same track',async()=>{
- const music=await buildPack({id:'only.music',files:{'assets/music/rain.wav':tone(0.05),'notices/LICENSE.txt':notice}}),fs=filesystem(),pack=await verified(music);
- const plan=await prepareMusicMountPlan({manifestBytes:music.manifestBytes,files:[...music.files],manifestSha256:music.manifestSha256,engineVersion:ENGINE},{filesystem:fs});
- assert.equal(await modContentPath(pack.key,pack.content[0]),plan.files[0].path);
+test('a track is mounted at Songz\\mod_<SHA-256 of the pack version, the target and the file hash>.wav',async()=>{
+ const pack=await verified(await buildPack({id:'only.music',files:{'assets/music/rain.wav':tone(0.05),'notices/LICENSE.txt':notice}})),[track]=pack.content;
+ const digest=createHash('sha256').update(JSON.stringify([pack.key,track.target,track.sha256])).digest('hex');
+ assert.equal(track.type,'music');assert.equal(await modContentPath(pack.key,track),'C:\\Petz\\Resource\\Songz\\mod_'+digest+'.wav');
 });
 test('a pack never replaces a file: a taken name fails that pack and leaves the file',async()=>{
  const pack=await verified(await mixed()),other=await verified(await mixed('other.pack')),taken=await modContentPath(pack.key,pack.content[1]),fs=filesystem([...stock(),{path:taken,bytes:Uint8Array.of(7,7,7)}]);

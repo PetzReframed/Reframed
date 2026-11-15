@@ -17,7 +17,7 @@ import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserRateOverlaySetting,createBrowserRateOverlay} from './browser-rate-overlay.js';
 import {BROWSER_FPS_OVERLAY_CONTROL,BROWSER_GPU_DRAWING_CONTROL,createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,browserVoiceFeedbackHidden,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,BROWSER_PIGS_BUNNIES_CONTROL,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting} from './browser-general-options-extension.js';
 import {detectBrowserGpu} from './browser-gpu-detection.js';
-import {browserImportPetKeys,browserImportFromKeys,BROWSER_LOCAL_PET_DELETE_KEY,browserPlayerFileKeys,browserLocalFilesKeys,browserSelectSkinzKeys,createBrowserApplicationMenuPlatform} from './browser-application-menu-platform.js';
+import {browserImportPetKeys,browserImportFromKeys,BROWSER_LOCAL_PET_DELETE_KEY,browserPlayerFileKeys,browserLocalFilesKeys,browserPictureGalleryKeys,browserSelectSkinzKeys,createBrowserApplicationMenuPlatform} from './browser-application-menu-platform.js';
 import {createBrowserPlayerTransferPanel} from './browser-player-transfer-panel.js';
 import {BROWSER_SAVE_NOW,BROWSER_BACK_UP_NOW,browserSaveNowState,browserBackUpNowState,applyBrowserFileIcon,browserBackupSize,startBrowserBackupDownload,installBrowserBackUpNowStyle} from './browser-back-up-now.js';
 import {createBrowserMobileControls} from './browser-mobile-controls.js';
@@ -191,6 +191,27 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // with the window's usual reason (browser-native-application.js: busy while it is not initialized or a modal dialog is
  // open), and the game's start is not changed.
  const introShown=()=>workspace.querySelector('[role=dialog][data-native-dialog-id="2006"],[role=dialog][data-native-dialog-id="2007"],[role=dialog][data-native-dialog-id="2000"]')!==null;
+ // The Picture Gallery (port addition, command 61404; browser-picture-gallery-panel.js): File > Picture Gallery..., the
+ // camera tab's menu and Select a Picture's Picture Gallery... open the window, and its modules load then. It reads the
+ // stores itself (with no game too: before Run and after Close it works on them alone) and asks the running game
+ // (application.pictureGallery) for what only the game knows or does: its frames, putting a picture in one, deleting.
+ // choose: Select a Picture's picker (a stored picture's BMP as the frame reads it, or null).
+ let galleryPanel=null;
+ function openPictureGallery({choose=false}={}){
+  if(!choose&&(!['playing','idle','closed'].includes(phase)||saving||importing||!browserPictureGalleryKeys().every(availability.allowed)))return null;
+  galleryPanel??=Promise.all([import('./browser-picture-gallery-panel.js'),import('./browser-picture-gallery.js'),import('./browser-picture-storage.js'),import('./browser-native-photo-storage.js'),import('./browser-picture-keep.js'),import('./browser-picture-picker.js')]).then(async([panel,data,frames,shots,keep,picker])=>{
+   const [pictures,photos]=await Promise.all([frames.openBrowserPictureStorage(),shots.openBrowserNativePhotoStorage()]),keeper=keep.browserPictureKeeper();
+   // A picture in an old form (one a start has not packed yet, a GIF photo), decoded by the browser's own decoder.
+   const decode=async(bytes,side=0,type='image/bmp')=>{const blob=new view.Blob([bytes],{type}),bitmap=await view.createImageBitmap(blob);try{const scale=side?Math.min(1,side/Math.max(bitmap.width,bitmap.height)):1,canvas=doc.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));const g=canvas.getContext('2d');g.drawImage(bitmap,0,0,canvas.width,canvas.height);return{width:canvas.width,height:canvas.height,rgba:new Uint8Array(g.getImageData(0,0,canvas.width,canvas.height).data.buffer)};}finally{bitmap.close();}};
+   const gallery=data.createBrowserPictureGallery({stores:{pictures,photos},keeper,decodeGif:bytes=>decode(bytes,0,'image/gif')});
+   return panel.createBrowserPictureGalleryPanel({container:workspace,i18n,gallery,game:()=>application?.pictureGallery??null,running:()=>phase==='playing'&&Boolean(application?.pictureGallery),references:()=>data.browserPictureFrameReferences(optionStorage),
+    remove:async item=>({ok:item.kind==='frame'?await pictures.remove(item.id):await photos.remove({key:item.key,expectedId:item.id}),code:'gone'}),download:file=>startBrowserBackupDownload(view,file),
+    normalize:bytes=>picker.normalizeBrowserPicture(new view.File([bytes],'picture.bmp',{type:'image/bmp'}),view,i18n),decode:(bytes,side)=>decode(bytes,side),notify:text=>gameStatus.show(text,'status'),onError:reason=>view.console.error(reason)});
+  });
+  // Select a Picture's own window: the game area is inert while the game waits for that box's answer
+  // (browser-native-save-boundary.js), so the window lifts that while it answers, as the game's own dialogs do.
+  const opened=galleryPanel.then(async panel=>{if(!choose)return panel.open();const inert=workspace.inert;workspace.inert=false;try{return await panel.choose();}finally{workspace.inert=inert;}});opened.catch(reason=>{galleryPanel=null;gameStatus.show(t('pictureGallery.error',{message:String(reason?.message??reason)}),'alert');view.console.error(reason);});return opened;
+ }
  function openLocalFiles(place=null){
   if(!['playing','idle','closed','initializing'].includes(phase)||saving||importing||!browserLocalFilesKeys().every(availability.allowed))return;
   localFilesPanel??=import('./browser-local-files-panel.js').then(m=>m.createBrowserLocalFilesPanel({container:workspace,i18n,configuration:uiConfiguration /*the deployment's Local Files total and number of files*/,switches:{hidden:availability.hidden('local_files.switch'),allowed:()=>availability.allowed('local_files.switch')} /*the content check boxes*/,skinUse:{hidden:browserSelectSkinzKeys().some(availability.hidden),allowed:()=>browserSelectSkinzKeys().every(availability.allowed)} /*the deployment's restriction of Select Skinz holds for the window's skin choice*/,storage:optionStorage,pigsBunnies:{on:which=>pigsBunniesSetting.enabled[which]===true,set:(which,value)=>pigsBunniesSetting.set(which,value),hidden:availability.hidden(BROWSER_PIGS_BUNNIES_CONTROL),allowed:()=>availability.allowed(BROWSER_PIGS_BUNNIES_CONTROL)} /*Breeds: Pigz and Bunnyz: whether the pig and whether the bunny are adoptable, read at load*/,game:()=>phase==='playing'||phase==='initializing'?application?.localFiles??null:null,running:()=>phase==='playing'||phase==='initializing',restart:reloadForLocalFiles,download:downloadFile,pets:{hidden:version=>browserImportFromKeys(version).some(availability.hidden),allowed:version=>browserImportFromKeys(version).every(availability.allowed),deletion:{hidden:availability.hidden(BROWSER_LOCAL_PET_DELETE_KEY),allowed:()=>availability.allowed(BROWSER_LOCAL_PET_DELETE_KEY)},importPetz5:async(file,pet)=>{const done=await importPet(file);if(done===true)localPetsImported.push({file:file.name,size:file.size,name:pet.name,breed:pet.breed,kind:pet.kind});return done===true?{ok:true}:{ok:false,code:done===false?'pet-store':'busy'};},waiting:()=>localPetsImported.map(row=>({...row}))},onError:reason=>view.console.error(reason)}));
@@ -230,7 +251,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // The touch bar's Arrow keys drive the Red Toy Car and nothing else, so they are offered only while one stands in the room.
  function watchToyCar(){if(phase!=='playing')return;if(mobileControls.visible)mobileControls.setArrows(application.snapshot()?.redToyCar===true);view.setTimeout(watchToyCar,500);}
 
- const picturePicker=createBrowserPicturePicker({container:doc.body,area:workspace,i18n}),openFilePicker=createBrowserOpenFilePicker({container:doc.body,area:workspace,i18n});
+ const picturePicker=createBrowserPicturePicker({container:doc.body,area:workspace,i18n,gallery:browserPictureGalleryKeys().every(availability.allowed)?()=>openPictureGallery({choose:true}):null}),openFilePicker=createBrowserOpenFilePicker({container:doc.body,area:workspace,i18n});
  const licenceDialog=createBrowserLicenceDialog({container:viewport,i18n,fetch:(...args)=>view.fetch(...args)});
  const jukeboxPanel=createBrowserMusicBoxJukebox({container:viewport,runtime:()=>application.jukebox,sound:()=>application.soundOptions,i18n});
  // Rehoming (port addition): the Adoption Center's Rehome a Pet and Petz Looking for a Home dialogs.
@@ -257,7 +278,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const playerTransfer=createBrowserPlayerTransferPanel({container:doc.body,backup:backUpPlayer,restore:restorePlayer,i18n});
  function requestPlayerFiles(kind){if(kind==='save')return savePets();if(kind===BROWSER_SAVE_NOW.kind)return saveNow();if(kind===BROWSER_BACK_UP_NOW.kind)return backUpNow();if(!['backup','restore'].includes(kind)||!browserPlayerFileKeys(kind).every(availability.allowed)||saving||importing||!BACKUP_PHASES.includes(phase))return;playerTransfer.open(kind);}
  // Keep File access before Run and after native Close, when no native menu owns it.
- const idleFile={},idleRoot={};createBrowserApplicationMenuPlatform({menuItems:handle=>handle===idleRoot?[{text:'File',children:idleFile,flags:0}]:[]},{uiConfiguration,sendMessage:()=>0,playerFiles:requestPlayerFiles,optionsPanels:{localFiles:()=>openLocalFiles()}}).attachMenu(idleRoot,idleMenu,idleRoot);
+ const idleFile={},idleRoot={};createBrowserApplicationMenuPlatform({menuItems:handle=>handle===idleRoot?[{text:'File',children:idleFile,flags:0}]:[]},{uiConfiguration,sendMessage:()=>0,playerFiles:requestPlayerFiles,optionsPanels:{localFiles:()=>openLocalFiles(),pictureGallery:()=>void openPictureGallery()}}).attachMenu(idleRoot,idleMenu,idleRoot);
  // Options > Voice Commands (port addition, off by default). Its modules load
  // only when the panel opens or the stored option is on (see startVoice).
  // Each heard result sent to the game is shown briefly over the game area,
@@ -286,6 +307,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   breadcrumb('options');
   if(kind==='mods'){openMods();return;}
   if(kind==='local-files'){openLocalFiles();return;}
+  if(kind==='picture-gallery'){void openPictureGallery();return;}
   if(kind==='voice'){if(phase==='playing'&&!saving&&!importing&&voiceAllowed())void voiceController().then(()=>voicePanel.open()).catch(reason=>view.console.error(reason));return;}
   if(phase!=='playing'||saving||importing||!['debug','sound','cheat','hosts'].includes(kind)||!availability.allowed('menu.options')||!availability.allowed('menu.options.'+kind+'_options')||!availability.allowed('command.'+({sound:61200,debug:61201,cheat:61202,hosts:61204}[kind])))return;
   // Options panels open centred in the game area (workspace), as DS_CENTER does for General Options.
@@ -330,7 +352,10 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // The startup line gives way to an original dialog that waits for the player (the Intro pages): on a small
  // screen it would lie over that dialog, and nothing is starting while the player reads it.
  const syncProgress=()=>{progress.style.visibility=phase==='initializing'&&workspace.querySelector('[role=dialog][data-native-dialog-id]')?'hidden':'';};
- const fileControlsObserver=typeof view.MutationObserver==='function'?new view.MutationObserver(()=>{syncFileControls();syncProgress();}):null;fileControlsObserver?.observe(page,{childList:true,subtree:true});
+ // A port window open before Run (Local Files, the Picture Gallery) covers the Run button, as it does on a desktop, where
+ // it lies above it; on a phone the game area is a layer of its own under the button, so the button steps aside.
+ const coverStart=()=>{start.style.visibility=workspace.querySelector(':scope > [data-browser-options]')?'hidden':'';};
+ const fileControlsObserver=typeof view.MutationObserver==='function'?new view.MutationObserver(()=>{syncFileControls();syncProgress();coverStart();}):null;fileControlsObserver?.observe(page,{childList:true,subtree:true});
  function controls(){
   if(phase!=='playing'){mobileControls.releaseArrows();mobileControls.setArrows(false);}
   idleMenu.hidden=!['idle','closed'].includes(phase);idleMenu.style.display=idleMenu.hidden?'none':'flex';

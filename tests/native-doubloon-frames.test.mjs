@@ -8,6 +8,8 @@ import {createNativeFilmstripFrames} from '../web/native-filmstrip-frames.js';
 import {createNativeFamilyRoomToyConstruction} from '../web/native-family-room-toy-construction.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
 import {createNativeToySceneMembership} from '../web/native-toy-scene-membership.js';
+import {createNativeToyUpdateVirtuals} from '../web/native-toy-update-virtuals.js';
+import {createNativeActorStorage} from '../web/native-actor-storage.js';
 
 test('original Doubloon SPRs have nonzero frames but unheld default RestingA queues nothing and retains empty bounds',{skip:!process.env.PETZ_GAME_DIR},()=>{
  const result=spawnSync('.venv/Scripts/python.exe',['-c',"import os,json,base64;from pathlib import Path;from petz.assets import PeFile;root=Path(os.environ['PETZ_GAME_DIR'])/'Resource'/'Toyz';print(json.dumps([[name,base64.b64encode(PeFile(root/(name+'.toy')).get('SPR','SHEL_C'+str(i+1))).decode()] for i,name in enumerate(['DoubloonA','DoubloonB','DoubloonC'])]))"],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
@@ -21,5 +23,28 @@ test('original Doubloon SPRs have nonzero frames but unheld default RestingA que
   // Existing named groups work. This direct component selection is not claimed
   // as natural pickup or a substitute fallback in gameplay.
   playback.selectNamed(film,'DroppedA');assert.equal(playback.step(film,rect),true);assert.ok(rect.field8>rect.field0&&rect.fieldc>rect.field4);assert.equal(heap.stackDiagnostics().frames,0);
+ }
+});
+
+// Port fix (bug-fixes.md): a host's gift and a pet's catch end with the holder's SetUsed (4a88f0), which leaves a
+// pending holder; the next RunClicks takes it for a drop and calls the coin's RunClicksDropped (100011e0). While a
+// holder still holds the coin (+3320) it keeps "GrabbedA": its two draws and the event stay, the strip is not
+// changed. Let go (no +3320), it plays its dropped group as in the original.
+test('a doubloon a holder still holds keeps GrabbedA when its pending drop comes; let go, it plays its dropped group',{skip:!process.env.PETZ_GAME_DIR},()=>{
+ const result=spawnSync('.venv/Scripts/python.exe',['-c',"import os,base64;from pathlib import Path;from petz.assets import PeFile;print(base64.b64encode(PeFile(Path(os.environ['PETZ_GAME_DIR'])/'Resource'/'Toyz'/'DoubloonA.toy').get('SPR','SHEL_C1')).decode())"],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
+ const bytes=new Uint8Array(Buffer.from(result.stdout.trim(),'base64'));
+ for(const held of [true,false]){
+  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),draws=[4*50,4*10],events=[],strip=[];
+  const world={...heap.hostServices,getShlGlobals:()=>({flag18:0,field38:'',field518:{},field528:[],field52c:0,field51c:[],field520:0}),getRawMemoryErrorState:()=>({}),updateInitGasGuage(){},getNativeFilmstripStackBytes:n=>new Uint8Array(n).fill(0xa5),findResource:()=>({bytes}),sizeofResource:(_m,r)=>r.bytes.length,loadResource:(_m,r)=>r,lockResource:r=>r.bytes,freeResource(){},
+   nextRandom:()=>{assert.ok(draws.length,'two draws at most');return draws.shift();},notifyNativeToyPickup:(...args)=>events.push(args),resetNativeToyPickupFilmstrip:(_f,value)=>strip.push(['reset',value]),selectNativeToyPickupFilmstrip:(_f,name)=>strip.push(['select',name])};
+  initializeNativeFilmstripCache(world,heap);const films=createNativeFilmstripLoading(world),film=films.construct(world.allocateNativePetConstruction(0x150),null);assert.equal(films.load(film,'DoubloonA.spr'),true);film.field112=0;
+  const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/DoubloonA.toy'),coin=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c74),module),s=coin.execution;s.field3c24=film;
+  createNativeFilmstripPlayback(world).selectNamed(film,'GrabbedA');const queued=[film.field114.field90,film.field114.field98];
+  const bytesOf=heap.bytes(coin);new DataView(bytesOf.buffer,bytesOf.byteOffset,bytesOf.byteLength).setFloat64(0x3bd0,40,true); //at speed 30 or more the base sends event 5 and plays no sound
+  const holder=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');s.field3320=held?holder:null;
+  createNativeToyUpdateVirtuals(world)(coin,s.field0,0x19c,0,0);
+  assert.deepEqual(draws,[],'DroppedB was drawn (10% no, then 50% yes) in both cases');assert.equal(events.length,1);assert.equal(events[0][0],5);assert.equal(events[0][1],coin);
+  if(held){assert.deepEqual(strip,[]);assert.deepEqual([film.field114.field90,film.field114.field98],queued,'still GrabbedA');}
+  else assert.deepEqual(strip,[['reset',0],['select','DroppedB'],['select','RestingA']]);
  }
 });

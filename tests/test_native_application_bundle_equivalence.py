@@ -5,6 +5,11 @@ and with the current exporter (one byte file per module, references [file name, 
 a loader restores from each. The real test does the same walk over two published bundles: a v1 bundle kept from
 before the change (PETZ_BUNDLE_V1_DIR, default local/bundle-v2/v1) and the built v2 bundle (PETZ_BUNDLE_V2_DIR,
 default the asset directory's native-application); it is skipped when either is absent.
+
+Two things changed after v1 and are compared as what they are. The pictures of TEXT_IN_V1's packets were base64 text
+in the strings and are byte references since 2026-11-14: their bytes must be the bytes of that text. A v1 bundle kept
+before the Windows-1252 font packets (2026-11-13) holds the fonts of the older conversion: the v2 `fonts` packet must
+then be the font packet its build took (native-application-fonts.json beside the bundle).
 """
 import base64
 from hashlib import sha256
@@ -17,9 +22,13 @@ import unittest
 from petz.asset_root import ASSET_ROOT
 from petz import native_application_bundle
 from petz.native_application_bundle import BYTE_KEYS, byte_files, canonical_bytes, export_application_bundle
+from petz.native_font_transport import load_native_font_packet
 
 ROOT = Path(__file__).resolve().parents[1]
 enc = lambda data: base64.b64encode(data).decode()
+# Packets whose `encoded` pictures v1 carried as base64 text in the strings; BYTE_KEYS has them since 2026-11-14 and
+# the loader hands their readers the bytes of that text.
+TEXT_IN_V1 = frozenset({'ui', 'splash', 'media', 'palette', 'bunnyLooks'})
 
 
 def export_v1(payload, destination, part_size=700):
@@ -50,7 +59,7 @@ def export_v1(payload, destination, part_size=700):
         (destination / (digest + extension)).write_bytes(data)
         return {'file': digest + extension, 'size': len(data), 'sha256': digest}
 
-    entries = [{'key': key, **publish(compact(value, key in BYTE_KEYS))} for key, value in payload.items()]
+    entries = [{'key': key, **publish(compact(value, key in BYTE_KEYS - TEXT_IN_V1))} for key, value in payload.items()]
     manifest = {'format': 'petz-native-application-v1', 'strings': publish(strings), 'entries': entries,
                 'bytes': {'size': len(blob), 'parts': [publish(bytes(blob[at:at + part_size]), '.bin') for at in range(0, len(blob), part_size)]}}
     (destination / 'manifest.json').write_text(json.dumps(manifest))
@@ -104,7 +113,11 @@ def differences(old, new, a, b, where, found, proven, parent=None):
         marked = len(ref) == 4 and isinstance(parent, dict) and isinstance(parent.get('sha256'), str)
         proven.append((tuple(a['$nativeBytes']), ('#' + parent['sha256'], ref[2]) if marked else tuple(ref[:3])))
     elif isinstance(a, dict) and '$nativeString' in a:
-        if not isinstance(b, dict) or '$nativeString' not in b or old.strings[a['$nativeString']] != new.strings[b['$nativeString']]:
+        text = old.strings[a['$nativeString']]
+        if parent is not None and isinstance(b, dict) and list(b) == ['$nativeBytes'] and where.partition('.')[0] in TEXT_IN_V1:
+            if canonical_bytes(text) != new.bytes(b['$nativeBytes']):  # an `encoded` picture: v1 text, v2 bytes
+                found.append(where + ': bytes differ from the v1 text')
+        elif not isinstance(b, dict) or '$nativeString' not in b or text != new.strings[b['$nativeString']]:
             found.append(where + ': string differs')
     elif isinstance(a, dict):
         if not isinstance(b, dict) or list(a) != list(b):
@@ -132,7 +145,14 @@ def game_files(packet):
     return [row for row in packet if not (root and str(row.get('path', '')).startswith(root))]
 
 
-def compare(test, old, new):
+def restored(bundle, value):
+    """A packet value as a loader restores it from the strings (for a packet without byte references)."""
+    if isinstance(value, dict):
+        return bundle.strings[value['$nativeString']] if '$nativeString' in value else {key: restored(bundle, item) for key, item in value.items()}
+    return [restored(bundle, item) for item in value] if isinstance(value, list) else value
+
+
+def compare(test, old, new, apart=()):
     test.assertEqual([entry['key'] for entry in old.manifest['entries']], [entry['key'] for entry in new.manifest['entries']])
     found, arrays, heads, resources = [], [], [], {}
     root = getattr(native_application_bundle, 'HEADS_ROOT', None)
@@ -147,6 +167,7 @@ def compare(test, old, new):
                     if isinstance(row, dict): resources.setdefault((value['container'], row.get('type'), row.get('name')), row.get('encoded'))
             for item in value.values(): index(item)
     for entry in old.manifest['entries']:
+        if entry['key'] in apart: continue  # the caller compares these packets with something else
         packet = new.packet(entry['key']); index(packet)
         if entry['key'] == 'files' and root:
             # Head rows (load on demand): resource rows published a second time as files of the start set. They are
@@ -199,7 +220,8 @@ class EquivalenceTests(unittest.TestCase):
                       {'path': 'C:/Petz/Resource/Catz/Tabby.cat', 'encoded': enc(cat)},
                       {'path': 'C:/Petz/Resource/Songz/Song.wav', 'encoded': enc(song)},
                       {'path': 'C:/Petz/Resource/TranslationKit.txt', 'encoded': enc(b'kit ' * 100)}],
-            'ui': {'encoded': enc(shared), 'small': enc(b'tiny')},
+            'ui': {'encoded': enc(shared), 'small': enc(b'tiny')},  # text in v1, bytes in v2
+            'icon': {'encoded': enc(shared)},  # text in both
             'commands': [1, 'two', None, {'three': 3.5}],
         }
         with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
@@ -207,7 +229,9 @@ class EquivalenceTests(unittest.TestCase):
             manifest = export_application_bundle(payload, Path(second))
             self.assertEqual(manifest['format'], 'petz-native-application-v2')
             self.assertEqual([row['name'] for row in manifest['bytes']['files']],
-                             ['Catz/Tabby.cat', 'Area/Room.env', 'Catz 5 Rez.dll', '@family', 'Petz 5 Rez.dll#core', 'Songz', '@files'])  # rooms and breeds: one file each
+                             ['Catz/Tabby.cat', 'Area/Room.env', 'Catz 5 Rez.dll', '@family', 'Petz 5 Rez.dll#core', 'Songz', '@files', '@ui'])  # rooms and breeds: one file each
+            self.assertEqual([list(Bundle(root).packet(key)['encoded']) for key in ('ui', 'icon') for root in (first, second)],
+                             [['$nativeString'], ['$nativeBytes'], ['$nativeString'], ['$nativeString']])
             self.assertEqual(compare(self, Bundle(first), Bundle(second)), (14, 11, 11))
             # The walk notices a single changed byte.
             row = next(row for row in manifest['bytes']['files'] if row['name'] == 'Songz')
@@ -216,6 +240,12 @@ class EquivalenceTests(unittest.TestCase):
             found = []
             differences(Bundle(first), broken, Bundle(first).packet('files'), game_files(broken.packet('files')), 'files', found, [])
             self.assertEqual(found, ['files[2].encoded: bytes differ'])
+            # Also in a picture that was text in v1; in any other packet, text that became bytes is a difference.
+            broken.files['@ui'] = memoryview(bytes(reversed(broken.files['@ui'])))
+            found = []
+            differences(Bundle(first), broken, Bundle(first).packet('ui'), broken.packet('ui'), 'ui', found, [])
+            differences(Bundle(first), broken, Bundle(first).packet('ui'), broken.packet('ui'), 'icon', found, [])
+            self.assertEqual(found, ['ui.encoded: bytes differ from the v1 text', 'icon.encoded: string differs'])
 
     def test_published_v2_bundle_restores_what_the_published_v1_bundle_restored(self):
         old = Path(os.environ.get('PETZ_BUNDLE_V1_DIR') or ROOT / 'local' / 'bundle-v2' / 'v1')
@@ -225,7 +255,14 @@ class EquivalenceTests(unittest.TestCase):
         a, b = Bundle(old), Bundle(new)
         if a.v2 or not b.v2:
             self.skipTest('needs a v1 bundle and a v2 bundle')
-        references, before, after = compare(self, a, b)
+        apart = ()
+        if a.packet('fonts').get('codePage') != b.packet('fonts').get('codePage'):
+            # The v1 bundle was kept before the Windows-1252 font packets (docs asset-layout.md, Fonts): the fonts it
+            # holds are the older conversion's. The font packet is the build's input, the same text in both formats.
+            apart = ('fonts',)
+            fonts = load_native_font_packet(new.parent / 'native-application-fonts.json')
+            self.assertTrue(json.dumps(restored(b, b.packet('fonts'))) == json.dumps(fonts), 'fonts: not the font packet of the build')
+        references, before, after = compare(self, a, b, apart)
         self.assertGreater(references, 1000)
         print(f'{before} v1 arrays, {after} v2 arrays')
         # Every byte of every v2 byte file is reachable: nothing travels that no packet names.

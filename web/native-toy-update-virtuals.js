@@ -267,7 +267,11 @@ export function createNativeToyUpdateVirtuals(world){
     if(slot===0x198)return createNativeToyPickup(world,virtual).pickup(actor,...args);
     // A refill replays the Basket's drop animation without a real drop; retain its drawing origin.
     if(slot===0x19c&&nativeFamilyRoomToyKind(table)==='easterbasket')return createNativeToyPickup(world,virtual).release(actor,args[0],args[1],s.field3c48===actor);
-    if(slot===0x19c&&nativeFamilyRoomToyKind(table)==='shel'&&nativeSpriteShelDrops(table))return createNativeToyPickup(world,virtual).release(actor,createNativeSpriteShel(world,virtual).dropGroup(actor),args[1]); //Doubloon RunClicksDropped 100011e0
+    // Doubloon RunClicksDropped 100011e0. Port fix (bug-fixes.md): the holder's SetUsed (4a88f0, no "UsedA" in the
+    // strip) leaves a pending holder that RunClicks (4a7070, +1d4 420740) takes for a drop, so the original plays a
+    // dropped group in a host's or a pet's hold and leaves the coin lying flat there. While held (+3320) the draws,
+    // the event and the sound stay; ToySprite's strip change (4ebb50) is left out, so it keeps "GrabbedA".
+    if(slot===0x19c&&nativeFamilyRoomToyKind(table)==='shel'&&nativeSpriteShelDrops(table)){const group=createNativeSpriteShel(world,virtual).dropGroup(actor),pickup=createNativeToyPickup(world,virtual);return nil(s.field3320)?pickup.release(actor,group,args[1]):pickup.baseRelease(actor);}
     if(slot===0x19c&&!isNativePictureFrameTable(table)&&nativeFamilyRoomToyKind(table)!=='clock')return createNativeToyPickup(world,virtual).release(actor,...args);
     if(slot===0x18c)return s['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)];
     if(slot===0x190&&nativeFamilyRoomToyKind(table)==='bfly'){s['field'+(0x3ac4+Math.imul(args[0]|0,4)).toString(16)]=args[1]|0;return args[1]|0;} //Flowers imports AlpoSprite::SetAdjValue4206d0.

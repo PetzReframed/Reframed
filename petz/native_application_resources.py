@@ -36,8 +36,7 @@ from petz.native_scarab_crunch_resources import native_scarab_crunch_resource_pa
 from petz.native_mr_bonez_resources import native_mr_bonez_resource_packet
 from petz.native_mr_knight_resources import native_mr_knight_resource_packet
 from petz.native_obstacle_course_resources import native_obstacle_course_resource_packet
-import base64,os
-from pathlib import Path
+import base64
 
 from petz.native_texture_resources import native_bunny_look_resources, native_startup_resource_packet
 from petz.native_case_toy_resources import native_case_toy_resource_packet
@@ -94,14 +93,14 @@ def application_startup_payload(s, *, fonts, breed_ids=None):
  # The bundled clothing modules are files too, so the catalog scan (\Resource\Clothes, *.clo) lists them for the Salon's closet.
  paths.update(m['container'] for m in GARMENT_INVENTORY)
  for directory in ['Toyz','Area','Catz','Dogz','Clothes']:
-  for entry in os.scandir(s.resource_root/directory):
+  for entry in (s.resource_root/directory).iterdir():
    relative=directory+'/'+entry.name
    if relative in paths:p['files'].append({'path':'C:/Petz/Resource/'+relative,'encoded':base64.b64encode((s.resource_root/relative).read_bytes()).decode()})
  p['files'].extend({'path':'C:/Petz/Resource/'+row['relativePath'],'encoded':row['encoded']} for row in native_enchanted_box_file_sources(s))
  # The Editor's sound list (100112f0) and XSoundPlay (1000ec30) read the loose \Resource\Playscene Editor sounds.
  p['files'].extend({'path':'C:/Petz/Resource/'+row['relativePath'],'encoded':row['encoded']} for row in native_editor_sound_file_sources(s))
  # The Elf and Winter garments name loose \Resource\Downloaded_Textures bitmaps.
- p['files'].extend({'path':'C:/Petz/Resource/Downloaded_Textures/'+e.name,'encoded':base64.b64encode(Path(e.path).read_bytes()).decode()} for e in sorted(os.scandir(s.resource_root/'Downloaded_Textures'),key=lambda e:e.name) if e.name.lower().endswith('.bmp'))
+ p['files'].extend({'path':'C:/Petz/Resource/Downloaded_Textures/'+e.name,'encoded':base64.b64encode(e.read_bytes()).decode()} for e in sorted((s.resource_root/'Downloaded_Textures').iterdir(),key=lambda e:e.name) if e.name.lower().endswith('.bmp'))
  # General Options (40b0b0) lists the wallpapers matching \Resource\Wallpaper\logo.bmp.
  for name in ['TranslationKit.txt','TranslationKitUnicode.txt','Wallpaper/Logo.bmp']:
   p['files'].append({'path':'C:/Petz/Resource/'+name,'encoded':base64.b64encode((s.resource_root/name).read_bytes()).decode()})

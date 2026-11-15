@@ -45,14 +45,17 @@ def main(worker=False):
     artifact=Path('local')/f'native-application-persistence-{live_ticks}.cpuprofile'
     cleanup_preserving_error(lambda:save_cpu_profile(session,artifact),'CPU profile')
    try:
-    page=browser.new_page(viewport={'width':1200,'height':900});requests=[];errors=[];failures=[];page.on('request',lambda r:requests.append(r.url));page.on('pageerror',lambda e:errors.append(getattr(e,'stack',str(e))));page.on('console',lambda e:errors.append(e.text) if e.type=='error' and not e.text.startswith('Failed to load resource:') else None);page.on('requestfailed',lambda r:(failures.append([r.url,r.failure]),print('Request failed:',r.url,r.failure,flush=True)));page.on('response',lambda r:print('HTTP failure:',r.status,r.url,flush=True) if r.status>=400 else None)
+    page=browser.new_page(viewport={'width':1200,'height':900});requests=[];errors=[];failures=[];page.on('request',lambda r:requests.append(r.url));page.on('pageerror',lambda e:errors.append(getattr(e,'stack',str(e))));page.on('console',lambda e:errors.append(e.text) if e.type=='error' and not e.text.startswith('Failed to load resource:') else None);page.on('requestfailed',lambda r:None if r.url.endswith('/icons/favicon-32.png') else (failures.append([r.url,r.failure]),print('Request failed:',r.url,r.failure,flush=True)));page.on('response',lambda r:print('HTTP failure:',r.status,r.url,flush=True) if r.status>=400 else None)
     response=page.goto(origin+('/' if worker else '/?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
     page.evaluate("async()=>{window.entryModule=await import('/app.js');window.savedPetChecks=await import('/tests/native-application-persistence-fixture.js');}")
     original=fixture_pet_path('Pouncer').read_bytes()
     page.locator('input[type=file]').set_input_files(str(fixture_pet_path('Pouncer')))
     page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
     page.get_by_role('button',name='Run',exact=True).click();deadline=time.monotonic()+240;intro=[];offline=[];blocked=False;playing=None;result=None;last_phase=None
-    def block(route):offline.append(route.request.url);route.abort()
+    # The browser's own request for the page icon (index.html) is not the game's.
+    def block(route):
+     if not route.request.url.endswith('/icons/favicon-32.png'):offline.append(route.request.url)
+     route.abort()
     def poll(expression,arg=None,timeout=90,where='page'):
      until=time.monotonic()+timeout
      while time.monotonic()<until:

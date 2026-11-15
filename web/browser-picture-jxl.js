@@ -60,8 +60,8 @@ import {zlibSync,Unzlib} from './vendor/fflate.js';
 //   one 8-bit alpha channel, no XYB, RGB without an ICC profile) before decoding ('corrupt' when the decoder gives
 //   nothing), and refuses a rebuilt file whose SHA-256 is not the recipe's ('checksum').
 // - With {thumb: side} the packer also gives thumb, a small lossless JPEG XL picture (a bare codestream) of the
-//   picture fitted in side x side pixels by averaging, opaque, kept for a Picture Gallery (planned) to show without
-//   decoding the picture. browserPictureJxlThumbTurns makes one from a package.
+//   picture fitted in side x side pixels by averaging, opaque, which the Picture Gallery shows without decoding the
+//   picture (browser-picture-gallery.js). browserPictureJxlThumbTurns makes one from a package.
 // - The codec is jSquash's WebAssembly build of libjxl (web/vendor/jxl_*, see jxl-third-party.LICENSE), loaded on
 //   first use by loadBrowserPictureJxl() (packing needs {encoder:true}, which loads both). Once it has resolved,
 //   packing and unpacking are synchronous calls; each job makes fresh codec instances (about 1 ms) and drops them at

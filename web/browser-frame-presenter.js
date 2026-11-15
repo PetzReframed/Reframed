@@ -32,16 +32,42 @@
 // gpuDrawing (General Options > Use GPU drawing, a setting with enabled and subscribe; off when absent): while
 // on, the in-between phases are composed by browser-frame-gpu.js, and by the lines below whenever it reports
 // that it did not draw one. drawing() is its state, or null while the option is off.
+// The pose drawing worker (browser-ballz-pose-link.js): with it a frame's poses come as a header first (submitPoses
+// with every pet's key and no poses) and then one by one (submitPose, from the worker or the producer), in any
+// order with the frame itself; each is shown from the animation frame after it arrived, and a pose whose frame has
+// been replaced is dropped. On the main-thread runtime this presenter starts the worker where the page allows it.
+// Once one has come, stats() has poses: {joined (to a frame while it showed), dropped (their frame was over),
+// phases (in-between phases shown with at least one pose)}.
 import {composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from './browser-frame-motion.js';
 import {createBrowserFrameProducer} from './browser-frame-producer.js';
 import {createBrowserFrameGpu} from './browser-frame-gpu.js';
 import {browserFramePhaseRate} from './browser-game-speed.js';
+import {browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowserBallzPoseLink} from './browser-ballz-pose-link.js';
 export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawing=null}={}){
  if(typeof view?.requestAnimationFrame!=='function'||typeof view.cancelAnimationFrame!=='function')throw TypeError('Frame presenter requires requestAnimationFrame.');
  const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60,frames=0,selected=60,speed=1;
  let producer=null;const snapshots=new Map(),snapshotRecords=new Map();
- const counts={published:0,presented:0,skipped:0},intervals=[],shownAt=new Map(),marked=new Set(),waiters=[],overlays=[],overlaid=new WeakMap();
+ const poseCounts={joined:0,dropped:0,phases:0},counts={published:0,presented:0,skipped:0},intervals=[],shownAt=new Map(),marked=new Set(),waiters=[],overlays=[],overlaid=new WeakMap();
  let gpu=null;
+ // Pose headers that came before their frame, and poses that came before their header (by pet key).
+ const early=new Map(),waiting=new Map();
+ const poseKey=pose=>pose.key??pose.pet+':'+pose.sequence;
+ // A new header with the pose added (the canvas and the GPU path compose a header they have not seen).
+ function withPose(header,pose){
+  const key=poseKey(pose);
+  return {...header,pets:header.pets.map(pet=>pet.key===key?{...pet,poses:[...pet.poses,{t:pose.t,x:pose.left+pet.dx,y:pose.top+pet.dy,width:pose.width,height:pose.height,pixels:pose.pixels,mask:pose.mask}]}:pet)};
+ }
+ function withWaiting(header){
+  for(const pet of header.pets){const poses=pet.key===undefined?null:waiting.get(pet.key);if(poses){waiting.delete(pet.key);poseCounts.joined+=poses.length;for(const pose of poses)header=withPose(header,pose);}}
+  return header;
+ }
+ function poseLink(){
+  if(interpolation!=='pose'||!browserBallzPoseWorkerAllowed(view))return null;
+  return createBrowserBallzPoseLink({request(link){
+   const worker=createBrowserBallzPoseWorker(view);if(!worker){link.fail();return;}
+   link.attach(worker);worker.addEventListener('message',event=>{if(event.data?.k==='pose')api.submitPose(event.data);});
+  }});
+ }
  function useGpu(on){
   if(on===(gpu!==null))return;
   if(!on){gpu.dispose();gpu=null;return;}
@@ -75,6 +101,7 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
    if(phase!==m.phase||m.posesShown!==m.poses){
     m.phase=phase;m.posesShown=m.poses;shownNew=true;
     if(m.motion&&!gpu?.motion(context,m.motion,phase)){const {patch,base}=m.motion;context.putImageData(new view.ImageData(composeBrowserFrameMotion(patch,base,phase),patch.width,patch.height),patch.x,patch.y);}
+    if(m.poses&&phase<1&&m.poses.pets.some(pet=>pet.poses.some(p=>Math.abs(p.t-phase)<1e-9)))poseCounts.phases++;
     if(m.poses&&!gpu?.poses(context,m.poses,phase)){const p=m.poses;context.putImageData(new view.ImageData(composeBrowserFramePoses(p,phase),p.width,p.height),p.x,p.y);}
    }
    if(t>=1)motions.delete(visible);
@@ -96,7 +123,8 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
    // The frame this one replaces passes its overlays on at their own frame's place (this frame shows
    // that frame's end): styles not yet set and the last record, without its slide.
    const before=motions.get(visible)?.overlays;if(before){const kept=before.filter((o,i)=>o.styles.length||i===before.length-1).map(o=>({...o,dx:0,dy:0}));records=records?kept.concat(records):kept;}
-   motions.set(visible,{motion,poses:null,posesShown:null,phase:null,frame,arrival,interval:Math.min(250,Math.max(16,last===undefined?50:arrival-last)),overlays:records});
+   const header=early.get(visible);if(header)early.delete(visible);
+   motions.set(visible,{motion,poses:header?.frame===frame?withWaiting(header):null,posesShown:null,phase:null,frame,arrival,interval:Math.min(250,Math.max(16,last===undefined?50:arrival-last)),overlays:records});
    schedule();
    }
  function queueDirectRecords(backing,records){for(const record of records)overlays.push({backing,record});}
@@ -121,7 +149,7 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
      if(!current()||snapshots.get(backing)!==token){image.close();return;}
      snapshots.delete(backing);submit(visible,image,motion,id,records,false);
     }).finally(()=>{if(snapshots.get(backing)===token)snapshots.delete(backing);});
-   },sendPoses:(visible,poses)=>api.submitPoses(visible,poses)});
+   },sendPoses:(visible,poses)=>api.submitPoses(visible,poses),sendPose:(_visible,pose)=>api.submitPose(pose),poseWorker:poseLink()});
   producer.setFrameRate(selected);producer.setGameSpeed(speed);
   for(const [backing,visible] of visibles)producer.bind(backing,visible);
   return producer;
@@ -143,12 +171,18 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
   motion(surface){return production().motion(surface);},
   poses(owners){return production().poses(owners);},
   submit(visible,source,motion=null,frame=0,records=null){submit(visible,source,motion,frame,records,true);},
-  submitPoses(visible,poses){const m=motions.get(visible);if(m&&m.frame===poses.frame){m.poses=poses;schedule();}},
+  submitPoses(visible,poses){const m=motions.get(visible);if(m&&m.frame===poses.frame){m.poses=withWaiting(poses);schedule();}else if((!m||m.frame<poses.frame)&&poses.pets.some(pet=>pet.key!==undefined))early.set(visible,poses);},
+  submitPose(pose){
+   const key=poseKey(pose);
+   for(const m of motions.values())if(m.poses?.pets.some(pet=>pet.key===key)){m.poses=withPose(m.poses,pose);poseCounts.joined++;schedule();return;}
+   // Its header has not come yet (or its frame is over): kept for the header, a few keys at most.
+   const poses=waiting.get(key);if(poses)poses.push(pose);else{waiting.set(key,[pose]);if(waiting.size>32){const first=waiting.keys().next().value;poseCounts.dropped+=waiting.get(first).length;waiting.delete(first);}}
+  },
   setFrameRate(value){browserFramePhases(value);selected=value;fps=browserFramePhaseRate(selected,speed);producer?.setFrameRate(value);},
   // Options > Game Speed: updates arrive 2 or 3 times as often, so fewer phases fit between them.
   setGameSpeed(value){speed=value;fps=browserFramePhaseRate(selected,speed);producer?.setGameSpeed(value);},
   pending:()=>pending.size+submitted.size+motions.size+snapshots.size,
-  stats:()=>({...counts,intervals:intervals.slice()}),
+  stats:()=>({...counts,intervals:intervals.slice(),...(poseCounts.joined+poseCounts.dropped?{poses:{...poseCounts}}:{})}),
   frames:()=>frames,
   drawing:()=>gpu?.state()??null,
   unshown:()=>pending.size+submitted.size+snapshots.size>0,

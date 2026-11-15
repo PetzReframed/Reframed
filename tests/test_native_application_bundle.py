@@ -86,10 +86,10 @@ class NativeApplicationBundleTests(unittest.TestCase):
             manifest = export_application_bundle({
                 'breeds': [{'encoded': text, 'note': text}, {'encoded': text}],
                 'files': [{'encoded': base64.b64encode(second).decode()}, {'encoded': noncanonical}],
-                'ui': {'encoded': text}}, root)
+                'ui': {'encoded': text}, 'icon': {'encoded': text}}, root)
             files = {row['name']: (root / row['file']).read_bytes() for row in manifest['bytes']['files']}
-            self.assertEqual(files, {'@breeds': first, '@files': second})  # no module names them: one file per packet
-            self.assertEqual(manifest['bytes'], {'size': len(first) + len(second), 'files': [
+            self.assertEqual(files, {'@breeds': first, '@files': second, '@ui': first})  # no module names them: one file per packet
+            self.assertEqual(manifest['bytes'], {'size': 2 * len(first) + len(second), 'files': [
                 {'name': name, 'file': sha256(data).hexdigest() + '.bin', 'size': len(data), 'sha256': sha256(data).hexdigest()}
                 for name, data in files.items()]})
             packets = {entry['key']: json.loads((root / entry['file']).read_bytes()) for entry in manifest['entries']}
@@ -98,8 +98,10 @@ class NativeApplicationBundleTests(unittest.TestCase):
                                                  {'encoded': {'$nativeBytes': ['@breeds', 0, 514]}}])
             self.assertEqual(packets['files'], [{'encoded': {'$nativeBytes': ['@files', 0, 400]}},
                                                 {'encoded': {'$nativeString': sha256(noncanonical.encode()).hexdigest()}}])
-            self.assertEqual(packets['ui'], {'encoded': {'$nativeString': identity}})
-            self.assertNotIn('bytes', export_application_bundle({'ui': {'encoded': text}}, root))
+            self.assertEqual(packets['ui'], {'encoded': {'$nativeBytes': ['@ui', 0, 514]}})  # the shell's pictures are bytes too (BYTE_KEYS)
+            # A packet outside BYTE_KEYS (the program's icon) keeps its resource text in the strings.
+            self.assertEqual(packets['icon'], {'encoded': {'$nativeString': identity}})
+            self.assertNotIn('bytes', export_application_bundle({'icon': {'encoded': text}}, root))
             with self.assertRaisesRegex(ValueError, 'Reserved'):
                 export_application_bundle({'bad': {'$nativeBytes': [0, 1]}}, root)
 

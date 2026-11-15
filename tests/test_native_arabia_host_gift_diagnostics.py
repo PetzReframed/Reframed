@@ -1,4 +1,4 @@
-import json,unittest,subprocess
+import contextlib,io,json,unittest,subprocess
 from playwright.sync_api import Error
 from tests.native_arabia_host_gift_diagnostics import dumps,error_record,failure_report,SNAPSHOT
 class Diagnostics(unittest.TestCase):
@@ -14,5 +14,7 @@ class Diagnostics(unittest.TestCase):
   self.assertIsInstance(json.loads(dumps({'other':object()}))['other'],str)
   calls=[]
   def broken(*args,**kwargs):raise OSError('disk failure')
-  failure_report(broken,error=Error('original runtime error'));calls.append('cleanup attempted');self.assertEqual(calls,['cleanup attempted'])
+  with contextlib.redirect_stdout(io.StringIO()) as printed:failure_report(broken,error=Error('original runtime error')) # the report it prints in place of the one it could not save
+  calls.append('cleanup attempted');self.assertEqual(calls,['cleanup attempted'])
+  value=json.loads(printed.getvalue());self.assertEqual((value['reportingError']['message'],value['originalFailure']['error']['message']),('disk failure','original runtime error'))
 if __name__=='__main__':unittest.main()

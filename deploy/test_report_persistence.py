@@ -59,6 +59,22 @@ class Checks(unittest.TestCase):
     self.assertEqual(len(list((root/'reports').glob('*.log'))),2)
    finally:server.shutdown();server.server_close();thread.join(5)
    self.assertFalse(thread.is_alive())
+ def test_http_503_for_an_unusable_folder_is_explained_once_in_the_log(self):
+  import threading
+  from types import SimpleNamespace
+  from deploy.server import GameServer,production_handler
+  from petz.server import handler_for
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);(root/'reports').write_text('taken');config=CrashReportConfig(enabled=True,directory=root/'reports',screenshot_enabled=False,saved_data_enabled=False)
+   base=handler_for(SimpleNamespace(breeds={},scenes={},resource_root=root),root/'audio',root/'textures',font_packet_path=root/'fonts.json',runtime_config={'hidden':[],'disabled':[]},voice_root=root/'voice',crash_report_config=config)
+   server=GameServer(('127.0.0.1',0),production_handler(base));thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start();url='http://127.0.0.1:'+str(server.server_port)
+   try:
+    with self.assertLogs('petz','WARNING')as logged:answer=c.upload(url,300,'private-marker',503)
+    self.assertEqual(answer,{'error':'Crash report storage is unavailable'})
+    self.assertEqual(logged.output,[f"WARNING:petz:Crash report not stored in {(root/'reports').resolve()}: not a directory"])
+    for private in ['private-marker','127.0.0.1',c.CODE]:self.assertNotIn(private,logged.output[0].replace(str(root.resolve()),''))
+   finally:server.shutdown();server.server_close();thread.join(5)
+   self.assertFalse(thread.is_alive())
  def test_url_rejects_credentials_and_remote_target(self):
   for url in ['http://user@127.0.0.1:80','http://user:pw@localhost:80','http://example.com','https://localhost']:
    with self.assertRaises(ValueError):c.validate_url(url)

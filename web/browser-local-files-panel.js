@@ -464,7 +464,16 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   try{p.store=await openStore();if(!alive()){p.store.close();return;}await refresh();p.loaded=true;}catch(reason){if(alive()){p.loaded=true;refuse(reason);status.textContent=t('localFiles.error.open',{message:browserLocalFileRefusal(reason,t)});for(const c of controls)c.allowed=()=>false;}}
   // Reopened after Reload game: the chosen row again, both lists where they were (for up to three seconds, until a phone
   // layout has resized the rows, or until the player touches a list), the focus on that row.
-  if(alive()){if(back){p.chosen=back.chosen;p.scrollTo={list:back.list,folders:back.folders,until:Date.now()+3000};}render();if(back?.chosen&&list.querySelector('[aria-selected=true]'))focusList();else folders.querySelector('[aria-selected=true]')?.focus();}
+  // The game area is inert while the game is in a save or a task of its own (browser-native-save-boundary.js), as it is
+  // for the first seconds of a start: a window opened then is refused the focus, and the boundary gives the focus back
+  // to what had it before (the game's picture, or the window's frame). The window takes it once the game area answers
+  // again: on the second frame that finds it so, after the boundary's own giving back.
+  if(alive()){
+   if(back){p.chosen=back.chosen;p.scrollTo={list:back.list,folders:back.folders,until:Date.now()+3000};}render();
+   const aim=()=>{if(back?.chosen&&list.querySelector('[aria-selected=true]'))focusList();else folders.querySelector('[aria-selected=true]')?.focus();};
+   const answering=answered=>{if(!alive())return;const inert=dialog.closest('[inert]')!==null;if(inert||!answered)view.requestAnimationFrame(()=>answering(!inert));else if(doc.activeElement===dialog||!dialog.contains(doc.activeElement))aim();};
+   aim();if(dialog.closest('[inert]'))answering(false);
+  }
  }
  return{open,close,get isOpen(){return active!==null;}};
 }

@@ -7,9 +7,10 @@ const NO_DRAW=new Set(['measureText','getImageData','isPointInPath','isPointInSt
 import {REMOTE_ATTACH} from './browser-remote-objects.js';
 import {createBrowserFrameProducer} from './browser-frame-producer.js';
 export const WORKER_CANVAS=Symbol('worker canvas');
-export function createBrowserWorkerCanvases({send,sendPoses=()=>{}}){
+export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>{}}){
  // send(canvas, bitmap, motion, frame, overlays): deliver a snapshot to the page element
- // of canvas; sendPoses(canvas, poses) delivers that frame's in-between poses.
+ // of canvas; sendPoses(canvas, poses) delivers that frame's in-between poses, and sendPose(canvas, pose) one
+ // pose that follows its frame's poses (a pet drawn here while the pose drawing worker draws the others).
  function snapshot(state,target,motion=null,frame=0,overlays=null){return createImageBitmap(state.offscreen).then(image=>send(target,image,motion,frame,overlays));}
  function wrap(mirror){
   const offscreen=new OffscreenCanvas(300,150),state={offscreen,attached:false,scheduled:false,context:null,canvas:null};
@@ -66,7 +67,7 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{}}){
      delivered.set(backing,frame);if(pending.get(backing)===token)pending.delete(backing);
      send(visible,image,motion,frame,records.length?records:null);
     });
-   },sendPoses});
+   },sendPoses,sendPose});
   return Object.freeze({...producer,bind(backing,visible){if(!backing?.[WORKER_CANVAS]||!visible?.[WORKER_CANVAS])throw TypeError('Worker presenter requires worker canvases.');producer.bind(backing,visible);},unbind(backing){pending.delete(backing);delivered.delete(backing);producer.unbind(backing);}});
  }
 

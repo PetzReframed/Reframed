@@ -72,8 +72,9 @@ class BrowserI18nMaterializationTests(unittest.TestCase):
                     with urlopen(url, timeout=5) as response:
                         self.assertEqual(response.read(), browser_i18n_module(selected))
                     (selected / 'browser-i18n.js').write_text('unexpected', encoding='utf-8')
-                    with self.assertRaises(HTTPError) as caught:
+                    with self.assertLogs('petz', 'ERROR') as logged, self.assertRaises(HTTPError) as caught:
                         urlopen(url, timeout=5)
                     self.assertEqual(caught.exception.code, 500)
+                    self.assertEqual([line.splitlines()[0] for line in logged.output], ['ERROR:petz:Could not materialize browser English catalog'])
                 finally:
                     server.shutdown(); server.server_close(); thread.join(5)

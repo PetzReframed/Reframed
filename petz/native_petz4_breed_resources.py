@@ -88,7 +88,7 @@ def petz4_restored_rows(assets, container: str, module_sha256: str) -> list[dict
     pin = PETZ4_BREED_SOURCES.get(container)
     if pin is None or pin[2] != module_sha256 or getattr(assets, "root", None) is None:
         return []
-    path = Path(assets.root) / PETZ4_BREED_BUNDLE_FILE
+    path = (Path(assets.root) if isinstance(assets.root, str) else assets.root) / PETZ4_BREED_BUNDLE_FILE
     if not path.is_file():
         return []
     return [{key: row[key] for key in ("type", "name", "language", "size", "sha256", "encoded", "source")}

@@ -4,7 +4,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from petz.crash_reports import CrashReportConfig, CrashReportStore, ReportRejected, load_crash_report_config
+from petz.crash_reports import (CrashReportConfig, CrashReportStore, ReportRejected, crash_report_storage_problem,
+                                load_crash_report_config, warn_crash_report_storage)
 
 
 class CrashReportTests(unittest.TestCase):
@@ -87,14 +88,14 @@ class CrashReportTests(unittest.TestCase):
             date.now.return_value.strftime.return_value = '20261107T212154.000000Z'
             receipt = self.store.save(self.report())
             before = (self.directory / (receipt + '.log')).read_bytes()
-            with self.assertRaises(FileExistsError):
+            with self.assertLogs('petz', 'WARNING'), self.assertRaises(FileExistsError):
                 self.store.save(self.report('different'))
         self.assertEqual((self.directory / (receipt + '.log')).read_bytes(), before)
 
     def test_write_failure_removes_only_new_file_and_releases_lock(self):
         first = self.store.save(self.report())
         with patch('petz.crash_reports.os.fdopen', side_effect=OSError('disk failure')):
-            with self.assertRaises(OSError):
+            with self.assertLogs('petz', 'WARNING'), self.assertRaises(OSError):
                 self.store.save(self.report('different'))
         self.assertEqual([p.stem for p in self.directory.glob('*.log')], [first])
         self.store.save(self.report('after failure'))
@@ -103,8 +104,53 @@ class CrashReportTests(unittest.TestCase):
     def test_unexpected_storage_entries_fail_closed(self):
         self.directory.mkdir()
         (self.directory / 'unexpected-folder').mkdir()
-        self.reject(503, self.store.save, self.report())
+        with self.assertLogs('petz', 'WARNING') as logged:
+            self.reject(503, self.store.save, self.report())
         self.assertEqual(list(self.directory.glob('*.log')), [])
+        self.assertEqual(logged.output, [f"WARNING:petz:Crash report not stored in {self.store.directory}: unexpected entry 'unexpected-folder'"])
+
+    def test_a_report_the_folder_refuses_leaves_one_warning_without_its_content(self):
+        # The folder's name is taken by a file; a write the system refuses; a stray entry inside a report's own folder.
+        def one(reason, fn):
+            with self.assertLogs('petz', 'WARNING') as logged:
+                fn()
+            self.assertEqual(logged.output, [f'WARNING:petz:Crash report not stored in {self.store.directory}: {reason}'])
+            self.assertNotIn('secret words', logged.output[0])
+            self.assertNotIn('711BCC07', logged.output[0])
+        self.directory.write_text('taken')
+        one('not a directory', lambda: self.assertRaises(OSError, self.store.save, self.report('secret words')))
+        self.directory.unlink()
+        self.directory.mkdir()
+        with patch('petz.crash_reports.os.fdopen', side_effect=PermissionError(13, 'Permission denied')):
+            one('Permission denied', lambda: self.assertRaises(PermissionError, self.store.save, self.report('secret words')))
+        bundle = self.directory / ('20261107T212154.000000Z-RF-00000000-' + 'a' * 24)  # an earlier report's folder
+        (bundle / 'stray').mkdir(parents=True)
+        one(f"unexpected entry '{bundle.name}'/'stray'", lambda: self.reject(503, self.store.save, self.report('secret words')))
+
+    def test_refusals_that_are_not_the_folders_log_nothing(self):
+        with self.assertNoLogs('petz', 'WARNING'):
+            self.reject(400, self.store.save, {})
+            self.store.save(self.report())
+            self.reject(507, self.make_store(max_files=1).save, self.report('distinct'))
+            self.reject(404, self.make_store(enabled=False).save, self.report())
+
+    def test_start_warns_once_about_a_folder_that_cannot_be_used_and_changes_nothing(self):
+        with self.assertNoLogs('petz', 'WARNING'):
+            self.assertIsNone(warn_crash_report_storage(dataclasses.replace(self.config, enabled=False)))
+        with self.assertLogs('petz', 'WARNING') as logged:
+            self.assertIn('does not exist', warn_crash_report_storage(self.config))
+        self.assertEqual(len(logged.output), 1)
+        self.assertTrue(logged.output[0].startswith(f'WARNING:petz:Crash report folder {self.directory}: it does not exist'))
+        self.assertFalse(self.directory.exists())
+        self.directory.write_text('taken')
+        self.assertEqual(crash_report_storage_problem(self.config), 'it is not a directory')
+        self.directory.unlink()
+        self.directory.mkdir()
+        with patch('petz.crash_reports.os.access', return_value=False):
+            self.assertEqual(crash_report_storage_problem(self.config), 'this process may not write to it')
+        with self.assertNoLogs('petz', 'WARNING'):
+            self.assertIsNone(warn_crash_report_storage(self.config))
+        self.assertEqual(list(self.directory.iterdir()), [])
 
     def test_rate_limit_failed_attempts_expiry_and_reader_release(self):
         for _ in range(3):

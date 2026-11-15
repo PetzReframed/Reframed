@@ -97,12 +97,12 @@ class AttachmentTests(unittest.TestCase):
             if len(calls)==2:raise OSError('attachment write failed')
             return original(destination,data)
         with patch.object(CrashReportStore,'_write',side_effect=write):
-            with self.assertRaises(OSError):self.store.save(payload(screenshot=png(),savedData=archive()))
+            with self.assertLogs('petz','WARNING'),self.assertRaises(OSError):self.store.save(payload(screenshot=png(),savedData=archive()))
         self.assertEqual([p.name for p in self.config.directory.iterdir()],['.reports.lock'])
         with patch('petz.crash_reports.secrets.token_hex',return_value='a'*24),patch('petz.crash_reports.datetime') as date:
             date.now.return_value.strftime.return_value='20261107T212154.000000Z'
             receipt=self.store.save(payload(screenshot=png()))
-            with self.assertRaises(FileExistsError):self.store.save(payload(screenshot=png(2,1)))
+            with self.assertLogs('petz','WARNING'),self.assertRaises(FileExistsError):self.store.save(payload(screenshot=png(2,1)))
             self.assertEqual((self.config.directory/receipt/(receipt+'.png')).read_bytes(),png())
 
     def test_interrupted_staging_files_count_against_quota(self):

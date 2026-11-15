@@ -80,7 +80,7 @@ class CompressionIndex:
         manifest = source_path(encoded_root, MANIFEST)
         value = json.loads(read_bounded(manifest, 8 * 1024 * 1024), object_pairs_hook=unique_object)
         if (not isinstance(value, dict) or value.get('format') != 'petz-http-compression-v1'
-                or kind not in ('engine', 'bundle', 'help') or value.get('kind') != kind
+                or kind not in ('engine', 'bundle', 'help', 'voice') or value.get('kind') != kind
                 or not isinstance(value.get('entries'), list) or len(value['entries']) > 10000):
             raise ValueError('Invalid compression manifest')
         if kind == 'bundle':
@@ -107,6 +107,9 @@ class CompressionIndex:
             elif kind == 'help':
                 if entry['path'] != 'petz5-help.json':
                     raise ValueError('Ineligible compressed help input')
+            elif kind == 'voice':
+                if not entry['path'].startswith('vosk/'):
+                    raise ValueError('Ineligible compressed voice input')
             elif entry['path'] not in (entry['rawSha256'] + '.json', entry['rawSha256'] + '.bin'):
                 raise ValueError('Compressed bundle input is not content-addressed')
             if entry.get('gzip') != entry['gzipSha256'] + '.gz':

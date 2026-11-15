@@ -86,8 +86,9 @@ export async function observeBowlEating(context,{fullness=5,bowlName='Red Cat Fo
 // The built test male cat. During its eating goal the bowl is still released (Alpo state 3) by the original's rule
 // for a resting toy, which Plan 24's fix leaves as it is (bug-fixes.md): by the room's other cat, standing over the
 // bowl when it comes back from the eating cat's mouth (CharacterSprite::DetachSprites 4b6ee0 appends it to the Area's
-// list and orders it against the eating cat alone), and by the eating cat walking across it with no order set
-// (Host::FixZOrder 4c1ce0 keeps the order of a pair that overlaps).
+// list and orders it against the eating cat alone) or crossing it. The eating cat walking up across it with no order
+// set (Host::FixZOrder 4c1ce0 keeps the order of a pair that overlaps) is covered by the fix: Plan 24 marks him for
+// re-sorting on every update of the walk (before it, he shoved the bowl once in this run, at update 454).
 test('a hungry built test male cat with a real food bowl in the Family Room',async context=>{
  const outcome=await observeBowlEating(context);if(outcome===null)return;
  assert.equal(outcome.failure,null,'no native boundary during the bowl observation');
@@ -103,14 +104,20 @@ test('a hungry built test male cat with a real food bowl in the Family Room',asy
   assert.equal(outcome.walkUpMoves,0,'the bowl is not shoved while the cat walks up');
   assert.equal(outcome.orderShoves,0,'no obstruction shove (Alpo state 3) while the bowl order is set');
   assert.deepEqual(outcome.releases.filter(r=>r.by==='none'||r.order),[],'each release during the eating goal is the resting-toy rule, with no bowl order set');
+  assert.deepEqual(outcome.releases.filter(r=>r.by.split('+').includes('pet')),[],'the eating cat does not shove his own bowl');
  }
 });
-// Opt-in (about 2,000 updates): with only a White Water Bowl and an empty
-// fullness trait he picks goal23/Plan24 later in the run, docks through the
-// same aligned BounceDock prediction and drinks (State 37 with action 0x19d).
+// Opt-in (3,000 updates): only a White Water Bowl, and an empty fullness trait.
+// The automatic food search leaves water out (FindSomethingToEat 4fef80 asks for
+// adjective 7 other than 14), so goal23 takes the bowl only from a goal search
+// that carries it, at priority 75 (GoalEat::Filter 53c477..53c597). The built cat
+// first investigates the bowl (goal 47, updates 1137 to 1766); goal23 is queued
+// at 1767 behind goals of priority 98 and 99 and runs from 2490. He then docks
+// through the same aligned BounceDock prediction and drinks at 2547 (State 37
+// with action 0x19d). A run of 2,000 updates ends before that.
 test('a hungry saved test male cat drinks from a real water bowl',async context=>{
  if(process.env.PETZ_BOWL_DRINK!=='1'){context.skip('Set PETZ_BOWL_DRINK=1 for the long drinking observation');return;}
- const outcome=await observeBowlEating(context,{fullness:0,bowlName:'White Water Bowl',updates:Number(process.env.PETZ_BOWL_DRINK_UPDATES??2000)});if(outcome===null)return;
+ const outcome=await observeBowlEating(context,{fullness:0,bowlName:'White Water Bowl',updates:Number(process.env.PETZ_BOWL_DRINK_UPDATES??3000)});if(outcome===null)return;
  assert.equal(outcome.failure,null,'no native boundary during the drinking observation');
  assert.ok(outcome.drinkEntries>=1,'the docked cat drinks from the water bowl');
  // Bug fix (bug-fixes.md): no shove while he holds Plan 24's bowl order. Other

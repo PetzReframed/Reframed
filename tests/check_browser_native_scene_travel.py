@@ -145,7 +145,7 @@ HOLD = """async(R,C,G,prefer)=>{const {world,manager}=R.owners,area=world.global
  const pet=actors.find(a=>(a.execution.field3694&65535)===3004),table=pet.execution.field0,live=a=>{try{return a.execution.field3b64;}catch{return null;}},toys=actors.filter(a=>live(a)===area&&a.execution.field0?.module?.container?.startsWith('Toyz/')).sort((a,b)=>(b.execution.field0.module.container===prefer)-(a.execution.field0.module.container===prefer));
  for(const toy of toys){const ball=createNativeFrameConstraints(world).invoke(pet,table,0xe8,3,0);createNativePetPickupAttachment(world).invoke(pet,table,0x394,toy,ball,-1,0,1,0);
   if(pet.execution.field32fc===toy){G.nativeHeldToy=toy;G.nativeHeldToyDrops=[];
-   world.addNativeAttachmentToCurrentArea=(oberon,sprite,index)=>{if(sprite===toy){const b=world.global66a820.field32a;G.nativeHeldToyDrops.push({current:String.fromCharCode(...b.slice(0,b.indexOf(0))),areaExit:/\/native-pet-area-exit\.js/.test(new Error().stack)});}return createNativeSceneMembership(world).addToCurrent(oberon,sprite,index);};
+   world.addNativeAttachmentToCurrentArea=(oberon,sprite,index)=>{if(sprite===toy){const b=world.global66a820.field32a;G.nativeHeldToyDrops.push({current:String.fromCharCode(...b.slice(0,b.indexOf(0))),areaExit:/\\/native-pet-area-exit\\.js/.test(new Error().stack)});}return createNativeSceneMembership(world).addToCurrent(oberon,sprite,index);};
    return{module:toy.execution.field0.module.container,heldByPet:toy.execution.field3b64===pet.execution.field3430};}}
  return{module:null,toys:toys.map(a=>a.execution.field0.module.container)};}"""
 # Where the held toy is after the move: its Host (+3b64) and whether the cat still holds it (+100 = +32fc).

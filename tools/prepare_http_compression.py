@@ -153,6 +153,16 @@ def engine_inventory(root):
             and path.name != 'browser-i18n.js'}
 
 
+def voice_inventory(root):
+    """The Vosk engine module and model files of an asset directory's voice/ folder (served under /voice/vosk/),
+    when that engine is installed. The dictionary is gzip already and the optional Moonshine files stay plain."""
+    from petz import voice_engine
+    if not voice_engine.vosk_engine_available(root):
+        return {}
+    model = 'vosk/model/' + voice_engine.VOSK_MODEL_NAME + '/'
+    return {name: None for name in ('vosk/engine/' + voice_engine.VOSK_ENGINE[0], *(model + name for name in voice_engine.VOSK_MODEL_FILES))}
+
+
 def earlier(directory):
     """Representations an earlier run left in directory, by raw SHA-256; an unreadable manifest lists none."""
     try:
@@ -211,8 +221,10 @@ def prepare(root, out, kind, brotli=None, cache=None):
     elif kind == 'help':
         # The help viewer's packet (/api/native-help), from the asset directory's help/ folder.
         inventory, manifest_hash = {HELP_PACKET: None}, None
+    elif kind == 'voice':
+        inventory, manifest_hash = voice_inventory(root), None
     else:
-        raise ValueError('Compression kind must be engine, bundle or help')
+        raise ValueError('Compression kind must be engine, bundle, help or voice')
     out.mkdir(parents=True, exist_ok=True)
     caches = [(directory, earlier(directory)) for directory in ([out] if cache is None else [out, Path(cache).resolve()])]
     entries, observed = [], {}
@@ -266,7 +278,7 @@ def prepare(root, out, kind, brotli=None, cache=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--kind', choices=('engine', 'bundle', 'help'), required=True)
+    parser.add_argument('--kind', choices=('engine', 'bundle', 'help', 'voice'), required=True)
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--brotli', default='auto', help='node, none, a directory prepared by tools/http_brotli.mjs, or auto (Node when installed)')

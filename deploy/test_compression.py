@@ -180,5 +180,20 @@ class BrotliIndexTests(unittest.TestCase):
         (out / compression.MANIFEST).write_text(json.dumps(manifest))
         with self.assertRaisesRegex(ValueError, 'help'): compression.CompressionIndex(help_root, out, 'help')
 
+    def test_voice_index_takes_only_vosk_files(self):
+        voice = Path(self.temp.name) / 'voice'; out = Path(self.temp.name) / 'voice-encoded'; raw = b'graph arcs ' * 400
+        for name in ('vosk/model/Gr.fst', 'engine/moonshine.mjs'):
+            (voice / name).parent.mkdir(parents=True); (voice / name).write_bytes(raw)
+        encoded = gzip_bytes(raw); out.mkdir(); (out / (digest(encoded) + '.gz')).write_bytes(encoded)
+        entry = {'path': 'vosk/model/Gr.fst', 'rawSize': len(raw), 'rawSha256': digest(raw),
+                 'gzip': digest(encoded) + '.gz', 'gzipSize': len(encoded), 'gzipSha256': digest(encoded)}
+        def write(): (out / compression.MANIFEST).write_text(json.dumps({'format': 'petz-http-compression-v1', 'kind': 'voice', 'entries': [entry]}))
+        write(); index = compression.CompressionIndex(voice, out, 'voice')
+        self.assertEqual(index.codings(voice / 'vosk/model/Gr.fst'), ('gzip',))
+        self.assertEqual(index.verified_body(voice / 'vosk/model/Gr.fst', 'gzip'), (encoded, digest(encoded)))
+        with self.assertRaisesRegex(ValueError, 'Invalid compression manifest'): compression.CompressionIndex(voice, out, 'help')
+        entry['path'] = 'engine/moonshine.mjs'; write()
+        with self.assertRaisesRegex(ValueError, 'voice'): compression.CompressionIndex(voice, out, 'voice')
+
 
 if __name__ == '__main__': unittest.main()

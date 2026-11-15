@@ -1,6 +1,6 @@
 import {validateEncodedPhoto} from './browser-photo-encoding.js';
 import {nativeUnixTime} from './browser-system-time.js';
-import {browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptSize,browserPictureKeptForm,createBrowserPictureFiles,createBrowserPictureConversion} from './browser-picture-keep.js';
+import {browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptSize,browserPictureKeptForm,browserPictureKeptInfo,createBrowserPictureFiles,createBrowserPictureConversion} from './browser-picture-keep.js';
 import {BROWSER_PICTURE_JXL_THUMB} from './browser-picture-jxl.js';
 // Browser-saved Petz Photo files (C:\Petz\PetzPix\<name>.bmp: the photo and
 // postcard saves, 417920/WriteDIB 43cd10), kept apart from the native pet
@@ -111,7 +111,16 @@ export async function openBrowserNativePhotoStorage({name=BROWSER_PHOTO_DATABASE
    next();
   });
  }
- return{loadFiles,mountFiles,convert,commit,restoreFiles,close};
+ // The Picture Gallery (browser-picture-gallery.js). catalog(): every photo without its package, one row read at a time:
+ // {key, ordinal, name, id, time, size, width, height, thumb, packed, damaged}. read(key): its file ({bytes}), or with
+ // {packed: true} its package as stored ({jxl}; a row of the old form {bytes}); null when it is not stored.
+ // remove({key, expectedId}): the row deleted only while it still holds that content; answers whether it was.
+ function catalog(){const out=[];return transaction('readonly',(store,done,observe)=>observe(store.openCursor(),cursor=>{if(!cursor){done(out);return;}out.push(described(cursor.value));cursor.continue();}));}
+ function described(row){const kept=browserPictureKeptSize(row),entry={key:row.key,ordinal:row.ordinal,name:row.name,id:row.id,time:row.stat?.mtime??0,size:kept??0,width:null,height:null,thumb:row.thumb instanceof Uint8Array?row.thumb:null,packed:row.jxl instanceof Uint8Array,damaged:kept===null};
+  try{if(entry.packed){const info=browserPictureKeptInfo(row.jxl);entry.width=info.width;entry.height=info.height;}else if(row.bytes){const b=row.bytes,v=new DataView(b.buffer,b.byteOffset,b.byteLength);if(b[0]===0x42){entry.width=v.getInt32(18,true);entry.height=Math.abs(v.getInt32(22,true));}else if(b[0]===0x89){entry.width=v.getUint32(16);entry.height=v.getUint32(20);}else{entry.width=v.getUint16(6,true);entry.height=v.getUint16(8,true);}}}catch{entry.damaged=true;}return entry;}
+ async function read(key,{packed=false}={}){const row=await transaction('readonly',(store,done,observe)=>observe(store.index('key').get(key),done));if(row===undefined)return null;if(packed)return row.jxl instanceof Uint8Array?{jxl:row.jxl}:{bytes:row.bytes};return{bytes:(await verified(row,keeper)).bytes};}
+ const remove=({key,expectedId})=>transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),row=>{if(row===undefined||row.id!==expectedId){done(false);return;}observe(store.delete(row.ordinal),()=>done(true));}));
+ return{loadFiles,mountFiles,convert,commit,restoreFiles,catalog,read,remove,close};
 }
 // Startup restore and the photo file close. Stored photos enter the virtual
 // PetzPix folder before native startup. CRT fclose of a "wb" file in that
@@ -128,5 +137,8 @@ export async function createBrowserNativePhotoPersistence({store,filesystem,now=
    .catch(error=>{failure=error;if(typeof onFailure==='function')onFailure(error);});
  }
  async function settled(){await queue;if(failure)throw failure;}
- return{closed,settled};
+ // A photo the Picture Gallery deleted leaves the game's folder, and this record of it with it, so that the game may
+ // save a new photo under that name (its free-name search reuses the number, as in the original).
+ function forget(key){const head=heads.get(key);if(!head)return false;heads.delete(key);if(filesystem.fileExists(head.path))filesystem.removeFile(head.path);return true;}
+ return{closed,settled,forget};
 }

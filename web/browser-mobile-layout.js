@@ -213,6 +213,9 @@ function cameraOptions(workspace,scale,style){
  for(const button of workspace.querySelectorAll('[data-camera-options-button]')){const size=Math.ceil(44/scale),w=parseFloat(button.firstElementChild?.style.width)||0,side=Math.max(0,(size-w)/2);
   style(button,{paddingTop:Math.max(0,size-9)+'px',paddingLeft:side+'px',paddingRight:side+'px',left:-side+'px'});
   if(w>0)style(button.firstElementChild,{transformOrigin:'50% 100%',transform:`scale(${size/w})`});}
+ // The tab's menu (with the Picture Gallery): above the padded button, each row a 44-pixel target with 16-pixel text.
+ for(const menu of workspace.querySelectorAll('[data-camera-menu]')){const size=Math.ceil(44/scale);style(menu,{bottom:size+2+'px'});
+  for(const row of menu.querySelectorAll('[data-camera-menu-row]'))style(row,{minHeight:size+'px',fontSize:Math.ceil(16/scale)+'px',lineHeight:Math.ceil(22/scale)+'px',padding:`0 ${Math.ceil(12/scale)}px`});}
 }
 // The clothes closet's strip (browser-clothes-closet-filter.js) in phone mode: 23 pixels of the game picture are too low
 // to touch, and a taller strip inside the cabinet would cover its top shelf. So the painted bar keeps the cabinet's width

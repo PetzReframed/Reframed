@@ -224,7 +224,10 @@ def phases(browser, origin, runtime):
         # A turned ring's bounding box is larger than its 16 px layout box (up to the 22.6 px diagonal).
         out_turned = sum(1 for s in shown if s['bounds'] > 16.5)
         kinds = [s['text'] for s in startup if s['text'] is not None and not s['text'].startswith(('Loading ', 'Verifying '))]
-        assert texts[0] == 'Loading game files…' and any(t.startswith('Loading ') and ' MB (' in t for t in texts), texts
+        # A room wait at the first update (the room's file loaded, or its JPEG XL form rebuilt) shows the building line
+        # before and after its "Loading <room>… n%" lines: the step counts once.
+        kinds = [text for index, text in enumerate(kinds) if index == 0 or text != kinds[index - 1]]
+        assert texts[0] == 'Loading game engine and files…' and any(t.startswith('Loading ') and ' MB (' in t for t in texts), texts
         assert kinds == ['Preparing game resources…', 'Starting native application…', 'Building Adoption Center…'], kinds
         assert all(s['ring'] and s['animation'] == 'petz-loading-turn' and s['willChange'] == 'transform' and s['size'] == [16, 16] and s['control'] == 'toolbar.loading_indicator' for s in shown), shown
         assert startup[-1]['text'] is None, startup[-1]
@@ -327,7 +330,8 @@ def error_loading(browser, origin, runtime):
     context, page, errors = open_page(browser, origin, runtime, reduced=True)
     aborted = []
     def abort(route):
-        if not aborted: aborted.append(route.request.url); route.abort(); return
+        # The loader tries a failed transfer three times (web/native-application-loader.js): the same file fails each time.
+        if not aborted or route.request.url == aborted[0]: aborted.append(route.request.url); route.abort(); return
         route.continue_()
     try:
         context.route(lambda url: '/native-application/' in url and not url.endswith('manifest.json'), abort)

@@ -47,6 +47,11 @@ test('eatDrinkFromBowl phase0 clears only its own bowl order before re-approachi
  const g=fixture(kinds.bowl,{plan:{field38:7}});g.s.field3b8c=1;g.run();
  assert.deepEqual(g.events,[['m',0x68,'plan',0]]);assert.equal(g.plan.flag6c,1);assert.equal(g.s.field3b8c,1);
 });
+test('eatDrinkFromBowl phase1 marks the walking pet for re-sorting on every update (bug fix; original 4c1ce0 kept an overlapping pair in its order); the other walks do not',()=>{
+ for(const phase of[1,5,9,13]){const f=fixture(kinds.bowl,{plan:{field38:phase}});f.s.field3b8c=-1;
+  for(let update=0;update<2;update++){f.s.flag3b78=0;f.events.length=0;f.run();assert.equal(f.s.flag3b78,phase===1?1:0,`phase ${phase}`);assert.deepEqual(slots(f),[0x358,0x33c]);}
+  assert.equal(f.s.field3b8c,-1);assert.equal(f.s.field3b7c.fieldc,null);}
+});
 test('eatDrinkFromBowl phase8 orders the docked pet against the bowl, enters +680 then records DEFB history from +72c(actor,2) at interval60; phase12 maps +72c<=95 to 414',()=>{
  for(const [kind,side]of[[0,1],[6,3]]){
   const f=fixture(kinds.bowl,{plan:{field38:8},returns:{0x72c:33,0x18c:kind}}),head={};head.field4=head;head.field8=head;f.world.resolveReferenceLinkHead=()=>head;f.target.field130={field4:0};f.s.field3b7c=constructNativeSpriteReference({});

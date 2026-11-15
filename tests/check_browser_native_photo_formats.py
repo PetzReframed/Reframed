@@ -13,17 +13,19 @@ opens the Petz Photo dialog 135.
   and postcard blocks, and the converted BMP is kept as Uploads/petz0.bmp. Format BMP in the dialog
   stores the choice at once; the next Save writes petz0.bmp (the original header and the DIB). Format
   GIF with Auto Save Photos checked: Save writes petz0.gif and the next camera press saves petz1.gif
-  with no dialog. With Auto Save on, the Case's camera options tab opens the dialog instead (its Auto
-  Save box checked and without the General Options note); unchecking it and Save stores Auto Save off,
-  the tab goes and the camera opens the dialog again. General Options shows no Camera Options group,
+  with no dialog. With Auto Save on, the Case's camera options tab opens its menu (Photo Options...,
+  Picture Gallery...), whose Photo Options... opens the dialog instead (its Auto Save box checked and
+  without the General Options note); unchecking it and Save stores Auto Save off, the tab stays (the
+  camera's menu) and the camera opens the dialog again. General Options shows no Camera Options group,
   Auto Save or background box, and OK keeps the game's Auto Save and background values even when they
   changed while it was open; Cancel changes nothing. After a reload the stored choice is GIF and all
   files are back.
 - Stored-BMP profile (390 by 844, touch): a stored BMP choice and PetzPix\\petz0.bmp written before the
   game starts. The file is mounted unchanged, the dialog shows BMP, its Format select and buttons are
   44-pixel targets (the select with 16-pixel text), tapping Save writes petz1.bmp. Auto Save turned on
-  in the dialog shows the camera options tab as a target of at least 44 pixels; tapping it opens the
-  dialog, where Auto Save goes off again. General Options at phone size has no camera boxes. The player
+  in the dialog shows the camera options tab as a target of at least 44 pixels; tapping it opens its
+  menu, whose Photo Options... row (a 44-pixel target) opens the dialog, where Auto Save goes off again.
+  General Options at phone size has no camera boxes. The player
   backup ZIP holds every stored photo with its exact bytes.
 Screenshots of the dialog, the tab, the postcard and General Options at both sizes are written to --out.
 Each page ends with a strict native Close (the fresh profile allows only the original Postcards dialog's
@@ -170,6 +172,7 @@ def postcard(page,png,dib,out):
 
 # The camera options tab on the Case (browser-camera-options.js) and the Shell option bytes (+3e4 Auto Save, +3e5 background).
 TAB='[data-camera-options-button]'
+MENU='[data-camera-menu-row]'  # the tab's menu (Photo Options..., Picture Gallery...)
 SHELL=r"""(R,C,G,[offset,value])=>{const s=R.owners.world.getShlGlobals(),b=R.owners.heap.bytes(s,offset,1);if(value!==null)b[0]=value;return b[0];}"""
 def near(page,tab,path):
  b=tab.bounding_box();page.screenshot(path=str(path),clip={'x':max(0,b['x']-70),'y':max(0,b['y']-30),'width':260,'height':170})
@@ -234,11 +237,13 @@ def child(a):
      client=page.locator('[data-native-window-class] > [tabindex="0"]:visible');client.focus();wait_native(page,"R=>R.owners.world.getForegroundWindow()===R.owners.world.getShlGlobals().field540");page.keyboard.down('Space');photo.wait_ticks(page,poll,2);page.keyboard.up('Space')
     auto=Path(info.value.path()).read_bytes();assert info.value.suggested_filename=='petz1.gif' and auto[:6]==b'GIF89a' and page.locator(photo.DIALOG).count()==0 and bytes(native(page,photo.FILE,'petz1.gif'))==auto
     e['gif']={'manual':decoded,'auto':len(auto)};files.update({'petz0.gif':gif,'petz1.gif':auto});assert stored_photos(page,files)==files;record('saved-gif')
-    # Auto Save is on: the Case's camera options tab opens the Petz Photo dialog instead of auto-saving.
+    # Auto Save is on: the Case's camera options tab opens its menu, whose Photo Options... opens the Petz Photo dialog
+    # instead of auto-saving.
     tab=page.locator(TAB);tab.wait_for(state='visible',timeout=30000);near(page,tab,out/'case-tab-desktop.png')
-    tab.click();page.locator(photo.DIALOG).wait_for(state='visible',timeout=60000);box=photo.control(page,0x41b)
+    tab.click();rows=page.locator(MENU);rows.first.wait_for(timeout=30000);assert rows.all_inner_texts()==['Photo Options...','Picture Gallery...'],rows.all_inner_texts()
+    rows.first.click();page.locator(photo.DIALOG).wait_for(state='visible',timeout=60000);box=photo.control(page,0x41b)
     assert box.get_attribute('aria-checked')=='true' and 'General Options' not in box.inner_text(),box.inner_text();page.wait_for_timeout(800);page.locator(photo.DIALOG).screenshot(path=str(out/'dialog-from-tab.png'))
-    box.click();extra=save(page,'petz2.gif');files['petz2.gif']=extra;assert native(page,SHELL,[0x3e4,None])==0;tab.wait_for(state='hidden',timeout=30000)
+    box.click();extra=save(page,'petz2.gif');files['petz2.gif']=extra;assert native(page,SHELL,[0x3e4,None])==0;page.wait_for_timeout(500);assert tab.is_visible() #the camera's menu stays
     take(page,poll);photo.control(page,2).click();page.locator(photo.DIALOG).wait_for(state='detached',timeout=60000);assert stored_photos(page,files)==files;record('camera-options-tab')
     # General Options: no Camera Options; OK keeps the game's Auto Save and background values, which the hidden boxes do not write back.
     background=native(page,SHELL,[0x3e5,None]);e['general']=general_options(page,out/'general-options.png')
@@ -269,7 +274,8 @@ def child(a):
     take(page,poll);photo.control(page,0x41b).tap();files['petz2.bmp']=save(page,'petz2.bmp',tap=True);assert native(page,SHELL,[0x3e4,None])==1
     tab=page.locator(TAB);tab.wait_for(state='visible',timeout=30000);page.wait_for_timeout(500);area=tab.bounding_box();e['phoneTab']=area;page.screenshot(path=str(out/'case-tab-phone.png'))
     assert area['width']>=44 and area['height']>=44 and area['x']>=0 and area['x']+area['width']<=390,area
-    tab.tap();page.locator(photo.DIALOG).wait_for(state='visible',timeout=60000);photo.control(page,0x41b).tap();files['petz3.bmp']=save(page,'petz3.bmp',tap=True);assert native(page,SHELL,[0x3e4,None])==0;tab.wait_for(state='hidden',timeout=30000)
+    tab.tap();row=page.locator(MENU).first;row.wait_for(timeout=30000);e['phoneMenuRow']=row.bounding_box();assert e['phoneMenuRow']['height']>=44 and e['phoneMenuRow']['x']>=0 and e['phoneMenuRow']['x']+e['phoneMenuRow']['width']<=390,e['phoneMenuRow']
+    row.tap();page.locator(photo.DIALOG).wait_for(state='visible',timeout=60000);photo.control(page,0x41b).tap();files['petz3.bmp']=save(page,'petz3.bmp',tap=True);assert native(page,SHELL,[0x3e4,None])==0;page.wait_for_timeout(500);assert tab.is_visible()
     e['phoneGeneral']=general_options(page,out/'general-options-phone.png');general_close(page,2)
     assert stored_photos(page,files)==files and page.evaluate(STORED)=='bmp'
     with zipfile.ZipFile(io.BytesIO(bytes(page.evaluate(BACKUP))))as archive:

@@ -54,8 +54,15 @@ def main():
      print('Diagnostic reinforcement checkpoint:',json.dumps(last_trace),flush=True)
      last_trace_at=now
     trace_started=time.monotonic()
-    def block(route):offline.append(route.request.url);route.abort()
+    # The browser's own request for the page icon (index.html) is not the game's.
+    def block(route):
+     if not route.request.url.endswith('/icons/favicon-32.png'):offline.append(route.request.url)
+     route.abort()
     def check():
+     # The saved female cat earns the Happy Pet Certificate (dialog 235) during the watch; while it is open the
+     # File menu is disabled.
+     certificate=page.locator('[role=dialog][data-native-dialog-id="235"] [data-native-control-id="1"]')
+     if certificate.count() and certificate.is_enabled():certificate.click();page.wait_for_function("()=>!document.querySelector('[data-native-dialog-id=\"235\"]')",timeout=30000)
      flush_trace()
      failure=evaluate('()=>entryModule.applicationSession.snapshot().error?.stack??null')
      if errors or failure:

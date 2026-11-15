@@ -279,23 +279,24 @@ function pureAccess(record, published) {
 // a token itself, from 0x80000000 up, is a boxed number that every lookup
 // hashed and compared through its box.
 const tokenKey = value => value >= 0x80000000 ? value - 0x80000000 : -1 - value;
-function releasedTokenSet(next) {
+// first: the heap's first synthetic token (createNativeRuntimeMemory's firstToken).
+function releasedTokenSet(next, first) {
   let bits = new Uint8Array(0);
   const others = new Set();
   return {
     has(value) {
-      const i = value - 0x80000000;
+      const i = value - first;
       if (i >= 0 && i < bits.length * 8 && (bits[i >>> 3] & (1 << (i & 7))) !== 0) return true;
       return others.size !== 0 && others.has(value);
     },
     // scratchTokens hands a released number back to the counter.
     delete(value) {
-      const i = value - 0x80000000;
+      const i = value - first;
       if (i >= 0 && i < bits.length * 8) bits[i >>> 3] &= ~(1 << (i & 7));
       if (others.size !== 0) others.delete(value);
     },
     add(value) {
-      const i = value - 0x80000000;
+      const i = value - first;
       if (!(i >= 0 && value < next())) { others.add(value); return; }
       if (i >= bits.length * 8) { const grown = new Uint8Array(Math.max(4096, (i >>> 3) + 1, bits.length * 2)); grown.set(bits); bits = grown; }
       bits[i >>> 3] |= 1 << (i & 7);
@@ -331,7 +332,10 @@ function pointerTokenStore() {
 // lastError is the thread's shared Win32 last-error slot (browser platforms
 // write the same one). GlobalReAlloc success keeps it; GlobalUnlock to zero
 // clears it (measured on Windows 11 kernel32).
-export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 0 } } = {}) {
+// Port additions for the pose drawing replica (browser-ballz-pose-replica.js), which copies allocations of the
+// game's heap with their pointer words: firstToken numbers this heap's own references away from the copied ones,
+// and unresolvedPointer(word) answers for a word this heap holds no reference for. The game's heap passes neither.
+export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 0 }, firstToken = 0x80000000, unresolvedPointer } = {}) {
   if (typeof allocateBytes !== 'function') fail('allocateBytes storage provider');
   // Diagnostics totals, kept as allocations register and release instead of
   // summed over a Set of live records (each Set entry gave a record an
@@ -339,7 +343,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
   // resizable or growable (such a buffer keeps its record in variable) nor
   // transferred. Locks are counted for every live allocation.
   const totals = { heap: 0, global: 0, locks: 0, bytes: 0, frames: 0, frameBytes: 0 }, variable = new Set();
-  const handles = new WeakMap(), references = new Map(), tokens = pointerTokenStore(), releasedTokens = releasedTokenSet(() => nextToken);
+  const handles = new WeakMap(), references = new Map(), tokens = pointerTokenStore(), releasedTokens = releasedTokenSet(() => nextToken, firstToken);
   // pointerWords arrays per value: an attachment of the value under this
   // heap's key when it has attachments, else a WeakMap entry.
   const arrays = new WeakMap(), pointerDataViews = new WeakMap(), POINTER_WORDS = Symbol('pointer words');
@@ -364,7 +368,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     const slot = key & (REFERENCE_SLOTS - 1);
     if (referenceKeys[slot] === key) referenceValues[slot] = undefined;
   }
-  let nextToken = 0x80000000, memory, internal;
+  let nextToken = firstToken, memory, internal;
   function checked(value) {
     const record = locate(value);
     if (!record || record.memory !== memory) fail('owned allocation');
@@ -565,7 +569,8 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     const known = referenceOf(tokenKey(value));
     if (known !== undefined) return known;
     if (releasedTokens.has(value)) fail('pointer to an allocation that has not been freed');
-    if (value >= 0x80000000 && value < nextToken) fail('pointer to a temporary reference that is still held');
+    if (unresolvedPointer !== undefined) return unresolvedPointer(value);
+    if (value >= firstToken && value < nextToken) fail('pointer to a temporary reference that is still held');
     return value;
   }
   // word(value, offset) returns a DataView holding the slot at offset +

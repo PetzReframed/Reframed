@@ -1,4 +1,4 @@
-import {browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptBytes,browserPictureKeptSize,browserPictureKeptForm,createBrowserPictureFiles,createBrowserPictureConversion} from './browser-picture-keep.js';
+import {browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptBytes,browserPictureKeptSize,browserPictureKeptForm,browserPictureKeptInfo,createBrowserPictureFiles,createBrowserPictureConversion} from './browser-picture-keep.js';
 import {BROWSER_PICTURE_JXL_THUMB} from './browser-picture-jxl.js';
 // Imported pictures are separate from native pet saves. Immutable content paths
 // keep existing frames valid when another picture with the same name is chosen.
@@ -152,5 +152,14 @@ export async function openBrowserPictureStorage({name=BROWSER_PICTURE_DATABASE,i
    if(entry.upload){const given=new Uint8Array(await entry.upload.blob.arrayBuffer());if(!uploadBytes(given)||await digest(given)!==entry.upload.id)throw Error('Frame pictures backup checksum mismatch.');const kept=await packed({id:entry.upload.id,size:given.length,name:browserPictureUploadName(entry.upload.name),bytes:given});if(kept)row.upload=kept;}
    await transaction('readwrite',store=>store.put(row));imported++;}
   return{imported,duplicates:entries.length-imported,kept:0,total:entries.length};}
- return{commit,settled,loadFiles,mountFiles,convert,list,backupEntry,restoreFiles,close};
+ // The Picture Gallery (browser-picture-gallery.js). catalog(): every picture without its package, one row read at a
+ // time: {id, time, size, width, height, name (the chosen file's, when it is kept), thumb, packed, damaged}. read(id):
+ // its BMP ({bytes}), or with {packed: true} its package as stored ({jxl}; a row of the old form {bytes}); null when it
+ // is not stored. remove(id): the row deleted; answers whether it was there.
+ function catalog(){const out=[];return settled().then(()=>transaction('readonly',store=>store.openCursor(),cursor=>{if(cursor){out.push(described(cursor.value));cursor.continue();}return out;}));}
+ function described(row){const kept=browserPictureKeptSize(row),entry={id:row.id,time:row.time,size:kept??0,width:null,height:null,name:typeof row.upload?.name==='string'?row.upload.name:null,thumb:row.thumb instanceof Uint8Array?row.thumb:null,packed:row.jxl instanceof Uint8Array,damaged:kept===null};
+  try{if(entry.packed){const info=browserPictureKeptInfo(row.jxl);entry.width=info.width;entry.height=info.height;}else if(row.bytes){const v=new DataView(row.bytes.buffer,row.bytes.byteOffset,row.bytes.byteLength);entry.width=v.getInt32(18,true);entry.height=Math.abs(v.getInt32(22,true));}}catch{entry.damaged=true;}return entry;}
+ async function read(id,{packed=false}={}){await settled();const row=await transaction('readonly',store=>store.get(id));if(row===undefined)return null;if(packed)return row.jxl instanceof Uint8Array?{jxl:row.jxl}:{bytes:row.bytes};return{bytes:await bitmap(row)};}
+ const remove=id=>settled().then(()=>transaction('readwrite',store=>store.get(id),(row,store)=>{if(row===undefined)return false;store.delete(id);return true;}));
+ return{commit,settled,loadFiles,mountFiles,convert,list,backupEntry,restoreFiles,catalog,read,remove,close};
 }

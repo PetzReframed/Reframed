@@ -12,6 +12,7 @@ import tempfile
 import zipfile
 import zlib
 import hashlib
+import logging
 import os
 from pathlib import Path
 import re
@@ -22,6 +23,7 @@ import time
 from petz.runtime_config import ENV_PATH, load_environment_values
 
 ROOT = ENV_PATH.parent
+LOG = logging.getLogger('petz')
 # The first line of each kind of report, by its code's prefix (web/browser-error-report.js): a crash report (RF-) or a
 # bug report the player wrote in Help > Report a Bug... (BUG-). A crash report made by a page still running the code from
 # before the display name became "Petz 5 Reframed" has the old first line and is accepted too.
@@ -86,9 +88,35 @@ def load_crash_report_config(path=ENV_PATH, environ=None):
 
 
 class ReportRejected(Exception):
-    def __init__(self, status, message):
-        self.status = status
+    # reason: what in the report folder refused the report, for the server log (never sent to the browser).
+    def __init__(self, status, message, reason=None):
+        self.status, self.reason = status, reason
         super().__init__(message)
+
+
+def crash_report_storage_problem(config):
+    """What a start finds wrong with the folder of enabled reporting, or None. Nothing is created or changed."""
+    if not config.enabled:
+        return None
+    directory = config.directory
+    try:
+        if not directory.exists():
+            return 'it does not exist (the first report will try to create it)'
+        if not directory.is_dir():
+            return 'it is not a directory'
+        if not os.access(directory, os.R_OK | os.W_OK | os.X_OK):
+            return 'this process may not write to it'
+    except OSError as error:
+        return error.strerror or type(error).__name__
+    return None
+
+
+def warn_crash_report_storage(config):
+    """One warning at a start whose reports could not be stored as the folder is now. The start goes on."""
+    problem = crash_report_storage_problem(config)
+    if problem:
+        LOG.warning('Crash report folder %s: %s', config.directory, problem)
+    return problem
 
 
 def validate_crash_report_json(data: bytes) -> None:
@@ -334,13 +362,33 @@ class CrashReportStore:
                     with os.scandir(entry.path) as children:
                         for child in children:
                             if not child.is_file(follow_symlinks=False):
-                                raise ReportRejected(503, 'Crash report storage is unavailable')
+                                raise ReportRejected(503, 'Crash report storage is unavailable',
+                                                     f'unexpected entry {ascii(entry.name[:100])}/{ascii(child.name[:100])}')
                             count += 1
                             total += child.stat(follow_symlinks=False).st_size
                 else:
-                    raise ReportRejected(503, 'Crash report storage is unavailable')
+                    raise ReportRejected(503, 'Crash report storage is unavailable', f'unexpected entry {ascii(entry.name[:100])}')
         if count + files > self.config.max_files or total + length > self.config.max_total_bytes:
             raise ReportRejected(507, 'Crash report storage is full')
+
+    @contextmanager
+    def _storage(self):
+        # A report the folder refused leaves one warning: the folder and why, never the report or who sent it.
+        try:
+            with self._directory_lock():
+                yield
+        except ReportRejected as error:
+            if error.reason:
+                LOG.warning('Crash report not stored in %s: %s', self.directory, error.reason)
+            raise
+        except OSError as error:
+            try:
+                blocked = self.directory.exists() and not self.directory.is_dir()
+            except OSError:
+                blocked = False
+            LOG.warning('Crash report not stored in %s: %s', self.directory,
+                        'not a directory' if blocked else error.strerror or type(error).__name__)
+            raise
 
     @staticmethod
     def _write(destination, contents):
@@ -388,7 +436,7 @@ class CrashReportStore:
             stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
             receipt = f"{stamp}-{payload['code']}-{secrets.token_hex(12)}"
             contents = encoded + f'\n\nServer receipt: {receipt}\nServer build: {self.build_id}\n'.encode()
-            with self._directory_lock():
+            with self._storage():
                 self._capacity(len(contents) + sum(map(len, attachments.values())), 1 + len(attachments))
                 if not attachments:
                     self._write(self.directory / (receipt + '.log'), contents)

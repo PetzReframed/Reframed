@@ -96,6 +96,7 @@ jobs:
           "$READY_WORK/venv/bin/python" -m petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets"
           "$READY_WORK/venv/bin/python" -m tools.prepare_http_compression --kind bundle --root "$READY_WORK/context/assets/native-application" --out "$READY_WORK/context/http-compression" --brotli node
           "$READY_WORK/venv/bin/python" -m tools.prepare_http_compression --kind help --root "$READY_WORK/context/assets/help" --out "$READY_WORK/context/http-compression/help" --brotli node
+          "$READY_WORK/venv/bin/python" -m tools.prepare_http_compression --kind voice --root "$READY_WORK/context/assets/voice" --out "$READY_WORK/context/http-compression/voice" --brotli node
           python - <<'PY'
           import hashlib, os
           from pathlib import Path

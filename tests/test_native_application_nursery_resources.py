@@ -12,7 +12,7 @@ from petz import native_application_resources as resources
 class ApplicationNurseryClosureTests(unittest.TestCase):
  def fixture(self, directory, stack):
   root=Path(directory)
-  names=['Area/Family Room.env','Area/Adoption Center.env','Area/Editor.env','Area/Nursery.env','Area/Kitchen.env','Area/Arabia.env','Area/Back Yard.env','Area/South Seas.env','Area/Snow Scene.env','Area/Circus.env','Toyz/Enchanted Box.toy','Toyz/Other.toy','Catz/Test.cat','TranslationKit.txt','TranslationKitUnicode.txt','Wallpaper/Logo.bmp']
+  names=['Area/Family Room.env','Area/Adoption Center.env','Area/Editor.env','Area/Nursery.env','Area/Kitchen.env','Area/Arabia.env','Area/Back Yard.env','Area/South Seas.env','Area/Snow Scene.env','Area/Circus.env','Area/Wild West.env','Toyz/Enchanted Box.toy','Toyz/Other.toy','Catz/Test.cat','TranslationKit.txt','TranslationKitUnicode.txt','Wallpaper/Logo.bmp','Downloaded_Textures/Cotton.bmp','Downloaded_Textures/Notes.txt']
   for name in names:
    path=root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(name.encode('ascii'))
   (root/'Dogz').mkdir();(root/'Clothes').mkdir()
@@ -29,7 +29,7 @@ class ApplicationNurseryClosureTests(unittest.TestCase):
  def test_both_verified_packets_modules_and_song_join_portable_files(self):
   with TemporaryDirectory() as directory,ExitStack() as stack:
    store=self.fixture(directory,stack);payload=resources.application_startup_payload(store,fonts={'font':'existing'})
-   self.assertEqual(len(payload),37)  # with the asianTemple, fantasyCastle, beach, hauntedMansion, southSeas, snowScene, circus, salon and garments packets
+   self.assertEqual(len(payload),44)  # every packet of the bundle: the rooms, the mini-games, the shell's (icon, ui, splash, palette, media, fonts, cursor) and files
    self.assertIn('snowScene',payload)
    resources.native_snow_scene_resource_packet.assert_called_once_with(store)
    self.assertIn('circus',payload)
@@ -42,6 +42,9 @@ class ApplicationNurseryClosureTests(unittest.TestCase):
     self.assertEqual(files['C:/Petz/Resource/'+relative],relative.encode('ascii'))
    self.assertEqual(files['C:/Petz/Resource/Songz/TYenchbx_jingle.wav'],b'verified song fixture')
    self.assertNotIn('C:/Petz/Resource/Toyz/Other.toy',files)
+   # The loose garment textures: every .bmp of Downloaded_Textures, nothing else of that folder.
+   self.assertEqual(files['C:/Petz/Resource/Downloaded_Textures/Cotton.bmp'],b'Downloaded_Textures/Cotton.bmp')
+   self.assertNotIn('C:/Petz/Resource/Downloaded_Textures/Notes.txt',files)
    resources.native_enchanted_box_file_sources.assert_called_once_with(store)
  def test_verified_song_failure_is_not_replaced_by_empty_or_synthetic_bytes(self):
   with TemporaryDirectory() as directory,ExitStack() as stack:

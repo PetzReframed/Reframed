@@ -93,6 +93,8 @@ active:document.activeElement?.closest?.('[data-browser-options=local-files]')?(
 # the row that has the focus (compared before Reload game and once the window has opened again).
 REOPENED = r"""()=>{const w=document.querySelector('[data-browser-options=local-files]');if(!w)return null;const l=w.querySelector('[data-local-files-list]'),f=w.querySelector('[data-local-files-folder][aria-selected=true]'),r=l.querySelector('[data-local-files-row][aria-selected=true]');
 return{folder:f?.dataset.localFilesFolder??null,row:r?.dataset.localFilesRow??null,list:Math.round(l.scrollTop),results:[...w.querySelectorAll('[data-local-files-results] [data-result]')].map(e=>e.textContent),focused:document.activeElement?.dataset?.localFilesRow??null};}"""
+# Whether the window can take input: no ancestor of it is inert (the game area is while the game is in a task of its own).
+ANSWERING = "()=>{const w=document.querySelector('[data-browser-options=local-files]');return !!w&&w.closest('[inert]')===null;}"
 # The bottom row: Reload game (left) and Close (right), and the reason shown between them while Reload game is greyed.
 FOOTER = r"""()=>{const d=document.querySelector('[data-browser-options=local-files] [role=dialog]'),b=d.querySelector('[data-local-files-reload]'),c=[...d.querySelectorAll('button')].filter(x=>x.textContent==='Close').at(-1),r=e=>{const x=e.getBoundingClientRect();return{left:x.left,top:x.top,right:x.right,bottom:x.bottom,width:x.width,height:x.height};};
 return{reload:r(b),close:r(c),text:b.textContent,disabled:b.disabled,reason:d.querySelector('[data-local-files-reload-reason]').textContent,title:b.title};}"""
@@ -242,14 +244,23 @@ class Game:
             self.panel.wait_for(state='visible', timeout=60000)
             self.page.wait_for_function("()=>!document.querySelector('[data-browser-options=local-files] [data-local-files-list]').textContent.includes('Reading')", timeout=30000)
             self.settle()
-            self.page.wait_for_timeout(300)  # the lists take their place again two frames after a drawing
-            if scroll is not None:  # a phone layout sizes the rows once it has laid out the game area
-                try:
-                    self.page.wait_for_function("t=>{const l=document.querySelector('[data-browser-options=local-files] [data-local-files-list]');return !!l&&Math.abs(l.scrollTop-t)<=1;}", arg=scroll, timeout=5000)
-                except Exception:
-                    pass  # the assertion reports where it is
-            self.reopened = self.page.evaluate(REOPENED)
-            self.close()
+            # Soon after a start the game is for some seconds in a task of its own, and the game area, with every window
+            # in it, takes no input meanwhile (browser-native-save-boundary.js). What the window shows is read while the
+            # game area answers, which the window's closing on Escape right after shows; a read the task overtook is
+            # made again once it has ended.
+            for _ in range(4):
+                self.page.wait_for_function(ANSWERING, timeout=120000)
+                self.page.wait_for_timeout(300)  # the lists take their place again two frames after a drawing
+                if scroll is not None:  # a phone layout sizes the rows once it has laid out the game area
+                    try:
+                        self.page.wait_for_function("t=>{const l=document.querySelector('[data-browser-options=local-files] [data-local-files-list]');return !!l&&Math.abs(l.scrollTop-t)<=1;}", arg=scroll, timeout=5000)
+                    except Exception:
+                        pass  # the assertion reports where it is
+                self.reopened = self.page.evaluate(REOPENED)
+                self.page.keyboard.press('Escape')
+                if self.panel.count() == 0:
+                    break
+            assert self.panel.count() == 0, ('the reopened window closes on Escape', self.reopened)
         # A notice of the start stays for twelve seconds: it is read now, before the walk to the Family Room.
         self.started_notice = ''
         for _ in range(40 if notice else 0):

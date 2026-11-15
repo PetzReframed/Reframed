@@ -307,8 +307,30 @@ class BrotliTests(unittest.TestCase):
         result = tool.prepare(help_root, self.out, 'help', brotli='node')
         self.assertEqual([entry['path'] for entry in result['entries']], ['petz5-help.json'])
         self.assertIn('br', result['entries'][0])
-        with self.assertRaisesRegex(ValueError, 'engine, bundle or help'):
+        with self.assertRaisesRegex(ValueError, 'engine, bundle, help or voice'):
             tool.prepare(help_root, self.out, 'other')
+
+    def test_voice_kind_lists_the_installed_vosk_files_and_nothing_else(self):
+        from petz import voice_engine
+        voice = Path(self.temp.name) / 'voice'; model = 'vosk/model/' + voice_engine.VOSK_MODEL_NAME + '/'
+        files = {**{model + name: (name + ' ').encode() * 300 for name in voice_engine.VOSK_MODEL_FILES}, model + 'conf/mfcc.conf': b'--low-freq=20',
+                 'vosk/model/LICENSE.txt': b'licence ' * 300, 'vosk/engine/' + voice_engine.VOSK_ENGINE[0]: b'export default 1;\n' * 300,
+                 'dictionary/' + voice_engine.DICTIONARY_TABLE: b'table ' * 300, 'dictionary/LICENSE': b'licence ' * 300,
+                 'engine/moonshine.mjs': b'export default 2;\n' * 300, 'model/base-en/tokenizer.bin': b'tokens ' * 300}
+        for name, body in files.items():
+            (voice / name).parent.mkdir(parents=True, exist_ok=True); (voice / name).write_bytes(body)
+        # Vosk is installed only with its licence files (petz/voice_engine.py): until then nothing is listed.
+        self.assertEqual(tool.prepare(voice, self.out, 'voice')['entries'], [])
+        for name in voice_engine.VOSK_LICENSE_FILES: (voice / 'vosk/engine' / name).write_bytes(b'licence ' * 300)
+        result = tool.prepare(voice, self.out, 'voice', brotli='node')
+        self.assertEqual(result['kind'], 'voice'); self.assertNotIn('sourceManifestSha256', result)
+        # The served Vosk files; one too small to gain is left plain, as in every kind.
+        self.assertEqual({entry['path'] for entry in result['entries']},
+                         {'vosk/engine/' + voice_engine.VOSK_ENGINE[0], *(model + name for name in voice_engine.VOSK_MODEL_FILES)} - {model + 'conf/mfcc.conf'})
+        self.assertTrue(all('br' in entry for entry in result['entries']))
+        verified = self.node('--root', voice, '--out', self.out, '--verify')
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertIn(f"Verified {len(result['entries'])} brotli representations", verified.stdout)
 
 
 if __name__ == '__main__':

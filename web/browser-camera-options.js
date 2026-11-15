@@ -19,20 +19,24 @@
 // applies at frame publication, the room's day and night fade), the tab gets the same level with that
 // frame, as the Case search does (browser-case-search.js). The photo is the game's own surface, never
 // the page, so the tab and its shade are not in it.
+// The tab is also the camera's menu (owner's choice, 2026-11-14): shown with the camera button whatever Auto Save is,
+// a press opens two rows, Photo Options... (the photo that opens the dialog, as above) and Picture Gallery... (File >
+// Picture Gallery..., when it is given: gallery()). Without the gallery a press is Photo Options... at once.
 // Deployment key photo.options: hidden or disabled, there is no tab (the original behaviour).
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createUiAvailability} from './ui-availability.js';
+import {browserPictureGalleryKeys} from './browser-application-menu-platform.js';
 import {nativeSurfaceBrightnessIndex} from './native-surface-brightness.js';
 import {browserSurfaceShade} from './browser-case-search.js';
 export const BROWSER_CAMERA_OPTIONS_CONTROL='photo.options';
 export const BROWSER_CAMERA_OPTIONS_TAB=9;
-export function createNativeCameraOptions(world,{place=()=>{},hide=()=>{},shade=()=>{}}={}){
+export function createNativeCameraOptions(world,{place=()=>{},hide=()=>{},shade=()=>{},always=false}={}){
  let case_=null,at=null,level=8;
  const autoSave=()=>{const shell=world.getShlGlobals?.();return Boolean(shell&&nativeRuntimeMemoryFor(shell).bytes(shell,0x3e4,1)[0]);};
  function input(actor){case_=actor;}
  function endUpdate(){
   const actor=case_;case_=null;
-  if(!actor||!autoSave()){if(at){at=null;hide();}return;}
+  if(!actor||!autoSave()&&!always){if(at){at=null;hide();}return;}
   const b=nativeRuntimeMemoryFor(actor).bytes(actor,0x3c94,16),d=new DataView(b.buffer,b.byteOffset,16),rect=[0,4,8,12].map(o=>d.getInt32(o,true));
   if(at&&at.actor===actor&&at.rect.every((v,i)=>v===rect[i]))return;at={actor,rect};place(rect,actor);
  }
@@ -43,8 +47,9 @@ export function createNativeCameraOptions(world,{place=()=>{},hide=()=>{},shade=
  return{input,endUpdate,request,shade:setShade,level:()=>level};
 }
 const BLUE='#0b609e',EDGE='1px solid #58c2f3',DOTS=['0px 0px #fff','4px 0px #fff','8px 0px #fff','1px 1px #0d2f3f','5px 1px #0d2f3f','9px 1px #0d2f3f'].join(',');
-export function createBrowserCameraOptions(world,{uiConfiguration={},client,overlay,i18n}){
+export function createBrowserCameraOptions(world,{uiConfiguration={},client,overlay,i18n,gallery=null}){
  const policy=createUiAvailability(uiConfiguration);if(!policy.allowed(BROWSER_CAMERA_OPTIONS_CONTROL))return null;
+ if(gallery&&!browserPictureGalleryKeys().every(policy.allowed))gallery=null; //the gallery's keys, hidden or disabled: the tab of before
  let root=null,tab=null,seq=0,x=0,y=0,width=-1,applied='',placed=null;const filterFor=browserSurfaceShade(()=>root,'camera');
  function shadeStyles(){const f=filterFor(options.level());if(f===applied)return[];applied=f;return[[tab,'filter',f]];}
  function build(){
@@ -55,9 +60,17 @@ export function createBrowserCameraOptions(world,{uiConfiguration={},client,over
   Object.assign(button.style,{position:'absolute',left:'0',bottom:'0',display:'block',margin:'0',padding:'0',border:'0',background:'transparent',outline:'none',pointerEvents:'auto'});
   Object.assign(tab.style,{position:'relative',display:'block',width:'0',height:`${BROWSER_CAMERA_OPTIONS_TAB}px`,boxSizing:'border-box',background:BLUE,borderTop:EDGE,borderLeft:EDGE,pointerEvents:'none'});
   Object.assign(dots.style,{position:'absolute',left:'50%',top:'3px',width:'1px',height:'1px',marginLeft:'-5px',boxShadow:DOTS,pointerEvents:'none'});
-  button.addEventListener('click',()=>options.request());tab.appendChild(dots);button.appendChild(tab);root.appendChild(button);root.hidden=true;host.appendChild(root);return true;
+  // With the gallery the tab opens a menu of two rows above it, closed by a choice, by the tab again, by Escape or
+  // when the focus leaves it; without it a press is Photo Options... at once, as before.
+  // open(on): shown or not (the hidden attribute and the display its inline style would otherwise override).
+  let menu=null;const open=on=>{menu.hidden=!on;menu.style.display=on?'flex':'none';};
+  if(gallery){menu=doc.createElement('div');menu.dataset.cameraMenu='true';menu.setAttribute('role','menu');Object.assign(menu.style,{position:'absolute',left:'0',bottom:`${BROWSER_CAMERA_OPTIONS_TAB+2}px`,flexDirection:'column',padding:'2px',background:'#d4d0c8',border:'1px solid #808080',boxShadow:'2px 2px 3px #0005',pointerEvents:'auto',whiteSpace:'nowrap',font:'11px Tahoma, sans-serif',zIndex:'1'});
+   const row=(text,action)=>{const b=doc.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.textContent=text;b.dataset.cameraMenuRow=text;Object.assign(b.style,{font:'inherit',textAlign:'left',padding:'3px 10px',minHeight:'22px',border:'0',background:'transparent',cursor:'default'});b.addEventListener('click',()=>{open(false);action();});b.addEventListener('keydown',e=>{if(e.key==='Escape'){open(false);button.focus();}});menu.appendChild(b);};
+   row(i18n.t('photo.menu.options'),()=>options.request());row(i18n.t('photo.menu.gallery'),()=>gallery());button.setAttribute('aria-haspopup','menu');
+   open(false);root.addEventListener('focusout',e=>{if(!root.contains(e.relatedTarget))open(false);});}
+  button.addEventListener('click',()=>{if(!menu){options.request();return;}open(menu.hidden);if(!menu.hidden)menu.firstChild?.focus();});tab.appendChild(dots);button.appendChild(tab);root.appendChild(button);if(menu)root.appendChild(menu);root.hidden=true;host.appendChild(root);return true;
  }
- const options=createNativeCameraOptions(world,{
+ const options=createNativeCameraOptions(world,{always:Boolean(gallery),
   // Flush on top of the camera button, as wide as it.
   place(rect,actor){if(!root&&!build())return;x=rect[0];y=rect[1];const w=rect[2]-rect[0];if(w!==width){width=w;tab.style.width=`${w}px`;}placed=actor;overlay({seq:++seq,element:root,x,y,hidden:false,actor,styles:shadeStyles()});},
   hide(){if(root){placed=null;overlay({seq:++seq,element:root,x,y,hidden:true,actor:null,styles:[]});}},

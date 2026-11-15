@@ -62,3 +62,25 @@ class DoubloonFrameEvidence(unittest.TestCase):
    self.assertFalse([n for a,n in imports.values() if 'PushGroup' in n],'the module queues no group of its own')
   # Every other toy of the South Seas' tables that was looked at, and the other Sprite_Shel toys, rest on "RestingA".
   for name in ['Coconut','Pirate Skull','Purple Feather','Parrot Plush','Green Shell','Ruby','Diamond','Emerald','Sapphire','ScarabA','ScarabB']:self.assertIn('RestingA',groups(name)[1],name)
+ def test_a_held_doubloon_plays_a_dropped_group_after_its_holders_set_used(self):
+  # Why the port keeps a held doubloon on "GrabbedA" (bug-fixes.md): a holder calls the toy's SetUsed after taking it
+  # (State 32's catch, 4f729e..4f72ad; the South Seas gift likewise). SetUsed 4a88f0 finds no "UsedA" comment in the
+  # doubloon strips and calls SetGrabbing(0, user) (+220): no holder, the user pending. RunClicks then takes it for a
+  # drop (+1d4 420740: no holder, one remembered) and calls +19c(0, 0) while the toy's Host is type 3 (a pet's).
+  from capstone import Cs,CS_ARCH_X86,CS_MODE_32
+  md=Cs(CS_ARCH_X86,CS_MODE_32);code=lambda a,n:[(i.mnemonic,i.op_str) for i in md.disasm(self.exe.get_data(a-0x400000,n),a)]
+  self.assertEqual(self.exe.get_data(0x64510c-0x400000,6),b'UsedA\0')
+  self.assertEqual(code(0x4a88fd,0xf),[('push','0x64510c'),('call','0x435010'),('test','ax, ax'),('jl','0x4a8956')])
+  self.assertEqual(code(0x4a8956,0x11),[('mov','eax, dword ptr [esp + 8]'),('mov','edx, dword ptr [esi]'),('push','eax'),('push','0'),('mov','ecx, esi'),('call','dword ptr [edx + 0x220]')])
+  self.assertEqual(code(0x420740,0x20),[('push','esi'),('mov','esi, ecx'),('mov','eax, dword ptr [esi]'),('call','dword ptr [eax + 0x21c]'),('test','eax, eax'),('jne','0x420760'),
+   ('mov','eax, dword ptr [esi + 0x3c48]'),('test','eax, eax'),('je','0x420760'),('mov','eax, 1'),('pop','esi'),('ret','')])
+  self.assertEqual(code(0x4a74a6,0x2d),[('mov','edx, dword ptr [esi]'),('mov','ecx, esi'),('call','dword ptr [edx + 0x1d4]'),('test','al, al'),('je','0x4a74d3'),
+   ('mov','eax, dword ptr [esi + 0x3b64]'),('cmp','eax, ebp'),('je','0x4a74d3'),('cmp','dword ptr [eax + 0x10c], 3'),('jne','0x4a74d3'),('mov','eax, dword ptr [esi]'),
+   ('push','ebp'),('push','ebp'),('mov','ecx, esi'),('call','dword ptr [eax + 0x19c]')])
+  self.assertEqual(code(0x4f729e,0x15),[('call','dword ptr [edi + 0x394]'),('mov','ecx, dword ptr [esi + 0x4b1c]'),('push','esi'),('mov','edx, dword ptr [ecx]'),('call','dword ptr [edx + 0x274]')])
+  for name in ['DoubloonA','DoubloonB','DoubloonC']:  # no "UsedA" either
+   p=pefile.PE(str(self.root/'Resource'/'Toyz'/(name+'.toy')))
+   for kind in p.DIRECTORY_ENTRY_RESOURCE.entries:
+    if str(kind.name)!='SPR':continue
+    for entry in kind.directory.entries:
+     d=entry.directory.entries[0].data.struct;self.assertNotIn(b'UsedA',p.get_data(d.OffsetToData,d.Size),name)

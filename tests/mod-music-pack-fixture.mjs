@@ -8,6 +8,5 @@ async function pack(id='author.music',audio=pcm()){
  for(const[path,bytes]of files)m.files.push({path,bytes:bytes.length,sha256:await sha256(bytes),type:path.endsWith('.wav')?'music':'notice',...(path.endsWith('.wav')?{target:id+':track/test'}:{})});
  const manifestBytes=new TextEncoder().encode(JSON.stringify(m));return{manifestBytes,files,expectedManifestSha256:await sha256(manifestBytes),engineVersion:'git-'+'a'.repeat(40)};
 }
-async function edit(p,fn){const m=JSON.parse(new TextDecoder().decode(p.manifestBytes));fn(m);p.manifestBytes=new TextEncoder().encode(JSON.stringify(m));p.expectedManifestSha256=await sha256(p.manifestBytes);return p;}
 
-export {backend,pack,edit};
+export {backend,pack};

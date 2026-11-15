@@ -24,6 +24,7 @@ from deploy.compression import CompressionIndex, negotiate_encoding
 from deploy.web_releases import WebReleases
 from petz.import_assets import load_project_assets
 from petz.runtime_assets import load_runtime_assets
+from petz.crash_reports import load_crash_report_config, warn_crash_report_storage
 from petz.server import PetzHTTPServer, STATIC, WEB_ROOT, handler_for
 
 # Only routes needed by the game, not the server-side research renderers.
@@ -47,6 +48,10 @@ def allowed_get(path):
 
 # The bundle manifest and its transfer sizes are read on every visit and change with every asset build.
 REVALIDATED = ('/api/native-application/manifest.json', '/api/native-application/sizes.json')
+# The voice files in Git (Vosk and the pronouncing dictionary) have stable URLs: kept by the browser and revalidated,
+# Vosk with its prepared representations. The optional Moonshine files stay plain and no-store: its own loader
+# keeps the model in Cache Storage.
+KEPT_VOICE = ('/voice/vosk/', '/voice/dictionary/')
 
 
 @functools.lru_cache(maxsize=8)
@@ -190,7 +195,8 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
 
         def send_file(self, path, content_type):
             route = urlsplit(self.path).path
-            packet = re.fullmatch(r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', route)
+            # A bundle file or a kept voice file: served from the startup check of its representations.
+            packet = re.fullmatch(r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', route) or route.startswith(KEPT_VOICE)
             eligible = (route == '/' or (route in STATIC and route.endswith(('.js', '.css', '.wasm')))
                         or (releases is not None and releases.resolve(route) is not None) or packet)
             if route == REVALIDATED[0]:
@@ -280,8 +286,8 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             if not parsed.query and (release_file or re.fullmatch(
                     r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', parsed.path)):
                 return 'public, max-age=31536000, immutable', self.prepared_etag or '"' + hashlib.sha256(body).hexdigest() + '"'
-            # The help packet changes only with the assets: kept by the browser, revalidated by its hash.
-            if not parsed.query and (parsed.path == '/api/native-help' or parsed.path in REVALIDATED):
+            # The help packet and the voice files change only with the assets: kept by the browser, revalidated by hash.
+            if not parsed.query and (parsed.path == '/api/native-help' or parsed.path in REVALIDATED or parsed.path.startswith(KEPT_VOICE)):
                 return 'no-cache', self.prepared_etag or '"' + hashlib.sha256(body).hexdigest() + '"'
             # Stable engine URLs must revalidate across deployments. Hash the
             # actual response, including the materialized language catalog.
@@ -438,8 +444,9 @@ def main():
             compression.append(CompressionIndex(args.web_release_dir or WEB_ROOT, args.engine_compression_dir, 'engine'))
         if args.asset_compression_dir is not None:
             compression.append(CompressionIndex(args.assets_dir / 'native-application', args.asset_compression_dir, 'bundle'))
-            if (args.asset_compression_dir / 'help' / 'http-compression.json').is_file():
-                compression.append(CompressionIndex(args.assets_dir / 'help', args.asset_compression_dir / 'help', 'help'))
+            for kind in ('help', 'voice'):
+                if (args.asset_compression_dir / kind / 'http-compression.json').is_file():
+                    compression.append(CompressionIndex(args.assets_dir / kind, args.asset_compression_dir / kind, kind))
         if prepared is not None:
             base = handler_for(None, prepared_runtime=prepared)
         else:
@@ -456,6 +463,7 @@ def main():
         threading.Thread(target=server.shutdown, daemon=True).start()
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
+    warn_crash_report_storage(load_crash_report_config())
     logging.info('Game backend ready on %s:%s', args.bind, args.port)
     try:
         server.serve_forever()

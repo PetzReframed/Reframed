@@ -78,9 +78,10 @@ class ImageInputsTests(unittest.TestCase):
         self.assertLess(tree, export)
         self.assertLess(export, compress)
         self.assertLess(compress, build)
-        # Published images carry brotli beside gzip for the bundle and the help packet; Node makes it.
+        # Published images carry brotli beside gzip for the bundle, the help packet and the Vosk voice files; Node makes it.
         lines = [line for line in workflow[compress:build].splitlines() if '-m tools.prepare_http_compression' in line]
-        self.assertEqual([re.search(r'--kind (\S+)', line)[1] for line in lines], ['bundle', 'help'])
+        self.assertEqual([re.search(r'--kind (\S+)', line)[1] for line in lines], ['bundle', 'help', 'voice'])
+        self.assertIn('--root "$READY_WORK/context/assets/voice" --out "$READY_WORK/context/http-compression/voice"', lines[2])
         self.assertTrue(all(line.rstrip().endswith('--brotli node') for line in lines), lines)
         self.assertLess(workflow.index('actions/setup-node'), compress)
         for check in (smoke, worker, main):
@@ -119,7 +120,7 @@ class ImageInputsTests(unittest.TestCase):
         build = workflow.index('docker compose up --build')
         self.assertLess(export, compress)
         self.assertLess(compress, build)
-        self.assertEqual(re.findall(r'-m tools\.prepare_http_compression --kind (\S+)', workflow), ['bundle', 'help'])
+        self.assertEqual(re.findall(r'-m tools\.prepare_http_compression --kind (\S+)', workflow), ['bundle', 'help', 'voice'])
         self.assertRegex(workflow, r'additional_contexts:\s*\n\s+runtime_assets:')
         self.assertNotRegex(workflow, r'target:\s*runtime\b')
         self.assertNotIn('/app/assets', workflow)
@@ -137,13 +138,15 @@ class ImageInputsTests(unittest.TestCase):
                 if source.startswith('tools/'):
                     self.assertIn('!' + source, ignores)
         # Brotli: made and decoded back by Node in the web build and listed by the Python stage; Node decodes the
-        # supplied bundle representations before the final image takes them; the help index is checked.
+        # supplied bundle representations before the final image takes them; the help and voice indexes are checked.
         self.assertIn('RUN node tools/http_brotli.mjs --root /build/web-release --out /build/web-brotli', docker)
         self.assertIn('--kind engine --root /build/web-release --out /build/web-compression --brotli /build/web-brotli', docker)
         check = docker.split('AS asset-brotli-check', 1)[1].split('\nFROM ', 1)[0]
-        self.assertEqual(check.count('--verify'), 2)
+        self.assertEqual(check.count('--verify'), 3)
+        self.assertIn('--root /check/assets/voice --out /check/http-compression/voice --verify', check)
         self.assertIn('COPY --from=asset-brotli-check', docker.split('AS ready', 1)[1])
         self.assertIn("CompressionIndex(Path('/app/assets/help'), Path('/app/asset-compression/help'), 'help')", docker)
+        self.assertIn("CompressionIndex(Path('/app/assets/voice'), Path('/app/asset-compression/voice'), 'voice')", docker)
         runtime_copy = next(line for line in docker.splitlines() if line.startswith('COPY deploy/'))
         for module in ('deploy/compression.py', 'deploy/web_releases.py'):
             self.assertIn(module, runtime_copy)
@@ -163,6 +166,8 @@ class ImageInputsTests(unittest.TestCase):
                      'vendor/fflate.js': 'export const codec=1;', 'vendor/fflate.LICENSE': 'fixture license',
                      # The picture keeper's worker and the JPEG XL codec files the compiler also takes (build_web_release.mjs).
                      'browser-picture-keep-worker.js': "import {value} from './shared.js';globalThis.pictureWorker=value;",
+                     # The pose drawing worker, started by URL like the picture keeper's.
+                     'browser-ballz-pose-worker.js': "import {value} from './shared.js';globalThis.poseWorker=value;",
                      'vendor/jxl.LICENSE': 'codec licence', 'vendor/jxl-third-party.LICENSE': 'codec notices'}
             for name, text in files.items(): (web / name).write_text(text)
             for name in ('native-wasm-kernels.wasm', 'native-wasm-kernels-scalar.wasm', 'vendor/jxl_dec.wasm', 'vendor/jxl_enc.wasm'):

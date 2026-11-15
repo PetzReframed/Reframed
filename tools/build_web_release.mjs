@@ -11,7 +11,7 @@ const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const ENTRIES={app:'app.js',worker:'browser-native-application-worker.js',voiceWorker:'browser-voice-recognizer-worker.js',voiceWorklet:'browser-voice-capture-worklet.js',style:'style.css'};
 const COPIES=['native-wasm-kernels.wasm','native-wasm-kernels-scalar.wasm','style.css'];
 // Workers a module starts by URL (new URL('./name.js',import.meta.url)): built as entries of their own, not manifest entries.
-const WORKERS=['browser-picture-keep-worker.js'];
+const WORKERS=['browser-picture-keep-worker.js','browser-ballz-pose-worker.js'];
 // The JPEG XL codec (browser-picture-jxl.js looks for it in vendor/ beside itself): a release is one flat folder, so the
 // two WebAssembly files and the notices are copied beside the chunks and the module's paths are rewritten to match.
 const JXL=['jxl_dec.wasm','jxl_enc.wasm','jxl.LICENSE','jxl-third-party.LICENSE'];

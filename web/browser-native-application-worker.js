@@ -4,6 +4,7 @@ import {createBrowserPhotoFormatSettings} from './browser-photo-format-settings.
 // window, option storage, the viewport) are synchronous remote proxies; the page
 // presents canvases and forwards events. See browser-native-application-host.js.
 import {connectBrowserWorkerPage} from './browser-worker-bridge.js';
+import {createBrowserBallzPoseLink} from './browser-ballz-pose-link.js';
 import {openBrowserNativePetStorage} from './browser-native-pet-storage.js';
 import {loadNativeApplicationAssets} from './native-asset-store.js';
 import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
@@ -16,6 +17,9 @@ let bridge=null,application=null,snapshotTimer=0,frameRate=null;
 const closeRequests=new Map();let nextCloseRequest=1;
 const pictureRequests=new Map();let nextPictureRequest=1;
 const post=(message,transfer=[])=>self.postMessage(message,transfer);
+// The pose drawing worker: the page starts it when asked and sends the port of the channel to it
+// (browser-native-application-host.js).
+const poseLink=createBrowserBallzPoseLink({request:()=>post({k:'poseWorker'})});
 const failure=error=>({m:String(error?.message??error),n:error?.name??'Error',s:String(error?.stack??''),...(Number.isInteger(error?.nativeCode)?{nativeCode:error.nativeCode}:{})});
 function publishSnapshot(){if(application)post({k:'snapshot',v:JSON.parse(JSON.stringify(application.snapshot()))});}
 let failureReported=false;
@@ -59,7 +63,7 @@ async function create({buffer,roots,locale='en',photoFormat:photoPreference='png
  const petAutosave=createBrowserPetAutosaveSettings();if(autosavePreferences)petAutosave.update(autosavePreferences);petAutosave.subscribe(value=>post({k:'petAutosave',v:value}));
  const [{createBrowserNativeApplication},{payload,assets},petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationAssets({delivery:uiConfiguration?.assetDelivery,onProgress:progress=>post({k:'progress',v:progress}),onStatus:status=>post({k:'assetStatus',v:{state:status.state,room:status.room,percent:status.percent}})}),openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),import('./browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
  post({k:'progress',v:{stage:'prepare'}});
- application=await createBrowserNativeApplication({language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,weatherFast,pigsBunnies,neglectOffline,neglectPutAway,catsEatMice,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation}),
+ application=await createBrowserNativeApplication({language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,weatherFast,pigsBunnies,neglectOffline,neglectPutAway,catsEatMice,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
   viewport:()=>viewport(),
   onFailure:reportRuntimeFailure,
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},
@@ -116,6 +120,11 @@ const commands={
  vaseSendMove:(token,name)=>application.vaseSend.move(token,name),
  // Local Files (port addition, browser-local-files-runtime.js): the page's window asks what the game holds.
  localFilesSnapshot:()=>application.localFiles.snapshot(),
+ pictureGalleryFrames:()=>application.pictureGallery.frames(),
+ pictureGalleryReferences:()=>application.pictureGallery.references(),
+ pictureGalleryPut:request=>application.pictureGallery.put(request),
+ pictureGalleryRemovePicture:request=>application.pictureGallery.removePicture(request),
+ pictureGalleryRemovePhoto:request=>application.pictureGallery.removePhoto(request),
  localFilesSync:entry=>application.localFiles.sync(entry),
  // Its Skinz folder's check box (the Case's skin): Select Skinz's own command, answered with the ticked skin.
  localFilesSkin:request=>application.localFiles.skin(request),
@@ -136,6 +145,7 @@ const commands={
 };
 
 self.onmessage=async({data})=>{
+ if(data.k==='posePort'){poseLink.attach(data.port);return;}
  if(data.k==='pictureResult'||data.k==='openFileResult'||data.k==='rehomeConfirmResult'){const pending=pictureRequests.get(data.i);if(!pending)return;pictureRequests.delete(data.i);if(data.e)pending.reject(Object.assign(Error(data.e.m),{name:data.e.n}));else pending.resolve(data.v);return;}
  if(data.w!==undefined){bridge.dispatch(data);return;}
  if(data.k!=='command')return;

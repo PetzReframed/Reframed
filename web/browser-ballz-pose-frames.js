@@ -26,6 +26,21 @@ import {createNativeBallFrameStorage} from './native-ball-frame-construction.js'
 import {NativeRandom} from './goal-selection.js';
 
 const FRAME_BYTES=0x550,STATE_BYTES=0x134,POINT_BYTES=10,MAX_BALLS=512,MAX_STEP=24,MARGIN=48;
+// Shared with the pose drawing replica (browser-ballz-pose-replica.js), which draws the same poses on another thread.
+export const BALLZ_POSE_SIZES=Object.freeze({FRAME_BYTES,STATE_BYTES,POINT_BYTES,MAX_BALLS,MARGIN});
+export const ballzPoseRect=r=>({left:Math.min(r.field0,r.field8),top:Math.min(r.field4,r.fieldc),right:Math.max(r.field0,r.field8),bottom:Math.max(r.field4,r.fieldc)});
+export const ballzPoseLerp=(a,b,t)=>Math.round(a+(b-a)*t);
+// The frame, points and BallState of the pose at t between snapshots a and b, written into target's storage.
+export function interpolateBallzPose(a,b,t,target){
+ const lerp=ballzPoseLerp,{frame,frameBytes,points,state}=target;
+ frameBytes.set(b.frame);state.set(b.state);points.fill(0);points.set(b.points);
+ const fa=new DataView(a.frame.buffer,a.frame.byteOffset,a.frame.byteLength),fb=new DataView(b.frame.buffer,b.frame.byteOffset,b.frame.byteLength),out=new DataView(frameBytes.buffer,frameBytes.byteOffset,FRAME_BYTES);
+ for(let o=0;o<12;o+=2)out.setInt16(o,lerp(fa.getInt16(o,true),fb.getInt16(o,true),t),true);
+ for(let i=0;i<b.count;i++)out.setInt16(0x144+i*2,lerp(fa.getInt16(0x144+i*2,true),fb.getInt16(0x144+i*2,true),t),true);
+ const pa=new DataView(a.points.buffer,a.points.byteOffset,a.points.byteLength),pb=new DataView(b.points.buffer,b.points.byteOffset,b.points.byteLength),po=new DataView(points.buffer,points.byteOffset,points.byteLength);
+ for(let i=0;i<b.count;i++)for(const o of [0,2,4])po.setInt16(i*10+o,lerp(pa.getInt16(i*10+o,true),pb.getInt16(i*10+o,true),t),true);
+ return frame;
+}
 export function createBrowserBallzPoseFrames({world,heap,surface}){
  const poses=new WeakMap(),skipped={};
  // Capturing costs a copy of each pet's drawing state per update; a scheduler
@@ -35,6 +50,12 @@ export function createBrowserBallzPoseFrames({world,heap,surface}){
  // A render is one native Ballz draw, so the cost of the pets' own draws (timed
  // whether or not capturing) is the scheduler's render-cost estimate.
  let timing=null,drawCost=null;
+ // The pose drawing worker's side of the capture (browser-frame-producer.js sets it, or null): wants(actor, ballz)
+ // is whether the worker draws this pet (a pet it does not draw is captured for render() as without a worker);
+ // capture(actor, ballz, destination) copies the pet's replica bytes for a continuous step and returns that part
+ // of its job, or null; recordLocks() notes the blocks the native draw locks; drawn(actor, previous, current)
+ // receives the two snapshots of the step.
+ let remote=null,spent=0;
  const skip=reason=>{skipped[reason]=(skipped[reason]??0)+1;return null;};
  function presentation(){
   if(storage)return storage;
@@ -68,7 +89,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface}){
  function ballzArrays(ballz){const own=heap.owner(ballz),out=new Set();let keys=arrayKeys.get(ballz);if(!keys){keys=Object.keys(ballz).filter(key=>{try{const value=ballz[key];return value&&typeof value==='object'&&heap.owner(value)!==own;}catch{return false;}});arrayKeys.set(ballz,keys);}for(const key of keys){let value=null;try{value=ballz[key];}catch{continue;}if(!value||typeof value!=='object')continue;let bytes=null;try{bytes=heap.owner(value);}catch{continue;}if(bytes!==own&&bytes.length<=65536)out.add(bytes);}return [...out];}
  function scratch(){const table=world.global663488;if(!table||typeof table!=='object')return [];try{return [heap.owner(table)];}catch{return [];}}
  function textureBytes(ballz,count){const out=new Set();for(let i=0;i<count;i++){const texture=heap.readPointer(ballz.field10dc,i*4);if(texture&&typeof texture==='object')out.add(heap.bytes(texture));}return [...out];}
- const rect=r=>({left:Math.min(r.field0,r.field8),top:Math.min(r.field4,r.fieldc),right:Math.max(r.field0,r.field8),bottom:Math.max(r.field4,r.fieldc)});
+ const rect=ballzPoseRect;
 
  function observe(actor,ballz,frame,bounds,state,destination){
   if(rendering)return;
@@ -77,20 +98,25 @@ export function createBrowserBallzPoseFrames({world,heap,surface}){
   const count=(ballz.field150+ballz.field10c0)|0,points=frame.field544;
   if(count<=0||count>MAX_BALLS||!points)return;
   const surfaceBefore=heap.bytes(destination).slice(),m=mapping(destination,surfaceBefore);if(!m)return;
-  const snapshot={epoch,ballz,destination,count,surfaceBefore,
+  const away=remote?.wants(actor,ballz)===true;
+  const snapshot={epoch,ballz,destination,count,surfaceBefore,replica:null,
    frame:frame.bytes.slice(0,FRAME_BYTES),points:points.slice(0,count*POINT_BYTES),
    state:heap.bytes(state).slice(0,STATE_BYTES),bounds:{field0:bounds.field0,field4:bounds.field4,field8:bounds.field8,fieldc:bounds.fieldc},
-   action:actor.execution?.field302c,ballzBefore:heap.bytes(ballz).slice(),texturesBefore:[...new Set([...textureBytes(ballz,count),...modelBytes(ballz),...ballzArrays(ballz),...scratch()])].map(bytes=>[bytes,bytes.slice()]),draws:[],area:null,under:null,native:null};
+   action:actor.execution?.field302c,ballzBefore:away?null:heap.bytes(ballz).slice(),texturesBefore:away?null:[...new Set([...textureBytes(ballz,count),...modelBytes(ballz),...ballzArrays(ballz),...scratch()])].map(bytes=>[bytes,bytes.slice()]),draws:[],area:null,under:null,native:null};
   const r=rect(snapshot.bounds);snapshot.area=clip(m,r.left,r.top,r.right,r.bottom);if(snapshot.area)snapshot.under=read(m,snapshot.area);
   const entry=poses.get(actor);poses.set(actor,{previous:entry?.current??null,current:snapshot});observed.push(actor);
-  const shared=world.nextRandom;recording={actor,shared,snapshot,m};
+  if(away&&continuous(entry?.current,snapshot))snapshot.replica=remote.capture(actor,ballz,destination);
+  const shared=world.nextRandom;recording={actor,shared,snapshot,m,unlock:away?remote.recordLocks():null};
+  spent+=performance.now()-timing.at;
   world.nextRandom=()=>{const value=shared();snapshot.draws.push(value);return value;};
  }
  function drawn(actor){
   if(timing?.actor===actor){const spent=performance.now()-timing.at;drawCost=drawCost===null?spent:drawCost*0.8+spent*0.2;timing=null;}
   if(recording?.actor!==actor)return;
-  const {shared,snapshot,m}=recording;world.nextRandom=shared;recording=null;
+  const {shared,snapshot,m,unlock}=recording,after=performance.now();world.nextRandom=shared;recording=null;unlock?.();
   if(snapshot.area)snapshot.native=read(m,snapshot.area);
+  if(snapshot.replica){if(snapshot.native)remote.drawn(actor,poses.get(actor).previous,snapshot);snapshot.replica=null;}
+  spent+=performance.now()-after;
  }
  // Interpolation is valid only within one continuous animation step.
  function continuous(a,b){
@@ -104,24 +130,14 @@ export function createBrowserBallzPoseFrames({world,heap,surface}){
   }
   return true;
  }
- const lerp=(a,b,t)=>Math.round(a+(b-a)*t);
- function interpolate(a,b,t,target){
-  const {frame,frameBytes,points,state}=target;
-  frameBytes.set(b.frame);state.set(b.state);points.fill(0);points.set(b.points);
-  const fa=new DataView(a.frame.buffer),fb=new DataView(b.frame.buffer),out=new DataView(frameBytes.buffer,frameBytes.byteOffset,FRAME_BYTES);
-  for(let o=0;o<12;o+=2)out.setInt16(o,lerp(fa.getInt16(o,true),fb.getInt16(o,true),t),true);
-  for(let i=0;i<b.count;i++)out.setInt16(0x144+i*2,lerp(fa.getInt16(0x144+i*2,true),fb.getInt16(0x144+i*2,true),t),true);
-  const pa=new DataView(a.points.buffer),pb=new DataView(b.points.buffer),po=new DataView(points.buffer,points.byteOffset,points.byteLength);
-  for(let i=0;i<b.count;i++)for(const o of [0,2,4])po.setInt16(i*10+o,lerp(pa.getInt16(i*10+o,true),pb.getInt16(i*10+o,true),t),true);
-  return frame;
- }
+ const lerp=ballzPoseLerp,interpolate=interpolateBallzPose;
  // Draws the pose at t between the previous and current published poses (t=1
  // is the current pose) over the pet-free underlay. Returns
  // {left,top,width,height,pixels,mask} in world coordinates (BGR, top-down),
  // or null when the poses are not continuous.
  function render(actor,t){
   const entry=poses.get(actor),a=entry?.previous,b=entry?.current;
-  if(!b?.area)return skip('unobserved');if(t<1&&!continuous(a,b))return skip('discontinuous');
+  if(!b?.area)return skip('unobserved');if(!b.ballzBefore)return skip('remote');if(t<1&&!continuous(a,b))return skip('discontinuous');
   const m=mapping(b.destination,b.surfaceBefore);if(!m)return skip('format');
   const r=rect(b.bounds),pa=t<1?rect(a.bounds):r,area=clip(m,Math.min(r.left,pa.left),Math.min(r.top,pa.top),Math.max(r.right,pa.right),Math.max(r.bottom,pa.bottom));
   if(!area)return skip('offscreen');
@@ -153,10 +169,15 @@ export function createBrowserBallzPoseFrames({world,heap,surface}){
  // Whether a destination surface draws into the given bitmap handle.
  const sameBitmap=(destination,handle)=>{try{return surface.bitmapForSurface(destination)===handle;}catch{return false;}};
  return {observe,drawn,render,setCapturing,drawnActors,sameBitmap,get capturing(){return capturing;},
+  setRemote(value){remote=value;},
+  // The two snapshots of an actor's last step (the pose drawing worker's job is made from them).
+  snapshots:actor=>poses.get(actor)??null,
   continuous:actor=>{const e=poses.get(actor);return continuous(e?.previous,e?.current);},
   // The current pose's area, underlay and native pixels (regression checks).
-  current:actor=>{const c=poses.get(actor)?.current;if(!c?.area)return null;const d=new DataView(c.surfaceBefore.buffer);return {...c.area,under:c.under,native:c.native,destination:c.destination,ox:d.getInt32(0xc,true),oy:d.getInt32(0x10,true)};},
+  current:actor=>{const c=poses.get(actor)?.current;if(!c?.area)return null;const d=new DataView(c.surfaceBefore.buffer);return {...c.area,under:c.under,native:c.native,destination:c.destination,ox:d.getInt32(0xc,true),oy:d.getInt32(0x10,true),local:c.ballzBefore!==null};},
+  // Milliseconds the capture took since the previous call (the pose drawing worker's budget rule).
+  captureSpent(){const value=spent;spent=0;return value;},
   // Recent native Ballz draw cost in milliseconds, or null before the first draw.
   drawCost:()=>drawCost,
-  stats:()=>({...skipped})};
+  stats:()=>({...skipped,...(remote?{worker:{live:remote.live(),...remote.stats()}}:{})})};
 }

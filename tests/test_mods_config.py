@@ -98,8 +98,7 @@ class ModsConfigTests(unittest.TestCase):
         self.assertNotIn('connect-src', policy)
 
     def test_every_mods_module_is_served(self):
-        # The two music mount planners are pure components no game module loads; they are not served.
-        for name in sorted(p.name for p in WEB_ROOT.glob('browser-mod*.js') if not p.name.endswith('mount-plan.js')):
+        for name in sorted(p.name for p in WEB_ROOT.glob('browser-mod*.js')):
             with self.subTest(name=name):
                 self.assertIn('/' + name, STATIC)
 

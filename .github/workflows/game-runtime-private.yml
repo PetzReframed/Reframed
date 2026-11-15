@@ -54,6 +54,7 @@ jobs:
           python3 -m petz.runtime_assets --assets-dir "$PETZ_ASSETS_DIR" --out "$RUNTIME_CONTEXT/assets"
           python3 -m tools.prepare_http_compression --kind bundle --root "$RUNTIME_CONTEXT/assets/native-application" --out "$RUNTIME_CONTEXT/http-compression"
           python3 -m tools.prepare_http_compression --kind help --root "$RUNTIME_CONTEXT/assets/help" --out "$RUNTIME_CONTEXT/http-compression/help"
+          python3 -m tools.prepare_http_compression --kind voice --root "$RUNTIME_CONTEXT/assets/voice" --out "$RUNTIME_CONTEXT/http-compression/voice"
       - name: Prepare unique synthetic-report and browser validation configuration
         run: |
           cat > "$RUNNER_TEMP/compose-runtime-ci.yaml" <<'YAML'
