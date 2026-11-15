@@ -1,4 +1,8 @@
 {"entries":[
+ {"version":"1.1.1","date":"2026-11-15","summary":"A larger Welcome page.","changes":[
+  "The Welcome page is larger, so more of what is new shows at once.",
+  "Files on the Welcome page now lists your pets and files."
+ ]},
  {"version":"1.1.0","date":"2026-11-15","summary":"Welcome page update and fixes.","changes":[
   "The Welcome page has Play, Files and Discord buttons, a smaller logo, and shows what is new in every version.",
   "The Intro pages no longer have a Help button."
