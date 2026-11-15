@@ -1,9 +1,1 @@
-{"bump":"minor","summary":"Picture Gallery and fixes.","changes":[
- "In the South Seas, a coin that a host or a pet is carrying now shows in its mouth or paw instead of lying flat on the ground.",
- "File > Picture Gallery... shows the photos you saved and the pictures in your picture frames: look at them, download them, put one in a frame or delete it. The camera's small tab opens it too.",
- "A hungry pet walking up to its food or water bowl no longer knocks the bowl aside on the way.",
- "Pets move more smoothly at 40 and 60 frames per second, even with several pets out, on computers with four or more processor cores.",
- "After Reload game in Local Files, the window that opens again takes the keyboard as soon as the game is ready: the arrow keys move from the file you had chosen and Escape closes it.",
- "In Help > Licence..., the link to the recording and conversion record of the added Bunny sounds opens that record again; it led to a page that was not there.",
- "With Voice Commands on, the speech files are about half the size to download and your browser keeps them, so voice starts faster the next time you play."
-]}
+{"bump":"patch","summary":"","changes":[]}
