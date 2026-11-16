@@ -1,0 +1,33 @@
+{
+  "summary": "Pigs, bunnies and more pets out.",
+  "changes": [
+    {
+      "type": "add",
+      "message": "Pigs and bunnies can be adopted when the option is switched on."
+    },
+    {
+      "type": "add",
+      "message": "With that option, pig pairs and bunny pairs can have babies."
+    },
+    {
+      "type": "add",
+      "message": "A site can be set up to let more than two pets out at once."
+    },
+    {
+      "type": "add",
+      "message": "The Editor can load your own pictures and sounds into a playscene."
+    },
+    {
+      "type": "tweak",
+      "message": "The Marble Vase now takes potted Flowers and wide flowers."
+    },
+    {
+      "type": "add",
+      "message": "Dogs dance to the Music Box."
+    },
+    {
+      "type": "fix",
+      "message": "Several game stops found in long play sessions were fixed."
+    }
+  ]
+}

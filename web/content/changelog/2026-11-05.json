@@ -1,0 +1,29 @@
+{
+  "summary": "Fixes for toys, gifts and settings.",
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Hourly gifts in the Haunted Mansion are handled safely when they are put back in the Case."
+    },
+    {
+      "type": "fix",
+      "message": "The Yellow Flying Disk can now arrive as a gift or a prize."
+    },
+    {
+      "type": "fix",
+      "message": "Healthy Treats can start trick training."
+    },
+    {
+      "type": "fix",
+      "message": "Pets can sharpen their claws on every scratching post."
+    },
+    {
+      "type": "fix",
+      "message": "The Weather Effects choice is remembered at startup."
+    },
+    {
+      "type": "fix",
+      "message": "Snowflakes from a Snow Globe keep falling properly after the Globe is put away."
+    }
+  ]
+}

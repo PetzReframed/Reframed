@@ -1,0 +1,17 @@
+{
+  "summary": "Pets get a social life.",
+  "changes": [
+    {
+      "type": "add",
+      "message": "Pets out together groom, swat, stalk, flirt and sleep side by side."
+    },
+    {
+      "type": "add",
+      "message": "Pets can bring a gift and push things with their nose."
+    },
+    {
+      "type": "add",
+      "message": "The Nursery and the Enchanted Box were added."
+    }
+  ]
+}

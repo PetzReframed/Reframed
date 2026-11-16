@@ -1,0 +1,17 @@
+{
+  "summary": "An experimental pet editor.",
+  "changes": [
+    {
+      "type": "add",
+      "message": "A pet editor opens pet and breed files and edits their appearance text, with undo and redo."
+    },
+    {
+      "type": "tweak",
+      "message": "Edits are made on a copy and exported as a new file, so your original files are never changed."
+    },
+    {
+      "type": "add",
+      "message": "An inspector shows a saved pet's traits and what it has learned."
+    }
+  ]
+}

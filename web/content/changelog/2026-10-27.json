@@ -1,0 +1,29 @@
+{
+  "summary": "Adoption, toys and tricks.",
+  "changes": [
+    {
+      "type": "add",
+      "message": "Adoption works from start to finish: pick a breed, name the pet, sign the pledge and take it home."
+    },
+    {
+      "type": "add",
+      "message": "Toys and food come out of the Case and can be put back."
+    },
+    {
+      "type": "add",
+      "message": "Pets can be petted and sprayed with the spray bottles."
+    },
+    {
+      "type": "add",
+      "message": "Pets learn tricks with treats."
+    },
+    {
+      "type": "add",
+      "message": "Chew toys, flying disks and the Beach Ball work."
+    },
+    {
+      "type": "fix",
+      "message": "Hungry pets now eat from their bowl instead of knocking it around."
+    }
+  ]
+}

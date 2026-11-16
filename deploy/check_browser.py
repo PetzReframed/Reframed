@@ -66,7 +66,7 @@ def print_failure_diagnostics(out, result):
         print('Cannot read browser evidence: '+str(exc)[:500],flush=True)
         evidence={}
     summary={key:evidence[key] for key in
-             ('browser','browserChannel','runtime','failureStage','stage','error','failureSnapshot','failureSnapshotError')
+             ('browser','browserChannel','runtime','failureStage','stage','error','startAction','failureSnapshot','failureSnapshotError')
              if key in evidence}
     for key in ('cleanupErrors','errors','badResponses'):
         if evidence.get(key):summary[key]=evidence[key][:5]
@@ -143,7 +143,7 @@ def child(a):
         while True:
             state=page.evaluate('entryModule.applicationSession.snapshot()')
             assert not errors and not bad and not state.get('error') and state['phase']!='failed',(errors,bad,state)
-            assert time.monotonic()<until,'Game startup timed out'
+            assert time.monotonic()<until,f"Game startup timed out (phase={state.get('phase')}, startAction={e.get('startAction')})"
             if state['phase']=='awaiting-audio' and not start_handled:
                 e['startAction']=request_start(page)
                 start_handled=True

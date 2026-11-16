@@ -1,0 +1,17 @@
+{
+  "summary": "Play with your own pets.",
+  "changes": [
+    {
+      "type": "add",
+      "message": "A second playroom loads your own pet file and shows the pet with its own looks."
+    },
+    {
+      "type": "add",
+      "message": "Original pet animations can be played on your pet, with optional original sounds."
+    },
+    {
+      "type": "add",
+      "message": "The pet is kept in your browser, and your pet file is never changed."
+    }
+  ]
+}

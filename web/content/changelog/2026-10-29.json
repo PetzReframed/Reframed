@@ -1,0 +1,33 @@
+{
+  "summary": "Snow Scene, Circus, litters and rooms that remember.",
+  "changes": [
+    {
+      "type": "add",
+      "message": "The Snow Scene and the Circus opened, and pets can ride the Sled."
+    },
+    {
+      "type": "add",
+      "message": "Toys left in a room are still there after a browser refresh."
+    },
+    {
+      "type": "add",
+      "message": "Pets can have litters, with the birth announcement and the family kept together."
+    },
+    {
+      "type": "add",
+      "message": "Sound Options has a master volume and six separate volume sliders."
+    },
+    {
+      "type": "add",
+      "message": "Cheat Options can unlock toys, satisfy a pet's needs and heal it."
+    },
+    {
+      "type": "add",
+      "message": "Feather toys and flying-bug toys work."
+    },
+    {
+      "type": "tweak",
+      "message": "Menus close when you click outside them, and the Case can be dragged by its handle."
+    }
+  ]
+}

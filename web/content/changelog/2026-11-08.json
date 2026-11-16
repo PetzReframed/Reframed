@@ -1,0 +1,37 @@
+{
+  "summary": "Host settings per room, name suggestions and small fixes.",
+  "changes": [
+    {
+      "type": "add",
+      "message": "Options > Hosts Options sets host visits room by room, and Help > About Host tells who visits the current room."
+    },
+    {
+      "type": "add",
+      "message": "Cheat Options can set a room's weather and lighting, and the choice is kept."
+    },
+    {
+      "type": "add",
+      "message": "A dice button suggests a name for a newly adopted pet, and Pick a Pet has a Random choice."
+    },
+    {
+      "type": "tweak",
+      "message": "Olives, popcorn and cotton candy are easier to take from their boxes."
+    },
+    {
+      "type": "tweak",
+      "message": "Loose balloons can go back into the Case."
+    },
+    {
+      "type": "add",
+      "message": "The mouse wheel moves the volume sliders in Sound Options."
+    },
+    {
+      "type": "add",
+      "message": "Adopted pigs and bunnies come in more looks."
+    },
+    {
+      "type": "add",
+      "message": "If the game stops, it shows a crash report that can be saved."
+    }
+  ]
+}

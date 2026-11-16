@@ -1,0 +1,29 @@
+{
+  "summary": "The real game starts in the browser.",
+  "changes": [
+    {
+      "type": "add",
+      "message": "The page now starts the real Petz 5 game with its Intro pages, original menus, Family Room and Adoption Center."
+    },
+    {
+      "type": "add",
+      "message": "All 32 original breeds are loaded."
+    },
+    {
+      "type": "add",
+      "message": "A saved pet file can be imported, taken out of the Case, played with and saved again."
+    },
+    {
+      "type": "add",
+      "message": "Pets walk around, leave footprints, use the pet door and chase the mouse."
+    },
+    {
+      "type": "add",
+      "message": "File > Exit closes the game and saves your pets."
+    },
+    {
+      "type": "tweak",
+      "message": "The game still ran slower than normal speed at this stage."
+    }
+  ]
+}

@@ -35,7 +35,7 @@ GAME_APIS = frozenset(('/api/health', '/api/runtime-config', '/api/native-help',
 
 
 def allowed_get(path):
-    if path in GAME_APIS:
+    if path in GAME_APIS or path == '/content/changelog.json':
         return True
     if path in STATIC:
         filename = str(STATIC[path][0]).replace('\\', '/')
@@ -141,7 +141,7 @@ def configure_logging(environ=None, stream=None):
     formatter = BoundedUTCFormatter('%(asctime)sZ %(levelname)s %(message)s', '%Y-%m-%dT%H:%M:%S')
     handlers = [logging.StreamHandler(sys.stdout if stream is None else stream)]
     if console_requests == 'false':
-        # Successful request lines go only to the file log; failures stay on the console.
+        # Successful requests and 404s go only to the file log; other failures stay on the console.
         handlers[0].addFilter(lambda record: not getattr(record, 'petz_routine_request', False))
     try:
         if directory:
@@ -320,7 +320,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             logging.getLogger('petz').info('HTTP %s %s %s %s',
                 safe_log_text(getattr(self, 'command', ''), 32), safe_log_text(path, 512),
                 safe_log_text(code, 16), safe_log_text(size, 16),
-                extra={'petz_routine_request': str(code).isdigit() and int(code) < 400})
+                extra={'petz_routine_request': str(code).isdigit() and (int(code) < 400 or int(code) == 404)})
 
         def log_message(self, format, *args):
             # Base parse/error diagnostics can contain arbitrary request bytes.

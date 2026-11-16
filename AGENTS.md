@@ -103,3 +103,22 @@ For multi-step tasks, state a brief plan:
 - Local unit tests, YAML parsing and shell checks do not establish that a Docker
   image built, a hosted workflow passed, or a package was published. Record those
   outcomes only from the corresponding container or GitHub run.
+
+## Player changelog
+
+- Write player-facing notes in `web/content/changelog/YYYY-MM-DD.json`; append
+  to the day's changes when needed. The game combines these files on request.
+  Do not recreate a pending file, version numbers, a tracked combined changelog,
+  or an automation that rewrites notes or pushes release commits.
+- Changelogs describe visible gameplay or interface changes. Keep CI, Docker,
+  server logging, tests and internal refactoring in technical documentation.
+- Run `python -m tools.check_changelog`. CI requires dated notes for changed
+  gameplay/UI or assets. For internal-only changes to those paths, use a
+  descriptive commit trailer `Changelog: none - <reason>` rather than adding
+  developer-only content to the player changelog.
+- Discord announcements run after successful production publication. Track
+  confirmed message IDs and their exact entries in cumulative Actions receipt
+  artifacts, including partial successes. A skipped or successful workflow step
+  alone is not proof of delivery. Keep repository permissions read-only and
+  preserve receipts on failed attempts; known missing tracking must not reset
+  history. With no delivery record, the first post includes the full history.

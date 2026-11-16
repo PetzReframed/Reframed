@@ -1,0 +1,33 @@
+{
+  "summary": "Autosave, touch play and the Music Box Jukebox.",
+  "changes": [
+    {
+      "type": "add",
+      "message": "Pets are saved automatically every minute, with a switch and an interval in General Options."
+    },
+    {
+      "type": "add",
+      "message": "Touch screens get Interact and Lift buttons, and the game fits small screens."
+    },
+    {
+      "type": "add",
+      "message": "The Music Box's change-music button opens a Jukebox that lists and plays its songs."
+    },
+    {
+      "type": "add",
+      "message": "The Editor can save over a playscene and delete one."
+    },
+    {
+      "type": "add",
+      "message": "Photos can be saved as PNG or GIF as well as BMP."
+    },
+    {
+      "type": "fix",
+      "message": "Pets in the Snow Scene slide properly instead of playing an unrelated animation."
+    },
+    {
+      "type": "tweak",
+      "message": "Coming back to the game loads faster because the browser keeps the game files."
+    }
+  ]
+}

@@ -73,7 +73,6 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-native-resource-labels.js": ("browser-native-resource-labels.js", "text/javascript; charset=utf-8"),
           "/browser-pet-limit-setting.js": ("browser-pet-limit-setting.js", "text/javascript; charset=utf-8"),
           "/content/ui-en.json": ("content/ui-en.json", "application/json; charset=utf-8"),
-          "/content/changelog.json": ("content/changelog.json", "application/json; charset=utf-8"),
           "/browser-pet-names.js": ("browser-pet-names.js", "text/javascript; charset=utf-8"),
           "/browser-audio-unlock.js": ("browser-audio-unlock.js", "text/javascript; charset=utf-8"),
           "/browser-capabilities.js": ("browser-capabilities.js", "text/javascript; charset=utf-8"),
@@ -2417,6 +2416,15 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                         self.send_json(500, {"error": "Could not load browser English catalog; see server log"})
                         return
                     self.send_data(200, body, "text/javascript; charset=utf-8")
+                elif parsed.path == "/content/changelog.json":
+                    from petz.changelog import ChangelogError, read_changelog
+                    try:
+                        entries = read_changelog(Path(web_root) / "content" / "changelog")
+                    except (ChangelogError, OSError):
+                        LOG.exception("Could not read dated changelog")
+                        self.send_json(500, {"error": "Could not load changelog; see server log"})
+                        return
+                    self.send_json(200, {"entries": entries})
                 elif parsed.path in STATIC:
                     filename, content_type = STATIC[parsed.path]
                     self.send_file(web_root / filename, content_type)

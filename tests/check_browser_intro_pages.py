@@ -5,7 +5,7 @@ The page reads web/content/intro-page-<n>.md (1 Welcome to Petz 5, dialog
 web/content/images when it loads. A page takes its caption from the front
 matter title, its text Statics from the paragraphs and its pictures from the
 image lines, after WM_INITDIALOG. The Welcome page's own texts never show: its
-paragraphs and the newest entry of web/content/changelog.json fill its text
+paragraphs and the newest entry from web/content/changelog/ fill its text
 area (VERSION <v> - <summary>). No page shows Help; Done reads Play. Each case loads the page, presses Run and
 walks the opening pages 2006 and 2007; where How to Order is available it also
 opens page 3 from 2006 and closes it with OK.
@@ -13,11 +13,11 @@ opens page 3 from 2006 and closes it with OK.
    image: the edited captions, texts and pictures show (a small picture at its
    size in the middle of the picture control; a wide one shrunk to the
    control's width, keeping its aspect ratio); all four Welcome paragraphs
-   show in its text area, above the version line.
+   show in its text area, above the dated history.
 2. blank and missing: pages 1 and 3 answer 404; page 2 has a blank title, no
    paragraphs and an image that answers 404; PETZ_UI_DISABLED=intro.how_to_order.
    The original captions, texts and pictures show (the Welcome page's texts
-   blank, with its version line), the missing image is
+   blank, with its dated history), the missing image is
    reported with a console warning, and How to Order is visible but disabled:
    a script click opens nothing.
 3. shipped: the files as they are in web/content; each page shows its file's
@@ -31,12 +31,13 @@ not changed. The page runs in its default worker runtime; --runtime main pins
 the main-thread runtime instead. PETZ_GAME_DIR names the original
 installation whose templates give the original texts."""
 import argparse, json, re, struct, threading, zlib
+from petz.changelog import read_changelog
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.native_dialog_geometry import check_dialog_geometry, template
 
-WELCOME = "d=>{const n=d.querySelector('[data-intro-changelog]');if(!n)return null;const own=e=>!('introEntry' in e.dataset),first=n.querySelector('[data-intro-entry]');return{rows:[...n.children].filter(own).map(e=>e.textContent),version:n.querySelector('[data-intro-version]')?.textContent??null,changes:first?[...first.querySelectorAll('[data-intro-change]')].map(e=>e.textContent):[],entries:n.querySelectorAll('[data-intro-entry]').length};}"
+WELCOME = "d=>{const n=d.querySelector('[data-intro-changelog]');if(!n)return null;const own=e=>!('introEntry' in e.dataset),first=n.querySelector('[data-intro-entry]');return{rows:[...n.children].filter(own).map(e=>e.textContent),version:n.querySelector('[data-intro-date]')?.textContent??null,changes:first?[...first.querySelectorAll('[data-intro-change]')].map(e=>e.textContent):[],entries:n.querySelectorAll('[data-intro-entry]').length};}"
 TEXTS = "d=>[...d.querySelectorAll('.nd-static')].filter(e=>e.offsetParent).sort((a,b)=>parseFloat(a.style.top)-parseFloat(b.style.top)||parseFloat(a.style.left)-parseFloat(b.style.left)).map(e=>e.textContent)"
 # The dialog canvas inside picture control 6000: its size, distinct colours and the box of pixels near a colour.
 PICTURE = """([id,rgb])=>{const d=document.querySelector(`[role=dialog][data-native-dialog-id="${id}"]`),canvas=d.querySelector('canvas'),node=d.querySelector('[data-native-control-id="6000"]'),px=v=>Number.parseFloat(v)||0;
@@ -135,7 +136,7 @@ def expect(shown, pages, order):
         assert shown[id]['title'] == title and shown[id]['caption'] == title and shown[id]['texts'] == texts, (id, shown[id], title, texts)
         assert not shown[id]['help'] and shown[id]['play'] == (None if id == 2000 else 'Play'), (id, shown[id])
         if id == 2006:
-            assert shown[id]['welcome'] and shown[id]['welcome']['version'].startswith('VERSION '), shown[id]
+            assert shown[id]['welcome'] and shown[id]['welcome']['version'][:10] == read_changelog()[0]['date'], shown[id]
         if id != 2000:
             assert shown[id]['order'] == order and not shown[id].get('orderOpened'), (id, shown[id])
 

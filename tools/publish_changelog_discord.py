@@ -1,21 +1,15 @@
-"""Announce the released changelog versions on Discord, as embed cards, after the image that shows them is published.
+"""Post unannounced dated player changes after successful production publication.
 
-The announce-changelog job of .github/workflows/game-build.yml runs it after the publish job of a push to main, in a
-checkout where tools/release_changelog.py released the pending lines as the image's build does:
-  plan --out FILE  chooses the versions to post and writes their webhook messages to FILE; the step output post=true
-                   lets the post step run (post=false: this run's own release is not on main, so a later run posts);
-  post FILE        sends the messages to the webhook in CHANGELOG_DISCORD_WEBHOOK, or says why it sends none (nothing
-                   new, or no webhook set: then it skips, and the versions count as announced);
-  plan --dry-run   (the manual workflow changelog-discord.yml) prints the messages and checks that the webhook answers;
-                   it never posts.
-The versions to post are those the image shows (web/content/changelog.json of the checkout) that are newer than every
-version the image of the last run that posted showed: the newest run of game-build.yml on main in which the post step
-succeeded, in any attempt (Actions API), its versions read from its commit's files. With no such run among the newest
-RUNS, only the versions this run releases itself are new. They are posted only when main holds each of them exactly as
-the image shows it (the run's own release commit landed), oldest first. Standard library only.
+Confirmed Discord message IDs and their exact entries are kept in cumulative
+GitHub Actions receipt artifacts. Empty tracking means the entire history is unposted.
+Each acknowledged message is saved before sending the next; retries resume from
+those receipts. No game-branch files or changelog sources are rewritten.
 """
 from __future__ import annotations
 import argparse
+import io
+import zipfile
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -28,18 +22,17 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from tools import release_changelog  # noqa: E402
+from petz import changelog
 
-# The workflow, job and step whose success marks a run's versions as announced (game-build.yml); the branch it posts for.
-WORKFLOW, JOB, STEP, BRANCH = 'game-build.yml', 'announce-changelog', 'Post the new versions to Discord', 'main'
-RUNS = 100  # the newest runs searched for the last one that posted
-# Each change line's mark, as on the Welcome page (INTRO_CHANGE_MARKS of web/browser-intro-pages.js).
+WORKFLOW = 'game-build.yml'
+RECEIPT_PREFIX = 'changelog-delivery-receipt-'
+RECEIPT_FILE = 'changelog-delivery-receipt.json'
+RECEIPT_STEP = 'Preserve confirmed delivery receipts'
+MAX_RESPONSE = 4 * 1024 * 1024
 MARKS = {'add': '\U0001F195', 'fix': '\U0001F41B', 'tweak': '⚒️', 'remove': '❌'}
 TITLE = 'Petz 5 Reframed {}'
-# Discord's limits: an embed's description, the text of a message's embeds together, a message's embeds. Counted in
-# UTF-16 units, which is never less than Discord's count.
 DESCRIPTION, TOTAL, EMBEDS = 4096, 6000, 10
-TRIES, LONGEST_WAIT = 5, 30.0  # a message refused with 429 is sent again after its retry_after, at most this often and long
+TRIES, LONGEST_WAIT = 5, 30.0
 AGENT = 'Petz5Reframed-changelog/1 (Python urllib)'
 WEBHOOK = re.compile(r'https://(?:(?:canary|ptb)\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[A-Za-z0-9_-]+')
 NO_WEBHOOK = 'CHANGELOG_DISCORD_WEBHOOK is not set'
@@ -53,58 +46,75 @@ def size(text):
     return len(text.encode('utf-16-le')) // 2
 
 
-def number(version):
-    return tuple(map(int, version.split('.')))
+def key(entry):
+    return entry['date'], entry['type'], entry['message']
 
 
-def version_embeds(entry, link=None):
-    """One version as embeds: the first has the title (a link to the game when there is one), the summary and as many
-    change lines as fit, each after its type's mark; the next ones, without a title, carry the rest."""
-    blocks = [entry['summary'], *(f'{MARKS[line["type"]]} {line["message"]}' for line in entry['changes'])]
-    descriptions, text = [], ''
-    for i, block in enumerate(blocks):
-        joined = text + ('\n\n' if i == 1 else '\n') + block if text else block
+def date_cards(entry, link=None):
+    """Keep each card's exact entries beside its display text for per-message receipts."""
+    cards, text, changes = [], entry['summary'], []
+    for change in entry['changes']:
+        block = f'{MARKS[change["type"]]} {change["message"]}'
+        joined = text + ('\n\n' if not changes and not cards else '\n') + block if text else block
         if text and size(joined) > DESCRIPTION:
-            descriptions.append(text)
-            joined = block
+            cards.append((text, changes))
+            joined, changes = block, []
         text = joined
-    descriptions.append(text)
-    first = {'title': TITLE.format(entry['version']), **({'url': link} if link else {})}
-    return [{**(first if i == 0 else {}), **({'description': text} if text else {})} for i, text in enumerate(descriptions)]
+        changes.append({'date': entry['date'], **change})
+    cards.append((text, changes))
+    first = {'title': TITLE.format(entry['date']), **({'url': link} if link else {})}
+    return [({'description': text, **(first if i == 0 else {})}, changes) for i, (text, changes) in enumerate(cards)]
+
+
+def date_embeds(entry, link=None):
+    return [embed for embed, _ in date_cards(entry, link)]
+
+
+def message_batches(entries, link=None):
+    batches, embeds, lines, total = [], [], [], 0
+    for entry in entries:
+        for embed, changes in date_cards(entry, link):
+            units = size(embed.get('title', '')) + size(embed['description'])
+            if embeds and (len(embeds) == EMBEDS or total + units > TOTAL):
+                batches.append({'payload': {'embeds': embeds, 'allowed_mentions': {'parse': []}}, 'entries': lines})
+                embeds, lines, total = [], [], 0
+            embeds.append(embed)
+            lines.extend(changes)
+            total += units
+    if embeds:
+        batches.append({'payload': {'embeds': embeds, 'allowed_mentions': {'parse': []}}, 'entries': lines})
+    return batches
 
 
 def build_messages(entries, link=None):
-    """The webhook messages for versions, oldest first: their embeds in order, at most EMBEDS to a message and TOTAL
-    units of title and description in all; mentions off."""
-    groups, embeds, total = [], [], 0
-    for entry in entries:
-        for embed in version_embeds(entry, link):
-            units = size(embed.get('title', '')) + size(embed.get('description', ''))
-            if embeds and (len(embeds) == EMBEDS or total + units > TOTAL):
-                groups.append(embeds)
-                embeds, total = [], 0
-            embeds.append(embed)
-            total += units
-    if embeds:
-        groups.append(embeds)
-    return [{'embeds': group, 'allowed_mentions': {'parse': []}} for group in groups]
+    return [batch['payload'] for batch in message_batches(entries, link)]
 
 
-def choose(shown, newest_posted, on_main):
-    """The versions to post, oldest first (those the image shows above newest_posted), and the ones among them that
-    main does not hold exactly as the image shows them."""
-    new = [entry for entry in reversed(shown) if newest_posted is None or number(entry['version']) > number(newest_posted)]
-    return new, [entry['version'] for entry in new if entry not in on_main]
+def choose(shown, state):
+    known = {key(line) for receipt in state['deliveries'] for line in receipt['entries']}
+    return [{**entry, 'changes': remaining} for entry in reversed(shown)
+            if (remaining := [line for line in entry['changes'] if key({'date': entry['date'], **line}) not in known])]
+
+
+class AuthRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, fp, code, message, headers, new_url):
+        redirected = super().redirect_request(request, fp, code, message, headers, new_url)
+        if redirected is not None and urllib.parse.urlsplit(request.full_url).netloc != urllib.parse.urlsplit(new_url).netloc:
+            redirected.remove_header('Authorization')
+        return redirected
 
 
 def http(method, url, headers, body=None):
     """(status, headers, body) of one request; an HTTP error status is an answer, not an exception."""
     request = urllib.request.Request(url, data=body, method=method, headers={'User-Agent': AGENT, **headers})
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            return response.status, response.headers, response.read()
+        with urllib.request.build_opener(AuthRedirect()).open(request, timeout=30) as response:
+            data = response.read(MAX_RESPONSE + 1)
+            if len(data) > MAX_RESPONSE:
+                raise PublishError('Response exceeded the size limit.')
+            return response.status, response.headers, data
     except urllib.error.HTTPError as error:
-        return error.code, error.headers, error.read()
+        return error.code, error.headers, error.read(MAX_RESPONSE)
 
 
 def said(body):
@@ -161,7 +171,7 @@ def answer(request, method, url, headers, body=None):
         raise PublishError(f'Discord could not be reached ({type(error).__name__}).') from None
 
 
-def send(url, messages, request=http, sleep=time.sleep, say=print):
+def send(url, messages, request=http, sleep=time.sleep, say=print, delivered=None):
     """Posts each message once (?wait=true: Discord answers when the message exists); a 429 is tried again after its
     retry_after, at most TRIES times. A failure names the message and Discord's answer, never the address."""
     for n, message in enumerate(messages, 1):
@@ -169,7 +179,15 @@ def send(url, messages, request=http, sleep=time.sleep, say=print):
         for attempt in range(1, TRIES + 1):
             status, headers, data = answer(request, 'POST', url + '?wait=true', {'Content-Type': 'application/json'}, body)
             if 200 <= status < 300:
-                say(f'Posted message {n} of {len(messages)}.')
+                try:
+                    message_id = json.loads(data)['id']
+                    if not isinstance(message_id, str) or not re.fullmatch(r'\d+', message_id):
+                        raise ValueError('invalid message ID')
+                except (ValueError, KeyError, TypeError):
+                    raise PublishError('Discord did not return a confirmed message ID; delivery is unrecorded. Check the channel before retrying.') from None
+                if delivered:
+                    delivered(n - 1, message_id)
+                say(f'Posted message {n} of {len(messages)} (Discord ID {message_id}).')
                 break
             if status == 429 and attempt < TRIES:
                 wait = retry_after(headers, data)
@@ -181,132 +199,128 @@ def send(url, messages, request=http, sleep=time.sleep, say=print):
             raise PublishError(f'message {n} of {len(messages)}: Discord answered {status}: {said(data)}.{hint}')
 
 
-def check_webhook(url, request=http):
-    """The webhook's name and channel (GET of its address answers them without posting); never its token."""
-    status, _, body = answer(request, 'GET', url, {})
-    if status != 200:
-        raise PublishError(f'the webhook in CHANGELOG_DISCORD_WEBHOOK does not answer: Discord answered {status}: {said(body)}.')
-    data = json.loads(body)
-    return data.get('name'), data.get('channel_id')
+def validate_state(value):
+    if not isinstance(value, dict) or set(value) != {'version', 'deliveries'} or value['version'] != 1 or not isinstance(value['deliveries'], list):
+        raise PublishError('Invalid Discord delivery tracking file; refusing to guess what was posted.')
+    for receipt in value['deliveries']:
+        if (not isinstance(receipt, dict) or set(receipt) != {'messageId', 'postedAt', 'commit', 'runId', 'entries'}
+                or not isinstance(receipt['messageId'], str) or not re.fullmatch(r'\d+', receipt['messageId'])
+                or not isinstance(receipt['commit'], str) or not re.fullmatch(r'[0-9a-f]{40}', receipt['commit'])
+                or not isinstance(receipt['runId'], str) or not receipt['runId'].isdigit()
+                or not isinstance(receipt['postedAt'], str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z', receipt['postedAt'])
+                or not isinstance(receipt['entries'], list) or not receipt['entries']):
+            raise PublishError('Invalid Discord delivery receipt; refusing to discard tracking.')
+        for entry in receipt['entries']:
+            if (not isinstance(entry, dict) or set(entry) != {'date', 'type', 'message'}
+                    or not changelog.valid_date(entry['date']) or entry['type'] not in changelog.TYPES
+                    or not isinstance(entry['message'], str) or not 0 < len(entry['message'].strip()) <= changelog.MAX_TEXT):
+                raise PublishError('Invalid tracked changelog entry.')
+    return value
 
 
-def github(env, request=http):
-    """GET of the repository's REST API with the job's token: parsed JSON, or a file's raw bytes."""
-    token, repository = env.get('GITHUB_TOKEN'), env.get('GITHUB_REPOSITORY')
-    base = env.get('GITHUB_API_URL') or 'https://api.github.com'
+class ReceiptHistory:
+    """Read only trusted build receipts, including partial deliveries from failed attempts."""
+    def __init__(self, env, request=http):
+        self.env, self.request = env, request
+        if not env.get('GITHUB_TOKEN') or not env.get('GITHUB_REPOSITORY'):
+            raise PublishError('GITHUB_TOKEN and GITHUB_REPOSITORY are needed for Discord delivery tracking.')
+        self.base = (env.get('GITHUB_API_URL') or 'https://api.github.com') + '/repos/' + env['GITHUB_REPOSITORY'] + '/'
+        self.headers = {'Authorization': 'Bearer ' + env['GITHUB_TOKEN'], 'X-GitHub-Api-Version': '2022-11-28',
+                        'Accept': 'application/vnd.github+json'}
 
-    def get(path, raw=False):
-        if not token or not repository:
-            raise PublishError('GITHUB_TOKEN and GITHUB_REPOSITORY are needed to read the earlier runs.')
-        status, _, body = request('GET', f'{base}/repos/{repository}/{path}', {
-            'Authorization': f'Bearer {token}', 'X-GitHub-Api-Version': '2022-11-28',
-            'Accept': 'application/vnd.github.raw+json' if raw else 'application/vnd.github+json'})
+    def get(self, path, raw=False):
+        status, _, body = self.request('GET', self.base + path, self.headers)
         if status != 200:
-            raise PublishError(f'GitHub answered {status} to {path.split("?")[0]}: {said(body)}.')
+            raise PublishError(f'GitHub tracking GET {path.split("?")[0]} answered {status}: {said(body)}.')
+        if len(body) > MAX_RESPONSE:
+            raise PublishError('GitHub receipt response exceeded the size limit.')
         return body if raw else json.loads(body)
-    return get
+
+    def trusted(self, run):
+        return (run.get('path', '').split('@')[0] == '.github/workflows/' + WORKFLOW
+                and run.get('event') in ('push', 'workflow_dispatch')
+                and (run.get('head_repository') or {}).get('full_name') == self.env['GITHUB_REPOSITORY'])
+
+    def read(self):
+        # Newest receipt carries the full confirmed history. Ignore artifacts from PRs or other workflows.
+        for page in range(1, 11):
+            artifacts = self.get(f'actions/artifacts?per_page=100&page={page}')['artifacts']
+            for artifact in sorted(artifacts, key=lambda item: item['id'], reverse=True):
+                run_id = (artifact.get('workflow_run') or {}).get('id')
+                if not re.fullmatch(re.escape(RECEIPT_PREFIX) + str(run_id) + r'-\d+', artifact.get('name', '')):
+                    continue
+                if not self.trusted(self.get(f'actions/runs/{run_id}')):
+                    continue
+                if artifact.get('expired'):
+                    raise PublishError('The delivery receipt expired. Restore its backup before posting; history will not be reset.')
+                raw = self.get(f'actions/artifacts/{artifact["id"]}/zip', raw=True)
+                try:
+                    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                        if archive.namelist() != [RECEIPT_FILE] or archive.getinfo(RECEIPT_FILE).file_size > MAX_RESPONSE:
+                            raise PublishError('Invalid delivery receipt archive.')
+                        return validate_state(json.loads(archive.read(RECEIPT_FILE), object_pairs_hook=changelog.unique_object))
+                except (zipfile.BadZipFile, ValueError) as error:
+                    raise PublishError('Unreadable delivery receipt; refusing to reset history.') from error
+            if len(artifacts) < 100:
+                break
+        else:
+            raise PublishError('No receipt found in the latest 1,000 artifacts; restore the tracking backup before posting.')
+        # Deleted/expired artifacts must not silently turn a previous delivery history into a first run.
+        runs = self.get(f'actions/workflows/{WORKFLOW}/runs?per_page=100')['workflow_runs']
+        for run in runs:
+            if not self.trusted(run):
+                continue
+            jobs = self.get(f'actions/runs/{run["id"]}/jobs?filter=all&per_page=100')['jobs']
+            if any(job.get('name') == 'announce-changelog' and any(step.get('name') == RECEIPT_STEP and step.get('conclusion') == 'success'
+                    for step in job.get('steps', [])) for job in jobs):
+                raise PublishError('A build saved delivery receipts, but they are missing. Restore a backup before posting.')
+        return {'version': 1, 'deliveries': []}
 
 
-def released_at(get, ref):
-    """The released entries of web/content/changelog.json at a commit or branch."""
-    return release_changelog.parse_changelog(json.loads(get(f'contents/web/content/changelog.json?ref={ref}', raw=True)), 'changelog.json')
+def publish(directory, receipt_path, env, request=http, sleep=time.sleep, say=print):
+    url = webhook_address(env.get('CHANGELOG_DISCORD_WEBHOOK'))
+    shown = changelog.read_changelog(directory)
+    commit, run_id = env.get('GITHUB_SHA', ''), env.get('GITHUB_RUN_ID', '')
+    if not re.fullmatch(r'[0-9a-f]{40}', commit) or not run_id.isdigit():
+        raise PublishError('GITHUB_SHA and GITHUB_RUN_ID are needed to identify the published build.')
+    state = ReceiptHistory(env, request).read()
+    batches = message_batches(choose(shown, state), game_link(env.get('GAME_PUBLIC_URL')))
+    # Carry the confirmed history into every build, including those with no new changes.
+    receipt_path.write_text(json.dumps(state, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    if env.get('GITHUB_OUTPUT'):
+        with open(env['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+            output.write('receipt=true\n')
+    if not batches:
+        say('Nothing new to post; all entries have confirmed delivery receipts.')
+        return
+    say(f'{sum(len(batch["entries"]) for batch in batches)} unposted entries in {len(batches)} message(s).')
 
+    def delivered(index, message_id):
+        receipt = {'messageId': message_id, 'postedAt': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                   'commit': commit, 'runId': run_id, 'entries': batches[index]['entries']}
+        state['deliveries'].append(receipt)
+        # The always-run upload step preserves this file even if a later Discord message fails.
+        say(f'Discord confirmed message {message_id}; saving its receipt.')
+        receipt_path.write_text(json.dumps(state, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        if env.get('GITHUB_STEP_SUMMARY'):
+            with open(env['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as output:
+                output.write(f'Discord message {message_id}: {len(receipt["entries"])} changelog entries confirmed.\n')
 
-def last_posted(get):
-    """The newest run of WORKFLOW on BRANCH (a push) in which STEP of JOB succeeded, in any attempt, or None."""
-    runs = get(f'actions/workflows/{WORKFLOW}/runs?branch={BRANCH}&event=push&per_page={RUNS}')['workflow_runs']
-    for run in sorted(runs, key=lambda run: run['run_number'], reverse=True):
-        for job in get(f'actions/runs/{run["id"]}/jobs?filter=all&per_page=100')['jobs']:
-            if job['name'] == JOB and any(step['name'] == STEP and step['conclusion'] == 'success' for step in job.get('steps') or ()):
-                return run
-    return None
-
-
-def newest_shown(get, sha):
-    """The newest version the image of a commit shows: the one its pending lines release, else its newest entry."""
-    entries = released_at(get, sha)
-    waiting = release_changelog.parse_pending(json.loads(get(f'contents/changelog-pending.json?ref={sha}', raw=True)), 'changelog-pending.json')
-    return release_changelog.pending_version(entries, waiting) or (entries[0]['version'] if entries else None)
-
-
-def plan(changelog, env, get, say=print, request=http, dry_run=False):
-    """The messages to post (a list, perhaps empty), or None when this run must not post (its release is not on main;
-    a dry run never posts)."""
-    webhook = (env.get('CHANGELOG_DISCORD_WEBHOOK') or '').strip()
-    if not webhook and not dry_run:
-        say(NO_WEBHOOK + ': nothing is posted, and the versions this image shows count as announced.')
-        return []
-    if webhook:
-        webhook_address(webhook)
-    link, shown = game_link(env.get('GAME_PUBLIC_URL')), release_changelog.read_changelog(changelog)
-    run = last_posted(get)
-    if run:
-        newest = newest_shown(get, run['head_sha'])
-        say(f'The last post was made by run {run["run_number"]} (commit {run["head_sha"][:12]}), whose image showed up to {newest}.')
-    else:
-        newest = next(iter(released_at(get, env.get('GITHUB_SHA') or BRANCH)), {}).get('version')
-        say(f'No run among the newest {RUNS} posted: only what this run releases is new (after {newest}).')
-    new, missing = choose(shown, newest, released_at(get, BRANCH))
-    messages = build_messages(new, link)
-    say(f'To post: {", ".join(entry["version"] for entry in new)} ({len(messages)} message(s)).' if new else 'Nothing new to post.')
-    if missing:
-        say(f'Not on {BRANCH} as this image shows it: {", ".join(missing)}. ' + (
-            'Its lines are still pending on this commit: the push run that releases it posts it.' if dry_run else
-            'A newer push came before this run released it, so the run that releases it on main posts it.'))
-    if not dry_run:
-        return None if missing else messages
-    say('Dry run: nothing is posted. The messages:')
-    say(json.dumps(messages, ensure_ascii=False, indent=1))
-    if webhook:
-        name, channel = check_webhook(webhook, request)
-        say(f'The webhook answers: "{name}", channel {channel}.')
-    else:
-        say(NO_WEBHOOK + ': a push run would skip the post.')
-    return None
-
-
-def post(path, env, request=http, sleep=time.sleep, say=print):
-    messages = json.loads(Path(path).read_text(encoding='utf-8'))
-    webhook = (env.get('CHANGELOG_DISCORD_WEBHOOK') or '').strip()
-    titles = [embed['title'] for message in messages for embed in message['embeds'] if 'title' in embed]
-    if not webhook:
-        say(f'{NO_WEBHOOK}: nothing is posted, and the versions this image shows count as announced.')
-    elif not messages:
-        say('Nothing new to post.')
-    else:
-        send(webhook_address(webhook), messages, request, sleep, say)
-        summary = env.get('GITHUB_STEP_SUMMARY')
-        if summary:
-            with open(summary, 'a', encoding='utf-8') as out:
-                out.write(f'Posted to Discord: {", ".join(titles)} ({len(messages)} message(s)).\n')
+    send(url, [batch['payload'] for batch in batches], request, sleep, say, delivered)
 
 
 def main(argv=None, env=os.environ, request=http, sleep=time.sleep, say=print):
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    commands = parser.add_subparsers(dest='command', required=True)
-    planning = commands.add_parser('plan', help='choose the versions to post')
-    planning.add_argument('--changelog', type=Path, default=release_changelog.CHANGELOG, help='the changelog the image shows')
-    planning.add_argument('--out', type=Path, help='where the messages go')
-    planning.add_argument('--dry-run', action='store_true', help='print the messages and check the webhook; post nothing')
-    commands.add_parser('post', help='send the messages').add_argument('file', type=Path)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--directory', type=Path, default=changelog.ROOT)
+    parser.add_argument('--receipt', type=Path, required=True, help='backup of confirmed deliveries for this build')
     args = parser.parse_args(argv)
-    if args.command == 'plan' and not args.dry_run and not args.out:
-        parser.error('plan needs --out FILE (or --dry-run)')
     try:
-        if args.command == 'post':
-            post(args.file, env, request, sleep, say)
-            return 0
-        messages = plan(args.changelog, env, github(env, request), say, request, args.dry_run)
-        if messages is not None:
-            args.out.write_text(json.dumps(messages, ensure_ascii=False), encoding='utf-8')
-        if env.get('GITHUB_OUTPUT'):
-            with open(env['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
-                out.write(f'post={"true" if messages is not None else "false"}\n')
-    except (PublishError, release_changelog.ChangelogError) as error:
+        publish(args.directory, args.receipt, env, request, sleep, say)
+    except (PublishError, changelog.ChangelogError, ValueError, KeyError, TypeError) as error:
         print(f'publish_changelog_discord: {error}', file=sys.stderr)
         return 1
-    except OSError as error:  # GitHub out of reach, or a file; a webhook request reports its own failures (answer)
-        print(f'publish_changelog_discord: {type(error).__name__}: {error}', file=sys.stderr)
+    except OSError as error:
+        print(f'publish_changelog_discord: {type(error).__name__}', file=sys.stderr)
         return 1
     return 0
 

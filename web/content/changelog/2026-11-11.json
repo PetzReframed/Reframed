@@ -1,0 +1,29 @@
+{
+  "summary": "Rehoming, the Lost and Found board and a phone layout.",
+  "changes": [
+    {
+      "type": "add",
+      "message": "The Adoption Center has a Rehome a Pet button for giving a pet up for good, and on sites that allow it another player can adopt that pet."
+    },
+    {
+      "type": "add",
+      "message": "A pet that ran away can turn up on the Adoption Center's Lost and Found board and be taken back."
+    },
+    {
+      "type": "add",
+      "message": "Cheat Options gained Neglect, Reset neglect, Delete pet and Restore for the chosen pet."
+    },
+    {
+      "type": "add",
+      "message": "Phones get their own layout with the touch bar at the bottom of the screen."
+    },
+    {
+      "type": "fix",
+      "message": "Clicks and taps made while the game is saving are no longer lost."
+    },
+    {
+      "type": "fix",
+      "message": "Pets sit in the right place when they get into a basket."
+    }
+  ]
+}

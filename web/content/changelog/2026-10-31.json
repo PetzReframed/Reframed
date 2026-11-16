@@ -1,0 +1,21 @@
+{
+  "summary": "Mini-games, playscene saving and backups.",
+  "changes": [
+    {
+      "type": "add",
+      "message": "Mini-games arrived: Scarab Crunch in Arabia, Mr Knight in the Fantasy Castle, Mr Bonez in the Haunted Mansion and the obstacle course in the AsianTemple."
+    },
+    {
+      "type": "add",
+      "message": "The Playscene Editor can save a playscene and open it again."
+    },
+    {
+      "type": "add",
+      "message": "Back up and Restore move all your pets and playscenes through one ZIP file."
+    },
+    {
+      "type": "tweak",
+      "message": "The game draws and updates faster."
+    }
+  ]
+}

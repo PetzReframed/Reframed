@@ -7,7 +7,7 @@ opens the invitation in a new tab by click and by touch, and the Files button, w
 and lists a pet and a song stored before Run, as in the game (closed again, the page goes on); the page is larger than
 its template, centred in the game area, its row centred; its logo is drawn two thirds as large and the box below it,
 16 pixels in from the sides and 8 above the row, shows the changelog
-(web/content/changelog.json), every entry "VERSION <v> - <summary> (<date>)" with its change lines, with a classic
+(combined from web/content/changelog/), every entry "<date> - <summary>" with its change lines, with a classic
 scroll bar; each line after its type's mark, the Discord announcement's (tools/publish_changelog_discord.py), in a
 column of its own: the shipped lines with their own types, the fixture's plain-string lines as tweaks. A 40-entry
 changelog (a fixture, given through a browser route) scrolls inside the box by the wheel, the
@@ -23,6 +23,7 @@ same tab, by click and by touch. --chooser off (the default here, whatever a loc
 everything above as stated.
 """
 import sys
+from petz.changelog import read_changelog
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
@@ -33,13 +34,14 @@ from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.test_rehoming import build_pet
 from tools.publish_changelog_discord import MARKS
+from datetime import date, timedelta
 
 DISCORD='https://discord.gg/6YS8SAqZsV'
 CHOOSER=False  # --chooser on: the server's game chooser
 PAGE='[role=dialog][data-native-dialog-id="%d"]'
 READ="""d=>{const box=e=>{const r=e.getBoundingClientRect();return[Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)];},shown=e=>{const s=getComputedStyle(e);return s.display!=='none'&&s.visibility!=='hidden';};
  const buttons=Object.fromEntries([...d.querySelectorAll('button[data-native-control-id]')].map(b=>[b.textContent,{id:Number(b.dataset.nativeControlId),disabled:b.disabled,shown:shown(b),isDefault:b.classList.contains('nd-default'),box:box(b)}]));
- const link=d.querySelector('a[data-intro-discord]'),files=d.querySelector('button[data-intro-files]'),games=d.querySelector('[data-intro-games]'),notes=d.querySelector('[data-intro-changelog]'),version=d.querySelector('[data-intro-version]'),first=d.querySelector('[data-intro-entry]'),logo=d.querySelector('[data-native-control-id="6000"]');
+ const link=d.querySelector('a[data-intro-discord]'),files=d.querySelector('button[data-intro-files]'),games=d.querySelector('[data-intro-games]'),notes=d.querySelector('[data-intro-changelog]'),version=d.querySelector('[data-intro-date]'),first=d.querySelector('[data-intro-entry]'),logo=d.querySelector('[data-native-control-id="6000"]');
  return{caption:d.querySelector('.nd-caption')?.textContent,buttons,focus:document.activeElement?.textContent??null,dialog:box(d),client:box(d.querySelector('canvas').parentElement),view:box(document.querySelector('[data-game-view]')),link:link&&{text:link.textContent,href:link.href,target:link.target,rel:link.rel,className:link.className,box:box(link)},games:games&&{tag:games.tagName,text:games.textContent,href:games.getAttribute('href'),target:games.target,className:games.className,box:box(games)},
   files:files&&{text:files.textContent,disabled:files.disabled,className:files.className,shown:shown(files),box:box(files)},logo:logo&&['left','top','width','height'].map(k=>Math.round(parseFloat(logo.style[k]))),
   version:version&&{text:version.textContent,box:box(version)},changes:first?[...first.querySelectorAll('[data-intro-change]')].map(e=>e.textContent):[],
@@ -64,7 +66,7 @@ def wav(samples=400):
  data=bytes(128+(i*7)%64 for i in range(samples))
  return b'RIFF'+struct.pack('<I',36+len(data))+b'WAVEfmt '+struct.pack('<IHHIIHH',16,1,1,8000,8000,1,8)+b'data'+struct.pack('<I',len(data))+data
 # A changelog of 40 entries (a fixture, not the shipped file), newest first.
-HISTORY=json.dumps({'entries':[{'version':f'0.{40-i}.0','date':None if i==0 else f'2026-10-{1+i%28:02d}','summary':f'Summary of version 0.{40-i}.0','changes':[f'Change {k} of version 0.{40-i}.0' for k in range(1,4)]} for i in range(40)]})
+HISTORY=json.dumps({'entries':[{'date':(date(2026,11,16)-timedelta(days=i)).isoformat(),'summary':f'Summary of day {40-i}','changes':[f'Change {k} of day {40-i}' for k in range(1,4)]} for i in range(40)]})
 
 PHONE="""d=>{const box=e=>{const r=e.getBoundingClientRect();return[Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)];},client=d.querySelector('canvas').parentElement,marker=d.querySelector('[data-native-control-id="6000"]'),canvas=client.querySelector(':scope > canvas'),progress=document.querySelector('p[role=status][aria-live=polite]:not([data-game-status])');
  let picture=null;if(marker){const c=canvas.getBoundingClientRect(),k=c.width/parseFloat(canvas.width),x=parseFloat(marker.style.left),y=parseFloat(marker.style.top);picture=[Math.round(c.left+x*k),Math.round(c.top+y*k),Math.round(parseFloat(marker.style.width)*k),Math.round(parseFloat(marker.style.height)*k)];}
@@ -163,8 +165,8 @@ def history(browser,runtime,out):
    if name=='phone':page.wait_for_timeout(400)
    row=dialog.evaluate(READ);notes=row['notes'];box=dialog.locator('[data-intro-changelog]');top=lambda:box.evaluate('n=>n.scrollTop')
    assert notes and len(notes['entries'])==40 and notes['entries'][0]=='0.40.0' and notes['entries'][-1]=='0.1.0' and notes['overflowY']=='scroll' and notes['className']=='nd-scroll' and notes['bar']>=12,notes
-   assert notes['scroll'][0]>3*notes['scroll'][1] and row['version']['text']=='VERSION 0.40.0 - Summary of version 0.40.0 (Unreleased)',row
-   typed=typed_lines(dialog,[('tweak',f'Change {k} of version 0.{40-i}.0') for i in range(40) for k in range(1,4)])  # plain strings: tweaks
+   assert notes['scroll'][0]>3*notes['scroll'][1] and row['version']['text']=='2026-11-16 - Summary of day 40',row
+   typed=typed_lines(dialog,[('tweak',f'Change {k} of day {40-i}') for i in range(40) for k in range(1,4)])  # plain strings: tweaks
    d=row['dialog'];assert notes['box'][1]+notes['box'][3]<=min(b['box'][1] for b in row['buttons'].values() if b['shown'])+1 and d[1]+d[3]<=options.get('viewport',{'height':900})['height'],row
    steps={};b=box.bounding_box()
    if name=='desktop':
@@ -190,7 +192,7 @@ def run(browser,runtime,out):
  server=serve([],[])
  try:
   context,page,dialog,errors=welcome(browser,f'http://127.0.0.1:{server.server_port}',runtime,seed=True);row=dialog.evaluate(READ);result['default']=row
-  result['typed']=typed_lines(dialog,[(c['type'],c['message']) for e in json.loads((ROOT/'web/content/changelog.json').read_text(encoding='utf-8'))['entries'] for c in e['changes']])
+  result['typed']=typed_lines(dialog,[(c['type'],c['message']) for e in read_changelog() for c in e['changes']])
   assert row['buttons']['Next']=={**row['buttons']['Next'],'disabled':False,'shown':True,'isDefault':True} and not row['buttons']['Play']['isDefault'],row
   assert not row['buttons']['Help']['shown'] and row['buttons']['Help']['disabled'] and 'Done' not in row['buttons'],row
   link,play,order,box=row['link'],row['buttons']['Play']['box'],row['buttons']['How to Order']['box'],row['dialog']
@@ -205,7 +207,7 @@ def run(browser,runtime,out):
   files=row['files'];assert files and files['text']=='Files' and not files['disabled'] and files['className']=='nd-push' and files['box'][1]==play[1] and files['box'][2:]==play[2:] and play[0]+play[2]<files['box'][0] and files['box'][0]+files['box'][2]<link['box'][0],(files,link,play)
   # The logo two thirds as large (85 of 127 dialog units high), and the changelog box from just below it to above the buttons.
   assert row['logo'] and abs(row['logo'][3]-138)<=2 and row['notes']['local'][1]==row['logo'][1]+row['logo'][3]+8 and row['notes']['box'][1]+row['notes']['box'][3]<=play[1],row
-  assert row['version'] and row['version']['text'].startswith('VERSION ') and row['version']['text'].endswith(')') and row['notes']['overflowY']=='scroll' and row['notes']['bar']>=12 and row['notes']['entries'],row
+  assert row['version'] and row['version']['text'][:10] == read_changelog()[0]['date'] and row['notes']['overflowY']=='scroll' and row['notes']['bar']>=12 and row['notes']['entries'],row
   # The page larger than its template (512 by 434) by about 200 by 180 pixels, centred on the game's client (1024 by 768,
   # its top 26 rows not shown) and inside the game area; the box 16 pixels in from the client's sides, 8 above the row;
   # the row centred, evenly apart.

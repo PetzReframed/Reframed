@@ -1,0 +1,37 @@
+{
+  "summary": "Camera, pet profiles, imports and game speed.",
+  "changes": [
+    {
+      "type": "add",
+      "message": "The Case camera takes photos, and each photo is downloaded as a picture."
+    },
+    {
+      "type": "add",
+      "message": "Clicking a pet's icon on the Case opens its Petz Profile."
+    },
+    {
+      "type": "add",
+      "message": "File > Import From brings in pets from Petz II and Petz 3."
+    },
+    {
+      "type": "add",
+      "message": "Options > Game Speed runs the game at 2x or 3x."
+    },
+    {
+      "type": "add",
+      "message": "A Fast weather option keeps outdoor rooms quick."
+    },
+    {
+      "type": "add",
+      "message": "The open Case has a name search for toys."
+    },
+    {
+      "type": "add",
+      "message": "A happy pet earns its Happy Pet Certificate."
+    },
+    {
+      "type": "add",
+      "message": "A loading indicator shows progress at startup and when changing rooms."
+    }
+  ]
+}

@@ -207,12 +207,12 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(response.status, 200)
             self.assertEqual(json.load(response)["version"], 1)
             self.assertEqual(response.headers["Cache-Control"], "no-store")
-        # The Welcome page's changelog (web/content/changelog.json): read uncached, so an edit shows after a reload.
+        # The Welcome page combines dated notes live; edits show after a reload.
         with self.fetch("/content/changelog.json") as response:
             self.assertEqual(response.status, 200)
             self.assertIn("application/json", response.headers["Content-Type"])
             self.assertEqual(response.headers["Cache-Control"], "no-store")
-            self.assertTrue(json.load(response)["entries"][0]["version"])
+            self.assertRegex(json.load(response)["entries"][0]["date"], r"^\d{4}-\d{2}-\d{2}$")
         with tempfile.TemporaryDirectory() as directory, patch("petz.server.WEB_ROOT", Path(directory)):
             content = Path(directory) / "content"
             content.mkdir()

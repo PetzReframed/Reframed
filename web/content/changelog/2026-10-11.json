@@ -1,0 +1,25 @@
+{
+  "summary": "First playable prototype.",
+  "changes": [
+    {
+      "type": "add",
+      "message": "A pet is drawn from the original game's files in an original scene."
+    },
+    {
+      "type": "add",
+      "message": "Click to make the pet walk, pet it, feed it, throw it a ball and carry it."
+    },
+    {
+      "type": "add",
+      "message": "Adopt and name a pet from the installed cat and dog breeds."
+    },
+    {
+      "type": "add",
+      "message": "The pet and its needs are saved in your browser."
+    },
+    {
+      "type": "add",
+      "message": "The page works on desktop and phone screens."
+    }
+  ]
+}

@@ -10,9 +10,9 @@ from tools.build_game_artifact import allowed, package, committed_files
 
 class GameBuildArtifactTests(unittest.TestCase):
     def files(self):
-        return {name: b'fixture' for name in ['petz/server.py', 'web/native-application-page.js',
+        return {name: b'fixture' for name in ['petz/server.py', 'petz/changelog.py', 'web/native-application-page.js',
                 'web/native-wasm-kernels.wasm', 'web/native-wasm-kernels-scalar.wasm',
-                'web/content/ui-en.json', 'web/content/changelog.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
+                'web/content/ui-en.json', 'web/content/changelog/2026-11-16.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
                 'web/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm', 'web/vendor/jxl_enc.wasm',
                 'web/vendor/jxl.LICENSE', 'web/vendor/jxl-third-party.LICENSE', 'web/content/images/petz5-reframed-logo.jxl',
                 'deploy/server.py', 'deploy/healthcheck.py', 'deploy/compression.py', 'deploy/web_releases.py',
@@ -57,7 +57,7 @@ class GameBuildArtifactTests(unittest.TestCase):
                      'tools/prepare_http_compression.py', 'tools/http_brotli.mjs', 'tools/verify-native-wasm.cjs',
                      'package.json', 'package-lock.json', 'web/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm',
                      'web/vendor/jxl_enc.wasm', 'web/vendor/jxl.LICENSE', 'web/vendor/jxl-third-party.LICENSE',
-                     'web/content/changelog.json']:
+                     'petz/changelog.py']:
             with self.subTest(missing=name), tempfile.TemporaryDirectory() as tmp:
                 files = self.files()
                 del files[name]
@@ -65,6 +65,16 @@ class GameBuildArtifactTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, name.replace('.', r'\.')):
                     package(files, 'a'*40, out)
                 self.assertFalse(out.exists())
+
+    def test_dated_changelog_is_required_before_output_creation(self):
+        files = self.files()
+        del files['web/content/changelog/2026-11-16.json']
+        files['web/content/changelog.json'] = b'old aggregate must not satisfy the contract'
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)/'out'
+            with self.assertRaisesRegex(ValueError, 'changelog/YYYY-MM-DD'):
+                package(files, 'a'*40, out)
+            self.assertFalse(out.exists())
 
     def test_committed_blobs_ignore_dirty_worktree_and_exclude_original_assets(self):
         with tempfile.TemporaryDirectory() as tmp:

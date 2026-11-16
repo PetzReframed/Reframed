@@ -1,0 +1,25 @@
+{
+  "summary": "Fixes around the Case and the Editor.",
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Pressing the Case no longer starts the mini-game behind it."
+    },
+    {
+      "type": "fix",
+      "message": "Pigs and bunnies show their own icons on the Case."
+    },
+    {
+      "type": "fix",
+      "message": "A wrong message on a Case slot was fixed."
+    },
+    {
+      "type": "fix",
+      "message": "Double-clicking a sound in the Editor now plays it."
+    },
+    {
+      "type": "tweak",
+      "message": "Pictures and sounds picked for the Editor are kept in your browser."
+    }
+  ]
+}

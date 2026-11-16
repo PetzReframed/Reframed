@@ -1,0 +1,17 @@
+{
+  "summary": "Postcards and smoother weather.",
+  "changes": [
+    {
+      "type": "add",
+      "message": "Photos can be made into postcards over one of the game's pictures or your own."
+    },
+    {
+      "type": "fix",
+      "message": "A wide photo no longer spills outside the postcard."
+    },
+    {
+      "type": "tweak",
+      "message": "Rain and snow cost less, so outdoor rooms run more smoothly."
+    }
+  ]
+}

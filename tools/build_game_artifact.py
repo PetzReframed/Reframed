@@ -36,18 +36,20 @@ def package(files, commit, out):
     if not re.fullmatch(r'[0-9a-f]{40}', commit):
         raise ValueError('Expected full source commit SHA')
     selected = {name: data for name, data in files.items() if allowed(name)}
-    required = {'petz/server.py', 'deploy/server.py', 'deploy/healthcheck.py',
+    required = {'petz/server.py', 'petz/changelog.py', 'deploy/server.py', 'deploy/healthcheck.py',
                 'deploy/compression.py', 'deploy/web_releases.py',
                 'tools/build_web_release.mjs', 'tools/prepare_http_compression.py', 'tools/http_brotli.mjs',
                 'tools/verify-native-wasm.cjs', 'package.json', 'package-lock.json',
                 'web/native-application-page.js',
                 'web/native-wasm-kernels.wasm', 'web/native-wasm-kernels-scalar.wasm',
-                'web/content/ui-en.json', 'web/content/changelog.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
+                'web/content/ui-en.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
                 # the JPEG XL codec and the picture worker the release build copies and builds (tools/build_web_release.mjs)
                 'web/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm', 'web/vendor/jxl_enc.wasm',
                 'web/vendor/jxl.LICENSE', 'web/vendor/jxl-third-party.LICENSE'}
     if not required <= selected.keys():
         raise ValueError('Incomplete engine source tree: ' + ', '.join(sorted(required-selected.keys())))
+    if not any(re.fullmatch(r'web/content/changelog/\d{4}-\d{2}-\d{2}\.json', name) for name in selected):
+        raise ValueError('Incomplete engine source tree: web/content/changelog/YYYY-MM-DD.json')
     digest = lambda data: hashlib.sha256(data).hexdigest()
     inventory = [{'path': name, 'bytes': len(data), 'sha256': digest(data)} for name, data in sorted(selected.items())]
     selected['engine-files.json'] = (json.dumps({'sourceCommit': commit, 'files': inventory}, sort_keys=True, indent=2)+'\n').encode()

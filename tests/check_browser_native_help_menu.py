@@ -34,7 +34,7 @@ PETZ_SKIP_PREGAME starts the page in the Adoption Center.
   Screens... (0x4e36 -> DoIntroExitDialogs(2, true, false)) must walk the
   startup pages with Next to the end. Both hold the world still. The Welcome
   page (2006) must show the paragraphs of web/content/intro-page-1.md and the
-  newest entry of web/content/changelog.json in its text area (port addition),
+  newest entry from web/content/changelog/ in its text area (port addition),
   and its own three text Statics blank, never the original text;
   tests/check_browser_intro_pages.py covers the page files.
 - Every dialog (129, 190, 2000, 2006, 2007) must have its template's classic
@@ -43,6 +43,7 @@ PETZ_GAME_DIR names the original installation whose string table gives the
 expected texts. The page runs in its default worker runtime; --runtime main
 pins the main-thread runtime instead."""
 import argparse, json, os, re, threading
+from petz.changelog import read_changelog
 from pathlib import Path
 import pefile
 from playwright.sync_api import sync_playwright
@@ -61,7 +62,7 @@ WELCOME_LAYOUT = True
 # Whether a room shows Help > About Host...: browser-host-about.js available() for its host key (native-room-hosts.js).
 ABOUT_HOST = "async name=>{const m=await import('/native-room-hosts.js'),key=m.nativeRoomHostKey(name),room=key?m.nativeRoomHostInfo(key):null;return Boolean(room&&(room.original.length||room.modded.length));}"
 # web/content/intro-page-1.md's paragraphs (null without any), and what the Welcome page's text area shows.
-WELCOME = "d=>{const n=d.querySelector('[data-intro-changelog]');if(!n)return null;const own=e=>!('introEntry' in e.dataset),first=n.querySelector('[data-intro-entry]');return{rows:[...n.children].filter(own).map(e=>e.textContent),version:n.querySelector('[data-intro-version]')?.textContent??null,changes:first?[...first.querySelectorAll('[data-intro-change]')].map(e=>e.textContent):[],entries:n.querySelectorAll('[data-intro-entry]').length};}"
+WELCOME = "d=>{const n=d.querySelector('[data-intro-changelog]');if(!n)return null;const own=e=>!('introEntry' in e.dataset),first=n.querySelector('[data-intro-entry]');return{rows:[...n.children].filter(own).map(e=>e.textContent),version:n.querySelector('[data-intro-date]')?.textContent??null,changes:first?[...first.querySelectorAll('[data-intro-change]')].map(e=>e.textContent):[],entries:n.querySelectorAll('[data-intro-entry]').length};}"
 WELCOME_FILE = "async()=>{const m=await import('/browser-intro-pages.js'),r=await fetch('/content/intro-page-1.md',{cache:'no-store'});return r.ok?m.parseIntroPage(await r.text()).texts:null;}"
 TEXTS = "d=>[...d.querySelectorAll('.nd-static')].filter(e=>e.offsetParent).sort((a,b)=>parseFloat(a.style.top)-parseFloat(b.style.top)||parseFloat(a.style.left)-parseFloat(b.style.left)).map(e=>e.textContent)"
 # Distinct colours of the dialog canvas inside a control's own rectangle (the window platform positions hidden controls too).
@@ -373,7 +374,7 @@ def intro_pages(page, tick):
         shown['layout'] = check_dialog_geometry(page, int(shown['id']), WELCOME_LAYOUT if shown['id'] == '2006' else ())
         if shown['id'] == '2006':
             shown['texts'] = dialog.evaluate(TEXTS); edited = page.evaluate(WELCOME_FILE); shown['welcome'] = dialog.evaluate(WELCOME)
-            assert shown['texts'] == ['', '', ''] and shown['welcome']['rows'] == (edited or []) and shown['welcome']['version'].startswith('VERSION '), shown
+            assert shown['texts'] == ['', '', ''] and shown['welcome']['rows'] == (edited or []) and shown['welcome']['version'][:10] == read_changelog()[0]['date'], shown
         assert len(pages) < 20 and shown['modal'] == 1, pages
         shown['buttons'] = dialog.locator('button[data-native-control-id]').evaluate_all('b=>b.filter(x=>!x.disabled&&x.offsetParent).map(x=>[Number(x.dataset.nativeControlId),x.textContent])')
         # Next (10001), else Finish (10002), else the page's own OK.

@@ -2,7 +2,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createBrowserI18n} from './browser-i18n.js';
 // Port addition: editable Intro pages, deployment keys for their How to Order
 // and Next buttons, no Help button, Play for Done, and the Welcome page's Discord button and changelog
-// (web/content/changelog.json). web/content/intro-page-<n>.md is Intro page n in the Startup
+// (combined from web/content/changelog/). web/content/intro-page-<n>.md is Intro page n in the Startup
 // Screens order (Intro string 1013, "2006 2007 2000"): 1 Welcome to Petz 5,
 // 2 the gift page, 3 How To Order. A file may start with front matter ("---",
 // "title: ...", "---"); the title is the dialog caption. A line holding only a
@@ -75,41 +75,34 @@ export async function loadIntroPages(fetchImpl=globalThis.fetch,decode=decodeInt
  pages[welcome].changelog=changelog;
  return pages;
 }
-// web/content/changelog.json, the history of the port's versions: {"entries":[{"version":"1.1.0","date":null|
-// "YYYY-MM-DD","summary":"...","changes":[{"type":"add"|"fix"|"tweak"|"remove","message":"..."}, ...]}, ...]}, newest
-// first. Read when the game page loads (no caching), so an edit shows after a reload; the Welcome page shows every
-// entry, newest first. A version is MAJOR.MINOR.PATCH (INTRO_VERSION); an entry with another version, or without a
-// date (or null), a summary and its list of changes, is left out with one console warning. A change in the old form, a
-// plain string, is a tweak. parseIntroChangelog returns the entries kept ({version, date, summary, changes: [{type,
-// message}]}), ordered by version, newest first.
+// /content/changelog.json combines web/content/changelog/YYYY-MM-DD.json on request.
+// The Welcome page shows all dates, newest first, with typed player-facing changes.
+// Missing or invalid dates are omitted with a warning; no version numbers are displayed.
 export const INTRO_CHANGELOG_FILE='changelog.json';
-export const INTRO_VERSION=/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 // A change's type and the mark shown before it, as on the Discord announcement (tools/publish_changelog_discord.py):
 // something new, a fix, a change to something that was there, something taken away.
 export const INTRO_CHANGE_TYPES=Object.freeze(['add','fix','tweak','remove']);
 export const INTRO_CHANGE_MARKS=Object.freeze({add:'\u{1F195}',fix:'\u{1F41B}',tweak:'⚒️',remove:'❌'});
 const changeLine=x=>typeof x==='string'?{type:'tweak',message:x.trim()}:typeof x?.message==='string'&&INTRO_CHANGE_TYPES.includes(x.type)?{type:x.type,message:x.message.trim()}:null;
-const newer=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);return y[0]-x[0]||y[1]-x[1]||y[2]-x[2];};
+const changelogDate=value=>typeof value==='string'&&/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
 export function parseIntroChangelog(text,warn=()=>{}){
- const entries=JSON.parse(text)?.entries,kept=[];
+ const entries=JSON.parse(text)?.entries,kept=[],seen=new Set();
  if(!Array.isArray(entries))throw Error(`${INTRO_CHANGELOG_FILE} needs "entries", newest first.`);
  entries.forEach((entry,i)=>{
-  const version=typeof entry?.version==='string'?entry.version.trim():entry?.version;
-  if(typeof version!=='string'||!INTRO_VERSION.test(version)){warn(`${INTRO_CHANGELOG_FILE}: entry ${i+1} is left out: its version ${JSON.stringify(version??null)} is not MAJOR.MINOR.PATCH.`);return;}
-  const changes=Array.isArray(entry.changes)?entry.changes.map(changeLine):[null];
-  if(!(entry.date===null||typeof entry.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(entry.date))||typeof entry.summary!=='string'||changes.includes(null)){warn(`${INTRO_CHANGELOG_FILE}: version ${version} is left out: it needs a date (YYYY-MM-DD or null), a summary and a list of changes.`);return;}
-  kept.push({version,date:entry.date,summary:entry.summary.trim(),changes:changes.filter(change=>change.message)});
+  const changes=Array.isArray(entry?.changes)?entry.changes.map(changeLine):[null];
+  if(!changelogDate(entry?.date)||typeof entry.summary!=='string'||changes.includes(null)||seen.has(entry.date)){warn(`${INTRO_CHANGELOG_FILE}: entry ${i+1} is left out: it needs a unique date (YYYY-MM-DD), a summary and a list of changes.`);return;}
+  seen.add(entry.date);kept.push({date:entry.date,summary:entry.summary.trim(),changes:changes.filter(change=>change.message)});
  });
- return kept.sort((a,b)=>newer(a.version,b.version));
+ return kept.sort((a,b)=>b.date.localeCompare(a.date));
 }
-// A missing file, or one that is not JSON or has no "entries" list: no version lines, and a console warning; the page
+// A missing response, or one that is not JSON or has no "entries" list: no changelog, and a console warning; the page
 // works as without it.
 export async function loadIntroChangelog(fetchImpl=globalThis.fetch,warn=(...a)=>console.warn(...a)){
  try{const response=await fetchImpl('/content/'+INTRO_CHANGELOG_FILE,{cache:'no-store'});if(!response.ok)throw Error(`HTTP ${response.status}`);return parseIntroChangelog(await response.text(),warn);}
- catch(error){warn(`${INTRO_CHANGELOG_FILE}: cannot read it, so the Welcome page shows no version line.`,error);return null;}
+ catch(error){warn(`${INTRO_CHANGELOG_FILE}: cannot read it, so the Welcome page shows no changelog.`,error);return null;}
 }
-// An entry's heading: "VERSION <version> - <summary> (<date>)", Unreleased while its date is null.
-export const introVersionLine=(entry,i18n=createBrowserI18n())=>`VERSION ${entry.version}${entry.summary?` - ${entry.summary}`:''} (${entry.date??i18n.t('intro.unreleased')})`;
+// An entry's heading: "YYYY-MM-DD - <summary>".
+export const introDateLine=entry=>`${entry.date}${entry.summary?` - ${entry.summary}`:''}`;
 // A 24-bit bottom-up DIB of a picture for a box: a larger picture shrinks to
 // fit inside it, keeping its aspect ratio (each pixel averages the pixels it
 // covers); a smaller one keeps its size. Transparency shows the face colour
@@ -205,7 +198,7 @@ export function introPageLabels(labels,{entry,i18n=createBrowserI18n()}){
 // same keys, the window coming over the page; and a Discord push button, an ordinary link (an <a> drawn as the push
 // button) the browser opens in a new tab itself, in either runtime. The row's shown buttons are centred, evenly apart.
 // Above the buttons, from below the logo, the page's paragraphs (intro-page-1.md) and then every
-// changelog entry, newest first (introVersionLine, then its change lines, each after its type's mark in a column of its
+// changelog entry, newest first (introDateLine, then its change lines, each after its type's mark in a column of its
 // own, INTRO_CHANGE_MARKS), in the page's own text style, in a box as
 // wide as the client less 16 pixels on each side, with the dialog's classic scroll bar at its right edge: the wheel, the
 // bar's arrows and thumb, the keyboard (the box takes the focus) and touch scroll it, and it never grows the dialog.
@@ -234,8 +227,8 @@ export function createIntroWelcomeExtension(doc,{page=null,files=null,games=null
  const line=(text,parent,style={})=>{const row=doc.createElement('div');row.textContent=text;Object.assign(row.style,{whiteSpace:'pre-wrap',overflowWrap:'anywhere',...style});parent.appendChild(row);rows++;return row;};
  for(const text of page?.paragraphs??[])line(text,notes,{marginBottom:'4px'});
  (page?.changelog??[]).forEach((entry,i)=>{
-  const group=doc.createElement('div');group.dataset.introEntry=entry.version;if(i)group.style.marginTop='8px';notes.appendChild(group);
-  line(introVersionLine(entry,i18n),group).dataset.introVersion='true';
+  const group=doc.createElement('div');group.dataset.introEntry=entry.date;if(i)group.style.marginTop='8px';notes.appendChild(group);
+  line(introDateLine(entry),group).dataset.introDate='true';
   for(const change of entry.changes){const row=line('',group,{paddingLeft:MARK_WIDTH,textIndent:`-${MARK_WIDTH}`}),mark=doc.createElement('span'),words=doc.createElement('span');
    mark.textContent=`${INTRO_CHANGE_MARKS[change.type]} `;Object.assign(mark.style,{display:'inline-block',width:MARK_WIDTH,textIndent:'0'});words.textContent=change.message;row.appendChild(mark);row.appendChild(words);Object.assign(row.dataset,{introChange:'true',introChangeType:change.type});}
  });

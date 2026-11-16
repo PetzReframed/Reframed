@@ -1,0 +1,37 @@
+{
+  "summary": "Case skins, more pets out and toy fixes.",
+  "changes": [
+    {
+      "type": "add",
+      "message": "File > Select Skinz puts your own picture on the Case."
+    },
+    {
+      "type": "add",
+      "message": "Cheat Options can allow from two to ten pets out at once."
+    },
+    {
+      "type": "fix",
+      "message": "Clothes in the outer columns of the Salon closet can be picked up."
+    },
+    {
+      "type": "fix",
+      "message": "Night Lights no longer stop the game when they are kept inside a container."
+    },
+    {
+      "type": "fix",
+      "message": "Christmas Tree decorations are no longer lost when the tree is stored."
+    },
+    {
+      "type": "tweak",
+      "message": "The Music Box answers a quick double-click."
+    },
+    {
+      "type": "tweak",
+      "message": "A loose Paint Brush can go back into the Toy Case."
+    },
+    {
+      "type": "fix",
+      "message": "The Fantasy Castle's Unicorn no longer arrives invisible."
+    }
+  ]
+}

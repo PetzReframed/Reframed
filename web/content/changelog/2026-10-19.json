@@ -1,0 +1,21 @@
+{
+  "summary": "Original look, pause and speed.",
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "The playroom got the original game's look: the scene first, the File, Options, Web and Help menus and the original toolbox art."
+    },
+    {
+      "type": "add",
+      "message": "Pause and 1x, 2x and 3x speed buttons were added."
+    },
+    {
+      "type": "add",
+      "message": "Options opens a settings window in the classic General Options style."
+    },
+    {
+      "type": "tweak",
+      "message": "The project took the name Petz 5 Reframed."
+    }
+  ]
+}

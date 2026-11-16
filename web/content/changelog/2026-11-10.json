@@ -1,0 +1,25 @@
+{
+  "summary": "Fuller backups and better phone controls.",
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "Back Up now also keeps your game settings, room contents and Case toys, and Restore asks before replacing settings."
+    },
+    {
+      "type": "add",
+      "message": "The Welcome page has a Join our Discord link."
+    },
+    {
+      "type": "tweak",
+      "message": "Touch controls sit outside the game picture, taps are more forgiving, and Lift switches off after one use."
+    },
+    {
+      "type": "tweak",
+      "message": "The startup pages and the menus are easier to use on a phone."
+    },
+    {
+      "type": "tweak",
+      "message": "The Case's search box disappears as soon as the Case shrinks."
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "summary": "Travel to new scenes.",
+  "changes": [
+    {
+      "type": "add",
+      "message": "Go To travels to the Kitchen, Back Yard, Beach, Salon, Arabia, AsianTemple, Fantasy Castle, South Seas and Haunted Mansion."
+    },
+    {
+      "type": "add",
+      "message": "Host animals visit the scenes dressed for the part."
+    },
+    {
+      "type": "add",
+      "message": "Pets can be dressed from the Salon's clothes closet."
+    },
+    {
+      "type": "add",
+      "message": "You can pick pets up, call them and feed them from your hand."
+    },
+    {
+      "type": "add",
+      "message": "Pets are kept in your browser, and File > Import From adds a pet file."
+    },
+    {
+      "type": "add",
+      "message": "General Options, Cleanup and the Help menu work."
+    },
+    {
+      "type": "tweak",
+      "message": "Movement looks smoother thanks to in-between frames."
+    }
+  ]
+}

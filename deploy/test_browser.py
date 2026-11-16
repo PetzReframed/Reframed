@@ -57,6 +57,21 @@ class BrowserSelectionTests(unittest.TestCase):
         self.assertIn('firefox',install)
         self.assertIn('chromium',install)
 
+    def test_publisher_provides_runner_audio_before_browser_acceptance(self):
+        workflow=(ROOT/'.github/workflows/game-container.yml').read_text()
+        validation=workflow.split('- name: Validate the actual image over public routes in both runtimes',1)[1].split('\n      - name:',1)[0]
+        commands=['sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils',
+                  'pulseaudio --start --exit-idle-time=-1',
+                  'pactl load-module module-null-sink sink_name=petz_ci_output rate=48000 channels=2',
+                  'pactl set-default-sink petz_ci_output','pactl info',
+                  'deploy/check_browser.py']
+        positions=[validation.index(command) for command in commands]
+        self.assertEqual(positions,sorted(positions))
+        for command in commands[:-1]:
+            line=next(line for line in validation.splitlines() if command in line)
+            self.assertNotIn('|| true',line,'audio setup failures must fail the job')
+        self.assertNotIn('pulseaudio',(ROOT/'Dockerfile').read_text())
+
 class PortableContracts(unittest.TestCase):
     def test_no_native_fixture_imports(self):
         self.assertFalse(any(isinstance(n,ast.ImportFrom) and n.module and n.module.split('.')[0] in ['petz','tests'] for n in ast.walk(TREE)))
@@ -208,6 +223,17 @@ class ParentDiagnosticsTests(unittest.TestCase):
         self.assertIn('Traceback (most recent call last)',output)
         self.assertIn('playing',output)
         self.assertNotIn('DO_NOT_DUMP',output)
+
+    def test_audio_startup_failure_preserves_public_start_result(self):
+        evidence={'browser':'firefox','runtime':'worker','failureStage':'page-startup',
+                  'error':'Game startup timed out (phase=awaiting-audio)',
+                  'startAction':{'clicked':True},
+                  'failureSnapshot':{'phase':'awaiting-audio','error':None,'application':None}}
+        with tempfile.TemporaryDirectory() as temp:
+            code,output,_=self.run_parent(Path(temp)/'browser',evidence,'page-startup\n',1)
+        self.assertEqual(code,1)
+        self.assertIn('"startAction": {"clicked": true}',output)
+        self.assertIn('awaiting-audio',output)
 
     def test_large_failure_diagnostics_are_bounded(self):
         evidence={'runtime':'main','error':'large diagnostic '*10000,'traceback':'trace line\n'*20000,

@@ -1,0 +1,37 @@
+{
+  "summary": "Game controls and fixes.",
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "Pictures are kept as JPEG XL, so the game downloads less and your photos take less space in the browser."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed a game stop when a dog swapped a toy for a Stick or a Bone."
+    },
+    {
+      "type": "add",
+      "message": "General Options has an optional Cats hunt and eat mice switch, off by default."
+    },
+    {
+      "type": "add",
+      "message": "Cheat Options > Rooms has Room items, which brings one of the room's own toys right away."
+    },
+    {
+      "type": "tweak",
+      "message": "The Welcome page shows the new Petz 5 Reframed logo."
+    },
+    {
+      "type": "add",
+      "message": "File > Local Files has a Hosts folder where a host's visits can be switched off."
+    },
+    {
+      "type": "tweak",
+      "message": "Back Up includes your frame pictures."
+    },
+    {
+      "type": "fix",
+      "message": "The South Seas ship no longer jumps back while it waits."
+    }
+  ]
+}

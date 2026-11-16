@@ -38,9 +38,8 @@ jobs:
             wasm
             deploy
             assets
-      - name: Release the pending changelog in this checkout
-        # The image carries the changelog as released, dated by the commit; this job never pushes it.
-        run: python3 tools/release_changelog.py --date "$(git log -1 --format=%cs)"
+      - name: Validate dated player changelog
+        run: python3 tools/check_changelog.py
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
@@ -117,6 +116,13 @@ jobs:
       - name: Validate the actual image over public routes in both runtimes
         run: |
           "$READY_WORK/venv/bin/python" -m playwright install --with-deps chromium firefox
+          # Headless Firefox needs an audio server to start AudioContext. This output belongs
+          # to the disposable browser runner, not the game image or the deployed server.
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=petz_ci_output rate=48000 channels=2
+          pactl set-default-sink petz_ci_output
+          pactl info
           docker run -d --name "$READY_CONTAINER" --read-only --cap-drop ALL \
             --security-opt no-new-privileges:true --pids-limit 128 --memory 2g --cpus 2 \
             --tmpfs /tmp:size=32m,mode=1777 -p 127.0.0.1:18080:8081 \

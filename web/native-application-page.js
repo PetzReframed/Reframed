@@ -301,8 +301,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  }
  const playerTransfer=createBrowserPlayerTransferPanel({container:doc.body,backup:backUpPlayer,restore:restorePlayer,i18n});
  function requestPlayerFiles(kind){if(kind==='save')return savePets();if(kind===BROWSER_SAVE_NOW.kind)return saveNow();if(kind===BROWSER_BACK_UP_NOW.kind)return backUpNow();if(!['backup','restore'].includes(kind)||!browserPlayerFileKeys(kind).every(availability.allowed)||saving||importing||!BACKUP_PHASES.includes(phase))return;playerTransfer.open(kind);}
- // Keep File access before Run and after native Close, when no native menu owns it.
- const idleFile={},idleRoot={};createBrowserApplicationMenuPlatform({menuItems:handle=>handle===idleRoot?[{text:'File',children:idleFile,flags:0}]:[]},{uiConfiguration,sendMessage:()=>0,playerFiles:requestPlayerFiles,optionsPanels:{localFiles:()=>openLocalFiles(),pictureGallery:()=>void openPictureGallery()}}).attachMenu(idleRoot,idleMenu,idleRoot);
+ // Keep gallery and backup access before Run and after native Close, without Save Petz or Local Files.
+ const idleFile={},idleRoot={};createBrowserApplicationMenuPlatform({menuItems:handle=>handle===idleRoot?[{text:'File',children:idleFile,flags:0}]:[]},{uiConfiguration:{...uiConfiguration,hidden:[...(uiConfiguration.hidden??[]),'menu.file.save_petz','menu.file.local_files']},sendMessage:()=>0,playerFiles:requestPlayerFiles,optionsPanels:{pictureGallery:()=>void openPictureGallery()}}).attachMenu(idleRoot,idleMenu,idleRoot);
  // Options > Voice Commands (port addition, off by default). Its modules load
  // only when the panel opens or the stored option is on (see startVoice).
  // Each heard result sent to the game is shown briefly over the game area,

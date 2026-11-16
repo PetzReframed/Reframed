@@ -38,8 +38,8 @@ class LoggingTests(unittest.TestCase):
         finally:
             close_logging(state)
 
-    def test_console_omits_successful_requests_unless_enabled(self):
-        for setting, successes_on_console in ((None, False), ('false', False), ('TRUE', True)):
+    def test_console_omits_successful_requests_and_404s_unless_enabled(self):
+        for setting, routine_on_console in ((None, False), ('false', False), ('TRUE', True)):
             with self.subTest(setting=setting), tempfile.TemporaryDirectory() as folder:
                 env = {'PETZ_LOG_DIR': folder}
                 if setting is not None:
@@ -51,18 +51,21 @@ class LoggingTests(unittest.TestCase):
                     logging.info('startup-marker')
                     logging.warning('warning-marker')
                     for path, code in (('/ok', 200), ('/empty', 204), ('/moved', '304'),
-                                       ('/missing', 404), ('/broken', 500)):
+                                       ('/missing', 404), ('/wp-admin', '404'),
+                                       ('/wp-admin/install.php', 404), ('/broken', 500)):
                         handler.log_request(SimpleNamespace(command='GET', path=path), code)
                 finally:
                     close_logging(state)
                 console, text = stream.getvalue(), (Path(folder)/'server.log').read_text()
                 for line in ['INFO startup-marker', 'WARNING warning-marker',
-                             'HTTP GET /missing 404 -', 'HTTP GET /broken 500 -']:
+                             'HTTP GET /broken 500 -']:
                     self.assertIn(line, console)
                     self.assertIn(line, text)
-                for line in ['HTTP GET /ok 200 -', 'HTTP GET /empty 204 -', 'HTTP GET /moved 304 -']:
+                for line in ['HTTP GET /ok 200 -', 'HTTP GET /empty 204 -', 'HTTP GET /moved 304 -',
+                             'HTTP GET /missing 404 -', 'HTTP GET /wp-admin 404 -',
+                             'HTTP GET /wp-admin/install.php 404 -']:
                     self.assertIn(line, text)
-                    self.assertEqual(line in console, successes_on_console)
+                    self.assertEqual(line in console, routine_on_console)
 
     def test_disabled_and_console(self):
         stream = io.StringIO()
@@ -178,7 +181,7 @@ class LoggingTests(unittest.TestCase):
             self.assertIn('HTTP GET /api/runtime-config 200', text)
             self.assertNotIn('HTTP GET /api/runtime-config 200', stream.getvalue())
             self.assertIn('HTTP POST /api/crash-reports 404', text)
-            self.assertIn('HTTP POST /api/crash-reports 404', stream.getvalue())
+            self.assertNotIn('HTTP POST /api/crash-reports 404', stream.getvalue())
             self.assertTrue(all(len(line.encode()) <= 4096 for line in text.splitlines()))
 
 
