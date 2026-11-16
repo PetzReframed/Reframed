@@ -184,8 +184,8 @@ function controlledForm(count=3){
 }
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 function controlledKeeper(slots=1){
- const calls=[];
- return{slots,calls,unpack(bytes,options){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});calls.push({value:bytes[0],signal:options?.signal,resolve:()=>resolve(Uint8Array.of(bytes[0])),reject});return promise;},async drain(){for(let i=0;i<10;i++){for(const call of calls)call.resolve();await turn();}}};
+ const calls=[],waiters=[];
+ return{slots,calls,waitForCall(index){return calls[index]?Promise.resolve(calls[index]):new Promise(resolve=>{waiters[index]=resolve;});},unpack(bytes,options){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});calls.push({value:bytes[0],signal:options?.signal,resolve:()=>resolve(Uint8Array.of(bytes[0])),reject});waiters[calls.length-1]?.(calls.at(-1));return promise;},async drain(){for(let i=0;i<10;i++){for(const call of calls)call.resolve();await turn();}}};
 }
 
 test('rebuild progress counts completed packages, not places or starts',async()=>{
@@ -234,12 +234,14 @@ test('an already aborted rebuild neither decodes nor publishes progress',async()
 test('loader reconstruction progress keeps resource details; timeout/cancel fences late pictures and permits retry',{timeout:3000},async()=>{
  for(const mode of ['timeout','cancel']){
   const {data,form}=controlledForm(),f=bundleFixture(data,form),keeper=controlledKeeper(),controller=new AbortController(),events=[],own=[];
+  // WebCrypto finishes on an I/O turn, not within a fixed number of setImmediate callbacks.
+  f.options.cryptoImpl={subtle:{async digest(algorithm,bytes){if(new Uint8Array(bytes)[0]===0x50)await new Promise(resolve=>setTimeout(resolve,100));return webcrypto.subtle.digest(algorithm,bytes);}}};
   let timerId=0;const timers=new Map(),clock={setTimeout(callback,ms){const id=++timerId;timers.set(id,{callback,ms});return id;},clearTimeout:id=>timers.delete(id)};
   const bundle=await openNativeApplicationBundle({...f.options,clock,cacheStorage:null,pictureKeeper:keeper,signal:controller.signal,onProgress:e=>events.push(e)});
   const pending=bundle.loadModules(['Area/Room.env'],{onProgress:e=>own.push(e)}),failure=assert.rejects(pending,mode==='timeout'?/Area\/Room.env.*image preparation timed out/:/cancel image preparation/);
-  for(let i=0;i<100&&!keeper.calls.length;i++)await turn();assert.equal(keeper.calls.length,1);
+  await keeper.waitForCall(0);assert.equal(keeper.calls.length,1);
   const first=[...timers].find(([,t])=>t.ms===120000);assert.ok(first);
-  keeper.calls[0].resolve();for(let i=0;i<100&&keeper.calls.length<2;i++)await turn();assert.equal(keeper.calls.length,2);
+  keeper.calls[0].resolve();await keeper.waitForCall(1);assert.equal(keeper.calls.length,2);
   assert.equal(timers.has(first[0]),false,'a completed picture renews the idle deadline');
   assert.deepEqual(own.filter(e=>e.stage==='rebuild').map(e=>[e.resource,e.images,e.files.count]),[['Area/Room.env',{done:0,count:3},1],['Area/Room.env',{done:1,count:3},1]]);
   if(mode==='timeout')[...timers.values()].find(t=>t.ms===120000).callback();else controller.abort(Error('cancel image preparation'));

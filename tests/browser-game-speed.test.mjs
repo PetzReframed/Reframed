@@ -20,23 +20,29 @@ test('a speed change keeps the tick clock continuous and scales its rate',()=>{
  speed.set(2);assert.equal(speed.now(),1000);t=1100;assert.equal(speed.now(),1200);assert.equal(speed.delay(50),25);
  speed.set(3);assert.equal(speed.now(),1200);t=1110;assert.equal(speed.now(),1230);
  speed.set(3);assert.deepEqual(seen,[2,3],'an unchanged speed does not notify');
- speed.reach(1240);assert.equal(speed.now(),1240,'a timer that fired early sees its deadline');speed.reach(1000);assert.equal(speed.now(),1240,'the clock never runs back');
- speed.set(1);t=1120;assert.equal(speed.now(),1250);
+ speed.reach(1240);assert.equal(speed.now(),1230,'an early host timer does not advance the clock');speed.reach(1000);assert.equal(speed.now(),1230,'the clock never runs back');
+ speed.set(1);t=1120;assert.equal(speed.now(),1240);
+});
+
+test('reach corrects only floating-point rounding, without granting early timers time',()=>{
+ let t=0;const speed=createBrowserGameSpeed({now:()=>t});speed.set(3);
+ t=50/3-Number.EPSILON*16;assert.ok(speed.now()<50);speed.reach(50);assert.equal(speed.now(),50);
+ for(const delta of [0.000001,0.1,1,10]){const before=speed.now();speed.reach(before+delta);assert.equal(speed.now(),before);}
 });
 
 // The Application's wiring (browser-native-application.js): the message
 // platform reads the tick clock, waits are converted to real milliseconds and a
 // delivery sees its deadline exactly. The host clock is virtual: it advances
 // only to each scheduled wake, like the startup check's virtual time.
-function speedRun(rate,{updates=30,lateBy=0}={}){
+function speedRun(rate,{updates=30,lateBy=0,quantize=ms=>ms}={}){
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});let real=0;const jobs=[];
  const speed=createBrowserGameSpeed({now:()=>real});
  const platform=createBrowserMessagePlatform(memory,{now:speed.now,periodic:true,getCursorPosition:()=>({x:0,y:0}),
-  schedule:(fn,ms)=>{const due=speed.now()+ms,job={at:real+speed.delay(ms),fn:()=>{speed.reach(due);fn();}};jobs.push(job);return job;},cancel:job=>{const i=jobs.indexOf(job);if(i>=0)jobs.splice(i,1);}});
- const ticks=[],hwnd=platform.createWindow(msg=>{ticks.push({time:msg.time,tick:Math.trunc(speed.now())>>>0});real+=lateBy;});
+  schedule:(fn,ms)=>{const due=speed.now()+ms,job={at:real+quantize(speed.delay(ms)),fn:()=>{speed.reach(due);fn();}};jobs.push(job);return job;},cancel:job=>{const i=jobs.indexOf(job);if(i>=0)jobs.splice(i,1);}});
+ const delivered=[],ticks=[],hwnd=platform.createWindow(msg=>{delivered.push(real);ticks.push({time:msg.time,tick:Math.trunc(speed.now())>>>0});real+=lateBy;});
  speed.set(rate);platform.hostServices.setTimer(hwnd,1003,50,null);
  while(ticks.length<updates){jobs.sort((a,b)=>a.at-b.at);const job=jobs.shift();real=Math.max(real,job.at);job.fn();}
- platform.dispose();return {ticks,real};
+ platform.dispose();return {ticks,real,delivered};
 }
 
 test('N updates at 2x and 3x see exactly the tick values of N updates at Normal, in a half or a third of the real time',()=>{
@@ -44,6 +50,13 @@ test('N updates at 2x and 3x see exactly the tick values of N updates at Normal,
  assert.deepEqual(normal.ticks.map(t=>t.tick),Array.from({length:30},(_,i)=>50*(i+1)));
  assert.deepEqual(double.ticks,normal.ticks);assert.deepEqual(triple.ticks,normal.ticks);
  assert.equal(normal.real,1500);assert.equal(double.real,750);assert.ok(Math.abs(triple.real-500)<1e-6,triple.real);
+});
+
+test('integer timer delays and dispatch overhead never advance the periodic timeline',()=>{
+ for(const rate of [1,2,3]){
+  const run=speedRun(rate,{updates:600,lateBy:0.2,quantize:ms=>Math.max(1,Math.floor(ms))});
+  for(const [i,at] of run.delivered.entries())assert.ok(at*rate+1e-7>=50*(i+1),`${rate}x update ${i+1} arrived at ${at} ms`);
+ }
 });
 
 test('a machine that cannot keep up gets fewer updates, never a backlog',()=>{
@@ -54,21 +67,21 @@ test('a machine that cannot keep up gets fewer updates, never a backlog',()=>{
  assert.ok(gaps.every(g=>g===90),gaps);assert.ok(Math.abs(slow.real-20*30)<=30,slow.real);
 });
 
-test('with real timers and a cheap update, 2x and 3x deliver more updates than Normal and never more than 40 and 60 a second',async()=>{
+test('real timers make progress without exceeding the elapsed game-time budget',async()=>{
  const rates={};
  for(const rate of [1,2,3]){
   const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),speed=createBrowserGameSpeed({now:()=>performance.now()});
   const platform=createBrowserMessagePlatform(memory,{now:speed.now,periodic:true,getCursorPosition:()=>({x:0,y:0}),
    schedule:(fn,ms)=>{const due=speed.now()+ms;return setTimeout(()=>{speed.reach(due);fn();},speed.delay(ms));},cancel:id=>clearTimeout(id)});
-  let count=0;const hwnd=platform.createWindow(()=>{count++;});speed.set(rate);platform.hostServices.setTimer(hwnd,1003,50,null);
-  const started=performance.now();await new Promise(r=>setTimeout(r,2000));const elapsed=performance.now()-started;platform.dispose();
+  let count=0;const hwnd=platform.createWindow(()=>{count++;});speed.set(rate);
+  const started=performance.now();platform.hostServices.setTimer(hwnd,1003,50,null);await new Promise(r=>setTimeout(r,2000));const elapsed=performance.now()-started;platform.dispose();
   rates[rate]=count*1000/elapsed;
+  assert.ok(count>0,`${rate}x made no progress`);
+  assert.ok(count*50<=elapsed*rate+1e-7,`${rate}x: ${count} updates in ${elapsed} ms`);
  }
- // Timers can only be late: never more than the speed allows (no catch-up burst), and a
- // faster speed delivers more. How close each comes to 20, 40 and 60 depends on host load.
+ // Actual throughput depends on host load; separate real-time windows cannot
+ // reliably order the rates. The deterministic tests above prove their scaling.
  console.log('real-timer rates',JSON.stringify(rates));
- for(const rate of [1,2,3])assert.ok(rates[rate]<=20*rate+1,JSON.stringify(rates));
- assert.ok(rates[2]>rates[1]&&rates[3]>rates[1],JSON.stringify(rates));
 });
 
 test('a speed change re-arms the pending wake at the new rate',()=>{

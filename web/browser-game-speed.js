@@ -12,8 +12,8 @@
 // Before the first change now() is the host clock itself (0 + (t - 0) * 1 === t),
 // so Normal speed is bit-identical to a build without this control.
 // delay(ms) converts a tick-clock wait into real milliseconds. reach(target)
-// lets a timer that fired a rounding error early see its deadline exactly (only
-// away from Normal), so a deadline is never missed by a fraction of a millisecond.
+// corrects floating-point arithmetic only (away from Normal). A genuinely early
+// host timer must wait again: advancing its clock would accumulate extra game time.
 // The speed is not stored: every page load starts at Normal. Pause is the Debug
 // Options pause, owned by the Application (browser-debug-options.js).
 export const BROWSER_GAME_SPEEDS=Object.freeze([1,2,3]);
@@ -28,7 +28,11 @@ export function createBrowserGameSpeed({now}){
   get rate(){return rate;},
   now:clock,
   delay:ms=>ms/rate,
-  reach(target){if(frozen===null&&rate!==1&&clock()<target){gameAt=target;realAt=now();}},
+  reach(target){
+   if(frozen!==null||rate===1)return;
+   const real=now(),current=gameAt+(real-realAt)*rate;
+   if(target>current&&target-current<=4*Number.EPSILON*Math.max(1,Math.abs(target),Math.abs(current))){gameAt=target;realAt=real;}
+  },
   // Port addition (load on demand, native-asset-store.js): while the world is held for a room's files the tick
   // clock stands still and then goes on from where it stopped; calendar time stays real. Holds nest.
   freeze(){if(holds++===0)frozen=clock();},
