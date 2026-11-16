@@ -19,6 +19,7 @@ function fixture(){
 test('HTML provides a visible accessible fallback even before entry imports finish',()=>{
  const html=readFileSync(new URL('../web/index.html',import.meta.url),'utf8');
  assert.match(html,/<p id="bootstrap-status" role="status" aria-live="polite">Loading Petz 5 Reframed…<\/p>/);
+ assert.match(html,/<script id="game-entry" type="module" src="\/app.js"><\/script>/);
  assert.doesNotMatch(html,/<body[^>]*hidden|<button|<input/);
 });
 test('slow configuration keeps localized status visible and does not import or expose controls',async()=>{

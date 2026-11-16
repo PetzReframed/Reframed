@@ -9,6 +9,16 @@ import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-ro
 import {existsSync} from 'node:fs';
 import {GAME,originalGetSpeed,familyToyRoots,familyToyRows} from './native-family-toy-get-speed.js';
 
+test('Cat Dancer locomotion GetDrawRect returns live original member bounds and rejects an unverified module',()=>{
+ const f=fixture(),row=familyToyRows.find(row=>row.container==='Toyz/Yellow Cat Dancer.toy'),table=familyToyRoots(row).find(table=>table.rva===0x38a8);
+ Object.assign(f.s,{field140:-10,field144:20,field148:30,field14c:40});
+ const rect=f.api.invoke(f.actor,table,0x28);
+ assert.deepEqual([rect.field0,rect.field4,rect.field8,rect.fieldc],[-10,20,30,40]);
+ Object.assign(f.s,{field140:11,field144:22,field148:33,field14c:44});
+ assert.deepEqual([rect.field0,rect.field4,rect.field8,rect.fieldc],[11,22,33,44]);
+ assert.throws(()=>f.api.invoke(f.actor,{...table,module:{...table.module,sha256:'0'.repeat(64)}},0x28),/invokeUnknownNativePetLocomotionVirtual.*slot0x28/);
+});
+
 test('canonical Family toys expose their stored binary64 speed to locomotion',()=>{
  const f=fixture(),bytes=f.heap.bytes(f.actor,0x3bd0,8),data=new DataView(bytes.buffer,bytes.byteOffset,8);let checked=0;
  for(const row of familyToyRows)for(const table of familyToyRoots(row)){const original=originalGetSpeed(row,table.rva);if(original!==null&&original!=='inherited')continue;checked++;for(const speed of [-25.5,-0,0,50,Infinity,NaN]){data.setFloat64(0,speed,true);assert.ok(Object.is(f.api.invoke(f.actor,table,0x27c),speed),`${row.container} 0x${table.rva.toString(16)}`);}assert.throws(()=>f.api.invoke(f.actor,{...table},0x27c),/invokeUnknownNativePetLocomotionVirtual/);}

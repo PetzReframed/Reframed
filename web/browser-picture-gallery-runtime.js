@@ -11,9 +11,10 @@
 // - put({token, answer}): that frame's click, Select a Picture answered with answer ({bytes}: a picture to store and
 //   mount, as a picked file is; {path}: a file the game has). Answers {ok: true} once the frame shows the file, else
 //   {ok: false, code: 'busy' | 'gone' | 'refused'}.
-// - empty(id): every frame of this room that shows that picture gets the game's own picture the same way, its Select a
+// - empty(id, commit): every frame of this room that shows that picture gets the game's own picture the same way, its Select a
 //   Picture answered with \Art\AutoBuild\Picture.bmp (the file SetPictureFile falls back to). Frames in other rooms or
 //   in the Case are left: at their next build the file is gone and they fall back by themselves, as in the original.
+//   If the optional storage commit refuses or throws, restore cleared frames before returning the refusal.
 // game: {world, heap, busy() (a reason, or null when the game may take a command now), afterAutosave(work),
 // answerPicture(answer) (resolvePicture's next answer), options() (the registry record's values, staged ones first)}.
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
@@ -60,9 +61,23 @@ export function createBrowserPictureGalleryRuntime(game){
   const result=await click(actor,answer);if(!result.ok)return result;
   return result.file.toLowerCase()===(answer.path??result.file).toLowerCase()?{ok:true,file:result.file}:{ok:false,code:'refused'};
  }
- async function empty(id){
-  const showing=live().filter(f=>f.here&&f.picture===id);
-  for(const f of showing){const result=await click(f.actor,{path:BROWSER_PICTURE_GALLERY_DEFAULT});if(!result.ok)return result;}
+ async function empty(id,commit=null){
+  const showing=live().filter(f=>f.here&&f.picture===id),cleared=[];
+  async function restore(){
+   for(const f of cleared){
+    // A later explicit assignment wins; only undo the default we installed.
+    const current=live().find(row=>row.actor===f.actor);
+    if(current&&current.file!==BROWSER_PICTURE_GALLERY_DEFAULT)continue;
+    const result=await click(f.actor,{path:f.file});
+    if(!result.ok||result.file!==f.file)throw Error('Could not restore a picture frame after deletion was refused.');
+   }
+  }
+  for(const f of showing){const result=await click(f.actor,{path:BROWSER_PICTURE_GALLERY_DEFAULT});if(!result.ok){await restore();return result;}cleared.push(f);}
+  if(commit){
+   let result;
+   try{result=await commit();}catch(error){try{await restore();}catch(rollback){throw new AggregateError([error,rollback],'Picture deletion failed and its frames could not all be restored.');}throw error;}
+   if(!result.ok){await restore();return result;}
+  }
   return{ok:true,emptied:showing.length};
  }
  return{frames,references,put,empty};

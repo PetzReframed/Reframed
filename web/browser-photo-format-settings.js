@@ -1,22 +1,22 @@
 import {createUiAvailability} from './ui-availability.js';
 import {browserPictureGalleryKeys} from './browser-application-menu-platform.js';
-// The camera's port settings, kept per browser. format: the file format of saved photos and postcards, JPEG XL unless
-// the player has chosen another (a choice made before JPEG XL was offered stays). toys (on by default) and transparent
+import {browserPhotoShortcutEvent} from './browser-keybind-settings.js';
+// Camera photos and postcards are always stored as JPEG XL. Old format preferences
+// no longer affect capture; the gallery still exports other formats. toys (on by default) and transparent
 // (off by default): the Petz Photo dialog's Toyz and Transparent boxes (below). Only a choice is written.
 export const BROWSER_PHOTO_FORMAT_KEY='petz-port.photo-format',BROWSER_PHOTO_TOYS_KEY='petz-port.photo-toys',BROWSER_PHOTO_TRANSPARENT_KEY='petz-port.photo-transparent';
-export const BROWSER_PHOTO_FORMATS=Object.freeze(['jxl','bmp','gif','png']),BROWSER_PHOTO_ALPHA_FORMATS=Object.freeze(['jxl','png']);
+export const BROWSER_PHOTO_FORMATS=Object.freeze(['jxl']),BROWSER_PHOTO_ALPHA_FORMATS=Object.freeze(['jxl']);
 export const BROWSER_PHOTO_FORMAT_CONTROL='photo.format',BROWSER_PHOTO_TOYS_CONTROL='photo.toys',BROWSER_PHOTO_TRANSPARENT_CONTROL='photo.transparent',BROWSER_PHOTO_GALLERY_CONTROL='photo.gallery';
 // store(key, text) takes a stored value by its key and snapshot() answers the two boxes as stored texts by key: how
 // the game's worker and the page, which owns the storage, keep each other's copy (browser-native-application-host.js).
 export function createBrowserPhotoFormatSettings({storage=null}={}){
- let format='jxl',toys=true,transparent=false;
+ const format='jxl';let toys=true,transparent=false;
  const read=key=>{try{return storage?.getItem(key);}catch{return null;}},write=(key,value)=>{try{storage?.setItem(key,value);}catch{}};
- {const stored=read(BROWSER_PHOTO_FORMAT_KEY);if(BROWSER_PHOTO_FORMATS.includes(stored))format=stored;}
  if(read(BROWSER_PHOTO_TOYS_KEY)==='false')toys=false;if(read(BROWSER_PHOTO_TRANSPARENT_KEY)==='true')transparent=true;
  const listeners=new Set(),tell=()=>{for(const listener of listeners)listener(format);};
  function set(value){
   if(!BROWSER_PHOTO_FORMATS.includes(value))throw TypeError('Unsupported photo format.');
-  const changed=value!==format;format=value;write(BROWSER_PHOTO_FORMAT_KEY,value);if(changed)tell();return format;
+  return format;
  }
  function setToys(value){value=value===true;if(value===toys)return;toys=value;write(BROWSER_PHOTO_TOYS_KEY,String(value));tell();}
  function setTransparent(value){value=value===true;if(value===transparent)return;transparent=value;write(BROWSER_PHOTO_TRANSPARENT_KEY,String(value));tell();}
@@ -26,34 +26,22 @@ export function createBrowserPhotoFormatSettings({storage=null}={}){
   subscribe(listener){if(typeof listener!=='function')throw TypeError('Photo format listener must be a function.');listeners.add(listener);return()=>listeners.delete(listener);}});
 }
 // The port's controls in the Petz Photo dialog 135 (procedure 417d50), drawn as the dialog's own, placed in dialog units:
-// - Format, in the free band between Postcards and the option boxes, the select aligned with the Take buttons;
 // - Toyz, beside the dialog's own Background box (browserPhotoDialogLayout): unticked, a photo leaves toys out;
 // - Transparent, where Auto Save Photos was: a photo without background keeps nothing where nothing is drawn. It
-//   needs Background unticked and Format JPEG XL or PNG (the formats here that carry it, BROWSER_PHOTO_ALPHA_FORMATS),
-//   and is greyed, with the reason as its tooltip, while either is otherwise;
+//   needs Background unticked and is greyed, with the reason as its tooltip, while it is ticked;
 // - Gallery, where Cancel was: opens the Picture Gallery (gallery()), over the dialog, which stays.
 // A change is kept at once and applies to the next photo; the dialog has no Save or Cancel (browserPhotoDialogLayout).
-// A deployment can hide or disable each (photo.format, photo.toys, photo.transparent,
+// A deployment can hide or disable each (photo.toys, photo.transparent,
 // photo.gallery, or all with photo); Gallery also follows the gallery's own keys (browserPictureGalleryKeys).
-export function createBrowserPhotoFormatExtension({photoFormat,uiConfiguration={},i18n,gallery=null}){
+export function createBrowserPhotoFormatExtension({photoFormat,uiConfiguration={},i18n,gallery=null,keybinds=null}){
  const policy=createUiAvailability(uiConfiguration);
  return function extension(doc,{units={x:n=>n,y:n=>n}}={}){
   if(!photoFormat)return null;
-  const shown=key=>!policy.hidden(key),formats=shown(BROWSER_PHOTO_FORMAT_CONTROL),toys=shown(BROWSER_PHOTO_TOYS_CONTROL)&&typeof photoFormat.setToys==='function',transparent=shown(BROWSER_PHOTO_TRANSPARENT_CONTROL)&&typeof photoFormat.setTransparent==='function',opens=typeof gallery==='function'&&browserPictureGalleryKeys().every(policy.allowed)&&shown(BROWSER_PHOTO_GALLERY_CONTROL);
-  if(!formats&&!toys&&!transparent&&!opens)return null;
-  const node=doc.createElement('div'),controls=[];let select=null,clearBox=null,clearText=null,background=()=>false;
+  const shown=key=>!policy.hidden(key),toys=shown(BROWSER_PHOTO_TOYS_CONTROL)&&typeof photoFormat.setToys==='function',transparent=shown(BROWSER_PHOTO_TRANSPARENT_CONTROL)&&typeof photoFormat.setTransparent==='function',opens=typeof gallery==='function'&&browserPictureGalleryKeys().every(policy.allowed)&&shown(BROWSER_PHOTO_GALLERY_CONTROL);
+  if(!toys&&!transparent&&!opens&&!keybinds)return null;
+  const node=doc.createElement('div'),controls=[];let clearBox=null,clearText=null,background=()=>false;
   node.dataset.portPhotoFormat='true';node.dataset.nativeDialogClient='true';Object.assign(node.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'1'});
   const place=(element,x,y,w,h)=>Object.assign(element.style,{position:'absolute',left:`${units.x(x)}px`,top:`${units.y(y)}px`,width:`${units.x(w)}px`,height:`${units.y(h)}px`,boxSizing:'border-box',pointerEvents:'auto'});
-  if(formats){
-   const label=doc.createElement('label'),text=doc.createElement('span');select=doc.createElement('select');label.dataset.photoControl='format';
-   place(label,15,125,167,14);Object.assign(label.style,{display:'flex',alignItems:'center'});
-   text.textContent=i18n.t('photo.format');Object.assign(text.style,{width:`${units.x(51)}px`,flex:'none'});
-   select.className='nd-combo';select.setAttribute('aria-label',i18n.t('photo.format'));Object.assign(select.style,{flex:'1',minWidth:'0',height:'100%'});
-   for(const format of BROWSER_PHOTO_FORMATS){const option=doc.createElement('option');option.value=format;option.textContent=i18n.t('photo.format.'+format);select.appendChild(option);}
-   select.disabled=!policy.allowed(BROWSER_PHOTO_FORMAT_CONTROL);
-   select.addEventListener('change',()=>{if(policy.allowed(BROWSER_PHOTO_FORMAT_CONTROL)&&BROWSER_PHOTO_FORMATS.includes(select.value))photoFormat.set(select.value);update();});
-   label.appendChild(text);label.appendChild(select);node.appendChild(label);controls.push(select);
-  }
   const check=(name,key,x,y,w,h,change)=>{
    const label=doc.createElement('label'),box=doc.createElement('input'),text=doc.createElement('span');label.dataset.photoControl=name;
    box.type='checkbox';box.setAttribute('aria-label',i18n.t('photo.'+name));text.textContent=i18n.t('photo.'+name);
@@ -70,13 +58,28 @@ export function createBrowserPhotoFormatExtension({photoFormat,uiConfiguration={
    button.addEventListener('click',()=>{if(!button.disabled)gallery();});node.appendChild(button);controls.push(button);
   }
   function update(){
-   if(select)select.value=photoFormat.format;if(toysBox)toysBox.checked=photoFormat.toys;
+   if(toysBox)toysBox.checked=photoFormat.toys;
    if(clearBox){const usable=!background()&&BROWSER_PHOTO_ALPHA_FORMATS.includes(photoFormat.format);clearBox.checked=photoFormat.transparent;clearBox.disabled=!usable||!policy.allowed(BROWSER_PHOTO_TRANSPARENT_CONTROL);clearText.className=usable?'':'nd-disabled';const why=usable?'':i18n.t('photo.transparent.why');clearBox.title=why;clearText.title=why;}
   }
   update();const stop=photoFormat.subscribe(update);
   // The dialog's own Background box (0x41f) decides whether Transparent can apply: read when the dialog is built and at each press of it.
-  node.mount=({control})=>{const own=control?.(0x41f);if(!own)return;background=()=>own.getAttribute('aria-checked')==='true';own.addEventListener('click',()=>update());update();};
-  node.focusable=()=>controls.filter(c=>!c.disabled);node.finish=()=>stop();return node;
+  let releaseShortcut=()=>{};
+  node.mount=({control,element,interactive,activateDefault})=>{
+   const own=control?.(0x41f);if(own){background=()=>own.getAttribute('aria-checked')==='true';own.addEventListener('click',()=>update());update();}
+   if(keybinds&&element){
+    // Opening a photo moves focus into this modeless dialog. Its camera key
+    // still takes a photo instead of toggling the focused checkbox or button.
+    const mark=()=>{element.dataset.photoShortcut=keybinds.snapshot().photo??'';},keyboard=event=>{
+     if(!browserPhotoShortcutEvent(event))return;
+     event.preventDefault();event.stopPropagation();
+     if(event.type==='keydown'&&!event.repeat&&interactive())activateDefault();
+    };
+    mark();const unsubscribe=keybinds.subscribe(mark);
+    for(const name of['keydown','keyup'])element.addEventListener(name,keyboard,true);
+    releaseShortcut=()=>{unsubscribe();delete element.dataset.photoShortcut;for(const name of['keydown','keyup'])element.removeEventListener(name,keyboard,true);};
+   }
+  };
+  node.focusable=()=>controls.filter(c=>!c.disabled);node.finish=()=>{releaseShortcut();stop();};return node;
  };
 }
 // The dialog's template as the port shows it (only the parsed template's copy changes; ids, styles and the procedure

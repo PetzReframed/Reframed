@@ -100,6 +100,26 @@ test('a fresh BN.lnz read gets the merged text, also through bnkit.lnz\'s [Defau
 });
 
 
+test('Bunny texture control colors retain native eligibility while flat colors and outlines use the authored palette',()=>{
+ const profile=base('brown').replace('brown-eyelid','33').replace('brown-ball',
+  '  33, 33, 244, 2, -1, 20, 0, 1  ; ear33 texture1\r\n33, 33, 244, 2, -1, 20, 0, -1\r\n10, 33, 244, 2, -1, 20, 0, 0\r\n149, 33, 244, 2, -1, 20, 0, 1\r\n150, 33, 244, 2, -1, 20, 0, 1\r\n215, 33, 244, 2, -1, 20, 0, 1')
+  .replace('brown-add','8, -10, -80, 20, 33, 33, 0, 0, 0, -1, 22, 8, 0, 1 // ear33\r\n8, 7, -38, -10, 33, 33, 0, 0, 0, -1, 12, 8, 0, -1')
+  .replace('brown-paint','0, 20, 1, 0, 0, 33, 33, 0, -1, 0, -1, 1\r\n 6, 65, 0, 1, -.7, 75, 33, 0, -1, -1, 2, 0 ; chest75\r\n6, 65, 0, 1, -.7, 10, 33, 0, -1, -1, 0, 0\r\n6, 65, 0, 1, -.7, 149, 33, 0, -1, -1, 2, 0\r\n6, 65, 0, 1, -.7, 150, 33, 0, -1, -1, 2, 0');
+ const resources=['TERRYPINK','BUNNYBROWN2','BUNNYTAN','BUNNYGREY'].map(name=>{
+  const encoded=new Uint8Array(1074),view=new DataView(encoded.buffer);view.setUint16(0,0x4d42,true);view.setUint32(10,1074,true);view.setUint32(14,40,true);view.setUint16(28,8,true);view.setUint32(46,255,true);encoded.fill(1,54);
+  return {name,type:'BMP',encoded};
+ });
+ const p=packet();for(const row of p.modules[0].resources)if(row.name!=='BN')row.encoded=ascii(profile);
+ const merged=createNativeBunnyLooks([p],{resources},{palette:()=>({palette:new Uint8Array(1024),lookup:new Uint8Array(4096).fill(185)})}).text(nul('bn.lnz'));
+ const numeric=line=>line.match(/-?\d+(?:\.\d+)?/g).map(Number),look=parse(merged,1);
+ assert.deepEqual(look['[Ballz Info]'].map(line=>numeric(line).slice(0,2)),[[33,185],[185,185],[10,185],[149,185],[185,185],[185,185]]);
+ assert.deepEqual(look['[Add Ball]'].map(line=>numeric(line).slice(4,6)),[[33,185],[185,185]]);
+ assert.deepEqual(look['[256 Eyelid Color]'],['185']);assert.deepEqual(look['[Paint Ballz]'].map(line=>numeric(line).slice(5,7)),[[185,185],[75,185],[10,185],[149,185],[185,185]]);
+ assert.ok(text(merged).includes('  33, 185, 244, 2, -1, 20, 0, 1  ; ear33 texture1'));
+ assert.ok(text(merged).includes('8, -10, -80, 20, 33, 185, 0, 0, 0, -1, 22, 8, 0, 1 // ear33'));
+ assert.ok(text(merged).includes(' 6, 65, 0, 1, -.7, 75, 185, 0, -1, -1, 2, 0 ; chest75'));
+});
+
 test('unused Bunny authored colours use their shared BMP palette before real Ballz Info materialization',{skip:!process.env.PETZ_GAME_DIR},async()=>{
  const {createNativeBitmapPaletteTables}=await import('../web/native-texture-codec.js'),{createNativeLnzBallInfo}=await import('../web/native-lnz-ball-info.js'),{createNativeLnzLoading}=await import('../web/native-lnz-loading.js'),{createNativeLnzAddedBalls}=await import('../web/native-lnz-added-balls.js'),{createHash}=await import('node:crypto');
  const root=fileURLToPath(new URL('..',import.meta.url)),python=process.env.PETZ_TEST_PYTHON??join(root,'.venv','Scripts','python.exe');
@@ -123,7 +143,40 @@ test('unused Bunny authored colours use their shared BMP palette before real Bal
  const rows=pink['[Ballz Info]'].map(nul),section={index:0},lnz={field8:67,fieldc:0,field10:0,fieldffd4:0,fieldffd8:new Int32Array(15),field15110:new Int32Array(14),field8cc:{field0:[{},{},{}],field4:3,field8:3},field8dc:Array.from({length:512},()=>({field0:-1,field4:1,field8:{field0:null,field4:0,field8:0}}))};for(const key of['fieldd7d4','fielddfd4','fielde7d4','fieldefd4','field1ca70','field1d270','fieldf7d4'])lnz[key]=new Int32Array(512);
  const world={getNativeLnzParserLocale:()=>'C'};createNativeLnzBallInfo(world,{nextLine:()=>rows[section.index++]??null,availableGroups:v=>createNativeLnzLoading(world).availableGroups(v),fixTextures:v=>createNativeLnzAddedBalls(world).fixTextures(v)}).loadBallInfo(lnz,section);
  assert.equal(lnz.fieldd7d4[24],mapped(221),'pink head must retain authored pink rather than active-palette brown');assert.equal(lnz.fieldd7d4[14],mapped(65),'authored near-white eye must not become brown');assert.deepEqual(pink['[256 Eyelid Color]'],[String(mapped(221))]);
- for(const [value,name]of[[0,'BUNNYPINK'],[1,'BUNNYBROWN'],[2,'BUNNYALBINO']]){const corrected=parse(merged,value),original=parse(Uint8Array.from([...decode(data.lnz[name]),0]),0);for(const[key,cols]of[['[Ballz Info]',[0,1]],['[Paint Ballz]',[5,6]],['[Add Ball]',[4,5]]]){const nums=line=>line.match(/-?\d+(?:\.\d+)?/g)?.map(Number)??[];const a=corrected[key].map(nums),b=original[key].map(nums);assert.equal(a.length,b.length);for(let i=0;i<a.length;i++)for(let k=0;k<b[i].length;k++)if(key==='[Ballz Info]'&&i===44&&k===7&&name!=='BUNNYALBINO')assert.equal(a[i][k],a[3][k],'tail puff texture matches body');else if(!cols.includes(k)||b[i][k]<0||[0,8,9,255].includes(b[i][k]))assert.equal(a[i][k],b[i][k],`${name} ${key} row${i} column${k}`);}}
+ assert.equal(mapped(33),185,'the old palette conversion crossed the native texture cutoff');
+ assert.equal(lnz.fieldd7d4[8],33,'materialized ear keeps its texture-enabling color');
+ for(const value of[0,1,2,3]){
+  const profile=parse(merged,value),numbers=line=>line.match(/-?\d+(?:\.\d+)?/g).map(Number),balls=profile['[Ballz Info]'].map(numbers),added=profile['[Add Ball]'].map(numbers),paint=profile['[Paint Ballz]'].map(numbers);
+  for(const i of[8,9,10,11])assert.deepEqual([balls[i][0],balls[i][7]],[33,1]);
+  for(const i of[80,82,83,85,92,93])assert.deepEqual([added[i-67][4],added[i-67][13]],[33,1]);
+  for(const i of[81,84,87,89])assert.deepEqual([added[i-67][4],added[i-67][13]],[15,2]);
+  if(value!==3)for(const i of[14,15])assert.deepEqual([balls[i][0],balls[i][7]],[mapped(65),-1],'eyes retain their corrected flat color');
+  if(value===0||value===1){assert.deepEqual([paint[0][0],paint[0][5],paint[0][10]],[6,75,2],'chest paint retains its authored texture and shade5');assert.equal(mapped(75),119,'old chest conversion changed shade5 to9');}
+  if(value===0)assert.deepEqual([balls[24][0],balls[24][7]],[mapped(221),1],'pink face remains corrected flat pink');
+  if(value===2)assert.deepEqual([balls[37][0],balls[37][7]],[mapped(221),1],'albino nose remains corrected flat pink');
+  if(value===1){
+   for(const i of[90,91])assert.deepEqual([added[i-67][4],added[i-67][13]],[mapped(43),-1]);
+   for(const i of[86,88])assert.deepEqual([added[i-67][4],added[i-67][13]],[mapped(215),1],'existing ear-root palette mapping stays intact');
+   assert.deepEqual([balls[24][0],balls[24][7]],[59,1],'existing brown face215->59 texture behavior stays intact');
+  }
+ }
+ let checked=0,textured=0;
+ for(const [value,name]of[[0,'BUNNYPINK'],[1,'BUNNYBROWN'],[2,'BUNNYALBINO'],[3,'BN']]){
+  const corrected=parse(merged,value),original=parse(Uint8Array.from([...decode(data.lnz[name]),0]),0);
+  for(const[key,cols,texture]of[['[Ballz Info]',[0,1],7],['[Paint Ballz]',[5,6],10],['[Add Ball]',[4,5],13]]){
+   const nums=line=>line.match(/-?\d+(?:\.\d+)?/g)?.map(Number)??[],a=corrected[key].map(nums),b=original[key].map(nums);assert.equal(a.length,b.length);
+   for(let i=0;i<b.length;i++){
+    checked++;const control=b[i][texture]>=0&&b[i][cols[0]]>=10&&b[i][cols[0]]<150;if(control)textured++;
+    for(let k=0;k<b[i].length;k++){
+     const n=b[i][k],label=`${name} ${key} row${i} column${k}`;
+     if(key==='[Ballz Info]'&&i===44&&k===7&&['BUNNYBROWN','BUNNYPINK'].includes(name))assert.equal(a[i][k],a[3][k],'tail puff texture matches body');
+     else if(name==='BN'||!cols.includes(k)||n<0||[0,8,9,255].includes(n)||control&&k===cols[0])assert.equal(a[i][k],n,label);
+     else {const o=n*4,unchanged=[0,1,2].every(c=>authored[o+c]===palette[o+c]);assert.equal(a[i][k],unchanged?n:mapped(n),label);}
+    }
+   }
+  }
+ }
+ assert.equal(checked,442,'all four original Ballz/Add/Paint material rows');assert.equal(textured,268,'every originally active texture keeps its native color/shade control');
 });
 
 function parsedMember(service,seed,{adopting=false,saved=null}={}){

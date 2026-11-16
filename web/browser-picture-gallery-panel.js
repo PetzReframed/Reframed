@@ -37,7 +37,7 @@
 import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
 import {BROWSER_GAME_TOP} from './browser-game-area.js';
 import {createBrowserI18n} from './browser-i18n.js';
-import {browserPictureGalleryView,browserPictureGalleryTitle,browserPictureGalleryRooms,browserPictureGalleryCounts,BROWSER_PICTURE_GALLERY_SORTS,BROWSER_PICTURE_GALLERY_FORMATS} from './browser-picture-gallery.js';
+import {browserPictureGalleryView,browserPictureGalleryTitle,browserPictureGalleryRooms,browserPictureGalleryCounts,browserPictureGalleryDeletion,BROWSER_PICTURE_GALLERY_SORTS,BROWSER_PICTURE_GALLERY_FORMATS} from './browser-picture-gallery.js';
 export const BROWSER_PICTURE_GALLERY_SORT_KEY='petz-port.gallery-sort',BROWSER_PICTURE_GALLERY_FORMAT_KEY='petz-port.gallery-download',BROWSER_PICTURE_GALLERY_DETAILS_KEY='petz-port.gallery-details';
 const CELL=128,GAP=6,PHONE=1055,OVERSCAN=2,SLIDE_MS=4000,ADD_LIMIT=100,DOUBLE_MS=500,ZOOM_MAX=16,STYLED=new WeakSet(),G='[data-browser-options=picture-gallery]';
 function style(doc){
@@ -220,8 +220,10 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
   sideways?.addEventListener?.('change',placeBar,{signal:p.listening.signal});
   function drawBar(){
    const n=p.selected.size,shown=p.shown.length;count.textContent=n?t('pictureGallery.selected',{selected:n,shown}):shown===p.items.length?t('pictureGallery.count',{count:shown}):t('pictureGallery.countOf',{shown,count:p.items.length});
-   allButton.disabled=!shown||n===shown;clearButton.disabled=starButton.disabled=deleteButton.disabled=!n;downloadButton.disabled=!shown;
-   downloadButton.textContent=n?t('pictureGallery.downloadSelected',{count:n}):t('pictureGallery.downloadAll');starButton.textContent=n?t('pictureGallery.favoriteSelected',{count:n}):t('pictureGallery.favorite');deleteButton.textContent=n?t('pictureGallery.deleteSelected',{count:n}):t('pictureGallery.delete');
+   const deletable=p.shown.filter(item=>p.selected.has(id(item))&&!item.favorite).length;
+   allButton.disabled=!shown||n===shown;clearButton.disabled=starButton.disabled=!n;deleteButton.disabled=!deletable;downloadButton.disabled=!shown;
+   deleteButton.title=n&&!deletable?t('pictureGallery.deleteRefused.favorite'):'';
+   downloadButton.textContent=n?t('pictureGallery.downloadSelected',{count:n}):t('pictureGallery.downloadAll');starButton.textContent=n?t('pictureGallery.favoriteSelected',{count:n}):t('pictureGallery.favorite');deleteButton.textContent=n?t('pictureGallery.deleteSelected',{count:deletable}):t('pictureGallery.delete');
   }
   // The pictures an action is for: the selection in the order shown; else the active one (or, for a download, all shown).
   const targets=all=>p.selected.size?p.shown.filter(item=>p.selected.has(id(item))):all?p.shown.slice():current()?[current()]:[];
@@ -322,7 +324,8 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
    if(item.kind==='photo')fact('room',item.room??t('pictureGallery.noRoom'));
    if(item.kind==='frame')fact('frames',[here.length?t('pictureGallery.framesHere',{names:here.join(', ')}):'',elsewhere?t('pictureGallery.framesElsewhere',{count:elsewhere}):''].filter(Boolean).join('; ')||t('pictureGallery.noFrames'));
    const starred=button(t(item.favorite?'pictureGallery.unfavorite':'pictureGallery.favorite'),()=>favorite([item]));starred.setAttribute('aria-pressed',String(item.favorite===true));
-   acts.append(...(p.viewing?[]:[button(t('pictureGallery.open'),()=>show(p.at))]),...(choose?[button(t('pictureGallery.use'),()=>use(item))]:[button(t('pictureGallery.rename'),()=>rename(item)),starred,button(t('pictureGallery.put'),()=>put(item)),button(t('pictureGallery.download'),()=>downloadMany([item])),button(t('pictureGallery.delete'),()=>ask([item]))]));
+   const deleteOne=button(t('pictureGallery.delete'),()=>ask([item]));deleteOne.disabled=Boolean(item.favorite);deleteOne.title=item.favorite?t('pictureGallery.deleteRefused.favorite'):'';
+   acts.append(...(p.viewing?[]:[button(t('pictureGallery.open'),()=>show(p.at))]),...(choose?[button(t('pictureGallery.use'),()=>use(item))]:[button(t('pictureGallery.rename'),()=>rename(item)),starred,button(t('pictureGallery.put'),()=>put(item)),button(t('pictureGallery.download'),()=>downloadMany([item])),deleteOne]));
    const name=node('h3',title(item));name.dataset.galleryName='';side.replaceChildren(name,facts,acts);
   }
   // ---- the viewer
@@ -409,16 +412,20 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
    say(t(on?'pictureGallery.favorited':'pictureGallery.unfavorited',{count:done}));
   }
   async function ask(list){
-   if(!list.length)return;const used=(await refs()),inUse=list.filter(item=>item.kind==='frame'&&used.some(r=>r.id===item.id));let text;
+   if(!list.length)return;const selection=browserPictureGalleryDeletion(list,await gallery.items());let protectedCount=selection.protected;list=selection.items;
+   if(!list.length){say(t('pictureGallery.deleteRefused.favorite'));return;}
+   const used=(await refs()),inUse=list.filter(item=>item.kind==='frame'&&used.some(r=>r.id===item.id));let text;
    if(list.length===1){const item=list[0],where=used.filter(r=>r.id===item.id),here=where.filter(r=>r.here).length;text=inUse.length?t('pictureGallery.deleteUsed',{name:title(item),here,elsewhere:where.length-here}):t('pictureGallery.deleteAsk',{name:title(item)});}
    else text=inUse.length?t('pictureGallery.deleteUsedMany',{count:list.length,used:inUse.length}):t('pictureGallery.deleteAskMany',{count:list.length});
+   if(protectedCount)text+=' '+t('pictureGallery.favoritesKept',{count:protectedCount});
    if(await question(text,[[false,t('pictureGallery.cancel')],[true,t('pictureGallery.delete')]])!==true)return;
    const owner=game(),live=owner&&running();let done=0,refused=null;
    for(const item of list){const result=live?await(item.kind==='frame'?owner.removePicture({id:item.id}):owner.removePhoto({key:item.key,expectedId:item.id})):await remove(item);
-    if(result?.ok===false){refused=result.code==='busy'?'busy':'gone';if(refused==='busy')break;continue;}done++;p.selected.delete(id(item));thumbs.delete(id(item));}
+    if(result?.ok===false){if(result.code==='favorite'){protectedCount++;continue;}refused=result.code==='busy'?'busy':'gone';if(refused==='busy')break;continue;}done++;p.selected.delete(id(item));thumbs.delete(id(item));}
    const at=p.at;await reload();if(!alive())return;p.at=Math.min(at,Math.max(0,p.shown.length-1));
    if(p.viewing){if(p.shown.length)await show(p.at);else back();}else{draw(true);describe();}
-   say(refused?t('pictureGallery.deleteRefused.'+refused):list.length===1?t('pictureGallery.deleted',{name:title(list[0])}):t('pictureGallery.deletedMany',{count:done}));if(refused&&done)say(t('pictureGallery.deletedMany',{count:done}),1);
+   say(refused?t('pictureGallery.deleteRefused.'+refused):done===1&&list.length===1?t('pictureGallery.deleted',{name:title(list[0])}):t('pictureGallery.deletedMany',{count:done}));
+   say([refused&&done?t('pictureGallery.deletedMany',{count:done}):'',protectedCount?t('pictureGallery.favoritesKept',{count:protectedCount}):''].filter(Boolean).join(' '),1);
   }
   // The player's own files: each read and checked by the picture picker's reader and stored as a frame picture.
   async function addFiles(files){

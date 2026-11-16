@@ -11,9 +11,28 @@ import {NATIVE_KITCHEN_MODULE_SHA256} from '../web/native-kitchen-construction.j
 import {createNativeEnchantedBoxConstruction,allocateNativeEnchantedBox,nativeEnchantedBoxLayout} from '../web/native-enchanted-box-construction.js';
 import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY} from '../web/native-enchanted-box-resource-inventory.js';
 import {createNativeAlpoEventSound} from '../web/native-alpo-event-sound.js';
+import {nativeFamilyRoomToyTables} from '../web/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=heap.hostServices.allocateNativePetConstruction(8),target={execution:{field0:{address:7},field3b64:null,field3694:22}},calls=[],random=[],traits=Array.from({length:9},()=>({field0:{address:0x5a95bc},field4:100}));actor.execution={field0:{address:0x5b88c0},field4b1c:target,field3068:0,field4940:0,field4948:0,field494c:1,flag4944:0,flag4b6c:0,field4b68:0,field4b64:{field9b0:{field0:traits}},field3d50:{field0:{address:0x5bf1ec},field14:[{field4:4}]}};
 const f={heap,actor,target,calls,random,traits,category:3,species:0,completed:1,near:0,held:0,pointFlag:0};const world={getNativeState62StackBytes:n=>new Uint8Array(n).fill(0xa5),getShlGlobals:()=>({field30:{}}),global66a338:{execution:{field3cbc:9000}},nextRandom:()=>{const n=random.length?random.shift():99;calls.push(['rand',n]);return n*4;},newNativeState62:(a,n)=>calls.push(['state',n]),invokeNativeState62ManagerVirtual:(m,t,s,...args)=>{calls.push(['m',s,...args]);if(s===0xc)return m.field14[0];},invokeNativeState62Virtual:(a,t,s,...args)=>{calls.push([s,...args]);if(s===0x4a0){args[0].field0=f.completed;return 0;}if(s===0x618)return f.category;if(s===0x18c)return a===actor?f.species:0;if(s===0x3d4){args[4].field0=f.pointFlag;return;}if(s===0x614)return f.near;if(s===0x348)return f.held;if(s===0x374)return 0;return 0;}};f.world=world;f.run=(enter=0,exit=0)=>createNativePetState62(world).execute(actor,enter,exit);return f;}
 const balanced=f=>assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+
+test('RF-CA12B4CA: swatting checks the Cat Dancer container rectangle through the native State13/locomotion fallback',()=>{
+ const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(row=>row.container==='Toyz/Yellow Cat Dancer.toy'),table=nativeFamilyRoomToyTables(module).root;
+ assert.equal(table.rva,0x38a8);
+ for(const [x,y]of[[9,25],[20,19],[30,25],[20,40]]){
+  const f=fixture(),container={execution:{field0:table,field140:10,field144:20,field148:30,field14c:40}},base=f.world.invokeNativeState62Virtual,fallback=createNativePetState62({});let rectangles=0;
+  f.actor.execution.field3068=128;f.actor.execution.flag4944=1;f.target.execution.field3b64={};f.completed=0;
+  f.world.castNativeState62Furniture=()=>container;
+  f.world.invokeNativeState62Virtual=(a,t,slot,...args)=>{
+   if(slot===0x358)return 1;
+   if(slot===0xf8){args[0].field0=x;args[0].field4=y;return args[0];}
+   if(slot===0x28){assert.equal(a,container);rectangles++;return fallback.invoke(a,t,slot,...args);}
+   return base(a,t,slot,...args);
+  };
+  f.run();assert.equal(rectangles,1);assert.deepEqual(f.calls.at(-1),['state',63]);balanced(f);
+ }
+});
 test('swatting entry captures RNG and target motion, resets counters even on exit',()=>{const f=fixture();f.random.push(0,99);f.world.global66a338=f.target;f.run(1,1);assert.deepEqual(f.calls.map(x=>x[0]),[0x330,'rand',0x3b0,'rand']);assert.deepEqual([f.actor.execution.field4940,f.actor.execution.field4948,f.actor.execution.field494c,f.actor.execution.field4b68],[1,0,1,0]);balanced(f);});
 test('all cat and dog category tables retain direction and shared random consumption',()=>{for(const species of [0,1])for(const category of [1,2,3,4,5,6,7,8,9])for(const direction of [0,1]){const f=fixture();f.species=species;f.category=category;f.actor.execution.field4940=direction;f.run();const cats=[[91,92],[75,79],[74,78],[98,98],[101,101],[83,88],[243,244],[94,95]],expected=category===9?-1:species?(category<=2?[311,312]:[569,572])[direction]:cats[category-1][direction];assert.equal(f.calls.find(x=>x[0]===(species?0x8c4:0x8c0))[1],expected,`${species}/${category}/${direction}`);assert.equal(f.actor.execution.field4b68,category===8?2:1);balanced(f);}});
 test('inactive shell category remapping and alternate stance preserve category6 distinction',()=>{for(const species of [0,1]){const f=fixture();f.category=6;f.species=species;f.world.getShlGlobals=()=>({field30:null});f.run();assert.equal(f.actor.execution.field4948,species?3:7);balanced(f);}const f=fixture();f.category=2;f.actor.execution.field494c=2;f.run();assert.equal(f.calls.find(x=>x[0]===0x8c0)[1],84);balanced(f);});

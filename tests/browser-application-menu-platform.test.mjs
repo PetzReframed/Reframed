@@ -24,8 +24,8 @@ test('outside focus and browser blur dismiss menus; disposal releases every list
  const f=fixture();f.open();f.doc.fire('focusin',{target:{}});assert.equal(f.panel(),undefined);f.open();f.doc.defaultView.fire('blur');assert.equal(f.panel(),undefined);f.open();f.binding.dispose();assert.equal(f.panel(),undefined);for(const listeners of[f.doc.listeners,f.doc.defaultView.listeners])for(const handlers of listeners.values())assert.equal(handlers.size,0);
 });
 
-test('Sound, Debug, Cheat and Hosts Options rows use their callbacks, close the menu, and honor deployment restrictions',()=>{
- for(const [kind,id] of [['sound',61200],['debug',61201],['cheat',61202],['hosts',61204]]){
+test('Sound, Keybind, Debug, Cheat and Hosts Options rows use their callbacks, close the menu, and honor deployment restrictions',()=>{
+ for(const [kind,id] of [['sound',61200],['keybind',61206],['debug',61201],['cheat',61202],['hosts',61204]]){
   let calls=0;const setup=config=>{const f=fixture(false,{uiConfiguration:config,optionsPanels:{[kind]:()=>calls++}});f.root.children[1].fire('click');return[f,f.panel()?.children.find(n=>n.dataset.portCommand===kind+'-options')];};
   const [f,row]=setup({});assert.ok(row);row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,message])=>message===0x111));
   for(const key of ['menu.options.'+kind+'_options','command.'+id]){

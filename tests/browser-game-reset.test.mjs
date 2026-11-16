@@ -9,6 +9,11 @@ test('room/settings reset removes the autosave preference and the Jukebox Loop c
  const f=fixture();f.values.set('petz-port.pet-autosave','{"enabled":false,"intervalSeconds":300}');f.values.set('petz-port.jukebox-loop','false');f.values.set('petz-port.rehome-share','true');
  assert.equal(await resetBrowserGame({...f,close:async()=>true,reload(){}}),true);assert.equal(f.values.has('petz-port.pet-autosave'),false);assert.equal(f.values.has('petz-port.jukebox-loop'),false);assert.equal(f.values.has('petz-port.rehome-share'),false);assert.equal(f.values.get('unrelated'),'keep');
 });
+test('room/settings reset removes custom key bindings only after a successful Close',async()=>{
+ const f=fixture();f.values.set('petz-port.keybinds','custom');let reloaded=false;
+ assert.equal(await resetBrowserGame({...f,close:async()=>false,reload(){reloaded=true;}}),false);assert.equal(f.values.get('petz-port.keybinds'),'custom');assert.equal(reloaded,false);
+ assert.equal(await resetBrowserGame({...f,close:async()=>true,reload(){reloaded=true;}}),true);assert.equal(f.values.has('petz-port.keybinds'),false);assert.equal(reloaded,true);assert.equal(f.values.get('unrelated'),'keep');
+});
 test('reset waits for successful native close, including teardown writes, and removes only game settings',async()=>{
  const f=fixture();let finish,reloaded=0;const closing=new Promise(resolve=>finish=resolve);
  const result=resetBrowserGame({...f,close:()=>closing,reload:()=>reloaded++});

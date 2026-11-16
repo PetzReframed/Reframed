@@ -111,6 +111,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   setTouchArrow:(code,held)=>command('setTouchArrow',code,held),
   jukebox:{snapshot:id=>command('jukeboxSnapshot',id),command:(id,action,index)=>command('jukeboxCommand',id,action,index)},
   soundOptions:{snapshot:()=>command('soundSnapshot'),apply:value=>command('soundApply',value)},
+  keybindOptions:{snapshot:()=>command('keybindSnapshot'),apply:value=>command('keybindApply',value)},
   hostOptions:{snapshot:()=>command('hostSnapshot'),apply:value=>command('hostApply',value)},
   cheatOptions:{snapshot:()=>command('cheatSnapshot'),apply:value=>command('cheatApply',value),hostStatus:()=>command('cheatHostStatus')},
   rehoming:{snapshot:()=>command('rehomeSnapshot'),file:id=>command('rehomeFile',id),describe:pet=>command('rehomeDescribe',pet),surrender:id=>command('rehomeSurrender',id),visit:text=>command('rehomeVisit',text),visitor:()=>command('rehomeVisitor'),sendHome:()=>command('rehomeSendHome'),forget:()=>command('rehomeForget')},

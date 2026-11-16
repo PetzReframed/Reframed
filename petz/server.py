@@ -763,6 +763,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-active-pet-save.js": ("browser-active-pet-save.js", "text/javascript; charset=utf-8"),
           "/browser-pet-autosave.js": ("browser-pet-autosave.js", "text/javascript; charset=utf-8"),
           "/browser-language-settings.js": ("browser-language-settings.js", "text/javascript; charset=utf-8"),
+          "/browser-keybind-settings.js": ("browser-keybind-settings.js", "text/javascript; charset=utf-8"),
           "/browser-photo-format-settings.js": ("browser-photo-format-settings.js", "text/javascript; charset=utf-8"),
           "/browser-photo-encoding.js": ("browser-photo-encoding.js", "text/javascript; charset=utf-8"),
           "/browser-pet-autosave-settings.js": ("browser-pet-autosave-settings.js", "text/javascript; charset=utf-8"),

@@ -151,8 +151,12 @@ test('a name or a star given in one tab: the other tab lists it after reading ag
  await A.gallery.annotate(pick(listA,'frame'),{label:'Garden'});await B.gallery.annotate(pick(listB,'frame'),{favorite:true});await A.gallery.annotate(pick(listA,'photo'),{favorite:true});await B.gallery.annotate(pick(listB,'photo'),{label:'Tabby'});
  for(const tab of [A,B]){const list=await tab.gallery.items();assert.deepEqual([pick(list,'frame').label,pick(list,'frame').favorite,pick(list,'photo').label,pick(list,'photo').favorite],['Garden',true,'Tabby',true],'each field written alone: neither tab loses the other\'s');}
  assert.deepEqual(told,[]);
+ await assert.rejects(B.photos.remove({key:'petz3.bmp',expectedId:pick(listB,'photo').id}),error=>error.code==='favorite');
  // Both at once on one row: one transaction each, so both land.
  await Promise.all([A.gallery.annotate(pick(listA,'photo'),{label:'Tiger'}),B.gallery.annotate(pick(listB,'photo'),{favorite:false})]);assert.deepEqual(shots.rows('files').map(r=>[r.label,r.fav]),[['Tiger',undefined]]);
+ // The other tab's favorite blocks even a stale deletion request. Explicitly unmark it before deleting.
+ await assert.rejects(A.pictures.remove(idX),error=>error.code==='favorite');
+ await A.gallery.annotate(pick(listA,'frame'),{favorite:false});
  // A deletes both; A's next photo takes the number. B's rename and star are refused, told, and write nothing.
  assert.equal(await A.pictures.remove(idX),true);assert.equal(await A.photos.remove({key:'petz3.bmp',expectedId:pick(listA,'photo').id}),true);await A.photos.commit({name:'petz3.bmp',bytes:Q,stat:{ctime:300,mtime:400},expectedId:null});
  await assert.rejects(B.gallery.annotate(pick(listB,'frame'),{label:'Lost'}),gone);await assert.rejects(B.gallery.annotate(pick(listB,'photo'),{label:'Lost',favorite:true}),gone);assert.deepEqual(told,['frame','photo']);

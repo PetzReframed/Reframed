@@ -15,11 +15,11 @@
 //   'oldest', 'name', 'bytes' (largest file first) or 'pixels'.
 // - annotate(item, {label, favorite}): the gallery's name (browserPictureGalleryLabel; null takes it away) and star,
 //   kept on the picture's row only while it is still the picture shown.
-// - name(item, taken, format): its download name: its gallery name when it has one; else a BMP photo its own
-//   (petz3.bmp), a PNG or GIF photo petz3-png.bmp / petz3-gif.bmp (each format numbers its photos), a frame picture
+// - name(item, taken, format): its download name: its gallery name when it has one; else a photo's stem
+//   (petz3), a frame picture
 //   picture-<the first 12 hex digits of its SHA-256>.bmp, with more digits when two would meet (taken: the names
-//   given so far, lower case). extension: the file's ('bmp' unless given); a photo whose own format is another keeps
-//   that in its name (petz3-png.jxl), a photo of that format its own name.
+//   given so far, lower case). Only the requested extension is appended ('bmp' unless given).
+//   Duplicate names get a numeric suffix, including older photos numbered separately by format.
 // - bmp(item): its BMP. download(item, format): {bytes, type, extension, flat, instead}, the picture as a file of one
 //   of BROWSER_PICTURE_GALLERY_FORMATS. 'jxl' (the first, the form the pictures are kept in): the lossless JPEG XL
 //   picture of its package as stored, a bare codestream with its alpha, no codec run; a picture kept as bands of rows
@@ -63,13 +63,14 @@ export function browserPictureGalleryPngPixels(bytes){
 }
 // A name a player types for a picture, as it is kept: one line of at most 80 characters, or null for none.
 export function browserPictureGalleryLabel(text){const label=String(text??'').replace(/[\x00-\x1f\x7f]/g,' ').replace(/\s+/g,' ').trim().slice(0,80).trim();return label||null;}
-// The name a picture is shown under: the player's, else a photo's file name or a frame picture's chosen file's name
-// (fallback when it has none).
-export const browserPictureGalleryTitle=(item,fallback='')=>item.label??(item.kind==='photo'?item.name:item.name??fallback);
+// Keep format out of display names and export stems, including old labels such
+// as "Tabby.png" or "Tabby.png.jxl". The actual stored name/format is untouched.
+const pictureStem=name=>String(name).replace(/(?:\.(?:bmp|png|gif|jxl))+$/i,'');
+export const browserPictureGalleryTitle=(item,fallback='')=>pictureStem(item.label??item.name??fallback)||fallback;
 export function browserPictureGalleryName(item,taken=new Set(),extension='bmp'){
- const own=item.kind==='photo'?FORMAT(item.name):'bmp';let name;
- if(item.label){const stem=item.label.replace(/[\\/:*?"<>|]/g,'_').replace(/[. ]+$/,'')||'picture';name=stem.toLowerCase().endsWith('.'+extension)?stem:stem+'.'+extension;}
- else if(item.kind==='photo')name=extension===own?item.name:item.name.replace(/\.[^.]*$/,'')+'-'+own+'.'+extension;
+ let name;
+ if(item.label){const stem=pictureStem(item.label.replace(/[\\/:*?"<>|]/g,'_').replace(/[. ]+$/,''))||'picture';name=stem+'.'+extension;}
+ else if(item.kind==='photo')name=(pictureStem(item.name)||'picture')+'.'+extension;
  else{for(let n=12;n<=64;n++){name='picture-'+item.id.slice(0,n)+'.'+extension;if(!taken.has(name.toLowerCase()))break;}}
  for(let i=2;taken.has(name.toLowerCase());i++)name=name.replace(/(?: \(\d+\))?(\.[^.]+)$/,` (${i})$1`);
  taken.add(name.toLowerCase());return name;
@@ -85,6 +86,13 @@ export function browserPictureGalleryView(items,{show='all',search='',sort='newe
 // The rooms photos were taken in, and how many pictures each Show choice has.
 export const browserPictureGalleryRooms=items=>[...new Set(items.map(item=>item.room).filter(room=>typeof room==='string'&&room))].sort();
 export const browserPictureGalleryCounts=items=>({all:items.length,photos:items.filter(i=>i.kind==='photo').length,frames:items.filter(i=>i.kind==='frame').length,favorites:items.filter(i=>i.favorite===true).length});
+// Refresh favorite flags before confirmation; storage checks again inside its
+// deletion transaction, so a favorite added in another tab remains protected.
+export function browserPictureGalleryDeletion(items,latest=items){
+ const favorites=new Set(latest.filter(i=>i.favorite).map(i=>i.kind+':'+i.key+':'+i.id));
+ const allowed=items.filter(i=>!i.favorite&&!favorites.has(i.kind+':'+i.key+':'+i.id));
+ return{items:allowed,protected:items.length-allowed.length};
+}
 // The frame pictures a stored game's settings name: each `<toy name> <id>'s PictFile` value of the game's registry key
 // (browser-option-platform.js records, the world checkpoint's entries first: browser-option-checkpoint.js), as
 // {key, id}. Read from a Storage (localStorage) when no game runs.

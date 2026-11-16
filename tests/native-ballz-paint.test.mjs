@@ -36,3 +36,20 @@ test('zero-length normalized paint direction retains original x87 indefinite DWO
  const f=fixture(),point={};f.d.setFloat64(16,0,true);f.api.prepare(f.paint,10,point);
  assert.deepEqual(point,{field0:-2147483648,field4:-2147483648,field8:-2147483648});
 });
+
+test('fixed-colour Bunny paint retains texture75 and mapped119 with distinct shades; out-of-band185 disables it',()=>{
+ const f=fixture(),model=f.alloc(0x2000),ballz=f.view(f.alloc(0xb000),0xb000,[0x184]),state=f.alloc(0x80),frame={field544:f.alloc(10)},parent=f.view(f.alloc(64),64,[0x30]),textures=f.alloc(12),texture=f.alloc(0x144);
+ Object.assign(ballz,{field184:model,field150:1});Object.assign(parent,{field20:0,field24:0,field28:11,field2c:11});
+ f.heap.writePointer(model,0x8e4,f.paint);f.heap.writePointer(model,0x8cc,textures);f.heap.writePointer(textures,8,texture);
+ new DataView(model.buffer,model.byteOffset,model.length).setInt32(0x8e8,1,true);f.d.setInt32(0x34,2,true);
+ const td=new DataView(texture.buffer,texture.byteOffset,texture.length);td.setUint8(0x11c,0);td.setInt32(0x120,-1,true);
+ const bd=new DataView(f.heap.bytes(ballz).buffer,f.heap.bytes(ballz).byteOffset);let seen;
+ f.world.drawNativeSurfaceCircle467500=(_surface,pen)=>{seen={color:pen.field4,texture:f.heap.readPointer(pen,0x10),band:pen.field14};};
+ for(const [color,shade,expected]of[[75,0,75],[119,0,119],[75,-20,70],[75,20,79],[185,0,185],[75,0,75]]){
+  f.d.setInt32(0x38,color,true);bd.setInt32(0xa220,shade,true);f.api.draw({},ballz,{},0,parent,state,frame);
+  assert.equal(seen.color,expected);assert.equal(seen.texture,color===185?null:texture);
+  if(color===185)assert.equal(seen.band,0);
+  else{assert.equal(td.getInt32(0x140,true),0,'mode0 keeps original bitmap colours');assert.equal(td.getInt32(0x13c,true),(expected-10)%10,'palette remapping can change texture shade even without dropping it');}
+  assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ }
+});

@@ -2,59 +2,67 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createBrowserGeneralOptionsExtension,browserGeneralOptionsLayout,BROWSER_GENERAL_OPTIONS_CAMERA} from '../web/browser-general-options-extension.js';
 import {createBrowserPhotoFormatSettings,createBrowserPhotoFormatExtension,browserPhotoDialogLayout,BROWSER_PHOTO_FORMAT_KEY,BROWSER_PHOTO_TOYS_KEY,BROWSER_PHOTO_TRANSPARENT_KEY,BROWSER_PHOTO_FORMAT_CONTROL} from '../web/browser-photo-format-settings.js';
 import {resetBrowserGame} from '../web/browser-game-reset.js';
+import {createBrowserKeybindSettings,BROWSER_KEYBIND_DEFAULTS} from '../web/browser-keybind-settings.js';
 const doc={createElement:tag=>({tag,style:{},dataset:{},children:[],listeners:{},setAttribute(k,v){this[k]=v;},appendChild(c){this.children.push(c);return c;},addEventListener(k,f){this.listeners[k]=f;}})},all=n=>n.children.flatMap(c=>[c,...all(c)]),i18n={t:k=>k};
 const stored=(entries=[])=>{const values=new Map(entries),writes=[];return{values,writes,storage:{getItem:k=>values.get(k),setItem:(k,v)=>{writes.push([k,v]);values.set(k,v);}}};};
-test('JPEG XL without a stored choice; a stored choice, PNG and BMP included, is kept and only a choice is written',()=>{
- const fresh=stored(),setting=createBrowserPhotoFormatSettings({storage:fresh.storage});assert.equal(setting.format,'jxl');assert.deepEqual(fresh.writes,[],'showing the default writes nothing');
- for(const format of ['jxl','bmp','gif','png']){const kept=stored([[BROWSER_PHOTO_FORMAT_KEY,format]]);assert.equal(createBrowserPhotoFormatSettings({storage:kept.storage}).format,format);assert.deepEqual(kept.writes,[]);}
- for(const value of ['BMP','JXL','jpeg','',null])assert.equal(createBrowserPhotoFormatSettings({storage:stored([[BROWSER_PHOTO_FORMAT_KEY,value]]).storage}).format,'jxl');
- assert.equal(createBrowserPhotoFormatSettings().format,'jxl');assert.equal(createBrowserPhotoFormatSettings({storage:{getItem(){throw Error('denied');}}}).format,'jxl');
- setting.set('bmp');assert.deepEqual(fresh.writes,[[BROWSER_PHOTO_FORMAT_KEY,'bmp']]);assert.equal(createBrowserPhotoFormatSettings({storage:fresh.storage}).format,'bmp');
+test('the photo shortcut survives focused controls and hidden extension controls, consumes busy presses, and retires with the dialog',()=>{
+ const keybinds=createBrowserKeybindSettings(),photoFormat=createBrowserPhotoFormatSettings(),element=new EventTarget();element.dataset={};let idle=true,captures=0;
+ const target={type:'checkbox',closest:selector=>selector==='[data-photo-shortcut]'?element:selector==='input'?target:null};
+ const press=(type,code='Space',repeat=false)=>{const event=new Event(type,{cancelable:true});Object.assign(event,{code,repeat});Object.defineProperty(event,'target',{value:target});element.dispatchEvent(event);return event.defaultPrevented;};
+ const node=createBrowserPhotoFormatExtension({photoFormat,keybinds,i18n,uiConfiguration:{hidden:['photo']}})(doc);
+ node.mount({element,control:()=>null,interactive:()=>idle,activateDefault:()=>captures++});
+ for(let n=0;n<8;n++){assert.equal(press('keydown'),true);assert.equal(press('keyup'),true);}
+ assert.equal(captures,8);
+ assert.equal(press('keydown','Space',true),true);assert.equal(captures,8);
+ idle=false;assert.equal(press('keydown'),true);assert.equal(press('keyup'),true);assert.equal(captures,8);
+ idle=true;keybinds.apply({...BROWSER_KEYBIND_DEFAULTS,photo:'KeyP'});
+ assert.equal(element.dataset.photoShortcut,'KeyP');assert.equal(press('keydown'),false);
+ assert.equal(press('keydown','KeyP'),true);assert.equal(captures,9);
+ node.finish();assert.equal(element.dataset.photoShortcut,undefined);
+ keybinds.apply(BROWSER_KEYBIND_DEFAULTS);assert.equal(element.dataset.photoShortcut,undefined);
+ assert.equal(press('keydown'),false);assert.equal(captures,9);
 });
-test('the Petz Photo dialog Format select shows the format, keeps a change at once and honors visibility/disabled policy',()=>{
- const s=stored(),photoFormat=createBrowserPhotoFormatSettings({storage:s.storage}),units={x:n=>n*1.5,y:n=>n*1.625},node=createBrowserPhotoFormatExtension({photoFormat,i18n})(doc,{units}),select=all(node).find(x=>x.tag==='select'),label=all(node).find(x=>x.tag==='label');
- assert.equal(node.dataset.nativeDialogClient,'true');assert.equal(node.dataset.portPhotoFormat,'true');assert.equal(select['aria-label'],'photo.format');assert.equal(all(node).find(x=>x.tag==='span').textContent,'photo.format');
- assert.deepEqual(select.children.map(x=>[x.value,x.textContent]),[['jxl','photo.format.jxl'],['bmp','photo.format.bmp'],['gif','photo.format.gif'],['png','photo.format.png']]);assert.equal(select.value,'jxl');assert.equal(node.focusable()[0],select);
- // Between Postcards (y 106..121) and Background (y 143), from the check boxes' left edge to the Take buttons' right edge.
- assert.deepEqual([label.style.left,label.style.top,label.style.width,label.style.height],['22.5px','203.125px','250.5px','22.75px']);
- assert.deepEqual(s.writes,[],'opening the dialog stores nothing');
- select.value='bmp';select.listeners.change();assert.equal(photoFormat.format,'bmp');assert.deepEqual(s.writes,[[BROWSER_PHOTO_FORMAT_KEY,'bmp']]);
- photoFormat.set('gif');assert.equal(select.value,'gif','follows a change made elsewhere');
- node.finish(2,null,{commandId:2});assert.equal(photoFormat.format,'gif','Cancel closes the dialog, it does not undo the choice');photoFormat.set('png');assert.equal(select.value,'gif','no listener after teardown');
- select.value='jpeg';select.listeners.change();assert.equal(photoFormat.format,'png');assert.equal(select.value,'png');
- for(const key of [BROWSER_PHOTO_FORMAT_CONTROL,'photo'])assert.equal(all(createBrowserPhotoFormatExtension({photoFormat,i18n,uiConfiguration:{hidden:[key]}})(doc)??{children:[]}).find(x=>x.tag==='select'),undefined);
- assert.equal(createBrowserPhotoFormatExtension({photoFormat,i18n,uiConfiguration:{hidden:['photo']}})(doc),null,'nothing of the port is shown');
- assert.equal(createBrowserPhotoFormatExtension({photoFormat:null,i18n})(doc),null);assert.equal(BROWSER_PHOTO_FORMAT_CONTROL,'photo.format');
- const locked=createBrowserPhotoFormatExtension({photoFormat,i18n,uiConfiguration:{disabled:[BROWSER_PHOTO_FORMAT_CONTROL]}})(doc),box=all(locked).find(x=>x.tag==='select');assert.equal(box.disabled,true);assert.equal(locked.focusable().includes(box),false);box.value='gif';box.listeners.change();assert.equal(photoFormat.format,'png');assert.equal(box.value,'png');
- assert.notEqual(createBrowserPhotoFormatExtension({photoFormat,i18n,uiConfiguration:{hidden:['menu.options.general_options']}})(doc),null,'no longer part of General Options');
+test('camera storage is always JPEG XL, including old PNG/BMP/GIF preferences; no format preference is rewritten',()=>{
+ const fresh=stored(),setting=createBrowserPhotoFormatSettings({storage:fresh.storage});assert.equal(setting.format,'jxl');assert.deepEqual(fresh.writes,[]);
+ for(const format of ['jxl','bmp','gif','png','jpeg','',null]){const kept=stored([[BROWSER_PHOTO_FORMAT_KEY,format]]);assert.equal(createBrowserPhotoFormatSettings({storage:kept.storage}).format,'jxl');assert.deepEqual(kept.writes,[]);}
+ assert.equal(createBrowserPhotoFormatSettings({storage:{getItem(){throw Error('denied');}}}).format,'jxl');
+ assert.equal(setting.set('jxl'),'jxl');for(const format of['png','bmp','gif','jpeg'])assert.throws(()=>setting.set(format),/Unsupported/);assert.deepEqual(fresh.writes,[]);
 });
-test('the Petz Photo dialog\'s Toyz and Transparent boxes and its Gallery button: kept at once, Transparent only without background and as JPEG XL or PNG, each under its deployment key',()=>{
+test('the Petz Photo dialog has no Format selector; legacy visibility keys cannot restore it or hide the remaining boxes',()=>{
+ const photoFormat=createBrowserPhotoFormatSettings();
+ for(const uiConfiguration of[{}, {hidden:[BROWSER_PHOTO_FORMAT_CONTROL]}, {disabled:[BROWSER_PHOTO_FORMAT_CONTROL]}]){
+  const node=createBrowserPhotoFormatExtension({photoFormat,i18n,uiConfiguration})(doc);assert.equal(node.dataset.nativeDialogClient,'true');assert.equal(all(node).some(x=>x.tag==='select'),false);assert.ok(all(node).some(x=>x.dataset?.photoControl==='toys'));node.finish();
+ }
+ assert.equal(createBrowserPhotoFormatExtension({photoFormat,i18n,uiConfiguration:{hidden:['photo']}})(doc),null);
+ assert.equal(createBrowserPhotoFormatExtension({photoFormat:null,i18n})(doc),null);
+});
+test('the Petz Photo dialog\'s Toyz and Transparent boxes and its Gallery button: kept at once, Transparent only without background, each under its deployment key',()=>{
  const s=stored(),photoFormat=createBrowserPhotoFormatSettings({storage:s.storage}),units={x:n=>n*1.5,y:n=>n*1.625};let opened=0;
  assert.deepEqual([photoFormat.toys,photoFormat.transparent],[true,false],'toys in the photo and no transparency unless chosen');
  const node=createBrowserPhotoFormatExtension({photoFormat,i18n,gallery:()=>opened++})(doc,{units}),part=name=>all(node).find(x=>x.dataset?.photoControl===name);
- const [toys,toysText]=part('toys').children,[clear,clearText]=part('transparent').children,button=part('gallery'),select=all(node).find(x=>x.tag==='select');
+ const [toys,toysText]=part('toys').children,[clear,clearText]=part('transparent').children,button=part('gallery');
  assert.deepEqual([toys.type,toys.checked,toys['aria-label'],toysText.textContent],['checkbox',true,'photo.toys','photo.toys']);assert.deepEqual([clear.type,clear.checked,clear.disabled,clearText.textContent],['checkbox',false,false,'photo.transparent']);
  // Toyz beside Background (y 143), Transparent where Auto Save Photos was (y 160), Gallery where Cancel was (287, 158).
  assert.deepEqual([part('toys').style.left,part('toys').style.top],['135px','232.375px']);assert.deepEqual([part('transparent').style.left,part('transparent').style.top],['22.5px','260px']);
  assert.deepEqual([button.style.left,button.style.top,button.style.width,button.style.height,button.className,button.textContent],['430.5px','256.75px','99px','29.25px','nd-push','photo.gallery']);
- assert.deepEqual(node.focusable(),[select,toys,clear,button]);assert.deepEqual(s.writes,[]);
+ assert.deepEqual(node.focusable(),[toys,clear,button]);assert.deepEqual(s.writes,[]);
  toys.checked=false;toys.listeners.change();assert.equal(photoFormat.toys,false);clear.checked=true;clear.listeners.change();assert.equal(photoFormat.transparent,true);
  assert.deepEqual(s.writes,[[BROWSER_PHOTO_TOYS_KEY,'false'],[BROWSER_PHOTO_TRANSPARENT_KEY,'true']]);
  const again=createBrowserPhotoFormatSettings({storage:s.storage});assert.deepEqual([again.toys,again.transparent,again.format],[false,true,'jxl'],'kept for the next start');
  // The dialog's own Background box (0x41f): while it is ticked Transparent is greyed and says why; the choice itself stays.
  const own={checked:'true',listeners:{},getAttribute(k){assert.equal(k,'aria-checked');return this.checked;},addEventListener(k,f){this.listeners[k]=f;}};node.mount({control:id=>id===0x41f?own:null});
- assert.deepEqual([clear.disabled,clear.checked,clearText.className,clear.title],[true,true,'nd-disabled','photo.transparent.why']);assert.deepEqual(node.focusable(),[select,toys,button]);
+ assert.deepEqual([clear.disabled,clear.checked,clearText.className,clear.title],[true,true,'nd-disabled','photo.transparent.why']);assert.deepEqual(node.focusable(),[toys,button]);
  clear.checked=false;clear.listeners.change();assert.equal(photoFormat.transparent,true,'a greyed box changes nothing');assert.equal(clear.checked,true);
  own.checked='false';own.listeners.click();assert.deepEqual([clear.disabled,clearText.className,clear.title],[false,'','']);
- photoFormat.set('gif');assert.equal(clear.disabled,true,'only the JPEG XL and PNG formats carry transparency');photoFormat.set('bmp');assert.equal(clear.disabled,true);photoFormat.set('jxl');assert.equal(clear.disabled,false);photoFormat.set('png');assert.equal(clear.disabled,false);
+ assert.throws(()=>photoFormat.set('png'),/Unsupported/);assert.equal(photoFormat.format,'jxl');assert.equal(clear.disabled,false);
  button.listeners.click();assert.equal(opened,1);
  // store() and snapshot(): the game's worker and the page keep each other's copy by key.
- assert.deepEqual(photoFormat.snapshot(),{[BROWSER_PHOTO_TOYS_KEY]:'false',[BROWSER_PHOTO_TRANSPARENT_KEY]:'true'});photoFormat.store(BROWSER_PHOTO_TOYS_KEY,'true');photoFormat.store(BROWSER_PHOTO_TRANSPARENT_KEY,'false');photoFormat.store(undefined,'gif');
- assert.deepEqual([photoFormat.toys,photoFormat.transparent,photoFormat.format,toys.checked,clear.checked],[true,false,'gif',true,false]);photoFormat.set('png');
+ assert.deepEqual(photoFormat.snapshot(),{[BROWSER_PHOTO_TOYS_KEY]:'false',[BROWSER_PHOTO_TRANSPARENT_KEY]:'true'});photoFormat.store(BROWSER_PHOTO_TOYS_KEY,'true');photoFormat.store(BROWSER_PHOTO_TRANSPARENT_KEY,'false');photoFormat.store(undefined,'jxl');
+ assert.deepEqual([photoFormat.toys,photoFormat.transparent,photoFormat.format,toys.checked,clear.checked],[true,false,'jxl',true,false]);
  for(const value of ['yes','',null,'TRUE'])assert.deepEqual([createBrowserPhotoFormatSettings({storage:stored([[BROWSER_PHOTO_TOYS_KEY,value],[BROWSER_PHOTO_TRANSPARENT_KEY,value]]).storage}).toys,createBrowserPhotoFormatSettings({storage:stored([[BROWSER_PHOTO_TRANSPARENT_KEY,value]]).storage}).transparent],[true,false],'anything else stored is the default');
  // Deployment keys: each control alone, the gallery's own keys, and no button without a way to open the gallery.
  const built=config=>{const n=createBrowserPhotoFormatExtension({photoFormat,i18n,gallery:()=>opened++,uiConfiguration:config})(doc,{units});return name=>all(n).find(x=>x.dataset?.photoControl===name);};
- for(const [key,name] of [['photo.toys','toys'],['photo.transparent','transparent'],['photo.gallery','gallery'],['command.61404','gallery'],['menu.file.picture_gallery','gallery']]){const find=built({hidden:[key]});assert.equal(find(name),undefined,key);assert.ok(find('format'),key);}
+ for(const [key,name] of [['photo.toys','toys'],['photo.transparent','transparent'],['photo.gallery','gallery'],['command.61404','gallery'],['menu.file.picture_gallery','gallery']]){const find=built({hidden:[key]});assert.equal(find(name),undefined,key);assert.equal(find('format'),undefined,key);}
  assert.equal(built({disabled:['photo.toys']})('toys').children[0].disabled,true);assert.equal(built({disabled:['photo.transparent']})('transparent').children[0].disabled,true);assert.equal(built({disabled:['photo.gallery']})('gallery').disabled,true);assert.equal(built({disabled:['command.61404']})('gallery'),undefined);
  assert.equal(all(createBrowserPhotoFormatExtension({photoFormat,i18n})(doc,{units})).find(x=>x.dataset?.photoControl==='gallery'),undefined);
  const locked=built({disabled:['photo.toys']})('toys').children[0];locked.checked=false;locked.listeners.change();assert.equal(photoFormat.toys,true);

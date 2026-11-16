@@ -1,49 +1,9 @@
-"""The Petz Photo dialog as the port shows it: every photo kept, no Save or Cancel, Format, Toyz, Transparent, Gallery,
-the PNG picture readers and the camera's alternate press (port additions), on the production page.
-
-Own server on a free port with PETZ_SKIP_PREGAME: the game starts in the Adoption Center and each
-browser profile makes its own pet there (Pick A Pet, Adopt Now, the naming dialogs), which arrives in
-the Family Room. The original Space camera shortcut (403590, DlgGlobals +29, DoPhotoDialog 418900)
-takes a photo and opens the Petz Photo dialog 135.
-- Fresh profile (1200 by 900): the Format is JPEG XL (none chosen; the list is JPEG XL, BMP, GIF, PNG) and the
-  photo is in the browser's photo store as soon as it is taken, petz0.jxl in PetzPix (a JPEG XL file, no package,
-  which the codec decodes to the DIB's exact pixels, opaque), and the game's own PetzPix file is that JPEG XL file once
-  it is stored; nothing is handed to the computer, then or later. The dialog shows no Auto Save box and no
-  Save or Cancel button, its background box reads Background, Toyz is ticked, Transparent is not, Gallery is
-  a button where Cancel was, and its first line says the photo is in the Picture Gallery. Marking the
-  Background box stores the option at once. The close box closes the dialog and the photo stays stored. With
-  Transparent ticked (Background unticked), Take Another Photo keeps a JPEG XL photo whose alpha is 0 exactly where
-  nothing was drawn and whose colours, under a clear pixel too, are the photo's. PNG chosen then: the next photo is
-  petz0.png (a PNG whose IHDR size is the photo DIB's and which the browser decodes to the DIB's exact pixels).
-  Postcards' Browse For Picture refuses unusable files (not a picture, a PNG named .bmp, a cut-off, damaged
-  interlaced, animated or oversized PNG; not a picture, a PNG named .jxl, a JPEG XL file named .png, a cut-off,
-  animated or oversized .jxl) with the picker's message; then petz0.png and the same photo as
-  the BMP the game writes give byte-identical background and postcard blocks, and the converted BMP is kept
-  as Uploads/petz0.bmp; the same photo as a lossless .jxl (the page's codec) is answered as shot.bmp, the BMP the
-  page converts it to (kept as Uploads/shot.bmp), whose DIB is the game's background block (the PNG's blocks too
-  when the decoder gives every colour back). Format BMP chosen in the dialog is stored at once and the next photo is kept as
-  petz0.bmp (the original header and the DIB); GIF likewise. Transparent is greyed, with its reason, while
-  Background is ticked or the Format is neither JPEG XL nor PNG. With it ticked, Take Another Photo keeps an RGBA PNG whose
-  clear pixels are exactly the game's mask (where nothing was drawn) and whose colours are the photo's; a
-  photo taken with the Format BMP has no mask. Gallery opens the Picture Gallery over the dialog, which
-  stays; the Transparent photo is marked there. Toyz unticked reaches the game: over the whole game window
-  the room drawn without toys differs from the screen copy only on sprites (toys left out; a pet or a
-  moving thing of the room), never on the still room, and every toy in view differs; without background no
-  toy is gathered, and that list's photo has a mask. The camera button has no tab and no menu (the page has
-  a zone without a picture over it): the secondary mouse button on it, and Alt with the primary button,
-  open the Picture Gallery and take no photo; the primary button takes one and opens the dialog. The
-  Options menu has no Photo Options row. General Options shows no Camera Options group, Auto Save or
-  background box. After a reload the stored choices and all files are back.
-- Stored-BMP profile (390 by 844, touch): a stored BMP choice, Toyz stored unticked and petz0.bmp written
-  to the photo store before the game starts. The file is mounted unchanged, the dialog shows BMP and Toyz
-  unticked, its Format select, Take button, boxes and Gallery are 44-pixel targets inside the screen (the
-  select with 16-pixel text), and the photo taken is stored as petz1.bmp. A finger held on the camera
-  button opens the Picture Gallery and takes no photo; a tap on the camera takes one and opens the dialog,
-  whose Gallery opens the gallery over it. General Options at phone size has no camera boxes. The player
-  backup ZIP holds every stored photo with its exact bytes.
-Screenshots of the dialog, the camera, the postcard, the gallery and General Options at both sizes are written to --out.
-Each page ends with a strict native Close (the fresh profile allows only the original Postcards dialog's
-unfreed bitmap 233 and browsed pictures). Default worker runtime; --runtime main pins the main thread."""
+"""Camera captures are always JPEG XL in browser storage, without a Format selector.
+Checks opaque and transparent captures, immediate option persistence, the gallery and camera gestures,
+legacy BMP preservation despite an old BMP preference, PNG/BMP/JPEG XL postcard imports, reloads,
+and byte-exact player backups. Desktop and touch layouts retain the photo controls.
+Runs the native game only when explicitly invoked; --runtime main selects the main thread.
+"""
 import argparse,hashlib,io,json,struct,subprocess,sys,threading,time,traceback,zipfile,zlib
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
@@ -271,11 +231,6 @@ CONTROLS=r"""e=>{const own=id=>e.querySelector('[data-native-control-id="'+id+'"
   transparent:[port('transparent').innerText.trim(),box('transparent').checked,box('transparent').disabled,box('transparent').title],gallery:[port('gallery').tagName,port('gallery').innerText.trim(),port('gallery').disabled]};}"""
 OPTIONS="R=>R.owners.world.getBrowserPhotoOptions()"
 MASK="R=>{const m=R.owners.world.browserPhotoMask;return m?{width:m.width,height:m.height,clear:m.clear.reduce((a,b)=>a+b,0)}:null;}"
-# A PNG as the browser decodes it against the photo's pixels: how many pixels are clear, and whether every colour (under a clear pixel too) is the photo's.
-DECODE_ALPHA=r"""async({bytes,expected})=>{const {browserPictureGalleryPngPixels}=await import('/browser-picture-gallery.js'),own=browserPictureGalleryPngPixels(Uint8Array.from(bytes));
- const bitmap=await createImageBitmap(new Blob([Uint8Array.from(bytes)]),{premultiplyAlpha:'none'}),c=document.createElement('canvas');c.width=bitmap.width;c.height=bitmap.height;const ctx=c.getContext('2d');ctx.drawImage(bitmap,0,0);bitmap.close();const rgba=ctx.getImageData(0,0,c.width,c.height).data;
- let clear=0,solid=0,wrong=0,shown=0;for(let i=0;i<own.width*own.height;i++){const a=own.rgba[i*4+3];if(a===0)clear++;else if(a===255)solid++;if((rgba[i*4+3]===0)!==(a===0))shown++;for(let j=0;j<3;j++)if(own.rgba[i*4+j]!==expected[i*3+j])wrong++;}
- return{width:own.width,height:own.height,clear,solid,wrong,browserDisagrees:shown};}"""
 # The room drawn again without its toys (Toyz unticked with Background) against the screen copy of the same moment, over the whole
 # game window: every pixel that differs lies on a sprite (a toy that is left out; a pet or a moving thing of the room, which the
 # screen shows as last presented), within MARGIN pixels of its rectangle (a clock's pendulum swings below its own), most of them
@@ -349,8 +304,7 @@ def child(a):
     page,errors,poll,tick=start(context);assert page.evaluate(STORED)is None and native(page,FORMAT)=='jxl' and native(page,OPTIONS)=={'toys':True,'transparent':False}
     given=[];page.on('download',lambda d:given.append(d.suggested_filename))
     record('adopted',named=adopt(page,poll,tick,'Shutter'))
-    dib=take(page,poll);assert select(page).input_value()=='jxl' and select(page).is_enabled();assert kept(page)=='petz0.jxl'
-    assert select(page).locator('option').evaluate_all('o=>o.map(x=>[x.value,x.textContent])')==[['jxl','JPEG XL'],['bmp','BMP (Original)'],['gif','GIF'],['png','PNG']]
+    dib=take(page,poll);assert select(page).count()==0;assert kept(page)=='petz0.jxl'
     files=stored_photos(page,['petz0.jxl']);jxl=files['petz0.jxl'];assert given==[],'a photo taken is not handed to the computer by itself'
     e['jxl']={'size':len(jxl),'sha256':hashlib.sha256(jxl).hexdigest(),**check_jxl(page,jxl,dib)};(out/'petz0.jxl').write_bytes(jxl);in_folder(page,'petz0.jxl',jxl)
     shown=boxes(page);e['boxes']=shown;background=shown['background'][1]=='true'
@@ -369,42 +323,18 @@ def child(a):
     name=kept(page);assert name=='petz3.jxl',name;mask=native(page,MASK);dib=bytes(native(page,DIB));w,h,rgb=pixels(dib);files=stored_photos(page,[*files,'petz2.jxl',name]);see=files[name]
     assert(mask['width'],mask['height'])==(w,h)and 0<mask['clear']<w*h,mask;e['transparentJxl']={'name':name,**check_jxl(page,see,dib,clear=mask['clear'])};in_folder(page,name,see);(out/'petz3-transparent.jxl').write_bytes(see)
     clear.uncheck();poll(f"()=>localStorage.getItem('{CLEAR_KEY}')==='false'",timeout=15)
-    # PNG chosen in the dialog is stored at once; the photos below are kept as PNG.
-    select(page).select_option('png');poll(f"()=>localStorage.getItem('{KEY}')==='png'",timeout=15);assert native(page,FORMAT)=='png';close_dialog(page);record('transparent-jxl')
-    dib=take(page,poll);assert select(page).input_value()=='png' and kept(page)=='petz0.png'
-    files=stored_photos(page,[*files,'petz0.png']);png=files['petz0.png'];assert given==[]
-    e['png']={'size':len(png),'sha256':hashlib.sha256(png).hexdigest(),**check_png(page,png,dib)};(out/'petz0.png').write_bytes(png);close_dialog(page);record('kept-png')
-    take(page,poll);assert kept(page)=='petz1.png';close_dialog(page);files=stored_photos(page,[*files,'petz1.png']);assert files['petz0.png']==png and given==[]
-    first=dib;take(page,poll);assert kept(page)=='petz2.png';e['postcard']=postcard(page,png,first,out);files=stored_photos(page,[*files,'petz2.png']);record('postcard-png')
-    # Format BMP chosen in the dialog is stored at once: this photo was kept as PNG; the next photo is kept as the BMP the game writes.
-    dib=take(page,poll);assert kept(page)=='petz3.png';select(page).select_option('bmp')
-    poll(f"()=>localStorage.getItem('{KEY}')==='bmp'",timeout=15);assert native(page,FORMAT)=='bmp' and select(page).input_value()=='bmp'
-    page.locator(photo.DIALOG).screenshot(path=str(out/'dialog-desktop-bmp.png'))
-    close_dialog(page);files=stored_photos(page,[*files,'petz3.png'])
-    dib=take(page,poll);assert kept(page)=='petz0.bmp';files=stored_photos(page,[*files,'petz0.bmp']);bmp=files['petz0.bmp'];assert bmp[:2]==b'BM' and bmp[14:]==dib and int.from_bytes(bmp[2:6],'little')==len(bmp) and int.from_bytes(bmp[10:14],'little')==54,bmp[:14];(out/'petz0.bmp').write_bytes(bmp)
-    e['bmp']={'size':len(bmp),'sha256':hashlib.sha256(bmp).hexdigest()};record('saved-bmp')
-    # Format GIF: the next photo is kept as GIF.
-    select(page).select_option('gif');poll(f"()=>localStorage.getItem('{KEY}')==='gif'",timeout=15);close_dialog(page)
-    dib=take(page,poll);assert kept(page)=='petz0.gif';files=stored_photos(page,[*files,'petz0.gif']);gif=files['petz0.gif'];w,h,rgb=pixels(dib);decoded=page.evaluate(DECODE,{'bytes':list(gif),'expected':list(rgb)});assert gif[:6]==b'GIF89a' and(decoded['width'],decoded['height'])==(w,h)and decoded['mse']<1200,decoded
-    e['gif']={'kept':decoded,'size':len(gif)};record('saved-gif')
-    # Transparent: greyed with its reason while Background is ticked or the Format is neither JPEG XL nor PNG.
-    clear=port(page,'transparent').locator('input');why='Transparent needs Background unticked and the JPEG XL or PNG format.'
+    close_dialog(page);record('transparent-jxl')
+    # Legacy PNG input remains readable by Postcards, although capture only writes JPEG XL.
+    first=take(page,poll);assert kept(page)=='petz4.jxl' and select(page).count()==0
+    png=bytes(page.evaluate("async dib=>{const {encodePhotoPng}=await import('/browser-photo-encoding.js');return [...encodePhotoPng(Uint8Array.from(dib))];}",list(first)))
+    e['pngReader']=check_png(page,png,first);e['postcard']=postcard(page,png,first,out)
+    files=stored_photos(page,[*files,'petz4.jxl']);record('postcard-png')
+    take(page,poll);assert kept(page)=='petz5.jxl';files=stored_photos(page,[*files,'petz5.jxl'])
+    own=photo.control(page,0x41f);clear=port(page,'transparent').locator('input');why='Transparent needs Background unticked.'
     if own.get_attribute('aria-checked')=='true':own.click()
-    assert clear.is_disabled() and boxes(page)['transparent'][3]==why,'GIF carries no transparency here'
-    select(page).select_option('png');poll(f"()=>localStorage.getItem('{KEY}')==='png'",timeout=15);poll("()=>!document.querySelector('[data-photo-control=transparent] input').disabled",timeout=15)
-    own.click();poll("()=>document.querySelector('[data-photo-control=transparent] input').disabled",timeout=15);assert boxes(page)['transparent'][3]==why;own.click();poll("()=>!document.querySelector('[data-photo-control=transparent] input').disabled",timeout=15)
-    clear.check();poll(f"()=>localStorage.getItem('{CLEAR_KEY}')==='true'",timeout=15);wait_native(page,"R=>R.owners.world.getBrowserPhotoOptions().transparent===true")
-    page.wait_for_timeout(300);page.locator(photo.DIALOG).screenshot(path=str(out/'dialog-transparent.png'))
-    # Take Another Photo without background: the kept PNG is RGBA, clear exactly where nothing was drawn, and its colours are the photo's.
-    before=kept(page);photo.control(page,0x41c).click();wait_native(page,"(R,C,G,name)=>typeof R.owners.world.browserPhotoKept==='string'&&R.owners.world.browserPhotoKept!==name&&R.owners.world.browserPhotoMask!=null",before)
-    name=kept(page);assert name=='petz4.png',name;mask=native(page,MASK);dib=bytes(native(page,DIB));w,h,rgb=pixels(dib);files=stored_photos(page,[*files,name]);rgba=files[name]
-    assert rgba[25]==6 and(mask['width'],mask['height'])==(w,h)and 0<mask['clear']<w*h,mask
-    seen=page.evaluate(DECODE_ALPHA,{'bytes':list(rgba),'expected':list(rgb)});assert seen=={'width':w,'height':h,'clear':mask['clear'],'solid':w*h-mask['clear'],'wrong':0,'browserDisagrees':0},seen
-    (out/'petz4-transparent.png').write_bytes(rgba);e['transparent']={'name':name,**seen};record('transparent')
-    # With the Format BMP at the moment of the photo there is no transparency: no mask, a plain BMP.
-    select(page).select_option('bmp');poll(f"()=>localStorage.getItem('{KEY}')==='bmp'",timeout=15);close_dialog(page)
-    take(page,poll);assert native(page,MASK)is None and kept(page)=='petz1.bmp','a BMP photo has no mask';select(page).select_option('png');poll(f"()=>localStorage.getItem('{KEY}')==='png'",timeout=15)
-    clear.uncheck();poll(f"()=>localStorage.getItem('{CLEAR_KEY}')==='false'",timeout=15);files=stored_photos(page,[*files,'petz1.bmp'])
+    poll("()=>!document.querySelector('[data-photo-control=transparent] input').disabled",timeout=15)
+    own.click();poll("()=>document.querySelector('[data-photo-control=transparent] input').disabled",timeout=15);assert boxes(page)['transparent'][3]==why;own.click()
+    poll("()=>!document.querySelector('[data-photo-control=transparent] input').disabled",timeout=15)
     # Toyz unticked is kept at once and reaches the game.
     toys=port(page,'toys').locator('input');toys.uncheck();poll(f"()=>localStorage.getItem('{TOYS_KEY}')==='false'",timeout=15);wait_native(page,"R=>R.owners.world.getBrowserPhotoOptions().toys===false")
     # Gallery: the Picture Gallery opens over the dialog, which stays; the Transparent photos are shown as such.
@@ -421,7 +351,7 @@ def child(a):
     dib=take(page,poll);own=photo.control(page,0x41f)
     if own.get_attribute('aria-checked')!='true':own.click()
     before=kept(page);photo.control(page,0x41c).click();wait_native(page,"(R,C,G,name)=>typeof R.owners.world.browserPhotoKept==='string'&&R.owners.world.browserPhotoKept!==name",before)
-    name=kept(page);dib=bytes(native(page,DIB));w,h,rgb=pixels(dib);assert len(set(rgb[i:i+3]for i in range(0,len(rgb),3)))>50,'a blank picture';files=stored_photos(page,[*files,before,name]);check_png(page,files[name],dib)
+    name=kept(page);dib=bytes(native(page,DIB));w,h,rgb=pixels(dib);assert len(set(rgb[i:i+3]for i in range(0,len(rgb),3)))>50,'a blank picture';files=stored_photos(page,[*files,before,name]);check_jxl(page,files[name],dib)
     page.wait_for_timeout(300);page.locator(photo.DIALOG).screenshot(path=str(out/'dialog-room-without-toys.png'));own.click();port(page,'toys').locator('input').check();poll(f"()=>localStorage.getItem('{TOYS_KEY}')==='true'",timeout=15);close_dialog(page);record('toys')
     # The camera button has no tab and no menu; the secondary button on it, and Alt with the primary button, open the
     # Picture Gallery and take no photo. The primary button takes a photo and opens the dialog.
@@ -439,7 +369,7 @@ def child(a):
     try:close_observed(page,poll,lambda c:None)
     except AssertionError:pass
     shut=page.evaluate('entryModule.applicationSession.snapshot()');assert shut['phase']=='closed',shut;e['freshCloseRaw']=shut['application'];closed('freshClose',postcard_leaks(shut['application'],len(first)));page.close();page=None;poll=None
-    page,errors,poll,tick=start(context);assert page.evaluate(STORED)=='png' and native(page,FORMAT)=='png' and native(page,OPTIONS)=={'toys':True,'transparent':False}
+    page,errors,poll,tick=start(context);assert page.evaluate(STORED)is None and native(page,FORMAT)=='jxl' and native(page,OPTIONS)=={'toys':True,'transparent':False}
     assert page.evaluate(f"()=>[localStorage.getItem('{TOYS_KEY}'),localStorage.getItem('{CLEAR_KEY}')]")==['true','false']
     for name,data in files.items():assert bytes(native(page,photo.FILE,name))==data,name
     assert stored_photos(page,files)==files and not errors,errors;e['kept']=sorted(files);record('reloaded')
@@ -447,23 +377,21 @@ def child(a):
     # Stored-BMP profile on a phone: the stored picture and choice are unchanged, and Toyz unticked before the start is the game's.
     context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,accept_downloads=True);contexts.append(context)
     seeded=photo.picture_bytes(6,4,(10,20,200));seed=context.new_page();seed.goto(origin+'/api/runtime-config');seed.evaluate(SEED,{'bytes':list(seeded),'key':KEY});seed.evaluate(f"()=>localStorage.setItem('{TOYS_KEY}','false')");seed.close()
-    page,errors,poll,tick=start(context);assert page.evaluate(STORED)=='bmp' and native(page,FORMAT)=='bmp' and bytes(native(page,photo.FILE,'petz0.bmp'))==seeded and native(page,OPTIONS)=={'toys':False,'transparent':False}
+    page,errors,poll,tick=start(context);assert page.evaluate(STORED)=='bmp' and native(page,FORMAT)=='jxl' and bytes(native(page,photo.FILE,'petz0.bmp'))==seeded and native(page,OPTIONS)=={'toys':False,'transparent':False}
     record('phone-adopted',named=adopt(page,poll,tick,'Flash'))
-    dib=take(page,poll);field=select(page);assert field.input_value()=='bmp' and kept(page)=='petz1.bmp'
-    page.wait_for_timeout(500);metrics=field.evaluate("e=>{const r=e.getBoundingClientRect();return{width:r.width,height:r.height,left:r.left,right:r.right,top:r.top,bottom:r.bottom,font:getComputedStyle(e).fontSize};}")
-    e['phoneSelect']=metrics;page.screenshot(path=str(out/'dialog-phone.png'))
-    assert metrics['height']>=44 and metrics['font']=='16px' and metrics['left']>=0 and metrics['right']<=390 and metrics['bottom']<=844,metrics
+    dib=take(page,poll);assert select(page).count()==0 and kept(page)=='petz0.jxl'
+    page.wait_for_timeout(500);page.screenshot(path=str(out/'dialog-phone.png'))
     targets={str(id):photo.control(page,id).bounding_box()for id in(0x41c,0x41f)};targets.update({n:port(page,n).bounding_box()for n in('toys','transparent','gallery')});e['phoneTargets']=targets
     for id,box in targets.items():assert box and box['height']>=44 and box['x']>=0 and box['x']+box['width']<=390,(id,box)
     assert not any(photo.control(page,id).is_visible()for id in(1,2,0x41b)) and boxes(page)['toys'][1]is False and boxes(page)['transparent'][2]is True
-    files=stored_photos(page,['petz0.bmp','petz1.bmp']);phone=files['petz1.bmp'];assert phone[:2]==b'BM' and phone[14:]==dib and files['petz0.bmp']==seeded;close_dialog(page,tap=True)
+    files=stored_photos(page,['petz0.bmp','petz0.jxl']);phone=files['petz0.jxl'];check_jxl(page,phone,dib);assert files['petz0.bmp']==seeded;close_dialog(page,tap=True)
     # No tab; a finger held on the camera button opens the Picture Gallery and takes no photo, though the press had reached the game.
     page.wait_for_timeout(500);e['phoneCamera']=bare_camera(page);zone=page.locator(ZONE);cdp=context.new_cdp_session(page);page.screenshot(path=str(out/'case-camera-phone.png'))
     hold(page,cdp,zone);page.locator(GALLERY).wait_for(state='visible',timeout=30000);page.screenshot(path=str(out/'gallery-from-camera-phone.png'))
     photo.wait_ticks(page,poll,10);assert page.locator(photo.DIALOG).count()==0 and stored_photos(page,files)==files,'the held finger took a photo'
     close_gallery(page,tap=True)
     # A tap on the camera is the camera's: the photo is kept and the dialog opens; its Gallery button opens the gallery over it.
-    zone.tap();page.locator(photo.DIALOG).wait_for(state='visible',timeout=60000);assert kept(page)=='petz2.bmp';files=stored_photos(page,[*files,'petz2.bmp'])
+    zone.tap();page.locator(photo.DIALOG).wait_for(state='visible',timeout=60000);assert kept(page)=='petz1.jxl';files=stored_photos(page,[*files,'petz1.jxl'])
     port(page,'gallery').tap();page.locator(GALLERY).wait_for(state='visible',timeout=30000);page.wait_for_timeout(500);page.screenshot(path=str(out/'gallery-over-dialog-phone.png'));close_gallery(page,tap=True);assert page.locator(photo.DIALOG).is_visible();close_dialog(page,tap=True)
     e['phoneGeneral']=general_options(page,out/'general-options-phone.png');general_close(page,2)
     assert stored_photos(page,files)==files and page.evaluate(STORED)=='bmp'

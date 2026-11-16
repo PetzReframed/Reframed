@@ -48,6 +48,22 @@ test('page invocations outside a worker call are posted; cancelable events wait'
  }
 });
 
+test('camera dialog shortcuts cancel on the page before a worker timeout without stealing other keys',()=>{
+ const posted=[],awaited=[],page=createBrowserRemotePageObjects({nested:()=>null,isServing:()=>false,post:message=>posted.push(message),awaitEvent:sequence=>{awaited.push(sequence);return false;}});
+ const fn=page.decode({$:'w',i:1});
+ function send({type='keydown',code='Space',binding='Space',inputType=null,text=false,inert=false,scoped=true,...init}={}){
+  const target=new EventTarget(),scope={dataset:{photoShortcut:binding}};
+  target.closest=selector=>selector==='[data-photo-shortcut]'?(scoped?scope:null):selector==='[inert]'?(inert?{}:null):selector==='input'?(inputType?{type:inputType}:null):text?{}:null;
+  target.addEventListener(type,fn);
+  const event=Object.assign(new Event(type,{cancelable:true}),{code,...init});target.dispatchEvent(event);return event.defaultPrevented;
+ }
+ for(const inputType of [null,'checkbox','radio','button','submit','reset'])for(const type of ['keydown','keyup'])assert.equal(send({inputType,type}),true,`${type} on ${inputType??'dialog'} cancels before the late answer`);
+ assert.equal(send({code:'KeyP',binding:'KeyP'}),true,'remapped camera shortcut');
+ assert.equal(send({repeat:true}),true,'held shortcut cannot activate a focused control');
+ for(const options of [{scoped:false},{binding:''},{code:'KeyP'},{inputType:'text'},{inputType:'number'},{text:true},{inert:true},{ctrlKey:true},{altKey:true},{metaKey:true},{isComposing:true},{type:'click'}])assert.equal(send(options),false,JSON.stringify(options));
+ assert.equal(posted.length,awaited.length,'every cancelable event still reaches the worker and waits');
+});
+
 test('unsupported values fail explicitly',()=>{
  const {remote}=pair(),r=remote({take(){}});
  assert.throws(()=>r.take(new Map()),/cannot cross/);

@@ -172,6 +172,27 @@ def ended_start(browser,_origin,out):
   try:context.close()
   finally:server.shutdown();server.server_close()
 
+def bootstrap_scripts(browser,origin,out):
+ # No engine/assets: hold the entry module open while an unrelated script fails, as a blocked analytics script can.
+ context=browser.new_context(viewport={'width':1200,'height':900})
+ try:
+  page=context.new_page()
+  page.add_init_script("window.bootstrapAlerts=[];new MutationObserver(()=>{const e=document.getElementById('bootstrap-status');if(e?.getAttribute('role')==='alert')bootstrapAlerts.push(e.textContent);}).observe(document,{subtree:true,childList:true,characterData:true,attributes:true});")
+  page.route('**/app.js',lambda route:route.fulfill(content_type='text/javascript',body="await new Promise(resolve=>window.finishBootstrap=resolve);document.getElementById('bootstrap-status').textContent='Ready';"))
+  page.route('**/analytics-probe.js',lambda route:route.abort())
+  page.goto(origin+'/',wait_until='commit');page.wait_for_function("typeof finishBootstrap==='function'",timeout=10000)
+  page.evaluate("""async()=>{
+   await new Promise(resolve=>{const s=document.createElement('script');s.src='/cdn-cgi/scripts/analytics-probe.js';s.onerror=()=>setTimeout(resolve,0);document.head.append(s);});
+   for(const filename of ['https://analytics.invalid/module.js','moz-extension://addon/page.js','chrome-extension://addon/page.js'])window.dispatchEvent(new ErrorEvent('error',{message:'SyntaxError: Unexpected token in module',filename}));
+  }""")
+  line=page.locator('#bootstrap-status');assert line.get_attribute('role')=='status' and line.inner_text()=='Loading Petz 5 Reframed…'
+  assert page.evaluate('bootstrapAlerts')==[]
+  page.evaluate('finishBootstrap()');page.wait_for_function("document.getElementById('bootstrap-status').textContent==='Ready'")
+  assert line.get_attribute('role')=='status' and page.evaluate('bootstrapAlerts')==[]
+  return {'status':'passed','scope':'bootstrap only; unrelated script and extension errors never display a compatibility alert'}
+ finally:context.close()
+
+
 def unreadable_script(browser,origin,out):
  rows={}
  for name,answer in [('syntax',lambda route:route.fulfill(status=200,content_type='text/javascript; charset=utf-8',body="import words from './content/ui-en.json' with;")),('fetch',lambda route:route.abort())]:
@@ -188,7 +209,7 @@ def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--out',type=Path);parser.add_argument('--only',action='append')
  args=parser.parse_args();out=args.out or Path('local/capabilities');out.mkdir(parents=True,exist_ok=True)
  result={'scope':'headless Edge with capabilities removed by init script; no phone, no WebKit','status':'running'};server=serve()
- steps={'diagnostics':diagnostics,**{'required-'+key:(lambda b,o,d,key=key:required(b,o,d,key)) for key in REQUIRED},'unreadable-script':unreadable_script,'ended-start':ended_start,'main-fallback':main_fallback,'worker-without-wait-async':worker_without_wait_async}
+ steps={'diagnostics':diagnostics,**{'required-'+key:(lambda b,o,d,key=key:required(b,o,d,key)) for key in REQUIRED},'bootstrap-scripts':bootstrap_scripts,'unreadable-script':unreadable_script,'ended-start':ended_start,'main-fallback':main_fallback,'worker-without-wait-async':worker_without_wait_async}
  try:
   with sync_playwright() as p:
    browser=p.chromium.launch(channel='msedge',headless=True)

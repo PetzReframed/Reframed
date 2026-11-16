@@ -26,7 +26,7 @@ export const BROWSER_DROPPED_KEY_CODES=Object.freeze(['Fn','FnLock','Help','Ejec
 const layout=new Set(['Backquote','Backslash','BracketLeft','BracketRight','Comma','Equal','IntlBackslash','IntlRo','IntlYen','Minus','Period','Quote','Semicolon','Slash','KanaMode','Lang1','Lang2','Lang3','Lang4','Convert','NonConvert']);
 for(const code of Object.keys(BROWSER_PC_KEYS))if(/^(Key|Digit)/.test(code))layout.add(code);
 const TAP_SLOP=10,TAP_REPEAT=24,HOLD=500;
-export function createBrowserApplicationClientInput({container,messagePlatform,inputPlatform,sendMessage,longPress=null}){
+export function createBrowserApplicationClientInput({container,messagePlatform,inputPlatform,sendMessage,longPress=null,keybinds=null}){
  const doc=container?.ownerDocument,fail=n=>{throw Error(`Browser application client input requires ${n}.`);};
  if(!doc?.addEventListener||!messagePlatform?.hostServices?.postMessageA||!inputPlatform?.observePointer||typeof sendMessage!=='function')fail('DOM container, message/input owners and synchronous window procedure');
  const windows=new Map(),keys=new Set(),listeners=[];let capture=null,pointerId=null,pointerButtons=0,disposed=false,active=false,suspended=false,altAlone=false,touch=null,suppressMouse=false,lastTap=null;
@@ -62,7 +62,7 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  }
  function setCapture(hwnd){live();if(!windows.has(hwnd))fail('owned capture HWND');return changeCapture(hwnd);}
  function releaseCapture(){live();changeCapture(null);return true;}
- function unbindWindow(hwnd){live();if(capture===hwnd)changeCapture(null);const w=windows.get(hwnd);if(touch?.hwnd===hwnd)cancelTouch();if(w?.client.style)w.client.style.touchAction=w.previousTouchAction??'';w?.client.removeEventListener('wheel',w.onWheel);return windows.delete(hwnd);}
+ function unbindWindow(hwnd){live();releaseBindings(hwnd);if(capture===hwnd)changeCapture(null);const w=windows.get(hwnd);if(touch?.hwnd===hwnd)cancelTouch();if(w?.client.style)w.client.style.touchAction=w.previousTouchAction??'';w?.client.removeEventListener('wheel',w.onWheel);return windows.delete(hwnd);}
  const mask=e=>(e.buttons&1?1:0)|(e.buttons&2?2:0)|(e.shiftKey?4:0)|(e.ctrlKey?8:0)|(e.buttons&4?16:0)|(e.buttons&8?32:0)|(e.buttons&16?64:0);
  // Port addition: an alternate press on a page element bound here (the zone over the Case's camera button, which
  // opens the Picture Gallery, browser-camera-options.js) is that element's: the secondary mouse button, or the
@@ -99,7 +99,26 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  // Alt released with no other system key since its press is WM_SYSKEYUP,
  // otherwise WM_KEYUP. Bit 29 is set while an Alt key is held. Print Screen's
  // press is taken by the system screen-capture hotkey; only its release posts.
- function keyboard(e){live();const hwnd=hit(doc.activeElement);if(hwnd===null||editable(e.target)||e.isComposing)return;
+ const heldBindings=new Map();
+ function bindingMessage(binding,up,repeat=false){
+  const [scan,vk]=BROWSER_PC_KEYS[binding.action.code];inputPlatform.setGameKey(vk,!up);
+  post(binding.hwnd,up?0x101:0x100,vk,(1|((scan&255)<<16)|(scan&0x100?1<<24:0)|((up||repeat)?1<<30:0)|(up?0x80000000:0))|0);
+ }
+ function releaseBindings(hwnd=null){for(const [code,binding]of heldBindings)if(hwnd===null||binding.hwnd===hwnd){heldBindings.delete(code);bindingMessage(binding,true);}}
+ const unsubscribeBindings=keybinds?.subscribe(()=>releaseBindings());
+ function keyboard(e){live();const hwnd=hit(doc.activeElement);
+  if(keybinds&&e.type==='keyup'&&heldBindings.has(e.code)){const binding=heldBindings.get(e.code);heldBindings.delete(e.code);bindingMessage(binding,true);e.preventDefault();return;}
+  if(hwnd===null||editable(e.target)||e.isComposing)return;
+  if(keybinds){
+   const action=keybinds.match(e.code);
+   if(e.type==='keydown'&&action&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+    // A held key released by a settings change/focus loss needs a fresh press.
+    if(e.repeat&&!heldBindings.has(e.code)){e.preventDefault();return;}
+    const binding=heldBindings.get(e.code)??{hwnd,action},repeat=heldBindings.has(e.code);heldBindings.set(e.code,binding);bindingMessage(binding,false,repeat);e.preventDefault();return;
+   }
+   // Remapped or unassigned original controls must not still act as aliases.
+   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();return;}
+  }
   const code=e.code,row=Object.hasOwn(BROWSER_PC_KEYS,code)?BROWSER_PC_KEYS[code]:null,up=e.type==='keyup';if(!row||code==='PrintScreen'&&!up)return;
   const alts=()=>keys.has('AltLeft')||keys.has('AltRight'),isAlt=code==='AltLeft'||code==='AltRight',isCtrl=code==='ControlLeft'||code==='ControlRight',altKey=!isAlt&&e.altKey;
   const altBefore=alts()||altKey,ctrlBefore=keys.has('ControlLeft')||keys.has('ControlRight')||!isCtrl&&e.ctrlKey;
@@ -159,11 +178,11 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  for(const name of ['mousedown','mouseup','mousemove'])listen(doc,name,e=>{if(suppressMouse||touch){if(hit(e.target)!==null&&!editable(e.target))e.preventDefault();return;}mouse(e);});
  for(const name of ['keydown','keyup'])listen(doc,name,keyboard);
  listen(doc,'contextmenu',e=>{if(capture!==null||hit(e.target)!==null)e.preventDefault();});
- listen(doc,'focusin',e=>{if(container.contains?.(e.target))activate(true);});
- listen(doc,'focusout',e=>{if(e.relatedTarget&&!container.contains?.(e.relatedTarget))activate(false);});
+ listen(doc,'focusin',e=>{if(hit(e.target)===null||editable(e.target))releaseBindings();if(container.contains?.(e.target))activate(true);});
+ listen(doc,'focusout',e=>{if(hit(e.relatedTarget)===null||editable(e.relatedTarget))releaseBindings();if(e.relatedTarget&&!container.contains?.(e.relatedTarget))activate(false);});
  listen(doc.defaultView,'focus',()=>{if(container.contains?.(doc.activeElement))activate(true);});
- listen(doc.defaultView,'blur',()=>{cancelTouch();activate(false);cancelPointerInput();keys.clear();altAlone=false;alternate=null;pointerButtons=0;changeCapture(null);pointerId=null;});
+ listen(doc.defaultView,'blur',()=>{releaseBindings();cancelTouch();activate(false);cancelPointerInput();keys.clear();altAlone=false;alternate=null;pointerButtons=0;changeCapture(null);pointerId=null;});
  function suspend(){live();if(suspended)fail('exclusive asynchronous input suspension');suspended=true;let released=false;return()=>{if(released)return;released=true;suspended=false;};}
- function dispose(){if(disposed)return;cancelTouch();changeCapture(null);for(const [owner,name,fn,capture]of listeners)owner.removeEventListener(name,fn,capture);for(const w of windows.values()){w.client.removeEventListener('wheel',w.onWheel);if(w.client.style)w.client.style.touchAction=w.previousTouchAction??'';}windows.clear();keys.clear();alternates.clear();disposed=true;}
+ function dispose(){if(disposed)return;unsubscribeBindings?.();for(const binding of heldBindings.values())inputPlatform.setGameKey(binding.action.vk,false);heldBindings.clear();cancelTouch();changeCapture(null);for(const [owner,name,fn,capture]of listeners)owner.removeEventListener(name,fn,capture);for(const w of windows.values()){w.client.removeEventListener('wheel',w.onWheel);if(w.client.style)w.client.style.touchAction=w.previousTouchAction??'';}windows.clear();keys.clear();alternates.clear();disposed=true;}
  return{bindWindow,unbindWindow,alternatePress,suspend,dispose,hostServices:{setCapture,releaseCapture,getCapture:()=>{live();return capture;}},diagnostics:()=>({windows:windows.size,captured:capture!==null,active,disposed})};
 }

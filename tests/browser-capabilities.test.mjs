@@ -2,9 +2,38 @@
 // needs, the one-line summary for reports, and the record of where a start in this tab ended.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import '../web/browser-capabilities.js';
 import {createBrowserErrorReport} from '../web/browser-error-report.js';
 const api=globalThis.petzBrowserCapabilities;
+const bootstrapSource=readFileSync(new URL('../web/browser-capabilities.js',import.meta.url),'utf8');
+function bootstrap(entryPath='/app.js'){
+ const status={role:'status',textContent:'Loading Petz 5 Reframed…',getAttribute(k){return this[k];},setAttribute(k,v){this[k]=v;},appendChild(){}},entry={tagName:'SCRIPT',src:'https://game.test'+entryPath};
+ let mounted=false;const listeners={},view=fullView();view.document={...view.document,getElementById:id=>id==='game-entry'?entry:id==='bootstrap-status'&&!mounted?status:null,createElement:()=>({set href(value){this.url=new URL(value,'https://game.test');},get href(){return this.url.href;},get protocol(){return this.url.protocol;},get host(){return this.url.host;},get pathname(){return this.url.pathname;}})};
+ view.addEventListener=(name,fn)=>{listeners[name]=fn;};view.fetch=()=>Promise.resolve({ok:false});runInNewContext(bootstrapSource,{self:view});
+ return{status,entry,view,error:event=>listeners.error(event),mounted:()=>{mounted=true;}};
+}
+
+test('a slow successful bootstrap never becomes a compatibility alert for unrelated scripts or extension errors',()=>{
+ for(const path of ['/app.js','/releases/abc123/app.js']){
+  const f=bootstrap(path);assert.equal(f.status.role,'status');
+  f.error({target:{tagName:'SCRIPT',src:'https://analytics.test/beacon.js'}});
+  f.error({target:{tagName:'SCRIPT',src:'https://game.test/cdn-cgi/scripts/beacon.js'}});
+  for(const filename of ['moz-extension://addon/page.js','chrome-extension://addon/page.js','https://analytics.test/module.js','https://game.test/cdn-cgi/scripts/module.js',''])f.error({target:f.view,message:'SyntaxError: Unexpected token in module',filename});
+  assert.equal(f.status.role,'status');assert.equal(f.status.textContent,'Loading Petz 5 Reframed…');
+ }
+});
+
+test('actual entry fetch and same-directory game module syntax failures keep the startup alert',()=>{
+ for(const path of ['/app.js','/releases/abc123/app.js']){
+  for(const kind of ['fetch','syntax']){
+   const f=bootstrap(path);f.error(kind==='fetch'?{target:f.entry}:{target:f.view,message:'SyntaxError: Unexpected token',filename:f.entry.src.replace('app.js','chunk.js')});
+   assert.equal(f.status.role,'alert');assert.match(f.status.textContent,/scripts did not load/);
+  }
+  const f=bootstrap(path);f.mounted();f.error({target:f.entry});assert.equal(f.status.role,'status','a later script failure does not resurrect bootstrap UI');
+ }
+});
 // A stand-in window with everything the list asks for.
 function fullView(){
  class CSSStyleSheet{replaceSync(){}}class HTMLDialogElement{showModal(){}}

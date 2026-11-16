@@ -79,7 +79,7 @@
     },
     {
       "type": "add",
-      "message": "The camera's window has two new boxes: Toyz, to leave toys out of a photo, and Transparent, to make a photo without background see-through around your pet (JPEG XL and PNG photos). Include Background In Photo is now called Background."
+      "message": "The camera's window has two new boxes: Toyz, to leave toys out of a photo, and Transparent, to make a photo without background see-through around your pet. Include Background In Photo is now called Background."
     },
     {
       "type": "tweak",
@@ -123,7 +123,7 @@
     },
     {
       "type": "add",
-      "message": "Photos are now saved as JPEG XL by default: a lossless picture, usually smaller than PNG, kept in your Picture Gallery as a .jxl file. JPEG XL is first in the camera's Format list, and Transparent works with it. If you had chosen another format before, it stays chosen."
+      "message": "Camera photos and postcards are always stored as lossless JPEG XL in this browser. The camera format selector is removed; existing pictures stay readable, and the Picture Gallery still offers JPEG XL, PNG, BMP and GIF downloads."
     },
     {
       "type": "add",
@@ -140,6 +140,38 @@
     {
       "type": "fix",
       "message": "Clicking the middle mouse button over the game, including the Case camera, no longer stops the game."
+    },
+    {
+      "type": "add",
+      "message": "Options > Keybind Options lets you change the camera and keyboard-driven toy controls, leave a control unassigned, or reset the defaults. Changes apply immediately and are saved in this browser; Cancel restores the controls from when the window opened."
+    },
+    {
+      "type": "fix",
+      "message": "Picture Gallery names no longer show image extensions. Downloads use one extension matching their chosen format, with numbered names when pictures would otherwise have the same filename."
+    },
+    {
+      "type": "add",
+      "message": "Favorite pictures are protected from deletion. Delete is disabled for individual favorites, and deleting a selection skips its favorites. Remove the favorite mark first to delete one."
+    },
+    {
+      "type": "fix",
+      "message": "The iPhone/browser compatibility warning no longer flashes during a successful startup when an unrelated script is blocked or fails. Game startup failures still show their error."
+    },
+    {
+      "type": "fix",
+      "message": "The photo shortcut keeps taking pictures while the camera window is open, without toggling its checkboxes or activating other buttons."
+    },
+    {
+      "type": "fix",
+      "message": "Playing with the Yellow Cat Dancer no longer stops the game during a pet's swatting interaction."
+    },
+    {
+      "type": "tweak",
+      "message": "The Options menu groups general settings and controls together, followed by room and game controls, Mods, and Cheat and Debug Options."
+    },
+    {
+      "type": "fix",
+      "message": "Newly generated coloured Bunnies keep their ear fur textures and correctly shaded chest markings. Existing saved pets retain their ear and marking colours."
     }
   ]
 }

@@ -2,6 +2,7 @@ import {BROWSER_PHOTO_FORMAT_KEY,BROWSER_PHOTO_TOYS_KEY,BROWSER_PHOTO_TRANSPAREN
 import {browserNativePetStorageLockName} from './browser-native-pet-storage.js';
 import {BROWSER_HOST_OPTIONS_KEY} from './browser-host-options.js';
 import {BROWSER_LANGUAGE_KEY} from './browser-language-settings.js';
+import {BROWSER_KEYBINDS_KEY} from './browser-keybind-settings.js';
 import {BROWSER_PET_AUTOSAVE_KEY} from './browser-pet-autosave-settings.js';
 // Reset explicitly selected browser-owned state after native close completes.
 // The default scope preserves pets; all-pets deletion requires the all scope.
@@ -41,7 +42,7 @@ export async function resetBrowserGame({scope='rooms',storage,indexedDB=globalTh
  for(let i=0;i<storage.length;i++){
   const key=storage.key(i);
   if(scope==='rooms'&&key===timingKey)continue;
-  if(key?.startsWith(namespace+':')||key?.startsWith(namespace+'-files:')||key===BROWSER_FRAME_RATE_KEY||key===BROWSER_RATE_OVERLAY_KEY||key===BROWSER_GPU_DRAWING_KEY||key===BROWSER_VOICE_FEEDBACK_KEY||key===BROWSER_BACKGROUND_MUTE_KEY||key===BROWSER_WEATHER_FAST_KEY||key===BROWSER_NEGLECT_OFFLINE_KEY||key===BROWSER_NEGLECT_PUT_AWAY_KEY||key===BROWSER_CATS_EAT_MICE_KEY||key===BROWSER_HOST_OPTIONS_KEY||key===BROWSER_PET_AUTOSAVE_KEY||key===BROWSER_LANGUAGE_KEY||key===BROWSER_PHOTO_FORMAT_KEY||key===BROWSER_PHOTO_TOYS_KEY||key===BROWSER_PHOTO_TRANSPARENT_KEY||key==='petz-port.room-weather'||key==='petz-port.room-lighting'||key==='petz-port.host-visits'||key==='petz-port.jukebox-loop'||key==='petz-port.rehome-share'||key==='petz-port.local-files-off' /*Local Files' check boxes: everything is on again*/||scope==='all'&&key==='petz-port.voice' /*Voice Commands: off, with its engine gone*/)keys.push(key);
+  if(key?.startsWith(namespace+':')||key?.startsWith(namespace+'-files:')||key===BROWSER_FRAME_RATE_KEY||key===BROWSER_RATE_OVERLAY_KEY||key===BROWSER_GPU_DRAWING_KEY||key===BROWSER_VOICE_FEEDBACK_KEY||key===BROWSER_BACKGROUND_MUTE_KEY||key===BROWSER_WEATHER_FAST_KEY||key===BROWSER_NEGLECT_OFFLINE_KEY||key===BROWSER_NEGLECT_PUT_AWAY_KEY||key===BROWSER_CATS_EAT_MICE_KEY||key===BROWSER_HOST_OPTIONS_KEY||key===BROWSER_PET_AUTOSAVE_KEY||key===BROWSER_LANGUAGE_KEY||key===BROWSER_KEYBINDS_KEY||key===BROWSER_PHOTO_FORMAT_KEY||key===BROWSER_PHOTO_TOYS_KEY||key===BROWSER_PHOTO_TRANSPARENT_KEY||key==='petz-port.room-weather'||key==='petz-port.room-lighting'||key==='petz-port.host-visits'||key==='petz-port.jukebox-loop'||key==='petz-port.rehome-share'||key==='petz-port.local-files-off' /*Local Files' check boxes: everything is on again*/||scope==='all'&&key==='petz-port.voice' /*Voice Commands: off, with its engine gone*/)keys.push(key);
  }
  for(const key of keys)storage.removeItem(key);
  reload();return true;

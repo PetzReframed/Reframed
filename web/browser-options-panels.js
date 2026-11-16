@@ -10,9 +10,10 @@ import {browserWheelDelta,trackbarWheelLines} from './browser-trackbar-wheel.js'
 import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
 import {buildBrowserCheatPanel} from './browser-cheat-panel.js';
 import {BROWSER_GAME_TOP} from './browser-game-area.js';
-export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,i18n=createBrowserI18n(),reset,onError}={}){
+import {BROWSER_KEYBIND_ACTIONS,BROWSER_KEYBIND_CODES,BROWSER_KEYBIND_DEFAULTS} from './browser-keybind-settings.js';
+export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,keybinds,i18n=createBrowserI18n(),reset,onError}={}){
  if(!container?.ownerDocument)throw TypeError('Options panels require a DOM container.');
- const {t}=i18n,doc=container.ownerDocument;let active=null,disposed=false,soundWrites=Promise.resolve(),hostWrites=Promise.resolve();
+ const {t}=i18n,doc=container.ownerDocument;let active=null,disposed=false,soundWrites=Promise.resolve(),hostWrites=Promise.resolve(),keybindWrites=Promise.resolve();
  const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  function close(){const p=active;if(!p)return true;if(p.closing)return p.closing;
   const finish=()=>{if(active===p){active=null;p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();}return true;};
@@ -24,7 +25,7 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,i
  function button(p,label,action,allowed=()=>true){const b=classicPushButton(doc,label);p.controls.push({element:b,allowed});b.addEventListener('click',()=>{if(!b.disabled)void run(p,action);});return b;}
  function input(p,label,type,parent=p.body){const line=node('label'),e=node('input');e.type=type;e.style.font='inherit';if(type==='number'){e.className='nd-edit nd-sunken';e.style.height='21px';}e.setAttribute('aria-label',label);Object.assign(line.style,{display:'flex',alignItems:'center',gap:'4px',margin:'6px 0'});if(type==='checkbox'){line.appendChild(e);line.appendChild(node('span',label));}else{line.appendChild(node('span',label));line.appendChild(e);}p.controls.push({element:e,allowed:()=>true});parent.appendChild(line);return e;}
  function make(kind){
-  const previous=doc.activeElement,overlay=node('div'),name=kind==='debug'?t('debug.title'):kind==='cheat'?(cheats?.i18n??i18n).t('cheats.title'):kind==='hosts'?(i18n?.t('hosts.title')??'Hosts Options'):t('soundOptions.title'),{dialog,body}=classicPortPanel(doc,name,()=>active?.dismiss?active.dismiss():close(),(kind==='cheat'?(cheats?.i18n??i18n):i18n).t('dialog.closeWindow'));overlay.dataset.browserOptions=kind;
+  const previous=doc.activeElement,overlay=node('div'),name=kind==='keybind'?t('keybinds.title'):kind==='debug'?t('debug.title'):kind==='cheat'?(cheats?.i18n??i18n).t('cheats.title'):kind==='hosts'?(i18n?.t('hosts.title')??'Hosts Options'):t('soundOptions.title'),{dialog,body}=classicPortPanel(doc,name,()=>active?.dismiss?active.dismiss():close(),(kind==='cheat'?(cheats?.i18n??i18n):i18n).t('dialog.closeWindow'));overlay.dataset.browserOptions=kind;
   // Centred in the shown game area, below the rows the page cuts off (browser-game-area.js).
   Object.assign(overlay.style,{position:'absolute',inset:`${BROWSER_GAME_TOP}px 0 0`,zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
   dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',name);dialog.tabIndex=-1;
@@ -36,7 +37,7 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,i
  }
  function footer(p,{cancel=false,keepLabel='Close',cancelLabel='Cancel'}={}){p.body.appendChild(p.error);const row=node('div');Object.assign(row.style,{display:'flex',justifyContent:'flex-end',gap:'6px',marginTop:'10px'});if(cancel){const b=classicPushButton(doc,cancelLabel);b.addEventListener('click',()=>p.dismiss?p.dismiss():close());row.appendChild(b);}const b=classicPushButton(doc,keepLabel);b.addEventListener('click',()=>p.keep?p.keep():close());row.appendChild(b);p.body.appendChild(row);}
  async function open(kind){
-  if(disposed)return;if(kind!=='debug'&&kind!=='sound'&&kind!=='cheat'&&kind!=='hosts')throw TypeError('Unknown browser options panel.');const closing=close();if((closing?.then?await closing:closing)===false||disposed)return;const p=make(kind);
+  if(disposed)return;if(kind!=='debug'&&kind!=='sound'&&kind!=='cheat'&&kind!=='hosts'&&kind!=='keybind')throw TypeError('Unknown browser options panel.');const closing=close();if((closing?.then?await closing:closing)===false||disposed)return;const p=make(kind);
   if(kind==='sound'){
    let initial=null,initialBackground=false,pending=null,flushing=null,changed=false,backgroundChanged=false,writeError=null;
    const report=error=>{if(active!==p)return;p.error.textContent=String(error?.message??error);try{onError?.(error);}catch{}};
@@ -77,6 +78,34 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,i
     for(const[key,{control,level}]of Object.entries(sliders)){control.value=String(value[key]);level.textContent=t('soundOptions.percent',{value:value[key]});}fields.muted.checked=Boolean(value.muted);
     initial=values();if(background){initialBackground=sound.backgroundMute.enabled();background.checked=initialBackground;}p.loaded=true;
    });
+  }else if(kind==='keybind'){
+   let initial=null,values=null,restoring=null;const fields={};
+   const label=code=>/^Key[A-Z]$/.test(code)?code.slice(3):/^Digit[0-9]$/.test(code)?code.slice(5):t('keybinds.key.'+code);
+   p.body.appendChild(node('p',t('keybinds.note')));
+   const group=node('fieldset');group.appendChild(node('legend',t('keybinds.controls')));p.body.appendChild(group);
+   const show=()=>{if(values)for(const {id}of BROWSER_KEYBIND_ACTIONS)fields[id].value=values[id]??'';};
+   const apply=async next=>{const task=keybindWrites.then(()=>keybinds.apply(next));keybindWrites=task.catch(()=>{});try{values=await task;}finally{if(active===p)show();}};
+   for(const {id}of BROWSER_KEYBIND_ACTIONS){
+    const line=node('label'),select=node('select');line.appendChild(node('span',t('keybinds.action.'+id)));select.className='nd-combo';select.setAttribute('aria-label',t('keybinds.action.'+id));
+    Object.assign(line.style,{display:'grid',gridTemplateColumns:'minmax(0, 1fr) minmax(100px, 1fr)',gap:'8px',alignItems:'center',margin:'6px 0'});select.style.width='100%';
+    for(const code of[null,...BROWSER_KEYBIND_CODES]){const option=node('option',code===null?t('keybinds.unassigned'):label(code));option.value=code??'';select.appendChild(option);}
+    fields[id]=select;line.appendChild(select);group.appendChild(line);p.controls.push({element:select,allowed:()=>initial!==null&&!restoring});
+    select.addEventListener('change',()=>{if(select.disabled||!values)return;const code=select.value||null;
+     if(code&&BROWSER_KEYBIND_ACTIONS.some(a=>a.id!==id&&values[a.id]===code)){p.error.textContent=t('keybinds.conflict',{key:label(code)});show();return;}
+     void run(p,()=>apply({...values,[id]:code}));
+    });
+   }
+   p.body.appendChild(button(p,t('keybinds.reset'),()=>apply({...BROWSER_KEYBIND_DEFAULTS}),()=>initial!==null&&!restoring));
+   p.beforeClose=()=>restoring??keybindWrites;
+   p.dismiss=()=>{
+    if(!initial)return close();if(restoring)return restoring;
+    // Cancel must queue its rollback even while a worker preview is pending.
+    restoring=apply(initial);p.busy=true;enabled(p);
+    return restoring.then(()=>close(),error=>{restoring=null;if(active===p){p.busy=false;p.error.textContent=String(error?.message??error);enabled(p);try{onError?.(error);}catch{}}});
+   };
+   p.keep=()=>{if(!p.busy&&!restoring)void close();};
+   footer(p,{cancel:true,keepLabel:t('keybinds.close'),cancelLabel:t('keybinds.cancel')});
+   await run(p,async()=>{await keybindWrites;const value=await keybinds.snapshot();if(active!==p)return;initial={...value};values={...value};show();});
   }else if(kind==='hosts'){
    const service={rooms:hosts.rooms,control:hosts.control,flush:()=>hostWrites,snapshot:async()=>{await hostWrites;return hosts.snapshot();},apply:value=>{const task=hostWrites.then(()=>hosts.apply(value));hostWrites=task.catch(()=>{});return task;}};
    const loading=buildBrowserHostPanel(p,{node,hosts:service,close,isActive:()=>active===p,i18n});footer(p,{cancel:true,keepLabel:i18n?.t('hosts.ok')??'OK',cancelLabel:i18n?.t('hosts.cancel')??'Cancel'});await loading;

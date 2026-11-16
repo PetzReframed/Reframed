@@ -105,6 +105,8 @@
  root.petzBrowserCapabilities=api;
  // The game page only (it has the bootstrap line): until the page's modules have replaced that line, a script that
  // cannot be loaded or read (an older browser meets syntax it does not know) is reported in it, with what is missing.
+ // Only game scripts own this message. Analytics, proxy-injected scripts and browser extensions can fail while the
+ // game still starts successfully; reporting their errors here would flash an incorrect compatibility warning.
  // (This script runs in the head, before that line exists, so the line is looked for when something fails.)
  var doc=root.document;
  if(!doc||typeof doc.getElementById!=='function'||typeof root.addEventListener!=='function')return;
@@ -121,9 +123,19 @@
   text(null);
   attempt(function(){root.fetch('/content/ui-en.json').then(function(r){return r.ok?r.json():null;}).then(function(catalog){if(catalog&&doc.getElementById('bootstrap-status')===line)text(catalog);},function(){});});
  }
+ function gameModule(filename){
+  var entry=doc.getElementById('game-entry');
+  if(!entry||!filename)return false;
+  return attempt(function(){
+   // Anchor URL parsing also works in the older browsers this plain script diagnoses. Both source modules and
+   // compiled release chunks live beside their entry script; proxy and extension paths do not.
+   var base=doc.createElement('a'),file=doc.createElement('a');base.href=entry.src;file.href=filename;
+   return base.protocol===file.protocol&&base.host===file.host&&base.pathname.slice(0,base.pathname.lastIndexOf('/')+1)===file.pathname.slice(0,file.pathname.lastIndexOf('/')+1)&&/\.js$/.test(file.pathname);
+  })===true;
+ }
  root.addEventListener('error',function(event){
   var target=event&&event.target;
-  if(target&&target!==root&&target.tagName==='SCRIPT'){report('');return;}
-  if(event&&typeof event.message==='string'&&/SyntaxError|Unexpected|import|module/i.test(event.message))report(event.message.slice(0,160));
+  if(target&&target!==root&&target.tagName==='SCRIPT'){if(target===doc.getElementById('game-entry'))report('');return;}
+  if(event&&gameModule(event.filename)&&typeof event.message==='string'&&/SyntaxError|Unexpected|import|module/i.test(event.message))report(event.message.slice(0,160));
  },true);
 })(typeof self!=='undefined'?self:globalThis);

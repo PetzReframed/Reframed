@@ -86,11 +86,11 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   }
   function optionsRows(parent,path,anchor){
    if(path!=='menu.options'||!optionsPanels)return;
-   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['debug',61201,'Debug Options...'],['cheat',61202,'Cheat Options...'],['voice',61203,'Voice Commands...'],['hosts',61204,'Hosts Options...'],['mods',61205,'Mods...']]){
+   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['keybind',61206,'Keybind Options...'],['debug',61201,'Debug Options...'],['cheat',61202,'Cheat Options...'],['voice',61203,'Voice Commands...'],['hosts',61204,'Hosts Options...'],['mods',61205,'Mods...']]){
     const key=menuControlKey(path,text),command='command.'+id;
     if(typeof optionsPanels[kind]!=='function'||policy.hidden(key)||policy.hidden(command))continue;
     const allowed=()=>policy.allowed(path)&&policy.allowed(key)&&policy.allowed(command);
-    const item=button({text,id,flags:0},{key,allowed:allowed()});item.dataset.portCommand=kind+'-options';
+    const item=button({text:kind==='keybind'?i18n.t('keybinds.menu'):text,id,flags:0},{key,allowed:allowed()});item.dataset.portCommand=kind+'-options';
     item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();optionsPanels[kind]();});parent.appendChild(item);
    }
   }
@@ -128,6 +128,21 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
      item.addEventListener('click',()=>{if(item.disabled||!available(row,gameSpeed.state()))return;close();anchor.focus();gameSpeed.choose(row.speed);});children.appendChild(item);}
     b.replaceWith(children);});
    parent.appendChild(b);
+  }
+  // Group only the rendered rows: native menu positions, command IDs and
+  // deployment keys still belong to their original owners.
+  function organizeOptions(parent,path){
+   if(path!=='menu.options')return;
+   const items=[...parent.children].filter(node=>node.dataset.uiControl),placed=new Set();
+   const groups=[
+    ['general_options','sound_options','keybind_options','voice_commands'],
+    ['hosts_options','game_speed','cleanup'],
+    ['mods'],
+    ['cheat_options','debug_options'],
+   ].map(keys=>keys.flatMap(key=>{const row=items.find(node=>node.dataset.uiControl===path+'.'+key);if(!row)return [];placed.add(row);return [row];}));
+   groups[0].push(...items.filter(row=>!placed.has(row)));
+   for(const node of [...parent.children])node.remove();
+   for(const group of groups){if(!group.length)continue;if(parent.children.length)separator(parent);for(const row of group)parent.appendChild(row);}
   }
   function importRow(parent,parentPath,anchor){
    const {id,text,parent:importParent}=BROWSER_IMPORT_PET_COMMAND,keys=browserImportPetKeys();
@@ -172,7 +187,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     if(!items.some(item=>item.id===BROWSER_LOCAL_FILES_COMMAND.after))localFilesRow(parent,parentPath,anchor,false);
     importRow(parent,parentPath,anchor);
    }
-   if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
+   if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);organizeOptions(panel,path);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
   }
   for(const [index,original]of resources.menuItems(handle).entries()){
    const editorFile=editorFileMenu&&index===2&&original.children&&label(original.text)==='Save',item=editorFile?{...original,text:'File'}:original;

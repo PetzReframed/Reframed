@@ -3,8 +3,49 @@ import {createBrowserApplicationClientInput} from '../web/browser-application-cl
 import {createBrowserApplicationInputPlatform} from '../web/browser-application-input-platform.js';
 import {createBrowserMessagePlatform} from '../web/browser-message-platform.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
-function setup(){const doc=new EventTarget();doc.defaultView=new EventTarget();const container={ownerDocument:doc,clientWidth:500,clientHeight:300,getBoundingClientRect:()=>({left:10,top:20,width:1000,height:600})},input=createBrowserApplicationInputPlatform({container}),jobs=[],received=[],sent=[],heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),messages=createBrowserMessagePlatform(heap,{getCursorPosition:()=>input.cursorPosition()??{x:0,y:0},schedule:fn=>{jobs.push(fn);return fn;},cancel:()=>{},now:()=>10});
- const client=new EventTarget();Object.assign(client,{style:{touchAction:'auto'},clientWidth:200,clientHeight:100,getBoundingClientRect:()=>({left:50,top:80,width:400,height:200}),contains:t=>t===client,focus:()=>{doc.activeElement=client;},setPointerCapture:id=>captures.add(id),releasePointerCapture:id=>captures.delete(id),hasPointerCapture:id=>captures.has(id)});const captures=new Set(),hwnd=messages.createWindow(m=>received.push(m)),bridge=createBrowserApplicationClientInput({container,inputPlatform:input,messagePlatform:messages,sendMessage:(...a)=>{sent.push(a);return 0;}});bridge.bindWindow(hwnd,{client,classStyle:11});
+import {createBrowserKeybindSettings,BROWSER_KEYBIND_DEFAULTS,BROWSER_KEYBINDS_KEY} from '../web/browser-keybind-settings.js';
+test('key bindings persist independently, reject conflicts and corrupt data, and keep the old state if storage fails',()=>{
+ const saved=new Map(),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)},settings=createBrowserKeybindSettings({storage});let changed=0;settings.subscribe(()=>changed++);
+ const custom={...BROWSER_KEYBIND_DEFAULTS,photo:'KeyP',up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD'};
+ settings.apply(custom);assert.deepEqual(createBrowserKeybindSettings({storage}).snapshot(),custom);assert.equal(settings.match('KeyP').vk,32);assert.equal(settings.match('Space'),null);
+ const copy=settings.snapshot();copy.photo='KeyZ';assert.equal(settings.snapshot().photo,'KeyP');
+ for(const value of[{...custom,photo:'KeyW'},{...custom,photo:'F5'},{...custom,extra:null},{}])assert.throws(()=>settings.apply(value));
+ assert.equal(changed,1);assert.deepEqual(settings.snapshot(),custom);
+ storage.setItem=()=>{throw Error('storage full');};assert.throws(()=>settings.apply(BROWSER_KEYBIND_DEFAULTS),/storage full/);assert.deepEqual(settings.snapshot(),custom);
+ saved.set(BROWSER_KEYBINDS_KEY,'broken');assert.deepEqual(createBrowserKeybindSettings({storage}).snapshot(),BROWSER_KEYBIND_DEFAULTS);
+ saved.set(BROWSER_KEYBINDS_KEY,JSON.stringify({version:1,bindings:{...custom,up:'KeyP'}}));assert.deepEqual(createBrowserKeybindSettings({storage}).snapshot(),BROWSER_KEYBIND_DEFAULTS);
+});
+
+test('remapped photo and driving keys reach native messages and held-key polling; old defaults and typing do not',()=>{
+ const bindings=createBrowserKeybindSettings();bindings.apply({...BROWSER_KEYBIND_DEFAULTS,photo:'KeyP',up:'KeyW'});const f=setup(bindings),get=f.input.hostServices.getAsyncKeyState;
+ try{
+  f.client.focus();f.event('keydown',{code:'KeyP',keyCode:80});f.event('keydown',{code:'KeyP',keyCode:80,repeat:true});f.event('keyup',{code:'KeyP',keyCode:80});f.flush();
+  assert.deepEqual(f.received.map(m=>[m.message,m.wParam,m.lParam>>>0]),[[0x100,32,0x390001],[0x100,32,0x40390001],[0x101,32,0xc0390001]]);
+  f.event('keydown',{code:'KeyW',keyCode:87});assert.equal(get(38),-32767);assert.equal(get(38),-32768);f.event('keyup',{code:'KeyW',keyCode:87});assert.equal(get(38),0);
+  f.event('keydown',{code:'Space',keyCode:32});f.event('keyup',{code:'Space',keyCode:32});f.event('keydown',{code:'ArrowUp',keyCode:38});assert.equal(get(38),0);f.event('keyup',{code:'ArrowUp',keyCode:38});f.flush();
+  assert.deepEqual(f.received.slice(3).map(m=>[m.message,m.wParam]),[[0x100,38],[0x101,38]]);
+  const edit={closest:()=>true};f.doc.activeElement=edit;f.event('keydown',{code:'KeyW',keyCode:87},edit);assert.equal(get(38),0);f.flush();assert.equal(f.received.length,5);
+ }finally{f.bridge.dispose();f.input.dispose();f.messages.dispose();}
+});
+
+test('changing bindings, moving focus and blurring release remapped controls without releasing touch arrows',()=>{
+ for(const cause of['settings','focus','blur','unbind']){
+  const bindings=createBrowserKeybindSettings(),f=setup(bindings),get=f.input.hostServices.getAsyncKeyState;
+  try{
+   f.client.focus();f.event('keydown',{code:'ArrowUp',keyCode:38});assert.equal(get(38),-32767);f.input.setTouchArrow(38,true);
+   if(cause==='settings')bindings.apply({...BROWSER_KEYBIND_DEFAULTS,up:'KeyW'});
+   else if(cause==='focus')f.event('focusout',{relatedTarget:{}});
+   else if(cause==='unbind')f.bridge.unbindWindow(f.hwnd);
+   else f.doc.defaultView.dispatchEvent(new Event('blur'));
+   if(cause!=='blur')assert.ok(get(38)&0x8000,'touch retains its own key');
+   f.input.setTouchArrow(38,false);assert.equal(get(38)&0x8000,0);f.flush();
+   assert.deepEqual(f.received.filter(m=>m.message===0x100||m.message===0x101).map(m=>[m.message,m.wParam]),[[0x100,38],[0x101,38]],cause);
+   if(cause==='settings'){f.event('keydown',{code:'KeyW',keyCode:87,repeat:true});assert.equal(get(38)&0x8000,0,'repeat after a remap cannot invent a new hold');}
+  }finally{f.bridge.dispose();f.input.dispose();f.messages.dispose();}
+ }
+});
+function setup(keybinds=null){const doc=new EventTarget();doc.defaultView=new EventTarget();const container={ownerDocument:doc,clientWidth:500,clientHeight:300,getBoundingClientRect:()=>({left:10,top:20,width:1000,height:600})},input=createBrowserApplicationInputPlatform({container,managedGameKeys:Boolean(keybinds)}),jobs=[],received=[],sent=[],heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),messages=createBrowserMessagePlatform(heap,{getCursorPosition:()=>input.cursorPosition()??{x:0,y:0},schedule:fn=>{jobs.push(fn);return fn;},cancel:()=>{},now:()=>10});
+ const client=new EventTarget();Object.assign(client,{style:{touchAction:'auto'},clientWidth:200,clientHeight:100,getBoundingClientRect:()=>({left:50,top:80,width:400,height:200}),contains:t=>t===client,focus:()=>{doc.activeElement=client;},setPointerCapture:id=>captures.add(id),releasePointerCapture:id=>captures.delete(id),hasPointerCapture:id=>captures.has(id)});const captures=new Set(),hwnd=messages.createWindow(m=>received.push(m)),bridge=createBrowserApplicationClientInput({container,keybinds,inputPlatform:input,messagePlatform:messages,sendMessage:(...a)=>{sent.push(a);return 0;}});bridge.bindWindow(hwnd,{client,classStyle:11});
  const event=(type,values={},target=client)=>{const e=new Event(type,{cancelable:true});const {eventTime,...fields}=values;if(eventTime!==undefined)Object.defineProperty(e,'timeStamp',{value:eventTime});Object.assign(e,{clientX:70,clientY:100,buttons:0,button:0,detail:1,shiftKey:false,ctrlKey:false,...fields});Object.defineProperty(e,'target',{value:target});doc.dispatchEvent(e);return e;};const flush=()=>{while(jobs.length)jobs.shift()();};return{container,doc,client,captures,input,bridge,messages,received,sent,hwnd,event,flush};}
 test('posts real scaled client coordinates and button/modifier masks, replacing only the second down for CS_DBLCLKS',()=>{const f=setup();f.event('mousedown',{buttons:1,shiftKey:true});f.event('mouseup');f.event('mousedown',{buttons:1,detail:2});f.event('mouseup');f.flush();assert.deepEqual(f.received.map(x=>[x.message,x.wParam,x.lParam]),[[513,5,655370],[514,0,655370],[515,1,655370],[514,0,655370]]);assert.deepEqual(f.received[0].x,30);assert.equal(f.input.hostServices.getAsyncKeyState(1),1);assert.equal(f.doc.activeElement,f.client);f.bridge.dispose();f.input.dispose();});
 test('middle-button single and double clicks retain their native messages and do not activate the camera gallery shortcut',()=>{

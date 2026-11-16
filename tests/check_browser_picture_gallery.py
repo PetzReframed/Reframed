@@ -9,7 +9,7 @@ In the game (--runtime main|worker):
    is stored through the photo store. The window, opened from File, shows the three as drawn thumbnails, and the frame
    picture's details in the viewer name the frame of this room that shows it; the photo's say JPEG XL.
 2. Download gives the frame picture's BMP; the JPEG XL photo's download as BMP holds exactly the photo's pixels
-   (petz0-jxl.bmp); Download all gives one ZIP of the three, Photos/ and Frame Pictures/.
+   (petz0.bmp); Download all gives one ZIP of the three, Photos/ and Frame Pictures/.
 3. Put in a frame...: the BMP photo goes into the frame through the frame's own Select a Picture; the window closes and
    the frame shows the picture.
 4. Deleting that picture, which the frame shows, asks first and names this room's frame; the frame then shows the game's
@@ -35,7 +35,8 @@ Enter, Escape), a name given with F2 and found by the search, a favorite with F 
 and a PNG stored, a file that is no picture refused by name; later a .jxl stored as the frame picture its PNG is, a
 cut-off and an oversized .jxl refused with their reasons), a click that selects and a second one that opens,
 Download as with its four formats in view (JPEG XL first, then PNG, BMP and GIF, one and several in a ZIP), the
-viewer's zoom, details and slideshow, and two pictures deleted with one question. A download
+viewer's zoom, details and slideshow, protected favorites, and mixed bulk deletion keeping the favorite.
+Display names strip repeated image extensions; export collisions use numbered names with one target extension. A download
 and a deletion work, and Put in a frame... says the game is not running. At 390 x 844 and 844 x 390 with touch, the grid
 has three and four columns, the window is inside the screen and every button is a 44-pixel target; so is Select a
 Picture with its Picture Gallery... button.
@@ -117,6 +118,8 @@ def advanced(page, window, png):
     """The stored pictures are petz90.bmp and petz0.png (run_idle). Leaves them as they were, the window on its grid."""
     out = {}; grid = window.locator('[data-gallery-grid]'); button = lambda name: window.get_by_role('button', name=name, exact=True)
     status = lambda: ' | '.join(window.locator('[role=status]').all_inner_texts()); asked = window.locator('[data-gallery-question]')
+    names = page.evaluate("""async()=>{const {browserPictureGalleryName,browserPictureGalleryTitle}=await import('/browser-picture-gallery.js');const taken=new Set(),items=[{kind:'photo',name:'Tabby.PNG.bmp.gif.jxl'},{kind:'photo',name:'Tabby.png'},{kind:'photo',name:'old.bmp',label:'Tabby.gif.JXL'}];return{titles:items.map(i=>browserPictureGalleryTitle(i)),names:items.map(i=>browserPictureGalleryName(i,taken,'png'))};}""")
+    assert names == {'titles': ['Tabby', 'Tabby', 'Tabby'], 'names': ['Tabby.png', 'Tabby (2).png', 'Tabby (3).png']}, names
     # One tab stop; arrows move the active picture; Space selects; Ctrl+A all; Escape clears; Enter opens; Escape goes back.
     if button('Clear selection').is_enabled(): button('Clear selection').click()
     grid.focus(); page.keyboard.press('Control+Home'); state = page.evaluate(ACTIVE); assert state['focused'] and state['stops'] == 0 and state['rows'] == '1' and state['selected'] == [], state
@@ -129,14 +132,14 @@ def advanced(page, window, png):
     assert page.evaluate(ACTIVE)['focused'], 'the grid has the focus again'; out['keys'] = 'passed'
     # A name (F2), found by the search, and a favorite (F), shown alone by Show.
     cell(window, 'photo', 'petz0.png').locator('[data-gallery-pick]').click(); page.keyboard.press('Escape'); grid.focus(); assert page.evaluate(ACTIVE)['cell'] == 'photo:petz0.png'
-    page.keyboard.press('F2'); asked.wait_for(); page.keyboard.type('Tabby on the sofa'); page.keyboard.press('Enter'); said(window, 'It is now called Tabby on the sofa.')
+    page.keyboard.press('F2'); asked.wait_for(); page.keyboard.type('Tabby on the sofa.PNG.bmp.gif.jxl'); page.keyboard.press('Enter'); said(window, 'It is now called Tabby on the sofa.PNG.bmp.gif.jxl.')
     assert 'Tabby on the sofa' in page.evaluate(CAPTIONS) and sorted(page.evaluate(ROWS)['photos']) == ['petz0.png', 'petz90.bmp'], 'the file keeps its name'
     search = window.get_by_role('searchbox'); search.fill('tabby sofa'); page.wait_for_function("()=>document.querySelectorAll('[data-browser-options=picture-gallery] [data-gallery-cell]').length===1"); assert '1 of 2 pictures' in status(), status()
     search.fill('nothing like this'); window.get_by_text('No picture matches what is shown and searched for.').wait_for(); search.fill(''); page.wait_for_function("()=>document.querySelectorAll('[data-browser-options=picture-gallery] [data-gallery-cell]').length===2")
     cell(window, 'photo', 'petz0.png').locator('[data-gallery-pick]').click(); page.keyboard.press('Escape'); page.keyboard.press('f'); said(window, '1 picture(s) marked as favorite.'); cell(window, 'photo', 'petz0.png').locator('[data-gallery-star]').wait_for()
     show = window.get_by_role('combobox', name='Show', exact=True); assert 'Favorites (1)' in show.inner_text(); show.select_option('favorites'); page.wait_for_function("()=>document.querySelectorAll('[data-browser-options=picture-gallery] [data-gallery-cell]').length===1")
     show.select_option('photos'); assert window.locator('[data-gallery-cell]').count() == 2; show.select_option('frames'); window.get_by_text('No picture matches what is shown and searched for.').wait_for(); show.select_option('all')
-    sort = window.get_by_role('combobox', name='Sort', exact=True); sort.select_option('name'); assert page.evaluate(CAPTIONS) == ['petz90.bmp', 'Tabby on the sofa'], page.evaluate(CAPTIONS)
+    sort = window.get_by_role('combobox', name='Sort', exact=True); sort.select_option('name'); assert page.evaluate(CAPTIONS) == ['petz90', 'Tabby on the sofa'], page.evaluate(CAPTIONS)
     sort.select_option('newest'); assert page.evaluate("()=>localStorage.getItem('petz-port.gallery-sort')") == 'newest'; out['names'] = page.evaluate(CAPTIONS)
     # Add pictures...: a BMP and a PNG are stored as frame pictures under their file names; a file that is no picture is named with its reason.
     own = page.evaluate(OWN); before = len(page.evaluate(ROWS)['frames'])
@@ -159,7 +162,7 @@ def advanced(page, window, png):
     got, name = download(page, lambda: button('Download (1)').click()); assert name == 'Tabby on the sofa.bmp' and got == bytes(page.evaluate(PNG_BMP, list(png))), name
     form('bmp').focus(); page.keyboard.press('ArrowRight'); got, name = download(page, lambda: button('Download (1)').click()); assert name == 'Tabby on the sofa.gif' and got[:6] == b'GIF89a', name
     button('Select all').click(); button('Download (4)').click(); save_button = window.locator('[data-gallery-save]'); save_button.wait_for(timeout=120000)
-    got, name = download(page, lambda: save_button.click()); members = zipfile.ZipFile(io.BytesIO(got)).namelist(); assert sorted(members) == sorted(['Photos/Tabby on the sofa.gif', 'Photos/petz90-bmp.gif', 'Frame Pictures/garden.gif', 'Frame Pictures/beach day.gif']), members
+    got, name = download(page, lambda: save_button.click()); members = zipfile.ZipFile(io.BytesIO(got)).namelist(); assert sorted(members) == sorted(['Photos/Tabby on the sofa.gif', 'Photos/petz90.gif', 'Frame Pictures/garden.gif', 'Frame Pictures/beach day.gif']), members
     form('bmp').click(); button('Clear selection').click(); out['formats'] = members
     cell(window, 'photo', 'petz0.png').dblclick(); button('Back').wait_for()
     # The viewer: its place, zoom and fit; the details beside it; a slideshow that a key stops.
@@ -167,19 +170,23 @@ def advanced(page, window, png):
     fit = page.evaluate(SHOWN); button('Zoom in').click(); zoomed = page.evaluate(SHOWN); assert zoomed > fit and big.get_attribute('data-gallery-zoom') != 'fit', (fit, zoomed)
     page.keyboard.press('0'); assert big.get_attribute('data-gallery-zoom') == 'fit'; page.keyboard.press('-'); assert page.evaluate(SHOWN) < fit; button('Fit').click()
     facts = {f.get_attribute('data-gallery-fact'): f.inner_text() for f in window.locator('[data-gallery-fact]').all()}; assert facts['kind'] == 'Photo' and facts['format'] == 'PNG' and facts['pixels'] == '20 x 16 pixels' and facts['file'] == 'petz0.png' and facts['room'] == 'not recorded', facts
+    assert button('Delete').is_disabled(), 'favorites cannot be deleted from the viewer'
+    page.keyboard.press('Delete'); said(window, 'Favorite pictures are protected. Remove the favorite mark before deleting a picture.')
+    assert not asked.is_visible() and 'petz0.png' in page.evaluate(ROWS)['photos']
     out['facts'] = facts; button('Back').click()
     button('Slideshow').click(); pause = button('Pause'); pause.wait_for(); shown = window.locator('[data-gallery-place]').inner_text(); assert window.locator('[data-gallery-place]').get_attribute('aria-live') == 'off'
     page.wait_for_function("t=>document.querySelector('[data-gallery-place]').textContent!==t", arg=shown, timeout=15000); page.keyboard.press('ArrowRight'); button('Play').wait_for(); assert window.locator('[data-gallery-place]').get_attribute('aria-live') == 'polite'
     still = window.locator('[data-gallery-place]').inner_text(); page.wait_for_timeout(5000); assert window.locator('[data-gallery-place]').inner_text() == still, 'a key stops the slideshow'; button('Back').click(); out['slideshow'] = 'passed'
-    # Two pictures selected by their corner boxes are deleted with one question, Cancel first; the name and the star go back.
+    # A mixed selection deletes the two frame pictures and keeps the favorite, with Cancel first.
     if button('Clear selection').is_enabled(): button('Clear selection').click()  # the picture opened above is still selected
     for key in ('garden', 'beach day'): window.locator('[data-gallery-cell]', has_text=key).locator('[data-gallery-pick]').click()
-    assert '2 of 4 selected' in status(); button('Delete (2)').click(); asked.wait_for(); assert asked.inner_text().startswith('Delete 2 pictures for good?') and asked.get_by_role('button').first.inner_text() == 'Cancel', asked.inner_text()
+    cell(window, 'photo', 'petz0.png').locator('[data-gallery-pick]').click()
+    assert '3 of 4 selected' in status(); button('Delete (2)').click(); asked.wait_for(); assert asked.inner_text().startswith('Delete 2 pictures for good?') and 'Favorites kept: 1.' in asked.inner_text() and asked.get_by_role('button').first.inner_text() == 'Cancel', asked.inner_text()
     assert page.evaluate("()=>document.activeElement.textContent") == 'Cancel'; asked.get_by_role('button', name='Delete', exact=True).click(); said(window, 'Deleted 2 picture(s).')
     assert len(page.evaluate(ROWS)['frames']) == before and window.locator('[data-gallery-cell]').count() == 2
-    cell(window, 'photo', 'petz0.png').locator('[data-gallery-pick]').click(); button('Favorite (1)').click(); said(window, '1 picture(s) no longer marked as favorite.'); page.keyboard.press('Escape'); grid.focus()
+    button('Clear selection').click(); cell(window, 'photo', 'petz0.png').locator('[data-gallery-pick]').click(); button('Favorite (1)').click(); said(window, '1 picture(s) no longer marked as favorite.'); page.keyboard.press('Escape'); grid.focus()
     assert page.evaluate(ACTIVE)['cell'] == 'photo:petz0.png'; page.keyboard.press('F2'); asked.wait_for(); page.keyboard.press('Control+a'); page.keyboard.press('Delete'); page.keyboard.press('Enter'); said(window, 'The picture has its own name again.')
-    assert sorted(page.evaluate(CAPTIONS)) == ['petz0.png', 'petz90.bmp']
+    assert sorted(page.evaluate(CAPTIONS)) == ['petz0', 'petz90']
     # Add pictures... takes JPEG XL too: a .jxl (the project's own encoder, a width that is no multiple of four) is stored as the
     # frame picture its PNG is, under its file's name; a cut-off and an oversized .jxl are refused with their reasons.
     made = page.evaluate(OWN_JXL); jxl = bytes(made['jxl']); before = page.evaluate(ROWS)['frames']
@@ -188,7 +195,7 @@ def advanced(page, window, png):
     window.locator('[data-gallery-add]').set_input_files([{'name': 'huge.jxl', 'mimeType': 'image/jxl', 'buffer': jxl_header(5000, 1)}])
     said(window, '1 file(s) could not be used (huge.jxl: Choose a picture up to 4096 pixels on each side and 4 megapixels.)')
     added = [key for key in page.evaluate(ROWS)['frames'] if key not in before]; assert added == [page.evaluate(NORMALIZED_FILE, {'bytes': made['png'], 'name': 'sunset.png'})], (added, before)
-    assert sorted(page.evaluate(CAPTIONS)) == ['petz0.png', 'petz90.bmp', 'sunset'], page.evaluate(CAPTIONS); out['jxl'] = {'size': len(jxl), 'added': added}
+    assert sorted(page.evaluate(CAPTIONS)) == ['petz0', 'petz90', 'sunset'], page.evaluate(CAPTIONS); out['jxl'] = {'size': len(jxl), 'added': added}
     return out
 
 
@@ -267,12 +274,12 @@ def run(browser, origin, runtime, out):
         window.get_by_role('button', name='Back', exact=True).click(); cell(window, 'photo', 'petz0.jxl').dblclick()
         assert window.locator('[data-gallery-fact="format"]').inner_text() == 'JPEG XL'
         got, name = download(page, lambda: window.get_by_role('button', name='Download', exact=True).click())
-        assert name == 'petz0-jxl.bmp' and got[:2] == b'BM' and got[54:54 + rows_bytes] == dib[40:40 + rows_bytes], name  # the photo's own pixels
+        assert name == 'petz0.bmp' and got[:2] == b'BM' and got[54:54 + rows_bytes] == dib[40:40 + rows_bytes], name  # the photo's own pixels
         window.get_by_role('button', name='Back', exact=True).click(); window.get_by_role('button', name='Clear selection', exact=True).click()  # the picture opened is selected
         window.get_by_role('button', name='Download all', exact=True).click()
         save_button = window.locator('[data-gallery-save]'); save_button.wait_for(timeout=120000)
         got, name = download(page, lambda: save_button.click()); members = zipfile.ZipFile(io.BytesIO(got)).namelist()
-        assert sorted(members) == sorted(['Frame Pictures/picture-' + frame_id[:12] + '.bmp', 'Photos/petz90.bmp', 'Photos/petz0-jxl.bmp']), members
+        assert sorted(members) == sorted(['Frame Pictures/picture-' + frame_id[:12] + '.bmp', 'Photos/petz90.bmp', 'Photos/petz0.bmp']), members
         result['zip'] = {'name': name, 'members': members}
         # 3. Put in a frame: the frame's own Select a Picture takes the photo.
         cell(window, 'photo', 'petz90.bmp').dblclick(); window.get_by_role('button', name='Put in a frame...', exact=True).click()
@@ -294,7 +301,7 @@ def run(browser, origin, runtime, out):
         to_grid(window); cell(window, 'photo', 'petz0.jxl').wait_for(); cell(window, 'photo', 'petz0.jxl').dblclick()
         window.get_by_role('button', name='Delete', exact=True).click()
         question = window.locator('[data-gallery-question]'); question.wait_for(); question.get_by_role('button', name='Delete', exact=True).click()
-        said(window, 'Deleted petz0.jxl.')
+        said(window, 'Deleted petz0.')
         assert page.evaluate(ROWS)['photos'] == ['petz90.bmp'], page.evaluate(ROWS)
         window.get_by_role('button', name='Close', exact=True).click(); window.wait_for(state='detached')
         # 5. The next JPEG XL photo takes the deleted photo's number and is stored with no conflict.
@@ -385,11 +392,11 @@ def run_idle(browser, origin, out):
         result['advanced'] = advanced(page, window, png)
         cell(window, 'photo', 'petz0.png').dblclick()
         got, name = download(page, lambda: window.get_by_role('button', name='Download', exact=True).click())
-        assert got == bytes(page.evaluate(PNG_BMP, list(png))) and name == 'petz0-png.bmp', name
+        assert got == bytes(page.evaluate(PNG_BMP, list(png))) and name == 'petz0.bmp', name
         window.get_by_role('button', name='Put in a frame...', exact=True).click(); said(window, 'Start the game to put a picture in a frame.')
         window.get_by_role('button', name='Delete', exact=True).click()
         question = window.locator('[data-gallery-question]'); question.wait_for(); question.get_by_role('button', name='Delete', exact=True).click()
-        said(window, 'Deleted petz0.png.'); assert page.evaluate(ROWS)['photos'] == ['petz90.bmp'], page.evaluate(ROWS)
+        said(window, 'Deleted petz0.'); assert page.evaluate(ROWS)['photos'] == ['petz90.bmp'], page.evaluate(ROWS)
         page.screenshot(path=str(out / 'idle-desktop.png'))
         window.get_by_role('button', name='Close', exact=True).click(); window.wait_for(state='detached')
         assert page.evaluate("entryModule.applicationSession.snapshot().phase") == 'idle'; idle(page)

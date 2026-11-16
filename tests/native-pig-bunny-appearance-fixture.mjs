@@ -67,7 +67,7 @@ export function expectedBunnyPalette({group,profile,authored,palette,lookup}) {
  if(rows.length!==67)throw Error('Expected original67 Bunny base balls');
  const definition=n=>({0:244,8:248,9:7,255:245}[n]??n);
  const map=n=>{if(group==='white'||n<0||[0,8,9,255].includes(n))return definition(n);const o=n*4;if([0,1,2].every(c=>authored[o+c]===palette[o+c]))return n;return lookup[((authored[o]&240)<<4)|(authored[o+1]&240)|(authored[o+2]>>>4)];};
- return {primary:rows.map(r=>map(r[0])),outline:rows.map(r=>map(r[1])),authoredHead:rows[24][0]};
+ return {primary:rows.map(r=>r[7]>=0&&r[0]>=10&&r[0]<150?r[0]:map(r[0])),outline:rows.map(r=>map(r[1])),authoredHead:rows[24][0]};
 }
 
 export function assertBunnyPalette(expected,primary,signature) {

@@ -31,3 +31,14 @@ test('492360 updates live texture band/shade, preserving non-color parameters',(
  f.api.recolor(texture,137);assert.equal(d.getInt32(0x140,true),12);assert.equal(d.getInt32(0x13c,true),7);assert.equal(d.getInt32(0x120,true),-1);
  f.write(texture,0x11c,0,1);f.api.recolor(texture,137);assert.equal(d.getInt32(0x140,true),0);f.api.recolor(texture,150);assert.equal(d.getInt32(0x140,true),-1);assert.equal(d.getInt32(0x13c,true),-1);
 });
+
+test('Bunny ear connector inherits fixed-colour texture from first endpoint33, but loses it at former palette185',()=>{
+ const f=fixture(),texture=f.world.allocateNativePetConstruction(0x144);f.ballz.field10dc=f.world.allocateNativePetConstruction(8);f.heap.writePointer(f.ballz.field10dc,0,texture);f.write(texture,0x11c,0,1);f.write(texture,0x120,-1);f.write(f.model,0x37e8,-1);
+ let seen;f.world.drawNativeSurfaceLine4684a0=(_surface,pen)=>{seen={color:pen.field4,texture:f.heap.readPointer(pen,0x10)};};
+ for(const [color,shade,expected]of[[33,0,33],[33,-20,30],[33,20,39],[185,0,185]]){
+  f.write(f.model,0xd7d4,color);f.ballz.fielda220[0]=shade;f.ballz.fielda220[1]=shade;f.run();
+  assert.equal(seen.color,expected);assert.equal(seen.texture,color===185?null:texture);
+  if(color===33)assert.equal(new DataView(texture.buffer,texture.byteOffset,texture.byteLength).getInt32(0x140,true),0,'mode0 keeps original bitmap colours');
+ }
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});

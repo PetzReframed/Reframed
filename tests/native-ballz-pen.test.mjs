@@ -19,3 +19,13 @@ test('rotating texture accumulates angles, copies basis and publishes live Ballz
  f.run();assert.equal(f.d.getInt32(0x10e8,true),32);assert.equal(f.d.getInt32(0x10f0,true),32);const output=f.heap.readPointer(f.pen,0x30);assert.equal(output.field0,32);output.field4=7;assert.equal(f.d.getInt32(0x10f4,true),7);
  f.run();assert.equal(f.d.getInt32(0x10e8,true),0);assert.equal(f.d.getInt32(0x10f0,true),32);assert.equal(f.d.getInt32(0x10f4,true),7);
 });
+
+test('fixed-colour Bunny ear texture survives colour33 and its shade band; former palette185 disables it',()=>{
+ const f=fixture();f.heap.writePointer(f.ballz.field10dc,0,f.texture);f.texture.flag11c=0;f.texture.field120=-1;
+ for(const color of[30,33,39,185,33]){
+  f.pen.field4=color;f.run();
+  if(color===185){assert.equal(f.heap.readPointer(f.pen,0x10),null);assert.equal(f.pen.field14,0);}
+  else{assert.equal(f.heap.readPointer(f.pen,0x10),f.texture);assert.equal(f.texture.field140,0,'mode0 retains the bitmap colours');assert.equal(f.texture.field13c,(color-10)%10);}
+ }
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});

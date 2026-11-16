@@ -2,6 +2,7 @@ import {createNativeGoalInsertion} from './native-goal-insertion.js';
 import {createNativePetGoalNotification} from './native-pet-goal-notification.js';
 import {createNativePetCaseKick} from './native-pet-case-kick.js';
 import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
+import {isNativeAlpoSpriteTable} from './native-alpo-sprite-tables.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativePetSleepTogetherGeometry} from './native-pet-sleep-together-geometry.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
@@ -65,7 +66,8 @@ export function createNativePetStateLocomotion(world){
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
  const shell=()=>call('getShell');
  function invoke(actor,table,slot,...args){
-  if(slot===0x28&&table===NATIVE_CASE_TABLES.root)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
+  // GetDrawRect 420c10 is shared by every verified AlpoSprite, including a swat target's furniture (State62).
+  if(slot===0x28&&(table===NATIVE_CASE_TABLES.root||isNativeAlpoSpriteTable(table)))return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
   if(slot===0x38&&isNativeUtilitySpriteTable(table))return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
   if(slot===0x18c)return known(table)&&world.invokeNativePetLocomotionVirtual!==undefined?call('invokeNativePetLocomotionVirtual',actor,table,slot,...args):createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
   if(!known(table)&&!(slot===0x27c&&([NATIVE_MOUSE_SPRITE_TABLES.root,NATIVE_DOOR_TABLES.root,NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,NATIVE_CURSOR_TABLES.root,NATIVE_UTILITY_SPRITE_VTABLES.root].includes(table)||nativeFamilyRoomBackgroundKind(table)||nativeFamilyRoomToyKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)||isNativeLairTable(table)||nativeKitchenPropKind(table)!==null||isNativeKitchenCabinetTable(table))))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);

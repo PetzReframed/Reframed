@@ -42,15 +42,41 @@ test('actual original brown/pink consumers and native writer produce repairable 
  const result=spawnSync(process.env.PETZ_TEST_PYTHON??'.venv/Scripts/python.exe',['-c',String.raw`import json,base64,os;from pathlib import Path;from petz.assets import PeFile;p=Path(os.environ['PETZ_GAME_DIR']);b=PeFile(p/'Resource/Catz/Bunny.cat');r=PeFile(p/'Resource/Petz 5 Rez.dll');enc=lambda x:base64.b64encode(x).decode();print(json.dumps({'lnz':{x.name.upper():enc(b.data[x.offset:x.offset+x.size]) for x in b.resources if x.kind=='LNZ'},'bmp':{x.name.upper():enc(r.data[x.offset:x.offset+x.size]) for x in r.resources if x.kind=='BMP' and x.name.upper() in ['TERRYPINK','BUNNYBROWN2','BUNNYTAN','BUNNYGREY','COTTONWHITE','COTTONGREY']},'palette':enc((p/'Petz 5.exe').read_bytes()[8233768+54:8233768+1078])}))`],{encoding:'utf8',maxBuffer:1<<24});assert.equal(result.status,0,result.stderr);
  const data=JSON.parse(result.stdout),resources=Object.entries(data.bmp).map(([name,b])=>({name,type:'BMP',encoded:decode(b),bytes:decode(b)})),palette=decode(data.palette),{lookup}=createNativeBitmapPaletteTables(palette),service=createNativeBunnyLooks([{modules:[{container:'Catz/Bunny.cat',resources:Object.entries(data.lnz).map(([name,b])=>({name,type:'LNZ',encoded:decode(b)}))}]}],{resources},{palette:()=>({palette,lookup})});
  const literal=createNativeBunnyLooks([{modules:[{container:'Catz/Bunny.cat',resources:Object.entries(data.lnz).map(([name,b])=>({name,type:'LNZ',encoded:decode(b)}))}]}],{resources});
- for(const [generation,sourceService]of[['palette-corrected',service],['earlier-literal',literal]])for(const letter of[0,1]){
-  const rows=selected(sourceService.text(z('bn.lnz')),letter);let n=0;rows.get('[Ballz Info]')[44]=rows.get('[Ballz Info]')[44].replace(/-?\d+(?:\.\d+)?/g,t=>++n===8?'2':t);
+ const authored=resources.find(r=>r.name==='TERRYPINK').bytes.subarray(54,1074);
+ function oldPalette(rows){
+  for(const [section,columns]of[['[Ballz Info]',[0,1]],['[Paint Ballz]',[5,6]],['[Add Ball]',[4,5]]])rows.set(section,rows.get(section).map(line=>{
+   let column=0;return line.replace(/-?\d+(?:\.\d+)?/g,token=>{const value=Number(token);if(!columns.includes(column++)||value<0||[0,8,9,255].includes(value))return token;
+    const offset=value*4;if([0,1,2].every(c=>authored[offset+c]===palette[offset+c]))return token;
+    return String(lookup[((authored[offset]&240)<<4)|(authored[offset+1]&240)|(authored[offset+2]>>>4)]);
+   });
+  }));return rows;
+ }
+ for(const [generation,sourceService]of[['palette-corrected',service],['earlier-literal',literal],['old-palette',literal],['ears-only',service]])for(const letter of[0,1]){
+  const rows=selected(sourceService.text(z('bn.lnz')),letter);if(generation==='old-palette')oldPalette(rows);if(generation==='ears-only')rows.set('[Paint Ballz]',oldPalette(selected(literal.text(z('bn.lnz')),letter)).get('[Paint Ballz]'));let n=0;rows.get('[Ballz Info]')[44]=rows.get('[Ballz Info]')[44].replace(/-?\d+(?:\.\d+)?/g,t=>++n===8?'2':t);
   const profile=z([...rows].map(([h,r])=>h+'\n'+r.join('\n')+'\n').join('\n')),expected=materializedBunnyLook(profile,resources),saved=materialize(rows,resources),copy=saved.slice(),fixed=repairMaterializedBunnyTail(saved,[expected]);
   assert.notEqual(fixed,saved,generation+' ordinary materialized payload must be recognized');assert.deepEqual(service.repairSaved(z('bn.lnz'),saved),fixed,'live service recognizes both historical generations');assert.deepEqual(service.repairSaved(z('bnkit.lnz'),saved),fixed,'saved juvenile BN include name');assert.equal(service.repairSaved(z('other.lnz'),saved),saved,'other breeds untouched');assert.deepEqual(saved,copy,'saved caller bytes untouched');const before=text(saved),after=text(fixed);assert.equal(before.length,after.length);assert.equal([...before].filter((c,i)=>c!==after[i]).length,1);assert.equal(repairMaterializedBunnyTail(fixed,[expected]),fixed,'idempotent');
   const loaded=reloadSaved(service,'bn.lnz',saved);assert.deepEqual(loaded.read,fixed,'actual supplied-text reload repairs before native parsing');assert.equal(Number(loaded.sections.get('[Ballz Info]')[44].trim().split(/\s+/)[7]),1);
+  if(generation==='old-palette'){
+   assert.equal(Number(loaded.sections.get('[Ballz Info]')[8].trim().split(/\s+/)[0]),185,'saved ear colour is not migrated');
+   assert.equal(Number(loaded.sections.get('[Add Ball]')[13].trim().split(/\s+/)[4]),185,'saved outer-ear addball colour is not migrated');
+  }
+  const oldPaint=generation==='old-palette'||generation==='ears-only';
+  assert.equal(Number(loaded.sections.get('[Paint Ballz]')[0].trim().split(/\s+/)[5]),oldPaint?119:75,'saved chest paint keeps its original shade control');
+  if(generation==='ears-only')assert.equal(Number(loaded.sections.get('[Ballz Info]')[8].trim().split(/\s+/)[0]),33,'ear-only generation remains unchanged apart from tail');
   const juvenile=z(before+'\n[Ball Size Override]\n44, 23\n[Fuzz Override]\n44, 7\n');const kitLoaded=reloadSaved(service,'bnkit.lnz',juvenile);assert.deepEqual(kitLoaded.sections.get('[Ball Size Override]').filter(s=>s.trim()),['44, 23']);assert.deepEqual(kitLoaded.sections.get('[Fuzz Override]').filter(s=>s.trim()),['44, 7']);assert.equal(Number(kitLoaded.sections.get('[Ballz Info]')[44].trim().split(/\s+/)[7]),1,'juvenile source repaired without dropping overrides');
   const padded=new Uint8Array(saved.length+17);padded.set(saved);padded.fill(165,saved.length);const paddedFixed=repairMaterializedBunnyTail(padded,[expected]);assert.deepEqual(paddedFixed.subarray(saved.length),padded.subarray(saved.length),'trailing buffer padding preserved');
   const scientificRows=before.split('\n'),tailIndex=scientificRows.indexOf('[Ballz Info]')+45;scientificRows[tailIndex]=scientificRows[tailIndex].replace(/^(-?\d+)/,'$1e0');const scientific=z(scientificRows.join('\n'));const scientificFixed=repairMaterializedBunnyTail(scientific,[expected]);assert.notEqual(scientificFixed,scientific,'equivalent numeric tokenization matches actual rewrite');assert.equal(text(scientificFixed).match(/e0/g)?.length,1,'earlier exponent token preserved');
   for(const section of['[Ballz Info]','[Add Ball]','[Paint Ballz]']){if(!before.includes(section+'\n'))continue;const start=before.indexOf(section+'\n')+section.length+1,edited=z(before.slice(0,start)+before.slice(start).replace(/\d/,d=>String((Number(d)+1)%10)));assert.equal(repairMaterializedBunnyTail(edited,[expected]),edited,section+' custom edit preserved');}
   const custom=z(before.replace('bunny','custom'));assert.equal(repairMaterializedBunnyTail(custom,[expected]),custom,'texture edit preserved');assert.equal(reloadSaved(service,'bn.lnz',custom).read,custom,'actual loader preserves customized source identity');
  }
+ for(const sourceService of[service,literal]){
+  const rows=selected(sourceService.text(z('bn.lnz')),2),saved=materialize(rows,resources),copy=saved.slice();
+  for(const name of['bn.lnz','bnkit.lnz']){assert.equal(service.repairSaved(z(name),saved),saved,'albino has no tail repair');assert.equal(reloadSaved(service,name,saved).read,saved,'native-written albino source identity preserved');}
+  assert.deepEqual(saved,copy);
+ }
+ // White's COTTONGREY is a restored Petz 4 resource, absent from this Petz 5
+ // extraction. Exercise its original supplied LnZ directly without substituting a texture.
+ const white=z([...selected(service.text(z('bn.lnz')),3)].map(([h,r])=>h+'\n'+r.join('\n')+'\n').join('\n')),whiteCopy=white.slice();
+ for(const name of['bn.lnz','bnkit.lnz']){assert.equal(service.repairSaved(z(name),white),white,'white has no tail repair');assert.equal(reloadSaved(service,name,white).read,white,'white supplied source identity preserved');}
+ assert.deepEqual(white,whiteCopy);
 });

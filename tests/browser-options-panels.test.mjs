@@ -4,8 +4,38 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserOptionsPanels} from '../web/browser-options-panels.js';
 import {BROWSER_SOUND_CHANNELS} from '../web/browser-sound-options.js';
+import {createBrowserKeybindSettings,BROWSER_KEYBIND_DEFAULTS} from '../web/browser-keybind-settings.js';
 const categoryDefaults=Object.fromEntries(BROWSER_SOUND_CHANNELS.map(({key})=>[key,100]));
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
+test('Keybind Options previews changes, rejects duplicates, restores defaults, and Cancel restores its opening snapshot',async()=>{
+ const f=fixture();await f.api.open('keybind');const photo=()=>f.input('Take a photo / open camera');
+ assert.equal(photo().value,'Space');assert.equal(f.button('Apply'),undefined);
+ photo().value='KeyP';photo().fire('change');await settle();assert.equal(f.keybinds.snapshot().photo,'KeyP');
+ const up=f.input('Drive toy forward');up.value='KeyP';up.fire('change');assert.equal(up.value,'ArrowUp');assert.equal(f.keybinds.snapshot().up,'ArrowUp');
+ const alerts=[];const visit=n=>{if(n.getAttribute('role')==='alert')alerts.push(n);for(const child of n.children)visit(child);};visit(f.overlay());assert.match(alerts[0].textContent,/P is already assigned/);
+ f.button('Close').fire('click');await settle();assert.equal(f.overlay(),undefined);
+ await f.api.open('keybind');assert.equal(photo().value,'KeyP');f.button('Reset Defaults').fire('click');await settle();assert.deepEqual(f.keybinds.snapshot(),BROWSER_KEYBIND_DEFAULTS);
+ f.button('Cancel').fire('click');await settle();assert.equal(f.keybinds.snapshot().photo,'KeyP');assert.equal(f.overlay(),undefined);
+ await f.api.open('keybind');photo().value='';photo().fire('change');await settle();assert.equal(f.keybinds.snapshot().photo,null);
+ f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.keybinds.snapshot().photo,'KeyP');assert.equal(f.overlay(),undefined);f.api.dispose();
+});
+
+for(const dismissal of ['Cancel','Escape'])test(`Keybind ${dismissal} drains a pending preview before restoring its snapshot`,async()=>{
+ const f=fixture(),apply=f.keybinds.apply,pending=[];f.keybinds.apply=value=>new Promise(resolve=>pending.push(()=>resolve(apply(value))));
+ await f.api.open('keybind');const photo=f.input('Take a photo / open camera');photo.value='KeyP';photo.fire('change');await settle();assert.equal(pending.length,1);
+ if(dismissal==='Cancel')f.button('Cancel').fire('click');else f.overlay().fire('keydown',{key:'Escape'});
+ const reopening=f.api.open('keybind');pending.shift()();await settle();assert.equal(pending.length,1,'rollback follows the preview');assert.equal(photo.disabled,true);
+ photo.value='KeyZ';photo.fire('change');assert.equal(pending.length,1,'dismissal blocks additional changes');
+ pending.shift()();await reopening;assert.deepEqual(f.keybinds.snapshot(),BROWSER_KEYBIND_DEFAULTS);assert.equal(f.input('Take a photo / open camera').value,'Space');f.api.dispose();await settle();
+});
+
+test('Keybind Options uses localized labels and keeps the panel usable after storage failure',async()=>{
+ const f=fixture({i18n:createBrowserI18n({messages:{'keybinds.title':'Controls','keybinds.action.photo':'Camera key','keybinds.reset':'Original controls'}})});
+ const apply=f.keybinds.apply;f.keybinds.apply=()=>{throw Error('storage full');};
+ await f.api.open('keybind');assert.equal(f.overlay().children[0].getAttribute('aria-label'),'Controls');const control=f.input('Camera key');assert.equal(control.value,'Space');assert.ok(f.button('Original controls'));
+ control.value='KeyP';control.fire('change');await settle();assert.equal(control.value,'Space');assert.equal(control.disabled,false);assert.deepEqual(f.calls.at(-1),['error','storage full']);
+ f.keybinds.apply=apply;control.value='KeyP';control.fire('change');await settle();assert.equal(f.keybinds.snapshot().photo,'KeyP');f.api.dispose();await settle();
+});
 test('Sound translated chrome preserves all stable numeric channel keys and Cancel snapshot',async()=>{
  const messages={'soundOptions.title':'Audio controls','soundOptions.master':'Main level','soundOptions.levels':'Levels','soundOptions.mute':'Silence','soundOptions.cancel':'Undo changes','soundOptions.percent':'{value} percent'};
  for(const {id}of BROWSER_SOUND_CHANNELS)messages['soundOptions.channel.'+id]='Channel '+id;
@@ -50,10 +80,10 @@ function fixture({i18n}={}){
  const debug={status:async()=>status(),pause:async()=>{calls.push('pause');running=false;},resume:async()=>{calls.push('resume');running=true;},step:async()=>{calls.push('step');tick++;},diagnosticsText:async()=>JSON.stringify(status())};
  const cheats={snapshot:async()=>({ready:true,pets:[],inventory:{}}),apply:async value=>{calls.push(['cheat',value]);return cheats.snapshot();}};
  const sound={snapshot:async()=>({...settings}),apply:async value=>{calls.push(['apply',value]);settings={...value};return{...settings};}};
- const hosts={...createBrowserHostSettings()};
- const api=createBrowserOptionsPanels({container:f.container,i18n,debug,sound,cheats,hosts,reset:async scope=>calls.push(['reset',scope]),onError:error=>calls.push(['error',error.message])});
+ const hosts={...createBrowserHostSettings()},keybinds={...createBrowserKeybindSettings()};
+ const api=createBrowserOptionsPanels({container:f.container,i18n,debug,sound,cheats,hosts,keybinds,reset:async scope=>calls.push(['reset',scope]),onError:error=>calls.push(['error',error.message])});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea')??[],button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),input=name=>all().find(e=>e.getAttribute('aria-label')===name);
- return{...f,api,calls,debug,sound,cheats,hosts,overlay,all,button,input};
+ return{...f,api,calls,debug,sound,cheats,hosts,keybinds,overlay,all,button,input};
 }
 
 test('Sound changes take effect immediately; Cancel restores the opening values and Close keeps edits',async()=>{

@@ -64,21 +64,24 @@ const isBnLnz = name => {
 };
 // Extra profiles and their textures were authored against the same foreign palette.
 // Convert only literal colour columns; LnZ control colours and geometry stay intact.
-function correctedLook(bytes, authored, palette, lookup) {
+function correctedLook(bytes, authored, palette, lookup, preserveTextureColors = true, preservePaintColors = preserveTextureColors) {
   const rows = lines(bytes);
-  const sections = [['[256 Eyelid Color]', [0, 1]], ['[Ballz Info]', [0, 1]],
-    ['[Paint Ballz]', [5, 6]], ['[Add Ball]', [4, 5]]];
+  const sections = [['[256 Eyelid Color]', [0, 1]], ['[Ballz Info]', [0, 1], 7],
+    ['[Paint Ballz]', [5, 6], 10], ['[Add Ball]', [4, 5], 13]];
   const reserved = value => [0, 8, 9, 255].includes(value);
-  for (const [name, columns] of sections) {
+  for (const [name, columns, textureColumn] of sections) {
     const [start, end] = sectionSpan(rows, name);
     for (let i = start; i < end; i++) {
       const comment = rows[i].search(/;|\/\//), split = comment < 0 ? rows[i].length : comment;
+      const values = rows[i].slice(0, split).match(/-?\d+(?:\.\d+)?/g), textured = textureColumn !== undefined && Number(values?.[textureColumn] ?? -1) >= 0;
       let column = 0;
       rows[i] = rows[i].slice(0, split).replace(/-?\d+(?:\.\d+)?/g, token => {
         if (!columns.includes(column++)) return token;
         const value = Number(token);
         if (!Number.isInteger(value) || value > 255) throw new Error('Native Bunny look has an invalid colour index.');
         if (value < 0 || reserved(value)) return token;
+        // Native pens use 10..149 for texture eligibility and shade. Ear33->185 drops fur; paint75->119 changes shade5 to9.
+        if ((name === '[Paint Ballz]' ? preservePaintColors : preserveTextureColors) && textured && column - 1 === columns[0] && value >= 10 && value < 150) return token;
         if (value * 4 + 2 >= authored.length) throw new Error('Native Bunny look colour is outside its authored palette.');
         const offset = value * 4;
         if ([0, 1, 2].every(c => authored[offset + c] === palette[offset + c])) return token;
@@ -154,6 +157,11 @@ export function createNativeBunnyLooks(packets, looks, {palette: resolvePalette}
         if (!(palette instanceof Uint8Array) || palette.length !== 1024 || !(lookup instanceof Uint8Array) || lookup.length !== 4096)
           throw new Error('Native Bunny looks require initialized native palette tables.');
         const authored = authoredPalette(looks);
+        // Keep recognizing the earlier palette-corrected saves for the existing
+        // tail-only repair; their saved ear colours remain exactly as written.
+        savedProfiles.push(...profiles.slice(2).map(profile => correctedLook(profile, authored, palette, lookup, false)));
+        // The intermediate generation preserved ear textures but still mapped textured paint75 to119.
+        savedProfiles.push(...profiles.slice(2).map(profile => correctedLook(profile, authored, palette, lookup, true, false)));
         profiles = profiles.map((profile, i) => i === 0 ? profile : correctedLook(profile, authored, palette, lookup));
       }
       savedProfiles.push(...profiles.slice(2));

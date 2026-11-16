@@ -84,6 +84,12 @@ class TestStore:
 
 
 class ServerTests(unittest.TestCase):
+    def test_keybind_settings_module_is_served(self):
+        with self.fetch('/browser-keybind-settings.js') as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers.get_content_type(), 'text/javascript')
+            self.assertEqual(response.read(), (WEB_ROOT / 'browser-keybind-settings.js').read_bytes())
+
     def test_native_startup_import_dependencies_are_served(self):
         staged_wild_west = ["/native-wild-west-area-lifecycle.js", "/native-wild-west-host.js", "/native-wild-west-gopher.js"]
         pending = ["/native-circus-room-contents.js", "/native-circus-host.js", "/app.js", "/native-application-page.js", "/browser-native-application-worker.js", "/native-enchanted-box-resources.js", "/native-nursery-resources.js", "/native-lnz-materialized-writing.js", "/native-lnz-materialized-sections.js", "/native-lnz-text-output.js", "/native-lnz-clothing-writing.js", "/native-lnz-fur-writing.js", "/tests/native-two-pet-persistence-fixture.js", "/native-ballz-bitmap-rendering.js", "/native-surface-dib-export.js", "/browser-native-application.js", "/native-application-loader.js", "/native-pet-bootstrap.js", "/native-breed-construction.js", "/native-shell-construction.js",
