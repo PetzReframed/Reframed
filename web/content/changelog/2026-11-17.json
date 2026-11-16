@@ -1,0 +1,9 @@
+{
+  "summary": "Playscene Editor fixes",
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Saving a playscene with a missing or invalid picture now shows the picture error before the save-failure message, avoiding overlapping dialogs."
+    }
+  ]
+}

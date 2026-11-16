@@ -13,6 +13,10 @@ import {NATIVE_RUNTIME_AREA_SIGNATURE} from '../web/native-runtime-area-file-fil
 import {createNativeAreaRegistration} from '../web/native-area-registration.js';
 import {nativeOberonSceneReferences} from '../web/native-oberon-construction.js';
 import {createNativeEditorObjects} from '../web/native-editor-objects.js';
+import {initializeNativeErrorMessageGlobals} from '../web/native-error-message.js';
+import {createNativeRawMemory} from '../web/native-raw-memory.js';
+import {createNativeEditorBitmap} from '../web/native-editor-bitmap.js';
+import {runNativeTask,failNativeTaskContinuation,nativeTaskContinuationPending} from '../web/native-runtime-continuation.js';
 
 // Real constructed Editor Area (verified Editor.env identity and tables), real
 // Horizon outline, browser filesystem ifstream/ofstream and the recovered
@@ -43,6 +47,57 @@ function expected(f,name,id){const out=[],int=n=>{const b=Buffer.alloc(4);b.writ
  const s=createNativeActorStorage(f.heap,f.raw,'alpo').execution;int(s.field3c68);for(let i=0;i<s.field3c68*8;i++)out.push(f.heap.bytes(s.field3c64)[i]);out.push(Number(s.flag3cb4)&255);
  for(let i=0;i<6;i++)int(0);for(let i=0;i<4;i++)int(0);out.push(...f.heap.bytes(f.area).subarray(0xd74,0xd84));out.push(0);str('done');return Uint8Array.from(out);}
 function drive(task,answers){const intents=[];let step=task.next();while(!step.done){intents.push(step.value);step=task.next(answers.shift());}return{intents,result:step.value};}
+
+function bitmapMessagesFixture(){
+ const f=fixture(),w=f.world;initializeNativeErrorMessageGlobals(w,f.heap);f.shell.field550=0;
+ const error={get code(){return w.global6696c0;},set code(value){w.global6696c0=value;},parameter:''};
+ Object.assign(w,{getNativeEditorBitmapStackBytes:(_a,n)=>new Uint8Array(n),getNativeErrorMessageStackBytes:n=>new Uint8Array(n),getRawMemoryErrorState:()=>error,
+  loadNativeEditorBitmapValidationMemory:()=>0x41,queueNativeApplicationTask(){assert.fail('Save owns its bitmap messages');},
+  loadStringA(_m,id,out){const s=({0x15ad:'Error loading BMP',0x1589:'Sorry: ',0x1620:'Invalid picture %s'})[id]??'';out.set(ansi(s));return s.length;}});
+ return{...f,error,bitmap:createNativeEditorBitmap(w)};
+}
+test('Save bitmap messages copy paths and drain in order before restoring the typed serialization error',()=>{
+ const f=bitmapMessagesFixture(),path=ansi('A.bmp'),parameter=ansi('serialization'),failure=Object.assign(Error('serialization failed'),{nativeCode:6});
+ const task=f.bitmap.withMessagesTask(f.area,()=>{f.bitmap.check(f.area,path,1,0);path[0]=66;f.bitmap.check(f.area,path,1,0);path[0]=67;f.error.code=6;f.error.parameter=parameter;throw failure;});
+ assert.equal(text(task.next().value.message),'Sorry: Invalid picture A.bmp');assert.equal(f.shell.field550,1);
+ parameter.fill(0);assert.equal(text(task.next(1).value.message),'Sorry: Invalid picture B.bmp');assert.equal(f.shell.field550,1);
+ assert.throws(()=>task.next(1),e=>e===failure);assert.equal(f.error.code,6);assert.equal(text(f.error.parameter),'serialization');
+ assert.equal(f.shell.field550,0);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+for(const mode of['throw','fail'])test(`Save bitmap message ${mode} unwinds the active notice without starting another`,()=>{
+ const f=bitmapMessagesFixture(),failure=Object.assign(Error('cancel native task'),{nativeCode:0x77});
+ const task=f.bitmap.withMessagesTask(f.area,()=>{f.bitmap.check(f.area,ansi('A.bmp'),1,0);f.bitmap.check(f.area,ansi('B.bmp'),1,0);return 9;});
+ if(mode==='throw'){task.next();assert.throws(()=>task.throw(failure),e=>e===failure);}
+ else{const continuation=runNativeTask(task);assert.throws(()=>failNativeTaskContinuation(continuation,failure),e=>e===failure);assert.equal(nativeTaskContinuationPending(continuation),false);}
+ assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ // A native message's exceptional unwind retains its counters; no second message was started.
+ assert.equal(f.shell.field550,1);assert.equal(f.error.code,0x41);
+ assert.deepEqual(f.bitmap.withMessagesTask(f.area,()=>7).next(),{done:true,value:7});
+});
+test('Save bitmap capture preserves unexpected serialization failures',()=>{
+ const f=bitmapMessagesFixture(),failure=Error('unexpected serializer failure');
+ const task=f.bitmap.withMessagesTask(f.area,()=>{f.bitmap.check(f.area,ansi('A.bmp'),1,0);throw failure;});
+ task.next();assert.throws(()=>task.next(1),e=>e===failure);assert.equal(f.error.code,0);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+
+for(const target of['backdrop','icon'])for(const failure of['missing','signature','compression'])test(`${failure} ${target} Save finishes its bitmap error before opening the save-failure message`,()=>{
+ const f=fixture(),w=f.world,h=f.heap,queued=[];
+ initializeNativeErrorMessageGlobals(w,h);f.shell.field550=0;
+ createNativeMenuStrings(w).assignText(f.slot(0xdbc),ansi('Missing picture'));
+ createNativeMenuStrings(w).assignText(f.slot(target==='backdrop'?0xce8:0xd40),ansi('C:\\Uploads\\missing.bmp'));
+ const code=failure==='missing'?6:failure==='signature'?0x41:0x40;
+ const error={get code(){return w.global6696c0;},set code(value){w.global6696c0=value;},parameter:''};
+ Object.assign(w,{getNativeEditorBitmapStackBytes:(_a,n)=>new Uint8Array(n),getNativeEditorMediaStackBytes:(_a,n)=>new Uint8Array(n),getNativeErrorMessageStackBytes:n=>new Uint8Array(n),getRawMemoryErrorState:()=>error,reportRawMemoryDiagnostic(){},
+  loadNativeEditorBitmapValidationMemory(memory){if(failure==='missing'){error.code=6;throw Object.assign(Error('missing bitmap'),{nativeCode:6});}const ops=createNativeRawMemory(w);ops.allocate(memory,54,0);const bytes=ops.lock(memory,0,0),d=new DataView(bytes.buffer,bytes.byteOffset,54);bytes.fill(0);d.setUint16(0,failure==='signature'?0:0x4d42,true);d.setUint32(30,failure==='compression'?1:0,true);ops.unlock(memory);return 0;},
+  queueNativeApplicationTask(task){queued.push(task);return true;},
+  loadStringA(_m,id,out){const s=({0x15ad:'Error loading BMP',0x1589:'Sorry: ',[0x15df+code]:'Invalid picture %s',0x1f48:'Could not save %s',0x1f49:'Save failed'})[id]??STRINGS[id]??'';out.set(ansi(s));return s.length;}});
+ const task=f.api.saveTask(f.area),first=task.next();
+ assert.equal(text(first.value.title),'Error loading BMP');assert.equal(queued.length,0);assert.equal(f.shell.field550,1);
+ assert.equal(text(first.value.message),'Sorry: Invalid picture C:\\Uploads\\missing.bmp');
+ const second=task.next(1);assert.equal(text(second.value.title),'Save failed');assert.equal(f.shell.field550,0);assert.equal(w.global6696c0,0);assert.equal(w.global6696c4,code);
+ assert.deepEqual(task.next(1),{done:true,value:0});assert.equal(f.shell.field550,0);
+ assert.equal(f.fs.fileExists('C:\\Petz\\Resource\\Area\\Missing picture.env'),false);assert.deepEqual(h.stackDiagnostics(),{frames:0,bytes:0});
+});
 
 test('module signature, file name parts and invalid set are the original Editor.env data',()=>{assert.equal(NATIVE_EDITOR_SIGNATURE,NATIVE_RUNTIME_AREA_SIGNATURE);const f=fixture();assert.equal(text(f.heap.bytes(f.heap.readPointer(f.area,0xfb0))),'\\/:*?"<>|');});
 

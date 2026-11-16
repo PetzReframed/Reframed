@@ -1,4 +1,5 @@
 import {createNativeEditorSceneName} from './native-editor-scene-name.js';
+import {createNativeEditorBitmap} from './native-editor-bitmap.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews,createNativeActorStorage} from './native-actor-storage.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
@@ -140,7 +141,7 @@ export function createNativeEditorSave(world){
     if(answer===7){release();return 0;}
    }else call('destroyNativePetSaveFileInput',file);
    out=outputStream();raw.allocate(mem,50000,0);raw.lock(mem,0,0);if(mem.field8)out.increment=mem.field8|0; //XAllocate, XLock, setbuf9ac0
-   try{stream(area,out,0);}
+   try{yield* createNativeEditorBitmap(world).withMessagesTask(area,()=>stream(area,out,0));}
    catch(e){if(!Number.isInteger(e?.nativeCode))throw e;cursor(0,0);if(!CAUGHT.includes(e.nativeCode))throw e;world.global6696c4=world.global6696c0;world.global6696c0=0;yield* resolveNativeTaskResultTask(smart(null,0x1f48,0x1f49,0x2030,path.field0));release();return 0;} //10010cf4
    const output=call('constructNativeEditorFileOutput',bytes(path.field0),0x82,call('getNativePetSaveFileOpenProtection'),1);
    try{

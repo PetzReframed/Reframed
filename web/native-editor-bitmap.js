@@ -8,7 +8,7 @@ import {runNativeTask,isNativeTaskContinuation,claimNativeTaskContinuation,failN
 
 // GetDepth4359b0 and CheckForValidBitmap436ef0..43759d BMP paths.
 // JPEG-specific libjpeg setup/read-header4370e0 remains an explicit dependency.
-const waiting=new WeakMap();
+const waiting=new WeakMap(),taskMessages=new WeakMap();
 export function createNativeEditorBitmap(world){
  const nil=x=>x===null||x===0,fail=n=>{throw Error(`Native Editor bitmap requires ${n}.`);},call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;},bytes=p=>nativeRuntimeMemoryFor(p)?.bytes(p)??p;
  function depth(bitmap,index){if(bitmap.fieldc===2)return bitmap.field11c.field8>>>0;if(bitmap.fieldc!==1)return 0;const shared=bitmap.field148,n=shared.field88>>>0,raw=shared.field84,h=nativeRuntimeMemoryFor(raw),at=i=>h?h.readPointer(raw,i*4):raw[i],frame=(index<<16)>>16;let i=1;while(i<n&&(frame>>>0)>=(at(i).field14>>>0))i++;const selected=at(i-1);if(i===n&&(frame>>>0)>=((selected.field1c+selected.field14)>>>0))return 0;return at(i-1).field0>>>0;}
@@ -19,10 +19,24 @@ export function createNativeEditorBitmap(world){
  // Inside DoWM_TIMER the original queues the error itself (6587d0) and nothing waits.
  function notify(code,path,clear){
   if(world.reportNativeEditorBitmapError401380!==undefined)return call('reportNativeEditorBitmapError401380',code,path,0x15ad,0x1589,0x84a50000,clear);
+  const owner=call('getNativeRuntimeMemory'),captured=taskMessages.get(owner);if(captured){captured.push({code,path:bytes(path).slice(),clear});return;}
   const box=runNativeTask(createNativeErrorMessage(world).show(code,bytes(path),0x15ad,0x1589,0x84a50000,clear));if(!isNativeTaskContinuation(box))return box;
-  const owner=call('getNativeRuntimeMemory');let boxes=waiting.get(owner);if(!boxes)waiting.set(owner,boxes=[]);boxes.push(box);if(boxes.length>1)return; // one list per game: callers pass scoped views of the world
+  let boxes=waiting.get(owner);if(!boxes)waiting.set(owner,boxes=[]);boxes.push(box);if(boxes.length>1)return; // one list per game: callers pass scoped views of the world
   const all=runNativeTask(function*(){while(boxes.length){try{yield* claimNativeTaskContinuation(boxes[0]);}finally{boxes.shift();}}}());
   try{if(call('queueNativeApplicationTask',all)===false)fail('exclusive task ownership for the message');}catch(error){boxes.length=0;failNativeTaskContinuation(all,error);}
+ }
+ // Save's synchronous serializers can fail after opening a bitmap notice. Keep that notice on Save's own
+ // continuation, before its typed catch opens the save-failure box, instead of scheduling two modal owners.
+ function* withMessagesTask(receiver,operation){
+  const owner=nativeRuntimeMemoryFor(receiver),boxes=[];if(!owner||owner!==call('getNativeRuntimeMemory'))fail('the Area and messages to share their runtime');if(taskMessages.has(owner))fail('one bitmap message capture per synchronous serialization');
+  let result,error,failed=false;taskMessages.set(owner,boxes);
+  try{result=operation();}catch(e){error=e;failed=true;}finally{taskMessages.delete(owner);}
+  // CheckForValidBitmap may set the throwing error after ErrorMessage(clear=1). Its suspended message must
+  // finish first; keep the already-produced error for the caller's original typed catch after it returns.
+  const state=boxes.length&&failed&&Number.isInteger(error?.nativeCode)?call('getRawMemoryErrorState'):null,code=state?.code,parameter=state?.parameter instanceof Uint8Array?state.parameter.slice():state?.parameter;
+  for(const box of boxes)yield* createNativeErrorMessage(world).show(box.code,box.path,0x15ad,0x1589,0x84a50000,box.clear);
+  if(state){state.code=code;state.parameter=parameter;}
+  if(failed)throw error;return result;
  }
  function check(receiver,path,show=1,throwing=0){const h=nativeRuntimeMemoryFor(receiver),supplied=call('getNativeEditorBitmapStackBytes',receiver,0x3f0);if(!h||!(supplied instanceof Uint8Array)||supplied.length!==0x3f0)fail('actual0x3f0 automatic bytes');const raw=h.registerStackStorage(supplied),film=createNativeTextureBitmapStorage(h.bytes(raw,0x25c,0x150)),bitmap=createNativeTextureBitmap(world),memoryApi=createNativeRawMemory(world),destroyMemory=createNativeMemoryDestruction(world);let filmReady=false,memoryReady=false,memory;
   const retire=()=>{if(memoryReady){memoryReady=false;destroyMemory.destroy(memory);}if(filmReady){filmReady=false;bitmap.destroy(film,0);}};
@@ -38,5 +52,5 @@ export function createNativeEditorBitmap(world){
    retire();h.releaseStackStorage(raw);return result;
   }catch(e){if(Number.isInteger(e?.nativeCode)){retire();h.releaseStackStorage(raw);}throw e;}
  }
- return{depth,check};
+ return{depth,check,withMessagesTask};
 }

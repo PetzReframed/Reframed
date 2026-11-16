@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserApplicationMenuPlatform} from '../web/browser-application-menu-platform.js';
 import {validateBrowserHelpMenu} from '../web/browser-help-content.js';
+import {createBrowserI18n} from '../web/browser-i18n.js';
 
 function target(){const listeners=new Map();return{listeners,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},fire(type,event={}){for(const fn of [...listeners.get(type)??[]])fn(event);}};}
 function fixture(nativeMenuLoop=false,configuration={},editorFileMenu=false){
@@ -34,6 +35,20 @@ test('Sound, Keybind, Debug, Cheat and Hosts Options rows use their callbacks, c
  }
  // No Photo Options row (it was there for one day while Auto Save could keep the Petz Photo dialog from opening): a callback named photo adds none.
  const f=fixture(false,{optionsPanels:{photo:()=>assert.fail('no row'),sound:()=>{}}});f.root.children[1].fire('click');assert.equal(f.panel().children.some(n=>n.dataset.portCommand==='photo-options'),false);assert.ok(f.panel().children.some(n=>n.dataset.portCommand==='sound-options'));
+});
+
+test('browser-added Options labels use the catalog while policy keys and command callbacks keep their identities',()=>{
+ for(const [kind,id,key,english]of[['sound',61200,'sound_options','Sound Options...'],['keybind',61206,'keybind_options','Keybind Options...'],['debug',61201,'debug_options','Debug Options...'],['cheat',61202,'cheat_options','Cheat Options...'],['voice',61203,'voice_commands','Voice Commands...'],['hosts',61204,'hosts_options','Hosts Options...'],['mods',61205,'mods','Mods...']]){
+  const message=kind==='keybind'?'keybinds.menu':'menu.options.'+kind,translated='Changed '+kind+' <literal>';let calls=0;
+  const setup=(messages=null,uiConfiguration={})=>{const f=fixture(true,{...(messages?{i18n:createBrowserI18n({messages})}:{}),uiConfiguration,optionsPanels:{[kind]:()=>calls++}});f.root.children[1].fire('click');return[f,f.panel()?.children.find(n=>n.dataset.portCommand===kind+'-options')];};
+  const [fallback,plain]=setup();assert.equal(plain.textContent,english);fallback.binding.dispose();
+  const [f,row]=setup({[message]:translated});assert.equal(row.textContent,translated);assert.equal(row.dataset.uiControl,'menu.options.'+key);assert.equal(row.dataset.uiCommand,String(id));row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.equal(f.sent.filter(([,m])=>m===0x212).length,1);assert.ok(!f.sent.some(([,m])=>m===0x111));f.binding.dispose();
+  for(const restriction of['menu.options.'+key,'command.'+id]){
+   const [hidden,hiddenRow]=setup({[message]:translated},{hidden:[restriction]});assert.equal(hiddenRow,undefined);hidden.binding.dispose();
+   const [disabled,disabledRow]=setup({[message]:translated},{disabled:[restriction]});assert.equal(disabledRow.disabled,true);disabledRow.fire('click');assert.equal(calls,1);disabled.binding.dispose();
+  }
+  const absent=fixture(false,{i18n:createBrowserI18n({messages:{[message]:translated}}),optionsPanels:{}});absent.root.children[1].fire('click');assert.equal(absent.panel().children.some(n=>n.dataset.portCommand===kind+'-options'),false);absent.binding.dispose();
+ }
 });
 
 test('file-backed Help menu retains stable policy keys when labels change, runs page rows as their native action and routes links separately',()=>{

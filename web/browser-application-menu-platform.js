@@ -90,7 +90,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     const key=menuControlKey(path,text),command='command.'+id;
     if(typeof optionsPanels[kind]!=='function'||policy.hidden(key)||policy.hidden(command))continue;
     const allowed=()=>policy.allowed(path)&&policy.allowed(key)&&policy.allowed(command);
-    const item=button({text:kind==='keybind'?i18n.t('keybinds.menu'):text,id,flags:0},{key,allowed:allowed()});item.dataset.portCommand=kind+'-options';
+    const item=button({text:i18n.t(kind==='keybind'?'keybinds.menu':'menu.options.'+kind),id,flags:0},{key,allowed:allowed()});item.dataset.portCommand=kind+'-options';
     item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();optionsPanels[kind]();});parent.appendChild(item);
    }
   }
