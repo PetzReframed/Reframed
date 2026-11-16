@@ -83,12 +83,15 @@ test('failed page offers identical Copy/Download report and uploads only after m
 });
 
 
-test('File Save Petz is the sole manual save control, localized and disabled before a game',async()=>{
- const f=page(),i18n=createBrowserI18n({messages:{'action.save':'Keep Petz','action.backup':'Archive'}}),session=mountNativeApplicationPage(f.root,{i18n});
+test('preload File menu omits Save Petz and Local Files while keeping localized backup and restore',()=>{
+ const f=page(),i18n=createBrowserI18n({messages:{'action.save':'Keep Petz','action.backup':'Archive','action.restore':'Recover'}}),session=mountNativeApplicationPage(f.root,{i18n});
  assert.ok(!f.elements.some(e=>e.dataset.uiControl==='toolbar.save_pets'));
  f.elements.find(e=>e.dataset.uiControl==='menu.file').events.click();f.flush();
- const save=f.elements.find(e=>e.dataset.portCommand==='save'),backup=f.elements.find(e=>e.dataset.portCommand==='backup');
- assert.equal(save.textContent,'Keep Petz');assert.equal(save.dataset.uiCommand,'61402');assert.equal(save.disabled,true);
- assert.equal(backup.textContent,'Archive...');assert.equal(backup.disabled,false);
- await save.events.click();assert.equal(session.snapshot().phase,'idle');
+ for(const key of ['menu.file.save_petz','menu.file.local_files'])assert.equal(f.elements.some(e=>e.dataset.uiControl===key),false,key);
+ assert.equal(f.elements.some(e=>e.dataset.portCommand==='save'),false);
+ const backup=f.elements.find(e=>e.dataset.portCommand==='backup'),restore=f.elements.find(e=>e.dataset.portCommand==='restore');
+ assert.equal(backup.textContent,'Archive...');assert.equal(backup.dataset.uiCommand,'61400');assert.equal(backup.disabled,false);
+ assert.equal(restore.textContent,'Recover...');assert.equal(restore.dataset.uiCommand,'61401');
+ assert.ok(f.elements.some(e=>e.dataset.uiControl==='menu.file.picture_gallery'));
+ assert.equal(session.snapshot().phase,'idle');assert.deepEqual([...f.saved],[['user.setting','keep']]);
 });

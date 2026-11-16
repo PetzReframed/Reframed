@@ -4,7 +4,7 @@ import {LOCAL_PET_VERSIONS} from '../web/browser-local-pet-files.js';
 // File > Local Files... (port addition): the row in Select Skinz...'s place, its control keys, and the cases in
 // which Select Skinz... itself stays. File > Import From follows the same rule (its Petz folder imports pets).
 function target(){const listeners=new Map();return{listeners,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},fire(type,event={}){for(const fn of [...listeners.get(type)??[]])fn(event);}};}
-// fileItems: the File menu's own rows ([] for the page's File menu before Run and after Close); playerFiles: its port rows.
+// fileItems: the File menu's own rows; playerFiles: its port rows. The page applies its separate preload policy.
 function fixture({uiConfiguration={},optionsPanels={localFiles:()=>asked.push('local-files')},editorFileMenu=false,asked=[],importFrom=false,fileItems=null,playerFiles=null}={}){
  const doc={...target(),defaultView:target()};
  doc.createElement=tag=>({...target(),tag,ownerDocument:doc,style:{},dataset:{},children:[],disabled:false,offsetLeft:0,setAttribute(){},appendChild(child){child.parentElement=this;this.children.push(child);return child;},remove(){this.parentElement.children=this.parentElement.children.filter(c=>c!==this);},replaceWith(other){const p=this.parentElement;other.parentElement=p;p.children[p.children.indexOf(this)]=other;},contains(node){return node===this||this.children.some(c=>c.contains(node));},querySelector(){return null;},focus(){}});
@@ -45,7 +45,7 @@ test('File > Import From is in Local Files: the submenu leaves the File menu whe
  // The Editor's File menu is another menu: nothing moves there.
  assert.ok(!fixture({importFrom:true,editorFileMenu:true}).labels().includes('Local Files...'));
 });
-test('the page\'s own File menu (before Run, after Close) offers Local Files... first, so files can be deleted without a game',()=>{
+test('an empty File menu can expose Local Files when its caller supplies the window and permits the command',()=>{
  const asked=[],f=fixture({fileItems:[],asked,playerFiles:kind=>asked.push(kind)});
  assert.deepEqual(f.labels(),['Local Files...','-','Save Petz','Back Up...','Restore...']);
  f.row().fire('click');assert.deepEqual(asked,['local-files']);
