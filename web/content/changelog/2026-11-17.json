@@ -1,9 +1,13 @@
 {
-  "summary": "Playscene Editor fixes",
+  "summary": "Editor and camera text",
   "changes": [
     {
       "type": "fix",
       "message": "Saving a playscene with a missing or invalid picture now shows the picture error before the save-failure message, avoiding overlapping dialogs."
+    },
+    {
+      "type": "tweak",
+      "message": "The camera window title and photo buttons use the editable English language file."
     }
   ]
 }
