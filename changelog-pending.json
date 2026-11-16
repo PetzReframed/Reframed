@@ -1,3 +1,1 @@
-{"bump":"patch","summary":"","changes":[
- {"type":"fix","message":"Game Speed at 2x and 3x keeps the requested pace when browser timers fire early, preventing timer rounding from gradually speeding up the game."}
-]}
+{"bump":"patch","summary":"","changes":[]}
