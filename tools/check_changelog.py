@@ -56,7 +56,9 @@ def main(argv=None):
             records = [row.split('\t', 1) for row in git('diff', '--name-status', '--no-renames', base, head, '--').splitlines()]
             paths = [path for _, path in records]
             note_paths = [path for status, path in records if status in ('A', 'M')]
-            message = git('show', '-s', '--format=%B', head)
+            # Even `show -s` can run rename detection and fetch missing blobs in a
+            # partial clone. The commit object already contains the full message.
+            message = git('cat-file', 'commit', head).partition('\n\n')[2]
             check_changes(paths, message, note_paths)
         print(f'Valid changelog: {len(entries)} dates, {sum(len(e["changes"]) for e in entries)} player-facing entries.')
         return 0

@@ -2,7 +2,9 @@
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
+import subprocess
 import tempfile
 import threading
 from types import SimpleNamespace
@@ -136,17 +138,70 @@ class ChangelogTests(unittest.TestCase):
 
     def test_push_and_pr_events_check_the_actual_changed_commits(self):
         self.write('2026-11-16.json', day())
+        commit = 'tree ' + 'c'*40 + '\n\nFix player behavior\n'
         for event in [{'before':'a'*40, 'after':'b'*40},
                       {'pull_request':{'base':{'sha':'a'*40}, 'head':{'sha':'b'*40}}}]:
             event_path = self.directory.parent / (self.directory.name + '-event.json')
             self.addCleanup(event_path.unlink, missing_ok=True)
             event_path.write_text(json.dumps(event), encoding='utf-8')
-            with patch.object(check_changelog, 'git', side_effect=['M\tweb/a.js', 'Fix player behavior']), contextlib.redirect_stderr(io.StringIO()):
+            with patch.object(check_changelog, 'git', side_effect=['M\tweb/a.js', commit]), contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(check_changelog.main(['--directory',str(self.directory),'--event',str(event_path)]),1)
-            with patch.object(check_changelog, 'git', side_effect=['M\tweb/a.js\nM\tweb/content/changelog/2026-11-16.json', 'Fix player behavior']) as git, contextlib.redirect_stdout(io.StringIO()):
+            with patch.object(check_changelog, 'git', side_effect=['M\tweb/a.js\nM\tweb/content/changelog/2026-11-16.json', commit]) as git, contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(check_changelog.main(['--directory',str(self.directory),'--event',str(event_path)]),0)
                 self.assertIn('a'*40,git.call_args_list[0].args)
                 self.assertIn('b'*40,git.call_args_list[0].args)
+                self.assertEqual(git.call_args_list[1].args, ('cat-file', 'commit', 'b'*40))
+
+    def test_gate_reads_commit_message_with_blobs_missing_and_remote_unavailable(self):
+        # A tiny real blobless clone, not a mock of Git and not a copy of the game.
+        origin, clone, notes = (self.directory/name for name in ('origin', 'clone', 'notes'))
+        origin.mkdir()
+        notes.mkdir()
+        (notes/'2026-11-16.json').write_text(json.dumps(day()), encoding='utf-8')
+        env = {**os.environ, 'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1',
+               'GIT_TERMINAL_PROMPT': '0', 'GIT_AUTHOR_NAME': 'Test', 'GIT_COMMITTER_NAME': 'Test',
+               'GIT_AUTHOR_EMAIL': 'test@example.invalid', 'GIT_COMMITTER_EMAIL': 'test@example.invalid'}
+
+        def git(*args, root=origin):
+            return subprocess.check_output(['git', *args], cwd=root, env=env, text=True,
+                                           encoding='utf-8', stderr=subprocess.PIPE, timeout=15).strip()
+
+        git('init', '-q', '--initial-branch=main', '--object-format=sha1')
+        git('config', 'uploadpack.allowFilter', 'true')
+        (origin/'web').mkdir()
+        (origin/'assets').mkdir()
+        (origin/'web/game.js').write_text('before\n', encoding='utf-8')
+        (origin/'assets/stub.bin').write_bytes(b'fixture asset, not original game data')
+        old_note = origin/'old-history.txt'
+        old_note.write_text('Old heading\n' + 'Player-visible history.\n'*20, encoding='utf-8')
+        git('add', '.')
+        git('commit', '-qm', 'Base')
+        base = git('rev-parse', 'HEAD')
+        asset = git('rev-parse', 'HEAD:assets/stub.bin')
+        (origin/'web/game.js').write_text('after\n', encoding='utf-8')
+        old_note.unlink()
+        (origin/'dated-history.txt').write_text('Dated heading\n' + 'Player-visible history.\n'*20, encoding='utf-8')
+        git('add', '.')
+        git('commit', '-qm', 'Refactor\n\nChangelog: none - Internal refactor; gameplay is unchanged.')
+        head = git('rev-parse', 'HEAD')
+        git('clone', '--filter=blob:none', '--no-checkout', origin.as_uri(), str(clone))
+        git('remote', 'set-url', 'origin', str(self.directory/'unavailable'), root=clone)
+        missing_before = git('rev-list', '--objects', '--all', '--missing=print', root=clone)
+        self.assertIn('?'+asset, missing_before)
+        self.assertEqual(git('config', '--get', 'remote.origin.partialclonefilter', root=clone), 'blob:none')
+        trace = self.directory/'git-trace.log'
+        real_git = check_changelog.git
+        for event in [{'before': base, 'after': head},
+                      {'pull_request': {'base': {'sha': base}, 'head': {'sha': head}}}]:
+            event_path = self.directory/'event.json'
+            event_path.write_text(json.dumps(event), encoding='utf-8')
+            error = io.StringIO()
+            with patch.dict(os.environ, {**env, 'GIT_TRACE': str(trace)}), \
+                 patch.object(check_changelog, 'git', side_effect=lambda *args: real_git(*args, root=clone)), \
+                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(error):
+                self.assertEqual(check_changelog.main(['--directory', str(notes), '--event', str(event_path)]), 0, error.getvalue())
+        self.assertNotIn(' fetch ', trace.read_text(encoding='utf-8'))
+        self.assertEqual(git('rev-list', '--objects', '--all', '--missing=print', root=clone), missing_before)
 
     def test_real_history_and_workflow_do_not_use_pending_or_release_commits(self):
         entries = changelog.read_changelog()
