@@ -1,0 +1,20 @@
+{
+  "caption": "Enter Serial Number",
+  "x": 120,
+  "y": 76,
+  "width": 194,
+  "height": 161,
+  "style": "0x80C000C0",
+  "menu": "",
+  "class": "",
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 10025, "class": "Edit", "text": "", "x": 25, "y": 58, "width": 146, "height": 12, "style": "0x50810000"},
+    {"id": 1, "class": "Button", "text": "OK", "x": 12, "y": 83, "width": 50, "height": 14, "style": "0x50010001"},
+    {"id": 10021, "class": "Button", "text": "Exit", "x": 72, "y": 83, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 10, "class": "Button", "text": "Help", "x": 132, "y": 83, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 65535, "class": "Static", "text": "Welcome to Oddballz", "x": 59, "y": 7, "width": 76, "height": 8, "style": "0x50020001"},
+    {"id": 65535, "class": "Static", "text": "Please enter your Oddballz serial number.  This is a 12 digit number that appears on a sticker on the outside of the CD folder.", "x": 13, "y": 23, "width": 160, "height": 27, "style": "0x50020000"},
+    {"id": 11, "class": "Static", "text": "Oddballz is a trademark of PF.Magic, Inc. and is protected by U.S. and International copyright law.  Unauthorized reproduction or distribution of this program or any of its components will be prosecuted to the full extent of the law. ", "x": 13, "y": 109, "width": 171, "height": 43, "style": "0x50020000"}
+  ]
+}

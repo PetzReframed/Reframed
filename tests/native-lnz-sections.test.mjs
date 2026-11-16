@@ -160,6 +160,17 @@ test("native errors reseed and report/rethrow live state; contract errors do not
   assert.equal(g.events.some(e => e[0] === "tick"), false);
 });
 
+// As in native-lnz-resource.test.mjs: without the LnZ hook the world's reportRawMemoryDiagnostic (4098f0) is used.
+test("native errors report through the world's raw memory trace when no LnZ hook is supplied, then rethrow", () => {
+  const f = reloadFixture();
+  f.world.parseNativeLnzSectionResource = () => { throw nativeError(7); };
+  delete f.world.reportNativeLnzSectionsDiagnostic;
+  f.world.reportRawMemoryDiagnostic = (...args) => { f.events.push(["memoryDiagnostic", ...args]); f.state.code = 44; };
+  assert.throws(() => f.api.reload(f.section, bytes("bad"), 1, null), e => e.nativeCode === 44);
+  assert.deepEqual(f.events.at(-1), ["memoryDiagnostic", 0x63ac58, 0x63e0d8, 0x1ab, 33]);
+  assert.equal(f.section.field17c.fieldc, 0);
+});
+
 test("load connects resource collection to sorted selection and populate without claiming other sections", () => {
   const f = reloadFixture();
   const lnz = { field4: 77, field8b8: f.library, field8cc: { field0: [], field4: 0, field8: 0 }, field8d8: 99 };

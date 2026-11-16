@@ -16,7 +16,7 @@ from tests.check_browser_native_goto import AREA,PET,SAVED_PET,SNAPSHOT,travel
 from tests.check_browser_native_wild_west_populated import close
 from tests.check_browser_native_carrying import ACTOR, PAGE
 from tests.check_browser_native_kitchen_interaction import POINT,centre
-from tests.native_case_admission_browser import admit_native_case_pet
+from tests.native_case_admission_browser import admit_native_case_pet_out
 from tests.native_prairie_dog_player import choose_move
 from tests.check_browser_native_cleanup import CASE
 from tests.check_browser_native_wild_west_optional import COMMITTED
@@ -115,7 +115,7 @@ def run(browser,origin,args):
     page.wait_for_timeout(50)
    raise AssertionError({'waiting':label,'last':state})
   if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
-  _,admission,_=admit_native_case_pet(page,poll)
+  _,admission,_=admit_native_case_pet_out(page,poll)
   travel(page,poll,tick,'global66ab54',0x3ca4,'Wild West')
   pets=native(page,PET);assert len(pets)==1 and pets[0]['inCurrentArea'],pets
   # Move the real suitcase above the board: it otherwise occludes a wandering
@@ -221,7 +221,7 @@ def run(browser,origin,args):
    # The saved current room is Wild West, so relaunch resumes there rather than in the Adoption Center.
    relaunched=native(page,AREA);fresh_start=relaunched
    if relaunched!='Family Room':travel(page,poll,tick,'global66aacc' if relaunched=='Adoption Center' else 'global66ab54',0x3c90 if relaunched=='Adoption Center' else 0x3ca4,'Family Room')
-   _,fresh_admission,_=admit_native_case_pet(page,poll)
+   _,fresh_admission,_=admit_native_case_pet_out(page,poll)
    travel(page,poll,tick,'global66ab54',0x3ca4,'Wild West')
    fresh=native(page,OUTCOME_STATE,module);fresh_rows=reward_rows(page,reward['path'],reward['selector']);fresh_case=native(page,CASE)
    assert fresh['statistics']==expected,(fresh,expected)

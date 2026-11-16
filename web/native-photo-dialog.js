@@ -3,6 +3,7 @@ import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from './native-scene-candidate-query.js';
 import {createNativeWorldFrameOutput,NATIVE_WORLD_OUTPUT_PREDICATE} from './native-world-frame-output.js';
 import {createNativeWorldFrameActorDrawing} from './native-world-frame-actor-drawing.js';
+import {createNativeWorldFrameDrawing} from './native-world-frame-drawing.js';
 import {invokeNativeFramePublicationVirtual} from './native-surface-virtuals.js';
 import {createNativeSurfaceDibExport} from './native-surface-dib-export.js';
 import {createNativeWorldRendererSurfaces} from './native-world-renderer-surfaces.js';
@@ -42,6 +43,16 @@ import {createNativePostcardDialog,NATIVE_POSTCARD_DIALOG} from './native-postca
 // and 0x85d (the pets changed). 417920 checks the drive (GetDriveTypeA,
 // GetDiskFreeSpaceA) before WriteDIB 43cd10. Messages 401220/4012c0/401380.
 // Globals: the photo 65975c and the camera bitmap 658fcc (loader zero).
+// Port changes (owner, 2026-11-15; the dialog's boxes are browser-photo-format-settings.js's):
+// - Every photo is kept. Auto Save (Shell +3e4) is no longer read or shown: each photo taken is saved at once
+//   as the first free PetzPix\petz<n> file by the original's own Auto Save step (so it is in the Picture
+//   Gallery), and the dialog then opens with it, as it did with Auto Save off. The dialog has no Save or Cancel
+//   button any more (both are in the template, not shown): its close box closes it, and the photo stays kept. The
+//   Background box (Shell +3e5) is stored as it is marked, where the original stored it at Save or a Take button.
+// - Toyz unticked: sprites whose class comes from a .toy file are left out (toy). Without background they are not
+//   gathered (collect); with it, the photo is the room drawn again without them (room) instead of the screen.
+// - Transparent (without background): the same sprites are drawn a second time on another colour, and a pixel
+//   that took both fills had nothing drawn on it (browserPhotoMask, the alpha channel of a PNG or JPEG XL photo).
 export const NATIVE_PHOTO_DIALOG=Object.freeze({address:0x417d50});
 export {NATIVE_POSTCARD_DIALOG};
 const TITLE=0x158c,PREFIX=0x1589;
@@ -58,7 +69,10 @@ export function createNativePhotoDialog(world){
  const text=b=>{const n=b.indexOf(0);if(n<0)fail('terminated ANSI text');return String.fromCharCode(...b.subarray(0,n));};
  const put=(b,s)=>{if(s.length+1>b.length)fail('original buffer bounds');for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i)&255;b[s.length]=0;};
  const root=()=>text(heap().bytes(shell(),0x38,260));
- const photoFormat=()=>{const value=world.getBrowserPhotoFormat?.()??'bmp';if(!['bmp','gif','png'].includes(value))fail('supported photo format');return value;};
+ const photoFormat=()=>{const value=world.getBrowserPhotoFormat?.()??'bmp';if(!['bmp','gif','png','jxl'].includes(value))fail('supported photo format');return value;};
+ const photoOptions=()=>{const o=world.getBrowserPhotoOptions?.();return{toys:o?.toys!==false,transparent:o?.transparent===true&&['png','jxl'].includes(photoFormat())};}; //port additions: the Toyz and Transparent boxes (transparency is the PNG and JPEG XL photos')
+ const toy=actor=>/\.toy$/i.test(String(nativeRuntimeMemoryFor(actor)?.readPointer(actor,0)?.module?.container??'')); //a sprite whose class table is a .toy file's: the Case's toys and what they make
+ const forgetMask=()=>{world.browserPhotoMask=null;};
  const item=(h,id)=>call('getDlgItem',h,id);
  const string=(id,b,size)=>call('loadStringA',shell().field518,id,b,size); //GetPetzString 441950
  const write=(name,offset,size)=>{const source=heap().bytes(shell(),offset,size);if(world.writeNativeShellOption477ab0===undefined)createNativeOptionWriting(world).write(world.global6658d0,name,source,size,3);else call('writeNativeShellOption477ab0',world.global6658d0,name,source,size,3);}; //CDataFile::SetInstData 477ab0
@@ -101,14 +115,15 @@ export function createNativePhotoDialog(world){
  // sprite whose draw rectangle, joined with its dirty rectangle +17c, overlaps
  // the starting rectangle joins the list and widens the rectangle; the right
  // edge is then rounded up to a multiple of 4.
- function collect(control,area,list){
+ function collect(control,area,list,toys=true){
   automatic(12,(raw)=>{
    const all=vector(raw,0),left=area.field0,top=area.field4,right=area.field8,bottom=area.fieldc;
    try{
-    if(!nil(control)){const r=drawRect(control);area.field0=r.field0<area.field0?r.field0:area.field0;area.field4=r.field4<area.field4?r.field4:area.field4;area.field8=r.field8>area.field8?r.field8:area.field8;area.fieldc=r.fieldc>area.fieldc?r.fieldc:area.fieldc;}
+    if(!nil(control)&&(toys||!toy(control))){const r=drawRect(control);area.field0=r.field0<area.field0?r.field0:area.field0;area.field4=r.field4<area.field4?r.field4:area.field4;area.field8=r.field8>area.field8?r.field8:area.field8;area.fieldc=r.fieldc>area.fieldc?r.fieldc:area.fieldc;}
     query(all,NATIVE_WORLD_OUTPUT_PREDICATE,0); //41b990 with Match(0)
     for(let i=0;i<all.field4;i++){
      const actor=pointerAt(all.field0,i);if(!(Number(actor.execution.flag3668)&255))continue;
+     if(!toys&&toy(actor))continue; //port addition: Toyz unticked
      const d=drawRect(actor);let l=d.field0,t=d.field4,r=d.field8,b=d.fieldc;
      const dirty=createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor).record(0x17c,16);
      if(dirty.field0!==0||dirty.field8!==0||dirty.field4!==0||dirty.fieldc!==0){
@@ -131,7 +146,45 @@ export function createNativePhotoDialog(world){
  }
  const surfaceVirtual=(surface,slot,...args)=>{const views=createNativeHeapRecordViews(nativeRuntimeMemoryFor(surface),surface);views.pointers.add(0);return invokeNativeFramePublicationVirtual(world,surface,views.record(0,4).field0,slot,...args);};
  // 48eb40(this renderer 668e30, &list, &rect, &Shell +3e5).
- function capture(renderer,list,area,background){
+ // Port addition (Transparent): where two photos of one size differ, {width, height, clear}: clear holds 1 for each
+ // such pixel, rows from the top.
+ function difference(a,b){
+  const la=call('globalLock',a),lb=call('globalLock',b);
+  try{
+   const pa=heap().bytes(la,0,call('globalSize',a)),pb=heap().bytes(lb,0,call('globalSize',b)),d=new DataView(pa.buffer,pa.byteOffset,40),width=d.getInt32(4,true),height=d.getInt32(8,true),stride=Math.imul(width+1,3)&-4,clear=new Uint8Array(Math.imul(width,height));
+   for(let y=0;y<height;y++)for(let x=0,s=40+Math.imul(height-1-y,stride);x<width;x++,s+=3)if(pa[s]!==pb[s]||pa[s+1]!==pb[s+1]||pa[s+2]!==pb[s+2])clear[y*width+x]=1;
+   return{width,height,clear};
+  }finally{call('globalUnlock',b);call('globalUnlock',a);}
+ }
+ // Port addition (Toyz unticked, with background): that part of the game window drawn again as a frame draws it
+ // (48e350: the wallpaper 48e040 or the fill, then every sprite of the scene in the scene's order, those of the
+ // background layer +136 first), but without the toys, in the renderer buffer at the frame's origin, and cut from
+ // it as the photo without background is. The rectangle is clamped to the client as 48eb40 clamps the screen's.
+ // A room that is fading is drawn at full brightness (the frame's 43e770 is not run).
+ function room(renderer,area){
+  return automatic(0x2c,(raw)=>{
+   const all=vector(raw,0),r=rect(raw,12),client=rect(raw,28);
+   const state=createNativeHeapRecordViews(nativeRuntimeMemoryFor(renderer),renderer);for(const o of[0,4,8,0xc])state.pointers.add(o);const s=state.record(0,0xbc),port=s.fieldc;
+   const frame=(name,...args)=>{const service=world[name]??createNativeWorldFrameDrawing(world).hostServices[name];if(typeof service!=='function')fail(name);return service.call(world,...args);};
+   try{
+    call('getClientRect',shell().field540,client);
+    const clamp=(v,low,high)=>v<low?low:high<v?high:v;
+    r.field0=clamp(area.field0,client.field0,client.field8);r.field8=clamp(area.field8,client.field0,client.field8);r.field4=clamp(area.field4,client.field4,client.fieldc);r.fieldc=clamp(area.fieldc,client.field4,client.fieldc);
+    if(r.field8===r.field0){if(r.field8===0)r.field8=1;else r.field0=(r.field0-1)|0;}
+    if(r.fieldc===r.field4){if(r.fieldc===0)r.fieldc=1;else r.field4=(r.field4-1)|0;}
+    query(all,NATIVE_WORLD_OUTPUT_PREDICATE,0);
+    if(!nil(s.field4)&&s.flagb4===0)frame('drawNativeFramePublicationBackground',renderer,port,r);else if(shell().field274!==3)surfaceVirtual(port,0x18,r,s.fieldb0);
+    const drawing=createNativeWorldFrameActorDrawing(world);
+    for(const layer of[true,false])for(let i=0;i<all.field4;i++){
+     const actor=pointerAt(all.field0,i);if(Boolean(nativeRuntimeMemoryFor(actor).bytes(actor,0x136,1)[0])!==layer||toy(actor))continue;
+     const d=drawRect(actor);if(d.field0<r.field8&&d.field4<r.fieldc&&r.field0<d.field8&&r.field4<d.fieldc)drawing.drawChild(actor,port,0);
+    }
+    return createNativeSurfaceDibExport(world).exportBitmap(port,r);
+   }finally{release(all);}
+  });
+ }
+ function capture(renderer,list,area,background,{toys=true,transparent=false}={}){
+  forgetMask();
   if(!(Number(background)&255)){
    const views=createNativeHeapRecordViews(nativeRuntimeMemoryFor(renderer),renderer);views.pointers.add(0xc);const owner=views.record(0,0x10);
    surfaceVirtual(owner.fieldc,0x20,(-area.field0)|0,(-area.field4)|0);
@@ -139,8 +192,18 @@ export function createNativePhotoDialog(world){
    const drawing=createNativeWorldFrameActorDrawing(world);
    for(let i=0;i<list.field4;i++)drawing.drawChild(pointerAt(list.field0,i),owner.fieldc,0); //+74(+140,+140,port,0)
    const dib=createNativeSurfaceDibExport(world).exportBitmap(owner.fieldc,area); //MakePictureFromBuffer 440a60
-   const mode=global('global668e20');surfaceVirtual(owner.fieldc,0x20,mode,mode);return dib;
+   const mode=global('global668e20');surfaceVirtual(owner.fieldc,0x20,mode,mode);
+   // Port addition (Transparent): the same drawing once more on palette colour 0; where the two pictures differ, the
+   // fill showed, so nothing was drawn there (a sprite's own pixel of colour 0xf5, a white eye, is the same in both).
+   if(transparent&&!nil(dib)){
+    surfaceVirtual(owner.fieldc,0x20,(-area.field0)|0,(-area.field4)|0);surfaceVirtual(owner.fieldc,0x18,area,0);
+    for(let i=0;i<list.field4;i++)drawing.drawChild(pointerAt(list.field0,i),owner.fieldc,0);
+    const other=createNativeSurfaceDibExport(world).exportBitmap(owner.fieldc,area);surfaceVirtual(owner.fieldc,0x20,mode,mode);
+    if(!nil(other)){world.browserPhotoMask=difference(dib,other);call('globalFree',other);}
+   }
+   return dib;
   }
+  if(!toys)return room(renderer,area);
   return automatic(0x38,(raw,h)=>{
    const views=createNativeHeapRecordViews(h,raw),point=views.record(0,8),near=views.record(8,8),far=views.record(16,8),client=views.record(24,16),screen=views.record(40,16),window=shell().field540;
    point.field0=area.field0;point.field4=area.field4;call('clientToScreen',window,point);
@@ -199,11 +262,14 @@ export function createNativePhotoDialog(world){
  // 460070 palette bytes and WriteDIB 43cd10: "wb", a 14-byte file header whose
  // size is GlobalSize + 14, then the whole GlobalSize block. Its two failure
  // returns after GlobalLock leave the block locked, as the original does.
+ // Port addition: a .gif or .png path gets the photo writers' file (browser-photo-encoding.js); a .jxl path gets the
+ // PNG writer's file for the moment, which the photo store turns into the JPEG XL file in the codec worker and puts in
+ // its place (browser-native-photo-storage.js), so the game's step takes no codec time.
  function writeDib(path,dib){
   if(nil(dib))return 0;
   const pathBytes=nativeRuntimeMemoryFor(path)?.bytes(path)??path,extension=text(pathBytes).split('.').at(-1).toLowerCase();
-  if(extension==='gif'||extension==='png'){
-   const locked=call('globalLock',dib);let encoded;try{encoded=call('encodeBrowserPhotoDib',heap().bytes(locked,0,call('globalSize',dib)),extension);}finally{call('globalUnlock',dib);}
+  if(extension==='gif'||extension==='png'||extension==='jxl'){
+   const writer=extension==='jxl'?'png':extension,locked=call('globalLock',dib);let encoded;try{encoded=call('encodeBrowserPhotoDib',heap().bytes(locked,0,call('globalSize',dib)),writer,maskFor(dib,extension));}finally{call('globalUnlock',dib);}
    if(!(encoded instanceof Uint8Array)||!encoded.length)fail('encoded photo bytes');
    const output=call('fopen',path,Uint8Array.from('wb\0',c=>c.charCodeAt(0)));if(nil(output))return 0;
    try{return call('fwrite',encoded,1,encoded.length,output)===encoded.length?1:0;}finally{call('fclose',output);}
@@ -220,10 +286,12 @@ export function createNativePhotoDialog(world){
    call('fclose',file);return 0;
   });
  }
+ // Port addition. maskFor: the photo's own PNG or JPEG XL file carries its Transparent mask (a postcard, another DIB, has none).
+ const maskFor=(dib,extension)=>(extension==='png'||extension==='jxl')&&dib===zero('global65975c')?world.browserPhotoMask??null:null;
  // 417920(path, dib): an unknown, fixed or remote drive with fewer than 0x200 free
  // clusters and under 512 KB free is error 0x4a; a failed WriteDIB is error 0x1f
  // with "<GetLastError> = <FormatMessageA text>".
- function* save(path,dib){
+ function* save(path,dib,quiet=false){
   return yield* automaticTask(0x110,function*(raw,h){
    const local=h.bytes(raw,0x10,0x100),numbers=createNativeHeapRecordViews(h,raw),free=numbers.record(0,4),bytes=numbers.record(4,4),sectors=numbers.record(8,4),total=numbers.record(12,4);
    const source=nativeRuntimeMemoryFor(path)?.bytes(path)??path,n=source.indexOf(0);if(n<0||n+1>0x100)fail('terminated photo path');local.set(source.subarray(0,n+1));
@@ -234,7 +302,9 @@ export function createNativePhotoDialog(world){
     if((free.field0>>>0)<0x200){const kb=Math.imul(Math.imul(sectors.field0,bytes.field0)>>>10,free.field0)>>>0;free.field0=kb|0;
      if(kb<0x200){put(local,String(kb|0));if(shell().field550!==0)return;yield* createNativeErrorMessage(world).show(0x4a,local,TITLE,PREFIX,0x10,1);return;}}
    }else free.field0=0x200;
-   if(writeDib(path,dib))return;
+   if(quiet)world.browserPhotoKeeping=true; //port: a photo kept at once is not also handed to the computer (the file close reads this)
+   let written;try{written=writeDib(path,dib);}finally{if(quiet)world.browserPhotoKeeping=false;}
+   if(written)return;
    let code=call('getLastError');put(local,`${code|0} = `);const end=local.indexOf(0),room=(0x100-end)|0;code=call('getLastError');
    local[end]=0;if(code!==0)call('formatMessageA',0x1000,null,code,0x400,local.subarray(end),room,null);
    if(shell().field550!==0)return;
@@ -256,13 +326,13 @@ export function createNativePhotoDialog(world){
    const n=found.indexOf(0),cut=found.subarray(0,n).lastIndexOf(92),base=found.subarray(cut<0?0:cut+1,n+1);file.set(base);
    const initial=`${root()}\\PetzPix\\.`;
    if(world.getSaveFileNameATask!==undefined)fail('a photo GetSaveFileNameA host');
-   const chosen=yield Object.freeze({kind:'save-file',owner:'photo',title:'Select Photo Destination',filter:photoFormat()==='bmp'?'Windows Bitmap\0*.bmp;\0\0':photoFormat()==='gif'?'GIF Image\0*.gif;\0\0':'PNG Image\0*.png;\0\0',initialDirectory:initial,initialFile:text(file),defaultExtension:photoFormat(),flags:0xe,maxFile:0x100,hwndOwner:owner});
+   const chosen=yield Object.freeze({kind:'save-file',owner:'photo',title:'Select Photo Destination',filter:photoFormat()==='bmp'?'Windows Bitmap\0*.bmp;\0\0':photoFormat()==='gif'?'GIF Image\0*.gif;\0\0':photoFormat()==='jxl'?'JPEG XL Image\0*.jxl;\0\0':'PNG Image\0*.png;\0\0',initialDirectory:initial,initialFile:text(file),defaultExtension:photoFormat(),flags:0xe,maxFile:0x100,hwndOwner:owner});
    if(chosen===null)return 0;const path=typeof chosen==='string'?chosen:text(chosen);if(path.length>=0x100)fail('a destination within nMaxFile');put(file,path);return 1;
   });
  }
  // DoPhotoDialog 418900(type): 0 this pet, 1 the next pet, 2 every pet.
  function* photoTask(type){
-  type|=0;const requested=world.browserPhotoDialogRequested===true;world.browserPhotoDialogRequested=false; //port addition: the Case camera options tab (browser-camera-options.js) opens the dialog despite Auto Save
+  type|=0;
   yield* automaticTask(0x60,function*(raw,h){
    const pets=vector(raw,0),list=vector(raw,12),views=createNativeHeapRecordViews(h,raw),area=views.record(24,16),order=[];
    try{
@@ -274,7 +344,12 @@ export function createNativePhotoDialog(world){
     query(pets,NATIVE_PET_SCENE_PREDICATE,8);
     {const d=dlg();d.field34=(d.field34+1)|0;}
     const target=()=>heap().readPointer(shell(),0x2c8),setTarget=pet=>heap().writePointer(shell(),0x2c8,pet);
-    const none=function*(){const code=hostSize()!==0?0x47:0x20;if(shell().field550===0)yield* message(code,undefined,0x40);};
+    // Port addition (owner, 2026-11-15): with nothing to photograph the camera opens its dialog without a photo (no
+    // shutter, no capture, no pet told of a photo) where the original only gave message 0x20 or 0x47, so the camera's
+    // options can be changed without a pet: the size line says that no Petz are out (sizeText), the Take buttons are
+    // disabled by the dialog's own rule for no pets (initialize) and Save stores the options alone (command). A Take
+    // button of an open dialog still gives the message.
+    const none=function*(){if(!dlg().flag28){world.browserPhotoDialogEmpty=true;dlg().field24=call('createDialogParamA',shell().field518,0x87,shell().field540,NATIVE_PHOTO_DIALOG,0);return;}const code=hostSize()!==0?0x47:0x20;if(shell().field550===0)yield* message(code,undefined,0x40);};
     if(nil(target())){if(pets.field4===0){yield* none();return;}setTarget(pointerAt(pets.field0,0));}
     else{let i=0;for(;i<pets.field4;i++)if(pointerAt(pets.field0,i)===target())break;
      if(i>=pets.field4){if(pets.field4===0){yield* none();return;}setTarget(pointerAt(pets.field0,0));}}
@@ -291,24 +366,28 @@ export function createNativePhotoDialog(world){
     shutter();
     {const r=drawRect(target());area.field0=r.field0;area.field8=r.field8;area.field4=r.field4;area.fieldc=r.fieldc;}
     if(type===2)for(let i=0;i<pets.field4;i++){const r=drawRect(pointerAt(pets.field0,i));if(r.field0<area.field0)area.field0=r.field0;area.field4=r.field4<area.field4?r.field4:area.field4;area.field8=r.field8>area.field8?r.field8:area.field8;area.fieldc=r.fieldc>area.fieldc?r.fieldc:area.fieldc;}
-    collect(target().execution.field32fc,area,list); //ScriptSprite::GetControlSprite 420d10 (+100)
+    const chosen=photoOptions();collect(target().execution.field32fc,area,list,chosen.toys); //ScriptSprite::GetControlSprite 420d10 (+100)
     if(!nil(zero('global65975c'))){call('globalFree',world.global65975c);world.global65975c=0;}
     const update=createNativeApplicationUpdate(world);update.acquireDisplay(); //OpenScreenDrawPort 43e220
-    world.global65975c=capture(global('global668e30'),list,area,byte(shell(),0x3e5)[0])??0;
+    world.global65975c=capture(global('global668e30'),list,area,byte(shell(),0x3e5)[0],chosen)??0;
     update.releaseDisplay(); //CloseScreenDrawPort 43e3a0
     dlg().field34=0;
     {const cursor=global('global66a338');createNativeAlpoDestruction(world).notify(0x30,emptySprite(),cursor,0);} //PushEventToAllPetz 4cefd0
     if(nil(world.global65975c)){if(shell().field550===0)yield* message(0x1e,undefined,0x10);return;}
-    let open=true;
-    if(byte(shell(),0x3e4)[0]&&!(!nil(shell())&&shell().field30===0)&&!requested){
-     open=false;
-     yield* automaticTask(0x100,function*(buffer,m){
-      const file=m.bytes(buffer,0,0x100),index=freeName(file);
-      if(index<dlg().field2c){yield* save(file,world.global65975c);if(!nil(world.global65975c)){call('globalFree',world.global65975c);world.global65975c=0;}}
-      else{const held=dlg().flag28;dlg().flag28=1;yield* message(0x21,(dlg().field2c+1)|0,0x40);dlg().flag28=held;open=true;}
-     });
-    }
-    if(open){
+    world.browserPhotoDialogEmpty=false; //port addition: a dialog opened without a photo has one from here on
+    // Port change: the original's Auto Save step, for every photo (it ran only with Shell +3e4, then freed the photo
+    // and opened nothing): the first free PetzPix\petz<n> file, written quietly (kept in this browser, not handed to
+    // the computer), its name remembered for the size line; past DlgGlobals +2c photos the original's
+    // message 0x21 instead. The dialog then opens with the photo, as it did with Auto Save off.
+    world.browserPhotoKept=null;
+    yield* automaticTask(0x100,function*(buffer,m){
+     const file=m.bytes(buffer,0,0x100),index=freeName(file);
+     if(index<dlg().field2c){
+      yield* save(file,world.global65975c,true);
+      const probe=call('fopen',file,Uint8Array.from('rb\0',c=>c.charCodeAt(0)));if(!nil(probe)){call('fclose',probe);const path=text(file);world.browserPhotoKept=path.slice(path.lastIndexOf('\\')+1);}
+     }else{const held=dlg().flag28;dlg().flag28=1;yield* message(0x21,(dlg().field2c+1)|0,0x40);dlg().flag28=held;}
+    });
+    {
      if(dlg().flag28){
       const box=dlg().field24;call('bringWindowToTop',box);
       automatic(0x28,(buffer,m)=>{
@@ -323,21 +402,26 @@ export function createNativePhotoDialog(world){
   });
  }
  // The photo-size line: string 0x1b5e with GlobalSize(photo)/1000 (GlobalSize(NULL) is 0).
- function sizeText(h){automatic(0x200,(raw,m)=>{const format=m.bytes(raw,0,0x100),out=m.bytes(raw,0x100,0x100);string(0x1b5e,format,0x100);const size=nil(zero('global65975c'))?0:call('globalSize',world.global65975c);let used=false;put(out,text(format).replace(/%(%|d)/g,(_m,c)=>{if(c==='%')return '%';if(used)fail('one photo size argument');used=true;return String(Math.floor((size>>>0)/1000));}));call('setDlgItemTextA',h,0x455,out);});}
+ // Port change: a photo that was kept says so (getBrowserPhotoKeptText: it is in the Picture Gallery); one that could
+ // not be kept has the original's line.
+ // Port addition: a dialog opened without a photo (photoTask) says why instead, with the camera's own message for no
+ // pets (error 0x20: string 0x15df + the code, as ErrorMessage 401000 loads it; the one for hidden pets does not fit).
+ function sizeText(h){automatic(0x200,(raw,m)=>{const format=m.bytes(raw,0,0x100),out=m.bytes(raw,0x100,0x100);if(world.browserPhotoDialogEmpty){string(0x15ff,out,0x100);call('setDlgItemTextA',h,0x455,out);return;}const kept=world.browserPhotoKept?world.getBrowserPhotoKeptText?.():null;if(typeof kept==='string'&&kept.length<0x100){put(out,kept);call('setDlgItemTextA',h,0x455,out);return;}string(0x1b5e,format,0x100);const size=nil(zero('global65975c'))?0:call('globalSize',world.global65975c);let used=false;put(out,text(format).replace(/%(%|d)/g,(_m,c)=>{if(c==='%')return '%';if(used)fail('one photo size argument');used=true;return String(Math.floor((size>>>0)/1000));}));call('setDlgItemTextA',h,0x455,out);});}
  function initialize(h,count){
   dlg().flag28=1;
   automatic(16,(raw,m)=>{const r=rect(raw,0);call('getWindowRect',h,r);const at=o=>new DataView(m.bytes(dlg(),o,4).buffer,m.bytes(dlg(),o,4).byteOffset,4).getInt32(0,true),left=at(0x3c),top=at(0x40),right=at(0x44);
    if(((right-left)|0)!==0&&left>=0&&top>=0&&left<((shell().field2a4-0x28)|0)&&top<((shell().field2a8-0x28)|0))call('moveWindow',h,left,top,(r.field8-r.field0)|0,(r.fieldc-r.field4)|0,0);});
-  call('checkDlgButton',h,0x41b,byte(shell(),0x3e4)[0]);call('checkDlgButton',h,0x41f,byte(shell(),0x3e5)[0]);
+  call('checkDlgButton',h,0x41f,byte(shell(),0x3e5)[0]); //the Auto Save box 0x41b is no longer shown or read (port change)
   sizeText(h);
   call('enableWindow',item(h,0x41c),Number(count>0));const two=Number(count>1);call('enableWindow',item(h,0x41d),two);call('enableWindow',item(h,0x41e),two);
+  if(world.browserPhotoDialogEmpty)call('enableWindow',item(h,0x4f3),0); //port addition: no photo, no postcard of it
   world.global658fcc=world.loadNativePhotoBitmap43d350===undefined?createNativeApplicationSplashBitmap(world).load(shell().field518,0xea,world.global6626a8):call('loadNativePhotoBitmap43d350',shell().field518,0xea,world.global6626a8);
   return 1;
  }
  function destroy(h){
   automatic(16,(raw,m)=>{const r=rect(raw,0);call('getWindowRect',h,r);const d=new DataView(m.bytes(dlg(),0x3c,16).buffer,m.bytes(dlg(),0x3c,16).byteOffset,16);d.setInt32(0,r.field0,true);d.setInt32(8,r.field8,true);d.setInt32(4,r.field4,true);d.setInt32(12,r.fieldc,true);});
   if(world.writeNativeShellOption477ab0===undefined)createNativeOptionWriting(world).write(world.global6658d0,'Photo Dialog Position',heap().bytes(dlg(),0x3c,16),0x10,3);else call('writeNativeShellOption477ab0',world.global6658d0,'Photo Dialog Position',heap().bytes(dlg(),0x3c,16),0x10,3);
-  dlg().flag28=0;dlg().field24=null;
+  dlg().flag28=0;dlg().field24=null;world.browserPhotoDialogEmpty=false;world.browserPhotoKept=null;forgetMask();
   if(!nil(zero('global65975c'))){call('globalFree',world.global65975c);world.global65975c=0;}
   // Original WM_DESTROY leaks this owned bitmap; painting only borrows it.
   if(!nil(zero('global658fcc'))){call('deleteObject',world.global658fcc);world.global658fcc=0;}
@@ -370,16 +454,17 @@ export function createNativePhotoDialog(world){
  function* retake(h,id,type,repeat){
   byte(shell(),0x3e5)[0]=call('isDlgButtonChecked',h,0x41f)?1:0;write('Photo Has Background',0x3e5,1);
   dlg().field38=repeat;call('sendMessageA',h,0x401,id,0);
-  yield* photoTask(type);sizeText(h);return 0;
+  const empty=world.browserPhotoDialogEmpty;
+  yield* photoTask(type);sizeText(h);
+  if(empty&&!world.browserPhotoDialogEmpty)call('enableWindow',item(h,0x4f3),Number(!nil(zero('global65975c')))); //port addition: the dialog has its first photo
+  return 0;
  }
  function* command(h,id){
-  if(id===1){
-   byte(shell(),0x3e4)[0]=call('isDlgButtonChecked',h,0x41b)?1:0;byte(shell(),0x3e5)[0]=call('isDlgButtonChecked',h,0x41f)?1:0;
-   write('Auto Save Photos',0x3e4,1);write('Photo Has Background',0x3e5,1);
-   yield* automaticTask(0x100,function*(raw,m){const file=m.bytes(raw,0,0x100);if(yield* chooseDestination(file,h))yield* save(file,zero('global65975c'));});
-   call('destroyWindow',h);return 0;
-  }
-  if(id===2){call('destroyWindow',h);return 0;}
+  // Port change: the dialog has no Save or Cancel button (both stay in the template, not shown): the original's Save
+  // chose a file name (417b30) and wrote the photo (417920), which is kept already (photoTask). The close box and Escape
+  // arrive as Cancel. The Background box is stored as it is marked.
+  if(id===1||id===2){call('destroyWindow',h);return 0;}
+  if(id===0x41f){byte(shell(),0x3e5)[0]=call('isDlgButtonChecked',h,0x41f)?1:0;write('Photo Has Background',0x3e5,1);return 0;}
   if(id===0x41c)return yield* retake(h,0x41c,0,0);
   if(id===0x41d)return yield* retake(h,0x41d,1,0);
   if(id===0x41e)return yield* retake(h,0x41e,2,2);

@@ -30,7 +30,7 @@ def prepare(destination=DEFAULT_DESTINATION):
  from tools.bundle_jxl import tree_pictures
  destination=Path(destination).resolve()
  if destination!=DEFAULT_DESTINATION.resolve():raise ValueError('Use the isolated simple-clock-candidates destination')
- protected=[ROOT/p for p in ['build/assets/native-application/manifest.json','build/assets/source/manifest.json','web/native-family-room-toy-resource-inventory.js','petz/native_family_room_toy_inventory.py']]
+ protected=[ROOT/p for p in ['build/assets/native-application/manifest.json','assets/index.json','web/native-family-room-toy-resource-inventory.js','petz/native_family_room_toy_inventory.py']]
  before={p:sha256(p.read_bytes()).hexdigest()for p in protected}
  old=list(INVENTORY);packet=family.native_fixed_resource_packet;maximum=fixed.MAX_RESOURCES
  try:

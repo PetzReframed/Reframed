@@ -1,0 +1,201 @@
+// How the original program draws a ball on its 8-bit surface (ODDBALLZ.WAD, XPLAT\XDRAW.CPP, segment 1040;
+// addresses are Ghidra selector:offset). A ball is drawn as one horizontal span a row, from tables made when the
+// drawing surface is made (1040:0e76): the span's width for each circle size and row, and, for each of eight fuzz
+// levels, where the span starts, jittered by the C library's rand().
+// The surface here is the playpen's ({width, height, pixels}, rows top-down). The original draws a sprite into a
+// 1024 by 1024 work surface that holds a 768-pixel block of the stage with 128 pixels around it (1080:0dfe, 1080:19f5),
+// so a ball that touches the block is never cut by that surface's edge; here pixels outside the stage are left out.
+// The original's surface is top-down when WinG recommends it (DAT_6a9a, from WinGRecommendDIBFormat's biHeight; a
+// profile of the player's display decided it): this draws the top-down case.
+const s16=v=>(v<<16)>>16;
+const fail=message=>{throw Error(message);};
+// The 256-colour display's ramps (1040:060d): 16 ramps of 10 colours from index 10; colour 170 still takes a texture.
+export const ODDBALLZ_RAMPS=Object.freeze({first:10,length:10,count:16,textureLast:170});
+// The x87 as the program's floating point runs, where a rounding could move a pixel: 64-bit significands, rounded to
+// nearest (ties to even); fstp to a double or a float rounds again; __ftol (1000:147f) cuts toward zero. Worked out in
+// whole numbers: a value is N / 2^200 (BigInt); a double's or an integer's value is exact at that scale.
+const K=200n,UNIT=1n<<K;
+export function x87Round(n,bits=64,inexact=false){
+ const negative=n<0n,a=negative?-n:n;if(!a)return 0n;const shift=BigInt(a.toString(2).length-bits);if(shift<=0n)return n;
+ let q=a>>shift;const rest=a-(q<<shift),half=1n<<(shift-1n);if(rest>half||rest===half&&(inexact||q&1n))q++;return negative?-(q<<shift):q<<shift;
+}
+export function x87Double(x){
+ const view=new DataView(new ArrayBuffer(8));view.setFloat64(0,x);const hi=view.getUint32(0),lo=view.getUint32(4),exp=(hi>>>20)&0x7ff;if(!exp)return 0n;
+ const m=(BigInt(hi&0xfffff)<<32n|BigInt(lo))|1n<<52n,shift=BigInt(exp-1075)+K,v=shift>=0n?m<<shift:m>>-shift;return hi>>>31?-v:v;
+}
+export const x87Int=n=>BigInt(n)<<K;
+export const x87Mul=(a,b)=>x87Round(a*b)/UNIT;
+export const x87Div=(a,b)=>{const n=a*UNIT,q=n/b;return x87Round(q,64,q*b!==n);};
+export function x87Sqrt(a){
+ const n=a*UNIT;if(n<2n)return n;let x=1n<<BigInt((n.toString(2).length>>1)+1);for(;;){const y=(x+n/x)>>1n;if(y>=x)break;x=y;}
+ return x87Round(x,64,x*x!==n);
+}
+export const x87Chop=v=>Number(v/UNIT);
+// fstp qword / fstp dword: the value as a double (53 bits) or a float (24 bits).
+export const x87Store=(v,bits=53)=>Number(x87Round(v,bits))/2**200;
+// Borland's rand() (1000:4913): state = state * 0x015A4E35 + 1, answers bits 16..30. srand (1000:48fc) sets the state.
+export function createOddballzRandom(seed=1){
+ let state=seed>>>0;
+ return{next(){state=(Math.imul(state,0x015a4e35)+1)>>>0;return(state>>>16)&0x7fff;},get state(){return state;}};
+}
+// The original seeds rand() from the clock at start-up (11a0:052e: srand(timeGetTime() / 17)), so the fuzz jitter it
+// drew differed from one run to the next. The port's choice of a run: this seed, the tables made first.
+export const ODDBALLZ_FUZZ_SEED=1;
+// 1040:0e76: for each circle size D = 1..127 and its rows i = 1..D, the span's width trunc(sqrt(D^2 - (D - 2i)^2)) and,
+// for each fuzz level k = 0..7, the step from one row's start to the next: S - (w/2 - wBefore/2) + (J - JBefore),
+// J = rand() % (k + 1) (one rand() a level a row; J and JBefore carry over from one size to the next), S the surface's
+// row length, the first row's wBefore = D - 2S (16-bit; so its step stays on its row). Kept here as each row's start
+// relative to the ball's left edge (the sum of the steps less S a row), and the width. 65,024 rand() numbers are used.
+export function createOddballzSpanTables(random=createOddballzRandom(ODDBALLZ_FUZZ_SEED),stride=1024){
+ const total=127*128/2,widths=new Uint8Array(total),starts=Array.from({length:8},()=>new Int16Array(total)),J=new Int16Array(8),before=new Int16Array(8);
+ let at=0;
+ for(let D=1;D<128;D++){
+  let wBefore=s16(D-2*stride);const x=new Int32Array(8);
+  for(let i=1;i<=D;i++){
+   const w=Math.trunc(Math.sqrt(D*D-(D-2*i)*(D-2*i))),grow=s16(Math.trunc(w/2)-Math.trunc(wBefore/2));
+   for(let k=0;k<8;k++){
+    before[k]=J[k];J[k]=random.next()%(k+1);
+    const step=s16(s16(stride-grow)+s16(J[k]-before[k]));
+    x[k]+=i===1?step:step-stride;starts[k][at]=x[k];
+   }
+   widths[at++]=w;wBefore=w;
+  }
+ }
+ return{widths,starts};
+}
+// 1040:0000: count bytes copied from the texture, each plus add; after an odd first byte the rest go two at a time as
+// 16-bit sums, so a byte that passes 255 carries one into the next.
+function copyAdding(put,read,count,add){
+ let k=0;
+ if(count&1){put(k,(read(k)+add)&255);k++;}
+ for(;k<count;k+=2){const sum=(read(k)|read(k+1)<<8)+(add|add<<8);put(k,sum&255);put(k+1,sum>>8&255);}
+}
+// One circle (1040:1d27 kind -1: no edge; 1040:2175 kind 0: an edge pixel left of each span; 1040:2607 kind above 0:
+// an edge pixel on each side), for the ball's rectangle and its fuzz level, untextured or with a texture's pixels.
+// Rows: the circle of size D = right - left - 1, from its first row at the rectangle's top, diameter - 1 of them; kinds
+// 0 and above first keep the diameter to D. A textured row reads the texture's row (64 - its height, at least 0, then
+// wrapping at its height) and column (texture width - (right - left)) / 2 + the span's start; kinds 0 and above then
+// put the edge at the span's start (not one left of it) and the texture's pixels one further right.
+function circle(surface,tables,b,kind,colour,edge,texture){
+ const D=b.right-b.left-1;
+ if(kind!==-1){if(D<0)return;if(D<b.diameter)b.diameter=D;}
+ const base=Math.trunc(s16(Math.imul(D-1,D))/2),starts=tables.starts[b.fuzz],{width,height,pixels}=surface;
+ const put=(x,y,c)=>{if(x>=0&&y>=0&&x<width&&y<height)pixels[y*width+x]=c;};
+ const rows=b.diameter-1;
+ let tex=null;
+ if(texture){
+  const H=texture.bottom-texture.top,skip=Math.max(0,64-H);
+  tex={H,row:skip,left:H-skip,column:Math.trunc(s16(texture.right-texture.left-(b.right-b.left))/2)};
+ }
+ for(let k=0;k<rows;k++){
+  const w=tables.widths[base+k],x=b.left+starts[base+k],y=b.top+k;
+  if(!tex){
+   if(kind===-1){for(let n=0;n<w;n++)put(x+n,y,colour);continue;}
+   put(x-1,y,edge);for(let n=0;n<w-1;n++)put(x+n,y,colour);
+   if(kind>0)put(x+w-1,y,edge);
+   continue;
+  }
+  if(tex.left--===0){tex.left=tex.H;tex.row-=tex.H;}
+  const from=tex.row*texture.stride+tex.column+starts[base+k],read=n=>texture.pixels[from+n]??0;
+  if(kind===-1)copyAdding((n,c)=>put(x+n,y,c),read,w,texture.add);
+  else{put(x,y,edge);copyAdding((n,c)=>put(x+1+n,y,c),read,w-1,texture.add);if(kind>0)put(x+w,y,edge);}
+  tex.row++;
+ }
+}
+// The nose's colours (DS:124a): after a black disc, seven smaller discs each a step lighter.
+export const ODDBALLZ_NOSE_COLOURS=Object.freeze([27,20,19,17,14,12,10]);
+// 1040:2b06, a ball: b = {left, top, right, bottom, colour, edge (outline colour), outlineType, diameter, fuzz,
+// texture: null or {pixels, stride, left, top, right, bottom, add}, mode}; index: the colour look-up (1040:0043,
+// art.js colours.index). A negative fuzz counts as 0; a ball wider than 126 with its fuzz is drawn as one of 125 - fuzz
+// across about the same middle; no diameter beyond the rectangle's height; a ball 128 or more across is not drawn.
+// Outline type -3 (the nose and nostrils): a black type -1 disc, then the seven discs of ODDBALLZ_NOSE_COLOURS, each
+// rectangle moved up-left by a tenth (then a twelfth) of its width and shrunk by a fifth (then a sixth) of it a side.
+// Type -2 (1040:15d0) is not ported. Mode (model +0x240f, [Circle Render Mode]) 1 and 2 draw with Windows (1010:30b1) and
+// are not ported.
+export function drawOddballzBall(surface,tables,ball,index){
+ const b={...ball};
+ if(b.mode!==0)fail(`Circle render mode ${b.mode} is not ported.`);
+ if(b.fuzz<0)b.fuzz=0;
+ if(b.right-b.left+b.fuzz>0x7e){
+  const size=0x7d-b.fuzz,cx=Math.trunc((b.right+b.left)/2),cy=Math.trunc((b.bottom+b.top)/2),dx=cx-Math.trunc(size/2),dy=cy-Math.trunc(size/2);
+  Object.assign(b,{left:dx,top:dy,right:size+dx,bottom:size+dy});
+ }
+ if(b.bottom-b.top<b.diameter)b.diameter=b.bottom-b.top;
+ if(b.bottom===b.top||b.top>b.bottom||b.diameter<=0||b.right-b.left-1<0)return;
+ if(b.diameter>=0x80)return;
+ if(b.fuzz>7)b.fuzz=7;
+ const type=b.outlineType;
+ if(type===-3){
+  const disc={...b,colour:0xf4,edge:0xf4,outlineType:-1,texture:null};
+  drawOddballzBall(surface,tables,disc,index);
+  let w=disc.right-disc.left,move=-Math.trunc(w/10),grow=-Math.trunc(w/5);
+  Object.assign(disc,{left:disc.left+move-grow,top:disc.top+move-grow,right:disc.right+move+grow,bottom:disc.bottom+move+grow});
+  for(const colour of ODDBALLZ_NOSE_COLOURS){
+   w=disc.right-disc.left;move=-Math.trunc(w/12);grow=-Math.trunc(w/6);
+   Object.assign(disc,{left:disc.left+move-grow,top:disc.top+move-grow,right:disc.right+move+grow,bottom:disc.bottom+move+grow});
+   disc.diameter=disc.bottom-disc.top;disc.colour=disc.edge=colour;
+   if(disc.diameter>1)drawOddballzBall(surface,tables,disc,index);
+  }
+  return;
+ }
+ if(type===-2)fail('Outline type -2 (1040:15d0) is not ported.');
+ circle(surface,tables,b,type===0?0:type===-1?-1:1,index(b.colour),index(b.edge),b.texture);
+}
+// 1040:3a80 with 1040:3368, a line of [Linez]: line = {x1, y1, x2, y2, r1, r2 (half widths at each end), colour, left,
+// right (edge colours; -1 the line's own, or none when textured), texture (as for a ball) or null, mode}. Half widths
+// below 2 count as 2. The corners: (dy, dx) = (y2 - y1, x1 - x2), len = sqrt(dy^2 + dx^2) stored as a double, then
+// ftol(16-bit (r * d) / len) at each end, the quadrilateral start + (a, b), start - (a, b), end - (a, b), end + (a, b).
+// The original also keeps the corners inside its 1024 by 1024 work surface and draws nothing that comes within a pixel
+// of that surface's edge, which can only happen 128 pixels outside the stage's block; not repeated here.
+// Filled (1040:3368) from its topmost corner (corners sorted by y, ties kept in order; a corner equal to the next of the
+// first three dropped) down to the row above its lowest, a row at a time: the two x's follow their edges in steps of
+// 1/1024 (an x moves only when its sum passes 1024), both moving before each row; a row puts the left edge colour at
+// the left x, the colour (or the texture's pixels plus its add, from texture column x - the leftmost corner's x) over
+// the w = right - left - 1 pixels after it, and the right edge colour after those, when w > 0. A textured line reads
+// the texture's rows from its first, back to the first every height - 1 rows.
+export function drawOddballzLine(surface,line,index){
+ if(line.mode!==0)fail(`Line render mode ${line.mode} is not ported.`);
+ const r1=Math.max(2,line.r1),r2=Math.max(2,line.r2),{x1,y1,x2,y2}=line;
+ const dy=s16(-(y1-y2)),dx=s16(x1-x2),len=x87Store(x87Sqrt(x87Int(dy*dy+dx*dx)));
+ if(len===0)return;
+ const along=(r,d)=>s16(x87Chop(x87Div(x87Int(s16(r*d)),x87Double(len))));
+ const a1=along(r1,dy),b1=along(r1,dx),a2=along(r2,dy),b2=along(r2,dx);
+ const P=[[s16(x1+a1),s16(y1+b1)],[s16(x1-a1),s16(y1-b1)],[s16(x2-a2),s16(y2-b2)],[s16(x2+a2),s16(y2+b2)]],X=i=>P[i][0],Y=i=>P[i][1];
+ const idx=[0,1,2,3];
+ for(let pass=0;pass<4;pass++)for(let k=0;k<3;k++)if(Y(idx[k+1])<Y(idx[k])){const t=idx[k];idx[k]=idx[k+1];idx[k+1]=t;}
+ let last=3;
+ for(let i=0;i<2;i++)if(X(idx[i])===X(idx[i+1])&&Y(idx[i])===Y(idx[i+1])){last=2;for(let k=i+1;k<3;k++)idx[k]=idx[k+1];break;}
+ const minX=Math.min(...P.map(p=>p[0])),{width,height,pixels}=surface,put=(x,y,c)=>{if(x>=0&&y>=0&&x<width&&y<height)pixels[y*width+x]=c;};
+ const tex=line.texture,colour=index(line.colour)&255;
+ let leftColour=index(line.left<0?line.colour:line.left)&255,rightColour=index(line.right<0?line.colour:line.right)&255;
+ let texRow=0,texLeft=0;
+ if(tex){texLeft=tex.bottom-tex.top;if(line.left===-1)leftColour=0;if(line.right===-1)rightColour=0;}
+ const row=(y,xl,xr)=>{
+  if(!tex){const w=s16(xr-xl-1);if(w>0){put(xl,y,leftColour);for(let n=0;n<w;n++)put(xl+1+n,y,colour);put(xl+1+w,y,rightColour);}return;}
+  if(--texLeft===0){texRow=0;texLeft=tex.bottom-tex.top;}
+  const from=texRow*tex.stride+xl-minX;texRow++;
+  const w=s16(xr-xl-1);
+  if(w>0){
+   if(leftColour!==0)put(xl,y,leftColour);
+   copyAdding((n,c)=>put(xl+1+n,y,c),n=>tex.pixels[from+n]??0,w,tex.add);
+   if(rightColour!==0)put(xl+1+w,y,rightColour);
+  }
+ };
+ const slope=(to,from)=>{const run=s16(X(to)-X(from)),rise=s16(Y(to)-Y(from));return rise===0?run*1024:Math.trunc(run*1024/rise);};
+ let rows=s16(Y(idx[1])-Y(idx[0])),a=idx[0]-1,b=idx[0]+1;
+ if(a<0)a=last;if(b>last)b=0;
+ let slopeA=slope(a,idx[0]),slopeB=slope(b,idx[0]),sumA=0,sumB=0,xl,xr;
+ if(rows===0){xr=X(idx[1])<X(idx[0])?X(idx[0]):X(idx[1]);xl=X(idx[0])<X(idx[1])?X(idx[0]):X(idx[1]);}else xl=xr=X(idx[0]);
+ let y=Y(idx[0]);
+ for(let seg=0;seg<last;seg++){
+  for(let n=rows;n!==0;n--){
+   sumB+=slopeB;while(sumB>1024){xl++;sumB-=1024;}while(sumB<-1024){xl--;sumB+=1024;}
+   sumA+=slopeA;while(sumA>1024){xr++;sumA-=1024;}while(sumA<-1024){xr--;sumA+=1024;}
+   row(y,xl,xr);y++;
+  }
+  if(seg===last-1)break;
+  rows=s16(Y(idx[seg+2])-Y(idx[seg+1]));
+  if(idx[seg+1]===a){a--;if(a===-1)a=last;slopeA=slope(a,idx[seg+1]);}
+  if(idx[seg+1]===b){b++;if(b===last+1)b=0;slopeB=slope(b,idx[seg+1]);}
+ }
+}

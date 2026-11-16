@@ -1,0 +1,15 @@
+{
+  "caption": "Edit",
+  "x": 6,
+  "y": 15,
+  "width": 172,
+  "height": 104,
+  "style": "0x80C00040",
+  "menu": "",
+  "class": "",
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 62, "y": 61, "width": 50, "height": 14, "style": "0x50010001"},
+    {"id": 101, "class": "Edit", "text": "", "x": 20, "y": 26, "width": 140, "height": 13, "style": "0x50810000"}
+  ]
+}

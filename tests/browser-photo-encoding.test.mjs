@@ -13,7 +13,7 @@ test('independent Windows image decoder preserves PNG and <=256-colour GIF pixel
  }finally{rmSync(folder,{recursive:true,force:true});}
 });
 test('DIB validator rejects compressed, wrong-bit-depth, truncated and unbounded images before encoding',()=>{const raw=dib(2,2,new Uint8Array(12));for(const[offset,value]of[[0,108],[4,0],[8,0],[12,2],[14,8],[16,1],[32,1]]){const b=raw.slice(),d=new DataView(b.buffer);if(offset===12||offset===14)d.setUint16(offset,value,true);else d.setUint32(offset,value,true);assert.throws(()=>readPhotoDib(b));}assert.throws(()=>readPhotoDib(raw.subarray(0,45)));});
-test('photo setting defaults PNG, validates options and persists through the same service',()=>{const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)},setting=createBrowserPhotoFormatSettings({storage}),seen=[];assert.equal(setting.format,'png');assert.equal(values.size,0);setting.subscribe(x=>seen.push(x));setting.set('bmp');assert.equal(createBrowserPhotoFormatSettings({storage}).format,'bmp');setting.set('png');assert.equal(values.get(BROWSER_PHOTO_FORMAT_KEY),'png');assert.deepEqual(seen,['bmp','png']);assert.throws(()=>setting.set('jpeg'));assert.equal(setting.format,'png');values.set(BROWSER_PHOTO_FORMAT_KEY,'garbage');assert.equal(createBrowserPhotoFormatSettings({storage}).format,'png');});
+test('photo setting defaults JPEG XL, validates options and persists through the same service',()=>{const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)},setting=createBrowserPhotoFormatSettings({storage}),seen=[];assert.equal(setting.format,'jxl');assert.equal(values.size,0);setting.subscribe(x=>seen.push(x));setting.set('bmp');assert.equal(createBrowserPhotoFormatSettings({storage}).format,'bmp');setting.set('png');assert.equal(values.get(BROWSER_PHOTO_FORMAT_KEY),'png');assert.deepEqual(seen,['bmp','png']);assert.throws(()=>setting.set('jpeg'));assert.equal(setting.format,'png');values.set(BROWSER_PHOTO_FORMAT_KEY,'garbage');assert.equal(createBrowserPhotoFormatSettings({storage}).format,'jxl');});
 
 function crc(bytes){let n=0xffffffff;for(const x of bytes){n^=x;for(let i=0;i<8;i++)n=n&1?0xedb88320^(n>>>1):n>>>1;}return(n^0xffffffff)>>>0;}
 function fixChunk(bytes,offset){const v=new DataView(bytes.buffer),n=v.getUint32(offset);v.setUint32(offset+8+n,crc(bytes.subarray(offset+4,offset+8+n)));}
@@ -24,4 +24,14 @@ test('PNG storage validation rejects oversized expansion and invalid Adler even 
 });
 test('GIF storage validation rejects truncated data and dimensions inconsistent with decoded pixels',()=>{
  const gif=encodePhotoGif(dib(4,4,new Uint8Array(48)));validateEncodedPhoto(gif,'gif');const small=gif.slice(),v=new DataView(small.buffer),image=13+3*(2<<(small[10]&7));v.setUint16(6,1,true);v.setUint16(image+5,1,true);assert.throws(()=>validateEncodedPhoto(small,'gif'));assert.throws(()=>validateEncodedPhoto(gif.subarray(0,gif.length-2),'gif'));
+});
+test('a Transparent photo is an RGBA PNG: alpha 0 where the mask says nothing was drawn, the colours as in the opaque PNG; a mask of another size is refused',async()=>{
+ const {unzlibSync}=await import('../web/vendor/fflate.js'),w=5,h=3,rgb=Uint8Array.from({length:w*h*3},(_,i)=>(i*37)&255),raw=dib(w,h,rgb),clear=Uint8Array.from({length:w*h},(_,i)=>Number(i%4===0));
+ const png=encodePhotoPng(raw,{width:w,height:h,clear});validateEncodedPhoto(png,'png');assert.deepEqual([png[24],png[25]],[8,6]);
+ const view=new DataView(png.buffer,png.byteOffset,png.length),size=view.getUint32(33),rows=unzlibSync(png.subarray(41,41+size));assert.equal(rows.length,h*(w*4+1));
+ for(let y=0;y<h;y++){assert.equal(rows[y*(w*4+1)],0);for(let x=0;x<w;x++){const s=y*(w*4+1)+1+x*4,p=y*w+x;assert.deepEqual([...rows.subarray(s,s+4)],[rgb[p*3],rgb[p*3+1],rgb[p*3+2],clear[p]?0:255]);}}
+ assert.equal(encodePhotoPng(raw)[25],2,'without a mask the PNG is RGB as before');assert.deepEqual(encodePhotoPng(raw,null),encodePhotoPng(raw));
+ for(const mask of [{width:w+1,height:h,clear},{width:w,height:h,clear:clear.subarray(1)},{width:w,height:h,clear:[...clear]}])assert.throws(()=>encodePhotoPng(raw,mask),/mask does not match/);
+ // Storage takes the RGBA form and still refuses what the writer does not make.
+ const grey=png.slice();grey[25]=4;assert.throws(()=>validateEncodedPhoto(grey,'png'),/Malformed png/);const cut=png.slice(0,png.length-13);assert.throws(()=>validateEncodedPhoto(cut,'png'),/Malformed png/);
 });

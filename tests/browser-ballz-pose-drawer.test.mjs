@@ -66,9 +66,40 @@ test('a job with verify draws the published pose first and gives poses only when
  const good=fixture((job,t)=>({...area,pixels:t===1?Uint8Array.of(4,5,6):Uint8Array.of(7,7,7),mask:Uint8Array.of(1)}));
  good.drawer.receive(good.job(1,5,{verify}));good.run();
  assert.deepEqual(good.drawn,['1:5@3','1:5@1','1:5@2']);assert.deepEqual(good.kinds(),['verified','recycle']);assert.equal(good.page.length,2);
+ assert.deepEqual(good.game[0],{k:'verified',pet:1,sequence:5},'the report names the job compared');
  const bad=fixture(()=>({...area,pixels:Uint8Array.of(4,5,7),mask:Uint8Array.of(1)}));
  bad.drawer.receive(bad.job(1,5,{verify}));bad.run();
  assert.deepEqual(bad.kinds(),['mismatch','recycle']);assert.equal(bad.page.length,0);assert.equal(bad.drawer.stats().mismatches,1);
+});
+
+test('a job that waits while an answer teaches the replica only teaches: nothing is drawn from a copy it has no bytes for',()=>{
+ const area={left:1,top:2,width:1,height:1},verify={area,under:Uint8Array.of(9,9,9),native:Uint8Array.of(4,5,6)};
+ const answer=()=>({k:'answer',pet:1,added:[{id:4,kind:'heap',length:8,bytes:new Uint8Array(8)}],named:[{token:0x80000010,node:4,offset:0,length:8}],upTo:[1,1],globals:{}});
+ for(const check of [verify,null]){
+  // This replica's picture is the native one only when the job has bytes for every copy the replica holds: a copy
+  // that came with an answer after the job's bytes were taken has the answer's bytes, of a later moment.
+  let f=null;f=fixture(job=>({...area,pixels:Uint8Array.of(4,5,f.learned.some(news=>news.upTo[0]>job.learned.upTo[0])?7:6),mask:Uint8Array.of(1)}));
+  // The game posted the job, then heard an earlier question and answered: the drawer finds both before it draws.
+  f.drawer.receive(f.job(1,5,{verify:check}));f.drawer.receive(answer());f.run();
+  assert.equal(f.page.length,0,'no pose from the job that waited');assert.deepEqual(f.kinds(),['learned','recycle'],'and no comparison: it taught');
+  assert.equal(f.drawer.stats().mismatches,0);assert.equal(f.drawer.stats().learning,1);
+  f.drawer.receive(f.job(1,6,{verify:check,learned:{added:[],named:[],upTo:[1,1]}}));f.run();
+  assert.deepEqual(f.page.map(m=>[m.sequence,m.pixels[2]]),[[6,6],[6,6]],'the next job, taken after the answer, is drawn');
+  assert.equal(f.drawer.stats().verified,check?1:0);
+ }
+});
+
+test('after a published pose differed the replica draws nothing more: the pet\'s jobs on their way give no pose',()=>{
+ const area={left:1,top:2,width:1,height:1},verify={area,under:Uint8Array.of(9,9,9),native:Uint8Array.of(4,5,6)};
+ const f=fixture(()=>({...area,pixels:Uint8Array.of(4,5,7),mask:Uint8Array.of(1)}));
+ f.drawer.receive(f.job(1,5,{verify}));f.run();
+ assert.deepEqual(f.kinds(),['mismatch','recycle']);assert.equal(f.page.length,0,'the job that failed gives no pose');
+ // Jobs the game posted before it heard of the difference, and another pet's.
+ f.drawer.receive(f.job(1,6));f.drawer.receive(f.job(2,1));f.drawer.receive(f.job(1,7,{verify}));f.run();
+ assert.deepEqual(f.drawn,['1:5@3','2:1@1','2:1@2'],'nothing of that pet is drawn after the comparison that failed');
+ assert.deepEqual(f.page.map(m=>m.pet),[2,2]);assert.equal(f.drawer.stats().mismatches,1,'the difference is reported once');
+ assert.deepEqual(f.kinds(),['mismatch','recycle','recycle','recycle','recycle'],'every buffer goes back');
+ f.drawer.receive({k:'forget',pet:1});assert.equal(f.drawer.stats().pets,1,'the game\'s forget discards the replica');
 });
 
 test('forget discards a pet and its waiting work',()=>{

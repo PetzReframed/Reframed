@@ -8,10 +8,11 @@ import unittest
 from unittest.mock import patch
 
 from petz.assets import AssetError, PeFile, Resource
-from petz.import_assets import ASSET_ROOT, load_project_assets
+from petz.import_assets import load_project_assets
 from petz.native_clothing_resources import native_clothing_catalog, native_clothing_resource_packet
 from tests.test_assets import synthetic_pe
 from tests.test_native_texture_resources import bitmap_fixture
+from tools.assets.source import game_file
 
 
 class Store:
@@ -186,7 +187,7 @@ class NativeClothingResourcesTests(unittest.TestCase):
                 self.packet()
 
 
-@unittest.skipUnless((ASSET_ROOT / "source" / "manifest.json").exists(), "Imported project resources unavailable")
+@unittest.skipUnless(game_file("manifest.json").exists(), "Imported project resources unavailable")
 class ImportedNativeClothingResourcesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

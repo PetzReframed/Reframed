@@ -1,9 +1,8 @@
 """Goldfish selector1 complete bodies, sequence tables, ownership and drift evidence."""
-from pathlib import Path
 import hashlib,struct,unittest
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
-ROOT=Path(__file__).resolve().parents[1]
+from tools.assets.source import game_file
 BODIES={4368: (292,
         '8507598e5381dcb99f49835b4e093fedb17a589324b701244eb304328973c88d'),
  4672: (42, '8e60c046c67de42261ad2c252a809a8ae19a42a965ba50019990539ac5baf34a'),
@@ -35,7 +34,7 @@ BODIES={4368: (292,
 class GoldfishSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=ROOT/'build/assets/source/Resource/Toyz/Goldfish Bowl.toy';cls.p=pefile.PE(str(cls.path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.path=game_file('Resource/Toyz/Goldfish Bowl.toy');cls.p=pefile.PE(data=cls.path.read_bytes());cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,a,n):return {i.address:f'{i.mnemonic} {i.op_str}'.strip() for i in self.md.disasm(self.p.get_data(a,n),a)}
  def test_complete_original_bodies_and_unwind_ownership(self):
   self.assertEqual(hashlib.sha256(self.path.read_bytes()).hexdigest(),'6329fbc954685646569655b549eb2e8d9c585c01306a701f521c58be06a6646f')

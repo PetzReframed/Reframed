@@ -2,7 +2,6 @@
 
 from hashlib import sha256
 import io
-import json
 import os
 from pathlib import Path
 import re
@@ -16,7 +15,6 @@ import zlib
 from petz.assets import AssetError, AssetStore
 from petz.cursor import (CURSOR_BUNDLE_FILE, CURSOR_FRAME_IDS, ORIGINAL_SHA256, CursorAssets,
                          decode_cursor, decode_cursor_resources, extract_cursor_resources)
-from petz.import_assets import load_project_assets
 from petz.scp import command_table
 
 
@@ -161,10 +159,6 @@ class NativeCursorFrameEvidenceTests(unittest.TestCase):
             path = source / key
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
-        manifest = {"version": 2, "files": {
-            key: {"size": len(data), "sha256": sha256(data).hexdigest()} for key, data in files.items()
-        }}
-        (source / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
         expected = {frame: self.assets.image(frame) for frame in CURSOR_FRAME_IDS}
         original_open = io.open
 
@@ -175,13 +169,13 @@ class NativeCursorFrameEvidenceTests(unittest.TestCase):
 
         with patch("io.open", project_only), \
                 patch("petz.assets.PeFile", side_effect=AssertionError("No executable loading in bundled mode")):
-            local = CursorAssets(load_project_assets(root))
+            local = CursorAssets(AssetStore(source, command_file=source / "scp-commands.bin"))  # the packets, no executable
             self.assertEqual(len(local.manifest()["frames"]), 98)
             for frame, image in expected.items():
                 self.assertEqual(local.image(frame), image)
             self.assertFalse((source / "Petz 5.exe").exists())
             (source / CURSOR_BUNDLE_FILE).unlink()
-            with self.assertRaisesRegex(AssetError, "Imported cursor resources are missing"):
+            with self.assertRaisesRegex(AssetError, "cursor resources .* are missing"):
                 CursorAssets(local.assets).image(0)
 
     def test_bundle_tampering_is_rejected_even_if_manifest_checksum_is_rewritten(self):

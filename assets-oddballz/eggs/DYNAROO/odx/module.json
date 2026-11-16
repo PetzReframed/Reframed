@@ -1,0 +1,37 @@
+{
+  "format": "oddballz-module-v1",
+  "install": "EGGZ/DYNAROO/DYNAROO.ODX",
+  "source": {
+    "archive": "ODDBALLZ.Z",
+    "path": "EGGZ/DYNAROO/DYNAROO.ODX"
+  },
+  "rebuild": "module",
+  "size": 19968,
+  "sha256": "e15d074058dab87ac044fd7cdb41415283489bb571039e48ca426e99de0f2a79",
+  "ne": [
+    {
+      "file": "ne/headers.bin",
+      "offset": 0,
+      "size": 1024,
+      "sha256": "abde4fc21e6b31bd494ba2da0c4b0ddc5cb684ed3f9724e2d61c9e5d1366e83a"
+    },
+    {
+      "file": "ne/segment-1.bin",
+      "offset": 1024,
+      "size": 6144,
+      "sha256": "e5cbbe643f96b5290f7532e2f12ba214fd72090134ccbbf8633e8847b3355f50"
+    },
+    {
+      "file": "ne/segment-2.bin",
+      "offset": 7168,
+      "size": 3584,
+      "sha256": "39a8481da2fd139d171ed49a44e59c6d1f30824ef921797a37a4ac46513b3b24"
+    }
+  ],
+  "entries": [
+    {"type": 15, "name": 1, "ids": [32783, 32769], "flags": "0x1C30", "offset": 10752, "padded": 512, "size": 15, "sha256": "a3e8e9335d08f366eb903c853aff5338e21f5558a268de64677ce946a4ad9f58", "kind": "names", "file": "names/1.json"},
+    {"type": 6, "name": 4, "ids": [32774, 32772], "flags": "0x1C30", "offset": 11264, "padded": 512, "size": 18, "sha256": "f4c5294006fcbce3ee00f04af6db17ddcf36dfc558d5dbaeae1d8f3e68492313", "kind": "strings", "file": "strings.json"},
+    {"type": 16, "name": 1, "ids": [32784, 32769], "flags": "0x0C30", "offset": 11776, "padded": 512, "size": 259, "sha256": "e27424c48d32a4ce0398193637abaaa845527ca27f32c5700464904a68d40987", "kind": "version", "file": "version/1.json"},
+    {"type": "RDB", "name": "DI", "ids": [65281, 32769], "flags": "0x0C30", "offset": 12288, "padded": 7680, "size": 7501, "sha256": "2d3c3d778d6d0c6c0f0ef6fced91fcea09e47c5b9a8b1941363bb47124d22aa4", "kind": "text", "file": "text/DI.rdb"}
+  ]
+}

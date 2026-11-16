@@ -28,6 +28,7 @@ import {createBrowserHelpViewer} from './browser-help-viewer.js';
 import {browserHelpPortTopic,loadBrowserHelpPage,createBrowserLicenceDialog} from './browser-help-content.js';
 import {createBrowserOptionsPanels} from './browser-options-panels.js';
 import {createBrowserPortWindowStacking} from './browser-port-window-stacking.js';
+import {followBrowserCursorPull} from './browser-cursor-pull.js';
 import {createBrowserBackgroundMute,BROWSER_BACKGROUND_MUTE_CONTROL} from './browser-sound-options.js';
 import {resetBrowserGame} from './browser-game-reset.js';
 import {createBrowserPicturePicker} from './browser-picture-picker.js';
@@ -142,13 +143,15 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const gameStatus=createBrowserGameStatus({status,viewport});
  // While the game has a modal dialog open, the port's own windows wait under it, unavailable (browser-port-window-stacking.js).
  createBrowserPortWindowStacking({workspace,viewport});
+ followBrowserCursorPull(workspace); // the hand drawn where the game pulled its pointer (SetCursorPos), kept on the real pointer
  // File > Restore... reloads the page, so what it restored and which playscenes it left out is said by the page that
  // starts next: restorePlayer leaves the sentence in this tab's session storage; it is shown here, and again once the
  // game has begun (the first scene clears the notices of the start). Shown as text only.
  let restoreNotice=null;try{restoreNotice=tabStorage?.getItem('petz-restore.notice')??null;tabStorage?.removeItem('petz-restore.notice');}catch{}
  if(typeof restoreNotice==='string'&&restoreNotice.length>0&&restoreNotice.length<=4000)gameStatus.show(restoreNotice,'status');else restoreNotice=null;
  // File > Local Files... after its own Reload game (reloadForLocalFiles below): the window's place, read once here and
- // removed, so a reload of the player's own never reopens the window; used once the game has started, never if it fails.
+ // removed, so a reload of the player's own never reopens the window; used once the started game is ready
+ // (reopenLocalFiles below), never if it fails.
  const LOCAL_FILES_REOPEN_KEY='petz-local-files.reopen';let localFilesReopen=null;try{const kept=tabStorage?.getItem(LOCAL_FILES_REOPEN_KEY)??null;tabStorage?.removeItem(LOCAL_FILES_REOPEN_KEY);if(typeof kept==='string'&&kept.length<=32768)localFilesReopen=JSON.parse(kept);}catch{}
  // Saved data (port addition, key notice.saved_data; browser-saved-data.js): once the game has begun, the next touch or key
  // asks the browser to keep the site's data, and a tab on an iPhone or iPad whose saves may be deleted is told once.
@@ -170,7 +173,10 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // Petz 5 pet with this page's own (importPet), the others with the game's (the window asks the game). The Petz 5 pets
  // it imported are listed there until the game starts again and has them. Its Delete keeps the key of Cheat Options'
  // former Delete pet... (BROWSER_LOCAL_PET_DELETE_KEY).
- let localFilesPanel=null;const localPetsImported=[];
+ let localFilesPanel=null,localFilesLoading=null;const localPetsImported=[];
+ // The window's module, loaded once: a second import() of a loaded module is answered through several tasks of the
+ // page, each of which waits behind the game's updates on the main-thread runtime. A failed load is tried again.
+ const localFilesModule=()=>localFilesLoading??=import('./browser-local-files-panel.js').catch(reason=>{localFilesLoading=null;throw reason;});
  const localFilesStored=()=>{try{return optionStorage?.getItem('petz-local-files.active')!=null;}catch{return false;}};
  const customBreedsStored=()=>{try{return optionStorage?.getItem('petz-custom-breeds.active')!=null;}catch{return false;}}; //players' breed and palette files, kept by Local Files (browser-local-files-store.js)
  // Once per browser that kept breed files before Local Files did: they move into its store (migrateBrowserCustomBreedFiles).
@@ -192,7 +198,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // open), and the game's start is not changed.
  const introShown=()=>workspace.querySelector('[role=dialog][data-native-dialog-id="2006"],[role=dialog][data-native-dialog-id="2007"],[role=dialog][data-native-dialog-id="2000"]')!==null;
  // The Picture Gallery (port addition, command 61404; browser-picture-gallery-panel.js): File > Picture Gallery..., the
- // camera tab's menu and Select a Picture's Picture Gallery... open the window, and its modules load then. It reads the
+ // Case camera's alternate press and Select a Picture's Picture Gallery... open the window, and its modules load then. It reads the
  // stores itself (with no game too: before Run and after Close it works on them alone) and asks the running game
  // (application.pictureGallery) for what only the game knows or does: its frames, putting a picture in one, deleting.
  // choose: Select a Picture's picker (a stored picture's BMP as the frame reads it, or null).
@@ -206,15 +212,33 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    const gallery=data.createBrowserPictureGallery({stores:{pictures,photos},keeper,decodeGif:bytes=>decode(bytes,0,'image/gif')});
    return panel.createBrowserPictureGalleryPanel({container:workspace,i18n,gallery,game:()=>application?.pictureGallery??null,running:()=>phase==='playing'&&Boolean(application?.pictureGallery),references:()=>data.browserPictureFrameReferences(optionStorage),
     remove:async item=>({ok:item.kind==='frame'?await pictures.remove(item.id):await photos.remove({key:item.key,expectedId:item.id}),code:'gone'}),download:file=>startBrowserBackupDownload(view,file),
-    normalize:bytes=>picker.normalizeBrowserPicture(new view.File([bytes],'picture.bmp',{type:'image/bmp'}),view,i18n),decode:(bytes,side)=>decode(bytes,side),notify:text=>gameStatus.show(text,'status'),onError:reason=>view.console.error(reason)});
+    normalize:bytes=>picker.normalizeBrowserPicture(new view.File([bytes],'picture.bmp',{type:'image/bmp'}),view,i18n),decode:(bytes,side)=>decode(bytes,side),
+    // Add pictures...: a file of the player's, read and checked by the picture picker's reader (a BMP, PNG or JPEG XL file within its bounds) and stored as a frame picture, as one chosen in Select a Picture is.
+    add:async file=>{const picture=await picker.normalizeBrowserPicture(file,view,i18n),given=new Uint8Array(await file.arrayBuffer()),bitmap=given[0]===0x42&&given[1]===0x4d,made=await pictures.commit(bitmap?{picture,upload:{name:file.name,bytes:given}}:picture);await made.stored;
+     const label=data.browserPictureGalleryLabel(file.name.replace(/[.](?:bmp|png|jxl)$/i,''));if(label)await pictures.annotate({id:made.path.slice(made.path.lastIndexOf('\\')+1,-4),label});}, // its file name, without the extension, is the picture's name in the gallery
+    preferences:{get:key=>optionStorage.getItem(key),set:(key,value)=>optionStorage.setItem(key,value)},notify:text=>gameStatus.show(text,'status'),onError:reason=>view.console.error(reason)});
   });
   // Select a Picture's own window: the game area is inert while the game waits for that box's answer
   // (browser-native-save-boundary.js), so the window lifts that while it answers, as the game's own dialogs do.
   const opened=galleryPanel.then(async panel=>{if(!choose)return panel.open();const inert=workspace.inert;workspace.inert=false;try{return await panel.choose();}finally{workspace.inert=inert;}});opened.catch(reason=>{galleryPanel=null;gameStatus.show(t('pictureGallery.error',{message:String(reason?.message??reason)}),'alert');view.console.error(reason);});return opened;
  }
+ // After its Reload game the window opens again once the game is ready, so that it answers at once. A start's first
+ // update builds the first scene; where it fetches the room's files first (the Adoption Center of a start without a pet
+ // out) it is a task of the game's own, some seconds long, and the game area with every window in it is inert meanwhile
+ // (browser-native-save-boundary.js). Ready is what the page sees of the game in both runtimes: an update has run
+ // since the start (the snapshot's tick has moved, which also ends the progress line) and the game area
+ // is not inert. A start that never gets there still gets its window, LOCAL_FILES_REOPEN_WAIT_MS after it began (the
+ // window then takes the keyboard when the game area answers, browser-local-files-panel.js); a game that has failed
+ // or closed meanwhile gets none. The window's modules are fetched during the wait, so that it is drawn at once.
+ const LOCAL_FILES_REOPEN_WAIT_MS=30000;
+ function reopenLocalFiles(place){
+  const until=Date.now()+LOCAL_FILES_REOPEN_WAIT_MS;let first=null;void localFilesModule().catch(()=>{});
+  const watch=()=>{if(phase!=='playing')return;const tick=application.snapshot()?.tick,moved=typeof tick==='number'&&tick!==(first??=tick);if(moved&&!workspace.inert||Date.now()>=until)openLocalFiles(place);else view.requestAnimationFrame(watch);};
+  watch();
+ }
  function openLocalFiles(place=null){
   if(!['playing','idle','closed','initializing'].includes(phase)||saving||importing||!browserLocalFilesKeys().every(availability.allowed))return;
-  localFilesPanel??=import('./browser-local-files-panel.js').then(m=>m.createBrowserLocalFilesPanel({container:workspace,i18n,configuration:uiConfiguration /*the deployment's Local Files total and number of files*/,switches:{hidden:availability.hidden('local_files.switch'),allowed:()=>availability.allowed('local_files.switch')} /*the content check boxes*/,skinUse:{hidden:browserSelectSkinzKeys().some(availability.hidden),allowed:()=>browserSelectSkinzKeys().every(availability.allowed)} /*the deployment's restriction of Select Skinz holds for the window's skin choice*/,storage:optionStorage,pigsBunnies:{on:which=>pigsBunniesSetting.enabled[which]===true,set:(which,value)=>pigsBunniesSetting.set(which,value),hidden:availability.hidden(BROWSER_PIGS_BUNNIES_CONTROL),allowed:()=>availability.allowed(BROWSER_PIGS_BUNNIES_CONTROL)} /*Breeds: Pigz and Bunnyz: whether the pig and whether the bunny are adoptable, read at load*/,game:()=>phase==='playing'||phase==='initializing'?application?.localFiles??null:null,running:()=>phase==='playing'||phase==='initializing',restart:reloadForLocalFiles,download:downloadFile,pets:{hidden:version=>browserImportFromKeys(version).some(availability.hidden),allowed:version=>browserImportFromKeys(version).every(availability.allowed),deletion:{hidden:availability.hidden(BROWSER_LOCAL_PET_DELETE_KEY),allowed:()=>availability.allowed(BROWSER_LOCAL_PET_DELETE_KEY)},importPetz5:async(file,pet)=>{const done=await importPet(file);if(done===true)localPetsImported.push({file:file.name,size:file.size,name:pet.name,breed:pet.breed,kind:pet.kind});return done===true?{ok:true}:{ok:false,code:done===false?'pet-store':'busy'};},waiting:()=>localPetsImported.map(row=>({...row}))},onError:reason=>view.console.error(reason)}));
+  localFilesPanel??=localFilesModule().then(m=>m.createBrowserLocalFilesPanel({container:workspace,i18n,configuration:uiConfiguration /*the deployment's Local Files total and number of files*/,switches:{hidden:availability.hidden('local_files.switch'),allowed:()=>availability.allowed('local_files.switch')} /*the content check boxes*/,skinUse:{hidden:browserSelectSkinzKeys().some(availability.hidden),allowed:()=>browserSelectSkinzKeys().every(availability.allowed)} /*the deployment's restriction of Select Skinz holds for the window's skin choice*/,storage:optionStorage,pigsBunnies:{on:which=>pigsBunniesSetting.enabled[which]===true,set:(which,value)=>pigsBunniesSetting.set(which,value),hidden:availability.hidden(BROWSER_PIGS_BUNNIES_CONTROL),allowed:()=>availability.allowed(BROWSER_PIGS_BUNNIES_CONTROL)} /*Breeds: Pigz and Bunnyz: whether the pig and whether the bunny are adoptable, read at load*/,game:()=>phase==='playing'||phase==='initializing'?application?.localFiles??null:null,running:()=>phase==='playing'||phase==='initializing',restart:reloadForLocalFiles,download:downloadFile,pets:{hidden:version=>browserImportFromKeys(version).some(availability.hidden),allowed:version=>browserImportFromKeys(version).every(availability.allowed),deletion:{hidden:availability.hidden(BROWSER_LOCAL_PET_DELETE_KEY),allowed:()=>availability.allowed(BROWSER_LOCAL_PET_DELETE_KEY)},importPetz5:async(file,pet)=>{const done=await importPet(file);if(done===true)localPetsImported.push({file:file.name,size:file.size,name:pet.name,breed:pet.breed,kind:pet.kind});return done===true?{ok:true}:{ok:false,code:done===false?'pet-store':'busy'};},waiting:()=>localPetsImported.map(row=>({...row}))},voiceEngine:voiceEngineFiles() /*the Voice Commands Engine this browser keeps*/,onError:reason=>view.console.error(reason)}));
   // Opened from an Intro page, the window is that dialog's own and comes above it: its holder is marked before the
   // stacking (browser-port-window-stacking.js) first sees it, which open() attaches before its first wait.
   const owned=introShown();
@@ -299,6 +323,17 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   return voice;
  }
  const voiceAllowed=()=>availability.allowed('menu.options')&&availability.allowed('menu.options.voice_commands')&&availability.allowed('command.61203');
+ // File > Local Files' Voice Commands Engine row (none where the deployment hides Voice Commands): what this browser
+ // keeps of the speech engine (browser-voice-engine-store.js), whether Voice Commands is on (in this game, or as
+ // stored when none runs) and Delete, which turns Voice Commands off first: left on, the next start would download
+ // the engine again.
+ function voiceEngineFiles(){
+  if(['menu.options','menu.options.voice_commands','command.61203'].some(availability.hidden))return null;
+  const kept=()=>import('./browser-voice-engine-store.js').then(m=>m.createBrowserVoiceEngineStore()),live=()=>voice&&phase==='playing'?voice:null;
+  const stored=()=>{try{return JSON.parse(optionStorage?.getItem('petz-port.voice')??'null');}catch{return null;}};
+  return{usage:async()=>(await kept()).usage(),on:()=>{const state=live()?.snapshot();return state?state.enabled||state.engine==='loading':stored()?.enabled===true;},
+   remove:async()=>{const running=live(),option=stored();if(running)await running.disable();else if(option?.enabled===true)try{optionStorage.setItem('petz-port.voice',JSON.stringify({...option,enabled:false}));}catch{}return(await kept()).remove();}};
+ }
  async function startVoice(){
   if(!voiceAllowed())return;let stored=false;try{stored=JSON.parse(optionStorage.getItem('petz-port.voice')??'null')?.enabled===true;}catch{}
   if(stored)await (await voiceController()).enable();
@@ -371,8 +406,10 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  function hideProgress(){loadingStage=null;progress.hidden=true;controls();}
  const megabytes=n=>(n/1048576).toFixed(1),fileLabel=name=>({strings:t('progress.strings'),bytes:t('progress.bytes')})[name]??name.replace(/[A-Z]/g,c=>' '+c.toLowerCase());
  function loaderProgress(event){
-  if(phase!=='loading')return;loadingStage=event.stage;noteStartStep(event.stage==='prepare'?'prepare':`${event.stage} ${event.file} ${Math.min(event.files.done+1,event.files.count)} of ${event.files.count}`);if(event.stage==='prepare'){showProgress(t('progress.prepare'));return;}
-  const {files,bytes}=event,count=`${Math.min(files.done+1,files.count)}/${files.count}`;
+  if(phase!=='loading')return;loadingStage=event.stage;if(event.stage==='prepare'){noteStartStep('prepare');showProgress(t('progress.prepare'));return;}
+  const {files,bytes,images}=event,done=Math.min(files.done+(event.completed?0:1),files.count),count=`${done}/${files.count}`;
+  noteStartStep(`${event.stage} ${event.resource??event.file} ${done} of ${files.count}${images?` image ${images.done} of ${images.count}`:''}`);
+  if(event.stage==='rebuild'){showProgress(t('progress.images',{count,done:images.done,total:images.count}));return;}
   showProgress(event.stage==='verify'?t('progress.verify',{file:fileLabel(event.file),count}):t('progress.load',{file:fileLabel(event.file),count,loaded:megabytes(bytes.loaded),total:megabytes(bytes.total),percent:Math.floor(bytes.loaded*100/bytes.total)}));
  }
  // The first update builds the scene the original chose; progress stays until it has run.
@@ -429,7 +466,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    else{const [{createBrowserNativeApplication},{payload,assets}]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationAssets({delivery:runtimeConfiguration.assetDelivery,onProgress:loaderProgress,onStatus:assetStatus}),storage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()).then(value=>playsceneStorage=value),import('./browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()).then(value=>photoStorage=value),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage()).then(value=>uploadStorage=value)]);
     loaderProgress({stage:'prepare'});await painted();await introReady();application=await createBrowserNativeApplication({uiConfiguration:runtimeConfiguration,payload,payloadOwned:true,assets,petStorage,playsceneStorage,photoStorage,uploadStorage,...owners});}
    if(phase==='failed')return;phase='initializing';noteStartStep('initialize');showProgress(t('progress.start'),true);if(application.runtime!=='worker')await painted();if(phase==='failed')return;const initialized=await application.initialize();if(phase==='failed')return;if(initialized!==true)throw Error('Application initialization did not succeed.');
-   application.start();if(phase==='failed')return;phase='playing';noteStartStep('first scene');gameStatus.hide();if(restoreNotice){gameStatus.show(restoreNotice,'status',{duration:20000});restoreNotice=null;}if(localFilesReopen){const place=localFilesReopen;localFilesReopen=null;openLocalFiles(place);}sampleWhilePlaying();watchToyCar();awaitFirstUpdate();startReached(application.snapshot()?.tick);modBoot.confirm(()=>phase==='playing'?application.snapshot()?.tick??null:null);if(runtimeConfiguration.localFilesActive)void Promise.resolve(application.localFiles?.snapshot()).then(held=>{if(phase==='playing'&&held?.failed.length)gameStatus.show(t('localFiles.notice.failed',{count:held.failed.length}),'status',{duration:12000});}).catch(reason=>view.console.error(reason));void startVoice().catch(reason=>view.console.error(reason));
+   application.start();if(phase==='failed')return;phase='playing';noteStartStep('first scene');gameStatus.hide();if(restoreNotice){gameStatus.show(restoreNotice,'status',{duration:20000});restoreNotice=null;}if(localFilesReopen){const place=localFilesReopen;localFilesReopen=null;reopenLocalFiles(place);}sampleWhilePlaying();watchToyCar();awaitFirstUpdate();startReached(application.snapshot()?.tick);modBoot.confirm(()=>phase==='playing'?application.snapshot()?.tick??null:null);if(runtimeConfiguration.localFilesActive)void Promise.resolve(application.localFiles?.snapshot()).then(held=>{if(phase==='playing'&&held?.failed.length)gameStatus.show(t('localFiles.notice.failed',{count:held.failed.length}),'status',{duration:12000});}).catch(reason=>view.console.error(reason));void startVoice().catch(reason=>view.console.error(reason));
   }catch(reason){failed(reason);}
  }
  let autosaveFailureMessage=null;
@@ -528,7 +565,9 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  fileInput.addEventListener('change',()=>{if(fileInput.files[0])void importPet(fileInput.files[0]);});
  start.addEventListener('click',launch);
  function runtimeFailed(reason){if(phase!=='playing')return;try{if(typeof application.fail==='function')application.fail(reason);else{try{application.stop();}finally{failed(reason);}}}catch(reportError){view.console.error(reportError);failed(reason);}}
- view.addEventListener('error',event=>runtimeFailed(event.error??Error(event.message)));
+ // "ResizeObserver loop completed with undelivered notifications" is the browser's notice that a resize observer's
+ // callback changed layout; the rest are delivered next frame. It carries no error object and is not a failure.
+ view.addEventListener('error',event=>{if(event.error==null&&/^ResizeObserver loop/.test(String(event.message)))return;runtimeFailed(event.error??Error(event.message));});
  view.addEventListener('unhandledrejection',event=>runtimeFailed(event.reason));
  controls();
  if(uiConfiguration.skipPregame===true)void launch(true);

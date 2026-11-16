@@ -23,6 +23,7 @@ export function createNativeScriptSpriteAttachment(world){
    if([0x10,0x1c,0x20,0x26c,0x270].includes(slot))return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);
    if([0x220,0x280,0x288].includes(slot))return createNativePetPickupAttachment(world).invoke(actor,table,slot,...args);
   }
+  if(table?.address===0x5b5510&&(slot===0x1c||slot===0x20))return 0; //AlpoSprite's own table, 4b2670: a held sprite inside ~AlpoSprite 4a6bf0 (its holder's +460, 4cc240)
   if(table===NATIVE_MOUSE_SPRITE_TABLES.root){if(slot===0x3a0)return drop(actor,...args);if(slot===0x100)return s(actor).field32fc;}
   if(known(table)){
    if(slot===0x3a0)return drop(actor,...args);

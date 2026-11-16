@@ -93,6 +93,14 @@ export function createBrowserBallzPoseFrames({world,heap,surface}){
 
  function observe(actor,ballz,frame,bounds,state,destination){
   if(rendering)return;
+  // A Ballz drawn inside another's draw (a pet its carrier holds, drawn by the carrier's DrawStacked) belongs to
+  // that draw, whose drawn() has not come yet. Neither is captured for this update: the carrier's recording ends
+  // here with the shared random function and the lock recorder as they were, and neither pose is joined to a
+  // later one, so the two stay one picture.
+  if(timing){
+   if(recording){world.nextRandom=recording.shared;recording.unlock?.();recording=null;}
+   poses.delete(timing.actor);poses.delete(actor);return;
+  }
   timing={actor,at:performance.now()};
   if(!capturing)return;
   const count=(ballz.field150+ballz.field10c0)|0,points=frame.field544;

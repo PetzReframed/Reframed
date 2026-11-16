@@ -1,0 +1,37 @@
+{
+  "format": "oddballz-module-v1",
+  "install": "EGGZ/102/102.ODx",
+  "source": {
+    "cabinet": "102.esp",
+    "path": "102.ODx"
+  },
+  "rebuild": "module",
+  "size": 18432,
+  "sha256": "c3fa3efe8685c5d3233b545a745ee7919836b2cfca50171e97b5fb200d97888b",
+  "ne": [
+    {
+      "file": "ne/headers.bin",
+      "offset": 0,
+      "size": 1024,
+      "sha256": "17ab888428219bb67ff1624d52d66863bf08308b41ab41f3c867f6eb0f947fe0"
+    },
+    {
+      "file": "ne/segment-1.bin",
+      "offset": 1024,
+      "size": 6144,
+      "sha256": "e5cbbe643f96b5290f7532e2f12ba214fd72090134ccbbf8633e8847b3355f50"
+    },
+    {
+      "file": "ne/segment-2.bin",
+      "offset": 7168,
+      "size": 3584,
+      "sha256": "39a8481da2fd139d171ed49a44e59c6d1f30824ef921797a37a4ac46513b3b24"
+    }
+  ],
+  "entries": [
+    {"type": 15, "name": 1, "ids": [32783, 32769], "flags": "0x1C30", "offset": 10752, "padded": 512, "size": 15, "sha256": "e60c22650a6737c05ccc207027864352976aca963ad7ca3044cb176665189718", "kind": "names", "file": "names/1.json"},
+    {"type": 6, "name": 4, "ids": [32774, 32772], "flags": "0x1C30", "offset": 11264, "padded": 512, "size": 18, "sha256": "79e3eff7c745621aa78776758b427a4bf8d5213f60876f8bccdcd9959343033c", "kind": "strings", "file": "strings.json"},
+    {"type": 16, "name": 1, "ids": [32784, 32769], "flags": "0x0C30", "offset": 11776, "padded": 512, "size": 251, "sha256": "086963c268d3a1fe247984dc2bada1708ed1d5d9fe915c789f7a11bc65c2b926", "kind": "version", "file": "version/1.json"},
+    {"type": "RDB", "name": "DA", "ids": [65281, 32769], "flags": "0x0C30", "offset": 12288, "padded": 6144, "size": 5964, "sha256": "c081eff6a49f8be48ed55db11f3f4a67e3ecb9eb1b9287ac77b0a0c722dc8881", "kind": "text", "file": "text/DA.rdb"}
+  ]
+}

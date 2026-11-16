@@ -23,7 +23,7 @@ from tests.native_application_context import native,application_worker
 from tests.check_browser_native_options import start,menu,unlock_supported_toys
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.check_browser_native_garden import CASE_ROW,centre
-from tests.check_browser_native_flower_seeds import NAV
+from tests.check_browser_native_flower_seeds import NAV,KNOB
 ROOT=Path(__file__).parents[1]
 OUT=ROOT/'local/delete-slot-audit'
 
@@ -58,7 +58,7 @@ def run(browser,origin,runtime):
      if native(page,CASE_ROW,filename):break
     page.mouse.up();wait(5);row=native(page,CASE_ROW,filename)
    if row:return row
-   raise AssertionError({'case':native(page,NAV,filename)})
+   raise AssertionError({'case':native(page,NAV,filename),'knob':native(page,KNOB)})
   def place(name,x,y):
    before={t['token']for t in state()['toys']};row=case_row(name+'.toy')
    if row is None:return None
@@ -76,7 +76,10 @@ def run(browser,origin,runtime):
   assert state()['roster']==0
 
   placed={};skipped=[n for n in TOYS if native(page,NAV,n+'.toy')['index']<0]
-  spots=[(x,y)for y in(440,520,600)for x in range(140,1000,70)]
+  # Not over the Case or beside it: a toy let go there comes to rest along the Case's lower edge and can stand over
+  # its scroll knob, and a press on the knob is then the toy's (as it would be a player's).
+  case=native(page,"R=>{const s=R.owners.world.global66ab54.execution;return[s.field140,s.field148];}")
+  spots=[(x,y)for y in(440,520,600)for x in range(140,1000,70)if not case[0]-60<=x<=case[1]+60]
   for name in sorted((n for n in TOYS if n not in skipped),key=lambda n:native(page,NAV,n+'.toy')['index']): #Case order: the scroll knob moves forward only
    tokens=place(name,*spots[len(placed)%len(spots)])
    if tokens:placed[name]=tokens;progress('placed',toy=name)

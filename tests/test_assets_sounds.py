@@ -10,8 +10,8 @@ import wave
 
 from tools.assets.kinds import Entry, roundtrip
 from tools.assets.kinds import sounds
+from tools.assets.source import game_file
 
-ROOT = Path(__file__).resolve().parents[1]
 PCM8 = struct.pack("<HHIIHH", 1, 1, 22050, 22050, 1, 8)
 IMA = struct.pack("<HHIIHHHH", 17, 1, 22050, 11100, 512, 4, 2, 1017)
 
@@ -171,16 +171,11 @@ class OriginalSoundTests(unittest.TestCase):
         totals = self.check_tree(Path(os.environ["PETZ_GAME_DIR"]))
         self.assertEqual((totals["sounds"], totals["as is"], totals["corrected"]), (4302, 1589, 2713))
 
-    def test_every_project_source_sound_round_trips(self):
-        if not (ROOT / "build/assets/source/Resource").is_dir():
-            self.skipTest("build/assets/source is not checked out")
-        self.check_tree(ROOT / "build/assets/source")
-
     def test_loose_sounds_are_playable_wave_files(self):
         from petz.audio import decode_wave
         game = Path(os.environ["PETZ_GAME_DIR"])
-        paths = sorted([*(game / "Resource/Songz").glob("*"), *(game / "Resource/Playscene Editor").glob("*"),
-                        *(ROOT / "build/assets/source/bunny-sounds").glob("*.wav")])
+        paths = [*sorted([*(game / "Resource/Songz").glob("*"), *(game / "Resource/Playscene Editor").glob("*")]),
+                 *game_file("bunny-sounds").glob("*.wav")]
         quirks = Counter()
         for path in paths:
             data = path.read_bytes()

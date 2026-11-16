@@ -52,7 +52,7 @@ export function auditOutput(outputs){
    const spec=item.value;
    if(typeof spec!=='string')throw Error('Invalid import specifier: '+name);
    if(spec.startsWith('./')&&names.has(spec.slice(2)))return;
-   if(spec==='node:fs/promises'||spec==='/voice/vosk/engine/vosk-engine.mjs')return;
+   if(spec==='node:fs/promises')return;
    throw Error('Output import escapes release: '+name+' -> '+spec);
   });
  }
@@ -68,10 +68,6 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
  const plugin={name:'audited-game-runtime',setup(build){
   // fflate derives worker source from function.toString(); keep its lexical scope intact.
   build.onResolve({filter:/vendor\/fflate\.js$/},()=>({path:'./fflate.js',external:true}));
-  build.onResolve({filter:/^\/voice\//},args=>{
-   if(args.path!=='/voice/vosk/engine/vosk-engine.mjs')throw Error('Unexpected external voice module: '+args.path);
-   return{path:args.path,external:true};
-  });
   build.onLoad({filter:/\.js$/},async args=>{
    let contents=await fs.readFile(args.path,'utf8');const name=posix(path.relative(webRoot,args.path));
    if(name==='browser-crash-attachments.js'){

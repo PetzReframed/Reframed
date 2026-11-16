@@ -3,8 +3,9 @@ import difflib,hashlib,json,os,re,struct,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
+from tools.assets.source import game_file
 ROOT=Path(__file__).resolve().parents[1]
-SOURCE=ROOT/'build/assets/source/Resource/Toyz/Sunflower Seeds.toy'
+SOURCE=game_file('Resource/Toyz/Sunflower Seeds.toy')
 SHA='fa160f56e8dcf935da7cfbbddca74a1c72a950427d64402e9dc3b7c2865191c2'
 # Module-local bodies up to their final RET (GetSprite's entry also spans its jump table and DLLNew).
 BODIES=[(4432, 258, 'b61918410eafb2e38f502c971891d87836544e99c3732bb8b6d6e0e4b639b28e'), (4704, 31, '5bf23ea590af848e10f3413d1290013272d5c4a59a5319ce2cb9c4da1730d646'), (4736, 257, 'e6410202ec114a6f18c273ce9e3a1c4188c786d4e37ffc759608557e90542ca3'), (5008, 242, 'c454306a9b7d3e0aaf1e0fe607a354a3633d09f9af3eb49501bdb111953e15fe'), (5264, 167, 'd9e9b674b040d05914b412b2a3bee7b06b9ea62710ec5754496af678395807ba'), (5440, 44, '2ce7997838d965ae827ee8f49cb67beefc8ca4a3ed05bed74cb670e918632468'), (5488, 618, 'b889a9e5363f814be6494d2259633173815123e11a1a0aec85d2dd748672a8a3'), (6064, 42, 'e36f7758a2176b842c9cfde3651dc87c192cdccecd283276eaddef44b3a576ca'), (6112, 31, '9d8c32d53dee92b88db94eb544887e82af1505116e1a8aa34ce4d93bf0bc3f05'), (6144, 42, 'c64efc7300b9843068b80e1c9ab772d527994715649b819922fb618f256ac01d'), (6192, 42, 'fd802b59fb54a0a1daeb529182a1ce7af986b7fa6470cb2c780de605d01d4cca'), (6256, 33, 'db921cff2f8ebe0ee4cb4d108563a8575f6b0ad909aa02b70261ccb7ecba32ba'), (6336, 6, '4a99acf008e4030ee546f9e365e939416dacad9b784a279dbb8f3ce56511ecad')]
@@ -49,7 +50,7 @@ def changed(a,b):return [l for l in difflib.unified_diff(a,b,n=0,lineterm='')if 
 class LegacySunflowerSeedsSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.p=pefile.PE(str(SOURCE));cls.asm=asm(cls.p,0x10001000,0x10fd)
+  cls.p=pefile.PE(data=SOURCE.read_bytes());cls.asm=asm(cls.p,0x10001000,0x10fd)
  def word(self,rva):return self.p.get_dword_at_rva(rva)
  def thunk(self,ordinals,va):
   code=self.p.get_data(va-0x10000000,6)

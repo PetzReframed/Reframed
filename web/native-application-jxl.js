@@ -34,22 +34,50 @@ export function readNativeApplicationJxl(form,size){
 }
 // At most `slots` packages of this realm wait for the keeper at once: the keeper's slots, which every tab shares, decide
 // how many decode, and a queue here keeps the others from all waiting on its first slot.
-let running=0;const waiting=[];
-function limited(slots,work){return new Promise((resolve,reject)=>{const go=()=>{running++;Promise.resolve().then(work).then(resolve,reject).finally(()=>{running--;waiting.shift()?.();});};if(running<slots)go();else waiting.push(go);});}
-// The byte file a form rebuilds (a fresh Uint8Array of size bytes). keeper is browser-picture-keep.js's: unpack(package)
-// answers a picture's bytes, each checked against its recipe's SHA-256, decoded in its codec worker (or between two
-// turns of the event loop where there is none). The caller checks the whole file against the manifest's SHA-256.
-export async function rebuildNativeApplicationJxl(form,size,keeper){
- const {places,packages,rest}=readNativeApplicationJxl(form,size),out=new Uint8Array(size),users=packages.map(()=>[]);
- let from=rest,at=0;
- for(const place of places){out.set(form.subarray(from,from+place.offset-at),at);from+=place.offset-at;at=place.offset+place.length;users[place.package].push(place);}
- out.set(form.subarray(from,from+size-at),at);
- const slots=Math.max(1,Number(keeper.slots)||1);let failed=false; //after a failure the queued pictures are not decoded
- await Promise.all(packages.map((range,index)=>limited(slots,async()=>{
-  if(failed)return;
-  try{const bytes=await keeper.unpack(form.subarray(range.start,range.end));
-   for(const place of users[index]){if(!(bytes instanceof Uint8Array)||bytes.length!==place.length)refuse('picture');out.set(bytes,place.offset);}}
-  catch(error){failed=true;throw error;}
- })));
- return out;
+let running=0,pumping=false;const waiting=[];
+const abortReason=signal=>signal.reason??new DOMException('Native application picture rebuild was aborted.','AbortError');
+function pump(){
+ if(pumping)return;pumping=true;
+ queueMicrotask(()=>{pumping=false;while(waiting.length&&running<waiting[0].slots)waiting.shift().go();});
+}
+function limited(slots,signal,work){return new Promise((resolve,reject)=>{
+ let started=false,settled=false;
+ const done=(settle,value)=>{
+  if(settled)return;settled=true;signal.removeEventListener('abort',cancel);
+  if(started)running--;else{const at=waiting.indexOf(entry);if(at>=0)waiting.splice(at,1);}
+  settle(value);pump();
+ };
+ const cancel=()=>done(reject,abortReason(signal));
+ const entry={slots,go(){
+  if(signal.aborted){cancel();return;}started=true;running++;
+  Promise.resolve().then(()=>{if(signal.aborted)throw abortReason(signal);return work();}).then(value=>done(resolve,value),error=>done(reject,error));
+ }};
+ signal.addEventListener('abort',cancel,{once:true});
+ if(signal.aborted){cancel();return;}waiting.push(entry);pump();
+});}
+// The byte file a form rebuilds (a fresh Uint8Array of size bytes). keeper.unpack(package,{signal})
+// answers a picture's bytes, each checked against its recipe's SHA-256. onProgress({done,count}) starts
+// at zero and counts distinct packages after their bytes have been checked and copied to every place.
+// Cancellation or a failed package aborts sibling jobs and removes this rebuild's queued packages;
+// late answers cannot write bytes or progress. The caller verifies the whole file's SHA-256.
+export async function rebuildNativeApplicationJxl(form,size,keeper,{signal,onProgress=()=>{}}={}){
+ const controller=new AbortController(),cancel=()=>controller.abort(abortReason(signal));
+ const check=()=>{if(controller.signal.aborted)throw abortReason(controller.signal);};
+ signal?.addEventListener('abort',cancel,{once:true});if(signal?.aborted)cancel();
+ try{
+  check();const {places,packages,rest}=readNativeApplicationJxl(form,size),out=new Uint8Array(size),users=packages.map(()=>[]);
+  let from=rest,at=0,done=0;
+  for(const place of places){out.set(form.subarray(from,from+place.offset-at),at);from+=place.offset-at;at=place.offset+place.length;users[place.package].push(place);}
+  out.set(form.subarray(from,from+size-at),at);onProgress({done,count:packages.length});check();
+  const slots=Math.max(1,Math.floor(Number(keeper.slots)||1));
+  await Promise.all(packages.map((range,index)=>limited(slots,controller.signal,async()=>{
+   try{
+    const bytes=await keeper.unpack(form.subarray(range.start,range.end),{signal:controller.signal});check();
+    for(const place of users[index]){if(!(bytes instanceof Uint8Array)||bytes.length!==place.length)refuse('picture');out.set(bytes,place.offset);}
+    onProgress({done:++done,count:packages.length});check();
+   }catch(error){controller.abort(error);throw error;}
+  })));
+  check();return out;
+ }catch(error){controller.abort(error);throw error;}
+ finally{signal?.removeEventListener('abort',cancel);}
 }

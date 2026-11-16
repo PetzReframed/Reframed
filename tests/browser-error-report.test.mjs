@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createBrowserErrorReport,sampleBrowserErrorContext,bindBrowserErrorReportUpload,cleanBrowserBugText,BROWSER_ERROR_REPORT_MAX_BYTES,BROWSER_REPORT_KINDS,BROWSER_BUG_REPORT_LIMITS} from '../web/browser-error-report.js';
 const reason=(host='127.0.0.1:8000',line=42)=>({name:'Error',message:'Case pickup failed',stack:`Error: Case pickup failed\n    at pickup (http://${host}/native-case-phases.js:${line}:5)`});
 test('reference codes identify message and failure site independently of local server port',()=>{const a=createBrowserErrorReport(reason()),b=createBrowserErrorReport(reason('127.0.0.1:49213'));assert.match(a.code,/^RF-[0-9A-F]{8}$/);assert.equal(a.code,b.code);assert.notEqual(a.code,createBrowserErrorReport(reason('127.0.0.1:8000',50)).code);assert.notEqual(a.code,createBrowserErrorReport({...reason(),message:'Different failure'}).code);});
@@ -130,4 +131,20 @@ test('Send takes a bug report with its own first line and receipt message, and r
  await f.button.click();assert.equal(f.calls(),0);assert.equal(f.status.textContent,undefined);assert.equal(f.button.disabled,false);
  ok=true;await f.button.click();assert.equal(f.calls(),1);assert.deepEqual(f.body(),{code:report.code,report:report.text});assert.equal(f.status.textContent,'bugReport.sent:20261112T100000.000000Z-'+report.code+'-'+'a'.repeat(24));assert.equal(f.button.disabled,true);
  for(const forged of [{code:'BUG-1234ABCD',text:'Petz 5 Reframed error report\nCode: BUG-1234ABCD\n'},{code:'RF-1234ABCD',text:'Petz 5 Reframed bug report\nCode: RF-1234ABCD\n'},{code:'XX-1234ABCD',text:'Petz 5 Reframed bug report\n'},{code:'BUG-1234abcd',text:'Petz 5 Reframed bug report\n'},{code:'RF-1234ABCD',text:'Petz5Reframed error report\nCode: RF-1234ABCD\n'}]){const g=setup(forged);await g.button.click();assert.equal(g.calls(),0,forged.text);assert.equal(g.status.textContent,'error.sendRejected');}
+});
+// The scene a report names is one of the game's own, by the game's name for it: its Area file without ".env". The port's
+// list of those is the resource inventories its Area module platform runs (native-area-module-platform.js).
+test('a report names every scene of the game by its name, and a playscene or a mod scene as [custom scene]',async()=>{
+ const web=new URL('../web/',import.meta.url),platform=readFileSync(new URL('native-area-module-platform.js',web),'utf8'),names=[];
+ for(const [,constant,file]of platform.matchAll(/import \{(NATIVE_[A-Z_]+_RESOURCE_INVENTORY)\} from '\.\/(native-[a-z-]+-resource-inventory\.js)';/g)){const {container}=(await import(new URL(file,web)))[constant][0];assert.match(container,/^Area\/[^\/]+\.env$/);names.push(container.slice(5,-4));}
+ assert.ok(names.length>=16&&new Set(names).size===names.length,String(names));
+ for(const name of ['Adoption Center','Family Room','Nursery','Arabia','AsianTemple','Fantasy Castle','Haunted Mansion','Editor'])assert.ok(names.includes(name),name);
+ for(const name of names){
+  const crash=createBrowserErrorReport(reason(),{snapshot:{scene:name,caseNull:{tick:1,scene:name,stack:''}}}).text;assert.ok(crash.includes(`\nScene: ${name}\n`)&&crash.includes(`g_Case cleared: tick 1, scene ${name}\n`),name);
+  assert.ok(createBrowserErrorReport(null,{kind:'bug',snapshot:{scene:name}}).text.includes(`\nRoom: ${name}\n`),name);
+ }
+ for(const name of ['My secret playscene','Asian Temple','Playscene Editor','Living Room','Desert','nursery','Nursery 2','Kitchen.env']){
+  const crash=createBrowserErrorReport(reason(),{snapshot:{scene:name,caseNull:{tick:1,scene:name,stack:''}}}).text;assert.ok(crash.includes('\nScene: [custom scene]\n')&&crash.includes('g_Case cleared: tick 1, scene [custom scene]\n')&&!crash.includes(name),name);
+  const bug=createBrowserErrorReport(null,{kind:'bug',snapshot:{scene:name}}).text;assert.ok(bug.includes('\nRoom: [custom scene]\n')&&!bug.includes(name),name);
+ }
 });

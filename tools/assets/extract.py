@@ -7,16 +7,12 @@ import json
 from pathlib import Path
 import os
 
-from petz.asset_root import ASSET_ROOT
 from tools.assets import fonts, packets, pictures, tables
 from tools.assets.index import write_index
 from tools.assets.kinds import is_preview, kind_for, kinds as registered_kinds, owns
 from tools.assets.pe import read_pe, split
 from tools.assets.tree import FONTS, GAME_ROOT, indexed_files, order_key, tree_files, tree_path
 
-# Files the installation lacks (legacy downloads, port additions, the font packets) come from an asset directory
-# with a source/ tree: the built one by default.
-PROJECT = ASSET_ROOT
 PROGRAM = "Petz 5.exe"
 FORMAT = "petz-module-v1"
 
@@ -29,10 +25,13 @@ def digest(data: bytes) -> str:
     return sha256(data).hexdigest()
 
 
-def inventory(game_dir: Path, project: Path) -> tuple[dict, list]:
+def inventory(game_dir: Path, tree: Path) -> tuple[dict, list]:
     """Every file the tree holds as (install key, bytes, origin, manifest row), plus the project source manifest.
-    Files of the installation are read from it; legacy and project files from the project (assets/)."""
-    manifest = json.loads((project / "source" / "manifest.json").read_text(encoding="utf-8"))
+    Files of the installation are read from it; the files it lacks (legacy downloads, port additions, the font
+    packets) and the source manifest from the existing tree, made in memory (tools/assets/source.py)."""
+    from tools.assets.source import Source
+    existing = Source(tree)
+    manifest = json.loads(existing.read("manifest.json"))
     rows = []
     for key, row in manifest["files"].items():
         if key in packets.SOURCES:
@@ -41,7 +40,7 @@ def inventory(game_dir: Path, project: Path) -> tuple[dict, list]:
         data = installed.read_bytes() if installed.is_file() else None
         origin = "installation"
         if data is None or digest(data) != row["sha256"]:
-            data = (project / "source" / key).read_bytes()
+            data = existing.read(key)
             origin = "legacy download" if "provenance" in row else "port addition"
         if len(data) != row["size"] or digest(data) != row["sha256"]:
             raise ExtractError(f"{key} differs from the project source manifest")
@@ -50,10 +49,12 @@ def inventory(game_dir: Path, project: Path) -> tuple[dict, list]:
     if digest(exe) != manifest["commands"]["sourceSha256"]:
         raise ExtractError(f"{PROGRAM} is not the verified original executable")
     rows.append((PROGRAM, exe, "installation", None))
-    for path in sorted((project / "source" / "bunny-sounds").iterdir()):
-        rows.append((f"bunny-sounds/{path.name}", path.read_bytes(), "port addition", None))
+    for name in existing.names():
+        if name.startswith("bunny-sounds/"):
+            rows.append((name, existing.read(name), "port addition", None))
+    made = fonts.join({path: (Path(tree) / "fonts" / path).read_bytes() for path in existing.index["fonts"]["files"]})
     for name in FONTS:
-        rows.append((name, (project / name).read_bytes(), "port addition", None))
+        rows.append((name, made[name], "port addition", None))
     return manifest, rows
 
 
@@ -230,10 +231,12 @@ def read_module(tree: str, key: str, data: bytes):
     return module
 
 
-def extract(game_dir: Path, project: Path = PROJECT, out: Path = GAME_ROOT) -> dict:
+def extract(game_dir: Path, out: Path = GAME_ROOT, tree: Path | None = None) -> dict:
+    """The installation (+ the files it lacks, from the existing tree: tree, default out itself, read in memory before
+    anything is written) -> the tree in out."""
     pictures.encoder()  # its bitmaps are stored with libjxl's tools: refused before anything is written without them
-    game_dir, project, out = Path(game_dir).resolve(), Path(project).resolve(), Path(out).resolve()
-    manifest, rows = inventory(game_dir, project)
+    game_dir, out = Path(game_dir).resolve(), Path(out).resolve()
+    manifest, rows = inventory(game_dir, Path(tree).resolve() if tree is not None else out)
     font_packets = {key: data for key, data, _, _ in rows if key in FONTS}
     rows = [row for row in rows if row[0] not in FONTS]
     registered = registered_kinds()
@@ -268,7 +271,8 @@ def extract(game_dir: Path, project: Path = PROJECT, out: Path = GAME_ROOT) -> d
     index["pictures"] = {"format": pictures.FORMAT, "palettes": dict(sorted(placer.palettes.items()))}
     for name, payload in write_index(index, registered).items():
         put(out / name, payload, written)
-    recipes = derive_recipes(project, modules["program"], out)
+    from petz.import_assets import installation_packets
+    recipes = derive_recipes(installation_packets(game_dir), modules["program"], out)
     stale = {path for path in previous if path not in written}
     stale |= {path for path in tree_files(out) if is_preview(path.name) and path not in written}
     for path in sorted(stale):
@@ -305,8 +309,9 @@ def module_json(doc: dict) -> bytes:
     return (text + ',\n  "entries": [\n' + entries + "\n  ]\n}\n").encode("utf-8")
 
 
-def derive_recipes(project: Path, program, out: Path) -> dict:
-    """Recipes for today's packets from program/'s resources and tables and the tree's text files."""
+def derive_recipes(installed: dict, program, out: Path) -> dict:
+    """Recipes for the packets installed (the installation's, made in memory) from program/'s resources and tables and
+    the tree's text files."""
     recipes = {}
     tables_json = json.loads((out / "program" / "module.json").read_text(encoding="utf-8"))["tables"]
     table_bytes = {}
@@ -314,7 +319,7 @@ def derive_recipes(project: Path, program, out: Path) -> dict:
         text = (out / "program" / row["file"]).read_bytes()
         table_bytes[Path(row["file"]).stem] = tables.CODECS[row["file"]](text)
     for name, spec in packets.SOURCES.items():
-        packet = (project / "source" / name).read_bytes()
+        packet = installed[name]
         candidates = [({"resource": [e.type, e.name, e.language]}, e.data) for e in program.entries
                       if e.type in spec.get("types", ())]
         candidates += [({"table": table}, table_bytes[table]) for table in spec.get("tables", ())]

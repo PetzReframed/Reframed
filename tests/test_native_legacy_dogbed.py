@@ -4,6 +4,7 @@ from pathlib import Path
 import pefile
 from petz.assets import PeFile
 from petz.legacy_filmstrip import decode_legacy_filmstrip,legacy_filmstrip_sprite
+from tools.assets.source import game_file
 ROOT=Path(__file__).resolve().parents[1]
 P4=Path(r'D:\Others\Petz 4\Petz 4.exe')
 P5=Path(r'D:\Others\Petz 5\Petz 5.exe')
@@ -12,9 +13,9 @@ BODIES={'0x10e0': [224, '7f0ac371c7d7d8dea92e71ba1e7747c66d91ce0fac16690cc2ecaa9
 EH={'0x4cd8': [[429065504, 1, 268455160], [4294967295, 268449264]], '0x4d00': [[429065504, 1, 268455200], [4294967295, 268449296]], '0x4d28': [[429065504, 1, 268455240], [4294967295, 268449328]], '0x4d50': [[429065504, 3, 268455280], [4294967295, 268449360, 0, 268449368, 0, 268449377]], '0x4e00': [[429065504, 1, 268455456], [4294967295, 268449552]], '0x4c20': [[429065504, 1, 268454976], [4294967295, 268449104]], '0x4c48': [[429065504, 1, 268455016], [4294967295, 268449152]], '0x4c70': [[429065504, 2, 268455056], [4294967295, 268449184, 0, 268449192]], '0x4ca0': [[429065504, 3, 268455104], [4294967295, 268449216, 4294967295, 268449224, 4294967295, 268449232]]}
 
 class LegacyDogbedSource(unittest.TestCase):
- def pe(self):return pefile.PE(str(ROOT/'build/assets/source/Resource/Toyz/Dogbed.toy'))
+ def pe(self):return pefile.PE(data=game_file('Resource/Toyz/Dogbed.toy').read_bytes())
  def test_original_identity_complete_actor_clones_query_factory_bodies(self):
-  p=self.pe();self.assertEqual(hashlib.sha256((ROOT/'build/assets/source/Resource/Toyz/Dogbed.toy').read_bytes()).hexdigest(),SHA)
+  p=self.pe();self.assertEqual(hashlib.sha256(game_file('Resource/Toyz/Dogbed.toy').read_bytes()).hexdigest(),SHA)
   for address,(size,sha)in BODIES.items():
    with self.subTest(body=address):self.assertEqual(hashlib.sha256(p.get_data(int(address,16),size)).hexdigest(),sha)
  def test_constructor_properties_predicate_query_and_clone_unwind_maps(self):
@@ -39,7 +40,7 @@ class LegacyDogbedSource(unittest.TestCase):
   # Both versions copy identical non-table bytes/fields around the library retain.
   for a,b,n in [(0x114e91,0x11aee1,92),(0x115001,0x11b051,24),(0x11e421,0x124a91,20)]:self.assertEqual(p4.get_data(a,n),p5.get_data(b,n))
  def test_all_original_resources_retained_and_derived_frames_are_exact(self):
-  row=json.loads((ROOT/'tests/fixtures/legacy-dogbed-candidate/inventory.json').read_text())[0];p=PeFile(ROOT/'build/assets/source/Resource'/row['container']);self.assertEqual(row['sha256'],SHA);self.assertEqual(len(row['resources']),16);self.assertEqual(sum(r['size']for r in row['resources']),1521197)
+  row=json.loads((ROOT/'tests/fixtures/legacy-dogbed-candidate/inventory.json').read_text())[0];p=PeFile(game_file('Resource')/row['container']);self.assertEqual(row['sha256'],SHA);self.assertEqual(len(row['resources']),16);self.assertEqual(sum(r['size']for r in row['resources']),1521197)
   self.assertEqual(len([r for r in row['resources']if 'conversion'not in r]),len(p.resources))
   for r in row['resources']:
    data=legacy_filmstrip_sprite(p.get('FLH',r['name']),p.get('FLM',r['name']))if 'conversion'in r else p.data[r['offset']:r['offset']+r['size']]

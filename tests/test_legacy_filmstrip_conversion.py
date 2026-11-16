@@ -8,6 +8,7 @@ from petz.assets import AssetError, PeFile
 from petz.legacy_filmstrip import (decode_legacy_filmstrip, legacy_filmstrip_images,
                                  legacy_filmstrip_sprite)
 from petz.ui_assets import decode_ui_sprite
+from tools.assets.source import game_file
 
 
 def film(rows, width=3, height=2, pixels=None):
@@ -50,14 +51,14 @@ class LegacyFilmstripConversionTests(unittest.TestCase):
 
     def test_all_imported_toy_frames_keep_exact_group_lengths_and_pixels(self):
         root = Path(__file__).resolve().parents[1]
-        if not (root / 'build/assets/source/manifest.json').is_file():
+        if not game_file('manifest.json').is_file():
             self.skipTest('The built asset directory (python -m tools.assets build) is missing')
         from tests.legacy_downloads import legacy_downloads
         count = toys = groups = 0
         for row in legacy_downloads(root):
             if not row['destination'].endswith('.toy'):
                 continue
-            path = root / 'build/assets/source' / row['destination']
+            path = game_file() / row['destination']
             self.assertTrue(path.exists(), str(path))
             pe = PeFile(path)
             toys += 1

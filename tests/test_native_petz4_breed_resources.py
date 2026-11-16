@@ -12,12 +12,13 @@ import tempfile
 import unittest
 
 from petz.assets import AssetError, PeFile
-from petz.import_assets import ASSET_ROOT, load_project_assets
+from petz.import_assets import load_project_assets
 from petz.native_petz4_breed_resources import (
     PETZ4_BREED_BUNDLE_FILE, PETZ4_BREED_SOURCES, decode_petz4_breed_resources,
     extract_petz4_breed_resources, petz4_restored_rows,
 )
 from petz.native_texture_resources import native_startup_resource_packet, native_texture_resource_packet
+from tools.assets.source import game_file
 
 PETZ4 = Path(r"D:\Others\Petz 4")
 PETZ5 = Path(r"D:\Others\Petz 5")
@@ -73,7 +74,7 @@ class Petz4BreedResources(unittest.TestCase):
             self.assertEqual(petz4_restored_rows(store, "Catz/Alley Cat.cat", pin), [])
 
 
-@unittest.skipUnless((ASSET_ROOT / "source" / PETZ4_BREED_BUNDLE_FILE).is_file(), "imported Petz 4 breed rows required")
+@unittest.skipUnless(game_file(PETZ4_BREED_BUNDLE_FILE).is_file(), "imported Petz 4 breed rows required")
 class RestoredPackets(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

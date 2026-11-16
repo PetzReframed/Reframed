@@ -156,8 +156,8 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
  });
  world.nativeCaseSearch=search;return search;
 }
-// The shade of a port control that is part of the game picture (the search above, the camera options
-// tab of browser-camera-options.js): the picture's brightness level (43e770) as an SVG table filter
+// The shade of a port control that is part of the game picture (the search above, the clothes closet's
+// search row of browser-clothes-closet-filter.js): the picture's brightness level (43e770) as an SVG table filter
 // with the same byte transform (v>>3 + v>>2 and so on), so the control's pixels darken exactly as the
 // game's do; level 8 (full brightness) is no filter. A filter is made the first time it is used, in an
 // svg kept in the control's root(); name keeps the controls' filter ids apart.

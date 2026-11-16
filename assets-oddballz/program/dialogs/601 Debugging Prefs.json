@@ -1,0 +1,31 @@
+{
+  "caption": "Debugging Prefs:",
+  "x": 37,
+  "y": 63,
+  "width": 150,
+  "height": 175,
+  "style": "0x90C800C0",
+  "menu": "",
+  "class": "",
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 7, "y": 154, "width": 50, "height": 14, "style": "0x50010001"},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 67, "y": 154, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 101, "class": "Button", "text": "Want Assertions", "x": 7, "y": 7, "width": 72, "height": 12, "style": "0x50010003"},
+    {"id": 102, "class": "Button", "text": "Debug To Mono", "x": 7, "y": 21, "width": 71, "height": 12, "style": "0x50010003"},
+    {"id": 103, "class": "Button", "text": "Debug To File", "x": 7, "y": 35, "width": 75, "height": 12, "style": "0x50010003"},
+    {"id": 104, "class": "Button", "text": "Show Sliders", "x": 7, "y": 49, "width": 102, "height": 12, "style": "0x50010003"},
+    {"id": 105, "class": "Button", "text": "Keypress Debug Stuff", "x": 7, "y": 63, "width": 98, "height": 12, "style": "0x50010003"},
+    {"id": 106, "class": "Button", "text": "Focus Test", "x": 7, "y": 77, "width": 60, "height": 12, "style": "0x50010003"},
+    {"id": 107, "class": "Button", "text": "Profile Info", "x": 7, "y": 91, "width": 60, "height": 12, "style": "0x50010003"},
+    {"id": 108, "class": "Button", "text": "Debug Screen Saver", "x": 7, "y": 105, "width": 96, "height": 12, "style": "0x50010003"},
+    {"id": 109, "class": "Button", "text": "Throw Error After 2 Seconds", "x": 7, "y": 119, "width": 117, "height": 12, "style": "0x50010003"},
+    {"id": 65535, "class": "Static", "text": "Asset Search:", "x": 7, "y": 136, "width": 47, "height": 8, "style": "0x50020000"},
+    {"id": 110, "class": "ComboBox", "text": "", "x": 58, "y": 134, "width": 59, "height": 49, "style": "0x50010003"},
+    {"id": 210, "class": "Static", "text": "AUTO,files,resources", "x": 157, "y": 136, "width": 102, "height": 8, "style": "0x50020000"},
+    {"id": 111, "class": "Button", "text": "Hyper Mode", "x": 96, "y": 7, "width": 60, "height": 12, "style": "0x50010003"},
+    {"id": 112, "class": "Button", "text": "Extra 1", "x": 96, "y": 34, "width": 60, "height": 12, "style": "0x50010003"},
+    {"id": 113, "class": "Button", "text": "Extra 2", "x": 96, "y": 48, "width": 60, "height": 12, "style": "0x50010003"},
+    {"id": 114, "class": "Button", "text": "Retail Mode", "x": 96, "y": 21, "width": 60, "height": 12, "style": "0x50010003"}
+  ]
+}

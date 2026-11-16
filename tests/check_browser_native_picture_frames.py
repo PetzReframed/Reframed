@@ -22,7 +22,8 @@ from tests.prepare_native_picture_frame_candidate import served
 ROOT=Path(__file__).parents[1]
 
 from tests.check_browser_native_flower_seeds import NAV,CASE_STATE
-from tests.check_browser_native_picture_selection import picture,STORED
+from tests.check_browser_native_picture_selection import picture,STORED,ENCODE_JXL
+from tests.check_browser_native_photo_formats import jxl_header
 STATE=r"""async (R,C,G)=>{const{isNativePictureFrameTable}=await import('/native-family-room-picture-frame.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0,area=w.global66a820,region=h.bytes(area.field668,3*52,52),rv=new DataView(region.buffer,region.byteOffset,52),rows=h.readPointer(area.field668,3*52),count=rv.getInt32(4,true),rects=[];for(let i=0;i<count;i++){const bytes=h.bytes(rows,i*16,16),d=new DataView(bytes.buffer,bytes.byteOffset,16);rects.push([0,4,8,12].map(o=>d.getInt32(o,true)));}return{tick:sh.field368,roster:w.global66aa04,wall:{rects,modifier:tok(h.readPointer(area.field668,3*52+44))},transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},toys:m.actors.slice(0,m.actorCount).filter(a=>a&&isNativePictureFrameTable(a.execution.field0)).map(a=>{const s=a.execution;return{id:s.field3694&65535,token:tok(a),module:s.field0.module.container,rect:[s.field140,s.field144,s.field148,s.field14c],face:[s.field3c68,s.field3c6c,s.field3c70,s.field3c74],inArea:tok(s.field3b64)===tok(area),held:tok(s.field3c38)===tok(w.global66a338),physical:s.flag3669,depth:s.field3b6c,speed:new DataView(h.bytes(a,0x3bd0,8).buffer,h.bytes(a,0x3bd0,8).byteOffset,8).getFloat64(0,true),file:String.fromCharCode(...h.bytes(a,0x3c78,260)).split('\0')[0],frame:s.field3c24?.field112,group:String.fromCharCode(...s.field3c24.field10).split('\0')[0],head:s.field4020.field0.rva};})};}"""
 NAMES=['Blue Picture Frame','Brown Picture Frame','Green Picture Frame','Red Picture Frame']
 
@@ -31,7 +32,7 @@ PHOTO=r"""async(R,C,G,name)=>{const{world:w,heap:h,manager:m}=R.owners,a=m.actor
 from tests.native_manual_close import request_close
 
 ENCODE="""async bytes=>{const {encodePhotoPng}=await import('/browser-photo-encoding.js');return [...encodePhotoPng(Uint8Array.from(bytes))];}"""
-UNREADABLE='This file is not a BMP or PNG picture the game can use.'
+UNREADABLE='This file is not a BMP, PNG or JPEG XL picture the game can use.'
 def png_file(width,height,interlace=0):
  chunk=lambda kind,data:struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data))
  return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',width,height,8,2,0,0,interlace))+chunk(b'IDAT',zlib.compress(b''))+chunk(b'IEND',b'')
@@ -119,6 +120,15 @@ def run(browser,origin,runtime):
    for file,bad,message in[('notes.png',b'not a picture '*8,UNREADABLE),('frame.bmp',png,UNREADABLE),('cut.png',png[:len(png)//2],UNREADABLE),('lace.png',png_file(4,4,1),UNREADABLE),('huge.png',png_file(5000,1),'Choose a picture up to 4096 pixels on each side and 4 megapixels.')]:
     dialog=open_picker();dialog.locator('input[type=file]').set_input_files({'name':file,'mimeType':'application/octet-stream','buffer':bad});dialog.get_by_role('status').get_by_text(message,exact=True).wait_for(timeout=30000)
     assert dialog.get_by_role('button',name='Use picture',exact=True).is_disabled();dialog.get_by_role('button',name='Cancel',exact=True).click();wait(3);assert native(page,PHOTO,name)==selected;result['png']['refused'].append(file)
+   # JPEG XL (port addition): decoded in the page's codec worker; unusable files are refused the same way, and the same
+   # picture as a lossless .jxl (its colours come back exactly) is the same frame picture and stored file.
+   jxl=bytes(page.evaluate(ENCODE_JXL,list(data[14:])));result['jxl']={'size':len(jxl),'refused':[]}
+   for file,bad,message in[('cut.jxl',jxl[:len(jxl)//2],UNREADABLE),('frame.png',jxl,UNREADABLE),('huge.jxl',jxl_header(5000,1),'Choose a picture up to 4096 pixels on each side and 4 megapixels.'),('anim.jxl',jxl_header(4,4,animated=True),'Choose a still PNG or JPEG XL picture, not an animated one.')]:
+    dialog=open_picker();dialog.locator('input[type=file]').set_input_files({'name':file,'mimeType':'application/octet-stream','buffer':bad});dialog.get_by_role('status').get_by_text(message,exact=True).wait_for(timeout=30000)
+    assert dialog.get_by_role('button',name='Use picture',exact=True).is_disabled();dialog.get_by_role('button',name='Cancel',exact=True).click();wait(3);assert native(page,PHOTO,name)==selected;result['jxl']['refused'].append(file)
+   dialog=open_picker();dialog.locator('input[type=file]').set_input_files({'name':'frame-test.jxl','mimeType':'image/jxl','buffer':jxl})
+   poll("()=>{const d=document.querySelector('dialog[open]');return d&&[...d.querySelectorAll('button')].some(b=>b.textContent==='Use picture'&&!b.disabled);}")
+   dialog.get_by_role('button',name='Use picture',exact=True).click();wait(5);again=native(page,PHOTO,name);assert again==selected,{'jxl':again,'bmp':selected}
    dialog=open_picker();dialog.locator('input[type=file]').set_input_files({'name':'frame-test.png','mimeType':'image/png','buffer':png})
    poll("()=>{const d=document.querySelector('dialog[open]');return d&&[...d.querySelectorAll('button')].some(b=>b.textContent==='Use picture'&&!b.disabled);}")
    dialog.get_by_role('button',name='Use picture',exact=True).click();wait(5);again=native(page,PHOTO,name);assert again==selected,{'png':again,'bmp':selected}

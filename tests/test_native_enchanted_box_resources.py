@@ -37,7 +37,7 @@ class EnchantedBoxResourcesTests(unittest.TestCase):
             self.assertEqual((len(data),sha256(data).hexdigest()),(pin['size'],pin['sha256']))
         jingle=next(r for r in rows if r['relativePath']=='Songz/TYenchbx_jingle.wav')
         self.assertEqual(len(base64.b64decode(jingle['encoded'])),414112)
-        with patch('pathlib.Path.read_bytes',return_value=b'changed'):
+        with patch.object(type(self.assets.resource_root),'read_bytes',return_value=b'changed'):
             with self.assertRaisesRegex(AssetError,'identity'):
                 native_enchanted_box_file_sources(self.assets)
 

@@ -1,19 +1,19 @@
 import base64
 from hashlib import sha256
-from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from petz.assets import AssetError, Resource
-from petz.import_assets import ASSET_ROOT, load_project_assets
+from petz.import_assets import load_project_assets
 from petz.native_texture_resources import native_lnz_resource_packet, native_texture_resource_packet
 from petz.textures import TextureLibrary
+from tools.assets.source import game_file
 
 
 class Store:
     def __init__(self):
-        self.resource_root = Path(__file__).resolve().parent.parent / "build" / "assets" / "source" / "Resource"
+        self.resource_root = game_file("Resource")
         self.breed_id = "cat-" + sha256(b"test.cat").hexdigest()[:16]
         self.breed_path = self.resource_root / "Catz" / "Test.cat"
         self.breeds = {self.breed_id: ("cat", self.breed_path)}
@@ -115,7 +115,7 @@ class NativeLnzResourceProviderTests(unittest.TestCase):
                     native_lnz_resource_packet(store, store.breed_id)
 
 
-@unittest.skipUnless((ASSET_ROOT / "source" / "manifest.json").exists(), "Imported resources unavailable")
+@unittest.skipUnless(game_file("manifest.json").exists(), "Imported resources unavailable")
 class ImportedNativeLnzResourceProviderTests(unittest.TestCase):
     def test_real_original_cat_and_dog_entries_and_master_slices(self):
         assets = load_project_assets()

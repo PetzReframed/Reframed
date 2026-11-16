@@ -4,11 +4,12 @@ import hashlib,json,struct,unittest
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 from petz.assets import PeFile
+from tools.assets.source import game_file
 ROOT=Path(__file__).resolve().parents[1]
 class PaintModuleSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=ROOT/'build/assets/source/Resource/Toyz/Paint Can.toy';cls.raw=cls.path.read_bytes();cls.p=pefile.PE(data=cls.raw);cls.exe=pefile.PE(r'D:\Others\Petz 5\Petz 5.exe');cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.path=game_file('Resource/Toyz/Paint Can.toy');cls.raw=cls.path.read_bytes();cls.p=pefile.PE(data=cls.raw);cls.exe=pefile.PE(r'D:\Others\Petz 5\Petz 5.exe');cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def test_original_identity_and_complete_module_bodies(self):
   self.assertEqual(hashlib.sha256(self.raw).hexdigest(),'d84efeeca8d2b988fcef88dc8806308d59706f073a0ad241993ecfe0db470030');self.assertEqual(next(s for s in self.p.sections if s.Name.startswith(b'.text')).Misc_VirtualSize,5030)
   for a,b,digest in [(0x1110,0x122b,'c45e03cd086efbb70389760a158d043f1b94a5bbe5e17b9dd9eeedd02a9cd79e'),(0x1250,0x137e,'3f939cac6eb18e29be603c6c438df32c4c0cf018d037b46c864dc10e796efd52'),(0x1380,0x13dd,'70319b2f5f0ab65ec5b04ef9089277912dcc40c33827dd92391d4651a01ec733'),(0x13e0,0x1587,'9a2b53226a3be5e553809247ca9adb4681a739614e58c60c1fedd04294245265'),(0x1590,0x16be,'4cb4c9ac2a656844fdb740c55012914e499fbceb3f5e14bd23e9cda6dc70da1e'),(0x16c0,0x17e5,'8b0bb8e3f6fdb385936178f715873534ba6db0e659d5f2042d3e670416cadeb3'),(0x1840,0x19ca,'a4bd37e8e96b65af21a378c18d9a3df828a035614d1120ef5a6afc854af44dcd')]:

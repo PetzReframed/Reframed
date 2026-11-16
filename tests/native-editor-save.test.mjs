@@ -118,3 +118,29 @@ test('Save Now over a registered custom scene keeps the place of the window',()=
  f.world.loadNativeEditorCustomScene1000bdc0=()=>assert.deepEqual(rect(),[10,20,650,500]);
  assert.equal(drive(f.api.saveTask(f.area),[1]).result,1);assert.deepEqual(written,[10,20,650,500]);assert.deepEqual(rect(),[10,20,650,500]);
 });
+
+// Regression: use the actual naming DialogProc through Save's yielded modal.
+for(const cancel of [false,true])test(`invalid final-page scene name opens original dialog and ${cancel?'cancels':'renames and saves'}`,async()=>{
+ const f=fixture(),h=f.heap,w=f.world;w.global66a800=f.area;f.area.fielddd4=20;
+ const fields=new Map([[0x562,"Your playscene cannot have the characters '%s'.  Please give your playscene a new name."],[0x4f5,'']]),dialog={};
+ w.readNativeEditorDialogString491360=(out,hwnd)=>createNativeMenuStrings(w).assignText(out,ansi(hwnd===f.hwnd?'Garden: Day':fields.get(0x4f5)));
+ const events=[];w.getDlgItem=(_hwnd,id)=>({id});w.getWindowTextLengthA=control=>fields.get(control.id).length;w.getDlgItemTextA=(_hwnd,id,out,n)=>{const b=out instanceof Uint8Array?out:h.bytes(out);b.set(ansi(fields.get(id)).subarray(0,n));return fields.get(id).length;};
+ w.setDlgItemTextA=(hwnd,id,value)=>{const s=text(value instanceof Uint8Array?value:h.bytes(value));if(hwnd===f.hwnd)events.push(['page',s]);else fields.set(id,s);};
+ w.sendDlgItemMessageA=(...a)=>events.push(['select',...a.slice(1)]);w.setFocus=control=>events.push(['focus',control.id]);let ended;w.endDialog=(_hwnd,result)=>{ended=result;};
+ const task=f.api.saveTask(f.area);let step=task.next();assert.equal(step.value.kind,'dialog');assert.equal(step.value.id,302);assert.equal(step.value.param,1);assert.equal(step.value.parent,f.hwnd);
+ const {createNativeEditorSceneName}=await import('../web/native-editor-scene-name.js');const proc=createNativeEditorSceneName(w).procedure;assert.equal(proc(dialog,0x110,0,1),0);assert.equal(fields.get(0x4f5),'Garden: Day');assert.ok(fields.get(0x562).includes('\\/:*?"<>|'));assert.deepEqual(events,[['select',0x4f5,0xb1,0,-1],['focus',0x4f5]]);
+ fields.set(0x4f5,'Garden Day');proc(dialog,0x111,cancel?2:1,0);assert.equal(ended,cancel?2:1);step=task.next(ended);
+ if(cancel){assert.equal(step.done,true);assert.equal(step.value,0);assert.equal(text(h.bytes(h.readPointer(f.area,0xdbc))),'');assert.equal(f.fs.fileExists('C:\\Petz\\Resource\\Area\\Garden Day.env'),false);}
+ else{assert.equal(step.value.kind,'message-box');assert.equal(task.next(1).value,1);assert.equal(f.fs.fileExists('C:\\Petz\\Resource\\Area\\Garden Day.env'),true);assert.deepEqual(events.at(-1),['page','Garden Day']);}
+ assert.deepEqual(h.stackDiagnostics(),{frames:0,bytes:0});
+});
+
+test('non-final empty name asks with dialog209, and repeated invalid names reopen302 until Cancel',()=>{
+ const f=fixture(),task=f.api.saveTask(f.area);let step=task.next();assert.equal(step.value.id,209);assert.equal(step.value.param,0);
+ createNativeMenuStrings(f.world).assignText(f.slot(0xdbc),ansi('Garden: Day'));step=task.next(1);assert.equal(step.value.id,302);
+ createNativeMenuStrings(f.world).assignText(f.slot(0xdbc),ansi('Garden? Day'));step=task.next(1);assert.equal(step.value.id,302);
+ step=task.next(2);assert.equal(step.done,true);assert.equal(step.value,0);assert.equal(text(f.heap.bytes(f.heap.readPointer(f.area,0xdbc))),'');assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+test('Cancel from the empty-name dialog209 returns without saving',()=>{
+ const f=fixture(),task=f.api.saveTask(f.area);assert.equal(task.next().value.id,209);assert.deepEqual(task.next(2),{value:0,done:true});assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});

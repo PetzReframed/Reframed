@@ -3,12 +3,12 @@ import hashlib,os,struct,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
-ROOT=Path(__file__).resolve().parents[1]
+from tools.assets.source import game_file
 class BugBarnSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
   cls.bug=pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Resource/Toyz/Bug Barn.toy'))
-  cls.roach=pefile.PE(str(ROOT/'build/assets/source/Resource/Toyz/Roach Motel.toy'))
+  cls.roach=pefile.PE(data=game_file('Resource/Toyz/Roach Motel.toy').read_bytes())
   cls.exe=pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Petz 5.exe'))
   cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def asm(self,p,r,n):return {i.address-0x10000000:(i.mnemonic+' '+i.op_str).strip() for i in self.md.disasm(p.get_data(r,n),0x10000000+r)}

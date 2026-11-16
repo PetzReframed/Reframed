@@ -131,7 +131,9 @@ def native_notices(root):
 
 
 def voice_inventory(root):
-    """Complete installed engines and notices; no downloaded archives or incidental files."""
+    """The optional Moonshine engine, complete with its notices, when it is installed; no downloaded archives or
+    incidental files. The Vosk files and the dictionary table are never exported: a browser keeps them itself and
+    the server offers them from its own voice folder (petz/voice_engine.py, PETZ_VOICE_ENGINE_DIR)."""
     from petz import voice_engine as v
     names, engines = set(), []
     voice = root / 'voice'
@@ -139,15 +141,7 @@ def voice_inventory(root):
         engines.append('moonshine')
         names.update('voice/engine/'+n for n in (*v.ENGINE_FILES, *v.MOONSHINE_LICENSE_FILES))
         names.update('voice/model/'+v.MODEL_NAME+'/'+n for n in v.MODEL_FILES)
-    if v.vosk_engine_available(voice):
-        engines.append('vosk')
-        names.update('voice/vosk/engine/'+n for n in (v.VOSK_ENGINE[0], *v.VOSK_LICENSE_FILES))
-        names.update('voice/vosk/model/'+v.VOSK_MODEL_NAME+'/'+n for n in v.VOSK_MODEL_FILES)
-        names.add('voice/vosk/model/LICENSE.txt')
-    dictionary = v.voice_dictionary_file(voice, '/voice/dictionary/'+v.DICTIONARY_TABLE) is not None
-    if dictionary:
-        names.update(('voice/dictionary/'+v.DICTIONARY_TABLE, 'voice/dictionary/LICENSE'))
-    return names, {'engines': engines, 'dictionary': dictionary}
+    return names, {'engines': engines}
 
 
 def validate_vocabulary(value):
@@ -214,30 +208,29 @@ def load_runtime_assets(root):
 
 
 def export_runtime_assets(imported_root, destination):
-    """Copies exactly the files the runtime serves. The bundle's byte files that hold pictures are already JPEG XL
-    forms in a built asset directory (tools/assets/build.py, tools/bundle_jxl.py): the export copies the forms and
-    never a plain copy of those byte files."""
-    from petz.import_assets import load_project_assets
-    from petz.native_voice_resources import native_voice_resources
+    """Copies exactly the files the runtime serves from an asset directory a build made (python -m tools.assets
+    build), which needs neither the asset tree nor the game's files: the bundle, the help, the voice vocabulary and the
+    bunny sounds' notice, each as its build record (build.json) lists it (the approval/integrity boundary; offline
+    only). The bundle's byte files that hold pictures are already JPEG XL forms there (tools/bundle_jxl.py): the export
+    copies the forms and never a plain copy of those byte files."""
     imported_root, destination = Path(imported_root).absolute(), Path(destination).absolute()
     if destination.resolve().is_relative_to(imported_root.resolve()):
         raise ValueError('Export destination must be outside imported assets')
-    store = load_project_assets(imported_root)  # Approval/integrity boundary; offline only.
-    names = native_inventory(imported_root) | {HELP}
+    names = native_inventory(imported_root) | {HELP, VOCABULARY}
     notices = native_notices(imported_root); names |= notices
+    built = read_json(checked_path(imported_root, 'build.json')).get('files', {})
+    for name in sorted(names):
+        if built.get(name) is None or built[name] != digest_file(checked_path(imported_root, name)):
+            raise ValueError('Not the file its build recorded (python -m tools.assets build): '+name)
+    validate_vocabulary(read_json(checked_path(imported_root, VOCABULARY), 3*1024*1024))
     voices, voice = voice_inventory(imported_root); names |= voices
-    vocabulary = {'resources': native_voice_resources(store.resource_root)}
-    validate_vocabulary(vocabulary)
     destination.mkdir(parents=True, exist_ok=False)
     rows = []
     for name in sorted(names):
-        source_name = 'source/bunny-sounds/LICENSE.md' if name == BUNNY_NOTICE else name
-        source, target = checked_path(imported_root, source_name), checked_path(destination, name)
+        source, target = checked_path(imported_root, name), checked_path(destination, name)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
         rows.append({'path': name, 'size': target.stat().st_size, 'sha256': digest_file(target)})
-    data = canonical(vocabulary); checked_path(destination, VOCABULARY).write_bytes(data)
-    rows.append({'path': VOCABULARY, 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()})
     descriptor = {'format': FORMAT, 'files': sorted(rows, key=lambda row: row['path']), 'voice': voice}
     checked_path(destination, DESCRIPTOR).write_bytes(canonical(descriptor))
     return load_runtime_assets(destination)

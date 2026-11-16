@@ -10,10 +10,11 @@ import pefile
 
 from petz.additional_assets import load_identity
 from petz.assets import PeFile
+from tools.assets.source import game_file
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / 'build/assets/source/Resource'
+SOURCE = game_file('Resource')
 
 
 @unittest.skipUnless((SOURCE / 'Toyz/Menorah.toy').exists(), 'Preserved legacy assets required')

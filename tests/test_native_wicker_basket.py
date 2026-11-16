@@ -9,9 +9,10 @@ import unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 from petz.assets import PeFile
+from tools.assets.source import game_file
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / 'build/assets/source/Resource/Toyz/Wicker Basket.toy'
+SOURCE = game_file('Resource/Toyz/Wicker Basket.toy')
 SHA = '75107ff500c637bf03c7632e656cdd8af6ec2d633fed4e17f90b676028e74b9b'
 BODIES = [(0x1110,125,'22fe3983d30006a8cc1f6668ffed67d1c5c9b4f856adebe35475a978167a4594'),
           (0x1190,163,'8fd235e81492cb0b771e36ad5acfeaa4dd86676c4495e2ad14452bfc6cef1416'),
@@ -25,7 +26,7 @@ BODIES = [(0x1110,125,'22fe3983d30006a8cc1f6668ffed67d1c5c9b4f856adebe35475a9781
 class WickerBasketSource(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.pe = pefile.PE(str(SOURCE))
+        cls.pe = pefile.PE(data=SOURCE.read_bytes())
         cls.exe = pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))/'Petz 5.exe'))
         exports = {e.ordinal:e.address+0x400000 for e in cls.exe.DIRECTORY_ENTRY_EXPORT.symbols}
         cls.imports = {i.address:exports.get(i.ordinal) for d in cls.pe.DIRECTORY_ENTRY_IMPORT for i in d.imports if i.ordinal}
@@ -57,7 +58,7 @@ class WickerBasketSource(unittest.TestCase):
 
     def test_brush_added_predicate_uses_inherited_deleted_byte_and_adjective(self):
         # Both canonical Basket roots retain the EXE getters; no color shortcut.
-        nest=pefile.PE(str(SOURCE.with_name('Nest Bed.toy')))
+        nest=pefile.PE(data=(SOURCE.parent / 'Nest Bed.toy').read_bytes())
         exports={e.ordinal:e.address+0x400000 for e in self.exe.DIRECTORY_ENTRY_EXPORT.symbols}
         imports={i.address:exports.get(i.ordinal) for d in nest.DIRECTORY_ENTRY_IMPORT for i in d.imports if i.ordinal}
         for offset,target in [(0x68,0x420c90),(0x18c,0x4206c0)]:

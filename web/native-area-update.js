@@ -7,6 +7,7 @@ import {createNativeMrKnight,isNativeMrKnightTable} from './native-mini-game-mr-
 import {createNativeObstacleCourse,isNativeObstacleCourseTable} from './native-mini-game-obstacle-course.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
+import {createNativeAreaLookup} from './native-area-lookup.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {createNativeFamilyRoomLair,isNativeLairTable} from './native-family-room-lair.js';
@@ -119,8 +120,8 @@ export function createNativeAreaUpdate(world, updateScenePhase) {
       }
       if (attached() === world.global66a820 && !raw(shell()).getUint8(0x3f1)) {
         const actor = special();
-        const crib = call('findNativeArea', world.global66a810, 'Crib', -1); //4ced30
-        call('moveNativeActorToArea', world.global66a810, actor, crib); //4cdf00
+        const crib = world.findNativeArea4ced30 === undefined ? createNativeAreaLookup(world).find(world.global66a810, 'Crib') : call('findNativeArea4ced30', world.global66a810, 'Crib'); //Oberon::GetArea 4ced30(&s_Crib 646f44)
+        if (world.moveNativeActorToArea === undefined) createNativeSceneMembership(world).moveToArea(world.global66a810, actor, crib, -1); else call('moveNativeActorToArea', world.global66a810, actor, crib, -1); //Oberon::MoveAlpoToHost 4cdf00
       }
     }
     if (data.getUint8(0x68c) !== raw(shell()).getUint8(0x3ef)) {

@@ -8,6 +8,7 @@ import {createBrowserSystemTime,createBrowserCrtTime} from '../web/browser-syste
 import {createNativeWorldUpdate} from '../web/native-world-update.js';
 import {createNativePetSaveCoordinator} from '../web/native-pet-save-coordinator.js';
 import {createBrowserBallzPoseFrames} from '../web/browser-ballz-pose-frames.js';
+import {createNativePetPickupAttachment} from '../web/native-pet-pickup-attachment.js';
 
 // Gate for presentation-only pose frames. The original cat pair runs the same
 // ordinary updates twice; the second run renders in-between poses for both pets
@@ -76,4 +77,41 @@ test('in-between pose renders leave the simulation, frames, random stream and sa
  assert.equal(posed.drawCount,plain.drawCount,'shared random draw count');assert.equal(posed.draws,plain.draws,'shared random sequence');
  assert.deepEqual(posed.frames,plain.frames,'back surface after every update');
  assert.deepEqual(posed.saves,plain.saves,'.pet save bytes');
+});
+
+// A pet that another pet carries is drawn inside its carrier's Ballz draw (DrawStacked, native-ballz-drawing.js),
+// so its observe and drawn come between the carrier's. A cat built by port code takes the Family Room's stray into
+// its hold through the port's own attachment (PetSprite +394, as native-pet-state-drop-sprite-original.test.mjs
+// holds a room toy) and ordinary updates run with capture on, with a pose worker's side attached. After every
+// update the shared random function and GlobalLock must be the game's own again, and neither pet may have a pose
+// to interpolate or a job: the two are one picture while one is drawn inside the other.
+test('a pet drawn inside its carrier\'s draw is not captured and leaves the shared random function as it was',async context=>{
+ let surface=null,result=null;
+ await runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,primaryPet:{name:'Tom',species:'cat',breed:'B+W Shorthair',sex:'male',age:33},createWindowHandle:owners=>{surface=owners.surface;return {};},afterLiveTicks:async({world,heap,shell,actor})=>{
+  const update=createNativeWorldUpdate(shell,world),attachment=createNativePetPickupAttachment(world),ball=attachment.invoke(actor,actor.execution.field0,0xe8,20);
+  // The other sprites drawn through the Ballz draw: the stray that walks in.
+  const others=new Set();world.nativeBallzPoseFrames={observe(a){if(a!==actor)others.add(a);},drawn(){}};
+  for(let i=0;i<40;i++)update.update();
+  let carried=null;
+  for(let frames=0;!carried&&frames<100;frames++){
+   for(const target of others){const invoke=(slot,...args)=>attachment.invoke(target,target.execution.field0,slot,...args);if(invoke(0x18c,8)===100||invoke(0x18c,2)===16||!invoke(0x214)||attachment.invoke(actor,actor.execution.field0,0x358,target))continue;attachment.invoke(actor,actor.execution.field0,0x394,target,ball,0,-1,0,1,0);if(actor.execution.field32fc===target){carried=target;break;}}
+   if(!carried)update.update();
+  }
+  assert.ok(carried,'the cat holds the stray');
+  const poses=createBrowserBallzPoseFrames({world,heap,surface}),open=[];let inside=0,jobs=0,held=0;
+  poses.setRemote({live:()=>true,stats:()=>({}),wants:()=>true,capture:()=>({}),drawn(){jobs++;},recordLocks(){const shared=world.globalLock;world.globalLock=function(handle){return shared.call(this,handle);};return ()=>{world.globalLock=shared;};}});
+  world.nativeBallzPoseFrames={observe(...a){if(open.length&&a[0]===carried)inside++;open.push(a[0]);poses.observe(...a);},drawn(a){poses.drawn(a);if(open.at(-1)===a)open.pop();}};
+  poses.setCapturing(true);const random=world.nextRandom,lock=world.globalLock;
+  for(let i=0;i<12&&actor.execution.field32fc===carried;i++){
+   update.update();held++;
+   assert.equal(world.nextRandom,random,`update ${i}: the shared random function`);assert.equal(world.globalLock,lock,`update ${i}: GlobalLock`);
+   for(const pet of [actor,carried]){assert.equal(poses.continuous(pet),false);assert.equal(poses.render(pet,1/3),null);}
+  }
+  result={held,inside,jobs};
+  return null;
+ }});
+ if(!result)return;
+ context.diagnostic(`held for ${result.held} updates, the carried pet drawn inside its carrier's draw ${result.inside} times, jobs ${result.jobs}`);
+ assert.ok(result.held>=5&&result.inside>=result.held,'the carried pet was drawn inside its carrier\'s draw in every update');
+ assert.equal(result.jobs,0,'no job for either pet');
 });

@@ -12,8 +12,9 @@ const decoded=spawnSync(join(root,'.venv',process.platform==='win32'?'Scripts/py
 from pathlib import Path
 import base64, hashlib
 from petz.assets import PeFile
+from tools.assets.source import game_file
 from petz.legacy_filmstrip import legacy_filmstrip_sprite
-path=Path('build/assets/source/Resource/Toyz/Menorah.toy')
+path=game_file('Resource/Toyz/Menorah.toy')
 assert hashlib.sha256(path.read_bytes()).hexdigest()=='5b4b8c2318f876a63eba741494bc984a1994e039d44943cc1077dfe7bddf1271'
 pe=PeFile(path)
 print(base64.b64encode(legacy_filmstrip_sprite(pe.get('FLH','HNKA_M1'),pe.get('FLM','HNKA_M1'))).decode())

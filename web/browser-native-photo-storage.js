@@ -1,7 +1,7 @@
 import {validateEncodedPhoto} from './browser-photo-encoding.js';
 import {nativeUnixTime} from './browser-system-time.js';
 import {browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptSize,browserPictureKeptForm,browserPictureKeptInfo,createBrowserPictureFiles,createBrowserPictureConversion} from './browser-picture-keep.js';
-import {BROWSER_PICTURE_JXL_THUMB} from './browser-picture-jxl.js';
+import {BROWSER_PICTURE_JXL_THUMB,browserPictureJxlFile,browserPictureJxlFileInfo} from './browser-picture-jxl.js';
 // Browser-saved Petz Photo files (C:\Petz\PetzPix\<name>.bmp: the photo and
 // postcard saves, 417920/WriteDIB 43cd10), kept apart from the native pet
 // store. The original only writes this folder; its free-name search (417b30,
@@ -17,6 +17,13 @@ import {BROWSER_PICTURE_JXL_THUMB} from './browser-picture-jxl.js';
 // which the page also downloaded when the game saved it). Its content ID stays the file's SHA-256, and the game, the
 // backup and loadFiles get the file's own bytes. A record stored before this form holds bytes and is packed after a
 // start (plain marked a BMP that did not pack then; it is tried again), and a package without a thumbnail is given one.
+// A photo taken in the JPEG XL format (petz<n>.jxl) is no package: its record holds the .jxl file itself as bytes, with
+// its thumbnail and alpha (true when it has transparent pixels: a Transparent photo). The game writes such a photo as
+// the photo writer's PNG for the moment; its commit makes the lossless JPEG XL file of it in the codec worker
+// (browser-picture-keep.js photo), stores that, and answers it as file, which then replaces the PNG in the game's folder.
+// A record may also hold what the Picture Gallery knows of the photo: room (the room it was taken in, written with
+// the photo), label (the name the player gave it) and fav (a favorite). They are no part of the file: a photo written
+// again under the same name starts without a label or star.
 export const BROWSER_PHOTO_DATABASE='petz-native.photos.v1';
 export const BROWSER_PHOTO_DIRECTORY='C:\\Petz\\PetzPix';
 export const BROWSER_PHOTO_MAX_BYTES=64*1024*1024;
@@ -25,12 +32,14 @@ const ansi=new Map(Array.from({length:256},(_,n)=>[new TextDecoder('windows-1252
 const nativeName=name=>Array.from(name,c=>String.fromCharCode(ansi.get(c))).join('');
 const hash=id=>typeof id==='string'&&/^[0-9a-f]{64}$/.test(id);
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-function filename(name){if(typeof name!=='string'||name.length>240||!/^.+\.(?:bmp|gif|png)$/i.test(name)||/[\x00-\x1f\\/:*?"<>|]/.test(name)||[...name].some(c=>!ansi.has(c)))throw Error('Photo storage requires a bounded ANSI BMP, GIF or PNG filename.');return name.toLowerCase();}
+function filename(name){if(typeof name!=='string'||name.length>240||!/^.+\.(?:bmp|gif|png|jxl)$/i.test(name)||/[\x00-\x1f\\/:*?"<>|]/.test(name)||[...name].some(c=>!ansi.has(c)))throw Error('Photo storage requires a bounded ANSI BMP, GIF, PNG or JPEG XL filename.');return name.toLowerCase();}
+const jpegxl=name=>/\.jxl$/i.test(String(name));
 function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))throw Error('Photo storage requires explicit signed32-bit file times.');return{mtime:stat.mtime,ctime:stat.ctime};}
-// WriteDIB 43cd10 writes "BM", a size field of the whole file, then the DIB.
-function photo(bytes,name){const extension=name.split('.').at(-1).toLowerCase();if(extension!=='bmp'){validateEncodedPhoto(bytes,extension);return;}if(!(bytes instanceof Uint8Array)||bytes.length<14||bytes.length>BROWSER_PHOTO_MAX_BYTES||bytes[0]!==0x42||bytes[1]!==0x4d||new DataView(bytes.buffer,bytes.byteOffset,14).getUint32(2,true)!==bytes.length)throw Error('Photo storage requires a saved Petz Photo bitmap of at most 64 MiB.');}
+// WriteDIB 43cd10 writes "BM", a size field of the whole file, then the DIB. A .jxl photo is a JPEG XL file whose header
+// is within the codec's bounds (browserPictureJxlFileInfo; nothing is decoded here).
+function photo(bytes,name){const extension=name.split('.').at(-1).toLowerCase();if(extension==='jxl'){try{browserPictureJxlFileInfo(bytes);}catch{throw Error('Malformed jxl photo.');}return;}if(extension!=='bmp'){validateEncodedPhoto(bytes,extension);return;}if(!(bytes instanceof Uint8Array)||bytes.length<14||bytes.length>BROWSER_PHOTO_MAX_BYTES||bytes[0]!==0x42||bytes[1]!==0x4d||new DataView(bytes.buffer,bytes.byteOffset,14).getUint32(2,true)!==bytes.length)throw Error('Photo storage requires a saved Petz Photo bitmap of at most 64 MiB.');}
 function record(row){if(!row||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||filename(row.name)!==row.key||!hash(row.id))throw Error('Invalid photo storage record.');return{ordinal:row.ordinal,key:row.key,name:row.name,id:row.id,stat:timestamps(row.stat),path:BROWSER_PHOTO_DIRECTORY+'\\'+nativeName(row.name)};}
-const waits=row=>row?.bytes instanceof Uint8Array||row?.jxl instanceof Uint8Array&&!(row.thumb instanceof Uint8Array);
+const waits=row=>row?.bytes instanceof Uint8Array&&!jpegxl(row.name)||row?.jxl instanceof Uint8Array&&!(row.thumb instanceof Uint8Array); //a .jxl photo is kept as its own file
 const unavailable=()=>Object.assign(Error('The picture codec is unavailable.'),{unavailable:true});
 // A row at rest: its record, and that it holds the photo of its ID (a package by its own SHA-256, not decoded).
 async function rested(row){const entry=record(row);if(row.jxl===undefined)photo(row.bytes,row.name);else if(browserPictureKeptSize(row)===null)throw Error('Invalid photo storage record.');if(!await browserPictureKeptCheck(row,entry.id))throw Error('Stored photo checksum mismatch.');return entry;}
@@ -38,7 +47,7 @@ async function verified(row,keeper){const entry=await rested(row);if(row.bytes)r
 const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
 // A backup names each photo by its path below C:\Petz; only one PetzPix
 // component is accepted, so no entry can leave the photo folder.
-function backupName(path){const name=typeof path==='string'&&path.startsWith(PREFIX)?path.slice(PREFIX.length):null;try{filename(name);}catch{throw Error('Photo backup paths must be PetzPix\\<name>.bmp, .gif or .png.');}return name;}
+function backupName(path){const name=typeof path==='string'&&path.startsWith(PREFIX)?path.slice(PREFIX.length):null;try{filename(name);}catch{throw Error('Photo backup paths must be PetzPix\\<name>.bmp, .gif, .png or .jxl.');}return name;}
 // Checks a backup's photo entries and their bytes before anything is written
 // (the player backup, browser-player-backup.js).
 export async function browserPhotoBackupEntries(list,files){
@@ -86,17 +95,23 @@ export async function openBrowserNativePhotoStorage({name=BROWSER_PHOTO_DATABASE
   pending:()=>transaction('readonly',(store,done,observe)=>observe(store.getAll(),rows=>done(rows.filter(waits).map(row=>row.ordinal)))),
   read:async ordinal=>{const row=await transaction('readonly',(store,done,observe)=>observe(store.get(ordinal),done));return!waits(row)?null:row.bytes?{id:row.id,bytes:row.bytes}:{id:row.id,jxl:row.jxl,sum:row.sum};},
   write:(ordinal,value,form)=>transaction('readwrite',(store,done,observe)=>observe(store.get(ordinal),now=>{if(!waits(now)||now.id!==value.id||value.jxl&&now.sum!==value.sum)return;const {bytes:_bytes,plain:_plain,...rest}=now;store.put(form.jxl?{...rest,...form}:{...now,thumb:form.thumb});}))});
- // A photo's package and thumbnail: the form it is stored in.
- async function form(bytes,name){const made=await keeper.pack(bytes,{thumb:BROWSER_PICTURE_JXL_THUMB});if(made===undefined)throw unavailable();if(made.reason)throw Error('Photo storage cannot keep '+name+' as JPEG XL ('+made.reason+').');return{...await browserPictureKeptForm(made.packed),...(made.thumb?{thumb:made.thumb}:{})};}
+ // A photo's package and thumbnail: the form it is stored in. A .jxl photo: its JPEG XL file (made from the photo
+ // writer's PNG, or the file given), its thumbnail and alpha.
+ async function form(bytes,name){
+  if(jpegxl(name)){const made=await keeper.photo(bytes,{thumb:BROWSER_PICTURE_JXL_THUMB});if(made===undefined)throw unavailable();if(made.reason)throw Error('Photo storage cannot keep '+name+' as JPEG XL ('+made.reason+').');return{bytes:made.file,...(made.thumb?{thumb:made.thumb}:{}),...(made.alpha?{alpha:true}:{})};}
+  const made=await keeper.pack(bytes,{thumb:BROWSER_PICTURE_JXL_THUMB});if(made===undefined)throw unavailable();if(made.reason)throw Error('Photo storage cannot keep '+name+' as JPEG XL ('+made.reason+').');return{...await browserPictureKeptForm(made.packed),...(made.thumb?{thumb:made.thumb}:{})};
+ }
  const commit=file=>write(file);
- async function write({name,bytes,stat,expectedId}){
+ // A .jxl photo's bytes are its JPEG XL file or, from the game, the photo writer's PNG of it: then the record answered
+ // also holds file, the JPEG XL file stored in its place.
+ async function write({name,bytes,stat,expectedId,room=null}){
   if(closed)throw Error('Photo storage is closed.');
-  const key=filename(name),times=timestamps(stat);if(expectedId!==null&&!hash(expectedId))throw Error('Photo commit requires its expected prior content ID.');photo(bytes,name);
-  const owned=bytes.slice(),id=await digest(owned),kept=await form(owned,name);
+  const key=filename(name),times=timestamps(stat),momentary=jpegxl(name)&&!browserPictureJxlFile(bytes);if(expectedId!==null&&!hash(expectedId))throw Error('Photo commit requires its expected prior content ID.');if(momentary)validateEncodedPhoto(bytes,'png');else photo(bytes,name);
+  const owned=bytes.slice(),kept=await form(owned,name),id=await digest(kept.bytes??owned);
   return transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),previous=>{
    const old=previous===undefined?null:record(previous);if((old?.id??null)!==expectedId)throw Error('Photo save conflicts with a newer browser copy.');
-   const next={key,name,id,stat:times,...kept};if(old)next.ordinal=old.ordinal;
-   observe(store.put(next),ordinal=>done(record({...next,ordinal})));
+   const next={key,name,id,stat:times,...kept};if(old)next.ordinal=old.ordinal;if(typeof room==='string'&&room&&room.length<=64)next.room=room;
+   observe(store.put(next),ordinal=>done({...record({...next,ordinal}),...(momentary?{file:kept.bytes}:{})}));
   }));
  }
  // Player-backup restore of checked entries: every name not stored yet is packed, then all are added in one
@@ -112,29 +127,43 @@ export async function openBrowserNativePhotoStorage({name=BROWSER_PHOTO_DATABASE
   });
  }
  // The Picture Gallery (browser-picture-gallery.js). catalog(): every photo without its package, one row read at a time:
- // {key, ordinal, name, id, time, size, width, height, thumb, packed, damaged}. read(key): its file ({bytes}), or with
- // {packed: true} its package as stored ({jxl}; a row of the old form {bytes}); null when it is not stored.
+ // {key, ordinal, name, id, time, size, width, height, alpha (a Transparent photo), room, label, favorite, thumb,
+ // packed, damaged}. read(key): its file ({id, bytes}), or with
+ // {packed: true} its package as stored ({id, jxl}; a row of the old form {id, bytes}); null when it is not stored. id
+ // says which photo the name holds now: a deleted photo's name is free for the game's next one.
  // remove({key, expectedId}): the row deleted only while it still holds that content; answers whether it was.
+ // annotate({key, expectedId, label, favorite}): the gallery's name (a string; null or '' takes it away) and star for
+ // the photo, each only when given, written only while the row still holds that content; answers whether it was.
  function catalog(){const out=[];return transaction('readonly',(store,done,observe)=>observe(store.openCursor(),cursor=>{if(!cursor){done(out);return;}out.push(described(cursor.value));cursor.continue();}));}
- function described(row){const kept=browserPictureKeptSize(row),entry={key:row.key,ordinal:row.ordinal,name:row.name,id:row.id,time:row.stat?.mtime??0,size:kept??0,width:null,height:null,thumb:row.thumb instanceof Uint8Array?row.thumb:null,packed:row.jxl instanceof Uint8Array,damaged:kept===null};
-  try{if(entry.packed){const info=browserPictureKeptInfo(row.jxl);entry.width=info.width;entry.height=info.height;}else if(row.bytes){const b=row.bytes,v=new DataView(b.buffer,b.byteOffset,b.byteLength);if(b[0]===0x42){entry.width=v.getInt32(18,true);entry.height=Math.abs(v.getInt32(22,true));}else if(b[0]===0x89){entry.width=v.getUint32(16);entry.height=v.getUint32(20);}else{entry.width=v.getUint16(6,true);entry.height=v.getUint16(8,true);}}}catch{entry.damaged=true;}return entry;}
- async function read(key,{packed=false}={}){const row=await transaction('readonly',(store,done,observe)=>observe(store.index('key').get(key),done));if(row===undefined)return null;if(packed)return row.jxl instanceof Uint8Array?{jxl:row.jxl}:{bytes:row.bytes};return{bytes:(await verified(row,keeper)).bytes};}
+ function described(row){const kept=browserPictureKeptSize(row),entry={key:row.key,ordinal:row.ordinal,name:row.name,id:row.id,time:row.stat?.mtime??0,size:kept??0,width:null,height:null,alpha:false,room:typeof row.room==='string'?row.room:null,label:typeof row.label==='string'?row.label:null,favorite:row.fav===true,thumb:row.thumb instanceof Uint8Array?row.thumb:null,packed:row.jxl instanceof Uint8Array,damaged:kept===null};
+  try{if(entry.packed){const info=browserPictureKeptInfo(row.jxl);entry.width=info.width;entry.height=info.height;entry.alpha=info.alpha;}else if(row.bytes&&jpegxl(row.name)){const info=browserPictureJxlFileInfo(row.bytes);entry.width=info.width;entry.height=info.height;entry.alpha=row.alpha===true;}else if(row.bytes){const b=row.bytes,v=new DataView(b.buffer,b.byteOffset,b.byteLength);if(b[0]===0x42){entry.width=v.getInt32(18,true);entry.height=Math.abs(v.getInt32(22,true));}else if(b[0]===0x89){entry.width=v.getUint32(16);entry.height=v.getUint32(20);entry.alpha=b[25]===6;}else{entry.width=v.getUint16(6,true);entry.height=v.getUint16(8,true);}}}catch{entry.damaged=true;}return entry;}
+ async function read(key,{packed=false}={}){const row=await transaction('readonly',(store,done,observe)=>observe(store.index('key').get(key),done));if(row===undefined)return null;if(packed)return row.jxl instanceof Uint8Array?{id:row.id,jxl:row.jxl}:{id:row.id,bytes:row.bytes};return{id:row.id,bytes:(await verified(row,keeper)).bytes};}
  const remove=({key,expectedId})=>transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),row=>{if(row===undefined||row.id!==expectedId){done(false);return;}observe(store.delete(row.ordinal),()=>done(true));}));
- return{loadFiles,mountFiles,convert,commit,restoreFiles,catalog,read,remove,close};
+ const annotate=({key,expectedId,label,favorite})=>transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),row=>{if(row===undefined||row.id!==expectedId){done(false);return;}
+  const next={...row};if(label!==undefined){if(typeof label==='string'&&label)next.label=label.slice(0,80);else delete next.label;}if(favorite!==undefined){if(favorite===true)next.fav=true;else delete next.fav;}
+  observe(store.put(next),()=>done(true));}));
+ return{loadFiles,mountFiles,convert,commit,restoreFiles,catalog,read,remove,annotate,close};
 }
 // Startup restore and the photo file close. Stored photos enter the virtual
 // PetzPix folder before native startup. CRT fclose of a "wb" file in that
 // folder (browser-runtime-filesystem.js onOutputClose) commits its bytes;
 // commits run in close order and settled() resolves once they have completed.
-export async function createBrowserNativePhotoPersistence({store,filesystem,now=Date.now,onFailure=null}){
+// room(): the name of the room the player is in, kept with a photo written now (the Picture Gallery's Show list).
+export async function createBrowserNativePhotoPersistence({store,filesystem,now=Date.now,onFailure=null,room=null}){
  const heads=new Map(),files=await(store.mountFiles?store.mountFiles():store.loadFiles());
  if(files.length&&!filesystem.directoryExists(BROWSER_PHOTO_DIRECTORY)&&!filesystem.createDirectory(BROWSER_PHOTO_DIRECTORY))throw Error('Photo restore requires its folder.');
  for(const file of files){if(filesystem.fileExists(file.path))continue;filesystem.mountFile(file);heads.set(file.key,file);}
  const pattern=/^C:\\Petz\\PetzPix\\([^\\]+)$/i;let queue=Promise.resolve(),failure=null;
- function closed({path,bytes}){const match=pattern.exec(path);if(!match)return;
-  const name=new TextDecoder('windows-1252').decode(Uint8Array.from(match[1],c=>c.charCodeAt(0))),key=name.toLowerCase(),seconds=nativeUnixTime(now());
-  queue=queue.then(async()=>{if(failure)return;const prior=heads.get(key);heads.set(key,await store.commit({name,bytes,stat:{ctime:prior?.stat.ctime??seconds,mtime:seconds},expectedId:prior?.id??null}));})
+ // A .jxl photo the game wrote as the photo writer's PNG: once its JPEG XL file is stored (file), that file takes the
+ // PNG's place in the game's folder, only while the game's file is still the one closed.
+ // closed() answers the file as it was stored (that JPEG XL file, else the bytes closed), or null when it was not.
+ const same=(a,b)=>a instanceof Uint8Array&&a.length===b.length&&a.every((x,i)=>x===b[i]);
+ function closed({path,bytes}){const match=pattern.exec(path);if(!match)return null;
+  const name=new TextDecoder('windows-1252').decode(Uint8Array.from(match[1],c=>c.charCodeAt(0))),key=name.toLowerCase(),seconds=nativeUnixTime(now());let where=null,stored=null;try{where=typeof room==='function'?room():null;}catch{}
+  queue=queue.then(async()=>{if(failure)return;const prior=heads.get(key),{file,...head}=await store.commit({name,bytes,stat:{ctime:prior?.stat.ctime??seconds,mtime:seconds},expectedId:prior?.id??null,...(typeof where==='string'&&where?{room:where}:{})});heads.set(key,head);stored=file instanceof Uint8Array?file:bytes.slice();
+   if(file instanceof Uint8Array&&filesystem.fileExists(path)&&same(filesystem.fileBytes?.(path),bytes))filesystem.mountFile({path,bytes:file,stat:head.stat,owned:true});})
    .catch(error=>{failure=error;if(typeof onFailure==='function')onFailure(error);});
+  return queue.then(()=>stored);
  }
  async function settled(){await queue;if(failure)throw failure;}
  // A photo the Picture Gallery deleted leaves the game's folder, and this record of it with it, so that the game may

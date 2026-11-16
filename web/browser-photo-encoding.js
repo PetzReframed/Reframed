@@ -12,7 +12,10 @@ export function readPhotoDib(bytes){
 }
 const crcTable=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0;});
 function chunk(name,data){const type=ascii(name),out=new Uint8Array(data.length+12),v=new DataView(out.buffer);v.setUint32(0,data.length);out.set(type,4);out.set(data,8);let crc=0xffffffff;for(let i=4;i<out.length-4;i++)crc=crcTable[(crc^out[i])&255]^(crc>>>8);v.setUint32(out.length-4,(crc^0xffffffff)>>>0);return out;}
-export function encodePhotoPng(dib){const{width,height,rgb}=readPhotoDib(dib);if(height*(width*3+1)>MAX_BYTES)throw Error('PNG scanlines exceed64MiB.');const header=new Uint8Array(13),v=new DataView(header.buffer);v.setUint32(0,width);v.setUint32(4,height);header[8]=8;header[9]=2;const scan=new Uint8Array(height*(width*3+1));for(let y=0;y<height;y++)scan.set(rgb.subarray(y*width*3,(y+1)*width*3),y*(width*3+1)+1);return join([Uint8Array.of(137,80,78,71,13,10,26,10),chunk('IHDR',header),chunk('IDAT',zlibSync(scan)),chunk('IEND',new Uint8Array())]);}
+// mask (port addition, the Petz Photo dialog's Transparent box): {width, height, clear}, clear holding 1 for each pixel
+// nothing was drawn on, rows from the top. The PNG is then RGBA (colour type 6): such a pixel keeps its colour (the
+// photo's fill) with alpha 0, every other has alpha 255, so dropping the alpha channel gives the photo without the box.
+export function encodePhotoPng(dib,mask=null){const{width,height,rgb}=readPhotoDib(dib);if(mask!==null&&(mask.width!==width||mask.height!==height||!(mask.clear instanceof Uint8Array)||mask.clear.length!==width*height))throw Error('Photo mask does not match the photo.');const n=mask?4:3;if(height*(width*n+1)>MAX_BYTES)throw Error('PNG scanlines exceed64MiB.');const header=new Uint8Array(13),v=new DataView(header.buffer);v.setUint32(0,width);v.setUint32(4,height);header[8]=8;header[9]=mask?6:2;const scan=new Uint8Array(height*(width*n+1));if(mask)for(let y=0,p=0,o=0;y<height;y++){o++;for(let x=0;x<width;x++,p++,o+=4){scan[o]=rgb[p*3];scan[o+1]=rgb[p*3+1];scan[o+2]=rgb[p*3+2];scan[o+3]=mask.clear[p]?0:255;}}else for(let y=0;y<height;y++)scan.set(rgb.subarray(y*width*3,(y+1)*width*3),y*(width*3+1)+1);return join([Uint8Array.of(137,80,78,71,13,10,26,10),chunk('IHDR',header),chunk('IDAT',zlibSync(scan)),chunk('IEND',new Uint8Array())]);}
 // Preserve every RGB value when a picture fits a GIF palette. Wider-colour
 // pictures use deterministic weighted median cuts; no transparent index exists.
 function indexed(rgb){
@@ -34,21 +37,21 @@ export function encodePhotoGif(dib){const{width,height,rgb}=readPhotoDib(dib);if
  for(let at=0;at<indices.length;){emit(clear);for(let n=0;n<limit&&at<indices.length;n++)emit(indices[at++]);}emit(end);if(count)packed.push(word&255);
  const image=new Uint8Array(10);image[0]=0x2c;new DataView(image.buffer).setUint16(5,width,true);new DataView(image.buffer).setUint16(7,height,true);const blocks=[];for(let at=0;at<packed.length;at+=255){const p=Uint8Array.from(packed.slice(at,at+255));blocks.push(Uint8Array.of(p.length),p);}return join([head,palette,image,Uint8Array.of(minimum),...blocks,Uint8Array.of(0,0x3b)]);
 }
-export function encodePhoto(dib,format){if(format==='png')return encodePhotoPng(dib);if(format==='gif')return encodePhotoGif(dib);throw Error('BMP uses the unchanged native writer.');}
+export function encodePhoto(dib,format,mask=null){if(format==='png')return encodePhotoPng(dib,mask);if(format==='gif')return encodePhotoGif(dib);throw Error('BMP uses the unchanged native writer.');}
 
-// Storage accepts only the two still-picture profiles emitted here. Native BMP
+// Storage accepts only the two still-picture profiles emitted here (a PNG as RGB, or as RGBA: a Transparent photo). Native BMP
 // validation stays in its existing path for compatibility with prior saves.
 export function validateEncodedPhoto(bytes,format){
  const fail=()=>{throw Error('Malformed '+format+' photo.');};if(!(bytes instanceof Uint8Array)||bytes.length>MAX_BYTES)fail();const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
  if(format==='png'){
-  if(bytes.length<57||![137,80,78,71,13,10,26,10].every((x,i)=>bytes[i]===x))fail();let at=8,width=0,height=0,ended=false;const compressed=[];let count=0;
+  if(bytes.length<57||![137,80,78,71,13,10,26,10].every((x,i)=>bytes[i]===x))fail();let at=8,width=0,height=0,channels=3,ended=false;const compressed=[];let count=0;
   while(at<bytes.length){if(at+12>bytes.length)fail();const size=v.getUint32(at);if(size>bytes.length-at-12)fail();const type=String.fromCharCode(...bytes.subarray(at+4,at+8)),data=bytes.subarray(at+8,at+8+size);let crc=0xffffffff;for(let i=at+4;i<at+8+size;i++)crc=crcTable[(crc^bytes[i])&255]^(crc>>>8);if(((crc^0xffffffff)>>>0)!==v.getUint32(at+8+size))fail();
-   if(count++===0){if(type!=='IHDR'||size!==13)fail();width=v.getUint32(at+8);height=v.getUint32(at+12);if(!width||!height||height*(width*3+1)>MAX_BYTES||data[8]!==8||data[9]!==2||data[10]||data[11]||data[12])fail();}
+   if(count++===0){if(type!=='IHDR'||size!==13)fail();width=v.getUint32(at+8);height=v.getUint32(at+12);if(!width||!height||data[8]!==8||data[9]!==2&&data[9]!==6||data[10]||data[11]||data[12])fail();channels=data[9]===6?4:3;if(height*(width*channels+1)>MAX_BYTES)fail();}
    else if(type==='IDAT'){if(ended)fail();compressed.push(data);}
    else if(type==='IEND'){if(size||!compressed.length||at+12!==bytes.length)fail();ended=true;}
    else fail();at+=size+12;
   }
-  if(!ended)fail();const expected=height*(width*3+1),packed=join(compressed),raw=unzlibSync(packed,{out:new Uint8Array(expected+1)});if(raw.length!==expected||packed.length<6)fail();let a=1,b=0;for(const value of raw){a=(a+value)%65521;b=(b+a)%65521;}if((((b<<16)|a)>>>0)!==new DataView(packed.buffer,packed.byteOffset,packed.length).getUint32(packed.length-4))fail();for(let y=0;y<height;y++)if(raw[y*(width*3+1)]!==0)fail();return;
+  if(!ended)fail();const expected=height*(width*channels+1),packed=join(compressed),raw=unzlibSync(packed,{out:new Uint8Array(expected+1)});if(raw.length!==expected||packed.length<6)fail();let a=1,b=0;for(const value of raw){a=(a+value)%65521;b=(b+a)%65521;}if((((b<<16)|a)>>>0)!==new DataView(packed.buffer,packed.byteOffset,packed.length).getUint32(packed.length-4))fail();for(let y=0;y<height;y++)if(raw[y*(width*channels+1)]!==0)fail();return;
  }
  if(format==='gif'){
   if(bytes.length<26||String.fromCharCode(...bytes.subarray(0,6))!=='GIF89a')fail();const width=v.getUint16(6,true),height=v.getUint16(8,true),size=2<<(bytes[10]&7);if(!width||!height||width*height>MAX_BYTES/3||!(bytes[10]&128))fail();let at=13+size*3;if(at+11>bytes.length||bytes[at++]!==0x2c)fail();if(v.getUint16(at,true)||v.getUint16(at+2,true)||v.getUint16(at+4,true)!==width||v.getUint16(at+6,true)!==height||bytes[at+8])fail();at+=9;const minimum=bytes[at++];if(minimum<2||minimum>8)fail();const blocks=[];for(;;){if(at>=bytes.length)fail();const n=bytes[at++];if(!n)break;if(at+n>bytes.length)fail();blocks.push(bytes.subarray(at,at+n));at+=n;}if(at+1!==bytes.length||bytes[at]!==0x3b)fail();const data=join(blocks),clear=1<<minimum,end=clear+1,lengths=new Uint32Array(4096);for(let i=0;i<clear;i++)lengths[i]=1;

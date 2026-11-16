@@ -8,6 +8,10 @@
 // vocabulary (the default when installed) and Moonshine transcribes freely;
 // the chosen one is stored with the option. web/content/voice-aliases.json
 // (owner-editable) is reread each time voice commands are enabled.
+// The recognizer worker keeps the engine's files in this browser
+// (browser-voice-engine-store.js) and downloads them the first time; when it
+// cannot (no storage, storage full, no download, a file that is not the
+// server's listed one) voice commands are turned off again, with the reason.
 import {validateBrowserVoiceAliases} from './browser-voice-matcher.js';
 export const BROWSER_VOICE_STORAGE_KEY='petz-port.voice';
 export const BROWSER_VOICE_ENGINES=Object.freeze([{id:'vosk',label:'Vosk (game words only)'},{id:'moonshine',label:'Moonshine (any speech)'}]);
@@ -16,10 +20,12 @@ export function readBrowserVoicePreference(storage){return stored(storage)?.enab
 // onHeard({transcript,matches,words}) sees each result sent to the game (the
 // in-game feedback, browser-voice-feedback.js); Practice results are not sent.
 export function createBrowserVoiceCommands({view,application,storage=view.localStorage,onHeard=null}){
- const listeners=new Set(),state={enabled:false,engine:'unknown',speechEngine:BROWSER_VOICE_ENGINES.some(e=>e.id===stored(storage)?.engine)?stored(storage).engine:null,engines:[],progress:null,mic:'off',level:0,transcript:'',matches:[],milliseconds:null,words:[],names:[],focus:null,practice:null,error:''};
+ // phase: 'download' while the engine's files are fetched, else loading. errorCode: a reason the panel has a
+ // sentence for (voice.error.<code>, with errorDetail); any other error is its own text in error.
+ const listeners=new Set(),state={enabled:false,engine:'unknown',speechEngine:BROWSER_VOICE_ENGINES.some(e=>e.id===stored(storage)?.engine)?stored(storage).engine:null,engines:[],progress:null,phase:null,mic:'off',level:0,transcript:'',matches:[],milliseconds:null,words:[],names:[],focus:null,practice:null,error:'',errorCode:null,errorDetail:''};
  let worker=null,ready=null,stream=null,context=null,node=null,loud=false,namesTimer=0,disposed=false,installed=null,aliases={};
  const emit=()=>{for(const listener of listeners)try{listener(snapshot());}catch(error){view.console.error(error);}};
- const set=values=>{Object.assign(state,values);emit();};
+ const set=values=>{Object.assign(state,'error' in values&&!('errorCode' in values)?{errorCode:null,errorDetail:''}:null,values);emit();};
  const snapshot=()=>JSON.parse(JSON.stringify(state));
  // Both runtimes: the worker host returns promises, the main-thread Application values.
  const game=(name,...args)=>Promise.resolve().then(()=>application.voiceOptions[name](...args));
@@ -34,14 +40,16 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
   worker=new view.Worker('/browser-voice-recognizer-worker.js',{type:'module',name:'petz-voice'});
   ready=new Promise((resolve,reject)=>{
    worker.onmessage=({data})=>{
-    if(data.type==='progress')set({progress:data.fraction});
-    else if(data.type==='ready'){set({engine:'ready',progress:1});resolve();}
+    if(data.type==='progress')set({progress:data.fraction,phase:data.phase==='download'?'download':null});
+    else if(data.type==='ready'){set({engine:'ready',progress:1,phase:null});resolve();}
+    // The engine's files could not be kept or fetched: voice commands go off again, and stay off at the next start.
+    else if(data.type==='error'&&typeof data.code==='string'){reject(Error(data.message));void disable().then(()=>set({error:'',errorCode:data.code,errorDetail:String(data.detail??'')}));}
     else if(data.type==='error'){set({engine:state.engine==='ready'?'ready':'error',error:'Voice engine: '+data.message});reject(Error(data.message));}
     else if(data.type==='result')result(data);
    };
    worker.onerror=event=>{set({engine:'error',error:'Voice engine failed to start: '+(event.message||'unknown error')});reject(Error(event.message));};
   });
-  ready.catch(()=>{});worker.postMessage({type:'load',engine,model:info.model,files:info.files});
+  ready.catch(()=>{});worker.postMessage({type:'load',engine,model:info.model,files:info.files,store:info.store});
   if(state.practice)worker.postMessage({type:'target',text:state.practice.target?.text??null});
  }
  // Picks the stored engine when installed, else the first installed one.
@@ -51,11 +59,11 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
   try{
    const answer=await json('/api/voice-engine');installed=answer.engines??{moonshine:answer};
    const speechEngine=choose(installed);set({engines:BROWSER_VOICE_ENGINES.map(e=>({...e,available:installed[e.id]?.available===true}))});
-   if(!speechEngine){set({engine:'missing',error:'The speech engine is not installed on this server (run python -m tools.fetch_voice_engine).'});return snapshot();}
+   if(!speechEngine){set({engine:'missing',error:'',errorCode:'missing'});return snapshot();}
    try{aliases=await loadAliases();}catch(error){aliases={};set({error:'Voice aliases (web/content/voice-aliases.json) not used: '+String(error?.message??error)});}
    const {resources}=await json('/api/voice-vocabulary');
    await game('enable',{resources});
-   set({speechEngine});startWorker(speechEngine,installed[speechEngine]);await refreshGame();set({enabled:true});persist(true);
+   set({speechEngine});startWorker(speechEngine,installed[speechEngine]);await refreshGame();if(!worker)return snapshot(); /*the engine's files were refused meanwhile*/set({enabled:true});persist(true);
   }catch(error){set({engine:state.engine==='loading'?'error':state.engine,error:String(error?.message??error)});}
   return snapshot();
  }
@@ -70,7 +78,7 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
  async function disable(){
   micOff();worker?.terminate();worker=null;ready=null;
   try{await game('disable');}catch(error){view.console.error(error);}
-  set({enabled:false,engine:'unknown',progress:null,practice:null,transcript:'',matches:[],focus:null});persist(false);return snapshot();
+  set({enabled:false,engine:'unknown',progress:null,phase:null,practice:null,transcript:'',matches:[],focus:null});persist(false);return snapshot();
  }
  function sendLevel(level){const now=level>=3;if(now!==loud){loud=now;void game('words',{ids:[],level}).catch(()=>{});}}
  async function micOn(){

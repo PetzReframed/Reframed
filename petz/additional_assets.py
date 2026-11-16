@@ -1,4 +1,4 @@
-"""Add reviewed clothing, toys and loose textures to an existing asset bundle.
+"""Add reviewed clothing, toys and loose textures to the named asset tree (assets/).
 
 Containers are inspected as data only. Import does not establish gameplay support.
 """
@@ -11,8 +11,7 @@ import re
 import struct
 
 from petz.assets import AssetError, PeFile
-from petz.audio import atomic_write
-from petz.import_assets import ASSET_ROOT, bundle_path, digest, load_project_assets
+from petz.import_assets import ASSET_ROOT, bundle_path, digest
 from petz.textures import indexed_bitmap
 
 
@@ -60,32 +59,30 @@ def _destination(key: str) -> str:
 
 
 def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT, tree: Path | None = None) -> dict:
-    """Import an explicit version-1 plan, preserving existing sources and derivatives.
+    """Import an explicit version-1 plan into the named tree the asset directory root is made from.
 
     Each files row supplies source, destination, sha256 and provenance. Existing
-    filenames and byte-identical assets are rejected. Internal identity variants
-    require exact reviewed conflicts, a reason and a separate effective ID.
-    The server must be stopped. Failed writes roll back only newly created files.
+    filenames and byte-identical assets are rejected, checked against the game's files
+    as the tree makes them today. Internal identity variants require exact reviewed
+    conflicts, a reason and a separate effective ID. The server must be stopped.
 
-    A generated asset directory (python -m tools.assets build made it: build.json) is
-    made from the named tree, so the files go there: into assets/ where a person looks
-    for them (toys/<toy>/, clothes/<garment>/, textures/), marked as legacy downloads
-    in its index, and the directory is built again. Any other asset directory (an
-    imported or committed source tree) takes them in its source/ as before.
+    The files go into assets/ where a person looks for them (toys/<toy>/,
+    clothes/<garment>/, textures/), marked as legacy downloads in its index, and root
+    (an asset directory python -m tools.assets build made: build.json) is built again.
     """
     root = root.resolve()
     plan = json.loads(plan_path.read_text(encoding="utf-8-sig"))
     if not isinstance(plan, dict) or plan.get("version") != 1 or not isinstance(plan.get("files"), list) or not plan["files"]:
         raise AssetError("Expected a nonempty version-1 additional asset plan")
-    if (root / "build.json").is_file():
-        from tools.assets.build import ensure_built
-        from tools.assets.tree import GAME_ROOT
-        tree = (tree or GAME_ROOT).resolve()
-        ensure_built(root, tree)  # the checks below compare with what the tree makes today
-    load_project_assets(root)
-    manifest_path = root / "source" / "manifest.json"
-    original_manifest = manifest_path.read_bytes()
-    manifest = json.loads(original_manifest)
+    if not (root / "build.json").is_file():
+        raise AssetError(f"{root} is not an asset directory a build made (python -m tools.assets build --out DIR)")
+    from tools.assets.build import ensure_built
+    from tools.assets.source import store
+    from tools.assets.tree import GAME_ROOT
+    tree = (tree or GAME_ROOT).resolve()
+    ensure_built(root, tree)
+    held = store(tree).root  # the checks below compare with the game's files as the tree makes them today
+    manifest = json.loads((held / "manifest.json").read_bytes())
     files = manifest["files"]
     names = {key.casefold() for key in files}
     hashes = {entry["sha256"] for entry in files.values()}
@@ -95,7 +92,7 @@ def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT, tree: Pat
                      if "compatibility" in entry and "effectiveId" in entry["compatibility"]}
     for key in files:
         if key.startswith(("Resource/Clothes/", "Resource/Toyz/")) and key.lower().endswith((".clo", ".toy")):
-            identity = load_identity(bundle_path(root / "source", key))
+            identity = load_identity(bundle_path(held, key))
             for record in identity.get("records", [identity]):
                 internal.setdefault(record["internalName"].casefold(), []).append(key)
                 numeric.setdefault(record["numericId"], key)
@@ -104,7 +101,7 @@ def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT, tree: Pat
         if not isinstance(row, dict):
             raise AssetError("Invalid additional asset plan row")
         key = _destination(row.get("destination"))
-        target = bundle_path(root / "source", key)
+        target = bundle_path(held, key)
         if key.casefold() in names or target.exists():
             raise AssetError(f"Additional asset would overwrite an existing path: {key}")
         source = Path(row["source"])
@@ -166,34 +163,7 @@ def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT, tree: Pat
         hashes.add(checksum)
         source_hashes[key] = checksum
         prepared.append((key, target, payload, entry))
-    if (root / "build.json").is_file():
-        return _import_into_tree(prepared, root, tree)
-    lock = root / ".importing"
-    try:
-        stream = lock.open("x")
-    except FileExistsError as exc:
-        raise AssetError("Another asset import is active") from exc
-    written, published = [], False
-    try:
-        with stream:
-            stream.write("Importing reviewed additional resources; stop the server.\n")
-        if manifest_path.read_bytes() != original_manifest:
-            raise AssetError("Asset manifest changed during additional import validation")
-        for key, target, payload, entry in prepared:
-            if target.exists():
-                raise AssetError(f"Additional asset appeared during import: {key}")
-            written.append(target)
-            atomic_write(target, payload)
-            files[key] = entry
-        atomic_write(manifest_path, json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8"))
-        published = True
-    finally:
-        if not published:
-            for target in reversed(written):
-                target.unlink(missing_ok=True)
-        lock.unlink()
-    load_project_assets(root)
-    return manifest
+    return _import_into_tree(prepared, root, tree)
 
 
 def _import_into_tree(prepared: list, root: Path, tree: Path) -> dict:
@@ -223,8 +193,8 @@ def _import_into_tree(prepared: list, root: Path, tree: Path) -> dict:
             raise
     finally:
         lock.unlink()
-    load_project_assets(root)
-    return json.loads((root / "source" / "manifest.json").read_text(encoding="utf-8"))
+    from tools.assets.source import Source
+    return json.loads(Source(tree).read("manifest.json"))  # the build checked every file it makes
 
 
 def main():

@@ -63,9 +63,11 @@ export function createNativeSpriteShel(world,virtual){
   catch(e){if(Number.isInteger(e?.nativeCode))heap.releaseStackStorage(raw);throw e;}}
  // Jewel Host RunUpdate 100011e0: AlpoSprite::RunUpdate; once the strip has
  // played out, +2b8(1) and +2b8(10) (two percent draws) push HiLiteA. It does
- // not call the Host's +1f8.
+ // not call the Host's +1f8. Port fix: step it after the sparkle check so the
+ // jewel receives a visible rectangle and its queued frames can play.
  function runUpdate(actor,base){const s=actor.execution;base(actor);const stack=s.field3c24.field114;
-  if((stack.field90|0)<=(stack.field98|0)&&(Number(v(actor,0x2b8,1))&255)&&(Number(v(actor,0x2b8,10))&255))createNativeFilmstripPlayback(world).selectNamed(s.field3c24,'HiLiteA');}
+  if((stack.field90|0)<=(stack.field98|0)&&(Number(v(actor,0x2b8,1))&255)&&(Number(v(actor,0x2b8,10))&255))createNativeFilmstripPlayback(world).selectNamed(s.field3c24,'HiLiteA');
+  v(actor,0x1f8);}
  // Port activation of unused BALL_S3 RollA/RollB artwork, not a recovered
  // native speed policy. One authored frame per native update; no extra RNG.
  // Only the frame shown is queued, so a skull that stops rolling keeps lying
@@ -109,5 +111,17 @@ export function createNativeSpriteShel(world,virtual){
  const chance=n=>(rand()%100)<n?1:0; //420b90
  // Doubloon RunClicksDropped 100011e0(dropped, resting): +2b8(10) DroppedA, else +2b8(50) DroppedB or DroppedC.
  function dropGroup(actor){return(Number(v(actor,0x2b8,10))&255)?'DroppedA':(Number(v(actor,0x2b8,50))&255)?'DroppedB':'DroppedC';}
- return{properties,foley,runUpdate,runRollingUpdate,standRestored,chance,dropGroup};
+ // The original three coin strips omit RestingA. Queue only the last frame
+ // of DroppedA as their resting image, so entry coins gain visible/clickable
+ // bounds on the normal update, without a drop animation or random draw.
+ // A replacement strip with its own RestingA keeps that authored sequence.
+ function queueDoubloonRest(actor){
+  const film=actor.execution.field3c24,frames=createNativeFilmstripFrames(world);
+  if(frames.find(film,'RestingA')>=0)return false;
+  createNativeFilmstripPlayback(world).selectNamed(film,'DroppedA');
+  const stack=nativeStackStorage(film.field114);
+  if(stack.field90>stack.field98)stack.field98=stack.field90-1;
+  return true;
+ }
+ return{properties,foley,runUpdate,runRollingUpdate,standRestored,chance,dropGroup,queueDoubloonRest};
 }

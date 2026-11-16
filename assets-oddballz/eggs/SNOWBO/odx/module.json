@@ -1,0 +1,37 @@
+{
+  "format": "oddballz-module-v1",
+  "install": "EGGZ/SNOWBO/SNOWBO.ODx",
+  "source": {
+    "cabinet": "Snowbo.esp",
+    "path": "SNOWBO.ODx"
+  },
+  "rebuild": "module",
+  "size": 16896,
+  "sha256": "62545e18bb01b289288fa325086a6bfc2eaba90ffc091fa665e40997f153f78a",
+  "ne": [
+    {
+      "file": "ne/headers.bin",
+      "offset": 0,
+      "size": 1024,
+      "sha256": "677e7331fc2d50addf1390a943b3ebe2b739f35bc3c6992fdea7fb6af5d08e51"
+    },
+    {
+      "file": "ne/segment-1.bin",
+      "offset": 1024,
+      "size": 6144,
+      "sha256": "e5cbbe643f96b5290f7532e2f12ba214fd72090134ccbbf8633e8847b3355f50"
+    },
+    {
+      "file": "ne/segment-2.bin",
+      "offset": 7168,
+      "size": 3584,
+      "sha256": "39a8481da2fd139d171ed49a44e59c6d1f30824ef921797a37a4ac46513b3b24"
+    }
+  ],
+  "entries": [
+    {"type": 15, "name": 1, "ids": [32783, 32769], "flags": "0x1C30", "offset": 10752, "padded": 512, "size": 15, "sha256": "39c8a6ae096b4dedf29437b146b426c37201593f370245e298f81c1f62469063", "kind": "names", "file": "names/1.json"},
+    {"type": 6, "name": 4, "ids": [32774, 32772], "flags": "0x1C30", "offset": 11264, "padded": 512, "size": 18, "sha256": "2e8cf053728450a7dcb5ad9e910db04124a9cab6516e7906fae6e35a8c4f5afb", "kind": "strings", "file": "strings.json"},
+    {"type": 16, "name": 1, "ids": [32784, 32769], "flags": "0x0C30", "offset": 11776, "padded": 512, "size": 255, "sha256": "3cdfd861efcd5dc0f5a8f116ce05d91c37004836a065f32d595ff07073060907", "kind": "version", "file": "version/1.json"},
+    {"type": "RDB", "name": "SM", "ids": [65281, 32769], "flags": "0x0C30", "offset": 12288, "padded": 4608, "size": 4140, "sha256": "01331ad2631c4d676a4a6208f70662fed1c846f16246efde2dcfa81010d5042a", "kind": "text", "file": "text/SM.rdb"}
+  ]
+}

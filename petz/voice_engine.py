@@ -10,6 +10,12 @@ decision 2026-10-30; local/voice/voice-followup-report.md). The files are
 large, so they are downloaded at image build by tools/fetch-voice-engine.py and
 verified by SHA-256; they are never committed. The server serves only the files
 listed here, from assets/voice/, and only when the download completed.
+
+The Vosk files and the dictionary table are kept by the browser
+(web/browser-voice-engine-store.js): it downloads them once, checks each
+against petz/voice_engine_files.py and loads the engine from its own copy.
+The server offers them from one folder: PETZ_VOICE_ENGINE_DIR (Compose:
+/data/voice, outside the image), else the checkout's assets/voice.
 """
 from __future__ import annotations
 
@@ -17,11 +23,15 @@ import base64
 import gzip
 import hashlib
 import io
+import os
 import re
 import tarfile
 import urllib.request
 import zipfile
 from pathlib import Path
+
+from petz.runtime_config import ENV_PATH, load_environment_values
+from petz.voice_engine_files import VOICE_ENGINE_FILES
 
 VOICE_ROOT = Path(__file__).resolve().parent.parent / "assets" / "voice"
 MOONSHINE_NOTICES = VOICE_ROOT / "notices" / "moonshine-third-party.txt"
@@ -58,11 +68,7 @@ CONTENT_TYPES = {".js": "text/javascript; charset=utf-8", ".mjs": "text/javascri
 
 
 def voice_engine_file(root: Path, path: str) -> tuple[Path, str] | None:
-    """Maps a served /voice/... path to an allow-listed file, or None."""
-    if path.startswith("/voice/vosk/"):
-        return vosk_engine_file(root, path)
-    if path.startswith("/voice/dictionary/"):
-        return voice_dictionary_file(root, path)
+    """Maps a served /voice/engine/ or /voice/model/ path to an allow-listed Moonshine file, or None."""
     parts = path.split("/")
     if len(parts) == 4 and parts[:3] == ["", "voice", "engine"] and parts[3] in ENGINE_FILES:
         target = root / "engine" / parts[3]
@@ -154,23 +160,63 @@ VOSK_MODEL_FILES = {"am/final.mdl": 15962575, "graph/disambig_tid.int": 102, "gr
                     "ivector/online_cmvn.conf": 95, "ivector/final.mat": 44975, "README": 199}
 
 
-def vosk_engine_file(root: Path, path: str) -> tuple[Path, str] | None:
-    vosk = root / "vosk"
-    if not all((vosk / "engine" / name).is_file() for name in VOSK_LICENSE_FILES):
-        return None
-    if path == "/voice/vosk/engine/" + VOSK_ENGINE[0]:
-        target, kind = vosk / "engine" / VOSK_ENGINE[0], "text/javascript; charset=utf-8"
-    elif path.startswith(prefix := f"/voice/vosk/model/{VOSK_MODEL_NAME}/") and path[len(prefix):] in VOSK_MODEL_FILES:
-        target, kind = vosk / "model" / VOSK_MODEL_NAME / path[len(prefix):], "application/octet-stream"
-    else:
-        return None
-    return (target, kind) if target.is_file() else None
+# The files a browser keeps for Voice Commands: the Vosk engine module, the model files and the dictionary
+# table, each by its path under the voice folder, its size and its SHA-256 (petz/voice_engine_files.py, which
+# tools/voice_engine_manifest.py writes from the tracked assets/voice). The server answers /voice/vosk/ and /voice/dictionary/ only for
+# its rows; the browser keeps a downloaded file only when it is a row's bytes (the server does not hash them).
+KEPT_ROUTES = ("/voice/vosk/", "/voice/dictionary/")
+VOICE_ENGINE_DIR_KEYS = ("PETZ_VOICE_ENGINE_DIR",)
 
 
-def vosk_engine_available(root: Path = VOICE_ROOT) -> bool:
-    vosk = root / "vosk"
-    return all((vosk / "engine" / name).is_file() for name in (VOSK_ENGINE[0], *VOSK_LICENSE_FILES)) and all(
-        (vosk / "model" / VOSK_MODEL_NAME / name).is_file() for name in VOSK_MODEL_FILES)
+def load_voice_engine_dir(path=ENV_PATH, environ=None) -> Path | None:
+    """PETZ_VOICE_ENGINE_DIR: the folder the kept voice files are served from; None when unset or empty."""
+    value = load_environment_values(VOICE_ENGINE_DIR_KEYS, path, environ).get("PETZ_VOICE_ENGINE_DIR", "").strip()
+    return Path(value) if value else None
+
+
+def kept_file_names() -> list[str]:
+    """The paths the list has to name, from the pins of this file."""
+    model = f"vosk/model/{VOSK_MODEL_NAME}/"
+    return [f"vosk/engine/{VOSK_ENGINE[0]}", *(model + name for name in VOSK_MODEL_FILES), f"dictionary/{DICTIONARY_TABLE}"]
+
+
+def kept_licence_files() -> list[str]:
+    """Licence files that lie beside the kept files and are never served."""
+    return [*(f"vosk/engine/{name}" for name in VOSK_LICENSE_FILES), "vosk/model/LICENSE.txt", "dictionary/LICENSE"]
+
+
+def kept_files() -> dict[str, tuple[int, str]]:
+    """{path: (size, SHA-256)} of the list (petz/voice_engine_files.py)."""
+    return {name: (size, digest) for name, size, digest in VOICE_ENGINE_FILES}
+
+
+def kept_voice_file(root: Path | None, path: str) -> tuple[Path, str] | None:
+    """Maps a served /voice/vosk/ or /voice/dictionary/ path to a kept file of root, or None: a listed file of the
+    listed size that can be read and is no symlink, with its licence files beside it."""
+    name = path.removeprefix("/voice/")
+    row = kept_files().get(name) if path.startswith(KEPT_ROUTES) else None
+    if root is None or row is None:
+        return None
+    licences = ["dictionary/LICENSE"] if name.startswith("dictionary/") else [f"vosk/engine/{licence}" for licence in VOSK_LICENSE_FILES]
+    target = root / name
+    try:
+        if (target.is_symlink() or not target.is_file() or target.stat().st_size != row[0] or not os.access(target, os.R_OK)
+                or not all((root / licence).is_file() for licence in licences)):
+            return None
+    except OSError:
+        return None
+    kind = "text/javascript; charset=utf-8" if name.endswith(".mjs") else "application/gzip" if name.endswith(".gz") else "application/octet-stream"
+    return target, kind
+
+
+def kept_voice_rows(root: Path | None, prefix: str) -> list[dict]:
+    """The list's rows under prefix that root offers, as the browser gets them."""
+    return [{"path": name, "size": size, "sha256": digest} for name, (size, digest) in kept_files().items()
+            if name.startswith(prefix) and kept_voice_file(root, "/voice/" + name) is not None]
+
+
+def vosk_engine_available(root: Path | None = VOICE_ROOT) -> bool:
+    return all(kept_voice_file(root, "/voice/" + name) is not None for name in kept_files() if name.startswith("vosk/"))
 
 
 def vosk_engine_module(package: bytes) -> bytes:
@@ -205,12 +251,17 @@ def fetch_vosk_engine(root: Path = VOICE_ROOT, download=_download, log=print) ->
     log(f"{VOSK_PACKAGE['name']} {VOSK_PACKAGE['version']} and {VOSK_MODEL_NAME} -> {root / 'vosk'}")
 
 
-def voice_engines(root: Path = VOICE_ROOT) -> dict:
-    """The /api/voice-engine answer: the Moonshine fields the page first used, and both engines."""
-    moonshine = {"available": voice_engine_available(root), "engine": f"{PACKAGE['name']} {PACKAGE['version']}", "model": MODEL_NAME}
+def voice_engines(root: Path = VOICE_ROOT, kept_root: Path | None = VOICE_ROOT) -> dict:
+    """The /api/voice-engine answer: the Moonshine fields the page first used, and both engines. root holds the
+    Moonshine files and kept_root the kept ones; store lists what the browser keeps for an engine (the dictionary
+    table with either, when the folder has it)."""
+    dictionary, vosk = kept_voice_rows(kept_root, "dictionary/"), vosk_engine_available(kept_root)
+    moonshine = {"available": voice_engine_available(root), "engine": f"{PACKAGE['name']} {PACKAGE['version']}", "model": MODEL_NAME,
+                 "store": dictionary}
     return {**moonshine, "engines": {
-        "vosk": {"available": vosk_engine_available(root), "engine": f"{VOSK_PACKAGE['name']} {VOSK_PACKAGE['version']}",
-                 "model": VOSK_MODEL_NAME, "files": list(VOSK_MODEL_FILES)},
+        "vosk": {"available": vosk, "engine": f"{VOSK_PACKAGE['name']} {VOSK_PACKAGE['version']}",
+                 "model": VOSK_MODEL_NAME, "files": list(VOSK_MODEL_FILES),
+                 "store": [*kept_voice_rows(kept_root, "vosk/"), *dictionary] if vosk else []},
         "moonshine": moonshine}}
 
 
@@ -252,14 +303,6 @@ def voice_dictionary_table(source: bytes) -> bytes:
         lines.append(f"{shared}{word[shared:]} {words[word]}")
         previous = word
     return gzip.compress(("\n".join(lines) + "\n").encode("ascii"), compresslevel=9, mtime=0)
-
-
-def voice_dictionary_file(root: Path, path: str) -> tuple[Path, str] | None:
-    dictionary = root / "dictionary"
-    if path != "/voice/dictionary/" + DICTIONARY_TABLE or not (dictionary / "LICENSE").is_file():
-        return None
-    target = dictionary / DICTIONARY_TABLE
-    return (target, "application/gzip") if target.is_file() else None
 
 
 def fetch_voice_dictionary(root: Path = VOICE_ROOT, download=_download, log=print) -> None:

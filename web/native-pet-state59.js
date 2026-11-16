@@ -28,6 +28,9 @@ import {nativeRoundedPointDistance} from './native-sprite-kinematics.js';
 import {normalizePetzAngle} from './motion.js';
 import {randomSample} from './goal-selection.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 
 // State59 tug, descriptor5bf784: complete57bb40..57c39f, entered through Pet+718
 // (Plan20 defendToy) or user tugging. Pet+61c57cfc0 hands the toy to the peer
@@ -64,7 +67,7 @@ export function createNativePetState59(world){
    if(slot===0x61c)return yield* handOverTask(actor,...args);
    if(slot===0x624)return follow(actor,...args);
   }
-  if(nativeFamilyRoomToyKind(table))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||isNativeEnchantedBoxTable(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //the toy in the pet's mouth: every ball, chew, disc, doll, Plush, EdibleSprite, Auto-Rolling Ball and Enchanted/Haunted Box imports +38 4a80a0 and +18c 4206c0 as the Family Room toys do, and +224 is 4a88b0 in every class
   if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x18c,0x38,0x224].includes(slot))return slot===0x18c?actor.execution[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`]:slot===0x38?createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args):createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //a Mouse a dog holds: MouseSprite 5b7124 keeps GetAdjValue 4206c0, SetDrawPoint 4a80a0 and AttachedToGrabbing 4a88b0
   return call('invokeUnknownNativeState59Virtual',actor,table,slot,...args);
  }

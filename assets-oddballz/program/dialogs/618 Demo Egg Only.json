@@ -1,0 +1,16 @@
+{
+  "caption": "Demo Egg Only",
+  "x": 85,
+  "y": 90,
+  "width": 224,
+  "height": 126,
+  "style": "0x90C800C0",
+  "menu": "",
+  "class": "",
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 41, "y": 102, "width": 50, "height": 14, "style": "0x50010001"},
+    {"id": 10, "class": "Button", "text": "Help", "x": 133, "y": 102, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 65535, "class": "Static", "text": "This is a demo Egg only.  It is designed for the demo version Starter Kit which has limited features.  This Egg does not contain all the resources necessary for full interaction in the full retail product.  \n\nThis Egg will work with your retail version of Oddballz, but will not learn and will not be as responsive.  \n\nWe strongly suggest you download the full version of this Egg as soon as possible.", "x": 17, "y": 10, "width": 194, "height": 84, "style": "0x50020000"}
+  ]
+}

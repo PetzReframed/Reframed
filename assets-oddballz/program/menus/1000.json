@@ -1,0 +1,133 @@
+{
+ "items": [
+  {
+   "flags": "0x0010",
+   "text": "&File",
+   "items": [
+    {
+     "flags": "0x0000",
+     "id": 110,
+     "text": "&Activate Screen Saver Now"
+    },
+    {
+     "flags": "0x0000",
+     "id": 104,
+     "text": "&Create Starter Kit"
+    },
+    {
+     "flags": "0x0080",
+     "id": 109,
+     "text": "E&xit"
+    }
+   ]
+  },
+  {
+   "flags": "0x0010",
+   "text": "&Options",
+   "items": [
+    {
+     "flags": "0x0000",
+     "id": 111,
+     "text": "&General Options..."
+    },
+    {
+     "flags": "0x0000",
+     "id": 112,
+     "text": "&Toy Options..."
+    },
+    {
+     "flags": "0x0000",
+     "id": 103,
+     "text": "&Screen Saver Options..."
+    },
+    {
+     "flags": "0x0000",
+     "id": 0,
+     "text": ""
+    },
+    {
+     "flags": "0x0000",
+     "id": 106,
+     "text": "&Cleanup Playpen"
+    },
+    {
+     "flags": "0x0090",
+     "text": "&Restore Original Colors",
+     "items": [
+      {
+       "flags": "0x0000",
+       "id": 117,
+       "text": "&Everything"
+      },
+      {
+       "flags": "0x0000",
+       "id": 0,
+       "text": ""
+      },
+      {
+       "flags": "0x0000",
+       "id": 113,
+       "text": "&Oddballz"
+      },
+      {
+       "flags": "0x0000",
+       "id": 114,
+       "text": "&Grubz"
+      },
+      {
+       "flags": "0x0000",
+       "id": 115,
+       "text": "Liqui-&Food"
+      },
+      {
+       "flags": "0x0080",
+       "id": 116,
+       "text": "&Locopop"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "flags": "0x0090",
+   "text": "&Help",
+   "items": [
+    {
+     "flags": "0x0000",
+     "id": 108,
+     "text": "&Help..."
+    },
+    {
+     "flags": "0x0000",
+     "id": 0,
+     "text": ""
+    },
+    {
+     "flags": "0x0000",
+     "id": 100,
+     "text": "How To &Order..."
+    },
+    {
+     "flags": "0x0000",
+     "id": 101,
+     "text": "&Startup Screens..."
+    },
+    {
+     "flags": "0x0000",
+     "id": 0,
+     "text": ""
+    },
+    {
+     "flags": "0x0000",
+     "id": 102,
+     "text": "&Get Oddballz Info..."
+    },
+    {
+     "flags": "0x0080",
+     "id": 107,
+     "text": "&About..."
+    }
+   ]
+  }
+ ]
+}

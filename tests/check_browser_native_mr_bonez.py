@@ -10,7 +10,7 @@ turn (the original 58e000 reads the one pet's +34 centre). Native RNG, the shown
 sequence, entry, comparison, prize selection and statistics are never assigned.
 """
 from tests.native_manual_save import save_petz
-import argparse,hashlib,json,os,threading,time
+import argparse,hashlib,json,threading,time
 from pathlib import Path
 from urllib.request import urlopen
 from playwright.sync_api import sync_playwright
@@ -21,11 +21,12 @@ from tests.check_browser_native_goto import AREA,PET,SAVED_PET,SNAPSHOT,travel
 from tests.check_browser_native_wild_west_populated import close
 from tests.check_browser_native_kitchen_interaction import POINT,centre
 from tests.check_browser_native_prairie_dog import SCRUFF
-from tests.native_case_admission_browser import admit_native_case_pet
+from tests.native_case_admission_browser import admit_native_case_pet_out
 from tests.native_application_context import native,application_worker
 from tests.prepare_native_mr_bonez_candidate import served
 import struct
 from tests.check_browser_native_scarab_crunch import CASE_STATE,READ_GAME_SAVED,PRIZE_STATE,COMMITTED,overlaps
+from tools.assets.source import game_file
 
 BONEZ=[0x1c6,0x5a,0x235,0xac]  # Haunted Mansion RunClicks 10003440: CheckForMiniGameStart rectangle
 # Tile hit RECTs (5898f0) and, per colour, a column inside it that crosses no other tile from y 250.
@@ -120,7 +121,7 @@ def run(browser,origin,args):
     page.wait_for_timeout(50)
    raise AssertionError({'waiting':label,'last':state})
   if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
-  _,admission,_=admit_native_case_pet(page,poll)
+  _,admission,_=admit_native_case_pet_out(page,poll)
   travel(page,poll,tick,'global66ab54',0x3ca4,'Haunted Mansion')
   pets=native(page,PET);assert len(pets)==1 and pets[0]['inCurrentArea'],pets
   # Keep the Case off Mr Bonez: drag it by its real handle to the top right when it covers him.
@@ -209,14 +210,16 @@ def run(browser,origin,args):
   prior=first['pet']['statistics'];after=complete['pet']['statistics']
   assert after['played']==prior['played']+1 and after['wins']==prior['wins']+int(won),(prior,after,states)
   prize=None
-  missing=won and len(prizes)==1 and not any(f.name.lower()==prizes[0]['path'].split(chr(92))[-1].lower() for f in (Path(os.environ.get('PETZ_GAME_DIR','D:/Others/Petz 5'))/'Resource/Toyz').iterdir())
+  # Missing means not among the toys this game is served: the imported set also holds twelve earlier-game toys
+  # that the original installation lacks, and a prize list that names one of them delivers it.
+  missing=won and len(prizes)==1 and not any(f.name.lower()==prizes[0]['path'].split(chr(92))[-1].lower() for f in game_file('Resource/Toyz').iterdir())
   if missing:assert prizes[0]['token']==0,prizes
   if won and not missing:
    assert len(prizes)==1 and prizes[0]['token'] and prizes[0].get('admitted'),prizes
    prize=native(page,"(R,C,G,t)=>{const{manager:m,heap:h,world:w}=R.owners,a=m.actors.slice(0,m.actorCount).find(a=>a&&h.token(a)===t);return a?{token:t,module:a.execution.field0?.module?.container,film:!!a.execution.field3c24,inArea:h.token(a.execution.field3b64)===h.token(w.global66a820)}:null;}",prizes[0]['token'])
    assert prize and prize['film'] and prize['module'].lower()==('Toyz/'+prizes[0]['path'].split('\\')[-1]).lower(),(prizes,prize)
   else:assert not prizes,prizes
-  result={'won':won,'prizeFileMissingInOriginal':missing,'yellowRounds':yellow_rounds,'yellowEntries':yellow_entries,'states':states,'shown':shown,'entries':entries,'history':history,'complete':complete,'retiredOwners':len(retired),'prizes':prizes,'prizeActor':prize}
+  result={'won':won,'prizeFileMissing':missing,'yellowRounds':yellow_rounds,'yellowEntries':yellow_entries,'states':states,'shown':shown,'entries':entries,'history':history,'complete':complete,'retiredOwners':len(retired),'prizes':prizes,'prizeActor':prize}
   print(json.dumps({'stage':'mr-bonez-round-complete',**result}),flush=True)
   native(page,'(R,C,G)=>G.bonezObservation.restore()')
   page.screenshot(path=f'local/mini-game-mrbonez/mr-bonez-{args.runtime}-complete.png')

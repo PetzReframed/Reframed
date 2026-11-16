@@ -25,7 +25,7 @@ import time
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
-from petz.voice_engine import ENGINE_FILES, MODEL_FILES, MODEL_NAME
+from petz.voice_engine import ENGINE_FILES, MODEL_FILES, MODEL_NAME, MOONSHINE_LICENSE_FILES
 from tests.check_browser_native_options import start, menu, open_general, control, DIALOG
 from tests.native_application_context import native
 
@@ -57,7 +57,8 @@ def fake_voice_root(directory: Path) -> Path:
         (engine / name).write_text('export {};\n', encoding='utf-8')
     (engine / 'transcriber.js').write_text(TRANSCRIBER, encoding='utf-8')
     (engine / 'enums.js').write_text('export const ModelArch={Tiny:0,Base:1};\n', encoding='utf-8')
-    (engine / 'LICENSE').write_text('test stand-in\n', encoding='utf-8')
+    for name in MOONSHINE_LICENSE_FILES:  # the engine counts as installed only with its licence files
+        (engine / name).write_text('test stand-in\n', encoding='utf-8')
     for name in MODEL_FILES:
         (model / name).write_bytes(b'')
     return directory
@@ -132,7 +133,8 @@ def run(browser, origin, runtime, out):
         shown = [t for kind, t in log if kind == 'shown'][-1]; removed = [t for kind, t in log if kind == 'removed'][-1]
         result['hiddenAfterMs'] = round(removed - shown)
         assert removed - shown < 1500, log   # its own fade would remove it 2000 ms after it was shown
-        control(page, 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        # OK keeps the change; Cancel would put back the switch as the dialog opened with it.
+        control(page, 1).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
         result['offWords'] = off_window(page)
 
         # The choice survives a reload; voice commands stay enabled and the microphone starts off.
@@ -153,7 +155,7 @@ def run(browser, origin, runtime, out):
         extension = page.locator(EXTENSION); extension.wait_for(state='visible', timeout=60000)
         extension.get_by_label(SWITCH, exact=True).check()
         poll("()=>localStorage.getItem('petz-port.voice-feedback')==='true'", timeout=10)
-        control(page, 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        control(page, 1).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
         poll("()=>/^Heard: /.test(document.querySelector('[data-voice-feedback]')?.textContent??'')", timeout=120)
         result['shownAgain'] = page.evaluate("()=>document.querySelector('[data-voice-feedback]').textContent")
 

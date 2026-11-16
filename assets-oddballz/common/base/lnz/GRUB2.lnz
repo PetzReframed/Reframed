@@ -1,0 +1,274 @@
+[Skeleton Type]
+-1
+
+[Eyes]
+-1, -1			RightEye/leftEye
+-1, -1 			RightIris/leftIris
+
+[256 Eyelid Color]
+0
+
+[256 Iris Color]
+15
+
+[16 Eyelid Color]
+0
+
+[16 Iris Color]
+15
+
+[Project Ball]		// stationary ball, projected ball, amt
+9, 0, 250
+9, 4, 250
+
+[Key Balls]
+9		head
+8		chest
+8		neck (belly)
+-1		jaw
+-1		tongue1
+-1		tongue2
+-1		chin
+-1		nose
+-1		nostril1
+-1		nostril2
+-1		butt
+
+[Tongue Balls]
+0
+0
+
+[Default Scales]
+80			normal pet scale
+80			normal ball scale
+1000			puppy pet scale
+1000			puppy ball scale
+
+[Leg Extension]
+0
+0
+
+[Body Extension]
+0
+
+[Face Extension]
+0
+
+[Head Balls]
+0	eBall_mLear
+1
+4
+5
+9
+10
+11
+
+[Omissions]
+2
+3
+6
+7
+10
+
+; -1 mean use the associated ball color
+; Only the first three fields need to be specefied
+;srt	end	fuzz	col	lfCol	rtCol	sThck	eThick
+[Linez]
+;12, 	13, 	-1,	-1, 	-1, 	-1,	100,	100
+;13, 	14, 	-1, 	-1, 	-1, 	-1,	100,	100
+;14, 	15, 	-1, 	-1, 	-1, 	-1,	100,	100
+;8, 	2, 	0,	-1, 	0, 	0,	80,	80
+;8, 	3, 	0,	-1, 	0, 	0,	80,	80
+;8, 	6, 	0,	-1, 	0, 	0,	80,	80
+;8, 	7, 	0, 	-1, 	0, 	0,	80,	80
+;12, 	8, 	0, 	-1, 	-1, 	-1,	100,	100
+;8, 	9, 	0, 	-1, 	-1, 	-1,	100,	100
+0, 	9, 	0, 	-1, 	-1, 	-1,	70,	40
+4, 	9, 	0, 	-1, 	-1, 	-1,	70,	40
+
+; First argument is name of texture.
+; Second argument is whether texture is single color (1) or multi-color (0)
+; This texture list is used both here and in add ballz
+[Texture List]
+\art\textures\hair10.bmp      1
+\art\textures\hair10.bmp	1
+\art\textures\hair10.bmp	1
+
+[Ball Texture]
+-1	eBall_mLear		//0
+-1	eBall_mLeye		//1
+1	eBall_mLfoot		//2
+1	eBall_mLhand		//3
+-1	eBall_mRear		//4
+-1	eBall_mReye		//5
+1	eBall_mRfoot		//6
+1	eBall_mRhand		//7
+1	eBall_mbelly		//8
+1	eBall_mhead		//9
+1	eBall_mnose		//10
+1	eBall_msnout		//11
+1	eBall_mtail1		//12
+1	eBall_mtail2		//13
+1	eBall_mtail3		//14
+1	eBall_mtail4		//15
+
+
+
+; TELL ANDREW S. IF YOU CHANGE THE COLORS OF THIS GRUB, SO HE CAN UPDATE ITS FLAVOR IN INITMOUSESPRITE
+[256 Ball Color]		 0blk, 1dkRed, 2dkGrn, 3dkYel, 4dkBlu, 5dkMag, 6dkCyan, 7dkGry, 8ltGry, 9Rd, 10Grn, 11Yel, 12Blu, 13Mag, 14Cyan, 15White
+0	eBall_mLear		//0
+0	eBall_mLeye		//1
+82	eBall_mLfoot		//2
+92	eBall_mLhand		//3
+0	eBall_mRear		//4
+0	eBall_mReye		//5
+115	eBall_mRfoot		//6
+115	eBall_mRhand		//7
+115	eBall_mbelly		//8
+115	eBall_mhead		//9
+115	eBall_mnose		//10
+115	eBall_msnout		//11
+115	eBall_mtail1		//12
+115	eBall_mtail2		//13
+115	eBall_mtail3		//14
+115	eBall_mtail4		//15
+
+[Body Area]
+0	eBall_mLear		//0
+0	eBall_mLeye		//1
+7	eBall_mLfoot		//2
+9	eBall_mLhand		//3
+0	eBall_mRear		//4
+0	eBall_mReye		//5
+8	eBall_mRfoot		//6
+8	eBall_mRhand		//7
+8	eBall_mbelly		//8
+8	eBall_mhead		//9
+8	eBall_mnose		//10
+8	eBall_msnout		//11
+8	eBall_mtail1		//12
+8	eBall_mtail2		//13
+8	eBall_mtail3		//14
+8	eBall_mtail4		//15
+
+[Speckle Color]	0blk, 1dkRed, 2dkGrn, 3dkYel, 4dkBlu, 5dkMag, 6dkCyan, 7dkGry, 8ltGry, 9Rd, 10Grn, 11Yel, 12Blu, 13Mag, 14Cyan, 15White
+-1	eBall_mLear
+-1	eBall_mLeye
+-1	eBall_mLfoot
+-1	eBall_mLhand
+-1	eBall_mRear
+-1	eBall_mReye
+-1	eBall_mRfoot
+-1	eBall_mRhand
+-1	eBall_mbelly
+-1	eBall_mhead
+-1	eBall_mnose
+-1	eBall_msnout
+-1	eBall_mtail1
+-1	eBall_mtail2
+-1	eBall_mtail3
+-1	eBall_mtail4
+
+[Ball Size Diffs]
+-20	eBall_mLear
+13	eBall_mLeye
+2	eBall_mLfoot
+2	eBall_mLhand
+-20	eBall_mRear
+13	eBall_mReye
+2	eBall_mRfoot
+2	eBall_mRhand
+-10	eBall_mbelly
+0	eBall_mhead
+-10	eBall_mnose
+10	eBall_msnout
+40	eBall_mtail1
+40	eBall_mtail2
+40	eBall_mtail3
+40	eBall_mtail3
+
+[Puppy Balls]		how much balls are enlarged when in puppy mode
+0	eBall_mLear
+0	eBall_mLeye
+0	eBall_mLfoot
+0	eBall_mLhand
+0	eBall_mRear
+0	eBall_mReye
+0	eBall_mRfoot
+0	eBall_mRhand
+0	eBall_mbelly
+0	eBall_mhead
+0	eBall_mnose
+0	eBall_msnout
+0	eBall_mtail1
+0	eBall_mtail2
+0	eBall_mtail3
+0	eBall_mtail3
+
+
+[Outline Type]				-1 = no outline, 0 = half outline, > 0 = outline thickness
+1	eBall_mLear
+1	eBall_mLeye
+1	eBall_mLfoot
+1	eBall_mLhand
+1	eBall_mRear
+1	eBall_mReye
+1	eBall_mRfoot
+1	eBall_mRhand
+1	eBall_mbelly
+1	eBall_mhead
+1	eBall_mnose
+1	eBall_msnout
+1	eBall_mtail1
+1	eBall_mtail2
+1	eBall_mtail3
+1	eBall_mtail3
+
+[Outline Color]		0blk, 1dkRed, 2dkGrn, 3dkYel, 4dkBlu, 5dkMag, 6dkCyan, 7dkGry, 8ltGry, 9Rd, 10Grn, 11Yel, 12Blu, 13Mag, 14Cyan, 15White
+0	eBall_mLear
+0	eBall_mLeye
+0	eBall_mLfoot
+0	eBall_mLhand
+0	eBall_mRear
+0	eBall_mReye
+0	eBall_mRfoot
+0	eBall_mRhand
+0	eBall_mbelly
+0	eBall_mhead
+0	eBall_mnose
+0	eBall_msnout
+0	eBall_mtail1
+0	eBall_mtail2
+0	eBall_mtail3
+0	eBall_mtail3
+
+[Fuzz]			how fuzzy is ball 0 = no fuzz, 1 = some fuzz, 2 = more fuzz, 3 = boocoo fuzz
+0	eBall_mLear
+0	eBall_mLeye
+0	eBall_mLfoot
+0	eBall_mLhand
+0	eBall_mRear
+0	eBall_mReye
+0	eBall_mRfoot
+0	eBall_mRhand
+0	eBall_mbelly
+0	eBall_mhead
+0	eBall_mnose
+0	eBall_msnout
+0	eBall_mtail1
+0	eBall_mtail2
+0	eBall_mtail3
+0	eBall_mtail3
+
+
+[Default Factors]			// centerVal, centerOffset, centering rate (seconds per tick)
+80, 20, 10, 2, 0 			// energy   -- mid to high energy
+15, 10, 30, 2, 0  			// fear     -- tends to be brave
+50, 45, 10, 2, 0 			// fullness -- any possible; some days the mouse is full, some days hungry
+50, 45, 10, 2, 0  			// curiosity -- any possible; some days the mouse is curious, some days not
+
+[Sounds]
+\ptzfiles\grub\gr_snd.txt
+
+
+

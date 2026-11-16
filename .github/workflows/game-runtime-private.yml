@@ -43,7 +43,7 @@ jobs:
           if not value or '\n' in value or '\r' in value or not Path(value).is_absolute():
               raise SystemExit('Approved assets must be an absolute path without newlines')
           root = Path(value)
-          if not (root/'source/manifest.json').is_file() or not (root/'native-application').is_dir():
+          if not (root/'build.json').is_file() or not (root/'native-application').is_dir():
               raise SystemExit('Approved asset directory is missing; make it with python -m tools.assets build --out DIR')
           with open(os.environ['GITHUB_ENV'], 'a', encoding='utf8') as output:
               output.write('PETZ_ASSETS_DIR=' + value + '\n')
@@ -54,7 +54,6 @@ jobs:
           python3 -m petz.runtime_assets --assets-dir "$PETZ_ASSETS_DIR" --out "$RUNTIME_CONTEXT/assets"
           python3 -m tools.prepare_http_compression --kind bundle --root "$RUNTIME_CONTEXT/assets/native-application" --out "$RUNTIME_CONTEXT/http-compression"
           python3 -m tools.prepare_http_compression --kind help --root "$RUNTIME_CONTEXT/assets/help" --out "$RUNTIME_CONTEXT/http-compression/help"
-          python3 -m tools.prepare_http_compression --kind voice --root "$RUNTIME_CONTEXT/assets/voice" --out "$RUNTIME_CONTEXT/http-compression/voice"
       - name: Prepare unique synthetic-report and browser validation configuration
         run: |
           cat > "$RUNNER_TEMP/compose-runtime-ci.yaml" <<'YAML'

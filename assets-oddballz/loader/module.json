@@ -1,0 +1,18 @@
+{
+  "format": "oddballz-module-v1",
+  "install": "ODDBALLZ.EXE",
+  "source": {
+    "archive": "ODDLINGZ.1",
+    "path": "ODDBALLZ.EXE"
+  },
+  "rebuild": "resources",
+  "size": 32768,
+  "sha256": "fe4bcc31af004a949931def16f669d9bc401db9b346d0175975797d7ba0e2e20",
+  "ne": null,
+  "entries": [
+    {"type": 3, "name": 1, "ids": [32771, 32769], "flags": "0x1C10", "offset": 30208, "padded": 1024, "size": 744, "sha256": "8a4c14849df49ed491fbd537bb37edbb529579834fc90423db441d1e6d567706", "kind": "icons", "file": "icons/1.ico", "note": {"image": 0}},
+    {"type": 6, "name": 1, "ids": [32774, 32769], "flags": "0x1C30", "offset": 31232, "padded": 512, "size": 228, "sha256": "3e71b904917993d984404e55fdb8d24ad5a59aa53f710ba45edd57fd3c61055c", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 7, "ids": [32774, 32775], "flags": "0x1C30", "offset": 31744, "padded": 512, "size": 47, "sha256": "f3c88c3d59c51689e2c90e6f0d37571a7291b9de6a9214de5c4a29241b96d6f8", "kind": "strings", "file": "strings.json"},
+    {"type": 14, "name": 1, "ids": [32782, 32769], "flags": "0x1C30", "offset": 32256, "padded": 512, "size": 20, "sha256": "a0c9d012e2bf6b2fe05c2d97cb5594d97cf2f539e97935c12abd7a3562f4d9bf", "kind": "icons", "file": "icons/1.ico", "note": {"ids": [1]}}
+  ]
+}

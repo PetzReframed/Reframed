@@ -1,15 +1,15 @@
 import base64
 from hashlib import sha256
-from pathlib import Path
 import struct
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from petz.assets import AssetError, Resource
-from petz.import_assets import ASSET_ROOT, load_project_assets
+from petz.import_assets import load_project_assets
 from petz.native_texture_resources import native_texture_resource_packet
 from petz.textures import MissingTextureError, TextureLibrary
+from tools.assets.source import game_file
 
 
 def bitmap_fixture():
@@ -21,7 +21,7 @@ def bitmap_fixture():
 
 class Store:
     def __init__(self):
-        self.resource_root = Path(__file__).resolve().parent.parent / "build" / "assets" / "source" / "Resource"
+        self.resource_root = game_file("Resource")
         self.breed_id = "cat-" + sha256(b"test.cat").hexdigest()[:16]
         self.breed_path = self.resource_root / "Catz" / "Test.cat"
         self.breeds = {self.breed_id: ("cat", self.breed_path)}
@@ -130,7 +130,7 @@ class NativeTextureResourcesTests(unittest.TestCase):
         self.assertTrue(all(module["resources"] == [] for module in packet["modules"]))
 
 
-@unittest.skipUnless((ASSET_ROOT / "source" / "manifest.json").exists(), "Imported project resources unavailable")
+@unittest.skipUnless(game_file("manifest.json").exists(), "Imported project resources unavailable")
 class ImportedNativeTextureResourcesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

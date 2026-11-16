@@ -174,7 +174,7 @@ export function createNativeLnzSections(world) {
       if (!Number.isInteger(error?.nativeCode)) throw error;
       reseed();
       const state = record(call("getRawMemoryErrorState"));
-      call("reportNativeLnzSectionsDiagnostic", 0x63ac58, 0x63e0d8, 0x1ab, integer(state.code));
+      call(world?.reportNativeLnzSectionsDiagnostic === undefined ? "reportRawMemoryDiagnostic" : "reportNativeLnzSectionsDiagnostic", 0x63ac58, 0x63e0d8, 0x1ab, integer(state.code)); // 4098f0, as native-lnz-resource.js
       const thrown = new Error("Native LnZ section collection failed.");
       thrown.nativeCode = integer(record(call("getRawMemoryErrorState")).code);
       throw thrown;

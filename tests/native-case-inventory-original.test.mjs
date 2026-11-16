@@ -161,12 +161,19 @@ test('Case slider follows a 4-pixel drag across every scroll row and back',conte
 // and RunClicksDropped 4ec7a0. Real mouse input picks each one up in the Family
 // Room, carries it, drops it gently (adjective 10 = 40, cursor link 3358 cleared)
 // and throws it (speed above 30: adjective 10 = 3 and a spin drift target).
+// Pressing the row it then has in the Case puts a new one on the cursor: Input
+// 4e17a0 moves it into the Case's Host, then into the room, and leaving the Case
+// Host (ToySprite3D::RemInHostExtraCode 4edbe0) turns it at once (+110 SetXYZRotation
+// 47f530, now) to its grabbed X/Y/Z (+31c/+320/+324: 494610 = 0, Milk 49d1c0 = 64,
+// Stick 4a3d70 = -96), where Init3D 4ec320 left its resting turn (Z rand%17-8).
 test('Bone, Stick, Milk Bottle and Tug Toy are carried, dropped and thrown through EdibleSprite clicks',context=>runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,afterLiveTicks:async live=>{
- const {world,heap,libraries,area}=live,{scene,cursor,frame,mouse,registry,starters,s,cell}=await caseWorld(live);
+ const {world,heap,libraries,area}=live,{scene,cursor,frame,mouse,registry,starters,s,cell,press}=await caseWorld(live);
  for(const module of starters.modules.filter(m=>['Bone','Stick','Milk Bottle','Tug Toy'].some(n=>m.container===`Toyz/${n}.toy`))){const path=toyPath(module.container);if(!registry.findPath(2,path,0))registry.getToyLoadInfo(module,path,libraries.clone(createBorrowedNativeResourceLibrary([module])));}
  const center=t=>[(t.execution.field140+t.execution.field148)>>1,(t.execution.field144+t.execution.field14c)>>1];
  const adjective=(t,i)=>t.execution['field'+(0x3ac4+i*4).toString(16)];
  const speed=t=>{const b=heap.bytes(t,0x3bd0,8);return new DataView(b.buffer,b.byteOffset,8).getFloat64(0,true);};
+ const turn=t=>['0x350','0x1e0','0x298'].map(k=>[t.fudgers[k].field20,t.fudgers[k].field10]); //X, Y, Z: current and target
+ const grabbedZ={bone:0,stick:-96,milk:64,tug:0};
  const kinds={Bone:'bone',Stick:'stick','Milk Bottle':'milk','Tug Toy':'tug'};
  for(const [name,kind] of Object.entries(kinds)){
   const toy=createNativeHostToyInitialization(world).initialize(area,ansi(name),0,{field0:610,field4:380});
@@ -194,6 +201,14 @@ test('Bone, Stick, Milk Bottle and Tug Toy are carried, dropped and thrown throu
   const rows=s.field3dcc;[x,y]=center(toy);mouse(x,y,1,0);frame();assert.equal(toy.execution.field3c38,cursor,`${name} is picked up from where it landed`);
   const [ix,iy]=cell(0);mouse(ix,iy,1,0);frame();mouse(ix,iy,0,1);frame();mouse(ix,iy,0,0);frame();
   assert.ok(!scene().includes(toy),`${name} goes back into the Case`);assert.equal(s.field3dcc,rows+1,`${name} becomes a remembered row`);
+  // Take one out of the Case with that row (the wheel over the cells scrolls to it), then put it back.
+  const shown=()=>(rows-Math.imul(s.field3dfc,s.field3de4))|0;
+  for(let n=0;n<40&&!(shown()>=0&&shown()<s.field3e10);n++){world.nativeMouseWheelDelta=shown()<0?120:-120;mouse(ix,iy,0,0);frame();}
+  const row=shown();assert.ok(row>=0&&row<s.field3e10,`the ${name} row is visible`);
+  const out=press(row,`Toyz/${name}.toy`);assert.ok(out,`pressing the ${name} row adds one`);assert.equal(out.execution.field3c38,cursor,`the new ${name} is on the cursor`);
+  assert.deepEqual(turn(out),[[0,0],[0,0],[grabbedZ[kind],grabbedZ[kind]]],`the ${name} from the Case is turned to its grabbed X/Y/Z`);
+  const [rx,ry]=cell(row);mouse(rx,ry,1,0);frame();mouse(rx,ry,0,1);frame();mouse(rx,ry,0,0);frame();
+  assert.ok(!scene().includes(out),`the ${name} from the Case goes back in`);assert.equal(s.field3dcc,rows+1);
  }
 }}));
 
@@ -207,6 +222,9 @@ test('Auto-Rolling Ball comes out of the Case and rolls by itself in the Family 
  const ball=press(index,'Toyz/Auto-Rolling Ball.toy');
  assert.ok(ball,'pressing the row adds an Auto-Rolling Ball');assert.equal(nativeStarterToyKind(ball.execution.field0),'autoroll');
  assert.equal(ball.execution.field3c38,cursor);assert.ok(timer(index)>0);
+ // Out of the Case Host (4edbe0) at its grabbed X/Y/Z, ordinals 4418/4421/4425 = 494610 (0); held, its own
+ // update (100014f0) leaves the fudgers alone (+21c is the cursor).
+ assert.deepEqual(['0x350','0x1e0','0x298'].map(k=>[ball.fudgers[k].field20,ball.fudgers[k].field10]),[[0,0],[0,0],[0,0]],'the ball comes out turned to its grabbed X/Y/Z');
  const data=()=>{const b=heap.bytes(ball);return new DataView(b.buffer,b.byteOffset,b.length);};
  const adjective=i=>ball.execution['field'+(0x3ac4+i*4).toString(16)];
  assert.deepEqual([2,6,7,36].map(adjective),[1,3,9,100]);

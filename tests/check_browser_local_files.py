@@ -12,9 +12,11 @@ second, fresh profile receives the first one's backup:
  3. a song named like one of the game's asks first (Skip, then Replace); rename by F2, refusals of a taken or
     unusable name, a renamed skin in the running game, Download of the stored bytes, a file dropped on the
     window, Delete with its question (while it is open Reload game is greyed, with the reason beside it);
- 4. Reload game (bottom left, the row of Close), pressed in Music with a row chosen: once the game is back the window
-    opens again by itself on that folder and row, the list scrolled as it was and the lines about the files added
-    last kept (an ordinary reload never opens it); the songs are in Songz, the game's own song is the player's bytes,
+ 4. Reload game (bottom left, the row of Close), pressed in Music with a row chosen: once the game is ready (the
+    task of this start has ended: the window is never attached while the game area is inert) the window opens again
+    by itself on that folder and row with the keyboard on that row, the list scrolled as it was and the lines about
+    the files added last kept (an ordinary reload never opens it); the songs are in Songz, the game's own song is
+    the player's bytes,
     the Case still has the skin, the Music Box lists and plays the songs (stereo 16-bit, mono 8-bit, the
     replacement, a romance song);
  4b. Music's check boxes: a game song and one of the player's are switched off (box, Space), a tune a toy plays
@@ -95,6 +97,23 @@ REOPENED = r"""()=>{const w=document.querySelector('[data-browser-options=local-
 return{folder:f?.dataset.localFilesFolder??null,row:r?.dataset.localFilesRow??null,list:Math.round(l.scrollTop),results:[...w.querySelectorAll('[data-local-files-results] [data-result]')].map(e=>e.textContent),focused:document.activeElement?.dataset?.localFilesRow??null};}"""
 # Whether the window can take input: no ancestor of it is inert (the game area is while the game is in a task of its own).
 ANSWERING = "()=>{const w=document.querySelector('[data-browser-options=local-files]');return !!w&&w.closest('[inert]')===null;}"
+# From each page's load (an init script): the first time the window is attached, whether it or an ancestor of it was
+# inert at that moment (inert) and how many inert periods of its ancestors had ended by then (before; the game area is
+# inert through the task of a start's first update when that update fetches its room); then, when the keyboard first
+# reaches a row or a folder of the window (keyboard), how long after the attaching that was (ms) and how many times an
+# ancestor had become inert in between (inert). It stops looking then, or thirty seconds after the window was attached.
+SHOWN_WATCH = r"""(()=>{const seen=[],state=new Map(),w=window.__localFilesShown={first:null};let holder=null,at=0;
+const take=records=>{for(const r of records){
+ if(r.type==='attributes'){const on=r.target.inert===true;if(on!==(state.get(r.target)===true)){state.set(r.target,on);seen.push([r.target,on]);}continue;}
+ if(holder)continue;holder=document.querySelector('[data-browser-options=local-files]');
+ if(holder){at=performance.now();w.first={inert:holder.closest('[inert]')!==null,before:seen.filter(([e,on])=>!on&&e.contains(holder)).length,keyboard:null};seen.length=0;setTimeout(()=>watch.disconnect(),30000);}}};
+const watch=new MutationObserver(take);watch.observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['inert']});
+addEventListener('focusin',e=>{take(watch.takeRecords());const t=e.target;if(!holder||w.first.keyboard||!holder.contains(t)||!(t.dataset?.localFilesRow||t.dataset?.localFilesFolder))return;
+ w.first.keyboard={ms:Math.round(performance.now()-at),inert:seen.filter(([el,on])=>on&&el.contains(holder)).length};watch.disconnect();},true);})()"""
+# The window Reload game opened again, read as soon as it has listed its files: what SHOWN_WATCH saw when it was attached,
+# whether it answers now, and whether the keyboard is on the chosen row (on the chosen folder when no row is chosen).
+SHOWN = r"""()=>{const w=document.querySelector('[data-browser-options=local-files]'),row=w.querySelector('[data-local-files-row][aria-selected=true]'),folder=w.querySelector('[data-local-files-folder][aria-selected=true]'),a=document.activeElement;
+return{...window.__localFilesShown.first,answering:w.closest('[inert]')===null,focused:a===(row??folder),on:a?.dataset?.localFilesRow??a?.dataset?.localFilesFolder??a?.tagName??null,tick:entryModule.applicationSession.snapshot().application.tick};}"""
 # The bottom row: Reload game (left) and Close (right), and the reason shown between them while Reload game is greyed.
 FOOTER = r"""()=>{const d=document.querySelector('[data-browser-options=local-files] [role=dialog]'),b=d.querySelector('[data-local-files-reload]'),c=[...d.querySelectorAll('button')].filter(x=>x.textContent==='Close').at(-1),r=e=>{const x=e.getBoundingClientRect();return{left:x.left,top:x.top,right:x.right,bottom:x.bottom,width:x.width,height:x.height};};
 return{reload:r(b),close:r(c),text:b.textContent,disabled:b.disabled,reason:d.querySelector('[data-local-files-reload-reason]').textContent,title:b.title};}"""
@@ -119,6 +138,7 @@ class Game:
     def __init__(self, browser, origin, runtime, out, name, **options):
         self.out, self.runtime, self.name = out, runtime, name
         self.context = browser.new_context(viewport={'width': 1200, 'height': 900}, has_touch=True, service_workers='block', accept_downloads=True, **options)
+        self.context.add_init_script(SHOWN_WATCH)
         self.page, self.errors, self.poll, self.tick = start(self.context, origin, runtime)
         page = self.page
         assert ('worker' if application_worker(page) else 'main') == runtime
@@ -222,8 +242,9 @@ class Game:
 
     def restart(self, click=True, notice=False, tap=False, scroll=None):
         """Reload game (or a plain reload), then wait for the new game. After Reload game the window opens again by
-        itself once the game is back: what it shows then is kept in self.reopened (REOPENED) and it is closed; scroll:
-        the list's scroll before, which the window takes again (waited for up to five seconds)."""
+        itself once the game is ready: how it was shown is kept in self.shown (SHOWN) and asserted, what it shows then
+        is kept in self.reopened (REOPENED) and it is closed; scroll: the list's scroll before, which the window takes
+        again (waited for up to five seconds)."""
         page = self.page
         if click:
             reload = self.button('Reload game')
@@ -239,15 +260,24 @@ class Game:
     def playing(self, notice=False, reopened=False, scroll=None):
         self.page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
         self.poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
-        self.reopened = None
+        self.reopened = self.shown = None
         if reopened:
             self.panel.wait_for(state='visible', timeout=60000)
             self.page.wait_for_function("()=>!document.querySelector('[data-browser-options=local-files] [data-local-files-list]').textContent.includes('Reading')", timeout=30000)
+            # A start without a pet out builds its first scene, the Adoption Center, in a task of the game's own that takes
+            # some seconds (the room's files are fetched in the first update), and the game area, with every window in it,
+            # takes no input meanwhile (browser-native-save-boundary.js); a start in the saved room has no such task. The
+            # window opens only once an update has run with the game area answering: it was not attached while the game
+            # area was inert, and the keyboard reached the chosen row and is there. (How many inert periods had ended
+            # when it was attached is in self.shown['before'], and how many began before the keyboard reached the row
+            # in self.shown['keyboard']['inert']: stage 4 asserts both for its start.)
+            self.shown = self.page.evaluate(SHOWN)
+            assert self.shown['inert'] is False and self.shown['tick'] >= 1, ('the reopened window waits for the game to be ready', self.shown)
+            assert self.shown['focused'] and self.shown['answering'] and self.shown['keyboard'], ('the reopened window has the keyboard when it is shown', self.shown)
             self.settle()
-            # Soon after a start the game is for some seconds in a task of its own, and the game area, with every window
-            # in it, takes no input meanwhile (browser-native-save-boundary.js). What the window shows is read while the
-            # game area answers, which the window's closing on Escape right after shows; a read the task overtook is
-            # made again once it has ended.
+            # A later task of the game's (an autosave) makes the game area inert again for its time. What the window
+            # shows is read while the game area answers, which the window's closing on Escape right after shows; a read
+            # such a task overtook is made again once it has ended.
             for _ in range(4):
                 self.page.wait_for_function(ANSWERING, timeout=120000)
                 self.page.wait_for_timeout(300)  # the lists take their place again two frames after a drawing
@@ -438,7 +468,7 @@ def run(browser, origin, runtime, out, fixtures, served):
 
         g.open()
         folders = [t.strip() for t in panel.locator('[data-local-files-folder]').all_inner_texts()]
-        assert folders == ['Petz', 'Skinz', 'Music', 'Breeds: Catz', 'Breeds: Dogz', 'Breeds: Pigz', 'Breeds: Bunnyz', 'Palettes', 'Toyz', 'Clothes', 'Playscenes', 'Hosts'], folders
+        assert folders == ['Petz', 'Skinz', 'Music', 'Breeds: Catz', 'Breeds: Dogz', 'Breeds: Pigz', 'Breeds: Bunnyz', 'Palettes', 'Toyz', 'Clothes', 'Playscenes', 'Hosts', 'Voice Commands Engine'], folders
         g.close()
         page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
         file_rows = [t.strip() for t in page.get_by_role('menubar').get_by_role('menu').get_by_role('menuitem').all_inner_texts()]
@@ -695,6 +725,9 @@ def run(browser, origin, runtime, out, fixtures, served):
         assert before_reload['folder'] == 'songz' and before_reload['row'] == 'Rainy Day.wav' and before_reload['list'] > 0 and before_reload['results'] and before_reload['focused'] == 'Rainy Day.wav', before_reload
         g.restart()
         assert g.reopened == before_reload, (g.reopened, before_reload)
+        # No pet is out: this start built the Adoption Center in its task, which had ended when the window was attached,
+        # and the game area did not become inert again before the keyboard was on the row.
+        assert g.shown['on'] == 'Rainy Day.wav' and g.shown['before'] >= 1 and g.shown['keyboard']['inert'] == 0, g.shown
         # The start fetches the three start-up modules; the window that opens again brings its own.
         # The reopened window lists the Petz folder too: its game side (browser-local-files-pets.js) loads with it.
         assert local_modules() == ['/browser-local-files-panel.js', '/browser-local-files-pets.js', '/browser-local-files-runtime.js', '/browser-local-files-store.js', '/browser-local-files-types.js'], local_modules()
@@ -715,7 +748,7 @@ def run(browser, origin, runtime, out, fixtures, served):
         assert mine == [('Blinky.wav', 'replaced', 'false'), ('LoveLocal.wav', 'own', 'false'), ('Rainy Day.wav', 'own', 'false'), ('Stereo Tune.wav', 'own', 'false')] and g.banner() == '', (mine, g.banner())
         page.screenshot(path=str(out / 'desktop-after-restart.png'))
         g.close()
-        save('restarted-and-used', songs=expected_songs, played=played, skinPath=again['path'], served=local_modules())
+        save('restarted-and-used', songs=expected_songs, played=played, skinPath=again['path'], served=local_modules(), shown=g.shown)
 
         # 4b. Music's check boxes.
         OFF_KEY = "()=>localStorage.getItem('petz-port.local-files-off')"

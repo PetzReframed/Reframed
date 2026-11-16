@@ -57,3 +57,14 @@ test('both reset scopes remove room weather and lighting without removing unrela
   assert.equal(f.values.has('petz-port.room-weather'),false);assert.equal(f.values.has('petz-port.room-lighting'),false);assert.equal(f.values.get('petz-port.room-lighting-other'),'saved');
  }
 });
+
+test('reset all removes the kept Voice Commands Engine and its option; room/settings reset keeps both',async()=>{
+ const indexedDB={open(){const request={transaction:{abort(){queueMicrotask(()=>request.onerror());}}};queueMicrotask(()=>request.onupgradeneeded({oldVersion:0}));return request;}};
+ for(const [scope,gone]of [['all',true],['rooms',false]]){
+  const f=fixture(),deleted=[];f.values.set('petz-port.voice','{"version":1,"enabled":true,"engine":"vosk"}');
+  assert.equal(await resetBrowserGame({...f,scope,indexedDB,cacheStorage:{delete:async name=>{deleted.push(name);return true;}},close:async()=>true,reload(){}}),true);
+  assert.deepEqual(deleted,gone?['petz-voice-engine-v1']:[]);assert.equal(f.values.has('petz-port.voice'),!gone);
+ }
+ // A browser without Cache Storage resets as before.
+ const f=fixture();assert.equal(await resetBrowserGame({...f,scope:'all',indexedDB,cacheStorage:null,close:async()=>true,reload(){}}),true);
+});

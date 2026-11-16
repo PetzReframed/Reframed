@@ -19,6 +19,9 @@ from petz.assets import AssetError
 BUNNY_SOUND_FOLDER = "bunny-sounds"
 BUNNY_SOUND_CONTAINER = "Catz/Bunny.cat"
 BUNNY_SOUND_MODULE_SHA256 = "8b41c1f2082bd1412e63945f289c2eca797df7cdf7fcb602faab90c3efdb243a"
+# A label in the bundle's breeds packet, kept byte for byte: it names where the notice was when the recordings were
+# pinned (the tree keeps it as sounds/bunny/LICENSE.md). petz.runtime_assets serves the notice when a packet carries
+# "bunny-sounds/LICENSE.md"; a new label would change that packet, its address and every player's download of it.
 BUNNY_SOUND_SOURCE = "port: CC0 rabbit recording (assets/source/bunny-sounds/LICENSE.md)"
 # (resource name = file stem, size, SHA-256); 16-bit PCM mono 22,050 Hz.
 BUNNY_SOUND_FILES = (

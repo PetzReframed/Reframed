@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {existsSync,readFileSync} from 'node:fs';import {fileURLToPath} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import {identifyLocalFile,checkLocalFile,localFileName,LocalFileError,LOCAL_FILE_FOLDERS,LOCAL_FILE_LIMITS,LOCAL_FILE_KINDS,localFilesOff,localFileOffKey,localFileKept,loadLocalBreedTools,localFileNeedsBreedTools,localFolderNeedsBreedTools} from '../web/browser-local-files-types.js';
 import {browserLocalFileBackupEntries,browserLocalFileBackupPath,localFileKey,setBrowserLocalFilesActive,BROWSER_LOCAL_FILES_ACTIVE_KEY,BROWSER_LOCAL_FILES_OFF_KEY,readBrowserLocalFilesOff,writeBrowserLocalFilesOff,setBrowserLocalBreedsActive,BROWSER_LOCAL_BREEDS_ACTIVE_KEY,loadBrowserLocalBreedFiles} from '../web/browser-local-files-store.js';
 import {makeHexedBreed,paletteBitmap,CHECK_PALETTE} from './custom-breed-fixture.mjs';
@@ -18,6 +18,7 @@ import {createBrowserI18n} from '../web/browser-i18n.js';
 import {unzipSync} from '../web/vendor/fflate.js';
 import {encodeBackupArchive,crc32} from '../web/browser-file-backup.js';
 import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,browserRestoreNotice} from '../web/browser-player-backup.js';
+import {gameFile,gameFilesAvailable} from './game-files.mjs';
 // The durable store is real IndexedDB in tests/check_browser_local_files.py; here: what a file is and where it
 // goes, the names, the start-up mount over the real virtual filesystem with a recording store, and backup entries.
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
@@ -26,7 +27,7 @@ const SKINZ='C:\\Petz\\Skinz',SONGZ='C:\\Petz\\Resource\\Songz';
 const header=bytes=>{const d=new DataView(bytes.buffer,bytes.byteOffset);return{riff:d.getUint32(4,true),fmt:d.getUint32(16,true),tag:d.getUint16(20,true),channels:d.getUint16(22,true),rate:d.getUint32(24,true),byteRate:d.getUint32(28,true),align:d.getUint16(32,true),bits:d.getUint16(34,true),data:d.getUint32(40,true)};};
 
 // A breed made from the shipped Calico by the fixture (never a downloaded file): its own name and breed number.
-const CALICO=fileURLToPath(new URL('../build/assets/source/Resource/Catz/Calico.cat',import.meta.url)),shipped=existsSync(CALICO),hexed=(name='Hexcat',id=21001)=>makeHexedBreed(new Uint8Array(readFileSync(CALICO)),{parentName:'Calico',name,id});
+let calico;const CALICO=()=>calico??=gameFile('Resource/Catz/Calico.cat'),shipped=gameFilesAvailable,hexed=(name='Hexcat',id=21001)=>makeHexedBreed(CALICO(),{parentName:'Calico',name,id});
 test('a breed or palette file is decided by the breed loader\'s own modules, which are fetched when one is first met',async()=>{
  const module=refused()['Mystery.cat'],colours=paletteBitmap(CHECK_PALETTE);
  assert.equal(localFileNeedsBreedTools('Mystery.cat',module),true);assert.equal(localFileNeedsBreedTools('Rex.DOG',module),true);assert.equal(localFileNeedsBreedTools('HexPal.bmp',colours),true);
@@ -54,7 +55,7 @@ test('a breed file goes to its species\' folder under the breed\'s own name; a s
  assert.equal(checkLocalFile('catz','Hexcat.cat',bytes).kind,'cat');code(()=>checkLocalFile('catz','Greeny.cat',bytes),'breed:name-mismatch','Hexcat');code(()=>checkLocalFile('dogz','Hexcat.cat',bytes),'stored','kind');
  code(()=>identifyLocalFile('Hexcat.dog',bytes),'breed:species');
  // The breed loader's refusals pass through with its codes: the game's own file, a number that is taken, a pig's child.
- const calico=new Uint8Array(readFileSync(CALICO));code(()=>identifyLocalFile('Calico.cat',calico),'breed:unchanged','Calico.cat');
+ const calico=CALICO();code(()=>identifyLocalFile('Calico.cat',calico),'breed:unchanged','Calico.cat');
  code(()=>identifyLocalFile('Hexcat.cat',hexed('Hexcat',1001)),'breed:id-taken');
  const {t}=createBrowserI18n();assert.match(browserLocalFileRefusal(new LocalFileError('breed:name-mismatch','Hexcat'),t),/calls itself Hexcat/);
  assert.match(browserLocalFileRefusal(new LocalFileError('breed:parent-special','Pig.dog'),t),/Breeds made from Pig\.dog are not supported yet/);

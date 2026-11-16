@@ -17,19 +17,20 @@ import {createNativeOptionStorage} from '../web/native-option-storage.js';
 
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 // The legacy downloads are the tree's tracked record of them (tests/legacy_downloads.py: assets/index.json); their files are read from the built asset directory.
-const skip=existsSync('build/assets/source/manifest.json')?false:'the built asset directory (python -m tools.assets build) is missing';
+const skip=existsSync('assets/index.json')?false:'the built asset directory (python -m tools.assets build) is missing';
 const original=skip?[]:JSON.parse(execFileSync('.venv/Scripts/python.exe',['-c',`
 from pathlib import Path
 import json,base64,hashlib
 from petz.assets import PeFile
+from tools.assets.source import game_file
 from petz.additional_assets import load_identity
 from tests.legacy_downloads import legacy_downloads
 names=[Path(r['destination']).name for r in legacy_downloads() if r['destination'].endswith('.toy')]
 names += ['Scarecrow Ragdoll.toy','Nest Bed.toy','Surprise.toy','Unicorn.toy','Bug Barn.toy']
-if Path('build/assets/source/Resource/Toyz/Roach Motel.toy').exists(): names.append('Roach Motel.toy')
+if game_file('Resource/Toyz/Roach Motel.toy').exists(): names.append('Roach Motel.toy')
 out=[]
 for name in dict.fromkeys(names):
- p=Path('build/assets/source/Resource/Toyz')/name;pe=PeFile(p)
+ p=game_file('Resource/Toyz')/name;pe=PeFile(p)
  out.append(dict(container='Toyz/'+name,sha256=hashlib.sha256(pe.data).hexdigest(),records=load_identity(p)['records'],strings=base64.b64encode(pe.get('6','63')).decode(),data=base64.b64encode(pe.get('10','1003')).decode()))
 print(json.dumps(out))
 `],{encoding:'utf8'}));

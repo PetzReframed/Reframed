@@ -1,4 +1,4 @@
-import {loadBrowserPictureJxl,browserPictureJxlPack,browserPictureJxlUnpack,browserPictureJxlPackTurns,browserPictureJxlUnpackTurns,browserPictureJxlThumbTurns,browserPictureJxlPixels,writeBrowserPictureJxlPackage,readBrowserPictureJxlPackage,BROWSER_PICTURE_JXL_THUMB} from './browser-picture-jxl.js';
+import {BROWSER_PICTURE_PNG_FORMAT,loadBrowserPictureJxl,browserPictureJxlPack,browserPictureJxlUnpack,browserPictureJxlPackTurns,browserPictureJxlUnpackTurns,browserPictureJxlThumbTurns,browserPictureJxlPixels,browserPictureJxlChosen,browserPictureJxlPhotoTurns,writeBrowserPictureJxlPackage,readBrowserPictureJxlPackage,BROWSER_PICTURE_JXL_THUMB} from './browser-picture-jxl.js';
 // How the player's pictures are kept in this browser (port addition): only as JPEG XL packages (browser-picture-jxl.js),
 // while the game, every download and every backup get the file's own bytes, rebuilt in memory when they are asked for.
 // The stores (frame pictures, photos, uploads, Local Files) pack a picture before they write it: its old form (BMP,
@@ -24,7 +24,11 @@ import {loadBrowserPictureJxl,browserPictureJxlPack,browserPictureJxlUnpack,brow
 // - unpackNow is the synchronous unpack for a file the game opens before it was unpacked ahead (ready() first); it
 //   cannot wait for a slot.
 // - pixels decodes a JPEG XL picture that is only shown (browserPictureJxlPixels: an Intro page's image, a thumbnail)
-//   the same way as an unpack, to {width, height, rgba}.
+//   the same way as an unpack, to {width, height, rgba}. chosen does so for a JPEG XL file a player chose from the
+//   computer (browserPictureJxlChosen: Select a Picture, Postcards' Browse For Picture, the Picture Gallery's Add
+//   pictures...), and rejects with the reader's Error.reason for a file it does not take.
+// - photo makes a JPEG XL photo's file (browserPictureJxlPhotoTurns: a photo taken in the JPEG XL format is kept as
+//   its own .jxl file, not as a package), with its thumbnail and whether it has transparent pixels.
 export const BROWSER_PICTURE_KEEP_LOCK='petz-picture-codec',BROWSER_PICTURE_KEEP_SLOTS=2,BROWSER_PICTURE_KEEP_QUIET_MS=20000,BROWSER_PICTURE_KEEP_WARM_BYTES=48*1024*1024;
 const IDLE_MS=5000,RETRY_MS=1000;
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
@@ -50,11 +54,13 @@ export const unpackBrowserPictureTurns=packed=>browserPictureJxlUnpackTurns(read
 // A package's thumbnail, made from its picture (a package stored before thumbnails were).
 export const thumbBrowserPictureTurns=(packed,side=BROWSER_PICTURE_JXL_THUMB)=>browserPictureJxlThumbTurns(readBrowserPictureJxlPackage(packed),side);
 // What a package says of its bitmap without decoding it: {sha256, size, width, height, bits, head (the bytes before
-// the first pixel row)}; throws (Error.reason) on a package that is not one.
+// the first pixel row), alpha (whether the picture has an alpha channel: a Transparent photo's PNG, a 32-bit bitmap
+// whose fourth byte varies)}; throws (Error.reason) on a package that is not one.
 export function browserPictureKeptInfo(packed){
  const {recipe}=readBrowserPictureJxlPackage(packed),{sha256,size,width,height,bits,head}=recipe??{};
  if(typeof sha256!=='string'||!/^[0-9a-f]{64}$/.test(sha256)||!Number.isSafeInteger(size)||size<1||typeof head!=='string'||head.length%2||!/^[0-9a-f]*$/.test(head))throw Object.assign(Error('Unusable picture (recipe).'),{reason:'recipe'});
- return{sha256,size,width,height,bits,head:Uint8Array.from({length:head.length/2},(_,i)=>parseInt(head.slice(i*2,i*2+2),16))};
+ const bytes=Uint8Array.from({length:head.length/2},(_,i)=>parseInt(head.slice(i*2,i*2+2),16));
+ return{sha256,size,width,height,bits,head:bytes,alpha:recipe.alpha===true||recipe.format===BROWSER_PICTURE_PNG_FORMAT&&bytes[25]===6};
 }
 // The kept forms. browserPictureKeptForm: a package as it is stored. browserPictureKeptCheck: whether a kept picture
 // is, at rest and without decoding, the picture of that content ID. browserPictureKeptBytes: its BMP (a damaged
@@ -70,54 +76,90 @@ export async function browserPictureKeptBytes(value,id,keeper=browserPictureKeep
  if(!await browserPictureKeptCheck(value,id))throw Object.assign(Error('Unusable picture (checksum).'),{reason:'checksum'});
  return value.bytes??keeper.unpack(value.jxl);
 }
+const pictureAbort=signal=>signal.reason??new DOMException('Picture work was aborted.','AbortError');
+function pictureWait(work,signal){
+ if(signal.aborted)return Promise.reject(pictureAbort(signal));
+ return new Promise((resolve,reject)=>{
+  const stop=()=>{signal.removeEventListener('abort',stop);reject(pictureAbort(signal));};signal.addEventListener('abort',stop,{once:true});
+  Promise.resolve().then(()=>{if(signal.aborted)throw pictureAbort(signal);return work();}).then(value=>{signal.removeEventListener('abort',stop);resolve(value);},error=>{signal.removeEventListener('abort',stop);reject(error);});
+ });
+}
 function localLocks(){
  const held=new Map();
- return{request(name,options,work){const tail=held.get(name);if(options.ifAvailable&&tail)return Promise.resolve(work(null));
-  const run=(tail??Promise.resolve()).then(()=>work({name})),settled=run.then(()=>{},()=>{}).then(()=>{if(held.get(name)===settled)held.delete(name);});held.set(name,settled);return run;}};
+ return{request(name,options,work){if(options.signal?.aborted)return Promise.reject(pictureAbort(options.signal));const tail=held.get(name);if(options.ifAvailable&&tail)return Promise.resolve(work(null));
+  const run=(tail??Promise.resolve()).then(()=>{if(options.signal?.aborted)throw pictureAbort(options.signal);return work({name});}),settled=run.then(()=>{},()=>{}).then(()=>{if(held.get(name)===settled)held.delete(name);});held.set(name,settled);
+  return options.signal?pictureWait(()=>run,options.signal):run;}};
 }
 // quiet: how long background work (later) waits, so that a starting game is not slowed.
-export function createBrowserPictureKeeper({Worker=globalThis.Worker,locks=globalThis.navigator?.locks??null,slots=browserPictureKeepSlots(globalThis.navigator),url=null,quiet=BROWSER_PICTURE_KEEP_QUIET_MS}={}){
- const names=Array.from({length:Math.max(1,slots|0)},(_,i)=>BROWSER_PICTURE_KEEP_LOCK+'.'+(i+1)),own=locks??localLocks(),idle=[];let workerless=typeof Worker!=='function',closed=false;
- const end=unit=>{clearTimeout(unit.timer);unit.worker.terminate();};
- const answer=(op,data)=>op==='pixels'?(data?.bytes?{width:data.width,height:data.height,rgba:data.bytes}:null):op==='pack'?(data?.bytes?{packed:data.bytes,thumb:data.thumb??null}:{reason:data?.reason??'corrupt'}):data?.bytes??null;
- function run(op,bytes,side){return new Promise((resolve,reject)=>{
+// timeout: foreground lock + codec deadline in milliseconds. unpack(bytes, {signal}) also accepts caller cancellation.
+export function createBrowserPictureKeeper({Worker=globalThis.Worker,locks=globalThis.navigator?.locks??null,slots=browserPictureKeepSlots(globalThis.navigator),url=null,quiet=BROWSER_PICTURE_KEEP_QUIET_MS,clock=globalThis,timeout=120000}={}){
+ const names=Array.from({length:Math.max(1,slots|0)},(_,i)=>BROWSER_PICTURE_KEEP_LOCK+'.'+(i+1)),own=locks??localLocks(),idle=[],active=new Set(),pending=new Set();let workerless=typeof Worker!=='function',closed=false;
+ const end=unit=>{clock.clearTimeout(unit.timer);unit.worker.terminate();};
+ const answer=(op,data)=>op==='pixels'||op==='chosen'?(data?.bytes?{width:data.width,height:data.height,rgba:data.bytes}:null):op==='pack'?(data?.bytes?{packed:data.bytes,thumb:data.thumb??null}:{reason:data?.reason??'corrupt'}):op==='photo'?(data?.bytes?{file:data.bytes,thumb:data.thumb??null,alpha:data.alpha===true}:{reason:data?.reason??'corrupt'}):data?.bytes??null;
+ function run(op,bytes,side,signal){return new Promise((resolve,reject)=>{
+  if(signal.aborted){reject(pictureAbort(signal));return;}
   let unit;try{unit=idle.pop()??{worker:new Worker(url??new URL('./browser-picture-keep-worker.js',import.meta.url),{type:'module'}),used:false,timer:null};}catch(error){workerless=true;reject(unavailable(error));return;}
-  clearTimeout(unit.timer);
-  const done=(settle,value,keep)=>{unit.worker.onmessage=unit.worker.onerror=unit.worker.onmessageerror=null;if(keep&&!closed){unit.used=true;unit.timer=setTimeout(()=>{idle.splice(idle.indexOf(unit),1);end(unit);},IDLE_MS);unit.timer?.unref?.();idle.push(unit);}else end(unit);settle(value);};
+  // Root active workers in the keeper, not only in their own event-handler closure cycle.
+  active.add(unit);clock.clearTimeout(unit.timer);let settled=false;
+  const stop=()=>done(reject,pictureAbort(signal),false);
+  const done=(settle,value,keep)=>{if(settled)return;settled=true;active.delete(unit);unit.cancel=null;signal.removeEventListener('abort',stop);unit.worker.onmessage=unit.worker.onerror=unit.worker.onmessageerror=null;if(keep&&!closed){unit.used=true;unit.timer=clock.setTimeout(()=>{idle.splice(idle.indexOf(unit),1);end(unit);},IDLE_MS);unit.timer?.unref?.();idle.push(unit);}else end(unit);settle(value);};
+  unit.cancel=()=>done(reject,new DOMException('The picture keeper is closed.','AbortError'),false);
   unit.worker.onmessage=({data})=>data?.error?done(reject,Object.assign(Error(String(data.error.message)),data.error.reason?{reason:data.error.reason}:{}),true):done(resolve,answer(op,data),true);
   // A worker that fails before its first answer could not be started here (its script, module workers): none is tried again.
-  unit.worker.onerror=unit.worker.onmessageerror=event=>{event?.preventDefault?.();if(!unit.used)workerless=true;done(reject,unavailable(event?.message),false);};
-  const copy=bytes.slice();unit.worker.postMessage({op,bytes:copy,side},[copy.buffer]);
+  unit.worker.onerror=unit.worker.onmessageerror=event=>{if(settled)return;event?.preventDefault?.();if(!unit.used)workerless=true;done(reject,unavailable(event?.message),false);};
+  signal.addEventListener('abort',stop,{once:true});
+  try{const copy=bytes.slice();unit.worker.postMessage({op,bytes:copy,side},[copy.buffer]);}catch(error){done(reject,error,false);}
  });}
- async function job(op,bytes,side=0){
-  if(!workerless)try{return await run(op,bytes,side);}catch(error){if(!error.unavailable||!workerless)throw error;}
-  await loadBrowserPictureJxl({encoder:op==='pack'||op==='thumb'});await turn();
+ async function job(op,bytes,side=0,signal){
+  if(signal.aborted)throw pictureAbort(signal);
+  if(!workerless)try{return await run(op,bytes,side,signal);}catch(error){if(!error.unavailable||!workerless)throw error;}
+  if(signal.aborted)throw pictureAbort(signal);
+  await loadBrowserPictureJxl({encoder:op==='pack'||op==='thumb'||op==='photo'});await turn();
+  if(signal.aborted)throw pictureAbort(signal);
   try{
    if(op==='pack'){const made=await packBrowserPictureTurns(bytes,{thumb:side});return answer(op,made.packed?{bytes:made.packed,thumb:made.thumb}:made);}
-   return op==='pixels'?browserPictureJxlPixels(bytes):op==='thumb'?await thumbBrowserPictureTurns(bytes,side):await unpackBrowserPictureTurns(bytes);
+   if(op==='photo'){const made=await browserPictureJxlPhotoTurns(bytes,{thumb:side}).catch(error=>{if(error?.reason)return{reason:error.reason};throw error;});return answer(op,made.jxl?{bytes:made.jxl,thumb:made.thumb,alpha:made.alpha}:made);}
+   return op==='pixels'?browserPictureJxlPixels(bytes):op==='chosen'?browserPictureJxlChosen(bytes):op==='thumb'?await thumbBrowserPictureTurns(bytes,side):await unpackBrowserPictureTurns(bytes);
   }finally{await turn();}
  }
- async function slot(background,work){
-  const attempt=async name=>{const held=await own.request(name,{ifAvailable:true},lock=>lock?work().then(value=>({value})):null);return held;};
-  if(background){for(;;){if(closed)throw unavailable();const held=await attempt(names.at(-1));if(held)return held.value;await new Promise(resolve=>{const timer=setTimeout(resolve,RETRY_MS);timer?.unref?.();});}}
+ async function slot(background,work,signal){
+  const guarded=()=>pictureWait(work,signal);
+  const attempt=async name=>{if(signal.aborted)throw pictureAbort(signal);return own.request(name,{ifAvailable:true},lock=>lock?guarded().then(value=>({value})):null);};
+  if(background){for(;;){if(signal.aborted)throw pictureAbort(signal);const held=await attempt(names.at(-1));if(held)return held.value;await pictureWait(()=>new Promise(resolve=>{const timer=clock.setTimeout(resolve,RETRY_MS);timer?.unref?.();}),signal);}}
   for(const name of names){const held=await attempt(name);if(held)return held.value;}
-  return own.request(names[0],{},()=>work());
+  return own.request(names[0],{signal},guarded);
+ }
+ // Bound the complete foreground wait, including an occupied origin lock. Cancellation ends a worker rather than
+ // retrying a timed-out codec on the game thread; inline codecs can stop only between their asynchronous turns.
+ async function perform(op,bytes,side=0,background=false,signal){
+  if(closed)throw new DOMException('The picture keeper is closed.','AbortError');
+  const controller=new AbortController(),stop=()=>controller.abort(pictureAbort(signal));let timer;
+  pending.add(controller);if(signal?.aborted)stop();else signal?.addEventListener('abort',stop,{once:true});
+  if(!background)timer=clock.setTimeout(()=>controller.abort(new DOMException('Picture work timed out after '+timeout/1000+' seconds.','TimeoutError')),timeout);
+  try{return await pictureWait(()=>slot(background,()=>job(op,bytes,side,controller.signal),controller.signal),controller.signal);}
+  finally{clock.clearTimeout(timer);signal?.removeEventListener('abort',stop);pending.delete(controller);}
  }
  // A file's package, {packed, thumb} (thumb: a thumbnail of at most that side, else null); {reason} for a file the
  // packer cannot describe exactly; undefined when it cannot be packed now (the keeper closed, the codec did not load).
  async function pack(bytes,{background=false,thumb=0}={}){
   if(closed)return undefined;
-  try{return await slot(background,()=>job('pack',bytes,thumb));}catch{return undefined;}
+  try{return await perform('pack',bytes,thumb,background);}catch{return undefined;}
  }
  // A package's thumbnail (side; in the background unless asked otherwise), or undefined.
  async function thumb(packed,{background=true,side=BROWSER_PICTURE_JXL_THUMB}={}){
   if(closed)return undefined;
-  try{return await slot(background,()=>job('thumb',packed,side))??undefined;}catch{return undefined;}
+  try{return await perform('thumb',packed,side,background)??undefined;}catch{return undefined;}
  }
- const unpack=packed=>slot(false,()=>job('unpack',packed)),pixels=bytes=>slot(false,()=>job('pixels',bytes));
+ // A JPEG XL photo's file made from the photo writer's PNG, or a .jxl photo file looked at: {file, thumb, alpha}, {reason}
+ // for one it cannot make or read, undefined when the codec cannot run now (browserPictureJxlPhotoTurns).
+ async function photo(bytes,{background=false,thumb=0}={}){
+  if(closed)return undefined;
+  try{return await perform('photo',bytes,thumb,background);}catch{return undefined;}
+ }
+ const unpack=(packed,{signal}={})=>perform('unpack',packed,0,false,signal),pixels=bytes=>perform('pixels',bytes),chosen=bytes=>perform('chosen',bytes);
  const later=work=>{const timer=setTimeout(()=>{if(!closed)work();},quiet);timer?.unref?.();};
- function close(){closed=true;for(const unit of idle.splice(0))end(unit);}
- return{pack,thumb,unpack,pixels,unpackNow:unpackBrowserPictureNow,ready:()=>loadBrowserPictureJxl(),later,close,slots:names.length};
+ function close(){closed=true;for(const controller of pending)controller.abort(new DOMException('The picture keeper is closed.','AbortError'));for(const unit of active)unit.cancel();for(const unit of idle.splice(0))end(unit);}
+ return{pack,thumb,photo,unpack,pixels,chosen,unpackNow:unpackBrowserPictureNow,ready:()=>loadBrowserPictureJxl(),later,close,slots:names.length};
 }
 // The pictures a start finds in an old form, packed one after the other in the background. pending() answers the tokens
 // of the pictures to work on; read(token) answers {id, bytes} for one kept as its old form (BMP, PNG, GIF), {id, jxl} for

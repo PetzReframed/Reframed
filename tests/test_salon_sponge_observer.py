@@ -3,7 +3,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 from tests.check_browser_native_salon_sponge import ROOT, STATE, SCRUFF, CARRIED_PET, ROSTER, observer_source, observer_for_pet, fixture_identity, parser, selected_pet, verify_identity
-from tests.native_case_admission_browser import admit_native_case_pet
+from tests.native_case_admission_browser import admit_native_case_pet,admit_native_case_pet_out
 
 
 class SpongeObserver(unittest.TestCase):
@@ -83,6 +83,17 @@ class SpongeObserver(unittest.TestCase):
             self.assertEqual(result[1],'native timer coordinator' if ending=='out' else 'native Case menu command')
             self.assertEqual(clicked,['Escape'] if ending=='out' else ['Escape','command'])
             self.assertEqual(len(waited),2)
+
+    def test_admission_before_travel_follows_the_pet_out_of_the_door(self):
+        # Travel puts a pet that is still at the Door back into the Case: the pet is followed out, or admitted again if it went back.
+        for ending in ('out','gone'):
+            door=iter([{'present':True,'out':False,'state':13}]+([{'present':True,'out':True,'state':4}] if ending=='out' else [{'present':False,'out':False},{'present':True,'out':True,'state':4}]))
+            admissions=[];waited=[]
+            page=SimpleNamespace(wait_for_timeout=waited.append)
+            with patch('tests.native_case_admission_browser.native',lambda _page,source,arg=None:next(door)),patch('tests.native_case_admission_browser.admit_native_case_pet',lambda page,poll,pet_id:admissions.append(pet_id) or ('slot','native Case menu command',{})):
+                result=admit_native_case_pet_out(page,lambda *a:None)
+            self.assertEqual(result[1],'native Case menu command')
+            self.assertEqual((admissions,len(waited)),([3004] if ending=='out' else [3004,3004],1))
 
 
 if __name__=='__main__':unittest.main()

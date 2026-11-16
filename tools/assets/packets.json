@@ -427,7 +427,7 @@
     {"file": "text/dogzsplash.txt"}
   ],
   "application-ui-resources.bin": [
-    {"hex": "5035415050554918908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab"},
+    {"hex": "5035415050554919908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab"},
     {"resource": [4, 120, 1033]},
     {"resource": [9, 125, 1033]},
     {"resource": [2, 507, 1033]},
@@ -505,7 +505,9 @@
     {"resource": [5, 250, 1033]},
     {"resource": [5, 215, 1033]},
     {"resource": [5, 170, 1033]},
-    {"resource": [5, 175, 1033]}
+    {"resource": [5, 175, 1033]},
+    {"resource": [5, 209, 1033]},
+    {"resource": [5, 302, 1033]}
   ],
   "scp-commands.bin": [
     {"zeros": 2366176},

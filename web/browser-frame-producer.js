@@ -24,12 +24,15 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
   function idleMode(){if(!phases.length||!visibles.size){if(idleTimer)clearTimeout(idleTimer);idleTimer=0;}else if(poses&&!idleTimer)idle();}
   // The pose drawing worker's side of the capture (browser-ballz-pose-frames.js setRemote), or null without a link.
   // A pet is left to this thread for a while after the worker could not draw it (HOLD ms; a held toy is put down
-  // again) and for longer after a published pose it drew differed from the native one (DISTRUST ms).
-  const HOLD=2000,DISTRUST=60000,SILENCE=2000,ROOM=20,ENTER=3,STAY=1;
+  // again) and for longer after a published pose it drew differed from the native one (DISTRUST ms, then its replica
+  // is learned again from nothing). After FAILURES such differences the pet stays with this thread for as long as
+  // it is out: one may come from something a new replica cures, a second says this pet's replica cannot be trusted,
+  // and a comparison is made only every few jobs.
+  const HOLD=2000,DISTRUST=60000,FAILURES=2,SILENCE=2000,ROOM=20,ENTER=3,STAY=1;
   let remote=null,captureCost=null,local=0,room=0;
   const counts={jobs:0,needs:0,unsupported:0,verified:0,mismatches:0,captureOn:0,captureOff:0};
   function createRemote(owners){
-   const source=createBrowserBallzPoseSource(owners),held=new Map(),posted=new WeakMap(),fruitless=new Map();let waiting=0,heard=now(),taught=false;
+   const source=createBrowserBallzPoseSource(owners),held=new Map(),posted=new WeakMap(),fruitless=new Map(),distrust=new WeakMap();let waiting=0,heard=now(),taught=false;
    poseWorker.listen(message=>{
     heard=now();
     if(message.k==='need'){
@@ -38,8 +41,11 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
      if(misses>=3){fruitless.delete(message.pet);held.set(message.pet,now()+HOLD);}else if(misses)fruitless.set(message.pet,misses);else fruitless.delete(message.pet);
      poseWorker.post({k:'answer',pet:message.pet,...answers},answers.added.filter(item=>item.bytes).map(item=>item.bytes.buffer));
     }else if(message.k==='unsupported'){counts.unsupported++;held.set(message.pet,now()+HOLD);}
-    else if(message.k==='mismatch'){counts.mismatches++;held.set(message.pet,now()+DISTRUST);source.reset(message.pet);poseWorker.post({k:'forget',pet:message.pet});}
-    else if(message.k==='verified')counts.verified++;
+    else if(message.k==='mismatch'){
+     counts.mismatches++;const actor=source.reset(message.pet);
+     if(actor){const record=distrust.get(actor)??{failures:0,until:0};record.failures++;record.until=now()+DISTRUST;distrust.set(actor,record);}
+     poseWorker.post({k:'forget',pet:message.pet});
+    }else if(message.k==='verified'){counts.verified++;source.verified(message.pet,message.sequence);}
     else if(message.k==='recycle'){waiting=0;source.recycle(message.buffer);}
    });
    return {
@@ -48,6 +54,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
      posted.delete(actor);if(!poseWorker.live())return false;
      // A worker that keeps jobs and says nothing has stopped: everything is drawn here again.
      if(waiting&&now()-Math.max(heard,waiting)>SILENCE){poseWorker.fail();return false;}
+     const record=distrust.get(actor);if(record&&(record.failures>=FAILURES||record.until>now()))return false;
      const id=source.petId(actor,ballz),until=id===undefined?undefined:held.get(id);
      if(until!==undefined){if(until>now())return false;held.delete(id);}
      for(const pet of source.expired())poseWorker.post({k:'forget',pet});

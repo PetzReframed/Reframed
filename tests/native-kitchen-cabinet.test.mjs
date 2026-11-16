@@ -1,5 +1,4 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {NATIVE_KITCHEN_MODULE_SHA256} from '../web/native-kitchen-construction.js';
@@ -12,7 +11,7 @@ import {NATIVE_TOY_RESOURCE_INVENTORY} from '../web/native-toy-resource-inventor
 // Initialization reads the original Kitchen_CabinetA filmstrip (DoorA, ToyzA,
 // OpenA, ShutA) from the imported Kitchen.env.
 const module=()=>({container:'Area/Kitchen.env',sha256:NATIVE_KITCHEN_MODULE_SHA256});
-const env=readFileSync(new URL('../build/assets/source/Resource/Area/Kitchen.env',import.meta.url));
+const env=gameFile('Resource/Area/Kitchen.env');
 const sprite=name=>{const r=NATIVE_KITCHEN_RESOURCE_INVENTORY[0].resources.find(x=>x.name===name);return new Uint8Array(env.buffer,env.byteOffset+r.offset,r.size);};
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],randoms=[];let draw=0;
  const world={...heap.hostServices,getNativeKitchenCabinetStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativeFilmstripStackBytes:n=>new Uint8Array(n).fill(0xcc),
@@ -118,6 +117,7 @@ test('shared dispatch reaches the cabinet bodies: drop test, delete, class ID, d
 
 
 import {createNativeCaseConstruction} from '../web/native-case-construction.js';
+import {gameFile} from './game-files.mjs';
 test('cabinet tests a released actual suitcase through inherited center and admission byte',()=>{
  const f=fixture();Object.assign(f,built(f));const s=f.actor.execution,box=createNativeCaseConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x43bc));
  delete f.world.invokeNativeKitchenCabinetChildVirtual;

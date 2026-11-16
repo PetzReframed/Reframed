@@ -179,14 +179,14 @@ function pledgeDialog(dialog,width,height,menuRow,scale,style,scroll){
 // dialog face; the Welcome page's smaller logo keeps its proportion, data-intro-logo-scale), the texts at 16 pixels
 // (on the Welcome page its paragraphs and changelog in their box, as tall as the room above the buttons allows,
 // scrolling inside with its scroll bar), then the page's own buttons as 44-pixel targets, two to a row, the Welcome
-// page's Files and Discord buttons after Play. Control identities, commands and the native rectangles are unchanged.
+// page's Files and Discord buttons (and Games, with the game chooser on) after Play. Control identities, commands and the native rectangles are unchanged.
 function introPage(dialog,width,height,menuRow,scale,style,scroll){
  if(!['2006','2007','2000'].includes(dialog.dataset.nativeDialogId))return false;
  const control=id=>dialog.querySelector(`[data-native-control-id="${id}"]`),first=control(10002)??control(1),client=first?.parentElement,canvas=client?.querySelector(':scope > canvas');
  if(!first||!canvas)return false;
  const rect=node=>({x:parseFloat(node.style.left)||0,y:parseFloat(node.style.top)||0,w:parseFloat(node.style.width)||0,h:parseFloat(node.style.height)||0}),shown=node=>!node.hidden&&node.style.display!=='none'&&node.style.visibility!=='hidden';
- const picture=control(6000),buttons=[...client.querySelectorAll(':scope > button[data-native-control-id]')].filter(shown),texts=[...client.querySelectorAll(':scope > .nd-static')].filter(n=>n!==picture&&shown(n)),link=client.querySelector('a[data-intro-discord]'),files=client.querySelector('button[data-intro-files]'),notes=client.querySelector('[data-intro-changelog]'),logoScale=Number(client.querySelector('[data-intro-welcome]')?.dataset.introLogoScale)||1;
- for(const extra of [files,link].filter(Boolean)){const at=extra===link&&files?buttons.indexOf(files):buttons.findIndex(b=>b.dataset.nativeControlId==='10002');buttons.splice(at<0?buttons.length:at+1,0,extra);} //Play, Files, Discord
+ const picture=control(6000),buttons=[...client.querySelectorAll(':scope > button[data-native-control-id]')].filter(shown),texts=[...client.querySelectorAll(':scope > .nd-static')].filter(n=>n!==picture&&shown(n)),link=client.querySelector('a[data-intro-discord]'),files=client.querySelector('button[data-intro-files]'),games=client.querySelector('a[data-intro-games]'),notes=client.querySelector('[data-intro-changelog]'),logoScale=Number(client.querySelector('[data-intro-welcome]')?.dataset.introLogoScale)||1;
+ for(const extra of [files,link,games].filter(Boolean)){const at=extra===games?buttons.indexOf(link):extra===link&&files?buttons.indexOf(files):buttons.findIndex(b=>b.dataset.nativeControlId==='10002');buttons.splice(at<0?buttons.length:at+1,0,extra);} //Play, Files, Discord, Games
  const panelWidth=Math.min(480,width-16),inner=panelWidth-28;
  style(dialog,{width:panelWidth+'px',height:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'52px',bottom:'8px',overflowX:'hidden',overflowY:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
@@ -205,18 +205,8 @@ function introPage(dialog,width,height,menuRow,scale,style,scroll){
 }
 // Petz Photo (dialog 135) becomes one column: the size line, the photo (the native paint surface cropped to
 // the photo box at 1:1, as the profile picture is; the camera icon is left out), the Take and Postcards
-// buttons two to a row, the two option boxes and the port's Format select, then Save and Cancel, all as
-// 44-pixel targets with 16-pixel text. Control identities, commands and the native rectangles are unchanged.
-// The Case's camera options tab (browser-camera-options.js): its button is padded upward from the tab and to
-// both sides, centred on it, into a target of at least 44 pixels on screen, and the tab is drawn 44 pixels wide.
-function cameraOptions(workspace,scale,style){
- for(const button of workspace.querySelectorAll('[data-camera-options-button]')){const size=Math.ceil(44/scale),w=parseFloat(button.firstElementChild?.style.width)||0,side=Math.max(0,(size-w)/2);
-  style(button,{paddingTop:Math.max(0,size-9)+'px',paddingLeft:side+'px',paddingRight:side+'px',left:-side+'px'});
-  if(w>0)style(button.firstElementChild,{transformOrigin:'50% 100%',transform:`scale(${size/w})`});}
- // The tab's menu (with the Picture Gallery): above the padded button, each row a 44-pixel target with 16-pixel text.
- for(const menu of workspace.querySelectorAll('[data-camera-menu]')){const size=Math.ceil(44/scale);style(menu,{bottom:size+2+'px'});
-  for(const row of menu.querySelectorAll('[data-camera-menu-row]'))style(row,{minHeight:size+'px',fontSize:Math.ceil(16/scale)+'px',lineHeight:Math.ceil(22/scale)+'px',padding:`0 ${Math.ceil(12/scale)}px`});}
-}
+// buttons two to a row, Background and the port's Toyz box side by side, its Transparent box, its Format select and
+// its Gallery button, all as 44-pixel targets with 16-pixel text (the dialog has no Save or Cancel). Control identities, commands and the native rectangles are unchanged.
 // The clothes closet's strip (browser-clothes-closet-filter.js) in phone mode: 23 pixels of the game picture are too low
 // to touch, and a taller strip inside the cabinet would cover its top shelf. So the painted bar keeps the cabinet's width
 // and stands on the cabinet's top edge, over the cabinet's whole width (the strip's stand), 52 pixels high on the screen: inside its wood, the field
@@ -236,8 +226,8 @@ function closetFilter(workspace,scale,style){
 function photoDialog(dialog,width,height,menuRow,scale,style){
  if(dialog.dataset.nativeDialogId!=='135')return false;
  const control=id=>dialog.querySelector(`[data-native-control-id="${id}"]`),picture=control(1110),client=picture?.parentElement,canvas=client?.querySelector(':scope > canvas');
- if(!picture||!canvas||!control(1)||!control(2))return false;
- const box={x:parseFloat(picture.style.left)||0,y:parseFloat(picture.style.top)||0,w:parseFloat(picture.style.width)||0,h:parseFloat(picture.style.height)||0},panelWidth=Math.min(480,width-16),inner=panelWidth-28,half=(inner-8)/2,format=dialog.querySelector('[data-port-photo-format] label');
+ if(!picture||!canvas)return false;
+ const box={x:parseFloat(picture.style.left)||0,y:parseFloat(picture.style.top)||0,w:parseFloat(picture.style.width)||0,h:parseFloat(picture.style.height)||0},panelWidth=Math.min(480,width-16),inner=panelWidth-28,half=(inner-8)/2,port=name=>dialog.querySelector(`[data-port-photo-format] [data-photo-control="${name}"]`),format=port('format');
  style(dialog,{width:panelWidth+'px',height:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'20px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'52px',bottom:'8px',overflowX:'hidden',overflowY:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
  const caption=dialog.querySelector('.nd-caption');if(caption)style(caption,{height:'46px',lineHeight:'46px',fontSize:'16px',paddingRight:'48px'});
@@ -248,9 +238,11 @@ function photoDialog(dialog,width,height,menuRow,scale,style){
  style(canvas,{left:px+'px',top:y+'px',width:box.w+'px',height:box.h+'px',objectFit:'none',objectPosition:`${-box.x}px ${-box.y}px`});y+=box.h+8;
  const place=(node,left,w)=>{if(node)style(node,{left:left+'px',top:y+'px',width:w+'px',height:'44px',fontSize:'16px',lineHeight:'20px',whiteSpace:'normal',padding:'4px'});};
  for(const ids of [[1052,1053],[1054,1267]]){place(control(ids[0]),8,half);place(control(ids[1]),16+half,half);y+=52;}
- for(const id of [1055,1051]){place(control(id),8,inner);y+=52;}
+ const boxRow=(label,left,w)=>{style(label,{left:left+'px',top:y+'px',width:w+'px',height:'44px',fontSize:'16px',lineHeight:'20px',gap:'8px'});};
+ {const toys=port('toys');place(control(1055),8,toys?half:inner);if(toys)boxRow(toys,16+half,half);y+=52;}
+ {const clear=port('transparent');if(clear){boxRow(clear,8,inner);y+=52;}}
  if(format){style(format,{left:'8px',top:y+'px',width:inner+'px',height:'44px',fontSize:'16px',lineHeight:'20px',gap:'8px'});for(const select of format.querySelectorAll('select'))style(select,{height:'44px',fontSize:'16px'});for(const text of format.querySelectorAll('span'))style(text,{width:'auto'});y+=52;}
- place(control(1),8,half);place(control(2),16+half,half);y+=52;
+ {const gallery=port('gallery');if(gallery){place(gallery,8,inner);y+=52;}}
  style(dialog,{height:Math.min(y+60,Math.max(80,height-16))+'px'});return true;
 }
 // Phone mode, for a fitted game on a device that can show the touch bar: below the game the bar is held at
@@ -388,7 +380,6 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    const target=browserMobileDialogFit(dialog.offsetWidth,dialog.offsetHeight,fit.width,frameHeight);
    style(dialog,{transformOrigin:'0 0',transform:`translate(${target.left/fit.scale-dialog.offsetLeft}px,${(target.top+menuRow)/fit.scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${target.scale/fit.scale})`});
   }
-  cameraOptions(workspace,fit.scale,style);
   if(phone)closetFilter(workspace,fit.scale,style);
   for(const popup of workspace.querySelectorAll('[data-native-popup],[data-native-submenu-panel]')){
    // A popup the game opened at a point of its picture follows that point into the magnified view.

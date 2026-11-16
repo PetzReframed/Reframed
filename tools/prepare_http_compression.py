@@ -154,13 +154,13 @@ def engine_inventory(root):
 
 
 def voice_inventory(root):
-    """The Vosk engine module and model files of an asset directory's voice/ folder (served under /voice/vosk/),
-    when that engine is installed. The dictionary is gzip already and the optional Moonshine files stay plain."""
+    """The Vosk engine module and model files of a voice folder (served under /voice/vosk/), when that engine is
+    installed: the files of petz/voice_engine_files.py, each of its size and SHA-256. The dictionary is gzip
+    already and the optional Moonshine files stay plain."""
     from petz import voice_engine
     if not voice_engine.vosk_engine_available(root):
         return {}
-    model = 'vosk/model/' + voice_engine.VOSK_MODEL_NAME + '/'
-    return {name: None for name in ('vosk/engine/' + voice_engine.VOSK_ENGINE[0], *(model + name for name in voice_engine.VOSK_MODEL_FILES))}
+    return {name: row for name, row in voice_engine.kept_files().items() if name.startswith('vosk/')}
 
 
 def earlier(directory):

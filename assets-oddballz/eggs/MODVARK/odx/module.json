@@ -1,0 +1,37 @@
+{
+  "format": "oddballz-module-v1",
+  "install": "EGGZ/MODVARK/MODVARK.ODX",
+  "source": {
+    "archive": "ODDBALLZ.Z",
+    "path": "EGGZ/MODVARK/MODVARK.ODX"
+  },
+  "rebuild": "module",
+  "size": 19968,
+  "sha256": "00cac45a50f350aebd8f4d5175eb4f79f3600ce3aeb43908e2884289d1d1565b",
+  "ne": [
+    {
+      "file": "ne/headers.bin",
+      "offset": 0,
+      "size": 1024,
+      "sha256": "580561b0476577d5bdda75c1047b6670502b9621baa5ca4170b3135f4edcc06f"
+    },
+    {
+      "file": "ne/segment-1.bin",
+      "offset": 1024,
+      "size": 6144,
+      "sha256": "e5cbbe643f96b5290f7532e2f12ba214fd72090134ccbbf8633e8847b3355f50"
+    },
+    {
+      "file": "ne/segment-2.bin",
+      "offset": 7168,
+      "size": 3584,
+      "sha256": "39a8481da2fd139d171ed49a44e59c6d1f30824ef921797a37a4ac46513b3b24"
+    }
+  ],
+  "entries": [
+    {"type": 15, "name": 1, "ids": [32783, 32769], "flags": "0x1C30", "offset": 10752, "padded": 512, "size": 15, "sha256": "467f81a9752ef89b79301456d72e2d675ad13d00e6ec69703e8923a6ab4c94b5", "kind": "names", "file": "names/1.json"},
+    {"type": 6, "name": 4, "ids": [32774, 32772], "flags": "0x1C30", "offset": 11264, "padded": 512, "size": 18, "sha256": "f33fcb7f2826ef9d76c79feb0799df7221e5697f28a2e888cea53bc65c0f3065", "kind": "strings", "file": "strings.json"},
+    {"type": 16, "name": 1, "ids": [32784, 32769], "flags": "0x0C30", "offset": 11776, "padded": 512, "size": 259, "sha256": "e27424c48d32a4ce0398193637abaaa845527ca27f32c5700464904a68d40987", "kind": "version", "file": "version/1.json"},
+    {"type": "RDB", "name": "AE", "ids": [65281, 32769], "flags": "0x0C30", "offset": 12288, "padded": 7680, "size": 7216, "sha256": "ee51fd1a49b46b06e91714a1440bee2b329dedb42baad046b87d019c2ef8bbe8", "kind": "text", "file": "text/AE.rdb"}
+  ]
+}

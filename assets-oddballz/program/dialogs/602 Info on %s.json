@@ -1,0 +1,33 @@
+{
+  "caption": "Info on:  %s",
+  "x": 64,
+  "y": 56,
+  "width": 261,
+  "height": 267,
+  "style": "0x90C800C0",
+  "menu": "",
+  "class": "",
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 106, "y": 229, "width": 50, "height": 14, "style": "0x50010001"},
+    {"id": 65535, "class": "Static", "text": "(c) 1996 PF.Magic, Inc.", "x": 72, "y": 291, "width": 101, "height": 8, "style": "0x50020001"},
+    {"id": 10019, "class": "Edit", "text": "", "x": 120, "y": 149, "width": 137, "height": 74, "style": "0x50A11044"},
+    {"id": 10000, "class": "Static", "text": "1000", "x": 71, "y": 8, "width": 118, "height": 108, "style": "0x50000007"},
+    {"id": 6000, "class": "Static", "text": "", "x": 196, "y": 8, "width": 60, "height": 64, "style": "0x40000007"},
+    {"id": 10001, "class": "Static", "text": "", "x": 4, "y": 8, "width": 60, "height": 64, "style": "0x40000007"},
+    {"id": 10020, "class": "Button", "text": "Next -->", "x": 175, "y": 229, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 10011, "class": "Button", "text": "<-- Prev", "x": 36, "y": 229, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 10012, "class": "Static", "text": "", "x": 4, "y": 149, "width": 101, "height": 74, "style": "0x50000007"},
+    {"id": 10013, "class": "ScrollBar", "text": "", "x": 104, "y": 149, "width": 8, "height": 74, "style": "0x50000001"},
+    {"id": 65535, "class": "Static", "text": "Type your notes here:", "x": 120, "y": 138, "width": 112, "height": 8, "style": "0x50020000"},
+    {"id": 10016, "class": "Static", "text": "Breed:", "x": 4, "y": 138, "width": 23, "height": 8, "style": "0x50020000"},
+    {"id": 10018, "class": "Static", "text": "Name:", "x": 4, "y": 124, "width": 22, "height": 8, "style": "0x50020000"},
+    {"id": 10014, "class": "Edit", "text": "", "x": 32, "y": 123, "width": 80, "height": 12, "style": "0x50810000"},
+    {"id": 10017, "class": "Static", "text": "Current Age:", "x": 120, "y": 124, "width": 45, "height": 8, "style": "0x50020000"},
+    {"id": 10015, "class": "Static", "text": "Text", "x": 164, "y": 124, "width": 88, "height": 8, "style": "0x50020000"},
+    {"id": 10006, "class": "Static", "text": "Breed Name", "x": 33, "y": 138, "width": 67, "height": 8, "style": "0x50020000"},
+    {"id": 10072, "class": "Static", "text": "", "x": 209, "y": 77, "width": 34, "height": 44, "style": "0x40000007"},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 79, "y": 249, "width": 41, "height": 12, "style": "0x50010000"},
+    {"id": 10, "class": "Button", "text": "Help", "x": 141, "y": 249, "width": 41, "height": 12, "style": "0x50010000"}
+  ]
+}

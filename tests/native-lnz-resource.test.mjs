@@ -148,6 +148,19 @@ test("native read catch removes appended record, destroys it, diagnoses and reth
   assert.equal(f.libraries.size, 0); assert.equal(f.section.field170.field8, 1);
 });
 
+// The running world has no reportNativeLnzSectionsDiagnostic: its name for the same trace (4098f0, "%s(%d) : Petz
+// Exception %d thrown") is reportRawMemoryDiagnostic. A failed read reports there and rethrows the live code; before,
+// it stopped with "Native LnZ resource requires reportNativeLnzSectionsDiagnostic."
+test("native read catch reports through the world's raw memory trace when no LnZ hook is supplied", () => {
+  const f = fixture(1), seen = [];
+  f.world.globalLock = () => { throw nativeError(2); };
+  delete f.world.reportNativeLnzSectionsDiagnostic;
+  f.world.reportRawMemoryDiagnostic = function (...args) { assert.equal(this, f.world); seen.push(args); f.state.code = 96; };
+  assert.throws(() => f.api.read(f.section, null, {}, bytes("x")), error => error.nativeCode === 96);
+  assert.deepEqual(seen, [[0x63ac58, 0x63e0d8, 0x9e, 77]]);
+  assert.equal(f.libraries.size, 0); assert.equal(f.section.field170.field8, 1);
+});
+
 test("host errors retain appended resource and prefix state; constructor throws precede catch", () => {
   const f = fixture(1), error = new Error("host");
   f.world.globalLock = () => { throw error; };

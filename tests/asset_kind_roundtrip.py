@@ -1,7 +1,7 @@
 """Round trips shared by the tests/test_assets_<kind>.py files of the text and data kinds.
 
 Every resource of a kind, in every module the runtime uses (the original installation from PETZ_GAME_DIR and the
-project's build/assets/source copies, which add the legacy toys and clothes), goes to files and back through
+legacy toys and clothes the project adds, made from the assets/ tree in memory), goes to files and back through
 tools.assets.kinds.roundtrip and must come back byte-identical.
 
 python -m tests.asset_kind_roundtrip [KIND_MODULE ...] prints the per-module count report (needs PETZ_GAME_DIR).
@@ -15,7 +15,6 @@ import os
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
 SKIP = "Set PETZ_GAME_DIR (the original Petz 5 installation) for the asset kind round trips"
 D_KINDS = ("strings", "dialogs", "menus", "accelerators", "version", "load_info", "state_names", "text", "lnz",
            "scripts", "animations", "surface_maps")
@@ -28,16 +27,18 @@ def form(path: str) -> str:
 
 def round_trip(kind) -> tuple[list, list]:
     """([(source, install, entries, Counter of file forms)], [(source, install, resource key) not exact])."""
+    from tests.asset_kind_modules import legacy_modules
     from tools.assets.kinds import roundtrip
     from tools.assets.pe import modules
     rows, failures = [], []
-    for source in (Path(os.environ["PETZ_GAME_DIR"]), ROOT / "build" / "assets" / "source"):
-        for install, module in modules(source):
+    game = Path(os.environ["PETZ_GAME_DIR"])
+    for source, found in ((game.name, modules(game)), ("legacy downloads", legacy_modules())):
+        for install, module in found:
             entries = [entry for entry in module.entries if entry.type in kind.TYPES]
             if not entries:
                 continue
-            failures += [(source.name, install, entry.key) for entry in roundtrip(kind, entries)]
-            rows.append((source.name, install, len(entries), Counter(form(path) for path in {e.file for e in entries})))
+            failures += [(source, install, entry.key) for entry in roundtrip(kind, entries)]
+            rows.append((source, install, len(entries), Counter(form(path) for path in {e.file for e in entries})))
     return rows, failures
 
 

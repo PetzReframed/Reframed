@@ -336,18 +336,18 @@ def run(browser, origin, runtime, out):
         for attempt in range(3):
             ids = sorted(h['id'] for h in ensure_both('photo')['hosts'])
             presses = camera()
-            shots = {'attempt': attempt + 1, 'presses': presses, 'first': native(page, PHOTO), 'buttons': {hex(i): control(i).is_enabled() for i in (0x41c, 0x41d, 0x41e, 1, 2)}}
+            shots = {'attempt': attempt + 1, 'presses': presses, 'first': native(page, PHOTO), 'buttons': {hex(i): control(i).is_enabled() for i in (0x41c, 0x41d, 0x41e)}}
             if shots['buttons']['0x41d']: break
             result.setdefault('photoRetries', []).append({'shots': shots, 'hosts': native(page, HOSTS), 'watch': native(page, WATCHED)}); save()
-            control(2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+            page.locator(f'{DIALOG} .nd-close').click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)  # no Cancel: the close box
         page.screenshot(path=str(out / 'photo.png'))
         # Take Other Petz Photo (418900 type 1, then DlgGlobals +38 = 0): the other host, then the first again.
         control(0x41d).click(); wait_ticks(5); shots['other'] = native(page, PHOTO)
         control(0x41d).click(); wait_ticks(5); shots['back'] = native(page, PHOTO)
         control(0x41e).click(); wait_ticks(5); shots['both'] = native(page, PHOTO)
-        control(2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000); shots['closed'] = native(page, PHOTO)
+        page.locator(f'{DIALOG} .nd-close').click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000); shots['closed'] = native(page, PHOTO)
         record('photo', shots, shot=False)
-        assert shots['buttons'] == {'0x41c': True, '0x41d': True, '0x41e': True, '0x1': True, '0x2': True}, shots
+        assert shots['buttons'] == {'0x41c': True, '0x41d': True, '0x41e': True}, shots
         assert shots['first']['photo'] and shots['first']['type'] == 0 and shots['first']['target'] in ids, shots
         assert shots['other']['photo'] and shots['other']['type'] == 0 and sorted([shots['first']['target'], shots['other']['target']]) == ids, shots
         assert shots['back']['target'] == shots['first']['target'] and shots['both']['type'] == 2 and shots['both']['photo'], shots

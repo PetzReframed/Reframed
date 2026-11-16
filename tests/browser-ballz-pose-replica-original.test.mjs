@@ -13,19 +13,22 @@ import {createBrowserBallzPoseReplica,BallzPoseMissing,ballzPoseMatchesNative} f
 // every pixel the replica wrote must have today's colour, the published pose must equal the native pixels, and
 // the replica's bitmap must be blank again. A job that had to ask the game's side for copies is not compared (the
 // worker gives no pose for it either). The only draw the replica may refuse is the clip effect's temporary
-// surface. PETZ_POSE_REPLICA_SPECIES=pig,cat,dog (all three), PETZ_POSE_REPLICA_UPDATES (80).
+// surface. PETZ_POSE_REPLICA_SPECIES=pig,bunny,cat,dog (all four), PETZ_POSE_REPLICA_UPDATES (80).
 const SETS={
  pig:[{name:'Sow',species:'dog',breed:'Pig',sex:'female',age:60,lnzSeed:18,pigsBunnies:true},{name:'Boar',species:'dog',breed:'Pig',sex:'male',age:60,lnzSeed:68,pigsBunnies:true}],
+ bunny:[{name:'Doe',species:'cat',breed:'Bunny',sex:'female',age:60,lnzSeed:18,pigsBunnies:true},{name:'Buck',species:'cat',breed:'Bunny',sex:'male',age:60,lnzSeed:68,pigsBunnies:true}],
  cat:[{name:'Tom',species:'cat',breed:'B+W Shorthair',sex:'male',age:33},{name:'Tib',species:'cat',breed:'Siamese',sex:'female',age:45}],
  dog:[{name:'Rex',species:'dog',breed:'Scottie',sex:'male',age:51},{name:'Bess',species:'dog',breed:'Scottie',sex:'female',age:51}],
 };
-const species=(process.env.PETZ_POSE_REPLICA_SPECIES??'pig,cat,dog').split(','),updates=Number(process.env.PETZ_POSE_REPLICA_UPDATES??80);
+const species=(process.env.PETZ_POSE_REPLICA_SPECIES??'pig,bunny,cat,dog').split(','),updates=Number(process.env.PETZ_POSE_REPLICA_UPDATES??80);
 
 for(const kind of species)test(`the replica draws ${kind} poses as today's renderer does`,{timeout:1800000},async context=>{
  const pets=SETS[kind];let surface=null,stats=null;
  await runSavedPetWorldOriginal(true,context,{tickCount:2,primaryPet:pets[0],companionPet:pets[1],createWindowHandle:owners=>{surface=owners.surface;return {};},afterLiveTicks:async({world,heap,shell,actor,companionActor})=>{
   const update=createNativeWorldUpdate(shell,world),poses=createBrowserBallzPoseFrames({world,heap,surface}),source=createBrowserBallzPoseSource({world,heap,surface});
   const parts=new Map(),replicas=new Map();let unlock=null;
+  // Bunny.cat's sound list names recordings that never shipped (none.wav): the game plays nothing and reports it.
+  const strict=world.reportSoundPlaybackError;world.reportSoundPlaybackError=(a,code,detail)=>{if(code!=='sound-file-not-found'||!/\\none\.wav$/i.test(detail.filename))strict(a,code,detail);};
   // Both captures of every draw: the replica's part first, then today's whole snapshot.
   world.nativeBallzPoseFrames={observe(a,ballz,frame,bounds,state,destination){parts.set(a,source.capture(a,ballz,destination));unlock=source.recordLocks();poses.observe(a,ballz,frame,bounds,state,destination);},
    drawn(a){poses.drawn(a);unlock?.();unlock=null;const part=parts.get(a);if(part)source.settle(part);}};

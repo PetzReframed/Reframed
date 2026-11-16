@@ -1,5 +1,4 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {NATIVE_KITCHEN_MODULE_SHA256} from '../web/native-kitchen-construction.js';
 import {createNativeKitchenCabinet,nativeKitchenCabinetChildBody} from '../web/native-kitchen-cabinet.js';
@@ -11,6 +10,7 @@ import {createNativeFamilyRoomToyFactory} from '../web/native-family-room-toy-fa
 import {nativeFamilyRoomToyTables,nativeFamilyRoomToyKind} from '../web/native-family-room-toy-construction.js';
 import {nativeLoadInfoStorage} from '../web/native-breed-load-info.js';
 import {NATIVE_SURPRISE_CONTAINER,nativeSurpriseKind} from '../web/native-surprise.js';
+import {gameFile} from './game-files.mjs';
 // Owner report RF-1367A169 (worker, Kitchen): "Native Kitchen cabinet requires
 // invokeUnknownNativeKitchenCabinetChildVirtual", from MoveAlpoInside 4dfc00
 // asking the dropped toy's +1a8. Only four classes set the stacking keys
@@ -21,10 +21,10 @@ import {NATIVE_SURPRISE_CONTAINER,nativeSurpriseKind} from '../web/native-surpri
 // The real Kitchen_CabinetA, the real Surprise and Paint Can objects from their
 // modules with their away art; +2e4 sets adjective 2 (can 20, brush 19,
 // present 24, lid 25: Paint 10001xxx and Surprise 10002410/100022e0).
-const env=readFileSync(new URL('../build/assets/source/Resource/Area/Kitchen.env',import.meta.url));
+const env=gameFile('Resource/Area/Kitchen.env');
 const resources={KITCHEN_CABINETA:(()=>{const r=NATIVE_KITCHEN_RESOURCE_INVENTORY[0].resources.find(x=>x.name==='KITCHEN_CABINETA');return new Uint8Array(env.buffer,env.byteOffset+r.offset,r.size);})()};
 const row=c=>inventory.find(r=>r.container===c);
-for(const[container,names]of[[NATIVE_SURPRISE_CONTAINER,['PRES_W1_AWAY','PRES_W2_AWAY']],['Toyz/Paint Can.toy',['PCAN_X1_AWAY','PBRU_X1_AWAY']]]){const bytes=readFileSync(new URL(`../build/assets/source/Resource/${container}`,import.meta.url));for(const name of names){const r=row(container).resources.find(x=>x.name===name);resources[name]=new Uint8Array(bytes.buffer,bytes.byteOffset+r.offset,r.size);}}
+for(const[container,names]of[[NATIVE_SURPRISE_CONTAINER,['PRES_W1_AWAY','PRES_W2_AWAY']],['Toyz/Paint Can.toy',['PCAN_X1_AWAY','PBRU_X1_AWAY']]]){const bytes=gameFile(`Resource/${container}`);for(const name of names){const r=row(container).resources.find(x=>x.name===name);resources[name]=new Uint8Array(bytes.buffer,bytes.byteOffset+r.offset,r.size);}}
 const ints=(heap,p,o,n)=>{const b=heap.bytes(p),d=new DataView(b.buffer,b.byteOffset,b.length);return Array.from({length:n},(_,i)=>d.getInt32(o+i*4,true));};
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0)}),moves=[],events=[];

@@ -1,0 +1,168 @@
+[Skeleton Type]
+-1
+
+[Eyes]
+-1, -1			RightEye/leftEye
+-1, -1 			RightIris/leftIris
+
+[256 Eyelid Color]
+0
+
+[256 Iris Color]
+15
+
+[16 Eyelid Color]
+0
+
+[16 Iris Color]
+15
+
+[Key Balls]
+-1		head
+-1		chest
+-1		neck (belly)
+-1		jaw
+-1		tongue1
+-1		tongue2
+-1		chin
+-1		nose
+-1
+-1		nostril1
+-1		nostril2
+
+[Draw Linez Before Ballz]
+1
+
+[Circle Render Mode]
+0
+
+[Line Render Mode]
+0
+
+[Project Ball]		// stationary ball, projected ball, amt
+1, 0, 70
+6, 8, 110
+7, 6, 105
+6, 2, 110
+6, 3, 110
+6, 4, 110
+6, 5, 110
+
+[Default Scales]
+100
+100
+
+[Default Linez Thickness]
+90
+
+[Omissions]					
+
+; -1 mean use the associated ball color
+; Only the first three fields need to be specefied
+;srt	end	fuzz	col	lfCol	rtCol	sThck	eThick
+[Linez]
+1, 	0, 	0, 	-1, 	0, 	0,		100,	100		// stem
+8, 	2, 	0, 	-1, 	-1, 	-1,		60,	60		// stripe
+8, 	3, 	0, 	-1, 	-1, 	-1,		60,	60		// stripe
+8, 	4, 	0, 	-1, 	-1, 	-1,		60,	60		// stripe
+8, 	5, 	0, 	-1, 	-1, 	-1,		60,	60		// stripe
+7, 	2, 	0, 	-1, 	-1, 	-1,		60,	60		// stripe
+7, 	3, 	0, 	-1, 	-1, 	-1,		60,	60		// stripe
+7, 	4, 	0, 	-1, 	-1, 	-1,		60,	60		// stripe
+7, 	5, 	0, 	-1, 	-1, 	-1,		60,	60		// stripe
+
+; TELL ANDREW S. IF YOU CHANGE THE COLOR OF THE LOLLIPOP SO HE CAN UPDATE ITS FLAVOR IN omiscspr.cpp
+[256 Ball Color]		 0blk, 1dkRed, 2dkGrn, 3dkYel, 4dkBlu, 5dkMag, 6dkCyan, 7dkGry, 8ltGry, 9Rd, 10Grn, 11Yel, 12Blu, 13Mag, 14Cyan, 15White
+15		stem1//0		
+15		stem2//1			
+55		suck1//2
+55		suck2//3
+55		suck3//4
+55		suck4//5
+82		suckbig//6
+55		suckbottom//7
+55		sucktop//8
+
+[Speckle Color]	0blk, 1dkRed, 2dkGrn, 3dkYel, 4dkBlu, 5dkMag, 6dkCyan, 7dkGry, 8ltGry, 9Rd, 10Grn, 11Yel, 12Blu, 13Mag, 14Cyan, 15White
+-1	eBall_mLear
+-1	eBall_mLeye
+-1	eBall_mLfoot
+-1	eBall_mLhand
+-1	eBall_mRear
+-1	eBall_mRear
+-1	eBall_mRear
+-1	eBall_mRear
+-1	eBall_mRear
+-1	eBall_mRear
+-1	eBall_mRear
+
+[Ball Size Diffs]
+-5	eBall_mLear
+-5	eBall_mLeye
+5	eBall_mLfoot
+5	eBall_mLhand
+5	eBall_mRear
+5	eBall_mRear
+-10	eBall_mRear
+5	eBall_mRear
+5	eBall_mRear
+
+[Puppy Balls]		how much balls are enlarged when in puppy mode
+0	eBall_mLear
+0	eBall_mLeye
+0	eBall_mLfoot
+0	eBall_mLhand
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+
+[Outline Type]				-1 = no outline, 0 = half outline, > 0 = outline thickness
+-1		bottle2//0		
+1		bottle3//1			
+1		bottle1//2
+1		nipple1//3
+1		nipple2//4
+1		nipple2//4
+1		nipple2//4
+1		nipple2//4
+1		nipple2//4
+1		nipple2//4
+
+[Outline Color]		0blk, 1dkRed, 2dkGrn, 3dkYel, 4dkBlu, 5dkMag, 6dkCyan, 7dkGry, 8ltGry, 9Rd, 10Grn, 11Yel, 12Blu, 13Mag, 14Cyan, 15White
+0	eBall_mLear
+0	eBall_mLeye
+0	eBall_mLfoot
+0	eBall_mLhand
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+
+[Fuzz]			how fuzzy is ball 0 = no fuzz, 1 = some fuzz, 2 = more fuzz, 3 = boocoo fuzz
+0	eBall_mLear
+0	eBall_mLeye
+0	eBall_mLfoot
+0	eBall_mLhand
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+
+[Ball Color Group]		 0blk, 1dkRed, 2dkGrn, 3dkYel, 4dkBlu, 5dkMag, 6dkCyan, 7dkGry, 8ltGry, 9Rd, 10Grn, 11Yel, 12Blu, 13Mag, 14Cyan, 15White
+-1		stem1//0		
+-1		stem2//1			
+-1		suck1//2
+-1		suck2//3
+-1		suck3//4
+-1		suck4//5
+0		suckbig//6
+-1		suckbottom//7
+-1		sucktop//8
+
+

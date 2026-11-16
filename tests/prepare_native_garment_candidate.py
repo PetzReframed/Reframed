@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DESTINATION = ROOT / 'local/garment-candidate'
 FIXTURE = ROOT / 'tests/fixtures/garment-candidate/inventory.json'
-PROTECTED = ['build/assets/native-application/manifest.json', 'build/assets/source/manifest.json', 'web/native-garment-resource-inventory.js',
+PROTECTED = ['build/assets/native-application/manifest.json', 'assets/index.json', 'web/native-garment-resource-inventory.js',
              'web/native-garment-resources.js', 'petz/native_garment_inventory.py', 'petz/native_garment_resources.py']
 
 

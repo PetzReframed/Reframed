@@ -1,0 +1,17 @@
+{
+  "caption": "Already Unlocked",
+  "x": 79,
+  "y": 104,
+  "width": 194,
+  "height": 100,
+  "style": "0x90C800C0",
+  "menu": "",
+  "class": "",
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 2, "class": "Button", "text": "OK", "x": 29, "y": 77, "width": 50, "height": 14, "style": "0x50010001"},
+    {"id": 10, "class": "Button", "text": "Help", "x": 114, "y": 77, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 65535, "class": "Static", "text": "You have already unlocked this copy of Oddballz. Your full version should arrive within ten days of your order.  Be sure to install it when it arrives.", "x": 17, "y": 9, "width": 162, "height": 31, "style": "0x50020000"},
+    {"id": 65535, "class": "Static", "text": "To order additional copies of Oddballz, please call 1-800-48-ADOPT.  You can also visit our web site at:  www.pfmagic.com", "x": 17, "y": 39, "width": 165, "height": 27, "style": "0x50020000"}
+  ]
+}

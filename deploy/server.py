@@ -25,7 +25,9 @@ from deploy.web_releases import WebReleases
 from petz.import_assets import load_project_assets
 from petz.runtime_assets import load_runtime_assets
 from petz.crash_reports import load_crash_report_config, warn_crash_report_storage
+from petz.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE
 from petz.server import PetzHTTPServer, STATIC, WEB_ROOT, handler_for
+from petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 
 # Only routes needed by the game, not the server-side research renderers.
 GAME_APIS = frozenset(('/api/health', '/api/runtime-config', '/api/native-help',
@@ -38,8 +40,10 @@ def allowed_get(path):
     if path in STATIC:
         filename = str(STATIC[path][0]).replace('\\', '/')
         return not path.startswith('/tests/') and not filename.startswith('../') and (
-            path in ('/', '/diagnostics.html') or not filename.endswith('.html'))
+            # GAMES_PAGE, ODDBALLZ_PAGE: the game chooser's pages, which the base handler answers only when it is on.
+            path in ('/', '/diagnostics.html', GAMES_PAGE, ODDBALLZ_PAGE) or not filename.endswith('.html'))
     return bool(re.fullmatch(r'/api/native-application/(?:manifest|sizes|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin', path)
+                or ODDBALLZ_BUNDLE.fullmatch(path)  # the Oddballz bundle, which the base handler answers only with the game chooser on
                 or re.fullmatch(r'/api/rehoming/pets/[0-9a-f]{24}/preview', path)  # one listed pet, beside the list (petz/rehoming.py preview)
                 or re.fullmatch(r'/content/[a-z0-9]+(?:-[a-z0-9]+)*\.md', path)
                 or re.fullmatch(r'/content/images/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:png|jpe?g|gif|jxl)', path, re.I)
@@ -48,10 +52,9 @@ def allowed_get(path):
 
 # The bundle manifest and its transfer sizes are read on every visit and change with every asset build.
 REVALIDATED = ('/api/native-application/manifest.json', '/api/native-application/sizes.json')
-# The voice files in Git (Vosk and the pronouncing dictionary) have stable URLs: kept by the browser and revalidated,
-# Vosk with its prepared representations. The optional Moonshine files stay plain and no-store: its own loader
-# keeps the model in Cache Storage.
-KEPT_VOICE = ('/voice/vosk/', '/voice/dictionary/')
+# The voice files a browser keeps in its own store (KEPT_ROUTES: Vosk and the pronouncing dictionary, served from
+# the voice folder) are sent from the prepared representations that folder has, and no-store: the browser's store
+# is the copy. The optional Moonshine files stay plain and no-store: its own loader keeps the model in Cache Storage.
 
 
 @functools.lru_cache(maxsize=8)
@@ -196,7 +199,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
         def send_file(self, path, content_type):
             route = urlsplit(self.path).path
             # A bundle file or a kept voice file: served from the startup check of its representations.
-            packet = re.fullmatch(r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', route) or route.startswith(KEPT_VOICE)
+            packet = re.fullmatch(r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', route) or route.startswith(KEPT_ROUTES)
             eligible = (route == '/' or (route in STATIC and route.endswith(('.js', '.css', '.wasm')))
                         or (releases is not None and releases.resolve(route) is not None) or packet)
             if route == REVALIDATED[0]:
@@ -284,14 +287,14 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             # <file>?nostore is a bundle file for a loader that keeps its own verified copy (CacheStorage): it
             # falls through to no-store below, so the browser's HTTP cache does not keep a second copy.
             if not parsed.query and (release_file or re.fullmatch(
-                    r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', parsed.path)):
+                    r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)|/api/oddballz/bundle/[a-f0-9]{64}\.bin', parsed.path)):
                 return 'public, max-age=31536000, immutable', self.prepared_etag or '"' + hashlib.sha256(body).hexdigest() + '"'
-            # The help packet and the voice files change only with the assets: kept by the browser, revalidated by hash.
-            if not parsed.query and (parsed.path == '/api/native-help' or parsed.path in REVALIDATED or parsed.path.startswith(KEPT_VOICE)):
+            # The help packet changes only with the assets: kept by the browser, revalidated by its hash.
+            if not parsed.query and (parsed.path in ('/api/native-help', '/api/oddballz/bundle/manifest.json') or parsed.path in REVALIDATED):
                 return 'no-cache', self.prepared_etag or '"' + hashlib.sha256(body).hexdigest() + '"'
             # Stable engine URLs must revalidate across deployments. Hash the
             # actual response, including the materialized language catalog.
-            if parsed.path == '/' or (parsed.path in STATIC and
+            if parsed.path in ('/', GAMES_PAGE, ODDBALLZ_PAGE) or (parsed.path in STATIC and
                     parsed.path.endswith(('.js', '.css', '.wasm', '.ico', '.png'))):
                 return 'no-cache', '"' + hashlib.sha256(body).hexdigest() + '"'
             return 'no-store', None
@@ -364,6 +367,21 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             finally:
                 self.client_address = original
     return Handler
+
+
+def voice_compression(voice_dir):
+    """The prepared representations of the kept voice files, when the voice folder has them in http-compression/
+    (tools/prepare_http_compression.py --kind voice); None without them. The folder is filled by hand on the
+    server, so one that is missing, half copied or unreadable never stops the start: the files then go as they are."""
+    if voice_dir is None:
+        return None
+    try:
+        if not (voice_dir / 'http-compression' / 'http-compression.json').is_file():
+            return None
+        return CompressionIndex(voice_dir, voice_dir / 'http-compression', 'voice')
+    except (OSError, ValueError) as error:
+        logging.warning('Voice engine files are served uncompressed: %s', safe_log_text(error, 512))
+        return None
 
 
 class GameServer(PetzHTTPServer):
@@ -444,15 +462,18 @@ def main():
             compression.append(CompressionIndex(args.web_release_dir or WEB_ROOT, args.engine_compression_dir, 'engine'))
         if args.asset_compression_dir is not None:
             compression.append(CompressionIndex(args.assets_dir / 'native-application', args.asset_compression_dir, 'bundle'))
-            for kind in ('help', 'voice'):
-                if (args.asset_compression_dir / kind / 'http-compression.json').is_file():
-                    compression.append(CompressionIndex(args.assets_dir / kind, args.asset_compression_dir / kind, kind))
+            if (args.asset_compression_dir / 'help' / 'http-compression.json').is_file():
+                compression.append(CompressionIndex(args.assets_dir / 'help', args.asset_compression_dir / 'help', 'help'))
+        voice_dir = load_voice_engine_dir() or (None if prepared is not None else args.assets_dir / 'voice')
+        voice_index = voice_compression(voice_dir)
+        if voice_index is not None:
+            compression.append(voice_index)
         if prepared is not None:
-            base = handler_for(None, prepared_runtime=prepared)
+            base = handler_for(None, prepared_runtime=prepared, kept_voice_root=voice_dir)
         else:
             base = handler_for(store, args.assets_dir / 'audio', args.assets_dir / 'textures',
                                font_packet_path=args.assets_dir / 'native-fonts.json',
-                               voice_root=args.assets_dir / 'voice')
+                               voice_root=args.assets_dir / 'voice', kept_voice_root=voice_dir)
         server = GameServer((args.bind, args.port), production_handler(base, os.environ.get('PETZ_TRUSTED_PROXY_HOST', ''), compression=compression, releases=releases,
                                                                     help_packet=args.assets_dir / 'help' / 'petz5-help.json'))
     except (OSError, ValueError, KeyError, TypeError) as error:

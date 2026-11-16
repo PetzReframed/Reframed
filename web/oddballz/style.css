@@ -1,0 +1,19 @@
+/* The Oddballz page while the game is being built (oddballz/index.html), in the chooser's colours: a bar with the way
+   back, the title and the status lines, and the playpen filling the rest of the window. app.js sizes and places the
+   canvas (whole stage pixels, kept sharp); the page itself never scrolls. */
+:root{color-scheme:dark;--teal:#0c4a4d;--cream:#f7f5ef;--focus:#f2c230}
+*{box-sizing:border-box}
+body{margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;background:var(--teal);color:var(--cream);font:16px/1.4 "Segoe UI",sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:6px 16px}
+header a{color:inherit;font-weight:600;border-radius:6px;padding:4px 6px}
+header a::before{content:"\2190\00a0"}
+a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+header img{width:24px;height:24px}
+h1{margin:0 8px 0 -4px;font-size:20px;font-weight:600}
+header p{margin:0;font-size:13px}
+p:empty{display:none}
+main{position:relative;flex:1;min-height:0;overflow:hidden}
+img,canvas{image-rendering:pixelated}
+canvas{position:absolute;display:block;touch-action:none;user-select:none}
+canvas[hidden]{display:none}
+main>p{position:absolute;inset:0;height:fit-content;margin:auto;padding:16px;text-align:center}

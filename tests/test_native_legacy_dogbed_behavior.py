@@ -2,14 +2,13 @@
 import hashlib
 import struct
 import unittest
-from pathlib import Path
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
-ROOT=Path(__file__).resolve().parents[1]
+from tools.assets.source import game_file
 class DogbedBehaviorSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.toy=pefile.PE(str(ROOT/'build/assets/source/Resource/Toyz/Dogbed.toy'))
+  cls.toy=pefile.PE(data=game_file('Resource/Toyz/Dogbed.toy').read_bytes())
   cls.p4=pefile.PE(r'D:\Others\Petz 4\Petz 4.exe')
   cls.p5=pefile.PE(r'D:\Others\Petz 5\Petz 5.exe')
   cls.md=Cs(CS_ARCH_X86,CS_MODE_32)

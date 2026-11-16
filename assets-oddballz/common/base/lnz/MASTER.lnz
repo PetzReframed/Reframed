@@ -1,0 +1,164 @@
+[Head Balls]
+4		eBall_cheekL,			
+5	   	eBall_cheekR,			
+7		eBall_chin,			
+8		eBall_earL1,			
+9		eBall_earL2,
+10		eBall_earR1,			
+11 		eBall_earR2,			
+14    	eBall_eyeL,			
+15    	eBall_eyeR,			
+24	   	eBall_head,			
+27	   	eBall_irisL,			
+28	   	eBall_irisR,			
+29	   	eBall_jaw,			
+30	   	eBall_jowlL,			
+31	   	eBall_jowlR,			
+37	   	eBall_nose,			
+40	   	eBall_snout,
+55	   	eBall_tongue1,
+56	   	eBall_tongue2,
+57	   	eBall_whiskerL1,
+58		eBall_whiskerL2,
+59	   	eBall_whiskerL3,
+60	   	eBall_whiskerR1,
+61	   	eBall_whiskerR2,
+62	   	eBall_whiskerR3,
+65		eBall_zorient,
+
+[Right Arm Balls]
+39
+13
+64
+23
+19
+20
+21
+
+[Left Arm Balls]
+38
+12
+63
+22
+16
+17
+18
+
+[Right Leg Balls]
+26
+33
+1
+42
+35
+52
+53
+54
+
+[Left Leg Balls]
+25
+32
+0
+41
+34
+49
+50
+51
+
+[Right Hand Balls]
+23
+19
+29
+21
+
+[Left Hand Balls]
+22
+16
+17
+18
+
+[Right Foot Balls]
+35
+52
+53
+54
+
+[Left Foot Balls]
+34
+49
+50
+51
+
+[Align To Food Offset]
+25
+45
+
+[Locomote Types]
+84
+96
+
+[Learning Rate]
+10
+
+[Favorite Toy]
+26
+
+[Num Tricks]
+10
+
+[Clumsiness]
+0
+
+; This controlls what loop is played in the "Get Info" dialog box, and how that loop looks
+[Get Info]
+2416				; start frame number of loop
+20					; number of frames in loop
+1					; keep centered ( 0 = don't center in window, 1 = keep centered in window)
+80					; percent of master scale of adult (100 means same size as adult -- most oddballz need shrinking to fit in dialog box)
+80					; percent of ball scale of adult
+40					; overall rotation (same as in BALLCRAM)
+-30					; head rotation (same as in BALLCRAM)
+0					; heat tilt (same as in BALLCRAM)
+-10					; head cock (same as in BALLCRAM)
+30					; eyelid height (same as in BALLCRAM)
+10					; eyelid tilt (same as in BALLCRAM)
+
+[strings]
+Do you have a table for two available?
+I like procustio very much.  It's my favorite
+I've been here many times before, sometimes in other lives
+This place went downhill for a while, but then you got a new chef
+I am a happy camper.
+Can I get that wrapped up to take home for my parrot?
+Thank you.
+
+
+;FUZZ --> -1 = no outline, 0 = half outline, > 0 = outline thickness
+;OUTLINE --> -1 = no outline, 0 = half outline, > 0 = outline thickness
+;col       outCol    spklCl    fuzz      otlntTyp  sizeDif   group     texture
+[Ballz Info]
+
+[JumpToCeiling]
+1
+
+[MinBallScale]
+45
+
+[MaxBallScale]
+150
+
+[MinMasterScale]
+45
+
+[MaxMasterScale]
+150
+
+[Z Shade Slope]
+100
+
+[Head Rotation Limits]
+-75, 75
+
+[Head Tilt Limits]
+-50, 50
+
+

@@ -102,6 +102,53 @@ test('a keeper runs at most its slots at once, packs in the background only on a
  assert.deepEqual(await createBrowserPictureKeeper({Worker:Packing,locks:null,quiet:0}).pack(job),{reason:'stream'});
 });
 
+// No codec or wall-clock delay: exercise a worker that never answers and an occupied origin lock.
+const keeperTurn=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
+function keeperClock(){let serial=0;const tasks=new Map();return{tasks,setTimeout(fn,ms){const id=++serial;tasks.set(id,{fn,ms});return id;},clearTimeout(id){tasks.delete(id);},expire(ms){for(const [id,task]of [...tasks])if(task.ms===ms){tasks.delete(id);task.fn();}}};}
+test('keeper owns active workers through garbage collection and closes them without external worker references',async()=>{
+ const {spawnSync}=await import('node:child_process');
+ const script=`import assert from 'node:assert/strict';import {createBrowserPictureKeeper} from ${JSON.stringify(new URL('../web/browser-picture-keep.js',import.meta.url).href)};
+  let reference,ended=0;class Worker{constructor(){reference=new WeakRef(this);}postMessage(){}terminate(){ended++;}}
+  const keeper=createBrowserPictureKeeper({Worker,locks:null,slots:1}),pending=keeper.unpack(Uint8Array.of(1)),stopped=assert.rejects(pending,/closed/i);
+  for(let i=0;i<8;i++){await new Promise(resolve=>setImmediate(resolve));globalThis.gc();assert.ok(reference.deref(),'active Worker must remain reachable');}
+  keeper.close();await stopped;assert.equal(ended,1);`;
+ const result=spawnSync(process.execPath,['--expose-gc','--input-type=module','-e',script],{encoding:'utf8',timeout:10000});
+ assert.equal(result.status,0,result.stderr||String(result.error));
+});
+test('keeper cancellation terminates a silent worker, ignores late answers and releases its local slot',{timeout:3000},async()=>{
+ const workers=[];class Worker{constructor(){workers.push(this);}postMessage(){this.late=this.onmessage;this.lateError=this.onerror;}terminate(){this.ended=true;}}
+ const keeper=createBrowserPictureKeeper({Worker,locks:null,slots:1}),controller=new AbortController();
+ const first=keeper.unpack(Uint8Array.of(1),{signal:controller.signal}),failed=assert.rejects(first,/stop picture/);await keeperTurn();
+ controller.abort(Error('stop picture'));await failed;assert.equal(workers[0].ended,true);
+ workers[0].late({data:{bytes:Uint8Array.of(99)}});workers[0].lateError({message:'stale failure'});
+ const next=keeper.unpack(Uint8Array.of(2));await keeperTurn();assert.equal(workers.length,2);workers[1].onmessage({data:{bytes:Uint8Array.of(2)}});
+ assert.deepEqual(await next,Uint8Array.of(2));keeper.close();
+});
+test('keeper timeout and close end silent foreground work without retrying it inline',{timeout:3000},async()=>{
+ const clock=keeperClock(),workers=[];class Worker{constructor(){workers.push(this);}postMessage(){}terminate(){this.ended=true;}}
+ const keeper=createBrowserPictureKeeper({Worker,locks:null,slots:1,clock,timeout:120000});
+ const first=keeper.unpack(Uint8Array.of(1)),failed=assert.rejects(first,e=>e.name==='TimeoutError');await keeperTurn();clock.expire(120000);await failed;assert.equal(workers[0].ended,true);
+ const second=keeper.unpack(Uint8Array.of(2)),stopped=assert.rejects(second,/closed/i);await keeperTurn();keeper.close();await stopped;assert.equal(workers[1].ended,true);assert.equal(clock.tasks.size,0);
+ await assert.rejects(keeper.unpack(Uint8Array.of(3)),/closed/i);
+});
+test('keeper cancellation, timeout and close abort queued Web Locks and refuse late grants',{timeout:3000},async()=>{
+ for(const mode of ['abort','timeout','close']){
+  let queued,starts=0;const clock=keeperClock(),locks={request(_name,options,work){if(options.ifAvailable)return Promise.resolve(work(null));queued={options,work};return new Promise(()=>{});}};
+  class Worker{constructor(){starts++;}postMessage(){}terminate(){}}
+  const keeper=createBrowserPictureKeeper({Worker,locks,slots:1,clock,timeout:120000}),controller=new AbortController(),pending=keeper.unpack(Uint8Array.of(1),{signal:controller.signal});
+  const failed=assert.rejects(pending,e=>mode==='timeout'?e.name==='TimeoutError':mode==='close'?/closed/i.test(e.message):/stop lock/.test(e.message));
+  await keeperTurn();if(mode==='abort')controller.abort(Error('stop lock'));else if(mode==='timeout')clock.expire(120000);else keeper.close();await failed;assert.equal(queued.options.signal.aborted,true);
+  await assert.rejects(Promise.resolve().then(()=>queued.work({name:'late'})));assert.equal(starts,0);assert.equal(clock.tasks.size,0);keeper.close();
+ }
+});
+test('canceling a locally queued picture does not block or overlap the following job',{timeout:3000},async()=>{
+ const workers=[];class Worker{constructor(){workers.push(this);}postMessage(){this.calls=(this.calls??0)+1;}terminate(){}}
+ const keeper=createBrowserPictureKeeper({Worker,locks:null,slots:1}),first=keeper.unpack(Uint8Array.of(1));await keeperTurn();
+ const controller=new AbortController(),second=keeper.unpack(Uint8Array.of(2),{signal:controller.signal}),failed=assert.rejects(second,/skip queued/),third=keeper.unpack(Uint8Array.of(3));await keeperTurn();
+ controller.abort(Error('skip queued'));await failed;assert.equal(workers.length,1);assert.equal(workers[0].calls,1);
+ workers[0].onmessage({data:{bytes:Uint8Array.of(1)}});await first;await keeperTurn();assert.equal(workers[0].calls,2);workers[0].onmessage({data:{bytes:Uint8Array.of(3)}});assert.deepEqual(await third,Uint8Array.of(3));keeper.close();
+});
+
 test('frame pictures: packed before they are written, with a thumbnail; read back and mounted as the same BMP; an uploaded BMP is given back exactly and a PNG leaves as the game\'s BMP',async()=>{
  const keeper=inline(),model=memoryIndexedDB(),store=await openBrowserPictureStorage({name:'t',indexedDB:model.indexedDB,keeper});
  const A=bmp24(64,48,1),upload=bmp24(63,48,1,{tail:2}),B=bmp24(32,24,2),C=bmp24(4,1,3),idA=await sha(A),idB=await sha(B),idC=await sha(C);

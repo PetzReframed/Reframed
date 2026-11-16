@@ -40,10 +40,17 @@ test('PlayFoleySound: jewels draw 1..3 (the Diamond 0..2), scarabs play 0; slide
  f=fixture('ScarabB');f.world.nextRandom=()=>assert.fail('no draw');f.api.foley(f.gem,4,0);assert.deepEqual(f.calls.map(c=>c[0]),[0x2ac,0x2a4]);assert.equal(f.calls.at(-1)[2],0);
 });
 
-test('jewel RunUpdate pushes HiLiteA after two percent draws once the strip has played out, without the Host +1f8',()=>{
- const f=fixture('Emerald'),selected=[];f.s.field3c24={field114:{field90:0,field98:0}};let bases=0;
- f.world.nextRandom=draws([50]);f.api.runUpdate(f.gem,()=>bases++);assert.deepEqual(f.calls.map(c=>c[0]),[0x2b8]);
- f.calls.length=0;f.s.field3c24.field114.field90=5;f.api.runUpdate(f.gem,()=>bases++);assert.deepEqual(f.calls,[]);assert.equal(bases,2);
+test('jewels advance their strip after base update and sparkle checks, including an unfinished strip',()=>{
+ for(const name of ['Ruby','Diamond','Emerald','Sapphire']){
+  const f=fixture(name);f.s.field3c24={field114:{field90:0,field98:0}};
+  const base=()=>f.calls.push(['base']);
+  f.world.nextRandom=draws([50]);f.api.runUpdate(f.gem,base);
+  assert.deepEqual(f.calls.map(c=>c[0]),['base',0x2b8,0x1f8],name);
+  f.calls.length=0;f.world.nextRandom=draws([0,50]);f.api.runUpdate(f.gem,base);
+  assert.deepEqual(f.calls.map(c=>c[0]),['base',0x2b8,0x2b8,0x1f8],name);
+  f.calls.length=0;f.s.field3c24.field114.field90=5;f.world.nextRandom=()=>assert.fail('unfinished strip needs no sparkle draw');
+  f.api.runUpdate(f.gem,base);assert.deepEqual(f.calls.map(c=>c[0]),['base',0x1f8],name);
+ }
 });
 
 // The Beach's shells: InitToy 10001110 (2 = 0x1a, 6 = 0, 7 = 15, then 8, 9, 10 and 26 drawn, no

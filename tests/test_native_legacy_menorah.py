@@ -5,14 +5,15 @@ import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 from petz.assets import PeFile
 from petz.legacy_filmstrip import legacy_filmstrip_sprite,decode_legacy_filmstrip
+from tools.assets.source import game_file
 ROOT=Path(__file__).resolve().parents[1]
-SOURCE=ROOT/'build/assets/source/Resource/Toyz/Menorah.toy'
+SOURCE=game_file('Resource/Toyz/Menorah.toy')
 SHA='5b4b8c2318f876a63eba741494bc984a1994e039d44943cc1077dfe7bddf1271'
 BODIES=[[4320, 43, 'f050beba310a8b5e0b1d29d7e6d3cedff2b63569b26127df84048bcd8c3d4d4f'], [4368, 148, 'ab80d8778fa88f49529018d1cbc15e1661111f389a5ddb2b5e42a51cd81d138c'], [4528, 314, '5eff4f35d55f24953d799ab2128c254ceeb9fbec64f81aae5d6221e2989c6ace'], [4848, 135, '5168acb1d27bdbe64202c585624ac9651253387c0e0f4adf1d6d6df62548995c'], [4992, 19, '6b169ebbb9e8613e09439b11d3cff6104a309d4b8ad418baa66503f6796bcbdd'], [5024, 44, 'c94b0a0b5107198e2881284f3a757ebcf10501d820eb901ed3d4611ecbd06340'], [5072, 487, '393910bedfb2101b0ad826679bd8f39ff12cd208241cbde7227a817d9f88bd52'], [5616, 33, '92f061340eb44daf8639c101e8308308ed37b28e3d405a3db1a4ce9247b92546'], [5680, 6, '00b7f6f1f81652791eef0c913b91b136f8d86961f1ff6a1c14a4264d738112d5']]
 class MenorahSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.pe=pefile.PE(str(SOURCE));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.pe=pefile.PE(data=SOURCE.read_bytes());cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
   cls.imports={i.address:i.name.decode()if i.name else i.ordinal for d in cls.pe.DIRECTORY_ENTRY_IMPORT for i in d.imports}
  def word(self,rva):return struct.unpack('<I',self.pe.get_data(rva,4))[0]
  def imported_slot(self,table,slot):

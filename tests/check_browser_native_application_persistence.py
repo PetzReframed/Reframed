@@ -165,15 +165,20 @@ def main(worker=False):
     # A second document in the same context must mount the committed head without import.
     page.context.unroute('**/*',block);page.context.set_offline(False)
     page.reload();page.evaluate("async()=>{window.entryModule=await import('/app.js');window.savedPetChecks=await import('/tests/native-application-persistence-fixture.js');}")
+    kept=page.evaluate("()=>savedPetChecks.readApplicationDurablePet()");assert kept['encoded']==encoded and kept['id']==persisted['id'],'Reload must keep the exact committed PET bytes'
     page.get_by_role('button',name='Run',exact=True).click()
-    reload_deadline=time.monotonic()+240;reload_blocked=False;reload_intro=[];reload_ready=False
+    reload_deadline=time.monotonic()+240;reload_blocked=False;reload_intro=[];reload_ready=False;mounted=None
     while time.monotonic()<reload_deadline:
      if errors:raise RuntimeError('\n'.join(errors))
      state=page.evaluate("()=>{const s=entryModule.applicationSession.snapshot();if(s.error)return{error:s.error.stack??String(s.error)};return s;}")
      if state.get('error'):raise RuntimeError(state['error'])
      if state['phase'] in ('initializing','playing','stopped') and not reload_blocked:
       load_native_fixtures(page);page.context.route('**/*',block);page.context.set_offline(True);reload_blocked=True
-     if state['phase']=='playing' and state['application']['tick']>=20:reload_ready=True;break
+     # The file the game's own file system holds, read before the game can save the pet again by itself.
+     if state['phase']=='playing' and mounted is None:
+      mounted=native(page,"(R,C,G)=>{if(!R)return null;const file=C.readApplicationMountedPet(R);G.livePetSaves=C.observeApplicationLivePetSaves(R);return file;}")
+      if mounted is not None:assert mounted.pop('encoded')==encoded,('Reload must mount the exact committed PET bytes',mounted)
+     if mounted is not None and state['phase']=='playing' and state['application']['tick']>=20:reload_ready=True;break
      dialogs=page.locator('[role=dialog]')
      if dialogs.count():
       dialog=dialogs.last;identity=dialog.get_attribute('data-native-dialog-id');button=dialog.locator('[data-native-control-id="10001"]');finish=dialog.locator('[data-native-control-id="10002"]')
@@ -186,12 +191,20 @@ def main(worker=False):
     assert reload_ready,'Persisted page reload did not reach live native updates'
     reload_slot,reload_route,reload_admitted=admit_from_case()
     stop_application(page)
-    reloaded=native(page,"(R,C)=>C.inspectApplicationPersistedPet(R)")
-    assert reloaded.pop('encoded')==encoded,'Reload must mount the exact committed PET bytes'
-    assert reloaded['id']==persisted['id'] and reloaded['filename']==persisted['filename'],reloaded
+    reloaded=native(page,"(R,C)=>C.inspectApplicationPersistedPet(R)");reloaded_encoded=reloaded.pop('encoded')
+    # The game saves a pet itself when it leaves the room: one it brought to the Case Door at the start
+    # and that gave up waiting is saved by its destructor (57f770) on the way back into the Case. Only
+    # such a save, or the periodic autosave, may have replaced the committed file since it was mounted.
+    resaved=native(page,'(R,C,G)=>G.livePetSaves.snapshot()');autosaved=page.evaluate("()=>entryModule.applicationSession.snapshot().application.autosave.completed")
+    assert all(save['id']==3004 and save['state']==15 and save['departing']==1 for save in resaved),resaved
+    if resaved or autosaved:
+     assert hashlib.sha256(base64.b64decode(reloaded_encoded)).hexdigest()==reloaded['id'],'Durable head must address the bytes the game saved'
+     reloaded['independentEditor']=validate_editor(reloaded_encoded)
+    else:assert reloaded_encoded==encoded and reloaded['id']==persisted['id'],'A reload without a save must leave the exact committed PET bytes'
+    assert reloaded['filename']==persisted['filename'],reloaded
     assert not offline and not errors and not failures,(offline,errors,failures)
     assert fixture_pet_path('Pouncer').read_bytes()==original
-    reloaded.update({'admissionPath':reload_route,'caseSlot':reload_slot['index'],'withoutReimport':True})
+    reloaded.update({'admissionPath':reload_route,'caseSlot':reload_slot['index'],'withoutReimport':True,'mounted':mounted,'savedAgainByTheGame':resaved,'autosaves':autosaved})
     print(json.dumps({'application':app,'worldUpdates':app['tick']-tick,'requestedWorldUpdates':live_ticks,'petUpdates':update_evidence,'departures':departures,'registryVacantSlots':registry_vacant_slots,'freedRegistryTail':freed_tail,'persisted':persisted,'pageReload':reloaded,'caseSlot':slot['index'],'admissionPath':admission_path,'canvas':canvas,'introPages':intro,'offlineRequests':offline,'elapsedSinceFirstPlayingSeconds':None if playing is None else time.monotonic()-playing}),flush=True)
    finally:
     try:finish_profile()

@@ -3,12 +3,12 @@ import hashlib,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
-ROOT=Path(__file__).resolve().parents[1]
+from tools.assets.source import game_file
 BODIES=[(0x1fa0,527,'fefdb8b7e8415e0de58e6983b1bfb10453466c5299ace3364a7649922a8bdd1c'),(0x2800,260,'ea720455eae8e09256032b68f7dce45582afa5cd6dec9a60938ff74f2cde2f7e'),(0x2cf0,361,'ae3a70802f2a323ea156e5dea87685357d3f471fddef29fcc44c8193dc8e8bb5'),(6400, 392, '5b45b54019be3a6f1efb75c01abbde741b82ac03cb7d1e97c6c15d93b96fac93'), (7040, 18, 'ace28ebf1150ed0aaa9bb2338b702e59b561983f51477273e0d6cb644c35d902'), (7072, 396, '0f7f63b9547080f7329ecdefa3bd74cc8ca5ad5f26f739d609788b315643002f'), (7472, 19, 'dc64435ccbf5edf471f925f674dc6dfe3cd63274e511b540a64b7c0b3a65a435'), (8624, 741, '8caea9cd676c4fda6def85952a343e49ad27fe8e42d0f010f032d1e7cbae6c9d'), (9968, 257, '07b55b9ce37c2313552f3b8f111419cb53c2c94d9e4dc9ca1879219394601a04')]
 class LegacySnowGlobeSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=ROOT/'build/assets/source/Resource/Toyz/Snow Globe.toy';cls.pe=pefile.PE(str(cls.path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.path=game_file('Resource/Toyz/Snow Globe.toy');cls.pe=pefile.PE(data=cls.path.read_bytes());cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def test_named_rand2_import_has_identical_inclusive_crt_semantics_in_both_engines(self):
   imported=[i for d in self.pe.DIRECTORY_ENTRY_IMPORT for i in d.imports if i.address==0x10004340]
   self.assertEqual([(i.name,i.ordinal) for i in imported],[(None,6832)])

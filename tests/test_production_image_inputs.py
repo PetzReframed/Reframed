@@ -78,10 +78,11 @@ class ImageInputsTests(unittest.TestCase):
         self.assertLess(tree, export)
         self.assertLess(export, compress)
         self.assertLess(compress, build)
-        # Published images carry brotli beside gzip for the bundle, the help packet and the Vosk voice files; Node makes it.
+        # Published images carry brotli beside gzip for the bundle and the help packet; Node makes it. The voice
+        # files a browser keeps are not in the image: the server offers them from its own folder (PETZ_VOICE_ENGINE_DIR).
         lines = [line for line in workflow[compress:build].splitlines() if '-m tools.prepare_http_compression' in line]
-        self.assertEqual([re.search(r'--kind (\S+)', line)[1] for line in lines], ['bundle', 'help', 'voice'])
-        self.assertIn('--root "$READY_WORK/context/assets/voice" --out "$READY_WORK/context/http-compression/voice"', lines[2])
+        self.assertEqual([re.search(r'--kind (\S+)', line)[1] for line in lines], ['bundle', 'help'])
+        self.assertNotIn('assets/voice', workflow)
         self.assertTrue(all(line.rstrip().endswith('--brotli node') for line in lines), lines)
         self.assertLess(workflow.index('actions/setup-node'), compress)
         for check in (smoke, worker, main):
@@ -120,7 +121,8 @@ class ImageInputsTests(unittest.TestCase):
         build = workflow.index('docker compose up --build')
         self.assertLess(export, compress)
         self.assertLess(compress, build)
-        self.assertEqual(re.findall(r'-m tools\.prepare_http_compression --kind (\S+)', workflow), ['bundle', 'help', 'voice'])
+        self.assertEqual(re.findall(r'-m tools\.prepare_http_compression --kind (\S+)', workflow), ['bundle', 'help'])
+        self.assertNotIn('assets/voice', workflow)
         self.assertRegex(workflow, r'additional_contexts:\s*\n\s+runtime_assets:')
         self.assertNotRegex(workflow, r'target:\s*runtime\b')
         self.assertNotIn('/app/assets', workflow)
@@ -138,15 +140,17 @@ class ImageInputsTests(unittest.TestCase):
                 if source.startswith('tools/'):
                     self.assertIn('!' + source, ignores)
         # Brotli: made and decoded back by Node in the web build and listed by the Python stage; Node decodes the
-        # supplied bundle representations before the final image takes them; the help and voice indexes are checked.
+        # supplied bundle representations before the final image takes them; the help index is checked. No stage
+        # reads voice files: the list of the ones a browser keeps comes with petz/ and Compose names their folder.
         self.assertIn('RUN node tools/http_brotli.mjs --root /build/web-release --out /build/web-brotli', docker)
         self.assertIn('--kind engine --root /build/web-release --out /build/web-compression --brotli /build/web-brotli', docker)
         check = docker.split('AS asset-brotli-check', 1)[1].split('\nFROM ', 1)[0]
-        self.assertEqual(check.count('--verify'), 3)
-        self.assertIn('--root /check/assets/voice --out /check/http-compression/voice --verify', check)
+        self.assertEqual(check.count('--verify'), 2)
+        self.assertNotIn('voice', docker)
+        self.assertTrue((ROOT / 'petz' / 'voice_engine_files.py').is_file() and allowed('petz/voice_engine_files.py'))
+        self.assertIn('PETZ_VOICE_ENGINE_DIR: /data/voice', (ROOT / 'compose.yaml').read_text())
         self.assertIn('COPY --from=asset-brotli-check', docker.split('AS ready', 1)[1])
         self.assertIn("CompressionIndex(Path('/app/assets/help'), Path('/app/asset-compression/help'), 'help')", docker)
-        self.assertIn("CompressionIndex(Path('/app/assets/voice'), Path('/app/asset-compression/voice'), 'voice')", docker)
         runtime_copy = next(line for line in docker.splitlines() if line.startswith('COPY deploy/'))
         for module in ('deploy/compression.py', 'deploy/web_releases.py'):
             self.assertIn(module, runtime_copy)

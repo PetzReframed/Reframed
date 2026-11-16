@@ -105,7 +105,7 @@ def run(browser,origin,runtime):
 
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');args=parser.parse_args()
- protected=[ROOT/'build/assets/source/Resource/Toyz'/n for n in ['Bug Barn.toy','Roach Motel.toy']]+[ROOT/'web/native-family-room-toy-resource-inventory.js',ROOT/'petz/native_family_room_toy_inventory.py']
+ protected=[ROOT/'assets/index.json']+[ROOT/'web/native-family-room-toy-resource-inventory.js',ROOT/'petz/native_family_room_toy_inventory.py']
  hashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in protected}
  bundle,overlays=served();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=bundle)
  class Handler(base):

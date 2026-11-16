@@ -78,11 +78,12 @@ test('DLL wrapper deletes its supplied owned library after parser return',()=>{
   const f=fixture(),owned=f.libraries.clone(f.library);assert.equal(f.api.getLoadInfo(f.vector,1,'Alley Cat.cat',owned),owned);f.dispose();
 });
 
-test('all 32 original breed descriptors execute from unchanged RT_STRING and RCDATA bytes',{skip:!existsSync('build/assets/source/manifest.json')},()=>{
+test('all 32 original breed descriptors execute from unchanged RT_STRING and RCDATA bytes',{skip:!existsSync('assets/index.json')},()=>{
   const rows=JSON.parse(execFileSync('.venv/Scripts/python.exe',['-c',`import json,base64
+from pathlib import PureWindowsPath
 from petz.import_assets import load_project_assets
 s=load_project_assets()
-print(json.dumps([dict(path=str(path),strings=base64.b64encode(s.pe(path).get('6','63')).decode(),data=base64.b64encode(s.pe(path).get('10','1003')).decode()) for _,path in s.breeds.values()]))`],{encoding:'utf8'}));
+print(json.dumps([dict(path=str(PureWindowsPath('C:/Petz/Resource',path.relative_to(s.resource_root))),strings=base64.b64encode(s.pe(path).get('6','63')).decode(),data=base64.b64encode(s.pe(path).get('10','1003')).decode()) for _,path in s.breeds.values()]))`],{encoding:'utf8'}));
   assert.equal(rows.length,32);
   for(const original of rows){
     const f=fixture();f.resources.set(6,new Uint8Array(Buffer.from(original.strings,'base64')));f.resources.set(10,new Uint8Array(Buffer.from(original.data,'base64')));

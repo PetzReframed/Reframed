@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
 import {createBrowserRuntimeFilesystem,shareNativeEnvironmentResourceSnapshots} from '../web/browser-runtime-filesystem.js';
 import {fileURLToPath} from 'node:url';
 import {createNativeFamilyRoomResourcesFromPayload as create} from '../web/native-family-room-resources.js';
 import {createFixedNativeResourceProvider} from '../web/native-fixed-resources.js';
 import {NATIVE_FAMILY_ROOM_RESOURCE_INVENTORY as inventory} from '../web/native-family-room-resource-inventory.js';
 import {createNativeResourceModuleRegistry} from '../web/native-texture-resources.js';
+import {gameFile} from './game-files.mjs';
 const root=fileURLToPath(new URL('..',import.meta.url));
 const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_family_room_resources import native_family_room_resource_packet;print(json.dumps(native_family_room_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:24*1024*1024});
 assert.equal(result.status,0,result.stderr);const payload=JSON.parse(result.stdout);
@@ -35,7 +35,7 @@ test('Family Room exact-row exception does not loosen default limits or accept a
 
 test('verified Family Room resources share only private file snapshots; leases and later file writes stay isolated',async()=>{
  const moduleRegistry=createNativeResourceModuleRegistry(),provider=await create({payload,moduleRegistry});
- const original=new Uint8Array(readFileSync(new URL('../build/assets/source/Resource/Area/Family Room.env',import.meta.url)));
+ const original=gameFile('Resource/Area/Family Room.env');
  const path='C:/Petz/Resource/Area/Family Room.env';
  const fs=createBrowserRuntimeFilesystem({files:[{path,bytes:original}],currentDirectory:'C:/Petz'});
  const h=provider.hostServices,module=provider.modules[0],resource=h.findResource(module,'DAYTOCLOUDY','SPR');
@@ -54,7 +54,7 @@ test('verified Family Room resources share only private file snapshots; leases a
 test('ENV sharing skips foreign filesystem and wrong original file without changing canonical resources',async()=>{
  const moduleRegistry=createNativeResourceModuleRegistry(),provider=await create({payload,moduleRegistry});
  assert.deepEqual(await shareNativeEnvironmentResourceSnapshots({},moduleRegistry,'C:/Petz/Resource'),{modules:0,resources:0,bytes:0});
- const bytes=new Uint8Array(readFileSync(new URL('../build/assets/source/Resource/Area/Family Room.env',import.meta.url)));bytes[0]^=1;
+ const bytes=gameFile('Resource/Area/Family Room.env');bytes[0]^=1;
  const fs=createBrowserRuntimeFilesystem({files:[{path:'C:/Petz/Resource/Area/Family Room.env',bytes}],currentDirectory:'C:/Petz'});
  assert.deepEqual(await shareNativeEnvironmentResourceSnapshots(fs,moduleRegistry,'C:/Petz/Resource'),{modules:0,resources:0,bytes:0});
  const h=provider.hostServices,module=provider.modules[0],resource=h.findResource(module,'DAYTOCLOUDY','SPR'),lease=h.loadResource(module,resource);

@@ -1,0 +1,19 @@
+{
+  "caption": "How To Order",
+  "x": 94,
+  "y": 70,
+  "width": 220,
+  "height": 186,
+  "style": "0x90C000C0",
+  "menu": "",
+  "class": "",
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 85, "y": 111, "width": 50, "height": 14, "style": "0x50010001"},
+    {"id": 65535, "class": "Static", "text": "The full version of Oddballz PC CD-ROM Windows 95/3.1 and Mac CD is available from your local software retailer RRP £14.99", "x": 13, "y": 33, "width": 194, "height": 32, "style": "0x50020000"},
+    {"id": 65535, "class": "Static", "text": "If you would like further details please contact Mindscape on 01444 246333", "x": 8, "y": 76, "width": 204, "height": 19, "style": "0x50020001"},
+    {"id": 65535, "class": "Static", "text": "", "x": 6, "y": 74, "width": 209, "height": 22, "style": "0x50000007"},
+    {"id": 65535, "class": "Static", "text": "Oddballz (tm) is a trademark of PF.Magic, Inc. and is protected by US and International copyright law.  Unauthorized reproduction or distribution of this program or any of its components will be prosecuted to the full extent of the law. ", "x": 13, "y": 136, "width": 196, "height": 40, "style": "0x50020000"},
+    {"id": 65535, "class": "Static", "text": "How to Order Oddballz", "x": 66, "y": 10, "width": 88, "height": 8, "style": "0x50020001"}
+  ]
+}

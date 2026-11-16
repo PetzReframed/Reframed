@@ -32,6 +32,16 @@ test('enter preserves live virtual order, publishes scene state and performs act
  assert.equal(f.shell.field274,7);assert.equal(f.world.global66a138,0);assert.equal(f.app.flag30,0);assert.equal(f.area.field9c4,1);assert.equal(f.area.field6a4,0);assert.equal(f.area.field9cc,0);assert.equal(f.heap.bytes(f.area,0x9c9,1)[0],1);
  assert.deepEqual(f.events,[0x54,0x9c,'move',0x58,0x44,0x8c,0x3c,0x40,0x5c,'finalize','sort',0x48,0x50,0x48,0x50]);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });
+test('RealGoToArea 4aefd0 asks IsWindow of an open photo dialog and shows it again only after a TransitionArea hid it',()=>{
+ const hwnd={photo:true};
+ const enter=(app,live)=>{const f=fixture(),calls=[];Object.assign(f.app,app);Object.assign(f.world,{isWindow:h=>{calls.push(['IsWindow',h]);return live;},showWindow:(h,mode)=>{calls.push(['ShowWindow',h,mode]);return true;},setForegroundWindow:h=>{calls.push(['SetForegroundWindow',h]);return true;},postMessageA:(...args)=>{calls.push(['PostMessageA',...args]);return true;}});
+  f.api.enter(f.area);assert.equal(f.app.flag30,0);assert.equal(f.world.global66a138,0);assert.deepEqual(f.events.slice(-6),['finalize','sort',0x48,0x50,0x48,0x50]);return calls;};
+ assert.deepEqual(enter({field24:hwnd,flag28:1,flag30:0},true),[['IsWindow',hwnd]],'the installed game: no scene sets +30, the dialog stays as it is');
+ assert.deepEqual(enter({field24:hwnd,flag28:1,flag30:1},true),[['IsWindow',hwnd],['ShowWindow',hwnd,5],['SetForegroundWindow',hwnd],['PostMessageA',hwnd,0x85d,0x84a50000,0]]);
+ assert.deepEqual(enter({field24:hwnd,flag28:1,flag30:1},false),[['IsWindow',hwnd]]);
+ assert.deepEqual(enter({field24:hwnd,flag28:0,flag30:1},true),[['IsWindow',hwnd]]);
+ assert.deepEqual(enter({field24:null,flag28:1,flag30:1},true),[]);
+});
 test('native optional constructor failure releases only its allocation and retains entry prefix',()=>{
  const f=fixture();f.byte(0x694,1);let allocated,freed=[];const free=f.world.freeNativePetConstruction;f.world.freeNativePetConstruction=p=>{freed.push(p);return free(p);};f.world.constructNativeAreaAnimation4ace60=p=>{allocated=p;assert.ok(f.heap.bytes(p).every(x=>x===0));throw Object.assign(new Error('native'),{nativeCode:9});};
  assert.throws(()=>f.api.enter(f.area),/native/);assert.deepEqual(freed,[allocated]);assert.equal(f.area.field690,null);assert.equal(f.world.global66a138,1);assert.equal(f.shell.field274,7);

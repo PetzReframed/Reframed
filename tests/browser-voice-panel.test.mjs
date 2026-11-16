@@ -80,3 +80,17 @@ test('Voice caption uses catalog text and preserves Close subscription and focus
  const f=fixture({'dialog.closeWindow':'Dismiss <speech>'});const close=f.elements().find(e=>e.className==='nd-close');
  assert.equal(close.getAttribute('aria-label'),'Dismiss <speech>');close.fire('click');assert.equal(f.unsubscribed,1);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
 });
+
+test('Voice status counts the engine download apart from its loading, and says why the engine could not be kept',()=>{
+ const f=fixture({'voice.loadingProgress':'Loading {percent}','voice.downloadingProgress':'Downloading {percent}','voice.error.storage':'No room','voice.error.download':'No download: {detail}','voice.error.other':'Other: {detail}'});
+ const error=()=>f.elements().find(e=>e.attributes.role==='alert').textContent;
+ f.update({enabled:true,engine:'loading',progress:0.42,phase:'download'});assert.equal(f.status(),'Downloading 42');
+ f.update({progress:0.5,phase:null});assert.equal(f.status(),'Loading 50');
+ f.update({enabled:false,engine:'unknown',progress:null,errorCode:'storage',errorDetail:'QuotaExceededError'});assert.equal(error(),'No room');
+ f.update({errorCode:'download',errorDetail:'vosk/model/x <b>{detail}</b>'});assert.equal(error(),'No download: vosk/model/x <b>{detail}</b>');
+ f.update({errorCode:'something-new',errorDetail:'x'});assert.equal(error(),'Other: x');
+ f.update({errorCode:null,error:'plain text'});assert.equal(error(),'plain text');f.api.dispose();
+ // The English catalog has a sentence for every reason.
+ const english=fixture();for(const code of ['missing','unavailable','storage','download','mismatch','other']){english.update({errorCode:code,errorDetail:'detail'});assert.ok(english.elements().find(e=>e.attributes.role==='alert').textContent.length>40,code);}
+ english.update({errorCode:'missing'});assert.match(english.elements().find(e=>e.attributes.role==='alert').textContent,/not installed on this server/);english.api.dispose();
+});

@@ -33,13 +33,14 @@ def load_public_url(path=ENV_PATH, environ=None):
     return value
 
 
-def with_public_url(html, public_url):
+def with_public_url(html, public_url, path='/'):
     """The entry page (bytes) with the public address in its link-preview tags; the same bytes without one.
 
-    Site-relative og:image and twitter:image become full addresses and og:url (the site's root) is added before
-    og:image. The address is escaped for the attribute here, whatever load_public_url has already refused."""
+    Site-relative og:image and twitter:image become full addresses and og:url (the page's address: the site's root,
+    or the path the server gives the page) is added before og:image. The address is escaped for the attribute here,
+    whatever load_public_url has already refused."""
     if not public_url:
         return html
     base = escape(public_url, quote=True).encode('utf-8')
     page = IMAGE.sub(lambda match: match[1] + base + match[2], html)
-    return IMAGE_TAG.sub(lambda match: match[1] + b'<meta property="og:url" content="' + base + b'/">' + match[1] + match[2], page, count=1)
+    return IMAGE_TAG.sub(lambda match: match[1] + b'<meta property="og:url" content="' + base + escape(path, quote=True).encode('utf-8') + b'">' + match[1] + match[2], page, count=1)

@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {INTRO_PAGES,introPageFile,parseIntroPage,loadIntroPages,decodeIntroPicture,introPictureDib,INTRO_PICTURE_FACE,createIntroPictureDraw,introHowToOrderLayout,introNextLayout,introPageLayout,introHelpLayout,introPageLabels,createIntroWelcomeExtension,introFilesAccess,introLogoLayout,INTRO_WELCOME_LOGO_SCALE,introWelcomeSizeLayout,INTRO_WELCOME_EXTRA_WIDTH,INTRO_WELCOME_EXTRA_HEIGHT,INTRO_DISCORD_URL,INTRO_CHANGELOG_FILE,INTRO_VERSION,parseIntroChangelog,loadIntroChangelog,introVersionLine} from '../web/browser-intro-pages.js';
+import {INTRO_PAGES,introPageFile,parseIntroPage,loadIntroPages,decodeIntroPicture,introPictureDib,INTRO_PICTURE_FACE,createIntroPictureDraw,introHowToOrderLayout,introNextLayout,introPageLayout,introHelpLayout,introPageLabels,createIntroWelcomeExtension,introFilesAccess,introLogoLayout,INTRO_WELCOME_LOGO_SCALE,introWelcomeSizeLayout,INTRO_WELCOME_EXTRA_WIDTH,INTRO_WELCOME_EXTRA_HEIGHT,INTRO_DISCORD_URL,INTRO_GAMES_URL,introGamesAddress,INTRO_CHANGELOG_FILE,INTRO_VERSION,parseIntroChangelog,loadIntroChangelog,introVersionLine,INTRO_CHANGE_TYPES,INTRO_CHANGE_MARKS} from '../web/browser-intro-pages.js';
 import {createUiAvailability} from '../web/ui-availability.js';
 const content=name=>readFileSync(new URL('../web/content/'+name,import.meta.url),'utf8');
 test('pages are numbered in the Startup Screens order (Intro string 1013)',()=>{
@@ -79,12 +79,12 @@ test('an image may be a JPEG XL file: decoded by the picture module, bare or in 
 test('the page start does not wait for a JPEG XL picture: its place holds null until the work it is handed has run',async()=>{
  const {loadBrowserPictureJxl,browserPictureJxlPack}=await import('../web/browser-picture-jxl.js');await loadBrowserPictureJxl({encoder:true});
  const bmp=(width,height)=>{const stride=(width*3+3)&~3,b=new Uint8Array(54+stride*height),d=new DataView(b.buffer);d.setUint16(0,0x4d42,true);d.setUint32(2,b.length,true);d.setUint32(10,54,true);d.setUint32(14,40,true);d.setInt32(18,width,true);d.setInt32(22,height,true);d.setUint16(26,1,true);d.setUint16(28,24,true);for(let y=0;y<height;y++)for(let x=0;x<width;x++)b[54+y*stride+x*3+2]=x*9&255;return b;};
- const files={'/content/intro-page-1.md':'![a](images/a.jxl)','/content/intro-page-2.md':'B\n![b](images/b.png)\n![c](images/c.jxl)','/content/intro-page-3.md':null,'/content/changelog.json':'{"entries":[{"version":"2.0.0","date":null,"summary":"S","changes":["C"]}]}',
+ const files={'/content/intro-page-1.md':'![a](images/a.jxl)','/content/intro-page-2.md':'B\n![b](images/b.png)\n![c](images/c.jxl)','/content/intro-page-3.md':null,'/content/changelog.json':'{"entries":[{"version":"2.0.0","date":null,"summary":"S","changes":[{"type":"fix","message":"C"}]}]}',
   '/content/images/a.jxl':browserPictureJxlPack(bmp(24,10)).jxl,'/content/images/b.png':'PNG','/content/images/c.jxl':Uint8Array.of(0xff,0x0a,1,2,3)},seen=[],warnings=[],later=[];
  const fetch=async url=>{seen.push(url);const body=files[url];return body===null?{ok:false,status:404}:{ok:true,status:200,text:async()=>body,blob:async()=>new Blob([body])};};
  const decode=async(blob,src)=>src.endsWith('.png')?{width:1,height:1,rgba:new Uint8ClampedArray(4)}:decodeIntroPicture(blob,src);
  const pages=await loadIntroPages(fetch,decode,(...a)=>warnings.push(a[0]),{later:work=>later.push(work)});
- assert.deepEqual(Object.keys(pages).sort(),['2006','2007'],'a page with only a JPEG XL picture is kept');assert.deepEqual(pages[2006],{title:null,texts:[],paragraphs:[],pictures:[null],changelog:[{version:'2.0.0',date:null,summary:'S',changes:['C']}]});
+ assert.deepEqual(Object.keys(pages).sort(),['2006','2007'],'a page with only a JPEG XL picture is kept');assert.deepEqual(pages[2006],{title:null,texts:[],paragraphs:[],pictures:[null],changelog:[{version:'2.0.0',date:null,summary:'S',changes:[{type:'fix',message:'C'}]}]});
  assert.deepEqual(pages[2007].pictures.map(p=>p&&p.width),[1,null]);assert.equal(later.length,2);assert.ok(!seen.some(url=>url.endsWith('.jxl')),'nothing of it is fetched before the page runs the work');
  await Promise.all(later.map(work=>work()));
  assert.deepEqual([pages[2006].pictures[0].width,pages[2006].pictures[0].height],[24,10]);assert.equal(pages[2007].pictures[1],null);
@@ -178,10 +178,10 @@ test('no Intro page has a Help button; Done reads Play',()=>{
  assert.equal(JSON.parse(content('ui-en.json'))['intro.play'],'Play');
 });
 test('changelog.json: every entry, newest first, by MAJOR.MINOR.PATCH; a bad entry is left out with a warning; a missing or invalid file gives no version line',async()=>{
- const entry=(version,more={})=>({version,date:null,summary:'S '+version,changes:['One','  Two  ',''],...more}),text=value=>JSON.stringify(value);
+ const entry=(version,more={})=>({version,date:null,summary:'S '+version,changes:[{type:'add',message:'One'},{type:'fix',message:'  Two  '},{type:'tweak',message:''}],...more}),text=value=>JSON.stringify(value);
  // Kept, trimmed, empty change lines dropped, ordered by version newest first whatever the file's order.
  const said=[],kept=parseIntroChangelog(text({entries:[entry('1.2.0',{version:' 1.2.0 ',summary:' S 1.2.0 '}),entry('0.10.0',{date:'2026-10-01'}),entry('1.10.2',{date:'2026-12-01'}),entry('0.9.12',{date:'2026-09-01'})]}),(...a)=>said.push(a[0]));
- assert.deepEqual(kept.map(e=>e.version),['1.10.2','1.2.0','0.10.0','0.9.12']);assert.deepEqual(kept[1],{version:'1.2.0',date:null,summary:'S 1.2.0',changes:['One','Two']});assert.deepEqual(said,[]);
+ assert.deepEqual(kept.map(e=>e.version),['1.10.2','1.2.0','0.10.0','0.9.12']);assert.deepEqual(kept[1],{version:'1.2.0',date:null,summary:'S 1.2.0',changes:[{type:'add',message:'One'},{type:'fix',message:'Two'}]});assert.deepEqual(said,[]);
  assert.equal(introVersionLine({version:'1.1.0',date:null,summary:'Welcome page update and fixes.'}),'VERSION 1.1.0 - Welcome page update and fixes. (Unreleased)');
  assert.equal(introVersionLine({version:'1.0.0',date:'2026-11-14',summary:'Working version.'}),'VERSION 1.0.0 - Working version. (2026-11-14)');assert.equal(introVersionLine({version:'2.0.0',date:null,summary:''}),'VERSION 2.0.0 (Unreleased)');
  assert.equal(JSON.parse(content('ui-en.json'))['intro.unreleased'],'Unreleased');
@@ -210,8 +210,27 @@ test('changelog.json: every entry, newest first, by MAJOR.MINOR.PATCH; a bad ent
  const answers=[{ok:false,status:404},{ok:false,status:500},{ok:true,status:200,text:async()=>'not json'},{ok:true,status:200,text:async()=>text({entries:{}})},null];
  for(const answer of answers){const seen=[],warnings=[];const got=await loadIntroChangelog(async(url,options)=>{seen.push([url,options.cache]);if(!answer)throw TypeError('offline');return answer;},(...a)=>warnings.push(a[0]));
   assert.equal(got,null);assert.deepEqual(seen,[['/content/changelog.json','no-store']]);assert.deepEqual(warnings,['changelog.json: cannot read it, so the Welcome page shows no version line.']);}
- const loadWarnings=[];assert.deepEqual(await loadIntroChangelog(async()=>({ok:true,status:200,text:async()=>text({entries:[entry('3.0.0'),entry('3')]})}),(...a)=>loadWarnings.push(a[0])),[{version:'3.0.0',date:null,summary:'S 3.0.0',changes:['One','Two']}]);
+ const loadWarnings=[];assert.deepEqual(await loadIntroChangelog(async()=>({ok:true,status:200,text:async()=>text({entries:[entry('3.0.0'),entry('3')]})}),(...a)=>loadWarnings.push(a[0])),[{version:'3.0.0',date:null,summary:'S 3.0.0',changes:[{type:'add',message:'One'},{type:'fix',message:'Two'}]}]);
  assert.deepEqual(loadWarnings,['changelog.json: entry 2 is left out: its version "3" is not MAJOR.MINOR.PATCH.']);
+});
+test('changelog lines are typed and shown after their mark, as on Discord; a plain string (the old form) is a tweak; a bad line leaves its entry out',()=>{
+ assert.deepEqual(INTRO_CHANGE_TYPES,['add','fix','tweak','remove']);
+ assert.deepEqual(INTRO_CHANGE_MARKS,{add:'\u{1F195}',fix:'\u{1F41B}',tweak:'⚒️',remove:'❌'});
+ const text=entries=>JSON.stringify({entries}),said=[],bad=(version,change)=>({version,date:'2026-11-14',summary:'S',changes:[{type:'fix',message:'Fine.'},change]});
+ const kept=parseIntroChangelog(text([{version:'1.1.0',date:'2026-11-15',summary:'S',changes:[{type:'remove',message:' Gone. '},' Old form. ',{type:'tweak',message:'Changed.'},{type:'add',message:' '}]},
+  bad('1.0.4',{type:'feature',message:'x'}),bad('1.0.3',{type:'fix'}),bad('1.0.2',{type:'fix',message:3}),bad('1.0.1',null),bad('1.0.0',['fix','x'])]),(...a)=>said.push(a[0]));
+ assert.deepEqual(kept,[{version:'1.1.0',date:'2026-11-15',summary:'S',changes:[{type:'remove',message:'Gone.'},{type:'tweak',message:'Old form.'},{type:'tweak',message:'Changed.'}]}]);
+ assert.deepEqual(said,['1.0.4','1.0.3','1.0.2','1.0.1','1.0.0'].map(v=>`changelog.json: version ${v} is left out: it needs a date (YYYY-MM-DD or null), a summary and a list of changes.`));
+ // The shipped file: every line typed, none in the old form (tools/release_changelog.py --check warns of one).
+ for(const entry of JSON.parse(content(INTRO_CHANGELOG_FILE)).entries)for(const change of entry.changes)assert.ok(INTRO_CHANGE_TYPES.includes(change?.type)&&typeof change.message==='string'&&change.message.trim(),`${entry.version}: ${JSON.stringify(change)}`);
+ // On the page: each line's mark in a column of its own, so a wrapped line goes on under the words; its type in data-intro-change-type.
+ const element=tag=>({tag,style:{},dataset:{},children:[],listeners:{},appendChild(child){this.children.push(child);return child;},addEventListener(type,fn){this.listeners[type]=fn;}});
+ const panel=createIntroWelcomeExtension({createElement:element},{page:{paragraphs:[],pictures:[],changelog:kept}});panel.parentElement={querySelector:()=>({style:{width:'708px'}})};
+ panel.mount({control:id=>id===9?{style:{left:'306px',top:'374px',width:'75px',height:'23px'}}:null});
+ const [version,...rows]=panel.children.find(c=>c.dataset.introChangelog).children[0].children;
+ assert.equal(version.textContent,'VERSION 1.1.0 - S (2026-11-15)');
+ assert.deepEqual(rows.map(r=>[r.dataset.introChange,r.dataset.introChangeType,r.children.map(c=>c.textContent)]),[['true','remove',['❌ ','Gone.']],['true','tweak',['⚒️ ','Old form.']],['true','tweak',['⚒️ ','Changed.']]]);
+ for(const r of rows){assert.deepEqual([r.style.paddingLeft,r.style.textIndent,r.style.whiteSpace],['1.5em','-1.5em','pre-wrap']);assert.deepEqual([r.children[0].tag,r.children[0].style.display,r.children[0].style.width,r.children[0].style.textIndent,r.children[1].tag],['span','inline-block','1.5em','0','span']);}
 });
 test('the Welcome page\'s own texts never come back: blank with no paragraph, and with its file missing',async()=>{
  const load=files=>loadIntroPages(async url=>{const body=files[url]??null;return body===null?{ok:false,status:404}:{ok:true,status:200,text:async()=>body,blob:async()=>body};},async()=>null,()=>{});
@@ -225,8 +244,9 @@ test('the Welcome page: Files and then Discord in the button row after Play, the
  const element=tag=>({tag,style:{},dataset:{},children:[],listeners:{},appendChild(child){this.children.push(child);return child;},addEventListener(type,fn){this.listeners[type]=fn;}}),doc={createElement:element};
  const at=(left,display='')=>({style:{left,top:'374px',width:'75px',height:'23px',display}});
  const controls=({next=false,order=false}={})=>({10001:at('36px',next?'':'none'),10000:at('126px'),10002:at('216px'),9:at('306px','none'),2000:at('396px',order?'':'none'),6000:{style:{left:'116px',top:'26px',width:'275px',height:'138px'}}});
- const entries=n=>Array.from({length:n},(_,i)=>({version:`0.${n-i}.0`,date:i?`2026-10-${String(1+i%28).padStart(2,'0')}`:null,summary:'Summary '+(n-i),changes:['Change a of '+(n-i),'Change b of '+(n-i)]}));
+ const entries=n=>Array.from({length:n},(_,i)=>({version:`0.${n-i}.0`,date:i?`2026-10-${String(1+i%28).padStart(2,'0')}`:null,summary:'Summary '+(n-i),changes:[{type:'add',message:'Change a of '+(n-i)},{type:'fix',message:'Change b of '+(n-i)}]}));
  const opened=[],files=allowed=>({open:()=>opened.push('open'),hidden:false,allowed:()=>allowed}),mount=(panel,set,client=708)=>{panel.parentElement={querySelector:s=>s==='canvas'?{style:{width:`${client}px`}}:null};panel.mount({control:id=>set[id]??null});return panel;};
+ const shown=row=>row.dataset.introChange?row.children.map(c=>c.textContent).join(''):row.textContent;
  // The owner's live keys (Next and How to Order hidden): Previous, Play, Files, Discord side by side, centred in the
  // (grown) client, 708 pixels wide here, as far apart as the template's Help and How to Order (15 pixels).
  const page={paragraphs:['Hello'],pictures:[null],changelog:entries(2)},live=controls(),panel=createIntroWelcomeExtension(doc,{page,files:files(true)});
@@ -244,7 +264,7 @@ test('the Welcome page: Files and then Discord in the button row after Play, the
  assert.equal(notes.dataset.introChangelog,'true');assert.equal(notes.className,'nd-scroll');assert.equal(notes.tabIndex,0);assert.deepEqual([notes.style.overflowY,notes.style.overflowX,notes.style.touchAction],['scroll','hidden','pan-y']);
  assert.deepEqual([notes.style.left,notes.style.top,notes.style.width,notes.style.height],['16px','172px','676px','194px'],'16 pixels in from each side of the client, 8 below the logo and 8 above the row');
  const [paragraph,...groups]=notes.children;assert.equal(paragraph.textContent,'Hello');assert.deepEqual(groups.map(g=>g.dataset.introEntry),['0.2.0','0.1.0']);
- assert.deepEqual(groups.map(g=>g.children.map(c=>c.textContent)),[['VERSION 0.2.0 - Summary 2 (Unreleased)','\u2022 Change a of 2','\u2022 Change b of 2'],['VERSION 0.1.0 - Summary 1 (2026-10-02)','\u2022 Change a of 1','\u2022 Change b of 1']]);
+ assert.deepEqual(groups.map(g=>g.children.map(shown)),[['VERSION 0.2.0 - Summary 2 (Unreleased)','\u{1F195} Change a of 2','\u{1F41B} Change b of 2'],['VERSION 0.1.0 - Summary 1 (2026-10-02)','\u{1F195} Change a of 1','\u{1F41B} Change b of 1']]);
  assert.deepEqual([groups[0].style.marginTop,groups[1].style.marginTop],[undefined,'8px'],'space between entries');assert.equal(groups[0].children[0].dataset.introVersion,'true');assert.equal(groups[0].children[1].dataset.introChange,'true');
  // A long history (the fixture's 40 entries): every entry in the box, which keeps its size and scrolls.
  const long=mount(createIntroWelcomeExtension(doc,{page:{paragraphs:[],pictures:[null],changelog:entries(40)},files:files(true)}),controls()).children[2];
@@ -269,4 +289,30 @@ test('the Welcome page: Files and then Discord in the button row after Play, the
  const without=createIntroWelcomeExtension(doc,{page});without.mount({control:()=>null});assert.deepEqual(without.children,[]);assert.deepEqual(without.focusable(),[]);
  // The Run overlay does not carry the link.
  assert.equal(/discord/i.test(readFileSync(new URL('../web/native-application-page.js',import.meta.url),'utf8')),false);
+});
+test('the Welcome page: a Games button after Discord only in a deployment with the game chooser on',()=>{
+ const element=tag=>({tag,style:{},dataset:{},children:[],listeners:{},appendChild(child){this.children.push(child);return child;},addEventListener(type,fn){this.listeners[type]=fn;}}),doc={createElement:element};
+ const at=(left,display='')=>({style:{left,top:'374px',width:'75px',height:'23px',display}});
+ const controls=({next=false,order=false}={})=>({10001:at('36px',next?'':'none'),10000:at('126px'),10002:at('216px'),9:at('306px','none'),2000:at('396px',order?'':'none'),6000:{style:{left:'116px',top:'26px',width:'275px',height:'138px'}}});
+ const files={open(){},hidden:false,allowed:()=>true},page={paragraphs:['Hello'],pictures:[null],changelog:[]},mount=(panel,set)=>{panel.parentElement={querySelector:s=>s==='canvas'?{style:{width:'708px'}}:null};panel.mount({control:id=>set[id]??null});return panel;};
+ const shape=panel=>panel.children.map(c=>[c.tag,c.className,c.textContent,{...c.dataset},{...c.style},c.href,c.target,c.rel]);
+ // The setting reaches the page as one key of /api/runtime-config; anything but true is "off".
+ assert.equal(INTRO_GAMES_URL,'/games/');assert.equal(introGamesAddress({gameChooser:true}),'/games/');
+ for(const config of [{},{gameChooser:false},{gameChooser:'true'},{gameChooser:1},null,undefined])assert.equal(introGamesAddress(config),null);
+ // Off: the page is what it is without the option at all, element for element, and its own buttons are where they were.
+ const plainSet=controls(),offSet=controls(),plain=mount(createIntroWelcomeExtension(doc,{page,files}),plainSet),off=mount(createIntroWelcomeExtension(doc,{page,files,games:introGamesAddress({})}),offSet);
+ assert.deepEqual(shape(off),shape(plain));assert.deepEqual(offSet,plainSet);assert.deepEqual(off.children.map(c=>c.tag),['button','a','div']);
+ assert.equal(off.children.filter(c=>c.dataset.introGames).length,0);assert.equal(off.focusable().length,3);
+ // On, with the owner's keys: Previous, Play, Files, Discord, Games in one centred row, 15 pixels apart.
+ const set=controls(),on=mount(createIntroWelcomeExtension(doc,{page,files,games:introGamesAddress({gameChooser:true})}),set),[button,link,games,notes]=on.children;
+ assert.equal(games.tag,'a');assert.equal(games.href,'/games/');assert.equal(games.target,undefined,'opens in this tab');assert.equal(games.className,'nd-push');assert.equal(games.dataset.introGames,'true');
+ assert.equal(games.textContent,'Games');assert.equal(JSON.parse(content('ui-en.json'))['intro.games'],'Games');
+ assert.deepEqual([set[10000],set[10002],button,link,games].map(n=>n.style.left),['137px','227px','317px','407px','497px']);
+ assert.deepEqual([games.style.top,games.style.width,games.style.height,games.style.pointerEvents],['374px','75px','23px','auto'],'the size of the others');
+ assert.deepEqual(on.focusable(),[notes,button,link,games],'Games joins the keyboard cycle after Discord');
+ // The default keys: seven buttons share the row, How to Order last.
+ const all=controls({next:true,order:true}),wide=mount(createIntroWelcomeExtension(doc,{page,files,games:'/games/'}),all),[b2,l2,g2]=wide.children;
+ assert.deepEqual([all[10001],all[10000],all[10002],b2,l2,g2,all[2000]].map(n=>parseFloat(n.style.left)),[47,137,227,317,407,497,587]);
+ // Without Files: Discord then Games.
+ assert.deepEqual(mount(createIntroWelcomeExtension(doc,{page,games:'/games/'}),controls()).children.map(c=>c.textContent).slice(0,2),['Discord','Games']);
 });

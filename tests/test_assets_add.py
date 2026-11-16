@@ -14,9 +14,9 @@ from tools.assets.add import add, mark_same, take_back
 from tools.assets.build import module_bytes
 from tools.assets.extract import ExtractError
 from tools.assets.kinds import kinds
+from tools.assets.source import game_file
 
-ROOT = Path(__file__).resolve().parents[1]
-BUILT = ROOT / "build" / "assets" / "source"
+BUILT = game_file()
 GARMENT = "Resource/Clothes/Winter Earmuffs.clo"
 TEXTURE = "Resource/Downloaded_Textures/plaidAl.bmp"
 EMPTY_INDEX = {"format": "petz-game-index-v1", "modules": [], "files": [], "assets": [], "packets": {},

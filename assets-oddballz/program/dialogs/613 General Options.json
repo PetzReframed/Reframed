@@ -1,0 +1,32 @@
+{
+  "caption": "General Options",
+  "x": 64,
+  "y": 53,
+  "width": 268,
+  "height": 186,
+  "style": "0x90C800C0",
+  "menu": "",
+  "class": "",
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 172, "y": 164, "width": 92, "height": 15, "style": "0x50010001"},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 172, "y": 146, "width": 92, "height": 15, "style": "0x50010000"},
+    {"id": 10, "class": "Button", "text": "Help", "x": 172, "y": 127, "width": 92, "height": 15, "style": "0x50010000"},
+    {"id": 10056, "class": "Button", "text": " &Close Grubz Hole", "x": 8, "y": 14, "width": 72, "height": 12, "style": "0x50010003"},
+    {"id": 10059, "class": "Button", "text": " Show &Popup Help", "x": 8, "y": 58, "width": 72, "height": 12, "style": "0x50010003"},
+    {"id": 14, "class": "Button", "text": " &Auto-feed Oddballz - Open Food Dispenser", "x": 8, "y": 27, "width": 155, "height": 12, "style": "0x50010003"},
+    {"id": 10058, "class": "Button", "text": " Show &On-screen Tips", "x": 8, "y": 71, "width": 146, "height": 12, "style": "0x50010003"},
+    {"id": 10064, "class": "Button", "text": " Play Sound &Effects", "x": 8, "y": 100, "width": 146, "height": 12, "style": "0x50010003"},
+    {"id": 10053, "class": "Button", "text": " &Display Logo in Fullscreen Mode", "x": 8, "y": 132, "width": 146, "height": 12, "style": "0x50010003"},
+    {"id": 10063, "class": "Button", "text": " Auto &Save Photos", "x": 8, "y": 163, "width": 76, "height": 12, "style": "0x50010003"},
+    {"id": 10060, "class": "ScrollBar", "text": "", "x": 180, "y": 82, "width": 76, "height": 17, "style": "0x50000000"},
+    {"id": 10062, "class": "Static", "text": "Newspaper", "x": 182, "y": 104, "width": 71, "height": 8, "style": "0x50020001"},
+    {"id": 10061, "class": "Static", "text": "", "x": 180, "y": 17, "width": 76, "height": 60, "style": "0x50000008"},
+    {"id": 102, "class": "Button", "text": "Sound Effects", "x": 4, "y": 91, "width": 160, "height": 25, "style": "0x50010007"},
+    {"id": 103, "class": "Button", "text": "System Options", "x": 4, "y": 122, "width": 160, "height": 26, "style": "0x50010007"},
+    {"id": 10054, "class": "Button", "text": "Playpen Background", "x": 172, "y": 4, "width": 92, "height": 114, "style": "0x50000007"},
+    {"id": 104, "class": "Button", "text": "Camera Options", "x": 4, "y": 153, "width": 160, "height": 26, "style": "0x50010007"},
+    {"id": 100, "class": "Button", "text": "Toy Module", "x": 4, "y": 4, "width": 160, "height": 39, "style": "0x50010007"},
+    {"id": 101, "class": "Button", "text": "Help", "x": 4, "y": 49, "width": 160, "height": 38, "style": "0x50010007"}
+  ]
+}

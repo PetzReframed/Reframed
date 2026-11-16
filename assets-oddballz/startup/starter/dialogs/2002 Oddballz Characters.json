@@ -1,0 +1,21 @@
+{
+  "caption": "Oddballz Characters",
+  "x": 68,
+  "y": 40,
+  "width": 338,
+  "height": 253,
+  "style": "0x80C000C0",
+  "menu": "",
+  "class": "",
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 6000, "class": "Static", "text": "2100", "x": 2, "y": 5, "width": 334, "height": 194, "style": "0x4002000B"},
+    {"id": 65535, "class": "Static", "text": "Your Starter Kit comes with one Oddballz.  Order now and you'll get all seven.", "x": 41, "y": 201, "width": 256, "height": 12, "style": "0x50020000"},
+    {"id": 10020, "class": "Button", "text": "Next", "x": 24, "y": 230, "width": 50, "height": 14, "style": "0x50010001"},
+    {"id": 10011, "class": "Button", "text": "Previous", "x": 85, "y": 230, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 10021, "class": "Button", "text": "Exit", "x": 144, "y": 230, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 10, "class": "Button", "text": "Help", "x": 203, "y": 230, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 65535, "class": "Static", "text": "After you've ordered, you can collect even more Oddballz.  Check   www.oddballz.com", "x": 27, "y": 214, "width": 284, "height": 12, "style": "0x50020000"},
+    {"id": 2003, "class": "Button", "text": "Order Now", "x": 264, "y": 230, "width": 50, "height": 14, "style": "0x50010000"}
+  ]
+}

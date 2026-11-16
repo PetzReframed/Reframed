@@ -72,3 +72,13 @@ test('actual player ZIP export/restore preserves BMP, PNG and GIF files without 
  await restoreBrowserPlayerBackup({pets:empty,playscenes:empty,photos:{restoreFiles:async entries=>{restored.push(...entries);return{added:entries.length,skipped:0};}},file:archive.file});
  assert.deepEqual(restored.map(x=>[x.name,x.bytes,x.stat]),rows.map(x=>[x.name,x.bytes,x.stat]));
 });
+// What closed() answers is what a postcard's Save hands to the computer (browser-native-application.js onOutputClose).
+test('closed() answers the file as stored: for a .jxl the game wrote as PNG the JPEG XL file the store made, else the bytes; null when not stored',async()=>{
+ const made=Uint8Array.of(0xff,0x0a,1,2,3),s=store(),commit=s.commit;s.commit=async write=>({...await commit(write),...(write.name.endsWith('.jxl')?{file:made}:{})});
+ let p;const answers=[],fs=filesystem(file=>answers.push(p.closed(file)));p=await createBrowserNativePhotoPersistence({store:s,filesystem:fs});fs.createDirectory(BROWSER_PHOTO_DIRECTORY);
+ const png=encodePhotoPng(photoDib()),old=bmp([5]);write(fs.hostServices,'petz0.jxl',png);write(fs.hostServices,'petz0.bmp',old);
+ assert.deepEqual(await Promise.all(answers),[made,old]);assert.deepEqual(fs.fileBytes(BROWSER_PHOTO_DIRECTORY+'\\petz0.jxl'),made,'the game\'s folder holds the JPEG XL file');
+ assert.equal(p.closed({path:'C:\\Petz\\other.bmp',bytes:old}),null,'not a photo');
+ const failed=[],q=await createBrowserNativePhotoPersistence({store:s,filesystem:filesystem(),onFailure:e=>failed.push(e.message)});s.failNext(Error('Photo save failed.'));
+ assert.equal(await q.closed({path:BROWSER_PHOTO_DIRECTORY+'\\petz1.jxl',bytes:png}),null);assert.deepEqual(failed,['Photo save failed.']);
+});

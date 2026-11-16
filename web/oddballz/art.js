@@ -1,0 +1,105 @@
+// Oddballz art as the original program reads it (ODDBALLZ.WAD, 16-bit; addresses are Ghidra selector:offset): its
+// palette, its colour look-up, filmstrip frames and bitmap backgrounds. Pictures here are 8-bit: a frame is
+// {left, top, right, bottom, width, height, stride, pixels}, its rows bottom-up and stride bytes apart, as FLM holds them.
+const text=bytes=>{let out='';for(const byte of bytes)out+=String.fromCharCode(byte);return out;};
+const refuse=message=>{throw Error(message);};
+// The palette (XPLAT\WDRAW.CPP 1010:098d): the text resource PAL (type OUT, "\art\pal.out") is read line by line; three
+// lines are skipped and each of the next 256 gives red, green and blue by sscanf(line + 3, "%x%x%x"). Entries 8, 9, 246
+// and 247 are then taken from the system palette, entry 0 is black and entry 255 white. The system's four are those
+// of the standard 256-colour display (ODDBALLZ_SYSTEM_COLOURS); the entries a deeper display takes from the
+// player's Windows colours (GetSysColor) are not applied. Answers 256 x (red, green, blue).
+export const ODDBALLZ_SYSTEM_COLOURS=Object.freeze({8:0xc0dcc0,9:0xa6caf0,246:0xfffbf0,247:0xa0a0a4});
+export function readOddballzPalette(bytes){
+ const lines=text(bytes).replace(/\r/g,'').split('\n'),rgb=new Uint8Array(768);
+ for(let i=0;i<256;i++){
+  const match=/^\s*([0-9a-f]+)\s+([0-9a-f]+)\s+([0-9a-f]+)/i.exec((lines[i+3]??'').slice(3));if(!match)refuse(`The Oddballz palette has no colour ${i}.`);
+  for(let c=0;c<3;c++)rgb[i*3+c]=parseInt(match[c+1],16)&255;
+ }
+ for(const [index,colour] of Object.entries(ODDBALLZ_SYSTEM_COLOURS))rgb.set([colour>>16,colour>>8&255,colour&255],index*3);
+ rgb.fill(0,0,3);rgb.fill(255,765);
+ return rgb;
+}
+// The colour look-up (XPLAT\XDRAW.CPP 1040:12cb). lookup: for each colour of 4 bits a channel (key: blue's high bits,
+// green's, red's) the nearest of entries 1..254 to its nibbles repeated, by squared distance, the lowest entry on a
+// tie; then entries 0..9 and 238..247, in that order, each claim their own colour's key. canon[i] is the entry drawn
+// for entry i's colour. index (1040:0043) turns an index as the shared code names it into the index drawn: 255 is
+// 244 (black), 0 is 245 (white), 8 is 7, 9 is 248, then canon.
+const CLAIMED=[0,1,2,3,4,5,6,7,8,9,238,239,240,241,242,243,244,245,246,247];
+export const oddballzColourKey=(red,green,blue)=>(blue&0xf0)<<4|green&0xf0|(red&0xf0)>>4;
+export function oddballzColourLookup(rgb){
+ const lookup=new Uint8Array(4096),key=i=>oddballzColourKey(rgb[i*3],rgb[i*3+1],rgb[i*3+2]);
+ for(let u=0;u<4096;u++){
+  const red=(u&15)*17,green=(u>>4&15)*17,blue=(u>>8&15)*17;let best=0x30000,entry=0;
+  for(let i=1;i<255;i++){const r=rgb[i*3]-red,g=rgb[i*3+1]-green,b=rgb[i*3+2]-blue,distance=r*r+g*g+b*b;if(distance<best){best=distance;entry=i;}}
+  lookup[u]=entry;
+ }
+ for(const entry of CLAIMED)lookup[key(entry)]=entry;
+ const canon=Uint8Array.from({length:256},(_,i)=>lookup[key(i)]);
+ return{lookup,canon,index:i=>canon[i===255?244:i===0?245:i===8?7:i===9?248:i]};
+}
+// A filmstrip's frame table (FLH, version 101, as petz/legacy_filmstrip.py reads it): 12 bytes, then 40 per frame:
+// its rectangle (four signed words, in the filmstrip's shared coordinates), 8 bytes not used here, a 16-byte name
+// (the first frame of a sequence has one), flags and the offset of its rows in the FLM.
+export function readOddballzFrameTable(bytes){
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ if(bytes.length<12||view.getUint32(0,true)!==101)refuse('Not a version 101 filmstrip frame table.');
+ const count=view.getUint16(4,true);if(!count||bytes.length!==12+40*count)refuse('The filmstrip frame table has another length than its frame count.');
+ return Array.from({length:count},(_,i)=>{
+  const at=12+40*i,left=view.getInt16(at,true),top=view.getInt16(at+2,true),right=view.getInt16(at+4,true),bottom=view.getInt16(at+6,true);
+  if(right<left||bottom<top)refuse(`Filmstrip frame ${i} has a negative size.`);
+  const name=text(bytes.subarray(at+16,at+32)).split('\0')[0];
+  return{index:i,name,left,top,right,bottom,width:right-left,height:bottom-top,stride:right-left+3&~3,flags:view.getUint32(at+32,true),offset:view.getUint32(at+36,true)};
+ });
+}
+// The FLM bytes of a filmstrip from its sheet, the 8-bit bitmap the asset tree keeps it as (tools/assets/kinds/
+// filmstrips.py frames(), the exact inverse of its sheet()): the distinct frames, in the order of their offsets, are
+// stacked from the sheet's top, each band as wide as its frame's padded rows.
+export function oddballzSheetFrames(table,bmp){
+ const view=new DataView(bmp.buffer,bmp.byteOffset,bmp.byteLength),blocks=new Map();
+ for(const frame of table)if(frame.width&&frame.height&&!blocks.has(frame.offset))blocks.set(frame.offset,frame);
+ const order=[...blocks.keys()].sort((a,b)=>a-b).map(offset=>blocks.get(offset));let size=0;
+ for(const frame of order){if(frame.offset!==size)refuse('The filmstrip frames have gaps or overlap.');size+=frame.stride*frame.height;}
+ if(!order.length)refuse('The filmstrip has no frame with pixels.');
+ const width=Math.max(...order.map(frame=>frame.stride)),height=order.reduce((sum,frame)=>sum+frame.height,0);
+ if(bmp.length<54||bmp[0]!==0x42||bmp[1]!==0x4d||view.getUint32(14,true)!==40||view.getInt32(18,true)!==width||view.getInt32(22,true)!==height||view.getUint16(28,true)!==8||view.getUint32(30,true)!==0)refuse('The sheet is not the uncompressed 8-bit bitmap its frame table needs.');
+ const data=view.getUint32(10,true);if(bmp.length<data+width*height)refuse('The sheet is cut short.');
+ // The sheet's rows run bottom-up, so the last band comes first in the file; inside a band the rows are the FLM's.
+ const out=new Uint8Array(size);let row=0;
+ for(const frame of [...order].reverse()){
+  for(let line=0;line<frame.height;line++)out.set(bmp.subarray(data+(row+line)*width,data+(row+line)*width+frame.stride),frame.offset+line*frame.stride);
+  row+=frame.height;
+ }
+ return out;
+}
+// A filmstrip: its frames with their pixels (views into the FLM), by number and by sequence name.
+export function readOddballzFilmstrip(flh,flm){
+ const frames=readOddballzFrameTable(flh).map(frame=>{if(frame.offset+frame.stride*frame.height>flm.length)refuse(`Filmstrip frame ${frame.index} lies outside its pixels.`);return{...frame,pixels:flm.subarray(frame.offset,frame.offset+frame.stride*frame.height)};});
+ // Filmstrip virtual +0x94 (1048:0c99): the first frame with the name.
+ return{frames,named:name=>frames.find(frame=>frame.name===name)??refuse(`The filmstrip has no frame ${name}.`)};
+}
+// A playpen background from its bitmap file, as the one-frame filmstrip the program makes of it (XPLAT\XFLMSTRP.CPP
+// 1048:23b4 with 1048:3075). 8-bit bitmaps only. A pixel keeps its index when it is not 0 or 255 and the bitmap's own
+// colour for it is the palette's; otherwise it becomes the look-up's entry for the bitmap's colour. Row padding is
+// filled with the transparent index (colours.index(transparent); the background loader passes 250), and the frame is
+// cropped to what is left when whole bottom and top rows, then left and right columns, of that index are taken off.
+export function readOddballzBitmapFrame(bmp,rgb,colours,transparent=250){
+ const view=new DataView(bmp.buffer,bmp.byteOffset,bmp.byteLength);
+ if(bmp.length<54||bmp[0]!==0x42||bmp[1]!==0x4d||view.getUint32(14,true)!==40)refuse('Not a Windows bitmap file.');
+ const width=view.getInt32(18,true),height=view.getInt32(22,true),table=14+40,data=view.getUint32(10,true),stride=width+3&~3;
+ if(view.getUint16(26,true)!==1||view.getUint16(28,true)!==8||view.getUint32(30,true)!==0)refuse('A playpen background must be an uncompressed 8-bit bitmap.');
+ if(width<1||height<1||width>4096||height>4096||data<table||bmp.length<data+stride*height)refuse('The playpen background bitmap is damaged.');
+ const clear=colours.index(transparent),mapped=new Uint8Array(stride*height);
+ for(let i=0;i<mapped.length;i++){
+  const p=bmp[data+i],at=table+p*4,blue=bmp[at],green=bmp[at+1],red=bmp[at+2];
+  mapped[i]=i%stride>=width?clear:p!==0&&p!==255&&red===rgb[p*3]&&green===rgb[p*3+1]&&blue===rgb[p*3+2]?p:colours.lookup[oddballzColourKey(red,green,blue)];
+ }
+ let lead=0;while(lead<mapped.length&&mapped[lead]===clear)lead++;
+ if(lead===mapped.length)return{left:0,top:0,right:0,bottom:0,width:0,height:0,stride:0,pixels:new Uint8Array(0)};
+ let trail=0;while(mapped[mapped.length-1-trail]===clear)trail++;
+ // Rows are bottom-up: the leading bytes are the picture's bottom rows.
+ const bottom=height-Math.trunc(lead/stride),top=Math.trunc(trail/stride),column=x=>{for(let y=top;y<bottom;y++)if(mapped[(height-1-y)*stride+x]!==clear)return true;return false;};
+ let left=0;while(!column(left))left++;let right=stride;while(!column(right-1))right--;
+ const out={left,top,right,bottom,width:right-left,height:bottom-top,stride:right-left+3&~3};out.pixels=new Uint8Array(out.stride*out.height).fill(clear);
+ for(let y=0;y<out.height;y++)out.pixels.set(mapped.subarray((height-bottom+y)*stride+left,(height-bottom+y)*stride+right),y*out.stride);
+ return out;
+}

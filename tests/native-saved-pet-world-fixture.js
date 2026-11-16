@@ -109,6 +109,9 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
   const text=b=>typeof b==='string'?b:String.fromCharCode(...b.subarray(0,b.indexOf(0)));
   const files=createBrowserRuntimeFilesystem({files:[...(buildPet?[]:[{path:`${fixtureRoot}\\Adopted Petz\\${petName}.pet`,bytes:savedBytes,stat:savedStat}]),...(companion?[{path:`${fixtureRoot}\\Adopted Petz\\${companion.name}.pet`,bytes:companion.bytes,stat:companion.stat}]:[])],directories:[`${fixtureRoot}\\Adopted Petz`],currentDirectory:fixtureRoot});for(const name of ['getCurrentDirectoryA','setCurrentDirectoryA','findFirstFileA','findNextFileA','findClose','getNativePetSaveFileOpenProtection','constructNativePetSaveFileInput','readNativePetSaveStream','closeNativePetSaveFileInput','destroyNativePetSaveFileInput','nativePetSaveFstat'])world[name]=files.hostServices[name];world.getNativeModulePathBuffer=()=>new Uint8Array(1024);
   world.getNativePetRegistryIdentityStackBytes=n=>new Uint8Array(n).fill(0xa5);
+  // The LnZ age average's '#### WARNING' printfs (flags 0x40), which production collects as diagnostics: a young
+  // bunny's kit and adult LnZ differ, so its geometry cannot be built without the report.
+  world.reportNativeLnzAverageWarning??=()=>{};
   // Production platform services reached by duplicate-GUID repair (4d96ac → identity reconcile).
   world.queryPerformanceCounter??=createBrowserPerformanceCounter({now:()=>123}).queryPerformanceCounter;for(const[name,service]of Object.entries(createBrowserUuidPlatform().hostServices))world[name]??=service;if(world.global6656b0===undefined)world.global6656b0=heap.registerStaticStorage(new Uint8Array(16));
   if(launchDay)loadNativeSavedCatalogForLaunchFixture({world,heap,shell,petRegistry,launchDay,assert});else createNativePetRegistryLoading(world,petRegistry).load();assert.equal(files.diagnostics().openInputs,0);assert.equal(files.diagnostics().activeSearches,0);

@@ -12,7 +12,7 @@ on the knight, as a player would. Native RNG, the knight's choices, the round
 marks, the outcome, prize selection and statistics are never assigned.
 """
 from tests.native_manual_save import save_petz
-import argparse,hashlib,json,os,threading,time
+import argparse,hashlib,json,threading,time
 from pathlib import Path
 from urllib.request import urlopen
 from playwright.sync_api import sync_playwright
@@ -22,11 +22,12 @@ from tests.check_browser_native_options import start
 from tests.check_browser_native_goto import AREA,PET,SAVED_PET,SNAPSHOT,travel
 from tests.check_browser_native_wild_west_populated import close
 from tests.check_browser_native_kitchen_interaction import POINT,centre
-from tests.native_case_admission_browser import admit_native_case_pet
+from tests.native_case_admission_browser import admit_native_case_pet_out
 from tests.native_application_context import native,application_worker
 from tests.prepare_native_mr_knight_candidate import served
 import struct
 from tests.check_browser_native_scarab_crunch import CASE_STATE,READ_GAME_SAVED,PRIZE_STATE,COMMITTED,overlaps
+from tools.assets.source import game_file
 
 KNIGHT=[0x2fd,0x32,0x339,0x12c]  # Fantasy Castle RunClicks 10002bf0: CheckForMiniGameStart rectangle
 BUTTONS=[97,80,271,146]  # Rock, Paper and Scissor strip bounds (RockBtnstill, PaperBtnstill, ScissorBtnstill)
@@ -107,7 +108,7 @@ def run(browser,origin,args):
   def click(point):
    p=native(page,POINT,point);page.mouse.move(p['x'],p['y']);page.mouse.down();ticks(2);page.mouse.up()
   if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
-  _,admission,_=admit_native_case_pet(page,poll)
+  _,admission,_=admit_native_case_pet_out(page,poll)
   travel(page,poll,tick,'global66ab54',0x3ca4,'Fantasy Castle')
   pets=native(page,PET);assert len(pets)==1 and pets[0]['inCurrentArea'],pets
   # Keep the Case off the knight and the buttons: drag it by its real handle to the bottom right when it covers them.
@@ -166,14 +167,16 @@ def run(browser,origin,args):
   prior=first['pet']['statistics'];after=complete['pet']['statistics']
   assert after['played']==prior['played']+len(games) and after['wins']==prior['wins']+wins,(prior,after,games)
   prize=None
-  missing=won and len(prizes)==1 and not any(f.name.lower()==prizes[0]['path'].split(chr(92))[-1].lower() for f in (Path(os.environ.get('PETZ_GAME_DIR','D:/Others/Petz 5'))/'Resource/Toyz').iterdir())
+  # Missing means not among the toys this game is served: the imported set also holds twelve earlier-game toys
+  # that the original installation lacks, and a prize list that names one of them delivers it.
+  missing=won and len(prizes)==1 and not any(f.name.lower()==prizes[0]['path'].split(chr(92))[-1].lower() for f in game_file('Resource/Toyz').iterdir())
   if missing:assert prizes[0]['token']==0,prizes
   if won and not missing:
    assert len(prizes)==1 and prizes[0]['token'] and prizes[0].get('admitted'),prizes
    prize=native(page,"(R,C,G,t)=>{const{manager:m,heap:h,world:w}=R.owners,a=m.actors.slice(0,m.actorCount).find(a=>a&&h.token(a)===t);return a?{token:t,module:a.execution.field0?.module?.container,film:!!a.execution.field3c24,inArea:h.token(a.execution.field3b64)===h.token(w.global66a820)}:null;}",prizes[0]['token'])
    assert prize and prize['film'] and prize['module'].lower()==('Toyz/'+prizes[0]['path'].split('\\')[-1]).lower(),(prizes,prize)
   else:assert not prizes,prizes
-  result={'won':won,'games':games,'prizeFileMissingInOriginal':missing,'complete':complete,'retiredOwners':len(retired),'prizes':prizes,'prizeActor':prize}
+  result={'won':won,'games':games,'prizeFileMissing':missing,'complete':complete,'retiredOwners':len(retired),'prizes':prizes,'prizeActor':prize}
   print(json.dumps({'stage':'mr-knight-round-complete',**result}),flush=True)
   native(page,'(R,C,G)=>G.knightObservation.restore()')
   page.screenshot(path=f'local/mini-game-mrknight/mr-knight-{args.runtime}-complete.png')

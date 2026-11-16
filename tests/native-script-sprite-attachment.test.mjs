@@ -3,6 +3,7 @@ import {createNativeScriptSpriteAttachment} from '../web/native-script-sprite-at
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeActorStorage} from '../web/native-actor-storage.js';
 import {constructNativeSpriteReference} from '../web/native-reference-link.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),heads=new Map(),events=[];
  const actor=()=>{const a=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');a.execution.field0={address:0x5b88c0};a.field130={field4:0};const head={};head.field4=head;head.field8=head;heads.set(a,head);for(const name of['field3b7c','field4930'])constructNativeSpriteReference(a.execution[name]);return a;};
@@ -36,4 +37,11 @@ test('native failure assigning the final owner link retires only the temporary r
  assert.throws(()=>f.api.drop(f.owner,-1,0),e=>e===error);
  assert.equal(f.target.execution.field3b7c.fieldc,f.owner);assert.equal(f.target.execution.field3b8c,0);
  assert.equal(f.owner.execution.field4930.fieldc,f.target);assert.equal(f.heads.get(f.target).field4,f.heads.get(f.target));assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+// MouseSprite::HandleSpriteDestroyed 4cc240 runs inside ~AlpoSprite 4a6bf0, after it has published AlpoSprite's own
+// table (EXE 5b5510): +1c and +20 are both 4b2670 there, so the removed sprite is neither a Mouse nor a toy.
+test('a Mouse drops a held sprite inside its destructor: no holder or speed change, back to the current Area',()=>{
+ const f=fixture();f.owner.execution.field0=NATIVE_MOUSE_SPRITE_TABLES.root;f.target.execution.field0={address:0x5b5510};f.owner.execution.field32fc=f.target;
+ f.api.drop(f.owner,-1,666);
+ assert.deepEqual(f.events,['clear','scene']);assert.equal(f.target.execution.field3b7c.fieldc,null);assert.equal(f.owner.execution.field4930.fieldc,null);assert.equal(f.heap.stackDiagnostics().frames,0);
 });

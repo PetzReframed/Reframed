@@ -26,6 +26,7 @@ import {NATIVE_DOOR_TABLES,createNativeAdoptionDoor} from './native-adoption-doo
 import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
 import {createNativeAdoptionGeometry} from './native-adoption-geometry.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
+import {createNativeSpriteShel,nativeSpriteShelDrops} from './native-sprite-shel.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeAdoptionStarterToyInitialization} from './native-adoption-starter-toy-initialization.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
@@ -115,7 +116,8 @@ export function createNativeToySceneMembership(world){
   if(world.resetNativeToyFilmstrip435b00===undefined)createNativeFilmstripPlayback(world).reset(s.field3c24,0);else call('resetNativeToyFilmstrip435b00',s.field3c24,0);
   const name=grabbed?first:second;
   const selected=nil(name)?(grabbed?'GrabbedA':'RestingA'):name;
-  if(world.selectNativeToyFilmstrip4351a0===undefined)createNativeFilmstripPlayback(world).selectNamed(s.field3c24,selected);else call('selectNativeToyFilmstrip4351a0',s.field3c24,selected);
+  const restingCoin=selected==='RestingA'&&nativeSpriteShelDrops(s.field0)&&createNativeSpriteShel(world).queueDoubloonRest(actor);
+  if(!restingCoin){if(world.selectNativeToyFilmstrip4351a0===undefined)createNativeFilmstripPlayback(world).selectNamed(s.field3c24,selected);else call('selectNativeToyFilmstrip4351a0',s.field3c24,selected);}
   if(grabbed){const holder=invoke(0x21c);if(world.global66a338===undefined)throw new Error('Native toy scene membership requires global66a338.');if(holder===world.global66a338)invoke(0x1a0);}
  }
  function removedBall(actor,scene,first,second){

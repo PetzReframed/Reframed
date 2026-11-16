@@ -24,9 +24,10 @@ from tests.check_browser_native_goto import AREA, BUTTON, travel
 from tests.check_browser_native_family_mode_upgrade import close_game
 from tests.native_application_context import native, application_worker
 from tests.native_checkpoint_options import checkpoint_option
+from tools.assets.source import game_file
 
 ROOT=Path(__file__).parents[1]
-DEFAULT=ROOT/'build/assets/source/Skinz/Default.bmp'
+DEFAULT=game_file('Skinz/Default.bmp')
 ORIGINAL=Path('D:/Others/Petz 5/Petz 5.exe')
 COLOR=[131,203,17]  # Native BGR, deliberately nontransparent.
 STATE=r"""async R=>{

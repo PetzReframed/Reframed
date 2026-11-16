@@ -6,11 +6,12 @@ import json
 from hashlib import sha256
 from pathlib import Path, PurePath, PurePosixPath
 import shutil
+import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 TREE = ROOT / "assets"
-BUILT = ROOT / "build" / "assets"
 
 
 def digest(data: bytes) -> str:
@@ -26,15 +27,10 @@ class SourceTest(unittest.TestCase):
         cls.root = SourcePath(cls.source)
         cls.index = json.loads((TREE / "index.json").read_text(encoding="utf-8"))
 
-    def test_names_are_the_files_a_build_writes_under_source(self):
+    def test_names_are_the_files_the_index_targets_the_packets_and_the_manifest(self):
         targets = {row["target"].removeprefix("source/") for part in ("modules", "files") for row in self.index[part]
                    if (row.get("target") or "").startswith("source/")}
         self.assertEqual(set(self.source.names()), targets | set(self.index["packets"]) | {"manifest.json"})
-        stamp = BUILT / "build.json"
-        if stamp.is_file() and any(name.startswith("source/") for name in json.loads(stamp.read_text(encoding="utf-8"))["files"]):
-            built = {name.removeprefix("source/") for name in json.loads(stamp.read_text(encoding="utf-8"))["files"]
-                     if name.startswith("source/")}
-            self.assertEqual(set(self.source.names()), built)
 
     def test_a_module_without_pictures_and_a_plain_file_are_their_records(self):
         module = next(row for row in self.index["modules"] if row["install"] == "Resource/Petz 5 Snd.dll")
@@ -62,8 +58,6 @@ class SourceTest(unittest.TestCase):
         self.assertEqual(set(manifest["files"]), set(self.source.names()) - {"manifest.json"}
                          - {name for name in self.source.names() if name.startswith("bunny-sounds/")})
         self.assertEqual(manifest["files"]["Resource/Toyz/Menorah.toy"]["sha256"], toy["sha256"])
-        if (BUILT / "source" / "manifest.json").is_file() and (BUILT / "build.json").is_file():  # while a build still writes it
-            self.assertEqual(self.source.read("manifest.json"), (BUILT / "source" / "manifest.json").read_bytes())
 
     def test_paths_answer_what_the_store_reads_asks(self):
         resource = self.root / "Resource"
@@ -92,6 +86,9 @@ class SourceTest(unittest.TestCase):
         everything = {p.as_posix() for p in resource.rglob("*") if p.is_file()}
         self.assertEqual(everything, {name for name in self.source.names() if name.startswith("Resource/")})
         self.assertIn(toys, resource.rglob("*"))
+        textures = resource.rglob("Downloaded_Textures/*.bmp")  # as pathlib: the pattern's parts end the path
+        self.assertTrue(textures and all(p.parent.name == "Downloaded_Textures" for p in textures))
+        self.assertEqual(textures, (resource / "Downloaded_Textures").glob("*.bmp"))
         self.assertEqual(len({path, toys / "Menorah.toy"}), 1)
         sound = resource / "Petz 5 Snd.dll"
         self.assertEqual(sound.stat().st_size, len(sound.read_bytes()))
@@ -109,6 +106,35 @@ class SourceTest(unittest.TestCase):
         pe = assets.pe(assets.resource_root / "Petz 5 Snd.dll")
         self.assertIs(assets.pe(assets.resource_root / "Petz 5 Snd.dll"), pe)
         self.assertTrue(pe.resources)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js decodes the tree's pictures")
+    def test_warm_unpacks_the_pictures_of_many_files_in_one_run(self):
+        from tools.assets import pictures
+        from tools.assets.source import Source
+        source = Source(TREE)
+        names = ["Resource/Toyz/Menorah.toy", "Resource/Toyz/Goldfish Bowl.toy", "Skinz/Default.bmp", "texture-remap.bin"]
+        calls = []
+        with patch.object(pictures, "_bridge", side_effect=lambda *a, real=pictures._bridge: calls.append(1) or real(*a)):
+            pictures.forget()
+            source.warm(names)
+            self.assertEqual(len(calls), 1)
+            made = {name: source.read(name) for name in names}  # every picture already unpacked
+            self.assertEqual(len(calls), 1)
+        for name, data in made.items():
+            self.assertEqual(data, self.source.read(name), name)
+
+    def test_game_file_names_a_file_of_one_shared_source_and_nothing_without_the_tree(self):
+        from tools.assets import source as module
+        self.assertIs(module.game_file("Resource/Petz 5 Snd.dll").source, module.game_file().source)
+        self.assertEqual(module.game_file("Resource/Toyz/Menorah.toy"), module.game_file("Resource") / "Toyz/Menorah.toy")
+        self.assertTrue(module.game_file("Resource/Toyz/Menorah.toy").is_file())
+        with tempfile.TemporaryDirectory() as temp, patch.object(module, "_SHARED", []), \
+                patch.object(module, "GAME_ROOT", Path(temp)):
+            nothing = module.game_file("Resource/Toyz/Menorah.toy")
+            self.assertFalse(nothing.is_file() or nothing.exists() or module.game_file("manifest.json").is_file())
+            self.assertEqual(module.game_file("Resource").rglob("*"), [])
+            with self.assertRaises(FileNotFoundError):
+                nothing.read_bytes()
 
 
 if __name__ == "__main__":

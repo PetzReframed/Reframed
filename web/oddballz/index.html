@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oddballz</title>
+  <meta name="theme-color" content="#0c4a4d">
+  <link rel="icon" href="/oddballz/icons/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/oddballz/icons/icon-32.png">
+  <link rel="apple-touch-icon" href="/oddballz/icons/icon-192.png">
+  <link rel="stylesheet" href="/oddballz/style.css">
+  <script type="module" src="/oddballz/app.js"></script>
+</head>
+<body>
+  <header>
+    <a href="/games/" id="oddballz-back" data-i18n="oddballz.back">Games</a>
+    <img src="/oddballz/icons/icon-32.png" alt="" width="32" height="32">
+    <h1>Oddballz</h1>
+    <p id="oddballz-status" role="status" aria-live="polite" data-i18n="oddballz.loading">Loading Oddballz…</p>
+    <p id="oddballz-milestone"></p>
+    <p id="oddballz-storage"></p>
+  </header>
+  <main id="oddballz-stage">
+    <canvas id="oddballz-playpen" width="375" height="300" role="img" hidden></canvas>
+    <p id="oddballz-playpen-note" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>

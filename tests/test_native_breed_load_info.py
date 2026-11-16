@@ -4,7 +4,8 @@ from hashlib import sha256
 import unittest
 import pefile
 from petz.assets import PeFile
-from petz.import_assets import ASSET_ROOT, load_project_assets
+from petz.import_assets import load_project_assets
+from tools.assets.source import game_file
 
 
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR')
@@ -47,14 +48,14 @@ class NativeBreedLoadInfoEvidence(unittest.TestCase):
             self.assertEqual(pe.data[offset:offset + len(expected)], expected)
 
 
-@unittest.skipUnless((ASSET_ROOT / 'source' / 'manifest.json').exists(), 'Imported resources unavailable')
+@unittest.skipUnless(game_file('manifest.json').exists(), 'Imported resources unavailable')
 class NativeBreedLoadInfoForwardingEvidence(unittest.TestCase):
     def test_all_32_exports_forward_then_delete_library_without_preserving_parser_eax(self):
         store = load_project_assets()
         self.assertEqual(len(store.breeds), 32)
         for _, path in store.breeds.values():
             with self.subTest(breed=path.name):
-                pe = pefile.PE(str(path))
+                pe = pefile.PE(data=path.read_bytes())
                 export = next(row for row in pe.DIRECTORY_ENTRY_EXPORT.symbols if row.name == b'GetLoadInfo')
                 body = pe.get_data(export.address, 44)
                 self.assertEqual(body[:23].hex(), '8b44240c8b4c24088b542404568b74241456505152ff15')

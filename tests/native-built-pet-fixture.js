@@ -22,7 +22,7 @@ import {nativePigsBunniesFilePath} from '../web/native-pigs-bunnies.js';
 const root=fileURLToPath(new URL('..',import.meta.url));
 export const nativeSavedPetWorldPython=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;
 // Whether a pet can be built here: the imported originals and the project Python, as the saved-pet world needs them.
-export const nativeBuiltPetAvailable=()=>existsSync(nativeSavedPetWorldPython)&&existsSync(`${root}/build/assets/source/manifest.json`);
+export const nativeBuiltPetAvailable=()=>existsSync(nativeSavedPetWorldPython)&&existsSync(`${root}/assets/index.json`);
 // The resource packet a saved-pet world starts from. primary and companion are breed file stems.
 export function nativeSavedPetWorldSource({companion=null,primary=null,mice=false}={}){
  const args=[companion?`companion=${JSON.stringify(companion)}`:'',primary?`primary=${JSON.stringify(primary)}`:'',mice?'mouse=True':''].filter(Boolean).join(',');

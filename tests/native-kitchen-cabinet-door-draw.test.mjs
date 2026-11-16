@@ -1,5 +1,4 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {NATIVE_KITCHEN_MODULE_SHA256} from '../web/native-kitchen-construction.js';
@@ -12,6 +11,7 @@ import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-ro
 import {nativeFamilyRoomToyTables} from '../web/native-family-room-toy-construction.js';
 import {createNativeFamilyRoomPictureFrame} from '../web/native-family-room-picture-frame.js';
 import {createNativePictureFrameBitmap} from '../web/native-picture-frame-bitmap.js';
+import {gameFile} from './game-files.mjs';
 // Original-game fix (bug-fixes.md): Sprite_Cabn::Draw 4e05b0 paints the open
 // cabinet's DoorA frame (interior and open door in one picture), then each
 // stored toy's AwayA frame (ToySprite::DrawAwayFrameTo 4ebd50) over it, and the
@@ -25,7 +25,7 @@ import {createNativePictureFrameBitmap} from '../web/native-picture-frame-bitmap
 // transparent seam between the door and the interior.
 const W=1024,H=400,NODE='Toyz/';
 const resources={};
-const add=(file,inventory,names)=>{const bytes=readFileSync(new URL(`../build/assets/source/Resource/${file}`,import.meta.url));for(const name of names){const r=inventory.resources.find(x=>x.name===name);resources[name]=new Uint8Array(bytes.buffer,bytes.byteOffset+r.offset,r.size);}};
+const add=(file,inventory,names)=>{const bytes=gameFile(`Resource/${file}`);for(const name of names){const r=inventory.resources.find(x=>x.name===name);resources[name]=new Uint8Array(bytes.buffer,bytes.byteOffset+r.offset,r.size);}};
 add('Area/Kitchen.env',NATIVE_KITCHEN_RESOURCE_INVENTORY[0],['KITCHEN_CABINETD','KITCHEN_CABINETE']);
 const TOYS={'Candy Hearts':'TBOX_H1_AWAY','Green Picture Frame':'PICT_D2_AWAY'},row=name=>NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container===NODE+name+'.toy');
 for(const [name,away] of Object.entries(TOYS))add(NODE+name+'.toy',row(name),[away]);

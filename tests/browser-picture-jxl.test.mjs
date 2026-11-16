@@ -269,3 +269,16 @@ test('thumbnails: a small opaque JPEG XL picture fitted in the asked size, made 
  for(const bytes of[encodePhotoPng(dib),encodePhotoGif(dib)])assert.equal(browserPictureJxlPixels(browserPictureJxlPack(bytes,{thumb:64}).thumb).width,64);
  assert.equal(recipe.thumb,undefined,'the thumbnail is not part of the recipe');
 });
+test('a Transparent photo (an RGBA PNG) is rebuilt byte for byte with its alpha in the picture, and its thumbnail is see-through too',async()=>{
+ const w=200,h=100,dib=photoDib(w,h,(x,y)=>x<100?[200,0,0]:[255,251,240]),clear=Uint8Array.from({length:w*h},(_,p)=>Number(p%w>=100)),png=encodePhotoPng(dib,{width:w,height:h,clear});assert.equal(png[25],6);
+ const made=browserPictureJxlPack(png,{thumb:160});assert.equal(made.recipe.format,BROWSER_PICTURE_PNG_FORMAT);assert.deepEqual(browserPictureJxlUnpack({recipe:made.recipe,jxl:made.jxl}),png);
+ assert.deepEqual(await browserPictureJxlUnpackTurns(readBrowserPictureJxlPackage(writeBrowserPictureJxlPackage(made))),png);
+ const shown=viewer(made.jxl);assert.deepEqual(colourAt(shown,10,10),[200,0,0,255]);assert.equal(colourAt(shown,150,10)[3],0,'the picture itself carries the alpha');
+ const small=browserPictureJxlPixels(made.thumb);assert.deepEqual([small.width,small.height],[160,80]);assert.deepEqual(Array.from(small.rgba.subarray(0,4)),[200,0,0,255]);assert.equal(small.rgba[159*4+3],0,'clear in the thumbnail');
+ assert.deepEqual(await browserPictureJxlThumbTurns(readBrowserPictureJxlPackage(writeBrowserPictureJxlPackage(made)),160),made.thumb);
+ // An edge pixel of the thumbnail mixes only the drawn colours: half as opaque, not tinted by the fill.
+ const edge=browserPictureJxlPixels(browserPictureJxlPack(encodePhotoPng(photoDib(4,2,(x)=>x<1?[10,20,30]:[255,255,255]),{width:4,height:2,clear:Uint8Array.of(0,1,1,1,0,1,1,1)}),{thumb:2}).thumb);assert.deepEqual(Array.from(edge.rgba.subarray(0,8)),[10,20,30,128,0,0,0,0]);
+ // The recipe still refuses a head that is neither form, and an opaque photo's package is what it was.
+ const bad={...made.recipe,head:made.recipe.head.slice(0,50)+'04'+made.recipe.head.slice(52)};assert.throws(()=>browserPictureJxlUnpack({recipe:bad,jxl:made.jxl}),e=>e.reason==='recipe');
+ const opaque=browserPictureJxlPack(encodePhotoPng(dib));assert.equal(viewer(opaque.jxl).data.every((x,i)=>i%4!==3||x===255),true);
+});

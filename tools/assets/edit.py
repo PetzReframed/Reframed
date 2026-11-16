@@ -27,7 +27,7 @@ from pathlib import Path, PurePosixPath
 
 from tools.assets import fonts as font_files, pictures, tables
 from tools.assets.add import load_index, mark_same, text_entries
-from tools.assets.build import read_file
+from tools.assets.build import BuildError, module_bytes, read_file
 from tools.assets.extract import asset_row, entry_row, module_json, put
 from tools.assets.index import write_index
 from tools.assets.kinds import RAW, Entry, is_preview, kinds as registered_kinds
@@ -79,13 +79,12 @@ def module_entries(doc: dict, folder: str) -> list:
 class Session:
     """One accept run over the tree: the index, the kinds, the pins and what changed."""
 
-    def __init__(self, game: Path, built: Path | None, force: bool, log):
+    def __init__(self, game: Path, force: bool, log):
         self.game, self.force, self.log = game, force, log
         self.index = load_index(game)
         self.registered = registered_kinds()
         self.kinds = {kind.KIND: kind for kind in self.registered} | {RAW.KIND: RAW}
         self.pins = pin_index()
-        self.built = built
         self.accepted: list = []
         self.context = None
         self.touched: set = set()  # module folders accepted in this run (their text is read from their edits)
@@ -163,16 +162,15 @@ class Session:
             raise AcceptError(message + ". --force accepts it anyway (for a scratch tree).")
         self.log("warning: " + message)
 
-    def previous(self, target: str | None, checksum: str) -> bytes | None:
-        """The built file as the records describe it now (for comparing an edit with what it replaces)."""
-        if self.built is None or target is None:
+    def previous(self, row: dict, doc: dict | None = None) -> bytes | None:
+        """The module (doc: its module.json) or plain file as the records describe it now, made from the tree in memory,
+        for comparing an edit with what it replaces; None when the tree no longer makes it: a file edited in place
+        replaced the original, while a BMP saved beside its picture leaves the picture there."""
+        try:
+            data = module_bytes(self.game, row["tree"], doc, self.registered) if doc else pictures.plain(self.game, row)
+        except (BuildError, pictures.PictureError):
             return None
-        path = self.built / target
-        if path.is_file():
-            data = path.read_bytes()
-            if digest(data) == checksum:
-                return data
-        return None
+        return data if digest(data) == row["sha256"] else None
 
     def prepare(self, tree: str, entries: list) -> None:
         """Give the kinds' prepare hooks what extract gives them (sound lists, the palette), once per run; the module
@@ -263,7 +261,7 @@ class Session:
                     changed[entry] = data
         original_doc = (doc.get("edited") or {}).get("original")
         original_rows = {(r["type"], r["name"], r["language"]): r for r in (original_doc or doc)["entries"]}
-        built_module = self.previous(row.get("target"), doc["sha256"]) if doc["pe"] is not None else None
+        built_module = self.previous(row, doc) if doc["pe"] is not None and changed else None
         before = {e.key: e.data for e in read_pe(built_module).entries} if built_module else {}
         for entry, data in changed.items():
             problems, notes = check_resource(rows[entry]["kind"], entry.type, data, before.get(entry.key))
@@ -459,7 +457,7 @@ class Session:
         if digest(data) == row["sha256"] and not repack:
             self.log(f"{row['tree']}: unchanged")
             return
-        problems, notes = check_plain(name, data, self.previous(row.get("target"), row["sha256"]))
+        problems, notes = check_plain(name, data, self.previous(row))
         if problems:
             raise AcceptError(f"{row['tree']}: " + "; ".join(problems))
         for note in notes:
@@ -549,13 +547,10 @@ def remap(description: dict, renamed: dict) -> dict:
     return result
 
 
-def accept(paths, game: Path = GAME_ROOT, *, built: Path | None = None, force: bool = False, log=print) -> list:
+def accept(paths, game: Path = GAME_ROOT, *, force: bool = False, log=print) -> list:
     """Accept edited tree files (see the module docstring); returns what was accepted."""
     game = Path(game).resolve()
-    if built is None:
-        from petz.asset_root import ASSET_ROOT
-        built = ASSET_ROOT
-    session = Session(game, Path(built).resolve(), force, log)
+    session = Session(game, force, log)
     touched, files, font, table_files = session.classify(paths)
     session.touched = set(touched)
     before = {name: (game / name).read_bytes() for name in ("index.json", "index.md", "README.md")}
@@ -600,14 +595,14 @@ def edits(game: Path = GAME_ROOT) -> list:
     return found
 
 
-def overlay(game: Path, out: Path) -> dict | None:
+def overlay(game: Path) -> dict | None:
     """What the build writes as accepted-edits.json beside the files it makes, when the tree records accepted edits:
     for each edited container (by its path under Resource/, as the game's inventories name it), file, program
     resource, font packet and table, the original size and SHA-256 next to the edited ones; for containers also every
     resource whose place, size or bytes differ (file offsets, as the inventories give them). This is what the game's
     code would read to follow accepted edits instead of refusing them (asset-layout.md, Editing an asset)."""
     from tools.assets.pe import _section_from_headers
-    game, out = Path(game), Path(out)
+    game = Path(game)
     index = load_index(game)
     result = {"format": "petz-accepted-edits-v1", "containers": {}, "files": {}, "program": [], "fonts": {}, "tables": {}}
 
@@ -629,7 +624,7 @@ def overlay(game: Path, out: Path) -> dict | None:
                                               "original": {"size": old["size"], "sha256": old["sha256"]},
                                               "size": entry["size"], "sha256": entry["sha256"]})
             continue
-        module = read_pe((out / row["target"]).read_bytes())
+        module = read_pe(module_bytes(game, row["tree"], doc, registered_kinds()))
         offsets = {}
         for entry in module.entries:
             section = module.sections[module.resource_section]

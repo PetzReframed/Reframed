@@ -1,3 +1,4 @@
+import {createNativeEditorSceneName} from './native-editor-scene-name.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews,createNativeActorStorage} from './native-actor-storage.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
@@ -31,8 +32,7 @@ import {createNativeEditorSounds} from './native-editor-sounds.js';
 // (the XLock pointer is ignored) and growth9810 adds max(increment,1).
 // The ofstream is the browser filesystem's explicit FILE output. The backdrop
 // bitmap row 1000d0d8 and the icon are native-editor-media.js, the sound files 1000d452 native-editor-sounds.js;
-// non-Outline object StreamOut slots and the name dialogs209/302 remain
-// explicit boundaries. Overwrite removes the old registry reference and deletes
+// non-Outline object StreamOut slots remain explicit boundaries. Overwrite removes the old registry reference and deletes
 // only an Area_Editor, as the original RTTI guard10010baf requires.
 export const NATIVE_EDITOR_SIGNATURE='Playscene Editor (c) 2002 Ubi Soft Inc.';
 export function createNativeEditorSave(world){
@@ -120,9 +120,9 @@ export function createNativeEditorSave(world){
   try{
    mem=raw.construct(b.subarray(0x10c,0x12c),null);
    if(area.fielddd4===20){use('readNativeEditorDialogString491360',createNativeEditorAreaExit(world).readDialogString,name,h.readPointer(area,0xf60),0x4f5);if(bytes(name.field0)[0]===0){yield* resolveNativeTaskResultTask(smart(null,0x1f44,0x1f45,0x2030));release();return 0;}}
-   else if(bytes(name.field0)[0]===0){call('requestNativeEditorSceneName100173b0',area,0xd1,0);if(bytes(name.field0)[0]===0){release();return 0;}}
+   else if(bytes(name.field0)[0]===0){yield* resolveNativeTaskResultTask(use('requestNativeEditorSceneName100173b0',createNativeEditorSceneName(world).showTask,area,0xd1,0));if(bytes(name.field0)[0]===0){release();return 0;}}
    const invalid=()=>{const set=bytes(h.readPointer(area,0xfb0)).subarray(0,length(h.readPointer(area,0xfb0))),s=bytes(name.field0).subarray(0,length(name.field0));return s.some(c=>set.includes(c));}; //strpbrk
-   let renamed=false;if(invalid()){renamed=true;do{if(call('requestNativeEditorSceneName100173b0',area,0x12e,1)===2){text.assignText(name,call('getNativeEditorModuleStaticBytes',area.field0.module,0x24f50,1));release();return 0;}}while(invalid());}
+   let renamed=false;if(invalid()){renamed=true;do{if((yield* resolveNativeTaskResultTask(use('requestNativeEditorSceneName100173b0',createNativeEditorSceneName(world).showTask,area,0x12e,1)))===2){text.assignText(name,call('getNativeEditorModuleStaticBytes',area.field0.module,0x24f50,1));release();return 0;}}while(invalid());}
    if(area.fielddd4===20&&renamed)call('setDlgItemTextA',h.readPointer(area,0xf60),0x4f5,name.field0);
    cursor(-0x63,0);
    strings.constructString(path,shell().field38);pathLive=true;for(const s of[ansi('\\Resource\\Area\\'),name.field0,ansi('.env')])text.appendText(path,s);

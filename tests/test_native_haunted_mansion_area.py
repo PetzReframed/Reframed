@@ -172,8 +172,8 @@ class HauntedMansionAreaEvidence(unittest.TestCase):
             names = [self.text(self.word(table + 4 * i)) for i in range(count)]
             self.assertIn('[' + ','.join(f'"{n}"' for n in names) + ']', js, hex(table))
         self.assertTrue(any(self.text(self.word(0x92f8 + 4 * i)) == 'Yellow Flying Disc' for i in range(57)))
-        self.assertFalse(os.path.exists(self.assets.resource_root / 'Toyz' / 'Yellow Flying Disc.toy'))
-        self.assertTrue(os.path.isfile(self.assets.resource_root / 'Toyz' / 'Yellow Flying Disk.toy'))
+        self.assertFalse((self.assets.resource_root / 'Toyz' / 'Yellow Flying Disc.toy').exists())
+        self.assertTrue((self.assets.resource_root / 'Toyz' / 'Yellow Flying Disk.toy').is_file())
 
     def test_hourly_gift_is_an_untracked_raw_pointer_in_original(self):
         # Scan every executable section, including past embedded data, rather

@@ -1,0 +1,26 @@
+{
+  "caption": "Welcome to Oddballz",
+  "x": 9,
+  "y": 22,
+  "width": 338,
+  "height": 253,
+  "style": "0x90C000C0",
+  "menu": "",
+  "class": "",
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 6000, "class": "Static", "text": "2000", "x": 49, "y": 22, "width": 99, "height": 67, "style": "0x4002000B"},
+    {"id": 10020, "class": "Button", "text": "Next", "x": 54, "y": 230, "width": 50, "height": 14, "style": "0x50010001"},
+    {"id": 10021, "class": "Button", "text": "Exit", "x": 114, "y": 230, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 10, "class": "Button", "text": "Help", "x": 173, "y": 230, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 65535, "class": "Static", "text": "- Crazy toys cause startling reactions!", "x": 66, "y": 159, "width": 178, "height": 11, "style": "0x50020000"},
+    {"id": 65535, "class": "Static", "text": "- Discover how to cause their surprising transformations!", "x": 66, "y": 101, "width": 183, "height": 14, "style": "0x50020000"},
+    {"id": 65535, "class": "Static", "text": "- Catch them showing off in their Screen Saver mode!", "x": 66, "y": 179, "width": 174, "height": 13, "style": "0x50020000"},
+    {"id": 65535, "class": "Static", "text": "- Teach them to perform wild tricks!", "x": 66, "y": 120, "width": 176, "height": 11, "style": "0x50020000"},
+    {"id": 65535, "class": "Static", "text": "- Collect even more off the World Wide Web:  www.oddballz.com", "x": 66, "y": 198, "width": 215, "height": 13, "style": "0x50020000"},
+    {"id": 65535, "class": "Static", "text": "Oddballz - new and hilarious Computer Petz - are unlike any creatures you've played with before!  Oddballz are definitely digital life at its wackiest.", "x": 156, "y": 51, "width": 148, "height": 35, "style": "0x50020000"},
+    {"id": 65535, "class": "Static", "text": "Oddballz are on the loose - \nand are about to romp onto your computer! \n\n \n\n   ", "x": 156, "y": 28, "width": 140, "height": 19, "style": "0x50020000"},
+    {"id": 65535, "class": "Static", "text": "- Train them to behave the way you want!", "x": 66, "y": 140, "width": 184, "height": 10, "style": "0x50020000"},
+    {"id": 2005, "class": "Button", "text": "How to Order", "x": 233, "y": 230, "width": 50, "height": 14, "style": "0x50010000"}
+  ]
+}

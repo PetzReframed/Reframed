@@ -15,9 +15,9 @@ from tools.assets.kinds import kinds
 from tools.assets.pe import _debug_in_overlay, join, read_pe, relayout, split
 from tools.assets.validate import check_bitmap, check_wave
 from tools.assets.verify import compare_edited_module
+from tools.assets.source import game_file
 
-ROOT = Path(__file__).resolve().parents[1]
-BUILT = ROOT / "build" / "assets" / "source"
+BUILT = game_file()
 ROOM = BUILT / "Resource/Area/Kitchen.env"
 LEGACY = BUILT / "Resource/Toyz/Menorah.toy"  # a legacy module whose resource section keeps a padding oddity
 TOY = "Resource/Toyz/Beach Ball.toy"
@@ -125,7 +125,7 @@ class AcceptTests(unittest.TestCase):
         self.doc = (self.tree / "toys/Beach Ball/module.json").read_bytes()
 
     def accept(self, *paths, force=False):
-        return accept(list(paths), self.tree, built=BUILT.parent, force=force, log=lambda *_: None)
+        return accept(list(paths), self.tree, force=force, log=lambda *_: None)
 
     def test_an_edited_sound_is_checked_recorded_rebuilt_and_taken_back(self):
         old = self.sound.read_bytes()
@@ -149,10 +149,7 @@ class AcceptTests(unittest.TestCase):
         compare_edited_module(self.tree, json.loads((self.tree / "index.json").read_text(encoding="utf-8"))["modules"][0],
                               made, self.original, problems)
         self.assertEqual(problems, [])
-        out = Path(self.temp.name) / "out"
-        (out / "source/Resource/Toyz").mkdir(parents=True)
-        (out / "source" / TOY).write_bytes(made)
-        changed = overlay(self.tree, out)["containers"]["Toyz/Beach Ball.toy"]
+        changed = overlay(self.tree)["containers"]["Toyz/Beach Ball.toy"]
         self.assertEqual(changed["original"]["size"], len(self.original))
         self.assertEqual([r["name"] for r in changed["resources"]], ["BBDROP1"])
         self.sound.write_bytes(old)

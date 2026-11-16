@@ -32,7 +32,8 @@ import {zlibSync,Unzlib} from './vendor/fflate.js';
 //   defaults is an increasing list of palette entries; indices is a flat [position, entry, ...] list and fixes a flat
 //   [position, red, green, blue, ...] list, positions increasing and counted from the top left, row by row.
 // - A PNG photo's, BROWSER_PICTURE_PNG_FORMAT: {format, sha256, size, width, height, head, idat?, fixes?, band?,
-//   streams?}: head is its signature and IHDR chunk (8-bit RGB, not interlaced), the image data is the rows each after
+//   streams?}: head is its signature and IHDR chunk (8-bit RGB, or RGBA for a photo taken with the dialog's
+//   Transparent box, whose alpha is the picture's alpha channel; not interlaced), the image data is the rows each after
 //   a filter byte 0 compressed by fflate's zlibSync as the photo writer does (the vendored fflate 0.8.2; a refresh of
 //   fflate must give the same bytes, which tests/browser-picture-jxl.test.mjs checks), in one IDAT chunk or in chunks
 //   of the sizes idat lists, then IEND. A PNG whose image data is not that stream is not packed (reason 'stream').
@@ -60,7 +61,8 @@ import {zlibSync,Unzlib} from './vendor/fflate.js';
 //   one 8-bit alpha channel, no XYB, RGB without an ICC profile) before decoding ('corrupt' when the decoder gives
 //   nothing), and refuses a rebuilt file whose SHA-256 is not the recipe's ('checksum').
 // - With {thumb: side} the packer also gives thumb, a small lossless JPEG XL picture (a bare codestream) of the
-//   picture fitted in side x side pixels by averaging, opaque, which the Picture Gallery shows without decoding the
+//   picture fitted in side x side pixels by averaging (its alpha too, the colours weighed by it), which the Picture
+//   Gallery shows without decoding the
 //   picture (browser-picture-gallery.js). browserPictureJxlThumbTurns makes one from a package.
 // - The codec is jSquash's WebAssembly build of libjxl (web/vendor/jxl_*, see jxl-third-party.LICENSE), loaded on
 //   first use by loadBrowserPictureJxl() (packing needs {encoder:true}, which loads both). Once it has resolved,
@@ -142,14 +144,20 @@ export function browserPictureJxlLayout(bytes,{trusted=false}={}){
  const end=at+stride*height;if(end>bytes.length)refuse('corrupt');
  return{width,height,bits,topDown:signed<0,stride,palette,colours,pixels:at,end,...(masks?{masks}:{})};
 }
-// The codestream header the packer writes, read before anything is decoded (ISO/IEC 18181-1 SizeHeader and
-// ImageMetadata, bits taken from the low end of each byte): its size, when it is the form packing gives, else
-// 'codestream'.
-function codestreamSize(jxl){
- const form=()=>refuse('codestream');if(jxl.length<2||jxl[0]!==0xff||jxl[1]!==0x0a)form();let at=16;
- const bit=()=>{if(at>>3>=jxl.length)form();const b=jxl[at>>3]>>(at&7)&1;at++;return b;},bits=n=>{let x=0;for(let i=0;i<n;i++)x+=bit()*2**i;return x;};
+// A codestream's header read from its start (ISO/IEC 18181-1, bits taken from the low end of each byte): bit(), bits(n),
+// u32(...) (a U32 field: per selector [bits, offset], or [0, value, 1] for a value) and size() (a SizeHeader). fail is
+// called, and must throw, for bytes without the codestream's signature and for a header that runs past their end.
+function header(jxl,fail){
+ if(jxl.length<2||jxl[0]!==0xff||jxl[1]!==0x0a)fail();let at=16;
+ const bit=()=>{if(at>>3>=jxl.length)fail();const b=jxl[at>>3]>>(at&7)&1;at++;return b;},bits=n=>{let x=0;for(let i=0;i<n;i++)x+=bit()*2**i;return x;};
  const u32=(...d)=>{const [n,offset,fixed]=d[bits(2)];return fixed?offset:bits(n)+offset;},length=()=>u32([9,1],[13,1],[18,1],[30,1]);
- const small=bit(),height=small?(bits(5)+1)*8:length(),ratio=bits(3),width=ratio?Math.floor(height*RATIOS[ratio][0]/RATIOS[ratio][1]):small?(bits(5)+1)*8:length();
+ const size=()=>{const small=bit(),height=small?(bits(5)+1)*8:length(),ratio=bits(3),width=ratio?Math.floor(height*RATIOS[ratio][0]/RATIOS[ratio][1]):small?(bits(5)+1)*8:length();return{width,height};};
+ return{bit,bits,u32,size};
+}
+// The codestream header the packer writes, read before anything is decoded (the SizeHeader and ImageMetadata): its size,
+// when it is the form packing gives, else 'codestream'.
+function codestreamSize(jxl){
+ const form=()=>refuse('codestream'),{bit,bits,u32,size}=header(jxl,form),{width,height}=size();
  // all_default (would mean XYB), extra_fields, float samples, bits per sample (selector 0 is 8), 16-bit buffer flag
  if(bit()||bit()||bit()||bits(2))form();bit();
  const extra=u32([0,0,1],[0,1,1],[4,2],[12,1]);if(extra>1||extra&&!bit())form(); //one default 8-bit alpha at most
@@ -224,13 +232,14 @@ function entriesFrom(rgba,count,colours,key,limit,defaults,indices){
  for(let p=0;p<count;p++){let k;if(next<indices.length&&indices[next]===p){k=indices[next+1];if(k>=limit)refuse('recipe');next+=2;}else{k=entry.get(rgba[p*4]<<16|rgba[p*4+1]<<8|rgba[p*4+2]);if(k===undefined)refuse('corrupt');}out[p]=k;}
  if(next!==indices.length)refuse('recipe');return out;
 }
-// A small opaque copy of the picture fitted in side x side pixels, each pixel the average of those it covers.
+// A small copy of the picture fitted in side x side pixels, each pixel the average of those it covers: its alpha
+// their mean, its colour theirs weighed by alpha (an opaque picture's plain average).
 function shrink(rgba,width,height,side){
  const scale=Math.min(1,side/Math.max(width,height)),w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale)),out=new Uint8Array(w*h*4);
  for(let y=0;y<h;y++){const y0=Math.floor(y*height/h),y1=Math.max(y0+1,Math.floor((y+1)*height/h));
-  for(let x=0;x<w;x++){const x0=Math.floor(x*width/w),x1=Math.max(x0+1,Math.floor((x+1)*width/w)),n=(y1-y0)*(x1-x0);let r=0,g=0,b=0;
-   for(let yy=y0;yy<y1;yy++)for(let s=(yy*width+x0)*4,e=(yy*width+x1)*4;s<e;s+=4){r+=rgba[s];g+=rgba[s+1];b+=rgba[s+2];}
-   const d=(y*w+x)*4;out[d]=Math.round(r/n);out[d+1]=Math.round(g/n);out[d+2]=Math.round(b/n);out[d+3]=255;}}
+  for(let x=0;x<w;x++){const x0=Math.floor(x*width/w),x1=Math.max(x0+1,Math.floor((x+1)*width/w)),n=(y1-y0)*(x1-x0);let r=0,g=0,b=0,a=0;
+   for(let yy=y0;yy<y1;yy++)for(let s=(yy*width+x0)*4,e=(yy*width+x1)*4;s<e;s+=4){const k=rgba[s+3];r+=rgba[s]*k;g+=rgba[s+1]*k;b+=rgba[s+2]*k;a+=k;}
+   const d=(y*w+x)*4;if(a){out[d]=Math.round(r/a);out[d+1]=Math.round(g/a);out[d+2]=Math.round(b/a);}out[d+3]=Math.round(a/n);}}
  return{rgba:out,width:w,height:h};
 }
 function* thumbOf(rgba,width,height,side,use=instances()){yield;const small=shrink(rgba,width,height,side);const jxl=use('encoder').encode(small.rgba,small.width,small.height,BROWSER_PICTURE_JXL_SETTINGS);if(!jxl)refuse('corrupt');return jxl;}
@@ -295,11 +304,11 @@ function pngLayout(bytes){
  if(bytes.length>BROWSER_PICTURE_JXL_LIMITS.bytes)refuse('size');if(bytes.length<45||!PNG.every((x,i)=>bytes[i]===x))refuse('corrupt');
  const v=view(bytes),idat=[];let at=8,width=0,height=0,ended=false;
  while(at<bytes.length){if(ended||at+12>bytes.length)refuse('corrupt');const size=v.getUint32(at),type=String.fromCharCode(...bytes.subarray(at+4,at+8));if(size>bytes.length-at-12||crc32(bytes,at+4,at+8+size)!==v.getUint32(at+8+size))refuse('corrupt');
-  if(at===8){if(type!=='IHDR'||size!==13)refuse('corrupt');width=v.getUint32(16);height=v.getUint32(20);if(bytes[24]!==8||bytes[25]!==2||bytes[26]||bytes[27]||bytes[28])refuse('png');}
+  if(at===8){if(type!=='IHDR'||size!==13)refuse('corrupt');width=v.getUint32(16);height=v.getUint32(20);if(bytes[24]!==8||bytes[25]!==2&&bytes[25]!==6||bytes[26]||bytes[27]||bytes[28])refuse('png');}
   else if(type==='IDAT')idat.push([at+8,size]);else if(type==='IEND'){if(size||!idat.length)refuse('corrupt');ended=true;}else refuse('png');
   at+=size+12;}
  if(!ended)refuse('corrupt');const {side,pixels}=BROWSER_PICTURE_JXL_LIMITS;if(!width||!height||width>side||height>side||width*height>pixels)refuse('dimensions');
- return{width,height,idat};
+ return{width,height,idat,channels:bytes[25]===6?4:3};
 }
 function inflate(packed,size){
  const out=new Uint8Array(size);let at=0;
@@ -308,22 +317,22 @@ function inflate(packed,size){
 }
 function* packPng(bytes,use=instances()){
  let layout,raw;try{layout=pngLayout(bytes);}catch(error){return{reason:error?.reason??'corrupt'};}
- const {width,height,idat}=layout,line=width*3+1,stream=concat(idat.map(([at,n])=>bytes.subarray(at,at+n)));
+ const {width,height,idat,channels}=layout,line=width*channels+1,stream=concat(idat.map(([at,n])=>bytes.subarray(at,at+n)));
  try{raw=inflate(stream,height*line);}catch{return{reason:'corrupt'};}
  for(let y=0;y<height;y++)if(raw[y*line])return{reason:'stream'}; //the writer filters every row with None
  yield;if(!same(zlibSync(raw),stream))return{reason:'stream'};
- const rgba=new Uint8Array(width*height*4);for(let y=0;y<height;y++)for(let x=0,s=y*line+1,d=y*width*4;x<width;x++,s+=3,d+=4){rgba[d]=raw[s];rgba[d+1]=raw[s+1];rgba[d+2]=raw[s+2];rgba[d+3]=255;}
+ const rgba=new Uint8Array(width*height*4);for(let y=0;y<height;y++)for(let x=0,s=y*line+1,d=y*width*4;x<width;x++,s+=channels,d+=4){rgba[d]=raw[s];rgba[d+1]=raw[s+1];rgba[d+2]=raw[s+2];rgba[d+3]=channels===4?raw[s+3]:255;}
  const recipe={format:BROWSER_PICTURE_PNG_FORMAT,sha256:sha256(bytes),size:bytes.length,width,height,head:hex(bytes.subarray(0,33))};if(idat.length>1)recipe.idat=idat.map(([,n])=>n);
  return{rgba,width,height,parts:yield* picture(rgba,width,height,recipe,{},use)};
 }
 function* unpackPng(recipe,jxl,use=instances()){
  const {digest,size,width,height,check}=common(recipe,jxl,BROWSER_PICTURE_PNG_FORMAT);check();
  const head=unhex(recipe.head),v=view(head),{idat}=recipe;
- if(head.length!==33||!PNG.every((x,i)=>head[i]===x)||v.getUint32(8)!==13||String.fromCharCode(...head.subarray(12,16))!=='IHDR'||v.getUint32(16)!==width||v.getUint32(20)!==height||head[24]!==8||head[25]!==2||head[26]||head[27]||head[28]||crc32(head,12,29)!==v.getUint32(29))refuse('recipe');
+ if(head.length!==33||!PNG.every((x,i)=>head[i]===x)||v.getUint32(8)!==13||String.fromCharCode(...head.subarray(12,16))!=='IHDR'||v.getUint32(16)!==width||v.getUint32(20)!==height||head[24]!==8||head[25]!==2&&head[25]!==6||head[26]||head[27]||head[28]||crc32(head,12,29)!==v.getUint32(29))refuse('recipe');
  if(idat!==undefined&&!(Array.isArray(idat)&&idat.length>=2&&idat.every(n=>Number.isSafeInteger(n)&&n>0)))refuse('recipe');
  fixesShape(recipe,width*height);
- const rgba=yield* decoded(recipe,jxl,width,height,use),line=width*3+1,raw=new Uint8Array(height*line);
- for(let y=0;y<height;y++)for(let x=0,s=y*line+1,d=y*width*4;x<width;x++,s+=3,d+=4){raw[s]=rgba[d];raw[s+1]=rgba[d+1];raw[s+2]=rgba[d+2];}
+ const rgba=yield* decoded(recipe,jxl,width,height,use),channels=head[25]===6?4:3,line=width*channels+1,raw=new Uint8Array(height*line);
+ for(let y=0;y<height;y++)for(let x=0,s=y*line+1,d=y*width*4;x<width;x++,s+=channels,d+=4){raw[s]=rgba[d];raw[s+1]=rgba[d+1];raw[s+2]=rgba[d+2];if(channels===4)raw[s+3]=rgba[d+3];}
  yield;const stream=zlibSync(raw),sizes=idat??[stream.length];if(sizes.reduce((a,b)=>a+b,0)!==stream.length)refuse('checksum');
  const parts=[head];for(let at=0,i=0;i<sizes.length;at+=sizes[i++])parts.push(chunk('IDAT',stream.subarray(at,at+sizes[i])));parts.push(chunk('IEND',new Uint8Array(0)));
  const out=concat(parts);if(out.length!==size||sha256(out)!==digest)refuse('checksum');return out;
@@ -414,7 +423,7 @@ export function browserPictureJxlThumbTurns({recipe,jxl}={},side=BROWSER_PICTURE
  }());
 }
 // A JPEG XL picture file as plain pixels, for a picture that is only shown (an Intro page's image,
-// browser-intro-pages.js): {width, height, rgba}, the pixels as the decoder gives them, without a recipe. The file is
+// browser-intro-pages.js, a JPEG XL photo): {width, height, rgba}, the pixels as the decoder gives them, without a recipe. The file is
 // a bare codestream or the container format, whose codestream box is found without decoding; its header must be the
 // form packing writes (8-bit integer sRGB samples, at most one 8-bit alpha channel) and its size within the bounds,
 // both read before the decoder sees the file. Anything else is refused (Error.reason: 'corrupt', 'size',
@@ -434,12 +443,69 @@ function codestreamOf(bytes){
  }
  refuse('codestream');
 }
-export function browserPictureJxlPixels(bytes){
+// browserPictureJxlFileInfo: the same checks without decoding, {width, height} of such a file.
+export function browserPictureJxlFileInfo(bytes){
  if(!browserPictureJxlFile(bytes))refuse('corrupt');if(bytes.length>BROWSER_PICTURE_JXL_LIMITS.bytes)refuse('size');
  const {width,height}=codestreamSize(codestreamOf(bytes)),{side,pixels}=BROWSER_PICTURE_JXL_LIMITS;if(width<1||height<1||width>side||height>side||width*height>pixels)refuse('dimensions');
+ return{width,height};
+}
+export function browserPictureJxlPixels(bytes){
+ const {width,height}=browserPictureJxlFileInfo(bytes);
  const image=codec('decoder').decode(bytes);if(!image||image.width!==width||image.height!==height)refuse('corrupt');
  return{width,height,rgba:image.data};
 }
+// A JPEG XL file a player chose from the computer for a picture (Select a Picture, Postcards' Browse For Picture and
+// the Picture Gallery's Add pictures..., browser-picture-picker.js): any still JPEG XL picture, a bare codestream or the
+// container format, lossless or lossy, with a colour profile or without, at any depth, as the vendored decoder gives it:
+// {width, height, rgba}, 8-bit sRGB samples and alpha, not premultiplied (opaque where the file has none), its
+// orientation applied (orientations 5 to 8 turn it, so its width and height change places). The header is read before
+// the decoder sees the file, and refused (Error.reason): more than 16 MiB ('size'), more than 4096 pixels a side or
+// 4,194,304 pixels ('dimensions'), an animation ('animated': the decoder would give its first frame) and more than one
+// extra channel (more channels than a PNG has: 'corrupt'); so is a file the decoder does not give back at that size
+// ('corrupt').
+export function browserPictureJxlChosen(bytes){
+ if(!browserPictureJxlFile(bytes))refuse('corrupt');if(bytes.length>BROWSER_PICTURE_JXL_LIMITS.bytes)refuse('size');
+ const {bit,bits,u32,size}=header(codestreamOf(bytes),()=>refuse('corrupt')),{width,height}=size(),{side,pixels}=BROWSER_PICTURE_JXL_LIMITS;
+ if(width<1||height<1||width>side||height>side||width*height>pixels)refuse('dimensions');
+ let turned=false,extra=0;
+ if(!bit()){ //ImageMetadata not all default: extra fields (orientation, intrinsic size, preview, animation), bit depth, 16-bit buffers, extra channels
+  if(bit()){turned=bits(3)>=4;if(bit())size();if(bit()){const div8=bit(),preview=()=>div8?u32([0,16,1],[0,32,1],[5,1],[9,33]):u32([6,1],[8,65],[10,321],[12,1345]);preview();if(!bits(3))preview();}if(bit())refuse('animated');}
+  if(bit()){u32([0,32,1],[0,16,1],[0,24,1],[6,1]);bits(4);}else u32([0,8,1],[0,10,1],[0,12,1],[6,1]);
+  bit();extra=u32([0,0,1],[0,1,1],[4,2],[12,1]);
+ }
+ if(extra>1)refuse('corrupt');
+ const decoder=codec('decoder'),w=turned?height:width,h=turned?width:height;let image=null;try{image=decoder.decode(bytes);}catch{} //a decoder that stops on the file is a damaged file
+ if(!image||image.width!==w||image.height!==h)refuse('corrupt');
+ return{width:w,height:h,rgba:image.data};
+}
+// A photo the Petz Photo dialog takes in the JPEG XL format (port addition): its file petz<n>.jxl is a plain JPEG XL
+// picture, no package. browserPictureJxlPhotoTurns(bytes, {thumb}) takes the photo writer's PNG (browser-photo-encoding.js:
+// the form the game writes the photo in for the moment) or a .jxl photo file (one a backup brings back) and answers
+// {jxl, alpha, thumb?}: jxl the file, for a PNG a bare lossless codestream of its pixels (a Transparent photo's alpha
+// the picture's alpha channel, the colour under a clear pixel kept), else the file given; alpha whether a pixel is not
+// opaque (the encoder writes an alpha channel into every picture, so the header cannot say); thumb a thumbnail as the
+// packer's ({thumb: side}). A codestream made here is decoded again: its alpha must come back exactly and each colour
+// as it was or one level of red darker (the vendored decoder's own deviation, The codec), else {reason: 'rebuild'}. A
+// PNG of more than BROWSER_PICTURE_JXL_BAND pixels is not encoded ('dimensions': a file is one codestream, and the
+// encoder's memory grows with it); a PNG the writer did not make gives the packer's reasons ('png', 'stream',
+// 'corrupt'); a file is refused as browserPictureJxlPixels refuses one (thrown, Error.reason).
+function* photoOf(bytes,thumb){
+ const use=instances();let width,height,rgba,jxl;
+ if(browserPictureJxlFile(bytes)){({width,height,rgba}=browserPictureJxlPixels(bytes));jxl=bytes;}
+ else{
+  let layout,raw;try{layout=pngLayout(bytes);}catch(error){return{reason:error?.reason??'corrupt'};}
+  ({width,height}=layout);if(width*height>BROWSER_PICTURE_JXL_BAND)return{reason:'dimensions'};
+  const {idat,channels}=layout,line=width*channels+1;try{raw=inflate(concat(idat.map(([at,n])=>bytes.subarray(at,at+n))),height*line);}catch{return{reason:'corrupt'};}
+  for(let y=0;y<height;y++)if(raw[y*line])return{reason:'stream'};
+  rgba=new Uint8Array(width*height*4);for(let y=0;y<height;y++)for(let x=0,s=y*line+1,d=y*width*4;x<width;x++,s+=channels,d+=4){rgba[d]=raw[s];rgba[d+1]=raw[s+1];rgba[d+2]=raw[s+2];rgba[d+3]=channels===4?raw[s+3]:255;}
+  yield;jxl=use('encoder').encode(rgba,width,height,BROWSER_PICTURE_JXL_SETTINGS);if(!jxl||jxl.length>BROWSER_PICTURE_JXL_LIMITS.bytes)return{reason:'size'};
+  yield;const image=use('decoder').decode(jxl),got=image?.data;if(!image||image.width!==width||image.height!==height)return{reason:'rebuild'};
+  for(let d=0;d<rgba.length;d+=4)if(got[d+3]!==rgba[d+3]||got[d+1]!==rgba[d+1]||got[d+2]!==rgba[d+2]||got[d]!==rgba[d]&&got[d]+1!==rgba[d])return{reason:'rebuild'};
+ }
+ let alpha=false;for(let d=3;d<rgba.length;d+=4)if(rgba[d]!==255){alpha=true;break;}
+ return{jxl,alpha,...(thumb?{thumb:yield* thumbOf(rgba,width,height,thumb,use)}:{})};
+}
+export const browserPictureJxlPhotoTurns=(bytes,{thumb=0}={})=>turns(photoOf(bytes,thumb));
 export function writeBrowserPictureJxlPackage({recipe,jxl}){
  const text=new TextEncoder().encode(JSON.stringify(recipe));if(text.length>BROWSER_PICTURE_JXL_LIMITS.recipe||jxl.length>BROWSER_PICTURE_JXL_LIMITS.bytes)refuse('size');
  const out=new Uint8Array(12+text.length+jxl.length);out.set(MAGIC);out[4]=VERSION;new DataView(out.buffer).setUint32(8,text.length,true);out.set(text,12);out.set(jxl,12+text.length);return out;

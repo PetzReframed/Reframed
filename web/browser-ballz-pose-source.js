@@ -6,14 +6,16 @@
 // heap, and from then on capture() copies every such allocation's bytes at each observation, the bytes the pet's
 // native draw starts from. An HGLOBAL block (a texture's pixels) is known by its handle from the locks of the pet's
 // own native draws (recordLocks) and is copied once: only texture loading writes it. The destination's bits are
-// not copied at all; the replica draws into a bitmap of its own.
+// not copied at all; the replica draws into a bitmap of its own, which each job names (bitmap.bits, once the draw
+// has asked for it): a pet drawn into another surface later has another.
 import {nativeMemoryStorageInstalled} from './native-memory-storage.js';
 
 // An allocation above this size is not copied (the destination's bits are recognised before the limit applies).
 const LIMIT=1<<20;
-// A pet's published pose is compared with its native pixels after its replica learned something and every VERIFY jobs.
+// A pet's published pose is compared with its native pixels after its replica learned something (asked with every
+// job until the worker reports one compared: verified()) and every VERIFY jobs.
 // A pet not captured for EXPIRY ms is forgotten (it has left; a pet that comes back is learned again).
-const VERIFY=32,EXPIRY=10000;
+const VERIFY=8,EXPIRY=10000;
 // The largest allocation named ahead of the draw, and the world globals every Ballz draw reads.
 const SMALL=1<<16,GLOBALS=['global662cd8','global663328','global663388','global663488','global66348c','global6634a0','global663530','global6631a0','global6631a8','global6655f8'];
 export function createBrowserBallzPoseSource({world,heap,surface}){
@@ -30,7 +32,7 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
   if(!p||p.ballz!==ballz||p.gone){
    if(p)byId.delete(p.id);
    // added and named grow for the pet's life; sent counts what the replica has been given of each.
-   p={id:nextPet++,ballz,nodes:new Map(),order:[],byNode:new Map(),nextNode:1,added:[],named:[],sent:[0,0],tokens:new Set(),pending:new Map(),waiting:new Set(),layout:null,globals:new Set(),sequence:0,verify:true,seen:0,gone:false,fetched:false};
+   p={id:nextPet++,actor,ballz,nodes:new Map(),order:[],byNode:new Map(),nextNode:1,added:[],named:[],sent:[0,0],tokens:new Set(),pending:new Map(),waiting:new Set(),layout:null,globals:new Set(),sequence:0,verify:true,from:0,seen:0,gone:false,fetched:false};
    pets.set(actor,p);byId.set(p.id,p);
   }
   return p;
@@ -127,11 +129,15 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
   const added=p.added.slice(p.sent[0]).map(item=>item.kind==='block'||(withBytes&&item.kind!=='bits')?{...item,bytes:p.byNode.get(item.id).raw.slice()}:item);
   return {added,named:p.named.slice(p.sent[1]),upTo:[p.added.length,p.named.length]};
  }
- // The job of this capture reached the worker.
- function sent(part){const p=byId.get(part.pet);if(!p)return;if(part.learned.upTo[0]>=p.sent[0])p.sent=part.learned.upTo;if(part.verify)p.verify=false;}
+ // The job of this capture reached the worker. from: the first job that compares everything learned so far; the
+ // comparison is asked for until the worker reports that job or a later one compared (a job can be replaced or
+ // dropped before it is drawn).
+ function sent(part){const p=byId.get(part.pet);if(!p)return;if(part.learned.upTo[0]>=p.sent[0])p.sent=part.learned.upTo;if(part.verify&&p.verify){p.verify=false;p.from=part.sequence;}}
+ function verified(id,sequence){const p=byId.get(id);if(p&&p.from&&sequence>=p.from)p.from=0;}
  const petId=(actor,ballz)=>{const p=pets.get(actor);return p&&p.ballz===ballz&&!p.gone?p.id:undefined;};
- // The pet is learned from nothing at its next capture (its replica drew a pose that was not the native one).
- function reset(id){const p=byId.get(id);if(p){p.gone=true;byId.delete(id);}}
+ // The pet is learned from nothing, under a new number, at its next capture (its replica drew a pose that was not
+ // the native one). Returns the pet's actor, or undefined for a pet not known here.
+ function reset(id){const p=byId.get(id);if(!p)return undefined;p.gone=true;byId.delete(id);return p.actor;}
  // Pets that have not been captured for EXPIRY ms: forgotten here, and the caller tells the worker.
  function expired(){
   if(++sweep&63)return [];
@@ -157,7 +163,7 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
   let shell;try{shell=world.getShell();}catch{return null;}
   const roots={ballz:locate(p,ballz,'ballz'),destination:locate(p,destination,null),shell:locate(p,shell,null)};
   if(!roots.ballz||!roots.destination||!roots.shell)return null;
-  let bitmap;try{const info=surface.describeBitmap(surface.bitmapForSurface(destination));if(info.bitsPerPixel!==24)return null;bitmap={width:info.width,height:info.height,stride:info.stride,topDown:info.topDown};}catch{return null;}
+  let bitmap;try{const info=surface.describeBitmap(surface.bitmapForSurface(destination));if(info.bitsPerPixel!==24)return null;bitmap={width:info.width,height:info.height,stride:info.stride,topDown:info.topDown,bits:p.nodes.get(bitsOf(destination))?.id};}catch{return null;}
   const globals={};for(const key of p.globals)globals[key]=globalValue(p,key);
   // layout: (copy, place in the buffer, first byte copied, length) for every copy, made again when one grows.
   if(!p.layout){
@@ -169,7 +175,7 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
   for(let i=0;i<views.length;i++)bytes.set(views[i],layout[i*4+1]);
   // Before the count below: the copies made above are verified with this job.
   const news=learned(p,false);
-  return {pet:p.id,sequence:++p.sequence,...roots,bitmap,globals,buffer,layout,learned:news,verify:p.verify||p.sequence%VERIFY===0};
+  return {pet:p.id,sequence:++p.sequence,...roots,bitmap,globals,buffer,layout,learned:news,verify:p.verify||p.from>0||p.sequence%VERIFY===0};
  }
- return {capture,settle,sent,answer,recordLocks,petId,reset,expired,recycle,stats:actor=>{const p=pets.get(actor);return p?{id:p.id,copies:p.nodes.size,bytes:p.total??0,names:p.named.length}:null;}};
+ return {capture,settle,sent,verified,answer,recordLocks,petId,reset,expired,recycle,stats:actor=>{const p=pets.get(actor);return p?{id:p.id,copies:p.nodes.size,bytes:p.total??0,names:p.named.length}:null;}};
 }

@@ -68,7 +68,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
    case 'rateOverlay':rateOverlay?.set(data.v);break;
    case 'gpuDrawing':gpuDrawing?.choose(data.v);break;
    case 'language':language?.set(data.v);break;
-   case 'photoFormat':photoFormat?.set(data.v);break;
+   case 'photoFormat':photoFormat?.store(data.key,data.v);break;
    case 'voiceFeedback':voiceFeedback?.set(data.v);break;
    case 'weatherFast':weatherFast?.set(data.v);break;
    case 'pigsBunnies':for(const which of ['pig','bunny'])pigsBunnies?.set(which,data.v?.[which]===true);break;
@@ -101,7 +101,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   if(terminated)return Promise.reject(Error('Worker Application has ended.'));
   const i=nextCommand++;return new Promise((resolve,reject)=>{results.set(i,{resolve,reject});worker.postMessage({k:'command',i,name,args});});
  }
- await command('create',{buffer:bridge.buffer,roots:bridge.roots,locale:language?.locale??'en',photoFormat:photoFormat?.format??'png',petAutosave:petAutosave?.snapshot(),uiConfiguration,storageNamespace,helpMenu,frameRate:frameRate?.fps??uiConfiguration.fps??60,rateOverlay:rateOverlay?.enabled===true,gpuDrawing:gpuDrawing?{available:gpuDrawing.available===true,chosen:gpuDrawing.chosen??null}:null,voiceFeedback:voiceFeedback?.enabled!==false,weatherFast:weatherFast?.enabled!==false,pigsBunnies:pigsBunnies?pigsBunnies.enabled:uiConfiguration?.pigsBunnies===true,neglectOffline:neglectOffline?neglectOffline.enabled===true:uiConfiguration.preventOfflineNeglect===true,neglectPutAway:neglectPutAway?neglectPutAway.enabled===true:uiConfiguration.preventPutAwayNeglect===true,catsEatMice:catsEatMice?catsEatMice.enabled===true:uiConfiguration.catsEatMice===true});
+ await command('create',{buffer:bridge.buffer,roots:bridge.roots,locale:language?.locale??'en',photoFormat:photoFormat?.format??'png',photoOptions:photoFormat?.snapshot?.()??null,petAutosave:petAutosave?.snapshot(),uiConfiguration,storageNamespace,helpMenu,frameRate:frameRate?.fps??uiConfiguration.fps??60,rateOverlay:rateOverlay?.enabled===true,gpuDrawing:gpuDrawing?{available:gpuDrawing.available===true,chosen:gpuDrawing.chosen??null}:null,voiceFeedback:voiceFeedback?.enabled!==false,weatherFast:weatherFast?.enabled!==false,pigsBunnies:pigsBunnies?pigsBunnies.enabled:uiConfiguration?.pigsBunnies===true,neglectOffline:neglectOffline?neglectOffline.enabled===true:uiConfiguration.preventOfflineNeglect===true,neglectPutAway:neglectPutAway?neglectPutAway.enabled===true:uiConfiguration.preventPutAwayNeglect===true,catsEatMice:catsEatMice?catsEatMice.enabled===true:uiConfiguration.catsEatMice===true});
  return Object.freeze({
   runtime:'worker',
   initialize:()=>command('initialize'),

@@ -3,6 +3,7 @@ import hashlib,re,struct,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
+from tools.assets.source import game_file
 ROOT=Path(__file__).resolve().parents[1]
 P3=Path(r'D:\Others\Petz 3\Petz 3.exe');P4=Path(r'D:\Others\Petz 4\Petz 4.exe');P5=Path(r'D:\Others\Petz 5\Petz 5.exe')
 SHA='f1948be33c213bb1f250add9936f6b4c8c0e75bdd2a9eb19b82f6386248ea176'
@@ -16,8 +17,8 @@ def norm(text):return re.sub(r'0x1000[0-9a-f]{4}','L',text)
 class LegacySkateboardSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=ROOT/'build/assets/source/Resource/Toyz/Skateboard.toy';cls.pe=pefile.PE(str(cls.path));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
-  cls.dogbed=pefile.PE(str(ROOT/'build/assets/source/Resource/Toyz/Dogbed.toy'))
+  cls.path=game_file('Resource/Toyz/Skateboard.toy');cls.pe=pefile.PE(data=cls.path.read_bytes());cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.dogbed=pefile.PE(data=game_file('Resource/Toyz/Dogbed.toy').read_bytes())
  def need(self,*paths):
   for p in paths:
    if not p.exists():self.skipTest(f'{p} unavailable')
@@ -163,7 +164,7 @@ class LegacySkateboardSource(unittest.TestCase):
   if not root.exists():self.skipTest('Original Petz 5 resources unavailable')
   p5=pefile.PE(str(P5),fast_load=True);p5.parse_data_directories(directories=[0]);names={x.ordinal:x.name for x in p5.DIRECTORY_ENTRY_EXPORT.symbols}
   codes={'goal':{},'state':{}};seen=set()
-  for f in sorted([*root.rglob('*.toy'),*root.rglob('*.env'),*(ROOT/'build/assets/source/Resource/Toyz').glob('*.toy')]):
+  for f in [*game_file('Resource/Toyz').glob('*.toy'),*sorted([*root.rglob('*.toy'),*root.rglob('*.env')])]:
    data=f.read_bytes();key=hashlib.sha256(data).digest()
    if key in seen:continue
    seen.add(key);pe=pefile.PE(data=data,fast_load=True);pe.parse_data_directories(directories=[1])

@@ -1,0 +1,16 @@
+/* The game chooser (index.html): a cream rounded tile per game on dark teal, the game's icon in its middle and its name below. */
+:root{color-scheme:dark;--teal:#0c4a4d;--cream:#f7f5ef;--focus:#f2c230}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{margin:0;background:var(--teal);color:var(--cream);font:16px/1.4 "Segoe UI",sans-serif}
+main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px 16px}
+h1{margin:0;font-size:22px;font-weight:600;text-align:center}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:28px}
+a{display:flex;flex-direction:column;align-items:center;gap:12px;color:inherit;text-decoration:none;border-radius:30px;padding:6px;outline-offset:4px}
+a:focus-visible{outline:3px solid var(--focus)}
+.tile{width:clamp(112px,36vw,160px);aspect-ratio:1;display:grid;place-items:center;background:var(--cream);border-radius:24%;box-shadow:0 10px 24px #0006,0 2px 4px #0004;transition:transform .12s}
+a:hover .tile,a:focus-visible .tile{transform:translateY(-3px)}
+a:active .tile{transform:none}
+img{width:60%;height:auto;image-rendering:pixelated}
+.name{font-size:18px;font-weight:600}
+@media (prefers-reduced-motion:reduce){.tile{transition:none}}

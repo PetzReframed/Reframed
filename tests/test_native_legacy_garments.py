@@ -14,8 +14,10 @@ ID, and the resources the closet and InitClot need. Then the class bodies the Pe
 their place: the Petz 4 and Petz 3 InitClot, InitToy, RunClicksDropped and GetHoldMagic equal the
 Petz 5 ones under the explicit field and slot translation below."""
 import hashlib, json, os, re, struct, unittest
+from pathlib import Path
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from tools.assets.source import game_file
 
 ROOT = os.path.join(os.path.dirname(__file__), '..')
 GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
@@ -27,7 +29,7 @@ LEGACY = json.loads(FACTORY[START:FACTORY.index('.map(r=>Object.freeze(', START)
 STOCK_START = FACTORY.index('export const NATIVE_GARMENT_MODULES=Object.freeze(') + len('export const NATIVE_GARMENT_MODULES=Object.freeze(')
 STOCK = json.loads(FACTORY[STOCK_START:FACTORY.index('.map(r=>Object.freeze(', STOCK_START)])
 SPRITE = open(os.path.join(ROOT, 'web', 'native-garment-sprite.js'), encoding='utf-8').read()
-CLOTHES = os.path.join(ROOT, 'build', 'assets', 'source', 'Resource', 'Clothes')
+CLOTHES = game_file('Resource/Clothes')  # the game's files, made from the asset tree
 MOD, EXE = 0x10000000, 0x400000
 md = Cs(CS_ARCH_X86, CS_MODE_32)
 # Each game's class: constructor, root table and its length, its SetAdjValue slot and the module slots
@@ -50,18 +52,18 @@ class LegacyGarmentEvidence(unittest.TestCase):
     def test_rows_are_the_nine_imports(self):
         self.assertEqual([r['container'] for r in LEGACY], ['Clothes/' + n for n in ['Bunny Sweater.clo', 'Desert Camouflage Sweater.clo', 'Elf Hat.clo', 'Elf Pants.clo', 'Elf Sweater.clo',
                                                                                   'Jungle Camouflage Sweater.clo', 'Winter Earmuffs.clo', 'Winter Pants.clo', 'Winter Sweater.clo']])
-        self.assertEqual(sorted(set(os.listdir(CLOTHES)) - set(os.listdir(os.path.join(GAME, 'Resource', 'Clothes')))), [r['container'][8:] for r in LEGACY])
+        self.assertEqual(sorted({p.name for p in CLOTHES.iterdir()} - set(os.listdir(os.path.join(GAME, 'Resource', 'Clothes')))), [r['container'][8:] for r in LEGACY])
         self.assertFalse({r['container'] for r in LEGACY} & {r['container'] for r in STOCK})
 
     def test_modules(self):
-        manifest = json.load(open(os.path.join(ROOT, 'build', 'assets', 'source', 'manifest.json'), encoding='utf-8'))
+        manifest = json.loads(game_file('manifest.json').read_bytes())
         rows = manifest.get('files', manifest)
         stock_ids = set()
         for d in STOCK:
             pe = pefile.PE(os.path.join(GAME, 'Resource', *d['container'].split('/')))
             stock_ids.add(self.record(pe)[0])
         for d in LEGACY:
-            raw = open(os.path.join(CLOTHES, d['container'][8:]), 'rb').read()
+            raw = (CLOTHES / d['container'][8:]).read_bytes()
             self.assertEqual(hashlib.sha256(raw).hexdigest(), d['sha256'], d['container'])
             pe = pefile.PE(data=raw)
             game = d['legacy']; c = CLASSES[game]
@@ -181,12 +183,12 @@ class LegacyGarmentEvidence(unittest.TestCase):
         """The Elf and Winter garments name loose \\Resource\\Downloaded_Textures bitmaps; all five are imported."""
         named = set()
         for d in LEGACY:
-            pe = pefile.PE(os.path.join(CLOTHES, d['container'][8:]))
+            pe = pefile.PE(data=(CLOTHES / d['container'][8:]).read_bytes())
             for t in pe.DIRECTORY_ENTRY_RESOURCE.entries:
                 if t.name and str(t.name) == 'CLZ':
                     e = t.directory.entries[0].directory.entries[0].data.struct
                     named |= {m.lower() for m in re.findall(r'\\resource\\downloaded_textures\\([a-z0-9_]+\.bmp)', pe.get_data(e.OffsetToData, e.Size).decode('latin1'), re.I)}
-        files = {n.lower() for n in os.listdir(os.path.join(ROOT, 'build', 'assets', 'source', 'Resource', 'Downloaded_Textures'))}
+        files = {p.name.lower() for p in game_file('Resource/Downloaded_Textures').iterdir()}
         # The pack's fifth bitmap, CottongreyDark.bmp, is named by none of the nine.
         self.assertEqual(sorted(files - named), ['cottongreydark.bmp'])
         self.assertEqual(len(named), 4)
@@ -196,7 +198,7 @@ class LegacyGarmentEvidence(unittest.TestCase):
         # (export 6290, 4a88f0), the Petz 4 modules ordinal 6290 at their +278 and the Petz 3 modules
         # ?SetUsed@AlpoSprite at their +270 (web/native-pet-state-action.js routes all of them there).
         def imported(path, rva, slot):
-            pe = pefile.PE(path); base = pe.OPTIONAL_HEADER.ImageBase
+            pe = pefile.PE(data=path.read_bytes()); base = pe.OPTIONAL_HEADER.ImageBase
             va = struct.unpack('<I', pe.get_data(rva + slot, 4))[0]; code = pe.get_data(va - base, 6)
             self.assertEqual(code[:2], b'\xff\x25', path)
             iat = struct.unpack('<I', code[2:6])[0]
@@ -205,9 +207,9 @@ class LegacyGarmentEvidence(unittest.TestCase):
         self.assertEqual(exports[6290], 0x4a88f0)
         for row in STOCK:
             root = row.get('tables', {}).get('root', {'flat': 0x2478, 'more': 0x24a8}[row['kind']])
-            self.assertEqual(imported(os.path.join(GAME, 'Resource', *row['container'].split('/')), root, 0x274), (6290, None), row['container'])
+            self.assertEqual(imported(Path(GAME, 'Resource', *row['container'].split('/')), root, 0x274), (6290, None), row['container'])
         for row in LEGACY:
-            got = imported(os.path.join(ROOT, 'build', 'assets', 'source', 'Resource', *row['container'].split('/')), row['tables']['root'], 0x278 if row['legacy'] == 'Petz 4.exe' else 0x270)
+            got = imported(game_file('Resource') / row['container'], row['tables']['root'], 0x278 if row['legacy'] == 'Petz 4.exe' else 0x270)
             self.assertEqual(got, (6290, None) if row['legacy'] == 'Petz 4.exe' else (None, '?SetUsed@AlpoSprite@@UAEXPAV1@@Z'), row['container'])
 
 

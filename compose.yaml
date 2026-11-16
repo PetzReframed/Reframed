@@ -17,11 +17,14 @@ services:
     environment:
       PETZ_CRASH_REPORTS_DIR: /data/reports
       PETZ_REHOMING_DIR: /data/rehoming
+      PETZ_VOICE_ENGINE_DIR: /data/voice
       PETZ_LOG_DIR: /var/log/petz
       PETZ_TRUSTED_PROXY_HOST: ${PETZ_TRUSTED_PROXY_HOST:-}
-    # Host folders. PETZ_DATA_DIR holds crash reports (/data/reports), shared pets (/data/rehoming) and the
-    # engine release cache (/data/engine-releases); PETZ_LOGS_DIR holds server.log. Relative paths are relative
-    # to this file's folder. Both must exist before starting, writable by the container's UID/GID 10001.
+    # Host folders. PETZ_DATA_DIR holds crash reports (/data/reports), shared pets (/data/rehoming), the
+    # engine release cache (/data/engine-releases) and the Voice Commands files players download (/data/voice,
+    # copied there by hand; without them Voice Commands says it is not installed); PETZ_LOGS_DIR holds server.log.
+    # Relative paths are relative to this file's folder. Both must exist before starting, writable by the
+    # container's UID/GID 10001.
     volumes:
       - type: bind
         source: ${PETZ_DATA_DIR:-./data}

@@ -1,0 +1,14 @@
+{
+  "caption": "",
+  "x": 0,
+  "y": 0,
+  "width": 168,
+  "height": 140,
+  "style": "0x80800040",
+  "menu": "",
+  "class": "",
+  "font": {"size": 12, "face": "Times New Roman"},
+  "controls": [
+    {"id": 100, "class": "Static", "text": "", "x": 91, "y": 166, "width": 34, "height": 34, "style": "0x50000008"}
+  ]
+}

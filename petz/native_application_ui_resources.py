@@ -30,7 +30,8 @@ _HEADER_V20 = b"P5APPUI\x14" + bytes.fromhex(ORIGINAL_SHA256)
 _HEADER_V21 = b"P5APPUI\x15" + bytes.fromhex(ORIGINAL_SHA256)
 _HEADER_V22 = b"P5APPUI\x16" + bytes.fromhex(ORIGINAL_SHA256)
 _HEADER_V23 = b"P5APPUI\x17" + bytes.fromhex(ORIGINAL_SHA256)
-_HEADER = b"P5APPUI\x18" + bytes.fromhex(ORIGINAL_SHA256)
+_HEADER_V24 = b"P5APPUI\x18" + bytes.fromhex(ORIGINAL_SHA256)
+_HEADER = b"P5APPUI\x19" + bytes.fromhex(ORIGINAL_SHA256)
 _SOURCES = (
     ("4", "120", 8340728, 742, "85bbf302e7f62a556a326714c2b929e1651af1117c7776993ebcd4c8e19cbcbc", "120"),
     ("9", "125", 8345000, 96, "07da89b739279fc47c43566c8e7c691895cb90938ac89b54966e3afc867d74aa", "125"),
@@ -142,6 +143,9 @@ _SOURCES = (
     ("5", "170", 8296568, 396, "4ceafea688f58608a362ec4e61d905476d5ef7d3dabc73ebd3f86e1971d6901f", "170"),
     # v24: Web > Go To www.petz.com's Confirm Web Connection dialog 175 (DialogBoxParamA 0xaf from 40cd80, procedure 40cc50).
     ("5", "175", 8293488, 658, "528ebcdefd3ce541a1dbab99f253282939a379f5390ed3dd87abf4d6d9a7e6ae", "175"),
+    # v25: Editor Save naming dialogs (100173b0 -> 10010430).
+    ("5", "209", 8325872, 332, "2d01575823a359d8c8a99a27516f5625dd5cc4c7b2450dcf371c992a7f340acb", "209"),
+    ("5", "302", 8326208, 424, "911e06564465a5780112c3d163f029b2339d16d8b6963d16ac746c6504dad69d", "302"),
 )
 
 
@@ -149,8 +153,8 @@ def decode_application_ui_resources(data: bytes) -> tuple[bytes, ...]:
     sources = (_SOURCES[:3] if data.startswith(_HEADER_V1) else _SOURCES[:4] if data.startswith(_HEADER_V2)
                else _SOURCES[:8] if data.startswith(_HEADER_V3) else _SOURCES[:9] if data.startswith(_HEADER_V4)
                else _SOURCES[:11] if data.startswith(_HEADER_V5) else _SOURCES[:13] if data.startswith(_HEADER_V6)
-               else _SOURCES[:14] if data.startswith(_HEADER_V7) else _SOURCES[:16] if data.startswith(_HEADER_V8) else _SOURCES[:18] if data.startswith(_HEADER_V9) else _SOURCES[:40] if data.startswith(_HEADER_V10) else _SOURCES[:41] if data.startswith(_HEADER_V11) else _SOURCES[:49] if data.startswith(_HEADER_V12) else _SOURCES[:51] if data.startswith(_HEADER_V13) else _SOURCES[:56] if data.startswith(_HEADER_V14) else _SOURCES[:57] if data.startswith(_HEADER_V15) else _SOURCES[:63] if data.startswith(_HEADER_V16) else _SOURCES[:66] if data.startswith(_HEADER_V17) else _SOURCES[:71] if data.startswith(_HEADER_V18) else _SOURCES[:73] if data.startswith(_HEADER_V19) else _SOURCES[:74] if data.startswith(_HEADER_V20) else _SOURCES[:75] if data.startswith(_HEADER_V21) else _SOURCES[:76] if data.startswith(_HEADER_V22) else _SOURCES[:77] if data.startswith(_HEADER_V23) else _SOURCES)
-    if not data.startswith((_HEADER, _HEADER_V23, _HEADER_V22, _HEADER_V21, _HEADER_V20, _HEADER_V19, _HEADER_V18, _HEADER_V17, _HEADER_V16, _HEADER_V15, _HEADER_V14, _HEADER_V13, _HEADER_V12, _HEADER_V11, _HEADER_V10, _HEADER_V9, _HEADER_V8, _HEADER_V7, _HEADER_V6, _HEADER_V5, _HEADER_V4, _HEADER_V3, _HEADER_V2, _HEADER_V1)) or len(data) != len(_HEADER) + sum(source[3] for source in sources):
+               else _SOURCES[:14] if data.startswith(_HEADER_V7) else _SOURCES[:16] if data.startswith(_HEADER_V8) else _SOURCES[:18] if data.startswith(_HEADER_V9) else _SOURCES[:40] if data.startswith(_HEADER_V10) else _SOURCES[:41] if data.startswith(_HEADER_V11) else _SOURCES[:49] if data.startswith(_HEADER_V12) else _SOURCES[:51] if data.startswith(_HEADER_V13) else _SOURCES[:56] if data.startswith(_HEADER_V14) else _SOURCES[:57] if data.startswith(_HEADER_V15) else _SOURCES[:63] if data.startswith(_HEADER_V16) else _SOURCES[:66] if data.startswith(_HEADER_V17) else _SOURCES[:71] if data.startswith(_HEADER_V18) else _SOURCES[:73] if data.startswith(_HEADER_V19) else _SOURCES[:74] if data.startswith(_HEADER_V20) else _SOURCES[:75] if data.startswith(_HEADER_V21) else _SOURCES[:76] if data.startswith(_HEADER_V22) else _SOURCES[:77] if data.startswith(_HEADER_V23) else _SOURCES[:78] if data.startswith(_HEADER_V24) else _SOURCES)
+    if not data.startswith((_HEADER, _HEADER_V24, _HEADER_V23, _HEADER_V22, _HEADER_V21, _HEADER_V20, _HEADER_V19, _HEADER_V18, _HEADER_V17, _HEADER_V16, _HEADER_V15, _HEADER_V14, _HEADER_V13, _HEADER_V12, _HEADER_V11, _HEADER_V10, _HEADER_V9, _HEADER_V8, _HEADER_V7, _HEADER_V6, _HEADER_V5, _HEADER_V4, _HEADER_V3, _HEADER_V2, _HEADER_V1)) or len(data) != len(_HEADER) + sum(source[3] for source in sources):
         raise AssetError("Invalid application UI bundle header, provenance or length")
     offset = len(_HEADER)
     resources = []
@@ -189,7 +193,7 @@ def native_application_ui_sources(assets: AssetStore) -> dict:
     payloads = decode_application_ui_resources(data)
     return {
         "format": {3: "petz-native-application-ui-v1", 4: "petz-native-application-ui-v2", 8: "petz-native-application-ui-v3", 9: "petz-native-application-ui-v4",
-                   11: "petz-native-application-ui-v5", 13: "petz-native-application-ui-v6", 14: "petz-native-application-ui-v7", 16: "petz-native-application-ui-v8", 18: "petz-native-application-ui-v9", 40: "petz-native-application-ui-v10", 41: "petz-native-application-ui-v11", 49: "petz-native-application-ui-v12", 51: "petz-native-application-ui-v13", 56: "petz-native-application-ui-v14", 57: "petz-native-application-ui-v15", 63: "petz-native-application-ui-v16", 66: "petz-native-application-ui-v17", 71: "petz-native-application-ui-v18", 73: "petz-native-application-ui-v19", 74: "petz-native-application-ui-v20", 75: "petz-native-application-ui-v21", 76: "petz-native-application-ui-v22", 77: "petz-native-application-ui-v23"}.get(len(payloads), "petz-native-application-ui-v24"),
+                   11: "petz-native-application-ui-v5", 13: "petz-native-application-ui-v6", 14: "petz-native-application-ui-v7", 16: "petz-native-application-ui-v8", 18: "petz-native-application-ui-v9", 40: "petz-native-application-ui-v10", 41: "petz-native-application-ui-v11", 49: "petz-native-application-ui-v12", 51: "petz-native-application-ui-v13", 56: "petz-native-application-ui-v14", 57: "petz-native-application-ui-v15", 63: "petz-native-application-ui-v16", 66: "petz-native-application-ui-v17", 71: "petz-native-application-ui-v18", 73: "petz-native-application-ui-v19", 74: "petz-native-application-ui-v20", 75: "petz-native-application-ui-v21", 76: "petz-native-application-ui-v22", 77: "petz-native-application-ui-v23", 78: "petz-native-application-ui-v24"}.get(len(payloads), "petz-native-application-ui-v25"),
         "source": "Petz 5.exe",
         "sourceSha256": ORIGINAL_SHA256,
         "resources": [

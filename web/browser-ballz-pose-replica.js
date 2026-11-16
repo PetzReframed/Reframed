@@ -110,7 +110,8 @@ export function createBrowserBallzPoseReplica(){
  }
  function mapping(job){
   const destination=reference(job.destination),bytes=heap.bytes(destination),d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),ox=d.getInt32(0xc,true),oy=d.getInt32(0x10,true),info=job.bitmap;
-  const bits=[...nodes.values()].find(item=>item.kind==='bits');
+  // The private bitmap that stands for this destination's bits (none before the draw has asked for them).
+  const bits=nodes.get(info.bits);
   return {destination,info,bits,ox,oy,row:(x,y)=>(info.topDown?y+oy:info.height-1-y-oy)*info.stride+(x+ox)*3};
  }
  function clip(m,left,top,right,bottom){

@@ -64,20 +64,19 @@ def verify(out: Path | None = None, reference: Path | None = None, game_dir: Pat
     stamp = json.loads((out / "build.json").read_text(encoding="utf-8"))
     if reference is not None and Path(reference).resolve() != out:
         compare_reference(out, Path(reference).resolve(), stamp, problems, counts, log)
-    if game_dir is not None:
-        counts["installation"] = verify_installation(out, Path(game_dir).resolve(), game, problems)
     for name, checksum in stamp["files"].items():
         if not (out / name).is_file() or sha256((out / name).read_bytes()).hexdigest() != checksum:
             problems.append(f"{name}: changed since the build")
     counts["build record"] = len(stamp["files"])
     from tools.assets import pictures
     counts["pictures"] = pictures.check(game, problems)  # every .jxl of the tree rebuilds its recorded bitmap
+    if game_dir is not None:  # after the pictures, which the game's files made in memory then find unpacked
+        counts["installation"] = verify_installation(Path(game_dir).resolve(), game, problems)
     from tools.assets.edit import edits
     return {"problems": problems, "compared": counts, "edits": edits(game)}
 
 
 def compare_reference(out: Path, project: Path, stamp: dict, problems: list, counts: dict, log) -> None:
-    counts["source"] = compare_tree(out / "source", project / "source", "source", problems)
     if (out / "native-application" / "manifest.json").is_file():
         ours, today = bundle_files(out / "native-application"), bundle_files(project / "native-application")
         if ours != today:
@@ -106,16 +105,17 @@ def compare_reference(out: Path, project: Path, stamp: dict, problems: list, cou
             counts[name] = compare_tree(out / name, project / name, name, problems)
 
 
-def verify_installation(out: Path, game_dir: Path, game: Path, problems: list) -> int:
-    """Modules and plain files against the installation's files; program/ resources and tables against Petz 5.exe.
-    An accepted edit (python -m tools.assets accept) is not a difference: an edited module is compared resource by
-    resource, every resource but the edited ones byte for byte."""
-    index = json.loads((game / "index.json").read_text(encoding="utf-8"))
+def verify_installation(game_dir: Path, game: Path, problems: list) -> int:
+    """Modules and plain files, as the tree makes them in memory, against the installation's files; program/ resources
+    and tables against Petz 5.exe. An accepted edit (python -m tools.assets accept) is not a difference: an edited
+    module is compared resource by resource, every resource but the edited ones byte for byte."""
+    from tools.assets.source import Source
+    index, source = json.loads((game / "index.json").read_text(encoding="utf-8")), Source(game)
     compared = 0
     for row in index["modules"] + index["files"]:
         if row.get("origin") != "installation" or row.get("target") is None:
             continue
-        mine, theirs = (out / row["target"]).read_bytes(), (game_dir / row["install"]).read_bytes()
+        mine, theirs = source.read(row["target"].removeprefix("source/")), (game_dir / row["install"]).read_bytes()
         if row.get("edited") and row in index["modules"]:
             compared += compare_edited_module(game, row, mine, theirs, problems)
         elif row.get("edited"):

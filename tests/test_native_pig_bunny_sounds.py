@@ -5,7 +5,7 @@ and the puppy/kitten bands, which name sharedsnd puppy, kitten, high and med
 recordings) and the pig's dog-voice rows (sharedsnd\\low) to rows of its own list.
 Every source row must name such a recording, every target row a Pig.dog recording
 (pig), and no never-shipped row is mapped. A bunny's rows play its port rabbit
-recordings (build/assets/source/bunny-sounds, pinned in petz/native_bunny_sounds.py) or,
+recordings (assets/sounds/bunny, pinned in petz/native_bunny_sounds.py) or,
 for burp and hiccup, an adult row of Bunny.cat's list.
 """
 import json
@@ -15,6 +15,7 @@ from pathlib import Path
 
 from petz.assets import PeFile
 from petz.native_bunny_sounds import BUNNY_SOUND_FILES, BUNNY_SOUND_MODULE_SHA256
+from tools.assets.source import game_file
 
 RESOURCE = Path(r"D:\Others\Petz 5\Resource")
 PIG, BUNNY = RESOURCE / "Dogz" / "Pig.dog", RESOURCE / "Catz" / "Bunny.cat"
@@ -94,7 +95,7 @@ class PigBunnySoundRows(unittest.TestCase):
     def test_bunny_recordings(self):
         from hashlib import sha256
         from petz.audio import decode_wave
-        folder = ROOT / "build" / "assets" / "source" / "bunny-sounds"
+        folder = game_file("bunny-sounds")
         self.assertEqual({p.stem for p in folder.glob("*.wav")}, {name for name, _, _ in BUNNY_SOUND_FILES})
         for name, size, digest in BUNNY_SOUND_FILES:
             data = (folder / f"{name}.wav").read_bytes()
@@ -112,7 +113,7 @@ class PigBunnySoundRows(unittest.TestCase):
         packet = native_startup_resource_packet(store, ids["Bunny.cat"])
         self.assertEqual([(r["type"], r["name"], r["size"], r["sha256"]) for r in packet["port"]],
                          [("WAV", name, size, digest) for name, size, digest in BUNNY_SOUND_FILES])
-        folder = ROOT / "build" / "assets" / "source" / "bunny-sounds"
+        folder = game_file("bunny-sounds")
         for row in packet["port"]:
             self.assertEqual(base64.b64decode(row["encoded"]), (folder / f"{row['name']}.wav").read_bytes())
         self.assertNotIn("port", native_startup_resource_packet(store, ids["Pig.dog"]))

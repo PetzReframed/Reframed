@@ -66,7 +66,7 @@ def print_failure_diagnostics(out, result):
         print('Cannot read browser evidence: '+str(exc)[:500],flush=True)
         evidence={}
     summary={key:evidence[key] for key in
-             ('runtime','failureStage','stage','error','failureSnapshot','failureSnapshotError')
+             ('browser','browserChannel','runtime','failureStage','stage','error','failureSnapshot','failureSnapshotError')
              if key in evidence}
     for key in ('cleanupErrors','errors','badResponses'):
         if evidence.get(key):summary[key]=evidence[key][:5]
@@ -97,8 +97,17 @@ def failure_snapshot(page):
     finally:handle.dispose()
 
 
+def launch_browser(pw, browser='chromium', channel=None):
+    """Keep Chromium channels available; Firefox uses Playwright's pinned browser."""
+    if browser not in ('chromium','firefox'):
+        raise ValueError('Unsupported browser: '+browser)
+    if channel and browser!='chromium':
+        raise ValueError('--browser-channel is available only for Chromium')
+    return getattr(pw,browser).launch(headless=True,**({'channel':channel} if channel else {}))
+
+
 def child(a):
-    out=a.out;browser=context=page=pw=None;before=pins();(out/'pins-before.json').write_text(json.dumps(before,indent=2));e={'status':'running','runtime':a.runtime,'url':a.url,'browserChannel':a.browser_channel or 'chromium'};cleanup=[];errors=[];bad=[];requests=[];responses=[]
+    out=a.out;browser=context=page=pw=None;before=pins();(out/'pins-before.json').write_text(json.dumps(before,indent=2));e={'status':'running','runtime':a.runtime,'url':a.url,'browser':a.browser,'browserChannel':a.browser_channel or a.browser};cleanup=[];errors=[];bad=[];requests=[];responses=[]
     def record(stage,**values):e.update(values);e['stage']=stage;(out/'evidence.json').write_text(json.dumps(e,indent=2));print(stage,flush=True)
     def closed():
         close_licence(page)
@@ -115,7 +124,7 @@ def child(a):
             page.wait_for_timeout(100)
     try:
         pw=sync_playwright().start()
-        browser=pw.chromium.launch(headless=True,**({'channel':a.browser_channel} if a.browser_channel else {}));context=browser.new_context(viewport={'width':1200,'height':900},service_workers='block');page=context.new_page();page.set_default_timeout(10000)
+        browser=launch_browser(pw,a.browser,a.browser_channel);context=browser.new_context(viewport={'width':1200,'height':900},service_workers='block');page=context.new_page();page.set_default_timeout(10000)
         page.on('pageerror',lambda error:errors.append(str(error)))
         def response(r):
             responses.append({'url':r.url,'status':r.status})
@@ -189,13 +198,14 @@ def child(a):
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['worker','main'],required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--url',required=True);p.add_argument('--expected-build-id');p.add_argument('--browser-channel');p.add_argument('--child',action='store_true');a=p.parse_args();a.out=a.out.resolve()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['worker','main'],required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--url',required=True);p.add_argument('--expected-build-id');p.add_argument('--browser',choices=['chromium','firefox'],default='chromium');p.add_argument('--browser-channel');p.add_argument('--child',action='store_true');a=p.parse_args();a.out=a.out.resolve()
+    if a.browser_channel and a.browser!='chromium':p.error('--browser-channel is available only for Chromium')
     parsed=urlsplit(a.url)
     assert parsed.scheme in ['http','https'] and parsed.netloc and not parsed.username and not parsed.password and parsed.path in ['', '/'] and not parsed.query and not parsed.fragment,'URL must be an HTTP(S) origin without credentials/query' 
     if a.child:return child(a)
     a.out.mkdir(parents=True,exist_ok=False);started=time.monotonic();timed=False
     with(a.out/'run.log').open('w')as log:
-        proc=subprocess.Popen([sys.executable,'-X','utf8','-u',str(Path(__file__).resolve()),'--runtime',a.runtime,'--out',str(a.out),'--url',a.url,*(['--expected-build-id',a.expected_build_id] if a.expected_build_id else []),*(['--browser-channel',a.browser_channel] if a.browser_channel else []),'--child'],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),start_new_session=os.name!='nt');print(json.dumps({'pid':proc.pid}),flush=True)
+        proc=subprocess.Popen([sys.executable,'-X','utf8','-u',str(Path(__file__).resolve()),'--runtime',a.runtime,'--out',str(a.out),'--url',a.url,'--browser',a.browser,*(['--expected-build-id',a.expected_build_id] if a.expected_build_id else []),*(['--browser-channel',a.browser_channel] if a.browser_channel else []),'--child'],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),start_new_session=os.name!='nt');print(json.dumps({'pid':proc.pid}),flush=True)
         try:code=proc.wait(timeout=240)
         except subprocess.TimeoutExpired:
             timed=True

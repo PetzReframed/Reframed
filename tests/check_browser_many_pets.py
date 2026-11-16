@@ -221,14 +221,15 @@ class Game:
             self.check(); self.page.wait_for_timeout(100)
         self.wait(5); self.help_boxes()
 
-    def adopt(self, count, breeds, named=0):
-        """Rounds of two Adoption Center pets each until `count` more pets are adopted; returns the names used."""
+    def adopt(self, count, breeds, named=0, insert=INSERT):
+        """Rounds of two Adoption Center pets each until `count` more pets are adopted; returns the names used.
+        `insert` puts a preview pet in a slot (INSERT, or a caller's variant of it with the same arguments)."""
         names = []
         while len(names) < count:
             if self.area() != 'Adoption Center': self.request('Adoption Center')
             self.help_boxes()
             for slot in (0, 1):
-                self.native(INSERT, [slot, breeds[(named + len(names) + slot) % len(breeds)]])
+                self.native(insert, [slot, breeds[(named + len(names) + slot) % len(breeds)]])
             self.wait(10); self.help_boxes()
             # Adopt Now (Sprite_Adpt button 2). A preview pet or a walk-in stray standing in front of the button takes
             # the press, as a player's: a press that brings no dialog within 20 seconds is made again (six at most).

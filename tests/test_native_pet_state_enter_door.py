@@ -28,3 +28,10 @@ class NativePetStateEnterDoorTests(unittest.TestCase):
                                      (0x5bf1ec, 0x5c, 0x51bb30), (0x5b88c0, 0xfc, 0x47f200)]:
             self.assertEqual(read(table + slot, 4), struct.pack('<I', target))
         self.assertEqual(read(0x64ca10, len(b'.?AVStateEnterPetDoor@@')), b'.?AVStateEnterPetDoor@@')
+        # 506e54..506e95: another pet in the room with a dependant (+4900 != -1) and another id (+3694) gets
+        # WarningMessageWithShutoff 401b40(0x3a, 0x15a7, 0x15a8, Get_DlgGlobals 478410 + 0x171, 0, 0, 0, 0).
+        self.assertEqual(read(0x506e54, 8), bytes.fromhex('6683b900490000ff'))
+        self.assertEqual(read(0x506e71, 36), bytes.fromhex(
+            '6a006a006a006a00e89215f7ff05710100005068a815000068a71500006a3ae8abacefff'))
+        self.assertEqual(0x506e95 + struct.unpack('<i', read(0x506e91, 4))[0], 0x401b40)
+        self.assertEqual(0x506e7e + struct.unpack('<i', read(0x506e7a, 4))[0], 0x478410)

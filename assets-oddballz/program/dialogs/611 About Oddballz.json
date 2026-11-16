@@ -1,0 +1,19 @@
+{
+  "caption": "About Oddballz",
+  "x": 10,
+  "y": 20,
+  "width": 248,
+  "height": 161,
+  "style": "0x90C800C0",
+  "menu": "",
+  "class": "",
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 179, "y": 134, "width": 52, "height": 17, "style": "0x50010001"},
+    {"id": 10023, "class": "ListBox", "text": "", "x": 5, "y": 8, "width": 238, "height": 114, "style": "0x50A00001"},
+    {"id": 65535, "class": "Static", "text": "Oddballz Web Site:  www.oddballz.com", "x": 7, "y": 121, "width": 167, "height": 12, "style": "0x50020000"},
+    {"id": 10027, "class": "Static", "text": "Serial Number:  %s", "x": 202, "y": 174, "width": 149, "height": 12, "style": "0x40020000"},
+    {"id": 65535, "class": "Static", "text": "Version:  1.00h", "x": 7, "y": 133, "width": 90, "height": 12, "style": "0x50020000"},
+    {"id": 65535, "class": "Static", "text": "(c) 1996 PF.Magic, Inc.", "x": 7, "y": 145, "width": 101, "height": 12, "style": "0x50020000"}
+  ]
+}

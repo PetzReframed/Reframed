@@ -1,0 +1,34 @@
+name: Changelog on Discord (dry run)
+# A manual check of the Discord announcement (tools/publish_changelog_discord.py): which versions the next push to main
+# would post, the messages themselves, and whether the webhook in the CHANGELOG_DISCORD_WEBHOOK secret answers (Discord
+# gives its name and channel without a post). It never posts: the announce-changelog job of game-build.yml posts, after
+# the image is published, and it alone keeps the record of what was posted.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dry-run:
+    if: github.repository == 'PetzReframed/Petz5Reframed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout: |
+            tools
+            web/content
+      - name: Release the pending changelog in this checkout
+        # As the image of a push of this commit would show it.
+        run: python3 tools/release_changelog.py --date "$(git log -1 --format=%cs)"
+      - name: Show what would be posted and check the webhook
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHANGELOG_DISCORD_WEBHOOK: ${{ secrets.CHANGELOG_DISCORD_WEBHOOK }}
+          GAME_PUBLIC_URL: ${{ vars.GAME_PUBLIC_URL }}
+        run: python3 tools/publish_changelog_discord.py plan --dry-run

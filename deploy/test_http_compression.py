@@ -232,34 +232,46 @@ class PreparedPacketTests(HTTPTests):
 
 
 class VoiceFileTests(unittest.TestCase):
-    """/voice/: Vosk with its prepared representations and the dictionary are kept and revalidated; Moonshine as before."""
+    """/voice/: the files a browser keeps (Vosk, the dictionary) come from the voice folder, with the prepared
+    representations that folder has, and are never cached by HTTP; Moonshine as before."""
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
-        root = Path(self.temp.name); self.voice = root / 'voice'; (root / 'web').mkdir()
+        root = Path(self.temp.name); self.voice, self.moonshine_root = root / 'data' / 'voice', root / 'assets-voice'; (root / 'web').mkdir()
         model = 'vosk/model/' + voice_engine.VOSK_MODEL_NAME + '/'
         self.graph_raw, self.module_raw = b'graph arcs ' * 2000, b'export default function LoadVosk(){}\n' * 200
         self.table, self.moonshine = b'\x1f\x8b fixture sound table', b'export default 1;\n' * 200
-        files = {**{model + name: b'%d' % number for number, name in enumerate(voice_engine.VOSK_MODEL_FILES)}, model + 'graph/Gr.fst': self.graph_raw,
-                 'vosk/engine/' + voice_engine.VOSK_ENGINE[0]: self.module_raw, **{'vosk/engine/' + name: b'licence' for name in voice_engine.VOSK_LICENSE_FILES},
-                 'dictionary/' + voice_engine.DICTIONARY_TABLE: self.table, 'dictionary/LICENSE': b'licence',
-                 'engine/moonshine.mjs': self.moonshine, **{'engine/' + name: b'licence' for name in voice_engine.MOONSHINE_LICENSE_FILES}}
-        for name, body in files.items():
+        kept = {**{model + name: b'%d' % number for number, name in enumerate(voice_engine.VOSK_MODEL_FILES)}, model + 'graph/Gr.fst': self.graph_raw,
+                'vosk/engine/' + voice_engine.VOSK_ENGINE[0]: self.module_raw, 'dictionary/' + voice_engine.DICTIONARY_TABLE: self.table}
+        for name, body in {**kept, **{name: b'licence' for name in voice_engine.kept_licence_files()}}.items():
             (self.voice / name).parent.mkdir(parents=True, exist_ok=True); (self.voice / name).write_bytes(body)
+        for name, body in {'engine/moonshine.mjs': self.moonshine, **{'engine/' + name: b'licence' for name in voice_engine.MOONSHINE_LICENSE_FILES}}.items():
+            (self.moonshine_root / name).parent.mkdir(parents=True, exist_ok=True); (self.moonshine_root / name).write_bytes(body)
+        # The list of kept files, as petz/voice_engine_files.py holds it for the real ones.
+        listed = {name: (len(body), hashlib.sha256(body).hexdigest()) for name, body in kept.items()}
+        patcher = unittest.mock.patch.object(voice_engine, 'kept_files', lambda: listed); patcher.start(); self.addCleanup(patcher.stop)
         self.graph = '/voice/' + model + 'graph/Gr.fst'; self.module = '/voice/vosk/engine/' + voice_engine.VOSK_ENGINE[0]
         self.small = '/voice/' + model + 'conf/mfcc.conf'; self.dictionary = '/voice/dictionary/' + voice_engine.DICTIONARY_TABLE
-        # The module and the graph get gzip; the graph also a stand-in brotli file (the server never decodes one).
-        manifest = prepare(self.voice, root / 'sidecars', 'voice')
+        # The folder's own http-compression/: the module and the graph get gzip; the graph also a stand-in brotli
+        # file (the server never decodes one).
+        self.sidecars = self.voice / 'http-compression'
+        manifest = prepare(self.voice, root / 'made', 'voice')
         self.assertEqual([entry['path'] for entry in manifest['entries']], [self.module[7:], self.graph[7:]])
         self.packed = b'stand-in for a brotli stream'; digest = hashlib.sha256(self.packed).hexdigest()
         manifest['entries'][1].update(br=digest + '.br', brSize=len(self.packed), brSha256=digest)
-        (root / 'sidecars' / (digest + '.br')).write_bytes(self.packed); (root / 'sidecars' / compression.MANIFEST).write_text(json.dumps(manifest))
-        self.base = base_module.handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), root/'audio', root/'textures', web_root=root/'web',
-                 font_packet_path=root/'native-fonts.json', runtime_config={}, voice_root=self.voice,
-                 crash_report_config=CrashReportConfig(enabled=False, directory=root/'reports'))
-        index = compression.CompressionIndex(self.voice, root / 'sidecars', 'voice')
+        (root / 'made' / (digest + '.br')).write_bytes(self.packed); (root / 'made' / compression.MANIFEST).write_text(json.dumps(manifest))
+        (root / 'made').rename(self.sidecars)
+        self.base = self.handler(self.voice)
+        index = production.voice_compression(self.voice)
+        self.assertEqual((index.kind, len(index.records)), ('voice', 2))
         self.server = production.GameServer(('127.0.0.1', 0), production.production_handler(self.base, compression=(index,)))
         self.thread = threading.Thread(target=self.server.serve_forever, kwargs={'poll_interval': .01}, daemon=True); self.thread.start()
         self.addCleanup(self.close)
+
+    def handler(self, kept):
+        root = Path(self.temp.name)
+        return base_module.handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), root/'audio', root/'textures', web_root=root/'web',
+                 font_packet_path=root/'native-fonts.json', runtime_config={}, voice_root=self.moonshine_root, kept_voice_root=kept,
+                 crash_report_config=CrashReportConfig(enabled=False, directory=root/'reports'))
 
     def close(self):
         self.server.shutdown(); self.server.server_close(); self.thread.join(2)
@@ -272,6 +284,11 @@ class VoiceFileTests(unittest.TestCase):
             return response.status, dict(response.getheaders()), response.read()
         finally: connection.close()
 
+    def engine(self):
+        status, _, body = self.get('/api/voice-engine')
+        self.assertEqual(status, 200)
+        return json.loads(body)['engines']['vosk']
+
     def test_vosk_file_is_sent_as_brotli_gzip_or_plain_as_the_request_accepts(self):
         status, br, body = self.get(self.graph, **{'Accept-Encoding': 'gzip, deflate, br, zstd'})
         self.assertEqual((status, body), (200, self.packed))
@@ -283,28 +300,23 @@ class VoiceFileTests(unittest.TestCase):
         self.assertEqual(self.get(self.graph, **{'Accept-Encoding': 'br;q=0, gzip;q=0'})[2], self.graph_raw)
         self.assertEqual(self.get(self.graph, **{'Accept-Encoding': 'br, identity;q=0'})[2], self.packed)
         self.assertEqual(self.get(self.graph, **{'Accept-Encoding': 'identity;q=0'})[0], 406)
-        # Kept by the browser and revalidated; a shared cache keys on the request's Accept-Encoding and gets no rule of its own.
-        for headers, sent in ((br, self.packed), (gz, zipped), (plain, self.graph_raw)):
-            self.assertEqual((headers['Cache-Control'], headers['Vary']), ('no-cache', 'Accept-Encoding'))
-            self.assertEqual(headers['ETag'], '"' + hashlib.sha256(sent).hexdigest() + '"')
-            self.assertNotIn('CDN-Cache-Control', headers)
+        # The browser keeps the file in its own store: HTTP keeps no copy and nothing is revalidated.
+        for headers in (br, gz, plain):
+            self.assertEqual((headers['Cache-Control'], headers['Vary']), ('no-store', 'Accept-Encoding'))
+            self.assertNotIn('ETag', headers); self.assertNotIn('CDN-Cache-Control', headers)
+        self.assertEqual(self.get(self.graph, **{'Accept-Encoding': 'br', 'If-None-Match': '*'})[::2], (200, self.packed))
         # The module is a script: gzip only here, with the same rule.
         status, headers, body = self.get(self.module, **{'Accept-Encoding': 'gzip, br'})
         self.assertEqual((status, gzip.decompress(body), headers['Content-Encoding']), (200, self.module_raw, 'gzip'))
-        self.assertEqual((headers['Content-Type'], headers['Cache-Control'], headers['Vary']), ('text/javascript; charset=utf-8', 'no-cache', 'Accept-Encoding'))
+        self.assertEqual((headers['Content-Type'], headers['Cache-Control'], headers['Vary']), ('text/javascript; charset=utf-8', 'no-store', 'Accept-Encoding'))
         self.assertNotIn("'unsafe-eval'", headers['Content-Security-Policy'])
 
-    def test_conditional_request_is_answered_304_per_representation(self):
-        for accept in ('br', 'gzip', 'identity'):
-            with self.subTest(accept=accept):
-                status, first, body = self.get(self.graph, **{'Accept-Encoding': accept})
-                status, cached, body = self.get(self.graph, **{'Accept-Encoding': accept, 'If-None-Match': first['ETag']})
-                self.assertEqual((status, body), (304, b'')); self.assertNotIn('Content-Length', cached)
-                for key in ('ETag', 'Cache-Control', 'Vary', 'Cross-Origin-Embedder-Policy'):
-                    self.assertEqual(cached[key], first[key])
-                other = self.get(self.graph, **{'Accept-Encoding': 'gzip' if accept != 'gzip' else 'br'})[1]['ETag']
-                self.assertNotEqual(other, first['ETag'])
-                self.assertEqual(self.get(self.graph, **{'Accept-Encoding': accept, 'If-None-Match': other})[0], 200)
+    def test_the_answer_lists_the_rows_a_browser_keeps(self):
+        engine = self.engine()
+        self.assertTrue(engine['available'])
+        self.assertEqual(sorted(row['path'] for row in engine['store']), sorted(voice_engine.kept_file_names()))
+        graph = next(row for row in engine['store'] if '/voice/' + row['path'] == self.graph)
+        self.assertEqual((graph['size'], graph['sha256']), (len(self.graph_raw), hashlib.sha256(self.graph_raw).hexdigest()))
 
     def test_prepared_vosk_files_are_not_hashed_on_each_request(self):
         calls = []
@@ -314,27 +326,77 @@ class VoiceFileTests(unittest.TestCase):
                 self.assertEqual(self.get(self.graph, **{'Accept-Encoding': accept})[0], 200)
             self.assertEqual(calls, [])
 
-    def test_a_file_changed_after_the_start_is_sent_plain_with_a_new_validator(self):
-        kept = self.get(self.graph, **{'Accept-Encoding': 'br, gzip'})[1]['ETag']
-        changed = b'new arcs ' * 3000; (self.voice / self.graph[7:]).write_bytes(changed)
-        status, headers, body = self.get(self.graph, **{'Accept-Encoding': 'br, gzip', 'If-None-Match': kept})
-        self.assertEqual((status, body), (200, changed)); self.assertNotIn('Content-Encoding', headers)
-        self.assertEqual((headers['ETag'], headers['Cache-Control']), ('"' + hashlib.sha256(changed).hexdigest() + '"', 'no-cache'))
+    def test_other_bytes_of_the_listed_size_are_sent_as_they_are_never_as_the_old_representation(self):
+        # The server does not hash on a request: the browser refuses the file. What it must never get is the
+        # representation prepared from the bytes that were there at the start.
+        changed = bytes(reversed(self.graph_raw)); (self.voice / self.graph[7:]).write_bytes(changed)
+        status, headers, body = self.get(self.graph, **{'Accept-Encoding': 'br, gzip'})
+        self.assertEqual((status, body, headers['Cache-Control']), (200, changed, 'no-store')); self.assertNotIn('Content-Encoding', headers)
+        self.assertTrue(self.engine()['available'])
 
-    def test_files_without_representations_are_kept_and_revalidated_plain(self):
+    def test_a_file_of_another_size_or_missing_makes_the_engine_not_installed(self):
+        target = self.voice / self.graph[7:]
+        for change in (lambda: target.write_bytes(self.graph_raw[:-1]), target.unlink):
+            change()
+            engine = self.engine()
+            self.assertEqual((engine['available'], engine['store']), (False, []))
+            status, headers, body = self.get(self.graph, **{'Accept-Encoding': 'br, gzip'})
+            self.assertEqual((status, json.loads(body), headers['Cache-Control']), (404, {'error': 'Voice engine file not found'}, 'no-store'))
+            self.assertNotIn('Content-Encoding', headers)
+            self.assertEqual(self.get(self.small)[0], 200)
+
+    def test_an_absent_folder_or_none_is_not_installed_and_no_error(self):
+        for kept in (Path(self.temp.name) / 'data' / 'absent', self.voice / 'dictionary' / 'LICENSE'):
+            with self.subTest(kept=kept.name):
+                self.server.RequestHandlerClass = production.production_handler(self.handler(kept), compression=(production.voice_compression(self.voice),))
+                engine = self.engine()
+                self.assertEqual((engine['available'], engine['store']), (False, []))
+                for route in (self.graph, self.module, self.dictionary):
+                    self.assertEqual(self.get(route, **{'Accept-Encoding': 'br, gzip'})[0], 404)
+        self.assertIsNone(production.voice_compression(None))
+        self.assertIsNone(production.voice_compression(Path(self.temp.name) / 'data' / 'absent'))
+
+    def test_a_file_the_list_does_not_name_is_never_served(self):
+        model = self.voice / 'vosk' / 'model' / voice_engine.VOSK_MODEL_NAME
+        (model / 'graph' / 'words.txt').write_bytes(b'unlisted'); (self.voice / 'vosk' / 'notes.txt').write_bytes(b'unlisted')
+        for route in ('/voice/vosk/model/' + voice_engine.VOSK_MODEL_NAME + '/graph/words.txt', '/voice/vosk/notes.txt', '/voice/vosk/engine/COPYING',
+                      '/voice/vosk/model/LICENSE.txt', '/voice/dictionary/LICENSE', '/voice/http-compression/http-compression.json',
+                      '/voice/vosk/../http-compression/http-compression.json'):
+            with self.subTest(route=route):
+                self.assertEqual(self.get(route, **{'Accept-Encoding': 'br, gzip'})[0], 404)
+
+    def test_files_without_representations_are_sent_plain(self):
         for route, raw, kind in ((self.dictionary, self.table, 'application/gzip'), (self.small, b'6', 'application/octet-stream')):
             with self.subTest(route=route):
                 status, headers, body = self.get(route, **{'Accept-Encoding': 'gzip, br'})
-                self.assertEqual((status, body, headers['Content-Type']), (200, raw, kind)); self.assertNotIn('Content-Encoding', headers)
-                self.assertEqual((headers['Cache-Control'], headers['ETag']), ('no-cache', '"' + hashlib.sha256(raw).hexdigest() + '"'))
-                self.assertEqual(self.get(route, **{'If-None-Match': headers['ETag']})[::2], (304, b''))
+                self.assertEqual((status, body, headers['Content-Type'], headers['Cache-Control']), (200, raw, kind, 'no-store'))
+                self.assertNotIn('Content-Encoding', headers); self.assertNotIn('ETag', headers)
 
-    def test_a_server_without_voice_representations_still_keeps_and_revalidates(self):
+    def test_a_folder_without_representations_is_served_plain(self):
+        for name in sorted(self.sidecars.iterdir()): name.unlink()
+        self.sidecars.rmdir()
+        self.assertIsNone(production.voice_compression(self.voice))
         self.server.RequestHandlerClass = production.production_handler(self.base)
         status, headers, body = self.get(self.graph, **{'Accept-Encoding': 'gzip, br'})
         self.assertEqual((status, body), (200, self.graph_raw)); self.assertNotIn('Content-Encoding', headers)
-        self.assertEqual((headers['Cache-Control'], headers['Vary']), ('no-cache', 'Accept-Encoding'))
-        self.assertEqual(self.get(self.graph, **{'If-None-Match': headers['ETag']})[::2], (304, b''))
+        self.assertEqual((headers['Cache-Control'], headers['Vary']), ('no-store', 'Accept-Encoding'))
+        self.assertTrue(self.engine()['available'])
+
+    def test_unusable_representations_are_a_warning_and_the_files_go_plain(self):
+        entries = json.loads((self.sidecars / compression.MANIFEST).read_text())['entries']
+        for label, damage in (('a representation that is not there', lambda: (self.sidecars / entries[0]['gzip']).unlink()),
+                              ('an index that is no JSON', lambda: (self.sidecars / compression.MANIFEST).write_bytes(b'{half a copy')),
+                              ('an index of another kind', lambda: (self.sidecars / compression.MANIFEST).write_text(json.dumps({'format': 'petz-http-compression-v1', 'kind': 'bundle', 'entries': []})))):
+            with self.subTest(label=label):
+                damage()
+                with self.assertLogs(level='WARNING') as logged:
+                    self.assertIsNone(production.voice_compression(self.voice))
+                self.assertIn('Voice engine files are served uncompressed', logged.output[0])
+        # Representations of other raw bytes than the folder holds are refused as a whole too.
+        (self.sidecars / compression.MANIFEST).write_text(json.dumps({'format': 'petz-http-compression-v1', 'kind': 'voice', 'entries': entries[1:]}))
+        (self.voice / self.graph[7:]).write_bytes(bytes(reversed(self.graph_raw)))
+        with self.assertLogs(level='WARNING'):
+            self.assertIsNone(production.voice_compression(self.voice))
 
     def test_moonshine_errors_range_and_head_are_as_before(self):
         status, headers, body = self.get('/voice/engine/moonshine.mjs', **{'Accept-Encoding': 'gzip, br', 'If-None-Match': '*'})
@@ -358,24 +420,47 @@ class VoiceFileTests(unittest.TestCase):
                 self.assertEqual((status, body, headers['Cache-Control']), (200, raw, 'no-store'))
                 for name in ('Content-Encoding', 'ETag', 'Vary'): self.assertNotIn(name, headers)
 
-    def test_the_server_start_reads_the_help_and_voice_indexes_beside_the_bundle_index(self):
-        root = Path(self.temp.name); assets = root / 'assets'; bundle = assets / 'native-application'; bundle.mkdir(parents=True)
-        raw = b'{"packet":"' + b'original bytes ' * 300 + b'"}'; name = hashlib.sha256(raw).hexdigest() + '.json'; (bundle / name).write_bytes(raw)
-        descriptor = {'file': name, 'size': len(raw), 'sha256': name[:64]}
-        (bundle / 'manifest.json').write_text(json.dumps({'format': 'petz-native-application-v1', 'strings': descriptor, 'entries': [{'key': 'case', **descriptor}]}))
-        (assets / 'help').mkdir(); (assets / 'help' / 'petz5-help.json').write_bytes(b'{"topics":"' + b'help ' * 400 + b'"}')
-        self.voice.rename(assets / 'voice')
-        prepare(bundle, root / 'context', 'bundle'); prepare(assets / 'help', root / 'context' / 'help', 'help'); prepare(assets / 'voice', root / 'context' / 'voice', 'voice')
-        seen = []
+    def start(self, voice_dir, damage=None):
+        """deploy.server's start up to the handler: the indexes it made and the folders it gave the game handler."""
+        root = Path(self.temp.name); assets = root / 'assets'; bundle = assets / 'native-application'
+        if not bundle.is_dir():
+            bundle.mkdir(parents=True)
+            raw = b'{"packet":"' + b'original bytes ' * 300 + b'"}'; name = hashlib.sha256(raw).hexdigest() + '.json'; (bundle / name).write_bytes(raw)
+            descriptor = {'file': name, 'size': len(raw), 'sha256': name[:64]}
+            (bundle / 'manifest.json').write_text(json.dumps({'format': 'petz-native-application-v1', 'strings': descriptor, 'entries': [{'key': 'case', **descriptor}]}))
+            (assets / 'help').mkdir(); (assets / 'help' / 'petz5-help.json').write_bytes(b'{"topics":"' + b'help ' * 400 + b'"}')
+            prepare(bundle, root / 'context', 'bundle'); prepare(assets / 'help', root / 'context' / 'help', 'help')
+        seen = {}
+        def made(*args, **options):
+            seen['folders'] = (options.get('voice_root'), options.get('kept_voice_root')); return self.base
         def stop(base, proxy_host='', compression=(), **others):
-            seen.extend((index.kind, len(index.records)) for index in compression); raise ValueError('seen')
-        with unittest.mock.patch.dict(os.environ, {'PETZ_LOG_DIR': '', 'PETZ_CRASH_REPORTS_ENABLED': 'false', 'PETZ_REHOMING_ENABLED': 'false'}), \
+            seen['indexes'] = [(index.kind, len(index.records)) for index in compression]; raise ValueError('seen')
+        if damage: damage()
+        environment = {'PETZ_LOG_DIR': '', 'PETZ_CRASH_REPORTS_ENABLED': 'false', 'PETZ_REHOMING_ENABLED': 'false', **({'PETZ_VOICE_ENGINE_DIR': str(voice_dir)} if voice_dir else {})}
+        with unittest.mock.patch.dict(os.environ, environment), \
                 unittest.mock.patch.object(production, 'load_project_assets', return_value=SimpleNamespace(breeds={}, scenes={}, resource_root=root)), \
                 unittest.mock.patch.object(production, 'verify_bundle'), unittest.mock.patch.object(production, 'production_handler', side_effect=stop), \
+                unittest.mock.patch.object(production, 'handler_for', side_effect=made), \
                 unittest.mock.patch('sys.argv', ['deploy.server', '--assets-dir', str(assets), '--asset-compression-dir', str(root / 'context'), '--port', '0']), \
                 contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
             production.main()
-        self.assertEqual(seen, [('bundle', 1), ('help', 1), ('voice', 2)])
+        return seen, assets
+
+    def test_the_server_start_reads_the_voice_folder_named_by_the_setting(self):
+        seen, assets = self.start(self.voice)
+        self.assertEqual(seen['indexes'], [('bundle', 1), ('help', 1), ('voice', 2)])
+        self.assertEqual(seen['folders'], (assets / 'voice', self.voice))
+        # Without the setting an imported asset directory's own voice folder is the one (none here).
+        seen, assets = self.start(None)
+        self.assertEqual((seen['indexes'], seen['folders']), ([('bundle', 1), ('help', 1)], (assets / 'voice', assets / 'voice')))
+
+    def test_an_unusable_voice_folder_never_stops_the_start(self):
+        for damage in (lambda: (self.sidecars / compression.MANIFEST).write_bytes(b'{half a copy'), lambda: (self.voice / self.graph[7:]).unlink()):
+            with self.assertLogs(level='WARNING'):
+                seen, _ = self.start(self.voice, damage)
+            self.assertEqual(seen['indexes'], [('bundle', 1), ('help', 1)])
+        seen, _ = self.start(Path(self.temp.name) / 'data' / 'absent')
+        self.assertEqual(seen['indexes'], [('bundle', 1), ('help', 1)])
 
 
 if __name__ == '__main__': unittest.main()

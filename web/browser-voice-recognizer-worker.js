@@ -9,17 +9,32 @@
 // otherwise from its letter-to-sound rules. Audio and
 // transcripts stay in memory and are dropped after each result. Engine paths
 // are built at run time so the page's static module graph never includes them.
+// The Vosk files and the dictionary are kept by this browser
+// (browser-voice-engine-store.js): what the server lists for the engine
+// (store) and is not kept yet is downloaded and checked first, and everything
+// is then read from that store, never from the network. Moonshine's own
+// loader fetches its files itself.
 import {createBrowserVoiceMatcher,parseVoiceDictionary,BROWSER_VOICE_UNKNOWN_WORD} from './browser-voice-matcher.js';
+import {createBrowserVoiceEngineStore,BrowserVoiceEngineError} from './browser-voice-engine-store.js';
 const ENGINE='/voice/engine/',ARCHITECTURES={'base-en':'Base','tiny-en':'Tiny'};
+const DICTIONARY='dictionary/cmudict-sounds.txt.gz',VOSK_MODULE='vosk/engine/vosk-engine.mjs',VOSK_MODULE_END='export default LoadVosk;\n';
 // Vosk words below this confidence are taken as unknown speech: a grammar
 // decoder forces chatter onto its nearest words, and those come out unsure.
 const VOSK_CONFIDENCE=0.7;
 // target: the Practice word, or null.
 let engine=null,matcher=null,loading=null,vocabulary=null,dictionary=null,target=null;
 const post=(message,transfer)=>self.postMessage(message,transfer);
-async function loadDictionary(){
- const response=await fetch('/voice/dictionary/cmudict-sounds.txt.gz');if(!response.ok)return null;
- return parseVoiceDictionary(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).text());
+// Makes the listed files kept, with the download's progress, and answers a reader of them: the kept bytes of a
+// listed path, null for a path the server did not list.
+async function keep(rows){
+ if(!rows.length)return async()=>null;
+ const store=createBrowserVoiceEngineStore();let last=-1;
+ await store.ensure(rows,{onProgress:({loaded,total,downloading})=>{const percent=Math.floor(loaded/total*100);if(downloading&&percent!==last){last=percent;post({type:'progress',phase:'download',fraction:percent/100});}}});
+ return async path=>{const row=rows.find(r=>r.path===path);if(!row)return null;const bytes=await store.read(row);if(!bytes)throw new BrowserVoiceEngineError('storage',path);return bytes;};
+}
+async function loadDictionary(kept){
+ const bytes=await kept(DICTIONARY);if(!bytes)return null;
+ return parseVoiceDictionary(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
 }
 async function loadMoonshine(model){
  if(!Object.hasOwn(ARCHITECTURES,model))throw Error(`Unknown voice model ${model}`);const MODEL=`/voice/model/${model}/`;
@@ -31,14 +46,18 @@ async function loadMoonshine(model){
   transcribe(audio){const text=transcriber.transcribe(audio,{sampleRate:16000}).lines.map(line=>line.text).join(' ').trim();return{text,all:text,...(text?matcher.match(text):{ids:[],matches:[]})};}
  };
 }
-async function loadVosk(model,files){
+async function loadVosk(model,files,kept){
  if(!/^[a-z0-9.-]+$/.test(model)||!Array.isArray(files))throw Error(`Unknown voice model ${model}`);
- const [{default:LoadVosk},vosk]=await Promise.all([import('/voice/vosk/engine/vosk-engine.mjs'),import('./browser-voice-vosk.js')]);
+ // The engine module is the kept, checked file: its text is run here (this worker's policy allows that for the
+ // engine's own bindings) in place of an import from the network. It ends with its one export, which a function
+ // body cannot hold.
+ const listed=async name=>{const bytes=await kept(name);if(!bytes)throw Error(`${name}: not listed by the server`);return bytes;};
+ const source=new TextDecoder().decode(await listed(VOSK_MODULE));if(!source.endsWith(VOSK_MODULE_END))throw Error('Unexpected voice engine module.');
+ const LoadVosk=new Function(source.slice(0,-VOSK_MODULE_END.length)+'return LoadVosk;')(),vosk=await import('./browser-voice-vosk.js');
  const module=await LoadVosk();module.SetLogLevel(-1);
  let done=0,lexicon=null;
  for(const name of files){
-  const response=await fetch(`/voice/vosk/model/${model}/${name}`);if(!response.ok)throw Error(`${name}: HTTP ${response.status}`);
-  const bytes=new Uint8Array(await response.arrayBuffer()),path='/model/'+name;module.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));module.FS.writeFile(path,bytes);
+  const bytes=new Uint8Array(await listed(`vosk/model/${model}/${name}`)),path='/model/'+name;module.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));module.FS.writeFile(path,bytes);
   if(name==='graph/Gr.fst')lexicon=vosk.createVoskLexicon(vosk.voskWordSymbols(bytes),dictionary);
   post({type:'progress',fraction:++done/files.length});
  }
@@ -65,7 +84,7 @@ async function loadVosk(model,files){
 }
 self.onmessage=async({data})=>{
  try{
-  if(data.type==='load'){loading??=loadDictionary().then(d=>{dictionary=d;return data.engine==='vosk'?loadVosk(data.model,data.files):loadMoonshine(data.model);}).then(e=>{engine=e;if(vocabulary)e.vocabulary(vocabulary);});await loading;post({type:'ready'});return;}
+  if(data.type==='load'){loading??=keep(Array.isArray(data.store)?data.store:[]).then(async kept=>{dictionary=await loadDictionary(kept);return data.engine==='vosk'?loadVosk(data.model,data.files,kept):loadMoonshine(data.model);}).then(e=>{engine=e;if(vocabulary)e.vocabulary(vocabulary);});await loading;post({type:'ready'});return;}
   if(data.type==='vocabulary'){vocabulary={words:data.words,names:data.names,aliases:data.aliases??{}};if(engine)engine.vocabulary(vocabulary);return;}
   if(data.type==='target'){target=typeof data.text==='string'&&data.text?data.text:null;return;}
   if(data.type==='segment'){
@@ -73,5 +92,5 @@ self.onmessage=async({data})=>{
    const started=performance.now(),{text,all,ids,matches}=engine.transcribe(data.audio),milliseconds=Math.round(performance.now()-started);
    post({type:'result',transcript:text,ids,target:target&&all?matcher.practice(all,target):null,matches:matches.map(({id,text,heard,score})=>({id,text,heard,score:Math.round(score*100)/100})),seconds:data.audio.length/16000,milliseconds});
   }
- }catch(error){loading=null;post({type:'error',message:String(error?.message??error)});}
+ }catch(error){loading=null;post({type:'error',message:String(error?.message??error),...(error instanceof BrowserVoiceEngineError?{code:error.code,detail:error.detail}:{})});}
 };

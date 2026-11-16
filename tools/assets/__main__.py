@@ -10,7 +10,7 @@ import sys
 import time
 
 from tools.assets.build import build
-from tools.assets.extract import PROJECT, extract
+from tools.assets.extract import extract
 from tools.assets.tree import GAME_ROOT
 from tools.assets.verify import verify
 
@@ -20,15 +20,13 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     one = commands.add_parser("extract", help="original installation (+ project additions) -> assets/")
     one.add_argument("--game-dir", type=Path, required=True, help="read-only Petz 5 installation")
-    one.add_argument("--project", type=Path, default=PROJECT, help="an asset directory with a source/ tree and font packets (for files the installation lacks)")
     one.add_argument("--out", type=Path, default=GAME_ROOT)
+    one.add_argument("--tree", type=Path, help="the existing tree the files the installation lacks come from (default: --out)")
     two = commands.add_parser("build", help="assets/ -> the asset directory (build/assets/, or --out)")
     two.add_argument("--game", type=Path, default=GAME_ROOT)
     two.add_argument("--out", type=Path, help="asset directory to write (default: build/assets/, or PETZ_ASSETS_DIR)")
     two.add_argument("--no-bundle", action="store_true", help="skip the application bundle")
     two.add_argument("--media", action="store_true", help="also convert the viewer audio and textures")
-    two.add_argument("--replace-imported", action="store_true",
-                     help="make --out from assets/ even though it holds an imported (e.g. committed) source tree")
     four = commands.add_parser("previews", help="write the derived previews (*.preview.png) of assets/ again")
     four.add_argument("--game", type=Path, default=GAME_ROOT)
     three = commands.add_parser("verify", help="check a built asset directory against its build record")
@@ -39,7 +37,6 @@ def main() -> int:
     five = commands.add_parser("accept", help="take edited files of assets/ into its records (asset-layout.md, Editing an asset)")
     five.add_argument("paths", nargs="+", type=Path, help="edited files of the tree")
     five.add_argument("--game", type=Path, default=GAME_ROOT)
-    five.add_argument("--built", type=Path, help="the asset directory built before the edit (default: build/assets/), to compare with")
     five.add_argument("--force", action="store_true", help="accept an edit the game's code still pins (a scratch tree)")
     six = commands.add_parser("pins", help="which code checks the original bytes of tree files")
     six.add_argument("paths", nargs="*", type=Path, help="tree files or module folders (default: a summary of all)")
@@ -59,7 +56,7 @@ def main() -> int:
     if args.command == "extract":
         from tools.assets.pictures import PictureError
         try:
-            index = extract(args.game_dir, args.project, args.out)
+            index = extract(args.game_dir, args.out, args.tree)
         except PictureError as error:
             print("NOT EXTRACTED", error)
             return 1
@@ -70,8 +67,7 @@ def main() -> int:
         if args.out is None:
             from petz.asset_root import ASSET_ROOT
             args.out = ASSET_ROOT
-        stamp = build(args.game, args.out, bundle=not args.no_bundle, media=args.media,
-                      replace_imported=args.replace_imported)
+        stamp = build(args.game, args.out, bundle=not args.no_bundle, media=args.media)
         print(f"Built {len(stamp['files'])} files into {args.out} ({time.time() - started:.0f} s)")
         return 0
     if args.command == "previews":
@@ -81,7 +77,7 @@ def main() -> int:
     if args.command == "accept":
         from tools.assets.edit import AcceptError, accept
         try:
-            accepted = accept(args.paths, args.game, built=args.built, force=args.force)
+            accepted = accept(args.paths, args.game, force=args.force)
         except AcceptError as error:
             print("NOT ACCEPTED", error)
             return 1

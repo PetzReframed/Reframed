@@ -69,3 +69,12 @@ test('mini-game dispatch observes controller and current root only after suspend
  const task=createNativeAreaUpdate(f.world,function*(){f.calls.push('children');yield 'save';f.area.field9d4=second;f.calls.push('children-complete');}).runUpdateTask(f.area);
  assert.equal(task.next().value,'save');assert.deepEqual(f.calls,['children']);assert.equal(task.next().done,true);assert.deepEqual(f.calls,['children','children-complete','game']);
 });
+
+test('Show On-screen Tips off moves the tips Banner from the current scene to the Crib (GetArea 4ced30, MoveAlpoToHost 4cdf00)',async()=>{
+ const {NATIVE_AREA_TABLES}=await import('../web/native-area-construction.js'),f=fixture(),manager={manager:true},crib={crib:true},banner={execution:{field0:{banner:true},field3b64:f.area}};
+ f.area.field0=NATIVE_AREA_TABLES.root;Object.assign(f.world,{global66a240:banner,global66a820:f.area,global66a810:manager});f.shell[0x3f1]=0;
+ f.world.findNativeArea4ced30=(owner,name)=>{assert.deepEqual([owner,name],[manager,'Crib']);f.calls.push('GetArea');return crib;};
+ f.world.moveNativeActorToArea=(owner,actor,host,index)=>{assert.deepEqual([owner,actor,host,index],[manager,banner,crib,-1]);f.calls.push('MoveAlpoToHost');banner.execution.field3b64=null;};
+ f.update.runUpdate(f.area);assert.deepEqual(f.calls,[8,'GetArea','MoveAlpoToHost']);
+ f.update.runUpdate(f.area);assert.deepEqual(f.calls,[8,'GetArea','MoveAlpoToHost',8],'a Banner outside the scene stays there while the option is off');
+});

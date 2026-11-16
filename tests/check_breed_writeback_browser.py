@@ -13,9 +13,10 @@ from playwright.sync_api import expect, sync_playwright
 if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 
 from petz.assets import PeFile
+from tools.assets.source import game_file
 
 ROOT = "http://127.0.0.1:8000"
-RESOURCES = Path(__file__).resolve().parents[1] / "build" / "assets" / "source" / "Resource"
+RESOURCES = game_file("Resource")
 checksum_file = ctypes.WinDLL("imagehlp").MapFileAndCheckSumW
 checksum_file.argtypes = [ctypes.c_wchar_p, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32)]
 checksum_file.restype = ctypes.c_uint32
@@ -164,7 +165,9 @@ with sync_playwright() as p, tempfile.TemporaryDirectory(prefix="petz-breed-copy
         pe = PeFile(path)
         original = pe.data
         original_hash = hashlib.sha256(original).hexdigest()
-        stored, calculated = windows_checksum(path)
+        copy = Path(scratch) / "original.bin"  # the Windows checksum API reads a file
+        copy.write_bytes(original)
+        stored, calculated = windows_checksum(copy)
         assert stored == 0
         checksum_offset = struct.unpack_from("<I", original, 60)[0] + 24 + 64
         expected_resources = [[r.kind, r.name, r.language, r.offset, r.size] for r in pe.resources]

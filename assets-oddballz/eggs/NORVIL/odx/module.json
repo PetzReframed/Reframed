@@ -1,0 +1,37 @@
+{
+  "format": "oddballz-module-v1",
+  "install": "EGGZ/NORVIL/NORVIL.ODx",
+  "source": {
+    "cabinet": "Norvil.esp",
+    "path": "NORVIL.ODx"
+  },
+  "rebuild": "module",
+  "size": 18432,
+  "sha256": "dcf0a9edcaaafd088469e9e119a8633431506b46d20437fbfd5f8a5b13850da7",
+  "ne": [
+    {
+      "file": "ne/headers.bin",
+      "offset": 0,
+      "size": 1024,
+      "sha256": "9abcec1b5ea942398c6f4bccb47bae86c15b0efa22d411d67fe282ae025c7f19"
+    },
+    {
+      "file": "ne/segment-1.bin",
+      "offset": 1024,
+      "size": 6144,
+      "sha256": "5e4bb42cd9cb7b4545d719145fb572f0a07eba49a813ac07984d889feb56217c"
+    },
+    {
+      "file": "ne/segment-2.bin",
+      "offset": 7168,
+      "size": 2560,
+      "sha256": "a3ef10bf92d6809e5985fb1386389069c946253c60e0405e6283644b01e5fba6"
+    }
+  ],
+  "entries": [
+    {"type": 15, "name": 1, "ids": [32783, 32769], "flags": "0x1C30", "offset": 9728, "padded": 512, "size": 15, "sha256": "c12596c1c4843f3193d62a82f446c1e041e4b7e613ccfa75879d8b1b7f9b30a1", "kind": "names", "file": "names/1.json"},
+    {"type": 6, "name": 4, "ids": [32774, 32772], "flags": "0x1C30", "offset": 10240, "padded": 512, "size": 18, "sha256": "2f7346626ef7cad4d0fc81d1a6f1e343f71c526baf9565d11e8d9dcaea74cdb3", "kind": "strings", "file": "strings.json"},
+    {"type": 16, "name": 1, "ids": [32784, 32769], "flags": "0x0C30", "offset": 10752, "padded": 512, "size": 255, "sha256": "ca3c1ef4caba1ec792a66c5108145265a1327afe3b88826849f8e742bcaee1ae", "kind": "version", "file": "version/1.json"},
+    {"type": "RDB", "name": "NV", "ids": [65281, 32769], "flags": "0x0C30", "offset": 11264, "padded": 7168, "size": 6983, "sha256": "2a68293ca5f7553f00ce0a45952de4da2da5abc8307618476b444eb6c4f80973", "kind": "text", "file": "text/NV.rdb"}
+  ]
+}

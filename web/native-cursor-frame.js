@@ -113,7 +113,12 @@ export async function loadOriginalCursorFrames({
 // HWND at main +540): SetClassLong(GCL_HCURSOR) makes it the class cursor that
 // DefWindowProc's WM_SETCURSOR shows on every move over the client area, so CSS
 // on that element shows it whenever the pointer is over the game, pressed or not.
-export function createBrowserCursorFrameHost({ clientElement, resources, getMainWindow }) {
+// pull (port addition): the pulled pointer of browser-application-input-platform.js, {container, cursorPull,
+// watchPull}. While it reports a pull (SetCursorPos put the game's view of the pointer away from the real one), the
+// client shows no cursor and the current original image is drawn instead by an element in the container, whose
+// data-dx and data-dy are its corner from the real pointer: the page keeps it there (browser-cursor-pull.js), so the
+// hand is where the game sees the pointer and moves with the mouse. A system cursor stays on the client.
+export function createBrowserCursorFrameHost({ clientElement, resources, getMainWindow, pull = null }) {
   if (typeof clientElement !== "function" || !(resources instanceof Map) || typeof getMainWindow !== "function") {
     throw new Error("Browser cursor delivery requires a client-element reader, loaded resources and main-window reader");
   }
@@ -121,18 +126,37 @@ export function createBrowserCursorFrameHost({ clientElement, resources, getMain
   // Once Close has destroyed the main window (its client element is gone),
   // SetClassLong/SetCursor have no window to change, as Win32 calls on a
   // destroyed HWND fail without effect: ~XCursor's arrow (45eaf0) is dropped.
+  let shown = null, image = null, imageUrl = null, drawn = false;
   const apply = (main, resource) => {
     const system = resource===arrow||resource===wait;
     if (!system && (!resource || resources.get(resource.groupId) !== resource || !resource.image?.complete ||
         resource.image.naturalWidth !== 32 || resource.image.naturalHeight !== 32)) {
       throw new Error("Original cursor resource is missing or not decoded");
     }
-    const element = clientElement(main);
+    shown = { main, resource }; show();
+  };
+  function show() {
+    const { main, resource } = shown, element = clientElement(main);
     if (!element) return;
+    const system = resource===arrow||resource===wait, offset = system ? null : pull?.cursorPull() ?? null;
+    if (offset) {
+      if (!image) {
+        image = pull.container.ownerDocument.createElement("img"); image.alt = ""; image.draggable = false; image.hidden = true;
+        image.setAttribute("aria-hidden", "true"); image.dataset.cursorPull = "true";
+        Object.assign(image.style, { position: "absolute", left: "0", top: "0", width: "32px", height: "32px", pointerEvents: "none", zIndex: "2147483647" });
+        pull.container.append(image);
+      }
+      if (imageUrl !== resource.url) { image.src = resource.url; imageUrl = resource.url; }
+      image.dataset.dx = String(offset.x - resource.hotspotX); image.dataset.dy = String(offset.y - resource.hotspotY);
+      if (!drawn) { element.style.cursor = "none"; image.hidden = false; drawn = true; }
+      return;
+    }
+    if (drawn) { image.hidden = true; drawn = false; }
     if(system){element.style.cursor=resource.cursor;if(element.style.cursor!==resource.cursor)throw new Error('Browser rejected system cursor');return;}
     element.style.cursor = `url(${JSON.stringify(resource.url)}) ${resource.hotspotX} ${resource.hotspotY}, auto`;
     if (!element.style.cursor.startsWith("url(")) throw new Error("Browser rejected the original cursor image");
-  };
+  }
+  pull?.watchPull(() => { if (shown) show(); });
   return {
     getCursorFrameMainWindow: actor => getMainWindow(actor),
     loadOriginalCursorResource(_actor, groupId) {

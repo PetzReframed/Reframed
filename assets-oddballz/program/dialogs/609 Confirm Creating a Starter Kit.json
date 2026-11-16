@@ -1,0 +1,18 @@
+{
+  "caption": "Confirm Creating a Starter Kit",
+  "x": 13,
+  "y": 33,
+  "width": 219,
+  "height": 70,
+  "style": "0x90C800C0",
+  "menu": "",
+  "class": "",
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 22, "y": 46, "width": 50, "height": 14, "style": "0x50010001"},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 82, "y": 46, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 10, "class": "Button", "text": "Help", "x": 142, "y": 46, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 65535, "class": "Static", "text": "Are you sure you want to create a Starter Kit for friends?", "x": 13, "y": 21, "width": 201, "height": 13, "style": "0x50020000"},
+    {"id": 65535, "class": "Static", "text": "Please note:  Now that you have used all the visits for this Starter Kit, installing a new version on the same computer WILL NOT give you any more visits.  To continue playing on the same computer you must purchase Oddballz.", "x": 240, "y": 28, "width": 194, "height": 36, "style": "0x50020000"}
+  ]
+}

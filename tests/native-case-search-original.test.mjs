@@ -25,7 +25,7 @@ const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 
 async function savedFamilyRoom(context,body){
  const root=fileURLToPath(new URL('..',import.meta.url)),python=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;
- if(!existsSync(python)||!existsSync(`${root}/build/assets/source/manifest.json`)){context.skip('Imported originals and project Python required');return;}
+ if(!existsSync(python)||!existsSync(`${root}/assets/index.json`)){context.skip('Imported originals and project Python required');return;}
  const result=spawnSync(python,['-c','import json;from tests.native_saved_pet_world_inputs import payload;print(json.dumps(payload()))'],{cwd:root,encoding:'utf8',maxBuffer:512*1024*1024});assert.equal(result.status,0,result.stderr);
  // The room's pet is a male cat the test adopts through the port's code (native-built-pet-fixture.js); no saved pet file is read.
  const built=await buildNativePet({name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33}),source=JSON.parse(result.stdout),original=built.bytes.slice(),audio=createAdoptionAudioFixture(createAdoptionTestAudioContext(),source.sounds);

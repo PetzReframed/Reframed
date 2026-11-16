@@ -6,6 +6,7 @@ import {constructNativePetzInfo} from '/native-petz-info-construction.js';
 import {createNativePetzInfoDestruction} from '/native-petz-info-destruction.js';
 import {createNativePetSaveWriting} from '/native-pet-save-writing.js';
 import {createNativePetSaveOutput} from '/native-pet-save-output.js';
+import {createNativeLivePetSave} from '/native-live-pet-save.js';
 const check=(condition,message)=>{if(!condition)throw Error(message);};
 export async function inspectApplicationPersistedPet(runtime){
  const {world,heap,manager}=runtime.owners,actors=manager.actors.slice(0,manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004&&!(a.execution.field39a8&0x200));check(actors.length===1,'one writable Pouncer');const actor=actors[0],info=actor.execution.field4b64;
@@ -29,6 +30,14 @@ export async function exerciseApplicationMouseContact(runtime){
  Object.assign(shell,{field2f8:s.field140+Math.trunc((s.field148-s.field140)/2),field2fc:s.field144+Math.trunc((s.field14c-s.field144)/2),flag2da:0,flag2db:0,flag2d0:1,flag2d1:0});
  try{world.dispatchWorldSpriteUpdate(actor,s.field3430,0,s.field3430.field0);check(s.field3d04===6,'actual embedded transition completed State6');check(s.field3c38===world.global66a338&&s.field3d9c===world.global66a338,'actual holder and contact reference owners');check(world.global66a088.fieldc===actor,'actual global held reference');check(trace.length>0&&trace[0].beforeFlag===0,'State6 enables Aim before real script playback');check(s.flag214===trace.at(-1).afterFlag,'script completion preserves final Aim flag');check(s.field3358.fieldc===world.global66a338,'opcode10 resolves the queued signed cursor ID');check(world.global663238.field128===1,'State6 cursor endpoint');check(trait.field4===Math.min(100,before+(s.flag3d5c?100:45)+(trace[0].atEnd?5:0)),'State6 trait increment');const drift=actor.fudgers['0x1e0'].field74;check(drift>=-4&&drift<=-2,'State6 random drift');const rect={left:s.field140,top:s.field144,right:s.field148,bottom:s.field14c},point=createNativeFrameGeometry(actor,world).getGazeBallOffset(actor,s.field3080,0x31b8,rect,15);check(point.x===shell.field2f8&&point.y===shell.field2fc,'ball15 aligned to actual input');check(heap.stackDiagnostics().frames===0,'contact automatic storage balanced');return{state:s.field3d04,traitBefore:before,traitAfter:trait.field4,drift,point,playback:trace};}finally{world.stepStackCommands=playback;Object.assign(shell,saved);runtime.start();}
 }
+
+const encode=bytes=>btoa(Array.from(bytes,b=>String.fromCharCode(b)).join(''));
+// The stored pet file as the browser's store holds it; needs no running game.
+export async function readApplicationDurablePet(){const store=await openBrowserNativePetStorage();try{const file=(await store.loadFiles()).find(f=>f.name==='Pouncer.pet');check(file,'durable Pouncer filename');return{id:file.id,encoded:encode(file.bytes)};}finally{store.close();}}
+// The pet file in the game's own file system: what its loader reads.
+export function readApplicationMountedPet(runtime){const bytes=runtime.owners.filesystem.fileBytes('C:\\Petz\\Adopted Petz\\Pouncer.pet');check(bytes,'mounted Pouncer file');return{tick:runtime.owners.world.getShlGlobals()?.field368??null,bytes:bytes.length,encoded:encode(bytes)};}
+// Observation only: the pet destructor's live save (57f770) through its world hook, running the same body.
+export function observeApplicationLivePetSaves(runtime){const {world}=runtime.owners,saves=[];check(world.saveNativePet57f770===undefined,'unused live-save hook');world.saveNativePet57f770=function(actor){const s=actor.execution;saves.push({tick:world.getShlGlobals().field368,id:s.field3694&65535,state:s.field3d04,departing:s.flag4b6c});return createNativeLivePetSave(world).save(actor);};return{snapshot:()=>saves.slice()};}
 
 export async function inspectApplicationDurableHeads(){const store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(file=>({name:file.name,id:file.id,bytes:file.bytes.length,stat:file.stat}));}finally{store.close();}}
 

@@ -5,11 +5,10 @@ import binascii
 from hashlib import sha256
 import json
 from pathlib import Path
-import sys
 
 from petz.assets import AssetError
 from petz.audio import atomic_write
-from petz.import_assets import ASSET_ROOT, load_project_assets
+from petz.import_assets import ASSET_ROOT
 from petz.native_application_resources import application_startup_payload
 from petz.native_font_transport import load_native_font_packet
 
@@ -358,23 +357,19 @@ def main():
     parser.add_argument('--assets-dir', type=Path, default=ASSET_ROOT)
     parser.add_argument('--fonts', type=Path, help='Combined preconverted gameplay and splash font packet')
     parser.add_argument('--breed', action='append', help='Installed breed ID; repeat for a bounded catalog (default: all)')
-    parser.add_argument('--tree', type=Path, help='The asset tree whose JPEG XL pictures the byte files travel as '
-                        '(default: assets/ of this checkout, when it is there)')
+    parser.add_argument('--tree', type=Path, help="The asset tree the game's files are made from in memory and whose "
+                        'JPEG XL pictures the byte files travel as (default: assets/ of this checkout)')
     args = parser.parse_args()
     tree = args.tree or Path(__file__).resolve().parents[1] / 'assets'
     if not (tree / 'index.json').is_file():
-        if args.tree is not None:
-            parser.exit(1, f'{tree} has no index.json\n')
-        print(f'No asset tree at {tree}: the byte files are published as they are, pictures included', file=sys.stderr)
+        parser.exit(1, f'{tree} has no index.json\n')
     try:
-        store = load_project_assets(args.assets_dir)
+        from tools.assets.source import store as tree_store
+        from tools.bundle_jxl import tree_pictures
+        store = tree_store(tree)
         fonts = load_native_font_packet(args.fonts or args.assets_dir / 'native-application-fonts.json')
         payload = application_startup_payload(store, fonts=fonts, breed_ids=args.breed)
-        pictures = None
-        if (tree / 'index.json').is_file():
-            from tools.bundle_jxl import tree_pictures
-            pictures = tree_pictures(tree)
-        manifest = export_application_bundle(payload, args.assets_dir / 'native-application', pictures=pictures)
+        manifest = export_application_bundle(payload, args.assets_dir / 'native-application', pictures=tree_pictures(tree))
     except (OSError, AssetError) as exc:
         parser.exit(1, f'Cannot prepare application resources: {exc}\n')
     size = manifest['strings']['size'] + manifest.get('bytes', {'size': 0})['size'] +         sum(entry['size'] for entry in manifest['entries'])

@@ -53,7 +53,7 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.check_browser_native_options import start
-from tests.check_browser_native_photo_formats import adopt,take,save
+from tests.check_browser_native_photo_formats import adopt,take,keep as save
 from tests.check_browser_game_speed import choose
 from tests.check_browser_player_backup import STORES
 from tests.check_browser_touch_bar import PROBE,outside,touch

@@ -45,7 +45,7 @@ class FilmstripFiles(unittest.TestCase):
 
 class FilmstripRoundTrip(KindRoundTrip, unittest.TestCase):
     kind = filmstrips
-    expected_trees = ("build/assets/source",)
+    expected_trees = ("legacy downloads",)
 
 
 if __name__ == "__main__":

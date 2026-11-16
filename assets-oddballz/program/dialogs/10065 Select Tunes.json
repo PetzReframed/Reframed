@@ -1,0 +1,23 @@
+{
+  "caption": "Select Tunes",
+  "x": 109,
+  "y": 74,
+  "width": 183,
+  "height": 153,
+  "style": "0x90C800C0",
+  "menu": "",
+  "class": "",
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 11, "y": 109, "width": 41, "height": 14, "style": "0x50010001"},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 71, "y": 109, "width": 41, "height": 14, "style": "0x50010000"},
+    {"id": 10, "class": "Button", "text": "Help", "x": 130, "y": 109, "width": 41, "height": 14, "style": "0x50010000"},
+    {"id": 10067, "class": "ListBox", "text": "", "x": 14, "y": 35, "width": 95, "height": 75, "style": "0x50A00809"},
+    {"id": 10068, "class": "Button", "text": "Select All", "x": 117, "y": 38, "width": 58, "height": 14, "style": "0x50010000"},
+    {"id": 10069, "class": "Button", "text": "Clear All", "x": 117, "y": 60, "width": 58, "height": 14, "style": "0x50010000"},
+    {"id": 65535, "class": "Static", "text": "Highlight the songs you want the Pop Box to play.", "x": 5, "y": 6, "width": 172, "height": 8, "style": "0x50020001"},
+    {"id": 65535, "class": "Static", "text": "You can also add your own songs by copying them into the \"Songs\" folder.", "x": 7, "y": 129, "width": 171, "height": 21, "style": "0x50020000"},
+    {"id": 10070, "class": "Button", "text": "Add Song...", "x": 117, "y": 81, "width": 58, "height": 14, "style": "0x50010000"},
+    {"id": 65535, "class": "Static", "text": "Double-click for a preview.", "x": 14, "y": 17, "width": 155, "height": 9, "style": "0x50020001"}
+  ]
+}

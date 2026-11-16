@@ -18,6 +18,11 @@ class MiniGameAreaDispatchSource(unittest.TestCase):
   self.assertEqual(lines,['mov eax, dword ptr [ebx + 0x9d4]','test eax, eax','je 0x4ade6a','mov cl, byte ptr [ebx + 0x9d8]','test cl, cl','je 0x4ade6a','mov ecx, dword ptr [eax + 4]','test ecx, ecx','je 0x4ade6a','mov dl, byte ptr [eax + 0x14]','test dl, dl','je 0x4ade6a','mov eax, dword ptr [ecx]','call dword ptr [eax + 0x324]'])
   all_lines=[f'{i.mnemonic} {i.op_str}' for i in self.md.disasm(body,0x4addf0)]
   self.assertLess(all_lines.index('call 0x4c0c20'),all_lines.index('call dword ptr [eax + 0x324]'))
+  # The tips Banner (4b3c80) in the current scene with Show On-screen Tips (Shell +3f1) off: Oberon::GetArea(&s_Crib),
+  # then MoveAlpoToHost(banner, crib, -1). The single -1 at 4ae129 is that last argument; GetArea 4ced30 takes one.
+  at={i.address:f'{i.mnemonic} {i.op_str}' for i in self.md.disasm(body,0x4addf0)}
+  self.assertEqual([at[a] for a in (0x4ae113,0x4ae11a,0x4ae122,0x4ae124,0x4ae129,0x4ae12b,0x4ae130,0x4ae135,0x4ae137,0x4ae13c,0x4ae13d,0x4ae143)],['jne 0x4ae148','mov cl, byte ptr [eax + 0x3f1]','jne 0x4ae148','call 0x4b3c80','push -1','push 0x646f44','mov ecx, 0x66a810','mov esi, eax','call 0x4ced30','push eax','push esi','call 0x4cdf00'])
+  self.assertEqual(self.exe.get_data(0x646f44-0x400000,5),b'Crib\0')
   self.assertEqual(struct.unpack('<I',self.exe.get_data(0x1c809c+8,4))[0],0x4a7670)
   self.assertEqual(struct.unpack('<I',self.exe.get_data(0x1c80d0+0x324,4))[0],0x5911a0)
   for table in [0x5c8838,0x5c80d0]:

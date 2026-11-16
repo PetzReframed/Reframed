@@ -24,7 +24,7 @@ test('outside focus and browser blur dismiss menus; disposal releases every list
  const f=fixture();f.open();f.doc.fire('focusin',{target:{}});assert.equal(f.panel(),undefined);f.open();f.doc.defaultView.fire('blur');assert.equal(f.panel(),undefined);f.open();f.binding.dispose();assert.equal(f.panel(),undefined);for(const listeners of[f.doc.listeners,f.doc.defaultView.listeners])for(const handlers of listeners.values())assert.equal(handlers.size,0);
 });
 
-test('Sound, Debug, Cheat and Hosts panels use page callbacks, close the menu, and honor deployment restrictions',()=>{
+test('Sound, Debug, Cheat and Hosts Options rows use their callbacks, close the menu, and honor deployment restrictions',()=>{
  for(const [kind,id] of [['sound',61200],['debug',61201],['cheat',61202],['hosts',61204]]){
   let calls=0;const setup=config=>{const f=fixture(false,{uiConfiguration:config,optionsPanels:{[kind]:()=>calls++}});f.root.children[1].fire('click');return[f,f.panel()?.children.find(n=>n.dataset.portCommand===kind+'-options')];};
   const [f,row]=setup({});assert.ok(row);row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,message])=>message===0x111));
@@ -32,6 +32,8 @@ test('Sound, Debug, Cheat and Hosts panels use page callbacks, close the menu, a
    assert.equal(setup({hidden:[key]})[1],undefined);const disabled=setup({disabled:[key]})[1];assert.equal(disabled.disabled,true);disabled.fire('click');assert.equal(calls,1);
   }
  }
+ // No Photo Options row (it was there for one day while Auto Save could keep the Petz Photo dialog from opening): a callback named photo adds none.
+ const f=fixture(false,{optionsPanels:{photo:()=>assert.fail('no row'),sound:()=>{}}});f.root.children[1].fire('click');assert.equal(f.panel().children.some(n=>n.dataset.portCommand==='photo-options'),false);assert.ok(f.panel().children.some(n=>n.dataset.portCommand==='sound-options'));
 });
 
 test('file-backed Help menu retains stable policy keys when labels change, runs page rows as their native action and routes links separately',()=>{

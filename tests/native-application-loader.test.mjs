@@ -72,6 +72,7 @@ function checkProgress(f,events){
 }
 test('an injected fetch reports each file download and verification against the manifest totals',async()=>{
  const f=setup(),events=[];f.options.onProgress=event=>events.push(event);await loadNativeApplicationPayload(f.options);checkProgress(f,events);
+ assert.equal(events.at(-1).files.done,events.at(-1).files.count,'completion reports the final checked file');
 });
 test('without an injected fetch, packet bodies report XMLHttpRequest byte progress',async()=>{
  const f=setup(),events=[],manifest=f.options.fetchImpl,opened=[];delete f.options.fetchImpl;f.options.onProgress=event=>events.push(event);
@@ -118,6 +119,8 @@ test('transient fetch/status failures retry boundedly and integrity failures do 
  }
  for(const kind of ['length','hash']){
   const f=setup(),url='/bundle/'+f.entries[0].file,body=f.bodies.get(url),clock=transportClock();f.options.clock=clock;
+  // This tests retry/deadline cleanup, independently of WebCrypto's worker-thread scheduling.
+  f.options.cryptoImpl={subtle:{digest:async(_kind,bytes)=>createHash('sha256').update(new Uint8Array(bytes)).digest()}};
   f.bodies.set(url,kind==='length'?Buffer.concat([body,Buffer.from(' ')]):Buffer.alloc(body.length,32));
   await assert.rejects(loadNativeApplicationPayload(f.options),/mismatch/);await turn();assert.equal(f.requests.filter(request=>request===url).length,1);assert.deepEqual(clock.delays,[]);assert.equal(clock.pending.size,0);
  }
@@ -329,7 +332,7 @@ test('a v2 bundle restores each reference from its named byte file, the whole fi
  const order=f.requests.map(url=>url.slice('/bundle/'.length)),at=name=>order.indexOf(name);
  assert.ok(f.entries.every(entry=>f.manifest.bytes.files.every(row=>at(entry.file)<at(row.file))),'every packet is requested before the byte files');
  const total=f.manifest.strings.size+900+f.entries.reduce((sum,entry)=>sum+entry.size,0),last=events.at(-1);
- assert.ok(events.every(event=>event.bytes.total===total&&event.files.count===28));assert.equal(last.bytes.loaded,total);assert.equal(events.filter(event=>event.stage==='verify'&&event.file==='bytes').length,2);
+ assert.ok(events.every(event=>event.bytes.total===total&&event.files.count===28));assert.equal(last.bytes.loaded,total);assert.equal(events.filter(event=>event.stage==='verify'&&event.file==='bytes'&&event.completed).length,2);
  for(let i=1;i<events.length;i++)assert.ok(events[i].bytes.loaded>=events[i-1].bytes.loaded&&events[i].files.done>=events[i-1].files.done);
 });
 test('a v2 bundle rejects invalid byte files and references before or without partial payloads',async()=>{
@@ -454,7 +457,7 @@ test('an open bundle prefetches byte files without cutting them, and forgets ref
  // Two references to the toy's file: one discarded, the other is then the only holder and may take the array.
  bundle.discard(payload.breeds.rows[1]);assert.equal(payload.breeds.rows[1].encoded,null);
  const whole=bundle.payload();assert.equal(whole.case.files[0].encoded,null);assert.deepEqual(takeNativeApplicationBytes(whole.case.files[1],'encoded'),new Uint8Array(toy));
- assert.equal(Math.max(...events.map(event=>event.files.done)),events[0].files.count-1,'a file fetched twice is one finished file (the last event precedes the last count)');
+ assert.equal(Math.max(...events.map(event=>event.files.done)),events[0].files.count,'a file fetched twice is one finished file, including the completion event');
 });
 test('transfer sizes come from the server when it has them, for the files of this bundle only',async()=>{
  const f=setupV2({a:Buffer.from(Array.from({length:300},(_,i)=>i%97))}),fetch=f.options.fetchImpl,file=f.manifest.bytes.files[0].file;let answer={ok:false,status:404};
@@ -486,4 +489,19 @@ test('a reader of a spent packet takes the arrays referred to once and copies th
  // A taken array is still checked: a row whose bytes are not the inventory's is refused.
  const wrong=createFixedNativeResourceProvider({inventory:[{...module,resources:[{...rows[0],sha256:otherHash},rows[1]]}],scope:'test-scope',label:'Test resources',endpoint:'/unused'}),bad=await load();
  bad.breeds.modules[0].resources[0].sha256=otherHash;spendNativeApplicationPacket(bad.breeds);await assert.rejects(wrong.fromPayload({payload:bad.breeds}),/resource SHA-256 mismatch/);
+});
+
+
+test('an unanswered checksum is bounded and caller cancellation rejects without admitting resources',{timeout:3000},async()=>{
+ for(const mode of ['timeout','cancel']){
+  const f=setup(),clock=transportClock(),controller=new AbortController(),events=[];let began,release;
+  const started=new Promise(resolve=>began=resolve);
+  Object.assign(f.options,{clock,signal:controller.signal,onProgress:event=>events.push(event),cryptoImpl:{subtle:{digest(){began();return new Promise(resolve=>release=resolve);}}}});
+  const pending=loadNativeApplicationPayload(f.options),failure=assert.rejects(pending,mode==='timeout'?/strings.*checksum.*timed out/:/cancel verification/);
+  await started;
+  if(mode==='timeout'){assert.ok([...clock.pending.values()].some(timer=>timer.ms===120000),'verification has its own deadline');clock.expire();}
+  else controller.abort(Error('cancel verification'));
+  await failure;assert.equal(clock.pending.size,0);assert.equal(f.requests.length,2,'only manifest and strings, no payload admitted');
+  const before=events.length;release(new Uint8Array(32));await turn();assert.equal(events.length,before,'a late checksum cannot publish completion');assert.equal(clock.pending.size,0);
+ }
 });

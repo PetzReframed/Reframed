@@ -11,7 +11,6 @@ from pathlib import Path
 import shutil
 import struct
 import tempfile
-from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -155,9 +154,10 @@ class BundleJxlTests(unittest.TestCase):
             manifest = export_application_bundle(payload, source / 'native-application', pictures=bundle_jxl.tree_pictures(tree))
             (source / 'help').mkdir(); (source / runtime.HELP).write_bytes(b'{"help":"fixture"}')
             vocab = [{'module': 'Petz 5 Rez.dll', 'resource': 'VOICEREC_GLOBAL', 'bytes': base64.b64encode(b'fixture').decode()}]
-            with patch('petz.import_assets.load_project_assets', return_value=SimpleNamespace(resource_root=source / 'source/Resource')), \
-                 patch('petz.native_voice_resources.native_voice_resources', return_value=vocab):
-                exported = runtime.export_runtime_assets(source, Path(temp) / 'out')
+            (source / runtime.VOCABULARY).write_bytes(runtime.canonical({'resources': vocab}))
+            built = {p.relative_to(source).as_posix(): sha(p.read_bytes()) for p in source.rglob('*') if p.is_file()}
+            (source / 'build.json').write_text(json.dumps({'format': 'petz-build-v2', 'files': built}), encoding='utf-8')
+            exported = runtime.export_runtime_assets(source, Path(temp) / 'out')
             listed = {item['path'] for item in exported.manifest['files']}
             forms = [row for row in manifest['bytes']['files'] if 'jxl' in row]
             self.assertEqual(len(forms), 2)

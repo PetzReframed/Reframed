@@ -1,0 +1,333 @@
+;lips
+
+[Default Linez File]
+\ptzfiles\odd\master.lnz
+
+[Skeleton Type]
+-1
+
+[Vocal Type]
+1
+
+[Sing Type]
+1
+
+[Align To Food Offset]
+40
+30
+
+[Default Glue Ball]
+6
+
+[Glue Ball]
+6
+
+[Eyes]
+15, 14			RightEye/leftEye
+28, 27 			RightIris/leftIris
+
+[256 Eyelid Color]
+35
+
+[256 Iris Color]
+245
+
+
+[Head Enlargement]
+140           		// percent enlargement
+0								// vector expansion vs. ball size increase balance
+
+[Face Extension]			// pixels
+-5
+
+[Body Extension]			// pixels
+0
+
+[Leg Extension]			// pixels
+0								// front leg
+30								// hind leg
+
+[Feet Enlargement]		// percentage							// total foot extension
+110								// Similar to head, vector expansion vs. ball size increase balance
+
+[Ear Extension]			// percentage
+-10
+
+[Move Up]			// ball to move up, pixels to move ball up
+2, 0
+
+[Move Foward]  	// ball to move foward, pixels to move ball foward
+4, 7		
+5, 7		
+37, -4		
+7, 0		
+58, 40
+61, 40
+8, 40
+10, 40
+2, 30
+3, 30
+
+[Move Sideways]	// ball to move sideways, pixels to move ball sideways
+4, 0				
+5, 0
+58, 80
+61, -80
+0, -10
+1, 10
+41, -10
+42, 10
+34, -10
+35, 10
+49, -10
+50, -10
+51, -10
+52, 10
+53, 10
+54, 10
+
+
+
+[Project Ball]		// stationary ball, projected ball, amt		
+36, 24, 200
+36, 14, 150
+36, 15, 150
+36, 8, 200
+36, 10, 200
+36, 5, 190
+36, 4, 190
+36, 7, 130
+36, 30, 130
+36, 31, 130
+36, 37, 150
+2, 36, 150
+14, 57, -140
+15, 60, -140
+22, 16, 300
+22, 17, 300
+22, 18, 300
+23, 19, 300
+23, 20, 300
+23, 21, 300
+34, 49, 200
+34, 50, 200
+34, 51, 200
+35, 52, 200
+35, 53, 200
+35, 54, 200
+7, 40, 90
+24, 40, 85
+7, 59, 0
+4, 59, 50
+7, 62, 0
+5, 62, 50
+30, 58, 0
+4, 58, 50
+31, 61, 0
+5, 61, 50
+
+
+[Key Balls]
+24		head
+6		chest
+36		neck
+-1		jaw
+55		tongue1
+56		tongue2
+-1		chin
+37		nose
+-1		nostril1
+-1		nostril2
+3		butt
+
+[Tongue Balls]
+0
+0
+
+[Default Scales]
+80			normal pet scale
+104			normal ball scale
+256			puppy pet scale
+256			puppy ball scale
+
+[Head Balls]
+4		eBall_cheekL,			// 4
+5	   	eBall_cheekR,			// 5
+7		eBall_chin,			// 7
+8		eBall_earL1,			// 8
+9		eBall_earL2,			// 9
+10		eBall_earR1,			// 10
+11 		eBall_earR2,			// 11
+14    		eBall_eyeL,			// 14
+15    		eBall_eyeR,			// 15
+24	   	eBall_head,			// 24
+27	   	eBall_irisL,			// 27
+28	   	eBall_irisR,			// 28
+29	   	eBall_jaw,			// 29
+30	   	eBall_jowlL,			// 30
+31	   	eBall_jowlR,			// 31
+37	   	eBall_nose,			// 37
+40	   	eBall_snout,			// 40
+55	   	eBall_tongue1,			// 55
+56	   	eBall_tongue2,			// 56
+57	   	eBall_whiskerL1,			// 57
+58		eBall_whiskerL2,			// 58
+59	   	eBall_whiskerL3,			// 59
+60	   	eBall_whiskerR1,			// 60
+61	   	eBall_whiskerR2,			// 61
+62	   	eBall_whiskerR3,			// 62
+65			eBall_zorient,			// 65
+
+[Omissions]
+65		
+66		
+29
+55
+56
+55
+56
+9
+11
+2
+12
+13
+32
+33
+43
+44
+45
+46
+47
+48
+
+
+[Default Linez Thickness]
+90
+
+[Add Ball]
+; first ball is 67
+;base	x	y	z	color	otlnCol	spckCol	fuzz	xtrafuzz outline	ballsize	bodyarea    group
+;handlebar
+24, 	10, 	-20,	-60, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		8,          1
+24, 	-10, 	-70,	0, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		8,          1
+24, 	-70, 	0,	10, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		8,          1
+24, 	-10, 	 10,	60, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		8,          1
+24, 	10, 	70,	0, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		8,          1
+24, 	70, 	-10,	10, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		8,          1
+24, 	-30, 	-60,	-20, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		8,          1
+24, 	30, 	-60,	10, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		8,          1
+24, 	-20, 	-60,	-30, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		8,          1
+24, 	0, 	-60,	30, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		8,          1
+24, 	-60, 	30,	10, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		8,          1
+24, 	-60, 	-30,	-20, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		8,          1
+24, 	-60, 	10,	30, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		8,          1
+24, 	60, 	20,	15, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		8,          1
+24, 	60, 	-30,	-20, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		8,          1
+24, 	60, 	15,	30, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		8,          1
+24, 	-45, 	35,	-40, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		8,          1
+22, 	5, 	-10,	0, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		3,          1
+16, 	-5, 	-10,	0, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		3,          1
+17, 	0, 	-10,	5, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		3,          1
+64, 	5, 	-10,	0, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		3,          1
+19, 	-5, 	-10,	0, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		3,          1
+20, 	0, 	-10,	5, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		3,          1
+34, 	5, 	-10,	0, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		3,          1
+50, 	-5, 	-10,	0, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		3,          1
+54, 	-5, 	-10,	0, 	85, 	0, 	0, 	0, 	0, 	 0, 		17, 		3,          1
+
+
+[Whiskers]
+;start, end, color
+
+
+// LIPS: WILDLIKE
+[Default Factors]			// centerVal, centerOffset, centering rate (seconds per tick)
+90, 10, 5, 2, 0 	// liveliness: high for wildlike
+10, 5, 20, 2, 0		// energy - this is the value is centers at; initBrain initializes it higher
+80, 10, 5, 2, 0		// independance: high for catlike, low for doglike
+20, 10, 5, 2, 0		// seriousness: high for catlike, low for doglike
+10, 5, 10, 2, 0		// fullness
+20, 20, 10, 2, 0	// anal
+35, 30, 100, 3, 20		// fleas
+20, 10, 3, 2, 0		// fear: high for scaredy
+0, 0, 10, 2, 0		// sickness -- tend to center at healthy
+0, 0, 30, 2, 0		// properDiet -- tend to center at underfed
+90, 10, 200, 3, 90	// talkative
+40, 10, 5, 2, 0		// happiness
+
+[Sounds]
+\ptzfiles\odd\lp\lp_snd.txt
+
+
+
+;FUZZ --> -1 = no outline, 0 = half outline, > 0 = outline thickness
+;OUTLINE --> -1 = no outline, 0 = half outline, > 0 = outline thickness
+;col       outCol    spklCl    fuzz      otlntTyp  sizeDif   group     texture 
+[Ballz Info]
+ 35,      244,      244,        1,       -1,       12,        3,       -1    eBall_ankleL,
+ 35,      244,      244,        1,       -1,       12,        3,       -1    eBall_ankleR,
+ 35,      244,      244,        1,       -1,       75,        1,       -1    eBall_belly,
+ 35,      244,      244,        2,        0,       45,        3,       -1    eBall_butt,
+ 85,      244,      244,        0,       -1,     -65,        0,       -1    eBall_cheekL,
+ 85,      244,      244,        0,       -1,     -65,        0,       -1    eBall_cheekR,
+ 35,      244,      244,        2,       -1,       45,        1,       -1    eBall_chest,
+ 85,      244,      244,        0,       -1,        0,        2,       -1    eBall_chin,
+244,      244,      244,        2,       -1,      -55,        0,       -1    eBall_earL1,
+ 35,      244,      244,        2,       -1,       50,        0,       -1    eBall_earL2,
+244,      244,      244,        2,       -1,      -55,        0,       -1    eBall_earR1,
+ 35,      244,      244,        2,       -1,       50,        0,       -1    eBall_earR2,
+ 35,      244,      244,        0,       -1,       12,        1,       -1    eBall_elbowL,
+ 35,      244,      244,        0,       -1,       12,        1,       -1    eBall_elbowR,
+245,      244,       -1,        0,        2,       10,        0,       -1    eBall_eyeL,
+245,      244,       -1,        0,        2,       20,        0,       -1    eBall_eyeR,
+ 15,      244,      244,        0,        0,       15,        2,       -1    eBall_fingerL1,
+ 15,      244,      244,        0,        0,       15,        2,       -1    eBall_fingerL2,
+ 15,      244,      244,        0,        0,       15,        2,       -1    eBall_fingerL3,
+ 15,      244,      244,        0,        0,       15,        2,       -1    eBall_fingerR1,
+ 15,      244,      244,        0,        0,       15,        2,       -1    eBall_fingerR2,
+ 15,      244,      244,        0,        0,       15,        2,       -1    eBall_fingerR3,
+ 15,      244,      244,        1,       -1,        5,        2,       -1    eBall_handL,
+ 15,      244,      244,        1,       -1,        5,        2,       -1    eBall_handR,
+ 15,      244,      244,        1,        1,       0,        0,       -1    eBall_head,
+ 35,      244,      244,        1,        0,      -15,        3,       -1    eBall_hipL,
+ 35,      244,      244,        1,        0,      -15,        3,       -1    eBall_hipR,
+244,      244,      244,        0,        0,       10,        0,       -1    eBall_irisL,
+244,      244,      244,        0,        0,       20,        0,       -1    eBall_irisR,
+ 35,      244,      244,        0,        0,        5,        0,       -1    eBall_jaw,
+ 85,      244,      244,        0,       -1,       -10,        2,       -1    eBall_jowlL,
+ 85,      244,      244,        0,       -1,       -10,        2,       -1    eBall_jowlR,
+ 35,      244,      244,        0,        0,        5,        3,       -1    eBall_kneeL,
+ 35,      244,      244,        0,        0,        5,        3,       -1    eBall_kneeR,
+ 15,      244,      244,        1,        0,        0,        2,       -1    eBall_knuckleL,
+ 15,      244,      244,        1,        0,        0,        2,       -1    eBall_knuckleR,
+ 35,      244,      244,        1,       -1,        7,        1,       -1    eBall_neck,
+ 35,      244,      244,        0,       -1,       10,        0,       -1    eBall_nose,
+ 35,      244,      244,        1,        0,        5,        1,       -1    eBall_shoulderL,
+ 35,      244,      244,        1,        0,        5,        1,       -1    eBall_shoulderR,
+ 35,      244,      244,        0,       -1,      -20,        0,       -1    eBall_snout,
+ 15,      244,      244,        1,        0,        5,        2,       -1    eBall_soleL,
+ 15,      244,      244,        1,        0,        5,        2,       -1    eBall_soleR,
+ 15,      244,      244,        3,       -1,       25,        0,       -1    eBall_tail1,
+ 35,      244,      244,        1,       -1,       10,        0,       -1    eBall_tail2,
+ 35,      244,      244,        1,       -1,       15,        0,       -1    eBall_tail3,
+ 35,      244,      244,        1,       -1,       20,        0,       -1    eBall_tail4,
+ 35,      244,      244,        1,       -1,       25,        0,       -1    eBall_tail5,
+ 35,      244,      244,        1,        0,       30,        2,       -1    eBall_tail6,
+ 15,      244,      244,        0,        0,       15,        2,       -1    eBall_toeL1,
+ 15,      244,      244,        0,        0,       15,        2,       -1    eBall_toeL2,
+ 15,      244,      244,        0,        0,       15,        2,       -1    eBall_toeL3,
+ 15,      244,      244,        0,        0,       15,        2,       -1    eBall_toeR1,
+ 15,      244,      244,        0,        0,       15,        2,       -1    eBall_toeR2,
+ 15,      244,      244,        0,        0,       15,        2,       -1    eBall_toeR3,
+ 70,      244,      244,        0,       -1,        5,        0,       -1    eBall_tongue1,
+ 70,      244,      244,        0,       -1,        5,        0,       -1    eBall_tongue2,
+244,      244,      244,        0,        0,       16,        0,       -1    eBall_whiskerL1,
+244,      244,      244,        0,       -1,       14,        0,       -1    eBall_whiskerL2,
+ 35,      244,      244,        0,       -1,       14,        0,       -1    eBall_whiskerL3,
+244,      244,      244,        0,        0,       16,        0,       -1    eBall_whiskerR1,
+ 35,      244,      244,        0,       -1,       14,        0,       -1    eBall_whiskerR2,
+244,      244,      244,        0,        0,       14,        0,       -1    eBall_whiskerR3,
+ 35,      244,      244,        1,        0,        0,        2,       -1    eBall_wristL,
+ 35,      244,      244,        1,        0,        0,        2,       -1    eBall_wristR,
+ 35,      244,      244,        0,        0,        5,        0,       -1    eBall_zorient,
+ 35,      244,      244,        0,        0,        5,        0,       -1    eBall_ztrans,

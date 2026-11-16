@@ -264,6 +264,8 @@ export function createNativeWorldUpdate(shell, world) {
     const output = nativeWorldFrameOutputVector(value);
     if (world.publishWorldFrameOutput === undefined) createNativeWorldFramePublication(world).hostServices.publishWorldFrameOutput(output);
     else call("publishWorldFrameOutput", output);
+    // Port addition (browser-touch-long-press.js): the sprite that had the pointer this update, before it is let go.
+    if (world.nativePointerClaimed !== undefined) world.nativePointerClaimed(resource(world, "global66a098"));
     if (resource(world, "global66a098") !== null) {
       links.assign(reference(world, "global66a098"), null);
     }
@@ -304,7 +306,7 @@ export function createNativeWorldUpdate(shell, world) {
     if (world.nativeCaseSearch) world.nativeCaseSearch.endUpdate();
     // Port addition: a closet search row no closet ran input for this update closes (browser-clothes-closet-filter.js).
     if (world.nativeClothesClosetFilter) world.nativeClothesClosetFilter.endUpdate();
-    // Port addition: the camera options tab follows the Case that ran input (browser-camera-options.js).
+    // Port addition: the camera button's zone follows the Case that ran input (browser-camera-options.js).
     if (world.nativeCameraOptions) world.nativeCameraOptions.endUpdate();
     if (voice) voice.endFrame();
     if (byte(shell, "flag2c4") !== 0) {

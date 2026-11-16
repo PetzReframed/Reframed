@@ -121,7 +121,7 @@ def run(browser,origin,runtime):
 
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');args=parser.parse_args()
- protected=[ROOT/'build/assets/source/Resource/Toyz'/n for n in ['Snow Globe.toy']]
+ protected=[ROOT/'assets/index.json']
  hashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in protected}
  bundle,overlays=served();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=bundle)
  class Handler(base):

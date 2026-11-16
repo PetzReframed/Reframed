@@ -49,7 +49,7 @@ from petz.import_assets import load_project_assets
 from petz.rehoming import RehomingConfig
 from petz.server import handler_for, PetzHTTPServer
 from tests.native_application_context import native
-from tests.check_browser_native_goto import AREA, BUTTON, travel, press as press_native
+from tests.check_browser_native_goto import AREA, BUTTON, PETS_AT, travel, press as press_native
 from tests.check_browser_native_kitchen_cabinet_door import decode_png
 
 OUT = Path('local/rehoming')
@@ -464,9 +464,21 @@ def drop_at_door(page, poll, tick):
     page.mouse.up(button='right')
 
 
+def visitor_out(page, timeout=60):
+    """Adopt Now (4de7a0) names only the slot pets that are out (+3e0c clear): wait until the visitor has come out of the
+    Door, as adopt() waits for the pet it picked, before Adopt Now is pressed."""
+    until = time.monotonic() + timeout
+    while True:
+        visitor = native(page, VISITOR)
+        if visitor and not visitor.get('none') and (native(page, SLOT_PETS, -1)[visitor['slot']] or {}).get('out'): return visitor
+        assert time.monotonic() < until, {'visitor not out': visitor, 'place': native(page, PLACE)}
+        page.wait_for_timeout(100)
+
+
 def adopt_visitor(page, poll, tick, keep, shot=None):
     """Adopt Now with the visitor out: its naming dialog shows its own name, not editable; the owner is
     asked as usual. Other slot pets are declined."""
+    visitor_out(page)
     hold(page, poll, tick, native(page, BUTTON, ['global66aacc', 0x3c80, None]), False)
     shown, deadline = None, time.monotonic() + 120
     while native(page, AREA) != 'Family Room':
@@ -626,11 +638,15 @@ def run(browser, runtime):
         c.locator('[data-rehoming=looking]').get_by_role('button', name='Cancel').scroll_into_view_if_needed(); tap(c, c.locator('[data-rehoming=looking]').get_by_role('button', name='Cancel'), True); c.locator('[data-rehoming]').wait_for(state='detached')
         visitor = meet(c, c_poll, c_tick, 'Biscuit', phone=True, shot=f'phone-{runtime}')
         assert server_pets(origin) == []
-        hold(c, c_poll, c_tick, native(c, BUTTON, ['global66aacc', 0x3c80, None]), True)
+        visitor_out(c)
+        adopt_now = native(c, BUTTON, ['global66aacc', 0x3c80, None]); adopt_at = [(adopt_now['rect'][0] + adopt_now['rect'][2]) // 2, (adopt_now['rect'][1] + adopt_now['rect'][3]) // 2]
+        over = native(c, PETS_AT, adopt_at); hold(c, c_poll, c_tick, adopt_now, True)
         prefilled = None
         until = time.monotonic() + 60
         while prefilled is None:
-            assert time.monotonic() < until, 'naming dialog'
+            if time.monotonic() >= until:  # say what stood at the button: a pet in front of it takes the press
+                c.screenshot(path=str(OUT / f'failure-{runtime}-phone-adopt-now.png'))
+                raise AssertionError({'naming dialog': 'none in 60 s', 'adoptNow': adopt_now, 'petsOverItAtThePress': over, 'petsOverItNow': native(c, PETS_AT, adopt_at), 'visitor': native(c, VISITOR)})
             if c.locator('[role=dialog][data-native-dialog-id="163"]').count():
                 value = c.locator('[role=dialog] [data-native-control-id="1102"]').last.input_value()
                 if value == 'Biscuit':

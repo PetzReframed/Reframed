@@ -262,7 +262,7 @@ class CodecTests(unittest.TestCase):
         with self.assertRaisesRegex(pictures.PictureError, "wallpaper/Stripes.jxl does not rebuild"):
             pictures.plain(root, row)
         with self.assertRaisesRegex(AcceptError, "wallpaper/Stripes.jxl: reading an edited .jxl needs libjxl's djxl"):
-            accept([root / "wallpaper/Stripes.jxl"], root, built=root, log=lambda *_: None)
+            accept([root / "wallpaper/Stripes.jxl"], root, log=lambda *_: None)
 
     def test_a_bmp_dropped_in_a_pictures_place_is_stored_as_its_jxl(self):
         from tools.assets.add import add
@@ -274,7 +274,7 @@ class CodecTests(unittest.TestCase):
         # A paint program saved the picture as a BMP beside its .jxl: other pixels, the same size, depth and palette.
         edited = bmp(30, 12, 8, lambda x, y: (x + 2 * y) % 5, SHARED, tail=b"\0\0", pad=0xFF)
         (root / "wallpaper/Stripes.bmp").write_bytes(edited)
-        accepted = accept([root / "wallpaper/Stripes.bmp"], root, built=root, force=True, log=lambda *_: None)
+        accepted = accept([root / "wallpaper/Stripes.bmp"], root, force=True, log=lambda *_: None)
         self.assertEqual([item["file"] for item in accepted], ["wallpaper/Stripes.jxl"])
         self.assertFalse((root / "wallpaper/Stripes.bmp").exists(), "only the .jxl and its recipe are kept")
         row = next(r for r in json.loads((root / "index.json").read_text(encoding="utf-8"))["files"] if r["tree"] == "wallpaper/Stripes.jxl")
@@ -284,13 +284,13 @@ class CodecTests(unittest.TestCase):
         # A BMP where the tree has no picture of that name is not taken.
         (root / "wallpaper/Other.bmp").write_bytes(made["palette"])
         with self.assertRaisesRegex(AcceptError, "no picture Other.jxl"):
-            accept([root / "wallpaper/Other.bmp"], root, built=root, log=lambda *_: None)
+            accept([root / "wallpaper/Other.bmp"], root, log=lambda *_: None)
         # Without libjxl's tools (and no test asking for the vendored encoder) nothing is stored and the BMP stays.
         os.environ.pop(pictures.VENDORED)
         pictures._PACKED.clear()  # no stream of this run to reuse
         (root / "wallpaper/Stripes.bmp").write_bytes(made["palette"])
         with self.assertRaisesRegex(AcceptError, "PETZ_JXL_TOOLS"):
-            accept([root / "wallpaper/Stripes.bmp"], root, built=root, force=True, log=lambda *_: None)
+            accept([root / "wallpaper/Stripes.bmp"], root, force=True, log=lambda *_: None)
         self.assertTrue((root / "wallpaper/Stripes.bmp").exists())
         self.assertEqual(pictures.plain(root, row), edited)
 
@@ -354,7 +354,7 @@ class CodecTests(unittest.TestCase):
         self.assertEqual({key: value[0] for key, value in tree_pictures(root).items()},
                          {pictures.digest(dib): len(dib), pictures.digest(cotton): len(cotton)})  # the DIB as the bundle holds it
         self.assertIn(root / "breeds/petz4-pictures/1050.jxl", indexed_files(root))
-        self.assertEqual(accept([root / pictures.PETZ4_FILE], root, built=root, log=lambda *_: None), [])  # unchanged
+        self.assertEqual(accept([root / pictures.PETZ4_FILE], root, log=lambda *_: None), [])  # unchanged
         other = self.tree()  # add (and extract) store the file the importer writes the same way
         (other / "index.json").write_text(json.dumps(EMPTY_INDEX), encoding="utf-8")
         add([("petz4-breed-resources.json", data, "port addition", None)], other, log=lambda *_: None)
@@ -477,7 +477,7 @@ class ToolTests(unittest.TestCase):
         changed = bytearray(rgb)
         changed[0:3] = bytes(SHARED[4])
         path.write_bytes(self.cjxl("edit.ppm", b"P6\n%d %d\n255\n" % (width, height) + bytes(changed), "--container=1"))
-        accepted = accept([path], root, built=root, log=lambda *_: None)
+        accepted = accept([path], root, log=lambda *_: None)
         self.assertEqual([row["file"] for row in accepted], ["wallpaper/Stripes.jxl"])
         row = json.loads((root / "index.json").read_text(encoding="utf-8"))["files"][0]
         bitmap = pictures.plain(root, row)
@@ -487,16 +487,16 @@ class ToolTests(unittest.TestCase):
         self.assertEqual([edit["path"] for edit in edits(root)], ["wallpaper/Stripes.jxl"])
         # Another size is taken (and reported); a colour outside the palette is refused.
         path.write_bytes(self.cjxl("wide.ppm", b"P6\n2 1\n255\n" + bytes(SHARED[1] + SHARED[4])))
-        accept([path], root, built=root, log=lambda *_: None)
+        accept([path], root, log=lambda *_: None)
         row = json.loads((root / "index.json").read_text(encoding="utf-8"))["files"][0]
         self.assertEqual((row["picture"]["width"], row["picture"]["height"], pictures.colours(pictures.plain(root, row))),
                          (2, 1, (2, 1, bytes(SHARED[1] + SHARED[4]))))
         path.write_bytes(self.cjxl("bad.ppm", b"P6\n1 1\n255\n\x09\x09\x09"))
         with self.assertRaisesRegex(AcceptError, "not among the 5 colours"):
-            accept([path], root, built=root, log=lambda *_: None)
+            accept([path], root, log=lambda *_: None)
         # The original picture back, saved by another encoder: the tree is the original again.
         path.write_bytes(self.cjxl("back.ppm", b"P6\n%d %d\n255\n" % (width, height) + rgb, "-e", "3"))
-        accept([path], root, built=root, log=lambda *_: None)
+        accept([path], root, log=lambda *_: None)
         self.assertEqual(((root / "index.json").read_bytes(), path.read_bytes()), (before, original))
 
 

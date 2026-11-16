@@ -8,8 +8,8 @@ import struct,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
-ROOT=Path(__file__).resolve().parents[1]
-TOYZ=ROOT/'build/assets/source/Resource/Toyz'
+from tools.assets.source import game_file
+TOYZ=game_file('Resource/Toyz')
 EXES={'P3':Path('D:/Others/Petz 3/Petz 3.exe'),'P4':Path('D:/Others/Petz 4/Petz 4.exe'),'P5':Path('D:/Others/Petz 5/Petz 5.exe')}
 MAGIC=lambda x,y:['mov eax, dword ptr [esp + 4]',f'mov ecx, 0x{x:x}',f'mov edx, 0x{y:x}' if y!=x else 'mov edx, ecx','mov dword ptr [eax], ecx','mov dword ptr [eax + 4], edx','ret 4']
 # (module, primary table RVA, GetHoldMagic slot, local body RVA or None for an import, the answer).
@@ -46,12 +46,12 @@ class ToyHoldMagic(unittest.TestCase):
  def test_modules_with_their_own_hold_magic(self):
   for module,table,slot,body,(x,y)in OWN:
    with self.subTest(module=module):
-    pe=pefile.PE(str(TOYZ/f'{module}.toy'),fast_load=True)
+    pe=pefile.PE(data=(TOYZ/f'{module}.toy').read_bytes(),fast_load=True)
     self.assertEqual(pe.get_dword_at_rva(table+slot),0x10000000+body);self.assertEqual(asm(pe.get_data(body,24),0x10000000+body)[:6],MAGIC(x,y))
  def test_modules_that_keep_an_exe_hold_magic(self):
   for module,table,slot,exe,ordinal in IMPORTED:
    with self.subTest(module=module,table=table):
-    pe=pefile.PE(str(TOYZ/f'{module}.toy'));table=table or table_of(pe,b'Sprite_Blln')
+    pe=pefile.PE(data=(TOYZ/f'{module}.toy').read_bytes());table=table or table_of(pe,b'Sprite_Blln')
     thunk=pe.get_dword_at_rva(table+slot)-0x10000000;self.assertEqual(pe.get_data(thunk,2),b'\xff\x25')
     iat=struct.unpack('<I',pe.get_data(thunk+2,4))[0];imports={i.address:i for d in pe.DIRECTORY_ENTRY_IMPORT for i in d.imports}
     self.assertEqual(imports[iat].ordinal,ordinal)
@@ -59,6 +59,6 @@ class ToyHoldMagic(unittest.TestCase):
  def test_named_petz3_modules_keep_alpo_hold_magic(self):
   for module in('Menorah','Roach Motel'):
    with self.subTest(module=module):
-    pe=pefile.PE(str(TOYZ/f'{module}.toy'));thunk=pe.get_dword_at_rva(0x242c+0x200)-0x10000000;iat=struct.unpack('<I',pe.get_data(thunk+2,4))[0]
+    pe=pefile.PE(data=(TOYZ/f'{module}.toy').read_bytes());thunk=pe.get_dword_at_rva(0x242c+0x200)-0x10000000;iat=struct.unpack('<I',pe.get_data(thunk+2,4))[0]
     imports={i.address:i for d in pe.DIRECTORY_ENTRY_IMPORT for i in d.imports};self.assertEqual(imports[iat].name,b'?GetHoldMagic@AlpoSprite@@UBE?AU?$XTPoint@H@@XZ')
 if __name__=='__main__':unittest.main()

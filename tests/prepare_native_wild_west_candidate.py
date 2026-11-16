@@ -63,7 +63,7 @@ def prepare(destination=DEFAULT_DESTINATION):
     from tools.bundle_jxl import tree_pictures
     destination=Path(destination).resolve()
     if destination==ROOT/'build/assets/native-application' or ROOT/'assets' in destination.parents or ROOT/'build/assets' in destination.parents: raise ValueError('Candidate output must be outside published assets')
-    protected=[ROOT/p for p in ['build/assets/native-application/manifest.json','build/assets/source/manifest.json','web/native-family-room-toy-resource-inventory.js','petz/native_family_room_toy_inventory.py']]
+    protected=[ROOT/p for p in ['build/assets/native-application/manifest.json','assets/index.json','web/native-family-room-toy-resource-inventory.js','petz/native_family_room_toy_inventory.py']]
     before={p:sha256(p.read_bytes()).hexdigest() for p in protected}
     original=list(INVENTORY);keys=bundle.BYTE_KEYS;packet=family.native_fixed_resource_packet;max_count=fixed.MAX_RESOURCES
     total,count=family_limits()

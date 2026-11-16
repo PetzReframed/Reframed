@@ -1,0 +1,181 @@
+[Skeleton Type]
+-1
+
+[Eyes]
+-1, -1			RightEye/leftEye
+-1, -1 			RightIris/leftIris
+
+[256 Eyelid Color]
+0
+
+[256 Iris Color]
+15
+
+[16 Eyelid Color]
+0
+
+[16 Iris Color]
+15
+
+[Key Balls]
+-1		head
+-1		chest
+-1		neck (belly)
+-1		jaw
+-1		tongue1
+-1		tongue2
+-1		chin
+-1		nose
+-1
+-1		nostril1
+-1		nostril2
+
+[Draw Linez Before Ballz]
+1
+
+[Circle Render Mode]
+0
+
+[Line Render Mode]
+0
+
+[Project Ball]		// stationary ball, projected ball, amt
+1, 4, 90
+
+[Default Scales]
+250
+250
+
+[Default Linez Thickness]
+90
+
+; -1 mean use the associated ball color
+; Only the first three fields need to be specefied
+;srt	end	fuzz	col	lfCol	rtCol	sThck	eThick
+[Linez]
+6, 	10, 	2, 	-1, 	0, 	0,		70,	90		// stem
+7, 	11, 	2, 	-1, 	0, 	0,		70,	90		// stem
+8, 	12, 	2, 	-1, 	0, 	0,		70,	90		// stem
+9, 	13, 	2, 	-1, 	0, 	0,		70,	90		// stem
+
+; First argument is name of texture.
+; Second argument is whether texture is single color (1) or multi-color (0)
+; This texture list is used both here and in add ballz
+[Texture List]
+\art\textures\hair10.bmp        1
+\art\textures\hair10.bmp        1
+\art\textures\hair10.bmp        1
+
+[Ball Texture]
+1		snow1 //0 
+1		snow10 //1
+1		snow11 //2
+1		snow12 //3
+1		snow13 //4
+1		snow14 //5       
+1		snow2 //6        
+1		snow3 //7        
+1		snow4 //8        
+1		snow5 //9         
+1		snow6 //10         
+1		snow7 //11        
+1		snow8 //12         
+1		snow9 //13         
+
+
+[256 Ball Color]		 0blk, 1dkRed, 2dkGrn, 3dkYel, 4dkBlu, 5dkMag, 6dkCyan, 7dkGry, 8ltGry, 9Rd, 10Grn, 11Yel, 12Blu, 13Mag, 14Cyan, 15White
+15		snow1 //0 
+15		snow10 //1
+15		snow11 //2
+15		snow12 //3
+15		snow13 //4
+15		snow14 //5       
+15		snow2 //6        
+15		snow3 //7        
+15		snow4 //8        
+15		snow5 //9         
+15		snow6 //10         
+15		snow7 //11        
+15		snow8 //12         
+15		snow9 //13         
+
+[Speckle Color]	0blk, 1dkRed, 2dkGrn, 3dkYel, 4dkBlu, 5dkMag, 6dkCyan, 7dkGry, 8ltGry, 9Rd, 10Grn, 11Yel, 12Blu, 13Mag, 14Cyan, 15White
+-1	eBall_mLear
+-1	eBall_mLeye
+-1	eBall_mLfoot
+-1	eBall_mLhand
+-1	eBall_mRear
+-1	eBall_mRear
+-1	eBall_mRear
+-1	eBall_mRear
+-1	eBall_mRear
+
+[Ball Size Diffs]
+5	eBall_mLear
+0	eBall_mLeye
+0	eBall_mLeye
+0	eBall_mLeye
+10	eBall_mLeye
+10	eBall_mLeye
+10	eBall_mLeye
+10	eBall_mLfoot
+10	eBall_mLhand
+10	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+
+[Puppy Balls]		how much balls are enlarged when in puppy mode
+0	eBall_mLear
+0	eBall_mLeye
+0	eBall_mLfoot
+0	eBall_mLhand
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+
+[Outline Type]				-1 = no outline, 0 = half outline, > 0 = outline thickness
+0		bottle2//0		
+-1		bottle3//1			
+-1		bottle1//2
+-1		nipple1//3
+-1		nipple2//4
+-1		nipple2//4
+-1		nipple2//4
+-1		nipple2//4
+-1		nipple2//4
+-1		nipple2//4
+-1		nipple2//4
+-1		nipple2//4
+-1		nipple2//4
+-1		nipple2//4
+-1		nipple2//4
+
+[Outline Color]		0blk, 1dkRed, 2dkGrn, 3dkYel, 4dkBlu, 5dkMag, 6dkCyan, 7dkGry, 8ltGry, 9Rd, 10Grn, 11Yel, 12Blu, 13Mag, 14Cyan, 15White
+0	eBall_mLear
+0	eBall_mLeye
+0	eBall_mLfoot
+0	eBall_mLhand
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+
+[Fuzz]			how fuzzy is ball 0 = no fuzz, 1 = some fuzz, 2 = more fuzz, 3 = boocoo fuzz
+0	eBall_mLear
+0	eBall_mLeye
+0	eBall_mLfoot
+0	eBall_mLhand
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+0	eBall_mRear
+
+

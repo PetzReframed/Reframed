@@ -7,6 +7,10 @@ assets/** -text
 # Original resources retain their original whitespace as well.
 assets/** -whitespace
 
+# The same for the named asset files of Oddballz, the second game.
+assets-oddballz/** -text
+assets-oddballz/** -whitespace
+
 # The vendored JPEG XL codec and its notices keep the exact bytes their recorded SHA-256 values describe.
 web/vendor/jxl* -text
 

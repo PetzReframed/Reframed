@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync,readFileSync} from 'node:fs';
+import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {PET_PALETTE_LIMITS,PetPaletteError,petPaletteName,readPetPaletteFile,createNativePetPalettes} from '../web/native-pet-palettes.js';
 import {inspectCustomBreedFile} from '../web/custom-breed-file.js';
 import {createNativeBallzDrawing} from '../web/native-ballz-drawing.js';
 import {makeHexedBreed,recolourBallz,paletteBitmap} from './custom-breed-fixture.mjs';
+import {gameFile,gameFilesAvailable} from './game-files.mjs';
 
 const root=fileURLToPath(new URL('..',import.meta.url)),refusal=(run,code)=>assert.throws(run,error=>error instanceof PetPaletteError&&error.code===code,code);
 const colours=Array.from({length:256},(_,i)=>[i,255-i,i*7&255]);
@@ -72,8 +73,8 @@ test('the Ballz draw goes through the palettes only while a palette is in use',(
 });
 
 test('a breed file names its palette in its adult definition',context=>{
- const path=`${root}/build/assets/source/Resource/Catz/Calico.cat`;if(!existsSync(path)){context.skip('Imported resources unavailable');return;}
- const calico=new Uint8Array(readFileSync(path)),made=section=>makeHexedBreed(calico,{parentName:'Calico',name:'Hexcat',id:21001,lnz:{CA:text=>recolourBallz(text,145)+section}});
+ if(!gameFilesAvailable){context.skip('Imported resources unavailable');return;}
+ const calico=gameFile('Resource/Catz/Calico.cat'),made=section=>makeHexedBreed(calico,{parentName:'Calico',name:'Hexcat',id:21001,lnz:{CA:text=>recolourBallz(text,145)+section}});
  assert.equal(inspectCustomBreedFile('Hexcat.cat',made('')).palette,null);
  assert.equal(inspectCustomBreedFile('Hexcat.cat',made('\r\n[Palette]\r\nFestive\r\n')).palette,'Festive');
  assert.equal(inspectCustomBreedFile('Hexcat.cat',made('\r\n[palette]\r\n  my palette.bmp   ;the file\r\n')).palette,'my palette.bmp'); //the line as written: PetzA looks the name up as it stands

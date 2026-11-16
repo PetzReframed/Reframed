@@ -1,0 +1,25 @@
+{
+  "caption": "Catz and Dogz",
+  "x": 48,
+  "y": 48,
+  "width": 338,
+  "height": 253,
+  "style": "0x80C000C0",
+  "menu": "",
+  "class": "",
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 6000, "class": "Static", "text": "2300", "x": 193, "y": 35, "width": 88, "height": 88, "style": "0x4002000B"},
+    {"id": 65535, "class": "Static", "text": "Dogz offer you the joys of owning a pet without needing a pooper scooper!  Dogz are happiest being petted and picked up.  Dogz love to play fetch and keep-away with you.  And you can teach your Dogz to perform tricks!", "x": 42, "y": 149, "width": 117, "height": 64, "style": "0x50020000"},
+    {"id": 10020, "class": "Button", "text": "Next", "x": 24, "y": 230, "width": 50, "height": 14, "style": "0x50010001"},
+    {"id": 10011, "class": "Button", "text": "Previous", "x": 84, "y": 230, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 10021, "class": "Button", "text": "Exit", "x": 144, "y": 230, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 10, "class": "Button", "text": "Help", "x": 203, "y": 230, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 6001, "class": "Static", "text": "2301", "x": 53, "y": 35, "width": 94, "height": 89, "style": "0x4002000B"},
+    {"id": 65535, "class": "Static", "text": "Catz live on your computer, and they don’t mind sharing it with you.  Your Catz enjoy being petted and stroked.  You can tease them with a Catz-dancer, play chase with the squeaky toy, or watch them stalk the mouse. ", "x": 179, "y": 149, "width": 117, "height": 66, "style": "0x50020000"},
+    {"id": 2005, "class": "Button", "text": "How to Order", "x": 263, "y": 230, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 65535, "class": "Static", "text": "Also in the Computer Petz line - Catz and Dogz!", "x": 90, "y": 16, "width": 162, "height": 10, "style": "0x50020000"},
+    {"id": 65535, "class": "Static", "text": "www.dogz.com www.mindscapeuk.com", "x": 61, "y": 126, "width": 77, "height": 18, "style": "0x50020001"},
+    {"id": 65535, "class": "Static", "text": "www.catz.com www.mindscapeuk.com", "x": 198, "y": 126, "width": 77, "height": 17, "style": "0x50020001"}
+  ]
+}

@@ -110,7 +110,14 @@ def main():
      state=nat('(R,C,G,ids)=>C.inspectTwoPets(R,ids)',[pet['id']])[0]
      if not state['live']:
       slot=nat("""R=>{const {world,heap,windows}=R.owners,a=world.global66ab54,s=a.execution,i=[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null);if(i===undefined)throw Error('No empty Case slot');const b=heap.bytes(a,0x3c74+i*16,16),d=new DataView(b.buffer,b.byteOffset,16),c=windows.clientElement(world.getShlGlobals().field540),r=c.getBoundingClientRect();return{x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/c.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/c.clientHeight};}""")
-      page.mouse.move(slot['x'],slot['y']);page.mouse.down();pressed=evaluate('()=>entryModule.applicationSession.snapshot().application.tick');poll('t=>entryModule.applicationSession.snapshot().application.tick>=t+2',pressed);page.mouse.up();poll("()=>document.querySelector('[data-native-popup=true]')!==null")
+      # A press made while a dialog of the game is open (the Happy Pet Certificate, answered in check()) is lost with it:
+      # a press that brings no menu within ten seconds is made again, as a player would (six presses at most).
+      for press in range(6):
+       page.mouse.move(slot['x'],slot['y']);page.mouse.down();pressed=evaluate('()=>entryModule.applicationSession.snapshot().application.tick');poll('t=>entryModule.applicationSession.snapshot().application.tick>=t+2',pressed);page.mouse.up()
+       try:poll("()=>document.querySelector('[data-native-popup=true]')!==null",timeout=10 if press<5 else 120);break
+       except AssertionError as missed:
+        if press==5 or not str(missed).startswith('Timed out: '):raise
+        print('Case slot press',press+1,'brought no menu; pressing again',flush=True)
       command=page.locator('[data-native-popup=true]').locator('[data-command-id="'+str(pet['id'])+'"]');assert command.is_enabled(),command.text_content();command.click()
      poll('(R,C,G,id)=>C.inspectTwoPets(R,[id]).every(p=>p.live&&p.writable&&p.inCase)',pet['id'],where='native')
      print('Native Case admitted',pet['filename'],flush=True)

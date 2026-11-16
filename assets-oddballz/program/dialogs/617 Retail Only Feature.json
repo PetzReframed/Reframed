@@ -1,0 +1,16 @@
+{
+  "caption": "Retail Only Feature",
+  "x": 49,
+  "y": 62,
+  "width": 194,
+  "height": 71,
+  "style": "0x90C800C0",
+  "menu": "",
+  "class": "",
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 25, "y": 44, "width": 66, "height": 14, "style": "0x50010001"},
+    {"id": 10073, "class": "Button", "text": "How To Order...", "x": 105, "y": 45, "width": 63, "height": 14, "style": "0x50010000"},
+    {"id": 10012, "class": "Static", "text": "", "x": 9, "y": 9, "width": 175, "height": 27, "style": "0x50020000"}
+  ]
+}

@@ -13,6 +13,7 @@ import {createNativeDoorOpening} from './native-door-opening.js';
 import {createNativeScriptAttachmentCore} from './native-script-attachment-core.js';
 import {createNativePettingCleanup,createNativeGoalTokens} from './native-petting-cleanup.js';
 import {randomSample} from './goal-selection.js';
+import {createNativeWarningMessage} from './native-warning-message.js';
 
 //StateEnterPetDoor16, complete506bd0..5074fb. Selects a live Door on every
 // invocation, then owns entrance clipping, reparenting and goal resumption.
@@ -20,6 +21,8 @@ export function createNativePetStateEnterDoor(world){
  const nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0,hasPeer=id=>(id&65535)!==65535;
  const fail=n=>{throw Error(`Native enter-door state requires ${n}.`);},call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const global=n=>world[n]===undefined?fail(n):world[n],shell=()=>call('getShlGlobals');
+ //WarningMessageWithShutoff 401b40 inside DoWM_TIMER stores its texts and queues shell request 7; nothing waits here.
+ const deferred=task=>{const step=task.next();if(!step.done)fail('the DoWM_TIMER deferral of the second-mother warning');return step.value;};
  const links=createNativeReferenceLink(world),refs=createNativePetStartupWorldReferences(world),frames=createNativeWorldFrameOutput(world),prelude=createNativeWorldAdmissionPrelude(world);
  const query=createNativeSceneCandidateQuery(new Proxy(world,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return prelude.predicate;const v=Reflect.get(o,k,o);return typeof v==='function'?v.bind(o):v;}}));
  function invoke(actor,slot,...args){const table=actor.execution.field0;
@@ -63,7 +66,7 @@ export function createNativePetStateEnterDoor(world){
   const middle=(a,b)=>{const sum=(a+b)|0;return ((sum-(sum>>31))|0)>>1;};
   function clip(state,door){const d=door.execution;state.field32a8=d.field3c68;state.field32b0=d.field3c70;state.field32ac=d.field3c6c;state.field32b4=d.field3c74;}
   function banner(){const info=s.field4b64.field5bbb4;let index=0;if(!info.flag30){const count=s.field3654;index=(randomSample(()=>call('nextRandom'))>>2)%count;}const source=heap.bytes(s.field3650,index*576,576),target=heap.bytes(global('global647d28'),0,576),a=new DataView(source.buffer,source.byteOffset,576),b=new DataView(target.buffer,target.byteOffset,576);for(let i=0;i<576;i+=4)b.setUint32(i,a.getUint32(i,true),true);}
-  function warning(){const {v,owner}=vector(16),identity=s.field3694&65535;enumerate(v,0,NATIVE_PET_SCENE_PREDICATE,0);const count=v.field4;for(let i=0;i<count;i++){const p=heap.readPointer(v.field0,i*4).execution;if(hasPeer(p.field4900)&&(p.field3694&65535)!==identity){const options=call('getNativeApplicationGlobals');call('nativeApplicationMessage401b40',0x3a,0x15a7,0x15a8,heap.bytes(options,0x171),0,0,0,0);break;}}retire(owner);}
+  function warning(){const {v,owner}=vector(16),identity=s.field3694&65535;enumerate(v,0,NATIVE_PET_SCENE_PREDICATE,0);const count=v.field4;for(let i=0;i<count;i++){const p=heap.readPointer(v.field0,i*4).execution;if(hasPeer(p.field4900)&&(p.field3694&65535)!==identity){const shutoff=heap.bytes(call('getNativeApplicationGlobals'),0x171,1);if(world.nativeApplicationMessage401b40!==undefined)call('nativeApplicationMessage401b40',0x3a,0x15a7,0x15a8,shutoff,0,0,0,0);else deferred(createNativeWarningMessage(world).warning(0x3a,0x15a7,0x15a8,shutoff,0,0,0,0));break;}}retire(owner);}
   function entryAction(){if(shell().field274===0){v(0x8b8,395);return;}const rect=v(0x28),left=rect.field0,top=rect.field4,right=rect.field8,bottom=rect.fieldc,height=(bottom-top)|0;
    if(height>130&&shell().field30){if(v(0x18c,1)===0&&v(0x72c,actor,0)>50&&percent()<50)v(0x8b8,394);else v(0x8b8,397);return;}
    if(v(0x72c,actor,0)>50&&percent()<50){v(0x8b8,394);return;}

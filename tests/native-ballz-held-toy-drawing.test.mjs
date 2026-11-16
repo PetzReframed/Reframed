@@ -142,6 +142,25 @@ test('every holdable class the port constructs can be tugged out of a pet\'s mou
  assert.deepEqual(failures,[]);
 });
 
+// A tug-of-war over the toy in a pet's mouth (State 59, 57bb40, entered by the press above): each update its
+// TuggeeDraw (57d030) sets the toy at the mouth (+38 SetDrawPoint 4a80a0), a yank asks the toy's +18c(5)
+// (GetAdjValue 4206c0) and hands it to the hand (+224 4a88b0). Before, a ball, chew, disc, doll, Plush, Bone,
+// Stick, Tug Toy, Milk Bottle, Auto-Rolling Ball or box stopped the game at the first +38.
+test('every toy a pet carries answers the tug-of-war virtuals +38, +18c and +224',async()=>{
+ const {heap,w,held}=await holdable();
+ const {createNativePetState59}=await import('../web/native-pet-state59.js'),{constructNativeSpriteReference}=await import('../web/native-reference-link.js'),{constructNativeCursor}=await import('../web/native-cursor-construction.js');
+ const {nativeFamilyRoomToyKind}=await import('../web/native-family-room-toy-construction.js'),{nativeAdoptionBallKind}=await import('../web/native-adoption-ball-construction.js'),{nativeStarterToyKind}=await import('../web/native-adoption-starter-toy-construction.js'),{isNativeEnchantedBoxTable}=await import('../web/native-enchanted-box-construction.js'),{NATIVE_MOUSE_SPRITE_TABLES}=await import('../web/native-mouse-sprite-construction.js');
+ w.global66a088=constructNativeSpriteReference({});w.resolveReferenceLinkHead=(a,o)=>a.execution['field'+o.toString(16)];w.global66a338=constructNativeCursor(heap,w.allocateNativePetConstruction(0x3cdc),w);
+ const carried=t=>nativeFamilyRoomToyKind(t)||nativeAdoptionBallKind(t)||isNativeEnchantedBoxTable(t)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(t))||t===NATIVE_MOUSE_SPRITE_TABLES.root;
+ const state=createNativePetState59(w),failures=[],tested=[];
+ for(const [name,a] of held){const s=a.execution;if(!carried(s.field0))continue;tested.push(name);
+  try{Object.assign(s,{field140:0,field144:0,field148:40,field14c:60});state.invoke(a,s.field0,0x38,{field0:0,field4:0},300,200);if((s.field140+s.field148)>>1!==300||(s.field144+s.field14c)>>1!==200)failures.push(`${name}: +38`);
+   if(!Number.isInteger(state.invoke(a,s.field0,0x18c,5)))failures.push(`${name}: +18c`);state.invoke(a,s.field0,0x224);if(s.field3c38!==w.global66a338)failures.push(`${name}: +224`);}
+  catch(e){failures.push(`${name}: ${e.message}`);}}
+ assert.ok(['Tennis Ball','Chewy Sneaker','Tug Toy','Bone','Dogz Plush','Green Flying Disk','Mouse'].every(n=>tested.includes(n)),tested.join());
+ assert.deepEqual(failures,[]);
+});
+
 // The hand dragging a toy (AlpoSprite grabbed update 4a7780, +1a0 of every class): with the grip set it asks
 // the toy's +40 at the mouse point, otherwise its +34 then +38 (SetDrawPoint 4a80a0).
 test('every holdable class the port constructs can be dragged by the hand',async()=>{

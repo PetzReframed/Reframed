@@ -213,7 +213,7 @@ test("fetch route and cancellation are separate from the synchronous host", asyn
 test("real imported Alley Cat and Bulldog bytes reach 433120 and the native parser without text regeneration", async context => {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const python = process.env.PETZ_TEST_PYTHON ?? path.join(root, ".venv", "Scripts", "python.exe");
-  if (!existsSync(path.join(root, "build", "assets", "source", "manifest.json")) || !existsSync(python)) {
+  if (!existsSync(path.join(root, "assets", "index.json")) || !existsSync(python)) {
     context.skip("Imported resources or project Python unavailable"); return;
   }
   const result = spawnSync(python, ["-c",

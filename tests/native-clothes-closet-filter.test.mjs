@@ -1,7 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync,readFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeClothesCloset} from '../web/native-clothes-closet.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
@@ -9,6 +7,7 @@ import {nativeLoadInfoRows} from '../web/native-breed-load-info.js';
 import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
 import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../web/native-garment-resource-inventory.js';
 import {CLOTHES_CLOSET_CATEGORIES,clothingRows,clothesClosetRowKind,clothesClosetCategory,clothesClosetRowClothing,clothesClosetArt,clothesClosetLook,createNativeClothesClosetFilter,createBrowserClothesClosetFilter} from '../web/browser-clothes-closet-filter.js';
+import {gameFiles,gameFilesAvailable} from './game-files.mjs';
 
 // Port addition (owner request, 2026-11-11): the Salon clothes closet's wheel, name search and kind
 // filter (native-clothes-closet.js, browser-clothes-closet-filter.js). The kind of a garment is where
@@ -76,12 +75,11 @@ const STOCK={
  other:[],
 };
 test('every stock clothing module lands in exactly one kind by its own clothing text',context=>{
- const root=fileURLToPath(new URL('../build/assets/source/Resource/',import.meta.url));
- if(!NATIVE_GARMENT_RESOURCE_INVENTORY.every(m=>existsSync(root+m.container))){context.skip('Imported original clothing modules required');return;}
+ if(!gameFilesAvailable){context.skip('Imported original clothing modules required');return;}
  assert.equal(NATIVE_GARMENT_RESOURCE_INVENTORY.length,196);
  const expected=new Map();for(const [kind,names]of Object.entries(STOCK))for(const name of names){assert.ok(!expected.has(name),name);expected.set(name,kind);}
  assert.equal(expected.size,196);assert.deepEqual(Object.keys(STOCK),CLOTHES_CLOSET_CATEGORIES);
- const files=new Map(NATIVE_GARMENT_RESOURCE_INVENTORY.map(m=>[m.container.slice(8).toLowerCase(),{...m,data:readFileSync(root+m.container)}]));
+ const datas=gameFiles(...NATIVE_GARMENT_RESOURCE_INVENTORY.map(m=>'Resource/'+m.container)),files=new Map(NATIVE_GARMENT_RESOURCE_INVENTORY.map((m,i)=>[m.container.slice(8).toLowerCase(),{...m,data:datas[i]}]));
  const slice=(m,r)=>new Uint8Array(m.data.buffer,m.data.byteOffset+r.offset,r.size);
  let leases=0,loads=0;
  const world={getShlGlobals:()=>({field38:'C:\\Petz'}),getNativeModulePathBuffer:()=>new Uint8Array(260),

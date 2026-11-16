@@ -110,3 +110,13 @@ test('display acquisition failure uses the same recovered string service and pre
  f.world.messageBoxA=(window,out,title,flags)=>{assert.equal(window,f.shell.field544);assert.equal(new TextDecoder().decode(out).split('\0')[0],'display failure');assert.equal(title,null);assert.equal(flags,48);return 1;};
  assert.equal(f.api.initialize(f.app,f.module,null,Uint8Array.of(0),1),false);assert.equal(f.app.field1c,null);assert.equal(f.app.fieldc,1);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+// Control and Shift held while the game starts (owner's decision, 2026-11-15). The original asks to restart the Petz
+// Registry (MessageBoxA 0x2131, ZapKeys 477aa0 on OK); the port answers Cancel without a box, so start-up goes on as
+// with no keys held. Before, no host had messageBoxA: "Native application initialization requires messageBoxA."
+test('Control and Shift held at start-up start the game without the registry question or ZapKeys',()=>{
+ const f=setup(),strings=[];f.world.getAsyncKeyState=n=>n===16||n===17?-32768:0;
+ f.world.loadStringA=(module,id,out,size)=>{assert.equal(size,256);assert.equal(out.length,256);strings.push(id);return 0;};
+ f.world.nativeApplicationInitialize477aa0=()=>assert.fail('ZapKeys');assert.equal(f.world.messageBoxA,undefined);
+ assert.equal(f.api.initialize(f.app,f.module,null,Uint8Array.of(0),1),true);assert.deepEqual(strings,[0x1591,0x1592]);
+ assert.equal(f.app.fieldc,2);assert.equal(f.world.global66a7c4,5);assert.equal(f.heap.stackDiagnostics().frames,0);
+});

@@ -1,6 +1,6 @@
 import {createBrowserI18n} from './browser-i18n.js';
 import {installFilePickerStyle,browserCaptionMove} from './browser-classic-dialog-style.js';
-import {browserPictureFromPng} from './browser-picture-picker.js';
+import {browserPictureFromPng,browserPictureFromJxl} from './browser-picture-picker.js';
 // The page's answer to a native GetOpenFileNameA ({kind:'open-file'}, File >
 // Import From): a modal "Open" dialog (the lpstrTitle NULL default) with a
 // file input limited to the extensions of the OPENFILENAMEA filter, Open and
@@ -9,10 +9,10 @@ import {browserPictureFromPng} from './browser-picture-picker.js';
 // native buffers; nothing is uploaded. With intent.multiple (the Editor's
 // Browse, OFN_ALLOWMULTISELECT) several files may be chosen and Open answers
 // them as a list in the order the file input gives them.
-// Postcards' Browse For Picture (owner 'postcard', 416d20) also offers PNG (port
-// addition): a PNG is answered as <name>.bmp holding the BMP the game writes for a
-// photo (browser-picture-picker.js), which its OpenDIB 43c990 reads; a BMP is
-// answered unchanged.
+// Postcards' Browse For Picture (owner 'postcard', 416d20) also offers PNG and JPEG XL
+// (port additions): either is answered as <name>.bmp holding the BMP the game writes for
+// a photo (browser-picture-picker.js; a JPEG XL file decoded in the picture codec's
+// worker), which its OpenDIB 43c990 reads; a BMP is answered unchanged.
 export const BROWSER_OPEN_FILE_MAX_BYTES=16*1024*1024;
 export function browserOpenFileFilter(filter){
  const parts=String(filter??'').split('\0'),rows=[];
@@ -27,7 +27,7 @@ export function createBrowserOpenFilePicker({container,area=container,i18n=creat
   if(intent?.kind!=='open-file'||active)throw Error('Open file picker requires one active file request.');
   const {rows,accept}=browserOpenFileFilter(intent.filter),pictures=intent.owner==='postcard',previous=doc.activeElement,dialog=doc.createElement('dialog'),title=doc.createElement('h2'),body=doc.createElement('div'),label=doc.createElement('label'),input=doc.createElement('input'),status=doc.createElement('p'),buttons=doc.createElement('div'),use=doc.createElement('button'),cancel=doc.createElement('button');
   installFilePickerStyle(doc);dialog.className='nd-window nd-frame3';dialog.dataset.nativeOpenFile='true';dialog.dataset.nativeFilePicker='file';title.className='nd-caption';title.id='native-open-file-title';title.textContent=intent.title||t('filePicker.open');dialog.setAttribute('aria-labelledby',title.id);body.className='nd-msg-body';body.style.display='block';
-  label.textContent=pictures?t('filePicker.pictures'):(rows[0]?t('filePicker.filter',{label:rows[0].label,patterns:rows[0].patterns.join(';')}):t('filePicker.file'));input.type='file';input.multiple=Boolean(intent.multiple);if(pictures)input.accept='.bmp,.png,image/bmp,image/png';else if(accept)input.accept=accept;label.append(input);status.setAttribute('role','status');status.textContent=t('filePicker.choose');
+  label.textContent=pictures?t('filePicker.pictures'):(rows[0]?t('filePicker.filter',{label:rows[0].label,patterns:rows[0].patterns.join(';')}):t('filePicker.file'));input.type='file';input.multiple=Boolean(intent.multiple);if(pictures)input.accept='.bmp,.png,.jxl,image/bmp,image/png,image/jxl';else if(accept)input.accept=accept;label.append(input);status.setAttribute('role','status');status.textContent=t('filePicker.choose');
   buttons.className='nd-msg-buttons';use.type=cancel.type='button';use.className=cancel.className='nd-push';use.textContent=t('filePicker.open');use.disabled=true;cancel.textContent=t('filePicker.cancel');buttons.append(use,cancel);body.append(label,status);
   // intent.choices (Select Skinz... with enabled mod packs or the player's own skins, File > Local Files...; the
   // latter sets choicesLabel 'local' for the list's label): files the game already holds, offered in a list above
@@ -43,7 +43,7 @@ export function createBrowserOpenFilePicker({container,area=container,i18n=creat
       if(file.name.length+12>=Math.min(intent.maxFile??0x200,intent.maxFileTitle||0x200))throw Error(t('filePicker.shorterName'));
       if(file.size>BROWSER_OPEN_FILE_MAX_BYTES)throw Error(t('filePicker.sizeLimit',{size:BROWSER_OPEN_FILE_MAX_BYTES/1024/1024}));}
      if(intent.multiple&&files.map(f=>f.name).join('\0').length+12>=(intent.maxFile??0x200))throw Error(t('filePicker.fewerFiles'));
-     status.textContent=t('filePicker.reading');const read=[];for(const file of files){const entry={name:file.name,bytes:new Uint8Array(await file.arrayBuffer()),mtime:file.lastModified},converted=pictures?browserPictureFromPng(entry.bytes,entry.name,i18n):null;if(converted){entry.bytes=converted;entry.name=entry.name.slice(0,-4)+'.bmp';}read.push(entry);}if(active!==dialog||current!==version)return;
+     status.textContent=t('filePicker.reading');const read=[];for(const file of files){const entry={name:file.name,bytes:new Uint8Array(await file.arrayBuffer()),mtime:file.lastModified},converted=pictures?browserPictureFromPng(entry.bytes,entry.name,i18n)??await browserPictureFromJxl(entry.bytes,entry.name,i18n):null;if(converted){entry.bytes=converted;entry.name=entry.name.slice(0,-4)+'.bmp';}read.push(entry);}if(active!==dialog||current!==version)return;
      selected=intent.multiple?read:read[0];status.textContent=read.map(f=>f.name).join(', ');use.disabled=false;
     }catch(error){if(active===dialog&&current===version)status.textContent=error.message;}});
    use.addEventListener('click',()=>{if(selected)finish(selected);});cancel.addEventListener('click',()=>finish(null));dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});

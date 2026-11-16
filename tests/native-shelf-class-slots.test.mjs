@@ -1,5 +1,4 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeCaseGeometry} from '../web/native-case-geometry.js';
 import {createNativeCircusWagonShelves} from '../web/native-circus-wagon-shelves.js';
@@ -9,6 +8,7 @@ import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../web/nat
 import {createNativeFamilyRoomToyFactory} from '../web/native-family-room-toy-factory.js';
 import {nativeLoadInfoStorage} from '../web/native-breed-load-info.js';
 import {NATIVE_SURPRISE_CONTAINER} from '../web/native-surprise.js';
+import {gameFile} from './game-files.mjs';
 // The Case FixRects 4e26c0 and the Circus Wagon shelves (Circus.env MoveAlpoInside
 // 100018f0, FixRects 10001e30, Draw 10002040) ask a stored toy's +1a8, +1cc, +2cc
 // and +2d4 and a stacking toy's Host +14 through its vtables (call [eax+slot]),
@@ -21,7 +21,7 @@ import {NATIVE_SURPRISE_CONTAINER} from '../web/native-surprise.js';
 // and the Wagon answered +1a8 false and +1cc RET for these classes.
 const WAGON={container:'Area/Circus.env',sha256:'3e38b03c3bc5c99e71a8027bbc93da3d1759b0eeafd5387427b52cfdcd632768'};
 const row=c=>inventory.find(r=>r.container===c),resources={};
-for(const[container,names]of[[NATIVE_SURPRISE_CONTAINER,['PRES_W1_AWAY']],['Toyz/Paint Can.toy',['PCAN_X1_AWAY','PBRU_X1_AWAY']],['Toyz/Catnip Plant.toy',['BOWL_N1_AWAY']],['Toyz/Xmas Tree.toy',['XMAS_T1_AWAY']]]){const bytes=readFileSync(new URL(`../build/assets/source/Resource/${container}`,import.meta.url));for(const name of names){const r=row(container).resources.find(x=>x.name===name);resources[name]=new Uint8Array(bytes.buffer,bytes.byteOffset+r.offset,r.size);}}
+for(const[container,names]of[[NATIVE_SURPRISE_CONTAINER,['PRES_W1_AWAY']],['Toyz/Paint Can.toy',['PCAN_X1_AWAY','PBRU_X1_AWAY']],['Toyz/Catnip Plant.toy',['BOWL_N1_AWAY']],['Toyz/Xmas Tree.toy',['XMAS_T1_AWAY']]]){const bytes=gameFile(`Resource/${container}`);for(const name of names){const r=row(container).resources.find(x=>x.name===name);resources[name]=new Uint8Array(bytes.buffer,bytes.byteOffset+r.offset,r.size);}}
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0)}),moves=[],shell={flag18:0,field38:'',field518:{},field528:[],field52c:0,field51c:[],field520:0,flag2d:1,field2f8:-1,field2fc:-1};
  const world={...heap.hostServices,getNativeCircusWagonStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativeFilmstripStackBytes:n=>new Uint8Array(n).fill(0xcc),

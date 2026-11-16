@@ -111,43 +111,48 @@ class TreeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             tree_path("Resource/Keys/Case NameInfo.lkv")
 
-    def test_every_file_of_the_project_source_manifest_has_a_place(self):
-        from petz.asset_root import ASSET_ROOT
-        manifest = ASSET_ROOT / "source" / "manifest.json"
-        if not manifest.is_file():
-            self.skipTest("no generated source tree (build/assets/source) in this checkout")
-        for key in json.loads(manifest.read_text(encoding="utf-8"))["files"]:
-            if key not in packets.SOURCES:
+    def test_every_file_of_the_game_has_a_place(self):
+        if not (GAME_ROOT / "index.json").is_file():
+            self.skipTest("assets/ is not extracted (no assets/index.json)")
+        from tools.assets.source import Source
+        for key in Source(GAME_ROOT).names():
+            if key not in packets.SOURCES and key != "manifest.json":
                 tree_path(key)
 
 
 class GeneratedDirectoryTests(unittest.TestCase):
-    def test_an_imported_source_tree_is_never_replaced_by_the_server_or_a_plain_build(self):
+    def test_a_directory_built_in_an_earlier_format_or_from_another_tree_is_built_again(self):
         import tempfile
-        from tools.assets.build import BuildError, build, ensure_built, imported
+        from tools.assets import build as builder
         with tempfile.TemporaryDirectory() as temp:
-            out = Path(temp)
-            (out / "source").mkdir()
-            (out / "source" / "manifest.json").write_text("{}", encoding="utf-8")
-            self.assertTrue(imported(out))
-            self.assertFalse(ensure_built(out))
-            with self.assertRaisesRegex(BuildError, "imported"):
-                build(out=out)
-            (out / "build.json").write_text("{}", encoding="utf-8")
-            self.assertFalse(imported(out))
+            out, game = Path(temp) / "built", Path(temp) / "assets"
+            out.mkdir()
+            game.mkdir()
+            (game / "index.json").write_text("{}", encoding="utf-8")
+            record = lambda **change: (out / "build.json").write_text(json.dumps(
+                {"format": builder.FORMAT, "tree": "this tree", "bundle": True, "files": {}, **change}), encoding="utf-8")
+            with patch.object(builder, "tree_signature", return_value="this tree"), patch.object(builder, "build") as built:
+                record()
+                self.assertFalse(builder.ensure_built(out, game, log=lambda *_: None))
+                record(format="petz-build-v1")  # its game's files were under source/: built once more without them
+                self.assertTrue(builder.ensure_built(out, game, log=lambda *_: None))
+                record(tree="another tree")
+                self.assertTrue(builder.ensure_built(out, game, log=lambda *_: None))
+            self.assertEqual(built.call_count, 2)
 
     def test_a_build_removes_only_files_it_did_not_make_inside_its_own_folders(self):
         import tempfile
         from tools.assets.build import OWNED, prune
         with tempfile.TemporaryDirectory() as temp:
             out = Path(temp)
-            made = {name: "" for name in ("source/Resource/Toyz/Ball.toy", "source/manifest.json",
+            made = {name: "" for name in ("notices/bunny-sounds-LICENSE.md",
                                           "help/petz5-help.json", "native-application/manifest.json",
                                           "native-application/" + "a" * 64 + ".json")}
             stale = ["help/old.json", "native-application/" + "b" * 64 + ".json", "native-application/" + "c" * 64 + ".bin",
-                     "source/Resource/Toyz/Ball.toy.part", "source/Resource/Toyz/Gone.toy"]
+                     "notices/bunny-sounds-LICENSE.md.part", "notices/old.md"]
             others = ["build.json", "native-fonts.json", "game/index.json", "voice/vosk/model.bin",
-                      "audio/manifest.json", "textures/cat/texture-0.png"]
+                      "audio/manifest.json", "textures/cat/texture-0.png",
+                      "source/Resource/Toyz/Ball.toy", "source/manifest.json"]  # an earlier build's source/ stays
             for name in [*made, *stale, *others]:
                 (out / name).parent.mkdir(parents=True, exist_ok=True)
                 (out / name).write_bytes(b"x")
@@ -155,8 +160,9 @@ class GeneratedDirectoryTests(unittest.TestCase):
             self.assertEqual(removed, sorted(stale))
             self.assertTrue(all((out / name).is_file() for name in [*made, *others]))
             self.assertFalse(any((out / name).exists() for name in stale))
-            with self.assertRaises(ValueError):
-                prune(out, "voice", made)
+            for folder in ("voice", "source"):
+                with self.assertRaises(ValueError):
+                    prune(out, folder, made)
 
 
 @unittest.skipUnless(GAME_DIR, "Set PETZ_GAME_DIR for original-asset checks")

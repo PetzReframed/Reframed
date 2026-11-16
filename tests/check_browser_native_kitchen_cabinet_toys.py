@@ -23,7 +23,7 @@ from tests.check_browser_native_goto import AREA, BUTTON, SNAPSHOT, travel
 from tests.check_browser_native_cleanup import CASE
 from tests.check_browser_native_held_toy_position import STATE as VIEW
 from tests.check_browser_native_garden import CASE_ROW, centre
-from tests.check_browser_native_flower_seeds import NAV
+from tests.check_browser_native_flower_seeds import NAV, KNOB
 
 # Cabinet A, its cells and stored toys (with each stored toy's own Host children).
 CABINET = r"""R=>{const{world:w,heap:h}=R.owners,c=w.global66a820.fieldc6c,s=c.execution,host=s.field3430,rect=(a,o)=>{const b=h.bytes(a,o,16),d=new DataView(b.buffer,b.byteOffset,16);return[0,4,8,12].map(n=>d.getInt32(n,true));};
@@ -87,7 +87,7 @@ def run(browser, origin, runtime, only=None, start_after=None):
                     move(max(current - 30, min(current + 30, desired)), centre(nav['knob'])[1], 1); wait(5)
                     if native(page, CASE_ROW, key): break
                 page.mouse.up(); wait(5); row = native(page, CASE_ROW, key)
-            assert row, {'case': native(page, NAV, key)}
+            assert row, {'case': native(page, NAV, key), 'knob': native(page, KNOB)}
             move(row['x'], row['y']); page.mouse.down(); wait(3)
             return row
 

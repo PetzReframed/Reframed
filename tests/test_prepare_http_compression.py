@@ -319,6 +319,9 @@ class BrotliTests(unittest.TestCase):
                  'engine/moonshine.mjs': b'export default 2;\n' * 300, 'model/base-en/tokenizer.bin': b'tokens ' * 300}
         for name, body in files.items():
             (voice / name).parent.mkdir(parents=True, exist_ok=True); (voice / name).write_bytes(body)
+        # The files a browser keeps are the listed ones (petz/voice_engine_files.py): these stand in for them.
+        listed = {name: (len(files[name]), hashlib.sha256(files[name]).hexdigest()) for name in voice_engine.kept_file_names()}
+        patcher = patch.object(voice_engine, 'kept_files', lambda: listed); patcher.start(); self.addCleanup(patcher.stop)
         # Vosk is installed only with its licence files (petz/voice_engine.py): until then nothing is listed.
         self.assertEqual(tool.prepare(voice, self.out, 'voice')['entries'], [])
         for name in voice_engine.VOSK_LICENSE_FILES: (voice / 'vosk/engine' / name).write_bytes(b'licence ' * 300)
@@ -331,6 +334,10 @@ class BrotliTests(unittest.TestCase):
         verified = self.node('--root', voice, '--out', self.out, '--verify')
         self.assertEqual(verified.returncode, 0, verified.stderr)
         self.assertIn(f"Verified {len(result['entries'])} brotli representations", verified.stdout)
+        # Representations are made only of the listed bytes: other bytes of the same size under a listed name stop it.
+        graph = voice / (model + 'graph/Gr.fst'); graph.write_bytes(bytes(reversed(graph.read_bytes())))
+        with self.assertRaisesRegex(ValueError, 'Resource size or checksum mismatch: ' + model + 'graph/Gr.fst'):
+            tool.prepare(voice, self.out, 'voice')
 
 
 if __name__ == '__main__':

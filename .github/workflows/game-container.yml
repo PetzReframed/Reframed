@@ -96,7 +96,6 @@ jobs:
           "$READY_WORK/venv/bin/python" -m petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets"
           "$READY_WORK/venv/bin/python" -m tools.prepare_http_compression --kind bundle --root "$READY_WORK/context/assets/native-application" --out "$READY_WORK/context/http-compression" --brotli node
           "$READY_WORK/venv/bin/python" -m tools.prepare_http_compression --kind help --root "$READY_WORK/context/assets/help" --out "$READY_WORK/context/http-compression/help" --brotli node
-          "$READY_WORK/venv/bin/python" -m tools.prepare_http_compression --kind voice --root "$READY_WORK/context/assets/voice" --out "$READY_WORK/context/http-compression/voice" --brotli node
           python - <<'PY'
           import hashlib, os
           from pathlib import Path
@@ -117,7 +116,7 @@ jobs:
           docker run --rm --network none --entrypoint python "$READY_IMAGE" -c "from pathlib import Path; from petz.runtime_assets import load_runtime_assets; load_runtime_assets(Path('/app/assets')); assert not any(Path(p).exists() for p in ['/app/assets/source', '/app/.env', '/app/local', '/app/.git'])"
       - name: Validate the actual image over public routes in both runtimes
         run: |
-          "$READY_WORK/venv/bin/python" -m playwright install --with-deps chromium
+          "$READY_WORK/venv/bin/python" -m playwright install --with-deps chromium firefox
           docker run -d --name "$READY_CONTAINER" --read-only --cap-drop ALL \
             --security-opt no-new-privileges:true --pids-limit 128 --memory 2g --cpus 2 \
             --tmpfs /tmp:size=32m,mode=1777 -p 127.0.0.1:18080:8081 \
@@ -129,6 +128,7 @@ jobs:
           "$READY_WORK/venv/bin/python" deploy/smoke.py --url http://127.0.0.1:18080
           "$READY_WORK/venv/bin/python" deploy/check_browser.py --url http://127.0.0.1:18080 --runtime worker --out "$READY_WORK/browser-worker"
           "$READY_WORK/venv/bin/python" deploy/check_browser.py --url http://127.0.0.1:18080 --runtime main --out "$READY_WORK/browser-main"
+          "$READY_WORK/venv/bin/python" deploy/check_browser.py --url http://127.0.0.1:18080 --runtime worker --browser firefox --out "$READY_WORK/browser-firefox-worker"
       - name: Require a private registry destination and publish validated tags
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}

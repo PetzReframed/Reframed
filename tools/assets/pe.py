@@ -455,8 +455,8 @@ def _section_from_headers(headers: bytes, index: int) -> Section:
 
 
 def modules(root: Path):
-    """(install path, PeModule) for Petz 5.exe and every PE module under Resource/ of an installation or of a
-    built source tree (build/assets/source), sorted; Resource/Keys (files the game writes while it runs) is skipped."""
+    """(install path, PeModule) for Petz 5.exe and every PE module under Resource/ of an installation, sorted;
+    Resource/Keys (files the game writes while it runs) is skipped."""
     root = Path(root)
     paths = [root / "Petz 5.exe"] if (root / "Petz 5.exe").is_file() else []
     paths += sorted(p for p in (root / "Resource").rglob("*") if p.is_file() and "Keys" not in p.relative_to(root / "Resource").parts[:1])

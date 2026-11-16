@@ -27,7 +27,9 @@ export const NATIVE_LNZ_RESOURCE_EVIDENCE = Object.freeze({
 // destroyRawMemory(memory,flags), allocateRawMemory(memory,size,flags), freeRawMemory:
 // optional virtual overrides for known XMemory, REQUIRED for unknown tables.
 // Other hooks are native-raw-memory/loading/destruction's synchronous ABI.
-// Diagnostics use reportNativeLnzSectionsDiagnostic(format,file,line,liveCode).
+// Diagnostics: the trace 4098f0 ("%s(%d) : Petz Exception %d thrown", empty in the
+// release game), which the world serves as reportRawMemoryDiagnostic(format,file,
+// line,liveCode); a world with reportNativeLnzSectionsDiagnostic (tests) gets that.
 // Constructor/vector growth precede the ErrorType handler; only the resource
 // binding/loading/copy/last-lock region removes its appended slot on nativeCode.
 //
@@ -172,7 +174,7 @@ export function createNativeLnzResource(world) {
       live.field4 = (integer(live.field4) - 1) | 0;
       destroy(slot(live.field0, live.field4), 0);
       const state = record(call("getRawMemoryErrorState"));
-      call("reportNativeLnzSectionsDiagnostic", 0x63ac58, 0x63e0d8, 0x9e, integer(state.code));
+      call(world?.reportNativeLnzSectionsDiagnostic === undefined ? "reportRawMemoryDiagnostic" : "reportNativeLnzSectionsDiagnostic", 0x63ac58, 0x63e0d8, 0x9e, integer(state.code));
       const thrown = new Error("Native LnZ resource acquisition failed.");
       thrown.nativeCode = integer(record(call("getRawMemoryErrorState")).code);
       throw thrown;

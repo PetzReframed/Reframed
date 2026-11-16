@@ -1,0 +1,37 @@
+{
+  "format": "oddballz-module-v1",
+  "install": "EGGZ/GRINNZ/GRINNZ.ODx",
+  "source": {
+    "cabinet": "Grinnz.esp",
+    "path": "GRINNZ.ODx"
+  },
+  "rebuild": "module",
+  "size": 19456,
+  "sha256": "6457210dcedb4094d165cf94234a21a4aefd521edf216862f7a542155a67f4ea",
+  "ne": [
+    {
+      "file": "ne/headers.bin",
+      "offset": 0,
+      "size": 1024,
+      "sha256": "f4dd6db2b159e46406dcc205d3b61ef89502584288787301bee0e3e03a9b47fa"
+    },
+    {
+      "file": "ne/segment-1.bin",
+      "offset": 1024,
+      "size": 6144,
+      "sha256": "e5cbbe643f96b5290f7532e2f12ba214fd72090134ccbbf8633e8847b3355f50"
+    },
+    {
+      "file": "ne/segment-2.bin",
+      "offset": 7168,
+      "size": 3584,
+      "sha256": "39a8481da2fd139d171ed49a44e59c6d1f30824ef921797a37a4ac46513b3b24"
+    }
+  ],
+  "entries": [
+    {"type": 15, "name": 1, "ids": [32783, 32769], "flags": "0x1C30", "offset": 10752, "padded": 512, "size": 15, "sha256": "c44de5a3c474c6c58061f301ae76536af442636a3e153fbf51cbb25d69754d0a", "kind": "names", "file": "names/1.json"},
+    {"type": 6, "name": 4, "ids": [32774, 32772], "flags": "0x1C30", "offset": 11264, "padded": 512, "size": 18, "sha256": "e495fd18d1a4f7c0450e846af3aace445094d849f559c651e807d92588946561", "kind": "strings", "file": "strings.json"},
+    {"type": 16, "name": 1, "ids": [32784, 32769], "flags": "0x0C30", "offset": 11776, "padded": 512, "size": 255, "sha256": "de73270cd4d21c95a4c7f82b91e414f97f77cc5e8192cbfd413900408b7965c7", "kind": "version", "file": "version/1.json"},
+    {"type": "RDB", "name": "GZ", "ids": [65281, 32769], "flags": "0x0C30", "offset": 12288, "padded": 7168, "size": 7040, "sha256": "04a2fa0facc77816894cb66dc4a9e6739dbb0bbd533c9c5de5f22430249549b7", "kind": "text", "file": "text/GZ.rdb"}
+  ]
+}

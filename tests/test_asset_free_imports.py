@@ -34,7 +34,7 @@ def audit(event, args):
         raise AssertionError('Original/private asset access during CI import: ' + str(path))
 sys.addaudithook(audit)
 # Prove the guard is active even if an original installation happens to exist.
-for forbidden in [root / 'assets/source/Petz 5.exe', pathlib.Path(os.environ['PETZ_GAME_DIR']) / 'Petz 5.exe']:
+for forbidden in [root / 'assets/index.json', pathlib.Path(os.environ['PETZ_GAME_DIR']) / 'Petz 5.exe']:
     try:
         forbidden.read_bytes()
     except AssertionError:

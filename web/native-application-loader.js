@@ -1,6 +1,8 @@
 //Resource transport ends before the synchronous native runtime starts.
 // onProgress receives real transport events for the page's loading display:
-// {stage:'download'|'verify',file,files:{done,count},bytes:{loaded,total}}.
+// {stage:'download'|'verify'|'rebuild',file,files:{done,count},bytes:{loaded,total}}.
+// Verification/rebuild events identify resource; rebuild also has images:{done,count}
+// for completed picture packages. A checked file reports completed:true after its count advances.
 // Without an injected fetchImpl, packet bodies use XMLHttpRequest progress
 // events. (A fetch body stream read to its end can still be reported as an
 // aborted request by Chromium.) An injected fetchImpl reports whole files.
@@ -69,8 +71,8 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
  }
  const request=async(url,read,packet=false)=>retry(async(attemptSignal,beginBody)=>{const response=await fetchImpl(url,{signal:attemptSignal});if(!response.ok)throw statusError(response.status);beginBody(packet);return read(response);});
  const progress={files:{done:0,count:files.length},bytes:{loaded:0,total:files.reduce((sum,entry)=>sum+entry.size,0)}};
- const report=(stage,file)=>onProgress({stage,file,files:{...progress.files},bytes:{...progress.bytes}});
- const finished=new Set(),finish=entry=>{if(!finished.has(entry)){finished.add(entry);progress.files.done++;}};
+ const report=(stage,file,details={})=>onProgress({stage,file,files:{...progress.files},bytes:{...progress.bytes},...details});
+ const finished=new Set(),finish=(entry,name)=>{if(!finished.has(entry)){finished.add(entry);progress.files.done++;report('verify',name,{resource:entry.name??name,completed:true});}};
  const received=new Map(),count=(entry,name,loaded)=>{loaded=Math.max(received.get(entry)??0,Math.min(loaded,entry.size));progress.bytes.loaded+=loaded-(received.get(entry)??0);received.set(entry,loaded);report('download',name);};
  // scale: received bytes count as this many bytes of entry (a JPEG XL form stands for its larger byte file).
  const receive=(url,entry,name,scale=1)=>xhr?retry((attemptSignal,beginBody)=>new Promise((resolve,reject)=>{
@@ -122,7 +124,19 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
    return cache;
   });
  }
- const digest=async bytes=>Array.from(new Uint8Array(await cryptoImpl.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+ // Transport deadlines end at receipt. Hashing and image reconstruction can
+ // also stop answering: cancel the decoder and surface the resource/phase,
+ // rather than leave the last verification count on screen indefinitely.
+ async function verify(entry,name,phase,work){
+  checkAbort();const controller=new AbortController();let timer,onAbort,alive;
+  try{return await Promise.race([new Promise((resolve,reject)=>{
+   const stop=error=>{controller.abort(error);reject(error);};
+   onAbort=()=>stop(aborted());signal?.addEventListener('abort',onAbort,{once:true});
+   alive=()=>{if(controller.signal.aborted)throw controller.signal.reason;clock.clearTimeout(timer);timer=clock.setTimeout(()=>stop(Object.assign(Error(`Native application resource ${entry.name??name}: ${phase} timed out after 120 seconds without progress.`),{name:'TimeoutError',verification:true})),120000);};alive();
+  }),Promise.resolve().then(()=>{checkAbort();return work(controller.signal,alive);})]);}
+  finally{clock.clearTimeout(timer);signal?.removeEventListener('abort',onAbort);}
+ }
+ const digest=async(bytes,entry,name)=>Array.from(new Uint8Array(await verify(entry,name,'checksum',()=>cryptoImpl.subtle.digest('SHA-256',bytes))),n=>n.toString(16).padStart(2,'0')).join('');
  // A byte file that travels only as its JPEG XL form (docs jpeg-xl-pictures.md, "Shipped pictures"): the form is taken
  // from this cache, or fetched and checked against its size and SHA-256 and kept there as it is (marked with its own
  // SHA-256), like any other file; the byte file is then rebuilt from it by the picture keeper (browser-picture-keep.js,
@@ -134,29 +148,29 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
  // warm(): the form reader and the keeper are imported while the first files download.
  const held=new Map();let coder=null;
  const codec=()=>coder??=Promise.all([import('./native-application-jxl.js'),pictureKeeper??import('./browser-picture-keep.js').then(m=>m.browserPictureKeeper())]).catch(error=>{coder=null;throw error;});
- const rebuild=async(form,size)=>{const [{rebuildNativeApplicationJxl},keeper]=await codec();return rebuildNativeApplicationJxl(form,size,keeper);};
+ const rebuild=async(form,size,options)=>{const [{rebuildNativeApplicationJxl},keeper]=await codec();return rebuildNativeApplicationJxl(form,size,keeper,options);};
  const unusable=(entry,name,reason,cause)=>{const error=Object.assign(Error(`Native application resource ${entry.name??name}: its JPEG XL form does not rebuild the file (${reason}).`,...(cause?[{cause}]:[])),{jxl:true});console.error(error.message,...(cause?[cause]:[]));return error;};
  async function fromForm(entry,name,cache,wanted,hold){
   const form=formOf(entry),url=cacheBase+form.file,scale=entry.size/form.size;let bytes=held.get(entry)??null,kept=false;held.delete(entry);
   if(!bytes&&cache){
    const found=await cacheCall(async guard=>{const response=await cache.match(url);guard();return response&&{marked:response.headers.get(VERIFIED)===form.sha256,bytes:await response.arrayBuffer()};});
-   if(found){checkAbort();if(found.marked&&found.bytes.byteLength===form.size&&(!verifyStored||await digest(found.bytes)===form.sha256)){bytes=found.bytes;kept=true;}else await cacheCall(()=>cache.delete(url));}
+   if(found){checkAbort();if(found.marked&&found.bytes.byteLength===form.size&&(!verifyStored||await digest(found.bytes,entry,name)===form.sha256)){bytes=found.bytes;kept=true;}else await cacheCall(()=>cache.delete(url));}
   }
   if(!bytes){
    const nostore=cache&&!cacheDisabled&&!unkept;
    bytes=await receive(base+form.file+(nostore?'?nostore':''),entry,name,scale).catch(error=>{if(!nostore||error?.status!==400)throw error;unkept=true;return receive(base+form.file,entry,name,scale);});checkAbort();
    if(bytes.byteLength!==form.size)throw Error(`Native application resource size mismatch: ${name}.`);
-   report('verify',name);const hash=await digest(bytes);checkAbort();
+   report('verify',name,{resource:entry.name??name});const hash=await digest(bytes,entry,name);checkAbort();
    if(hash!==form.sha256)throw Error(`Native application resource checksum mismatch: ${name}.`);
    kept=Boolean(cache)&&await cacheCall(async()=>{await cache.put(url,new Response(bytes,{headers:{'Content-Type':'application/octet-stream',[VERIFIED]:form.sha256}}));return true;})===true;
    if(cache&&!kept)unkept=true;checkAbort();
   }
-  count(entry,name,entry.size);if(!wanted()){if(!kept&&hold)held.set(entry,bytes);finish(entry);return null;}
-  report('verify',name);let made;
-  try{made=await rebuild(new Uint8Array(bytes),entry.size);}
-  catch(error){checkAbort();if(error?.name==='AbortError')throw error;throw unusable(entry,name,error?.reason==='form'?'it is not a form':error?.reason?`a picture does not unpack: ${error.reason}`:'the picture decoder did not load',error);}
-  checkAbort();if(made.length!==entry.size||await digest(made)!==entry.sha256)throw unusable(entry,name,'the rebuilt file is not the one the manifest names');
-  checkAbort();finish(entry);return made.buffer;
+  count(entry,name,entry.size);if(!wanted()){if(!kept&&hold)held.set(entry,bytes);finish(entry,name);return null;}
+  report('verify',name,{resource:entry.name??name});let made;
+  try{made=await verify(entry,name,'image preparation',(stop,alive)=>rebuild(new Uint8Array(bytes),entry.size,{signal:stop,onProgress:images=>{alive();report('rebuild',name,{resource:entry.name??name,images});}}));}
+  catch(error){checkAbort();if(error?.name==='AbortError'||error?.verification)throw error;throw unusable(entry,name,error?.name==='TimeoutError'?'picture decoding timed out':error?.reason==='form'?'it is not a form':error?.reason?`a picture does not unpack: ${error.reason}`:'the picture decoder did not load',error);}
+  checkAbort();if(made.length!==entry.size||await digest(made,entry,name)!==entry.sha256)throw unusable(entry,name,'the rebuilt file is not the one the manifest names');
+  checkAbort();finish(entry,name);return made.buffer;
  }
  async function fetchChecked(entry,name,wanted=()=>true,hold=false){
   checkAbort();report('download',name);const cache=await packetCache();
@@ -164,17 +178,17 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
   const url=cacheBase+entry.file;
   const stored=cache?await cacheCall(async guard=>{const response=await cache.match(url);guard();return response&&{marked:response.headers.get(VERIFIED)===entry.sha256,bytes:await response.arrayBuffer()};}):undefined;
   if(stored){
-   checkAbort();if(stored.marked&&stored.bytes.byteLength===entry.size&&(!verifyStored||await digest(stored.bytes)===entry.sha256)){checkAbort();count(entry,name,stored.bytes.byteLength);report('verify',name);finish(entry);return stored.bytes;}
+   checkAbort();if(stored.marked&&stored.bytes.byteLength===entry.size&&(!verifyStored||await digest(stored.bytes,entry,name)===entry.sha256)){checkAbort();count(entry,name,stored.bytes.byteLength);report('verify',name,{resource:entry.name??name});finish(entry,name);return stored.bytes;}
    await cacheCall(()=>cache.delete(url));
   }
   // A server from before ?nostore refuses the query (400): its files are asked for by their plain names.
   const nostore=cache&&!cacheDisabled&&!unkept,bytes=await receive(base+entry.file+(nostore?'?nostore':''),entry,name).catch(error=>{if(!nostore||error?.status!==400)throw error;unkept=true;return receive(base+entry.file,entry,name);});checkAbort();
   if(bytes.byteLength!==entry.size)throw Error(`Native application resource size mismatch: ${name}.`);
-  report('verify',name);const hash=await digest(bytes);checkAbort();
+  report('verify',name,{resource:entry.name??name});const hash=await digest(bytes,entry,name);checkAbort();
   if(hash!==entry.sha256)throw Error(`Native application resource checksum mismatch: ${name}.`);
   // A file this cache could not keep (no room) is lost to the next visit; later files go to the HTTP cache instead.
   if(cache&&await cacheCall(async()=>{await cache.put(url,new Response(bytes,{headers:{'Content-Type':'application/octet-stream',[VERIFIED]:entry.sha256}}));return true;})!==true)unkept=true;
-  checkAbort();finish(entry);return bytes;
+  checkAbort();finish(entry,name);return bytes;
  }
  const read=async(entry,name)=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await fetchChecked(entry,name)));
  // The same counts for some of the files only (a named load): {files:{done,count},bytes:{loaded,total}}.
@@ -333,7 +347,7 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
    waits.push(waiting.promise);
   }
   queue.sort((a,b)=>b.size-a.size);pump();const all=Promise.all(waits).then(()=>{});if(typeof own!=='function')return all;
-  const list=[...(names??byName.keys())].map(name=>byName.get(name)),tell=event=>own({stage:event.stage,file:event.file,...transport.progressOf(list)});watchers.add(tell);
+  const list=[...(names??byName.keys())].map(name=>byName.get(name)),tell=event=>own({...event,...transport.progressOf(list)});watchers.add(tell);
   return all.then(()=>{watchers.delete(tell);tell({stage:'verify',file:'bytes'});},error=>{watchers.delete(tell);throw error;});
  }
  // Restores shared strings and the cut arrays, in place; repeated references share one array.

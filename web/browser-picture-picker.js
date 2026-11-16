@@ -1,13 +1,13 @@
 import {createBrowserI18n} from './browser-i18n.js';
 import {BROWSER_PICTURE_MAX_BYTES,validateBrowserPicture} from './browser-picture-storage.js';
 import {installFilePickerStyle,browserCaptionMove} from './browser-classic-dialog-style.js';
-import {browserPictureKind,browserPngToBmp} from './browser-picture-png.js';
+import {browserPictureKind,browserPngToBmp,browserPictureRgbaBmp} from './browser-picture-png.js';
 
 // Normalize imported art for the existing native 24-bit bitmap decoder. The
 // row width is aligned by repeating the final column, without stretching it.
-// A PNG (port addition) is first converted to the BMP the game writes for a
-// photo and then normalized exactly as that BMP.
-const PNG_REFUSALS={size:'picturePicker.sizeLimit',dimensions:'picturePicker.dimensionsLimit',animated:'picturePicker.animated'};
+// A PNG or a JPEG XL file (port additions) is first converted to the BMP the game
+// writes for a photo and then normalized exactly as that BMP.
+const REFUSALS={size:'picturePicker.sizeLimit',dimensions:'picturePicker.dimensionsLimit',animated:'picturePicker.animated'};
 // A PNG the player chose for one of the game's picture readers (the frame here and Postcards'
 // Browse For Picture, browser-open-file-picker.js) as the BMP the game writes for a photo
 // (browser-picture-png.js); null for any other file. A .png that is not a PNG, or a PNG under
@@ -15,11 +15,23 @@ const PNG_REFUSALS={size:'picturePicker.sizeLimit',dimensions:'picturePicker.dim
 export function browserPictureFromPng(bytes,name,i18n=createBrowserI18n()){
  const png=/\.png$/i.test(name??''),kind=browserPictureKind(bytes);if(!png&&kind!=='png')return null;
  if(!png||kind!=='png')throw Error(i18n.t('picturePicker.unreadable'));
- try{return browserPngToBmp(bytes);}catch(error){throw Error(i18n.t(PNG_REFUSALS[error.reason]??'picturePicker.unreadable'));}
+ try{return browserPngToBmp(bytes);}catch(error){throw Error(i18n.t(REFUSALS[error.reason]??'picturePicker.unreadable'));}
 }
-export async function normalizeBrowserPicture(file,view,i18n=createBrowserI18n()){
- if(!file||file.size<54||file.size>BROWSER_PICTURE_MAX_BYTES)throw Error(i18n.t('picturePicker.sizeLimit'));
- let source=new Uint8Array(await file.arrayBuffer());const converted=browserPictureFromPng(source,file.name,i18n);
+// The same for a JPEG XL file (also the Picture Gallery's Add pictures...): decoded in the picture keeper's codec worker
+// (browserPictureJxlChosen, browser-picture-jxl.js), its alpha composited on white as a PNG's (browserPictureRgbaBmp).
+// A .jxl that is not JPEG XL, or JPEG XL under another name, is refused, as is a file the reader refuses, with the
+// picker's messages; an error that is not the file's (the codec could not run) is passed on as it is. keeper: the
+// page's (browser-picture-keep.js), whose module loads when the first JPEG XL file comes.
+export async function browserPictureFromJxl(bytes,name,i18n=createBrowserI18n(),keeper=null){
+ const named=/\.jxl$/i.test(name??''),kind=browserPictureKind(bytes);if(!named&&kind!=='jxl')return null;
+ if(!named||kind!=='jxl')throw Error(i18n.t('picturePicker.unreadable'));
+ let picture;try{picture=await(keeper??(await import('./browser-picture-keep.js')).browserPictureKeeper()).chosen(bytes);}catch(error){if(!error?.reason)throw error;throw Error(i18n.t(REFUSALS[error.reason]??'picturePicker.unreadable'));}
+ return browserPictureRgbaBmp(picture.width,picture.height,picture.rgba);
+}
+// keeper: for a JPEG XL file (browserPictureFromJxl). A JPEG XL file may be smaller than a BMP's header.
+export async function normalizeBrowserPicture(file,view,i18n=createBrowserI18n(),keeper=null){
+ if(!file||file.size<(/\.jxl$/i.test(file.name??'')?1:54)||file.size>BROWSER_PICTURE_MAX_BYTES)throw Error(i18n.t('picturePicker.sizeLimit'));
+ let source=new Uint8Array(await file.arrayBuffer());const converted=browserPictureFromPng(source,file.name,i18n)??await browserPictureFromJxl(source,file.name,i18n,keeper);
  if(converted){source=converted;file=new view.Blob([source],{type:'image/bmp'});}
  const d=new DataView(source.buffer);
  const w=d.getInt32(18,true),h=Math.abs(d.getInt32(22,true));
@@ -36,7 +48,7 @@ export async function normalizeBrowserPicture(file,view,i18n=createBrowserI18n()
 
 // The caption moves the dialog inside area, the game area (browserCaptionMove). Use picture answers {picture, upload}:
 // the normalized BMP the game reads and, for a BMP file, the file as the player chose it ({name, bytes}; null for a
-// PNG), which the picture store keeps to give back when it is not the same bytes (browser-picture-storage.js).
+// PNG or a JPEG XL file), which the picture store keeps to give back when it is not the same bytes (browser-picture-storage.js).
 // gallery(): the Picture Gallery as a picker (browser-picture-gallery-panel.js choose), answering a stored picture's BMP as
 // the frame reads it, or null; its button (Picture Gallery...) is there when it is given.
 export function createBrowserPicturePicker({container,area=container,i18n=createBrowserI18n(),gallery=null}){
@@ -44,7 +56,7 @@ export function createBrowserPicturePicker({container,area=container,i18n=create
  function open(intent){
   if(intent?.kind!=='open-picture'||active)throw Error('Picture picker requires one active picture request.');
   const previous=doc.activeElement,dialog=doc.createElement('dialog'),title=doc.createElement('h2'),body=doc.createElement('div'),label=doc.createElement('label'),input=doc.createElement('input'),status=doc.createElement('p'),buttons=doc.createElement('div'),use=doc.createElement('button'),cancel=doc.createElement('button');
-  installFilePickerStyle(doc);dialog.dataset.nativeFilePicker='picture';dialog.className='nd-window nd-frame3';title.className='nd-caption';title.id='native-picture-title';title.textContent=t('picturePicker.title');dialog.setAttribute('aria-labelledby',title.id);body.className='nd-msg-body';body.style.display='block';label.textContent=t('picturePicker.file');input.type='file';input.accept='.bmp,.png,image/bmp,image/png';label.append(input);status.setAttribute('role','status');status.textContent=t('picturePicker.choose');buttons.className='nd-msg-buttons';use.type=cancel.type='button';use.className=cancel.className='nd-push';use.textContent=t('picturePicker.use');use.disabled=true;cancel.textContent=t('picturePicker.cancel');buttons.append(use,cancel);body.append(label,status);dialog.append(title,body,buttons);browserCaptionMove(title,dialog,{area:()=>area});container.append(dialog);
+  installFilePickerStyle(doc);dialog.dataset.nativeFilePicker='picture';dialog.className='nd-window nd-frame3';title.className='nd-caption';title.id='native-picture-title';title.textContent=t('picturePicker.title');dialog.setAttribute('aria-labelledby',title.id);body.className='nd-msg-body';body.style.display='block';label.textContent=t('picturePicker.file');input.type='file';input.accept='.bmp,.png,.jxl,image/bmp,image/png,image/jxl';label.append(input);status.setAttribute('role','status');status.textContent=t('picturePicker.choose');buttons.className='nd-msg-buttons';use.type=cancel.type='button';use.className=cancel.className='nd-push';use.textContent=t('picturePicker.use');use.disabled=true;cancel.textContent=t('picturePicker.cancel');buttons.append(use,cancel);body.append(label,status);dialog.append(title,body,buttons);browserCaptionMove(title,dialog,{area:()=>area});container.append(dialog);
   return new Promise((resolve,reject)=>{active=dialog;let selected=null,version=0;const finish=value=>{if(active!==dialog)return;active=null;version++;dialog.close();dialog.remove();if(previous?.isConnected)previous.focus();resolve(value);};
    input.addEventListener('change',async()=>{const current=++version;selected=null;use.disabled=true;const file=input.files?.[0];if(!file)return;status.textContent=t('picturePicker.reading');try{const picture=await normalizeBrowserPicture(file,view,i18n),given=new Uint8Array(await file.arrayBuffer());if(active!==dialog||current!==version)return;selected={picture,upload:browserPictureKind(given)==='bmp'?{name:file.name,bytes:given}:null};status.textContent=file.name;use.disabled=false;}catch(error){if(active===dialog&&current===version)status.textContent=error.message;}});
    use.addEventListener('click',()=>{if(selected)finish(selected);});

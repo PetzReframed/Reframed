@@ -22,12 +22,12 @@ const TABLES={1:'0x657d30',0:'0x657e08',2:'0x657ee4'};// Shell +278: 1 Dogz, 0 C
 const original=key=>NATIVE_MINI_GAME_PRIZE_DATA[key].slice(0,-1).map(r=>r[1]);
 
 // The imported legacy toys are the tree's tracked record of its legacy downloads (assets/index.json, as tests/legacy_downloads.py reads it).
-test('legacy prize names are the imported legacy toys except the Easter Basket child, each a real toy module',{skip:existsSync('build/assets/source/manifest.json')?false:'the built asset directory (python -m tools.assets build) is missing'},()=>{
+test('legacy prize names are the imported legacy toys except the Easter Basket child, each a real toy module',{skip:existsSync('assets/index.json')?false:'the built asset directory (python -m tools.assets build) is missing'},()=>{
  const imported=JSON.parse(readFileSync('assets/index.json','utf8')).modules.filter(r=>r.origin==='legacy download').map(r=>r.install).filter(d=>d.endsWith('.toy')).map(d=>d.split('/').pop().slice(0,-4)).sort();
  assert.equal(imported.length,12);
  assert.deepEqual(NATIVE_MINI_GAME_LEGACY_PRIZE_NAMES,imported.filter(n=>n!=='Easter Egg'));
  for(const name of NATIVE_MINI_GAME_LEGACY_PRIZE_NAMES){
-  assert.ok(existsSync(`build/assets/source/Resource/Toyz/${name}.toy`),name);
+  assert.ok(JSON.parse(readFileSync('assets/index.json','utf8')).modules.some(r=>r.install===`Resource/Toyz/${name}.toy`),name);
   assert.equal(NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.filter(r=>r.container===`Toyz/${name}.toy`).length,1,name);
  }
 });

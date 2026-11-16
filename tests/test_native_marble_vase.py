@@ -4,12 +4,13 @@ import hashlib,json,struct,unittest
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 from petz.assets import PeFile
+from tools.assets.source import game_file
 ROOT=Path(__file__).resolve().parents[1]
 
 class MarbleVaseSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=ROOT/'build/assets/source/Resource/Toyz/Marble Vase.toy';cls.p=pefile.PE(str(cls.path));cls.exe=pefile.PE(r'D:\Others\Petz 5\Petz 5.exe');cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.path=game_file('Resource/Toyz/Marble Vase.toy');cls.p=pefile.PE(data=cls.path.read_bytes());cls.exe=pefile.PE(r'D:\Others\Petz 5\Petz 5.exe');cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def test_identity_and_original_text(self):
   self.assertEqual(hashlib.sha256(self.path.read_bytes()).hexdigest(),'89cd5c9a53a6bfe2462c25698f14d140135340a1a3e4707eb58a1c0694024876')
   section=next(s for s in self.p.sections if s.Name.startswith(b'.text'))
@@ -53,7 +54,7 @@ class MarbleVaseSource(unittest.TestCase):
    self.assertEqual(struct.unpack('<8I',self.p.get_data(info,32)),(0x19930520,len(owners),0x10000000+unwind,0,0,0,0,0))
    self.assertEqual(list(struct.iter_unpack('<iI',self.p.get_data(unwind,len(owners)*8))),[(state,0x10000000+cleanup)for state,cleanup in owners])
  def test_contained_flower_uses_original_seed_geometry_and_attachment_slots(self):
-  p=pefile.PE(str(ROOT/'build/assets/source/Resource/Toyz/Daisy Seeds.toy'))
+  p=pefile.PE(data=game_file('Resource/Toyz/Daisy Seeds.toy').read_bytes())
   imports={i.address:i.ordinal for d in p.DIRECTORY_ENTRY_IMPORT for i in d.imports};exports={e.ordinal:e.address+0x400000 for e in self.exe.DIRECTORY_ENTRY_EXPORT.symbols}
   for slot,target in [(0x2c,0x4a8040),(0x22c,0x4209a0),(0x218,0x420950),(0x17c,0x420690)]:
    self.assertEqual(self.exe.get_dword_at_rva(0x1b2ae8+slot),target)
@@ -64,15 +65,15 @@ class MarbleVaseSource(unittest.TestCase):
   # drop test (1390) refuses it: it is no Sprite_Seed (the module has no such RTTI name) and its adjective 2 is 5, not 31.
   exports={e.ordinal:e.address+0x400000 for e in self.exe.DIRECTORY_ENTRY_EXPORT.symbols}
   def bodies(name,root):
-   p=pefile.PE(str(ROOT/f'build/assets/source/Resource/Toyz/{name}.toy'));imports={i.address:i.ordinal for d in p.DIRECTORY_ENTRY_IMPORT for i in d.imports};out={}
+   p=pefile.PE(data=game_file(f'Resource/Toyz/{name}.toy').read_bytes());imports={i.address:i.ordinal for d in p.DIRECTORY_ENTRY_IMPORT for i in d.imports};out={}
    for slot in (0x28,0x2c,0x34,0x3c,0x144,0x17c,0x18c,0x218,0x22c):
     body=p.get_data(p.get_dword_at_rva(root+slot)-0x10000000,6);self.assertEqual(body[:2],b'\xff\x25');out[slot]=exports[imports[struct.unpack('<I',body[2:])[0]]]
    return out,p.__data__
   flowers,flower_bytes=bodies('Flowers',0x5980);daisy,_=bodies('Daisy Seeds',0x355c)
   self.assertEqual(flowers,daisy);self.assertEqual(flowers[0x2c],0x4a8040);self.assertEqual(flowers[0x22c],0x4209a0)
   self.assertIn(b'.?AVSprite_Bowl_F1@@',bytes(flower_bytes));self.assertNotIn(b'.?AVSprite_Seed@@',bytes(flower_bytes))
-  self.assertNotIn(b'.?AVSprite_Seed@@',(ROOT/'build/assets/source/Resource/Toyz/Catnip Plant.toy').read_bytes())
+  self.assertNotIn(b'.?AVSprite_Seed@@',game_file('Resource/Toyz/Catnip Plant.toy').read_bytes())
   # No module in the game implements VaseBehavior; only the Vase names it.
-  for path in (ROOT/'build/assets/source/Resource/Toyz').glob('*.toy'):
+  for path in game_file('Resource/Toyz').glob('*.toy'):
    if path.name!='Marble Vase.toy':self.assertNotIn(b'VaseBehavior',path.read_bytes(),path.name)
 if __name__=='__main__':unittest.main()

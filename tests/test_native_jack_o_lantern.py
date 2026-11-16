@@ -4,12 +4,12 @@ from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 from petz.assets import PeFile
-ROOT=Path(__file__).resolve().parents[1]
+from tools.assets.source import game_file
 BODIES={4368: (231, '762a2ff56ad820628cfec48b22af59f081ae9dc769a95fa30391b8554ca27856'), 4608: (43, '33169a684c50c6cd2725c5fd402256092cb851bbc79400511b801973d188360e'), 4656: (148, '06bc88324e38ec47a9d8f43163c1fc24a8b2eaaf45a06bf02d5c852f67c8b9c1'), 4816: (358, 'b241b6a5aab3c0652b178f0e189e5e0dce4c518d6879cd509b57a60261d7a45b'), 5184: (683, '0bd72576a9f9c54282da80c05cc4269c07182520c37de62c65edd2c60cc403e5'), 5872: (403, '8accf63a7d970065d0dd141bf9cba82448d0da48addb240da9aecec74e3b6989'), 6288: (2174, 'f3274fbb70d0bce1ff2175b2e305845c4965b67148a3cd3f05df7354fbd45ed2'), 8592: (144, '26fcc5523bf27a49e43f6a6039a71e09e5c418a82d590e458191e08159bdf634'), 8736: (44, '8989446913a61b9accb28eae038bce66f0ef96e108aa5349b1648f84cff3b423'), 8784: (158, 'b836a51cad4bd090f3a39cc2809ab5d15de416a48fd0fd01037c1896aee143bd'), 9248: (106, '81b942557608d967bb499f6d4353359a1166897a34b58846969d4b802a718aec'), 9616: (361, 'f10401c656293253c1f8dbe01abd0f85cfa38b0231624727597b465c0604f827')}
 class JackOLanternSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.path=ROOT/'build/assets/source/Resource/Toyz'/"Jack O'Lantern.toy";cls.p=pefile.PE(str(cls.path));cls.exe=pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
+  cls.path=game_file('Resource/Toyz')/"Jack O'Lantern.toy";cls.p=pefile.PE(data=cls.path.read_bytes());cls.exe=pefile.PE(str(Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))/'Petz 5.exe'));cls.md=Cs(CS_ARCH_X86,CS_MODE_32)
  def code(self,r):return {i.address:f'{i.mnemonic} {i.op_str}'.strip() for i in self.md.disasm(self.p.get_data(r,BODIES[r][0]),r)}
  def test_original_complete_bodies(self):
   self.assertEqual(hashlib.sha256(self.path.read_bytes()).hexdigest(),'59b817249e88868fc71fa7cb98e0a26475933cb9527090ccfd250018a4bc5235')

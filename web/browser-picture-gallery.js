@@ -1,20 +1,48 @@
 // The Picture Gallery's data (port addition, File > Picture Gallery..., browser-picture-gallery-panel.js): the pictures
 // a player keeps in this browser, the frame and Wanted Poster pictures (browser-picture-storage.js) and the photos and
-// postcards (browser-native-photo-storage.js). Nothing here is stored or cached: a thumbnail is the small JPEG XL
+// postcards (browser-native-photo-storage.js). No picture is stored or cached here: a thumbnail is the small JPEG XL
 // picture each package carries (thumb, browser-picture-keep.js), decoded in the codec worker when it is shown; a
-// download is the file in the old form, rebuilt in the moment (a BMP, or a PNG or GIF photo made into the BMP the game
-// writes for a photo); a picture put into a frame reaches the game as its BMP, as a picked file does.
+// download is the file rebuilt in the moment (in the old form, a BMP, or as it was saved); a picture put into a frame
+// reaches the game as its BMP, as a picked file does.
 // - items(): every stored picture, newest first, from the stores' catalogs (records without their packages):
-//   {kind: 'frame' | 'photo', key, id, name, time, size, width, height, thumb, packed, damaged}.
-// - name(item, taken): its download name: a BMP photo its own (petz3.bmp), a PNG or GIF photo petz3-png.bmp /
-//   petz3-gif.bmp (each format numbers its photos), a frame picture picture-<the first 12 hex digits of its SHA-256>.bmp,
-//   with more digits when two would meet (taken: the names given so far, lower case).
-// - bmp(item): its BMP; zip(items): one STORE ZIP of their BMPs, Photos/ and Frame Pictures/, read one at a time.
+//   {kind: 'frame' | 'photo', key, id, name, time, size, width, height, format ('bmp', 'png', 'gif' or 'jxl': the stored
+//   file's; a 'jxl' photo is its own JPEG XL file, no package), alpha (a photo taken with the Petz Photo dialog's
+//   Transparent box: its PNG or JPEG XL file has transparent pixels, and so has its
+//   thumbnail), room (the room a photo was taken in, when it was recorded), label (the name the player gave it in the
+//   gallery), favorite, thumb, packed, damaged}.
+// - browserPictureGalleryView(items, {show, search, sort}): what a window shows of them. show: 'all', 'photos',
+//   'frames', 'favorites' or 'room:<name>'; search: words that must all be in the shown name; sort: 'newest',
+//   'oldest', 'name', 'bytes' (largest file first) or 'pixels'.
+// - annotate(item, {label, favorite}): the gallery's name (browserPictureGalleryLabel; null takes it away) and star,
+//   kept on the picture's row only while it is still the picture shown.
+// - name(item, taken, format): its download name: its gallery name when it has one; else a BMP photo its own
+//   (petz3.bmp), a PNG or GIF photo petz3-png.bmp / petz3-gif.bmp (each format numbers its photos), a frame picture
+//   picture-<the first 12 hex digits of its SHA-256>.bmp, with more digits when two would meet (taken: the names
+//   given so far, lower case). extension: the file's ('bmp' unless given); a photo whose own format is another keeps
+//   that in its name (petz3-png.jxl), a photo of that format its own name.
+// - bmp(item): its BMP. download(item, format): {bytes, type, extension, flat, instead}, the picture as a file of one
+//   of BROWSER_PICTURE_GALLERY_FORMATS. 'jxl' (the first, the form the pictures are kept in): the lossless JPEG XL
+//   picture of its package as stored, a bare codestream with its alpha, no codec run; a picture kept as bands of rows
+//   (over 1,048,576 pixels) or not packed yet has no single codestream and is given as PNG (instead). 'png', 'bmp',
+//   'gif': a photo saved in that format is its own file; else the BMP, or the photo writers' PNG or GIF of it
+//   (browser-photo-encoding.js). BMP and GIF have no transparency here: a Transparent photo is then on its fill
+//   (flat: the colour under its clear pixels, the game's palette colour 245, white), as the same photo taken without
+//   the box. A JPEG XL photo is its file for 'jxl'; for the others it is decoded in the codec worker for the moment
+//   (a Transparent one's PNG keeps its transparency). zip(items, {format}): one STORE ZIP of them, Photos/ and Frame
+//   Pictures/, read one at a time.
+// - pixels(item): a PNG or JPEG XL photo's own pixels with their alpha, {width, height, rgba}, for showing it.
+// - watch(listener): the listener is called each time an action (file, bmp, pixels, download, zip, annotate) finds
+//   that a listed picture is no longer the stored one, changed or deleted in another tab, so that a window can read
+//   its list again; answers a function that stops it.
 // - frameReferences(storage): the frame pictures the stored game settings name (each picture frame's and the Wanted
 //   Poster's PictFile option), for a gallery opened without a running game.
 import {browserPngToBmp} from './browser-picture-png.js';
+import {unzlibSync} from './vendor/fflate.js';
+import {encodePhotoPng,encodePhotoGif} from './browser-photo-encoding.js';
+import {readBrowserPictureJxlPackage} from './browser-picture-jxl.js';
 import {createBackupArchiveWriter,crc32,backupArchiveFilename} from './browser-file-backup.js';
 export const BROWSER_PICTURE_GALLERY_ROOT='C:\\Petz\\Pictures\\';
+export const BROWSER_PICTURE_GALLERY_SORTS=Object.freeze(['newest','oldest','name','bytes','pixels']),BROWSER_PICTURE_GALLERY_FORMATS=Object.freeze(['jxl','png','bmp','gif']);
 const FORMAT=name=>String(name).split('.').at(-1).toLowerCase();
 // The 24-bit bottom-up BMP the game writes for a photo, from RGBA samples (a GIF photo decoded by the browser).
 export function browserPictureGalleryBmp(width,height,rgba){
@@ -23,13 +51,40 @@ export function browserPictureGalleryBmp(width,height,rgba){
  for(let y=0;y<height;y++)for(let x=0,o=54+(height-1-y)*stride,s=y*width*4;x<width;x++,o+=3,s+=4){out[o]=rgba[s+2];out[o+1]=rgba[s+1];out[o+2]=rgba[s];}
  return out;
 }
-export function browserPictureGalleryName(item,taken=new Set()){
- let name;
- if(item.kind==='photo'){const stem=item.name.replace(/\.[^.]*$/,''),format=FORMAT(item.name);name=format==='bmp'?item.name:stem+'-'+format+'.bmp';}
- else{for(let n=12;n<=64;n++){name='picture-'+item.id.slice(0,n)+'.bmp';if(!taken.has(name.toLowerCase()))break;}}
- for(let i=2;taken.has(name.toLowerCase());i++)name=name.replace(/(?: \(\d+\))?\.bmp$/i,` (${i}).bmp`);
+// The pixels of a PNG the photo writer made (browser-photo-encoding.js: 8-bit RGB, or RGBA for a Transparent photo;
+// every row after a filter byte 0), which the photo store has checked: {width, height, rgba}.
+export function browserPictureGalleryPngPixels(bytes){
+ const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),width=v.getUint32(16),height=v.getUint32(20),channels=bytes[25]===6?4:3,parts=[];let total=0;
+ for(let at=8;at+12<=bytes.length;){const size=v.getUint32(at);if(bytes[at+4]===0x49&&bytes[at+5]===0x44&&bytes[at+6]===0x41&&bytes[at+7]===0x54){parts.push(bytes.subarray(at+8,at+8+size));total+=size;}at+=size+12;}
+ const packed=new Uint8Array(total);let o=0;for(const part of parts){packed.set(part,o);o+=part.length;}
+ const line=width*channels+1,raw=unzlibSync(packed,{out:new Uint8Array(height*line)}),rgba=new Uint8Array(width*height*4);
+ for(let y=0;y<height;y++)for(let x=0,s=y*line+1,d=y*width*4;x<width;x++,s+=channels,d+=4){rgba[d]=raw[s];rgba[d+1]=raw[s+1];rgba[d+2]=raw[s+2];rgba[d+3]=channels===4?raw[s+3]:255;}
+ return{width,height,rgba};
+}
+// A name a player types for a picture, as it is kept: one line of at most 80 characters, or null for none.
+export function browserPictureGalleryLabel(text){const label=String(text??'').replace(/[\x00-\x1f\x7f]/g,' ').replace(/\s+/g,' ').trim().slice(0,80).trim();return label||null;}
+// The name a picture is shown under: the player's, else a photo's file name or a frame picture's chosen file's name
+// (fallback when it has none).
+export const browserPictureGalleryTitle=(item,fallback='')=>item.label??(item.kind==='photo'?item.name:item.name??fallback);
+export function browserPictureGalleryName(item,taken=new Set(),extension='bmp'){
+ const own=item.kind==='photo'?FORMAT(item.name):'bmp';let name;
+ if(item.label){const stem=item.label.replace(/[\\/:*?"<>|]/g,'_').replace(/[. ]+$/,'')||'picture';name=stem.toLowerCase().endsWith('.'+extension)?stem:stem+'.'+extension;}
+ else if(item.kind==='photo')name=extension===own?item.name:item.name.replace(/\.[^.]*$/,'')+'-'+own+'.'+extension;
+ else{for(let n=12;n<=64;n++){name='picture-'+item.id.slice(0,n)+'.'+extension;if(!taken.has(name.toLowerCase()))break;}}
+ for(let i=2;taken.has(name.toLowerCase());i++)name=name.replace(/(?: \(\d+\))?(\.[^.]+)$/,` (${i})$1`);
  taken.add(name.toLowerCase());return name;
 }
+// Newest first; a tie by kind, then key.
+const newest=(a,b)=>b.time-a.time||(a.kind===b.kind?(a.key<b.key?-1:a.key>b.key?1:0):a.kind<b.kind?-1:1);
+export function browserPictureGalleryView(items,{show='all',search='',sort='newest',fallback=''}={}){
+ const words=String(search).trim().toLowerCase().split(/\s+/).filter(Boolean),title=item=>browserPictureGalleryTitle(item,fallback).toLowerCase();
+ const shown=item=>show==='photos'?item.kind==='photo':show==='frames'?item.kind==='frame':show==='favorites'?item.favorite===true:show.startsWith('room:')?item.room===show.slice(5):true;
+ const order={oldest:(a,b)=>a.time-b.time||newest(a,b),name:(a,b)=>title(a).localeCompare(title(b),'en',{numeric:true,sensitivity:'base'})||newest(a,b),bytes:(a,b)=>b.size-a.size||newest(a,b),pixels:(a,b)=>(b.width??0)*(b.height??0)-(a.width??0)*(a.height??0)||newest(a,b)}[sort]??newest;
+ return items.filter(item=>shown(item)&&words.every(word=>title(item).includes(word))).sort(order);
+}
+// The rooms photos were taken in, and how many pictures each Show choice has.
+export const browserPictureGalleryRooms=items=>[...new Set(items.map(item=>item.room).filter(room=>typeof room==='string'&&room))].sort();
+export const browserPictureGalleryCounts=items=>({all:items.length,photos:items.filter(i=>i.kind==='photo').length,frames:items.filter(i=>i.kind==='frame').length,favorites:items.filter(i=>i.favorite===true).length});
 // The frame pictures a stored game's settings name: each `<toy name> <id>'s PictFile` value of the game's registry key
 // (browser-option-platform.js records, the world checkpoint's entries first: browser-option-checkpoint.js), as
 // {key, id}. Read from a Storage (localStorage) when no game runs.
@@ -42,37 +97,62 @@ export function browserPictureFrameReferences(storage,namespace='petz-native.app
   if(found)out.push({key:value.name,id:found[1].toLowerCase()});}
  return out;
 }
-// stores: {pictures, photos} with catalog(), read(); keeper: browser-picture-keep.js's; decodeGif(bytes): {width,
-// height, rgba} of a GIF (the page's image decoder).
+// stores: {pictures, photos} with catalog(), read(), annotate(); keeper: browser-picture-keep.js's; decodeGif(bytes):
+// {width, height, rgba} of a GIF (the page's image decoder).
 export function createBrowserPictureGallery({stores,keeper,decodeGif=null}){
  async function items(){
   const [frames,shots]=await Promise.all([stores.pictures.catalog(),stores.photos.catalog()]);
-  return[...frames.map(row=>({kind:'frame',key:row.id,...row})),...shots.map(row=>({kind:'photo',...row}))].sort((a,b)=>b.time-a.time||(a.kind===b.kind?(a.key<b.key?-1:a.key>b.key?1:0):a.kind<b.kind?-1:1)); //newest first, a tie by kind then key
+  return[...frames.map(row=>({kind:'frame',key:row.id,format:'bmp',alpha:false,room:null,...row})),...shots.map(row=>({kind:'photo',format:FORMAT(row.name),...row}))].sort(newest);
  }
+ const watchers=new Set(),watch=listener=>{watchers.add(listener);return()=>watchers.delete(listener);};
+ const gone=item=>{for(const listener of [...watchers])listener(item);return Object.assign(Error('That picture was changed or deleted in another tab.'),{code:'gone'});};
+ // The stored picture an item names, or null: a frame picture by its content ID; a photo by its name only while that
+ // name still holds the content listed (a deleted photo's number is free, and the game's next photo takes it).
+ async function stored(item,options){const found=item.kind==='frame'?await stores.pictures.read(item.id,options):await stores.photos.read(item.key,options);return found&&(item.kind==='frame'||found.id===item.id)?found:null;}
  // The file as stored, rebuilt (a package unpacked in the codec worker).
- async function file(item){const found=item.kind==='frame'?await stores.pictures.read(item.id):await stores.photos.read(item.key);if(!found)throw Object.assign(Error('That picture was changed or deleted in another tab.'),{code:'gone'});return found.bytes;}
+ async function file(item){const found=await stored(item);if(!found)throw gone(item);return found.bytes;}
  async function bmp(item){
   const bytes=await file(item),format=item.kind==='photo'?FORMAT(item.name):'bmp';
-  if(format==='png')return browserPngToBmp(bytes);
+  if(format==='png'){if(bytes[25]!==6)return browserPngToBmp(bytes);const {width,height,rgba}=browserPictureGalleryPngPixels(bytes);return browserPictureGalleryBmp(width,height,rgba);} //a Transparent photo: on its fill
   if(format==='gif'){if(!decodeGif)throw Error('GIF photos cannot be converted here.');const {width,height,rgba}=await decodeGif(bytes);return browserPictureGalleryBmp(width,height,rgba);}
+  if(format==='jxl'){const {width,height,rgba}=await decoded(bytes);return browserPictureGalleryBmp(width,height,rgba);} //decoded in the codec worker; a Transparent photo on its fill
   return bytes;
  }
- // Every item's BMP in one ZIP (STORE members, as the player backup's), one picture read at a time; progress(done, all).
- // A picture that cannot be read is left out and named in skipped.
- async function zip(list,{progress=()=>{},signal=null}={}){
-  const writer=createBackupArchiveWriter(),taken=new Set(),skipped=[];let done=0;
-  for(const item of list){signal?.throwIfAborted();let bytes;try{bytes=await bmp(item);}catch{skipped.push(item);progress(++done,list.length);continue;}
-   writer.add((item.kind==='photo'?'Photos/':'Frame Pictures/')+browserPictureGalleryName(item,taken),{bytes,size:bytes.length,crc:crc32(bytes)});progress(++done,list.length);}
-  return{file:new File(list.length>skipped.length?writer.finish():[],backupArchiveFilename('petz-pictures'),{type:'application/zip'}),skipped,count:list.length-skipped.length};
+ // A JPEG XL photo's pixels, decoded in the codec worker (a damaged file: no pixels).
+ async function decoded(bytes){const picture=await keeper.pixels(bytes);if(!picture)throw Error('The picture cannot be read.');return picture;}
+ const pixels=async item=>{const bytes=await file(item);return item.kind==='photo'&&FORMAT(item.name)==='jxl'?decoded(bytes):browserPictureGalleryPngPixels(bytes);};
+ async function download(item,format='jxl'){
+  const own=item.kind==='photo'?FORMAT(item.name):'bmp',made=(bytes,extension,flat=false)=>({bytes,type:'image/'+extension,extension,flat,instead:false});
+  if(own==='jxl'&&format==='png'&&item.alpha===true){const {width,height,rgba}=await pixels(item),clear=new Uint8Array(width*height);for(let p=0;p<clear.length;p++)clear[p]=rgba[p*4+3]===0?1:0;return made(encodePhotoPng(browserPictureGalleryBmp(width,height,rgba).subarray(14),{width,height,clear}),'png');} //a Transparent JPEG XL photo's PNG keeps its transparency
+  if(format==='jxl'&&own!=='jxl'){
+   const found=await stored(item,{packed:true});if(!found)throw gone(item);const parts=found.jxl?readBrowserPictureJxlPackage(found.jxl):null;
+   return parts&&parts.recipe?.streams===undefined?made(parts.jxl.slice(),'jxl'):{...await download(item,'png'),instead:true};
+  }
+  if(format===own)return made(await file(item),own);
+  const picture=await bmp(item),flat=item.alpha===true&&format!=='png';
+  return format==='bmp'?made(picture,'bmp',flat):format==='gif'?made(encodePhotoGif(picture.subarray(14)),'gif',flat):made(encodePhotoPng(picture.subarray(14)),'png');
+ }
+ async function annotate(item,{label,favorite}={}){
+  const change={...(label!==undefined?{label:browserPictureGalleryLabel(label)}:{}),...(favorite!==undefined?{favorite:favorite===true}:{})};
+  if(!(item.kind==='frame'?await stores.pictures.annotate({id:item.id,...change}):await stores.photos.annotate({key:item.key,expectedId:item.id,...change})))throw gone(item);
+ }
+ // Every item's file in one ZIP (STORE members, as the player backup's), one picture read at a time; progress(done,
+ // all). A picture that cannot be read is left out and named in skipped; instead counts those given as PNG for JPEG XL.
+ async function zip(list,{progress=()=>{},signal=null,format='jxl'}={}){
+  const writer=createBackupArchiveWriter(),taken=new Set(),skipped=[];let done=0,instead=0;
+  for(const item of list){signal?.throwIfAborted();let made;try{made=await download(item,format);}catch{skipped.push(item);progress(++done,list.length);continue;}if(made.instead)instead++;
+   writer.add((item.kind==='photo'?'Photos/':'Frame Pictures/')+browserPictureGalleryName(item,taken,made.extension),{bytes:made.bytes,size:made.bytes.length,crc:crc32(made.bytes)});progress(++done,list.length);}
+  return{file:new File(list.length>skipped.length?writer.finish():[],backupArchiveFilename('petz-pictures'),{type:'application/zip'}),skipped,count:list.length-skipped.length,instead};
  }
  // A thumbnail's pixels: the stored one, or for a package without one (a browser that has not packed it yet) one made
  // from the package in the codec worker, kept nowhere; null for a picture still in its old form (the panel then asks
- // the page's own decoder).
+ // the page's own decoder). A JPEG XL photo without one: its own pixels.
  async function thumbnail(item){
   if(item.thumb)return keeper.pixels(item.thumb);
+  if(item.kind==='photo'&&item.format==='jxl')return decoded(await file(item)); //a JPEG XL photo stored without one: the picture itself
   if(!item.packed)return null;
-  const found=item.kind==='frame'?await stores.pictures.read(item.id,{packed:true}):await stores.photos.read(item.key,{packed:true}),small=found?.jxl?await keeper.thumb(found.jxl,{background:false}):null;
+  const found=await stored(item,{packed:true}),small=found?.jxl?await keeper.thumb(found.jxl,{background:false}):null;
   return small?keeper.pixels(small):null;
  }
- return{items,file,bmp,zip,thumbnail,name:browserPictureGalleryName};
+ return{items,file,bmp,pixels,download,annotate,zip,thumbnail,watch,name:browserPictureGalleryName};
 }

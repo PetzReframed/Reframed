@@ -19,6 +19,7 @@ from petz.crash_reports import CrashReportStore, ReportRejected, load_crash_repo
 from petz.rehoming import RehomingRejected, RehomingStore, load_breeds, load_rehoming_config
 from petz.mods import load_mods_config
 from petz.public_url import load_public_url, with_public_url
+from petz.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
 from petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
 from petz.audio import AUDIO_ROOT, SoundLibrary
 from petz.import_assets import ASSET_ROOT, load_project_assets
@@ -49,7 +50,7 @@ from petz.native_font_transport import load_native_font_packet
 from petz.native_toy_resources import native_toy_resource_packet
 from petz.native_clothing_resources import native_clothing_catalog, native_clothing_resource_packet
 from petz.native_voice_resources import native_voice_resources
-from petz.voice_engine import VOICE_ROOT, voice_engine_file, voice_engines
+from petz.voice_engine import KEPT_ROUTES, VOICE_ROOT, kept_voice_file, load_voice_engine_dir, voice_engine_file, voice_engines
 
 # Worker scripts of the voice commands option (see send_data).
 VOICE_WORKER_SCRIPTS = frozenset({"/browser-voice-recognizer-worker.js", "/voice/engine/moonshine.mjs"})
@@ -621,6 +622,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-picture-picker.js": ("browser-picture-picker.js", "text/javascript; charset=utf-8"),
           "/browser-picture-png.js": ("browser-picture-png.js", "text/javascript; charset=utf-8"),
           "/browser-camera-options.js": ("browser-camera-options.js", "text/javascript; charset=utf-8"),
+          "/browser-touch-long-press.js": ("browser-touch-long-press.js", "text/javascript; charset=utf-8"),
           "/native-wild-west-finds.js": ("native-wild-west-finds.js", "text/javascript; charset=utf-8"),
           "/native-tumbleweed.js": ("native-tumbleweed.js", "text/javascript; charset=utf-8"),
           "/native-desert-tortoise.js": ("native-desert-tortoise.js", "text/javascript; charset=utf-8"),
@@ -844,6 +846,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-adopted-file-move.js": ("native-adopted-file-move.js", "text/javascript; charset=utf-8"),
           "/native-sound-pause.js": ("native-sound-pause.js", "text/javascript; charset=utf-8"),
           "/browser-cursor-platform.js": ("browser-cursor-platform.js", "text/javascript; charset=utf-8"),
+          "/browser-cursor-pull.js": ("browser-cursor-pull.js", "text/javascript; charset=utf-8"),
           "/native-alpo-drop-targets.js": ("native-alpo-drop-targets.js", "text/javascript; charset=utf-8"),
           "/native-application-commands.js": ("native-application-commands.js", "text/javascript; charset=utf-8"),
           "/native-application-popup.js": ("native-application-popup.js", "text/javascript; charset=utf-8"),
@@ -1467,6 +1470,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-editor-dialog.js": ("native-editor-dialog.js", "text/javascript; charset=utf-8"),
           "/native-editor-delete.js": ("native-editor-delete.js", "text/javascript; charset=utf-8"),
           "/native-editor-save.js": ("native-editor-save.js", "text/javascript; charset=utf-8"),
+          "/native-editor-scene-name.js": ("native-editor-scene-name.js", "text/javascript; charset=utf-8"),
           "/native-editor-objects.js": ("native-editor-objects.js", "text/javascript; charset=utf-8"),
           "/native-editor-media.js": ("native-editor-media.js", "text/javascript; charset=utf-8"),
           "/native-editor-sounds.js": ("native-editor-sounds.js", "text/javascript; charset=utf-8"),
@@ -1627,6 +1631,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-voice-panel.js": ("browser-voice-panel.js", "text/javascript; charset=utf-8"),
           "/browser-voice-feedback.js": ("browser-voice-feedback.js", "text/javascript; charset=utf-8"),
           "/browser-voice-vosk.js": ("browser-voice-vosk.js", "text/javascript; charset=utf-8"),
+          "/browser-voice-engine-store.js": ("browser-voice-engine-store.js", "text/javascript; charset=utf-8"),
           "/native-pet-initialization.js": ("native-pet-initialization.js", "text/javascript; charset=utf-8"),
           "/native-pet-startup.js": ("native-pet-startup.js", "text/javascript; charset=utf-8"),
           "/native-pet-lnz-loading.js": ("native-pet-lnz-loading.js", "text/javascript; charset=utf-8"),
@@ -1890,6 +1895,37 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/tests/renderer": (WEB_ROOT.parent / "tests" / "renderer.html", "text/html; charset=utf-8"),
           "/tests/renderer.test.js": (WEB_ROOT.parent / "tests" / "renderer.test.js", "text/javascript; charset=utf-8"),
           "/style.css": ("style.css", "text/css; charset=utf-8")}
+# The game chooser (PETZ_GAME_CHOOSER, petz/game_chooser.py; off by default): its page (web/games/) and the page of
+# Oddballz, the second game (web/oddballz/). These routes are answered only when the chooser is on (do_GET); "/" is
+# Petz 5's page either way.
+CHOOSER_STATIC = {GAMES_PAGE: ("games/index.html", "text/html; charset=utf-8"),
+                  "/games/chooser.css": ("games/chooser.css", "text/css; charset=utf-8"),
+                  "/games/chooser.js": ("games/chooser.js", "text/javascript; charset=utf-8"),
+                  ODDBALLZ_PAGE: ("oddballz/index.html", "text/html; charset=utf-8"),
+                  "/oddballz/app.js": ("oddballz/app.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/art.js": ("oddballz/art.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/ballz.js": ("oddballz/ballz.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/bundle.js": ("oddballz/bundle.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/creature.js": ("oddballz/creature.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/cursor.js": ("oddballz/cursor.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/draw.js": ("oddballz/draw.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/egg.js": ("oddballz/egg.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/input.js": ("oddballz/input.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/lnz.js": ("oddballz/lnz.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/playpen.js": ("oddballz/playpen.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/raster.js": ("oddballz/raster.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/script.js": ("oddballz/script.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/shape.js": ("oddballz/shape.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/states.js": ("oddballz/states.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/storage.js": ("oddballz/storage.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/texture.js": ("oddballz/texture.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/world.js": ("oddballz/world.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/style.css": ("oddballz/style.css", "text/css; charset=utf-8"),
+                  "/oddballz/content/status.json": ("oddballz/content/status.json", "application/json; charset=utf-8"),
+                  "/oddballz/icons/favicon.ico": ("oddballz/icons/favicon.ico", "image/x-icon"),
+                  "/oddballz/icons/icon-32.png": ("oddballz/icons/icon-32.png", "image/png"),
+                  "/oddballz/icons/icon-192.png": ("oddballz/icons/icon-192.png", "image/png")}
+STATIC.update(CHOOSER_STATIC)
 LOG = logging.getLogger("petz")
 
 
@@ -1957,9 +1993,12 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 voice_root: Path = VOICE_ROOT, web_root: Path = WEB_ROOT,
                 content_images: Path = WEB_ROOT / "content" / "images",
                 crash_report_config=None, prepared_runtime=None, rehoming_config=None, mods_config=None,
-                public_url: str | None = None) -> type[BaseHTTPRequestHandler]:
+                public_url: str | None = None, kept_voice_root: Path | None = None,
+                game_chooser: bool | None = None, oddballz_bundle_root: Path | None = None) -> type[BaseHTTPRequestHandler]:
     # web_root serves the STATIC game modules: web/ (checked source, the default
     # here and in tests) or the release build of tools/build_release.py.
+    # kept_voice_root: the folder of the voice files a browser keeps (petz/voice_engine.py); without one it is
+    # PETZ_VOICE_ENGINE_DIR, else voice_root, and none at all for a prepared runtime, which does not contain them.
     if (store is None) == (prepared_runtime is None):
         raise ValueError('Supply either imported source assets or a prepared runtime')
     if prepared_runtime is not None:
@@ -1971,7 +2010,9 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
         application_bundle_root = prepared_runtime.application_bundle_root
         help_packet = prepared_runtime.help_packet
         voice_root = prepared_runtime.voice_root
+        kept_voice_root = kept_voice_root or load_voice_engine_dir()
     else:
+        kept_voice_root = kept_voice_root or load_voice_engine_dir() or voice_root
         application_bundle_root = application_bundle_root or font_packet_path.parent / "native-application"
         help_packet = font_packet_path.parent / HELP_PACKET
     runtime_config = dict(load_runtime_config() if runtime_config is None else runtime_config)
@@ -2009,6 +2050,15 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     mods_connect = "connect-src 'self' " + ' '.join(mods_config.connect_sources()) + '; ' if mods_config.connect_sources() else ''
     # The site's public address for the entry page's link-preview tags (PETZ_PUBLIC_URL, petz/public_url.py); '' is none.
     public_url = load_public_url() if public_url is None else public_url
+    # The game chooser (off by default): on, its pages are served and the game is told (its Welcome page's Games button).
+    chooser = load_game_chooser() if game_chooser is None else game_chooser
+    if chooser:
+        runtime_config['gameChooser'] = True
+    else:
+        runtime_config.pop('gameChooser', None)
+    # The Oddballz bundle's folder (python -m tools.oddballz_assets bundle), sent only with the chooser on; a server
+    # without it answers its addresses as files that are not there.
+    oddballz_bundle_root = oddballz_bundle_root or ASSET_ROOT.parent / "assets-oddballz" / "bundle"
     scripts = ScriptLibrary(store) if store is not None else None
     sounds = SoundLibrary(store, audio_root) if store is not None else None
     textures = TextureLibrary(store, texture_root) if store is not None else None
@@ -2067,12 +2117,12 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             return None
 
         def entry_page(self, raw: bytes) -> bytes:
-            # index.html as it is sent: with PETZ_PUBLIC_URL its link-preview tags carry full addresses.
-            return with_public_url(raw, public_url)
+            # index.html (and the chooser's page) as it is sent: with PETZ_PUBLIC_URL its link-preview tags carry full addresses.
+            return with_public_url(raw, public_url, urlsplit(self.path).path)
 
         def send_file(self, path: Path, content_type: str) -> None:
             body = path.read_bytes()
-            self.send_data(200, self.entry_page(body) if urlsplit(self.path).path == "/" else body, content_type)
+            self.send_data(200, self.entry_page(body) if urlsplit(self.path).path in ("/", GAMES_PAGE) else body, content_type)
 
         def send_data(self, status: int, body: bytes, content_type: str, *, content_encoding=None, vary=None) -> None:
             cache_control, etag = self.response_cache(status, body, content_type)
@@ -2313,6 +2363,11 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
 
         def do_GET(self) -> None:
             parsed = urlsplit(self.path)
+            oddballz_file = ODDBALLZ_BUNDLE.fullmatch(parsed.path)
+            if (parsed.path in CHOOSER_STATIC or oddballz_file) and not chooser:
+                # The game chooser is off: its pages and Oddballz are answered as an address that does not exist.
+                self.send_json(404, {"error": "Not found"})
+                return
             if prepared_runtime is not None:
                 # The prepared package contains gameplay data only. Even when
                 # used without the deployment wrapper, never enter research
@@ -2323,8 +2378,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     r'|/api/rehoming/pets/[0-9a-f]{24}/preview', parsed.path)
                 static = STATIC.get(parsed.path)
                 filename = str(static[0]).replace('\\', '/') if static else ''
-                if (parsed.path.startswith('/api/') and not public_api or parsed.path.startswith('/tests/')
-                        or filename.startswith('../') or filename.endswith('.html') and parsed.path not in ('/', '/diagnostics.html')):
+                if (parsed.path.startswith('/api/') and not (public_api or oddballz_file) or parsed.path.startswith('/tests/')
+                        or filename.startswith('../') or filename.endswith('.html') and parsed.path not in ('/', '/diagnostics.html', GAMES_PAGE, ODDBALLZ_PAGE)):
                     self.send_json(404, {'error': 'Not found'})
                     return
             try:
@@ -2334,6 +2389,12 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                         (key, value) for key, values in parse_qs(parsed.query).items() for value in values}:
                     # The game page has no prototype or workbench mode.
                     self.send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+                elif oddballz_file:
+                    path = Path(oddballz_bundle_root) / oddballz_file.group(1)
+                    if not path.is_file():
+                        self.send_json(404, {"error": "Not found"})
+                        return
+                    self.send_data(200, path.read_bytes(), "application/json" if path.suffix == ".json" else "application/octet-stream")
                 elif image := re.fullmatch(r"/content/images/([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(png|jpe?g|gif|jxl))", parsed.path, re.I):
                     # Port addition: pictures of the editable Intro pages (web/content/intro-page-<n>.md).
                     images = Path(content_images).resolve(); path = (images / image.group(1)).resolve()
@@ -2395,9 +2456,10 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     resources = prepared_runtime.voice_vocabulary if prepared_runtime is not None else native_voice_resources(store.resource_root)
                     self.send_json(200, {"resources": resources})
                 elif parsed.path == "/api/voice-engine":
-                    self.send_json(200, voice_engines(voice_root))
+                    self.send_json(200, voice_engines(voice_root, kept_voice_root))
                 elif parsed.path.startswith("/voice/"):
-                    served = None if parsed.query else voice_engine_file(voice_root, parsed.path)
+                    # The files a browser keeps come from their own folder; the optional Moonshine files from voice_root.
+                    served = None if parsed.query else kept_voice_file(kept_voice_root, parsed.path) if parsed.path.startswith(KEPT_ROUTES) else voice_engine_file(voice_root, parsed.path)
                     if served is None:
                         self.send_json(404, {"error": "Voice engine file not found"})
                         return
@@ -2482,7 +2544,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     if parsed.query:
                         raise RequestError("Native help does not accept query parameters")
                     if not help_packet.is_file():
-                        raise AssetError("Help is not imported; run python -m petz.import_assets --game-dir PATH --help-only")
+                        raise AssetError("Help is not built; run python -m tools.assets build")
                     self.send_data(200, help_packet.read_bytes(), "application/json")
                 elif parsed.path == "/api/native-palette-sources":
                     if parsed.query:
@@ -2761,8 +2823,8 @@ def main() -> None:
             LOG.warning("Release build failed, serving the checked source: %s", exc)
     try:
         if not args.game_dir:
-            # Made from the named tree (assets/) when the directory has no source tree yet or is a generated
-            # one older than the tree; an imported source tree is left as it is.
+            # Made from the named tree (assets/) when the directory has no build yet or one older than the tree.
+            # The store reads the game's files from the tree in memory.
             from tools.assets.build import ensure_built
             ensure_built(args.assets_dir, log=LOG.info)
         store = AssetStore(args.game_dir) if args.game_dir else load_project_assets(args.assets_dir)

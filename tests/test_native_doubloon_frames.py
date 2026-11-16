@@ -84,3 +84,16 @@ class DoubloonFrameEvidence(unittest.TestCase):
     if str(kind.name)!='SPR':continue
     for entry in kind.directory.entries:
      d=entry.directory.entries[0].data.struct;self.assertNotIn(b'UsedA',p.get_data(d.OffsetToData,d.Size),name)
+ def test_a_pet_walking_into_an_entry_doubloon_uses_it(self):
+  # quirks.md "South Seas entry doubloons cannot be seen": a walking pet bumps the room's toys under it (StatePerformLocomote
+  # 52707a, +54c = PetSprite::BumpAnyToys 528c30). A toy lighter than 100 (adjective 8) whose Host casts to an Area is
+  # pushed and, behind percentChance(80), gets SetUsed(pet): for a doubloon a pending drop (above), so a dropped group.
+  from capstone import Cs,CS_ARCH_X86,CS_MODE_32
+  md=Cs(CS_ARCH_X86,CS_MODE_32);code=lambda a,n:[(i.mnemonic,i.op_str) for i in md.disasm(self.exe.get_data(a-0x400000,n),a)]
+  self.assertEqual(struct.unpack('<I',self.exe.get_data(0x5b7e28+0x54c-0x400000,4))[0],0x528c30)
+  self.assertEqual(code(0x52707a,10),[('mov','eax, dword ptr [esi]'),('mov','ecx, esi'),('call','dword ptr [eax + 0x54c]')])
+  self.assertEqual(code(0x528dc7,0x17),[('push','8'),('mov','ecx, dword ptr [edi + eax + 0xc]'),('mov','edx, dword ptr [ecx]'),('call','dword ptr [edx + 0x18c]'),('cmp','eax, 0x64'),('jge','0x528efb')])
+  self.assertEqual(code(0x528df4,0x1d),[('push','ebp'),('push','0x643c98'),('push','0x63bf30'),('push','ebp'),('push','eax'),('call','0x59430c'),('add','esp, 0x14'),('cmp','eax, ebp'),('je','0x528efb')])
+  self.assertEqual(code(0x528eda,0x21),[('mov','eax, dword ptr [esi]'),('push','0x50'),('mov','ecx, esi'),('call','dword ptr [eax + 0x2b8]'),('test','al, al'),('je','0x528efb'),
+   ('mov','ecx, dword ptr [esp + 0x1c]'),('push','esi'),('mov','ecx, dword ptr [edi + ecx + 0xc]'),('mov','edx, dword ptr [ecx]'),('call','dword ptr [edx + 0x274]')])
+  self.assertEqual(struct.unpack('<I',self.exe.get_data(0x5b7e28+0x2b8-0x400000,4))[0],0x420b90)  # the pet's percentChance

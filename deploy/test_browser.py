@@ -9,6 +9,54 @@ from deploy import check_browser
 from deploy.check_browser import request_start
 ROOT=Path(__file__).resolve().parents[1];HERE=Path(__file__).resolve().parent
 SOURCE=(HERE/'check_browser.py').read_text();TREE=ast.parse(SOURCE)
+class BrowserSelectionTests(unittest.TestCase):
+    def test_launch_defaults_and_existing_chromium_channel(self):
+        pw=Mock()
+        self.assertIs(check_browser.launch_browser(pw),pw.chromium.launch.return_value)
+        pw.chromium.launch.assert_called_once_with(headless=True)
+        pw.chromium.launch.reset_mock()
+        check_browser.launch_browser(pw,'chromium','msedge')
+        pw.chromium.launch.assert_called_once_with(headless=True,channel='msedge')
+        pw.firefox.launch.assert_not_called()
+
+    def test_firefox_launch_and_channel_rejection(self):
+        pw=Mock()
+        self.assertIs(check_browser.launch_browser(pw,'firefox'),pw.firefox.launch.return_value)
+        pw.firefox.launch.assert_called_once_with(headless=True)
+        pw.chromium.launch.assert_not_called()
+        with self.assertRaisesRegex(ValueError,'Chromium'):
+            check_browser.launch_browser(pw,'firefox','msedge')
+        self.assertEqual(pw.firefox.launch.call_count,1)
+
+    def test_cli_default_and_firefox_child_selection(self):
+        for args,expected in [([], 'chromium'),(['--browser','firefox'],'firefox')]:
+            with self.subTest(browser=expected), patch.object(sys,'argv',['check_browser.py','--runtime','worker','--out','unused','--url','http://localhost','--child',*args]), patch.object(check_browser,'child') as child:
+                check_browser.main()
+                self.assertEqual(child.call_args.args[0].browser,expected)
+
+    def test_parent_passes_browser_and_channel_to_child(self):
+        for browser,channel in [('chromium','msedge'),('firefox',None)]:
+            with self.subTest(browser=browser), tempfile.TemporaryDirectory() as temp:
+                proc=Mock(pid=12345);proc.wait.return_value=0
+                argv=['check_browser.py','--runtime','worker','--out',str(Path(temp)/'out'),'--url','http://localhost','--browser',browser]
+                if channel:argv+=['--browser-channel',channel]
+                with patch.object(sys,'argv',argv),patch.object(check_browser.subprocess,'Popen',return_value=proc) as launch,redirect_stdout(io.StringIO()),self.assertRaises(SystemExit) as stopped:
+                    check_browser.main()
+                self.assertEqual(stopped.exception.code,0)
+                command=launch.call_args.args[0]
+                self.assertEqual(command[command.index('--browser')+1],browser)
+                if channel:self.assertEqual(command[command.index('--browser-channel')+1],channel)
+                else:self.assertNotIn('--browser-channel',command)
+
+    def test_publisher_checks_firefox_worker_before_registry_write(self):
+        workflow=(ROOT/'.github/workflows/game-container.yml').read_text()
+        firefox=next(line for line in workflow.splitlines() if 'deploy/check_browser.py' in line and '--browser firefox' in line)
+        self.assertIn('--runtime worker',firefox)
+        self.assertLess(workflow.index(firefox),workflow.index('docker push'))
+        install=next(line for line in workflow.splitlines() if 'playwright install' in line)
+        self.assertIn('firefox',install)
+        self.assertIn('chromium',install)
+
 class PortableContracts(unittest.TestCase):
     def test_no_native_fixture_imports(self):
         self.assertFalse(any(isinstance(n,ast.ImportFrom) and n.module and n.module.split('.')[0] in ['petz','tests'] for n in ast.walk(TREE)))

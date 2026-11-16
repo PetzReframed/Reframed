@@ -114,7 +114,12 @@ def run(browser, origin, runtime, out):
                 refused = panel.locator('[role=alert]').inner_text()
                 if refused:
                     assert refused in (label + ' is still arriving.', label + ' is already leaving.') and refusals < 5, (refused, refusals)
-                    refusals += 1; result.setdefault('refusedPresses', []).append({'refused': refused, 'tick': tick(), 'native': native(page, HOST)}); save(); continue
+                    refusals += 1; result.setdefault('refusedPresses', []).append({'refused': refused, 'tick': tick(), 'native': native(page, HOST)}); save()
+                    # The line is not read again at a refusal: before it is taken as "is here" once more, wait until
+                    # it has caught up with the game (its next read) or the game itself says the host is here.
+                    stale = time.monotonic() + 10
+                    while line.inner_text() == label + ' is here.' and (((native(page, STATUS) or {}).get('hosts') or {}).get('current') or {}).get('state') != 'present' and time.monotonic() < stale: page.wait_for_timeout(100)
+                    continue
                 press = {'tick': tick(), 'summary': panel.locator('p[role=status]').first.inner_text(), 'line': line.inner_text(), 'reasons': reasons(), 'native': native(page, HOST), 'timeline': []}
                 if first_press and not presses: first_press(press)
                 presses.append(press); save()
@@ -145,10 +150,18 @@ def run(browser, origin, runtime, out):
         h = called['native']['host']
         assert h['flag3e14'] == 1 and h['breed'] == 'Siamese.cat' and h['inArea'] and called['native']['visit'] == 1 and (h['countdown'] > 0 or not h['onScreen']), called
         # The live line follows the host in, without Refresh.
-        wait_line('Pharoah (Siamese) is here.')
-        here = {'reasons': reasons(), 'sendEnabled': button('Send back').is_enabled(), 'native': native(page, HOST), 'tick': tick()}
+        # The line is read twice a second and the host's rectangle changes with every step: right at the edge the game
+        # can have him wholly outside again when the check reads it. Line, reasons and game must agree within ten
+        # seconds; a line that went back to "arriving" meanwhile is waited for again.
+        agree = lambda h: h['sendEnabled'] and h['reasons'] == {'call': 'One host visits at a time (Most hosts at once is 1 in Hosts Options).', 'send': ''} and h['native']['host']['onScreen']
+        until = time.monotonic() + 10
+        while True:
+            wait_line('Pharoah (Siamese) is here.')
+            here = {'reasons': reasons(), 'sendEnabled': button('Send back').is_enabled(), 'native': native(page, HOST), 'tick': tick()}
+            if agree(here) or time.monotonic() > until: break
+            page.wait_for_timeout(100)
         record('called-here', here)
-        assert here['sendEnabled'] and here['reasons'] == {'call': 'One host visits at a time (Most hosts at once is 1 in Hosts Options).', 'send': ''} and here['native']['host']['onScreen'], here
+        assert agree(here), here
 
         # Send back: the original leaving steps, then removal off screen.
         def first_press(leaving):

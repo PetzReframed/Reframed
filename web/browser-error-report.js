@@ -27,7 +27,10 @@ export function sanitizeBrowserErrorText(value){
   .replace(/\/[^\s)]+/g,path=>/^\/[a-zA-Z0-9_.-]+\.js(?::\d+(?::\d+)?)?$/.test(path)?path:'[path]');
 }
 function bounded(text,limit){let bytes=0,out='';for(const c of text){const n=c.codePointAt(0),size=n<=127?1:n<=2047?2:n<=65535?3:4;if(bytes+size>limit)break;out+=c;bytes+=size;}return out;}
-const knownScenes=new Set(['Kitchen','Family Room','Living Room','Back Yard','Backyard','Beach','Wild West','Desert','Snow Scene','South Seas','Circus','Temple','Arabian','Asian Temple','Salon','Toy Closet','Adoption Center','Playscene Editor']);
+// The game's own scenes, by the names the game gives them: its Area files without ".env" (the port's Area modules,
+// native-area-module-platform.js; tests/browser-error-report.test.mjs holds this list to them). Any other scene is a
+// player's playscene or a mod's: its name stays out of a report.
+const knownScenes=new Set(['Adoption Center','Arabia','AsianTemple','Back Yard','Beach','Circus','Editor','Family Room','Fantasy Castle','Haunted Mansion','Kitchen','Nursery','Salon','Snow Scene','South Seas','Wild West']);
 const scene=value=>typeof value==='string'&&!knownScenes.has(value)?'[custom scene]':value;
 const groups=['heap','stack','audio','watchers','messages','input','loop','display','graphics','windows'];
 // Keep only numeric/boolean counters from known diagnostic groups. Getters may

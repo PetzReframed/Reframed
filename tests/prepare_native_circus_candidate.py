@@ -66,7 +66,7 @@ def prepare(destination=DEFAULT_DESTINATION):
     # Publishing is deliberately outside this test helper's contract.
     if destination==ROOT/'build/assets/native-application' or ROOT/'assets' in destination.parents or ROOT/'build/assets' in destination.parents:
         raise ValueError('Circus candidate must be outside published assets')
-    protected=[ROOT/'build/assets/native-application/manifest.json',ROOT/'build/assets/source/manifest.json',
+    protected=[ROOT/'build/assets/native-application/manifest.json',ROOT/'assets/index.json',
                ROOT/'web/native-family-room-toy-resource-inventory.js',ROOT/'petz/native_family_room_toy_inventory.py']
     before={p:sha256(p.read_bytes()).hexdigest() for p in protected}
     original=list(INVENTORY)

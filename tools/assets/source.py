@@ -1,5 +1,5 @@
-"""The installation's tree (Resource/ modules and plain files, the packets, manifest.json: what a build writes under
-source/) read from assets/ in memory, with no copy on disk.
+"""The installation's tree (Resource/ modules and plain files, the packets, manifest.json: the files the runtime's
+readers take, by their paths under source/) read from assets/ in memory, with no copy on disk.
 
 A file is made when it is first read: a module put together from its pe parts and its kinds' files, a plain file as
 the tree holds it, a picture as the bitmap its .jxl rebuilds (Node, tools/picture_jxl.mjs), a packet by its recipe;
@@ -17,7 +17,7 @@ from pathlib import Path, PurePath, PurePosixPath
 from types import SimpleNamespace
 
 from tools.assets import packets, pictures
-from tools.assets.build import BuildError, digest, module_bytes, program_parts
+from tools.assets.build import BuildError, digest, module_bytes, program_parts, read_file
 from tools.assets.kinds import kinds as registered_kinds
 from tools.assets.tree import GAME_ROOT
 
@@ -80,8 +80,10 @@ class Source:
         if name in self._made:
             return self._made[name]
         if name in self.modules:
-            row = self.modules[name]
-            data = module_bytes(self.game, row["tree"], self._doc(row["tree"]), self._kinds())
+            row, doc = self.modules[name], self._doc(self.modules[name]["tree"])
+            if doc["install"] != row["install"] or doc["sha256"] != row["sha256"]:
+                raise BuildError(f"{row['tree']}: module.json and index.json disagree")
+            data = module_bytes(self.game, row["tree"], doc, self._kinds())
         elif name in self.files:
             row = self.files[name]
             data = pictures.plain(self.game, row)
@@ -97,6 +99,32 @@ class Source:
             raise FileNotFoundError(f"source/{name} is not a file the asset tree makes")
         self._made[name] = data
         return data
+
+    def warm(self, names) -> None:
+        """Unpack the pictures of the named files at once, in a few Node processes, so that reading them finds their
+        bitmaps: for a reader of many files much faster than one decode run per file (about 0.25 s of Node start
+        each)."""
+        table, items, program = pictures.palettes(self.game), [], self._program is not None
+        held = lambda tree, doc: [(read_file(self.game, tree, path, doc.get("shared", {})), pictures.expand(record, table))
+                                  for path, record in dict((row["file"], row["picture"]) for row in doc["entries"]
+                                                           if "picture" in row).items()]
+        for name in dict.fromkeys(names):
+            if name in self._made:
+                continue
+            if name in self.modules:
+                items += held(self.modules[name]["tree"], self._doc(self.modules[name]["tree"]))
+            elif name in self.files:
+                row = self.files[name]
+                if "picture" in row:
+                    items.append(((self.game / row.get("storedAt", row["tree"])).read_bytes(), pictures.expand(row["picture"], table)))
+                if row["tree"] == pictures.PETZ4_FILE:
+                    items += [((self.game / item["file"]).read_bytes(), pictures.expand(item["picture"], table))
+                              for item in row.get("pictures", ())]
+            elif name in self.packets and not program:  # a packet's pictures are Petz 5.exe's (program/)
+                items += held("program", self._doc("program"))
+                program = True
+        if items:
+            pictures.unpack(items, strict=False)
 
 
 class SourcePath:
@@ -165,10 +193,13 @@ class SourcePath:
         return PurePosixPath(self._name).relative_to(PurePosixPath(other._name))
 
     def rglob(self, pattern: str) -> list:
-        """Everything under this folder whose name matches, folders included, in the paths' order."""
-        prefix = self._name + "/" if self._name else ""
+        """Everything under this folder whose path ends with the pattern's parts, as pathlib's rglob ("*.toy",
+        "Downloaded_Textures/*.bmp"), folders included, in the paths' order."""
+        prefix, parts = (self._name + "/" if self._name else ""), pattern.split("/")
         found = [name for name in (*self.source._names, *self.source._folders)
-                 if name.startswith(prefix) and name != self._name and fnmatchcase(PurePosixPath(name).name, pattern)]
+                 if name.startswith(prefix) and name != self._name
+                 and len(PurePosixPath(name[len(prefix):]).parts) >= len(parts)
+                 and all(map(fnmatchcase, PurePosixPath(name).parts[-len(parts):], parts))]
         return sorted(SourcePath(self.source, name) for name in found)
 
     def iterdir(self) -> list:
@@ -193,3 +224,32 @@ def store(game: Path = GAME_ROOT):
     root = SourcePath(Source(game))
     AssetStore.pe.cache_clear()
     return AssetStore(root, command_file=root / "scp-commands.bin")
+
+
+class _Nothing:
+    """The game's files in a checkout without the tree: none."""
+    _names = _folders = frozenset()
+
+    def has(self, name: str) -> bool:
+        return False
+
+    folder = has
+
+    def read(self, name: str) -> bytes:
+        raise FileNotFoundError(f"source/{name}: the asset tree (assets/) is not in this checkout")
+
+    def warm(self, names) -> None:
+        """Nothing to unpack."""
+
+
+_SHARED: list = []
+
+
+def game_file(name: str = "") -> SourcePath:
+    """A file or folder of the game by its path under source/ ("Resource/Toyz/Ball.toy"; "" the whole tree), as the
+    asset tree (assets/) makes it, from one Source the process shares: for checks and tools that name the game's files
+    by path. read_bytes() gives a file's bytes (pefile takes them as data=). Without the tree it names nothing:
+    is_file() and exists() are False, so a check can skip."""
+    if not _SHARED:
+        _SHARED.append(Source(GAME_ROOT) if (GAME_ROOT / "index.json").is_file() else _Nothing())
+    return SourcePath(_SHARED[0]) / name if name else SourcePath(_SHARED[0])

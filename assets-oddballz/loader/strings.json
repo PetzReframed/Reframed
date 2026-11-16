@@ -1,0 +1,9 @@
+{
+  "1": "Load Error",
+  "2": "Oddballz cannot run because it cannot load or find the file \"Oddballz.wad\", or one of its components.",
+  "11": "Load Error",
+  "12": "Oddballz cannot run because it cannot load or find the file \"%s\", or one of its components.",
+  "100": "WING.DLL",
+  "101": "SOSLIBOD.DLL",
+  "102": "CTL3DV2.DLL"
+}

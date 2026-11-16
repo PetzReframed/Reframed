@@ -1,0 +1,37 @@
+{
+  "format": "oddballz-module-v1",
+  "install": "EGGZ/SKORCH/SKORCH.ODx",
+  "source": {
+    "cabinet": "Skorch.esp",
+    "path": "SKORCH.ODx"
+  },
+  "rebuild": "module",
+  "size": 18432,
+  "sha256": "03edb09f6fed178dec65702d4973cd0daf02001dfd0182edc5e7839a04a87047",
+  "ne": [
+    {
+      "file": "ne/headers.bin",
+      "offset": 0,
+      "size": 1024,
+      "sha256": "7edf77aa5d24f949fb237a567561fb056ba57d4ae95a35bd3a1d4977e01a3b19"
+    },
+    {
+      "file": "ne/segment-1.bin",
+      "offset": 1024,
+      "size": 6144,
+      "sha256": "5e4bb42cd9cb7b4545d719145fb572f0a07eba49a813ac07984d889feb56217c"
+    },
+    {
+      "file": "ne/segment-2.bin",
+      "offset": 7168,
+      "size": 2560,
+      "sha256": "a3ef10bf92d6809e5985fb1386389069c946253c60e0405e6283644b01e5fba6"
+    }
+  ],
+  "entries": [
+    {"type": 15, "name": 1, "ids": [32783, 32769], "flags": "0x1C30", "offset": 9728, "padded": 512, "size": 15, "sha256": "aec74d0f973f7dda35182e7f9323419ab0e919d6cb7c45c4355f88986cb3d5cb", "kind": "names", "file": "names/1.json"},
+    {"type": 6, "name": 4, "ids": [32774, 32772], "flags": "0x1C30", "offset": 10240, "padded": 512, "size": 18, "sha256": "0bb4dd32f0d80c67820367f1a3ddeeed1ec891126845992aee01a5ba4bb69ee5", "kind": "strings", "file": "strings.json"},
+    {"type": 16, "name": 1, "ids": [32784, 32769], "flags": "0x0C30", "offset": 10752, "padded": 512, "size": 255, "sha256": "2940c5eaffe44a34c1b28abeff085068f55629fe93ab1eacd1c9a54fb40009e6", "kind": "version", "file": "version/1.json"},
+    {"type": "RDB", "name": "PF", "ids": [65281, 32769], "flags": "0x0C30", "offset": 11264, "padded": 7168, "size": 6869, "sha256": "71e89513e97e35253e15e488242594ece87b7b4fd1b9f42a8b6ec5d0ca7509c9", "kind": "text", "file": "text/PF.rdb"}
+  ]
+}

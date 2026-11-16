@@ -4,9 +4,10 @@ import unittest
 from unittest.mock import patch
 
 from petz.assets import AssetError, Resource
-from petz.import_assets import ASSET_ROOT, load_project_assets
+from petz.import_assets import load_project_assets
 from petz.native_texture_resources import native_startup_resource_packet, native_lnz_resource_packet
 from tests.test_native_lnz_resource_provider import Store
+from tools.assets.source import game_file
 
 
 def fixture():
@@ -72,7 +73,7 @@ class NativeStartupResourcesTests(unittest.TestCase):
         self.assertEqual(store.calls, [])
 
 
-@unittest.skipUnless((ASSET_ROOT / 'source' / 'manifest.json').exists(), 'Imported resources unavailable')
+@unittest.skipUnless(game_file('manifest.json').exists(), 'Imported resources unavailable')
 class ImportedNativeStartupResourcesTests(unittest.TestCase):
     def test_all_shipped_breeds_include_complete_startup_kind_inventory(self):
         store = load_project_assets()

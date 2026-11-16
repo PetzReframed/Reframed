@@ -36,13 +36,13 @@ def main(skip=False,worker=False,fps=None,import_pet=False,viewport_width=1200,v
     page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
     if not skip:page.get_by_role('button',name='Run',exact=True).click()
     else:page.evaluate("()=>{window.seenDialogs=[];new MutationObserver(()=>{for(const d of document.querySelectorAll('[role=dialog]'))if(d.dataset.nativeDialogId&&!seenDialogs.includes(d.dataset.nativeDialogId))seenDialogs.push(d.dataset.nativeDialogId);}).observe(document.body,{childList:true,subtree:true});}")
-    deadline=time.monotonic()+240;intro=[];offline=[];blocked=False;playing=None;result=None
-    def block(route):offline.append(route.request.url);route.abort()
+    deadline=time.monotonic()+240;intro=[];blocked=False;playing=None;result=None
     while time.monotonic()<deadline:
      state=page.evaluate("()=>{const s=entryModule.applicationSession.snapshot();if(s.error)return{error:s.error.stack??String(s.error)};if(s.phase==='playing'&&s.application.tick>=20){entryModule.applicationSession.stop();return entryModule.applicationSession.snapshot();}return s;}")
      if state.get('error'):raise RuntimeError(state['error'])
      if state['phase'] in ('initializing','playing','stopped') and not blocked:
-      page.context.route('**/*',block);page.context.set_offline(True);blocked=True
+      # Routing disables the HTTP cache in Playwright; offline mode alone permits cached codec worker modules.
+      page.context.set_offline(True);blocked=True
      if state['phase']=='playing' and playing is None:playing=time.monotonic()
      if state['phase']=='stopped':result=state;break
      dialogs=page.locator('[role=dialog]')
@@ -62,9 +62,10 @@ def main(skip=False,worker=False,fps=None,import_pet=False,viewport_width=1200,v
     app=result['application'];assert app['phase']==2 and app['tick']>=20,app
     assert app['stack']=={'frames':0,'bytes':0} and app['display']['leases']==0,app
     assert app['messages']['timers']==0 and not app['messages']['faulted'],app
-    assert intro==['2006','2007'],intro;assert not offline,offline;assert not errors,errors;assert not failures,failures
+    assert intro==['2006','2007'],intro;assert blocked; assert not errors,errors;assert not failures,failures
     assert not any(url.endswith('/simulation-clock.js') for url in requests),requests
-    texts=page.evaluate('loadingTexts');phases=[t for t in texts if not t.startswith(('Loading ','Verifying '))]
+    texts=page.evaluate('loadingTexts');phases=[t for t in texts if not t.startswith(('Loading ','Verifying ','Preparing game images '))]
+    phases=[text for i,text in enumerate(phases) if i==0 or text!=phases[i-1]]
     assert phases[-3:]==['Preparing game resources…','Starting native application…',f"Building {app['scene']}…"],texts
     assert any(t.startswith('Loading resource data (file ') and ' MB (' in t for t in texts) and any(t.startswith('Verifying resource data') for t in texts),texts
     assert page.evaluate('()=>entryModule.applicationSession.snapshot().loading') is None
@@ -84,7 +85,7 @@ def main(skip=False,worker=False,fps=None,import_pet=False,viewport_width=1200,v
     if viewport_width>=1056:
      geometry=page.get_by_label('Petz game').evaluate('(e)=>({center:e.getBoundingClientRect().x+e.clientWidth/2,scroll:e.parentElement.scrollWidth,client:e.parentElement.clientWidth})');assert geometry['scroll']==geometry['client'] and abs(geometry['center']-viewport_width/2)<2,geometry
     logical=page.locator('[aria-label="Petz game"]').evaluate('(e)=>({width:e.clientWidth,height:e.clientHeight})');assert logical=={'width':1024,'height':768},logical
-    print(json.dumps({'browserViewport':{'width':viewport_width,'height':viewport_height},'logicalWorkspace':logical,'application':app,'canvas':canvas,'loadingPhases':phases,'loadingTexts':len(texts),'importedPet':imported,'introPages':intro,'offlineRequests':offline,'observedPlayingSeconds':None if playing is None else time.monotonic()-playing,'skipPregame':skip,'servedFps':fps}),flush=True)
+    print(json.dumps({'browserViewport':{'width':viewport_width,'height':viewport_height},'logicalWorkspace':logical,'application':app,'canvas':canvas,'loadingPhases':phases,'loadingTexts':len(texts),'importedPet':imported,'introPages':intro,'offline':blocked,'observedPlayingSeconds':None if playing is None else time.monotonic()-playing,'skipPregame':skip,'servedFps':fps}),flush=True)
    finally:browser.close()
  finally:server.shutdown();server.server_close()
 if __name__=='__main__':

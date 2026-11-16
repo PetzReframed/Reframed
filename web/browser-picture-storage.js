@@ -9,6 +9,7 @@ import {BROWSER_PICTURE_JXL_THUMB} from './browser-picture-jxl.js';
 // packed after a start, as is a package stored without a thumbnail given one. A BMP the player chose that is not
 // already that normalized BMP is kept beside it, to be given back exactly: upload {id, size, name} with its own
 // package (a PNG is not kept, nor a BMP the packer cannot describe exactly: their picture leaves as the game's BMP).
+// A row may also hold the Picture Gallery's name for the picture (label) and its star (fav).
 export const BROWSER_PICTURE_DATABASE='petz-native.pictures.v1';
 export const BROWSER_PICTURE_ROOT='C:\\Petz\\Pictures';
 export const BROWSER_PICTURE_MAX_BYTES=16*1024*1024;
@@ -153,13 +154,16 @@ export async function openBrowserPictureStorage({name=BROWSER_PICTURE_DATABASE,i
    await transaction('readwrite',store=>store.put(row));imported++;}
   return{imported,duplicates:entries.length-imported,kept:0,total:entries.length};}
  // The Picture Gallery (browser-picture-gallery.js). catalog(): every picture without its package, one row read at a
- // time: {id, time, size, width, height, name (the chosen file's, when it is kept), thumb, packed, damaged}. read(id):
+ // time: {id, time, size, width, height, name (the chosen file's, when it is kept), label, favorite, thumb, packed,
+ // damaged}. annotate({id, label, favorite}): the gallery's name (null or '' takes it away) and star, each only when
+ // given; answers whether the picture is stored. read(id):
  // its BMP ({bytes}), or with {packed: true} its package as stored ({jxl}; a row of the old form {bytes}); null when it
  // is not stored. remove(id): the row deleted; answers whether it was there.
  function catalog(){const out=[];return settled().then(()=>transaction('readonly',store=>store.openCursor(),cursor=>{if(cursor){out.push(described(cursor.value));cursor.continue();}return out;}));}
- function described(row){const kept=browserPictureKeptSize(row),entry={id:row.id,time:row.time,size:kept??0,width:null,height:null,name:typeof row.upload?.name==='string'?row.upload.name:null,thumb:row.thumb instanceof Uint8Array?row.thumb:null,packed:row.jxl instanceof Uint8Array,damaged:kept===null};
+ function described(row){const kept=browserPictureKeptSize(row),entry={id:row.id,time:row.time,size:kept??0,width:null,height:null,name:typeof row.upload?.name==='string'?row.upload.name:null,label:typeof row.label==='string'?row.label:null,favorite:row.fav===true,thumb:row.thumb instanceof Uint8Array?row.thumb:null,packed:row.jxl instanceof Uint8Array,damaged:kept===null};
   try{if(entry.packed){const info=browserPictureKeptInfo(row.jxl);entry.width=info.width;entry.height=info.height;}else if(row.bytes){const v=new DataView(row.bytes.buffer,row.bytes.byteOffset,row.bytes.byteLength);entry.width=v.getInt32(18,true);entry.height=Math.abs(v.getInt32(22,true));}}catch{entry.damaged=true;}return entry;}
  async function read(id,{packed=false}={}){await settled();const row=await transaction('readonly',store=>store.get(id));if(row===undefined)return null;if(packed)return row.jxl instanceof Uint8Array?{jxl:row.jxl}:{bytes:row.bytes};return{bytes:await bitmap(row)};}
  const remove=id=>settled().then(()=>transaction('readwrite',store=>store.get(id),(row,store)=>{if(row===undefined)return false;store.delete(id);return true;}));
- return{commit,settled,loadFiles,mountFiles,convert,list,backupEntry,restoreFiles,catalog,read,remove,close};
+ const annotate=({id,label,favorite})=>settled().then(()=>transaction('readwrite',store=>store.get(id),(row,store)=>{if(row===undefined)return false;const next={...row};if(label!==undefined){if(typeof label==='string'&&label)next.label=label.slice(0,80);else delete next.label;}if(favorite!==undefined){if(favorite===true)next.fav=true;else delete next.fav;}store.put(next);return true;}));
+ return{commit,settled,loadFiles,mountFiles,convert,list,backupEntry,restoreFiles,catalog,read,remove,annotate,close};
 }

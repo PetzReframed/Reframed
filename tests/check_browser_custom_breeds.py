@@ -35,6 +35,7 @@ from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.native_application_context import native, application_worker
 from tests.check_browser_native_goto import AREA, travel
+from tools.assets.source import game_file
 
 WORLD = 'R.owners.world'
 MODULES = ('/native-custom-breeds.js', '/custom-breed-file.js', '/native-breed-code-evidence.js', '/native-pet-palettes.js')
@@ -75,7 +76,9 @@ NODE = str(ROOT / '.venv/Lib/site-packages/playwright/driver/node.exe')
 def build(out, name, number, palette=None):
     """A Calico with every ball blue, under the given breed name and ID (the shipped ones for a replacement);
     palette: the palette its adult definition names."""
-    parent = ROOT / 'build/assets/source/Resource/Catz/Calico.cat'
+    parent = out / 'stock' / 'Calico.cat'  # the stock breed as the asset tree makes it; the fixture reads a file
+    parent.parent.mkdir(exist_ok=True)
+    parent.write_bytes(game_file('Resource/Catz/Calico.cat').read_bytes())
     target = out / (name + '.cat')
     done = subprocess.run([NODE, str(ROOT / 'tests/custom-breed-fixture.mjs'), str(parent), str(target), name, str(number), '145'] + ([palette] if palette else []), capture_output=True, text=True, cwd=ROOT)
     assert done.returncode == 0 and target.exists(), done.stderr

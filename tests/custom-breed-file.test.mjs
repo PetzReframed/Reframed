@@ -13,10 +13,12 @@ import {createNativeBreedStartupDispatch} from '../web/native-breed-dispatch.js'
 import {createNativeBreedModulePlatform} from '../web/native-breed-module-platform.js';
 import {getNativeBreedVtableEvidence,isNativeBreedChildDigest,nativeBreedEvidenceForDigest,admitNativeBreedChild} from '../web/native-breed-startup-values.js';
 import {createNativeResourceModuleRegistry} from '../web/native-texture-resources.js';
+import {gameFiles} from './game-files.mjs';
 
 const root=fileURLToPath(new URL('..',import.meta.url)),hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const available=existsSync(`${root}/.venv/Scripts/python.exe`)&&existsSync(`${root}/build/assets/source/manifest.json`);
-const stockPath=name=>`${root}/build/assets/source/Resource/${name.endsWith('.cat')?'Catz':'Dogz'}/${name}`,stock=name=>new Uint8Array(readFileSync(stockPath(name)));
+const available=existsSync(`${root}/.venv/Scripts/python.exe`)&&existsSync(`${root}/assets/index.json`);
+// Every stock breed in one request (one Python process, the pictures decoded together), the first time one is needed.
+const stocks=new Map(),stock=name=>{if(!stocks.size){const names=JSON.parse(readFileSync(`${root}/assets/index.json`,'utf8')).modules.map(r=>r.install).filter(n=>/^Resource\/(Catz|Dogz)\//.test(n));gameFiles(...names).forEach((bytes,i)=>stocks.set(names[i].split('/').pop(),bytes));}return stocks.get(name).slice();};
 const refusal=(run,code)=>assert.throws(run,error=>error instanceof CustomBreedError&&error.code===code,code);
 const python=(script,maxBuffer)=>{const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c',script],{cwd:root,encoding:'utf8',maxBuffer});assert.equal(result.status,0,result.stderr);return JSON.parse(result.stdout);};
 const HEAD='import json\nfrom petz.import_assets import load_project_assets\nfrom petz.native_texture_resources import native_startup_resource_packet\ns=load_project_assets()\n';

@@ -48,7 +48,8 @@ test('a form rebuilds its byte file exactly; equal pictures share one package',a
  const {data,form,packA,packB}=await fixture(),unpacked=[],keeper=inline(),spy={slots:keeper.slots,unpack:packed=>{unpacked.push(packed.length);return keeper.unpack(packed);}};
  const layout=readNativeApplicationJxl(form,data.length);
  assert.deepEqual(layout.places.map(place=>place.package),[0,1,0]);assert.deepEqual(layout.packages.map(range=>range.end-range.start),[packA.length,packB.length]);
- const out=await rebuildNativeApplicationJxl(form,data.length,spy);
+ const progress=[],out=await rebuildNativeApplicationJxl(form,data.length,spy,{onProgress:p=>progress.push(p)});
+ assert.deepEqual(progress,[{done:0,count:2},{done:1,count:2},{done:2,count:2}],'three placements share two completed packages');
  assert.equal(sha(out),sha(data));assert.deepEqual(unpacked.sort(),[packA.length,packB.length].sort(),'each different picture is unpacked once');
  assert.ok(form.length<data.length);
 });
@@ -174,5 +175,80 @@ test('a row that names a form and a plain file, or an invalid form, is an invali
   const f=bundleFixture(data,form);change(f);
   await assert.rejects(loadNativeApplicationPayload({...f.options,pictureKeeper:{slots:1,unpack:async()=>{throw Error('not used');}}}),/Invalid native application byte table/);
   assert.deepEqual(f.requests,['/bundle/manifest.json']);
+ }
+});
+
+function controlledForm(count=3){
+ const data=Uint8Array.from({length:count},(_,i)=>i+1),places=Array.from(data,(value,offset)=>({offset,length:1,package:Uint8Array.of(value,...Array(11).fill(0))}));
+ return{data,form:writeForm(data,places)};
+}
+const turn=()=>new Promise(resolve=>setImmediate(resolve));
+function controlledKeeper(slots=1){
+ const calls=[];
+ return{slots,calls,unpack(bytes,options){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});calls.push({value:bytes[0],signal:options?.signal,resolve:()=>resolve(Uint8Array.of(bytes[0])),reject});return promise;},async drain(){for(let i=0;i<10;i++){for(const call of calls)call.resolve();await turn();}}};
+}
+
+test('rebuild progress counts completed packages, not places or starts',async()=>{
+ const {data,form}=controlledForm(),keeper=controlledKeeper(2),progress=[];
+ const rebuilding=rebuildNativeApplicationJxl(form,data.length,keeper,{onProgress:p=>progress.push(p)});
+ try{
+  await turn();assert.deepEqual(progress,[{done:0,count:3}]);assert.equal(keeper.calls.length,2);
+  keeper.calls[1].resolve();await turn();assert.deepEqual(progress,[{done:0,count:3},{done:1,count:3}]);
+  keeper.calls[0].resolve();await turn();keeper.calls[2].resolve();assert.deepEqual(await rebuilding,data);
+  assert.deepEqual(progress,[{done:0,count:3},{done:1,count:3},{done:2,count:3},{done:3,count:3}]);
+ }finally{await keeper.drain();await rebuilding.catch(()=>{});}
+});
+
+test('aborting queued and active rebuilds promptly rejects, removes queued jobs and frees the shared limiter',async()=>{
+ const {data,form}=controlledForm(),keeper=controlledKeeper(),first=new AbortController(),queued=new AbortController(),progress=[];
+ const reason=new DOMException('cancel rebuild','AbortError'),a=rebuildNativeApplicationJxl(form,data.length,keeper,{signal:first.signal,onProgress:p=>progress.push(p)});
+ let errorA,errorB;a.catch(e=>{errorA=e;});await turn();
+ const b=rebuildNativeApplicationJxl(form,data.length,keeper,{signal:queued.signal});b.catch(e=>{errorB=e;});
+ try{
+  await turn();assert.equal(keeper.calls.length,1);queued.abort(reason);await turn();assert.equal(errorB,reason,'a queued rebuild settles without waiting for another decode');
+  first.abort(reason);await turn();assert.equal(errorA,reason);assert.equal(keeper.calls[0].signal.aborted,true);
+  const complete={slots:1,unpack:async bytes=>Uint8Array.of(bytes[0])};
+  const c=rebuildNativeApplicationJxl(form,data.length,complete);let result;c.then(v=>{result=v;});await turn();assert.deepEqual(result,data,'later rebuild does not wait for an abandoned decoder');
+  const before=progress.slice();keeper.calls[0].resolve();await turn();assert.deepEqual(progress,before,'late decoder completion cannot publish progress');
+ }finally{first.abort(reason);queued.abort(reason);await keeper.drain();await Promise.allSettled([a,b]);}
+});
+
+test('a failed package aborts siblings before queued packages start and a later rebuild succeeds',async()=>{
+ const {data,form}=controlledForm(),keeper=controlledKeeper(2),reason=Error('decoder failed'),progress=[];
+ const rebuilding=rebuildNativeApplicationJxl(form,data.length,keeper,{onProgress:p=>progress.push(p)});let failed;rebuilding.catch(e=>{failed=e;});
+ try{
+  await turn();assert.equal(keeper.calls.length,2);keeper.calls[0].reject(reason);await turn();
+  assert.equal(failed,reason);assert.equal(keeper.calls[1].signal?.aborted,true);assert.equal(keeper.calls.length,2,'queued third package never decodes');
+  const next=rebuildNativeApplicationJxl(form,data.length,{slots:1,unpack:async bytes=>Uint8Array.of(bytes[0])});let result;next.then(v=>{result=v;});await turn();assert.deepEqual(result,data);
+  assert.deepEqual(progress,[{done:0,count:3}]);
+ }finally{await keeper.drain();await rebuilding.catch(()=>{});}
+});
+
+
+test('an already aborted rebuild neither decodes nor publishes progress',async()=>{
+ const {data,form}=controlledForm(),controller=new AbortController(),reason=new DOMException('already cancelled','AbortError');controller.abort(reason);
+ await assert.rejects(rebuildNativeApplicationJxl(form,data.length,{slots:1,unpack:()=>assert.fail('no decode')},{signal:controller.signal,onProgress:()=>assert.fail('no progress')}),e=>e===reason);
+ assert.deepEqual(await rebuildNativeApplicationJxl(form,data.length,{slots:1,unpack:async bytes=>Uint8Array.of(bytes[0])}),data);
+});
+
+test('loader reconstruction progress keeps resource details; timeout/cancel fences late pictures and permits retry',{timeout:3000},async()=>{
+ for(const mode of ['timeout','cancel']){
+  const {data,form}=controlledForm(),f=bundleFixture(data,form),keeper=controlledKeeper(),controller=new AbortController(),events=[],own=[];
+  let timerId=0;const timers=new Map(),clock={setTimeout(callback,ms){const id=++timerId;timers.set(id,{callback,ms});return id;},clearTimeout:id=>timers.delete(id)};
+  const bundle=await openNativeApplicationBundle({...f.options,clock,cacheStorage:null,pictureKeeper:keeper,signal:controller.signal,onProgress:e=>events.push(e)});
+  const pending=bundle.loadModules(['Area/Room.env'],{onProgress:e=>own.push(e)}),failure=assert.rejects(pending,mode==='timeout'?/Area\/Room.env.*image preparation timed out/:/cancel image preparation/);
+  for(let i=0;i<100&&!keeper.calls.length;i++)await turn();assert.equal(keeper.calls.length,1);
+  const first=[...timers].find(([,t])=>t.ms===120000);assert.ok(first);
+  keeper.calls[0].resolve();for(let i=0;i<100&&keeper.calls.length<2;i++)await turn();assert.equal(keeper.calls.length,2);
+  assert.equal(timers.has(first[0]),false,'a completed picture renews the idle deadline');
+  assert.deepEqual(own.filter(e=>e.stage==='rebuild').map(e=>[e.resource,e.images,e.files.count]),[['Area/Room.env',{done:0,count:3},1],['Area/Room.env',{done:1,count:3},1]]);
+  if(mode==='timeout')[...timers.values()].find(t=>t.ms===120000).callback();else controller.abort(Error('cancel image preparation'));
+  await failure;assert.equal(keeper.calls[1].signal.aborted,true);assert.equal(bundle.present('Area/Room.env'),false);assert.equal(timers.size,0);
+  const prior=[events.length,own.length];keeper.calls[1].resolve();await turn();assert.deepEqual([events.length,own.length],prior,'late decoder result reports nothing');assert.equal(keeper.calls.length,2,'third picture is cancelled before decoding');
+  if(mode==='timeout'){
+   keeper.unpack=async bytes=>Uint8Array.of(bytes[0]);await bundle.loadModules(['Area/Room.env']);
+   assert.equal(bundle.present('Area/Room.env'),true);assert.deepEqual(bundle.payload().breeds.encoded,data);
+   assert.equal(events.at(-1).completed,true);assert.equal(events.at(-1).files.done,events.at(-1).files.count);assert.equal(timers.size,0);
+  }
  }
 });

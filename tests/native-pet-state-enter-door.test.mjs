@@ -6,6 +6,8 @@ import {createNativePetConstruction} from '../web/native-pet-construction.js';
 import {createNativeCaseConstruction} from '../web/native-case-construction.js';
 import {createNativeAdoptionDoor} from '../web/native-adoption-door.js';
 import {createNativePetStateEnterDoor} from '../web/native-pet-state-enter-door.js';
+import {createNativeApplicationConstruction,createNativeApplicationNoticeStorage} from '../web/native-application-construction.js';
+import {initializeNativeErrorMessageGlobals} from '../web/native-error-message.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={flag2c:0,flag2d:1,field2c8:null,field30:1,field274:0,field368:1},events=[],options={field24:null};
@@ -65,4 +67,24 @@ test('dependent entrance uses asymmetric clipping and attaches peer with origina
 });
 test('post-six-tick vocalization tests the old counter and strict ten-percent threshold',()=>{
  for(const [old,draw,expected]of[[5,0,false],[6,9,true],[6,10,false]]){const f=fixture();f.s.field4b68=old;let calls=0;f.world.nextRandom=()=>++calls===1?0:draw*4;f.run(0);assert.equal(f.s.field4b68,old+1);assert.equal(f.events.some(e=>e[0]===0x81c),expected);assert.equal(calls,old>5?2:1);balanced(f);}
+});
+// 506bd0 (506d9f..506e37): a mother (+4900 names her newborn) who comes out while another pet with a dependant is in
+// the room gets WarningMessageWithShutoff 401b40 (0x3a, 0x15a7, 0x15a8, Get_DlgGlobals +171): "Playing with two Mothers
+// with dependent children at the same time may cause poor performance...". Inside DoWM_TIMER it queues shell request 7.
+// The world here has no service named nativeApplicationMessage401b40, as the game's has none: the port's own WarnErr runs.
+function secondMother(shutoff,otherDependant=3003){
+ const f=fixture(),other=f.makePet();other.execution.field3694=3002;other.execution.field4900=otherDependant;f.s.field4900=3001;f.world.global66a820.field110.push(other);f.world.global66a820.field114++;
+ const dlg=f.alloc(0x200);f.heap.bytes(dlg,0x171,1)[0]=shutoff;Object.assign(f.shell,{flag2b:0,field518:{module:true}});
+ Object.assign(f.world,{getNativeRuntimeMemory:()=>f.heap,getNativeApplicationGlobals:()=>dlg,getNativeShellGlobalStorage:()=>({global668a84:null}),global6587d0:1,loadStringA:(_m,id,out,n)=>{const t=`#${id}`.slice(0,n-1);for(let i=0;i<t.length;i++)out[i]=t.charCodeAt(i);out[t.length]=0;return t.length;}});
+ initializeNativeErrorMessageGlobals(f.world,f.heap);const app=createNativeApplicationConstruction(f.world).construct(f.heap.registerStaticStorage(new Uint8Array(0x48)));f.world.global6587e0=createNativeApplicationNoticeStorage(app);
+ assert.equal(f.world.nativeApplicationMessage401b40,undefined);f.run();return{f,app,dlg};
+}
+test('a second mother coming out queues the two-Mothers warning (request 7) through the ported WarnErr 401b40',()=>{
+ const {f,app,dlg}=secondMother(1),bytes=f.heap.bytes(app.field20),q=new DataView(bytes.buffer,bytes.byteOffset);
+ assert.equal(app.field24,1);assert.equal(q.getInt32(0,true),7);assert.equal(f.world.global6696c0,0x3a);assert.equal(f.world.global658688,0x3a);assert.equal(f.world.global658648.byteOffset,f.heap.bytes(dlg,0x171,1).byteOffset);
+ const text=b=>String.fromCharCode(...f.heap.bytes(b).subarray(0,f.heap.bytes(b).indexOf(0)));assert.equal(text(f.world.global6448a8),'#5543');assert.equal(text(f.world.global6444a8),'#5544#5657');
+ assert.equal(f.s.flag490f,1);assert.equal(f.events[0][0],0x8b8);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('the two-Mothers warning shut off, or no other mother in the room, queues nothing and the entrance goes on',()=>{
+ for(const [shutoff,dependant]of[[0,3003],[1,-1]]){const {f,app}=secondMother(shutoff,dependant);assert.equal(app.field24,0);assert.equal(f.world.global6696c0,0);assert.equal(f.world.global6696c4,dependant===-1?0:0x3a);assert.equal(f.events[0][0],0x8b8);assert.equal(f.heap.stackDiagnostics().frames,0);}
 });

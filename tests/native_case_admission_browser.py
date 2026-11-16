@@ -36,3 +36,16 @@ def admit_native_case_pet(page,poll,pet_id=3004):
  admitted=page.evaluate("()=>entryModule.applicationSession.snapshot()");assert not admitted.get('error'),admitted
  assert native(page,"(R,C,G,petId)=>{const {world,manager}=R.owners,p=manager.actors.slice(0,manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===petId&&!(a.execution.field39a8&0x200)),c=world.global66ab54.execution;return p.length===1&&p[0].execution.field4b64&&[c.field3d98.fieldc,c.field3da8.fieldc].includes(p[0]);}",pet_id),'Exactly one selected writable pet must own a real Case slot'
  return slot,admission_path,admitted
+def admit_native_case_pet_out(page,poll,pet_id=3004):
+ """admit_native_case_pet, then follow the pet until it has come out through the Door into the scene. For a check
+ that travels next: travel puts a pet that is still at the Door (states 13 to 16) back into the Case. A pet that
+ went back by itself meanwhile is admitted again (three admissions at most)."""
+ for _ in range(3):
+  result=admit_native_case_pet(page,poll,pet_id);until=time.monotonic()+240
+  while True:
+   waiting=native(page,WAITING,pet_id)
+   if waiting['out']:return result
+   if not waiting['present']:break
+   assert time.monotonic()<until,{'petStillAtTheDoor':waiting}
+   page.wait_for_timeout(200)
+ raise AssertionError({'petWentBackIntoTheCaseAfterEachAdmission':pet_id})

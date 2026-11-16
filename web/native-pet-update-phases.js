@@ -280,6 +280,27 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
       newState();
     }
   }
+  // Port addition (browser-touch-long-press.js): would a fresh right press at the cursor's point make the cursor this
+  // pet's holder, as inputBody grabs it? Read-only: it claims, loads and draws nothing. A pet hiding behind the Case
+  // (+3b6c -30000) answers no, and the chance +96c gives in States 12 and 65, which draws rand, is not asked.
+  function liftsAt() {
+    if (pointer(virtual("getPetUpdateHolder", () => state().field3c38), "holder") !== null) return false;
+    if (resource(world, "global66a088") !== null) return false;
+    const value = shell(), mouse = { x: integer(value.field2f8, "mouse.x"), y: integer(value.field2fc, "mouse.y") };
+    const bounds = rect(actor);
+    if (!inside(mouse, bounds)) return false;
+    const resources = object(state().field3080, "Ballz");
+    if (contact().pickCartesianBall(resources, { x: edge(bounds, "left"), y: edge(bounds, "top") }, mouse) < 0) return false;
+    if (byte(state().flag3e0c, "flag3e0c") || resource(state(), "field3ed8") !== null) return false;
+    if (integer(shell().field30, "shell.field30") === 0 && machineState() === 13) return false;
+    if (read("field3b6c") === -30000) return false;
+    const numerator = Math.imul(read("field31cc"), 150), denominator = integer(object(state().field4b64, "pet data").field12d10, "pet scale");
+    if (denominator === 0 || (numerator === -0x80000000 && denominator === -1)) return false;
+    const extent = Math.trunc(numerator / denominator), half = midpoint(0, extent);
+    const center = ballPoint(resources, rect(actor), integer(virtual("getModelBall", contact().getModelBall, 2), "model ball"));
+    const left = (center.x - half) | 0, top = (center.y - half) | 0;
+    return inside(mouse, { left, top, right: (extent + left) | 0, bottom: (extent + top) | 0 });
+  }
   function runInputPhase() {
     const value = shell();
     const mouse = { x: integer(value.field2f8, "mouse.x"), y: integer(value.field2fc, "mouse.y") };
@@ -367,5 +388,5 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
     historyWrite(destination, 1, integer(bounds.top, "rectangle.top"));
     historyWrite(destination, 3, integer(bounds.bottom, "rectangle.bottom"));
   }
-  return { runInputPhase, runHistoryPhase };
+  return { runInputPhase, runHistoryPhase, liftsAt };
 }

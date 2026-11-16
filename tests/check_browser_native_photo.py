@@ -1,26 +1,32 @@
 """Petz Photo on the production page: the Case's camera button in the Family Room and the Circus.
 
-An isolated browser profile imports read-only copies of the saved test male cat
-and the saved Siamese female cat, reloads in the Family Room and takes both out
-of the Case with the pointer. Pressing the Case's camera button (Sprite_Case
-button 2, rectangle +3c94) pushes Shell request 5 (4e17a0 case 2), whose
-402fb0 arm sets DlgGlobals +29; the next WM_TIMER (404310) runs DoPhotoDialog
-418900 with DlgGlobals +38. The check requires the modeless Petz Photo dialog
-135 with the photo (65975c, a 24-bit DIB) and its size line (string 0x1b5e),
-then Take Another Photo, Take Other Petz Photo and Take Both Petz Photo, then
-Include Background In Photo, and Save, which writes C:\\Petz\\PetzPix\\petz0.bmp
-and offers its exact bytes as a download. With Auto Save Photos checked, the
-next camera press saves petz1.bmp without a dialog. The same press then runs in
-the Circus. The game keeps running throughout, and General Options shows the two
-photo options as the photo dialog stored them.
-The saved photo is in the browser's photo store (IndexedDB). In the Circus the
+An isolated browser profile starts in the Adoption Center (PETZ_SKIP_PREGAME) and
+makes two pets of its own: Pick A Pet fills each free slot (the other slot may
+already hold a stray, which is adopted with it), Adopt Now names both (the
+photo formats check's adopt) and they arrive in the Family Room. Pressing the
+Case's camera button (Sprite_Case button 2, rectangle +3c94) pushes Shell
+request 5 (4e17a0 case 2), whose 402fb0 arm sets DlgGlobals +29; the next
+WM_TIMER (404310) runs DoPhotoDialog 418900 with DlgGlobals +38. The check
+requires the modeless Petz Photo dialog 135 as the port shows it: the photo
+(65975c, a 24-bit DIB) kept at once as petz0.jxl in the JPEG XL format a fresh
+profile has (a JPEG XL file with the photo's exact pixels, in the browser's
+photo store and, once stored, the game's PetzPix file), the line saying it is
+in the Picture Gallery, no Auto Save box and no Save or Cancel button,
+Background, Toyz (ticked) and Transparent (not), Gallery, and Take Another
+Photo, Take Other Petz Photo, Take Both Petz Photo and Postcards enabled. Take
+Other Petz Photo, Take Both Petz Photo and, with Background ticked (stored at
+once), Take Another Photo each keep a new photo (petz1 to petz3.jxl). The close
+box closes the dialog; the photos stay kept and nothing is handed to the
+computer. The same press then runs in the Circus (petz4.jxl). The game keeps
+running throughout. In the Circus the
 Postcards button opens dialog 225 (417010) over the hidden photo dialog: its
 three owner-drawn choices show the postcard pictures, a choice puts its picture
 under the photo, > scrolls the strip, Right moves the photo, Browse For
 Picture takes a 432 by 306 BMP through the page's file picker as the
-background, and Save writes petz1.bmp (the postcard, 432 by 306) and downloads
-it; the photo dialog then shows again. After a reload both files are back in
-C:\\Petz\\PetzPix with their exact bytes and the next free name is petz2.bmp.
+background, and Save writes the postcard as petz5.jxl (a JPEG XL file of its
+432 by 306 pixels, stored) and hands that file to the computer; the photo
+dialog then shows again. After a reload the six files are back in
+C:\\Petz\\PetzPix with their exact bytes and the next free name is petz6.jxl.
 A pet over a Case button takes the press, as it takes a player's
 (Sprite_Case::RunClicks 4e17a0 leaves its buttons alone while another sprite
 holds s_UserStop): each Case press waits for the button to be clear and is
@@ -43,20 +49,17 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
-from tests.check_browser_native_options import start, open_general, checked
+from tests.check_browser_native_options import start
 from tests.check_browser_native_goto import AREA, travel, press_until
 from tests.native_application_context import native, application_worker, wait_native
 from tests.native_case_admission_browser import WAITING
-from tests.fixture_pets import fixture_pet_path
 
 ROOT = Path(__file__).parents[1]
 OUT = ROOT / 'local' / 'photo-capture'
-PETS = ['Pouncer', 'Jeep']
 # The middle choice's picture at strip index 1 (bitmap 229, a BI_RGB 24-bit DIB), from the original executable.
 FRAME_229 = (Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')) / 'Petz 5.exe').read_bytes()[6631688:6631688 + 396618]
 assert hashlib.sha256(FRAME_229).hexdigest() == '920011be3674bf42813fc670334ccc4a5aa2031499ae963f0b5d914fdccb1de9'
 DIALOG = '[data-native-dialog-id="135"]'
-STORED_NAMES = r"""async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return (await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}"""
 IDS = r"""R=>{const {world,heap}=R.owners,rows=[];for(let i=0;i<world.global66aa04;i++){const b=heap.bytes(world.global66aa00,i*0x430,0x102),d=new DataView(b.buffer,b.byteOffset,2);rows.push({name:String.fromCharCode(...b.subarray(2,b.indexOf(0,2))),id:d.getUint16(0,true)});}return rows;}"""
 EMPTY_SLOT = """R=>{const {world,heap,windows}=R.owners,actor=world.global66ab54,s=actor.execution,shell=world.getShlGlobals(),index=[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null);if(index===undefined)throw Error('No empty native Case slot');const b=heap.bytes(actor,0x3c74+index*16,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();return{index,x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/client.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/client.clientHeight};}"""
 # The states (+3d04) of the Case's slot pets, extra slots included: Sprite_Case::SetSize (4e2b90) does not fold the Case
@@ -93,8 +96,8 @@ def kept(offset, half, limit):
     return min(max(offset, half - limit), limit - half)
 
 
-def postcards(page, poll, out, runtime):
-    """Dialog 225 from the open photo dialog, then Save: returns the downloaded postcard."""
+def postcards(page, poll, out, runtime, formats, files):
+    """Dialog 225 from the open photo dialog, then Save: answers the stored photos, the postcard's file among them."""
     run = native
     photo = run(page, PHOTO)['dib']; out['postcardPhoto'] = photo
     assert photo['width'] <= 0x1b0 and photo['height'] <= 0x132, out  # a larger photo is message 0x20a3 instead
@@ -129,14 +132,18 @@ def postcards(page, poll, out, runtime):
     out['currentDirectory'] = [before_browse, run(page, CWD)]
     assert out['currentDirectory'][0] == out['currentDirectory'][1], out  # OFN_NOCHANGEDIR (Flags 0xe): the upload leaves it
     page.screenshot(path=str(OUT / f'postcard-browsed-{runtime}.png'))
+    # Save: the postcard (659760) under the next free name of the photo format, kept as a photo and handed to the computer.
+    dib = bytes(run(page, formats.BLOCK, 'global659760')['bytes'])
     with page.expect_download(timeout=60000) as info: page.locator(f'{POSTCARD} [data-native-control-id="4"]').click()
     page.locator(POSTCARD).wait_for(state='detached', timeout=60000)
     page.locator(DIALOG).wait_for(state='visible', timeout=60000)
-    card = Path(info.value.path()).read_bytes(); out['postcardDownload'] = info.value.suggested_filename
-    assert info.value.suggested_filename == 'petz1.bmp' and card[:2] == b'BM' and len(card) == 14 + 40 + 1296 * 306, out
-    assert int.from_bytes(card[18:22], 'little') == 432 and int.from_bytes(card[22:26], 'little') == 306 and card[54:57] == bytes([30, 200, 10]), out
-    assert bytes(run(page, FILE, 'petz1.bmp')) == card, out
-    return card
+    given = Path(info.value.path()).read_bytes(); out['postcardDownload'] = {'name': info.value.suggested_filename, 'size': len(given), 'head': given[:16].hex()}
+    files = formats.stored_photos(page, [*files, 'petz5.jxl']); card = files['petz5.jxl']
+    out['postcardJxl'] = formats.check_jxl(page, card, dib)  # a JPEG XL file of the postcard's exact pixels, 432 by 306
+    assert info.value.suggested_filename == 'petz5.jxl' and (out['postcardJxl']['width'], out['postcardJxl']['height']) == (432, 306), out
+    assert given == card, out  # the file handed to the computer is the stored JPEG XL file
+    formats.in_folder(page, 'petz5.jxl', card)
+    return files
 
 
 def admit(page, poll, tick, ids, done=lambda: False):
@@ -217,27 +224,51 @@ def camera(page, poll, tick, name):
         page.wait_for_timeout(500)
 
 
+NEXT_KEPT = "(R,C,G,name)=>typeof R.owners.world.browserPhotoKept==='string'&&R.owners.world.browserPhotoKept!==name"
+
+
+def adopt_two(page, poll, tick, formats):
+    """Two pets of the check's own: while both Adoption Center slots are free one gets Pick A Pet's breed row 15
+    (command 3015, as the photo formats check picks; the other slot may already hold a stray), then the formats check's
+    adopt fills the free one, presses Adopt Now and names every pet that comes; the game moves to the Family Room.
+    Answers how many pets were named."""
+    taken = lambda i: native(page, formats.SLOT_TAKEN, i)
+    if not taken(0) and not taken(1):
+        for attempt in range(4):
+            while page.locator('[role=alertdialog] button').count(): page.locator('[role=alertdialog] button').first.click(); page.wait_for_timeout(300)
+            formats.press_adoption(page, poll, tick, 0)
+            try: poll(POPUP, timeout=20); break
+            except AssertionError:
+                if attempt == 3: raise
+                wait_ticks(page, poll, 20)
+        page.locator('[data-native-popup="true"] [data-command-id="3015"]').click()
+        wait_native(page, formats.SLOT_TAKEN, 0); wait_ticks(page, poll, 40)
+    return formats.adopt(page, poll, tick, 'Shutter')
+
+
+def take_again(page, formats, id):
+    """A Take button of the open dialog: the new photo is kept; answers its name."""
+    before = formats.kept(page); control(page, id).click(); wait_native(page, NEXT_KEPT, before)
+    return formats.kept(page)
+
+
 def run(browser, origin, runtime):
+    # The adoption, the dialog's boxes and the kept photos are the photo formats check's (imported here: it imports this module).
+    import tests.check_browser_native_photo_formats as formats
     OUT.mkdir(parents=True, exist_ok=True)
     context = browser.new_context(viewport={'width': 1200, 'height': 900}, accept_downloads=True)
-    # This workflow checks the original's BMP files: the player has chosen BMP in the Petz Photo dialog.
-    context.add_init_script("try{localStorage.setItem('petz-port.photo-format','bmp');}catch{}")
     out = {'runtime': runtime}
     page = None; errors = []
     try:
         page, errors, poll, tick = start(context, origin, runtime)
         assert ('worker' if application_worker(page) else 'main') == runtime
-        for index, name in enumerate(PETS):
-            page.locator('input[type=file]').set_input_files({'name': f'{name}.pet', 'mimeType': 'application/octet-stream', 'buffer': fixture_pet_path(name).read_bytes()})
-            want = sorted(f'{n}.pet' for n in PETS[:index + 1])
-            for _ in range(120):
-                if page.evaluate(STORED_NAMES) == want: break
-                page.wait_for_timeout(250)
-            assert page.evaluate(STORED_NAMES) == want, page.evaluate(STORED_NAMES)
-        page.close(); page, errors, poll, tick = start(context, origin, runtime)
+        given = []; page.on('download', lambda download: given.append(download.suggested_filename))
+        # A fresh profile: no photo format chosen (JPEG XL) and the game in the Adoption Center, where it adopts two pets.
+        assert page.evaluate(formats.STORED) is None and native(page, formats.FORMAT) == 'jxl' and native(page, AREA) == 'Adoption Center', out
+        out['named'] = adopt_two(page, poll, tick, formats)
         ids = {row['name']: row['id'] for row in native(page, IDS)}; out['ids'] = ids
-        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
-        out['admitted'] = admit(page, poll, tick, [ids[name] for name in PETS])
+        assert out['named'] == 2 and len(ids) == 2 and native(page, AREA) == 'Family Room', out
+        out['admitted'] = admit(page, poll, tick, list(ids.values()))
         wait_ticks(page, poll, 40)
 
         # The Case camera: request 5 -> DlgGlobals +29 -> 418900(0) on the next WM_TIMER -> dialog 135.
@@ -246,77 +277,68 @@ def run(browser, origin, runtime):
         first = native(page, PHOTO); out['first'] = first
         assert first['open'] == 1 and first['window'] and first['dib'] and first['dib']['bits'] == 24, out
         assert first['dib']['size'] == first['dib']['image'] + 0x13c8, out  # 440a60: GlobalAlloc(image + 0x428 + 0xfa0)
-        out['line'] = size_line(page)
-        assert out['line'] == f"Do you want to save this photo?\n  It will take {first['dib']['size'] // 1000}K of disk space.", out
-        out['buttons'] = {hex(i): control(page, i).is_enabled() for i in (0x41c, 0x41d, 0x41e, 0x4f3, 1, 2)}
+        # The photo is kept at once, as JPEG XL, and the dialog says so; it has no Auto Save box, Save or Cancel.
+        assert formats.select(page).input_value() == 'jxl' and formats.kept(page) == 'petz0.jxl', out
+        out['line'] = size_line(page); assert out['line'] == formats.KEPT, out
+        shown = formats.boxes(page); out['boxes'] = shown; ticked = shown['background'][1] == 'true'
+        assert shown['autoSave'] == shown['save'] == shown['cancel'] == 'none' and shown['background'][0] == 'Background' and shown['toys'] == ['Toyz', True, False] and shown['transparent'][:3] == ['Transparent', False, ticked] and shown['gallery'] == ['BUTTON', 'Gallery', False], out
+        out['buttons'] = {hex(i): control(page, i).is_enabled() for i in (0x41c, 0x41d, 0x41e, 0x4f3)}
         # Two pets: Take Other/Both enabled; Postcards (dialog 225) is enabled.
-        assert out['buttons'] == {'0x41c': True, '0x41d': True, '0x41e': True, '0x4f3': True, '0x1': True, '0x2': True}, out
+        assert out['buttons'] == {'0x41c': True, '0x41d': True, '0x41e': True, '0x4f3': True}, out
+        dibs = {'petz0.jxl': bytes(native(page, formats.DIB))}
         page.screenshot(path=str(OUT / f'dialog-{runtime}.png'))
         wait_ticks(page, poll, 20)  # the game keeps running behind the modeless dialog
 
-        # Take Other Petz Photo: the next pet in adopted order becomes the photographed pet.
-        before = first['target']; control(page, 0x41d).click(); wait_ticks(page, poll, 5)
-        other = native(page, PHOTO); out['other'] = other
-        assert other['target'] != before and other['type'] == 0 and other['dib'], out
+        # Take Other Petz Photo: the next pet in adopted order becomes the photographed pet; each take keeps its photo.
+        before = first['target']; name = take_again(page, formats, 0x41d)
+        other = native(page, PHOTO); out['other'] = other; dibs[name] = bytes(native(page, formats.DIB))
+        assert name == 'petz1.jxl' and other['target'] != before and other['type'] == 0 and other['dib'], out
         # Take Both Petz Photo: every pet's draw rectangle; DlgGlobals +38 is 2 afterwards.
-        control(page, 0x41e).click(); wait_ticks(page, poll, 5)
-        both = native(page, PHOTO); out['both'] = both
-        assert both['type'] == 2 and both['dib'] and both['open'] == 1, out
-        # Include Background In Photo, then Take Another Photo: the screen copy (440750).
-        control(page, 0x41f).click(); control(page, 0x41c).click(); wait_ticks(page, poll, 5)
-        background = native(page, PHOTO); out['background'] = background
-        assert background['background'] == 1 and background['type'] == 0 and background['dib'], out
-        out['backgroundLine'] = size_line(page)
+        name = take_again(page, formats, 0x41e)
+        both = native(page, PHOTO); out['both'] = both; dibs[name] = bytes(native(page, formats.DIB))
+        assert name == 'petz2.jxl' and both['type'] == 2 and both['dib'] and both['open'] == 1, out
+        # Background, stored as it is marked, then Take Another Photo: the screen copy (440750).
+        if not ticked: control(page, 0x41f).click()
+        wait_native(page, "R=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3e5,1)[0]===1")
+        name = take_again(page, formats, 0x41c)
+        background = native(page, PHOTO); out['background'] = background; dibs[name] = bytes(native(page, formats.DIB))
+        assert name == 'petz3.jxl' and background['background'] == 1 and background['type'] == 0 and background['dib'], out
+        width, height, rgb = formats.pixels(dibs[name])
+        out['backgroundColours'] = len({rgb[i:i + 3] for i in range(0, len(rgb), 3)})
+        assert out['backgroundColours'] > 50, out  # the screen around the pet, not a blank copy
         page.screenshot(path=str(OUT / f'dialog-background-{runtime}.png'))
-
-        # Save: GetSaveFileNameA takes the suggested PetzPix\petz0.bmp; the file is written and downloaded.
-        with page.expect_download(timeout=60000) as info: control(page, 1).click()
-        download = info.value; saved = Path(download.path()).read_bytes(); out['download'] = download.suggested_filename
-        page.locator(DIALOG).wait_for(state='detached', timeout=60000)
-        stored = native(page, FILE, 'petz0.bmp')
-        assert download.suggested_filename == 'petz0.bmp' and stored is not None and bytes(stored) == saved, out
-        assert saved[:2] == b'BM' and int.from_bytes(saved[2:6], 'little') == len(saved) == background['dib']['size'] + 14, out
-        assert int.from_bytes(saved[10:14], 'little') == 54, out
-        width, height = int.from_bytes(saved[18:22], 'little'), int.from_bytes(saved[22:26], 'little'); stride = (width * 3 + 3) & ~3
-        out['savedColours'] = len({saved[54 + y * stride + x * 3:57 + y * stride + x * 3] for y in range(height) for x in range(width)})
-        assert out['savedColours'] > 50, out  # the screen around the pet, not a blank copy
+        # Each photo is in the browser's photo store as a JPEG XL file of its exact pixels, and is the game's own file.
+        files = formats.stored_photos(page, list(dibs))
+        out['jxl'] = {name: formats.check_jxl(page, files[name], dib) for name, dib in dibs.items()}
+        for name, data in files.items(): formats.in_folder(page, name, data)
+        # The close box: the dialog goes and its photos stay kept; nothing was handed to the computer.
+        formats.close_dialog(page)
         closed = native(page, PHOTO); out['closed'] = closed
         assert closed['open'] == 0 and not closed['window'] and closed['dib'] is None, out
-        (OUT / f'petz0-{runtime}.bmp').write_bytes(saved)
-        # The photo is in the browser's photo store, with its exact bytes.
-        for _ in range(120):
-            if [r['name'] for r in page.evaluate(STORED_PHOTOS)] == ['petz0.bmp']: break
-            page.wait_for_timeout(250)
-        rows = page.evaluate(STORED_PHOTOS); out['storedPhotos'] = [r['name'] for r in rows]
-        assert [(r['name'], r['path'], bytes(r['bytes']) == saved) for r in rows] == [('petz0.bmp', 'C:\\Petz\\PetzPix\\petz0.bmp', True)], out
+        assert formats.stored_photos(page, files) == files and given == [], out
 
-        # General Options shows the two photo options as the dialog stored them.
-        open_general(page)
-        out['general'] = {'autoSave': checked(page, 0x3fa), 'background': checked(page, 0x402)}
-        assert out['general'] == {'autoSave': False, 'background': True}, out
-        page.locator('[data-native-dialog-id="128"] [data-native-control-id="2"]').click()
-        page.locator('[data-native-dialog-id="128"]').wait_for(state='detached', timeout=60000)
-
-        # The Circus: the same camera press with Auto Save off opens the dialog again; Cancel closes it.
+        # The Circus: the same camera press keeps a photo and opens the dialog again.
         press_until(page, poll, tick, 'global66ab54', 0x3cd4, lambda: native(page, UNFOLDED))  # the open Case again: Go To (button 3) is enabled there
         travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Circus')
         wait_ticks(page, poll, 60)
         camera(page, poll, tick, 'circus-' + runtime)
         page.locator(DIALOG).wait_for(state='visible', timeout=120000)
         circus = native(page, PHOTO); out['circus'] = circus
-        assert circus['dib'] and circus['open'] == 1, out
+        assert circus['dib'] and circus['open'] == 1 and formats.kept(page) == 'petz4.jxl', out
+        files = formats.stored_photos(page, [*files, 'petz4.jxl'])
         page.screenshot(path=str(OUT / f'circus-{runtime}.png'))
-        card = postcards(page, poll, out, runtime)
-        (OUT / f'petz1-postcard-{runtime}.bmp').write_bytes(card)
-        # Cancel: the photo is discarded.
-        control(page, 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        files = postcards(page, poll, out, runtime, formats, files)
+        (OUT / f'petz5-postcard-{runtime}.jxl').write_bytes(files['petz5.jxl'])
+        assert given == ['petz5.jxl'], out  # the postcard only
+        formats.close_dialog(page)
         wait_ticks(page, poll, 40)
         assert not errors, errors
-        # A reload: both files return to C:\Petz\PetzPix from the photo store and the next photo is petz2.bmp.
+        # A reload: the six files return to C:\Petz\PetzPix from the photo store and the next photo is petz6.jxl.
         page.close(); page, errors, poll, tick = start(context, origin, runtime)
-        out['reloaded'] = {'petz0': bytes(native(page, FILE, 'petz0.bmp') or []) == saved, 'petz1': bytes(native(page, FILE, 'petz1.bmp') or []) == card, 'petz2': native(page, FILE, 'petz2.bmp'), 'free': native(page, FREE_NAME)}
-        assert out['reloaded'] == {'petz0': True, 'petz1': True, 'petz2': None, 'free': 2}, out
-        assert sorted(r['name'] for r in page.evaluate(STORED_PHOTOS)) == ['petz0.bmp', 'petz1.bmp'], out
+        out['reloaded'] = {name: bytes(native(page, FILE, name) or []) == data for name, data in files.items()}
+        out['free'] = native(page, FREE_NAME)
+        assert len(files) == 6 and all(out['reloaded'].values()) and out['free'] == 6 and native(page, FILE, 'petz6.jxl') is None, out
+        assert formats.stored_photos(page, files) == files, out
         assert not errors, errors
         print(json.dumps({'stage': 'photo', **out}), flush=True)
         return out

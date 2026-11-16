@@ -2,7 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserFrameProducer} from '../web/browser-frame-producer.js';
 
-const turn=()=>new Promise(resolve=>setTimeout(resolve,5));
+// One turn of the producer: a publication runs as a microtask and sets a 0 ms timer for the poses it draws afterwards.
+// Timers of one delay run in the order they were set, so a 0 ms timer set after the publication's microtask ends after
+// that work whatever the machine's load. (A longer timer set before the publication can end first: a timer's time is
+// read when it is set, and a slow publication sets its own some milliseconds late.)
+const turn=async()=>{await null;await new Promise(resolve=>setTimeout(resolve,0));};
 function fixture({now=()=>0,onSnapshot=()=>{}}={}){
  const sent=[],packets=[],calls=[],actor={},source={};
  const canvas={width:8,height:8,getContext:()=>({getImageData:(_x,_y,w,h)=>({data:new Uint8ClampedArray(w*h*4)})})};

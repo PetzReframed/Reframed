@@ -24,10 +24,20 @@ const ADAM7=[[0,0,8,8],[4,0,8,8],[0,4,4,8],[2,0,4,4],[0,2,2,4],[1,0,2,2],[0,1,1,
 const SIGNATURE=[137,80,78,71,13,10,26,10],DEPTHS={0:[1,2,4,8,16],2:[8,16],3:[1,2,4,8],4:[8,16],6:[8,16]},CHANNELS={0:1,2:3,3:1,4:2,6:4};
 const crcTable=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0;});
 const refuse=reason=>{throw Object.assign(Error(`Unusable PNG picture (${reason}).`),{reason});};
-// 'bmp', 'png' or null, from the file's first bytes.
+// 'bmp', 'png', 'jxl' (a JPEG XL codestream, or the JPEG XL container) or null, from the file's first bytes.
+const JXL_CONTAINER=[0,0,0,12,0x4a,0x58,0x4c,0x20,13,10,0x87,10];
 export function browserPictureKind(bytes){
  if(bytes?.length>=2&&bytes[0]===0x42&&bytes[1]===0x4d)return'bmp';
- if(bytes?.length>=8&&SIGNATURE.every((x,i)=>bytes[i]===x))return'png';return null;
+ if(bytes?.length>=8&&SIGNATURE.every((x,i)=>bytes[i]===x))return'png';
+ if(bytes?.length>=2&&bytes[0]===0xff&&bytes[1]===0x0a||bytes?.length>=12&&JXL_CONTAINER.every((x,i)=>bytes[i]===x))return'jxl';return null;
+}
+// The same BMP made from 8-bit RGBA samples, alpha not premultiplied, composited on white as above: a JPEG XL picture
+// the player chose, as the picture codec decodes it (browser-picture-picker.js browserPictureFromJxl).
+export function browserPictureRgbaBmp(width,height,rgba){
+ const stride=(width*3+3)&~3,out=new Uint8Array(54+stride*height),d=new DataView(out.buffer),blend=(c,a)=>Math.round((c*a+255*(255-a))/255);
+ d.setUint16(0,0x4d42,true);d.setUint32(2,out.length,true);d.setUint32(10,54,true);d.setUint32(14,40,true);d.setInt32(18,width,true);d.setInt32(22,height,true);d.setUint16(26,1,true);d.setUint16(28,24,true);d.setUint32(34,stride*height,true);
+ for(let y=0;y<height;y++)for(let x=0,s=y*width*4,o=54+(height-1-y)*stride;x<width;x++,s+=4,o+=3){const a=rgba[s+3];out[o]=blend(rgba[s+2],a);out[o+1]=blend(rgba[s+1],a);out[o+2]=blend(rgba[s],a);}
+ return out;
 }
 function inflate(packed,size){
  const out=new Uint8Array(size);let at=0;

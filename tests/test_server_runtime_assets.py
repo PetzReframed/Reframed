@@ -38,7 +38,11 @@ class PreparedRuntimeServerTests(unittest.TestCase):
                         self.assertEqual(response.read(),expected)
                         self.assertEqual(response.headers['Cross-Origin-Embedder-Policy'],'require-corp')
                 with urlopen(origin+'/api/voice-vocabulary',timeout=5) as response:self.assertEqual(json.load(response),{'resources':vocabulary})
-                with urlopen(origin+'/api/voice-engine',timeout=5) as response:self.assertFalse(json.load(response)['available'])
+                # A prepared runtime holds no voice files a browser keeps; without PETZ_VOICE_ENGINE_DIR there is no folder for them.
+                with urlopen(origin+'/api/voice-engine',timeout=5) as response:
+                    answer=json.load(response);self.assertFalse(answer['available']);self.assertEqual([(e['available'],e['store']) for e in answer['engines'].values()],[(False,[]),(False,[])])
+                with self.assertRaises(HTTPError) as missing:urlopen(origin+'/voice/vosk/engine/vosk-engine.mjs',timeout=5)
+                self.assertEqual(missing.exception.code,404)
                 with urlopen(origin+'/api/runtime-config',timeout=5) as response:self.assertTrue(json.load(response)['buildId'])
                 for endpoint in ['/api/catalog','/api/native-font-resources','/api/native-application-splash-fonts','/api/ui/cursor','/api/pet-samples','/tests/native-application-persistence-fixture.js']:
                     with self.assertRaises(HTTPError) as error:urlopen(origin+endpoint,timeout=5)

@@ -17,9 +17,10 @@ import unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 from test_native_startup_area_host_rtti import host_classes
+from tools.assets.source import game_file
 
 GAME = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
-JACK = Path(__file__).resolve().parents[1] / 'build/assets/source/Resource/Toyz' / "Jack O'Lantern.toy"
+JACK = game_file('Resource/Toyz') / "Jack O'Lantern.toy"
 SHARED = {0x10: 0x4cfdb0, 0x314: 0x4b5050, 0x3a0: 0x4b6ee0, 0x410: 0x4b8b40, 0x414: 0x4b8ca0, 0x47c: 0x4cfdf0}
 IS_DOG = {'PetSprite': 0x594306, 'CatSprite': 0x4b9230, 'DogSprite': 0x4fa790}
 OWN_IS_DOG = {'Bunny.cat': 0x11f0, 'Pig.dog': 0x1f40}
@@ -38,7 +39,7 @@ def module_thunks(pe, ordinals):
 
 def pet_tables(path, label, ordinals):
     """{class: {slot: EXE address or 'rva..'}} for every PetSprite class (module import thunks resolved)."""
-    pe = pefile.PE(str(path)); base, image = pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image()
+    pe = pefile.PE(data=path.read_bytes()); base, image = pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image()
     thunks = module_thunks(pe, ordinals) if label != 'EXE' else {}
 
     def target(va):
@@ -64,7 +65,7 @@ class JackOLanternPetSlots(unittest.TestCase):
 
     def test_jack_calls_exactly_these_candidate_slots(self):
         self.assertEqual(sha256(JACK.read_bytes()).hexdigest(), '59b817249e88868fc71fa7cb98e0a26475933cb9527090ccfd250018a4bc5235')
-        jack = pefile.PE(str(JACK))
+        jack = pefile.PE(data=JACK.read_bytes())
         for start, (size, expected) in JACK_CALLS.items():
             with self.subTest(body=hex(start)):
                 calls = [i for i in self.md.disasm(jack.get_data(start, size), 0x10000000 + start) if i.mnemonic == 'call' and '[e' in i.op_str]
@@ -86,7 +87,7 @@ class JackOLanternPetSlots(unittest.TestCase):
                 own = OWN_IS_DOG.get(path.name)
                 self.assertEqual(slots, {**SHARED, 0x18: f'rva{own:#x}' if own else IS_DOG['DogSprite' if path.suffix == '.dog' else 'CatSprite']})
                 if own:
-                    self.assertEqual(pefile.PE(str(path), fast_load=True).get_data(own, 3), XOR_AL_RET)
+                    self.assertEqual(pefile.PE(data=path.read_bytes(), fast_load=True).get_data(own, 3), XOR_AL_RET)
 
     def test_shared_boolean_and_age_bodies(self):
         data = lambda va, n: self.exe.get_data(va - 0x400000, n)
@@ -97,7 +98,7 @@ class JackOLanternPetSlots(unittest.TestCase):
 
     def test_jack_keeps_the_shift_sprite_bodies(self):
         """A pet holding the Jack: ShiftSprite update 47f4a0 reaches its +28 (+10c/+3c/+40/+44/+48 when carried); UserTugging 51e910 its +10 and +224."""
-        jack = pefile.PE(str(JACK)); image = jack.get_memory_mapped_image(); base = jack.OPTIONAL_HEADER.ImageBase
+        jack = pefile.PE(data=JACK.read_bytes()); image = jack.get_memory_mapped_image(); base = jack.OPTIONAL_HEADER.ImageBase
         thunks = module_thunks(jack, self.ordinals); got = {}
         for slot in SHIFT:
             rva = struct.unpack_from('<I', image, 0x44f0 + slot)[0] - base

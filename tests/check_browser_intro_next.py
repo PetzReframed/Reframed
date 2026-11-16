@@ -8,13 +8,19 @@ and lists a pet and a song stored before Run, as in the game (closed again, the 
 its template, centred in the game area, its row centred; its logo is drawn two thirds as large and the box below it,
 16 pixels in from the sides and 8 above the row, shows the changelog
 (web/content/changelog.json), every entry "VERSION <v> - <summary> (<date>)" with its change lines, with a classic
-scroll bar. A 40-entry changelog (a fixture, given through a browser route) scrolls inside the box by the wheel, the
+scroll bar; each line after its type's mark, the Discord announcement's (tools/publish_changelog_discord.py), in a
+column of its own: the shipped lines with their own types, the fixture's plain-string lines as tweaks. A 40-entry
+changelog (a fixture, given through a browser route) scrolls inside the box by the wheel, the
 bar's arrow and thumb, the keyboard and, on a phone, by touch, and the dialog does not grow; the Run overlay has no
 link. With PETZ_UI_HIDDEN=intro.next (the owner's keys), Files opens Local Files, it closes, and Play starts the game.
 PETZ_UI_DISABLED=intro.next / PETZ_UI_HIDDEN=intro.next: Next is disabled (or
 not shown), Play is the default button, Enter finishes the page and the game
 starts without showing the gift page.
 The Discord address is answered locally; nothing leaves the machine.
+--chooser on gives the server the game chooser (PETZ_GAME_CHOOSER=true): the Welcome page then has a Games button
+after Discord, the size of the others (seven buttons share the row), which opens the chooser's page /games/ in the
+same tab, by click and by touch. --chooser off (the default here, whatever a local .env says): no Games button, and
+everything above as stated.
 """
 import sys
 from pathlib import Path
@@ -26,16 +32,24 @@ if not __package__: import browser_launch_guard  # started as a script: keeps Ch
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.test_rehoming import build_pet
+from tools.publish_changelog_discord import MARKS
 
 DISCORD='https://discord.gg/6YS8SAqZsV'
+CHOOSER=False  # --chooser on: the server's game chooser
 PAGE='[role=dialog][data-native-dialog-id="%d"]'
 READ="""d=>{const box=e=>{const r=e.getBoundingClientRect();return[Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)];},shown=e=>{const s=getComputedStyle(e);return s.display!=='none'&&s.visibility!=='hidden';};
  const buttons=Object.fromEntries([...d.querySelectorAll('button[data-native-control-id]')].map(b=>[b.textContent,{id:Number(b.dataset.nativeControlId),disabled:b.disabled,shown:shown(b),isDefault:b.classList.contains('nd-default'),box:box(b)}]));
- const link=d.querySelector('a[data-intro-discord]'),files=d.querySelector('button[data-intro-files]'),notes=d.querySelector('[data-intro-changelog]'),version=d.querySelector('[data-intro-version]'),first=d.querySelector('[data-intro-entry]'),logo=d.querySelector('[data-native-control-id="6000"]');
- return{caption:d.querySelector('.nd-caption')?.textContent,buttons,focus:document.activeElement?.textContent??null,dialog:box(d),client:box(d.querySelector('canvas').parentElement),view:box(document.querySelector('[data-game-view]')),link:link&&{text:link.textContent,href:link.href,target:link.target,rel:link.rel,className:link.className,box:box(link)},
+ const link=d.querySelector('a[data-intro-discord]'),files=d.querySelector('button[data-intro-files]'),games=d.querySelector('[data-intro-games]'),notes=d.querySelector('[data-intro-changelog]'),version=d.querySelector('[data-intro-version]'),first=d.querySelector('[data-intro-entry]'),logo=d.querySelector('[data-native-control-id="6000"]');
+ return{caption:d.querySelector('.nd-caption')?.textContent,buttons,focus:document.activeElement?.textContent??null,dialog:box(d),client:box(d.querySelector('canvas').parentElement),view:box(document.querySelector('[data-game-view]')),link:link&&{text:link.textContent,href:link.href,target:link.target,rel:link.rel,className:link.className,box:box(link)},games:games&&{tag:games.tagName,text:games.textContent,href:games.getAttribute('href'),target:games.target,className:games.className,box:box(games)},
   files:files&&{text:files.textContent,disabled:files.disabled,className:files.className,shown:shown(files),box:box(files)},logo:logo&&['left','top','width','height'].map(k=>Math.round(parseFloat(logo.style[k]))),
   version:version&&{text:version.textContent,box:box(version)},changes:first?[...first.querySelectorAll('[data-intro-change]')].map(e=>e.textContent):[],
   notes:notes&&{box:box(notes),local:['left','top','width','height'].map(k=>Math.round(parseFloat(notes.style[k]))),overflowY:getComputedStyle(notes).overflowY,className:notes.className,bar:notes.offsetWidth-notes.clientWidth,scroll:[notes.scrollHeight,notes.clientHeight],entries:[...notes.querySelectorAll('[data-intro-entry]')].map(e=>e.dataset.introEntry)}};}"""
+# Each change line in the box: its type, its mark and words, and where its words start against the row (the mark's column).
+TYPED="""d=>[...d.querySelectorAll('[data-intro-change]')].map(r=>{const [m,w]=r.children;return{type:r.dataset.introChangeType,mark:m.textContent,words:w.textContent,markWidth:Math.round(m.getBoundingClientRect().width),wordsLeft:Math.round(w.getClientRects()[0].left-r.getBoundingClientRect().left)};})"""
+def typed_lines(dialog,expected):
+ lines=dialog.evaluate(TYPED);shown=[(l['type'],l['mark'],l['words']) for l in lines]
+ assert shown==[(t,MARKS[t]+' ',m) for t,m in expected] and all(abs(l['wordsLeft']-l['markWidth'])<=1 for l in lines),(shown[:3],expected[:3],lines[:3])
+ return {t:sum(1 for l in lines if l['type']==t) for t in MARKS}
 LOCAL='[data-browser-options="local-files"]'
 # What the Local Files window lists in its chosen folder, and its usage line.
 ROWS="""s=>{const w=document.querySelector(s+' [role=dialog]');return{rows:[...w.querySelectorAll('[data-local-files-list] [data-local-files-row]')].map(r=>r.innerText.replace(/\\s+/g,' ').trim()),usage:w.querySelector('[data-local-files-usage]')?.textContent??null};}"""
@@ -57,7 +71,7 @@ PHONE="""d=>{const box=e=>{const r=e.getBoundingClientRect();return[Math.round(r
  return{fonts:[...client.querySelectorAll(':scope > .nd-static')].filter(e=>e.textContent.trim()&&getComputedStyle(e).display!=='none'&&e!==marker).concat([...client.querySelectorAll('[data-intro-changelog]')]).map(e=>getComputedStyle(e).fontSize),sideways:[getComputedStyle(client).overflowX,client.scrollLeft],picture,progress:progress&&!progress.hidden?getComputedStyle(progress).visibility:null};}"""
 
 def serve(hidden,disabled):
- base=handler_for(load_project_assets(),runtime_config={'hidden':hidden,'disabled':disabled,'skipPregame':False})
+ base=handler_for(load_project_assets(),runtime_config={'hidden':hidden,'disabled':disabled,'skipPregame':False},game_chooser=CHOOSER)
  class Handler(base):
   def log_message(self,*args):pass
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();return server
@@ -83,6 +97,24 @@ def opens(context,page,dialog,touch=False):
   else:link.click()
  popup=pending.value;popup.wait_for_load_state('domcontentloaded');url=popup.url;assert url==DISCORD,url
  assert popup.evaluate('window.opener')is None;popup.close();assert dialog.is_visible();return url
+
+def games_button(row,play):
+ # Chooser off: the page has no Games button. On: a link drawn as the page's push buttons, after Discord, to /games/ in this tab.
+ games=row['games']
+ if not CHOOSER:assert games is None,games;return []
+ assert games and games['tag']=='A' and games['text']=='Games' and games['href']=='/games/' and games['target']=='' and games['className']=='nd-push',games
+ if play is not None:assert games['box'][1]==play[1] and games['box'][2:]==play[2:] and row['link']['box'][0]+row['link']['box'][2]<games['box'][0],(games,row['link'],play)
+ return [games['box']]
+
+def games_opens(browser,origin,runtime,**options):
+ # Games leaves the game for the chooser's page, in the same tab; its Petz 5 tile leads back to "/".
+ context,page,dialog,errors=welcome(browser,origin,runtime,**options);games=dialog.locator('a[data-intro-games]')
+ with page.expect_navigation():
+  if options.get('has_touch'):games.tap()
+  else:games.click()
+ page.wait_for_function("()=>document.querySelectorAll('a[data-game]').length===2");assert page.url==origin+'/games/' and len(context.pages)==1,(page.url,len(context.pages))
+ tiles=[a.get_attribute('href') for a in page.locator('a[data-game]').all()];assert tiles==['/','/oddballz/'],tiles
+ assert not errors,errors;context.close();return page.url
 
 def files_flow(page,dialog,out,name,touch=False,seeded=False):
  # Files opens File > Local Files... over the Intro page: on top and usable; its Close brings the page back.
@@ -132,6 +164,7 @@ def history(browser,runtime,out):
    row=dialog.evaluate(READ);notes=row['notes'];box=dialog.locator('[data-intro-changelog]');top=lambda:box.evaluate('n=>n.scrollTop')
    assert notes and len(notes['entries'])==40 and notes['entries'][0]=='0.40.0' and notes['entries'][-1]=='0.1.0' and notes['overflowY']=='scroll' and notes['className']=='nd-scroll' and notes['bar']>=12,notes
    assert notes['scroll'][0]>3*notes['scroll'][1] and row['version']['text']=='VERSION 0.40.0 - Summary of version 0.40.0 (Unreleased)',row
+   typed=typed_lines(dialog,[('tweak',f'Change {k} of version 0.{40-i}.0') for i in range(40) for k in range(1,4)])  # plain strings: tweaks
    d=row['dialog'];assert notes['box'][1]+notes['box'][3]<=min(b['box'][1] for b in row['buttons'].values() if b['shown'])+1 and d[1]+d[3]<=options.get('viewport',{'height':900})['height'],row
    steps={};b=box.bounding_box()
    if name=='desktop':
@@ -146,7 +179,7 @@ def history(browser,runtime,out):
     for i in range(1,9):cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x,'y':y-i*12}]});page.wait_for_timeout(16)
     cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});page.wait_for_timeout(800);steps['touch']=top()
    assert all(v>0 for k,v in steps.items() if k!='focused') and steps.get('focused',True),steps
-   page.screenshot(path=str(out/f'history-{name}.png'));result[name]={'notes':notes,'dialog':row['dialog'],'steps':steps}
+   page.screenshot(path=str(out/f'history-{name}.png'));result[name]={'notes':notes,'dialog':row['dialog'],'steps':steps,'typed':typed}
    assert not errors,errors;context.close()
  finally:server.shutdown();server.server_close()
  return result
@@ -157,6 +190,7 @@ def run(browser,runtime,out):
  server=serve([],[])
  try:
   context,page,dialog,errors=welcome(browser,f'http://127.0.0.1:{server.server_port}',runtime,seed=True);row=dialog.evaluate(READ);result['default']=row
+  result['typed']=typed_lines(dialog,[(c['type'],c['message']) for e in json.loads((ROOT/'web/content/changelog.json').read_text(encoding='utf-8'))['entries'] for c in e['changes']])
   assert row['buttons']['Next']=={**row['buttons']['Next'],'disabled':False,'shown':True,'isDefault':True} and not row['buttons']['Play']['isDefault'],row
   assert not row['buttons']['Help']['shown'] and row['buttons']['Help']['disabled'] and 'Done' not in row['buttons'],row
   link,play,order,box=row['link'],row['buttons']['Play']['box'],row['buttons']['How to Order']['box'],row['dialog']
@@ -164,7 +198,8 @@ def run(browser,runtime,out):
   # In the button row, in Help's place (between Play and How to Order), the size of the other buttons, inside the dialog.
   assert link['box'][1]==play[1] and link['box'][2:]==play[2:] and play[0]+play[2]<link['box'][0] and link['box'][0]+link['box'][2]<order[0] and link['box'][0]+link['box'][2]<box[0]+box[2],(link,play,order,box)
   # Every button of the row inside the dialog, in its order, apart (the six share it when How to Order is shown).
-  lefts=[b['box'] for b in (row['buttons']['Next'],row['buttons']['Previous'],row['buttons']['Play'],row['files'],row['link'],row['buttons']['How to Order'])]
+  extra=games_button(row,play)
+  lefts=[b['box'] for b in (row['buttons']['Next'],row['buttons']['Previous'],row['buttons']['Play'],row['files'],row['link'])]+extra+[row['buttons']['How to Order']['box']]
   assert all(box[0]<=x[0] and x[0]+x[2]<=box[0]+box[2] for x in lefts) and all(a[0]+a[2]<b[0] for a,b in zip(lefts,lefts[1:])),(lefts,box)
   # Play, Files, Discord, the same size, before How to Order; all six share the row without overlapping.
   files=row['files'];assert files and files['text']=='Files' and not files['disabled'] and files['className']=='nd-push' and files['box'][1]==play[1] and files['box'][2:]==play[2:] and play[0]+play[2]<files['box'][0] and files['box'][0]+files['box'][2]<link['box'][0],(files,link,play)
@@ -178,8 +213,8 @@ def run(browser,runtime,out):
   assert abs(d[2]-714)<=2 and abs(d[3]-617)<=2 and v[0]<=d[0] and d[0]+d[2]<=v[0]+v[2] and v[1]<=d[1] and d[1]+d[3]<=v[1]+v[3],(d,v)
   assert abs(d[0]+d[2]/2-(v[0]+v[2]/2))<=1 and abs(d[1]+d[3]/2-(v[1]-26+384))<=1,(d,v)
   assert abs(n[0]-c[0]-16)<=1 and abs(c[0]+c[2]-n[0]-n[2]-16)<=1 and abs(play[1]-n[1]-n[3]-8)<=1,(n,c,play)
-  shown=sorted([b['box'] for b in row['buttons'].values() if b['shown']]+[row['files']['box'],link['box']]);gaps=[b[0]-a[0]-a[2] for a,b in zip(shown,shown[1:])]
-  assert len(shown)==6 and max(gaps)-min(gaps)<=1 and abs(shown[0][0]-c[0]-(c[0]+c[2]-shown[-1][0]-shown[-1][2]))<=2,(shown,c)
+  shown=sorted([b['box'] for b in row['buttons'].values() if b['shown']]+[row['files']['box'],link['box']]+extra);gaps=[b[0]-a[0]-a[2] for a,b in zip(shown,shown[1:])]
+  assert len(shown)==6+len(extra) and max(gaps)-min(gaps)<=1 and abs(shown[0][0]-c[0]-(c[0]+c[2]-shown[-1][0]-shown[-1][2]))<=2,(shown,c)
   result['opened']=opens(context,page,dialog);page.screenshot(path=str(out/'welcome-default.png'))
   result['files']=files_flow(page,dialog,out,'desktop',seeded=True)
   dialog.get_by_role('button',name='Next',exact=True).click();gift=page.locator(PAGE%2007);gift.wait_for(timeout=60000)
@@ -198,12 +233,15 @@ def run(browser,runtime,out):
    page.screenshot(path=str(out/f'phone-{name}.png'));return node,row
   dialog,row=phone(2006,'welcome');d=row['dialog'];assert row['link']['box'][3]>=44 and row['link']['box'][1]>=row['buttons']['Play']['box'][1] and d[0]<=row['link']['box'][0] and row['link']['box'][0]+row['link']['box'][2]<=d[0]+d[2],row
   files=row['files'];assert files and files['box'][3]>=44 and files['box'][1]>=row['buttons']['Play']['box'][1] and row['link']['box'][1]>=files['box'][1] and d[0]<=files['box'][0] and files['box'][0]+files['box'][2]<=d[0]+d[2],row
+  for g in games_button(row,None):assert g[3]>=44 and g[1]>=row['link']['box'][1] and d[0]<=g[0] and g[0]+g[2]<=d[0]+d[2],row
   n=row['notes']['box'];assert row['notes'] and row['notes']['overflowY']=='scroll' and abs(min(b['box'][1] for b in row['buttons'].values() if b['shown'])-n[1]-n[3]-8)<=1 and n[0]>=d[0] and n[0]+n[2]<=d[0]+d[2],row
   result['openedByTouch']=opens(context,page,dialog,touch=True)
   result['filesByTouch']=files_flow(page,dialog,out,'phone',touch=True,seeded=True)
   dialog.get_by_role('button',name='How to Order',exact=True).tap();order,_=phone(2000,'order');order.get_by_role('button',name='OK',exact=True).tap();order.wait_for(state='detached',timeout=60000)
   dialog.get_by_role('button',name='Next',exact=True).tap();gift,_=phone(2007,'gift');gift.get_by_role('button',name='Play',exact=True).tap();gift.wait_for(state='detached',timeout=60000)
   assert not errors,errors;context.close()
+  if CHOOSER:
+   origin=f'http://127.0.0.1:{server.server_port}';result['gamesOpened']=games_opens(browser,origin,runtime);result['gamesOpenedByTouch']=games_opens(browser,origin,runtime,viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
  finally:server.shutdown();server.server_close()
  # intro.next disabled, then hidden: the Welcome page is the only startup page.
  for label,hidden,disabled in (('disabled',[],['intro.next']),('hidden',['intro.next'],[])):
@@ -213,6 +251,7 @@ def run(browser,runtime,out):
    assert row['buttons']['Next']['disabled'] and not row['buttons']['Next']['isDefault'] and row['buttons']['Next']['shown']==(label=='disabled'),row
    assert row['buttons']['Play']['isDefault'] and not row['buttons']['Play']['disabled'] and row['focus']=='Play' and row['buttons']['Previous']['disabled'],row
    assert row['link'] and row['link']['href']==DISCORD,row
+   games_button(row,row['buttons']['Play']['box'])
    dialog.locator('[data-native-control-id="10001"]').evaluate('b=>b.click()');page.wait_for_timeout(1000)  # a script click; a disabled control ignores it
    assert dialog.is_visible() and page.locator(PAGE%2007).count()==0,'a disabled Next must not open the gift page'
    page.screenshot(path=str(out/f'welcome-{label}.png'))
@@ -234,9 +273,9 @@ def run(browser,runtime,out):
  return result
 
 def main():
- parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--out',type=Path)
- args=parser.parse_args();out=args.out or Path('local/intro-next')/args.runtime;out.mkdir(parents=True,exist_ok=True)
- result={'runtime':args.runtime,'scope':'Chromium; the Discord address is answered locally; phone is emulation','status':'running'}
+ parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--out',type=Path);parser.add_argument('--chooser',choices=['on','off'],default='off')
+ args=parser.parse_args();global CHOOSER;CHOOSER=args.chooser=='on';out=args.out or Path('local/intro-next')/args.runtime;out.mkdir(parents=True,exist_ok=True)
+ result={'runtime':args.runtime,'chooser':args.chooser,'scope':'Chromium; the Discord address is answered locally; phone is emulation','status':'running'}
  try:
   with sync_playwright() as p:
    browser=p.chromium.launch(channel='msedge',headless=True,ignore_default_args=['--hide-scrollbars'])  # the box's scroll bar is drawn and takes presses

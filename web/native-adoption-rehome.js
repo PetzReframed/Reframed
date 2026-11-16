@@ -33,6 +33,15 @@
 // (visitSeconds x 20) while no modal dialog is open (Shell +550); at the limit
 // it gets Goal 25 EnterPetDoor at priority 99, as a pet leaving on its own
 // does, and walks back in through the Door. One visitor at a time.
+// The original can lose that goal: AddGoal (51b7c0) drops it while the pet is
+// asleep (AreWeAsleep 57e4c0), and once started it is a temporary goal
+// (GoalEnterPetDoor::Execute 53cc30) that petting (CleanUpAfterPetting 4d6040),
+// being picked up and put down (SetGoalProcessing 51bf10) or a new goal of
+// priority 99 or more (AddGoal) removes. A pet leaving on its own gets it again
+// from its emotions; the visit gives it once. So, as a port rule, a visitor whose
+// time is up gets the goal again, checked once a second (20 updates without a
+// modal dialog), while it has no Goal 25 and is not going in through the Door
+// (State 13): a sleeping visitor leaves when it wakes up.
 // The page's operations (createNativeRehomingOperations) list the roster, read
 // a pet's file, return a pet and bring out a visitor. Returning runs the Petz
 // Profile's Return (40def0, native-petz-profile.js) after the page's own
@@ -82,6 +91,18 @@ export const decodeNativeRehomingFile=text=>Uint8Array.from(atob(text),c=>c.char
 // The question Adopt Now asks the page before it completes a visitor's adoption: a
 // dialog intent the application resolves with 1 (the server accepted) or 0.
 export const NATIVE_REHOMING_CONFIRM=Object.freeze({address:0,port:'rehoming-confirm'});
+// Goal 25 EnterPetDoor at priority 99 (emotion behaviour 5357xx's AddGoal, native-pet-emotion-behavior.js).
+function* addGoalTask(world,owner,id,priority){
+ const h=nativeRuntimeMemoryFor(owner),raw=h.registerStackStorage(new Uint8Array(0x180)),views=createNativeHeapRecordViews(h,raw),links=createNativeReferenceLink(world),notifications=createNativePetGoalNotification(world),empty=world.getNativeNullSprite();
+ for(let n=0x140;n<0x160;n+=4)views.pointers.add(n);
+ const goal=notifications.projectGoal(views,0),second=constructNativeSpriteReference(views.record(0x150,16)),first=constructNativeSpriteReference(views.record(0x140,16));let fresh=true,made=null;
+ try{links.assign(second,empty);links.assign(first,empty);createNativeGoalTokens(owner,world).constructParameterizedGoal(goal,id,priority,first,second,-1,-1,-1);fresh=false;made=goal;
+  yield* createNativeGoalInsertion(owner,world).addGoalTask(owner.execution.field3d50,goal);notifications.destroyGoal(goal);made=null;h.releaseStackStorage(raw);
+ }catch(error){if(Number.isInteger(error?.nativeCode)){if(made)notifications.destroyGoal(made);if(fresh){links.destroy(first,0);links.destroy(second,0);}h.releaseStackStorage(raw);}throw error;}
+}
+export const sendNativeVisitorHome=(world,pet)=>runNativeSynchronousTask(addGoalTask(world,pet,25,99));
+// Going home: Goal 25 in its ten goals (GoalManager +14), or already going in through the Door (State 13).
+export const nativeVisitorGoingHome=pet=>pet.stateMachine?.field4===13||pet.execution.field3d50.field14.some(token=>token.field4===25);
 
 export function createNativeAdoptionRehome(world,{policy,shared=false,visitSeconds=60,open=()=>{}}={}){
  const returns=!!policy&&!policy.hidden(NATIVE_ADOPTION_REHOME_CONTROL),adopts=!!policy&&shared&&!policy.hidden(NATIVE_ADOPTION_LOOKING_CONTROL);
@@ -146,21 +167,15 @@ export function createNativeAdoptionRehome(world,{policy,shared=false,visitSecon
  const slotRef=(s,i)=>s['field'+(0x3ce4+i*16).toString(16)];
  // The visitor is out while it holds an Adoption Center slot of the current sprite.
  function live(){if(!visitor||visitor.outcome)return false;const s=world.global66aacc?.execution;if(nil(s)||![0,1].some(i=>slotRef(s,i).fieldc===visitor.pet)){visitor.outcome='home';return false;}return true;}
- // Each Adoption Center update: the visit's clock, counted while no modal dialog is open.
+ // Each Adoption Center update: the visit's clock, counted while no modal dialog is open; once the
+ // time is up, Goal 25 again each second while the visitor has lost it (header).
  function tick(){
-  if(!live()||visitor.leaving||world.getShlGlobals().field550!==0)return;
-  if(++visitor.ticks>=Math.max(1,visitSeconds)*20)sendHome();
+  if(!live()||world.getShlGlobals().field550!==0)return;
+  if(!visitor.leaving){if(++visitor.ticks>=Math.max(1,visitSeconds)*20)sendHome();return;}
+  if(++visitor.waited<20)return;
+  visitor.waited=0;if(!nativeVisitorGoingHome(visitor.pet))sendNativeVisitorHome(world,visitor.pet);
  }
- // Goal 25 EnterPetDoor at priority 99 (emotion behaviour 5357xx's AddGoal, native-pet-emotion-behavior.js).
- function* addGoalTask(owner,id,priority){
-  const h=nativeRuntimeMemoryFor(owner),raw=h.registerStackStorage(new Uint8Array(0x180)),views=createNativeHeapRecordViews(h,raw),links=createNativeReferenceLink(world),notifications=createNativePetGoalNotification(world),empty=world.getNativeNullSprite();
-  for(let n=0x140;n<0x160;n+=4)views.pointers.add(n);
-  const goal=notifications.projectGoal(views,0),second=constructNativeSpriteReference(views.record(0x150,16)),first=constructNativeSpriteReference(views.record(0x140,16));let fresh=true,made=null;
-  try{links.assign(second,empty);links.assign(first,empty);createNativeGoalTokens(owner,world).constructParameterizedGoal(goal,id,priority,first,second,-1,-1,-1);fresh=false;made=goal;
-   yield* createNativeGoalInsertion(owner,world).addGoalTask(owner.execution.field3d50,goal);notifications.destroyGoal(goal);made=null;h.releaseStackStorage(raw);
-  }catch(error){if(Number.isInteger(error?.nativeCode)){if(made)notifications.destroyGoal(made);if(fresh){links.destroy(first,0);links.destroy(second,0);}h.releaseStackStorage(raw);}throw error;}
- }
- function sendHome(){if(!live()||visitor.leaving)return false;visitor.leaving=true;runNativeSynchronousTask(addGoalTask(visitor.pet,25,99));return true;}
+ function sendHome(){if(!live()||visitor.leaving)return false;visitor.leaving=true;visitor.waited=0;sendNativeVisitorHome(world,visitor.pet);return true;}
  // Adopt Now (4de7a0), after the naming dialog and the pledge for a slot pet: a visitor's
  // adoption completes only when the page has had the server accept it.
  function* adoptTask(pet){
@@ -190,7 +205,7 @@ export function createNativeAdoptionRehome(world,{policy,shared=false,visitSecon
   const ref=ps.field4b58;if(ref.fieldc!==info){if(ref.field4!==ref)links.detach(ref);ref.fieldc=info;links.link(ref,info.field1408);}
   if(world.nativeBunnyLooks?.withAdoption)world.nativeBunnyLooks.withAdoption(()=>call('initializeNativeBreedNormal',pet,descriptor,0));else call('initializeNativeBreedNormal',pet,descriptor,0);
   ps.field39a8|=0x200;createNativePetActionMapping(world).invoke(pet,ps.field0,0x8c8,0x265,1,2);
-  visitor={pet,name,ticks:0,leaving:false,outcome:null};return true;
+  visitor={pet,name,ticks:0,leaving:false,waited:0,outcome:null};return true;
  }
  // A free adoption slot for a visitor to come out into.
  function room(){const s=world.global66aacc?.execution;return!nil(s)&&[0,1].some(i=>nil(slotRef(s,i).fieldc));}

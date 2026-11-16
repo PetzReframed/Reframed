@@ -9,7 +9,7 @@ import {claimNativeTaskContinuation,isNativeTaskContinuation} from '../web/nativ
 import {createBrowserSurfacePlatform} from '../web/browser-surface-platform.js';
 import {createNativeWorldRendererSurfaces} from '../web/native-world-renderer-surfaces.js';
 import {invokeNativeFramePublicationVirtual} from '../web/native-surface-virtuals.js';
-import {createNativePhotoDialog} from '../web/native-photo-dialog.js';
+import {createNativePhotoDialog,NATIVE_PHOTO_DIALOG} from '../web/native-photo-dialog.js';
 import {createBrowserRuntimeFilesystem} from '../web/browser-runtime-filesystem.js';
 // Petz Photo (web/native-photo-dialog.js) with the real timer, command list,
 // heap, surfaces, browser GDI and runtime filesystem.
@@ -31,22 +31,34 @@ function fixture(){
  initializeNativeErrorMessageGlobals(world,heap);
  return{heap,events,shell,dlg,app,world,record};
 }
-test('the Case camera (Shell request 5) reaches DoPhotoDialog on the next WM_TIMER and no pets is message 0x20, not a missing host',()=>{
- const f=fixture();
- // Sprite_Case button 2 queued request 5 (4e17a0 -> 406280); 402fb0 sets DlgGlobals +29.
- const row=f.world.allocateNativePetConstruction(20);f.heap.bytes(row).fill(0);f.heap.bytes(row,0,4).set([5,0,0,0]);f.app.field20=row;f.app.field24=1;
- createNativeApplicationCommands(f.world).processNativeApplicationCommands402fb0(f.app);
- assert.equal(f.dlg.flag29,1);
- // Before the port, this dispatch failed "Native shell timer requires applyNativeTimerOption418900."
- f.dlg.field38=0;createNativeShellTimer(f.world).dispatch(f.app);
- const continuation=f.events.find(isNativeTaskContinuation);assert.ok(continuation,'the photo task suspends on its MessageBox');
- const it=claimNativeTaskContinuation(continuation);let step=it.next();
- assert.equal(step.value.kind,'message-box');assert.equal(ansi(step.value.title),'Petz 5 Photo');
- assert.equal(ansi(step.value.message),'Sorry:  '+STRINGS[0x15ff]);assert.equal(step.value.flags,0x2040);
- step=it.next(1);assert.equal(step.done,true);
- assert.deepEqual(f.events.filter(e=>typeof e==='string'),['update']);
- assert.equal(f.dlg.flag29,0);assert.equal(f.dlg.field34,2); //418900 and its MessageBox each raise +34; the timer counts it down
- assert.equal(f.heap.stackDiagnostics().frames,0);
+test('the Case camera (Shell request 5) reaches DoPhotoDialog on the next WM_TIMER; with no pets out it opens dialog 135 without a photo (port change), whose Take and Postcards buttons are disabled and whose Background box is stored as it is marked',()=>{
+ for(const requested of [false,true]){ //a stored Auto Save value (Shell +3e4), off or on, is neither read nor written
+  const f=fixture(),calls=[],h={hwnd:'photo'},items=new Map(),item=id=>{if(!items.has(id))items.set(id,{id});return items.get(id);};
+  f.shell.field2a4=1024;f.shell.field2a8=768;f.world.global6626a8={palette:1};f.heap.bytes(f.shell,0x3e4,1)[0]=Number(requested);
+  Object.assign(f.world,{getWindowRect:(w,r)=>{r.field0=7;r.field4=8;r.field8=507;r.fieldc=338;return 1;},getDlgItem:(w,id)=>item(id),checkDlgButton:(w,id,v)=>calls.push(['check',id,v]),isDlgButtonChecked:(w,id)=>Number(id===0x41f),setDlgItemTextA:(w,id,b)=>calls.push(['text',id,ansi(b)]),enableWindow:(c,v)=>calls.push(['enable',c.id,v]),
+   loadNativePhotoBitmap43d350:(m,id)=>{calls.push(['bitmap',id]);return {bitmap:234};},deleteObject:b=>calls.push(['delete',b]),destroyWindow:w=>calls.push(['destroy',w]),writeNativeShellOption477ab0:(file,name,bytes,size,type)=>calls.push(['option',name,[...bytes],size,type]),
+   createDialogParamA:(module,id,parent,procedure,param)=>{calls.push(['dialog',module===f.shell.field518,id,parent===f.shell.field540,procedure===NATIVE_PHOTO_DIALOG,param]);return h;}});
+  // Sprite_Case button 2 queued request 5 (4e17a0 -> 406280); 402fb0 sets DlgGlobals +29.
+  const row=f.world.allocateNativePetConstruction(20);f.heap.bytes(row).fill(0);f.heap.bytes(row,0,4).set([5,0,0,0]);f.app.field20=row;f.app.field24=1;
+  createNativeApplicationCommands(f.world).processNativeApplicationCommands402fb0(f.app);
+  assert.equal(f.dlg.flag29,1);
+  // Before the port, this dispatch failed "Native shell timer requires applyNativeTimerOption418900."
+  f.dlg.field38=0;createNativeShellTimer(f.world).dispatch(f.app);
+  assert.equal(f.events.some(isNativeTaskContinuation),false,'no message box: the original gave message 0x20 here');assert.deepEqual(calls,[['dialog',true,0x87,true,true,0]],'no shutter, no capture: the dialog alone, for no pets');
+  assert.deepEqual(f.events.filter(e=>typeof e==='string'),['update']);
+  assert.equal(f.dlg.field24,h);assert.equal(f.world.global65975c??0,0,'no photo');assert.equal(f.dlg.flag29,0);assert.equal(f.dlg.field34,1); //418900 raises +34; the timer counts it down
+  const dialog=createNativePhotoDialog(f.world);calls.length=0;assert.equal(dialog.procedure(h,0x110,0,0),1);
+  assert.deepEqual(calls,[['check',0x41f,0],['text',0x455,STRINGS[0x15ff]],['enable',0x41c,0],['enable',0x41d,0],['enable',0x41e,0],['enable',0x4f3,0],['bitmap',0xea]]);
+  calls.length=0;assert.equal(dialog.procedure(h,0xf,0,0),0);assert.deepEqual(calls,[],'nothing to paint');
+  // The Background box marked: stored at once (ticked here); the close box then only closes the dialog.
+  assert.equal(dialog.procedure(h,0x111,0x41f,0),0);assert.deepEqual(calls,[['option','Photo Has Background',[1],1,3]]);calls.length=0;
+  assert.equal(dialog.procedure(h,0x111,2,0),0);assert.deepEqual(calls,[['destroy',h]]);
+  assert.deepEqual([...f.heap.bytes(f.shell,0x3e4,2)],[Number(requested),1]);calls.length=0;dialog.procedure(h,2,0,0);assert.equal(f.world.browserPhotoDialogEmpty,false);assert.deepEqual([f.dlg.flag28,f.dlg.field24],[0,null]);assert.equal(f.heap.stackDiagnostics().frames,0);
+  // A Take button of an open dialog (enabled again by 0x85d when the pets change) with no pets is the original's message 0x20.
+  calls.length=0;f.dlg.flag28=1;const it=dialog.photoTask(0);let step=it.next();
+  assert.equal(step.value.kind,'message-box');assert.equal(ansi(step.value.title),'Petz 5 Photo');assert.equal(ansi(step.value.message),'Sorry:  '+STRINGS[0x15ff]);assert.equal(step.value.flags,0x2040);
+  step=it.next(1);assert.equal(step.done,true);assert.deepEqual(calls,[]);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
 });
 // A renderer buffer and two fake sprites whose +74 paints a solid rectangle at
 // +140 through the buffer origin: the photo is the rectangle's region after the
@@ -96,7 +108,7 @@ test('with background the photo is the screen rectangle (440750) clamped to the 
  assert.deepEqual(dib(f,handle),expected(14,10,(x,y)=>{const p=((y)*width+x+50)*4;return[rgba[p+2],rgba[p+1],rgba[p]];}));
  assert.deepEqual([screen.field14,screen.field18],[width,height]);
 });
-test('Auto Save names the first free PetzPix\\petz<n>.bmp and WriteDIB writes the 14-byte header and the whole GlobalSize block',()=>{
+test('the first free PetzPix\\petz<n>.bmp is named and WriteDIB writes the 14-byte header and the whole GlobalSize block',()=>{
  const f=fixture(),done=[];
  const fs=createBrowserRuntimeFilesystem({files:[{path:'C:\\Petz\\PetzPix\\petz0.bmp',bytes:new Uint8Array(3)},{path:'C:\\Petz\\PetzPix\\petz1.bmp',bytes:new Uint8Array(3)}],directories:['C:\\Petz'],currentDirectory:'C:\\Petz',onOutputClose:file=>done.push(file)});
  Object.assign(f.world,fs.hostServices);
@@ -116,7 +128,7 @@ test('a failed WriteDIB is error 0x1f with the GetLastError text',()=>{
  assert.equal(ansi(step.value.message),'Sorry:  A Windows error (3 = The system cannot find the path specified.\r\n) occurred while saving your picture.  Please verify you have enough hard disk space available.');
  assert.equal(task.next(1).done,true);
 });
-test('dialog 135: WM_INITDIALOG restores the saved position, the two options, the size line and the Take buttons; WM_DESTROY stores the position and frees the photo',()=>{
+test('dialog 135: WM_INITDIALOG restores the saved position, the background option, the size line and the Take buttons; WM_DESTROY stores the position and frees the photo',()=>{
  const f=fixture(),calls=[],h={hwnd:'photo'},items=new Map(),item=id=>{if(!items.has(id))items.set(id,{id});return items.get(id);};
  f.shell.field2a4=1024;f.shell.field2a8=768;f.heap.bytes(f.shell,0x3e4,2).set([0,1]);
  const at=new DataView(f.heap.bytes(f.dlg,0x3c,16).buffer,f.heap.bytes(f.dlg,0x3c,16).byteOffset,16);[100,50,600,420].forEach((n,i)=>at.setInt32(i*4,n,true));
@@ -125,7 +137,7 @@ test('dialog 135: WM_INITDIALOG restores the saved position, the two options, th
   loadNativePhotoBitmap43d350:(m,id,p)=>{calls.push(['bitmap',id,p]);return {bitmap:234};},deleteObject:b=>calls.push(['delete',b]),destroyWindow:w=>calls.push(['destroy',w]),writeNativeShellOption477ab0:(file,name,bytes,size,type)=>calls.push(['option',name,[...bytes],size,type])});
  const dialog=createNativePhotoDialog(f.world);
  assert.equal(dialog.procedure(h,0x110,0,2),1);
- assert.deepEqual(calls,[['move',h,100,50,500,330,0],['check',0x41b,0],['check',0x41f,1],['text',0x455,'Do you want to save this photo?\n  It will take 240K of disk space.'],['enable',0x41c,1],['enable',0x41d,1],['enable',0x41e,1],['bitmap',0xea,f.world.global6626a8]]); //the Postcards button (0x4f3) stays enabled: dialog 225 is native-postcard-dialog.js
+ assert.deepEqual(calls,[['move',h,100,50,500,330,0],['check',0x41f,1],['text',0x455,'Do you want to save this photo?\n  It will take 240K of disk space.'],['enable',0x41c,1],['enable',0x41d,1],['enable',0x41e,1],['bitmap',0xea,f.world.global6626a8]]); //the Postcards button (0x4f3) stays enabled: dialog 225 is native-postcard-dialog.js
  assert.equal(f.dlg.flag28,1);assert.deepEqual(f.world.global658fcc,{bitmap:234});
  calls.length=0;f.dlg.field24=h;assert.equal(dialog.procedure(h,0x111,2,0),0);assert.deepEqual(calls,[['destroy',h]]);
  calls.length=0;assert.equal(dialog.procedure(h,2,0,0),0);
@@ -184,7 +196,44 @@ test('photo dialog owns its 42x42 camera bitmap: repeated closes release it even
  assert.equal(new Set(loaded).size,4);
  assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+test('Transparent (port addition): the sprites drawn a second time on colour 0 tell where nothing was drawn; a sprite\'s own pixel in the fill colour stays; the photo itself is unchanged',()=>{
+ const f=fixture(),g=graphics(f),fill=[0xf0,0xfb,0xff],eye=g.sprite(32,14,36,18,fill) /*drawn in palette 245's own colour, as a white eye is*/,body=g.sprite(10,12,30,30,[1,2,3]),list=vector(f,[body,eye]),area=f.record(16);
+ area.field0=8;area.field4=10;area.field8=44;area.fieldc=32;
+ const api=createNativePhotoDialog(f.world),plain=api.capture(g.renderer,list,area,0);assert.equal(f.world.browserPhotoMask,null,'no mask unless asked');
+ const want=dib(f,plain),handle=api.capture(g.renderer,list,area,0,{transparent:true});assert.deepEqual(dib(f,handle),want);
+ const mask=f.world.browserPhotoMask;assert.deepEqual([mask.width,mask.height,mask.clear.length],[36,22,36*22]);
+ for(let y=0;y<22;y++)for(let x=0;x<36;x++){const X=x+8,Y=y+10,drawn=X>=10&&X<30&&Y>=12&&Y<30||X>=32&&X<36&&Y>=14&&Y<18;assert.equal(mask.clear[y*36+x],drawn?0:1,`${X},${Y}`);}
+ assert.deepEqual([g.buffer.fieldc,g.buffer.field10],[128,128]);
+ api.capture(g.renderer,list,area,0);assert.equal(f.world.browserPhotoMask,null,'the next photo without the box has none');assert.equal(f.heap.stackDiagnostics().frames,0);
+});
 import {encodePhoto,validateEncodedPhoto} from '../web/browser-photo-encoding.js';
+test('a photo is kept quietly; the dialog has no Save or Cancel: its boxes are stored as they are marked and closing writes nothing (port change)',()=>{
+ for(const format of ['bmp','png','gif','jxl']){
+  const f=formatFixture(format),name=new Uint8Array(256),seen=[];
+  // The quiet flag is up only while the file is written and closed (the page's download of PetzPix files reads it).
+  const close=f.world.fclose;f.world.fclose=x=>{seen.push(f.world.browserPhotoKeeping===true);return close(x);};
+  put(name,`C:\\Petz\\PetzPix\\petz4.${format}`);assert.equal(f.api.save(name,f.handle,true).next().done,true);assert.deepEqual(seen,[true]);assert.equal(f.world.browserPhotoKeeping,false);
+  put(name,`C:\\Petz\\PetzPix\\petz5.${format}`);assert.equal(f.api.save(name,f.handle).next().done,true);assert.deepEqual(seen,[true,false],'a postcard\'s Save is not quiet');assert.equal(f.done.length,2);
+  // The Background box (0x41f) is stored at each mark; the close box (as Cancel) and the unseen Save only close.
+  const calls=[],h={hwnd:'photo'};let ticked=1;Object.assign(f.world,{isDlgButtonChecked:(w,id)=>{assert.equal(id,0x41f);return ticked;},writeNativeShellOption477ab0:(file,option,bytes)=>calls.push([option,[...bytes]]),destroyWindow:w=>calls.push(w),downloadBrowserPhoto:()=>assert.fail('nothing is handed over')});
+  f.world.global65975c=f.handle;f.world.browserPhotoKept='petz4.png';
+  assert.equal(f.api.procedure(h,0x111,0x41f,0),0);ticked=0;assert.equal(f.api.procedure(h,0x111,0x41f,0),0);assert.deepEqual(calls,[['Photo Has Background',[1]],['Photo Has Background',[0]]]);assert.equal(f.heap.bytes(f.shell,0x3e5,1)[0],0);
+  calls.length=0;assert.equal(f.api.procedure(h,0x111,2,0),0);assert.equal(f.api.procedure(h,0x111,1,0),0);assert.deepEqual(calls,[h,h]);assert.equal(f.done.length,2,'nothing is written or stored again');assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+test('a Transparent photo\'s mask goes into its own PNG only: RGBA with alpha 0 where nothing was drawn; another bitmap (a postcard), GIF and BMP get none',()=>{
+ const f=formatFixture('png'),name=new Uint8Array(256),mask={width:3,height:1,clear:Uint8Array.of(1,0,1)};f.world.global65975c=f.handle;f.world.browserPhotoMask=mask;
+ put(name,'C:\\Petz\\PetzPix\\clear.png');assert.equal(f.api.writeDib(name,f.handle),1);const png=f.done.at(-1).bytes;validateEncodedPhoto(png,'png');assert.equal(png[25],6);assert.deepEqual(png,encodePhoto(dib(f,f.handle),'png',mask));
+ put(name,'C:\\Petz\\PetzPix\\clear.gif');assert.equal(f.api.writeDib(name,f.handle),1);assert.deepEqual(f.done.at(-1).bytes,encodePhoto(dib(f,f.handle),'gif'));
+ put(name,'C:\\Petz\\PetzPix\\clear.bmp');assert.equal(f.api.writeDib(name,f.handle),1);assert.deepEqual(f.done.at(-1).bytes.subarray(14),dib(f,f.handle));
+ const other=f.world.globalAlloc(0x42,52);f.world.globalLock(other).set(f.world.globalLock(f.handle));f.world.globalUnlock(other);f.world.globalUnlock(f.handle);
+ put(name,'C:\\Petz\\PetzPix\\card.png');assert.equal(f.api.writeDib(name,other),1);assert.equal(f.done.at(-1).bytes[25],2,'not the photo: no mask');
+ // The dialog's size line for a kept photo, and WM_DESTROY forgets the mask and the name with the photo.
+ const calls=[],h={hwnd:'photo'};Object.assign(f.world,{getWindowRect:(w,r)=>{r.field0=0;r.field4=0;r.field8=500;r.fieldc=330;return 1;},getDlgItem:(w,id)=>({id}),checkDlgButton:()=>{},enableWindow:()=>{},setDlgItemTextA:(w,id,b)=>calls.push([id,ansi(b)]),loadNativePhotoBitmap43d350:()=>0,writeNativeShellOption477ab0:()=>{},getBrowserPhotoKeptText:()=>'This photo is in your Picture Gallery.\n  Open the gallery to download or delete it.'});
+ f.shell.field2a4=1024;f.shell.field2a8=768;f.world.browserPhotoKept='petz0.png';f.api.procedure(h,0x110,0,1);assert.deepEqual(calls,[[0x455,'This photo is in your Picture Gallery.\n  Open the gallery to download or delete it.']]);
+ calls.length=0;f.world.browserPhotoKept=null;f.api.procedure(h,0x110,0,1);assert.deepEqual(calls,[[0x455,'Do you want to save this photo?\n  It will take 0K of disk space.']],'a photo that was not kept has the original line');
+ f.world.browserPhotoKept='petz0.png';f.api.procedure(h,2,0,0);assert.deepEqual([f.world.browserPhotoMask,f.world.browserPhotoKept,f.world.global65975c],[null,null,0]);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
 function formatFixture(format){const f=fixture(),done=[],fs=createBrowserRuntimeFilesystem({files:[{path:`C:\\Petz\\PetzPix\\petz0.${format}`,bytes:Uint8Array.of(1)},{path:'C:\\Petz\\PetzPix\\petz1.bmp',bytes:Uint8Array.of(2)}],directories:['C:\\Petz'],currentDirectory:'C:\\Petz',onOutputClose:file=>done.push(file)});Object.assign(f.world,fs.hostServices,{getBrowserPhotoFormat:()=>format,encodeBrowserPhotoDib:encodePhoto});const handle=f.world.globalAlloc(0x42,52),b=f.world.globalLock(handle),v=new DataView(b.buffer,b.byteOffset,b.length);v.setUint32(0,40,true);v.setInt32(4,3,true);v.setInt32(8,1,true);v.setUint16(12,1,true);v.setUint16(14,24,true);b.set([1,2,3,4,5,6,7,8,9],40);f.world.globalUnlock(handle);return{...f,fs,done,handle,api:createNativePhotoDialog(f.world)};}
 test('native PNG/GIF free names, manual intents and writer use actual24-bit DIB and selected extension',()=>{
  for(const format of ['png','gif']){const f=formatFixture(format),name=new Uint8Array(256);assert.equal(f.api.freeName(name),1);assert.equal(ansi(name),`C:\\Petz\\PetzPix\\petz1.${format}`);assert.equal(f.api.save(name,f.handle).next().done,true);validateEncodedPhoto(f.done[0].bytes,format);assert.deepEqual(f.done[0].bytes,encodePhoto(dib(f,f.handle),format));
@@ -197,6 +246,16 @@ test('actual requested filename overrides format preference; BMP keeps original 
  put(name,'C:\\Petz\\PetzPix\\explicit.gif');assert.equal(f.api.writeDib(name,f.handle),1);validateEncodedPhoto(f.done.at(-1).bytes,'gif');
  let locks=0,closes=0;const lock=f.world.globalLock,unlock=f.world.globalUnlock,close=f.world.fclose;f.world.globalLock=x=>{locks++;return lock(x);};f.world.globalUnlock=x=>{locks--;return unlock(x);};f.world.fclose=x=>{closes++;return close(x);};f.world.encodeBrowserPhotoDib=()=>{throw Error('encode failed');};assert.throws(()=>f.api.writeDib(name,f.handle),/encode failed/);assert.equal(locks,0);assert.equal(closes,0);
  f.world.encodeBrowserPhotoDib=encodePhoto;f.world.fwrite=()=>{throw Error('write failed');};assert.throws(()=>f.api.writeDib(name,f.handle),/write failed/);assert.equal(locks,0);assert.equal(closes,1);
+});
+test('JPEG XL photos: their own numbering up to the same 256, the save filter, and the photo writer\'s PNG written for the moment under the .jxl name (the photo store makes the JPEG XL file of it), with a Transparent photo\'s mask',()=>{
+ const f=formatFixture('jxl'),name=new Uint8Array(256);assert.equal(f.api.freeName(name),1);assert.equal(ansi(name),'C:\\Petz\\PetzPix\\petz1.jxl','petz1.bmp is another format\'s');
+ assert.equal(f.api.save(name,f.handle,true).next().done,true);assert.equal(f.done[0].path,'C:\\Petz\\PetzPix\\petz1.jxl');assert.deepEqual(f.done[0].bytes,encodePhoto(dib(f,f.handle),'png'));
+ const mask={width:3,height:1,clear:Uint8Array.of(0,1,0)};f.world.global65975c=f.handle;f.world.browserPhotoMask=mask;put(name,'C:\\Petz\\PetzPix\\petz2.jxl');assert.equal(f.api.writeDib(name,f.handle),1);assert.deepEqual(f.done.at(-1).bytes,encodePhoto(dib(f,f.handle),'png',mask));
+ const other=f.world.globalAlloc(0x42,52);f.world.globalLock(other).set(f.world.globalLock(f.handle));f.world.globalUnlock(other);f.world.globalUnlock(f.handle);put(name,'C:\\Petz\\PetzPix\\card.jxl');assert.equal(f.api.writeDib(name,other),1);assert.equal(f.done.at(-1).bytes[25],2,'a postcard has no mask');
+ const manual=new Uint8Array(256),task=f.api.chooseDestination(manual,f.shell.field540),intent=task.next().value;assert.deepEqual([intent.defaultExtension,intent.initialFile,intent.filter],['jxl','petz3.jxl','JPEG XL Image\0*.jxl;\0\0']);assert.deepEqual(task.next(null),{done:true,value:0});
+ // The numbering of each format stops at the same place: with 256 JPEG XL photos the next index is DlgGlobals +2c, so the original's message 0x21 instead of a 257th.
+ for(let n=3;n<256;n++)f.fs.mountFile({path:`C:\\Petz\\PetzPix\\petz${n}.jxl`,bytes:Uint8Array.of(n&255)});assert.equal(f.api.freeName(name),256);assert.equal(f.world.getNativeApplicationGlobals().field2c,256);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 import {readFileSync} from 'node:fs';
 test('retained browser FREE_NAME helper returns actual native index, not the destination buffer',async()=>{

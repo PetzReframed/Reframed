@@ -1,0 +1,37 @@
+{
+  "format": "oddballz-module-v1",
+  "install": "EGGZ/QUADRPUS/QUADRPUS.ODX",
+  "source": {
+    "archive": "ODDBALLZ.Z",
+    "path": "EGGZ/QUADRPUS/QUADRPUS.ODX"
+  },
+  "rebuild": "module",
+  "size": 19968,
+  "sha256": "4ca9d6f0c16c30c3c5958d1e089adac1462a5a9ff005a16a1a8cdf10bff7d0f5",
+  "ne": [
+    {
+      "file": "ne/headers.bin",
+      "offset": 0,
+      "size": 1024,
+      "sha256": "c3258f1878f1f57720e42f68d7c5db8bd59b6384bfd3338f64d8bd665ec44fe9"
+    },
+    {
+      "file": "ne/segment-1.bin",
+      "offset": 1024,
+      "size": 6144,
+      "sha256": "e5cbbe643f96b5290f7532e2f12ba214fd72090134ccbbf8633e8847b3355f50"
+    },
+    {
+      "file": "ne/segment-2.bin",
+      "offset": 7168,
+      "size": 3584,
+      "sha256": "39a8481da2fd139d171ed49a44e59c6d1f30824ef921797a37a4ac46513b3b24"
+    }
+  ],
+  "entries": [
+    {"type": 15, "name": 1, "ids": [32783, 32769], "flags": "0x1C30", "offset": 10752, "padded": 512, "size": 15, "sha256": "9a4dff15620a20f9d3a8b01be3325c5fa3fcf30c8585c5f7813f9ffaf665b986", "kind": "names", "file": "names/1.json"},
+    {"type": 6, "name": 4, "ids": [32774, 32772], "flags": "0x1C30", "offset": 11264, "padded": 512, "size": 18, "sha256": "c6dcbea1be8b35632cdd919f4ceda5a02d44b73aaaee27f71804e9a9c745283f", "kind": "strings", "file": "strings.json"},
+    {"type": 16, "name": 1, "ids": [32784, 32769], "flags": "0x0C30", "offset": 11776, "padded": 512, "size": 259, "sha256": "e27424c48d32a4ce0398193637abaaa845527ca27f32c5700464904a68d40987", "kind": "version", "file": "version/1.json"},
+    {"type": "RDB", "name": "QP", "ids": [65281, 32769], "flags": "0x0C30", "offset": 12288, "padded": 7680, "size": 7444, "sha256": "97c158a240de6963b46ba57e1968b849da8ec23633cc1a4a91e41f0f133a8220", "kind": "text", "file": "text/QP.rdb"}
+  ]
+}

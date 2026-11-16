@@ -26,7 +26,7 @@ from tests.check_browser_native_options import start
 from tests.check_browser_native_goto import AREA,PET,SAVED_PET,SNAPSHOT,travel
 from tests.check_browser_native_wild_west_populated import close
 from tests.check_browser_native_kitchen_interaction import POINT,centre
-from tests.native_case_admission_browser import admit_native_case_pet
+from tests.native_case_admission_browser import admit_native_case_pet_out
 from tests.native_application_context import native,application_worker
 from tests.prepare_native_obstacle_course_candidate import served
 from tests.check_browser_native_scarab_crunch import CASE_STATE,READ_GAME_SAVED,overlaps
@@ -108,7 +108,7 @@ def run(browser,origin,args):
   def click(point):
    p=native(page,POINT,point);page.mouse.move(p['x'],p['y']);page.mouse.down();ticks(2);page.mouse.up()
   if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
-  _,admission,_=admit_native_case_pet(page,poll)
+  _,admission,_=admit_native_case_pet_out(page,poll)
   travel(page,poll,tick,'global66ab54',0x3ca4,'AsianTemple')
   pets=native(page,PET);assert len(pets)==1 and pets[0]['inCurrentArea'],pets
   # Keep the Case off the monkey and the selector: drag it by its real handle to the bottom right when it covers them.

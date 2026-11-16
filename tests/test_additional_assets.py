@@ -8,18 +8,22 @@ from unittest.mock import patch
 
 from petz.assets import AssetError
 from petz.additional_assets import import_additional_assets, load_identity
-from petz.audio import atomic_write
 from petz.import_assets import digest
 
 
 class AdditionalAssetsTests(unittest.TestCase):
+    """The checks petz.additional_assets makes on a generated asset directory, against the game's files as the tree
+    makes them (tools/assets/source.py; here a folder of fixture files in their place), before anything goes into the
+    tree. Adding to the tree and building is tests/test_assets_add.py's."""
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.base = Path(self.temp.name)
         self.root = self.base / 'assets'
-        self.source = self.root / 'source'
-        self.source.mkdir(parents=True)
+        self.root.mkdir()
+        (self.root / 'build.json').write_text('{}')
+        self.source = self.base / 'game'
         self.existing = 'Resource/Toyz/Original.toy'
         target = self.source / self.existing
         target.parent.mkdir(parents=True)
@@ -31,10 +35,10 @@ class AdditionalAssetsTests(unittest.TestCase):
         self.manifest_path.write_text(json.dumps(self.manifest))
         self.original_manifest = self.manifest_path.read_bytes()
         self.plan_path = self.base / 'plan.json'
-        self.identity_patch = patch('petz.additional_assets.load_identity', side_effect=self.identity)
-        self.identity_patch.start()
-        self.addCleanup(self.identity_patch.stop)
-        self.validation = patch('petz.additional_assets.load_project_assets').start()
+        patch('petz.additional_assets.load_identity', side_effect=self.identity).start()
+        patch('tools.assets.build.ensure_built').start()
+        patch('tools.assets.source.store', return_value=SimpleNamespace(root=self.source)).start()
+        self.into_tree = patch('petz.additional_assets._import_into_tree', side_effect=self.added).start()
         self.addCleanup(patch.stopall)
 
     def identity(self, path, expected_sha256=None):
@@ -43,6 +47,16 @@ class AdditionalAssetsTests(unittest.TestCase):
             name = 'Original'
         return {'internalName': 'Sprite_' + name, 'displayName': name,
                 'numericId': 1 if name in ('Original', 'Collision') else 2, 'category': 3}
+
+    def added(self, prepared, root, tree):
+        """What the tree and a build make of the rows: the game's files hold them and their manifest lists them."""
+        manifest = json.loads(self.manifest_path.read_text())
+        for key, target, payload, entry in prepared:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(payload)
+            manifest['files'][key] = entry
+        self.manifest_path.write_text(json.dumps(manifest, sort_keys=True))
+        return manifest
 
     def row(self, name='New', **extra):
         source = self.base / (name + '.toy')
@@ -57,21 +71,25 @@ class AdditionalAssetsTests(unittest.TestCase):
     def assert_unchanged(self):
         self.assertEqual(self.manifest_path.read_bytes(), self.original_manifest)
         self.assertEqual((self.source / self.existing).read_bytes(), b'original')
-        self.assertFalse((self.root / '.importing').exists())
+        self.into_tree.assert_not_called()
 
-    def test_preserves_manifest_and_derived_files(self):
-        derived = self.root / 'textures' / 'cached.png'
-        derived.parent.mkdir()
-        derived.write_bytes(b'derived')
+    def test_a_reviewed_row_goes_to_the_tree_with_its_record(self):
         row = self.row()
         result = self.run_plan(row)
+        (prepared, root, tree), _ = self.into_tree.call_args
+        self.assertEqual(root, self.root.resolve())
+        self.assertEqual([(key, payload) for key, _, payload, _ in prepared], [(row['destination'], b'New')])
         for key in ('commands', 'textureCount'):
             self.assertEqual(result[key], self.manifest[key])
         self.assertEqual(result['files'][self.existing], self.manifest['files'][self.existing])
-        self.assertEqual((self.source / row['destination']).read_bytes(), b'New')
         self.assertEqual(result['files'][row['destination']]['provenance'], row['provenance'])
-        self.assertEqual(derived.read_bytes(), b'derived')
-        self.assertEqual(self.validation.call_count, 2)
+        self.assertEqual(result['files'][row['destination']]['loadIdentity']['internalName'], 'Sprite_New')
+
+    def test_only_a_directory_a_build_made_takes_downloads(self):
+        (self.root / 'build.json').unlink()
+        with self.assertRaisesRegex(AssetError, 'tools.assets build'):
+            self.run_plan(self.row())
+        self.assert_unchanged()
 
     def test_hash_overwrite_traversal_and_duplicate_rejected_before_writes(self):
         for change in ({'sha256': '0' * 64}, {'destination': self.existing},
@@ -168,30 +186,10 @@ class AdditionalAssetsTests(unittest.TestCase):
         third['internal_identity_conflicts'] = [*second['internal_identity_conflicts'],
             {'internalName': 'Sprite_Original', 'conflictsWith': second['destination'],
              'sha256': second['sha256']}]
-        # The manifest is sorted on publication; reviews follow that same order.
+        # The manifest lists its files in sorted order; reviews follow that same order.
         third['internal_identity_conflicts'].sort(key=lambda conflict: conflict['conflictsWith'])
         result = self.run_plan(third)
         self.assertFalse(result['files'][third['destination']]['compatibility']['runtimeSupported'])
-
-    def test_write_failure_rolls_back_only_new_files(self):
-        row = self.row()
-        def failing_write(path, data):
-            if path == self.manifest_path.resolve():
-                raise OSError('simulated publication failure')
-            atomic_write(path, data)
-        with patch('petz.additional_assets.atomic_write', side_effect=failing_write):
-            with self.assertRaisesRegex(OSError, 'publication'):
-                self.run_plan(row)
-        self.assert_unchanged()
-        self.assertFalse((self.source / row['destination']).exists())
-
-    def test_lock_does_not_remove_another_importers_marker(self):
-        lock = self.root / '.importing'
-        lock.write_text('other owner')
-        with self.assertRaisesRegex(AssetError, 'Another asset import'):
-            self.run_plan(self.row())
-        self.assertEqual(lock.read_text(), 'other owner')
-        self.assertEqual(self.manifest_path.read_bytes(), self.original_manifest)
 
     def test_external_clothing_texture_destination(self):
         row = self.row(destination='Resource/Downloaded_Textures/custom.bmp')

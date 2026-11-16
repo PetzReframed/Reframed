@@ -29,14 +29,19 @@ class RuntimeAssetsTests(unittest.TestCase):
         (root/'source').mkdir(); (root/'source/private.pet').write_bytes(b'MUST NOT EXPORT')
         (root/'native-application/unreferenced.bin').write_bytes(b'MUST NOT EXPORT')
         (root/'audio').mkdir(); (root/'audio/research.wav').write_bytes(b'MUST NOT EXPORT')
+        vocab = [{'module': 'Petz 5 Rez.dll', 'resource': 'VOICEREC_GLOBAL', 'bytes': base64.b64encode(b'actual fixture vocabulary').decode()}]
+        (root/runtime.VOCABULARY).write_bytes(runtime.canonical({'resources': vocab}))
+        (root/'notices').mkdir(); (root/runtime.BUNNY_NOTICE).write_bytes(b'CC0 provenance')
+        self.record(root)
         return manifest
 
+    def record(self, root):
+        # A build's record (build.json): the SHA-256 of each file it wrote.
+        files = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file() and p.name != 'build.json'}
+        (root/'build.json').write_text(json.dumps({'format': 'petz-build-v2', 'files': files}), encoding='utf-8')
+
     def export(self, source, output):
-        vocab = [{'module': 'Petz 5 Rez.dll', 'resource': 'VOICEREC_GLOBAL', 'bytes': base64.b64encode(b'actual fixture vocabulary').decode()}]
-        with patch('petz.import_assets.load_project_assets', return_value=SimpleNamespace(resource_root=source/'source/Resource')) as approved, patch('petz.native_voice_resources.native_voice_resources', return_value=vocab):
-            result = runtime.export_runtime_assets(source, output)
-            approved.assert_called_once_with(source)
-            return result
+        return runtime.export_runtime_assets(source, output)
 
     def test_export_is_exact_runtime_only_and_deterministic(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -90,17 +95,48 @@ class RuntimeAssetsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'descriptor'):self.export(source,root/'out')
             self.assertFalse((root/'out').exists())
 
-    def test_complete_dictionary_keeps_licence_but_not_download_source(self):
-        from petz.voice_engine import DICTIONARY_TABLE
+    def test_a_file_changed_since_its_build_or_not_built_is_not_exported(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); source=root/'input'; self.fixture(source)
-            dictionary=source/'voice/dictionary';dictionary.mkdir(parents=True)
-            (dictionary/DICTIONARY_TABLE).write_bytes(b'compressed fixture');(dictionary/'LICENSE').write_bytes(b'licence')
-            (dictionary/'cmudict.dict').write_bytes(b'download source not served')
+            (source/runtime.HELP).write_bytes(b'{"help":"changed"}')
+            with self.assertRaisesRegex(ValueError,'build recorded'):self.export(source,root/'out')
+            self.record(source); (source/runtime.VOCABULARY).unlink(); self.record(source)
+            with self.assertRaisesRegex(ValueError,'build recorded'):self.export(source,root/'out')
+            self.assertFalse((root/'out').exists())
+
+    def test_the_voice_files_a_browser_keeps_are_never_exported(self):
+        # Vosk and the dictionary table are served from the server's own voice folder (PETZ_VOICE_ENGINE_DIR), not
+        # from the export: installed and listed in the source, they still stay out, and so does their folder.
+        from petz import voice_engine
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); source=root/'input'; self.fixture(source)
+            names=[*voice_engine.kept_file_names(),*voice_engine.kept_licence_files()]
+            for name in names:
+                (source/'voice'/name).parent.mkdir(parents=True,exist_ok=True);(source/'voice'/name).write_bytes(b'kept '+name.encode())
+            listed={name:(len(b'kept '+name.encode()),hashlib.sha256(b'kept '+name.encode()).hexdigest()) for name in voice_engine.kept_file_names()}
+            with patch.object(voice_engine,'kept_files',lambda:listed):
+                self.assertTrue(voice_engine.vosk_engine_available(source/'voice'))
+                exported=self.export(source,root/'out')
+            self.assertEqual(exported.manifest['voice'],{'engines':[]})
+            self.assertFalse(exported.voice_root.exists())
+            self.assertFalse(any(row['path'].startswith('voice/') for row in exported.manifest['files']))
+            # A copy of them inside the export is an unlisted file like any other.
+            (exported.voice_root/'dictionary').mkdir(parents=True);(exported.voice_root/'dictionary/LICENSE').write_bytes(b'licence')
+            with self.assertRaisesRegex(ValueError,'unlisted'):runtime.load_runtime_assets(exported.root)
+
+    def test_the_optional_moonshine_engine_is_exported_when_installed(self):
+        from petz import voice_engine
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); source=root/'input'; self.fixture(source)
+            for name in (*voice_engine.ENGINE_FILES,*voice_engine.MOONSHINE_LICENSE_FILES):
+                (source/'voice/engine'/name).parent.mkdir(parents=True,exist_ok=True);(source/'voice/engine'/name).write_bytes(b'// '+name.encode())
+            for name in voice_engine.MODEL_FILES:
+                (source/'voice/model'/voice_engine.MODEL_NAME/name).parent.mkdir(parents=True,exist_ok=True);(source/'voice/model'/voice_engine.MODEL_NAME/name).write_bytes(b'model')
+            (source/'voice/engine/index.js.map').write_bytes(b'incidental file not served')
             exported=self.export(source,root/'out')
-            self.assertEqual(exported.manifest['voice'],{'engines':[],'dictionary':True})
-            self.assertTrue((exported.voice_root/'dictionary/LICENSE').is_file())
-            self.assertFalse((exported.voice_root/'dictionary/cmudict.dict').exists())
+            self.assertEqual(exported.manifest['voice'],{'engines':['moonshine']})
+            self.assertTrue((exported.voice_root/'engine/LICENSE').is_file())
+            self.assertFalse((exported.voice_root/'engine/index.js.map').exists())
 
     def test_symlink_rejected_if_platform_permits_creation(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -144,7 +180,8 @@ class RuntimeAssetsTests(unittest.TestCase):
             (source/'native-application'/filename).write_bytes(packet)
             manifest['entries']=[{'key':'breeds','file':filename,'size':len(packet),'sha256':digest}]
             (source/'native-application/manifest.json').write_bytes(runtime.canonical(manifest))
-            folder=source/'source/bunny-sounds';folder.mkdir();(folder/'LICENSE.md').write_bytes(b'CC0 provenance');(folder/'original.wav').write_bytes(b'no raw source')
+            folder=source/'source/bunny-sounds';folder.mkdir();(folder/'original.wav').write_bytes(b'no raw source')
+            self.record(source)
             exported=self.export(source,root/'out')
             self.assertEqual((exported.root/runtime.BUNNY_NOTICE).read_bytes(),b'CC0 provenance')
             self.assertFalse((exported.root/'source').exists())

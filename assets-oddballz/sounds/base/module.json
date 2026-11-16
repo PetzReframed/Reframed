@@ -1,0 +1,83 @@
+{
+  "format": "oddballz-module-v1",
+  "install": "ODDZSND.DLL",
+  "source": {
+    "archive": "ODDLINGZ.1",
+    "path": "ODDZSND.DLL"
+  },
+  "rebuild": "module",
+  "size": 660992,
+  "sha256": "dacf388f41e2db1c78a7a9b3b2faf61655c0bf121e8614ca278d887359b70c39",
+  "ne": [
+    {
+      "file": "ne/headers.bin",
+      "offset": 0,
+      "size": 1536,
+      "sha256": "cbd4a546f2f0376147a3381e219add61c0c028b9136bdbc0821e2dba542ab758"
+    },
+    {
+      "file": "ne/segment-1.bin",
+      "offset": 1536,
+      "size": 6144,
+      "sha256": "1e7fcdd4cac0c07e63e12389dcc4529405430232ef8efd103b8e937ce9647196"
+    },
+    {
+      "file": "ne/segment-2.bin",
+      "offset": 7680,
+      "size": 3584,
+      "sha256": "eda1906b3827e5fde45d7b25dc74baaf8353405c2c328256e6e1bd3adfb6398c"
+    }
+  ],
+  "entries": [
+    {"type": 15, "name": 1, "ids": [32783, 32769], "flags": "0x1C30", "offset": 11264, "padded": 1024, "size": 879, "sha256": "c00728a2a8766c9212753d49c9ac3e11ad3e29c052a479bcc0c932a4bb678e2a", "kind": "names", "file": "names/1.json"},
+    {"type": "WAV", "name": "CAMERA", "ids": [65281, 32769], "flags": "0x0C30", "offset": 12288, "padded": 5632, "size": 5122, "sha256": "1a7b5c5edaff07d47dc5b1ea3f9e0fd3bcd7c35f7a603516a4dd7367c9ef0acf", "kind": "sounds", "file": "sounds/CAMERA.wav"},
+    {"type": "WAV", "name": "EATG5", "ids": [65281, 32770], "flags": "0x0C30", "offset": 17920, "padded": 12288, "size": 12085, "sha256": "a69bdbe9006c5c8fbba8bff5baf2058186088603c53365509980e306b3b2bd87", "kind": "sounds", "file": "sounds/EATG5.wav"},
+    {"type": "WAV", "name": "EATG6", "ids": [65281, 32771], "flags": "0x0C30", "offset": 30208, "padded": 8192, "size": 8031, "sha256": "2a97e8239a21d1f720360fff28c322df039fa262e2f7ac491b94fd0b8d23e347", "kind": "sounds", "file": "sounds/EATG6.wav"},
+    {"type": "WAV", "name": "EATG7", "ids": [65281, 32772], "flags": "0x0C30", "offset": 38400, "padded": 12800, "size": 12436, "sha256": "db93c9e4ba3bf408ebc24e70eae29fb0f3700d2a2717f2e6c05eb83917c92709", "kind": "sounds", "file": "sounds/EATG7.wav"},
+    {"type": "WAV", "name": "EATG8", "ids": [65281, 32773], "flags": "0x0C30", "offset": 51200, "padded": 12800, "size": 12424, "sha256": "5eb31a5d0633394f491f0330a07be086b04b912840c72e9083223e460cf758a1", "kind": "sounds", "file": "sounds/EATG8.wav"},
+    {"type": "WAV", "name": "EC_BUTA1", "ids": [65281, 32774], "flags": "0x0C30", "offset": 64000, "padded": 6144, "size": 6106, "sha256": "1cb707d790479d4ec3094d72be17c79e53d90840d08007faa191f23192776fc1", "kind": "sounds", "file": "sounds/EC_BUTA1.wav"},
+    {"type": "WAV", "name": "EC_BUTB1", "ids": [65281, 32775], "flags": "0x0C30", "offset": 70144, "padded": 8192, "size": 7883, "sha256": "cd5b3350e83e0a5292dc65a736716785e2674907a1435105d73eab4ad9930413", "kind": "sounds", "file": "sounds/EC_BUTB1.wav"},
+    {"type": "WAV", "name": "EC_CLOS1", "ids": [65281, 32776], "flags": "0x0C30", "offset": 78336, "padded": 19456, "size": 19144, "sha256": "115813d66403a82ede600a78daf7b7e1ea2ef8902699f3064f2026e06e756d3d", "kind": "sounds", "file": "sounds/EC_CLOS1.wav"},
+    {"type": "WAV", "name": "EC_IRSC1", "ids": [65281, 32777], "flags": "0x0C30", "offset": 97792, "padded": 9216, "size": 8890, "sha256": "a3ecc156d45fbd82464d2e2ac58b8e71e7533dd0d09c321ced0285ebd3e32f72", "kind": "sounds", "file": "sounds/EC_IRSC1.wav"},
+    {"type": "WAV", "name": "EC_IRSO1", "ids": [65281, 32778], "flags": "0x0C30", "offset": 107008, "padded": 8192, "size": 7702, "sha256": "3ca23d62ef43ce67be29c19409037f328def15bed6cceefbfd0ebee271af905c", "kind": "sounds", "file": "sounds/EC_IRSO1.wav"},
+    {"type": "WAV", "name": "EC_MAX1", "ids": [65281, 32779], "flags": "0x0C30", "offset": 115200, "padded": 22016, "size": 21548, "sha256": "e1772ff4b203e5ab712751230b3e560e3ba905fb57f9bed0b808d0eb80dfbaa0", "kind": "sounds", "file": "sounds/EC_MAX1.wav"},
+    {"type": "WAV", "name": "EC_MIN1", "ids": [65281, 32780], "flags": "0x0C30", "offset": 137216, "padded": 14848, "size": 14380, "sha256": "f972780f62a975609c4f32cd6563746fc97709d1b20e9c40090dc627041ab1b1", "kind": "sounds", "file": "sounds/EC_MIN1.wav"},
+    {"type": "WAV", "name": "EC_OPEN1", "ids": [65281, 32781], "flags": "0x0C30", "offset": 152064, "padded": 27136, "size": 26912, "sha256": "7ffc8dbd87c6e1c131e0fd2cdcbbe0afd68045cbf1d67dde7dfeb27739ad82aa", "kind": "sounds", "file": "sounds/EC_OPEN1.wav"},
+    {"type": "WAV", "name": "EC_ROTA1", "ids": [65281, 32782], "flags": "0x0C30", "offset": 179200, "padded": 22016, "size": 21940, "sha256": "5a221da6b79593f66630da1401fe0831081bd91eb8f971e0eaf1ab449931cb6c", "kind": "sounds", "file": "sounds/EC_ROTA1.wav"},
+    {"type": "WAV", "name": "EC_SUCK1", "ids": [65281, 32783], "flags": "0x0C30", "offset": 201216, "padded": 24576, "size": 24222, "sha256": "e2905de7caa3533e9042acbac05e11829e63402f20dc228b73d9e3ad19def363", "kind": "sounds", "file": "sounds/EC_SUCK1.wav"},
+    {"type": "WAV", "name": "EXPLODE1", "ids": [65281, 32784], "flags": "0x0C30", "offset": 225792, "padded": 31232, "size": 30927, "sha256": "85797a946145411aca731bc0d3c11f0214d883ff298c81c2f6795dd26ad91de4", "kind": "sounds", "file": "sounds/EXPLODE1.wav"},
+    {"type": "WAV", "name": "EY_IDLE1", "ids": [65281, 32785], "flags": "0x0C30", "offset": 257024, "padded": 6144, "size": 5747, "sha256": "995549760a438979c118239244162651cad931d71d293adcc82529dd306f22ab", "kind": "sounds", "file": "sounds/EY_IDLE1.wav"},
+    {"type": "WAV", "name": "EY_IDLE2", "ids": [65281, 32786], "flags": "0x0C30", "offset": 263168, "padded": 7168, "size": 6997, "sha256": "c182e17b0fa911db5b2609ca27bf2485c0325305bbb7ccaedf5a239655adc860", "kind": "sounds", "file": "sounds/EY_IDLE2.wav"},
+    {"type": "WAV", "name": "EY_IDLE3", "ids": [65281, 32787], "flags": "0x0C30", "offset": 270336, "padded": 7168, "size": 7075, "sha256": "61ee41fcc1c6614d7710b4866ee2cd092d841bee3ab359a5f805149da947175a", "kind": "sounds", "file": "sounds/EY_IDLE3.wav"},
+    {"type": "WAV", "name": "GROW2", "ids": [65281, 32788], "flags": "0x0C30", "offset": 277504, "padded": 13824, "size": 13462, "sha256": "02319a44aab004452952b53040c40f59fa45de900fcbe5810aa2cadc8df2c2dd", "kind": "sounds", "file": "sounds/GROW2.wav"},
+    {"type": "WAV", "name": "GR_FEAR3", "ids": [65281, 32789], "flags": "0x0C30", "offset": 291328, "padded": 25088, "size": 24876, "sha256": "e0cca36c17ee3c7685401f11ba1f7c2a9175054574521c2625a6605dd72c1777", "kind": "sounds", "file": "sounds/GR_FEAR3.wav"},
+    {"type": "WAV", "name": "GR_FEAR5", "ids": [65281, 32790], "flags": "0x0C30", "offset": 316416, "padded": 24064, "size": 23596, "sha256": "1268a65e540fc4a9f11cb16dbee3b721cd9443948cd8ac170ca33fa4d36be070", "kind": "sounds", "file": "sounds/GR_FEAR5.wav"},
+    {"type": "WAV", "name": "GR_IDL10", "ids": [65281, 32791], "flags": "0x0C30", "offset": 340480, "padded": 11264, "size": 11218, "sha256": "10a96dedffeb38a9e59f3551602c7117af958e1f28ac632e9b23e0d721916aa0", "kind": "sounds", "file": "sounds/GR_IDL10.wav"},
+    {"type": "WAV", "name": "GR_IDL11", "ids": [65281, 32792], "flags": "0x0C30", "offset": 351744, "padded": 10752, "size": 10739, "sha256": "7d40c944cfa63dbf6c300631696c0a86daa6e349b3d329191434ebd16acf65ce", "kind": "sounds", "file": "sounds/GR_IDL11.wav"},
+    {"type": "WAV", "name": "GR_IDL12", "ids": [65281, 32793], "flags": "0x0C30", "offset": 362496, "padded": 11776, "size": 11269, "sha256": "9311373dc7acc268668acb28469fe2c7351743e3fb57572d332fe23133899683", "kind": "sounds", "file": "sounds/GR_IDL12.wav"},
+    {"type": "WAV", "name": "LAND", "ids": [65281, 32794], "flags": "0x0C30", "offset": 374272, "padded": 5120, "size": 4960, "sha256": "ea4f1827f4d25daf0f89643d7aae950d326bdd6c54d75b3efbe1d33bf398d9ab", "kind": "sounds", "file": "sounds/LAND.wav"},
+    {"type": "WAV", "name": "MO_FDOT1", "ids": [65281, 32795], "flags": "0x0C30", "offset": 379392, "padded": 11264, "size": 10756, "sha256": "14ca9fc125d12d424ead6ab4049913457769e9e2e82ac3c0eb65883883299dc5", "kind": "sounds", "file": "sounds/MO_FDOT1.wav"},
+    {"type": "WAV", "name": "MO_HIGH1", "ids": [65281, 32796], "flags": "0x0C30", "offset": 390656, "padded": 14848, "size": 14454, "sha256": "72ec62112725ca71e5797f05c4b990319e05d896ecc327ba4529704c8638f590", "kind": "sounds", "file": "sounds/MO_HIGH1.wav"},
+    {"type": "WAV", "name": "MO_LOW1", "ids": [65281, 32797], "flags": "0x0C30", "offset": 405504, "padded": 11264, "size": 10756, "sha256": "a2740b71dde7e034f19d4f95a6bf864d69b5c5700b007a4e6b35c8a395776f18", "kind": "sounds", "file": "sounds/MO_LOW1.wav"},
+    {"type": "WAV", "name": "MO_MDHT1", "ids": [65281, 32798], "flags": "0x0C30", "offset": 416768, "padded": 8704, "size": 8287, "sha256": "45220c9419a892b1891292f407b5de70a18af7bc5b2d698aca1fd46497327684", "kind": "sounds", "file": "sounds/MO_MDHT1.wav"},
+    {"type": "WAV", "name": "MO_MED1", "ids": [65281, 32799], "flags": "0x0C30", "offset": 425472, "padded": 11264, "size": 11198, "sha256": "4080ab56f20e241cfe20ee6b005a0a0eee557f14901721a4159356f2849d7deb", "kind": "sounds", "file": "sounds/MO_MED1.wav"},
+    {"type": "WAV", "name": "MUTATE11", "ids": [65281, 32800], "flags": "0x0C30", "offset": 436736, "padded": 16384, "size": 16054, "sha256": "32af00e36454ce6336c5faad8b1c0c539101c64a10340fdda514d86509f66329", "kind": "sounds", "file": "sounds/MUTATE11.wav"},
+    {"type": "WAV", "name": "MUTATE18", "ids": [65281, 32801], "flags": "0x0C30", "offset": 453120, "padded": 6144, "size": 5696, "sha256": "26352d57828b22bc48dd069bb87a8affe0e7e8d94667b505f529eadf04627fff", "kind": "sounds", "file": "sounds/MUTATE18.wav"},
+    {"type": "WAV", "name": "PAW1", "ids": [65281, 32802], "flags": "0x0C30", "offset": 459264, "padded": 2048, "size": 1860, "sha256": "d695561da25a485e644c75af432ecd8b03d6c60626fe5da2a75658901d30a320", "kind": "sounds", "file": "sounds/PAW1.wav"},
+    {"type": "WAV", "name": "PAW2", "ids": [65281, 32803], "flags": "0x0C30", "offset": 461312, "padded": 1024, "size": 898, "sha256": "98f2cfcbf7a444d2af1672804f5f2b38a8059649089949b1de1a5cc113ed5432", "kind": "sounds", "file": "sounds/PAW2.wav"},
+    {"type": "WAV", "name": "POP2", "ids": [65281, 32804], "flags": "0x0C30", "offset": 462336, "padded": 5120, "size": 4694, "sha256": "ba03e74ef9a071e6b9a6a7e1ab7de98e9966a26f95ca1a652e6fe688a50a2e78", "kind": "sounds", "file": "sounds/POP2.wav"},
+    {"type": "WAV", "name": "PULL1", "ids": [65281, 32805], "flags": "0x0C30", "offset": 467456, "padded": 4608, "size": 4292, "sha256": "b058035ca65746492bc9ca1a039f70a3374acdc70ac14301b3e79da6e70021fa", "kind": "sounds", "file": "sounds/PULL1.wav"},
+    {"type": "WAV", "name": "PUT2", "ids": [65281, 32806], "flags": "0x0C30", "offset": 472064, "padded": 8192, "size": 7828, "sha256": "c66ca591e30c1c617ddd2ec51493ba1dbdc4607fc416b2b5ae0714d09b9f759b", "kind": "sounds", "file": "sounds/PUT2.wav"},
+    {"type": "WAV", "name": "REFORM1", "ids": [65281, 32807], "flags": "0x0C30", "offset": 480256, "padded": 34304, "size": 33949, "sha256": "a8ee6b8614a58a915ce08c5b6b3c87199cc22081fec5c0fe0cce7f312e51b40b", "kind": "sounds", "file": "sounds/REFORM1.wav"},
+    {"type": "WAV", "name": "RG_EMPT1", "ids": [65281, 32808], "flags": "0x0C30", "offset": 514560, "padded": 10240, "size": 10096, "sha256": "36065e0aa54a2b037851e478f83be19b46d787b698f4fa60f6e931b3c0afc87c", "kind": "sounds", "file": "sounds/RG_EMPT1.wav"},
+    {"type": "WAV", "name": "RG_FIRE1", "ids": [65281, 32809], "flags": "0x0C30", "offset": 524800, "padded": 11776, "size": 11324, "sha256": "f39767bcc65dc816c1a99c4e4dd8b7c014de46ba7e4004df40c7ecc3fdc1a4e8", "kind": "sounds", "file": "sounds/RG_FIRE1.wav"},
+    {"type": "WAV", "name": "RG_HIGH1", "ids": [65281, 32810], "flags": "0x0C30", "offset": 536576, "padded": 64000, "size": 63740, "sha256": "21dc663b9d1dd2c56c734d137342c4f7464c46608c8a7bce057c145bd0ae1a59", "kind": "sounds", "file": "sounds/RG_HIGH1.wav"},
+    {"type": "WAV", "name": "RG_HIT1", "ids": [65281, 32811], "flags": "0x0C30", "offset": 600576, "padded": 12288, "size": 12218, "sha256": "135b86a645ffb6a146385f3c14555bea6f812e1579e7787ffb096d4e8ecd82f0", "kind": "sounds", "file": "sounds/RG_HIT1.wav"},
+    {"type": "WAV", "name": "SS_BUTA1", "ids": [65281, 32812], "flags": "0x0C30", "offset": 612864, "padded": 5632, "size": 5212, "sha256": "aa121979288d936075598c173b51e872ea29d10730253584d42aaa08b6cbe913", "kind": "sounds", "file": "sounds/SS_BUTA1.wav"},
+    {"type": "WAV", "name": "SS_BUTB1", "ids": [65281, 32813], "flags": "0x0C30", "offset": 618496, "padded": 5120, "size": 4684, "sha256": "5f16bfb40588c1d83792b5222a0fcb7d6cea1469e0002c5ff51fb98b4e5339e7", "kind": "sounds", "file": "sounds/SS_BUTB1.wav"},
+    {"type": "WAV", "name": "STOMP1", "ids": [65281, 32814], "flags": "0x0C30", "offset": 623616, "padded": 10240, "size": 9963, "sha256": "3309bdd5e481c97e5b6a3f2f731f3e5c4d0196bf217272d96797bb74a97ee60e", "kind": "sounds", "file": "sounds/STOMP1.wav"},
+    {"type": "WAV", "name": "SWAL2", "ids": [65281, 32815], "flags": "0x0C30", "offset": 633856, "padded": 7680, "size": 7553, "sha256": "8b137fa95c98f8ca6295b64adba00a418c78032018f969926f3479cac958561b", "kind": "sounds", "file": "sounds/SWAL2.wav"},
+    {"type": "WAV", "name": "THUD1", "ids": [65281, 32816], "flags": "0x0C30", "offset": 641536, "padded": 10240, "size": 10179, "sha256": "a48e60a4589c93e313adfb1eda84ec60f3c30b583b2b5864dc8adb872e6de79c", "kind": "sounds", "file": "sounds/THUD1.wav"},
+    {"type": "WAV", "name": "WHISTLE1", "ids": [65281, 32817], "flags": "0x0C30", "offset": 651776, "padded": 9216, "size": 8825, "sha256": "644a55b9c9ac7d430259b4a93cca2b2843cc0841b38e34455c0f78fbe4af4f40", "kind": "sounds", "file": "sounds/WHISTLE1.wav"}
+  ]
+}

@@ -7,6 +7,7 @@ import unittest
 from petz.assets import AssetError, PeFile
 from petz.legacy_filmstrip import decode_legacy_filmstrip, legacy_filmstrip_packet, legacy_filmstrip_images
 from petz.ui_assets import decode_ui_sprite
+from tools.assets.source import game_file
 
 
 def fixture():
@@ -49,14 +50,14 @@ class LegacyFilmstripTests(unittest.TestCase):
             source = Path(row["sourcePath"])
             if not source.exists():
                 folder = "Clothes" if source.suffix.lower() == ".clo" else "Toyz"
-                source = root / "build/assets/source/Resource" / folder / source.name
+                source = game_file("Resource") / folder / source.name
                 if not source.exists():
                     continue
             old = PeFile(source)
             new = Path(row["semanticDuplicates"][-1]["sourcePath"])
             if not new.exists() and new.is_relative_to(root / "assets" / "source"):
-                # The audit was written when the built source tree was assets/source; it is build/assets/source now.
-                new = root / "build/assets/source" / new.relative_to(root / "assets" / "source")
+                # The audit names the files where the game's files were then (assets/source); by that path now.
+                new = game_file() / new.relative_to(root / "assets" / "source")
             new = PeFile(new)
             asset_matches = 0
             for resource in old.resources:
@@ -99,14 +100,14 @@ class LegacyFilmstripTests(unittest.TestCase):
 
     def test_all_audited_unique_download_frames(self):
         root = Path(__file__).resolve().parents[1]
-        if not (root / "build/assets/source/manifest.json").is_file():
+        if not game_file("manifest.json").is_file():
             self.skipTest("The built asset directory (python -m tools.assets build) is missing")
         from tests.legacy_downloads import legacy_downloads
         count = pairs = 0
         for row in legacy_downloads(root):
             if not row['destination'].endswith(('.toy', '.clo')):
                 continue
-            source = root / 'build/assets/source' / row['destination']
+            source = game_file() / row['destination']
             self.assertTrue(source.exists(), str(source))
             pe = PeFile(source)
             for resource in pe.resources:

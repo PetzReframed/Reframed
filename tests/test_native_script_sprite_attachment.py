@@ -17,3 +17,10 @@ class NativeScriptSpriteAttachmentTests(unittest.TestCase):
   self.assertEqual(self.read(0x420d10,7),bytes.fromhex('8b81fc320000c3'))
   for table in [0x5b7e28,0x5b88c0,0x5b92d8]:
    for slot,target in [(0x100,0x420d10),(0x10,0x4cfdb0),(0x1c,0x4b2670),(0x20,0x4b2670)]:self.assertEqual(struct.unpack('<I',self.read(table+slot,4))[0],target)
+ def test_alpo_table_inside_its_destructor(self):
+  # ~AlpoSprite 4a6bf0 stores AlpoSprite's table 5b5510 before PushEventToAllPetz(11) 4cefd0; a Mouse's +460
+  # (HandleSpriteDestroyed 4cc240) then runs +3a0 DetachSprites 4b6ee0 on the sprite it holds (+330c).
+  self.assertEqual(self.read(0x4a6c24,6),bytes.fromhex('c70610555b00'))
+  for slot in [0x1c,0x20]:self.assertEqual(struct.unpack('<I',self.read(0x5b5510+slot,4))[0],0x4b2670)
+  self.assertEqual(self.read(0x4b2670,3),bytes.fromhex('32c0c3'))
+  for slot,target in [(0x460,0x4cc240),(0x3a0,0x4b6ee0),(0x10,0x4b2670)]:self.assertEqual(struct.unpack('<I',self.read(0x5b7124+slot,4))[0],target)

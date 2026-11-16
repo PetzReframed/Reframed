@@ -1,0 +1,32 @@
+{
+  "caption": "Oddballz Toys",
+  "x": 56,
+  "y": 28,
+  "width": 338,
+  "height": 253,
+  "style": "0x80C000C0",
+  "menu": "",
+  "class": "",
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 6000, "class": "Static", "text": "2200", "x": 112, "y": 10, "width": 127, "height": 192, "style": "0x4002000B"},
+    {"id": 10020, "class": "Button", "text": "Next", "x": 25, "y": 230, "width": 50, "height": 14, "style": "0x50010001"},
+    {"id": 10011, "class": "Button", "text": "Previous", "x": 85, "y": 230, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 10021, "class": "Button", "text": "Exit", "x": 144, "y": 230, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 10, "class": "Button", "text": "Help", "x": 203, "y": 230, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 65535, "class": "Static", "text": "TRANSFORMER\nShoot anything that moves.", "x": 14, "y": 14, "width": 92, "height": 25, "style": "0x50020002"},
+    {"id": 65535, "class": "Static", "text": "LOCOPOP\nSomething fun to suck on.", "x": 14, "y": 72, "width": 92, "height": 20, "style": "0x50020002"},
+    {"id": 65535, "class": "Static", "text": "GRAVITRON\nOddballz can't resist its attraction.", "x": 18, "y": 39, "width": 88, "height": 28, "style": "0x50020002"},
+    {"id": 65535, "class": "Static", "text": "ATOMIC BALL\nEnergize your Oddballz with a game of fetch.", "x": 18, "y": 125, "width": 88, "height": 28, "style": "0x50020002"},
+    {"id": 65535, "class": "Static", "text": "POP BOX\nSet the dance floor on fire.", "x": 18, "y": 196, "width": 88, "height": 17, "style": "0x50020002"},
+    {"id": 65535, "class": "Static", "text": "FLAVORIZER\nDress up your Oddballz with colors and textures.\nFlavor the food and grubz.", "x": 18, "y": 157, "width": 88, "height": 34, "style": "0x50020002"},
+    {"id": 65535, "class": "Static", "text": "THE SWITCH\nTurn out the lights to see what Oddballz do in the dark.", "x": 244, "y": 50, "width": 74, "height": 36, "style": "0x50020000"},
+    {"id": 65535, "class": "Static", "text": "SEISMO BALL\nDrop it on anything that moves.", "x": 244, "y": 91, "width": 75, "height": 25, "style": "0x50020000"},
+    {"id": 65535, "class": "Static", "text": "SNO-BLASTER\nFreeze Oddballz in the act.", "x": 244, "y": 124, "width": 70, "height": 25, "style": "0x50020000"},
+    {"id": 65535, "class": "Static", "text": "ROBO POGO\nThe spiky Robo Pogo packs a nasty poke.", "x": 29, "y": 95, "width": 77, "height": 25, "style": "0x50020002"},
+    {"id": 65535, "class": "Static", "text": "GRUBZ HOLE\nDangle grubz to teach your Oddballz tricks.", "x": 244, "y": 189, "width": 78, "height": 25, "style": "0x50020000"},
+    {"id": 65535, "class": "Static", "text": "CAMERA\nTake photos of your Oddballz showing off their striking good looks.", "x": 244, "y": 9, "width": 82, "height": 35, "style": "0x50020000"},
+    {"id": 2005, "class": "Button", "text": "How to Order", "x": 262, "y": 230, "width": 50, "height": 14, "style": "0x50010000"},
+    {"id": 65535, "class": "Static", "text": "LIQUI-FOOD\nFood of choice for your Oddballz.", "x": 244, "y": 155, "width": 69, "height": 25, "style": "0x50020000"}
+  ]
+}

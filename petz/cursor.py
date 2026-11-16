@@ -106,8 +106,8 @@ class CursorAssets:
             data = path.read_bytes()
         except FileNotFoundError as exc:
             raise AssetError(
-                "Imported cursor resources are missing; stop the server and run "
-                "python -m petz.import_assets --game-dir PATH --cursors-only"
+                "The cursor resources (cursor-resources.bin) are missing from the game's files; they are made from "
+                "the asset tree (assets/)"
             ) from exc
         return decode_cursor_resources(data)
 

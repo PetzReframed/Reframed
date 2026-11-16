@@ -1,0 +1,33 @@
+{
+ "key": "VS_VERSION_INFO",
+ "value": "bd04effe000001000000010000000000000001000000000000000000000000000100010001000000000000000000000000000000",
+ "children": [
+  {
+   "key": "StringFileInfo",
+   "children": [
+    {
+     "key": "040904E4",
+     "children": [
+      {
+       "key": "CompanyName",
+       "text": "PF. Magic",
+       "open": true
+      },
+      {
+       "key": "FileDescription",
+       "text": "Extra resources for full egg"
+      },
+      {
+       "key": "FileVersion",
+       "text": "1.00"
+      },
+      {
+       "key": "LegalCopyright",
+       "text": "Copyright © 1996 PF. Magic"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
