@@ -136,6 +136,10 @@
     {
       "type": "fix",
       "message": "Going to another room while the Bird Feeder hangs with its birds no longer stops the game."
+    },
+    {
+      "type": "fix",
+      "message": "Clicking the middle mouse button over the game, including the Case camera, no longer stops the game."
     }
   ]
 }

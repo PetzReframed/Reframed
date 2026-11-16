@@ -1,4 +1,5 @@
 import {createNativeApplicationCommands} from '../web/native-application-commands.js';
+import {createNativeApplicationMessages} from '../web/native-application-messages.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';import {createBrowserWindowPlatform} from '../web/browser-window-platform.js';import {createBrowserMessagePlatform} from '../web/browser-message-platform.js';import {createBrowserApplicationWindowPlatform} from '../web/browser-application-window-platform.js';import {createNativeApplicationHiddenWindow,NATIVE_APPLICATION_WINDOW_PROC,NATIVE_APPLICATION_WINDOW_CLASS} from '../web/native-application-hidden-window.js';import {createNativeApplicationStorage} from '../web/native-application-construction.js';
 function setup(proc,surface,getSystemColor,uiConfiguration={}){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),children=[],container={ownerDocument:{defaultView:{CSSStyleSheet:class{replaceSync(){}}},adoptedStyleSheets:[],createElement:()=>({style:{},dataset:{},setAttribute(){},addEventListener(type,fn){(this.listeners??={})[type]=fn;},appendChild(){},focus(){},hasAttribute(){return false;},contains(){return false;},remove(){children.splice(children.indexOf(this),1);}})},appendChild(e){if(!children.includes(e))children.push(e);e.parentElement=container;}},message=createBrowserMessagePlatform(heap,{getCursorPosition:()=>({x:0,y:0})}),window=createBrowserWindowPlatform(heap),module={},shell={field518:module},events=[];let platform;platform=createBrowserApplicationWindowPlatform(heap,{container,surface,getSystemColor,uiConfiguration,menuPlatform:{attachMenu:()=>({dispose(){}})},windowPlatform:window,messagePlatform:message,viewport:()=>({left:0,top:0,right:800,bottom:600}),resolveProcedure:p=>{assert.equal(p,NATIVE_APPLICATION_WINDOW_PROC);return(...a)=>{events.push(a);return proc?proc(platform,...a):platform.hostServices.defWindowProcA(...a);};}});const world={...platform.hostServices,getShlGlobals:()=>shell,loadIconA:()=>null,loadCursorA:()=>null},app=createNativeApplicationStorage(heap.registerStaticStorage(new Uint8Array(0x48)));return{heap,children,container,message,window,platform,module,world,app,events};}
 test('original hidden initializer copies class before stack release and creates actual message/DOM owner',()=>{const f=setup();createNativeApplicationHiddenWindow(f.world).initialize(f.app);assert.ok(f.app.field3c);assert.deepEqual(f.events.map(e=>e[1]),[0x81,0x83,1,5,3]);assert.equal(f.events[3][3],(80<<16)|80);assert.equal(f.events[4][3],(-100&65535)<<16|(-100&65535));assert.equal(f.children.length,1);assert.equal(f.children[0].style.display,'none');assert.equal(f.children[0].style.width,'80px');assert.equal(f.platform.hostServices.isWindow(f.app.field3c),true);assert.equal(f.message.diagnostics().windows,1);assert.equal(f.heap.stackDiagnostics().frames,0);assert.throws(()=>f.heap.bytes(f.events[0][3]),/live|released|stack|freed/);f.platform.hostServices.destroyWindow(f.app.field3c);assert.deepEqual(f.events.slice(-2).map(e=>e[1]),[2,0x82]);assert.equal(f.children.length,0);assert.equal(f.message.diagnostics().windows,0);f.message.dispose();});
@@ -42,6 +43,35 @@ test('UnregisterClass retains live window classes and removes only the matching 
 test('default WM_INITMENUPOPUP acknowledges zero without consuming menu ownership or changing window state',()=>{const f=setup();createNativeApplicationHiddenWindow(f.world).initialize(f.app);const hwnd=f.app.field3c,menu={},before=f.platform.diagnostics(),messages=f.events.length;for(const flags of[0,1,0x10000])assert.equal(f.platform.hostServices.defWindowProcA(hwnd,0x117,menu,flags),0);assert.deepEqual(f.platform.diagnostics(),before);assert.equal(f.events.length,messages);assert.throws(()=>f.platform.hostServices.defWindowProcA({},0x117,menu,0),/live default/);f.platform.hostServices.destroyWindow(hwnd);f.message.dispose();});
 test('default WM_SYSKEYDOWN/WM_SYSKEYUP (Alt, F10, Alt+Print Screen) acknowledge zero without stopping the window',()=>{const f=setup();createNativeApplicationHiddenWindow(f.world).initialize(f.app);const hwnd=f.app.field3c,before=f.platform.diagnostics(),messages=f.events.length;for(const [m,w,l]of[[0x104,0x12,0x20380001],[0x105,0x12,0xc0380001|0],[0x104,0x79,0x440001],[0x105,0x2c,0xe0540001|0]])assert.equal(f.platform.hostServices.defWindowProcA(hwnd,m,w,l),0);assert.deepEqual(f.platform.diagnostics(),before);assert.equal(f.events.length,messages);f.platform.hostServices.destroyWindow(hwnd);f.message.dispose();});
 test('default WM_MOUSEWHEEL acknowledges zero: a top-level window has no parent to pass it to',()=>{const f=setup();createNativeApplicationHiddenWindow(f.world).initialize(f.app);const hwnd=f.app.field3c,messages=f.events.length;assert.equal(f.platform.hostServices.defWindowProcA(hwnd,0x20a,0xff880000|0,(40<<16)|30),0);assert.equal(f.events.length,messages);f.platform.hostServices.destroyWindow(hwnd);f.message.dispose();});
+
+test('middle-button clicks pass through native dispatch without crashing or changing held buttons; later commands still run',()=>{
+ let dispatch=null;
+ const f=setup((p,...args)=>dispatch?dispatch(f.app,...args):p.hostServices.defWindowProcA(...args));
+ createNativeApplicationHiddenWindow(f.world).initialize(f.app);
+ const hwnd=f.app.field3c,commands=[],filtered=[],before=f.platform.diagnostics();
+ Object.assign(f.world.getShlGlobals(),{field550:null,flag554:0});
+ Object.assign(f.world,{
+  global66a810:{},getNativeApplicationMessageStackBytes:n=>new Uint8Array(n),
+  nativeApplicationMessage4ce4b0(_owner,_hwnd,message){filtered.push(message);return 0;},
+  nativeApplicationMessage4046b0(_app,_hwnd,command){commands.push(command);return 1;},
+ });
+ dispatch=createNativeApplicationMessages(f.world).dispatch;
+ try{
+  for(const [left,right]of[[0,0],[1,0],[0,1],[1,1]]){
+   f.app.flag2c=left;f.app.flag2d=right;
+   for(const [message,buttons]of[[0x207,16],[0x208,0],[0x209,16],[0x208,0]]){
+    assert.equal(f.platform.sendMessage(hwnd,message,buttons|left|(right<<1),(312<<16)|624),0);
+    assert.deepEqual([f.app.flag2c,f.app.flag2d,f.app.flag2e,f.app.flag2f],[left,right,0,0]);
+    assert.equal(f.heap.stackDiagnostics().frames,0);
+   }
+  }
+  assert.deepEqual(filtered,[0x207,0x208,0x209,0x208,0x207,0x208,0x209,0x208,0x207,0x208,0x209,0x208,0x207,0x208,0x209,0x208]);
+  assert.equal(f.platform.sendMessage(hwnd,0x111,3130,0),0);
+  assert.deepEqual(commands,[3130]);assert.deepEqual(f.platform.diagnostics(),before);
+  assert.throws(()=>f.platform.hostServices.defWindowProcA({},0x207,0,0),/live default/);
+  assert.throws(()=>f.platform.hostServices.defWindowProcA(hwnd,0x7fff,0,0),/recovered default handling/);
+ }finally{dispatch=null;f.platform.hostServices.destroyWindow(hwnd);f.message.dispose();}
+});
 
  test('main maximization consumes live MINMAXINFO before WM_SIZE and restores with fresh limits',()=>{
   let cap=604,queries=0,failure=null;

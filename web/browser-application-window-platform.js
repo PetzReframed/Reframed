@@ -169,7 +169,9 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
   // parent window; these top-level windows have none. WM_MOVING keeps the
   // proposed rectangle (the move loop does not read its result).
   // WM_WINDOWPOSCHANGED: DefWindowProc's WM_MOVE/WM_SIZE are sent by this adapter itself.
-  if([1,2,3,5,0x47,0x82,0x104,0x105,0x117,0x200,0x20a,0x215,0x216].includes(message))return 0;fail(`recovered default handling for message ${message}`);
+  // WM_MBUTTONDOWN/UP/DBLCLK are emitted by client input but have no game action.
+  // The original application passes them to DefWindowProc; leave held buttons alone.
+  if([1,2,3,5,0x47,0x82,0x104,0x105,0x117,0x200,0x207,0x208,0x209,0x20a,0x215,0x216].includes(message))return 0;fail(`recovered default handling for message ${message}`);
  }
  function beginPaint(hwnd,raw){
   const w=windows.get(hwnd);if(!w?.canvas||!surface?.hostServices?.getDC||nativeRuntimeMemoryFor(raw)!==memory||memory.bytes(raw).length<64||paints.has(memory.token(raw)))fail('live window surface and distinct shared PAINTSTRUCT');
