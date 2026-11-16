@@ -1,5 +1,6 @@
 import {NATIVE_GENERAL_OPTIONS_DIALOG} from './native-general-options.js';
-// Display-only labels for the original General dialog. Native resource bytes,
+import {NATIVE_PHOTO_DIALOG} from './native-photo-dialog.js';
+// Display-only labels for the original General and Photo dialogs. Native resource bytes,
 // control text buffers and command identities remain owned by the native dialog.
 export function createBrowserNativeResourceLabels({mainModule,i18n}){
  if(!mainModule||typeof i18n?.t!=='function')throw TypeError('Native resource labels require the main module and browser catalog.');
@@ -29,6 +30,7 @@ export function createBrowserNativeResourceLabels({mainModule,i18n}){
   [1035,128,1342242819,"Enabled","native.main.dialog.128.control.1035"]
  ];
  const initialized=[[1319, 1342177287, "W", "Weather Effects"], [1320, 1342308359, "D", "Day-Night Effects"], [1272, 1342308361, "Radio1", "Compressed Time"], [1273, 1342308361, "Radio1", "Real Time"], [1274, 1342308361, "Radio1", "Always Night"], [1275, 1342308361, "Radio1", "Off"]];
+ const photo=[[1052,0x50032f01,'Take &Another Photo'],[1053,0x50012f00,'Take &Other Petz Photo'],[1054,0x50012f00,'Take &Both Petz Photo'],[1267,0x50012000,'&Postcards']];
  const labels=authored.map(([id,kind,style,original,key])=>({id,kind,style,original,text:i18n.t(key)}));
  const title=i18n.t('native.main.dialog.128.title'),buttons=new Map();
  for(const id of [1,2,9]){
@@ -39,6 +41,11 @@ export function createBrowserNativeResourceLabels({mainModule,i18n}){
   buttons.set(id,text);
  }
  return({module,resourceType,id,entry,part,controlId,controlClass,controlStyle,original,nativeText})=>{
+  if(module===mainModule&&resourceType===5&&id===135&&entry===NATIVE_PHOTO_DIALOG){
+   if(part==='title')return original==='Petz Photo'?i18n.t('native.main.dialog.135.title'):null;
+   if(part==='control'&&controlClass===128&&photo.some(([id,style,text])=>id===controlId&&style===controlStyle&&text===original))return i18n.t(`native.main.dialog.135.control.${controlId}`);
+   return null;
+  }
   if(module!==mainModule||resourceType!==5||id!==128||entry!==NATIVE_GENERAL_OPTIONS_DIALOG)return null;
   if(part==='initializedControl'){const row=initialized.find(([id,style,title,text])=>id===controlId&&controlClass===128&&style===controlStyle&&title===original&&text===nativeText);return row?i18n.t(`native.main.dialog.128.control.${controlId}`):null;}
   if(part==='authoredControl'||part==='control'&&controlId===1139)return labels.find(row=>row.id===controlId&&row.kind===controlClass&&row.style===controlStyle&&row.original===original)?.text??null;

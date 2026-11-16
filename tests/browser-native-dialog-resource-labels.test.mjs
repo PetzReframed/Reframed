@@ -1,9 +1,11 @@
 import {NATIVE_GENERAL_OPTIONS_DIALOG} from '../web/native-general-options.js';
+import {NATIVE_PHOTO_DIALOG} from '../web/native-photo-dialog.js';
 import {createBrowserNativeResourceLabels} from '../web/browser-native-resource-labels.js';
 import {createBrowserI18n} from '../web/browser-i18n.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserIntroDialogPlatform} from '../web/browser-intro-dialog-platform.js';
+import {browserPhotoDialogLayout} from '../web/browser-photo-format-settings.js';
 
 // This is the actual native dialog platform over a small DOM, not a duplicate
 // implementation of label replacement. Browser-native Space activation is
@@ -25,11 +27,11 @@ function templateBytes(){
  for(const [id,title,kind,style]of [[1,'OK',128,0x50010001],[2,'Cancel',128,0x50010000],[9,'Help',128,0x50010000],[20,'Literal {pet}',129,0x50010000],[1,'Repeated ID static',130,0x50000000],[1019,'&Mouse Holes Closed',128,1342242819],[65535,'Supply Case',128,1342177287],[65535,'Sound Effects',128,1342177287],[1022,'Newspaper',130,1342177281],[1139,'&Reset',128,1342242816],[1319, 'W', 128, 1342177287],[1320, 'D', 128, 1342308359],[1272, 'Radio1', 128, 1342308361],[1273, 'Radio1', 128, 1342308361],[1274, 'Radio1', 128, 1342308361],[1275, 'Radio1', 128, 1342308361]]){align();dword(style);dword(0);for(const n of [2,id*3,90,15,id])word(n);word(65535);word(kind);text(title);word(0);}
  return Uint8Array.from(a);
 }
-function fixture({resourceLabelFactory,initialize=()=>0,asyncCommand=false,...options}={}){
- const doc={adoptedStyleSheets:[],defaultView:{CSSStyleSheet:class{replaceSync(){}},setTimeout:()=>0},createElement(tag){return new Node(this,tag);}},container=doc.createElement('div'),data=templateBytes(),before=data.slice(),commands=[],module={};let next=1;
+function fixture({resourceLabelFactory,initialize=()=>0,asyncCommand=false,resourceData=templateBytes(),resourceId=128,entry=NATIVE_GENERAL_OPTIONS_DIALOG,...options}={}){
+ const doc={adoptedStyleSheets:[],defaultView:{CSSStyleSheet:class{replaceSync(){}},setTimeout:()=>0},createElement(tag){return new Node(this,tag);}},container=doc.createElement('div'),data=resourceData,before=data.slice(),commands=[],module={};let next=1;
  if(resourceLabelFactory)options.resourceLabel=resourceLabelFactory(module);
  const api=createBrowserIntroDialogPlatform({}, {container,resourceServices:{findResource:()=>1,loadResource:()=>1,lockResource:()=>data,freeResource:()=>{}},messagePlatform:{createWindow:()=>next++,destroyWindow:()=>{}},surface:{bindWindow(){},unbindWindow(){}},windowPlatform:{bindWindow(){},unbindWindow(){},hostServices:{isWindowVisible:()=>false}},viewport:()=>({left:0,top:0,right:800,bottom:600}),resolveProcedure:()=>({procedure:(_h,m,wp)=>{if(m===0x110)return initialize(api,_h);if(m===0x111)commands.push(wp&65535);return 0;},...(asyncCommand?{procedureAsync:async(_h,m,wp)=>{commands.push(wp&65535);}}:{})}),...options});
- const hwnd=api.hostServices.createDialogParamA(module,128,null,NATIVE_GENERAL_OPTIONS_DIALOG,0),node=id=>api.element(api.hostServices.getDlgItem(hwnd,id));
+ const hwnd=api.hostServices.createDialogParamA(module,resourceId,null,entry,0),node=id=>api.element(api.hostServices.getDlgItem(hwnd,id));
  return{api,hwnd,node,doc,commands,data,before,dialog:api.element(hwnd)};
 }
 test('initial display labels preserve resource bytes and native text, later native text wins',()=>{
@@ -134,4 +136,39 @@ test('dynamic resolver requires exact module procedure class style authored and 
  const main={},resolve=resolver(main),base={module:main,resourceType:5,id:128,entry:NATIVE_GENERAL_OPTIONS_DIALOG,part:'initializedControl',controlId:1319,controlClass:128,controlStyle:1342177287,original:'W',nativeText:'Weather Effects'};
  assert.equal(resolve(base),'Translated 1319');
  for(const change of [{module:{}},{entry:{address:0x40b0b0}},{id:129},{controlClass:130},{controlStyle:0},{original:'Weather Effects'},{nativeText:'Off'},{controlId:1022}])assert.equal(resolve({...base,...change}),null);
+});
+
+const photoControls=[[1052,'Take &Another Photo',0x50032f01],[1053,'Take &Other Petz Photo',0x50012f00],[1054,'Take &Both Petz Photo',0x50012f00],[1267,'&Postcards',0x50012000],[1,'&Save',0x50010000],[2,'&Cancel',0x50010000],[1051,' &Auto Save Photos  (Turn this Off in General Options)',0x50010003],[1055,' &Include Background  In Photo',0x50010003]];
+function photoTemplateBytes(){
+ const a=[],word=n=>a.push(n&255,(n>>>8)&255),dword=n=>{word(n);word(n>>>16);},text=s=>{for(const c of s)word(c.charCodeAt(0));word(0);};
+ dword(0x90c800c0);dword(0);word(photoControls.length);for(const n of[9,20,375,191])word(n);word(0);word(0);text('Petz Photo');word(8);text('MS Sans Serif');
+ for(const [id,title,style]of photoControls){while(a.length%4)a.push(0);dword(style);dword(0);for(const n of[15,27,116,15,id])word(n);word(65535);word(128);text(title);word(0);}
+ return Uint8Array.from(a);
+}
+function photoFixture(messages={},options={}){
+ const i18n=createBrowserI18n({messages});return fixture({resourceData:photoTemplateBytes(),resourceId:135,entry:NATIVE_PHOTO_DIALOG,resourceLabelFactory:mainModule=>createBrowserNativeResourceLabels({mainModule,i18n}),templateOverride:({template})=>browserPhotoDialogLayout(template,i18n),...options});
+}
+
+test('Photo native labels retain English fallback, hidden controls, native bytes and command IDs',async()=>{
+ const plain=photoFixture();assert.equal(plain.dialog.getAttribute('aria-label'),'Petz Photo');for(const[id,title]of photoControls.slice(0,4))assert.equal(plain.node(id).textContent,title.replace('&',''));plain.api.hostServices.destroyWindow(plain.hwnd);
+ const messages={'native.main.dialog.135.title':'Camera <literal>','native.main.dialog.135.control.1052':'&Again <literal>','native.main.dialog.135.control.1053':'Other translated','native.main.dialog.135.control.1054':'Both translated','native.main.dialog.135.control.1267':'Cards && more'},f=photoFixture(messages);
+ assert.equal(f.dialog.getAttribute('aria-label'),'Camera <literal>');assert.equal(f.node(1052).textContent,'Again <literal>');assert.equal(f.node(1267).textContent,'Cards & more');
+ for(const id of[1,2,1051])assert.equal(f.node(id).style.display,'none','hidden native action stays hidden');
+ for(const[id,title]of photoControls.slice(0,4)){
+  assert.equal(f.node(id).style.display,'');const out=new Uint8Array(80),n=f.api.hostServices.getDlgItemTextA(f.hwnd,id,out,80);assert.equal(new TextDecoder().decode(out.subarray(0,n)),title);
+  f.node(id).fire('click');await Promise.resolve();
+ }
+ assert.deepEqual(f.commands,[1052,1053,1054,1267]);assert.deepEqual(f.data,f.before);
+ f.api.hostServices.setDlgItemTextA(f.hwnd,1052,'Take &Another Photo');assert.equal(f.node(1052).textContent,'Take Another Photo','later WM_SETTEXT wins even for original text');
+ f.api.hostServices.enableWindow(f.api.hostServices.getDlgItem(f.hwnd,1052),0);f.api.hostServices.enableWindow(f.api.hostServices.getDlgItem(f.hwnd,1052),1);assert.equal(f.node(1052).textContent,'Take Another Photo');
+ f.api.hostServices.setWindowTextA(f.hwnd,'Later title');assert.equal(f.dialog.getAttribute('aria-label'),'Later title');f.api.hostServices.destroyWindow(f.hwnd);assert.deepEqual(f.api.diagnostics(),{dialogs:0,controls:0,paints:0});
+ const caption=photoFixture(messages,{captionOverride:()=>'{authored caption}'});assert.equal(caption.dialog.getAttribute('aria-label'),'{authored caption}');caption.api.hostServices.destroyWindow(caption.hwnd);
+});
+
+test('Photo labels require exact module resource procedure and authored control tuple',()=>{
+ const mainModule={},resolve=createBrowserNativeResourceLabels({mainModule,i18n:createBrowserI18n()}),base={module:mainModule,resourceType:5,id:135,entry:NATIVE_PHOTO_DIALOG,part:'control',controlId:1052,controlClass:128,controlStyle:0x50032f01,original:'Take &Another Photo'};
+ assert.equal(resolve(base),'Take &Another Photo');
+ for(const change of[{module:{}},{resourceType:4},{id:128},{entry:{address:0x417d50}},{controlId:1053},{controlClass:130},{controlStyle:0x50012f00},{original:'Custom action'},{part:'initializedControl'},{part:'authoredControl'}])assert.equal(resolve({...base,...change}),null);
+ for(const[id,original,controlStyle]of photoControls.slice(4))assert.equal(resolve({...base,controlId:id,original,controlStyle}),null);
+ assert.equal(resolve({...base,part:'title',original:'Petz Photo'}),'Petz Photo');assert.equal(resolve({...base,part:'title',original:'Custom camera'}),null);
 });
