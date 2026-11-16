@@ -23,10 +23,10 @@ test('the photo shortcut survives focused controls and hidden extension controls
  assert.equal(press('keydown'),false);assert.equal(captures,9);
 });
 test('camera storage is always JPEG XL, including old PNG/BMP/GIF preferences; no format preference is rewritten',()=>{
- const fresh=stored(),setting=createBrowserPhotoFormatSettings({storage:fresh.storage});assert.equal(setting.format,'jxl');assert.deepEqual(fresh.writes,[]);
+ const fresh=stored(),setting=createBrowserPhotoFormatSettings({storage:fresh.storage}),seen=[];const unsubscribe=setting.subscribe(format=>seen.push(format));assert.equal(setting.format,'jxl');assert.deepEqual(fresh.writes,[]);
  for(const format of ['jxl','bmp','gif','png','jpeg','',null]){const kept=stored([[BROWSER_PHOTO_FORMAT_KEY,format]]);assert.equal(createBrowserPhotoFormatSettings({storage:kept.storage}).format,'jxl');assert.deepEqual(kept.writes,[]);}
  assert.equal(createBrowserPhotoFormatSettings({storage:{getItem(){throw Error('denied');}}}).format,'jxl');
- assert.equal(setting.set('jxl'),'jxl');for(const format of['png','bmp','gif','jpeg'])assert.throws(()=>setting.set(format),/Unsupported/);assert.deepEqual(fresh.writes,[]);
+ assert.equal(setting.set('jxl'),'jxl');for(const format of['png','bmp','gif','jpeg']){assert.throws(()=>setting.set(format),/Unsupported/);assert.equal(setting.format,'jxl');}assert.deepEqual(fresh.writes,[]);assert.deepEqual(seen,[],'unchanged or rejected format requests never notify listeners');unsubscribe();
 });
 test('the Petz Photo dialog has no Format selector; legacy visibility keys cannot restore it or hide the remaining boxes',()=>{
  const photoFormat=createBrowserPhotoFormatSettings();
