@@ -1,3 +1,6 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeOberonSceneReferences} from './native-oberon-construction.js';
+import {isNativeBeachAreaTable} from './native-beach-construction.js';
 import {nativeStarterToyKind,NATIVE_EDIBLE_TOY_TABLES} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind,nativeAdoptionBallHeadOffset,nativeAdoptionBallTables} from './native-adoption-ball-construction.js';
 import {createNativeFamilyRoomToyDestruction} from './native-family-room-toy-destruction.js';
@@ -20,6 +23,18 @@ export function createNativeAdoptionToyDestruction(world){
   try{for(const field of['field3c70','field3c74']){const film=s[field];if(film!==null&&film!==0){if(world.invokeNativeFamilyToyDestructionVirtual!==undefined)call('invokeNativeFamilyToyDestructionVirtual',film,film.field0,0,1);else createNativeTextureBitmap(world).destroy(film,1);s[field]=null;}}}
   catch(error){if(Number.isInteger(error?.nativeCode))toy(actor);throw error;}toy(actor,true);
  }
- function deleteActor(actor,flags,table=actor.execution.field0){const kind=nativeStarterToyKind(table)??nativeAdoptionBallKind(table);if(!kind)throw Error('Native adoption toy destruction requires canonical captured root.');if(kind==='flag')flag(actor,table);else if(kind==='milk'||kind==='bone'||kind==='stick'||kind==='tug'||kind==='dirt'||kind==='autoroll')edible(actor);else toy(actor,true);createNativeReferenceHeadDestruction(world).destroy(actor.execution['field'+(kind==='autoroll'?0x3d10:nativeAdoptionBallHeadOffset(table)??0x3ca8).toString(16)]);if(flags&1)call('freeNativePetConstruction',actor);return actor;}
+ // A Crab can retire with its basket even though direct Case admission refuses
+ // it. Invalidate Beach's borrowed raw owner before the allocation is freed;
+ // another Crab already installed in that slot must remain owned by the room.
+ function forgetCrabRoomReference(actor){
+  const manager=world.global66a810;if(!manager?.field38)return;
+  const heap=nativeRuntimeMemoryFor(actor),token=heap.token(actor),areas=nativeOberonSceneReferences(manager.field34);
+  for(let i=0;i<manager.field38;i++){
+   const area=areas[i].fieldc;if(area===null||area===0||!isNativeBeachAreaTable(area.field0))continue;
+   const bytes=heap.bytes(area,0xca4,4);
+   if(new DataView(bytes.buffer,bytes.byteOffset,4).getUint32(0,true)===token)area.fieldca4=null;
+  }
+ }
+ function deleteActor(actor,flags,table=actor.execution.field0){const kind=nativeStarterToyKind(table)??nativeAdoptionBallKind(table);if(!kind)throw Error('Native adoption toy destruction requires canonical captured root.');if(kind==='crab')forgetCrabRoomReference(actor);if(kind==='flag')flag(actor,table);else if(kind==='milk'||kind==='bone'||kind==='stick'||kind==='tug'||kind==='dirt'||kind==='autoroll')edible(actor);else toy(actor,true);createNativeReferenceHeadDestruction(world).destroy(actor.execution['field'+(kind==='autoroll'?0x3d10:nativeAdoptionBallHeadOffset(table)??0x3ca8).toString(16)]);if(flags&1)call('freeNativePetConstruction',actor);return actor;}
  return{deleteActor,edible};
 }

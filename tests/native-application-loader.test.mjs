@@ -134,6 +134,22 @@ test('fetch headers and stalled body reads have bounded deadlines and actionable
   await failure;assert.equal(signals.length,3);assert.ok(signals.every(signal=>signal.aborted));assert.deepEqual(clock.delays,[250,750]);assert.equal(clock.pending.size,0);
  }
 });
+for(const resource of ['manifest','packet'])for(const stop of ['timeout','abort'])test(`late fetch ${resource} headers after ${stop} cannot read a body or restart a deadline`,async()=>{
+ const f=setup(),fetch=f.options.fetchImpl,clock=transportClock(),controller=new AbortController(),events=[];let release,attempts=0,reads=0;
+ const url=resource==='manifest'?'/bundle/manifest.json':'/bundle/'+f.manifest.strings.file;
+ Object.assign(f.options,{clock,signal:controller.signal,onProgress:event=>events.push(event)});
+ f.options.fetchImpl=(address,options)=>{
+  if(address===url&&++attempts===1)return new Promise(resolve=>{release=resolve;});
+  return fetch(address,options);
+ };
+ const pending=loadNativeApplicationPayload(f.options),checked=stop==='abort'?assert.rejects(pending,/stop late headers/):pending;
+ await turn();assert.equal(attempts,1);
+ if(stop==='abort')controller.abort(Error('stop late headers'));else clock.expire();
+ await checked;assert.equal(attempts,stop==='abort'?1:2);assert.equal(clock.pending.size,0);
+ const before=events.length;
+ release({ok:true,json:async()=>{reads++;return f.manifest;},arrayBuffer:async()=>{reads++;return new ArrayBuffer(0);}});
+ await turn();assert.equal(reads,0,'an abandoned attempt cannot consume late response bytes');assert.equal(clock.pending.size,0,'an abandoned attempt cannot leave a new body deadline');assert.equal(events.length,before);
+});
 test('abort before loading, during a request or during backoff stops without retries and cleans listeners',async()=>{
  for(const phase of ['before','request','backoff']){
   const f=setup(),controller=new AbortController(),clock=transportClock(),reason=Error('cancel loading');let calls=0,adds=0,removes=0;
@@ -504,4 +520,87 @@ test('an unanswered checksum is bounded and caller cancellation rejects without 
   await failure;assert.equal(clock.pending.size,0);assert.equal(f.requests.length,2,'only manifest and strings, no payload admitted');
   const before=events.length;release(new Uint8Array(32));await turn();assert.equal(events.length,before,'a late checksum cannot publish completion');assert.equal(clock.pending.size,0);
  }
+});
+
+// One mock picture in a 44-byte form: no encoder, decoder worker, or original assets.
+function heldFormFixture(){
+ const data=Buffer.from([7]),form=Buffer.alloc(44);form.set([0x50,0x5a,0x4a,0x46,1]);
+ for(const [offset,value]of [[8,1],[12,1],[20,1],[28,12]])form.writeUInt32LE(value,offset);form[32]=7;
+ const f=setupV2({'Area/Room.env':data}),part=f.manifest.bytes.files[0],hash=createHash('sha256').update(form).digest('hex');
+ delete part.file;part.jxl={file:hash+'.bin',sha256:hash,size:form.length};f.bodies.set('/bundle/'+part.jxl.file,form);
+ f.replace(f.entries[0],{encoded:{$nativeBytes:[part.name,0,data.length]}});
+ const controller=new AbortController(),clock=transportClock(),listeners=new Set(),add=controller.signal.addEventListener.bind(controller.signal),remove=controller.signal.removeEventListener.bind(controller.signal);let unpacked=0;
+ controller.signal.addEventListener=(type,listener,...rest)=>{if(type==='abort')listeners.add(listener);return add(type,listener,...rest);};
+ controller.signal.removeEventListener=(type,listener,...rest)=>{if(type==='abort')listeners.delete(listener);return remove(type,listener,...rest);};
+ Object.assign(f.options,{cacheStorage:null,signal:controller.signal,clock,pictureKeeper:{slots:1,unpack:async bytes=>{unpacked++;return Uint8Array.of(bytes[0]);}}});
+ return Object.assign(f,{part,form,data,controller,clock,listeners,unpacked:()=>unpacked});
+}
+async function observeHeldForm(f,work){
+ const set=Map.prototype.set,maps=new Set();
+ // Observe only this manifest row's form ownership; every Map write delegates unchanged.
+ Map.prototype.set=function(key,value){if(key===f.part&&value instanceof ArrayBuffer&&value.byteLength===f.form.length)maps.add(this);return set.call(this,key,value);};
+ try{return await work(maps);}finally{Map.prototype.set=set;}
+}
+for(const cache of ['absent','quota'])test(`held form ownership: abort releases an unconsumed ${cache} form`,async()=>{
+ const f=heldFormFixture(),reason=Error('closed asset owner');
+ if(cache==='quota'){const c=packetCacheFixture();c.cache.put=async()=>{throw new DOMException('full','QuotaExceededError');};f.options.cacheStorage=c.storage;}
+ await observeHeldForm(f,async maps=>{
+  const bundle=await openNativeApplicationBundle(f.options);await bundle.prefetch([f.part.name],{hold:true});
+  assert.equal(maps.size,1);const [held]=maps;assert.equal(held.size,1);assert.equal(f.unpacked(),0);assert.equal(bundle.present(f.part.name),false);
+  f.controller.abort(reason);assert.equal(held.size,0,'confirmed cancellation removes the form byte owner');
+  await assert.rejects(bundle.loadModules([f.part.name]),error=>error===reason);assert.equal(f.clock.pending.size,0);
+ });
+});
+for(const phase of ['count','finish'])test(`held form ownership: synchronous ${phase} cancellation cannot keep or admit a form`,async()=>{
+ const f=heldFormFixture(),reason=new DOMException('closed during progress','AbortError');let verified=false;
+ f.options.onProgress=event=>{if(event.resource===f.part.name&&event.stage==='verify')verified=true;if(verified&&(phase==='count'?event.stage==='download':event.completed===true))f.controller.abort(reason);};
+ await observeHeldForm(f,async maps=>{
+  const bundle=await openNativeApplicationBundle(f.options);
+  await assert.rejects(bundle.prefetch([f.part.name],{hold:true}),error=>error===reason);
+  for(const held of maps)assert.equal(held.size,0);assert.equal(bundle.present(f.part.name),false);assert.equal(f.unpacked(),0);assert.equal(f.clock.pending.size,0);
+ });
+});
+test('held form ownership: a late cache write cannot reinsert bytes after cancellation',async()=>{
+ const f=heldFormFixture(),c=packetCacheFixture(),put=c.cache.put,reason=Error('closed during cache write');let release;
+ c.cache.put=(url,response)=>url.endsWith(f.part.jxl.file)?new Promise(resolve=>release=resolve):put(url,response);f.options.cacheStorage=c.storage;
+ await observeHeldForm(f,async maps=>{
+  const bundle=await openNativeApplicationBundle(f.options),pending=bundle.prefetch([f.part.name],{hold:true}),failure=assert.rejects(pending,error=>error===reason);
+  try{
+   for(let i=0;i<20&&!release;i++)await turn();assert.equal(typeof release,'function','bounded fixture reaches the form cache write');
+   f.controller.abort(reason);await failure;release();await turn();assert.equal(maps.size,0);assert.equal(f.clock.pending.size,0);assert.equal(bundle.present(f.part.name),false);
+  }finally{f.controller.abort(reason);release?.();await failure;}
+ });
+});
+test('held form ownership: consuming the form preserves exact bytes and removes its abort listener',async()=>{
+ const f=heldFormFixture();
+ await observeHeldForm(f,async maps=>{
+  const bundle=await openNativeApplicationBundle(f.options);await bundle.prefetch([f.part.name],{hold:true});assert.equal(maps.size,1);
+  await bundle.loadModules([f.part.name]);assert.deepEqual(bundle.payload().breeds.encoded,new Uint8Array(f.data));
+  assert.equal(f.requests.filter(url=>url.endsWith(f.part.jxl.file)).length,1);assert.equal(f.unpacked(),1);for(const held of maps)assert.equal(held.size,0);
+  assert.equal(f.listeners.size,0,'consumed forms leave no signal listener retaining the transport');assert.equal(f.clock.pending.size,0);
+ });
+});
+for(const kind of ['plain','rebuilt'])test(`held form ownership: ${kind} completion cancellation cannot admit byte cuts`,async()=>{
+ const f=heldFormFixture(),reason=Error('closed on completed file');
+ if(kind==='plain'){delete f.part.jxl;f.part.file=f.part.sha256+'.bin';}
+ f.options.onProgress=event=>{if(event.resource===f.part.name&&event.completed)f.controller.abort(reason);};
+ const bundle=await openNativeApplicationBundle(f.options);await assert.rejects(bundle.loadModules([f.part.name]),error=>error===reason);
+ assert.equal(bundle.present(f.part.name),false);assert.throws(()=>bundle.payload(),/not loaded/);assert.equal(f.clock.pending.size,0);
+});
+
+for(const kind of ['plain','rebuilt','prefetch','v1'])for(const cancel of [true,false])test(`byte admission continuation: ${kind} ${cancel?'queued cancellation':'live control'}`,async()=>{
+ const f=heldFormFixture(),reason=Error('owner closed before byte admission');let continued=false;
+ if(kind==='plain'||kind==='v1'){delete f.part.jxl;f.part.file=f.part.sha256+'.bin';}
+ if(kind==='v1'){f.manifest.format='petz-native-application-v1';f.manifest.bytes=f.part;f.replace(f.entries[0],{encoded:{$nativeBytes:[0,f.data.length]}});}
+ f.options.onProgress=event=>{if(event.resource===f.part.name&&event.completed)queueMicrotask(()=>{continued=true;if(cancel)f.controller.abort(reason);});};
+ const bundle=await openNativeApplicationBundle(f.options),loading=kind==='prefetch'?bundle.prefetch([f.part.name],{hold:true}):bundle.loadModules([f.part.name]);
+ if(cancel){
+  await assert.rejects(loading,error=>error===reason);assert.equal(bundle.present(f.part.name),false);assert.throws(()=>bundle.payload(),/not loaded/);
+ }else{
+  await loading;if(kind==='prefetch'){assert.equal(bundle.present(f.part.name),false);await bundle.loadModules([f.part.name]);}
+  assert.equal(bundle.present(f.part.name),true);assert.deepEqual(bundle.payload().breeds.encoded,new Uint8Array(f.data));
+  const file=f.part.jxl?.file??f.part.file;assert.equal(f.requests.filter(url=>url.endsWith(file)).length,1,'live continuation preserves one transfer and exact bytes');
+ }
+ assert.equal(continued,true,'the queued continuation ran');assert.equal(f.clock.pending.size,0);assert.equal(f.listeners.size,0);
+ if(!cancel){f.controller.abort(reason);await bundle.loadModules([f.part.name]);assert.equal(bundle.present(f.part.name),true,'already completed resident loads keep their existing read semantics');}
 });

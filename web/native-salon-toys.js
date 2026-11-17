@@ -6,11 +6,26 @@ import {createNativeFamilyRoomToyPhases} from './native-family-room-toy-phases.j
 import {createNativePetColorRestore} from './native-pet-color-restore.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeOberonSceneReferences} from './native-oberon-construction.js';
+import {isNativeSalonAreaTable} from './native-salon-construction.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 // Sponge and Towel are Sprite_Brus subclasses, with module-specific adjectives
 // and SetHoldPoint. Their inherited brush class dispatch remains canonical.
 export const nativeSalonToyKind=table=>nativeFamilyRoomToyKind(table)==='brush'?(table.module.container==='Toyz/Sponge.toy'?'sponge':table.module.container==='Toyz/Towel.toy'?'towel':null):null;
+// A basket returned to the Case retires its contents through Crib even when
+// a child cannot enter the Case itself. Salon borrows raw tool pointers; clear
+// only the exact retiring owner before checkpoints or KillTemp read that slot.
+export function forgetNativeSalonToyRoomReference(actor,table,world){
+ const kind=nativeSalonToyKind(table),manager=world.global66a810;
+ if(!kind||!manager?.field38)return;
+ const heap=nativeRuntimeMemoryFor(actor),token=heap.token(actor),areas=nativeOberonSceneReferences(manager.field34),offset=kind==='sponge'?0xc6c:0xc70;
+ for(let i=0;i<manager.field38;i++){
+  const area=areas[i].fieldc;if(area===null||area===0||!isNativeSalonAreaTable(area.field0))continue;
+  const bytes=heap.bytes(area,offset,4);
+  if(new DataView(bytes.buffer,bytes.byteOffset,4).getUint32(0,true)===token)area['field'+offset.toString(16)]=null;
+ }
+}
 export function createNativeSalonToys(world,invokeVirtual){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Salon toys require ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native Salon toys require synchronous ${name}.`);return result;};
  function child(actor,slot,...args){const table=actor.execution.field0;if(invokeVirtual)return invokeVirtual(actor,table,slot,...args);if(world.invokeNativeSalonToyVirtual!==undefined)return call('invokeNativeSalonToyVirtual',actor,table,slot,...args);

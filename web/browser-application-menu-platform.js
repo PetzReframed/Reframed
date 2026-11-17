@@ -62,7 +62,14 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   visit(handle,'menu',true);for(const item of helpMenu?.items??[])if(item.command===id&&!policy.allowed('menu.help.'+item.key))allowed=false;return allowed;
  }
  function attachMenu(handle,container,hwnd,{nativeMenuLoop=false,editorFileMenu=false,main=false}={}){
-  const doc=container.ownerDocument,bindings=[],panels=new Set();resources.menuItems(handle);owners.set(hwnd,handle);
+  const doc=container.ownerDocument,bindings=[],panels=new Set(),headers=[];
+  // Resolve visible header text before taking ownership or changing the DOM;
+  // a catalog failure must not leave a partially attached menu behind.
+  for(const [index,original]of resources.menuItems(handle).entries()){
+   const editorFile=editorFileMenu&&index===2&&original.children&&label(original.text)==='Save',item=editorFile?{...original,text:'File'}:original,row=state(item,'menu');
+   if(!row.hidden)headers.push({index,item,row,text:editorFile?i18n.t('editor.file'):label(nativeLabel(item,{menu:handle,index,parentPath:'menu'}))});
+  }
+  owners.set(hwnd,handle);
   container.setAttribute('role','menubar');Object.assign(container.style,{display:'flex',height:'22px',background:'ButtonFace',color:'ButtonText',font:'12px Tahoma, sans-serif',position:container.style.position||'relative'});
   let inMenuLoop=false,disposed=false;
   function close(complete=true){const exiting=complete&&inMenuLoop;if(exiting)inMenuLoop=false;for(const p of panels)p.remove();panels.clear();if(exiting)send(hwnd,0x212,0,0);}
@@ -70,7 +77,18 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   doc.addEventListener('pointerdown',outside,true);doc.addEventListener('focusin',outside,true);doc.defaultView.addEventListener('blur',blur);
   // A flex column keeps an hr's auto side margins, which shrink it to a dot in a 14px gap: it fills the row instead.
   function separator(parent){const hr=doc.createElement('hr');Object.assign(hr.style,{alignSelf:'stretch',margin:'3px 1px'});parent.appendChild(hr);}
-  function button(item,row){const b=doc.createElement('button');b.type='button';b.textContent=label(item.text);b.dataset.uiControl=row.key;if(!item.children)b.dataset.uiCommand=String(item.id);b.disabled=Boolean(item.flags&3)||!row.allowed;b.setAttribute('role',item.flags&8?'menuitemcheckbox':'menuitem');if(item.flags&8)b.setAttribute('aria-checked','true');Object.assign(b.style,{font:'inherit',color:'inherit',background:'ButtonFace',border:'0',padding:'2px 8px',textAlign:'left'});return b;}
+  // Only pristine resource120 rows receive catalog text. Native labels continue
+  // to define availability, commands, grouping and readback; authored Help and
+  // dynamic/owner-drawn menus never enter this display-only lookup.
+  function nativeLabel(item,context){
+   if(!context)return item.text;
+   const source=resources.menuItemResource?.(context.menu,context.index);
+   if(!source||source.module!==resources.module||source.root!==handle||source.resourceType!==4||source.id!==120||source.original!==item.text||source.commandId!==item.id||source.popup!==Boolean(item.children)||(item.flags&0x900))return item.text;
+   const rows=[['0','menu',null,'&File','popup.0'],['1','menu',null,'&Options','popup.1'],['3','menu',null,'&Help','popup.3'],['0.3','menu.file',20003,'E&xit','command.20003'],['1.0','menu.options',20010,'&General Options...','command.20010'],['1.3','menu.options',20014,'&Cleanup','command.20014']];
+   const found=rows.find(([path,parent,id,text])=>path===source.path.join('.')&&parent===context.parentPath&&id===item.id&&text===item.text);
+   return found?i18n.t('native.main.menu.120.'+found[4]):item.text;
+  }
+  function button(item,row,context=null){const b=doc.createElement('button');b.type='button';b.textContent=label(nativeLabel(item,context));b.dataset.uiControl=row.key;if(!item.children)b.dataset.uiCommand=String(item.id);b.disabled=Boolean(item.flags&3)||!row.allowed;b.setAttribute('role',item.flags&8?'menuitemcheckbox':'menuitem');if(item.flags&8)b.setAttribute('aria-checked','true');Object.assign(b.style,{font:'inherit',color:'inherit',background:'ButtonFace',border:'0',padding:'2px 8px',textAlign:'left'});return b;}
   function helpRows(parent,anchor){
    let pending=false,hasRow=false;
    for(const entry of helpMenu.items){
@@ -170,15 +188,15 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   function open(menu,anchor,index,path){
    if(anchor.disabled||!policy.allowed(path))return;
    close(false);if(nativeMenuLoop&&!inMenuLoop){inMenuLoop=true;send(hwnd,0x211,0,0);send(hwnd,0x116,handle,0);}send(hwnd,0x117,menu,index);const panel=doc.createElement('div');panel.setAttribute('role','menu');Object.assign(panel.style,{position:'absolute',top:'22px',left:`${anchor.offsetLeft}px`,minWidth:'180px',maxWidth:'100%',maxHeight:`${Math.max(0,container.parentElement.clientHeight-48)}px`,overflow:'auto',zIndex:'10',display:'flex',flexDirection:'column',padding:'2px',border:'1px solid ButtonShadow',background:'ButtonFace',boxShadow:'2px 2px 3px #0005'});
-   function rows(parent,items,parentPath){
+   function rows(parent,items,parentPath,sourceMenu){
     let pendingSeparator=false,hasRow=false;
     for(const [index,item]of(parentPath===BROWSER_IMPORT_PETZ_4_COMMAND.parent?[...items,BROWSER_IMPORT_PETZ_4_COMMAND]:items).entries()){
      if(!item.text&&item.id===0){if(hasRow)pendingSeparator=true;continue;}
      const row=state(item,parentPath),moved=localFilesUsable(parentPath)&&(item.id===BROWSER_LOCAL_FILES_COMMAND.after||Boolean(item.children)&&row.key===BROWSER_IMPORT_FROM.key); //Select Skinz... and Import From are in Local Files
      if(row.hidden||moved){if(item.id===BROWSER_LOCAL_FILES_COMMAND.after&&localFilesRow(parent,parentPath,anchor,pendingSeparator)){pendingSeparator=false;hasRow=true;}continue;}
      if(pendingSeparator){separator(parent);pendingSeparator=false;}
-     const b=button(item,row);hasRow=true;
-     if(item.children){b.setAttribute('aria-haspopup','menu');b.addEventListener('click',()=>{if(b.disabled||!policy.allowed(row.key))return;const children=doc.createElement('div');children.setAttribute('role','menu');Object.assign(children.style,{display:'flex',flexDirection:'column',paddingLeft:'12px'});send(hwnd,0x117,item.children,index);rows(children,resources.menuItems(item.children),row.key);b.replaceWith(children);});}
+     const b=button(item,row,{menu:sourceMenu,index,parentPath});hasRow=true;
+     if(item.children){b.setAttribute('aria-haspopup','menu');b.addEventListener('click',()=>{if(b.disabled||!policy.allowed(row.key))return;const children=doc.createElement('div');children.setAttribute('role','menu');Object.assign(children.style,{display:'flex',flexDirection:'column',paddingLeft:'12px'});send(hwnd,0x117,item.children,index);rows(children,resources.menuItems(item.children),row.key,item.children);b.replaceWith(children);});}
      else b.addEventListener('click',()=>{if(b.disabled||!allowsCommand(hwnd,item.id))return;close();anchor.focus();if(item.id===0x4e23&&exitPaused?.(hwnd)===true)return;send(hwnd,0x111,item.id,0);});
      parent.appendChild(b);if(item.id===BROWSER_LOCAL_FILES_COMMAND.after)localFilesRow(parent,parentPath,anchor,false);
     }
@@ -187,11 +205,10 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     if(!items.some(item=>item.id===BROWSER_LOCAL_FILES_COMMAND.after))localFilesRow(parent,parentPath,anchor,false);
     importRow(parent,parentPath,anchor);
    }
-   if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);organizeOptions(panel,path);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
+   if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path,menu);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);gameSpeedRows(panel,path,anchor);organizeOptions(panel,path);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
   }
-  for(const [index,original]of resources.menuItems(handle).entries()){
-   const editorFile=editorFileMenu&&index===2&&original.children&&label(original.text)==='Save',item=editorFile?{...original,text:'File'}:original;
-   const row=state(item,'menu');if(row.hidden)continue;const b=button(item,row);if(editorFile)b.textContent=i18n.t('editor.file');b.setAttribute('aria-haspopup','menu');
+  for(const {index,item,row,text}of headers){
+   const b=button(item,row);b.textContent=text;b.setAttribute('aria-haspopup','menu');
    b.addEventListener('click',()=>{if(b.disabled)return;if(item.children)open(item.children,b,index,row.key);else if(allowsCommand(hwnd,item.id))send(hwnd,0x111,item.id,0);});container.appendChild(b);bindings.push(b);
   }
   // The download and save icons (BROWSER_BACK_UP_NOW, BROWSER_SAVE_NOW) on the main window's bar, after its menus and in

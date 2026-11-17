@@ -66,3 +66,48 @@ test('poses without keys keep today\'s rule: they follow their frame or are left
  presenter.submitPoses(visible,plain);run(5);assert.equal(visible.puts.at(-1).bytes,hex(composeBrowserFramePoses(plain,1/3)));
  assert.equal(presenter.stats().poses,undefined);
 });
+
+test('unbinding a window releases its early pixel header while retaining another window header',()=>{
+ const {view,canvas,run}=fixture(),presenter=createBrowserFramePresenter(view),backing=canvas(40,30),visible=canvas(40,30),otherBacking=canvas(40,30),otherVisible=canvas(40,30),retired=sample(5,'1:7'),live=sample(6,'2:8');
+ const originalSet=Map.prototype.set;let held;
+ // Observe only the real presenter's early-header owner; all writes delegate unchanged.
+ Map.prototype.set=function(key,value){if(key===visible&&value===retired.header)held=this;return originalSet.call(this,key,value);};
+ try{
+  presenter.bind(backing,visible);presenter.bind(otherBacking,otherVisible);run(0);
+  presenter.submitPoses(visible,retired.header);presenter.submitPoses(otherVisible,live.header);
+  assert.ok(held,'header arrives before its bitmap');assert.equal(held.get(visible),retired.header);assert.equal(held.get(otherVisible),live.header);
+  presenter.unbind(backing);presenter.unbind(backing);
+  assert.equal(held.has(visible),false,'retired visible no longer owns its header and pixel arrays');assert.equal(held.get(otherVisible),live.header,'another window keeps its own early header');
+  presenter.submit(otherVisible,canvas(40,30),null,6);run(0);
+  assert.deepEqual(otherVisible.puts.map(p=>p.bytes),[hex(composeBrowserFramePoses(live.header,1/3))]);assert.equal(visible.puts.length,0);assert.equal(held.size,0);
+ }finally{Map.prototype.set=originalSet;presenter.dispose();}
+});
+
+test('unbinding closes a real producer bitmap that resolves after its window retired',async()=>{
+ const {view,canvas,run}=fixture();let resolveBitmap,closed=0;
+ view.createImageBitmap=()=>new Promise(resolve=>{resolveBitmap=resolve;});
+ const presenter=createBrowserFramePresenter(view),backing=canvas(40,30),visible=canvas(40,30);
+ try{
+  presenter.bind(backing,visible);run(0);presenter.motion({});presenter.invalidate(backing);
+  await Promise.resolve();assert.equal(typeof resolveBitmap,'function');assert.ok(presenter.pending()>0);
+  presenter.submitPoses(visible,sample(1,'1:7').header);presenter.unbind(backing);
+  resolveBitmap({close(){closed++;}});await Promise.resolve();await Promise.resolve();
+  assert.equal(closed,1);assert.equal(presenter.pending(),0);assert.equal(run(0),0);assert.equal(visible.puts.length,0);
+ }finally{presenter.dispose();}
+});
+
+test('MAIN unbinding releases the directly presented backing timing entry and preserves another window', {concurrency:false},()=>{
+ const {view,canvas,run}=fixture(),presenter=createBrowserFramePresenter(view),backing=canvas(40,30),visible=canvas(40,30),otherBacking=canvas(40,30),otherVisible=canvas(40,30);
+ const originalSet=Map.prototype.set;let shownAt;
+ // present() calls shown(backing,time) for direct copies, while worker submit
+ // calls shown(visible,time). Observe the actual direct-path owner unchanged.
+ Map.prototype.set=function(key,value){if(key===backing&&value===123)shownAt=this;return originalSet.call(this,key,value);};
+ try{
+  presenter.bind(backing,visible);presenter.bind(otherBacking,otherVisible);assert.equal(run(123),1);
+  assert.ok(shownAt,'direct presentation recorded its backing');assert.equal(shownAt.get(backing),123);assert.equal(shownAt.get(otherBacking),123);assert.equal(shownAt.has(visible),false);
+  presenter.unbind(backing);presenter.unbind(backing);
+  assert.equal(shownAt.has(backing),false,'retired backing is not retained for interval accounting');assert.equal(shownAt.get(otherBacking),123,'another window retains its own timing state');
+  presenter.bind(backing,visible);assert.equal(run(223),1);assert.equal(shownAt.get(backing),223);assert.equal(shownAt.get(otherBacking),123);assert.deepEqual(presenter.stats().intervals,[],'a rebound backing starts a new presentation lifetime');
+  presenter.unbind(otherBacking);assert.equal(shownAt.has(otherBacking),false);assert.equal(shownAt.get(backing),223);presenter.unbind(backing);assert.equal(shownAt.size,0);
+ }finally{Map.prototype.set=originalSet;presenter.dispose();}
+});

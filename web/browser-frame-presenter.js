@@ -29,6 +29,9 @@
 // A record {seq, element, x, y, hidden, dx, dy, styles} sets its styles once,
 // then the element's left, top and hidden; a record older (seq) than one
 // already shown for its element is skipped.
+// dispose() releases this presenter's pending bitmaps, callbacks and rendering resources; backing and visible
+// canvases remain caller-owned. Later publications are ignored, closing any transferred bitmap they carry.
+// retire(visible) releases a worker window after its last ordered publication; local windows use unbind(backing).
 // gpuDrawing (General Options > Use GPU drawing, a setting with enabled and subscribe; off when absent): while
 // on, the in-between phases are composed by browser-frame-gpu.js, and by the lines below whenever it reports
 // that it did not draw one. drawing() is its state, or null while the option is off.
@@ -48,7 +51,7 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
  const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60,frames=0,selected=60,speed=1;
  let producer=null;const snapshots=new Map(),snapshotRecords=new Map();
  const poseCounts={joined:0,dropped:0,phases:0},counts={published:0,presented:0,skipped:0},intervals=[],shownAt=new Map(),marked=new Set(),waiters=[],overlays=[],overlaid=new WeakMap();
- let gpu=null;
+ let gpu=null,unsubscribeGpu=null,disposed=false,ownedPoseWorker=null,ownedPoseLink=null;
  // Pose headers that came before their frame, and poses that came before their header (by pet key).
  const early=new Map(),waiting=new Map();
  const poseKey=pose=>pose.key??pose.pet+':'+pose.sequence;
@@ -63,12 +66,14 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
  }
  function poseLink(){
   if(interpolation!=='pose'||!browserBallzPoseWorkerAllowed(view))return null;
-  return createBrowserBallzPoseLink({request(link){
+  return ownedPoseLink=createBrowserBallzPoseLink({request(link){
+   if(disposed){link.fail();return;}
    const worker=createBrowserBallzPoseWorker(view);if(!worker){link.fail();return;}
-   link.attach(worker);worker.addEventListener('message',event=>{if(event.data?.k==='pose')api.submitPose(event.data);});
+   ownedPoseWorker=worker;link.attach(worker);worker.addEventListener('message',event=>{if(!disposed&&event.data?.k==='pose')api.submitPose(event.data);});
   }});
  }
  function useGpu(on){
+  if(disposed)return;
   if(on===(gpu!==null))return;
   if(!on){gpu.dispose();gpu=null;return;}
   // When it stops drawing by itself, the phases showing now are composed again, by the canvas path.
@@ -90,6 +95,7 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
   if(s.left!==left)s.left=left;if(s.top!==top)s.top=top;if(o.element.hidden!==o.hidden)o.element.hidden=o.hidden;
  }
  function present(time){
+  if(disposed)return;
   frame=0;let shownNew=pending.size+submitted.size>0;
   for(const backing of pending){draw(visibles.get(backing),backing);shown(backing,time);}
   pending.clear();
@@ -109,15 +115,16 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
   for(const {record} of overlays.splice(0))place(record,1);
   if(shownNew)frames++;
   if(motions.size)schedule();
-  for(const fn of waiters.splice(0))fn();
+  for(const fn of waiters.splice(0)){if(disposed)break;fn();}
  }
  function draw(visible,source){
   if(visible.width!==source.width)visible.width=source.width;
   if(visible.height!==source.height)visible.height=source.height;
   const context=visible.getContext('2d');context.globalCompositeOperation='copy';context.drawImage(source,0,0);context.globalCompositeOperation='source-over';
  }
- function schedule(){if(!frame)frame=view.requestAnimationFrame(present);}
+ function schedule(){if(!disposed&&!frame)frame=view.requestAnimationFrame(present);}
  function submit(visible,source,motion,frame,records,countPublication){
+   if(disposed){source.close?.();return;}
    const prior=submitted.get(visible);if(countPublication)published(visible,prior!==undefined);else if(prior!==undefined)counts.skipped++;if(prior&&prior!==source)prior.close?.();submitted.set(visible,source);
    const arrival=view.performance.now(),last=arrivals.get(visible);arrivals.set(visible,arrival);
    // The frame this one replaces passes its overlays on at their own frame's place (this frame shows
@@ -142,6 +149,7 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
   if(producer)return producer;
   producer=createBrowserFrameProducer({canvasFor:backing=>backing,interpolation,now:()=>view.performance.now(),publishOnBind:false,
    snapshot(backing,visible,motion,id,records,current){
+    if(disposed)return;
     records=takeSnapshotRecords(backing,records);
     if(!producer.interpolating()){snapshots.delete(backing);pending.add(backing);if(records)queueDirectRecords(backing,records);schedule();return;}
     const token={records};snapshots.set(backing,token);
@@ -155,7 +163,7 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
   return producer;
  }
  function invalidate(backing,blit){
-  if(!visibles.has(backing))return;
+  if(disposed||!visibles.has(backing))return;
   if(producer?.interpolating()){retainSnapshotRecords(backing);const direct=takeDirectRecords(backing);if(direct.length)snapshotRecords.set(backing,(snapshotRecords.get(backing)??[]).concat(direct));published(backing,pending.has(backing)||snapshots.has(backing));pending.delete(backing);snapshots.set(backing,null);producer.invalidate(backing,blit);return;}
   retainSnapshotRecords(backing);const carried=takeSnapshotRecords(backing),direct=takeDirectRecords(backing);
   published(backing,pending.has(backing)||snapshots.has(backing));snapshots.delete(backing);
@@ -164,31 +172,50 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
   const records=motions.get(visible)?.overlays;if(records)queueDirectRecords(backing,records);if(carried)queueDirectRecords(backing,carried);queueDirectRecords(backing,direct);motions.delete(visible);
   pending.add(backing);schedule();
  }
+ function retireVisible(visible){
+  if(visible){submitted.get(visible)?.close?.();submitted.delete(visible);motions.delete(visible);arrivals.delete(visible);shownAt.delete(visible);early.delete(visible);}
+  if(!pending.size&&!submitted.size&&!motions.size&&frame){view.cancelAnimationFrame(frame);frame=0;}
+ }
+ function dispose(){
+  if(disposed)return;disposed=true;
+  try{unsubscribeGpu?.();}finally{
+   unsubscribeGpu=null;if(frame){view.cancelAnimationFrame(frame);frame=0;}
+   for(const backing of visibles.keys())producer?.unbind(backing);
+   producer=null;ownedPoseLink?.fail();ownedPoseLink=null;
+   ownedPoseWorker?.terminate();ownedPoseWorker=null;
+   for(const source of new Set(submitted.values()))source.close?.();
+   for(const collection of [visibles,pending,submitted,motions,arrivals,snapshots,snapshotRecords,shownAt,marked,early,waiting])collection.clear();
+   waiters.length=overlays.length=0;
+   gpu?.dispose();gpu=null;
+  }
+ }
  const api=Object.freeze({
-  bind(backing,visible){if(visibles.has(backing))throw Error('Frame presenter backing is already bound.');visibles.set(backing,visible);producer?.bind(backing,visible);invalidate(backing);},
-  unbind(backing){const visible=visibles.get(backing);producer?.unbind(backing);snapshots.delete(backing);snapshotRecords.delete(backing);takeDirectRecords(backing);visibles.delete(backing);pending.delete(backing);if(visible){submitted.get(visible)?.close?.();submitted.delete(visible);motions.delete(visible);arrivals.delete(visible);shownAt.delete(visible);}if(!pending.size&&!submitted.size&&!motions.size&&frame){view.cancelAnimationFrame(frame);frame=0;}},
+  dispose,retire:retireVisible,
+  bind(backing,visible){if(disposed)return;if(visibles.has(backing))throw Error('Frame presenter backing is already bound.');visibles.set(backing,visible);producer?.bind(backing,visible);invalidate(backing);},
+  unbind(backing){const visible=visibles.get(backing);producer?.unbind(backing);snapshots.delete(backing);snapshotRecords.delete(backing);takeDirectRecords(backing);visibles.delete(backing);pending.delete(backing);shownAt.delete(backing);retireVisible(visible);},
   invalidate,
-  motion(surface){return production().motion(surface);},
-  poses(owners){return production().poses(owners);},
+  motion(surface){if(!disposed)return production().motion(surface);},
+  poses(owners){if(!disposed)return production().poses(owners);},
   submit(visible,source,motion=null,frame=0,records=null){submit(visible,source,motion,frame,records,true);},
-  submitPoses(visible,poses){const m=motions.get(visible);if(m&&m.frame===poses.frame){m.poses=withWaiting(poses);schedule();}else if((!m||m.frame<poses.frame)&&poses.pets.some(pet=>pet.key!==undefined))early.set(visible,poses);},
+  submitPoses(visible,poses){if(disposed)return;const m=motions.get(visible);if(m&&m.frame===poses.frame){m.poses=withWaiting(poses);schedule();}else if((!m||m.frame<poses.frame)&&poses.pets.some(pet=>pet.key!==undefined))early.set(visible,poses);},
   submitPose(pose){
+   if(disposed)return;
    const key=poseKey(pose);
    for(const m of motions.values())if(m.poses?.pets.some(pet=>pet.key===key)){m.poses=withPose(m.poses,pose);poseCounts.joined++;schedule();return;}
    // Its header has not come yet (or its frame is over): kept for the header, a few keys at most.
    const poses=waiting.get(key);if(poses)poses.push(pose);else{waiting.set(key,[pose]);if(waiting.size>32){const first=waiting.keys().next().value;poseCounts.dropped+=waiting.get(first).length;waiting.delete(first);}}
   },
-  setFrameRate(value){browserFramePhases(value);selected=value;fps=browserFramePhaseRate(selected,speed);producer?.setFrameRate(value);},
+  setFrameRate(value){if(disposed)return;browserFramePhases(value);selected=value;fps=browserFramePhaseRate(selected,speed);producer?.setFrameRate(value);},
   // Options > Game Speed: updates arrive 2 or 3 times as often, so fewer phases fit between them.
-  setGameSpeed(value){speed=value;fps=browserFramePhaseRate(selected,speed);producer?.setGameSpeed(value);},
+  setGameSpeed(value){if(disposed)return;speed=value;fps=browserFramePhaseRate(selected,speed);producer?.setGameSpeed(value);},
   pending:()=>pending.size+submitted.size+motions.size+snapshots.size,
   stats:()=>({...counts,intervals:intervals.slice(),...(poseCounts.joined+poseCounts.dropped?{poses:{...poseCounts}}:{})}),
   frames:()=>frames,
   drawing:()=>gpu?.state()??null,
   unshown:()=>pending.size+submitted.size+snapshots.size>0,
-  afterPresent(fn){waiters.push(fn);schedule();},
-  overlay(backing,record){if(producer?.interpolating()){producer.overlay(backing,record);return;}queueDirectRecords(backing,[record]);schedule();},
+  afterPresent(fn){if(disposed)return;waiters.push(fn);schedule();},
+  overlay(backing,record){if(disposed)return;if(producer?.interpolating()){producer.overlay(backing,record);return;}queueDirectRecords(backing,[record]);schedule();},
  });
- if(gpuDrawing){useGpu(gpuDrawing.enabled===true);gpuDrawing.subscribe(value=>useGpu(value===true));}
+ if(gpuDrawing){useGpu(gpuDrawing.enabled===true);unsubscribeGpu=gpuDrawing.subscribe(value=>useGpu(value===true));}
  return api;
 }

@@ -8,6 +8,9 @@ import {createBrowserHostSettings} from '../web/browser-host-options.js';
 import {NATIVE_ROOM_HOSTS} from '../web/native-room-hosts.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeActorStorage} from '../web/native-actor-storage.js';
+import {createNativeFamilyRoomToyConstruction} from '../web/native-family-room-toy-construction.js';
+import {createNativeActorDeletion} from '../web/native-actor-deletion.js';
+import {NATIVE_TUMBLEWEED_SHA256} from '../web/native-tumbleweed.js';
 import {createNativeAreaStorage} from '../web/native-area-construction.js';
 import {createNativeArabiaConstruction,NATIVE_ARABIA_MODULE_SHA256} from '../web/native-arabia-construction.js';
 import {NATIVE_ARABIA_THEMED_TOYS,NATIVE_ARABIA_HOST_GIFTS} from '../web/native-arabia-lifecycle.js';
@@ -231,6 +234,33 @@ test('Bring replaces in the Wild West: a found toy by KillTemp\'s own step, a Tu
  const weed3=g.area.fieldc9c;weed3.execution.flag1c8=1;g.items.bring(g.room,'Tumbleweedz');assert.equal(g.asked(),1,'one already going is not asked again');
  assert.throws(()=>g.items.bring(g.room,'Desert Tortoise'),/^Error: present$/,'the tortoise is one at a time, not replaced');
  assert.deepEqual(g.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+
+test('Bring can replace a Wild West Tumbleweedz after its actual destructor frees the old room owner',()=>{
+ const f=westCheat([920,107,920,107]),module={container:'Toyz/Tumbleweedz.toy',sha256:NATIVE_TUMBLEWEED_SHA256};
+ const shell=f.world.getShlGlobals();shell.flag2d=1;
+ Object.assign(f.world,{getShlGlobals:()=>shell,getNativeTumbleweedStackBytes:(_a,n)=>new Uint8Array(n),global66a094:null,
+  global66a810:{field34:[{fieldc:f.area}],field38:1,field4c:null,field50:0}});
+ const make=()=>createNativeFamilyRoomToyConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3c7c),module);
+ const unrelated=make(),before=f.heap.diagnostics().heapAllocations,retiring=make();f.area.fieldc9c=retiring;f.area.fieldc98=unrelated;
+ // Offscreen rolling requests +6c(1); Crib later invokes this same deleting destructor.
+ // The old raw room slot must be cleared before a later Bring reads it.
+ retiring.execution.field3b64=null;
+ createNativeActorDeletion(f.world).invoke(retiring,retiring.execution.field0,0,1);
+ assert.throws(()=>f.heap.bytes(retiring),/freed|live|released/,'strict freed-owner access stays rejected');
+ assert.equal(f.heap.diagnostics().heapAllocations,before,'the deleting wrapper frees the actor and its constructed members');
+ f.items.bring(f.room,'Tumbleweedz');
+ assert.equal(f.area.fieldc98,unrelated,'another raw room slot is untouched');
+ assert.notEqual(f.area.fieldc9c,retiring);assert.equal(f.asked(),0,'no second removal of the retired toy');
+ // A replacement may already own +c9c while the previous weed is awaiting deletion.
+ // Retiring that older actor must not clear the replacement.
+ const older=make(),replacement=make();f.area.fieldc9c=replacement;
+ createNativeActorDeletion(f.world).invoke(older,older.execution.field0,0,1);
+ assert.equal(f.area.fieldc9c,replacement);
+ createNativeActorDeletion(f.world).invoke(replacement,replacement.execution.field0,0,1);
+ assert.equal(f.area.fieldc9c,null);
+ f.items.bring(f.room,'Tumbleweedz');assert.equal(f.asked(),0);
+ assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });
 
 test('the request is routed by the room it was made for, takes a room and an item, and has its own control key',async()=>{

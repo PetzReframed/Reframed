@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createBrowserFramePresenter} from '../web/browser-frame-presenter.js';
+import {createBrowserBallzPoseLink} from '../web/browser-ballz-pose-link.js';
 
 function fixture(){
  const frames=[];let next=1;
@@ -89,4 +91,62 @@ test('a submitted frame moves its overlays with its in-between phases and passes
  // A frame without a record of its own (the Case was not drawn again) shows the last record at rest, not sliding.
  now=3000;presenter.submit(visible,{close(){}},null,4,[{seq:4,element,x:60,y:20,hidden:false,dx:-9,dy:0,styles:[]}]);run(3000);assert.equal(element.style.left,'54px');
  now=3010;presenter.submit(visible,{close(){}},null,5,null);run(3010);assert.equal(element.style.left,'60px','the next frame shows the end of the slide');
+});
+
+test('dispose releases queued presentation and GPU ownership once, without closing borrowed canvases',()=>{
+ const {view,canvas,frames,run}=fixture();view.performance={now:()=>0};
+ const subscribers=new Set(),gpuListeners=new Set();let unsubscribeCalls=0,gpuCanvases=0;
+ view.document={createElement(){gpuCanvases++;return{addEventListener:(_name,fn)=>gpuListeners.add(fn),removeEventListener:(_name,fn)=>gpuListeners.delete(fn),getContext:()=>null};}};
+ const gpuDrawing={enabled:true,subscribe(fn){subscribers.add(fn);return()=>{unsubscribeCalls++;subscribers.delete(fn);};}};
+ const presenter=createBrowserFramePresenter(view,{gpuDrawing}),backing=canvas(4,4),visible=canvas(4,4),element={style:{},hidden:true};
+ backing.close=visible.close=()=>assert.fail('canvases belong to their caller');
+ let shownClosed=0,queuedClosed=0,lateClosed=0,after=0;
+ presenter.bind(backing,visible);run();
+ presenter.submit(visible,{close(){shownClosed++;}});run();assert.equal(shownClosed,1);
+ presenter.submit(visible,{close(){queuedClosed++;}},null,2);
+ presenter.submitPoses(canvas(4,4),{frame:3,pets:[{key:'future',poses:[]}],base:new Uint8Array(4)});
+ presenter.submitPose({key:'waiting',pixels:new Uint8Array(4)});
+ presenter.overlay(backing,{seq:1,element,x:1,y:2,hidden:false,styles:[]});
+ presenter.afterPresent(()=>after++);
+ const oldFrame=frames[0].callback,oldGpuListener=[...subscribers][0],draws=visible.draws.length;
+ assert.equal(gpuListeners.size,2);presenter.dispose();presenter.dispose();
+ assert.equal(unsubscribeCalls,1);assert.equal(subscribers.size,0);assert.equal(gpuListeners.size,0);
+ assert.equal(queuedClosed,1);assert.equal(shownClosed,1);assert.equal(presenter.pending(),0);assert.equal(presenter.unshown(),false);assert.equal(presenter.drawing(),null);assert.equal(frames.length,0);
+ oldFrame(200);oldGpuListener(true);
+ presenter.submit(visible,{close(){lateClosed++;}});
+ presenter.submitPoses(visible,{get pets(){assert.fail('late pose header read');}});presenter.submitPose({get key(){assert.fail('late pose read');}});
+ presenter.bind(backing,visible);presenter.invalidate(backing);presenter.overlay(backing,{});presenter.afterPresent(()=>after++);
+ assert.equal(presenter.motion({}),undefined);assert.equal(presenter.poses({}),undefined);presenter.setFrameRate(60);presenter.setGameSpeed(2);
+ assert.equal(lateClosed,1);assert.equal(run(),0);assert.equal(gpuCanvases,1);assert.equal(visible.draws.length,draws);assert.equal(after,0);assert.deepEqual(element,{style:{},hidden:true});
+});
+
+test('dispose invalidates a real producer snapshot and closes its bitmap when it eventually resolves',async()=>{
+ const {view,canvas,frames}=fixture();view.performance={now:()=>0};
+ let resolveBitmap,closed=0;view.createImageBitmap=()=>new Promise(resolve=>{resolveBitmap=resolve;});
+ const presenter=createBrowserFramePresenter(view),backing=canvas(4,4),visible=canvas(4,4);
+ presenter.bind(backing,visible);presenter.motion({});presenter.invalidate(backing);
+ await Promise.resolve();assert.equal(typeof resolveBitmap,'function');assert.ok(presenter.pending()>0);
+ presenter.dispose();assert.equal(frames.length,0);assert.equal(presenter.pending(),0);
+ resolveBitmap({close(){closed++;}});await Promise.resolve();await Promise.resolve();
+ assert.equal(closed,1);assert.equal(presenter.pending(),0);assert.equal(frames.length,0);assert.equal(visible.draws.length,0);
+});
+
+test('dispose unbinds the lazy producer and stops only its own requested pose worker',()=>{
+ // Exercise the actual presenter and pose-link lifecycle with a tiny producer:
+ // native pose capture and worker scheduling thresholds are tested separately.
+ const source=readFileSync(new URL('../web/browser-frame-presenter.js',import.meta.url),'utf8');
+ const body=source.slice(source.indexOf('export function createBrowserFramePresenter')).replace('export function','function');
+ for(const request of [false,true]){
+  const {view,canvas}=fixture();view.performance={now:()=>0};let options,starts=0,stops=0;const bound=new Map(),unbound=[],listeners=new Map();
+  const worker={addEventListener(name,fn){const list=listeners.get(name)??[];list.push(fn);listeners.set(name,list);},terminate(){stops++;}};
+  const create=new Function('createBrowserFrameProducer','browserBallzPoseWorkerAllowed','createBrowserBallzPoseLink','createBrowserBallzPoseWorker','browserFramePhases','browserFramePhaseRate',body+';return createBrowserFramePresenter;')(
+   value=>{options=value;return{setFrameRate(){},setGameSpeed(){},bind:(backing,visible)=>bound.set(backing,visible),unbind(backing){unbound.push(backing);bound.delete(backing);},motion(){return{};}};},
+   ()=>true,createBrowserBallzPoseLink,()=>{starts++;return worker;},()=>[],value=>value);
+  const presenter=create(view),backing=canvas(4,4),visible=canvas(4,4);presenter.bind(backing,visible);presenter.motion({});
+  assert.equal(bound.size,1);if(request){options.poseWorker.want();for(const fn of listeners.get('message'))fn({data:{k:'ready'}});assert.equal(options.poseWorker.live(),true);}
+  presenter.dispose();presenter.dispose();assert.deepEqual(unbound,[backing]);assert.equal(bound.size,0);assert.equal(starts,Number(request));assert.equal(stops,Number(request));assert.equal(options.poseWorker.live(),false);
+  options.poseWorker.want();assert.equal(starts,Number(request),'disposal prevents a previously unrequested worker from starting');
+  for(const fn of listeners.get('message')??[])fn({data:{k:'pose',get key(){assert.fail('late worker pose read');}}});
+  options.snapshot(backing,visible,null,1,null,()=>true);assert.equal(presenter.pending(),0);
+ }
 });

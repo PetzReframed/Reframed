@@ -69,10 +69,15 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
    }
   }
  }
- const request=async(url,read,packet=false)=>retry(async(attemptSignal,beginBody)=>{const response=await fetchImpl(url,{signal:attemptSignal});if(!response.ok)throw statusError(response.status);beginBody(packet);return read(response);});
+ const request=async(url,read,packet=false)=>retry(async(attemptSignal,beginBody)=>{
+  const response=await fetchImpl(url,{signal:attemptSignal});
+  // A fetch that answers after its attempt ended must not read a body or restart its deadline.
+  if(attemptSignal.aborted)throw attemptSignal.reason;
+  if(!response.ok)throw statusError(response.status);beginBody(packet);return read(response);
+ });
  const progress={files:{done:0,count:files.length},bytes:{loaded:0,total:files.reduce((sum,entry)=>sum+entry.size,0)}};
  const report=(stage,file,details={})=>onProgress({stage,file,files:{...progress.files},bytes:{...progress.bytes},...details});
- const finished=new Set(),finish=(entry,name)=>{if(!finished.has(entry)){finished.add(entry);progress.files.done++;report('verify',name,{resource:entry.name??name,completed:true});}};
+ const finished=new Set(),finish=(entry,name)=>{if(!finished.has(entry)){finished.add(entry);progress.files.done++;report('verify',name,{resource:entry.name??name,completed:true});}checkAbort();};
  const received=new Map(),count=(entry,name,loaded)=>{loaded=Math.max(received.get(entry)??0,Math.min(loaded,entry.size));progress.bytes.loaded+=loaded-(received.get(entry)??0);received.set(entry,loaded);report('download',name);};
  // scale: received bytes count as this many bytes of entry (a JPEG XL form stands for its larger byte file).
  const receive=(url,entry,name,scale=1)=>xhr?retry((attemptSignal,beginBody)=>new Promise((resolve,reject)=>{
@@ -146,12 +151,13 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
  // rebuild its file (the picture decoder does not load, a picture does not unpack, the rebuilt file is not the
  // manifest's) is an error the console names with the file (Error.jxl true): there is no other copy of the file to load.
  // warm(): the form reader and the keeper are imported while the first files download.
- const held=new Map();let coder=null;
+ // Unconsumed forms belong to this transport; listen for cancellation only while it holds any.
+ const held=new Map(),clearHeld=()=>{held.clear();signal?.removeEventListener('abort',clearHeld);};let coder=null;
  const codec=()=>coder??=Promise.all([import('./native-application-jxl.js'),pictureKeeper??import('./browser-picture-keep.js').then(m=>m.browserPictureKeeper())]).catch(error=>{coder=null;throw error;});
  const rebuild=async(form,size,options)=>{const [{rebuildNativeApplicationJxl},keeper]=await codec();return rebuildNativeApplicationJxl(form,size,keeper,options);};
  const unusable=(entry,name,reason,cause)=>{const error=Object.assign(Error(`Native application resource ${entry.name??name}: its JPEG XL form does not rebuild the file (${reason}).`,...(cause?[{cause}]:[])),{jxl:true});console.error(error.message,...(cause?[cause]:[]));return error;};
  async function fromForm(entry,name,cache,wanted,hold){
-  const form=formOf(entry),url=cacheBase+form.file,scale=entry.size/form.size;let bytes=held.get(entry)??null,kept=false;held.delete(entry);
+  const form=formOf(entry),url=cacheBase+form.file,scale=entry.size/form.size;let bytes=held.get(entry)??null,kept=false;held.delete(entry);if(!held.size)signal?.removeEventListener('abort',clearHeld);
   if(!bytes&&cache){
    const found=await cacheCall(async guard=>{const response=await cache.match(url);guard();return response&&{marked:response.headers.get(VERIFIED)===form.sha256,bytes:await response.arrayBuffer()};});
    if(found){checkAbort();if(found.marked&&found.bytes.byteLength===form.size&&(!verifyStored||await digest(found.bytes,entry,name)===form.sha256)){bytes=found.bytes;kept=true;}else await cacheCall(()=>cache.delete(url));}
@@ -165,7 +171,7 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
    kept=Boolean(cache)&&await cacheCall(async()=>{await cache.put(url,new Response(bytes,{headers:{'Content-Type':'application/octet-stream',[VERIFIED]:form.sha256}}));return true;})===true;
    if(cache&&!kept)unkept=true;checkAbort();
   }
-  count(entry,name,entry.size);if(!wanted()){if(!kept&&hold)held.set(entry,bytes);finish(entry,name);return null;}
+  count(entry,name,entry.size);checkAbort();if(!wanted()){if(!kept&&hold){if(!held.size)signal?.addEventListener('abort',clearHeld,{once:true});held.set(entry,bytes);}finish(entry,name);return null;}
   report('verify',name,{resource:entry.name??name});let made;
   try{made=await verify(entry,name,'image preparation',(stop,alive)=>rebuild(new Uint8Array(bytes),entry.size,{signal:stop,onProgress:images=>{alive();report('rebuild',name,{resource:entry.name??name,images});}}));}
   catch(error){checkAbort();if(error?.name==='AbortError'||error?.verification)throw error;throw unusable(entry,name,error?.name==='TimeoutError'?'picture decoding timed out':error?.reason==='form'?'it is not a form':error?.reason?`a picture does not unpack: ${error.reason}`:'the picture decoder did not load',error);}
@@ -193,7 +199,7 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
  const read=async(entry,name)=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await fetchChecked(entry,name)));
  // The same counts for some of the files only (a named load): {files:{done,count},bytes:{loaded,total}}.
  const progressOf=entries=>({files:{done:entries.filter(entry=>finished.has(entry)).length,count:entries.length},bytes:{loaded:entries.reduce((sum,entry)=>sum+(received.get(entry)??0),0),total:entries.reduce((sum,entry)=>sum+entry.size,0)}});
- return{request,fetchChecked,read,progressOf,warm:()=>{codec().catch(()=>{});}};
+ return{request,fetchChecked,read,progressOf,checkAbort,warm:()=>{codec().catch(()=>{});}};
 }
 // Restores shared strings and transported bytes inside one packet tree.
 function createRestore(strings,table){
@@ -308,8 +314,10 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
    if(active>0&&flying+part.size>BYTES_IN_FLIGHT)break;
    if(large)queue.shift();else queue.pop();active++;flying+=part.size;const waiting=loading.get(part.name);
    transport.fetchChecked(part,'bytes',()=>!uncut.has(part.name),holds.has(part.name)).then(async buffer=>{
+    transport.checkAbort();
     if(uncut.delete(part.name)){loading.delete(part.name);waiting.resolve();return;}
     buffer??=await transport.fetchChecked(part,'bytes'); //kept as its JPEG XL form by a prefetch, and asked for since
+    transport.checkAbort();
     let taken=false;
     for(const {blob,offset} of named.get(part.name).cuts){
      if(blob.bytes||blob.restored===blob.count)continue;const whole=!taken&&offset===0&&blob.size===buffer.byteLength;if(whole)taken=true;
@@ -324,6 +332,7 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
   const blobs=[...wanted.values()].sort((a,b)=>a.offset-b.offset);let start=0;
   for(const part of parts){
    const buffer=await transport.fetchChecked(part,'bytes'),end=start+part.size;let bytes=null;
+   transport.checkAbort();
    for(const blob of blobs){
     if(blob.offset>=end)break;if(blob.offset+blob.size<=start)continue;
     if(blob.offset>=start&&blob.offset+blob.size<=end){blob.bytes=new Uint8Array(buffer.slice(blob.offset-start,blob.offset-start+blob.size));continue;}

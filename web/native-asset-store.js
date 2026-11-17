@@ -83,7 +83,8 @@ export function indexNativeAssetReferences(payload){
 // or a room's mounted file. A row keeps its reference aside (pending, by byte file) and is handed to its provider
 // with its head copy, or null (a deferred registry row); a file is handed over as {path,size,encoded:null} (a
 // deferred filesystem file: listed, never opened). Anything else unresolved is an error (the caller loads all).
-export function deferNativeAssetRows(payload,heads,plan){
+// discard, when supplied by the owning loader, retires only replaced references after the whole plan validates.
+export function deferNativeAssetRows(payload,heads,plan,discard=null){
  const pending=new Map(),changes=[],fail=what=>{throw Error(`Native asset plan cannot defer ${what}.`);};
  const hold=(file,item)=>{if(!plan.deferred.has(file))fail(`a reference into ${file}`);let list=pending.get(file);if(!list)pending.set(file,list=[]);list.push(item);};
  const walk=(value,module)=>{
@@ -92,12 +93,12 @@ export function deferNativeAssetRows(payload,heads,plan){
   if(typeof value.container==='string'&&Array.isArray(value.resources))module=value;
   if(unresolved(value.encoded)){
    const reference=value.encoded.$nativeBytes,file=reference[0];
-   if(typeof value.path==='string'){if(!plan.deferred.has(file))fail(`the file ${value.path}`);const head=value.path.startsWith(RESOURCE)?fileHead(heads,value.path.slice(RESOURCE.length)):null;if(head===null)fail(`the file ${value.path} without its head`);changes.push(()=>{value.size=reference[2];value.encoded=null;value.head=head;});}
+   if(typeof value.path==='string'){if(!plan.deferred.has(file))fail(`the file ${value.path}`);const head=value.path.startsWith(RESOURCE)?fileHead(heads,value.path.slice(RESOURCE.length)):null;if(head===null)fail(`the file ${value.path} without its head`);changes.push(()=>{discard?.({sha256:value.sha256,encoded:value.encoded});value.size=reference[2];value.encoded=null;value.head=head;});}
    else{
     if(module===null||typeof value.type!=='string'||typeof value.name!=='string'||!Number.isSafeInteger(module.size)||typeof module.sha256!=='string')fail('a reference outside a module row');
     const head=heads.get(rowKey(module.container,value.type,value.name))?.encoded,keeper={sha256:value.sha256,encoded:value.encoded};
     const metadata={type:value.type,name:value.name,language:value.language,offset:value.offset,size:value.size,sha256:value.sha256,...(Object.hasOwn(value,'conversion')?{conversion:value.conversion}:{}),container:module.container};
-    const copy=head instanceof Uint8Array?head:null;changes.push(()=>{value.encoded=copy;});
+    const copy=head instanceof Uint8Array?head:null;changes.push(()=>{if(copy!==null)discard?.(keeper);value.encoded=copy;});
     hold(file,{module:Object.freeze({container:module.container,size:module.size,sha256:module.sha256}),metadata:Object.freeze(metadata),keeper,proven:reference.length===4&&typeof value.sha256==='string',head:copy!==null});
    }
   }
@@ -111,10 +112,11 @@ const ansi=bytes=>{const end=bytes.indexOf(0);return String.fromCharCode(...byte
 const hex=buffer=>Array.from(new Uint8Array(buffer),byte=>byte.toString(16).padStart(2,'0')).join('');
 // bundle (rooms): the opened bundle {files,present,loadModules,attach}; pending: deferNativeAssetRows' result;
 // heads: the head rows (shadow: which rows are heads; without any, the rule nativeAssetHeadRow).
-export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=null,pending=new Map(),present=plan.start,base='/api/native-application/',cryptoImpl=globalThis.crypto,cacheStorage=(()=>{try{return globalThis.caches;}catch{return null;}})(),clock=globalThis,events=globalThis,onStatus=()=>{}}){
+export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=null,pending=new Map(),present=plan.start,base='/api/native-application/',cryptoImpl=globalThis.crypto,cacheStorage=(()=>{try{return globalThis.caches;}catch{return null;}})(),clock=globalThis,events=globalThis,onStatus=()=>{},disposeBundle=null}){
  // gated: a room's files are registered when it is entered ('rooms'; 'all' for the rooms' JPEG XL forms).
  const rooms=mode==='rooms',gated=rooms||mode==='all',ledger=new Set(present),violations=[],known=new WeakMap(),installing=new Map(),controller=new AbortController(),onDevice=new Set(),lost=new Set(),listeners=new Set(),resume=[];
  let world=null,sceneName=null,register=null,registry=null,freeze=null,thaw=null,reads=0,waits=0,waited=0,gates=0,holding=0,queue=null,enabled=true,started=false,forced=false,backgroundState='idle',wanted=null,wire=null,seeded=null;
+ const checkOpen=()=>{if(controller.signal.aborted)throw controller.signal.reason;};
  const notify=()=>{for(const listener of listeners)try{listener();}catch{}};
  // A pause that ends early when the browser reports a connection again, and with a rejection when the store closes.
  const pause=ms=>new Promise((resolve,reject)=>{
@@ -152,16 +154,17 @@ export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=n
  }
  // rooms: the rows of one arrived byte file become readable (a later registration fills a deferred row in place).
  async function install(file){
+  checkOpen();
   const entries=new Map();
   for(const item of pending.get(file)??[]){
    if(item.head)continue; // already registered with its head copy
    bundle.attach(item.keeper);const bytes=item.keeper.encoded;
    if(!(bytes instanceof Uint8Array)||bytes.length!==item.metadata.size)throw Error(`Native asset row ${item.metadata.container}:${item.metadata.type}:${item.metadata.name} did not arrive with ${file}.`);
-   if(!item.proven&&hex(await cryptoImpl.subtle.digest('SHA-256',bytes))!==item.metadata.sha256)throw Error(`Native asset row ${item.metadata.container}:${item.metadata.type}:${item.metadata.name} checksum mismatch.`);
+   if(!item.proven){const hash=hex(await cryptoImpl.subtle.digest('SHA-256',bytes));checkOpen();if(hash!==item.metadata.sha256)throw Error(`Native asset row ${item.metadata.container}:${item.metadata.type}:${item.metadata.name} checksum mismatch.`);}
    let entry=entries.get(item.module.container);if(!entry)entries.set(item.module.container,entry={module:item.module,resources:[]});
    entry.resources.push({metadata:item.metadata,bytes});
   }
-  if(entries.size)register(registry,[...entries.values()]);
+  checkOpen();if(entries.size)register(registry,[...entries.values()]);
   pending.delete(file);ledger.add(file);
  }
  // rooms: resolves when every named file is loaded and registered. A transfer that fails is tried again for as
@@ -171,17 +174,19 @@ export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=n
  // transfer meanwhile. A JPEG XL form that does not rebuild its file (Error.jxl: the loader has named the file on the
  // console) is no transfer failure: it is thrown, so the held world fails and the page reports the error.
  async function require(files,what){
+  checkOpen();
   const missing=files.filter(file=>!ledger.has(file));if(!missing.length)return;
   holding++;
   try{
    for(let delay=2000;;delay=Math.min(delay*2,30000)){
     try{
-     const names=missing.filter(file=>!bundle.present(file));onStatus({state:'loading',room:what,files:missing.slice(),percent:0});
-     if(names.length)await bundle.loadModules(names,{onProgress:event=>{if(event?.bytes?.total>0)onStatus({state:'loading',room:what,files:missing.slice(),percent:Math.min(100,Math.floor(event.bytes.loaded*100/event.bytes.total))});}});
+     checkOpen();const names=missing.filter(file=>!bundle.present(file));onStatus({state:'loading',room:what,files:missing.slice(),percent:0});checkOpen();
+     if(names.length)await bundle.loadModules(names,{onProgress:event=>{if(!controller.signal.aborted&&event?.bytes?.total>0)onStatus({state:'loading',room:what,files:missing.slice(),percent:Math.min(100,Math.floor(event.bytes.loaded*100/event.bytes.total))});}});
+     checkOpen();
      break;
     }catch(error){if(controller.signal.aborted||error?.name==='AbortError'||error?.jxl===true)throw error;onStatus({state:gone(error)?'updated':'waiting',room:what,error:String(error?.message??error)});await pause(delay);}
    }
-   for(const file of missing){let job=installing.get(file);if(!job){job=install(file).finally(()=>installing.delete(file));installing.set(file,job);}await job;}
+   for(const file of missing){checkOpen();let job=installing.get(file);if(!job){job=install(file).finally(()=>installing.delete(file));installing.set(file,job);}await job;checkOpen();}
   }finally{if(!--holding)for(const go of resume.splice(0))go();}
   onStatus({state:'ready',room:what});notify();
  }
@@ -223,9 +228,13 @@ export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=n
  const kept=file=>ledger.has(file)||onDevice.has(file);
  // A file that travels as its JPEG XL form (part.jxl) is on the device as that form.
  const marked=async(cache,file)=>(await cache.match(cacheUrl(file.file)))?.headers.get(VERIFIED)===file.sha256;
- const seed=()=>seeded??=(async()=>{
-  try{Promise.resolve(bundle.sizes?.()).then(value=>{if(value?.files&&typeof value.files==='object'){wire=value.files;notify();}},()=>{});const cache=await cacheStorage.open(PACKET_CACHE);for(const part of bundle.files)if(plan.deferred.has(part.name)&&!kept(part.name)&&await marked(cache,part.jxl??part))onDevice.add(part.name);return true;}
-  catch{return false;}finally{notify();}
+ const seed=()=>controller.signal.aborted?Promise.resolve(false):seeded??=(async()=>{
+  try{
+   Promise.resolve(bundle.sizes?.()).then(value=>{if(!controller.signal.aborted&&value?.files&&typeof value.files==='object'){wire=value.files;notify();}},()=>{});
+   checkOpen();const cache=await cacheStorage.open(PACKET_CACHE);checkOpen();
+   for(const part of bundle.files)if(plan.deferred.has(part.name)&&!kept(part.name)){const found=await marked(cache,part.jxl??part);checkOpen();if(found)onDevice.add(part.name);}
+   return true;
+  }catch{return false;}finally{if(!controller.signal.aborted)notify();}
  })();
  const next=()=>[...(wanted?wanted.files:[]),...[...plan.rooms.values()].flatMap(entry=>entry.files)].find(file=>!kept(file)&&!lost.has(file))??null;
  // The queue runs from the game's start (startBackground) while the switch is on (setBackground; on unless told
@@ -236,11 +245,14 @@ export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=n
   if(!rooms||controller.signal.aborted||!cacheStorage||typeof bundle.prefetch!=='function')return queue??Promise.resolve();
   return queue??=(async()=>{
    try{
-    if(!await seed()){backgroundState='unavailable';return;}
+    const available=await seed();if(controller.signal.aborted)throw controller.signal.reason;
+    if(!available){backgroundState='unavailable';return;}
     for(let failures=0,file;(enabled||forced)&&(file=next())!==null;){
+     if(controller.signal.aborted)throw controller.signal.reason;
      if(holding){backgroundState='paused';await new Promise(resolve=>resume.push(resolve));continue;}
      backgroundState='loading';notify();
-     try{await bundle.prefetch([file]);onDevice.add(file);failures=0;}
+     if(controller.signal.aborted)throw controller.signal.reason;
+     try{await bundle.prefetch([file]);if(controller.signal.aborted)throw controller.signal.reason;onDevice.add(file);failures=0;}
      catch(error){if(controller.signal.aborted)throw error;if(gone(error)){lost.add(file);continue;}backgroundState='retrying';notify();await pause(Math.min(5000*2**failures++,300000));}
     }
     backgroundState=next()!==null?'off':lost.size?'updated':'complete';
@@ -258,24 +270,32 @@ export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=n
   for(const part of bundle?.files??[]){const shipped=part.jxl??part,size=wire?.[shipped.file]??shipped.size;total+=size;if(!plan.deferred.has(part.name)||kept(part.name))loaded+=size;}
   return{loaded,total,complete:loaded===total,background:backgroundState,enabled,forced,downloading:queue!==null};
  }
- function dispose(){controller.abort(new DOMException('Native asset store was closed.','AbortError'));for(const go of resume.splice(0))go();}
+ // Only a factory-owned bundle supplies this callback; injected/shared bundles keep their own lifetime.
+ function dispose(reason=new DOMException('Native asset store was closed.','AbortError')){if(controller.signal.aborted)return;controller.abort(reason);disposeBundle?.(controller.signal.reason);for(const go of resume.splice(0))go();}
  const store=Object.freeze({mode,bindRuntime,beforeInitialize,sceneGate,sceneRequested,resolve,resident,startBackground,setBackground,downloadAll,snapshot,subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},dispose,
   diagnostics:()=>({mode,reads,gates,waits,waitedMs:Math.round(waited),background:backgroundState,ledger:[...ledger],onDevice:[...onDevice],pending:[...pending.keys()],violations:[...violations]})});
  return store;
 }
 // The start's payload and, unless the delivery is 'all' with no JPEG XL form (or the bundle cannot be loaded on
 // demand), its asset store.
-export async function loadNativeApplicationAssets({delivery='all',onStatus,...options}={}){
+export async function loadNativeApplicationAssets({delivery='all',onStatus,startupSignal,...options}={}){
  if(!NATIVE_ASSET_DELIVERY.includes(delivery))throw Error('Invalid asset delivery setting.');
+ // Own this transport through confirmed store disposal, without aborting the caller's signal.
+ let ownedStore=null;
+ const transport=new AbortController(),signals=[...new Set([options.signal,startupSignal].filter(Boolean))],forward=event=>{transport.abort(event.target.reason);if(event.target===options.signal)ownedStore?.dispose(event.target.reason);};
+ const stopped=signals.find(signal=>signal.aborted);if(stopped)transport.abort(stopped.reason);else for(const signal of signals)signal.addEventListener('abort',forward,{once:true});
+ let retained=false;
+ const unlink=()=>{for(const signal of signals)signal.removeEventListener('abort',forward);},disposeBundle=reason=>{transport.abort(reason);unlink();};
+ try{
  const base=(options.manifestUrl??'/api/native-application/manifest.json').replace(/[^/]*$/,''),sizes=new Map();let skipped=0,skippedFiles=0;
  // The transport's totals count every file of the manifest: the files this start leaves out are taken off.
  const onProgress=typeof options.onProgress==='function'?progress=>options.onProgress(progress?.bytes?{...progress,files:{done:progress.files.done,count:Math.max(progress.files.done,progress.files.count-skippedFiles)},bytes:{loaded:progress.bytes.loaded,total:Math.max(progress.bytes.loaded,progress.bytes.total-skipped)}}:progress):undefined;
- const bundle=await openNativeApplicationBundle({...options,...(onProgress?{onProgress}:{})});
+ const bundle=await openNativeApplicationBundle({...options,signal:transport.signal,...(onProgress?{onProgress}:{})});
  const formed=new Set(bundle.files.filter(part=>part.jxl).map(part=>part.name));
- if(!bundle.files.length||delivery==='all'&&!formed.size){await bundle.loadModules();const payload=bundle.payload();takeNativeAssetHeads(payload);return{payload,assets:null};}
+ if(!bundle.files.length||delivery==='all'&&!formed.size){await bundle.loadModules();if(transport.signal.aborted)throw transport.signal.reason;const payload=bundle.payload();takeNativeAssetHeads(payload);return{payload,assets:null};}
  const payload=bundle.payload({partial:true}),heads=takeNativeAssetHeads(payload),index=indexNativeAssetReferences(payload),plan=createNativeAssetPlan(bundle);
- const everything=async()=>{skipped=0;skippedFiles=0;await bundle.loadModules();bundle.attach(payload);for(const row of heads.values())bundle.attach(row);};
- if(delivery==='shadow'||!heads.size||!plan.rooms.has('family room')){await everything();return{payload,assets:delivery==='shadow'?createNativeAssetStore({mode:'shadow',plan,index,heads}):null};}
+ const everything=async()=>{skipped=0;skippedFiles=0;await bundle.loadModules();if(transport.signal.aborted)throw transport.signal.reason;bundle.attach(payload);for(const row of heads.values())bundle.attach(row);};
+ if(delivery==='shadow'||!heads.size||!plan.rooms.has('family room')){await everything();if(transport.signal.aborted)throw transport.signal.reason;return{payload,assets:delivery==='shadow'?createNativeAssetStore({mode:'shadow',plan,index,heads}):null};}
  for(const part of bundle.files)sizes.set(part.name,part.size);
  // rooms: the start set and the Family Room now, any other room's files when it is entered. all: every file now, but
  // another room's JPEG XL forms only downloaded (kept as forms) and rebuilt when the room is entered.
@@ -284,7 +304,21 @@ export async function loadNativeApplicationAssets({delivery='all',onStatus,...op
  if(delivery==='rooms')for(const [name,size] of sizes)if(!start.includes(name)){skipped+=size;skippedFiles++;}
  await Promise.all([bundle.loadModules(start),ahead.length?bundle.prefetch(ahead,{hold:true}):undefined]);bundle.attach(payload);for(const row of heads.values())bundle.attach(row);
  let pending;
- try{pending=deferNativeAssetRows(payload,heads,plan);}catch(error){console.warn(error);await everything();return{payload,assets:null};}
- const assets=createNativeAssetStore({mode:delivery,plan,index,heads,bundle,pending,present:start,base,...(options.cryptoImpl?{cryptoImpl:options.cryptoImpl}:{}),...(options.cacheStorage!==undefined?{cacheStorage:options.cacheStorage}:{}),...(typeof onStatus==='function'?{onStatus}:{})});
- return{payload,assets};
+ try{pending=deferNativeAssetRows(payload,heads,plan,bundle.discard);}catch(error){console.warn(error);await everything();if(transport.signal.aborted)throw transport.signal.reason;return{payload,assets:null};}
+ if(transport.signal.aborted)throw transport.signal.reason;
+ const assets=ownedStore=createNativeAssetStore({mode:delivery,plan,index,heads,bundle,pending,present:start,base,disposeBundle,...(options.cryptoImpl?{cryptoImpl:options.cryptoImpl}:{}),...(options.cacheStorage!==undefined?{cacheStorage:options.cacheStorage}:{}),...(options.clock?{clock:options.clock}:{}),...(typeof onStatus==='function'?{onStatus}:{})});
+ retained=true;return{payload,assets};
+ }catch(error){transport.abort(error);throw error;}
+ finally{if(!retained)unlink();}
+}
+
+// Keep assets owned while imports/storage and the application constructor run in parallel.
+// A successful constructor takes the store; a failed handoff cancels its load and disposes even a late result.
+export async function withNativeApplicationAssets(options,construct){
+ const startup=new AbortController();let assets=null;
+ const loading=loadNativeApplicationAssets({...options,startupSignal:startup.signal}).then(result=>{
+  assets=result.assets;if(startup.signal.aborted){assets?.dispose();throw startup.signal.reason;}return result;
+ });
+ try{const [,application]=await Promise.all([loading,Promise.resolve().then(()=>construct(loading))]);return application;}
+ catch(error){startup.abort(error);assets?.dispose();throw error;}
 }

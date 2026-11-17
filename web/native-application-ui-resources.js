@@ -121,16 +121,18 @@ export async function createNativeApplicationUiResources({payload,module,memory=
  }
  const templates=new Map();for(const id of[120,122,200,202,204,205,206,207,220]){const bytes=resources.get(`4/${id}`);if(bytes)templates.set(id,parseMenu(bytes));}
  const acceleratorBytes=resources.get('9/125'),ad=new DataView(acceleratorBytes.buffer),accelerators=[];for(let at=0;at<acceleratorBytes.length;at+=8){const flags=ad.getUint16(at,true);if(Boolean(flags&128)!==(at+8===acceleratorBytes.length)||ad.getUint16(at+6,true)!==0)fail('complete original accelerator table');accelerators.push(Object.freeze({flags:flags&127,key:ad.getUint16(at+2,true),command:ad.getUint16(at+4,true)}));}
- const menus=new Map();let acceleratorHandle=null;
+ const menus=new Map(),menuOrigins=new WeakMap();let acceleratorHandle=null;
  const owner=m=>{if(m!==module)fail('original application module');};
- function instantiate(items,parent=null){const handle=Object.freeze({}),rows=[];menus.set(handle,{rows,parent});for(const item of items)rows.push({...item,type:(item.flags&~0x9b)|(!item.children&&item.id===0&&item.text===''?0x800:0),state:item.flags&0xb,checkedBitmap:null,uncheckedBitmap:null,itemData:0,children:item.children?instantiate(item.children,handle):null});return handle;}
+ function instantiate(items,parent=null,resourceId=null,path=[],root=null){const handle=Object.freeze({}),rows=[];root??=handle;menus.set(handle,{rows,parent});for(const [index,item]of items.entries()){const itemPath=[...path,index],row={...item,type:(item.flags&~0x9b)|(!item.children&&item.id===0&&item.text===''?0x800:0),state:item.flags&0xb,checkedBitmap:null,uncheckedBitmap:null,itemData:0,children:item.children?instantiate(item.children,handle,resourceId,itemPath,root):null};rows.push(row);if(resourceId!==null)menuOrigins.set(row,Object.freeze({module,root,resourceType:4,id:resourceId,path:Object.freeze(itemPath),commandId:item.id,original:item.text,popup:Boolean(item.children)}));}return handle;}
  function menu(handle){const m=menus.get(handle);if(!m)fail('live owned menu');return m;}
  function find(handle,id){for(const row of menu(handle).rows){if(row.id===id)return row;if(row.children){const nested=find(row.children,id);if(nested)return nested;}}return null;}
- function loadMenuA(m,id){owner(m);return templates.has(id)?instantiate(templates.get(id)):null;}
+ function loadMenuA(m,id){owner(m);return templates.has(id)?instantiate(templates.get(id),null,id):null;}
+ // Presentation provenance only; menu snapshots and native string readbacks stay literal.
+ function menuItemResource(handle,index){const row=menu(handle).rows[index];return row?menuOrigins.get(row)??null:null;}
  function getSubMenu(handle,index){const m=menus.get(handle);return m?.rows[index]?.children??null;}
  function destroyMenu(handle){const m=menus.get(handle);if(!m)return false;for(const row of m.rows)if(row.children)destroyMenu(row.children);menus.delete(handle);return true;}
  const ansi=value=>{if(typeof value==='string')return value.split('\0')[0];if(!(value instanceof Uint8Array)||value.indexOf(0)<0)fail('terminated ANSI menu text');return String.fromCharCode(...value.subarray(0,value.indexOf(0)));};
- function modifyMenuA(handle,position,flags,id,text){if(!menus.has(handle))return false;if(flags!==0&&flags!==0x400)fail('string menu replacement by command or position');const row=flags&0x400?menu(handle).rows[position]:find(handle,position);if(!row)return false;if(row.children)fail('recovered popup replacement ownership');row.flags=0;row.type=0;row.state=0;row.id=id;row.text=ansi(text);return true;}
+ function modifyMenuA(handle,position,flags,id,text){if(!menus.has(handle))return false;if(flags!==0&&flags!==0x400)fail('string menu replacement by command or position');const row=flags&0x400?menu(handle).rows[position]:find(handle,position);if(!row)return false;if(row.children)fail('recovered popup replacement ownership');row.flags=0;row.type=0;row.state=0;row.id=id;row.text=ansi(text);menuOrigins.delete(row);return true;}
  function loadAcceleratorsA(m,id){owner(m);if(id!==125)return null;return acceleratorHandle??=Object.freeze({});}
  function acceleratorEntries(handle){if(!acceleratorHandle||handle!==acceleratorHandle)fail('owned accelerator table');return accelerators.slice();}
  let ownerDrawText=null;
@@ -147,7 +149,7 @@ export async function createNativeApplicationUiResources({payload,module,memory=
   return 1;
  }
  function update(row,m){const{d,mask}=m;if(mask&1)row.state=d.getUint32(12,true);if(mask&2)row.id=d.getUint32(16,true);if(mask&4){const child=m.ptr(20);if(child!==null&&child!==0)menu(child);row.children=child||null;}if(mask&8){row.checkedBitmap=m.ptr(24);row.uncheckedBitmap=m.ptr(28);}if(mask&32)row.itemData=d.getUint32(32,true);if(mask&16){row.type=d.getUint32(8,true);if(!(row.type&0x900)){const pointer=m.ptr(36);row.text=pointer?ansi(m.heap?m.heap.bytes(pointer):pointer):'';}}row.flags=row.type|row.state|(row.children?16:0);}
- function setMenuItemInfoA(handle,item,byPosition,raw){if(!menus.has(handle))return 0;const row=locate(handle,item,byPosition);if(!row)return 0;update(row,info(raw));return 1;}
+ function setMenuItemInfoA(handle,item,byPosition,raw){if(!menus.has(handle))return 0;const row=locate(handle,item,byPosition);if(!row)return 0;const fields=info(raw);update(row,fields);if(fields.mask&0x16)menuOrigins.delete(row);return 1;}
  // RemoveMenu: the row leaves the menu; a submenu handle is not destroyed.
  // MF_BYCOMMAND also searches the submenus, row by row (the interaction popup 10008690 removes Play Animation Once from Show Bitmap).
  function removeMenu(handle,item,flags){if(!menus.has(handle))return 0;const rows=menu(handle).rows;if(flags&0x400){if(item<0||item>=rows.length)return 0;rows.splice(item,1);return 1;}
@@ -165,7 +167,7 @@ export async function createNativeApplicationUiResources({payload,module,memory=
  for(const row of dialogRows){const handle=Object.freeze({});handles.set(`${row.kind}/${row.name}`,handle);handleKeys.set(handle,`${row.kind}/${row.name}`);}
  const key=h=>handleKeys.get(h)??fail('owned UI resource');
  const resourceSource=Object.freeze({resources:dialogRows,hostServices:{findResource(m,id,type){owner(m);return handles.get(`${type}/${id}`)??null;},sizeofResource(m,h){owner(m);return resources.get(key(h)).length;},loadResource(m,h){owner(m);const lease=Object.freeze({});leases.set(lease,key(h));return lease;},lockResource(lease){const k=leases.get(lease);if(!k)fail('live UI resource lease');if(!memory)fail('shared UI resource memory');if(!locked.has(k))locked.set(k,memory.registerStaticStorage(resources.get(k).slice()));return locked.get(k);},freeResource(lease){if(!leases.delete(lease))fail('live UI resource lease');return true;}}});
- return{module,resourceSource,hostServices:{loadMenuA,getSubMenu,destroyMenu,modifyMenuA,enableMenuItem,checkMenuItem,loadAcceleratorsA,createMenu,createPopupMenu:createMenu,getMenuItemInfoA,setMenuItemInfoA,insertMenuItemA,removeMenu,getMenuItemID,getMenuItemCount},bindOwnerDrawMenuText,menuItems,acceleratorEntries,resourceBytes,diagnostics:()=>({menus:menus.size})};
+ return{module,resourceSource,hostServices:{loadMenuA,getSubMenu,destroyMenu,modifyMenuA,enableMenuItem,checkMenuItem,loadAcceleratorsA,createMenu,createPopupMenu:createMenu,getMenuItemInfoA,setMenuItemInfoA,insertMenuItemA,removeMenu,getMenuItemID,getMenuItemCount},bindOwnerDrawMenuText,menuItems,menuItemResource,acceleratorEntries,resourceBytes,diagnostics:()=>({menus:menus.size})};
 }
 export async function loadNativeApplicationUiResources({module,fetchImpl=globalThis.fetch,signal}={}){const response=await fetchImpl('/api/native-application-ui-sources',{signal});if(!response.ok)throw Error('Native application UI request failed.');return createNativeApplicationUiResources({module,payload:await response.json()});}
 

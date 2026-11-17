@@ -7,7 +7,7 @@ const NO_DRAW=new Set(['measureText','getImageData','isPointInPath','isPointInSt
 import {REMOTE_ATTACH} from './browser-remote-objects.js';
 import {createBrowserFrameProducer} from './browser-frame-producer.js';
 export const WORKER_CANVAS=Symbol('worker canvas');
-export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>{}}){
+export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>{},sendRetire=()=>{}}){
  // send(canvas, bitmap, motion, frame, overlays): deliver a snapshot to the page element
  // of canvas; sendPoses(canvas, poses) delivers that frame's in-between poses, and sendPose(canvas, pose) one
  // pose that follows its frame's poses (a pet drawn here while the pose drawing worker draws the others).
@@ -57,7 +57,7 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
   state.canvas=canvas;return canvas;
  }
  function presenter(options={}){
-  const pending=new WeakMap(),delivered=new WeakMap();
+  const pending=new WeakMap(),delivered=new WeakMap(),bound=new WeakMap();
   const producer=createBrowserFrameProducer({...options,canvasFor:backing=>backing[WORKER_CANVAS].offscreen,
    snapshot(backing,visible,motion,frame,overlays,current){
     // Carry unshown style changes before this frame's latest position/styles.
@@ -68,7 +68,7 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
      send(visible,image,motion,frame,records.length?records:null);
     });
    },sendPoses,sendPose});
-  return Object.freeze({...producer,bind(backing,visible){if(!backing?.[WORKER_CANVAS]||!visible?.[WORKER_CANVAS])throw TypeError('Worker presenter requires worker canvases.');producer.bind(backing,visible);},unbind(backing){pending.delete(backing);delivered.delete(backing);producer.unbind(backing);}});
+  return Object.freeze({...producer,bind(backing,visible){if(!backing?.[WORKER_CANVAS]||!visible?.[WORKER_CANVAS])throw TypeError('Worker presenter requires worker canvases.');producer.bind(backing,visible);bound.set(backing,visible);},unbind(backing){const visible=bound.get(backing);pending.delete(backing);delivered.delete(backing);bound.delete(backing);producer.unbind(backing);if(visible)sendRetire(visible);}});
  }
 
  return {wrap,presenter};

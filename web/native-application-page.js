@@ -12,7 +12,7 @@ import {createUiAvailability} from './ui-availability.js';
 import {createBrowserErrorReport,sampleBrowserErrorContext,bindBrowserErrorReportUpload} from './browser-error-report.js';
 import {openBrowserNativePetStorage} from './browser-native-pet-storage.js';
 import {nativeUnixTime} from './browser-system-time.js';
-import {loadNativeApplicationAssets} from './native-asset-store.js';
+import {withNativeApplicationAssets} from './native-asset-store.js';
 import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserRateOverlaySetting,createBrowserRateOverlay} from './browser-rate-overlay.js';
 import {BROWSER_FPS_OVERLAY_CONTROL,BROWSER_GPU_DRAWING_CONTROL,createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,browserVoiceFeedbackHidden,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,BROWSER_PIGS_BUNNIES_CONTROL,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting} from './browser-general-options-extension.js';
@@ -463,8 +463,19 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    const introReady=()=>introPictures&&uiConfiguration.skipPregame!==true?Promise.race([introPictures,new Promise(resolve=>view.setTimeout(resolve,INTRO_PICTURES_WAIT_MS))]):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)&&!capabilities?.missing.worker.length){await storage();await introReady();application=await host.createBrowserNativeApplicationWorker({uiConfiguration:runtimeConfiguration,...owners});}
-   else{const [{createBrowserNativeApplication},{payload,assets}]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationAssets({delivery:runtimeConfiguration.assetDelivery,onProgress:loaderProgress,onStatus:assetStatus}),storage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()).then(value=>playsceneStorage=value),import('./browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()).then(value=>photoStorage=value),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage()).then(value=>uploadStorage=value)]);
-    loaderProgress({stage:'prepare'});await painted();await introReady();application=await createBrowserNativeApplication({uiConfiguration:runtimeConfiguration,payload,payloadOwned:true,assets,petStorage,playsceneStorage,photoStorage,uploadStorage,...owners});}
+   else application=await withNativeApplicationAssets({delivery:runtimeConfiguration.assetDelivery,onProgress:loaderProgress,onStatus:assetStatus},async loading=>{
+    // These three connections belong to this launch until the application is returned.
+    // The cached pet store also serves the page's pre-Run imports and is borrowed here.
+    const startupStores=new Set();let storageFailed=false,storageFailure;
+    const keepStorage=store=>{if(storageFailed){try{store.close();}catch{}throw storageFailure;}startupStores.add(store);return store;};
+    try{const [{createBrowserNativeApplication},{payload,assets}]=await Promise.all([import('./browser-native-application.js'),loading,storage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()).then(value=>playsceneStorage=keepStorage(value)),import('./browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()).then(value=>photoStorage=keepStorage(value)),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage()).then(value=>uploadStorage=keepStorage(value))]);
+    loaderProgress({stage:'prepare'});await painted();await introReady();return await createBrowserNativeApplication({uiConfiguration:runtimeConfiguration,payload,payloadOwned:true,assets,petStorage,playsceneStorage,photoStorage,uploadStorage,...owners});
+    }catch(reason){
+     storageFailed=true;storageFailure=reason;
+     if(startupStores.has(playsceneStorage))playsceneStorage=null;if(startupStores.has(photoStorage))photoStorage=null;if(startupStores.has(uploadStorage))uploadStorage=null;
+     for(const store of startupStores){try{store.close();}catch{}}startupStores.clear();throw reason;
+    }
+   });
    if(phase==='failed')return;phase='initializing';noteStartStep('initialize');showProgress(t('progress.start'),true);if(application.runtime!=='worker')await painted();if(phase==='failed')return;const initialized=await application.initialize();if(phase==='failed')return;if(initialized!==true)throw Error('Application initialization did not succeed.');
    application.start();if(phase==='failed')return;phase='playing';noteStartStep('first scene');gameStatus.hide();if(restoreNotice){gameStatus.show(restoreNotice,'status',{duration:20000});restoreNotice=null;}if(localFilesReopen){const place=localFilesReopen;localFilesReopen=null;reopenLocalFiles(place);}sampleWhilePlaying();watchToyCar();awaitFirstUpdate();startReached(application.snapshot()?.tick);modBoot.confirm(()=>phase==='playing'?application.snapshot()?.tick??null:null);if(runtimeConfiguration.localFilesActive)void Promise.resolve(application.localFiles?.snapshot()).then(held=>{if(phase==='playing'&&held?.failed.length)gameStatus.show(t('localFiles.notice.failed',{count:held.failed.length}),'status',{duration:12000});}).catch(reason=>view.console.error(reason));void startVoice().catch(reason=>view.console.error(reason));
   }catch(reason){failed(reason);}

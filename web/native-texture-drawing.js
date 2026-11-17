@@ -40,6 +40,25 @@ function tail(bytes, offset) {
   if (!(bytes instanceof Uint8Array) || offset < 0 || offset > bytes.length) fail("in-bounds pixel pointer");
   return bytes.subarray(offset);
 }
+// Only ordinary views use the offset copy: custom view methods/properties retain their original calls.
+function directIndexedBytes(bytes) {
+  return ArrayBuffer.isView(bytes) && Object.getPrototypeOf(bytes) === Uint8Array.prototype &&
+    !Object.hasOwn(bytes, 'subarray') && !Object.hasOwn(bytes, 'set') && !Object.hasOwn(bytes, 'constructor') &&
+    !Object.hasOwn(bytes, 'buffer') && !Object.hasOwn(bytes, 'length') && !Object.hasOwn(bytes, 'byteOffset') && !Object.hasOwn(bytes, 'byteLength') &&
+    Object.getPrototypeOf(bytes.buffer) === ArrayBuffer.prototype;
+}
+function copyIndexedRow(destination, source, destinationOffset, sourceOffset, count) {
+  if (directIndexedBytes(destination) && directIndexedBytes(source) && destinationOffset >= 0 && destinationOffset <= destination.length &&
+      sourceOffset >= 0 && sourceOffset <= source.length && count <= destination.length - destinationOffset && count <= source.length - sourceOffset &&
+      (destination.buffer !== source.buffer || destination.byteOffset + destinationOffset + count <= source.byteOffset + sourceOffset ||
+       source.byteOffset + sourceOffset + count <= destination.byteOffset + destinationOffset)) {
+    // The former disjoint copy made two tails and a source subview per row.
+    if (count <= 48) for (let i = 0; i < count; i++) destination[destinationOffset + i] = source[sourceOffset + i];
+    else destination.set(source.subarray(sourceOffset, sourceOffset + count), destinationOffset);
+    return;
+  }
+  copyNativeTextureBytes(tail(destination, destinationOffset), tail(source, sourceOffset), count);
+}
 
 export function createNativeTextureDrawing(world) {
   const call = (name, ...args) => {
@@ -175,7 +194,7 @@ export function createNativeTextureDrawing(world) {
     const rows = Math.min(signed(dib.field0) >>> 0, sub(area.fieldc, area.field4) >>> 0);
     for (let row = 0; row < rows; row++) {
       if (row >= 1048576) fail("bounded bitmap row traversal");
-      if (copiedWidth) copyNativeTextureBytes(tail(destination, destinationOffset), tail(source, sourceOffset), copiedWidth);
+      if (copiedWidth) copyIndexedRow(destination, source, destinationOffset, sourceOffset, copiedWidth);
       destinationOffset = sub(destinationOffset, destinationStride);
       sourceOffset = add(sourceOffset, dib.field4);
     }

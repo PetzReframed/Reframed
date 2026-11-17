@@ -20,25 +20,37 @@ export const browserNativeApplicationWorkerAvailable=view=>browserRemoteChannelA
 // started, where the page allows it, when the game worker asks for it ({k:'poseWorker'}): the game worker gets one
 // port of a channel to it, the pose worker the other, and the poses it draws come to this page's presenter.
 export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpuDrawing=null,poses=false}){
- const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFramePresenter(view,{gpuDrawing});let channel=null,refreshAudioState=null;
- let poseWorker=null,poseAsked=false;
+ const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFramePresenter(view,{gpuDrawing}),publications=new Map();let channel=null,refreshAudioState=null;
+ let poseWorker=null,poseAsked=false,disposed=false;
+ function endPoseWorker(){const owned=poseWorker;poseWorker=null;owned?.terminate();}
+ function dispose(){
+  if(disposed)return;disposed=true;worker.onmessage=null;publications.clear();
+  try{if(refreshAudioState!==null){roots.audioContext.removeEventListener('statechange',refreshAudioState);refreshAudioState=null;}}
+  finally{try{endPoseWorker();}finally{presenter.dispose?.();}}
+ }
+ try{
  function startPoseWorker(){
-  if(poseAsked||!poses)return;poseAsked=true;
+  if(disposed||poseAsked||!poses)return;poseAsked=true;
   poseWorker=createBrowserBallzPoseWorker(view);if(!poseWorker)return;
   const pair=new view.MessageChannel();
-  poseWorker.addEventListener('message',event=>{if(event.data?.k==='pose')presenter.submitPose(event.data);});
+  poseWorker.addEventListener('message',event=>{if(!disposed&&event.data?.k==='pose')presenter.submitPose(event.data);});
   poseWorker.postMessage({k:'port',port:pair.port2},[pair.port2]);worker.postMessage({k:'posePort',port:pair.port1},[pair.port1]);
  }
  const objects=createBrowserRemotePageObjects({nested:message=>channel.nested(message),isServing:()=>channel.serving,post:message=>worker.postMessage(message),awaitEvent:(sequence,timeout)=>channel.awaitEvent(sequence,timeout)});
+ // Retire events share the frame FIFO, but draining remote calls may already have released their handles.
+ // Keep only the received publication owner; normal publications still require a live remote handle.
+ function publication(id){const visible=objects.object(id);publications.set(id,visible);return visible;}
  // The worker reads the AudioContext state from shared memory; it is refreshed
  // on statechange and whenever the page serves the worker.
  channel=createBrowserRemotePageChannel(buffer,{handle:(message,posted)=>{refreshAudioState?.();return objects.handle(message,posted);}});
  worker.onmessage=({data})=>{
+  if(disposed){if(data.k==='frame')data.b?.close?.();return;}
   if(data.k==='poke'){channel.serve();return;}
   // A message the worker posted after leaving a posted slot message follows it.
   channel.drain();
-  if(data.k==='frame')presenter.submit(objects.object(data.i),data.b,data.m,data.f,data.o?data.o.map(o=>({...o,element:objects.object(o.element),styles:o.styles.map(([e,k,v])=>[objects.object(e),k,v])})):null);
-  else if(data.k==='poses')presenter.submitPoses(objects.object(data.i),data.p);
+  if(data.k==='frame')presenter.submit(publication(data.i),data.b,data.m,data.f,data.o?data.o.map(o=>({...o,element:objects.object(o.element),styles:o.styles.map(([e,k,v])=>[objects.object(e),k,v])})):null);
+  else if(data.k==='poses')presenter.submitPoses(publication(data.i),data.p);
+  else if(data.k==='frameRetired'){const visible=publications.get(data.i);publications.delete(data.i);if(visible)presenter.retire(visible);}
   else if(data.k==='pose')presenter.submitPose(data.p);
   else if(data.k==='poseWorker')startPoseWorker();
   else onMessage(data);
@@ -47,7 +59,8 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  // Sound playback helpers for the worker's AudioContext (browser-remote-audio.js).
  if(ids.audioContext!==undefined&&ids.audioSound===undefined)ids.audioSound=objects.register(createBrowserPageSound());
  if(ids.audioContext!==undefined)refreshAudioState=mirrorBrowserAudioState(roots.audioContext,createBrowserRemoteSharedWord(buffer));
- return {buffer,roots:ids,presenter,endPoseWorker(){poseWorker?.terminate();}};
+ return {buffer,roots:ids,presenter,endPoseWorker,dispose};
+ }catch(error){try{dispose();}catch{}throw error;}
 }
 
 export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,language=null,photoFormat=null,petAutosave=null,onAutosaveStatus=()=>{},onProgress=()=>{},onAssetStatus=()=>{},onSceneLoad=()=>{},onImportRequest=null,onPlayerFilesRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,onJukeboxRequest=null,onRehomeRequest=null,onRehomeConfirm=null,onVaseSendRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,weatherFast=null,pigsBunnies=null,neglectOffline=null,neglectPutAway=null,catsEatMice=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
@@ -57,8 +70,16 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
  const worker=new view.Worker(workerUrl,{type:'module'});
  let latest={state:'prepared'},nextCommand=1,terminated=false;const results=new Map();
  const error=e=>Object.assign(Error(e.m),{name:e.n,stack:e.s||undefined},Number.isInteger(e.nativeCode)?{nativeCode:e.nativeCode}:{});
- function fail(reason){latest={...latest,state:'failed'};for(const {reject}of results.values())reject(reason);results.clear();if(typeof onFailure==='function')onFailure(reason);else view.reportError(reason);}
- const bridge=connectBrowserPageWorker({view,worker,gpuDrawing,poses:(uiConfiguration?.frameInterpolation??'pose')==='pose',roots:{container,optionStorage,viewport,audioContext,view},onMessage:data=>{
+ function fail(reason){if(terminated)return;latest={...latest,state:'failed'};for(const {reject}of results.values())reject(reason);results.clear();if(typeof onFailure==='function')onFailure(reason);else view.reportError(reason);}
+ let bridge=null,unsubscribeFrameRate=null;
+ function release(reason=Error('Worker Application has ended.')){
+  if(terminated)return;terminated=true;worker.onerror=null;worker.onmessage=null;
+  for(const {reject}of results.values())reject(reason);results.clear();
+  try{unsubscribeFrameRate?.();unsubscribeFrameRate=null;}
+  finally{try{if(bridge?.dispose)bridge.dispose();else bridge?.endPoseWorker();}finally{worker.terminate();}}
+ }
+ try{
+ bridge=connectBrowserPageWorker({view,worker,gpuDrawing,poses:(uiConfiguration?.frameInterpolation??'pose')==='pose',roots:{container,optionStorage,viewport,audioContext,view},onMessage:data=>{if(terminated)return;
   switch(data.k){
    case 'snapshot':latest=data.v;break;
    case 'result':{const pending=results.get(data.i);results.delete(data.i);if(!pending)break;if(data.e)pending.reject(error(data.e));else pending.resolve(data.v);break;}
@@ -82,8 +103,8 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
    case 'sceneLoad':onSceneLoad(data.v);break;
    case 'importPet':onImportRequest?.();break;
    case 'playerFiles':onPlayerFilesRequest?.(data.v);break;
-   case 'pictureRequest':{void Promise.resolve().then(()=>onPictureRequest(data.v)).then(bytes=>worker.postMessage({k:'pictureResult',i:data.i,v:bytes}),reason=>worker.postMessage({k:'pictureResult',i:data.i,e:{m:String(reason?.message??reason),n:reason?.name??'Error'}}));break;}
-   case 'openFileRequest':{void Promise.resolve().then(()=>onOpenFileRequest(data.v)).then(file=>worker.postMessage({k:'openFileResult',i:data.i,v:file}),reason=>worker.postMessage({k:'openFileResult',i:data.i,e:{m:String(reason?.message??reason),n:reason?.name??'Error'}}));break;}
+   case 'pictureRequest':{void Promise.resolve().then(()=>terminated?null:onPictureRequest(data.v)).then(bytes=>{if(!terminated)worker.postMessage({k:'pictureResult',i:data.i,v:bytes});},reason=>{if(!terminated)worker.postMessage({k:'pictureResult',i:data.i,e:{m:String(reason?.message??reason),n:reason?.name??'Error'}});});break;}
+   case 'openFileRequest':{void Promise.resolve().then(()=>terminated?null:onOpenFileRequest(data.v)).then(file=>{if(!terminated)worker.postMessage({k:'openFileResult',i:data.i,v:file});},reason=>{if(!terminated)worker.postMessage({k:'openFileResult',i:data.i,e:{m:String(reason?.message??reason),n:reason?.name??'Error'}});});break;}
    case 'fileDownload':onFileDownload?.(data.v);break;
    case 'help':onHelpRequest?.(data.v);break;
    case 'options':onOptionsRequest?.(data.v);break;
@@ -91,11 +112,11 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
    case 'jukebox':onJukeboxRequest?.(data.v);break;
    case 'rehome':onRehomeRequest?.(data.v);break;
    case 'vaseSend':onVaseSendRequest?.(data.v);break;
-   case 'rehomeConfirm':{void Promise.resolve().then(()=>onRehomeConfirm?.()).then(value=>worker.postMessage({k:'rehomeConfirmResult',i:data.i,v:value===true}),()=>worker.postMessage({k:'rehomeConfirmResult',i:data.i,v:false}));break;}
+   case 'rehomeConfirm':{void Promise.resolve().then(()=>terminated?false:onRehomeConfirm?.()).then(value=>{if(!terminated)worker.postMessage({k:'rehomeConfirmResult',i:data.i,v:value===true});},()=>{if(!terminated)worker.postMessage({k:'rehomeConfirmResult',i:data.i,v:false});});break;}
    case 'closeRequest':{const id=data.i;void onCloseRequest?.({id,commands:{fail:reason=>command('failCloseRequest',id,{m:String(reason?.message??reason),n:reason?.name??'Error'})}});break;}
   }
  }});
- if(frameRate){bridge.presenter.setFrameRate(frameRate.fps);frameRate.subscribe(fps=>{bridge.presenter.setFrameRate(fps);if(!terminated)void command('setFrameRate',fps).catch(fail);});}
+ if(frameRate){bridge.presenter.setFrameRate(frameRate.fps);unsubscribeFrameRate=frameRate.subscribe(fps=>{bridge.presenter.setFrameRate(fps);if(!terminated)void command('setFrameRate',fps).catch(fail);});}
  worker.onerror=event=>{event.preventDefault();fail(event.error??Error(event.message||'Worker Application failed to load.'));};
  function command(name,...args){
   if(terminated)return Promise.reject(Error('Worker Application has ended.'));
@@ -120,10 +141,11 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   localFiles:{snapshot:()=>command('localFilesSnapshot'),sync:entry=>command('localFilesSync',entry),skin:request=>command('localFilesSkin',request),switch:request=>command('localFilesSwitch',request),playscene:async(action,request)=>{const answer=await command('localFilesPlayscene',action,request);if(typeof answer?.bytes!=='string')return answer;const text=atob(answer.bytes),bytes=new Uint8Array(text.length);for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);return{...answer,bytes};},pets:async(action,request)=>{const answer=await command('localFilesPets',action,request);if(typeof answer?.bytes!=='string')return answer;const text=atob(answer.bytes),bytes=new Uint8Array(text.length);for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);return{...answer,bytes};}},
   voiceOptions:{enable:value=>command('voiceEnable',value),disable:()=>command('voiceDisable'),words:value=>command('voiceWords',value),snapshot:()=>command('voiceSnapshot')},
   debugOptions:Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>command('debug',name)])),
-  close:async(request=null)=>{const closed=await command('close',request?.id??null);if(closed===true){terminated=true;worker.terminate();bridge.endPoseWorker();}return closed;},
+  close:async(request=null)=>{const closed=await command('close',request?.id??null);if(closed===true)release();return closed;},
   snapshot:()=>latest,
   presentation:()=>bridge.presenter.stats(),
   // FPS / TPS overlay: presented frames here, native updates from the snapshot the worker already posts every 50 ms.
   rateCounters:()=>({frames:bridge.presenter.frames(),ticks:latest.tick??null,drawing:bridge.presenter.drawing()}),
  });
+ }catch(reason){try{release(reason);}catch{}throw reason;}
 }

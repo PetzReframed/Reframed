@@ -101,6 +101,72 @@ test("truncated destination fails after completed writes and does not silently c
   assert.equal(f.memory.fieldc, 1); assert.deepEqual(f.events, ["lock"]);
 });
 
+function observeIndexedRowViews(f,draw){
+ const original=Uint8Array.prototype.subarray,buffers=new Set([f.bytes.buffer,f.dib.fieldc.buffer]);let views=0;
+ Uint8Array.prototype.subarray=function(...args){if(buffers.has(this.buffer))views++;return original.apply(this,args);};
+ try{draw();return views;}finally{Uint8Array.prototype.subarray=original;}
+}
+for(const width of [3,48,49,64])test(`indexed row allocations: two ${width}-byte rows preserve pixels with fewer temporary views`,{concurrency:false},()=>{
+ const stride=width+4,f=fixture(width,2,stride),storage=new Uint8Array(stride*2+11).fill(0xa5),sourceStorage=new Uint8Array(width*2+13).fill(0x7e);
+ const destination=new Uint8Array(storage.buffer,5,stride*2),source=new Uint8Array(sourceStorage.buffer,7,width*2);destination.fill(0xee);
+ for(let i=0;i<source.length;i++)source[i]=(i*7+3)&255;
+ f.bytes=destination;f.memory.field18.bytes=destination;Object.assign(f.dib,{field4:width,field0:2,fieldc:source});
+ const expected=storage.slice();expected.set(source.subarray(0,width),5+stride);expected.set(source.subarray(width),5);
+ const views=observeIndexedRowViews(f,()=>assert.equal(f.api.blitIndexed(f.dib,f.surface,rect(0,0,width,2),null),true));
+ assert.deepEqual(storage,expected);assert.equal(f.memory.fieldc,1);assert.deepEqual(f.events,['lock']);
+ assert.equal(views,width<=48?0:2,'old row copy creates destination tail, source tail, and source-copy subview for each row');
+});
+test('indexed row allocations: same-buffer disjoint rows keep exact bytes without tail views',{concurrency:false},()=>{
+ const f=fixture(3,2,8),storage=Uint8Array.from({length:32},(_,i)=>i+1),source=new Uint8Array(storage.buffer,0,6),destination=new Uint8Array(storage.buffer,12,16),expected=storage.slice();
+ f.bytes=destination;f.memory.field18.bytes=destination;f.dib.fieldc=source;
+ expected.set([1,2,3],20);expected.set([4,5,6],12);
+ const views=observeIndexedRowViews(f,()=>f.api.blitIndexed(f.dib,f.surface,rect(0,0,3,2),null));
+ assert.deepEqual(storage,expected);assert.equal(views,0);assert.equal(f.memory.fieldc,1);
+});
+test('indexed row allocations: overlapping rows preserve forward DWORD and tail order in both directions',()=>{
+ for(const [target,sourceOffset,expected]of [[1,0,[1,1,2,3,4,4,7,8]],[0,1,[2,3,4,5,6,6,7,8]]]){
+  const f=fixture(8,1,8);f.bytes.set([1,2,3,4,5,6,7,8]);Object.assign(f.dib,{field4:5,field0:1,fieldc:f.bytes.subarray(sourceOffset)});
+  f.api.blitIndexed(f.dib,f.surface,rect(target,0,target+5,1),null);assert.deepEqual([...f.bytes],expected);assert.equal(f.memory.fieldc,1);assert.deepEqual(f.events,['lock']);
+ }
+});
+test('indexed row allocations: truncated source and destination retain exact partial writes and failure',()=>{
+ for(const [width,sourceLength,destinationLength,written]of [[4,3,8,0],[6,5,8,5],[4,4,3,3],[6,6,5,5]]){
+  const f=fixture(8,1,destinationLength),source=Uint8Array.from({length:sourceLength},(_,i)=>i+1);Object.assign(f.dib,{field4:width,field0:1,fieldc:source});
+  assert.throws(()=>f.api.blitIndexed(f.dib,f.surface,rect(0,0,width,1),null),{message:'Native texture images requires in-bounds pixel access.'});
+  assert.deepEqual([...f.bytes],Array.from({length:destinationLength},(_,i)=>i<written?i+1:0xee));assert.equal(f.memory.fieldc,1);assert.deepEqual(f.events,['lock']);
+ }
+});
+test('indexed row allocations: custom view callbacks retain the original path and live row advance',()=>{
+ const f=fixture();let tails=0;const source=f.dib.fieldc;
+ source.subarray=function(...args){tails++;f.dib.field4=2;return Uint8Array.prototype.subarray.apply(this,args);};
+ f.bytes.set=()=>assert.fail('the old path copies into a tail view, not the customized destination');
+ f.api.blitIndexed(f.dib,f.surface,rect(0,0,3,2),null);
+ assert.equal(tails,2);assert.deepEqual([...f.bytes.subarray(24,27)],[1,2,3]);assert.deepEqual([...f.bytes.subarray(16,19)],[3,4,5]);assert.equal(f.memory.fieldc,1);
+});
+test('indexed row allocations: shared backing keeps the original copy path',{concurrency:false},()=>{
+ const f=fixture(),source=new Uint8Array(new SharedArrayBuffer(6));source.set([1,2,3,4,5,6]);f.dib.fieldc=source;
+ const views=observeIndexedRowViews(f,()=>f.api.blitIndexed(f.dib,f.surface,rect(0,0,3,2),null));
+ assert.equal(views,6,'shared storage still makes the original three views per row');assert.deepEqual([...f.bytes.subarray(24,27)],[1,2,3]);assert.deepEqual([...f.bytes.subarray(16,19)],[4,5,6]);assert.equal(f.memory.fieldc,1);
+});
+for(const kind of ['constructor','subclass'])test(`indexed row allocations: custom ${kind} keeps its original view callbacks`,()=>{
+ const f=fixture();let calls=0;
+ if(kind==='constructor')Object.defineProperty(f.dib.fieldc,'constructor',{get(){calls++;return Uint8Array;}});
+ else{class CustomBytes extends Uint8Array{subarray(...args){calls++;return super.subarray(...args);}}f.dib.fieldc=new CustomBytes(f.dib.fieldc);}
+ f.api.blitIndexed(f.dib,f.surface,rect(0,0,3,2),null);
+ assert.equal(calls,kind==='constructor'?2:4);assert.deepEqual([...f.bytes.subarray(24,27)],[1,2,3]);assert.deepEqual([...f.bytes.subarray(16,19)],[4,5,6]);
+});
+test('indexed row allocations: live row advance may customize the next row source',()=>{
+ const f=fixture(),source=f.dib.fieldc;let widthReads=0,tails=0;
+ Object.defineProperty(f.dib,'field4',{get(){if(++widthReads===2)source.subarray=function(...args){tails++;return Uint8Array.prototype.subarray.apply(this,args);};return 3;}});
+ f.api.blitIndexed(f.dib,f.surface,rect(0,0,3,2),null);
+ assert.equal(widthReads,3);assert.equal(tails,1,'the second row takes the newly customized view path');assert.deepEqual([...f.bytes.subarray(24,27)],[1,2,3]);assert.deepEqual([...f.bytes.subarray(16,19)],[4,5,6]);
+});
+test('indexed row allocations: a shadowed buffer getter is not read by the new guard',()=>{
+ const f=fixture();Object.defineProperty(f.dib.fieldc,'buffer',{get(){assert.fail('native subarray reads its internal backing, not this property');}});
+ f.api.blitIndexed(f.dib,f.surface,rect(0,0,3,2),null);
+ assert.deepEqual([...f.bytes.subarray(24,27)],[1,2,3]);assert.deepEqual([...f.bytes.subarray(16,19)],[4,5,6]);
+});
+
 test("indexed default draw writes pixels without any drawing service", () => {
   const f = fixture();
   assert.equal(f.api.draw(f.bitmap, 0, f.surface, rect(1, 0, 4, 2), null, -1), undefined);

@@ -1,4 +1,6 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeOberonSceneReferences} from './native-oberon-construction.js';
+import {isNativeWildWestAreaTable} from './native-wild-west-area-construction.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {createNativeFilmstripLoading} from './native-filmstrip-loading.js';
@@ -55,6 +57,20 @@ export function createNativeTumbleweed(world,dispatch){
   }}v(actor,0x1f8);f.release();
  }catch(e){if(Number.isInteger(e?.nativeCode))f.release();throw e;}}
  function foley(actor,event,flavor){return frame(actor,20,f=>{if(event!==0&&event!==1&&event!==4)return createNativeAlpoEventSound(world,dispatch).handle(actor,event,flavor);const table=actor.execution.field0;virtual(actor,table,0x2a4,f.views.record(0,20),rand()%3,0,100,0,0);});}
- function destroy(actor,base){return frame(actor,4,f=>{f.heap.writePointer(f.raw,0,actor);return base(actor,true);});}
+ function destroy(actor,base){return frame(actor,4,f=>{
+  // Wild West keeps a raw +c9c pointer after an offscreen weed retires. Bring
+  // reads that slot to replace a live weed; clear only this exact owner before
+  // freeing it, including after it moved away or another weed replaced it.
+  const manager=world.global66a810;
+  if(manager?.field38){
+   const token=f.heap.token(actor),areas=nativeOberonSceneReferences(manager.field34);
+   for(let i=0;i<manager.field38;i++){
+    const area=areas[i].fieldc;if(nil(area)||!isNativeWildWestAreaTable(area.field0))continue;
+    const bytes=f.heap.bytes(area,0xc9c,4);
+    if(new DataView(bytes.buffer,bytes.byteOffset,4).getUint32(0,true)===token)area.fieldc9c=null;
+   }
+  }
+  f.heap.writePointer(f.raw,0,actor);return base(actor,true);
+ });}
  return{tail,properties,resources,startRolling,foley,destroy,runUpdateTask,runUpdate:(...args)=>runNativeSynchronousTask(runUpdateTask(...args))};
 }

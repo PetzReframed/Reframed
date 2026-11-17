@@ -125,3 +125,16 @@ For multi-step tasks, state a brief plan:
   alone is not proof of delivery. Keep repository permissions read-only and
   preserve receipts on failed attempts; known missing tracking must not reset
   history. With no delivery record, the first post includes the full history.
+
+## Local validation workload
+
+Keep full source suites, asset rebuilds, Docker builds and gameplay browser
+acceptance on GitHub or an explicitly approved test machine. Do not rerun them
+locally after a hosted build passes. Focused regression checks establish a fix,
+not a complete build; preserve that distinction when reporting readiness.
+
+Only the coordinating agent may run tests on this PC, one small group at a time,
+with CPU and memory limits and an owned-process deadline. Other agents may
+inspect code and prepare changes and tests, but must not start their own
+validation processes. Stop on resource pressure rather than raising limits or
+retrying heavy jobs. Preserve failure logs and state any unrun acceptance checks.

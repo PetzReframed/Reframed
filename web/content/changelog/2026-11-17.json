@@ -1,5 +1,5 @@
 {
-  "summary": "Editor and camera text",
+  "summary": "Loading, room items and interface text",
   "changes": [
     {
       "type": "fix",
@@ -8,6 +8,22 @@
     {
       "type": "tweak",
       "message": "The camera window title and photo buttons use the editable English language file."
+    },
+    {
+      "type": "fix",
+      "message": "Closing the game stops queued room downloads and prevents late room data from being installed. Failed starts also cancel unfinished downloads and stop the background game worker."
+    },
+    {
+      "type": "fix",
+      "message": "Bringing a tumbleweed into the Wild West no longer crashes after the previous tumbleweed has disappeared."
+    },
+    {
+      "type": "tweak",
+      "message": "The File, Options and Help headings, Exit, General Options, Cleanup and fixed labels in pet naming, adoption, Petz Profile, Return, Spay/Neuter and Import dialogs use the editable English language file."
+    },
+    {
+      "type": "fix",
+      "message": "Returning a basket that holds a Salon sponge or towel, or the Beach hermit crab, to the Case no longer causes later room actions to crash."
     }
   ]
 }

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,webcrypto} from 'node:crypto';
-import {NATIVE_ASSET_DELIVERY,NATIVE_ASSET_BACKGROUND_KEY,createNativeAssetBackgroundSetting,createNativeAssetPlan,createNativeAssetStore,indexNativeAssetReferences,nativeAssetHeadRow,loadNativeApplicationAssets,takeNativeAssetHeads,deferNativeAssetRows} from '../web/native-asset-store.js';
+import {NATIVE_ASSET_DELIVERY,NATIVE_ASSET_BACKGROUND_KEY,createNativeAssetBackgroundSetting,createNativeAssetPlan,createNativeAssetStore,indexNativeAssetReferences,nativeAssetHeadRow,loadNativeApplicationAssets,withNativeApplicationAssets,takeNativeAssetHeads,deferNativeAssetRows} from '../web/native-asset-store.js';
+import {openNativeApplicationBundle,takeNativeApplicationBytes} from '../web/native-application-loader.js';
 
 const files=['Toyz','Area/Family Room.env','Area/Kitchen.env','Area/Arabia.env','Area/Editor.env','Area/Wild West.env','Petz 5 Rez.dll#core','Petz 5 Rez.dll#miniGames','Petz 5 Rez.dll#scarabCrunch','Petz 5 Rez.dll#wildWest','Catz/Tabby.cat','@files'].map(name=>({name}));
 const refers={family:['Area/Family Room.env'],kitchen:['Area/Kitchen.env'],arabia:['Area/Arabia.env'],editor:['Area/Editor.env'],wildWest:['Area/Wild West.env','Petz 5 Rez.dll#wildWest'],miniGames:['Petz 5 Rez.dll#core','Petz 5 Rez.dll#miniGames'],scarabCrunch:['Petz 5 Rez.dll#scarabCrunch'],adoption:['Petz 5 Rez.dll#core'],breeds:['Catz/Tabby.cat','Petz 5 Rez.dll#core'],files:['@files','Area/Kitchen.env','Catz/Tabby.cat']};
@@ -129,10 +130,10 @@ function roomsStore(options={}){
  const plan=createNativeAssetPlan({files,refers}),bundle=fakeBundle(options),p=roomsPayload(),heads=takeNativeAssetHeads(p),index=indexNativeAssetReferences(p);
  const start=[...plan.start,'Area/Family Room.env'];for(const name of start)bundle.loaded.add(name);bundle.attach(p);for(const row of heads.values())bundle.attach(row);
  const pending=deferNativeAssetRows(p,heads,plan),registered=[],status=[],clockEvents=[];
- const store=createNativeAssetStore({mode:'rooms',plan,index,heads,bundle,pending,present:start,clock:clockOf(),onStatus:event=>status.push(event.state),cacheStorage:null});
+ const store=createNativeAssetStore({mode:'rooms',plan,index,heads,bundle,pending,present:start,clock:clockOf(),onStatus:event=>{status.push(event.state);options.onStatus?.(event);},cacheStorage:null,...(options.cryptoImpl?{cryptoImpl:options.cryptoImpl}:{}),...(options.disposeBundle?{disposeBundle:options.disposeBundle}:{})});
  const r=runtime(options.saved);
  store.bindRuntime({registry:'registry',observe(){assert.fail('rooms mode observes nothing');},register:(registry,entries)=>{assert.equal(registry,'registry');registered.push(entries);},filesystem:r.filesystem,world:r.world,sceneName:scene=>scene.name,freeze:()=>clockEvents.push('freeze'),thaw:()=>clockEvents.push('thaw')});
- return{store,bundle,registered,status,clockEvents,r,p};
+ return{store,bundle,registered,status,clockEvents,r,p,pending};
 }
 
 test('rooms: the saved room is loaded and registered before initialize; the Family Room is there from the start',async()=>{
@@ -176,23 +177,60 @@ test('rooms: closing the store ends a wait with an abort',async()=>{
  await assert.rejects(waiting,error=>error?.name==='AbortError'||/closed|attempts/.test(String(error?.message)));
 });
 
+test('rooms: a loading status listener may close before any transport starts',async()=>{
+ let store;const f=roomsStore({onStatus:event=>{if(event.state==='loading')store.dispose();}});store=f.store;
+ await assert.rejects(store.resolve(store.sceneGate({name:'Kitchen'},false)),error=>error?.name==='AbortError');
+ assert.deepEqual(f.bundle.asked,[]);assert.deepEqual(f.registered,[]);assert.deepEqual(f.status,['loading']);assert.deepEqual(f.clockEvents,['freeze','thaw']);
+});
+
+test('rooms: explicit bundle disposal runs once; injected shared bundles keep their owner',()=>{
+ const reasons=[],owned=roomsStore({disposeBundle:reason=>reasons.push(reason)});owned.store.dispose();owned.store.dispose();
+ assert.equal(reasons.length,1);assert.equal(reasons[0].name,'AbortError');
+ const shared=roomsStore();let disposed=0;shared.bundle.dispose=()=>disposed++;shared.store.dispose();assert.equal(disposed,0);
+});
+
+test('rooms: closing during a successful room load prevents late registry installation',async()=>{
+ const {store,bundle,registered,status,clockEvents}=roomsStore();let began,release;
+ const started=new Promise(resolve=>{began=resolve;}),load=bundle.loadModules;
+ bundle.loadModules=names=>{began();return new Promise(resolve=>{release=()=>resolve(load(names));});};
+ const waiting=store.resolve(store.sceneGate({name:'Kitchen'},false)),failed=assert.rejects(waiting,error=>error?.name==='AbortError'&&/closed/.test(error.message));
+ await started;store.dispose();release();await failed;
+ assert.deepEqual(registered,[]);assert.equal(store.resident('Area/Kitchen.env'),false);assert.deepEqual(status,['loading']);assert.deepEqual(clockEvents,['freeze','thaw']);
+});
+
+test('rooms: closing during row verification prevents late registry installation',async()=>{
+ let began,release;const started=new Promise(resolve=>{began=resolve;});
+ const cryptoImpl={subtle:{digest(_algorithm,bytes){const hash=createHash('sha256').update(bytes).digest();began();return new Promise(resolve=>{release=()=>resolve(hash);});}}};
+ const {store,bundle,pending,registered,status,clockEvents}=roomsStore({cryptoImpl});
+ const item=pending.get('Area/Kitchen.env').find(row=>!row.head);item.proven=false;
+ item.metadata=Object.freeze({...item.metadata,sha256:createHash('sha256').update(bundle.bytesOf(item.keeper.encoded.$nativeBytes)).digest('hex')});
+ const waiting=store.resolve(store.sceneGate({name:'Kitchen'},false)),failed=assert.rejects(waiting,error=>error?.name==='AbortError'&&/closed/.test(error.message));
+ await started;store.dispose();release();await failed;
+ assert.deepEqual(registered,[]);assert.equal(store.resident('Area/Kitchen.env'),false);assert.deepEqual(status,['loading']);assert.deepEqual(clockEvents,['freeze','thaw']);
+});
+
 // ---- rooms, with the real loader over a small v2 bundle -----------------------------------------------------------
 const KEYS=['breeds','case','family','adoption','nursery','enchantedBox','commands','familyToys','adoptionToys','sounds','application','media','files','gotoIcons','intro','editor','suitcase','mouse','icon','ui','splash','palette','fonts','cursor','clothes','kitchen'];
 const digest=body=>createHash('sha256').update(body).digest('hex');
 // forms: byte files that travel only as their JPEG XL form (native-application-jxl.js), the first 300 bytes (the BMP
 // row) taken out as a package; a test's keeper "unpacks" a package by copying it.
 const formOf=(body,length)=>{const u32=values=>Buffer.from(new Uint32Array(values).buffer);return Buffer.concat([Buffer.from([0x50,0x5a,0x4a,0x46,1,0,0,0]),u32([1,1]),u32([0,length,0]),u32([length]),body.subarray(length),body.subarray(0,length)]);};
-function bundleFixture({withHeads=true,forms=[]}={}){
+function bundleFixture({withHeads=true,forms=[],unproven=false,sharedReferences=false}={}){
  const bodies=new Map(),requests=[],pattern=(length,seed)=>Buffer.from(Array.from({length},(_,i)=>(i*seed+seed)%251));
  const family=pattern(600,3),kitchen=pattern(900,7),songs=pattern(100,11),surface=kitchen.subarray(300,400),heads=Buffer.from(surface);
  const byteFiles=Object.entries({'Area/Family Room.env':family,'Area/Kitchen.env':kitchen,'Songz':songs,...(withHeads?{'@heads':heads}:{})}).map(([name,body])=>{
   const sha256=digest(body);if(!forms.includes(name)){bodies.set('/bundle/'+sha256+'.bin',body);return{name,file:sha256+'.bin',sha256,size:body.length};}
   const form=formOf(body,300),jxl={file:digest(form)+'.bin',sha256:digest(form),size:form.length};bodies.set('/bundle/'+jxl.file,form);return{name,size:body.length,sha256,jxl};});
- const row=(type,name,file,body,offset,size)=>({type,name,language:'1033',offset,size,sha256:digest(body.subarray(offset,offset+size)),encoded:{$nativeBytes:[file,offset,size,1]}});
+ const row=(type,name,file,body,offset,size)=>({type,name,language:'1033',offset,size,sha256:digest(body.subarray(offset,offset+size)),encoded:{$nativeBytes:[file,offset,size,...(unproven?[]:[1])]}});
  const packets={family:{version:1,scope:'family',modules:[{container:'Area/Family Room.env',size:600,sha256:digest(family),resources:[row('BMP','FAMILYROOM','Area/Family Room.env',family,0,200)]}]},
   kitchen:{version:1,scope:'kitchen',modules:[{container:'Area/Kitchen.env',size:900,sha256:digest(kitchen),resources:[row('BMP','KITCHEN','Area/Kitchen.env',kitchen,0,300),row('SRF','KITCHEN','Area/Kitchen.env',kitchen,300,100)]}]},
   files:[{path:'C:/Petz/Resource/Area/Family Room.env',encoded:{$nativeBytes:['Area/Family Room.env',0,600]}},{path:'C:/Petz/Resource/Area/Kitchen.env',encoded:{$nativeBytes:['Area/Kitchen.env',0,900]}},{path:'C:/Petz/Resource/Songz/a.wav',encoded:{$nativeBytes:['Songz',0,100]}},
    ...(withHeads?[{path:'C:/Petz/Resource/@heads/Area>Kitchen.env|SRF|KITCHEN',encoded:{$nativeBytes:['@heads',0,100]}},{path:'C:/Petz/Resource/@heads/Area>Kitchen.env|FILE|HEAD',encoded:kitchen.subarray(0,64).toString('base64')}]:[])]};
+ if(sharedReferences){
+  const module=row('RAW','MODULE','Area/Kitchen.env',kitchen,0,kitchen.length);module.encoded.$nativeBytes.length=3; // shares the mounted file's unmarked range
+  packets.kitchen.modules[0].resources.push(module,row('RAW','SURFACE','Area/Kitchen.env',kitchen,300,100),row('RAW','PICTURE','Area/Kitchen.env',kitchen,0,300));
+  packets.ui={encoded:{$nativeBytes:['Songz',0,songs.length]}}; // already-loaded base bytes stay untouched
+ }
  const refers={family:['Area/Family Room.env'],kitchen:['Area/Kitchen.env'],files:byteFiles.map(part=>part.name).sort()};
  const entries=KEYS.map(key=>{const body=Buffer.from(JSON.stringify(packets[key]??{key})),sha256=digest(body),file=sha256+'.json';bodies.set('/bundle/'+file,body);return{key,file,sha256,size:body.length,...(refers[key]?{refers:refers[key]}:{})};});
  const stringBody=Buffer.from('{}'),strings={file:digest(stringBody)+'.json',sha256:digest(stringBody),size:2};bodies.set('/bundle/'+strings.file,stringBody);
@@ -206,6 +244,213 @@ function cacheFixture(){
  const cache={async keys(){return [...rows.keys()].map(url=>({url}));},async match(url){const bytes=rows.get(url);return bytes===undefined?undefined:new Response(bytes,{headers:marks.get(url)});},async put(url,response){marks.set(url,[...response.headers]);rows.set(url,await response.arrayBuffer());},async delete(request){return rows.delete(typeof request==='string'?request:request.url);}};
  return{rows,storage:{async open(name){assert.equal(name,'petz-native-application-packets-v2');return cache;},async delete(){return true;}}};
 }
+
+function trackedCaller(){
+ const controller=new AbortController(),listeners=new Set(),signal=controller.signal,add=signal.addEventListener.bind(signal),remove=signal.removeEventListener.bind(signal);
+ signal.addEventListener=(type,listener,...rest)=>{if(type==='abort')listeners.add(listener);return add(type,listener,...rest);};
+ signal.removeEventListener=(type,listener,...rest)=>{if(type==='abort')listeners.delete(listener);return remove(type,listener,...rest);};
+ return{controller,signal,listeners};
+}
+
+test('factory-owned bundle transport aborts on store disposal without aborting its caller',async()=>{
+ const f=bundleFixture(),cache=cacheFixture(),caller=trackedCaller(),fetch=f.options.fetchImpl,part=f.byteFiles.find(row=>row.name==='Area/Kitchen.env');let began,activeSignal,assets,background;
+ const started=new Promise(resolve=>{began=resolve;});
+ f.options.fetchImpl=(url,options)=>{if(url.replace(/\?nostore$/,'')==='/bundle/'+part.file){activeSignal=options.signal;began();return new Promise((_resolve,reject)=>options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true}));}return fetch(url,options);};
+ try{
+  ({assets}=await loadNativeApplicationAssets({delivery:'rooms',...f.options,cacheStorage:cache.storage,signal:caller.signal}));
+  background=assets.startBackground({delay:0});await started;assets.dispose();
+  assert.equal(activeSignal.aborted,true,'the factory owns the active transport');assert.equal(caller.signal.aborted,false);await background;
+  assert.equal(caller.listeners.size,0);assert.equal(assets.snapshot().background,'stopped');assert.ok(![...cache.rows.keys()].some(url=>url.endsWith(part.file)));
+ }finally{caller.controller.abort(Error('test cleanup'));assets?.dispose();await background;}
+});
+
+test('factory rejection aborts sibling bundle transfers and unlinks its caller',async()=>{
+ const f=bundleFixture(),caller=trackedCaller(),fetch=f.options.fetchImpl,family=f.byteFiles.find(row=>row.name==='Area/Family Room.env'),song=f.byteFiles.find(row=>row.name==='Songz');let answer,beginFamily,beginSong,siblingSignal;
+ const familyStarted=new Promise(resolve=>{beginFamily=resolve;}),songStarted=new Promise(resolve=>{beginSong=resolve;});
+ f.options.fetchImpl=(url,options)=>{
+  if(url==='/bundle/'+family.file){beginFamily();return new Promise(resolve=>{answer=resolve;});}
+  if(url==='/bundle/'+song.file){siblingSignal=options.signal;beginSong();return new Promise((_resolve,reject)=>options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true}));}
+  return fetch(url,options);
+ };
+ const pending=loadNativeApplicationAssets({delivery:'rooms',...f.options,signal:caller.signal}),failed=assert.rejects(pending,/resources \(422\)/);
+ try{await Promise.all([familyStarted,songStarted]);answer({ok:false,status:422});await failed;assert.equal(siblingSignal.aborted,true);assert.equal(caller.signal.aborted,false);assert.equal(caller.listeners.size,0);}
+ finally{caller.controller.abort(Error('test cleanup'));await failed;await new Promise(resolve=>setImmediate(resolve));}
+});
+
+test('factory caller cancellation keeps its reason and removes the forwarding listener',async()=>{
+ for(const phase of ['before','request']){
+  const f=bundleFixture(),caller=trackedCaller(),reason=Error('caller stopped bundle');let began,attemptSignal,calls=0;
+  const started=new Promise(resolve=>{began=resolve;});f.options.fetchImpl=(_url,{signal})=>{calls++;attemptSignal=signal;began();return new Promise((_resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));};
+  if(phase==='before')caller.controller.abort(reason);
+  const pending=loadNativeApplicationAssets({...f.options,signal:caller.signal}),failed=assert.rejects(pending,error=>error===reason);
+  if(phase==='request'){await started;caller.controller.abort(reason);}await failed;
+  assert.equal(calls,phase==='before'?0:1);assert.equal(caller.listeners.size,0);if(attemptSignal)assert.equal(attemptSignal.reason,reason);
+ }
+});
+
+test('completed assetless and shadow factories remove caller listeners without aborting it',async()=>{
+ for(const [delivery,withHeads]of [['all',true],['rooms',false],['shadow',true]]){
+  const f=bundleFixture({withHeads}),caller=trackedCaller(),{assets}=await loadNativeApplicationAssets({delivery,...f.options,signal:caller.signal});
+  assert.equal(caller.listeners.size,0);assert.equal(caller.signal.aborted,false);if(assets){assert.equal(assets.mode,'shadow');assets.dispose();assert.equal(caller.signal.aborted,false);}
+ }
+});
+
+for(const version of ['v1','v2'])for(const cancel of [true,false])test(`metadata-only factory: ${version} ${cancel?'queued caller cancellation':'live control'}`,async()=>{
+ const bodies=new Map(),expected={},caller=trackedCaller(),reason=Error('caller closed at metadata completion');let continued=false,serial=0;
+ const timers=new Map(),clock={setTimeout(callback,ms){const id=++serial;timers.set(id,{callback,ms});return id;},clearTimeout:id=>timers.delete(id)};
+ const publish=value=>{const body=Buffer.from(JSON.stringify(value)),sha256=digest(body),file=sha256+'.json';bodies.set('/bundle/'+file,body);return{file,sha256,size:body.length};};
+ const entries=KEYS.map(key=>{const value=key==='files'?[{path:'C:/Petz/Resource/test.bin',encoded:'AQIDBA=='}]:{key};expected[key]=value;return{key,...publish(value)};});
+ const manifest={format:'petz-native-application-'+version,strings:publish({}),entries};
+ const fetchImpl=async url=>{if(url.endsWith('/manifest.json'))return{ok:true,json:async()=>manifest};const body=bodies.get(url);assert.ok(body,'only fixture metadata is requested');return{ok:true,arrayBuffer:async()=>body.buffer.slice(body.byteOffset,body.byteOffset+body.byteLength)};};
+ const pending=loadNativeApplicationAssets({manifestUrl:'/bundle/manifest.json',fetchImpl,cryptoImpl:webcrypto,cacheStorage:null,clock,signal:caller.signal,onProgress:event=>{
+  if(event.completed&&event.files.done===event.files.count)queueMicrotask(()=>{continued=true;if(cancel)caller.controller.abort(reason);});
+ }});
+ if(cancel)await assert.rejects(pending,error=>error===reason);
+ else{const result=await pending;assert.equal(result.assets,null);assert.deepEqual(result.payload,expected);assert.equal(caller.signal.aborted,false);}
+ assert.equal(continued,true);assert.equal(caller.listeners.size,0);assert.equal(timers.size,0);
+});
+
+for(const mode of ['shadow','no-head'])for(const cancel of [true,false])test(`full fallback factory: ${mode} ${cancel?'queued caller cancellation':'live control'}`,async()=>{
+ const f=bundleFixture({withHeads:mode!=='no-head'}),caller=trackedCaller(),reason=Error('caller closed after byte admission'),timers=new Map();let continued=false,serial=0;
+ const clock={setTimeout(callback,ms){const id=++serial;timers.set(id,{callback,ms});return id;},clearTimeout:id=>timers.delete(id)};
+ const pending=loadNativeApplicationAssets({...f.options,delivery:mode==='shadow'?'shadow':'rooms',signal:caller.signal,clock,onProgress:event=>{
+  // The first microtask precedes the loader pump; the second follows its successful byte admission.
+  if(event.completed&&event.files.done===event.files.count)queueMicrotask(()=>queueMicrotask(()=>{continued=true;if(cancel)caller.controller.abort(reason);}));
+ }});
+ if(cancel)await assert.rejects(pending,error=>error===reason);
+ else{
+  const {payload,assets}=await pending;
+  try{
+   assert.equal(assets?.mode??null,mode==='shadow'?'shadow':null);assert.equal(caller.signal.aborted,false);
+   assert.deepEqual(payload.files.find(row=>row.path.endsWith('/Area/Kitchen.env')).encoded,new Uint8Array(f.kitchen));
+   assert.deepEqual(payload.kitchen.modules[0].resources[0].encoded,new Uint8Array(f.kitchen.subarray(0,300)));
+   for(const part of f.byteFiles)assert.equal(f.asked(part.name),1,'each live fallback byte file transfers once');
+  }finally{assets?.dispose();}
+ }
+ assert.equal(continued,true);assert.equal(caller.listeners.size,0);assert.equal(timers.size,0);
+});
+
+test('asset handoff aborts a pending load when a parallel startup owner fails',async()=>{
+ const f=bundleFixture(),caller=trackedCaller(),reason=Error('storage startup failed');let began,signal,rejectSibling,release,reads=0,loading;
+ const started=new Promise(resolve=>{began=resolve;}),sibling=new Promise((_resolve,reject)=>{rejectSibling=reject;});
+ f.options.fetchImpl=(_url,options)=>{signal=options.signal;began();return new Promise(resolve=>{release=resolve;});};
+ const pending=withNativeApplicationAssets({...f.options,signal:caller.signal},promise=>{loading=promise;return Promise.all([promise,sibling]);}),failed=assert.rejects(pending,error=>error===reason);
+ try{
+  await started;rejectSibling(reason);await failed;assert.equal(signal.aborted,true);assert.equal(signal.reason,reason);assert.equal(caller.signal.aborted,false);
+  release({ok:true,json:async()=>{reads++;return{};}});await new Promise(resolve=>setImmediate(resolve));assert.equal(reads,0);assert.equal(caller.listeners.size,0);
+ }finally{caller.controller.abort(Error('test cleanup'));release?.({ok:false,status:422});await Promise.allSettled([loading,pending]);}
+});
+
+for(const failure of ['sibling','constructor'])test(`asset handoff disposes a returned store after ${failure} failure`,async()=>{
+ const f=bundleFixture(),caller=trackedCaller(),reason=Error(failure+' startup failed');let assets,constructed=0,rejectSibling;
+ const sibling=new Promise((_resolve,reject)=>{rejectSibling=reject;});
+ const pending=withNativeApplicationAssets({delivery:'rooms',...f.options,signal:caller.signal},async loading=>{
+  const capture=loading.then(result=>{assets=result.assets;if(failure==='sibling')rejectSibling(reason);return result;});
+  await Promise.all([capture,failure==='sibling'?sibling:Promise.resolve()]);constructed++;throw reason;
+ });
+ try{
+  await assert.rejects(pending,error=>error===reason);assert.equal(constructed,failure==='constructor'?1:0);
+  await assert.rejects(assets.resolve({kind:'assets',files:[]}),error=>error?.name==='AbortError');assert.equal(caller.signal.aborted,false);assert.equal(caller.listeners.size,0);
+ }finally{assets?.dispose();caller.controller.abort(Error('test cleanup'));}
+});
+
+test('asset handoff observes synchronous constructor failure and cancels the loading promise',async()=>{
+ const f=bundleFixture(),caller=trackedCaller(),reason=Error('synchronous constructor failure');let loading;
+ const pending=withNativeApplicationAssets({...f.options,signal:caller.signal},promise=>{loading=promise;promise.catch(()=>{});throw reason;});
+ try{await assert.rejects(pending,error=>error===reason);await assert.rejects(loading,error=>error===reason);assert.equal(caller.signal.aborted,false);assert.equal(caller.listeners.size,0);}
+ finally{caller.controller.abort(Error('test cleanup'));await Promise.allSettled([loading,pending]);}
+});
+
+test('asset handoff waits for loading even if the constructor returns immediately',async()=>{
+ const f=bundleFixture(),caller=trackedCaller(),fetch=f.options.fetchImpl,result={created:true};let began,release,loading,completed=false;
+ const started=new Promise(resolve=>{began=resolve;});
+ f.options.fetchImpl=(url,options)=>{if(url.endsWith('manifest.json')){began();return new Promise(resolve=>{release=()=>resolve(fetch(url,options));});}return fetch(url,options);};
+ const pending=withNativeApplicationAssets({...f.options,signal:caller.signal},promise=>{loading=promise;return result;}).then(value=>{completed=true;return value;});
+ try{await started;await new Promise(resolve=>setImmediate(resolve));assert.equal(completed,false);release();assert.equal(await pending,result);assert.equal(caller.listeners.size,0);}
+ finally{caller.controller.abort(Error('test cleanup'));release?.();await Promise.allSettled([loading,pending]);}
+});
+
+test('successful asset handoff preserves future room loads and caller cancellation',async()=>{
+ for(const cancel of [false,true]){
+  const f=bundleFixture(),caller=trackedCaller(),application=await withNativeApplicationAssets({delivery:'rooms',...f.options,signal:caller.signal},async loading=>({assets:(await loading).assets})),{assets}=application;
+  const r=runtime(null),registered=[];assets.bindRuntime({registry:'registry',register:(_registry,entries)=>registered.push(...entries),filesystem:r.filesystem,world:r.world,sceneName:scene=>scene.name});
+  try{
+   assert.equal(caller.listeners.size,1);const intent=assets.sceneGate({name:'Kitchen'},false);
+   if(cancel){const reason=new DOMException('caller cancelled owner','AbortError');caller.controller.abort(reason);await assert.rejects(assets.resolve(intent),error=>error===reason);assert.deepEqual(registered,[]);}
+   else{assert.equal(await assets.resolve(intent),true);assert.equal(registered.length,1);assert.equal(f.asked('Area/Kitchen.env'),1);}
+  }finally{assets.dispose();assert.equal(caller.listeners.size,0);}
+ }
+});
+
+for(const kind of ['Error','AbortError'])for(const phase of ['load','backoff','checksum','background'])test(`returned asset owner stops ${phase} on caller ${kind} without retry or late installation`,async()=>{
+ const f=bundleFixture({unproven:phase==='checksum'}),caller=trackedCaller(),reason=kind==='Error'?Error('caller ended assets'):new DOMException('caller ended assets','AbortError'),fetch=f.options.fetchImpl,cache=phase==='background'?cacheFixture():null;
+ let serial=0,began,release,attempts=0,outcome;const tasks=new Map(),clock={performance:{now:()=>0},setTimeout(callback,ms){const id=++serial;tasks.set(id,{callback,ms});return id;},clearTimeout:id=>tasks.delete(id)};
+ const started=new Promise(resolve=>{began=resolve;}),file='/bundle/'+f.byteFiles.find(part=>part.name==='Area/Kitchen.env').file,status=[],registered=[],clockEvents=[];
+ f.options.fetchImpl=(url,options)=>{
+  if(url.replace(/\?nostore$/,'')===file){
+   attempts++;if(phase==='backoff')return Promise.resolve({ok:false,status:400});
+   if(phase==='load'||phase==='background'){began();return new Promise((_resolve,reject)=>options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true}));}
+  }
+  return fetch(url,options);
+ };
+ if(phase==='checksum')f.options.cryptoImpl={subtle:{digest(algorithm,bytes){if(bytes.byteLength!==300)return webcrypto.subtle.digest(algorithm,bytes);const hash=createHash('sha256').update(bytes).digest();began();return new Promise(resolve=>{release=()=>resolve(hash);});}}};
+ const {assets}=await loadNativeApplicationAssets({delivery:'rooms',...f.options,clock,signal:caller.signal,cacheStorage:cache?.storage??null,onStatus:event=>status.push(event.state)}),r=runtime(null);
+ assets.bindRuntime({registry:'registry',register:(_registry,entries)=>registered.push(...entries),filesystem:r.filesystem,world:r.world,sceneName:scene=>scene.name,freeze:()=>clockEvents.push('freeze'),thaw:()=>clockEvents.push('thaw')});
+ const pending=phase==='background'?assets.startBackground({delay:0}):assets.resolve(assets.sceneGate({name:'Kitchen'},false)),checked=pending.then(value=>{outcome={value};},error=>{outcome={error};});
+ try{
+  if(phase==='backoff'){await new Promise(resolve=>setImmediate(resolve));assert.ok(status.includes('waiting'),'the non-retryable HTTP400 must reach the store backoff');}else await started;
+  caller.controller.abort(reason);release?.();await new Promise(resolve=>setImmediate(resolve));
+  if(phase==='background'){assert.deepEqual(outcome,{value:undefined});assert.equal(assets.snapshot().background,'stopped');}
+  else{assert.equal(outcome?.error,reason,'cancellation must reject with its exact reason instead of waiting to retry');assert.deepEqual(clockEvents,['freeze','thaw']);}
+  assert.equal(attempts,1);assert.equal(tasks.size,0);assert.equal(caller.listeners.size,0);assert.deepEqual(registered,[]);assert.equal(assets.resident('Area/Kitchen.env'),false);assert.ok(!status.includes('ready'));
+  await assert.rejects(assets.resolve({kind:'assets',files:[]}),error=>error===reason);
+ }finally{assets.dispose();caller.controller.abort(Error('test cleanup'));release?.();await checked;}
+});
+
+async function deferredReferenceFixture(){
+ const f=bundleFixture({sharedReferences:true}),bundle=await openNativeApplicationBundle(f.options),payload=bundle.payload({partial:true}),heads=takeNativeAssetHeads(payload),plan=createNativeAssetPlan(bundle);
+ await bundle.loadModules([...plan.start,'Area/Family Room.env']);bundle.attach(payload);for(const row of heads.values())bundle.attach(row);
+ return{...f,bundle,payload,heads,plan};
+}
+
+for(const [kind,name]of [['file','MODULE'],['head','SURFACE']])test(`deferred reference retirement removes the replaced ${kind} holder from real loader counts`,async()=>{
+ const f=await deferredReferenceFixture(),{bundle,payload,heads,plan}=f,ui=payload.ui.encoded,head=payload.kitchen.modules[0].resources.find(row=>row.type==='SRF'),headCopy=heads.get('area/kitchen.env|SRF|KITCHEN').encoded;
+ const pending=deferNativeAssetRows(payload,heads,plan,bundle.discard);
+ assert.equal(head.encoded,headCopy);assert.equal(payload.ui.encoded,ui);assert.deepEqual(ui,new Uint8Array(f.songs));
+ const mounted=payload.files.find(row=>row.path.endsWith('/Kitchen.env'));assert.equal(mounted.encoded,null);assert.deepEqual(mounted.head,new Uint8Array(f.kitchen.subarray(0,64)));
+ await bundle.loadModules(['Area/Kitchen.env']);const holder=pending.get('Area/Kitchen.env').find(item=>item.metadata.name===name).keeper;bundle.attach(holder);const bytes=holder.encoded;
+ assert.deepEqual(bytes,new Uint8Array(kind==='file'?f.kitchen:f.surface));
+ assert.equal(takeNativeApplicationBytes(holder,'encoded'),bytes,'the intentionally removed reference must not prevent its sole surviving owner from taking the array');
+ assert.equal(holder.encoded,null);assert.equal(head.encoded,headCopy);assert.equal(payload.ui.encoded,ui);assert.equal(mounted.encoded,null);
+});
+
+test('deferred reference retirement preserves multiple live aliases and never retires a reference twice',async()=>{
+ const {bundle,payload,heads,plan}=await deferredReferenceFixture();let discarded=0;
+ const discard=holder=>{discarded++;return bundle.discard(holder);},pending=deferNativeAssetRows(payload,heads,plan,discard);assert.equal(discarded,2);
+ assert.equal(deferNativeAssetRows(payload,heads,plan,discard).size,0);assert.equal(discarded,2);
+ await bundle.loadModules(['Area/Kitchen.env']);const rows=pending.get('Area/Kitchen.env'),first=rows.find(item=>item.metadata.type==='BMP').keeper,second=rows.find(item=>item.metadata.name==='PICTURE').keeper;
+ bundle.attach(first);bundle.attach(second);assert.equal(first.encoded,second.encoded);assert.equal(takeNativeApplicationBytes(first,'encoded'),null);assert.equal(takeNativeApplicationBytes(second,'encoded'),null);assert.equal(first.encoded.length,300);
+});
+
+test('deferred reference retirement waits for full validation and preserves full-load fallback',async()=>{
+ const f=await deferredReferenceFixture(),{bundle,payload,heads,plan}=f,ordered={kitchen:payload.kitchen,...payload},incomplete=new Map(heads),file=payload.files.find(row=>row.path.endsWith('/Kitchen.env')),head=payload.kitchen.modules[0].resources.find(row=>row.type==='SRF'),fileReference=file.encoded,headReference=head.encoded;
+ incomplete.delete('area/kitchen.env|FILE|HEAD');let discarded=0;
+ assert.throws(()=>deferNativeAssetRows(ordered,incomplete,plan,holder=>{discarded++;return bundle.discard(holder);}),/without its head/);
+ assert.equal(discarded,0,'even the earlier valid head replacement is only staged');assert.equal(file.encoded,fileReference);assert.equal(head.encoded,headReference);
+ await bundle.loadModules();bundle.attach(payload);assert.deepEqual(file.encoded,new Uint8Array(f.kitchen));assert.deepEqual(head.encoded,new Uint8Array(f.surface));assert.deepEqual(payload.ui.encoded,new Uint8Array(f.songs));
+});
+
+test('deferred reference retirement reaches factory-loaded room consumers with exact bytes',async()=>{
+ const f=bundleFixture({sharedReferences:true}),{payload,assets}=await loadNativeApplicationAssets({delivery:'rooms',...f.options}),head=payload.kitchen.modules[0].resources.find(row=>row.type==='SRF').encoded,ui=payload.ui.encoded,registered=[],r=runtime(null);
+ assets.bindRuntime({registry:'registry',register:(_registry,entries)=>registered.push(...entries),filesystem:r.filesystem,world:r.world,sceneName:scene=>scene.name});
+ try{
+  await assets.resolve(assets.sceneGate({name:'Kitchen'},false));const rows=registered.flatMap(entry=>entry.resources);
+  for(const [name,expected]of [['MODULE',f.kitchen],['SURFACE',f.surface]]){const bytes=rows.find(row=>row.metadata.name===name).bytes;assert.deepEqual(bytes,new Uint8Array(expected));assert.equal(takeNativeApplicationBytes({encoded:bytes},'encoded'),bytes);}
+  const picture=rows.find(row=>row.metadata.name==='PICTURE').bytes;assert.equal(picture,rows.find(row=>row.metadata.type==='BMP').bytes);assert.equal(takeNativeApplicationBytes({encoded:picture},'encoded'),null);
+  assert.equal(payload.kitchen.modules[0].resources.find(row=>row.type==='SRF').encoded,head);assert.deepEqual(head,new Uint8Array(f.surface));assert.equal(payload.ui.encoded,ui);assert.deepEqual(ui,new Uint8Array(f.songs));
+  assert.equal(payload.files.find(row=>row.path.endsWith('/Kitchen.env')).encoded,null);assert.equal(f.asked('Area/Kitchen.env'),1);
+ }finally{assets.dispose();}
+});
 
 test('all: every file is loaded; the head copies are not handed on as files',async()=>{
  const f=bundleFixture(),{payload,assets}=await loadNativeApplicationAssets({delivery:'all',...f.options});
@@ -300,7 +545,7 @@ function queueStore({bundle=fakeBundle(),cached=[],forms=[],cacheFails=false,eve
  const cacheStorage={async open(){if(cacheFails)throw Error('no cache');return{async match(url){return marks.has(url)?new Response('',{headers:{'X-Petz-Verified-Sha256':marks.get(url)}}):undefined;}};}};
  const store=createNativeAssetStore({mode:'rooms',plan,index,heads,bundle,pending,present:start,clock:clockOf(),cacheStorage,...(events?{events}:{}),onStatus:event=>status.push(event)});
  const r=runtime(null);store.bindRuntime({registry:'registry',observe(){},register(){},filesystem:r.filesystem,world:r.world,sceneName:scene=>scene.name});
- return{store,bundle,status,prefetched};
+ return{store,bundle,status,prefetched,cacheStorage};
 }
 const gone=()=>Object.assign(Error('Cannot load native application resources (404).'),{status:404,retryable:false});
 const settle=()=>new Promise(resolve=>setTimeout(resolve,5));
@@ -365,6 +610,53 @@ test('rooms: without a working cache nothing is fetched ahead; a closed store fe
  const a=queueStore({cacheFails:true});await a.store.startBackground({delay:0});assert.deepEqual([a.prefetched,a.store.snapshot().background],[[],'unavailable']);
  const b=queueStore();b.store.dispose();await b.store.startBackground({delay:0});await b.store.downloadAll();assert.deepEqual(b.prefetched,[]);
  const c=queueStore(),late=c.store.startBackground({delay:5000});c.store.dispose();await late;assert.deepEqual(c.prefetched,[]);
+});
+
+test('rooms: closing during cache discovery prevents later background downloads',async()=>{
+ const {store,cacheStorage,prefetched}=queueStore();let began,release;
+ const started=new Promise(resolve=>{began=resolve;});
+ cacheStorage.open=()=>{began();return new Promise(resolve=>{release=resolve;});};
+ const pending=store.startBackground({delay:0});await started;store.dispose();
+ release({async match(){return undefined;}});await pending;
+ assert.deepEqual(prefetched,[],'late cache discovery must not start downloads after close');
+ assert.equal(store.snapshot().background,'stopped');assert.equal(store.snapshot().downloading,false);
+});
+
+test('rooms: closing during a prefetch prevents the next background file and late publication',async()=>{
+ const bundle=fakeBundle(),prefetched=[];let began,release;
+ const started=new Promise(resolve=>{began=resolve;});
+ bundle.prefetch=names=>{prefetched.push(...names);if(prefetched.length===1){began();return new Promise(resolve=>{release=resolve;});}return Promise.resolve();};
+ const {store}=queueStore({bundle}),pending=store.startBackground({delay:0});await started;store.dispose();release();await pending;
+ assert.deepEqual(prefetched,['Area/Kitchen.env'],'only the already-running transfer may finish');
+ assert.deepEqual(store.diagnostics().onDevice,[],'a closed queue does not publish the late result');
+ assert.equal(store.snapshot().background,'stopped');assert.equal(store.snapshot().downloading,false);
+});
+
+test('rooms: a closed snapshot starts no cache or transfer-size discovery',async()=>{
+ const {store,bundle,cacheStorage}=queueStore();let opens=0,sizes=0;
+ bundle.sizes=async()=>{sizes++;return null;};cacheStorage.open=async()=>{opens++;return{async match(){return undefined;}};};
+ store.dispose();store.snapshot();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(opens,0);assert.equal(sizes,0);
+});
+
+test('rooms: cache discovery stops before new reads or publication after close',async()=>{
+ for(const phase of ['open','match']){
+  const {store,cacheStorage}=queueStore();let began,release,matches=0,notices=0;
+  const started=new Promise(resolve=>{began=resolve;}),cache={match(){matches++;if(phase==='match'&&matches===1){began();return new Promise(resolve=>{release=resolve;});}return Promise.resolve(undefined);}};
+  cacheStorage.open=()=>phase==='open'?(began(),new Promise(resolve=>{release=resolve;})):Promise.resolve(cache);
+  store.subscribe(()=>notices++);store.snapshot();await started;store.dispose();const before=notices;
+  release(phase==='open'?cache:new Response('',{headers:{'X-Petz-Verified-Sha256':'f'.repeat(64)}}));await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(matches,phase==='open'?0:1,'closed discovery starts no further cache reads');
+  assert.deepEqual(store.diagnostics().onDevice,[]);assert.equal(notices,before,'closed discovery publishes nothing');
+ }
+});
+
+test('rooms: late transfer sizes do not update or notify a closed store',async()=>{
+ const {store,bundle}=queueStore();let release,notices=0;
+ bundle.sizes=()=>new Promise(resolve=>{release=resolve;});store.subscribe(()=>notices++);
+ assert.equal(store.snapshot().total,12000);await new Promise(resolve=>setImmediate(resolve));store.dispose();const before=notices;
+ release({files:{[bundle.files.find(file=>file.name==='Area/Kitchen.env').file]:100}});await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(store.snapshot().total,12000);assert.equal(notices,before);
 });
 
 test('rooms: a wait ends at once when the browser is online again',async()=>{

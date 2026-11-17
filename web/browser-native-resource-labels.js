@@ -1,6 +1,8 @@
 import {NATIVE_GENERAL_OPTIONS_DIALOG} from './native-general-options.js';
 import {NATIVE_PHOTO_DIALOG} from './native-photo-dialog.js';
-// Display-only labels for the original General and Photo dialogs. Native resource bytes,
+import {NATIVE_ADOPTION_DIALOGS} from './native-adoption-dialogs.js';
+import {NATIVE_PETZ_PROFILE_DIALOG,NATIVE_RETURN_PET_DIALOG,NATIVE_SPAY_DIALOG,NATIVE_SPAY_CONFIRM_DIALOG,NATIVE_IMPORT_CONFIRM_DIALOG} from './native-petz-profile.js';
+// Display-only labels for original native dialogs. Native resource bytes,
 // control text buffers and command identities remain owned by the native dialog.
 export function createBrowserNativeResourceLabels({mainModule,i18n}){
  if(!mainModule||typeof i18n?.t!=='function')throw TypeError('Native resource labels require the main module and browser catalog.');
@@ -31,6 +33,19 @@ export function createBrowserNativeResourceLabels({mainModule,i18n}){
  ];
  const initialized=[[1319, 1342177287, "W", "Weather Effects"], [1320, 1342308359, "D", "Day-Night Effects"], [1272, 1342308361, "Radio1", "Compressed Time"], [1273, 1342308361, "Radio1", "Real Time"], [1274, 1342308361, "Radio1", "Always Night"], [1275, 1342308361, "Radio1", "Off"]];
  const photo=[[1052,0x50032f01,'Take &Another Photo'],[1053,0x50012f00,'Take &Other Petz Photo'],[1054,0x50012f00,'Take &Both Petz Photo'],[1267,0x50012000,'&Postcards']];
+ // DIALOGEX163: repeated unsigned -1 statics have identical styles but distinct text.
+ // Its formatted headings and user-editable pet/owner names remain native.
+ const naming=[[1,128,0x50030001,'OK','control.1'],[2,128,0x50010000,'Cancel','control.2'],[0xffffffff,130,0x50020002,'Petz Name:','label.petName'],[0xffffffff,130,0x50020002,'Your Name:','label.ownerName']];
+ const rename=[[1,128,0x50010001,'OK','control.1'],[2,128,0x50010000,'Cancel','control.2'],[0xffffffff,130,0x50020002,'Petz Name:','label.petName'],[0xffffffff,130,0x50020002,'Your Name:','label.ownerName'],[0xffffffff,130,0x50020001,'What would you like the new name of your Petz to be?\r\n\r\nYou can also change the owner name if you like.','label.instructions']];
+ // The certificate's hidden statics are painted from native buffers; only its buttons translate.
+ const pledge=[[1,0x50030001,'Adopt'],[2,0x50010000,"Don't Adopt"]];
+ // DIALOG183: the name heading, comments and information edits are native buffers.
+ const profile=[[1,128,0x50010001,'OK','control.1'],[2,128,0x50010000,'Cancel','control.2'],[9,128,0x50010000,'Help','control.9'],[1186,128,0x50000000,'Pick A Pet','control.1186'],[1187,128,0x50010000,'Family Tree','control.1187'],[1315,128,0x50010000,'Rename','control.1315'],[1268,128,0x50010000,'Return','control.1268'],[1316,128,0x50010000,'Copy','control.1316'],[1317,128,0x50010000,'Spay/Neuter','control.1317'],[1318,128,0x50010000,'Restore Original Colors','control.1318'],[65535,130,0x50020000,'Petz Info:','label.info'],[65535,130,0x50020000,'Your Comments:','label.comments']];
+ // DIALOGEX161/162: NO is the default; formatted pet text 1107 stays native.
+ const returnButtons=[[1,128,0x50010000,'YES','control.1'],[2,128,0x50010001,'NO','control.2']];
+ const returnDialogs={161:{title:'Return a Petz',labels:[...returnButtons,[0xffffffff,130,0x50020001,'Are you Sure you want to return','label.question']]},162:{title:'Return a Petz Confirmation',labels:[...returnButtons,[0xffffffff,130,0x50020001,'Are you absolutely sure?','label.question'],[0xffffffff,130,0x50020001,'You will not be able to play with','label.consequence']]}};
+ // DIALOGEX185's gender-dependent buttons and both dialogs' formatted text remain native.
+ const spayDialogs={184:{entry:NATIVE_SPAY_DIALOG,title:'Spay/Neuter Petz',labels:[[1,128,0x50010001,'Yes','control.1'],[2,128,0x50010000,'No','control.2']]},185:{entry:NATIVE_SPAY_CONFIRM_DIALOG,title:'Spay/Neuter Petz Confirmation',labels:[[0xffffffff,130,0x50020001,'THIS CANNOT BE UNDONE!','label.warning']]}};
  const labels=authored.map(([id,kind,style,original,key])=>({id,kind,style,original,text:i18n.t(key)}));
  const title=i18n.t('native.main.dialog.128.title'),buttons=new Map();
  for(const id of [1,2,9]){
@@ -41,6 +56,32 @@ export function createBrowserNativeResourceLabels({mainModule,i18n}){
   buttons.set(id,text);
  }
  return({module,resourceType,id,entry,part,controlId,controlClass,controlStyle,original,nativeText})=>{
+  if(module===mainModule&&resourceType===5&&id===167&&entry===NATIVE_IMPORT_CONFIRM_DIALOG){
+   if(part==='title')return original==='Import Petz from Petz II'?i18n.t('native.main.dialog.167.title'):null;
+   return part==='control'&&controlId===1&&controlClass===128&&controlStyle===0x50010001&&original==='OK'?i18n.t('native.main.dialog.167.control.1'):null;
+  }
+  if(module===mainModule&&resourceType===5&&(id===184||id===185)&&entry===spayDialogs[id].entry){
+   const dialog=spayDialogs[id];if(part==='title')return original===dialog.title?i18n.t(`native.main.dialog.${id}.title`):null;
+   const row=dialog.labels.find(([id,kind,style,text])=>id===controlId&&kind===controlClass&&style===controlStyle&&text===original&&part===(kind===128?'control':'authoredControl'));
+   return row?i18n.t(`native.main.dialog.${id}.${row[4]}`):null;
+  }
+  if(module===mainModule&&resourceType===5&&(id===161||id===162)&&entry===NATIVE_RETURN_PET_DIALOG){
+   const dialog=returnDialogs[id];if(part==='title')return original===dialog.title?i18n.t(`native.main.dialog.${id}.title`):null;
+   const row=dialog.labels.find(([id,kind,style,text])=>id===controlId&&kind===controlClass&&style===controlStyle&&text===original&&part===(kind===128?'control':'authoredControl'));
+   return row?i18n.t(`native.main.dialog.${id}.${row[4]}`):null;
+  }
+  if(module===mainModule&&resourceType===5&&id===183&&entry===NATIVE_PETZ_PROFILE_DIALOG){
+   if(part==='title')return original==='Petz Profile'?i18n.t('native.main.dialog.183.title'):null;
+   const row=profile.find(([id,kind,style,text])=>id===controlId&&kind===controlClass&&style===controlStyle&&text===original&&part===(kind===128?'control':'authoredControl'));
+   return row?i18n.t(`native.main.dialog.183.${row[4]}`):null;
+  }
+  if(module===mainModule&&resourceType===5&&(id===160||id===163)&&entry===NATIVE_ADOPTION_DIALOGS.name){
+   const row=(id===160?rename:naming).find(([id,kind,style,text])=>id===controlId&&kind===controlClass&&style===controlStyle&&text===original&&part===(kind===128?'control':'authoredControl'));
+   return row?i18n.t(`native.main.dialog.${id}.${row[4]}`):null;
+  }
+  if(module===mainModule&&resourceType===5&&id===164&&entry===NATIVE_ADOPTION_DIALOGS.certificate){
+   return part==='control'&&controlClass===128&&pledge.some(([id,style,text])=>id===controlId&&style===controlStyle&&text===original)?i18n.t(`native.main.dialog.164.control.${controlId}`):null;
+  }
   if(module===mainModule&&resourceType===5&&id===135&&entry===NATIVE_PHOTO_DIALOG){
    if(part==='title')return original==='Petz Photo'?i18n.t('native.main.dialog.135.title'):null;
    if(part==='control'&&controlClass===128&&photo.some(([id,style,text])=>id===controlId&&style===controlStyle&&text===original))return i18n.t(`native.main.dialog.135.control.${controlId}`);

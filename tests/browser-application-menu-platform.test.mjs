@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {createBrowserApplicationMenuPlatform} from '../web/browser-application-menu-platform.js';
 import {validateBrowserHelpMenu} from '../web/browser-help-content.js';
 import {createBrowserI18n} from '../web/browser-i18n.js';
+import {createNativeApplicationUiResources,NATIVE_APPLICATION_UI_INVENTORY} from '../web/native-application-ui-resources.js';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 
 function target(){const listeners=new Map();return{listeners,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},fire(type,event={}){for(const fn of [...listeners.get(type)??[]])fn(event);}};}
 function fixture(nativeMenuLoop=false,configuration={},editorFileMenu=false){
@@ -14,6 +16,85 @@ function fixture(nativeMenuLoop=false,configuration={},editorFileMenu=false){
  const panel=()=>root.children.find(e=>e.tag==='div'),open=()=>{root.children[0].fire('click');return panel();};
  return{doc,root,sent,binding,open,panel};
 }
+
+// Synthetic source-only packets exercise the real menu owner, not resource integrity.
+// Mock only the digest boundary while constructing it; production validation stays intact.
+async function menuResourceFixture(t){
+ const items=[['&File',[[20001,'&Activate Screen Saver Now'],['Import From',[[20036,'Dogz 1.0...'],[20037,'Catz 1.0...'],[20038,'Petz II...'],[20039,'Petz 3...']]],[20114,'Select Skinz...'],[20003,'E&xit']]],['&Options',[[20010,'&General Options...'],[20012,'&Screen Saver Options...'],[0,''],[20014,'&Cleanup']]],['&Web',[[20044,'Go To Petz &Publisher'],[20047,'Go To Web &Fun Pack'],[20048,'Go To &www.petz.com']]],['&Help',[[20020,'&Help...'],[0,''],[20021,'How To &Order...'],[20022,'&Startup Screens...'],[0,''],[20025,'About A&rea...'],[20024,'&About...']]]];
+ const a=[0,0,0,0],word=n=>a.push(n&255,n>>>8&255),text=s=>{for(const c of s)word(c.charCodeAt(0));word(0);};
+ function encode(rows){for(const [index,[id,value]]of rows.entries()){const popup=Array.isArray(value);word((index===rows.length-1?128:0)|(popup?16:0));if(!popup)word(id);text(popup?id:value);if(popup)encode(value);}}
+ encode(items);assert.equal(a.length,742);
+ const buffers=[Uint8Array.from(a),new Uint8Array(96),new Uint8Array(1648)];buffers[1][88]=128;
+ const payload={format:'petz-native-application-ui-v1',source:'Petz 5.exe',sourceSha256:'908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab',resources:NATIVE_APPLICATION_UI_INVENTORY.slice(0,3).map((row,i)=>({...row,path:row.name,language:'1033',encoded:buffers[i]}))};
+ const digest=t.mock.method(crypto.subtle,'digest',async(_algorithm,bytes)=>Buffer.from(payload.resources.find(row=>row.size===bytes.length).sha256,'hex'));let api;
+ const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ try{api=await createNativeApplicationUiResources({module:{},payload,memory});}finally{digest.mock.restore();}
+ const handle=api.hostServices.loadMenuA(api.module,120);return{api,handle,buffers,memory};
+}
+const menuMessages={'native.main.menu.120.popup.0':'Files <literal>','native.main.menu.120.popup.1':'Preferences','native.main.menu.120.popup.3':'Guidance','native.main.menu.120.command.20003':'Leave && return','native.main.menu.120.command.20010':'Settings','native.main.menu.120.command.20014':'Tidy up'};
+test('native MENU120 provenance is scoped to live original rows and retires on native identity/text changes',{concurrency:false},async t=>{
+ const {api,handle,buffers,memory}=await menuResourceFixture(t),h=api.hostServices,file=h.getSubMenu(handle,0),options=h.getSubMenu(handle,1),original=buffers[0].slice(),origin=api.menuItemResource(file,3);
+ assert.equal(origin.module,api.module);assert.equal(origin.root,handle);assert.deepEqual({...origin,module:null,root:null},{module:null,root:null,resourceType:4,id:120,path:[0,3],commandId:20003,original:'E&xit',popup:false});assert.ok(Object.isFrozen(origin));assert.ok(Object.isFrozen(origin.path));
+ h.enableMenuItem(file,20003,1);h.checkMenuItem(file,20003,8);assert.equal(api.menuItemResource(file,3),origin);
+ const info=new Uint8Array(44),d=new DataView(info.buffer);d.setUint32(0,44,true);d.setUint32(4,1,true);d.setUint32(12,0,true);h.setMenuItemInfoA(file,20003,0,info);assert.equal(api.menuItemResource(file,3),origin);
+ d.setUint32(4,16,true);d.setUint32(40,0,true);assert.equal(h.getMenuItemInfoA(file,20003,0,info),1);assert.equal(d.getUint32(40,true),'E&xit'.length);
+ const raw=memory.registerStackStorage(new Uint8Array(44)),out=memory.registerStackStorage(new Uint8Array(32)),view=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);view.setUint32(0,44,true);view.setUint32(4,16,true);view.setUint32(40,32,true);memory.writePointer(raw,36,out);h.getMenuItemInfoA(file,20003,0,raw);assert.equal(new TextDecoder().decode(out.subarray(0,view.getUint32(40,true))),'E&xit');
+ h.modifyMenuA(file,20003,0,20003,'E&xit');assert.equal(api.menuItemResource(file,3),null,'even identical native text wins');assert.equal(api.menuItems(file)[3].text,'E&xit');
+ d.setUint32(4,2,true);d.setUint32(16,20010,true);h.setMenuItemInfoA(options,20010,0,info);assert.equal(api.menuItemResource(options,0),null,'explicit identity rewrite invalidates provenance');
+ const second=h.loadMenuA(api.module,120),secondFile=h.getSubMenu(second,0);assert.notEqual(api.menuItemResource(secondFile,3).root,origin.root);assert.deepEqual(api.menuItemResource(h.getSubMenu(secondFile,1),0).path,[0,1,0]);
+ out.fill(0);out.set(new TextEncoder().encode('E&xit'));view.setUint32(8,0,true);h.setMenuItemInfoA(secondFile,20003,0,raw);assert.equal(api.menuItemResource(secondFile,3),null,'identical SetMenuItemInfo text wins too');
+ view.setUint32(4,4,true);memory.writePointer(raw,20,secondFile);h.setMenuItemInfoA(second,0,1,raw);assert.equal(api.menuItemResource(second,0),null,'submenu replacement invalidates original popup');
+ memory.releaseStackStorage(out);memory.releaseStackStorage(raw);h.destroyMenu(second);
+ const popup=h.createPopupMenu();h.insertMenuItemA(popup,0,1,info);assert.equal(api.menuItemResource(popup,0),null);assert.equal(api.menuItemResource(file,99),null);assert.deepEqual(api.resourceBytes(api.module,4,120),original);
+ h.destroyMenu(popup);h.destroyMenu(handle);assert.throws(()=>api.menuItemResource(file,0),/live owned/);assert.deepEqual(api.diagnostics(),{menus:0});
+});
+test('native MENU120 display labels preserve readbacks, policies, command IDs and authored Help',{concurrency:false},async t=>{
+ const {api,handle}=await menuResourceFixture(t),h=api.hostServices,f=fixture(),root=f.root;f.binding.dispose();const sent=[],helpMenu=validateBrowserHelpMenu({version:1,items:[{key:'custom',label:'Authored Help <literal>',command:61302,url:'https://example.test'}]}),requests=[];
+ const platform=createBrowserApplicationMenuPlatform(api,{i18n:createBrowserI18n({messages:menuMessages}),helpMenu,onHelpMenuRequest:row=>requests.push(row),uiConfiguration:{disabled:['command.20010'],hidden:['menu.options.screen_saver_options']},sendMessage:(...args)=>sent.push(args)}),binding=platform.attachMenu(handle,root,{},{});
+ assert.deepEqual(root.children.map(n=>n.textContent),['Files <literal>','Preferences','Web','Guidance']);assert.deepEqual(root.children.map(n=>n.dataset.uiControl),['menu.file','menu.options','menu.web','menu.help']);assert.deepEqual(api.menuItems(handle).map(row=>row.text),['&File','&Options','&Web','&Help']);
+ root.children[1].fire('click');const settings=f.panel().children.find(n=>n.dataset.uiCommand==='20010'),cleanup=f.panel().children.find(n=>n.dataset.uiCommand==='20014');assert.equal(settings.textContent,'Settings');assert.equal(settings.disabled,true);settings.fire('click');assert.ok(!sent.some(([,m])=>m===0x111));assert.equal(cleanup.textContent,'Tidy up');assert.equal(cleanup.dataset.uiControl,'menu.options.cleanup');cleanup.fire('click');assert.deepEqual(sent.at(-1).slice(1),[0x111,20014,0]);
+ root.children[0].fire('click');const exit=f.panel().children.find(n=>n.dataset.uiCommand==='20003');assert.equal(exit.textContent,'Leave & return');assert.equal(exit.dataset.uiControl,'menu.file.exit');exit.fire('click');assert.deepEqual(sent.at(-1).slice(1),[0x111,20003,0]);
+ const file=h.getSubMenu(handle,0);h.modifyMenuA(file,20003,0,20003,'E&xit');root.children[0].fire('click');assert.equal(f.panel().children.find(n=>n.dataset.uiCommand==='20003').textContent,'Exit');
+ root.children[3].fire('click');assert.equal(f.panel().children[0].textContent,'Authored Help <literal>');f.panel().children[0].fire('click');assert.equal(requests.length,1);
+ binding.dispose();h.destroyMenu(handle);assert.deepEqual(api.diagnostics(),{menus:0});
+});
+test('native MENU120 display rejects mismatched resource identities and leaves unauthored menus literal',{concurrency:false},async t=>{
+ const {api,handle}=await menuResourceFixture(t),f=fixture(),root=f.root;f.binding.dispose();
+ const mount=resources=>createBrowserApplicationMenuPlatform(resources,{i18n:createBrowserI18n({messages:menuMessages}),sendMessage:()=>{}}).attachMenu(handle,root,{});
+ const fallback=createBrowserApplicationMenuPlatform(api,{sendMessage:()=>{}}).attachMenu(handle,root,{});assert.deepEqual(root.children.map(n=>n.textContent),['File','Options','Web','Help']);fallback.dispose();
+ for(const change of[{module:{}},{root:{}},{resourceType:5},{id:122},{path:[1]},{commandId:20003},{original:'File'},{popup:false}]){const binding=mount({...api,menuItemResource:(menu,index)=>({...api.menuItemResource(menu,index),...change})});assert.equal(root.children[0].textContent,'File');binding.dispose();}
+ const clonedModule=mount({...api,module:{...api.module}});assert.deepEqual(root.children.map(n=>n.textContent),['File','Options','Web','Help']);clonedModule.dispose();
+ const sourceLess=mount({menuItems:api.menuItems});assert.deepEqual(root.children.map(n=>n.textContent),['File','Options','Web','Help']);sourceLess.dispose();
+ // Insertion shifts current positions without borrowing the displaced row's provenance.
+ const h=api.hostServices,options=h.getSubMenu(handle,1),info=new Uint8Array(44),d=new DataView(info.buffer);for(const[o,v]of[[0,44],[4,2],[16,20010]])d.setUint32(o,v,true);h.insertMenuItemA(options,0,1,info);assert.equal(api.menuItemResource(options,0),null);assert.deepEqual(api.menuItemResource(options,1).path,[1,0]);h.removeMenu(options,0,0x400);assert.deepEqual(api.menuItemResource(options,0).path,[1,0]);
+ h.destroyMenu(handle);assert.deepEqual(api.diagnostics(),{menus:0});
+});
+test('native MENU120 checkmark and data updates retain labels, type rewrites retire them',{concurrency:false},async t=>{
+ const {api,handle}=await menuResourceFixture(t),h=api.hostServices,file=h.getSubMenu(handle,0),origin=api.menuItemResource(file,3),info=new Uint8Array(44),d=new DataView(info.buffer);
+ for(const[o,v]of[[0,44],[4,0x29],[12,8],[24,71],[28,72],[32,55]])d.setUint32(o,v,true); // MIIM_STATE | MIIM_CHECKMARKS | MIIM_DATA
+ h.setMenuItemInfoA(file,20003,0,info);assert.equal(api.menuItemResource(file,3),origin);assert.deepEqual([api.menuItems(file)[3].state,api.menuItems(file)[3].checkedBitmap,api.menuItems(file)[3].uncheckedBitmap,api.menuItems(file)[3].itemData],[8,71,72,55]);
+ const f=fixture(),root=f.root;f.binding.dispose();const binding=createBrowserApplicationMenuPlatform(api,{i18n:createBrowserI18n({messages:menuMessages}),sendMessage:()=>{}}).attachMenu(handle,root,{}),exit=()=>f.panel().children.find(n=>n.dataset.uiCommand==='20003');root.children[0].fire('click');assert.equal(exit().textContent,'Leave & return');
+ // An owner-drawn label can equal the original English text; it still belongs to native code.
+ api.bindOwnerDrawMenuText(data=>{assert.equal(data,55);return 'E&xit';});d.setUint32(4,16,true);d.setUint32(8,0x100,true);h.setMenuItemInfoA(file,20003,0,info);assert.equal(api.menuItemResource(file,3),null);root.children[0].fire('click');assert.equal(exit().textContent,'Exit');
+ h.modifyMenuA(file,20003,0,20003,'E&xit');assert.equal(api.menuItemResource(file,3),null,'returning to a string does not restore original provenance');root.children[0].fire('click');assert.equal(exit().textContent,'Exit');
+ // Changing a second original row to bitmap type also retires its label, even with no bitmap handle.
+ const options=h.getSubMenu(handle,1);d.setUint32(8,4,true);h.setMenuItemInfoA(options,20010,0,info);assert.equal(api.menuItemResource(options,0),null);assert.equal(api.menuItems(options)[0].type,4);assert.equal(api.menuItems(options)[0].text,'');
+ binding.dispose();h.destroyMenu(handle);assert.deepEqual(api.diagnostics(),{menus:0});
+});
+test('native MENU120 header catalog failure leaves no attached UI, listeners or command owner',{concurrency:false},async t=>{
+ const {api,handle}=await menuResourceFixture(t),f=fixture(),root=f.root;f.binding.dispose();
+ const existing=f.doc.createElement('span');root.appendChild(existing);root.style={color:'existing'};const attributes={role:'presentation'};root.setAttribute=(key,value)=>{attributes[key]=value;};
+ const failure=Error('header catalog failure'),english=createBrowserI18n(),hwnd={};let fail=true;
+ const platform=createBrowserApplicationMenuPlatform(api,{uiConfiguration:{disabled:['menu.file']},sendMessage:()=>{},i18n:{t(key){if(fail&&key==='native.main.menu.120.popup.1')throw failure;return english.t(key);}}});
+ assert.throws(()=>platform.attachMenu(handle,root,hwnd),error=>error===failure);
+ assert.deepEqual(root.children,[existing],'no partial File header remains');assert.deepEqual(root.style,{color:'existing'});assert.deepEqual(attributes,{role:'presentation'});
+ for(const listeners of[f.doc.listeners,f.doc.defaultView.listeners,root.listeners])for(const handlers of listeners.values())assert.equal(handlers.size,0,'no attachment listeners remain');
+ assert.equal(platform.allowsCommand(hwnd,20003),true,'a failed attach must not retain the menu.file policy owner');
+ // A later successful attachment still owns restrictions and releases them normally.
+ fail=false;const binding=platform.attachMenu(handle,root,hwnd);assert.equal(platform.allowsCommand(hwnd,20003),false);assert.equal(root.children.length,5);binding.dispose();assert.deepEqual(root.children,[existing]);assert.equal(platform.allowsCommand(hwnd,20003),true);
+ for(const listeners of[f.doc.listeners,f.doc.defaultView.listeners,root.listeners])for(const handlers of listeners.values())assert.equal(handlers.size,0);
+ api.hostServices.destroyMenu(handle);assert.deepEqual(api.diagnostics(),{menus:0});
+});
 for(const native of [false,true])test(`outside pointer closes the ${native?'native-loop':'application'} menu without dispatching a command`,()=>{
  const f=fixture(native);f.open();f.doc.fire('pointerdown',{target:{}});assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,m])=>m===0x111));assert.equal(f.sent.filter(([,m])=>m===0x212).length,Number(native));f.doc.fire('focusin',{target:{}});assert.equal(f.sent.filter(([,m])=>m===0x212).length,Number(native));
 });
