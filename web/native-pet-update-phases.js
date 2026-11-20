@@ -13,7 +13,7 @@ import { createNativeGarmentSprite, isNativeGarmentTable, NATIVE_GARMENT_ACCESSO
 
 // Pet +3430 interface slots 0/4, NOT additional RunUpdate calls:
 // 4d2860..4d2d89 input; 4a7500..4a7669 history. Original-body hashes and
-// receiver/table/instruction evidence: tests/test_native_pet_update_phases.py.
+// receiver/table/instruction evidence: tests/petz/test_native_pet_update_phases.py.
 // Call runInputPhase()/runHistoryPhase() with the SAME owning actor as slot8.
 // updateScenePhase(actor.execution.field3430, 0/4) is the genuine base call.
 //

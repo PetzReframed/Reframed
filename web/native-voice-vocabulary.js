@@ -2,7 +2,7 @@
 // Petz 5 removed the voice code but still ships the data: TXT/VOICEREC_GLOBAL in
 // Petz 5 Rez.dll (byte-identical to Petz 4's) and TXT/VOICEREC_MILK_X1 in
 // Milk Bottle.toy. Petz 4.exe (SHA-256 6f492e37...bdae) rules, pinned by
-// tests/test_native_voice_petz4.py:
+// tests/petz/test_native_voice_petz4.py:
 // - XMemory::XReallyLoadFromResource 439bf0 text mode ("rt") drops every CR
 //   and NUL-terminates the copy.
 // - Tokenizer 4b5d30: skips space, tab and comma; ';' starts a comment that a

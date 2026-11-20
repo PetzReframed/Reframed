@@ -101,7 +101,7 @@ For multi-step tasks, state a brief plan:
   Reusable browser helpers must not eagerly read original files at import time;
   validate these gates in a sparse, asset-free checkout.
 - When adding browser modules, register their source-server routes in `petz/server.py`
-  and run `python -m unittest tests.test_server.ServerTests.test_native_startup_import_dependencies_are_served`.
+  and run `python -m unittest tests.petz.test_server.ServerTests.test_native_startup_import_dependencies_are_served`.
   Filesystem imports and a generic static HTTP server do not verify these routes.
 - Validate generated image files as the non-root serving user. Temporary release
   directories and compression files need public read/traverse permissions before

@@ -59,7 +59,7 @@ import { NATIVE_UTILITY_SPRITE_VTABLES } from "./native-pet-utility-sprites.js";
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 
 // Every32-module root vtable/import-thunk chain is independently pinned by
-// tests/test_native_breed_dispatch.py. These are EXE targets, not DLL addresses.
+// tests/petz/test_native_breed_dispatch.py. These are EXE targets, not DLL addresses.
 // Secondary Host/UpdateInterface/state tables, RTTI and unlisted root slots are
 // NOT represented here. Explicit caller registration does not run GetSprite or
 // replace those separate constructors/dispatchers.

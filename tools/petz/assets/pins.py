@@ -30,7 +30,7 @@ def pin_index(repo: Path = REPO) -> dict:
         for path in sorted(root.rglob("*")) if root.is_dir() else ():
             if path.suffix not in (".py", ".js", ".mjs") or SKIP_PARTS & set(path.parts):
                 continue
-            if folder == "tools" and path.is_relative_to(repo / "tools" / "assets"):
+            if folder == "tools" and path.is_relative_to(repo / "tools" / "petz" / "assets"):
                 continue
             name = path.relative_to(repo).as_posix()
             for match in set(HASH.findall(path.read_bytes())):

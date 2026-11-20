@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
+import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
+import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/browser-system-time.js';
+import {createNativeWorldUpdate} from '../../web/native-world-update.js';
+import {createBrowserCheatPets} from '../../web/browser-cheat-pets.js';
+import {castNativeStartupArea} from '../../web/native-pet-startup-world-references.js';
+import {createNativeHartMating} from '../../web/native-hart-mating.js';
+
+// The saved test cat pair (male primary, female companion) in the Family Room,
+// made a couple with the Cheat Options' Love action. The Hart announcement
+// (Sprite_Hart, global 66ac48) then stands in the room and the world keeps
+// updating with it: RunClicks 4e8740, RunAlways 4a7500 and RunUpdate 4e8a80
+// every update, the 100-update counter (+3c7c) with its cursor sound at 85,
+// the button once the counter is clear, and finally Enter
+// (NonTestingKeyIsPressed(VK_RETURN) 441800) moves the Hart to the Crib.
+// The first test shows the Hart exactly as StateMate 529c90 does after a
+// conception (Start 4e8c00 with the parents' names, "kitten" and their
+// midpoint); the second, opt-in (PETZ_HART_UPDATE=1, long), waits for the
+// couple to conceive on their own, so both pets are in StateMate while the Hart
+// is shown and leave it once the Hart is gone.
+const productionStackNames=[...readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
+const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
+
+async function observe(context,{natural,limit}){
+ let outcome=null;
+ await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,companionName:'Jeep',launchDay:{currentMilliseconds:new Date(2026,9,26,12).getTime(),previousMilliseconds:new Date(2026,9,25,12).getTime()},afterLiveTicks:async owners=>{
+  const{world,heap,shell,filesystem,actor:father,companionActor:mother,petRegistry}=owners,info=mother.execution.field4b64;
+  installNativeReproductionFixturePlatform(context,owners);
+  for(const name of productionStackNames)world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
+  for(const name of['PetChildFactory','PetChildRestoration','PetDelivery','PetUpdate'])world['getNative'+name+'StackBytes']??=(_actor,n)=>new Uint8Array(n).fill(0xa5);
+  for(const name of['PetSavePreparation','PetRegistryIdentity','PetHistorySnapshot'])world['getNative'+name+'StackBytes']??=n=>new Uint8Array(n).fill(0xa5);
+  const start=world.nextUnixTime()*1000;let elapsed=0;const now=()=>start+elapsed;
+  Object.assign(world,createBrowserSystemTime({now}).hostServices,createBrowserCrtTime(heap,{now}).hostServices);world.getPettingGoalTime=()=>world.nextUnixTime();
+  // The keyboard: only Enter (VK_RETURN) is ever down, and only when the test presses it.
+  // The game window owns the foreground and runs on the Application thread.
+  let enter=false;Object.assign(world,{getAsyncKeyState:code=>code===13&&enter?-32768:0,getForegroundWindow:()=>1,getWindowThreadProcessId:()=>7,getCurrentThreadId:()=>7});
+  const written=[];
+  async function finish(task){let step=task.next(),count=0;while(!step.done){assert.ok(++count<=12,'bounded native writes per operation');assert.equal(step.value.kind,'write');written.push(step.value.relativePath);const t=world.nextUnixTime();filesystem.mountFile({path:'C:\\Petz5'+step.value.relativePath,bytes:step.value.bytes,stat:{mtime:t,ctime:t}});step=task.next(true);}return step.value;}
+  const cheats=createBrowserCheatPets(world,{pets:petRegistry,manager:{actors:[father,mother],actorCount:2}}),rows=cheats.snapshot(),him=rows.find(r=>!r.female),her=rows.find(r=>r.female);
+  assert.match(cheats.apply({action:'love',petId:him.id,partnerId:her.id}),/in love/);
+  const hart=()=>world.global66ac48,inArea=()=>{const host=hart()?.execution?.field3b64;return host!==null&&host!==undefined&&host!==0&&castNativeStartupArea(host,world)===world.global66a820;};
+  const counter=()=>{const b=heap.bytes(hart(),0x3c7c,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};
+  const update=createNativeWorldUpdate(shell,world),stackBaseline=heap.stackDiagnostics();
+  let ticks=0,shown=null,retired=null,failure=null,after=0;const counters=[],states=[];
+  try{for(;ticks<limit;ticks++){
+   if(!natural&&ticks===20){
+    // StateMate 529c90 after a successful Mate 57f1b0: Start(point, father's and mother's names, "kitten").
+    const centre=a=>[(a.execution.field140+a.execution.field148)>>1,(a.execution.field144+a.execution.field14c)>>1],[x1,y1]=centre(father),[x2,y2]=centre(mother);
+    assert.equal(inArea(),false);createNativeHartMating(world).show(hart(),{field0:(x1+x2)>>1,field4:(y1+y2)>>1},text(heap.bytes(father.execution.field4b64.field5bbb4.field8)),text(heap.bytes(info.field5bbb4.field8)),'kitten');
+   }
+   await finish(update.updateTask());assert.deepEqual(heap.stackDiagnostics(),stackBaseline);elapsed+=100;
+   if(shown===null&&inArea()){shown=ticks;context.diagnostic(`Hart shown at update ${ticks}`);}
+   if(shown!==null&&retired===null){counters.push(counter());states.push([father,mother].map(a=>a.execution.field3d04));if(counters.filter(c=>c===0).length===30)enter=true;}
+   if(enter&&retired===null&&!inArea()){retired=ticks;enter=false;context.diagnostic(`Hart retired at update ${ticks}`);}
+   if(retired!==null&&++after>=150)break;
+   if(ticks%500===0)console.log('hart update progress '+JSON.stringify({ticks,shown,retired}));
+  }}catch(error){failure=error;}
+  const host=hart().execution.field3b64;
+  outcome={ticks,shown,retired,pregnant:info.field5bb90!==null&&info.field5bb90!==0,written,failure:failure?String(failure.message).slice(0,400):null,
+   counters:counters.length?{first:counters[0],at15:counters[15],last:counters.at(-1),samples:counters.length}:null,
+   host:host?text(host.field32a??new Uint8Array(1)):null,mateStates:states.filter(s=>s.includes(72)).length,finalStates:[father,mother].map(a=>a.execution.field3d04)};
+  context.diagnostic(JSON.stringify(outcome));if(failure)context.diagnostic(failure.stack.split('\n').slice(0,25).join(' | '));
+  return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');}};
+ }});
+ return outcome;
+}
+function verify(outcome){
+ if(!outcome)return;
+ assert.equal(outcome.failure,null,'no native boundary is reached with the Hart in the world');
+ assert.ok(outcome.shown!==null,'the Hart was shown');
+ assert.deepEqual([outcome.counters.first,outcome.counters.at15],[99,84],'RunUpdate counts the Hart counter down from 100');
+ assert.equal(outcome.counters.last,0);
+ assert.ok(outcome.retired!==null,'Enter moved the Hart out of the current Area');
+ assert.equal(outcome.host,'Crib');
+}
+test('the Hart shown as StateMate shows it updates in the Family Room with the courting cat pair, and Enter retires it to the Crib',async context=>{
+ const outcome=await observe(context,{natural:false,limit:400});verify(outcome);
+});
+test('the courting cat pair conceives on its own, the Hart updates until Enter, and both pets leave StateMate',{skip:process.env.PETZ_HART_UPDATE!=='1'&&'set PETZ_HART_UPDATE=1 (long native simulation)'},async context=>{
+ const outcome=await observe(context,{natural:true,limit:Number(process.env.PETZ_HART_UPDATE_LIMIT??20000)});verify(outcome);
+ if(!outcome)return;assert.ok(outcome.pregnant);assert.ok(outcome.mateStates>0,'both pets were in StateMate with the Hart shown');assert.ok(!outcome.finalStates.includes(72),'the Hart leaving the room ends StateMate');
+});

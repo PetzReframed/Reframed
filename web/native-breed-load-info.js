@@ -8,7 +8,7 @@ import { createNativeResourceLibrary } from './native-resource-library.js';
 
 // GetDefaultLoadInfoFromDLL463880, LoadInfo4c8f70/4c9090 and DLL GetLoadInfo.
 // Original byte ranges and all 32 forwarding exports are pinned by
-// tests/test_native_breed_load_info.py. The vector owns calloc storage; raw
+// tests/petz/test_native_breed_load_info.py. The vector owns calloc storage; raw
 // resource memory owns a cloned library, while parse borrows its input library.
 // getLoadInfo additionally deletes that input after the parser returns.
 // Caller supplies initial automatic bytes through getNativeLoadInfoStackBytes;

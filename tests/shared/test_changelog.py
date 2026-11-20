@@ -1,0 +1,239 @@
+"""Dated changelog validation, live composition and missing-note checks; no game assets."""
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import threading
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.request import urlopen
+
+from petz import changelog
+from tools.shared import check_changelog
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def day(message='The Case closes correctly.'):
+    return {'summary': 'Toy Case fixes.', 'changes': [{'type': 'fix', 'message': message}]}
+
+
+class ChangelogTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.directory = Path(temp.name)
+
+    def write(self, name, data):
+        path = self.directory / name
+        path.write_text(json.dumps(data), encoding='utf-8')
+        return path
+
+    def test_combines_dates_newest_first_without_changing_source_files(self):
+        first = self.write('2026-11-15.json', day('First.'))
+        second = self.write('2026-11-16.json', day('Second.'))
+        before = {p.name: p.read_bytes() for p in self.directory.iterdir()}
+        entries = changelog.read_changelog(self.directory)
+        self.assertEqual([e['date'] for e in entries], ['2026-11-16', '2026-11-15'])
+        self.assertEqual(entries[0]['changes'], day('Second.')['changes'])
+        self.assertTrue(all(set(e) == {'date', 'summary', 'changes'} for e in entries))
+        self.assertEqual(before, {p.name: p.read_bytes() for p in self.directory.iterdir()})
+        second.write_text(json.dumps(day('Updated.')), encoding='utf-8')
+        self.assertEqual(changelog.read_changelog(self.directory)[0]['changes'], day('Updated.')['changes'])
+
+    def test_invalid_names_and_calendar_dates(self):
+        for name in ['notes.json', '2026-2-01.json', '2026-02-30.json', '0000-01-01.json',
+                     '2026-13-01.json', '2026-11-16.txt', '../2026-11-16.json']:
+            with self.subTest(name=name), self.assertRaises(changelog.ChangelogError):
+                changelog.parse_day(name, json.dumps(day()))
+        self.assertEqual(changelog.parse_day('2024-02-29.json', json.dumps(day()))['date'], '2024-02-29')
+
+    def test_production_route_combines_live_files_and_rejects_invalid_history(self):
+        from deploy.server import GameServer, production_handler
+        from petz.crash_reports import CrashReportConfig
+        from petz.server import handler_for
+        web = self.directory/'web'
+        notes = web/'content'/'changelog'
+        notes.mkdir(parents=True)
+        note = notes/'2026-11-16.json'
+        note.write_text(json.dumps(day()), encoding='utf-8')
+        store = SimpleNamespace(breeds={}, scenes={}, resource_root=self.directory)
+        with patch.dict('os.environ', {}, clear=True):
+            base = handler_for(store, self.directory/'audio', self.directory/'textures',
+                font_packet_path=self.directory/'fonts.json', voice_root=self.directory/'voice',
+                web_root=web, content_images=web/'content'/'images',
+                runtime_config={'hidden': [], 'disabled': []},
+                crash_report_config=CrashReportConfig(enabled=False, directory=self.directory/'reports'))
+        server = GameServer(('127.0.0.1', 0), production_handler(base))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f'http://127.0.0.1:{server.server_port}/content/changelog.json'
+            for message in ['First live note.', 'Edited without restarting.']:
+                note.write_text(json.dumps(day(message)), encoding='utf-8')
+                with urlopen(url, timeout=5) as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(response.headers['Cache-Control'], 'no-store')
+                    self.assertEqual(json.load(response), {'entries': [{'date':'2026-11-16', **day(message)}]})
+            note.write_text('{}', encoding='utf-8')
+            with self.assertLogs('petz', level='ERROR'), self.assertRaises(HTTPError) as failed:
+                urlopen(url, timeout=5)
+            self.assertEqual(failed.exception.code, 500)
+            failed.exception.close()
+            self.assertFalse((web/'content'/'changelog.json').exists())
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+        self.assertFalse(thread.is_alive())
+
+    def test_empty_malformed_duplicate_or_versioned_notes_fail(self):
+        bad = ['{', '[]', '{}', '{"summary":"a","summary":"b","changes":[]}',
+               json.dumps({**day(), 'version': '1.0.0'}), json.dumps({**day(), 'bump': 'minor'}),
+               json.dumps({**day(), 'date': '2026-11-16'}), json.dumps({**day(), 'changes': []}),
+               json.dumps({**day(), 'changes': day()['changes'] * 2}),
+               json.dumps({**day(), 'changes': [{'type': 'dev', 'message': 'x'}]}),
+               json.dumps({**day(), 'changes': [{'type': 'fix', 'message': ' '}]}),
+               json.dumps({**day(), 'summary': 'x' * 1001}),
+               json.dumps(day('x' * 1001))]
+        for text in bad:
+            with self.subTest(text=text[:80]), self.assertRaises(changelog.ChangelogError):
+                changelog.parse_day('2026-11-16.json', text)
+
+    def test_missing_folder_empty_folder_and_nested_files_fail(self):
+        for path in [self.directory/'absent', self.directory]:
+            with self.subTest(path=path), self.assertRaises(changelog.ChangelogError):
+                changelog.read_changelog(path)
+        (self.directory/'nested').mkdir()
+        with self.assertRaises(changelog.ChangelogError):
+            changelog.read_changelog(self.directory)
+
+    def test_cli_is_read_only_and_rejects_invalid_data(self):
+        note = self.write('2026-11-16.json', day())
+        before = note.read_bytes()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(check_changelog.main(['--directory', str(self.directory)]), 0)
+        self.assertEqual(note.read_bytes(), before)
+        note.write_text('{}', encoding='utf-8')
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(check_changelog.main(['--directory', str(self.directory)]), 1)
+
+    def test_player_changes_require_a_note_but_internal_changes_do_not(self):
+        for path in ['web/native-toy.js', 'web/content/ui-en.json', 'resources/petz/toy.json']:
+            with self.subTest(path=path), self.assertRaises(changelog.ChangelogError):
+                check_changelog.check_changes([path], 'Fix behavior')
+            check_changelog.check_changes([path, 'web/content/changelog/2026-11-16.json'], 'Fix behavior')
+        check_changelog.check_changes(['deploy/server.py', '.github/workflows/game-build.yml', 'tests/test_x.py'], 'CI fix')
+        check_changelog.check_changes(['web/native-toy.js'], 'Refactor\n\nChangelog: none - Internal refactor; gameplay is unchanged.')
+        for message in ['Changelog: none', 'Changelog: none - no', 'mention Changelog: none - not a trailer']:
+            with self.assertRaises(changelog.ChangelogError):
+                check_changelog.check_changes(['web/a.js'], message)
+        with self.assertRaises(changelog.ChangelogError):
+            check_changelog.check_changes(['web/a.js', 'web/content/changelog/2026-11-16.json'], 'Delete a file', [])
+
+    def test_oddballz_only_development_does_not_require_player_notes(self):
+        paths = ['web/oddballz/app.js', 'web/oddballz/content/status.json',
+                 'web/oddballz/icons/icon-32.png', 'resources/oddballz/eggs/egg.json']
+        for path in paths:
+            with self.subTest(path=path):
+                check_changelog.check_changes([path], 'Continue Oddballz development')
+        check_changelog.check_changes(paths, 'Continue Oddballz development', [])
+
+    def test_oddballz_exemption_does_not_cover_shared_or_similarly_named_paths(self):
+        oddballz = ['web/oddballz/app.js', 'resources/oddballz/eggs/egg.json']
+        for path in ['web/games/chooser.js', 'web/games/chooser.css', 'web/content/ui-en.json',
+                     'web/native-toy.js', 'resources/petz/toy.json', 'web/oddballz-tools.js',
+                     'web/oddballz', 'resources/oddballz-extra/egg.json']:
+            with self.subTest(path=path), self.assertRaises(changelog.ChangelogError):
+                check_changelog.check_changes([*oddballz, path], 'Mixed player changes')
+        check_changelog.check_changes([*oddballz, 'web/games/chooser.js'], 'Mixed player changes',
+                                      ['web/content/changelog/2026-11-17.json'])
+
+    def test_push_and_pr_events_check_the_actual_changed_commits(self):
+        self.write('2026-11-16.json', day())
+        commit = 'tree ' + 'c'*40 + '\n\nFix player behavior\n'
+        for event in [{'before':'a'*40, 'after':'b'*40},
+                      {'pull_request':{'base':{'sha':'a'*40}, 'head':{'sha':'b'*40}}}]:
+            event_path = self.directory.parent / (self.directory.name + '-event.json')
+            self.addCleanup(event_path.unlink, missing_ok=True)
+            event_path.write_text(json.dumps(event), encoding='utf-8')
+            with patch.object(check_changelog, 'git', side_effect=['M\tweb/a.js', commit]), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(check_changelog.main(['--directory',str(self.directory),'--event',str(event_path)]),1)
+            with patch.object(check_changelog, 'git', side_effect=['M\tweb/a.js\nM\tweb/content/changelog/2026-11-16.json', commit]) as git, contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(check_changelog.main(['--directory',str(self.directory),'--event',str(event_path)]),0)
+                self.assertIn('a'*40,git.call_args_list[0].args)
+                self.assertIn('b'*40,git.call_args_list[0].args)
+                self.assertEqual(git.call_args_list[1].args, ('cat-file', 'commit', 'b'*40))
+
+    def test_gate_reads_commit_message_with_blobs_missing_and_remote_unavailable(self):
+        # A tiny real blobless clone, not a mock of Git and not a copy of the game.
+        origin, clone, notes = (self.directory/name for name in ('origin', 'clone', 'notes'))
+        origin.mkdir()
+        notes.mkdir()
+        (notes/'2026-11-16.json').write_text(json.dumps(day()), encoding='utf-8')
+        env = {**os.environ, 'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1',
+               'GIT_TERMINAL_PROMPT': '0', 'GIT_AUTHOR_NAME': 'Test', 'GIT_COMMITTER_NAME': 'Test',
+               'GIT_AUTHOR_EMAIL': 'test@example.invalid', 'GIT_COMMITTER_EMAIL': 'test@example.invalid'}
+
+        def git(*args, root=origin):
+            return subprocess.check_output(['git', *args], cwd=root, env=env, text=True,
+                                           encoding='utf-8', stderr=subprocess.PIPE, timeout=15).strip()
+
+        git('init', '-q', '--initial-branch=main', '--object-format=sha1')
+        git('config', 'uploadpack.allowFilter', 'true')
+        (origin/'web').mkdir()
+        (origin/'resources/petz').mkdir(parents=True)
+        (origin/'web/game.js').write_text('before\n', encoding='utf-8')
+        (origin/'resources/petz/stub.bin').write_bytes(b'fixture asset, not original game data')
+        old_note = origin/'old-history.txt'
+        old_note.write_text('Old heading\n' + 'Player-visible history.\n'*20, encoding='utf-8')
+        git('add', '.')
+        git('commit', '-qm', 'Base')
+        base = git('rev-parse', 'HEAD')
+        asset = git('rev-parse', 'HEAD:resources/petz/stub.bin')
+        (origin/'web/game.js').write_text('after\n', encoding='utf-8')
+        old_note.unlink()
+        (origin/'dated-history.txt').write_text('Dated heading\n' + 'Player-visible history.\n'*20, encoding='utf-8')
+        git('add', '.')
+        git('commit', '-qm', 'Refactor\n\nChangelog: none - Internal refactor; gameplay is unchanged.')
+        head = git('rev-parse', 'HEAD')
+        git('clone', '--filter=blob:none', '--no-checkout', origin.as_uri(), str(clone))
+        git('remote', 'set-url', 'origin', str(self.directory/'unavailable'), root=clone)
+        missing_before = git('rev-list', '--objects', '--all', '--missing=print', root=clone)
+        self.assertIn('?'+asset, missing_before)
+        self.assertEqual(git('config', '--get', 'remote.origin.partialclonefilter', root=clone), 'blob:none')
+        trace = self.directory/'git-trace.log'
+        real_git = check_changelog.git
+        for event in [{'before': base, 'after': head},
+                      {'pull_request': {'base': {'sha': base}, 'head': {'sha': head}}}]:
+            event_path = self.directory/'event.json'
+            event_path.write_text(json.dumps(event), encoding='utf-8')
+            error = io.StringIO()
+            with patch.dict(os.environ, {**env, 'GIT_TRACE': str(trace)}), \
+                 patch.object(check_changelog, 'git', side_effect=lambda *args: real_git(*args, root=clone)), \
+                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(error):
+                self.assertEqual(check_changelog.main(['--directory', str(notes), '--event', str(event_path)]), 0, error.getvalue())
+        self.assertNotIn(' fetch ', trace.read_text(encoding='utf-8'))
+        self.assertEqual(git('rev-list', '--objects', '--all', '--missing=print', root=clone), missing_before)
+
+    def test_real_history_and_workflow_do_not_use_pending_or_release_commits(self):
+        entries = changelog.read_changelog()
+        self.assertTrue(entries)
+        self.assertFalse((ROOT/'changelog-pending.json').exists())
+        self.assertFalse((ROOT/'web/content/changelog.json').exists())
+        workflow = (ROOT/'.github/workflows/game-build.yml').read_text()
+        self.assertIn('tools/shared/check_changelog.py --event "$GITHUB_EVENT_PATH"', workflow)
+        self.assertIn('fetch-depth: 0', workflow)
+        self.assertNotIn('release-changelog:', workflow)
+        self.assertNotIn('git push', workflow)
+        self.assertNotIn('contents: write', workflow)
+        self.assertIn('needs: [publish]', workflow)
+
+
+if __name__ == '__main__':
+    unittest.main()

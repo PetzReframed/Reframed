@@ -151,13 +151,13 @@ jobs:
         timeout-minutes: 20
         run: |
           test -f "$PETZ_ASSETS_DIR/source/Resource/Catz/Calico.cat"
-          TMPDIR="$RUNTIME_CONTEXT" "$RUNNER_TEMP/petz-browser-venv/bin/python" -B -m tests.check_browser_packed_breed --url http://127.0.0.1:18080 --calico "$PETZ_ASSETS_DIR/source/Resource/Catz/Calico.cat" --runtime worker --engine-commit "$GITHUB_SHA"
+          TMPDIR="$RUNTIME_CONTEXT" "$RUNNER_TEMP/petz-browser-venv/bin/python" -B -m tests.petz.check_browser_packed_breed --url http://127.0.0.1:18080 --calico "$PETZ_ASSETS_DIR/source/Resource/Catz/Calico.cat" --runtime worker --engine-commit "$GITHUB_SHA"
       - name: Adopt, reopen and transfer a private packed Dog between Chromium profiles
         if: inputs.packed_breed
         timeout-minutes: 20
         run: |
           test -f "$PETZ_ASSETS_DIR/source/Resource/Dogz/Poodle.dog"
-          TMPDIR="$RUNTIME_CONTEXT" "$RUNNER_TEMP/petz-browser-venv/bin/python" -B -m tests.check_browser_packed_breed --url http://127.0.0.1:18080 --poodle "$PETZ_ASSETS_DIR/source/Resource/Dogz/Poodle.dog" --runtime worker --engine-commit "$GITHUB_SHA"
+          TMPDIR="$RUNTIME_CONTEXT" "$RUNNER_TEMP/petz-browser-venv/bin/python" -B -m tests.petz.check_browser_packed_breed --url http://127.0.0.1:18080 --poodle "$PETZ_ASSETS_DIR/source/Resource/Dogz/Poodle.dog" --runtime worker --engine-commit "$GITHUB_SHA"
       - if: always()
         run: docker compose down --volumes
       # Never upload original bundles, player data, container exports or logs.

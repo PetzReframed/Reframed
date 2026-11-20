@@ -1,0 +1,400 @@
+"""Go To travel between scenes on the production page, with real input.
+
+PETZ_SKIP_PREGAME starts the page in the Adoption Center. The check presses
+the Adoption Center's Go To button (Sprite_Adpt 4dd770 -> Oberon::PickArea
+4cec20), requires the original Go To popup (menu 122 rebuilt by 408db0, row
+states from 409a20, presented through 405b70's TrackPopupMenu) with the
+current scene and the Desktop row (a port limitation) disabled and the world
+update held by Shell +554, and chooses
+Family Room (WM_COMMAND 0x2b5c+n -> 4046b0 -> SetAreaByMenuText 409900 ->
+4ceb10). In the Family Room it presses the Case's Go To button (Sprite_Case
+4e17a0 button 3) and returns to the Adoption Center through the fixed
+"Adoption Center" row (command 11000). The page runs in its default worker
+runtime; native state is read where the Application runs (native(page, ...)).
+--runtime main pins the main-thread runtime instead.
+
+--with-pet imports the saved test male cat (a read-only copy of the installed
+file), starts through the original Intro, admits the cat from the Case into the
+Family Room with real input, then travels to the Adoption Center and back,
+reporting where the cat is hosted after each move."""
+import argparse, json, struct, threading, time
+from playwright.sync_api import sync_playwright
+from petz.import_assets import ASSET_ROOT, load_project_assets
+from petz.server import handler_for, PetzHTTPServer
+from tests.petz.native_application_context import native, wait_native
+from tests.petz.native_case_admission_browser import admit_native_case_pet
+from tests.petz.fixture_pets import fixture_pet_path
+from tests.petz.native_case_door_travel_evidence import require_waiting_pet, verify_travel_save
+
+SAVED_PET = str(fixture_pet_path('Pouncer'))
+# The saved test male cat (registry id 3004): its scene reference (+3b58) names its host.
+PET = """R=>{const {world,manager}=R.owners,area=world.global66a820,name=b=>String.fromCharCode(...b.slice(0,b.indexOf(0)));
+ return manager.actors.slice(0,manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004).map(a=>{const h=a.execution.field3b58.fieldc;let host=null;
+  if(h){try{host=name(h.field32a);}catch{host=h.execution?.field0?.address??'actor';}}
+  return{flags:a.execution.field39a8,state:a.execution.field3d04,host,inCurrentArea:h===area};});}"""
+
+AREA = "R=>{const b=R.owners.world.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)));}"
+# app.js publishes its session only after its own awaited loads: until then it is null (phase None here), and it stays
+# null when the bootstrap failed (the status line is then an alert, reported as the error).
+SNAPSHOT = "()=>{const session=entryModule.applicationSession;if(!session){const status=document.getElementById('bootstrap-status');return{phase:null,tick:null,error:status?.getAttribute('role')==='alert'?'The page did not start: '+status.textContent:null};}const s=session.snapshot();return{phase:s.phase,tick:s.application?.tick??null,error:s.error?(s.error.stack??String(s.error)):null};}"
+# Button rectangles: Sprite_Adpt 0x3c60+i*16 (Go To is button 3), Sprite_Case 0x3c74+i*16 (Go To is button 3).
+# avoid: an optional [left,top,right,bottom] client rectangle the press must stay out of;
+# the press then takes the middle of the largest part of the button outside it (null if none).
+BUTTON = """(R,C,G,[global,offset,avoid])=>{const {world,heap,windows}=R.owners,actor=world[global],shell=world.getShlGlobals(),b=heap.bytes(actor,offset,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();
+ let [l,t,rt,bt]=[0,4,8,12].map(o=>d.getInt32(o,true));
+ if(avoid&&l<avoid[2]&&rt>avoid[0]&&t<avoid[3]&&bt>avoid[1]){const parts=[[l,t,Math.min(rt,avoid[0]),bt],[Math.max(l,avoid[2]),t,rt,bt],[l,t,rt,Math.min(bt,avoid[1])],[l,Math.max(t,avoid[3]),rt,bt]].filter(p=>p[2]-p[0]>=2&&p[3]-p[1]>=2).sort((a,c)=>(c[2]-c[0])*(c[3]-c[1])-(a[2]-a[0])*(a[3]-a[1]));if(!parts.length)return null;[l,t,rt,bt]=parts[0];}
+ return{x:r.left+(l+rt)/2*r.width/client.clientWidth,y:r.top+(t+bt)/2*r.height/client.clientHeight,rect:[l,t,rt,bt]};}"""
+SLOTS = "R=>{const s=R.owners.world.global66aacc.execution;return[s.field3ce4.fieldc!==null,s.field3cf4.fieldc!==null];}"
+ROWS = "()=>[...document.querySelectorAll('[data-native-track-popup] [role=menuitem]')].map(e=>({text:e.textContent,disabled:e.disabled,id:e.dataset.commandId??null}))"
+# The popup's row labels split at its separators (<hr>), in DOM order.
+GROUPS = "()=>{const g=[[]];for(const e of document.querySelector('[data-native-track-popup=true]').children){if(e.tagName==='HR')g.push([]);else if(e.getAttribute('role')==='menuitem')g.at(-1).push(e.textContent);}return g;}"
+# The scene catalog the Application loaded (LoadInfo 4c9090 rows at 66a578: name +102, flags +314)
+# and the shell fields 408db0 sizes the Go To quotas from (+2a8 - +2a0).
+CATALOG = """async R=>{const {nativeLoadInfoRows}=await import('/native-breed-load-info.js'),{nativeRuntimeMemoryFor}=await import('/native-runtime-memory.js'),w=R.owners.world,s=w.getShlGlobals(),rows=nativeLoadInfoRows(w.global66a578);
+ const t=x=>{const b=nativeRuntimeMemoryFor(x)?.bytes(x)??x;return String.fromCharCode(...b.subarray(0,b.indexOf(0)));};
+ return{height:s.field2a8-s.field2a0,scenes:Array.from({length:w.global66a57c},(_,i)=>[t(rows[i].field102),rows[i].field314])};}"""
+
+
+def published_scenes():
+    """[name, LoadInfo flags] of every Area .env in the published bundle's files packet:
+    STRINGTABLE 1001 names the scene and RCDATA 1003 +0x48 holds its flags (4c9090)."""
+    import pefile
+    root = ASSET_ROOT / 'native-application'
+    manifest = json.loads((root / 'manifest.json').read_text())
+    entry = next(e for e in manifest['entries'] if e['key'] == 'files')
+    files = [f for f in json.loads((root / entry['file']).read_text()) if f['path'].startswith('C:/Petz/Resource/Area/') and f['path'].lower().endswith('.env')]
+    scenes = []
+    from petz.native_application_bundle import read_reference
+    for f in files:
+        pe = pefile.PE(data=read_reference(root, manifest, f['encoded']['$nativeBytes'])); found = {}
+        for kind in pe.DIRECTORY_ENTRY_RESOURCE.entries:
+            for e in kind.directory.entries:
+                d = e.directory.entries[0].data.struct; raw = pe.get_data(d.OffsetToData, d.Size)
+                if kind.id == 6 and e.id == 1001 // 16 + 1:
+                    for _ in range(1001 % 16): raw = raw[2 + 2 * struct.unpack_from('<H', raw)[0]:]
+                    found['name'] = raw[2:2 + 2 * struct.unpack_from('<H', raw)[0]].decode('utf-16le')
+                elif kind.id == 10 and e.id == 1003:
+                    found['flags'] = struct.unpack_from('<i', raw, 0x48)[0]
+        scenes.append([found['name'], found['flags']])
+    return scenes
+
+
+def expected_goto_rows(scenes, height):
+    """The presented rows: [Adoption Center] + home group + travel group + the fixed rows."""
+    homes, travels = expected_goto_groups(scenes, height)
+    return homes + travels + [['Editor', '11003'], ['Custom Scenes', None], ['Desktop', '11019'], ['www.petz.com', '11020'], ['Petz Publisher', '11022'], ['Exit', '11021']]
+
+
+def expected_goto_groups(scenes, height):
+    """The first two row groups 408db0 builds from menu resource 122 and the loaded scene catalog.
+
+    A scene is listed unless its Area is needed (GetIsNeeded 4afc40: Area +53c bit 2,
+    the LoadInfo flags; Family Room is exempt), flagged +314 0x20, or the Nursery.
+    Home scenes (no 0x40) follow Adoption Center as 0x2b5c+n and travel scenes
+    (0x40) follow the separator as 0x2cec+n, both in catalog order, within quotas of
+    (height-350)/30 rows split in halves. An overflowing group would end in a
+    "Home Scenes..."/"Travel Scenes..." row; that branch is not modeled, so it fails."""
+    listed = [(n, f) for n, f in scenes if not (f & 4 and n != 'Family Room') and not f & 0x20 and n.lower() != 'nursery']
+    available = (height - 350) // 30; half_home = available // 2; half_travel = available - half_home
+    home = sum(1 for _, f in listed if not f & 0x40); travel = len(listed) - home; over_home = over_travel = False
+    if home <= half_home:
+        if travel > available - home: travel, over_travel = available - home, True
+    elif travel <= half_travel:
+        if home > available - travel: home, over_home = available - travel, True
+    else: home, travel, over_home, over_travel = half_home, half_travel, True, True
+    homes, travels, insert_home, insert_travel = [], [], 1, 2
+    for name, flags in listed:
+        if flags & 0x40:
+            if travel: travels.append([name, str(insert_travel + 0x2cec)]); travel -= 1; insert_travel += 1
+        elif home: homes.append([name, str(insert_home + 0x2b5c)]); home -= 1; insert_home += 1; insert_travel += 1
+    assert not (over_home or over_travel), {'height': height, 'available': available, 'listed': listed}
+    # Port presentation override (browser-native-popup-platform.js gotoOrder): Fantasy Castle and
+    # Haunted Mansion (home rows, no 0x40) are shown in the travel group in label order, ids unchanged.
+    for row in [r for r in homes if r[0] in ('Fantasy Castle', 'Haunted Mansion')]:
+        homes.remove(row); at = 0
+        while at < len(travels) and travels[at][0].lower() < row[0].lower(): at += 1
+        travels.insert(at, row)
+    return [['Adoption Center', '11000']] + homes, travels
+
+
+def press(page, poll, tick, global_name, offset, avoid=None):
+    point = native(page, BUTTON, [global_name, offset, avoid])
+    if point is None: raise AssertionError({'button': hex(offset), 'avoid': avoid, 'reason': 'the whole button lies inside the rectangle to avoid'})
+    page.mouse.move(point['x'], point['y']); page.mouse.down()
+    poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 2)
+    page.mouse.up()
+
+
+def arrive(page, poll, tick, destination):
+    until = time.monotonic() + 120
+    while native(page, AREA) != destination:
+        if time.monotonic() > until: raise AssertionError('Scene did not change to ' + destination)
+        state = page.evaluate(SNAPSHOT)
+        if state['error']: raise RuntimeError(state['error'])
+        page.wait_for_timeout(100)
+    poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 20)
+
+
+# The pets of the current room whose bounds cover a client point, by name.
+PETS_AT = """async(R,C,G,[x,y])=>{const {isNativeBreedVtable}=await import('/native-breed-startup-values.js');const {world,manager}=R.owners;
+ return manager.actors.slice(0,manager.actorCount).filter(a=>{try{const e=a.execution;return isNativeBreedVtable(e.field0)&&e.field3b64===world.global66a820&&x>=e.field140&&x<e.field148&&y>=e.field144&&y<e.field14c;}catch{return false;}}).map(a=>{const t=a.execution.field3696;return String.fromCharCode(...t.slice(0,t.indexOf(0)))||'unnamed';});}"""
+
+
+def travel(page, poll, tick, global_name, offset, destination, avoid=None, before_select=None):
+    """Go To through the button at `offset` of the sprite `global_name`, then the menu row `destination`. A pet standing
+    in front of the button takes the press, as it would a player's (a walk-in stray in the Adoption Center): only while
+    a pet's bounds cover the pressed point is the press repeated (eight times at most). A press that no pet could have
+    taken must open the menu."""
+    opened = "()=>document.querySelector('[data-native-track-popup=true]')!==null"
+    for attempt in range(8):
+        point = native(page, BUTTON, [global_name, offset, avoid])
+        over = native(page, PETS_AT, [(point['rect'][0] + point['rect'][2]) // 2, (point['rect'][1] + point['rect'][3]) // 2]) if point else []
+        press(page, poll, tick, global_name, offset, avoid)
+        if not over:
+            try: poll(opened)
+            except AssertionError as error:  # say what stood there when the wait ran out
+                raise AssertionError({'goTo': 'the menu did not open', 'button': hex(offset), 'pressed': point, 'petsOverTheButtonNow': native(page, PETS_AT, [(point['rect'][0] + point['rect'][2]) // 2, (point['rect'][1] + point['rect'][3]) // 2]) if point else None}) from error
+            break
+        until = time.monotonic() + 15
+        while time.monotonic() < until and not page.evaluate(opened): page.wait_for_timeout(100)
+        if page.evaluate(opened): break
+        if attempt == 7: raise AssertionError({'goTo': 'the menu did not open in eight presses', 'button': hex(offset), 'petsOverTheButton': over})
+    rows = page.evaluate(ROWS); groups = page.evaluate(GROUPS)
+    held = native(page, "R=>R.owners.world.getShlGlobals().flag554")
+    frozen = tick(); page.wait_for_timeout(500); frozen_after = tick()
+    if before_select is not None:
+        before_select()
+    page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{destination}")').click()
+    poll("()=>document.querySelector('[data-native-track-popup=true]')===null")
+    arrive(page, poll, tick, destination)
+    return {'rows': rows, 'groups': groups, 'shell554WhileOpen': held, 'ticksWhileOpen': frozen_after - frozen,
+            'area': native(page, AREA), 'shell554After': native(page, "R=>R.owners.world.getShlGlobals().flag554"), 'tick': tick()}
+
+
+def press_until(page, poll, tick, global_name, offset, done, avoid=None):
+    """Press the button at `offset` of the sprite `global_name` until done() is true, as a player does. A pet over the
+    pressed point takes the press: while the pointer is on its body its input makes it AlpoSprite::s_UserStop (66a0a4),
+    and the button sprite then lets go of the press (Sprite_Case::RunClicks 4e17a0 resets every pressed button and acts
+    on none); a pet that comes over the point while the button is down ends the press the same way. So each press
+    first waits (60 s at most) until no pet's bounds cover the point, and a press that did not take is repeated only
+    when a pet covered the point before or after it (eight presses at most). A press that no pet could have taken must
+    take."""
+    for attempt in range(8):
+        for _ in range(600):
+            point = native(page, BUTTON, [global_name, offset, avoid])
+            if point is None: raise AssertionError({'button': hex(offset), 'avoid': avoid, 'reason': 'the whole button lies inside the rectangle to avoid'})
+            centre = [(point['rect'][0] + point['rect'][2]) // 2, (point['rect'][1] + point['rect'][3]) // 2]
+            before = native(page, PETS_AT, centre)
+            if not before: break
+            page.wait_for_timeout(100)
+        press(page, poll, tick, global_name, offset, avoid)
+        after = native(page, PETS_AT, centre)
+        for _ in range(150 if before or after else 300):
+            if done(): return attempt + 1
+            page.wait_for_timeout(100)
+        if not before and not after: raise AssertionError({'button': hex(offset), 'sprite': global_name, 'pressed': point, 'reason': 'the press did not take and no pet was over the button'})
+    raise AssertionError({'button': hex(offset), 'sprite': global_name, 'reason': 'a pet was over the button at each of eight presses', 'pets': before or after})
+
+
+def check_waiting_case_travel(page, poll, tick):
+    """Follow the fixture pet through a real scene change while the Case still owns it."""
+    state = """R=>{
+      const {world,manager,heap}=R.owners,c=world.global66ab54.execution;
+      const pets=manager.actors.slice(0,manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004);
+      const slots=[c.field3d98.fieldc,c.field3da8.fieldc];
+      const doors=manager.actors.slice(0,manager.actorCount).filter(a=>a?.execution?.field0?.address===0x5bad18&&
+        heap.token(a.execution.field3b64)===heap.token(c.field3430));
+      return {currentCase:heap.token(c.field3b64)===heap.token(world.global66a820),
+        pets:pets.map(a=>({id:a.execution.field3694&65535,state:a.execution.field3d04,
+        slot:slots.findIndex(target=>target&&heap.owner(target)===heap.owner(a)),
+        waiting:heap.token(a.execution.field3b64)===heap.token(c.field3430),
+        writable:!(a.execution.field39a8&0x200),departing:a.execution.flag4b6c})),
+        doors:doors.map(a=>a.execution.field3c60),
+        slots:slots.map(a=>a?.execution?.field3694??null)};
+    }"""
+    if not native(page, state)['pets']:
+        admit_native_case_pet(page, poll)
+
+    def arm():
+        # The Go To popup holds the shell. Confirm the pet is still waiting at
+        # command time, so an unsolicited Door departure cannot satisfy the test.
+        assert native(page, "R=>R.owners.world.getShlGlobals().flag554")
+        before = native(page, state)
+        slot = require_waiting_pet(before)
+        baseline['head'] = native(page, 'async(R,C)=>(await C.readApplicationDurablePet()).id')
+        baseline['autosaves'] = page.evaluate('()=>entryModule.applicationSession.snapshot().application.autosave.completed')
+        native(page, """(R,C,G,slot)=>{
+          const c=R.owners.world.global66ab54.execution;
+          G.travelSaves=C.observeApplicationLivePetSaves(R,[c.field3d98.fieldc,c.field3da8.fieldc][slot]);
+        }""", slot)
+
+    baseline = {}
+    def temple_poll(expression, arg=None):
+        notice = page.get_by_role('alertdialog').filter(has_text='Click on the monkey to play the mini-game.')
+        until = time.monotonic() + 90
+        while time.monotonic() < until:
+            poll('()=>true')
+            if notice.is_visible():
+                notice.get_by_role('button', name='OK', exact=True).click()
+            if page.evaluate(expression, arg):
+                return
+            page.wait_for_timeout(50)
+        raise AssertionError('Timed out waiting for ' + expression)
+
+    trip = travel(page, temple_poll, tick, 'global66ab54', 0x3ca4, 'AsianTemple', before_select=arm)
+    after = native(page, state)
+    saves = native(page, '(R,C,G)=>G.travelSaves.snapshot()')
+    autosaves = page.evaluate('()=>entryModule.applicationSession.snapshot().application.autosave.completed')
+    # Hash in the browser. No saved PET bytes, names, or hashes are printed.
+    verify = """async file=>{
+      const bytes=Uint8Array.from(atob(file.encoded),ch=>ch.charCodeAt(0));
+      const sum=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+      const digest=Array.from(sum,x=>x.toString(16).padStart(2,'0')).join('');
+      if(file.id!==digest)throw Error('Stored PET bytes differ from their content address');
+      return digest;
+    }"""
+    saved = native(page, "async(R,C)=>{const f=await C.inspectApplicationDepartedPet(R);return {verified:f.nativeReloadVerified,id:await (" + verify + ")(f)};}")
+    page.reload()
+    reopened = page.evaluate("async()=>{const f=await import('/tests/petz/native-application-persistence-fixture.js');return (" + verify + ")(await f.readApplicationDurablePet());}")
+    verify_travel_save(after, saves, baseline, autosaves, saved, reopened)
+    return {'area': trip['area'], 'saveCount': len(saves), 'slotCleared': True, 'reloaded': True}
+
+
+def run(browser, origin, runtime, with_pet=False, case_door_travel=False):
+    context = browser.new_context(viewport={'width': 1200, 'height': 900})
+    try:
+        page = context.new_page(); errors = []
+        page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
+        page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+
+        def poll(expression, arg=None, timeout=240):
+            until = time.monotonic() + timeout
+            while time.monotonic() < until:
+                state = page.evaluate(SNAPSHOT)
+                if state['error'] or errors: raise RuntimeError(state['error'] or '\n'.join(errors))
+                if page.evaluate(expression, arg): return
+                page.wait_for_timeout(50)
+            raise AssertionError('Timed out waiting for ' + expression)
+
+        tick = lambda: page.evaluate(SNAPSHOT)['tick']
+        if with_pet:
+            page.locator('input[type=file]').set_input_files(SAVED_PET)
+            page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
+            page.get_by_role('button', name='Run', exact=True).click()
+            intro = []
+            until = time.monotonic() + 240
+            while time.monotonic() < until:
+                state = page.evaluate(SNAPSHOT)
+                if state['error'] or errors: raise RuntimeError(state['error'] or '\n'.join(errors))
+                if state['phase'] == 'playing' and state['tick'] >= 20: break
+                dialog = page.locator('[role=dialog]')
+                if dialog.count():
+                    identity = dialog.last.get_attribute('data-native-dialog-id')
+                    if identity is not None and identity not in intro:
+                        intro.append(identity)
+                        for control in ('10001', '10002'):
+                            button = dialog.last.locator(f'[data-native-control-id="{control}"]')
+                            if button.count() and button.is_enabled(): button.click(); break
+                page.wait_for_timeout(100)
+        poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
+        worker = any(w.url.split('?')[0].endswith('/browser-native-application-worker.js') for w in page.workers)
+        out = {'runtime': 'worker' if worker else 'main'}
+        if with_pet:
+            out['startArea'] = native(page, AREA)
+            if out['startArea'] != 'Family Room':
+                out['toStartFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+            if case_door_travel:
+                out['closedDoorTravel'] = check_waiting_case_travel(page, poll, tick)
+                assert not errors, errors
+                return out
+            # A pet may walk out through the Door on its own (State 13/15) and
+            # leave the scene; admit it again until it is in the Family Room.
+            admissions, until = 0, time.monotonic() + 300
+            while True:
+                pets = native(page, PET)
+                if len(pets) == 1 and pets[0]['inCurrentArea'] and pets[0]['state'] not in (13, 15, 16): break
+                if time.monotonic() > until: raise AssertionError({'pet': pets, 'area': native(page, AREA), 'admissions': admissions})
+                if not pets and admissions < 3: admit_native_case_pet(page, poll); admissions += 1
+                page.wait_for_timeout(200)
+            out['admissions'] = admissions
+            out['petInFamilyRoom'] = native(page, PET)
+            out['toAdoptionCenter'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Adoption Center')
+            out['petInAdoptionCenter'] = native(page, PET)
+            out['toFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+            poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 40)
+            out['petBackInFamilyRoom'] = native(page, PET)
+            # HidePetz (Area +80) keeps the cat in the Family Room host while the
+            # Adoption Center (+40 false: no MovePetz) is current; MovePetz restores it.
+            assert out['petInAdoptionCenter'][0]['host'] == 'Family Room' and not out['petInAdoptionCenter'][0]['inCurrentArea'], out
+            assert out['petBackInFamilyRoom'][0]['inCurrentArea'], out
+            for key in ('toAdoptionCenter', 'toFamilyRoom'): out[key].pop('rows'); out[key].pop('groups')
+            assert not errors, errors
+            return out
+        assert native(page, AREA) == 'Adoption Center'
+        out['slotPetsBefore'] = native(page, SLOTS)
+        out['toFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        out['slotPetsAfter'] = native(page, SLOTS)
+        assert out['slotPetsAfter'] == [False, False], out   # KillPetz 4de2b0 on Adoption Center exit
+        first = out['toFamilyRoom']['rows']
+        # The bundle publishes the scene packets, so its Area files decide which scenes are listed:
+        # the loaded catalog must be exactly the published one, and the rows what 408db0 builds from it.
+        catalog = native(page, CATALOG)
+        out['catalog'] = catalog
+        assert sorted(map(tuple, catalog['scenes'])) == sorted(map(tuple, published_scenes())), catalog
+        assert [[r['text'], r['id']] for r in first] == expected_goto_rows(catalog['scenes'], catalog['height']), first
+        groups = out['toFamilyRoom']['groups']
+        assert groups[:2] == [[n for n, _ in g] for g in expected_goto_groups(catalog['scenes'], catalog['height'])], groups
+        # Port presentation override: the two separators 408db0 leaves between the travel group and
+        # Editor are drawn as one line, so no group between separators is empty.
+        assert groups[2][0] == 'Editor' and all(groups), groups
+        assert first[0]['disabled'] and not first[1]['disabled'], first
+        # Port limitation: Desktop mode is not available in the browser port, so its row stays disabled.
+        assert [r['disabled'] for r in first if r['text'] == 'Desktop'] == [True], first
+        assert out['toFamilyRoom']['shell554WhileOpen'] == 1 and out['toFamilyRoom']['shell554After'] == 0, out
+        out['toAdoptionCenter'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Adoption Center')
+        back = out['toAdoptionCenter']['rows']
+        assert [r['text'] for r in back] == [r['text'] for r in first], back
+        assert [r['disabled'] for r in back if r['text'] == 'Family Room'] == [True] and not back[0]['disabled'], back
+        assert [r['disabled'] for r in back if r['text'] == 'Desktop'] == [True], back
+        # With no adopted pets, a Case slot button goes to the Adoption Center (4e17a0 -> 4ceb10).
+        out['toFamilyRoomAgain'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        assert native(page, "R=>R.owners.world.global66aa04") == 0
+        press(page, poll, tick, 'global66ab54', 0x3c74)
+        arrive(page, poll, tick, 'Adoption Center')
+        out['caseSlotButton'] = {'area': native(page, AREA), 'tick': tick()}
+        for key in ('toAdoptionCenter', 'toFamilyRoomAgain'): out[key].pop('rows'); out[key].pop('groups')
+        assert not errors, errors
+        return out
+    finally:
+        context.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
+    parser.add_argument('--with-pet', action='store_true', help='travel with the saved test male cat in the Family Room')
+    parser.add_argument('--case-door-travel', action='store_true', help='check the closed Case Door save across travel and page reload in an isolated context')
+    args = parser.parse_args()
+    if args.case_door_travel:
+        args.with_pet = True
+    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': not args.with_pet})
+
+    class Handler(base):
+        def log_message(self, *a): pass
+
+    server = PetzHTTPServer(('127.0.0.1', 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(channel='msedge', headless=True)
+            try:
+                print(json.dumps(run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, args.with_pet, args.case_door_travel)), flush=True)
+            finally:
+                browser.close()
+    finally:
+        server.shutdown(); server.server_close()
+
+
+if __name__ == '__main__':
+    main()

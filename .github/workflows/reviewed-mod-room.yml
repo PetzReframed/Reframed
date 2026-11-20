@@ -63,5 +63,5 @@ jobs:
           MODS_COMMIT: ${{ inputs.mods_commit }}
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          python -B tests/check_reviewed_room_feed.py --mods ../mods --engine-commit "$GITHUB_SHA"
+          python -B tests/petz/check_reviewed_room_feed.py --mods ../mods --engine-commit "$GITHUB_SHA"
           printf 'Reviewed room acceptance passed with game `%s` and Mods `%s`.\n' "$GITHUB_SHA" "$MODS_COMMIT" >> "$GITHUB_STEP_SUMMARY"

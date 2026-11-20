@@ -29,7 +29,7 @@ import { createNativePetILoveYouMom } from "./native-pet-i-love-you-mom.js";
 // Read-only original Petz 5.exe: 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // WhichRegionBeingPet 4d5b20 (tables 4d5bfc/4d5c60), PetRegionSwitch 4d5da0,
 // Init/Set/GetPettingMode 4d57d0/4d57f0/4d5820, GetBadPetReaction 4d60e0,
-// AmIPetting 4d6540. See tests/test_native_petting.py for original-byte pins.
+// AmIPetting 4d6540. See tests/petz/test_native_petting.py for original-byte pins.
 // GetCursorMovement 4d5cb0, HasUserStoppedPetting 4d5f40,
 // IsPetGettingMoreIntimate 4d5830 use live point/button history and mode history.
 //

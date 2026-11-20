@@ -1,7 +1,7 @@
 import { nativeLnzFurAllocationView, nativeLnzFurAllocationOwner } from "./native-lnz-fur-storage.js";
 
 // Fur finish46bab0, marking filters46bc50/46be10 and reached vector helpers.
-// Complete original-byte evidence: tests/test_native_lnz_fur_finish.py.
+// Complete original-byte evidence: tests/petz/test_native_lnz_fur_finish.py.
 //
 // finish(fur) uses the live 0xb0 receiver. field0 is its owner LnZ; field4 is
 // ten area DWORDs, field2c the fifteen-entry group map. All integer backing is

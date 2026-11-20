@@ -1,0 +1,798 @@
+// Browser touch ownership only; the original button latches and histories remain input.js's.
+// No bundle, original resource, drawing loop or browser is started by these fixtures.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as page from '../../web/oddballz/app.js';
+import {createOddballzPointer,createOddballzShell,sampleOddballzShell} from '../../web/oddballz/input.js';
+import {createOddballzSprite,pointOddballzEgg} from '../../web/oddballz/egg.js';
+
+function target(){
+ const listeners=new Map();return{addEventListener(type,fn){const list=listeners.get(type)??[];list.push(fn);listeners.set(type,list);},
+  removeEventListener(type,fn){const list=listeners.get(type)??[],index=list.indexOf(fn);if(index>=0)list.splice(index,1);},
+  count(){return [...listeners.values()].reduce((sum,list)=>sum+list.length,0);},
+  emit(type,values={}){const event={type,clientX:30,clientY:40,button:0,detail:1,timeStamp:1000,preventDefault(){this.prevented=true;},...values};for(const fn of listeners.get(type)??[])fn(event);return event;}};
+}
+function fixture(onPhysicalMove,eggInfoDialog,eggNameDialog,dialogs={},documentState={},signal){
+ assert.equal(typeof page.bindOddballzPlaypenPointer,'function','the mounted page exposes its actual pointer binding');
+ const canvas=Object.assign(target(),{dataset:{},getBoundingClientRect:()=>({left:10,top:20,width:200,height:150})}),win=target(),doc=Object.assign(target(),documentState),captures=new Set(),released=[];
+ doc.getElementById=id=>dialogs[id]??null;
+ canvas.setPointerCapture=id=>captures.add(id);canvas.hasPointerCapture=id=>captures.has(id);
+ canvas.releasePointerCapture=id=>{assert.ok(captures.delete(id),'only a currently held capture is released');released.push(id);canvas.emit('lostpointercapture',{pointerType:'touch',pointerId:id,clientX:0,clientY:0});};
+ const pointer=createOddballzPointer(),stage={width:400,height:300},playpen={pointer,world:{stage}},shell=createOddballzShell(stage);
+ const displaced=page.bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMove,eggInfoDialog,eggNameDialog,signal});
+ const touch=(type,id,values={})=>canvas.emit(type,{pointerType:'touch',pointerId:id,...values});
+ return{canvas,win,doc,captures,released,pointer,stage,shell,world:playpen.world,touch,displaced,sample(){sampleOddballzShell(shell,pointer);return[shell.left[0],shell.right[0],shell.leftDouble[0]];}};
+}
+
+test('playpen opened in an unfocused window and restored from history samples actual activation',()=>{
+ let focused=false;
+ const f=fixture(undefined,undefined,undefined,{}, {visibilityState:'visible',hasFocus:()=>focused});
+ f.sample();assert.equal(f.shell.active,false,'a visible background window can finish loading');
+ f.win.emit('mousemove',{shiftKey:true});
+ f.sample();assert.equal(f.shell.shift,false);
+ focused=true;f.win.emit('focus');f.canvas.emit('mousedown',{shiftKey:true});
+ assert.deepEqual(f.sample(),[1,0,0]);assert.equal(f.shell.shift,true);
+ f.win.emit('pagehide',{persisted:true});f.sample();
+ assert.equal(f.shell.active,false,'pagehide can arrive before visibilitychange');
+ focused=false;f.win.emit('pageshow',{persisted:true});f.sample();
+ assert.equal(f.shell.active,false);
+ focused=true;f.win.emit('focus');assert.deepEqual(f.sample(),[0,0,0]);
+});
+
+test('either hardware mouse button interrupts a touch double tap while touch-generated mouse events preserve it',()=>{
+ for(const button of [0,2])for(const emulated of [false,true]){
+  const f=fixture(),mouse={button,sourceCapabilities:{firesTouchEvents:emulated},clientX:150,clientY:130};
+  f.touch('pointerdown',1);f.sample();f.touch('pointerup',1);f.sample();
+  f.win.emit('mousemove',mouse);f.canvas.emit('mousedown',mouse);
+  assert.deepEqual(f.sample(),emulated?[0,0,0]:button===0?[1,0,0]:[0,1,0]);
+  f.win.emit('mouseup',mouse);f.sample();
+  f.touch('pointerdown',2,{timeStamp:1200});
+  assert.deepEqual(f.sample(),emulated?[0,0,1]:[1,0,0]);
+ }
+});
+
+test('page pointer keeps mouse button/double-click latches, global movement and scaled coordinates',()=>{
+ const f=fixture();assert.equal(f.canvas.emit('mousedown').prevented,true);assert.deepEqual(f.sample(),[1,0,0]);assert.deepEqual([f.pointer.x,f.pointer.y],[40,40]);
+ f.win.emit('mousemove',{clientX:0,clientY:200});assert.deepEqual([f.pointer.x,f.pointer.y],[-20,360]);
+ f.win.emit('mouseup');f.canvas.emit('mousedown',{detail:2});assert.deepEqual(f.sample(),[0,0,1]);
+ f.win.emit('mouseup');f.canvas.emit('mousedown',{detail:3});assert.deepEqual(f.sample(),[1,0,0]);
+ f.canvas.emit('mousedown',{button:2});f.win.emit('blur');assert.deepEqual(f.sample(),[0,0,0]);
+ f.win.emit('focus');assert.deepEqual(f.sample(),[0,0,0],'keyboard focus alone reports no physical buttons');
+ f.win.emit('mousemove',{buttons:3});assert.deepEqual(f.sample(),[1,1,0],'both stage-owned buttons resume when the browser confirms both are still held');
+ f.win.emit('mouseup',{button:0});f.win.emit('mouseup',{button:2});assert.deepEqual(f.sample(),[0,0,0]);
+ f.stage.width=800;f.win.emit('mousemove');assert.equal(f.pointer.x,80,'mapping reads the current stage size');
+});
+
+test('stage abort releases playpen input listeners and both touch captures without repainting the hand',()=>{
+ const controller=new AbortController(),dialog=target();let moves=0;
+ const f=fixture(()=>moves++,dialog,undefined,{}, {},controller.signal);
+ f.win.emit('pagehide',{persisted:true});f.win.emit('pageshow',{persisted:true});
+ f.touch('pointerdown',7);f.touch('pointerdown',8);assert.deepEqual([...f.captures],[7,8]);
+ const before=moves,x=f.pointer.x,y=f.pointer.y;
+ controller.abort();
+ assert.deepEqual(f.released,[7,8]);assert.equal(f.captures.size,0);
+ assert.deepEqual([f.canvas,f.doc,f.win,dialog].map(node=>node.count()),[0,0,0,0]);
+ f.win.emit('mousemove',{clientX:150});f.win.emit('mouseup');f.win.emit('keydown',{shiftKey:true});f.win.emit('focus');
+ f.touch('pointerdown',9);f.win.emit('scroll');f.displaced.sampleWindowMove();f.displaced.sampleLayout();
+ assert.deepEqual([f.pointer.active,f.pointer.x,f.pointer.y,f.pointer.left,f.pointer.right,f.pointer.shift,moves],[false,x,y,0,0,false,before]);
+ assert.equal(f.displaced(),false);
+ const next=fixture(undefined,undefined,undefined,{}, {},controller.signal);
+ assert.deepEqual([next.canvas,next.win,next.doc].map(node=>node.count()),[0,0,0]);
+});
+
+test('opening the naming dialog after a two-finger release frees the first touch at the funnel',()=>{
+ const dialog=target(),f=fixture(undefined,undefined,dialog);
+ f.touch('pointerdown',1);f.touch('pointerdown',2);f.touch('pointermove',1,{clientX:70,clientY:60});
+ f.touch('pointerup',2);
+ const {x,y}=f.pointer;assert.deepEqual([...f.captures],[1]);
+ dialog.open=true;dialog.emit('focusin');assert.equal(f.captures.size,0);
+ f.touch('pointermove',1,{clientX:170,clientY:140});f.touch('pointerup',1,{clientX:170,clientY:140});
+ f.touch('pointerdown',3);assert.equal(f.captures.size,0);
+ assert.deepEqual([f.pointer.x,f.pointer.y],[x,y]);
+ dialog.open=false;f.touch('pointerdown',4,{timeStamp:1100});assert.deepEqual(f.sample(),[1,0,0]);
+});
+
+for(const id of ['oddballz-photos','toy-tunes-dialog']){
+ test(id+' gives the modal ownership of mouse and touch input until it closes',()=>{
+  const dialog=target(),f=fixture(()=>{},undefined,undefined,{[id]:dialog});
+  f.touch('pointerdown',1);const {x,y}=f.pointer;
+  dialog.open=true;dialog.emit('focusin');
+  assert.equal(f.captures.size,0);
+  f.canvas.emit('mouseleave',{clientX:160,clientY:40});
+  f.win.emit('mousemove',{clientX:125,clientY:30});f.win.emit('mouseup',{clientX:125,clientY:30});
+  f.touch('pointerdown',2,{clientX:145,clientY:35});
+  assert.deepEqual([f.pointer.x,f.pointer.y],[x,y]);assert.equal(f.captures.size,0);
+  dialog.open=false;
+  f.touch('pointerdown',3,{timeStamp:1100});
+  assert.deepEqual(f.sample(),[1,0,0]);
+ });
+}
+
+test('moving the desktop window while the photo album is open leaves the playpen pointer still',()=>{
+ const album=target(),f=fixture(undefined,undefined,undefined,{'oddballz-photos':album});
+ Object.assign(f.win,{screenX:20,screenY:30});f.win.emit('mousemove');
+ const {x,y}=f.pointer;
+ album.open=true;f.win.screenX+=30;f.displaced.sampleWindowMove();
+ assert.deepEqual([f.pointer.x,f.pointer.y,f.pointer.windowMoved],[x,y,false]);
+ album.open=false;f.win.emit('mousemove',{clientX:53,clientY:60});
+ assert.deepEqual([f.pointer.x,f.pointer.y],[86,80]);
+});
+
+test('hovering and releasing over an open playpen menu keeps its coordinates out of the game',()=>{
+ const f=fixture(()=>{}),menuButton={closest:selector=>selector.includes('oddballz-main-menu')?{}:null};
+ f.canvas.emit('mousedown');assert.deepEqual(f.sample(),[1,0,0]);
+ const menuHit={target:menuButton,clientX:125,clientY:55,buttons:1};
+ f.canvas.emit('mouseleave',{...menuHit,relatedTarget:menuButton});
+ f.win.emit('mousemove',menuHit);f.win.emit('mouseup',menuHit);
+ assert.deepEqual([f.pointer.x,f.pointer.y,...f.sample()],[40,40,0,0,0]);
+ f.win.emit('mousemove',{target:f.canvas,clientX:53,clientY:60});
+ assert.deepEqual([f.pointer.x,f.pointer.y],[86,80]);
+});
+
+for(const second of [false,true])test('a captured '+(second?'two-finger':'one-finger')+' egg drag releases at the last stage point over an open control',()=>{
+ const overlay={open:false},f=fixture(undefined,undefined,undefined,{[second?'oddballz-help-dialog':'odd-file-menu']:overlay}),egg=createOddballzSprite(14);
+ egg.rect={left:30,top:30,right:60,bottom:60};
+ Object.assign(f.world,{shell:f.shell,held:0,shelf:{field7f73:0}});
+ const control={closest:s=>s.includes(second?'dialog[open]':'oddballz-main-menu')?control:null};
+ let hitTests=0;
+ f.doc.elementFromPoint=x=>{hitTests++;return overlay.open&&x>=100?control:f.canvas;};
+ const tick=()=>{f.sample();pointOddballzEgg(egg,f.world);};
+ f.touch('pointerdown',1);if(second)f.touch('pointerdown',2,{clientX:60});
+ tick();assert.equal(egg.held,1);
+ f.touch('pointermove',1,{clientX:55});tick();
+ assert.deepEqual([f.shell.x[0],f.shell.y[0]],[90,40]);
+ assert.equal(hitTests,0,'ordinary motion within the stage needs no extra browser hit test');
+ overlay.open=true;
+ // Browser pointer capture leaves the event target on the canvas even as
+ // the contact crosses the visible menu or the modeless Help article.
+ f.touch('pointermove',1,{target:f.canvas,clientX:125});tick();
+ assert.deepEqual([f.shell.x[0],f.shell.y[0],egg.held],[90,40,1]);
+ f.touch('pointermove',1,{clientX:65});tick();
+ assert.deepEqual([f.shell.x[0],f.shell.y[0],egg.held],[110,40,1]);
+ f.touch('pointermove',1,{target:f.canvas,clientX:125});tick();
+ f.touch('pointerup',second?2:1,{target:f.canvas,clientX:130});tick();
+ assert.deepEqual([f.shell.x[0],f.shell.y[0],egg.held,egg.speed],[110,40,0,0]);
+ if(second){f.touch('pointermove',1,{clientX:70});tick();assert.equal(f.shell.x[0],120);f.touch('pointerup',1);}
+ assert.deepEqual([...f.captures],[]);
+});
+
+test('an out-of-stage captured touch still hit-tests the closed menu heading',()=>{
+ const f=fixture(),heading={closest:()=>heading};
+ let hits=0;f.doc.elementFromPoint=()=>{hits++;return heading;};
+ f.touch('pointerdown',1);f.sample();
+ f.touch('pointermove',1,{clientY:10});f.sample();
+ assert.equal(hits,1);assert.deepEqual([f.shell.x[0],f.shell.y[0]],[40,40]);
+ f.touch('pointerup',1,{clientY:10});assert.deepEqual(f.sample(),[0,0,0]);
+});
+
+test('a second finger cannot right-click the last stage target while the first finger is over Help',()=>{
+ const help={open:true},article={closest:()=>help};
+ const f=fixture(undefined,undefined,undefined,{'oddballz-help-dialog':help});
+ f.doc.elementFromPoint=(x,y)=>x>=120&&x<140&&y>=60&&y<80?article:f.canvas;
+ f.touch('pointerdown',1);assert.deepEqual(f.sample(),[1,0,0]);
+ f.touch('pointermove',1,{clientX:125,clientY:65});
+ f.touch('pointerdown',2,{clientX:65});
+ assert.deepEqual(f.sample(),[1,0,0],'the anchored drag keeps its left grip');
+ assert.deepEqual([...f.captures],[1]);assert.equal(f.shell.x[0],40);
+ f.touch('pointerup',2,{clientX:65});
+ f.touch('pointermove',1,{clientX:55});f.sample();
+ f.touch('pointerdown',3,{clientX:65,timeStamp:1200});
+ assert.deepEqual(f.sample(),[0,1,0]);assert.equal(f.shell.x[0],90);
+});
+
+test('closing Help above a stationary first finger restores its current right-click target',()=>{
+ const help={open:false},article={closest:()=>help};
+ const f=fixture(undefined,undefined,undefined,{'oddballz-help-dialog':help});
+ f.doc.elementFromPoint=(x,y)=>help.open&&x>=120&&x<140&&y>=60&&y<80?article:f.canvas;
+ f.touch('pointerdown',1);f.sample();help.open=true;
+ f.touch('pointermove',1,{clientX:125,clientY:65});f.sample();assert.deepEqual([f.shell.x[0],f.shell.y[0]],[40,40]);
+ help.open=false;
+ f.touch('pointerdown',2,{clientX:65});assert.deepEqual(f.sample(),[0,1,0]);
+ assert.deepEqual([f.shell.x[0],f.shell.y[0]],[230,90],'right input follows the uncovered first finger');
+});
+
+test('modeless Oddballz Help isolates mouse input over its article and leaves the stage interactive',()=>{
+ const help={open:true},article={closest:selector=>selector.includes('dialog[open]')?help:null};
+ const f=fixture(undefined,undefined,undefined,{'oddballz-help-dialog':help});
+ f.canvas.emit('mousedown');assert.deepEqual(f.sample(),[1,0,0]);
+ f.win.emit('mousemove',{target:article,clientX:125,clientY:55,buttons:1});
+ f.win.emit('mouseup',{target:article,clientX:125,clientY:55});
+ assert.deepEqual([f.pointer.x,f.pointer.y,...f.sample()],[40,40,0,0,0]);
+ f.win.emit('mousemove',{target:f.canvas,clientX:53,clientY:60});
+ assert.deepEqual([f.pointer.x,f.pointer.y],[86,80]);
+ f.touch('pointerdown',1);assert.deepEqual(f.sample(),[1,0,0]);
+});
+
+test('controls in the photo preview and Toy Options own their mouse coordinates',()=>{
+ for(const id of ['odd-photo-dialog','oddballz-toy-dialog']){
+  const panel={open:true},button={closest:selector=>selector.includes('dialog[open]')?panel:null};
+  const f=fixture(undefined,undefined,undefined,{[id]:panel});
+  f.canvas.emit('mousedown',{button:2});f.sample();
+  f.win.emit('mousemove',{buttons:2,target:button,clientX:121,clientY:115});
+  f.win.emit('mouseup',{button:2,target:button,clientX:121,clientY:115});
+  assert.deepEqual([f.pointer.x,f.pointer.y,...f.sample()],[40,40,0,0,0],id);
+  f.win.emit('mousemove',{target:f.canvas,clientX:55,clientY:50});
+  assert.deepEqual([f.pointer.x,f.pointer.y],[90,60],id);
+ }
+});
+
+test('a modeless photo preview leaves the playpen mouse active',()=>{
+ const preview=Object.assign(target(),{open:true});
+ const f=fixture(undefined,undefined,undefined,{'odd-photo-dialog':preview});
+ f.win.emit('mousemove',{clientX:53,clientY:60});assert.deepEqual([f.pointer.x,f.pointer.y],[86,80]);
+});
+
+test('touching the playpen after reading modeless Help restores the stage Space command',()=>{
+ const help={open:true},article={},f=fixture(undefined,undefined,undefined,{'oddballz-help-dialog':help});
+ const {doc,canvas}=f;doc.activeElement=article;doc.querySelector=()=>null;
+ canvas.focus=options=>{assert.equal(options.preventScroll,true);doc.activeElement=canvas;};
+ let photos=0;
+ const tick=page.bindOddballzCameraKey(doc,canvas,{crate:{out:[]}},()=>photos++);
+ const space=()=>{doc.emit('keydown',{key:' ',target:doc.activeElement});tick();};
+ space();assert.equal(photos,0,'the reader owns Space before the player returns to the stage');
+ const press=f.touch('pointerdown',1);assert.equal(press.prevented,true);
+ assert.deepEqual(f.sample(),[1,0,0]);f.touch('pointerup',1);f.sample();
+ space();assert.equal(photos,1,'a stage touch gives the keyboard back to the playpen');
+ assert.equal(help.open,true);
+});
+
+test('Egg Info modal mouse movement and release leave the playpen hand at the Info button',()=>{
+ const dialog={open:false},f=fixture(undefined,dialog);
+ f.win.emit('mousemove');assert.deepEqual([f.pointer.x,f.pointer.y],[40,40]);
+ dialog.open=true;
+ f.win.emit('mousemove',{clientX:110,clientY:75});f.win.emit('mouseup',{clientX:110,clientY:75});
+ assert.deepEqual([f.pointer.x,f.pointer.y],[40,40]);
+ dialog.open=false;f.win.emit('mousemove',{clientX:110,clientY:75});
+ assert.deepEqual([f.pointer.x,f.pointer.y],[200,110]);
+});
+
+test('a modal mouseup releases the stage-owned button without moving the hand into the dialog',()=>{
+ for(const button of [0,2]){
+  const dialog=target(),f=fixture(undefined,dialog);
+  f.canvas.emit('mousedown',{button});
+  assert.deepEqual(f.sample(),button===0?[1,0,0]:[0,1,0]);
+  dialog.open=true;dialog.emit('focusin');
+  const release={clientX:110,clientY:75};
+  f.win.emit('mouseup',{...release,button:button===0?2:0});
+  assert.deepEqual(f.sample(),button===0?[1,0,0]:[0,1,0]);
+  f.win.emit('mouseup',{...release,button});dialog.open=false;
+  assert.deepEqual(f.sample(),[0,0,0]);
+  assert.deepEqual([f.pointer.x,f.pointer.y],[40,40]);
+  f.canvas.emit('mousedown',{button});f.sample();
+  assert.deepEqual(Array.from(f.shell[button===0?'left':'right'].slice(0,2)),[1,0]);
+ }
+});
+
+test('a mouseup in the naming dialog reconciles a missed release of the other stage button',()=>{
+ for(const heldButton of [0,2]){
+  const dialog=Object.assign(target(),{open:false}),f=fixture(null,null,dialog);
+  const heldBit=heldButton===0?1:2,dialogButton=heldButton===0?2:0;
+  f.canvas.emit('mousedown',{button:heldButton,buttons:heldBit});f.sample();
+  dialog.open=true;dialog.emit('focusin');
+  const release={button:dialogButton,clientX:112,clientY:82};
+  f.win.emit('mouseup',{...release,buttons:heldBit});
+  assert.deepEqual(f.sample(),heldButton===0?[1,0,0]:[0,1,0]);
+  // The stage button was lifted outside the page. No mousemove or window
+  // blur arrives before the modal's next mouseup, which reports both up.
+  f.win.emit('mouseup',{...release,buttons:0});dialog.open=false;
+  assert.deepEqual(f.sample(),[0,0,0]);assert.deepEqual([f.pointer.x,f.pointer.y],[40,40]);
+  f.canvas.emit('mousedown',{button:heldButton,buttons:heldBit});f.sample();
+  assert.deepEqual(Array.from(f.shell[heldButton===0?'left':'right'].slice(0,2)),[1,0]);
+ }
+});
+
+test('a naming dialog with both stage buttons down releases only the buttons reported up',()=>{
+ for(const remaining of [0,2]){
+  const dialog=Object.assign(target(),{open:false}),f=fixture(null,null,dialog);
+  f.canvas.emit('mousedown',{button:0,buttons:1});f.canvas.emit('mousedown',{button:2,buttons:3});
+  assert.deepEqual(f.sample(),[1,1,0]);
+  dialog.open=true;dialog.emit('focusin');
+  const released=remaining===0?2:0;
+  // Without a physical mask only the named button is known to have gone up.
+  f.win.emit('mouseup',{button:released,clientX:112,clientY:82});
+  assert.deepEqual(f.sample(),remaining===0?[1,0,0]:[0,1,0]);
+  f.win.emit('mouseup',{button:1,buttons:0,clientX:112,clientY:82});dialog.open=false;
+  assert.deepEqual(f.sample(),[0,0,0]);assert.deepEqual([f.pointer.x,f.pointer.y],[40,40]);
+ }
+});
+
+test('page touch normal release keeps completed double taps and ignores stale capture loss',()=>{
+ const f=fixture();f.touch('pointerdown',1);assert.deepEqual(f.sample(),[1,0,0]);f.touch('pointerup',1);assert.deepEqual(f.sample(),[0,0,0]);
+ f.touch('lostpointercapture',1);f.touch('pointerdown',2,{timeStamp:1200});f.touch('lostpointercapture',1);
+ assert.deepEqual(f.sample(),[0,0,1]);assert.ok(f.captures.has(2));f.touch('pointerup',2);
+ f.touch('pointerdown',3,{timeStamp:1300});assert.deepEqual(f.sample(),[1,0,0],'the third press begins a new double-tap pair');
+});
+
+test('quick touch presses on separate targets stay single and a nearby pair double clicks',()=>{
+ const f=fixture();
+ f.touch('pointerdown',1);f.touch('pointerup',1);
+ f.touch('pointerdown',2,{clientX:55,timeStamp:1100});assert.deepEqual(f.sample(),[1,0,0]);
+ f.touch('pointerup',2,{clientX:56,timeStamp:1130});
+ f.touch('pointerdown',3,{clientX:79,timeStamp:1200});assert.deepEqual(f.sample(),[0,0,1]);
+});
+
+test('a second distinct touch after a sampled press delivers the release and a new press on separate updates',()=>{
+ const f=fixture();
+ f.touch('pointerdown',1);assert.deepEqual(f.sample(),[1,0,0]);
+ f.touch('pointerup',1,{clientX:31,timeStamp:1030});
+ f.touch('pointerdown',2,{clientX:90,timeStamp:1045});
+ f.touch('pointerup',2,{clientX:90,timeStamp:1050});
+ assert.deepEqual(f.sample(),[0,0,0],'release the first target before pressing the next');
+ assert.equal(f.shell.x[0],42);
+ assert.deepEqual(f.sample(),[1,0,0]);assert.equal(f.shell.x[0],160);
+ assert.deepEqual(f.sample(),[0,0,0]);
+});
+
+test('cancellation and teardown discard a distinct pending touch while preserving the first release',()=>{
+ for(const stop of ['pointercancel','abort']){
+  const controller=new AbortController(),f=fixture(undefined,undefined,undefined,{}, {},controller.signal);
+  f.touch('pointerdown',1);f.sample();f.touch('pointerup',1,{clientX:31,timeStamp:1030});
+  f.touch('pointerdown',2,{clientX:90,timeStamp:1045});
+  if(stop==='pointercancel')f.touch('pointercancel',2,{clientX:90,timeStamp:1048});
+  else controller.abort();
+  assert.deepEqual(f.sample(),[0,0,0]);assert.equal(f.shell.x[0],42);
+  assert.deepEqual(f.sample(),[0,0,0]);assert.equal(f.captures.size,0);
+ }
+});
+
+test('a hardware right press after a completed touch uses its own location on the next update',()=>{
+ for(const moved of [false,true]){
+  const f=fixture();f.touch('pointerdown',1);f.sample();f.touch('pointerup',1);
+  if(moved)f.win.emit('mousemove',{clientX:64,buttons:0});
+  f.canvas.emit('mousedown',{button:2,buttons:2,clientX:90});
+  assert.deepEqual(f.sample(),[0,1,0]);assert.equal(f.shell.x[0],160);
+ }
+});
+
+test('a touch drag and a distant final lift cannot start a double tap',()=>{
+ for(const withMove of [true,false]){
+  const f=fixture();f.touch('pointerdown',1);
+  if(withMove)f.touch('pointermove',1,{clientY:55});
+  f.touch('pointerup',1,{clientY:withMove?40:55,timeStamp:1050});
+  f.touch('pointerdown',2,{timeStamp:1100});assert.deepEqual(f.sample(),[1,0,0]);
+ }
+});
+
+test('Shift paint follows keyboard changes while the mouse stays still and resets on focus loss',()=>{
+ const f=fixture();
+ f.win.emit('mousemove',{clientX:60,clientY:45,shiftKey:true});f.sample();
+ assert.equal(f.shell.shift,true);
+ f.win.emit('keyup',{key:'Shift',shiftKey:false});f.sample();assert.equal(f.shell.shift,false);
+ f.win.emit('keydown',{key:'Shift',shiftKey:true});f.sample();assert.equal(f.shell.shift,true);
+ f.win.emit('blur');f.win.emit('focus');f.sample();assert.equal(f.shell.shift,false);
+});
+
+test('scrolling the playpen under a two-finger carry preserves the grip and updates the drop point',()=>{
+ const f=fixture();f.touch('pointerdown',1,{clientX:60,clientY:65});f.touch('pointerdown',2);
+ assert.deepEqual(f.sample(),[0,1,0]);assert.deepEqual([f.pointer.x,f.pointer.y],[100,90]);
+ f.canvas.getBoundingClientRect=()=>({left:0,top:5,width:200,height:150});
+ f.win.emit('scroll');
+ assert.deepEqual([f.pointer.x,f.pointer.y,f.pointer.windowMoved],[120,120,false]);
+ assert.deepEqual(f.sample(),[0,1,0]);assert.deepEqual([...f.captures],[1,2]);
+ f.touch('pointerup',2);assert.deepEqual(f.sample(),[0,0,0]);
+ assert.deepEqual([f.shell.x[0],f.shell.y[0]],[120,120]);
+ f.touch('pointerup',1,{clientX:60,clientY:65});f.stage.width=800;f.win.emit('scroll');
+ assert.deepEqual([f.pointer.x,f.pointer.y],[120,120],'a released touch does not move the hand');
+});
+
+test('a secondary lift uses the first finger after rotation even before the resize notification',()=>{
+ const f=fixture();f.touch('pointerdown',1,{clientX:60,clientY:65});f.touch('pointerdown',2);f.sample();
+ f.canvas.getBoundingClientRect=()=>({left:0,top:5,width:300,height:200});
+ f.touch('pointerup',2,{clientX:170,clientY:95});
+ assert.deepEqual(f.sample(),[0,0,0]);assert.deepEqual([f.shell.x[0],f.shell.y[0]],[80,90]);
+ assert.deepEqual([...f.captures],[1]);
+});
+
+test('resizing a playpen keeps a swatted mouse hotspot at the same screen point until the mouse moves',()=>{
+ const f=fixture(()=>{});f.win.emit('mousemove',{clientX:30,clientY:40});
+ f.pointer.moveTo(12,20);assert.ok(f.displaced());
+ f.canvas.getBoundingClientRect=()=>({left:0,top:0,width:400,height:300});
+ f.displaced.sampleLayout();f.canvas.emit('mousedown',{clientX:30,clientY:40});f.sample();
+ assert.deepEqual([f.shell.x[0],f.shell.y[0],f.shell.left[0],f.displaced()],[16,30,1,true]);
+ f.win.emit('mousemove',{clientX:31,clientY:40});
+ assert.deepEqual([f.pointer.x,f.pointer.y,f.displaced()],[31,40,false]);
+});
+
+test('a click after the playpen changes size uses the point under the stationary mouse',()=>{
+ const f=fixture();f.win.emit('mousemove');f.stage.width=800;
+ f.canvas.emit('mousedown');
+ assert.deepEqual([f.pointer.x,f.pointer.y,f.pointer.left],[80,40,1]);
+});
+
+test('desktop window move resamples a stationary mouse in scaled stage coordinates',()=>{
+ const f=fixture();Object.assign(f.win,{screenX:100,screenY:80});
+ f.win.emit('mousemove',{clientX:70,clientY:60});f.displaced.sampleWindowMove();
+ assert.deepEqual([f.pointer.x,f.pointer.y,f.pointer.windowMoved],[120,80,false]);
+ f.win.screenX+=12;f.win.screenY-=4;f.displaced.sampleWindowMove();
+ assert.deepEqual([f.pointer.x,f.pointer.y,f.pointer.windowMoved],[96,88,true]);
+ f.pointer.windowMoved=false;f.displaced.sampleWindowMove();assert.equal(f.pointer.windowMoved,false);
+ f.stage.width=800;f.win.emit('resize');f.win.emit('mousemove',{clientX:72,clientY:70});
+ f.displaced.sampleWindowMove();assert.deepEqual([f.pointer.x,f.pointer.y,f.pointer.windowMoved],[248,100,false]);
+ // An event already in the moved window's coordinate system must not be shifted twice.
+ f.win.screenY+=3;f.win.emit('mousemove',{clientX:72,clientY:67});f.displaced.sampleWindowMove();
+ assert.deepEqual([f.pointer.x,f.pointer.y,f.pointer.windowMoved],[248,94,true]);
+ f.pointer.windowMoved=false;f.touch('pointerdown',1);f.win.screenX+=12;f.displaced.sampleWindowMove();
+ assert.deepEqual([f.pointer.x,f.pointer.y,f.pointer.windowMoved],[80,40,false]);
+});
+
+test('the first contact controls the playpen until its mouse or touch drag ends',()=>{
+ const f=fixture(()=>{}),at={clientX:65,clientY:55},elsewhere={clientX:12,clientY:26};
+ f.touch('pointerdown',1,at);
+ f.canvas.emit('mousedown',{...elsewhere,button:2});
+ f.win.emit('mousemove',{...elsewhere,buttons:2});
+ f.canvas.emit('mouseleave',elsewhere);
+ f.win.emit('mouseup',elsewhere);
+ assert.deepEqual(f.sample(),[1,0,0]);assert.deepEqual([f.pointer.x,f.pointer.y],[110,70]);
+ f.touch('pointerup',1,at);assert.deepEqual(f.sample(),[0,0,0]);
+ f.canvas.emit('mousedown',{...elsewhere,button:2});assert.deepEqual(f.sample(),[0,1,0]);
+ f.touch('pointerdown',2,at);f.touch('pointerup',2,at);
+ assert.deepEqual(f.sample(),[0,1,0]);assert.deepEqual([f.pointer.x,f.pointer.y],[4,12]);
+ f.win.emit('mouseup',{...elsewhere,button:2});assert.deepEqual(f.sample(),[0,0,0]);
+
+ // A press suspended by blur is no longer a confirmed mouse drag.
+ f.canvas.emit('mousedown',{...elsewhere,button:2});f.win.emit('blur');f.win.emit('focus');
+ f.touch('pointerdown',3,{...at,timeStamp:2400});assert.deepEqual(f.sample(),[1,0,0]);
+ f.touch('pointerup',3,at);f.win.emit('mousemove',{...elsewhere,buttons:0});
+ assert.deepEqual(f.sample(),[0,0,0]);
+});
+
+test('the displaced mouse hand retains its hit point through a click until physical motion, touch or exit',()=>{
+ let clears=0;const f=fixture(()=>{clears++;});
+ const swat=()=>{f.win.emit('mousemove');f.pointer.moveTo(12,19);assert.ok(f.displaced());};
+ swat();f.canvas.emit('mousedown');f.sample();
+ assert.deepEqual([f.shell.x[0],f.shell.y[0],f.shell.left[0]],[12,19,1]);
+ f.win.emit('mouseup');assert.ok(f.displaced());
+ for(const end of [()=>f.win.emit('mousemove'),()=>f.canvas.emit('mouseleave',{clientX:250}),()=>f.win.emit('pagehide'),()=>f.win.emit('blur')]){
+  swat();const previous=clears;end();assert.equal(f.displaced(),false);assert.ok(clears>previous);
+  f.win.emit('pageshow',{persisted:true});f.win.emit('focus');
+ }
+ f.win.emit('focus');swat();f.touch('pointerdown',1);f.pointer.moveTo(12,19);assert.equal(f.displaced(),false);
+});
+
+test('the virtual hand applies monochrome CUR planes at the hotspot and clips and restores the last stage image',()=>{
+ class Pixels{constructor(data,width,height){Object.assign(this,{data,width,height});}}
+ const puts=[],canvas={dataset:{},style:{cursor:'hand'},getBoundingClientRect:()=>({width:4,height:4}),
+  getContext:()=>({putImageData:(...args)=>puts.push(args)})};
+ const image=new Pixels(new Uint8ClampedArray(64).fill(33),4,4),bytes=new Uint8Array(326);
+ bytes[6]=bytes[7]=32;bytes[36]=1;bytes[10]=1;
+ // After clipping the first column, show white, invert the scene, keep it, and show black.
+ bytes[70+31*4]=0x60;bytes[70+128+31*4]=0x30;
+ const hand=page.createOddballzDisplacedHand(canvas,Pixels);hand.draw(image,bytes,{x:0,y:0},'hand');
+ const [[tile,left,top]]=puts;
+ assert.deepEqual([left,top,tile.width,tile.height,canvas.style.cursor,canvas.dataset.pointer],[0,0,4,4,'none','0,0']);
+ assert.deepEqual([tile.data[0],tile.data[4],tile.data[8],tile.data[12]],[255,222,33,0]);
+ hand.clear();assert.equal(canvas.style.cursor,'hand');assert.deepEqual(puts[1],[image,0,0,0,0,4,4]);
+ hand.draw(image,bytes,{x:-80,y:0},'hand');hand.clear();assert.equal(puts.length,2);
+});
+
+test('the 2x playpen preserves single CSS pixel hand strokes against the enlarged stage and reuses its clipped overlay',()=>{
+ class Pixels{constructor(data,width,height){Object.assign(this,{data,width,height});}}
+ const puts=[],overlay={style:{},setAttribute(){},getContext:()=>({putImageData:(...args)=>puts.push(args)})};
+ let added=0;
+ const canvas={dataset:{},style:{left:'3.5px',top:'4px',cursor:'hand'},getBoundingClientRect:()=>({width:8,height:8}),
+  ownerDocument:{createElement:()=>overlay},after(node){assert.equal(node,overlay);added++;}};
+ const image=new Pixels(new Uint8ClampedArray(64),4,4),bytes=new Uint8Array(326);
+ for(let i=0;i<16;i++)image.data.fill(20+i,i*4,i*4+3);
+ bytes[6]=bytes[7]=32;bytes[36]=1;bytes[10]=1;
+ bytes[70+31*4]=0x40;bytes[70+128+31*4]=0xff;
+ const hand=page.createOddballzDisplacedHand(canvas,Pixels);hand.draw(image,bytes,{x:1,y:0},'hand');
+ const tile=puts[0][0];
+ assert.deepEqual([tile.width,tile.height,overlay.style.left,overlay.style.top,overlay.style.pointerEvents],[7,8,'4.5px','4px','none']);
+ assert.deepEqual([tile.data[0],tile.data[4],tile.data[8]],[20,234,21]);
+ hand.draw(image,bytes,{x:1,y:0},'hand');assert.equal(puts[1][0],tile);assert.equal(added,1);
+ hand.draw(image,bytes,{x:3,y:3},'hand');assert.deepEqual([overlay.width,overlay.height],[3,2]);
+ hand.clear();assert.equal(overlay.hidden,true);assert.equal(canvas.style.cursor,'hand');
+});
+
+test('a short single-finger tap gets one native press and release between display frames',()=>{
+ const f=fixture();f.touch('pointerdown',1);f.touch('pointerup',1,{timeStamp:1010});
+ assert.deepEqual(f.sample(),[1,0,0]);assert.deepEqual(f.sample(),[0,0,0]);assert.deepEqual(f.sample(),[0,0,0]);
+});
+
+test('a new touch before the next tick supersedes an undelivered tap at its own location',()=>{
+ for(const [nextX,expected] of [[33,[0,0,1]],[110,[1,0,0]]]){
+  const f=fixture();
+  f.touch('pointerdown',1);f.touch('pointerup',1,{timeStamp:1008});
+  f.touch('pointerdown',2,{timeStamp:1012,clientX:nextX});f.touch('pointerup',2,{timeStamp:1020,clientX:nextX});
+  assert.deepEqual(f.sample(),expected);assert.equal(f.shell.x[0],(nextX-10)*2);
+  assert.deepEqual(f.sample(),[0,0,0]);
+ }
+});
+
+test('opening a modal cancels a completed short tap before it can act on the playpen',()=>{
+ const dialog=target(),f=fixture(undefined,dialog);
+ f.touch('pointerdown',1);f.touch('pointerup',1,{timeStamp:1010});
+ dialog.open=true;dialog.emit('focusin');dialog.open=false;
+ assert.deepEqual(f.sample(),[0,0,0]);
+});
+
+test('a cancelled, dragged or interrupted quick tap cannot press the playpen later',()=>{
+ for(const cause of ['cancel','drag','blur','mouse','pagehide']){
+  const f=fixture();f.touch('pointerdown',1);
+  if(cause==='cancel')f.touch('pointercancel',1);
+  else if(cause==='drag')f.touch('pointerup',1,{clientX:80,timeStamp:1010});
+  else{
+   f.touch('pointerup',1,{timeStamp:1010});
+   if(cause==='mouse')f.win.emit('mousemove',{clientX:130});
+   else{f.win.emit(cause);f.win.emit('focus');}
+  }
+  assert.deepEqual(f.sample(),[0,0,0],cause);
+ }
+});
+
+test('page touch cancellation preserves the last position and starts a fresh tap',()=>{
+ const f=fixture();f.touch('pointerdown',1);assert.deepEqual(f.sample(),[1,0,0]);
+ f.touch('pointercancel',1,{clientX:0,clientY:0});assert.deepEqual(f.sample(),[0,0,0]);assert.deepEqual([f.pointer.x,f.pointer.y],[40,40]);assert.equal(f.canvas.dataset.pointer,'40,40');
+ f.touch('pointerdown',2,{timeStamp:1200});assert.deepEqual(f.sample(),[1,0,0],'a cancelled contact is not the first tap of a double click');
+});
+
+test('a hardware mouse taking over a sampled touch drag releases it at the finger lift',()=>{
+ for(const press of [false,true]){
+  const f=fixture();
+  f.touch('pointerdown',1);assert.deepEqual(f.sample(),[1,0,0]);
+  f.touch('pointermove',1,{clientX:50,clientY:60});f.sample();
+  f.touch('pointerup',1,{clientX:55,clientY:65,timeStamp:1100});
+  const event={clientX:140,clientY:90,buttons:press?1:0};
+  if(press)f.canvas.emit('mousedown',event);else f.win.emit('mousemove',event);
+  assert.deepEqual(f.sample(),[0,0,0],'the completed touch releases on its own update');
+  assert.deepEqual([f.shell.x[0],f.shell.y[0]],[90,90]);
+  assert.deepEqual(f.sample(),[Number(press),0,0]);
+  assert.deepEqual([f.shell.x[0],f.shell.y[0]],[260,140]);
+ }
+});
+
+test('a replacement finger arriving before the next tick cannot inherit a cancelled playpen drag',()=>{
+ for(const interruption of ['pointercancel','lostpointercapture','blur']){
+  const f=fixture();
+  f.touch('pointerdown',1);f.sample();f.world.held=1;
+  f.touch('pointermove',1,{clientX:55,clientY:65});f.sample();
+  if(interruption==='blur'){f.win.emit('blur');f.win.emit('focus');}
+  else f.touch(interruption,1,{clientX:0,clientY:0});
+  f.touch('pointerdown',2,{clientX:140,clientY:90,timeStamp:1100});
+  assert.deepEqual(f.sample(),[0,0,0],interruption);
+  assert.deepEqual([f.shell.x[0],f.shell.y[0]],[90,90]);
+  assert.deepEqual(f.sample(),[1,0,0]);
+  assert.deepEqual([f.shell.x[0],f.shell.y[0]],[260,140]);
+ }
+});
+
+test('a two-finger right press cancels a pending double tap and starts a fresh tap pair on release',()=>{
+ for(const priorTap of [false,true]){
+  const f=fixture();
+  if(priorTap){f.touch('pointerdown',1,{timeStamp:900});f.touch('pointerup',1,{timeStamp:950});}
+  f.touch('pointerdown',2,{timeStamp:1000});
+  f.touch('pointerdown',3,{timeStamp:1050});
+  assert.deepEqual(f.sample(),[0,1,0]);
+  f.touch('pointerup',3,{timeStamp:1100});f.touch('pointerup',2,{timeStamp:1110});
+  f.touch('pointerdown',4,{timeStamp:1200});assert.deepEqual(f.sample(),[1,0,0]);
+ }
+});
+
+test('a loose egg uses only anchor movement before the secondary finger lifts for its right-hand throw',()=>{
+ for(const displacement of [0,12])for(const liftedAt of [1050,1600]){
+  const f=fixture(),egg=createOddballzSprite(14);
+  egg.rect={left:30,top:30,right:60,bottom:60};
+  Object.assign(f.world,{shell:f.shell,held:0,shelf:{field7f73:0}});
+  const tick=()=>{f.sample();pointOddballzEgg(egg,f.world);};
+  f.touch('pointerdown',1);f.touch('pointerdown',2,{clientX:130});tick();
+  assert.equal(egg.held,1);
+  f.touch('pointermove',1,{clientX:30+displacement});
+  f.touch('pointerup',2,{clientX:130,timeStamp:liftedAt});
+  f.touch('pointermove',1,{clientX:150,timeStamp:liftedAt+10});tick();
+  assert.equal(egg.held,0);assert.equal(egg.speed,displacement*2);
+  assert.equal(f.shell.x[0],40+displacement*2);
+  tick();assert.equal(f.shell.right[0],0,'an already sampled pickup cannot become a second right tap');
+  assert.equal(f.shell.x[0],280,'the remaining finger controls the hand on the following update');
+ }
+});
+
+for(const cancel of [false,true])test('a replacement secondary tap '+(cancel?'cancelled':'completed')+' before a carried egg release is sampled',()=>{
+ const f=fixture();
+ f.touch('pointerdown',1);f.touch('pointerdown',2,{clientX:80});f.sample();
+ assert.equal(f.shell.right[0],1);f.world.held=1;
+ f.touch('pointerup',2,{clientX:80,timeStamp:1100});
+ f.touch('pointermove',1,{clientX:90,timeStamp:1104});
+ f.touch('pointerdown',3,{clientX:160,timeStamp:1108});
+ f.touch(cancel?'pointercancel':'pointerup',3,{clientX:160,timeStamp:1112});
+ f.sample();assert.deepEqual([f.shell.right[0],f.shell.x[0]],[0,40],'first release stays at A');
+ f.world.held=0;
+ f.sample();assert.deepEqual([f.shell.right[0],f.shell.x[0]],[Number(!cancel),160],'only a completed fresh tap presses B');
+ f.sample();assert.deepEqual([f.shell.right[0],f.shell.x[0]],[0,160]);
+});
+
+test('a quick secondary touch tap reaches the anchored target between game ticks',()=>{
+ for(const hadLeftClaim of [false,true])for(const liftAnchor of [false,true]){
+  const f=fixture();
+  f.touch('pointerdown',1,{clientX:50});
+  if(hadLeftClaim){f.sample();f.world.held=1;}
+  f.touch('pointerdown',2,{clientX:130,timeStamp:1010});
+  f.touch('pointerup',2,{clientX:130,timeStamp:1020});
+  if(liftAnchor)f.touch('pointerup',1,{clientX:50,timeStamp:1021});
+  else f.touch('pointermove',1,{clientX:100,timeStamp:1021});
+  if(hadLeftClaim){assert.deepEqual(f.sample(),[0,0,0]);assert.equal(f.shell.x[0],80);f.world.held=0;}
+  assert.deepEqual(f.sample(),[0,1,0],'one right press survives the gap between updates');
+  assert.equal(f.shell.x[0],80,'the target is the primary finger position at the tap');
+  assert.deepEqual(f.sample(),[0,0,0]);
+  assert.equal(f.shell.x[0],liftAnchor?80:180);
+ }
+});
+
+test('an unconsumed secondary tap is cleared on focus loss, cancellation or a new primary press',()=>{
+ for(const interrupt of ['blur','modal','cancel','new press']){
+  const modal=target(),f=fixture(undefined,modal);
+  f.touch('pointerdown',1);f.touch('pointerdown',2);f.touch('pointerup',2);
+  if(interrupt==='blur'){f.win.emit('blur');f.win.emit('focus');}
+  if(interrupt==='modal'){modal.emit('focusin');}
+  if(interrupt==='cancel')f.touch('pointercancel',1);
+  if(interrupt==='new press'){f.touch('pointerup',1);f.touch('pointerdown',3,{clientX:100});}
+  assert.equal(f.sample()[1],0,interrupt);
+ }
+});
+
+test('two nearby secondary taps double-click the anchored target with the right button',()=>{
+ const f=fixture();
+ f.touch('pointerdown',1,{clientX:50,timeStamp:1000});
+ f.touch('pointerdown',2,{clientX:130,timeStamp:1010});assert.deepEqual(f.sample(),[0,1,0]);
+ f.touch('pointerup',2,{clientX:130,timeStamp:1040});f.sample();
+ f.touch('pointerdown',3,{clientX:126,timeStamp:1160});
+ f.touch('pointerup',3,{clientX:126,timeStamp:1190});
+ assert.deepEqual(f.sample(),[0,0,0]);assert.equal(f.shell.rightDouble[0],1);
+ assert.equal(f.shell.x[0],80);f.sample();assert.equal(f.shell.rightDouble[0],0);
+ f.touch('pointerdown',4,{clientX:125,timeStamp:1290});assert.deepEqual(f.sample(),[0,1,0]);
+});
+
+test('an interrupted or moved secondary tap cannot open options on another target',()=>{
+ for(const reason of ['drag primary','drag second','different location','timeout','third contact','cancel']){
+  const f=fixture();f.touch('pointerdown',1);
+  f.touch('pointerdown',2,{clientX:130,timeStamp:1010});
+  if(reason==='drag primary')f.touch('pointermove',1,{clientX:60});
+  if(reason==='drag second')f.touch('pointermove',2,{clientX:180});
+  if(reason==='third contact'){f.touch('pointerdown',9);f.touch('pointerup',9);}
+  f.touch(reason==='cancel'?'pointercancel':'pointerup',2,{clientX:130,timeStamp:1040});
+  f.touch('pointerdown',3,{clientX:reason==='different location'?180:130,timeStamp:reason==='timeout'?1600:1120});
+  assert.deepEqual(f.sample(),[0,1,0],reason);assert.equal(f.shell.rightDouble[0],0,reason);
+ }
+});
+
+test('a resting third finger cannot keep a carried creature in the hand after the second finger releases',()=>{
+ for(const ending of ['pointerup','pointercancel']){
+  const f=fixture();
+  f.touch('pointerdown',1);
+  f.touch('pointerdown',2);
+  assert.deepEqual(f.sample(),[0,1,0]);
+  f.touch('pointerdown',3);
+  f.touch('pointermove',1,{clientX:65,clientY:60});
+  const drop=[f.pointer.x,f.pointer.y];
+  f.touch(ending,2);
+  assert.deepEqual(f.sample(),[0,0,0],ending);
+  f.touch('pointermove',3,{clientX:140,clientY:100});
+  assert.deepEqual([f.pointer.x,f.pointer.y],drop);
+  f.touch('pointerup',3);
+  f.touch('pointerup',1);
+  assert.equal(f.captures.size,0);
+ }
+});
+
+test('two fingers release a sampled left claim before right pickup, and cancellation drops that pending press',()=>{
+ for(const cancel of [false,true]){
+  const f=fixture();f.touch('pointerdown',1);assert.deepEqual(f.sample(),[1,0,0]);
+  f.world.held=1;f.touch('pointerdown',2);assert.deepEqual(f.sample(),[0,0,0]);
+  f.world.held=0;if(cancel)f.touch('pointercancel',2);
+  assert.deepEqual(f.sample(),[0,cancel?0:1,0]);
+ }
+});
+test('page touch lost capture clears its held gesture without using capture-event coordinates',()=>{
+ const f=fixture();f.touch('pointerdown',1);f.touch('pointerdown',2,{clientX:150,clientY:100});assert.deepEqual(f.sample(),[0,1,0]);
+ f.captures.delete(1);f.touch('lostpointercapture',1,{clientX:0,clientY:0});assert.deepEqual(f.sample(),[0,0,0]);assert.deepEqual([f.pointer.x,f.pointer.y],[40,40]);
+ assert.deepEqual(f.released,[2]);assert.equal(f.captures.size,0);f.touch('pointermove',2,{clientX:180,clientY:140});assert.deepEqual([f.pointer.x,f.pointer.y],[40,40]);
+ f.touch('pointerdown',3,{timeStamp:1200});assert.deepEqual(f.sample(),[1,0,0]);
+});
+
+test('page touch secondary cancellation leaves the primary contact tracked and clears right only',()=>{
+ const f=fixture();f.touch('pointerdown',1);f.touch('pointerdown',2);assert.deepEqual(f.sample(),[0,1,0]);
+ f.touch('pointercancel',2,{clientX:0,clientY:0});assert.deepEqual(f.sample(),[0,0,0]);assert.ok(f.captures.has(1));assert.ok(!f.captures.has(2));
+ f.touch('pointermove',1,{clientX:50,clientY:60});assert.deepEqual([f.pointer.x,f.pointer.y],[80,80]);
+ f.touch('pointerup',1,{clientX:60,clientY:70});assert.deepEqual([f.pointer.x,f.pointer.y],[100,100]);assert.equal(f.captures.size,0);
+});
+
+test('returning to the playpen after a mouse release outside the page cannot repeat a grab or whistle',()=>{
+ for(const leave of ['blur','pagehide'])for(const button of [0,2]){
+  const f=fixture();
+  f.canvas.emit('mousedown',{button,shiftKey:true});
+  assert.equal(f.sample()[button===0?0:1],1);
+  f.canvas.emit('mousedown',{button,detail:2,shiftKey:true});
+  f.win.emit(leave,{persisted:true});
+  f.doc.hasFocus=()=>true;
+  if(leave==='blur'){f.win.emit('focus');f.win.emit('mousemove',{buttons:0});}
+  else f.win.emit('pageshow',{persisted:true});
+  assert.deepEqual(f.sample(),[0,0,0]);
+  assert.equal(f.shell.rightDouble[0],0);assert.equal(f.shell.shift,false);
+  f.canvas.emit('mousedown',{button});
+  assert.equal(f.sample()[button===0?0:1],1,'a new physical press is accepted');
+ }
+});
+
+test('canceling a hardware mouse releases its stage grip before another move or focus change',()=>{
+ const f=fixture();
+ f.canvas.emit('mousedown',{button:0,buttons:1});f.canvas.emit('mousedown',{button:2,buttons:3});
+ assert.deepEqual(f.sample(),[1,1,0]);
+ f.win.emit('pointercancel',{pointerType:'touch'});
+ assert.deepEqual(f.sample(),[1,1,0]);
+ const point=[f.pointer.x,f.pointer.y];
+ f.win.emit('pointercancel',{pointerType:'mouse',clientX:0,clientY:0});
+ assert.deepEqual(f.sample(),[0,0,0]);
+ assert.deepEqual([f.pointer.x,f.pointer.y],point);
+ f.win.emit('mousemove',{buttons:0});f.canvas.emit('mousedown',{button:2,buttons:2});
+ assert.deepEqual(f.sample(),[0,1,0]);
+});
+
+test('returning with only one mouse button held releases the other without starting a new grip',()=>{
+ const f=fixture();f.canvas.emit('mousedown');f.canvas.emit('mousedown',{button:2});
+ f.win.emit('blur');f.win.emit('focus');f.win.emit('mousemove',{buttons:2});
+ assert.deepEqual(f.sample(),[0,1,0]);
+ f.win.emit('mousemove',{buttons:3});assert.deepEqual(f.sample(),[0,1,0]);
+ f.win.emit('mouseup',{button:2});assert.deepEqual(f.sample(),[0,0,0]);
+});
+
+test('keyboard refocus waits for physical evidence of each captured mouse button',()=>{
+ for(const hide of [false,true]){
+  const f=fixture();f.canvas.emit('mousedown');f.canvas.emit('mousedown',{button:2});f.sample();
+  if(hide){f.doc.visibilityState='hidden';f.doc.emit('visibilitychange');}
+  else f.win.emit('blur');
+  assert.deepEqual(f.sample(),[0,0,0]);
+  if(hide){f.doc.visibilityState='visible';f.doc.emit('visibilitychange');}
+  else f.win.emit('focus');
+  assert.deepEqual(f.sample(),[0,0,0]);
+  f.win.emit('mousemove',{buttons:1});assert.deepEqual(f.sample(),[1,0,0]);
+  f.win.emit('mousemove',{buttons:3});assert.deepEqual(f.sample(),[1,0,0]);
+ }
+});
+
+test('a new physical press or opening Egg Info retires an unconfirmed pre-blur mouse grip',()=>{
+ for(const viaDialog of [true,false]){
+  const dialog=Object.assign(target(),{open:false}),f=fixture(null,dialog);
+  f.canvas.emit('mousedown',{button:2,buttons:2});f.sample();f.win.emit('blur');f.win.emit('focus');
+  if(viaDialog){
+   dialog.open=true;dialog.emit('focusin');f.win.emit('mousemove',{buttons:2});dialog.open=false;
+   f.win.emit('mousemove',{buttons:2});assert.deepEqual(f.sample(),[0,0,0]);
+  }
+  f.canvas.emit('mousedown',{button:0,buttons:1});
+  f.win.emit('mousemove',{buttons:3});assert.deepEqual(f.sample(),[1,0,0]);
+ }
+});
+
+test('hiding the playpen clears its touch claim and unsampled tap even without a window blur',()=>{
+ for(const completed of [false,true]){
+  const f=fixture();f.doc.hasFocus=()=>true;
+  f.touch('pointerdown',1);if(completed)f.touch('pointerup',1);
+  f.doc.visibilityState='hidden';f.doc.emit('visibilitychange');
+  assert.equal(f.captures.size,0);assert.deepEqual(f.sample(),[0,0,0]);
+  f.win.emit('focus');assert.equal(f.pointer.active,false);
+  f.doc.visibilityState='visible';f.doc.emit('visibilitychange');
+  assert.equal(f.pointer.active,true);assert.deepEqual(f.sample(),[0,0,0]);
+  f.touch('pointerdown',2,{timeStamp:1100});assert.deepEqual(f.sample(),[1,0,0]);
+ }
+});
+
+test('page touch blur clears owned captures and pending double taps before focus returns',()=>{
+ const f=fixture();f.touch('pointerdown',1);f.touch('pointerup',1);f.touch('pointerdown',2,{timeStamp:1200});assert.equal(f.pointer.leftDouble,1);
+ f.win.emit('blur');f.win.emit('focus');assert.deepEqual(f.sample(),[0,0,0]);assert.equal(f.captures.size,0);
+ f.touch('pointerdown',3,{timeStamp:1300});assert.deepEqual(f.sample(),[1,0,0]);f.touch('pointerdown',4);assert.deepEqual(f.sample(),[0,1,0]);
+ f.win.emit('blur');assert.equal(f.pointer.active,false);assert.equal(f.captures.size,0);f.win.emit('focus');assert.deepEqual(f.sample(),[0,0,0]);
+ f.touch('pointerdown',5,{timeStamp:1400});assert.deepEqual(f.sample(),[1,0,0]);
+});
+
+test('restoring the cached playpen releases the two-finger claim and accepts the next primary touch',()=>{
+ const f=fixture();
+ f.touch('pointerdown',1);assert.deepEqual(f.sample(),[1,0,0]);
+ f.world.held=1;f.touch('pointerdown',2);assert.ok(f.pointer.releaseBeforeTouchRight);
+ f.win.emit('pagehide',{persisted:true});
+ assert.deepEqual(f.released,[1,2]);assert.equal(f.pointer.releaseBeforeTouchRight,false);
+ f.doc.hasFocus=()=>true;f.win.emit('pageshow',{persisted:true});
+ assert.deepEqual(f.sample(),[0,0,0]);
+ f.touch('pointerdown',3,{timeStamp:1100});assert.deepEqual(f.sample(),[1,0,0]);
+ f.touch('pointerup',3);f.touch('pointerdown',4,{timeStamp:1200});f.touch('pointerup',4);
+ assert.equal(f.pointer.leftDouble,1,'the completed double tap has not yet been sampled');
+ f.win.emit('pagehide',{persisted:true});f.win.emit('blur');f.win.emit('pageshow',{persisted:true});
+ assert.equal(f.pointer.active,true);assert.deepEqual(f.sample(),[0,0,0]);
+});

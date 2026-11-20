@@ -1,0 +1,22 @@
+{
+  "source": "web/browser-mod-music-storage.js",
+  "sourceSha256": "61ede8f160dddb839ef46899b30177d29ef2c5599a6ae70673965fff6e07f469",
+  "candidate": "tests/petz/mod-music-legacy-v1-storage.mjs",
+  "candidateSha256": "80a8367500231153e04276f24e46074ea47cbf4cb797360ac61fd08088040af4",
+  "changes": [
+    [
+      "'./browser-file-backup.js'",
+      "'../web/browser-file-backup.js'"
+    ],
+    [
+      "'./browser-mod-manifest-schema.js'",
+      "'../web/browser-mod-manifest-schema.js'"
+    ],
+    [
+      "'./browser-mod-music-profile.js'",
+      "'../web/browser-mod-music-profile.js'"
+    ]
+  ],
+  "reverseBytesEqual": true,
+  "purpose": "Exact pre-active version1 backend; retained independently of future production promotion"
+}

@@ -27,7 +27,7 @@ fudger-aliases    native-actor-storage.js. The 2,714 Fudger alias accessors,
     likewise one literal each instead of one shared closure body.
 
 No check is removed, so the release build fails exactly where the checked
-source fails. tests/check_release_lockstep.py compares the two update by
+source fails. tests/petz/check_release_lockstep.py compares the two update by
 update; MUTATIONS are deliberately wrong transforms it must report.
 """
 from __future__ import annotations
@@ -225,7 +225,7 @@ def pass_fudger_aliases(files: dict[str, str]) -> None:
 release_passes = [("record-accessors", pass_record_accessors), ("fudger-aliases", pass_fudger_aliases)]
 
 
-# Deliberately wrong transforms for tests/check_release_lockstep.py: the
+# Deliberately wrong transforms for tests/petz/check_release_lockstep.py: the
 # lockstep gate must report each of them. Applied after the release passes.
 def _mutate(where: str, old: str, new: str):
     def transform(files: dict[str, str]) -> None:

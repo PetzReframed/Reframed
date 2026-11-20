@@ -7,7 +7,7 @@
 // place: a child may hold any printable ASCII there. Kind 1 is the debug directory, file offsets a
 // resource rebuild rewrites: a child may hold any bytes there. required: the resources the program
 // names by fixed paths, which a child must still carry. Pinned to the original files by
-// tests/test_native_breed_code_evidence.py.
+// tests/petz/test_native_breed_code_evidence.py.
 export const NATIVE_BREED_CODE_EVIDENCE = Object.freeze([
   {"name":"Alley Cat.cat","sha256":"b44016b5e06bae60d5df2c3b3b5ba4181df44d8f102f2ca3a529bc5292f809d7","id":1008,"flags":1,"sections":[[".text",4096,6204,"6a1f671079f41a13ea54c612a8d937200fa968e995e8d9cad963f17e61203a57"],[".rdata",12288,9599,"a14b9a68ef6e00c84f1df829fdd3505c6f652c8da7937c72feb866f73218e66a"],[".data",24576,1732,"b6fa41632f5f46c5eed20090e28ad938540372995a5d531a826b35615f8110df"]],"masks":[[1,2640,84,1],[1,9536,13,0],[2,360,14,0],[2,1600,20,0]],"required":["LNZ:AC","LNZ:ACKIT","LNZ:RAW_AC","LNZ:RAW_ACKIT","SCP:AC","TXT:ACSND","TXT:BEVENT_CAT_AC","6:63","10:1003"]},
   {"name":"B+W Shorthair.cat","sha256":"a6347932404e9b704170e2cfc06146a2cd9166c4ce596b1fb76f117c5f1f6fa9","id":1000,"flags":1,"sections":[[".text",4096,5923,"142cc1ed666e88e7c2420afbfebdcaee0641285fbf8ea5d47195888a8ddf7320"],[".rdata",12288,9155,"d623951806fef2126f43b03dd8929ce557efc6f8fb0d2a5782421905a9c7bf36"],[".data",24576,2164,"626a291b165972300c7ce9d70a39f1c4535327234ac64018c7f11c04bbc76642"]],"masks":[[1,2640,84,1],[1,9088,17,0],[2,792,17,0],[2,2040,23,0]],"required":["LNZ:BW","LNZ:BWKIT","SCP:BW","TXT:BEVENT_CAT_BW","TXT:BWSND","6:63","10:1003"]},

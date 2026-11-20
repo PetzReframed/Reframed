@@ -2,7 +2,7 @@
 
 Petz 5 removed Petz 4's voice code but still ships its vocabulary: TXT
 VOICEREC_GLOBAL in Petz 5 Rez.dll and TXT VOICEREC_MILK_X1 in Milk Bottle.toy
-(tests/test_native_voice_petz4.py). They are read from the player's own
+(tests/petz/test_native_voice_petz4.py). They are read from the player's own
 installation at request time and never written to the repository.
 """
 from __future__ import annotations

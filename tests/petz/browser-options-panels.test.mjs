@@ -1,0 +1,412 @@
+import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {createBrowserHostSettings} from '../../web/browser-host-options.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createBrowserOptionsPanels} from '../../web/browser-options-panels.js';
+import {BROWSER_SOUND_CHANNELS} from '../../web/browser-sound-options.js';
+import {createBrowserKeybindSettings,BROWSER_KEYBIND_DEFAULTS} from '../../web/browser-keybind-settings.js';
+const categoryDefaults=Object.fromEntries(BROWSER_SOUND_CHANNELS.map(({key})=>[key,100]));
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+test('Keybind Options previews changes, rejects duplicates, restores defaults, and Cancel restores its opening snapshot',async()=>{
+ const f=fixture();await f.api.open('keybind');const photo=()=>f.input('Take a photo / open camera');
+ assert.equal(photo().value,'Space');assert.equal(f.button('Apply'),undefined);
+ photo().value='KeyP';photo().fire('change');await settle();assert.equal(f.keybinds.snapshot().photo,'KeyP');
+ const up=f.input('Drive toy forward');up.value='KeyP';up.fire('change');assert.equal(up.value,'ArrowUp');assert.equal(f.keybinds.snapshot().up,'ArrowUp');
+ const alerts=[];const visit=n=>{if(n.getAttribute('role')==='alert')alerts.push(n);for(const child of n.children)visit(child);};visit(f.overlay());assert.match(alerts[0].textContent,/P is already assigned/);
+ f.button('Close').fire('click');await settle();assert.equal(f.overlay(),undefined);
+ await f.api.open('keybind');assert.equal(photo().value,'KeyP');f.button('Reset Defaults').fire('click');await settle();assert.deepEqual(f.keybinds.snapshot(),BROWSER_KEYBIND_DEFAULTS);
+ f.button('Cancel').fire('click');await settle();assert.equal(f.keybinds.snapshot().photo,'KeyP');assert.equal(f.overlay(),undefined);
+ await f.api.open('keybind');photo().value='';photo().fire('change');await settle();assert.equal(f.keybinds.snapshot().photo,null);
+ f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.keybinds.snapshot().photo,'KeyP');assert.equal(f.overlay(),undefined);f.api.dispose();
+});
+
+for(const dismissal of ['Cancel','Escape'])test(`Keybind ${dismissal} drains a pending preview before restoring its snapshot`,async()=>{
+ const f=fixture(),apply=f.keybinds.apply,pending=[];f.keybinds.apply=value=>new Promise(resolve=>pending.push(()=>resolve(apply(value))));
+ await f.api.open('keybind');const photo=f.input('Take a photo / open camera');photo.value='KeyP';photo.fire('change');await settle();assert.equal(pending.length,1);
+ if(dismissal==='Cancel')f.button('Cancel').fire('click');else f.overlay().fire('keydown',{key:'Escape'});
+ const reopening=f.api.open('keybind');pending.shift()();await settle();assert.equal(pending.length,1,'rollback follows the preview');assert.equal(photo.disabled,true);
+ photo.value='KeyZ';photo.fire('change');assert.equal(pending.length,1,'dismissal blocks additional changes');
+ pending.shift()();await reopening;assert.deepEqual(f.keybinds.snapshot(),BROWSER_KEYBIND_DEFAULTS);assert.equal(f.input('Take a photo / open camera').value,'Space');f.api.dispose();await settle();
+});
+
+test('Keybind Options uses localized labels and keeps the panel usable after storage failure',async()=>{
+ const f=fixture({i18n:createBrowserI18n({messages:{'keybinds.title':'Controls','keybinds.action.photo':'Camera key','keybinds.reset':'Original controls'}})});
+ const apply=f.keybinds.apply;f.keybinds.apply=()=>{throw Error('storage full');};
+ await f.api.open('keybind');assert.equal(f.overlay().children[0].getAttribute('aria-label'),'Controls');const control=f.input('Camera key');assert.equal(control.value,'Space');assert.ok(f.button('Original controls'));
+ control.value='KeyP';control.fire('change');await settle();assert.equal(control.value,'Space');assert.equal(control.disabled,false);assert.deepEqual(f.calls.at(-1),['error','storage full']);
+ f.keybinds.apply=apply;control.value='KeyP';control.fire('change');await settle();assert.equal(f.keybinds.snapshot().photo,'KeyP');f.api.dispose();await settle();
+});
+test('Sound translated chrome preserves all stable numeric channel keys and Cancel snapshot',async()=>{
+ const messages={'soundOptions.title':'Audio controls','soundOptions.master':'Main level','soundOptions.levels':'Levels','soundOptions.mute':'Silence','soundOptions.cancel':'Undo changes','soundOptions.percent':'{value} percent'};
+ for(const {id}of BROWSER_SOUND_CHANNELS)messages['soundOptions.channel.'+id]='Channel '+id;
+ const f=fixture({i18n:createBrowserI18n({messages})});await f.api.open('sound');
+ const dialog=f.overlay().children.find(e=>e.getAttribute('role')==='dialog');assert.equal(dialog.getAttribute('aria-label'),'Audio controls');
+ const initial={volume:72,...categoryDefaults,muted:false},expected={...initial};
+ const sliders=[['volume','Main level'],...BROWSER_SOUND_CHANNELS.map(({id,key})=>[key,'Channel '+id])];
+ for(let i=0;i<sliders.length;i++){
+  const [key,label]=sliders[i],control=f.input(label);assert.equal(control.type,'range');control.value=String(20+i);control.fire('input');expected[key]=20+i;await settle();
+  assert.deepEqual(f.calls.at(-1),['apply',{...expected}]);assert.equal(control.parentElement.children.find(e=>e.tag==='output').textContent,`${20+i} percent`);
+ }
+ f.input('Silence').checked=true;f.input('Silence').fire('change');await settle();assert.equal((await f.sound.snapshot()).muted,true);
+ f.button('Undo changes').fire('click');await settle();assert.deepEqual(await f.sound.snapshot(),initial);assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
+});
+
+test('Sound partial catalog fallback, wheel format and translated Close keep exact edits',async()=>{
+ const f=fixture({i18n:createBrowserI18n({messages:{'soundOptions.close':'Keep audio','soundOptions.percent':'Level {value}'}})});await f.api.open('sound');
+ const control=f.input('Master volume'),output=control.parentElement.children.find(e=>e.tag==='output');assert.equal(output.textContent,'Level 72');assert.ok(f.input('Pets volume'));assert.ok(f.button('Cancel'));
+ control.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});await settle();assert.equal(output.textContent,`Level ${control.value}`);const edited=Number(control.value);assert.notEqual(edited,72);
+ f.button('Keep audio').fire('click');await settle();await f.api.open('sound');assert.equal(f.input('Master volume').value,String(edited));f.api.dispose();await settle();
+});
+
+test('Sound translated background mute rolls back and backend errors remain literal',async()=>{
+ const messages={'soundOptions.backgroundMute':'Silence background','soundOptions.cancel':'Restore audio'};
+ const f=fixture({i18n:createBrowserI18n({messages})});let muted=false;const writes=[];f.sound.backgroundMute={enabled:()=>muted,set:value=>{muted=value;writes.push(value);},allowed:()=>true};
+ await f.api.open('sound');const box=f.input('Silence background');box.checked=true;box.fire('change');assert.equal(muted,true);f.button('Restore audio').fire('click');await settle();assert.deepEqual(writes,[true,false]);
+ f.sound.apply=async()=>{throw Error('literal {value} <device>');};await f.api.open('sound');f.input('Master volume').value='11';f.input('Master volume').fire('input');await settle();assert.deepEqual(f.calls.at(-1),['error','literal {value} <device>']);
+ f.api.dispose();await settle();
+});
+function dom(){
+ const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{navigator:{clipboard:{writeText:async()=>{}}},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};
+ doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,checked:false,tabIndex:0,value:'',textContent:'',parentElement:null,
+  setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},appendChild(child){child.parentElement=this;this.children.push(child);return child;},remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(c=>c!==this);this.parentElement=null;},
+  get isConnected(){return this===doc.root||Boolean(this.parentElement?.isConnected);},addEventListener(type,fn){if(!this.listeners.has(type))this.listeners.set(type,[]);this.listeners.get(type).push(fn);},
+  fire(type,event={}){event.preventDefault??=()=>{event.prevented=true;};event.stopPropagation??=()=>{event.stopped=true;};for(const fn of this.listeners.get(type)??[])fn(event);return event;},
+  focus(){doc.activeElement=this;},select(){this.selected=true;},querySelectorAll(selector){const tags=selector.split(','),out=[];const visit=n=>{for(const c of n.children){if(tags.includes(c.tag))out.push(c);visit(c);}};visit(this);return out;}});
+ doc.root=doc.createElement('main');const prior=doc.createElement('button');doc.root.appendChild(prior);prior.focus();return{doc,container:doc.root,prior};
+}
+function fixture({i18n}={}){
+ const f=dom(),calls=[];let running=true,tick=5,settings={volume:72,...categoryDefaults,muted:false,soundEffects:true,areaSounds:true,onlyWhenActive:false};
+ const status=()=>({ready:true,running,paused:!running,canPause:running,canResume:!running,canStep:!running,runtime:{tick}});
+ const debug={status:async()=>status(),pause:async()=>{calls.push('pause');running=false;},resume:async()=>{calls.push('resume');running=true;},step:async()=>{calls.push('step');tick++;},diagnosticsText:async()=>JSON.stringify(status())};
+ const cheats={snapshot:async()=>({ready:true,pets:[],inventory:{}}),apply:async value=>{calls.push(['cheat',value]);return cheats.snapshot();}};
+ const sound={snapshot:async()=>({...settings}),apply:async value=>{calls.push(['apply',value]);settings={...value};return{...settings};}};
+ const hosts={...createBrowserHostSettings()},keybinds={...createBrowserKeybindSettings()};
+ const api=createBrowserOptionsPanels({container:f.container,i18n,debug,sound,cheats,hosts,keybinds,reset:async scope=>calls.push(['reset',scope]),onError:error=>calls.push(['error',error.message])});
+ const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea')??[],button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),input=name=>all().find(e=>e.getAttribute('aria-label')===name);
+ return{...f,api,calls,debug,sound,cheats,hosts,keybinds,overlay,all,button,input};
+}
+
+test('Sound changes take effect immediately; Cancel restores the opening values and Close keeps edits',async()=>{
+ const f=fixture();await f.api.open('sound');assert.equal(f.button('Apply'),undefined);
+ const initial={volume:72,...categoryDefaults,muted:false};
+ f.input('Master volume').value='33';f.input('Master volume').fire('input');await settle();assert.deepEqual(f.calls.at(-1),['apply',{...initial,volume:33}]);
+ f.input('Mute').checked=true;f.input('Mute').fire('change');await settle();assert.equal((await f.sound.snapshot()).muted,true);
+ f.button('Cancel').fire('click');await settle();assert.deepEqual(await f.sound.snapshot(),initial);assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);
+ await f.api.open('sound');f.input('Master volume').value='48';f.input('Master volume').fire('input');f.button('Close').fire('click');await settle();
+ await f.api.open('sound');assert.equal(f.input('Master volume').value,'48');f.input('Master volume').value='12';f.input('Master volume').fire('input');await settle();
+ f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal((await f.sound.snapshot()).volume,48,'Escape restores this opening, not defaults');f.api.dispose();
+});
+
+
+test('every category has immediate independent feedback and a matching sound gain request',async()=>{
+ const f=fixture();await f.api.open('sound');const values={};for(const [index,{key,label}]of BROWSER_SOUND_CHANNELS.entries()){const e=f.input(label),value=index*17;assert.deepEqual([e.type,e.min,e.max,e.step],['range','0','100','1']);e.value=String(value);e.fire('input');await settle();assert.equal(e.parentElement.children.at(-1).textContent,`${value}%`);values[key]=value;assert.equal((await f.sound.snapshot())[key],value);}
+ assert.deepEqual(f.calls.at(-1),['apply',{volume:72,...values,muted:false}]);f.button('Close').fire('click');await settle();await f.api.open('sound');for(const {key,label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).value,String(values[key]));f.api.dispose();
+});
+
+
+test('wheel input previews only its slider and Cancel reverses the preview',async()=>{
+ const f=fixture();await f.api.open('sound');const master=f.input('Master volume'),pets=f.input(BROWSER_SOUND_CHANNELS[0].label),level=e=>e.parentElement.children.at(-1).textContent;
+ const away=master.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(away.prevented,true);assert.equal(master.value,'71');assert.equal(level(master),'71%');await settle();assert.equal((await f.sound.snapshot()).volume,71);
+ master.fire('wheel',{wheelDeltaY:-240,deltaY:200,deltaMode:0});assert.equal(master.value,'73');
+ master.fire('wheel',{wheelDeltaY:0,deltaY:50,deltaMode:0});assert.equal(master.value,'73');master.fire('wheel',{wheelDeltaY:0,deltaY:50,deltaMode:0});assert.equal(master.value,'74');
+ master.fire('wheel',{wheelDeltaY:0,deltaY:-1,deltaMode:1});master.fire('wheel',{wheelDeltaY:0,deltaY:-2,deltaMode:1});assert.equal(master.value,'73');
+ for(let i=0;i<5;i++)pets.fire('wheel',{wheelDeltaY:-120,deltaY:100,deltaMode:0});assert.equal(pets.value,'100');pets.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(pets.value,'99');
+ f.overlay().fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(master.value,'73');await settle();assert.deepEqual(f.calls.at(-1),['apply',{volume:73,...categoryDefaults,[BROWSER_SOUND_CHANNELS[0].key]:99,muted:false}]);
+ f.button('Cancel').fire('click');await settle();assert.deepEqual(await f.sound.snapshot(),{volume:72,...categoryDefaults,muted:false});f.api.dispose();
+});
+
+
+test('a disabled volume slider ignores the wheel',async()=>{
+ const f=fixture();let finish;f.sound.snapshot=()=>new Promise(resolve=>{finish=resolve;});const opening=f.api.open('sound'),master=f.input('Master volume');master.value='50';await settle();
+ const event=master.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});assert.equal(master.value,'50');assert.equal(event.prevented,undefined);finish({volume:72,...categoryDefaults,muted:false});await opening;f.api.dispose();
+});
+
+test('Debug uses service gates and real actions without resuming on close; presentation FPS is in General Options',async()=>{
+ const f=fixture();await f.api.open('debug');assert.equal(f.button('Pause').disabled,false);assert.equal(f.button('Resume').disabled,true);assert.equal(f.button('Step one tick').disabled,true);
+ f.button('Pause').fire('click');await settle();assert.equal(f.button('Pause').disabled,true);assert.equal(f.button('Step one tick').disabled,false);
+ f.button('Step one tick').fire('click');await settle();assert.match(f.input('Diagnostics').value,/"tick":6/);
+ assert.equal(f.input('Presentation FPS'),undefined);f.api.close();assert.deepEqual(f.calls,['pause','step']);
+ await f.api.open('debug');f.button('Resume').fire('click');await settle();assert.equal(f.button('Step one tick').disabled,true);assert.equal(f.calls.at(-1),'resume');f.api.dispose();
+});
+
+test('Reset requires an explicit impact choice and forwards exactly that scope',async()=>{
+ const f=fixture();await f.api.open('debug');const reset=f.button('Reset game');assert.equal(reset.disabled,true);reset.fire('click');assert.deepEqual(f.calls,[]);
+ f.input('Reset scope').value='rooms';f.input('Reset scope').fire('change');assert.equal(reset.disabled,false);reset.fire('click');await settle();assert.deepEqual(f.calls,[['reset','rooms']]);
+ f.api.close();await f.api.open('debug');assert.equal(f.input('Reset scope').value,'');assert.equal(f.button('Reset game').disabled,true);assert.deepEqual(f.input('Reset scope').children.map(e=>e.value),['','rooms','all']);f.input('Reset scope').value='invalid';f.input('Reset scope').fire('change');assert.equal(f.button('Reset game').disabled,true);f.button('Reset game').fire('click');await settle();assert.deepEqual(f.calls,[['reset','rooms']]);f.input('Reset scope').value='all';f.input('Reset scope').fire('change');assert.equal(f.button('Reset game').disabled,false);f.button('Reset game').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['reset','all']);f.api.dispose();
+});
+
+test('Pending reads disable actions; closed and replaced panels ignore stale completion',async()=>{
+ const f=fixture();let finish;f.sound.snapshot=()=>new Promise(resolve=>{finish=resolve;});const opening=f.api.open('sound');assert.equal(f.button('Apply'),undefined);assert.equal(f.input('Master volume').disabled,true);await settle();
+ for(const {label}of BROWSER_SOUND_CHANNELS)assert.equal(f.input(label).disabled,true);
+ f.button('Close').fire('click');await f.api.open('debug');const current=f.overlay();finish({volume:9,muted:true,soundEffects:false,areaSounds:false,onlyWhenActive:true});await opening;assert.equal(f.overlay(),current);assert.equal(current.dataset.browserOptions,'debug');
+ let complete;f.debug.pause=()=>new Promise(resolve=>{complete=resolve;});f.button('Pause').fire('click');assert.equal(f.button('Pause').disabled,true);f.button('Pause').fire('click');f.api.dispose();complete();await settle();assert.equal(f.overlay(),undefined);await f.api.open('sound');assert.equal(f.overlay(),undefined);
+});
+
+test('Failures stay local, failed Sound read cannot Apply, and denied clipboard selects diagnostics',async()=>{
+ const f=fixture();f.sound.snapshot=async()=>{throw Error('Worker unavailable');};await f.api.open('sound');assert.equal(f.button('Apply'),undefined);assert.equal(f.input('Master volume').disabled,true);const body=f.overlay().children.find(e=>e.getAttribute('role')==='dialog').children[1];assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'Worker unavailable');
+ await f.api.open('debug');f.doc.defaultView.navigator.clipboard.writeText=async()=>{throw Error('Denied');};f.button('Copy diagnostics').fire('click');await settle();assert.equal(f.input('Diagnostics').selected,true);assert.equal(f.doc.activeElement,f.input('Diagnostics'));assert.ok(f.input('Diagnostics').value.includes('"tick":5'));
+ let copied;f.doc.defaultView.navigator.clipboard.writeText=async text=>{copied=text;};f.button('Copy diagnostics').fire('click');await settle();assert.equal(copied,f.input('Diagnostics').value);f.api.dispose();
+});
+
+test('Escape restores focus and Tab is contained without sending gameplay events',async()=>{
+ const f=fixture();await f.api.open('sound');const panel=f.overlay(),dialog=panel.children.find(e=>e.getAttribute('role')==='dialog'),first=f.all().find(e=>e.tabIndex!==-1),last=f.all().at(-1);last.focus();const tab=panel.fire('keydown',{key:'Tab'});assert.equal(tab.prevented,true);assert.equal(tab.stopped,true);assert.equal(f.doc.activeElement,first);
+ first.focus();panel.fire('keydown',{key:'Tab',shiftKey:true});assert.equal(f.doc.activeElement,last);const pointer=panel.fire('pointerdown');assert.equal(pointer.stopped,true);panel.fire('keydown',{key:'Escape'});assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);assert.deepEqual(f.calls,[]);f.api.dispose();
+});
+
+
+test('Cheat Options reads availability and uses explicit stable pet selection',async()=>{
+ const f=fixture();f.cheats.snapshot=async()=>({ready:false,reason:'Wait for the current action to finish.',pets:[],inventory:{}});await f.api.open('cheat');
+ assert.equal(f.overlay().dataset.browserOptions,'cheat');assert.equal(f.overlay().children[0].getAttribute('aria-label'),'Cheat Options');assert.equal(f.input('Pet').disabled,true);assert.equal(f.input('Pet').children[0].textContent,'No pets available');
+ f.cheats.snapshot=async()=>({ready:true,pets:[{id:'one',name:'Pouncer'},{id:'two',name:'Lass'}],inventory:{}});f.button('Refresh').fire('click');await settle();assert.equal(f.input('Pet').value,'');assert.equal(f.input('Pet').disabled,false);
+ f.input('Pet').value='two';f.input('Pet').fire('change');f.button('Refresh').fire('click');await settle();assert.equal(f.input('Pet').value,'two');
+ f.cheats.snapshot=async()=>({ready:true,pets:[{id:'one',name:'Pouncer'}],inventory:{}});f.button('Refresh').fire('click');await settle();assert.equal(f.input('Pet').value,'');assert.deepEqual(f.calls,[]);f.api.dispose();
+});
+
+test('Cheat snapshot failures stay visible and late completion cannot replace a closed panel',async()=>{
+ const f=fixture();f.cheats.snapshot=async()=>{throw Error('Cheat service unavailable');};await f.api.open('cheat');assert.equal(f.input('Pet').disabled,true);
+ const body=f.overlay().children[0].children[1];assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'Cheat service unavailable');
+ let finish;f.cheats.snapshot=()=>new Promise(resolve=>{finish=resolve;});f.button('Refresh').fire('click');assert.equal(f.button('Refresh').disabled,true);f.overlay().fire('keydown',{key:'Escape'});assert.equal(f.doc.activeElement,f.prior);await f.api.open('sound');const current=f.overlay();finish({ready:true,pets:[{id:'one',name:'Pouncer'}],inventory:{}});await settle();assert.equal(f.overlay(),current);f.api.dispose();
+});
+
+
+test('Cheat unlock actions use exact requests, disable during apply and show returned availability',async()=>{
+ const f=fixture();let finish;f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{toys:{available:8,total:30},rooms:{available:3,total:17}}});
+ f.cheats.apply=value=>{f.calls.push(['cheat',value]);return new Promise(resolve=>{finish=resolve;});};await f.api.open('cheat');
+ f.button('Unlock supported toys').fire('click');assert.equal(f.button('Unlock supported toys').disabled,true);assert.equal(f.button('Unlock travel rooms').disabled,true);f.button('Unlock travel rooms').fire('click');assert.deepEqual(f.calls,[['cheat',{action:'unlock-toys'}]]);
+ finish({ready:true,pets:[],inventory:{toys:{available:30,total:30},rooms:{available:3,total:17}},message:'Supported toys unlocked.'});await settle();assert.equal(f.button('Unlock travel rooms').disabled,false);
+ f.button('Unlock travel rooms').fire('click');assert.deepEqual(f.calls.at(-1),['cheat',{action:'unlock-rooms'}]);finish({ready:false,reason:'Wait for this action.',pets:[],inventory:{}});await settle();assert.equal(f.button('Unlock supported toys').disabled,true);assert.equal(f.button('Unlock travel rooms').disabled,true);f.api.dispose();
+});
+
+
+test('Pet cheats require selection, send exact IDs and values, and respect age and pregnancy eligibility',async()=>{
+ const f=fixture(),rows=[{id:'a',name:'Pouncer',age:12,dependent:false,pregnant:false,canSetAge:true,canFinishPregnancy:false},{id:'b',name:'Lass',age:3,dependent:true,pregnant:true,canSetAge:false,canFinishPregnancy:true}];
+ f.cheats.snapshot=async()=>({ready:true,pets:rows,inventory:{}});await f.api.open('cheat');for(const label of ['Satisfy needs','Heal pet','Set age','Finish current pregnancy'])assert.equal(f.button(label).disabled,true);
+ f.input('Pet').value='a';f.input('Pet').fire('change');assert.equal(f.input('Age / growth (0\u2013100)').value,'12');assert.equal(f.button('Finish current pregnancy').disabled,true);
+ f.button('Satisfy needs').fire('click');await settle();f.button('Heal pet').fire('click');await settle();assert.deepEqual(f.calls,[['cheat',{action:'satisfy-needs',petId:'a'}],['cheat',{action:'heal',petId:'a'}]]);
+ for(const invalid of ['', '-1', '1.5', '101', 'NaN', 'Infinity']){f.input('Age / growth (0\u2013100)').value=invalid;f.input('Age / growth (0\u2013100)').fire('input');assert.equal(f.button('Set age').disabled,true);}
+ f.input('Age / growth (0\u2013100)').value='21';f.input('Age / growth (0\u2013100)').fire('input');f.button('Set age').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['cheat',{action:'set-age',petId:'a',value:21}]);
+ f.input('Pet').value='b';f.input('Pet').fire('change');assert.equal(f.input('Age / growth (0\u2013100)').disabled,true);assert.equal(f.button('Set age').disabled,true);assert.equal(f.button('Finish current pregnancy').disabled,false);f.button('Finish current pregnancy').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['cheat',{action:'finish-pregnancy',petId:'b'}]);f.api.dispose();
+});
+
+test('Pending pet changes retain their requested identity and closed panels ignore their completion',async()=>{
+ const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[{id:'a',name:'Pouncer',age:12,canSetAge:true}],inventory:{}});let finish;f.cheats.apply=request=>{f.calls.push(request);return new Promise(resolve=>{finish=resolve;});};await f.api.open('cheat');f.input('Pet').value='a';f.input('Pet').fire('change');f.button('Heal pet').fire('click');
+ assert.equal(f.input('Pet').disabled,true);assert.equal(f.input('Age / growth (0\u2013100)').disabled,true);assert.equal(f.button('Satisfy needs').disabled,true);assert.deepEqual(f.calls,[{action:'heal',petId:'a'}]);f.button('Close').fire('click');await f.api.open('debug');const panel=f.overlay();finish({ready:true,pets:[],inventory:{}});await settle();assert.equal(f.overlay(),panel);f.api.dispose();
+});
+
+
+test('Cheat travel unlock is disabled when every supported room is already available',async()=>{
+ const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{toys:{available:8,total:30},rooms:{available:17,total:17}}});await f.api.open('cheat');assert.equal(f.button('Unlock travel rooms').disabled,true);assert.equal(f.button('Unlock supported toys').disabled,false);f.button('Unlock travel rooms').fire('click');assert.deepEqual(f.calls,[]);
+ const inventory=f.overlay().querySelectorAll('fieldset').find(e=>e.children.some(n=>n.tag==='legend'&&n.textContent==='Room access'));assert.ok(inventory.children.some(e=>e.textContent.includes('All supported travel rooms are already available.')));f.api.dispose();
+});
+
+
+test('Cheat inventory readiness disables unlock controls and explains the unavailable native Case',async()=>{
+ const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{ready:false,reason:'The native toy Case is not ready.',toys:{available:0,total:0},rooms:{available:17,total:17}}});await f.api.open('cheat');assert.equal(f.button('Unlock supported toys').disabled,true);assert.equal(f.button('Unlock travel rooms').disabled,true);
+ const inventory=f.overlay().querySelectorAll('fieldset').find(e=>e.children.some(n=>n.tag==='legend'&&n.textContent==='Toy Case'));assert.ok(inventory.children.some(e=>e.textContent==='The native toy Case is not ready.'));f.button('Unlock supported toys').fire('click');assert.deepEqual(f.calls,[]);f.api.dispose();
+});
+
+test('every panel is a classic dialog like General Options: frame, caption with close button, dialog font and classic controls',async()=>{
+ for(const kind of ['sound','debug','cheat']){
+  const f=fixture();await f.api.open(kind);const dialog=f.overlay().children.find(e=>e.getAttribute('role')==='dialog'),[caption,body]=dialog.children;
+  assert.equal(dialog.className,'nd-window nd-frame3');assert.equal(dialog.style.padding,'3px');assert.match(dialog.style.font,/^400 11px "MS Sans Serif","Microsoft Sans Serif"/);assert.equal(dialog.style.letterSpacing,'-0.25px');
+  assert.equal(caption.className,'nd-caption nd-has-close');assert.equal(caption.textContent,{sound:'Sound Options',debug:'Debug Options',cheat:'Cheat Options'}[kind]);
+  const close=caption.children[0];assert.equal(close.className,'nd-close');assert.equal(close.tabIndex,-1);assert.equal(close.getAttribute('aria-label'),'Close window');
+  assert.equal(f.overlay().style.background,'transparent');assert.equal(f.overlay().style.position,'absolute','centred in its container, the game area');
+  const all=f.all();assert.ok(all.filter(e=>e.tag==='button'&&e!==close).every(e=>e.className==='nd-push'&&e.style.height==='23px'&&e.style.minWidth==='75px'));
+  assert.ok(all.filter(e=>e.tag==='select').every(e=>e.className==='nd-combo'));assert.ok(all.filter(e=>e.tag==='textarea').every(e=>e.className==='nd-edit nd-sunken nd-scroll'));
+  assert.equal(f.doc.adoptedStyleSheets.length,1,'the shared classic dialog sheet');assert.match(f.doc.adoptedStyleSheets[0].text,/select\.nd-combo/);
+  close.fire('click');assert.equal(f.overlay(),undefined,'the caption close button closes the panel');assert.equal(f.doc.activeElement,f.prior);
+ }
+});
+
+
+test('background mute previews immediately and Cancel restores its opening state; policy is retained',async()=>{
+ const f=fixture();let enabled=false,allowed=true;const sets=[];f.sound.backgroundMute={enabled:()=>enabled,set:v=>{sets.push(v);enabled=v;},allowed:()=>allowed};
+ await f.api.open('sound');const box=f.input('Mute when the game is in the background');assert.equal(box.checked,false);box.checked=true;box.fire('change');assert.equal(enabled,true);f.button('Cancel').fire('click');await settle();assert.deepEqual(sets,[true,false]);
+ await f.api.open('sound');f.input('Mute when the game is in the background').checked=true;f.input('Mute when the game is in the background').fire('change');f.button('Close').fire('click');await settle();assert.equal(enabled,true);
+ allowed=false;await f.api.open('sound');const locked=f.input('Mute when the game is in the background');assert.equal(locked.disabled,true);locked.checked=false;locked.fire('change');assert.equal(enabled,true);f.api.dispose();
+});
+
+test('rapid input coalesces behind a pending write and Cancel waits before restoring',async()=>{
+ const f=fixture();let finish;const writes=[];f.sound.apply=value=>{writes.push({...value});return new Promise(resolve=>{finish=()=>resolve(value);});};await f.api.open('sound');const slider=f.input('Master volume');
+ slider.value='20';slider.fire('input');await settle();assert.equal(writes.length,1);assert.equal(slider.disabled,false);
+ slider.value='30';slider.fire('input');slider.value='40';slider.fire('input');assert.equal(writes.length,1);assert.equal(slider.value,'40');
+ f.button('Cancel').fire('click');assert.equal(slider.disabled,true);finish();await settle();assert.equal(writes[1].volume,40);assert.ok(f.overlay());finish();await settle();assert.equal(writes[2].volume,72);assert.ok(f.overlay());finish();await settle();assert.equal(f.overlay(),undefined);f.api.dispose();
+});
+
+test('a failed preview remains visible and Cancel can restore after the failure',async()=>{
+ const f=fixture();await f.api.open('sound');const apply=f.sound.apply;f.sound.apply=async()=>{throw Error('Write failed');};f.input('Master volume').value='9';f.input('Master volume').fire('input');await settle();
+ const body=f.overlay().children[0].children[1];assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'Write failed');assert.equal(f.input('Master volume').disabled,false);
+ f.sound.apply=apply;f.button('Cancel').fire('click');await settle();assert.equal((await f.sound.snapshot()).volume,72);assert.equal(f.overlay(),undefined);f.api.dispose();
+});
+
+test('reopening waits for a previous live write before taking its cancellation baseline',async()=>{
+ const f=fixture();const apply=f.sound.apply;let finish;f.sound.apply=value=>new Promise(resolve=>{finish=async()=>resolve(await apply(value));});await f.api.open('sound');f.input('Master volume').value='60';f.input('Master volume').fire('input');await settle();
+ f.api.close();const opening=f.api.open('sound');assert.equal(f.input('Master volume').disabled,true);finish();await opening;assert.equal(f.input('Master volume').value,'60');f.api.dispose();
+});
+
+test('Close retries a failed preview and keeps the displayed settings only after a successful write',async()=>{
+ const f=fixture(),apply=f.sound.apply;await f.api.open('sound');
+ f.sound.apply=async()=>{throw Error('Write failed');};f.input('Master volume').value='9';f.input('Master volume').fire('input');await settle();
+ f.button('Close').fire('click');await settle();assert.ok(f.overlay(),'a failed retry keeps the panel open');assert.equal((await f.sound.snapshot()).volume,72);
+ f.sound.apply=apply;f.button('Close').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal((await f.sound.snapshot()).volume,9);
+ await f.api.open('sound');assert.equal(f.input('Master volume').value,'9');f.api.dispose();
+});
+
+test('Close recovers the latest coalesced values after an earlier preview rejects',async()=>{
+ const f=fixture(),apply=f.sound.apply,writes=[];let reject;
+ f.sound.apply=value=>{writes.push({...value});return new Promise((_resolve,fail)=>{reject=fail;});};await f.api.open('sound');
+ const master=f.input('Master volume');master.value='20';master.fire('input');await settle();
+ master.value='30';master.fire('input');master.value='40';master.fire('input');f.input('Mute').checked=true;f.input('Mute').fire('change');
+ assert.equal(writes.length,1);reject(Error('First preview failed'));await settle();
+ f.sound.apply=async value=>{writes.push({...value});return apply(value);};f.button('Close').fire('click');await settle();
+ assert.deepEqual(writes.map(v=>[v.volume,v.muted]),[[20,false],[40,true]]);assert.equal(f.overlay(),undefined);
+ assert.deepEqual(await f.sound.snapshot(),{volume:40,...categoryDefaults,muted:true});f.api.dispose();
+});
+
+test('Cancel rollback completes before a concurrent reopen captures its baseline',async()=>{
+ const f=fixture(),apply=f.sound.apply,finish=[];
+ f.sound.apply=value=>new Promise(resolve=>finish.push(async()=>resolve(await apply(value))));
+ await f.api.open('sound');f.input('Master volume').value='60';f.input('Master volume').fire('input');await settle();
+ f.button('Cancel').fire('click');const opening=f.api.open('sound');
+ await finish.shift()();await settle();
+ assert.equal(f.input('Master volume').disabled,true,'new panel must still await rollback');
+ await finish.shift()();await opening;assert.equal(f.input('Master volume').value,'72');f.api.dispose();
+});
+
+
+test('Hosts preview per room and restore on Cancel, Escape and panel replacement; OK persists',async()=>{
+ const f=fixture();await f.api.open('hosts');assert.equal(f.all().filter(e=>e.tag==='select'&&e.dataset.hostRoom).length,10);assert.equal(f.input('Wild West').children.find(e=>e.value==='modded').disabled,true);
+ f.input('Wild West').value='all';f.input('Wild West').fire('change');await settle();assert.equal(f.hosts.get('wildWest'),'all');assert.equal(f.hosts.get('southSeas'),'original');
+ f.button('Cancel').fire('click');await settle();assert.equal(f.hosts.get('wildWest'),'original');assert.equal(f.overlay(),undefined);
+ await f.api.open('hosts');f.input('South Seas').value='none';f.input('South Seas').fire('change');f.button('OK').fire('click');await settle();assert.equal(f.hosts.get('southSeas'),'none');
+ await f.api.open('hosts');f.input('South Seas').value='original';f.input('South Seas').fire('change');f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.hosts.get('southSeas'),'none');
+ await f.api.open('hosts');f.input('South Seas').value='all';f.input('South Seas').fire('change');await f.api.open('debug');assert.equal(f.hosts.get('southSeas'),'none');f.api.dispose();
+});
+
+
+test('Hosts Cancel drains pending worker previews before rollback and a concurrent reopen',async()=>{
+ const f=fixture(),apply=f.hosts.apply,pending=[];f.hosts.apply=value=>new Promise(resolve=>pending.push(()=>resolve(apply(value))));
+ await f.api.open('hosts');f.input('Wild West').value='none';f.input('Wild West').fire('change');await settle();
+ f.button('Cancel').fire('click');const reopen=f.api.open('hosts');assert.equal(pending.length,1);
+ pending.shift()();await settle();assert.equal(pending.length,1,'rollback queued after live preview');assert.equal(f.input('Wild West').disabled,true);f.input('Wild West').value='all';f.input('Wild West').fire('change');assert.equal(pending.length,1,'closing dialog cannot append a late preview');pending.shift()();await reopen;
+ assert.equal(f.input('Wild West').value,'original');assert.equal(f.hosts.get('wildWest'),'original');
+ f.hosts.apply=apply;f.api.dispose();await settle();
+});
+
+test('Hosts failed initial read leaves controls disabled and can close and reopen',async()=>{
+ const f=fixture(),snapshot=f.hosts.snapshot;f.hosts.snapshot=async()=>{throw Error('read unavailable');};await f.api.open('hosts');assert.equal(f.input('Wild West').disabled,true);
+ f.button('Cancel').fire('click');await settle();assert.equal(f.overlay(),undefined);f.hosts.snapshot=snapshot;await f.api.open('hosts');assert.equal(f.input('Wild West').disabled,false);f.api.dispose();await settle();
+});
+
+for(const dismissal of ['Cancel','Escape'])test(`Hosts failed OK followed by ${dismissal} restores opening policy`,async()=>{
+ const f=fixture(),apply=f.hosts.apply;await f.api.open('hosts');
+ f.input('Wild West').value='none';f.input('Wild West').fire('change');await settle();assert.equal(f.hosts.get('wildWest'),'none');
+ f.hosts.apply=async()=>{throw Error('storage quota');};f.button('OK').fire('click');await settle();
+ assert.ok(f.overlay(),'failed OK keeps the dialog open');assert.equal(f.input('Wild West').disabled,false);
+ f.hosts.apply=apply;if(dismissal==='Escape')f.overlay().fire('keydown',{key:'Escape'});else f.button('Cancel').fire('click');await settle();
+ assert.equal(f.overlay(),undefined);assert.equal(f.hosts.get('wildWest'),'original','dismissal must roll back even after a failed OK');f.api.dispose();
+});
+
+test('Hosts pending rollback cannot reopen a panel after disposal',async()=>{
+ const f=fixture(),apply=f.hosts.apply;await f.api.open('hosts');
+ f.input('Wild West').value='none';f.input('Wild West').fire('change');await settle();
+ let finish;f.hosts.apply=value=>new Promise(resolve=>{finish=()=>resolve(apply(value));});
+ const opening=f.api.open('debug');await settle();assert.equal(typeof finish,'function','replacement awaits rollback');
+ f.api.dispose();finish();await opening;await settle();
+ assert.equal(f.hosts.get('wildWest'),'original');assert.equal(Boolean(f.overlay()),false,'a disposed panel manager must not create the queued replacement');
+});
+
+
+test('Hosts visible previews and OK retain hidden room settings, and Cancel restores the full snapshot',async()=>{
+ const f=fixture();for(const key of ['adoptionCenter','familyRoom','nursery','kitchen','salon'])f.hosts.set(key,'none');const initial=f.hosts.snapshot();
+ await f.api.open('hosts');f.input('Wild West').value='all';f.input('Wild West').fire('change');await settle();
+ for(const key of ['adoptionCenter','familyRoom','nursery','kitchen','salon'])assert.equal(f.hosts.get(key),'none');
+ f.button('OK').fire('click');await settle();assert.deepEqual(f.hosts.snapshot(),{...initial,wildWest:'all'});
+ await f.api.open('hosts');f.input('South Seas').value='none';f.input('South Seas').fire('change');await settle();f.button('Cancel').fire('click');await settle();assert.deepEqual(f.hosts.snapshot(),{...initial,wildWest:'all'});f.api.dispose();
+});
+
+test('empty visible rooms expose only No hosts and omit explanatory rows',async()=>{
+ const f=fixture();await f.api.open('hosts');for(const label of ['Beach','Asian Temple','Fantasy Castle','Haunted Mansion']){const select=f.input(label);assert.equal(select.value,'none');assert.deepEqual(select.children.filter(e=>e.disabled).map(e=>e.value),['original','modded','all']);}
+ assert.equal(f.all().some(e=>e.textContent==='No hosts are assigned to this room.'),false);f.api.dispose();await settle();
+});
+
+test('Hosts global disable follows Sound mute placement, previews and rolls back without replacing room choices',async()=>{
+ const f=fixture();await f.api.open('hosts');const initial=f.hosts.snapshot(),box=f.input('Disable all hosts'),room=f.input('Wild West');assert.equal(box.type,'checkbox');assert.equal(box.checked,false);assert.equal(box.parentElement.style.margin,'6px 0');assert.equal(box.parentElement.previousElementSibling?.className??box.parentElement.parentElement.children[1].className,'nd-scroll');
+ room.value='all';room.fire('change');await settle();box.checked=true;box.fire('change');await settle();assert.equal(f.hosts.snapshot().wildWest,'all');assert.equal(f.hosts.get('wildWest'),'none');assert.equal(room.value,'all');f.button('Cancel').fire('click');await settle();assert.deepEqual(f.hosts.snapshot(),initial);
+ await f.api.open('hosts');f.input('Disable all hosts').checked=true;f.input('Disable all hosts').fire('change');await settle();f.button('OK').fire('click');await settle();assert.equal(f.hosts.snapshot().disableAll,true);await f.api.open('hosts');assert.equal(f.input('Disable all hosts').checked,true);f.api.dispose();await settle();
+});
+
+test('Debug test-crash control exists only for supplied callback and respects its availability',async()=>{
+ const f=fixture();await f.api.open('debug');assert.equal(f.button('Test crash report'),undefined);f.api.close();let enabled=false;f.debug.testCrash=async()=>f.calls.push('intentional-crash');f.debug.canTestCrash=()=>enabled;await f.api.open('debug');assert.equal(f.button('Test crash report').disabled,true);enabled=true;f.button('Refresh diagnostics').fire('click');await settle();assert.equal(f.button('Test crash report').disabled,false);f.button('Test crash report').fire('click');await settle();assert.ok(f.calls.includes('intentional-crash'));f.api.dispose();
+});
+
+test('Debug translated actions preserve service gates, literal diagnostics and paused Close',async()=>{
+ const messages={'debug.title':'Test controls','debug.diagnostics':'Raw report','debug.running':'Active','debug.paused':'Stopped','debug.stateTick':'{tick}: {state}','debug.pause':'Hold','debug.resume':'Continue','debug.step':'Advance','debug.refresh':'Read status','debug.copy':'Copy report','debug.close':'Leave controls'};
+ const f=fixture({i18n:createBrowserI18n({messages})});const report='{"pet":"<Pigo> {tick}","state":"running","path":"Saved Petz/Pigo.pet"}';f.debug.diagnosticsText=async()=>report;await f.api.open('debug');
+ const dialog=f.overlay().children.find(e=>e.getAttribute('role')==='dialog'),summary=dialog.children[1].children[0];assert.equal(dialog.getAttribute('aria-label'),'Test controls');assert.equal(summary.textContent,'5: Active');assert.equal(f.input('Raw report').value,report);
+ assert.equal(f.button('Continue').disabled,true);assert.equal(f.button('Advance').disabled,true);f.button('Hold').fire('click');await settle();assert.equal(summary.textContent,'5: Stopped');assert.equal(f.button('Hold').disabled,true);assert.equal(f.button('Advance').disabled,false);
+ f.button('Advance').fire('click');await settle();assert.equal(summary.textContent,'6: Stopped');assert.equal(f.input('Raw report').value,report);f.button('Leave controls').fire('click');assert.deepEqual(f.calls,['pause','step']);assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
+});
+
+test('Debug translated reset choices preserve exact scopes and explicit selection',async()=>{
+ const messages={'debug.resetLabel':'Reset targets ','debug.resetScope':'Targets','debug.resetChoose':'Choose targets','debug.resetRooms':'Keep pets','debug.resetAll':'Remove saved pets too','debug.reset':'Reset selected'};
+ const f=fixture({i18n:createBrowserI18n({messages})});await f.api.open('debug');const choices=f.input('Targets'),reset=f.button('Reset selected');assert.ok(f.button('Pause'),'missing translations fall back to English');assert.deepEqual(choices.children.map(e=>[e.value,e.textContent]),[['','Choose targets'],['rooms','Keep pets'],['all','Remove saved pets too']]);assert.equal(reset.disabled,true);reset.fire('click');assert.deepEqual(f.calls,[]);
+ for(const scope of ['rooms','all']){choices.value=scope;choices.fire('change');assert.equal(reset.disabled,false);reset.fire('click');await settle();assert.deepEqual(f.calls.at(-1),['reset',scope]);}
+ f.api.close();await f.api.open('debug');assert.equal(f.input('Targets').value,'');assert.equal(f.button('Reset selected').disabled,true);assert.deepEqual(f.calls,[['reset','rooms'],['reset','all']]);f.api.dispose();
+});
+
+test('Debug translated copy feedback preserves raw bytes, fallback selection and backend errors',async()=>{
+ const messages={'debug.copy':'Copy report','debug.copied':'Copied report','debug.selected':'Select report to copy','debug.notReady':'Unavailable'};
+ const f=fixture({i18n:createBrowserI18n({messages})}),literal='<raw> {tick}\n{"locale":"en","status":"running"}';f.debug.diagnosticsText=async()=>literal;f.debug.status=async()=>({ready:false});await f.api.open('debug');const dialog=f.overlay().children.find(e=>e.getAttribute('role')==='dialog'),body=dialog.children[1],summary=body.children[0];assert.equal(summary.textContent,'Unavailable');
+ let copied;f.doc.defaultView.navigator.clipboard.writeText=async text=>{copied=text;};f.button('Copy report').fire('click');await settle();assert.equal(copied,literal);assert.equal(summary.textContent,'Copied report');
+ f.doc.defaultView.navigator.clipboard.writeText=async()=>{throw Error('denied');};f.button('Copy report').fire('click');await settle();assert.equal(f.input('Diagnostics').value,literal);assert.equal(f.input('Diagnostics').selected,true);assert.equal(summary.textContent,'Select report to copy');
+ f.debug.status=async()=>{throw Error('backend <literal> {tick}');};f.button('Refresh diagnostics').fire('click');await settle();assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'backend <literal> {tick}');assert.deepEqual(f.calls.at(-1),['error','backend <literal> {tick}']);f.api.dispose();
+});
+
+test('caption label translates for each Options panel while dismissal retains existing rollback',async()=>{
+ for(const kind of ['sound','debug','cheat','hosts']){
+  const f=fixture({i18n:createBrowserI18n({messages:{'dialog.closeWindow':'Dismiss <window>'}})});await f.api.open(kind);
+  const close=f.all().find(e=>e.className==='nd-close');assert.equal(close.getAttribute('aria-label'),'Dismiss <window>');
+  let original;if(kind==='sound'){original=f.sound.snapshot();f.input('Master volume').value='11';f.input('Master volume').fire('input');await settle();}
+  close.fire('click');await settle();assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);
+  if(kind==='sound'){const actual=await f.sound.snapshot(),expected=await original;for(const key of ['volume',...Object.keys(categoryDefaults),'muted'])assert.equal(actual[key],expected[key]);}f.api.dispose();
+ }
+});
+test('Cheat caption follows the same service catalog precedence as its panel',async()=>{
+ const f=fixture({i18n:createBrowserI18n({messages:{'dialog.closeWindow':'Page close'}})});
+ f.cheats.i18n=createBrowserI18n({messages:{'dialog.closeWindow':'Cheat close'}});await f.api.open('cheat');
+ assert.equal(f.all().find(e=>e.className==='nd-close').getAttribute('aria-label'),'Cheat close');f.api.dispose();
+});
+test('Debug shows the phone controls check box only when the page offers it, and it follows and sets the bar',async()=>{
+ const plain=fixture();await plain.api.open('debug');assert.equal(plain.input('Show phone controls'),undefined);plain.api.dispose();
+ const f=fixture();let shown=true;f.debug.touchControls={shown:()=>shown,set:value=>{shown=value;f.calls.push(['touch',value]);}};await f.api.open('debug');const box=f.input('Show phone controls');
+ assert.equal(box.type,'checkbox');assert.equal(box.checked,true);box.checked=false;box.fire('change');assert.deepEqual(f.calls,[['touch',false]]);
+ f.api.close();await f.api.open('debug');assert.equal(f.input('Show phone controls').checked,false);f.api.dispose();
+});
+// Most hosts at once and Hosts visit even with many pets out (moved here from Cheat Options > Rooms > Hosts).
+const memoryStorage=()=>{const values=new Map();return{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};};
+test('Hosts: Most hosts at once and Hosts visit even with many pets out sit below Disable all hosts, preview, and Cancel or Escape restore them, not chosen included; OK keeps them',async()=>{
+ const f=fixture(),storage=memoryStorage();Object.assign(f.hosts,createBrowserHostSettings({storage,defaultVisits:{mostAtOnce:2,withManyPets:false}}));
+ await f.api.open('hosts');const most=f.input('Most hosts at once'),many=f.input('Hosts visit even with many pets out'),box=f.input('Disable all hosts'),lines=box.parentElement.parentElement.children,at=e=>lines.indexOf(e.parentElement);
+ assert.equal(most.tag,'select');assert.deepEqual(most.children.map(o=>[o.value,o.textContent]),[['1','1'],['2','2']]);assert.equal(most.value,'2','the deployment default');assert.equal(many.type,'checkbox');assert.equal(many.checked,false);assert.equal(most.disabled||many.disabled,false);
+ assert.deepEqual([at(most),at(many)],[at(box)+1,at(box)+2],'a line each, right below Disable all hosts');
+ for(const e of [most,many])assert.deepEqual([e.parentElement.tag,e.parentElement.style.display,e.parentElement.style.alignItems,e.parentElement.style.margin],['label','flex','center','6px 0'],'the label beside the control, as Disable all hosts');
+ assert.equal(most.parentElement.children[0].textContent,'Most hosts at once');assert.equal(many.parentElement.children[1].textContent,'Hosts visit even with many pets out');
+ assert.ok(!lines.some(e=>/1 is the original game|lifts the original rule/.test(e.textContent??'')),'no explanation line under the two settings');
+ most.value='1';most.fire('change');many.checked=true;many.fire('change');await settle();assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().withManyPets],[1,true],'previewed at once');
+ f.button('Cancel').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.deepEqual([f.hosts.snapshot().mostAtOnce,f.hosts.snapshot().chosen],[2,{mostAtOnce:null,withManyPets:null}],'Cancel: the default again, not chosen');
+ await f.api.open('hosts');f.input('Most hosts at once').value='1';f.input('Most hosts at once').fire('change');await settle();f.overlay().fire('keydown',{key:'Escape'});await settle();assert.deepEqual(f.hosts.snapshot().chosen,{mostAtOnce:null,withManyPets:null},'Escape too');
+ await f.api.open('hosts');f.input('Most hosts at once').value='1';f.input('Most hosts at once').fire('change');f.input('Hosts visit even with many pets out').checked=true;f.input('Hosts visit even with many pets out').fire('change');f.button('OK').fire('click');await settle();
+ assert.deepEqual(f.hosts.snapshot().chosen,{mostAtOnce:1,withManyPets:true});const stored=JSON.parse(storage.getItem('petz-port.host-options'));assert.deepEqual([stored.mostAtOnce,stored.withManyPets],[1,true],'stored with the room choices');
+ await f.api.open('hosts');assert.deepEqual([f.input('Most hosts at once').value,f.input('Hosts visit even with many pets out').checked],['1',true],'reopened as kept');f.input('Most hosts at once').value='2';f.input('Most hosts at once').fire('change');await f.api.open('debug');assert.equal(f.hosts.snapshot().mostAtOnce,1,'another panel restores too');f.api.dispose();await settle();
+});
+test('Hosts: a deployment hides or disables Most hosts at once and Hosts visit even with many pets out by their keys',async()=>{
+ const f=fixture(),asked=[];f.hosts.control=key=>{asked.push(key);return{hidden:key==='menu.options.hosts_options.most_hosts',allowed:false};};
+ await f.api.open('hosts');assert.deepEqual(asked,['menu.options.hosts_options.most_hosts','menu.options.hosts_options.many_pets']);assert.equal(f.input('Most hosts at once'),undefined,'hidden');
+ const many=f.input('Hosts visit even with many pets out'),lines=many.parentElement.parentElement.children;assert.equal(many.disabled,true,'disabled');assert.equal(f.input('Wild West').disabled,false,'the rooms are not');
+ assert.ok(!lines.some(e=>/lifts the original rule/.test(e.textContent??'')),'no explanation line');
+ f.button('OK').fire('click');await settle();assert.deepEqual(f.hosts.snapshot().chosen,{mostAtOnce:null,withManyPets:null});f.api.dispose();await settle();
+ const g=fixture();g.hosts.control=()=>({hidden:true,allowed:true});await g.api.open('hosts');assert.equal(g.input('Most hosts at once'),undefined);assert.equal(g.input('Hosts visit even with many pets out'),undefined);
+ const body=g.input('Disable all hosts').parentElement.parentElement;assert.equal(body.children.some(e=>String(e.textContent).includes('more than two pets')),false,'no explanation without them');g.api.dispose();await settle();
+});

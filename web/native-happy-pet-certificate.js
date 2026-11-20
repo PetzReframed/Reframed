@@ -8,7 +8,7 @@ import {runNativeSynchronousTask} from './native-runtime-continuation.js';
 // The Happy Pet Certificate. PetSprite::RunUpdate 4d2eaa..4d2f12 posts
 // 0x865/0x84a50000 (or queues CommandList request 12) with the pet's adopted
 // index; both reach 40a750..40a884 (309 bytes), which opens dialog 235 with
-// procedure 40a480..40a746. Byte hashes: tests/test_native_happy_pet_certificate.py.
+// procedure 40a480..40a746. Byte hashes: tests/petz/test_native_happy_pet_certificate.py.
 export const NATIVE_HAPPY_PET_CERTIFICATE_DIALOG=Object.freeze({address:0x40a480});
 const initialized=new WeakSet();
 // 65897c dialog font, 659098 adopted index, 6590c4 certificate HBITMAP and the

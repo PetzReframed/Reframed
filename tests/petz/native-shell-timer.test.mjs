@@ -1,0 +1,15 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNativeShellTimer} from '../../web/native-shell-timer.js';
+function fixture(){const events=[],shell={flag29:0,flag3e6:0,flagb:0,field544:42},options={field34:0,flag29:0},app={flag11:0,field4:0,field24:0,field0:[]};
+ const world={getShlGlobals:()=>shell,getPetLifecycleGlobals:()=>options,setTimer:(...a)=>events.push(['start',...a]),killTimer:(...a)=>events.push(['stop',...a]),updateNativeApplication402f30:a=>{assert.equal(a,app);events.push('update');},getNativeTimerMessageScratch:()=>new Uint8Array(28),peekMessageA:(scratch,...a)=>{assert.equal(scratch.length,28);events.push(['peek',...a]);return false;},postMessageA:(...a)=>events.push(['post',...a])};
+ return {events,shell,options,app,world,timer:createNativeShellTimer(world)};}
+test('registration requests native50ms cadence; delivery has no elapsed-time catch-up',()=>{const f=fixture();f.timer.start();f.timer.dispatch(f.app);f.timer.stop();assert.deepEqual(f.events,[['start',42,1003,50,null],'update',['stop',42,1003]]);});
+test('paused application and negative countdown do not enter update; positive countdown reloads after diagnostic',()=>{const f=fixture();f.app.flag11=1;f.timer.dispatch(f.app);f.app.flag11=0;f.options.field34=-1;f.timer.dispatch(f.app);assert.deepEqual(f.events,[]);f.options.field34=3;f.world.nativeTimerCountdownDiagnostic=(...a)=>{assert.deepEqual(a,[4,0x63ae50,3]);f.options.field34=8;};f.timer.dispatch(f.app);assert.equal(f.options.field34,7);assert.deepEqual(f.events,[]);});
+test('live listener vector reload and captured table dispatch precede queued commands and one idle fast-mode post',()=>{const f=fixture(),first={field0:{address:1}},second={field0:{address:2}};f.app.field0=[first];f.app.field4=1;f.app.field24=1;f.shell.flagb=1;
+ f.world.dispatchNativeTimerMember=(member,table,slot)=>{assert.equal(slot,0);assert.equal(table,member.field0);f.events.push(table.address);if(member===first){f.app.field0=[null,second];f.app.field4=2;}};
+ f.world.processNativeApplicationCommands402fb0=()=>f.events.push('commands');f.timer.dispatch(f.app);
+ assert.deepEqual(f.events,['update',1,2,'commands',['peek',null,0,0,0],['post',42,0x113,1003,0]]);
+ f.events.length=0;f.app.field4=0;f.app.field24=0;f.world.peekMessageA=()=>true;f.timer.dispatch(f.app);assert.deepEqual(f.events,['update']);});
+test('optional setting clears only after native child; failed update leaves later effects unreached',()=>{const f=fixture();f.options.flag29=1;f.options.flag28=0;f.options.field38=17;
+ f.world.applyNativeTimerOption418900=value=>{assert.equal(value,17);f.events.push('option');};const error=new Error('unrecovered child');f.world.updateNativeApplication402f30=()=>{throw error;};assert.throws(()=>f.timer.dispatch(f.app),e=>e===error);assert.equal(f.options.flag29,0);assert.deepEqual(f.events,['option']);});
+test('shell transition branch runs actual manager transition logic and bypasses application',()=>{const f=fixture();f.shell.flag29=1;f.world.global66a810={field14:{fieldc:null},field4:{fieldc:null}};f.timer.dispatch(f.app);assert.deepEqual(f.events,[]);});

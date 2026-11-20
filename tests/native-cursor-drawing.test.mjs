@@ -1,7 +1,0 @@
-import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
-import {constructNativeCursor,NATIVE_CURSOR_TABLES} from '../web/native-cursor-construction.js';
-import {createNativeCursorDrawing} from '../web/native-cursor-drawing.js';
-test('Cursor inherited after-draw retires real regions and advances live BallState',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=constructNativeCursor(heap,world.allocateNativePetConstruction(0x3cdc),world),s=actor.execution,api=createNativeCursorDrawing(world);s.field140=11;s.field144=22;s.field148=33;s.field14c=44;s.flag137=1;s.flag13c=1;const before=new DataView(heap.bytes(actor).buffer,heap.bytes(actor).byteOffset).getInt32(0x31bc,true);api.invoke(actor,NATIVE_CURSOR_TABLES.root,0x50);assert.deepEqual([s.field150,s.field154,s.field158,s.field15c],[11,22,33,44]);assert.equal(s.flag137,0);assert.equal(s.flag13c,0);assert.equal(new DataView(heap.bytes(actor).buffer,heap.bytes(actor).byteOffset).getInt32(0x31bc,true),before+1);assert.throws(()=>api.invoke(actor,{address:NATIVE_CURSOR_TABLES.root.address},0x50),/requires/);});
-
-test('Cursor draw is original RET16 without touching an unprojected receiver',()=>{createNativeCursorDrawing({}).invoke({execution:{}},NATIVE_CURSOR_TABLES.root,0x74,null,null,null,0);});

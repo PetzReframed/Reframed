@@ -34,7 +34,7 @@ import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js'
 import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
 import {isNativeAdoptionBackgroundTable} from './native-adoption-background-construction.js';
 // Alpo1bc4a7bb0 parent exclusion;1a4 4a7890 geometry/Area acceptance.
-// Scene prop kinds whose roots keep Alpo 4a7bb0/4a7890 (local/prop-drop-audit, tests/test_native_scene_prop_drop_slots.py),
+// Scene prop kinds whose roots keep Alpo 4a7bb0/4a7890 (local/prop-drop-audit, tests/petz/test_native_scene_prop_drop_slots.py),
 // including AsianTemple's monkey, weather and day-to-cloudy (45f0, 496c, 4cb0), the Fantasy Castle's knight, arm, armor and
 // spell book (4600, 4978, 4cc0, 500c), the Haunted Mansion's eight props (5600..6d14), the Haunted Box ghost (65f8) and
 // every mini-game host and child (EXE 5bb738, 5bf8d8..5c8be8).

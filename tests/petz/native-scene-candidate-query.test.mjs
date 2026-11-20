@@ -1,0 +1,170 @@
+import {createNativeBannerGlobals} from '../../web/native-banner-globals.js';
+import {createNativeBannerSpriteConstruction} from '../../web/native-banner-sprite-construction.js';
+import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from '../../web/native-scene-candidate-query.js';
+import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
+import {NATIVE_WEATHER_PARTICLE_TABLES} from '../../web/native-weather-particles.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
+import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES} from '../../web/native-family-room-lair.js';
+import {nativePictureFrameTables,NATIVE_PICTURE_FRAME_MODULES} from '../../web/native-family-room-picture-frame.js';
+import {familyToyRoots} from './native-family-toy-get-speed.js';
+import {nativeFamilyRoomBackgroundTables} from '../../web/native-family-room-background.js';
+import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
+function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},ops=createNativeSceneCandidateQuery(world),output={field0:world.allocateNativePetConstruction(4),field4:0,field8:1},filter={field0:NATIVE_PET_SCENE_PREDICATE,fieldc:0};return{heap,world,ops,output,filter};}
+const actor=(pet=true,flag=0)=>({execution:{field0:{address:pet?0x5b7e28:0x5b5510},flag1c8:flag,field3430:{flag8:0}}});
+
+test('canonical classification cache retains live actor table, unavailable byte and unknown callback',()=>{
+ const f=fixture(),a=actor(false);a.execution.field0=NATIVE_WEATHER_PARTICLE_TABLES.rain.root;
+ assert.equal(f.ops.invokeActor(a,0x68),0);assert.equal(f.ops.invokeActor(a,0xc),0);
+ a.execution.flag1c8=9;assert.equal(f.ops.invokeActor(a,0x68),9);
+ a.execution.field0=NATIVE_MOUSE_SPRITE_TABLES.root;assert.equal(f.ops.invokeActor(a,0x1c),1);assert.equal(f.ops.invokeActor(a,0xc),1);
+ const unknown=Object.freeze({address:123});a.execution.field0=unknown;
+ f.world.invokeNativeSceneCandidateActorVirtual=(got,table,slot)=>{assert.equal(got,a);assert.equal(table,unknown);assert.equal(slot,0x10);return 77;};
+ assert.equal(f.ops.invokeActor(a,0x10),77);
+});
+
+test('mutable and accessor-backed foreign tables retain all classification reads and reclassification',()=>{
+ const f=fixture(),a=actor(),table=a.execution.field0;
+ assert.equal(f.ops.invokeActor(a,0x10),1);table.address=0x5b5510;assert.equal(f.ops.invokeActor(a,0x10),0);
+ let reads=0,address=0x5b7e28;const foreign=Object.freeze({get address(){reads++;return address;}});a.execution.field0=foreign;
+ assert.equal(f.ops.invokeActor(a,0x10),1);const first=reads;assert.equal(f.ops.invokeActor(a,0x10),1);assert.equal(reads,first*2);
+ address=0x5b5510;assert.equal(f.ops.invokeActor(a,0x10),0);
+ let traps=0;a.execution.field0=new Proxy(Object.freeze({address:0x5b7e28}),{get(target,key,receiver){if(key==='address')traps++;return Reflect.get(target,key,receiver);}});
+ assert.equal(f.ops.invokeActor(a,0x10),1);const firstTraps=traps;assert.equal(f.ops.invokeActor(a,0x10),1);assert.equal(traps,firstTraps*2);
+});
+test('social flags0 filters direct children only into real borrowed pointer vector',()=>{
+ const f=fixture(),pet=actor(),hidden=actor(true,1),nonpet=actor(false),nested=actor();pet.execution.field3430={flag8:1,field110:[nested],field114:1,flag109:0};
+ const scene={field110:[pet,null,hidden,nonpet],field114:4,flag109:0};assert.equal(f.ops.query(scene,f.output,f.filter,0),1);assert.equal(f.heap.pointerWords(f.output.field0)[0],pet);
+ assert.equal(f.ops.query(scene,f.output,f.filter,16),1);assert.equal(f.output.field4,1);
+ f.filter.fieldc=2;assert.equal(f.ops.query(scene,f.output,f.filter,16),1);assert.equal(f.heap.pointerWords(f.output.field0)[0],nonpet);
+});
+test('flags2 recurses depth-first and flags1 retains rejected null slots',()=>{
+ const f=fixture(),first=actor(),nested=actor(),last=actor();first.execution.field3430={flag8:1,field110:[nested],field114:1,flag109:0};
+ const scene={field110:[first,last],field114:2,flag109:0};assert.equal(f.ops.query(scene,f.output,f.filter,2),3);assert.deepEqual(f.heap.pointerWords(f.output.field0).slice(0,3),[first,nested,last]);
+ scene.field110=[null,actor(false),first];scene.field114=3;scene.flag109=1;f.ops.query(scene,f.output,f.filter,17);assert.deepEqual(f.heap.pointerWords(f.output.field0).slice(0,3),[null,null,first]);
+});
+test('predicate captures inversion before virtual IsPet and source reload follows predicate mutation',()=>{
+ const f=fixture(),foreign=actor(),replacement=actor();foreign.execution.field0={address:123};const scene={field110:[foreign],field114:1,flag109:0};
+ f.world.invokeNativeSceneCandidateActorVirtual=(a,t,slot)=>{if(slot===0x68)return 0;f.filter.fieldc=2;scene.field110=[replacement];return 1;};
+ assert.equal(f.ops.query(scene,f.output,f.filter),1);assert.equal(f.heap.pointerWords(f.output.field0)[0],replacement);
+});
+test('native predicate error frees owned query temporary without destroying borrowed output',()=>{
+ const f=fixture(),foreign=actor();foreign.execution.field0={address:123};const error=Object.assign(new Error('native predicate'),{nativeCode:2}),freed=[];
+ const free=f.world.freeNativePetConstruction;f.world.freeNativePetConstruction=p=>{freed.push(f.heap.bytes(p).length);free(p);};f.world.invokeNativeSceneCandidateActorVirtual=()=>{throw error;};
+ assert.throws(()=>f.ops.query({field110:[foreign],field114:1,flag109:0},f.output,f.filter),e=>e===error);assert.deepEqual(freed,[1,4]);assert.equal(f.heap.bytes(f.output.field0).length,4);assert.equal(f.output.field4,0);
+});
+test('stack predicate mode is raw DWORD even when its reused reference view marks c as pointer',async()=>{
+ const {createNativeHeapRecordViews}=await import('../../web/native-actor-storage.js');const f=fixture(),raw=f.world.allocateNativePetConstruction(16),views=createNativeHeapRecordViews(f.heap,raw);views.pointers.add(0);views.pointers.add(12);const filter=views.record(0,16);filter.field0=NATIVE_PET_SCENE_PREDICATE;filter.fieldc=0;
+ assert.equal(filter.fieldc,null);const pet=actor();assert.equal(f.ops.predicate(filter,pet),pet);
+ new DataView(f.heap.bytes(raw).buffer).setInt32(12,2,true);assert.equal(f.ops.predicate(filter,pet),null);
+});
+test('scene policies4 and8 preserve last-child and all-child selection',()=>{
+ const f=fixture(),first=actor(),last=actor(),scene={field110:[first,last],field114:2,field10c:1};
+ f.ops.query(scene,f.output,f.filter,4);assert.deepEqual(f.heap.pointerWords(f.output.field0).slice(0,f.output.field4),[last]);
+ scene.field10c=3;f.ops.query(scene,f.output,f.filter,24);assert.deepEqual(f.heap.pointerWords(f.output.field0).slice(0,f.output.field4),[first,last]);
+});
+
+
+test('kind predicate dispatch reloads predicate and actor tables after unavailable, capturing inversion before result',()=>{
+ const f=fixture(),a=actor(),calls=[];a.execution.field0={address:123};
+ f.filter.field0={address:0x5a799c};
+ f.world.invokeNativeSceneCandidateActorVirtual=(value,table,slot)=>{
+  calls.push([table.address,slot]);
+  if(slot===0x68){f.filter.field0=NATIVE_PET_SCENE_PREDICATE;f.filter.fieldc=2;a.execution.field0={address:456};return 0;}
+  f.filter.fieldc=0;return 0;
+ };
+ assert.equal(f.ops.predicate(f.filter,a),a);assert.deepEqual(calls,[[123,0x68],[456,0x10]]);
+ f.filter.field0={address:0x5a799c};f.filter.fieldc=0;
+ f.world.invokeNativeSceneCandidateActorVirtual=(value,table,slot)=>{calls.push([table.address,slot]);return slot===0x1c?1:0;};
+ assert.equal(f.ops.predicate(f.filter,a),a);assert.equal(calls.at(-1)[1],0x1c);
+});
+
+test('kind predicate filters real canonical ENV and toy actors through unavailable byte and inherited false kind',async()=>{
+ const {createNativeAdoptionBackgroundConstruction}=await import('../../web/native-adoption-background-construction.js');
+ const {constructNativeAdoptionEnvironmentSprite}=await import('../../web/native-adoption-sprite-construction.js');
+ const {createNativeAdoptionDoor}=await import('../../web/native-adoption-door.js');
+ const {createNativeAdoptionStarterToyConstruction}=await import('../../web/native-adoption-starter-toy-construction.js');
+ const {createNativeAdoptionBallConstruction}=await import('../../web/native-adoption-ball-construction.js');
+ const {NATIVE_TOY_RESOURCE_INVENTORY}=await import('../../web/native-toy-resource-inventory.js');
+ const f=fixture(),alloc=n=>f.world.allocateNativePetConstruction(n),module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'};
+ const actors=[constructNativeAdoptionEnvironmentSprite(f.heap,alloc(0x3d2c),f.world,module),createNativeAdoptionDoor(f.world).construct(alloc(0x3ca4))];
+ for(const kind of ['background','post'])actors.push(createNativeAdoptionBackgroundConstruction(f.world).construct(alloc(0x3c84),module,kind));
+ for(const [kind,name,size]of [['milk','Milk Bottle',0x3cb4],['bone','Bone',0x3cb4],['star','Rubber Star Ball',0x3c7c],['yarn','Yarn Ball',0x3cdc]]){
+  const source=NATIVE_TOY_RESOURCE_INVENTORY.find(row=>row.container===`Toyz/${name}.toy`),owner={container:source.container,sha256:source.sha256};
+  actors.push(['milk','bone'].includes(kind)?createNativeAdoptionStarterToyConstruction(f.world).construct(alloc(size),kind,owner):createNativeAdoptionBallConstruction(f.world).construct(alloc(size),kind,owner));
+ }
+ f.filter.field0={address:0x5a799c};
+ for(const a of actors){
+  a.execution.flag1c8=0;f.filter.fieldc=0;assert.equal(f.ops.predicate(f.filter,a),null);
+  f.filter.fieldc=2;assert.equal(f.ops.predicate(f.filter,a),a);
+  a.execution.flag1c8=1;assert.equal(f.ops.predicate(f.filter,a),null);
+  a.execution.flag1c8=0;const forged={execution:{field0:{...a.execution.field0},flag1c8:0}};assert.throws(()=>f.ops.predicate(f.filter,forged),/invokeNativeSceneCandidateActorVirtual/);
+ }
+});
+
+
+test('native count scans all direct predicates before recursive children without allocation',()=>{
+ const f=fixture(),a=actor(),b=actor(),c=actor();a.execution.field3430={flag8:1,field110:[c],field114:1,field10c:3};
+ const scene={field110:[a,b],field114:2,field10c:3};
+ assert.equal(f.ops.count(scene,f.filter,0),2);assert.equal(f.ops.count(scene,f.filter,2),3);assert.equal(f.ops.count(scene,f.filter,8),3);
+ scene.field10c=1;assert.equal(f.ops.count(scene,f.filter,4),1);
+ f.world.allocateNativePetConstruction=()=>{throw Error('count cannot allocate');};assert.equal(f.ops.count(scene,f.filter,2),3);
+});
+
+test('admission screens canonical Hart and weather owners, rejecting forged tables',async()=>{
+ const {createNativeHartConstruction}=await import('../../web/native-hart-construction.js');
+ const {createNativeWeatherParticles}=await import('../../web/native-weather-particles.js');
+ const {createNativeWeatherSpriteConstruction}=await import('../../web/native-weather-sprite-construction.js');
+ const f=fixture(),alloc=n=>f.world.allocateNativePetConstruction(n);
+ const actors=[createNativeHartConstruction(f.world).construct(alloc(0x3f8c))];
+ for(const kind of ['rain','snow']){
+  actors.push(createNativeWeatherParticles(f.world).construct(alloc(0x3c84),kind));
+  actors.push(createNativeWeatherSpriteConstruction(f.world).construct(alloc(kind==='rain'?0x3c9c:0x3c94),kind));
+ }
+ for(const a of actors){
+  a.execution.flag1c8=0;f.filter.fieldc=0;assert.equal(f.ops.predicate(f.filter,a),null);
+  f.filter.fieldc=2;assert.equal(f.ops.predicate(f.filter,a),a);
+  a.execution.flag1c8=1;assert.equal(f.ops.predicate(f.filter,a),null);
+  const foreign={execution:{field0:{address:a.execution.field0.address},flag1c8:0}};
+  assert.throws(()=>f.ops.predicate(f.filter,foreign),/invokeNativeSceneCandidateActorVirtual/);
+ }
+});
+
+test('Family Room and Case candidates preserve pet/kind classification and live unavailable screening',()=>{
+ const f=fixture(),module={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256},lair=createNativeFamilyRoomLair(f.world).construct(f.world.allocateNativePetConstruction(0x3c6c),module),tables=[NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,lair.execution.field0,...['background','foreground','weather','fire'].map(kind=>nativeFamilyRoomBackgroundTables(module,kind).root),...NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.flatMap(module=>NATIVE_PICTURE_FRAME_MODULES[module.container]?[nativePictureFrameTables(module).root]:familyToyRoots(module))];
+ for(const table of tables){const a=actor(false);a.execution.field0=table;for(const predicate of [NATIVE_PET_SCENE_PREDICATE,{address:0x5a799c}]){f.filter.field0=predicate;f.filter.fieldc=0;assert.equal(f.ops.predicate(f.filter,a),null);f.filter.fieldc=2;assert.equal(f.ops.predicate(f.filter,a),a);a.execution.flag1c8=1;assert.equal(f.ops.predicate(f.filter,a),null);a.execution.flag1c8=0;}a.execution.field0={...table};assert.throws(()=>f.ops.predicate(f.filter,a),/invokeNativeSceneCandidateActorVirtual/);}
+});
+
+test('actual MouseSprite matches original Character and Mouse predicates while staying outside Pet queries',()=>{const f=fixture(),mouse=createNativeMouseSpriteConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3dd4)),scene={field110:[mouse],field114:1,flag109:0};mouse.execution.flag1c8=0;for(const [address,expected] of [[0x5b1538,1],[0x5a799c,1],[0x5a76e0,0]]){f.filter.field0={address};assert.equal(f.ops.query(scene,f.output,f.filter,16),expected);}mouse.execution.flag1c8=1;f.filter.field0={address:0x5b1538};assert.equal(f.ops.query(scene,f.output,f.filter,16),0);});
+
+test('actual Application Banner is excluded by native kind, character and pet predicates while unavailable is live',()=>{
+ const f=fixture(),exits=[];f.world.registerNativeExitHandler=fn=>exits.push(fn);createNativeBannerGlobals(f.world,f.heap).initialize();const banner=createNativeBannerSpriteConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3ec4));
+ for(const address of [0x5a76e0,0x5a799c,0x5b1538]){
+  const filter={field0:{address},fieldc:0};assert.equal(f.ops.predicate(filter,banner),null);
+  filter.fieldc=2;assert.equal(f.ops.predicate(filter,banner),banner);
+  banner.execution.flag1c8=1;assert.equal(f.ops.predicate(filter,banner),null);banner.execution.flag1c8=0;
+ }
+});
+
+test('query reads live interior pointer views and preserves adjacent owner words',()=>{
+ const f=fixture(),first=actor(),second=actor(),raw=f.world.allocateNativePetConstruction(16),left={},right={};f.heap.writePointer(raw,0,left);f.heap.writePointer(raw,4,first);f.heap.writePointer(raw,8,second);f.heap.writePointer(raw,12,right);const interior=f.heap.bytes(raw,4,8);
+ assert.equal(f.ops.query({field110:interior,field114:2,flag109:0},f.output,f.filter),2);assert.deepEqual([f.heap.readPointer(f.output.field0,0),f.heap.readPointer(f.output.field0,4)],[first,second]);assert.equal(f.heap.readPointer(raw,0),left);assert.equal(f.heap.readPointer(raw,12),right);
+ assert.throws(()=>f.ops.query({field110:interior,field114:3,flag109:0},f.output,f.filter),/in-bounds/);
+});
+test('predicate replacement reloads pointer backing while freed captured views still fail',()=>{
+ const f=fixture(),first=actor(),next=actor(),raw=f.world.allocateNativePetConstruction(4),replacement=f.world.allocateNativePetConstruction(4);first.execution.field0={address:123};f.heap.writePointer(raw,0,first);f.heap.writePointer(replacement,0,next);const scene={field110:raw,field114:1,flag109:0};
+ f.world.invokeNativeSceneCandidateActorVirtual=(_a,_t,slot)=>{if(slot===0x68)return 0;scene.field110=replacement;f.world.freeNativePetConstruction(raw);return 1;};
+ assert.equal(f.ops.query(scene,f.output,f.filter),1);assert.equal(f.heap.readPointer(f.output.field0,0),next);scene.field110=raw;assert.throws(()=>f.ops.query(scene,f.output,f.filter),/not been freed/);
+});
+
+test('basket predicate 5b63e4 asks each candidate +240: only a Basket answers true',()=>{
+ const f=fixture(),pet=actor(),utility=actor(false),kase=actor(false),basket=actor(false);kase.execution.field0=NATIVE_CASE_TABLES.root;basket.execution.field0={address:0x5abcd0};
+ // 4b8550 calls the candidate's +240: Sprite_Bask 4cfdb0 returns 1; the other classes inherit Alpo 4b2670 (0).
+ // The port builds no Basket; its availability byte (+68) comes from the explicit actor hook.
+ f.world.invokeNativeSceneCandidateActorVirtual=(a,_t,slot)=>{assert.equal(a,basket);assert.equal(slot,0x68);return a.execution.flag1c8;};
+ const filter={field0:{address:0x5b63e4},fieldc:0},scene={field110:[pet,utility,kase,basket],field114:4,flag109:0};
+ assert.equal(f.ops.query(scene,f.output,filter,16),1);assert.equal(f.heap.pointerWords(f.output.field0)[0],basket);
+});

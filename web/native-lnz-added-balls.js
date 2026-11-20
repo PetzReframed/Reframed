@@ -2,7 +2,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 // Added-ball copier472880..472949 and texture fixup46e5e0..46e6c6.
 // Executable SHA256908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
-// Full-byte/callsite evidence: tests/test_native_lnz_added_balls.py.
+// Full-byte/callsite evidence: tests/petz/test_native_lnz_added_balls.py.
 //
 // Canonical LnZ backing: field15110 is a flattened Int32Array of fourteen
 // DWORDs per definition. Scalar destination arrays are Int32Array. field8dc

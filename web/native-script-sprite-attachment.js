@@ -19,7 +19,7 @@ export function createNativeScriptSpriteAttachment(world){
  const s=a=>a.execution,links=createNativeReferenceLink(world);
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeScriptSpriteAttachmentVirtual!==undefined)return call('invokeNativeScriptSpriteAttachmentVirtual',actor,table,slot,...args);
-  if(isNativeFrameActorTable(table)){ //+1c, +26c, +270, +280 and +288 are the same bodies in every AlpoSprite class; +10/+20 are the pet's or the toy's (tests/test_native_held_sprite_drawing.py)
+  if(isNativeFrameActorTable(table)){ //+1c, +26c, +270, +280 and +288 are the same bodies in every AlpoSprite class; +10/+20 are the pet's or the toy's (tests/petz/test_native_held_sprite_drawing.py)
    if([0x10,0x1c,0x20,0x26c,0x270].includes(slot))return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);
    if([0x220,0x280,0x288].includes(slot))return createNativePetPickupAttachment(world).invoke(actor,table,slot,...args);
   }

@@ -13,7 +13,7 @@ import {createNativePetzInfoOwnedDestruction} from './native-petz-info-owned-des
 // PetSprite 4d1270..4d138d; 4d1390..4d1588; 57eb30..57eb69.
 // RunUpdate's receiver is pet+3430: 4d2db6 subtracts3430, 4d2dbc passes
 // that owning pet to 4d1270. All execution offsets below are pet-relative.
-// Original byte hashes/call evidence: tests/test_native_pet_lifecycle.py.
+// Original byte hashes/call evidence: tests/petz/test_native_pet_lifecycle.py.
 //
 // No initialization, surrogate pets, copied managers, or second RNG.
 // execution.field4b64 is the LIVE PetzInfo. Its field5bc10, field5bc20, ...

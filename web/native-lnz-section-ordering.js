@@ -1,5 +1,5 @@
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
-// Read-only evidence: tests/test_native_lnz_section_ordering.py.
+// Read-only evidence: tests/petz/test_native_lnz_section_ordering.py.
 // Petz imports MSVCRT.dll, not a versioned/private CRT. The supplied media has
 // no standalone MSVCRT.dll. These bodies are pinned to this machine's x86
 // C:\Windows\SysWOW64\msvcrt.dll, 7.0.26100.9711, SHA256

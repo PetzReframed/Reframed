@@ -41,7 +41,7 @@ export function createNativePetUserTugging(world) {
     return value;
   };
   function invoke(actor, table, slot, ...args) {
-    //AttachedToGrabbing 4a88b0 is +224 of every AlpoSprite class (tests/test_native_held_sprite_drawing.py).
+    //AttachedToGrabbing 4a88b0 is +224 of every AlpoSprite class (tests/petz/test_native_held_sprite_drawing.py).
     if (slot === 0x224 && isNativeFrameActorTable(table) && !known(table)) return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
     if (known(table)) {
       if (slot === 0x318) return createNativePetRelativePoint(world).relativePoint(actor,...args);

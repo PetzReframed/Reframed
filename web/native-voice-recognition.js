@@ -16,7 +16,7 @@ import {resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {nativeVoiceWordConcept,nativeVoiceDictionaryHasConcept,NATIVE_VOICE_NAME_LIMIT} from './native-voice-vocabulary.js';
 
 // Port of Petz 4's voice pipeline (Petz 4.exe 6f492e37...bdae) onto Petz 5's
-// native goals. Petz 5.exe has none of it; tests/test_native_voice_petz4.py pins
+// native goals. Petz 5.exe has none of it; tests/petz/test_native_voice_petz4.py pins
 // every constant below to the Petz 4 bytes and each Petz 5 id to Petz 5.exe.
 // It exists only while the voice option is on (world.nativeVoiceRecognition);
 // otherwise no hook runs and the shared RNG and state are untouched.

@@ -1,8 +1,0 @@
-import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
-import {sortNativeByteRows} from '../web/native-lnz-section-ordering.js';
-import {nativeLoadInfoRows} from '../web/native-breed-load-info.js';
-function setup(count){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(count*0x430),rows=nativeLoadInfoRows(raw);for(let i=0;i<count;i++){rows[i].field0=2;rows[i].backing[0x307]=i;rows[i].field310=i;}return{heap,raw,rows,sort:compare=>sortNativeByteRows(raw,count,0x430,compare,(_bytes,i)=>rows[i])};}
-test('descriptor qsort preserves native equal-key rotation and fixed pointer identities including padding',()=>{const f=setup(3),aliases=[...f.rows],tokens=aliases.map(r=>f.heap.token(r));f.sort((a,b)=>b.field0-a.field0);assert.deepEqual(f.rows.map(r=>r.field310),[1,2,0]);assert.deepEqual(f.rows.map(r=>r.backing[0x307]),[1,2,0]);for(let i=0;i<3;i++){assert.equal(f.rows[i],aliases[i]);assert.equal(f.heap.token(f.rows[i]),tokens[i]);}assert.equal(aliases[0].field310,1);});
-test('descriptor qsort comparator observes live rows after swaps and retained prefix on failure',()=>{const f=setup(3),error=Error('compare');let calls=0;assert.throws(()=>f.sort((a,b)=>{calls++;if(calls===3){assert.deepEqual(f.rows.map(r=>r.field310),[2,1,0]);throw error;}return 0;}),e=>e===error);assert.deepEqual(f.rows.map(r=>r.field310),[2,1,0]);});
-test('descriptor byte-row sort retains the CRT nine-row equal partition behavior',()=>{const f=setup(9);f.sort(()=>0);assert.deepEqual(f.rows.map(r=>r.field310),[0,1,2,3,4,5,6,7,8]);});

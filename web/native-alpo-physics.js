@@ -104,7 +104,7 @@ export function createNativeAlpoPhysics(world){
    if(slot===0x2c0)return run(actor,...args);if(slot===0x2bc)return area(world.global66a820,0xa4,actor);
    if(slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(...args);
    if(slot===0x1b4)return order(actor,...args);
-   // One body in all 612 AlpoSprite classes (tests/test_native_alpo_physics_slots.py); every DoPhysics run asks
+   // One body in all 612 AlpoSprite classes (tests/petz/test_native_alpo_physics_slots.py); every DoPhysics run asks
    // +1d4 and +228, which a thrown Mouse (MouseSprite 5b7124) had no route for (RF-A98A51D5).
    if(slot===0x21c)return actor.execution.field3c38; //GetGrabbing 420960
    if(slot===0x1d4)return nil(child(actor,actor.execution.field0,0x21c))&&!nil(actor.execution.field3c48)?1:0; //GetDropped 420740

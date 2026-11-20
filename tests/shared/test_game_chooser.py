@@ -1,0 +1,410 @@
+"""The game chooser (PETZ_GAME_CHOOSER, petz/game_chooser.py).
+
+Petz 5's page is "/" whatever the setting, answered the same on and off. Off (the default), both servers answer as
+they did before the chooser existed: the chooser's routes and the Oddballz page are answered exactly as an address that
+does not exist. On, the chooser is at /games/, the Oddballz page and its files are served with the same headers, and
+/api/runtime-config carries "gameChooser": true (the Welcome page's Games button); nothing else differs. /petz5/ is
+not an address in either state. The Oddballz bundle (a folder the server is given; here two files made by the test)
+is sent at /api/oddballz/bundle/ only with the chooser on. Reads web/ only: no assets, no installation.
+"""
+from contextlib import ExitStack
+import json
+from hashlib import sha256
+from http.client import HTTPConnection
+import os
+from pathlib import Path
+import tempfile
+import threading
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (petz/runtime_config.py)
+from deploy.server import GameServer, allowed_get, production_handler
+from deploy.test_web_releases import make_image
+from deploy.web_releases import WebReleases
+from petz.browser_i18n import browser_i18n_module
+from petz.crash_reports import CrashReportConfig
+from petz.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
+from petz.public_url import with_public_url
+from petz.runtime_assets import RuntimeAssets
+from petz.server import CHOOSER_STATIC, STATIC, WEB_ROOT, PetzHTTPServer, handler_for
+
+ROOT = Path(__file__).resolve().parents[2]
+PUBLIC = 'https://reframed.example'
+VARIANTS = ('development', 'prepared', 'production', 'production-prepared', 'production-release')
+ABSENT = '/no-such-address/'
+# The Oddballz bundle every test server is given: a manifest and one content-addressed file.
+BUNDLE_MANIFEST = b'{"format": "oddballz-bundle-v1", "files": {}, "eggs": [], "playpens": []}'
+BUNDLE_FILE = b'PZJX\x01\x00\x00\x00 not a real package'
+BUNDLE = '/api/oddballz/bundle/'
+BUNDLE_ROUTES = (BUNDLE + 'manifest.json', BUNDLE + sha256(BUNDLE_FILE).hexdigest() + '.bin')
+# Addresses that are nobody's, on or off: earlier addresses of the chooser and of Petz 5 beside it, and near misses.
+NOWHERE = ('/petz5/', '/petz5', '/petz5/?runtime=main', '/chooser.html', '/chooser.js', '/chooser.css', '/games', '/games/index.html',
+           '/games/chooser.html', '/oddballz', '/oddballz/index.html', '/oddballz/content/', '/oddballz/../index.html')
+
+
+_servers = {}
+_cleanup = ExitStack()
+
+
+def served(variant, chooser, public_url=''):
+    """(get, root) of one server variant, started once: get(path, **request headers) -> (status, headers without Date
+    and Server, body); root is its temporary folder."""
+    key = (variant, chooser, public_url)
+    if key not in _servers:
+        root = Path(_cleanup.enter_context(tempfile.TemporaryDirectory()))
+        options = dict(runtime_config={'hidden': [], 'disabled': []}, public_url=public_url, game_chooser=chooser,
+                       crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'),
+                       oddballz_bundle_root=root / 'oddballz-bundle')
+        if 'prepared' in variant:
+            del options['oddballz_bundle_root']
+            folder = root / 'oddballz' / 'bundle'
+        else:
+            folder = options['oddballz_bundle_root']
+        folder.mkdir(parents=True)
+        (folder / 'manifest.json').write_bytes(BUNDLE_MANIFEST)
+        (folder / BUNDLE_ROUTES[1].rsplit('/', 1)[1]).write_bytes(BUNDLE_FILE)
+        (folder / 'notes.txt').write_bytes(b'not a bundle file')
+        # The build id hashes every module of web/ at each start; it is not what these tests are about.
+        with patch('petz.server.report_build_id', return_value='test-build'):
+            if 'prepared' in variant:
+                base = handler_for(None, prepared_runtime=RuntimeAssets(root, {}, [], folder), **options)
+            else:
+                base = handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), root / 'audio', root / 'textures',
+                                   font_packet_path=root / 'fonts.json', application_bundle_root=root / 'bundle',
+                                   voice_root=root / 'voice', **options)
+        if variant == 'production-release':
+            make_image(root / 'image')
+            base = production_handler(base, releases=WebReleases(root / 'image'))
+        elif variant.startswith('production'):
+            base = production_handler(base)
+
+        _servers[key] = start(base, GameServer if variant.startswith('production') else PetzHTTPServer), root
+    return _servers[key]
+
+
+def start(base, server_class=PetzHTTPServer):
+    """get(path, **request headers) of a server started for this handler; stopped when the module is done."""
+    class Handler(base):
+        def log_message(self, *args): pass
+        def log_request(self, *args): pass
+    server = server_class(('127.0.0.1', 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .02}, daemon=True)
+    thread.start()
+
+    def stop():
+        server.shutdown(); server.server_close(); thread.join(5)
+    _cleanup.callback(stop)
+
+    def get(path, **headers):
+        connection = HTTPConnection('127.0.0.1', server.server_port, timeout=10)
+        try:
+            connection.request('GET', path, headers={name.replace('_', '-'): value for name, value in headers.items()})
+            response = connection.getresponse()
+            return response.status, {k: v for k, v in response.getheaders() if k not in ('Date', 'Server')}, response.read()
+        finally:
+            connection.close()
+    return get
+
+
+def tearDownModule():
+    _servers.clear()
+    _cleanup.close()
+
+
+class SettingTests(unittest.TestCase):
+    def load(self, text, env=None):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / '.env'
+            path.write_text(text, encoding='utf-8')
+            return load_game_chooser(path, {} if env is None else env)
+
+    def test_off_unless_set_to_true(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertIs(load_game_chooser(Path(directory) / 'missing', {}), False)
+        for text, expected in (('', False), ('PETZ_GAME_CHOOSER=false', False), ('PETZ_GAME_CHOOSER=true', True),
+                               ('PETZ_GAME_CHOOSER=TRUE', True), ('PETZ_GAME_CHOOSER="true" # on', True), ('OTHER=true', False)):
+            with self.subTest(text=text):
+                self.assertIs(self.load(text), expected)
+        self.assertIs(self.load('PETZ_GAME_CHOOSER=false', {'PETZ_GAME_CHOOSER': 'true'}), True)
+        self.assertIs(self.load('PETZ_GAME_CHOOSER=true', {'PETZ_GAME_CHOOSER': 'false'}), False)
+        for value in ('', 'yes', '1', 'on', 'true false'):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'PETZ_GAME_CHOOSER must be true or false'):
+                self.load('PETZ_GAME_CHOOSER=' + value)
+
+    def test_the_example_file_leaves_it_off(self):
+        lines = [line for line in (ROOT / '.env.example').read_text(encoding='utf-8').splitlines() if line.startswith('PETZ_GAME_CHOOSER=')]
+        self.assertEqual(lines, ['PETZ_GAME_CHOOSER=false'])
+        self.assertIs(self.load(lines[0]), False)
+
+    def test_a_server_reads_the_setting_and_refuses_an_invalid_one(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def make():
+                with patch('petz.server.report_build_id', return_value='test-build'):
+                    return handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), root / 'audio', root / 'textures',
+                                       font_packet_path=root / 'fonts.json', application_bundle_root=root / 'bundle', voice_root=root / 'voice',
+                                       runtime_config={}, crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'))
+            with patch.dict(os.environ, {'PETZ_GAME_CHOOSER': 'true'}):
+                on = start(make())
+            with patch.dict(os.environ, {'PETZ_GAME_CHOOSER': 'false'}):
+                off = start(make())
+            environment = {key: value for key, value in os.environ.items() if key != 'PETZ_GAME_CHOOSER'}
+            with patch.dict(os.environ, environment, clear=True):
+                unset = start(make())
+            self.assertEqual([get(GAMES_PAGE)[0] for get in (on, off, unset)], [200, 404, 404])
+            self.assertEqual([json.loads(get('/api/runtime-config')[2]).get('gameChooser') for get in (on, off, unset)], [True, None, None])
+            with patch.dict(os.environ, {'PETZ_GAME_CHOOSER': 'maybe'}), self.assertRaisesRegex(ValueError, 'PETZ_GAME_CHOOSER'):
+                make()
+
+
+class RouteTableTests(unittest.TestCase):
+    def test_the_browser_egg_pack_importer_and_its_manifest_dependency_have_javascript_routes(self):
+        for module in ('egg-pack-import.js', 'egg-pack.js'):
+            with self.subTest(module=module):
+                name = 'oddballz/' + module
+                self.assertEqual(CHOOSER_STATIC['/' + name], (name, 'text/javascript; charset=utf-8'))
+                self.assertTrue(allowed_get('/' + name))
+
+    def test_every_chooser_and_oddballz_file_has_its_route(self):
+        files = {path.relative_to(WEB_ROOT).as_posix() for folder in ('games', 'oddballz') for path in (WEB_ROOT / folder).rglob('*') if path.is_file()}
+        self.assertEqual({str(name) for name, _ in CHOOSER_STATIC.values()}, files)
+        self.assertEqual((CHOOSER_STATIC[GAMES_PAGE][0], CHOOSER_STATIC[ODDBALLZ_PAGE][0]), ('games/index.html', 'oddballz/index.html'))
+        for route, (name, content_type) in CHOOSER_STATIC.items():
+            with self.subTest(route=route):
+                self.assertEqual(STATIC[route], (name, content_type))
+                # A file's address is its place under web/; a page's is its folder.
+                self.assertEqual(route, '/' + (name.removesuffix('index.html') if name.endswith('/index.html') else name))
+                self.assertTrue(allowed_get(route))
+        # Petz 5's page has one address, the root, and no file of web/ outside the two folders belongs to the chooser.
+        self.assertEqual([route for route, (name, _) in STATIC.items() if str(name) == 'index.html'], ['/'])
+        self.assertEqual(list(WEB_ROOT.glob('chooser.*')), [])
+
+
+class OffTests(unittest.TestCase):
+    def test_the_new_addresses_are_answered_as_an_address_that_does_not_exist(self):
+        for variant in VARIANTS:
+            with self.subTest(variant=variant):
+                get, _ = served(variant, False)
+                absent = get(ABSENT)
+                self.assertEqual((absent[0], absent[2]), (404, b'{"error": "Not found"}'))
+                for route in [*CHOOSER_STATIC, *NOWHERE, GAMES_PAGE + '?runtime=main', *BUNDLE_ROUTES, BUNDLE_ROUTES[1] + '?nostore']:
+                    self.assertEqual(get(route), absent, route)
+                    self.assertEqual(get(route, Accept_Encoding='gzip', If_None_Match='*'), absent, route)
+
+    def test_the_root_is_petz_5_and_the_configuration_does_not_name_the_chooser(self):
+        index = (WEB_ROOT / 'index.html').read_bytes()
+        for variant in VARIANTS:
+            with self.subTest(variant=variant):
+                get, root = served(variant, False)
+                status, _, body = get('/')
+                self.assertEqual((status, body), (200, (root / 'image/index.html').read_bytes() if variant == 'production-release' else index))
+                self.assertNotRegex(get('/api/runtime-config')[2].decode().lower(), 'chooser|oddballz|games')
+
+    def test_the_setting_changes_only_the_new_addresses_and_one_key_of_the_configuration(self):
+        # Every kind of route that is not JavaScript, the root with its queries, and the first JavaScript modules.
+        scripts = [route for route in STATIC if route.endswith('.js') and route not in CHOOSER_STATIC][:40]
+        routes = [route for route in STATIC if not route.endswith('.js') and route not in CHOOSER_STATIC]
+        routes += [*scripts, '/browser-i18n.js', '/api/health', '/content/help.md', ABSENT, '/index.html', *NOWHERE,
+                   '/?runtime=main', '/?assets=all', '/?runtime=prototype', '/?view=workbench']
+        self.assertIn('/', routes)
+        for variant in VARIANTS:
+            with self.subTest(variant=variant):
+                off, on = served(variant, False)[0], served(variant, True)[0]
+                found = 0
+                for route in routes:
+                    answer = off(route)
+                    self.assertEqual(on(route), answer, route)
+                    found += answer[0] == 200
+                self.assertGreater(found, 80)
+                for headers in ({'Accept_Encoding': 'gzip'}, {'If_None_Match': '*'}):
+                    self.assertEqual(on('/', **headers), off('/', **headers), headers)
+                self.assertEqual(off('/browser-i18n.js')[2], browser_i18n_module(WEB_ROOT))
+                # The configuration: the same answer with one more key.
+                (status, headers, body), (on_status, on_headers, on_body) = off('/api/runtime-config'), on('/api/runtime-config')
+                self.assertEqual((status, on_status), (200, 200))
+                self.assertEqual(json.loads(on_body), {**json.loads(body), 'gameChooser': True})
+                self.assertEqual({**on_headers, 'Content-Length': ''}, {**headers, 'Content-Length': ''})
+
+
+class OnTests(unittest.TestCase):
+    def test_the_chooser_is_at_its_own_address(self):
+        chooser = (WEB_ROOT / 'games/index.html').read_bytes()
+        for variant in VARIANTS:
+            with self.subTest(variant=variant):
+                get, _ = served(variant, True)
+                for route in (GAMES_PAGE, GAMES_PAGE + '?runtime=main'):
+                    status, headers, body = get(route)
+                    self.assertEqual((status, body, headers['Content-Type']), (200, chooser, 'text/html; charset=utf-8'), route)
+                    self.assert_isolated(headers)
+
+    def test_the_root_stays_petz_5(self):
+        index = (WEB_ROOT / 'index.html').read_bytes()
+        for variant in VARIANTS:
+            with self.subTest(variant=variant):
+                get, root = served(variant, True)
+                status, headers, body = get('/')
+                self.assertEqual((status, body), (200, (root / 'image/index.html').read_bytes() if variant == 'production-release' else index))
+                self.assert_isolated(headers)
+                # A versioned release sends its index whatever the query; the checked page refuses the modes it has not.
+                self.assertEqual(get('/?runtime=prototype')[0], 200 if variant == 'production-release' else 404)
+                if variant.startswith('production'):
+                    self.assertEqual(headers['Cache-Control'], 'no-cache')
+                    self.assertEqual(get('/', If_None_Match=headers['ETag'])[0], 304)
+
+    def test_the_public_address_names_each_page_by_its_own_address(self):
+        index, chooser = (WEB_ROOT / 'index.html').read_bytes(), (WEB_ROOT / 'games/index.html').read_bytes()
+        for variant in ('development', 'production', 'production-prepared'):
+            with self.subTest(variant=variant):
+                off, on = served(variant, False, PUBLIC)[0], served(variant, True, PUBLIC)[0]
+                self.assertEqual(off('/')[2], with_public_url(index, PUBLIC))
+                self.assertEqual(on('/'), off('/'))
+                self.assertEqual(on('/')[2].count(b'<meta property="og:url" content="https://reframed.example/">'), 1)
+                page = on(GAMES_PAGE)[2]
+                self.assertEqual(page, with_public_url(chooser, PUBLIC, GAMES_PAGE))
+                self.assertEqual(page.count(b'<meta property="og:url" content="https://reframed.example/games/">'), 1)
+                self.assertEqual(page.count(b'content="https://reframed.example/icons/icon-512.png"'), 1)
+                self.assertEqual(off(GAMES_PAGE)[0], 404)
+
+    def test_the_chooser_the_oddballz_page_and_every_new_file_are_served_with_the_page_headers(self):
+        for variant in VARIANTS:
+            with self.subTest(variant=variant):
+                get, _ = served(variant, True)
+                for route, (name, content_type) in CHOOSER_STATIC.items():
+                    status, headers, body = get(route)
+                    self.assertEqual((status, body, headers['Content-Type']), (200, (WEB_ROOT / name).read_bytes(), content_type), route)
+                    self.assert_isolated(headers)
+                    if not variant.startswith('production'):
+                        self.assertEqual(headers['Cache-Control'], 'no-store')
+                    elif route.endswith('.json'):
+                        self.assertEqual((headers['Cache-Control'], headers.get('ETag')), ('no-store', None))
+                    else:
+                        # Pages, modules, style sheets and icons are kept by the browser and revalidated by their hash.
+                        self.assertEqual((headers['Cache-Control'], headers['ETag']), ('no-cache', '"' + sha256(body).hexdigest() + '"'), route)
+                        self.assertEqual(get(route, If_None_Match=headers['ETag'])[::2], (304, b''))
+                absent = get(ABSENT)
+                for route in NOWHERE:
+                    self.assertEqual(get(route), absent, route)
+
+    def test_the_oddballz_bundle_is_sent_from_its_folder_by_exact_name_only(self):
+        self.assertEqual([bool(ODDBALLZ_BUNDLE.fullmatch(route)) for route in BUNDLE_ROUTES], [True, True])
+        for variant in VARIANTS:
+            with self.subTest(variant=variant):
+                get, _ = served(variant, True)
+                absent = get(ABSENT)
+                for route, body, content_type in zip(BUNDLE_ROUTES, (BUNDLE_MANIFEST, BUNDLE_FILE), ('application/json', 'application/octet-stream')):
+                    status, headers, sent = get(route)
+                    self.assertEqual((status, sent, headers['Content-Type']), (200, body, content_type), route)
+                    self.assert_isolated(headers)
+                if variant.startswith('production'):
+                    # The manifest is revalidated by its hash; a file named by its content is kept for good.
+                    status, headers, sent = get(BUNDLE_ROUTES[0])
+                    self.assertEqual((headers['Cache-Control'], headers['ETag']), ('no-cache', '"' + sha256(sent).hexdigest() + '"'))
+                    self.assertEqual(get(BUNDLE_ROUTES[0], If_None_Match=headers['ETag'])[::2], (304, b''))
+                    self.assertEqual(get(BUNDLE_ROUTES[1])[1]['Cache-Control'], 'public, max-age=31536000, immutable')
+                else:
+                    self.assertEqual([get(route)[1]['Cache-Control'] for route in BUNDLE_ROUTES], ['no-store', 'no-store'])
+                # Nothing else of the folder or outside it: a file that is there but is not a bundle name, a file that
+                # is not there, names in another form, a folder listing, a way out of the folder.
+                for route in (BUNDLE + 'notes.txt', BUNDLE + 'a' * 64 + '.bin', BUNDLE + 'A' * 64 + '.bin', BUNDLE + 'manifest.json/', BUNDLE,
+                              BUNDLE + 'a' * 63 + '.bin', BUNDLE + '../oddballz-bundle/manifest.json', BUNDLE + '%2e%2e/manifest.json', '/api/oddballz/', '/api/oddballz/status'):
+                    self.assertEqual(get(route), absent, route)
+
+    def test_production_serves_only_the_oddballz_folder_selected_by_the_prepared_export(self):
+        from petz.runtime_assets import export_runtime_assets, load_runtime_assets
+        from tests.petz.test_runtime_assets import RuntimeAssetsTests
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fixture = RuntimeAssetsTests()
+            source, bundle = root / 'petz', root / 'odd'
+            fixture.fixture(source)
+            _, blob = fixture.oddballz_fixture(bundle)
+            route = BUNDLE + blob['file']
+            for folder in (None, bundle):
+                prepared = root / ('combined' if folder else 'petz-only')
+                export_runtime_assets(source, prepared, oddballz_bundle=folder)
+                assets = load_runtime_assets(prepared)
+                for enabled in (False, True):
+                    with self.subTest(packaged=bool(folder), chooser=enabled), patch('petz.server.report_build_id', return_value='test-build'):
+                        base = handler_for(None, prepared_runtime=assets, game_chooser=enabled,
+                                           crash_report_config=CrashReportConfig(enabled=False, directory=root/'reports'))
+                        get = start(production_handler(base), GameServer)
+                        status, _, body = get(route)
+                        if folder and enabled:
+                            self.assertEqual((status, body), (200, (bundle/blob['file']).read_bytes()))
+                            self.assertEqual(get(BUNDLE + 'manifest.json')[2], (bundle/'manifest.json').read_bytes())
+                        else:
+                            self.assertEqual(status, 404)
+                            self.assertEqual(get(BUNDLE + 'manifest.json')[0], 404)
+
+    def test_offline_oddballz_transfers_revalidate_and_obey_the_chooser(self):
+        import gzip
+        import shutil
+        from deploy.check_oddballz_image import verify_transfer
+        from deploy.compression import CompressionIndex
+        from tools.shared.prepare_http_compression import prepare
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle = root / 'bundle'
+            bundle.mkdir()
+            data = b'animation samples' * 250
+            digest = sha256(data).hexdigest()
+            row = {'file': digest + '.bin', 'size': len(data), 'sha256': digest}
+            (bundle / row['file']).write_bytes(data)
+            manifest = json.dumps({'format': 'oddballz-bundle-v1', 'eggs': [], 'playpens': [],
+                                   'files': {'animation/0': row, 'animation/1': row}}).encode()
+            (bundle / 'manifest.json').write_bytes(manifest)
+            (bundle / 'private.txt').write_text('unlisted')
+            out = root / 'compressed'
+            brotli = 'node' if shutil.which('node') else None
+            result = prepare(bundle, out, 'oddballz', brotli=brotli)
+            self.assertEqual({r['path'] for r in result['entries']}, {'manifest.json', row['file']})
+            index = CompressionIndex(bundle, out, 'oddballz')
+            for enabled in (True, False):
+                base = handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), game_chooser=enabled,
+                                   oddballz_bundle_root=bundle, runtime_config={},
+                                   crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'))
+                get = start(production_handler(base, compression=(index,)), GameServer)
+                for name, raw in (('manifest.json', manifest), (row['file'], data)):
+                    route = BUNDLE + name
+                    status, headers, body = get(route, Accept_Encoding='gzip')
+                    if not enabled:
+                        self.assertEqual(status, 404)
+                        continue
+                    self.assertEqual((status, headers['Content-Encoding'], gzip.decompress(body)), (200, 'gzip', raw))
+                    for encoding in (('gzip', 'br') if brotli else ('gzip',)):
+                        verify_transfer(lambda path, limit, headers: get(path, **headers), route, len(raw), encoding)
+                    self.assertLess(len(body), len(raw))
+                    self.assertEqual(headers['Vary'], 'Accept-Encoding')
+                    self.assertEqual(get(route, Accept_Encoding='gzip', If_None_Match=headers['ETag'])[::2], (304, b''))
+                    self.assertEqual(get(route, Accept_Encoding='identity', If_None_Match=headers['ETag'])[::2], (200, raw))
+            (bundle / 'manifest.json').write_bytes(manifest + b' ')
+            with self.assertRaisesRegex(ValueError, 'different.*manifest'):
+                CompressionIndex(bundle, out, 'oddballz')
+
+    def test_a_server_without_the_bundle_answers_its_addresses_as_files_that_are_not_there(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch('petz.server.report_build_id', return_value='test-build'):
+                base = handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), root / 'audio', root / 'textures',
+                                   font_packet_path=root / 'fonts.json', application_bundle_root=root / 'bundle', voice_root=root / 'voice',
+                                   runtime_config={}, crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'),
+                                   game_chooser=True, oddballz_bundle_root=root / 'nowhere')
+            for get in (start(base), start(production_handler(base), GameServer)):
+                for route in BUNDLE_ROUTES:
+                    self.assertEqual((get(route)[0], get(route)[2]), (404, b'{"error": "Not found"}'), route)
+                self.assertEqual(get(ODDBALLZ_PAGE)[0], 200)
+
+    def assert_isolated(self, headers):
+        self.assertEqual(headers['Cross-Origin-Opener-Policy'], 'same-origin')
+        self.assertEqual(headers['Cross-Origin-Embedder-Policy'], 'require-corp')
+        self.assertEqual(headers['X-Content-Type-Options'], 'nosniff')
+        self.assertEqual(headers['Content-Security-Policy'], "default-src 'self'; img-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; "
+                                                             "style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+        self.assertEqual(headers['Permissions-Policy'], 'microphone=(self)')
+
+
+if __name__ == '__main__':
+    unittest.main()

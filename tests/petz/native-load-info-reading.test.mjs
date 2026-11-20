@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
+import {createNativeLoadInfoReading} from '../../web/native-load-info-reading.js';
+function fixture(version){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),info=heap.hostServices.allocateNativePetConstruction(0x430),bytes=new Uint8Array(0x330).fill(3);new DataView(bytes.buffer).setUint32(0x318,version,true);new DataView(bytes.buffer).setInt32(0x310,0,true);bytes[0x102]=66;bytes[0x103]=0;const stream=createNativePetSaveInput(bytes),world={...nativePetSaveInputHostServices,resolveNativeSavedBreedDisplay4bb9b0(name,type){assert.equal(name[0],66);assert.equal(type,0);return Uint8Array.of(67,0);}};return{heap,info,bytes,stream,world,api:createNativeLoadInfoReading(world)};}
+test('current saved LoadInfo reads exact raw header and GUID while retaining untouched display tail',()=>{const f=fixture(0xacb0003);f.api.read(f.info,f.stream);assert.deepEqual(f.heap.bytes(f.info,0,0x330),f.bytes);assert.deepEqual([...f.heap.bytes(f.info,0x330,3)],[67,0,0xa5]);assert.equal(f.stream.position,0x330);});
+test('legacy GUID initialization precedes live version reload; read import remains captured',()=>{const f=fixture(0x4d3);let invoked=0;f.world.initializeNativeSavedGuid46cfa0=guid=>{guid.fill(9);new DataView(f.info.buffer).setUint32(0x318,0xacb0002,true);f.world.readNativePetSaveStream=()=>{throw Error('uncaptured');};invoked++;};f.api.read(f.info,f.stream);assert.equal(invoked,1);assert.equal(f.stream.position,0x330);assert.deepEqual(f.heap.bytes(f.info,0x320,16),f.bytes.subarray(0x320));});
+test('real descriptor lookup uses exact byte names and correct category, missing name returns same pointer',()=>{
+ const f=fixture(0xacb0003);delete f.world.resolveNativeSavedBreedDisplay4bb9b0;const rows=f.heap.hostServices.allocateNativePetConstruction(0x860);rows.fill(0);rows.set([66,0],0x102);rows.set([67,0],0x330);rows.set([98,0],0x430+0x102);rows.set([68,0],0x430+0x330);
+ Object.assign(f.world,{global66a598:rows,global66a59c:2,global66a348:null,global66a34c:0,global66a578:null,global66a57c:0});
+ assert.deepEqual([...f.api.resolveBreedDisplay(Uint8Array.of(66,0),0).subarray(0,2)],[67,0]);assert.deepEqual([...f.api.resolveBreedDisplay(Uint8Array.of(98,0),1).subarray(0,2)],[68,0]);const missing=Uint8Array.of(90,0);assert.equal(f.api.resolveBreedDisplay(missing,-1),missing);assert.equal(f.api.resolveBreedDisplay(missing,5),missing);f.api.read(f.info,f.stream);assert.deepEqual([...f.info.subarray(0x330,0x332)],[67,0]);
+});

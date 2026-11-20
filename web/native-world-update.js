@@ -31,7 +31,7 @@ import { createNativeWorldFramePublication } from './native-world-frame-publicat
 
 // Original PE SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only complete-body hashes and instruction/ABI pins are in
-// tests/test_native_world_update.py. Addresses below have exclusive ends.
+// tests/petz/test_native_world_update.py. Addresses below have exclusive ends.
 //
 // shell is the live 4783f0 object: flag29 (pause), flag2b/flag1d (admission
 // mode/startup), field274, unsigned WORD field348/field34a, signed DWORD
@@ -273,7 +273,7 @@ export function createNativeWorldUpdate(shell, world) {
     if (byte(shell, "flag2da") !== 0 || byte(shell, "flag2d0") !== 0) return;
     const held = resource(world, "global66a088");
     if (held !== null) {
-      // +220 is SetHolder 4a86e0 in every AlpoSprite class (tests/test_native_held_sprite_drawing.py).
+      // +220 is SetHolder 4a86e0 in every AlpoSprite class (tests/petz/test_native_held_sprite_drawing.py).
       if (world.releaseWorldHeldSprite === undefined && isNativeFrameActorTable(held.execution?.field0)) setNativeAlpoHolder(held, world, 0, 0);
       else call("releaseWorldHeldSprite", held, 0, 0);
       // The virtual may replace or clear the global; never release a snapshot.

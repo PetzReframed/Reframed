@@ -1,0 +1,22 @@
+import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNativeGoalMarkTerritoryFilter} from '../../web/native-goal-mark-territory-filter.js';
+import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,heads=new Map(),events=[];
+ const make=()=>{const a=createNativeActorStorage(heap,alloc(0x4be4),'pet');a.execution.field0={address:0x5b88c0};a.execution.field4900=-1;a.field130={field4:0};const h={};h.field4=h;h.field8=h;heads.set(a,h);return a;},owner=make(),cursor=make();
+ const descriptor=createNativeHeapRecordViews(heap,alloc(44)).record(0,44);descriptor.flag19=0;descriptor.flag1a=1;descriptor.flag1b=1;
+ const world={global66acf8:null,global66a338:cursor,getNativeGoalMarkTerritoryFilterStackBytes:n=>new Uint8Array(n).fill(0xa5),getShlGlobals:()=>{events.push('shell');return{field30:owner,flag2b:0};},resolveReferenceLinkHead:a=>heads.get(a),invokeNativeGoalCandidateOwnerVirtual:(a,t,s,...args)=>{events.push(s);if(s===0x47c||s===0x480||s===0x7f4)return 0;if(s===0x18c)return 0;if(s===0x324)return 10;if(s===0x26c||s===0x260||s===0x35c)return 0;if(s===0x7e8||s===0x7f0)return 1;if(s===0x2ec)return owner;throw Error('unknown');},evaluateNativeSocialGoalTrait530a80:(p,data,index)=>{events.push(['trait',index,data.field4,data.field8]);return 51;}};
+ world.nextRandom=()=>0;world.readNativeHoardAttitude5303e0=(p,index,out)=>{assert.equal(index,28);out.field4=0;};world.evaluateNativeSocialGoalRelationship530b00=(_p,d,r)=>{assert.equal(r.fieldc,cursor);return -8;};
+ const first=constructNativeSpriteReference({}),second=constructNativeSpriteReference({}),out={field0:-1},a={field0:-1},b={field0:-1},c={field0:-1};owner.execution.field3e04=17;const api=createNativeGoalMarkTerritoryFilter(world);return{alloc,make,heap,owner,cursor,descriptor,world,heads,events,first,second,out,a,b,c,run:(mode=3,priority=9)=>api.filter(descriptor,owner,mode,priority,out,first,second,a,b,c)};}
+
+
+
+
+test('only mode3 proceeds after captured descriptor age gates',()=>{const f=fixture();assert.equal(f.run(2),0);assert.deepEqual(f.events,[0x47c,0x480]);assert.equal(f.heap.stackDiagnostics().frames,0);});
+test('mode3 publishes25, resets refs, reloads personality and scores two real overlapping scratch rows',()=>{const f=fixture();assert.equal(f.run(),51);assert.deepEqual(f.events.filter(Array.isArray),[['trait',2,50,50],['trait',7,50,50]]);assert.equal(f.events.filter(x=>x==='shell').length,1);assert.equal(f.events.filter(x=>x===0x2ec).length,2);assert.equal(f.out.field0,25);assert.deepEqual([f.a.field0,f.b.field0,f.c.field0],[-1,-1,-1]);assert.equal(f.heap.stackDiagnostics().frames,0);});
+test('wrapped signed sum uses truncation toward zero, including native overflow',()=>{for(const[x,y,want]of[[-8,3,-2],[2147483647,2,-1073741823],[-2147483648,0,-1073741824]]){const f=fixture();let index=0;f.world.evaluateNativeSocialGoalTrait530a80=()=>[x,y][index++];assert.equal(f.run(),want);}});
+test('live null getter mutation is observed before first reference comparison',()=>{const f=fixture();delete f.world.global66acf8;createNativeReferenceLink(f.world).assign(f.first,f.cursor);let count=0;f.world.getNativeNullSprite=()=>{if(++count===1)createNativeReferenceLink(f.world).assign(f.first,null);return null;};assert.equal(f.run(),51);assert.equal(count,3);assert.equal(f.heads.get(f.cursor).field4,f.heads.get(f.cursor));});
+test('second reference rejection preserves first reset and untouched priority',()=>{const f=fixture();createNativeReferenceLink(f.world).assign(f.second,f.cursor);assert.equal(f.run(),0);assert.equal(f.first.fieldc,null);assert.equal(f.second.fieldc,f.cursor);assert.equal(f.out.field0,-1);});
+test('native second-score error retires DataValue and scratch after priority publication',()=>{const f=fixture();let firstData;f.world.evaluateNativeSocialGoalTrait530a80=(p,d,index)=>{if(index===2){firstData=d;return 4;}assert.equal(firstData.field0,0x5b6888);throw Object.assign(Error('second score'),{nativeCode:3});};assert.throws(()=>f.run(),/second score/);assert.equal(f.out.field0,25);assert.equal(f.heap.stackDiagnostics().frames,0);});

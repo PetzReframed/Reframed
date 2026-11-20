@@ -44,7 +44,7 @@ function rotateRawVector(point, rotation) {
   return rotateRaw(point[0], point[1], point[2], rotation[0], rotation[1], rotation[2]);
 }
 // RotateBallPoint passes bytes 7, 8, 6 to the XZ, XY, YZ stages. The same
-// arithmetic as the array form, on scalars (tests/texture-orientation-reference.js).
+// arithmetic as the array form, on scalars (tests/petz/texture-orientation-reference.js).
 function rotateRaw(x, y, z, r0, r1, r2) {
   let c, s, t;
   if (r1 !== 0) { c = cosOf(r1); s = sinOf(r1); t = (c * x + s * z) >> 8; z = (c * z - s * x) >> 8; x = t; }

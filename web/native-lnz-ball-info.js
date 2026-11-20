@@ -2,7 +2,7 @@ import { createNativeLnzInputStream } from "./native-lnz-texture-row.js";
 import { nativeDefinitionColor } from "./color-state.js";
 
 // Selected [Ballz Info]4713ad..47160e / [Color Info Override]47162f..4718fe.
-// Whole-byte executable evidence: tests/test_native_lnz_ball_info.py.
+// Whole-byte executable evidence: tests/petz/test_native_lnz_ball_info.py.
 // nextLine is433050; availableGroups is472970; fixTextures is46e5e0.
 // These injected helpers are the recovered loader bodies, not host stand-ins.
 // Calls are synchronous with this=world. Each nonempty row additionally needs

@@ -1,0 +1,925 @@
+import {nativeRuntimeSpan,nativeRuntimeMemoryFor,nativeRuntimeByteDataView,nativeByteDataView} from '../../web/native-runtime-memory.js';
+import {createNativeHeapRecordViews,nativePlainHeapRecord} from '../../web/native-actor-storage.js';
+import {nativeBallzAccessorsIntact} from '../../web/native-ballz-storage.js';
+import {NATIVE_HEAD_FLAGS} from '../../web/native-base-ball-sizes.js';
+import {createNativeBallzLineDrawing} from '../../web/native-ballz-line-drawing.js';
+import {createNativeSurfaceLine} from '../../web/native-surface-line.js';
+import {createNativeLineScanlines} from '../../web/native-line-scanlines.js';
+import {createNativeTextureSurfaceVirtuals} from '../../web/native-texture-surface-virtuals.js';
+import {NATIVE_TEXTURE_VTABLE,createNativeTextureImages} from '../../web/native-texture-images.js';
+import {createNativeTextureStorage} from '../../web/native-texture-ownership.js';
+import {createNativeRawMemory,NATIVE_RAW_MEMORY_VTABLE} from '../../web/native-raw-memory.js';
+import {createNativeMemoryDestruction} from '../../web/native-memory-destruction.js';
+import {createNativeBallzPen} from '../../web/native-ballz-pen.js';
+import {createNativeBallzPaint} from '../../web/native-ballz-paint.js';
+import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint} from '../../web/texture-orientation.js';
+import {createNativeSurfaceCircle} from '../../web/native-surface-circle.js';
+import {createNativeFilledCircle} from '../../web/native-filled-circle.js';
+import {createNativeThinCircle} from '../../web/native-thin-circle.js';
+import {createNativeThickCircle} from '../../web/native-thick-circle.js';
+import {createNativeCircleTexture} from '../../web/native-circle-texture.js';
+import {createNativeClippedCircle} from '../../web/native-clipped-circle.js';
+import {createNativeRotatedCircle} from '../../web/native-rotated-circle.js';
+import {createNativeHighlightCircle} from '../../web/native-highlight-circle.js';
+import {fillNativePaletteSpan,copyNativeTextureSpan} from '../../web/native-palette-spans.js';
+import {spanInt,spanByte,spanSetInt,spanSetByte,spanPointer} from '../../web/native-draw-spans.js';
+import {nativeSignedRound} from '../../web/color-state.js';
+
+// Ballz drawing kernel: the per-ball loop of 459140, the pen 458740, paint
+// 458b70, the line routines 458e30/45a570/4684a0, the circle routines
+// 467500/4657c0/465a70/466000/466920 with texture preparation 4643d0, and the
+// texture lock and unlock 492410/492560, over storage views made once per pet draw.
+//
+// A draw gets a context (createNativeBallzDrawKernel) when its Ballz is a
+// base allocation of the drawing heap whose decorating accessors are its own
+// and whose Int32Array members are canonical. Each other storage object the
+// draw reads gets one nativeRuntimeSpan per draw, made at its first use.
+// Every access repeats what the checked code checks, but without records,
+// factories or owner lookups:
+// - the owner's freed flag (a freed owner takes the checked access, which
+//   raises the same failure);
+// - for projections, the backing the span was made with (another backing
+//   takes the checked access), where the checked code reads through the
+//   value; routines that project once per call re-make their spans at entry;
+// - the value's own byte range (an access outside it takes the checked one);
+// - for pointer words, that the heap's byte and pointer methods are its own.
+// Calls, their arguments, the automatic frames and their bytes, pointer
+// writes and random draws are those of the checked code, in the same order.
+// Where a routine cannot take its kernel (a world hook is installed, or the
+// heap's methods are replaced), it runs the checked module code instead.
+const BALLZ_FIELDS=['field9a20','field184','field150','field9cc','fielda220','field10dc'];
+const ints=v=>ArrayBuffer.isView(v)&&Object.getPrototypeOf(v)===Int32Array.prototype;
+// Each module's checked readers and failure prefix.
+function checked(prefix,bytes,plain=false){
+ const fail=n=>{throw new Error(`${prefix} requires ${n}.`);};
+ bytes??=p=>{const m=nativeRuntimeMemoryFor(p);if(!m)fail('shared storage');return m.bytes(p);};
+ const data=plain?p=>nativeByteDataView(bytes(p)):p=>nativeRuntimeByteDataView(p)??nativeByteDataView(bytes(p));
+ return {fail,bytes,data,i:(p,o)=>data(p).getInt32(o,true),w:(p,o)=>data(p).getInt16(o,true),b:(p,o)=>data(p).getUint8(o),ptr:(p,o)=>nativeRuntimeMemoryFor(p).readPointer(p,o)};
+}
+const DRAWING=checked('Native Ballz drawing'),LINES=checked('Native Ballz line drawing');
+const SURFACE_LINE=checked('Native surface line',p=>{const m=nativeRuntimeMemoryFor(p);if(m)return m.bytes(p);if(p instanceof Uint8Array)return p;SURFACE_LINE.fail('explicit byte storage');});
+const SURFACE_CIRCLE=checked('Native surface circle'),TEXTURE=checked('Native circle texture');
+const FILLED=checked('Native filled circle',p=>{const m=nativeRuntimeMemoryFor(p);if(m)return m.bytes(p);if(p instanceof Uint8Array)return p;FILLED.fail('explicit byte storage');});
+const bodyBytes=C=>p=>nativeRuntimeMemoryFor(p)?.bytes(p)??(p instanceof Uint8Array?p:C.fail('byte storage'));
+const THIN=checked('Native thin circle',p=>bodyBytes(THIN)(p),true),THICK=checked('Native thick circle',p=>bodyBytes(THICK)(p));
+// The line modules' world calls: a function, called on world, not a promise.
+const callIn=(C,world,n,...a)=>{if(typeof world[n]!=='function')C.fail(n);const r=world[n](...a);if(r?.then)C.fail(`synchronous ${n}`);return r;};
+
+// stack is the coordinator's registered 0x294 automatic bytes.
+export function createNativeBallzDrawKernel(world,memory,ballz,frame,destination,stack){
+ const Z=nativeRuntimeSpan(ballz),S=nativeRuntimeSpan(stack);
+ if(!Z||!S||Z.memory!==memory||Z.bytes!==ballz||ballz.byteOffset&3||S.bytes!==stack||nativeRuntimeMemoryFor(destination)!==memory||!nativeBallzAccessorsIntact(ballz,BALLZ_FIELDS))return null;
+ const order=ballz.field9a20,active=ballz.field9cc,shade=ballz.fielda220;
+ if(!ints(order)||!ints(active)||!ints(shade))return null;
+ // The decorated BallFrameEx +544 accessor reads the frame's own pointer word.
+ const F=nativeRuntimeSpan(frame),frameDirect=F!==null&&F.bytes===frame&&nativeBallzAccessorsIntact(frame,['field544']);
+ // The coordinator's XColor at +40 as a record span (pointers +10, +30, +3c).
+ const pen={...S,offset:S.offset+0x40,length:0x40};
+ return {world,memory,ballz,Z,S,pen,order,active,shade,frame,frameDirect,destination,spans:new Map(),
+  methods:[memory.bytes,memory.createByteAccess,memory.readPointer,memory.writePointer,memory.bindView],lineDrawing:null,surfaceLine:null,scan:null,textures:null};
+}
+// The heap's methods are still the ones the context was made with (which
+// nativeRuntimeSpan found to be its own).
+const intact=K=>{const m=K.memory,a=K.methods;return m.bytes===a[0]&&m.createByteAccess===a[1]&&m.readPointer===a[2]&&m.writePointer===a[3]&&m.bindView===a[4];};
+function spanOf(K,v){
+ if(v===null||typeof v!=='object')return null;
+ let s=K.spans.get(v);
+ if(s===undefined){s=nativeRuntimeSpan(v);if(s!==null&&s.memory!==K.memory)s=null;K.spans.set(v,s);}
+ return s;
+}
+// A span for value as the checked code would project it now, or null.
+function freshSpan(K,v){
+ let s=spanOf(K,v);
+ if(s!==null&&!s.life.freed&&(!s.backed||v.backing===s.held))return s;
+ s=v!==null&&typeof v==='object'?nativeRuntimeSpan(v):null;if(s!==null&&s.memory!==K.memory)s=null;
+ if(s!==null)K.spans.set(v,s);
+ return s;
+}
+const fits=(s,v,o,n)=>s!==null&&!s.life.freed&&(!s.backed||v.backing===s.held)&&o>=0&&o+n<=s.length&&s.direct();
+const I=(K,C,v,o)=>{const s=spanOf(K,v);return fits(s,v,o,4)?s.data.getInt32(s.offset+o,true):C.i(v,o);};
+const W=(K,C,v,o)=>{const s=spanOf(K,v);return fits(s,v,o,2)?s.data.getInt16(s.offset+o,true):C.w(v,o);};
+const B=(K,C,v,o)=>{const s=spanOf(K,v);return fits(s,v,o,1)?s.data.getUint8(s.offset+o):C.b(v,o);};
+const P=(K,C,v,o)=>{const s=spanOf(K,v);if(fits(s,v,o,4)){const a=s.offset+o;if(!(a&3)&&!(s.bytes.byteOffset&3))return s.resolvePointer(s.data.getUint32(a,true));}return C.ptr(v,o);};
+// Ballz reads: its decorating accessors and direct bytes (a base allocation).
+const zFreed=K=>K.Z.life.freed;
+const zByte=(K,C,o)=>!zFreed(K)&&o>=0&&o<K.Z.length?K.Z.data.getUint8(o):C.b(K.ballz,o);
+const zInt=(K,o)=>zFreed(K)?K.ballz[`field${o.toString(16)}`]:K.Z.data.getInt32(o,true);
+const zModel=K=>zFreed(K)||K.memory.readPointer!==K.methods[2]?K.ballz.field184:K.Z.resolvePointer(K.Z.data.getUint32(0x184,true));
+const zTextures=K=>zFreed(K)||K.memory.readPointer!==K.methods[2]?K.ballz.field10dc:K.Z.resolvePointer(K.Z.data.getUint32(0x10dc,true));
+const zActive=K=>zFreed(K)?K.ballz.field9cc:K.active;
+const zShade=K=>zFreed(K)?K.ballz.fielda220:K.shade;
+const zOrder=K=>zFreed(K)?K.ballz.field9a20:K.order;
+const framePoints=(K,C,frame)=>frame===K.frame&&K.frameDirect?P(K,C,frame,0x544):frame.field544;
+const lineDrawing=K=>K.lineDrawing??=createNativeBallzLineDrawing(K.world);
+const surfaceLine=K=>K.surfaceLine??=createNativeSurfaceLine(K.world);
+const shadeColor=(color,value)=>{if(color<10||color>=150)return color;const band=Math.trunc((color-10)/10);return Math.max(band*10+10,Math.min(band*10+19,(color+value)|0));};
+
+// The 459140 ball loop after sorting. h holds the coordinator's live values:
+// its automatic frame (raw/stack, views and records), callbacks and locals.
+// Returns whether the clip effect ran.
+export function drawNativeBallzKernelLoop(K,h){
+ const {world,memory,ballz}=K,{actor,destination,state,frame,total,drawn,stack,views,pen,point,offset,lineFlags,call,invoke,effectDraw}=h,C=DRAWING;
+ const S=K.S,sd=S.data,life=S.life,slots=views.pointers;
+ const get=o=>{if(life.freed)S.access();return sd.getInt32(o,true);};
+ const put=(o,v)=>{if(life.freed)S.access();if(slots.size!==0&&slots.has(o))memory.writePointer(stack,o,v);else sd.setInt32(o,v,true);};
+ // Coordinator record offsets: offset +1c, point +2c, pen +40, rect +60, flags +94.
+ let effect=false,headStarted=false,headCount=0;
+ for(let position=0;position<total;position++){
+  const index=zOrder(K)[position];let model=zModel(K);
+  const category=I(K,C,model,0x74+index*4),head=NATIVE_HEAD_FLAGS[category];if(head===undefined)C.fail('native head category');
+  if(head){headCount++;
+   if(!headStarted){headStarted=true;const r=P(K,C,P(K,C,state,0xe4),0x18);if(!(r===null||r===0))invoke(actor,r,0x70,destination,1);}
+   if(headCount===I(K,C,zModel(K),0x70)){const r=P(K,C,P(K,C,state,0xe4),0x18);if(!(r===null||r===0))invoke(actor,r,0x70,destination,2);}
+  }
+  const base=zInt(K,0x150);if(index>=base&&zActive(K)[index-base]<=0)continue;
+  model=zModel(K);const iris=index===I(K,C,model,0x8a0)||index===I(K,C,model,0x8a4);
+  if(index===I(K,C,model,0x8a8)||index===I(K,C,model,0x8ac))continue;
+  if(B(K,C,model,0x35cc+index)){const r=resourceAt(K,C,h,state,index);if(!(r===null||r===0))invoke(actor,r,0x70,destination,0);continue;}
+  const radius=W(K,C,frame,0x144+index*2);if(radius<=0||I(K,C,model,0x74+index*4)===14)continue;
+  if(B(K,C,state,0xe8)&&!effect&&W(K,C,framePoints(K,C,frame),index*10+4)<((I(K,C,state,0xec)+I(K,C,state,0x100))|0)){effect=true;effectDraw();}
+  const points=framePoints(K,C,frame);put(0x2c,(get(0x1c)+W(K,C,points,index*10))|0);put(0x30,(get(0x20)+W(K,C,points,index*10+2))|0);
+  put(0x60,(get(0x2c)-radius)|0);put(0x64,(get(0x30)-radius)|0);put(0x68,(get(0x2c)+radius)|0);put(0x6c,(get(0x30)+radius)|0);
+  if(I(K,C,zModel(K),0x87d4+index*40)>0){if(world.drawNativeBallzLines458e30===undefined)lines(K,h,index);else call('drawNativeBallzLines458e30',actor,ballz,destination,state,frame,lineFlags,index,offset);}
+  const expansion=I(K,C,state,0x78);if(expansion&&iris){put(0x60,(get(0x60)-expansion)|0);put(0x64,(get(0x64)-expansion)|0);put(0x68,(get(0x68)+expansion)|0);put(0x6c,(get(0x6c)+expansion)|0);}
+  model=zModel(K);put(0x5c,I(K,C,model,0xefd4+index*4));let color=I(K,C,model,0xd7d4+index*4);
+  if(!iris){const shade=zShade(K)[index];if(color>=10&&color<150){const band=Math.trunc((color-10)/10);color=Math.max(band*10+10,Math.min(band*10+19,(color+shade)|0));}}
+  put(0x44,color);model=zModel(K);put(0x48,I(K,C,model,0xe7d4+index*4));put(0x4c,(I(K,C,model,0x1da70+index*4)+I(K,C,model,0x1ca70+index*4))|0);
+  if(world.prepareNativeBallzPen458740===undefined)penPrepare(K,h,index);else call('prepareNativeBallzPen458740',actor,ballz,pen,state,frame,index);
+  if(B(K,C,call('getShell'),4))pen.field10=0;
+  const rendered=world.drawNativeSurfaceCircle467500===undefined?circle(K,destination,pen,K.pen):call('drawNativeSurfaceCircle467500',destination,pen);
+  if(Number(rendered)&255){
+   if(I(K,C,zModel(K),0x8e8+index*20)>0){if(world.drawNativeBallzPaint458b70===undefined)paint(K,h,index);else h.paint(index);}
+   if(iris)call('drawNativeBallzIris459ba0',actor,ballz,destination,frame,state,index,pen,radius,point);
+   if(I(K,C,zModel(K),0x100d4+index*12)>0)call('drawNativeBallzWhiskers458f00',actor,ballz,destination,state,frame,index,offset);
+  }
+  drawn[index]=1;
+  const r=resourceAt(K,C,h,state,index);if(!(r===null||r===0))invoke(actor,r,0x70,destination,0);
+  model=zModel(K);if(B(K,C,model,0x87f8+index*40)&&I(K,C,model,0x87d4+index*40)>0){if(world.drawNativeBallzLines458e30===undefined)lines(K,h,index);else call('drawNativeBallzLines458e30',actor,ballz,destination,state,frame,lineFlags,index,offset);}
+ }
+ return effect;
+}
+
+// 458e30 over the coordinator's line flags (+94) and offset (+1c).
+function lines(K,h,index){
+ const {world}=K,C=LINES;
+ if(B(K,C,callIn(C,world,'getShell'),5)||zByte(K,C,0x9c8))return;
+ const S=K.S,flag=id=>{if(S.life.freed)S.access();return S.data.getUint8(0x94+id);};
+ const list=index*40+0x87d4;let cursor=I(K,C,zModel(K),list)-1;
+ for(;cursor>=0;cursor--){
+  const model=zModel(K),id=B(K,C,model,list+4+cursor),row=id*40+0x37d4;
+  if(flag(id))continue;
+  if(B(K,C,model,row+0x24)&&(!zByte(K,C,0x9014+I(K,C,model,row))||!zByte(K,C,0x9014+I(K,C,model,row+4))))continue;
+  line(K,h,id);if(S.life.freed)S.access();S.data.setUint8(0x94+id,1);
+ }
+}
+// 45a570: the line pen at +4 of its own 64 automatic bytes (pointer +10 at +14).
+function line(K,h,index){
+ const {world,memory,ballz}=K,C=LINES,{destination,frame,offset}=h;
+ const model=zModel(K),row=index*40+0x37d4,first=I(K,C,model,row),second=I(K,C,model,row+4),style=I(K,C,model,0x3228);
+ const raw=callIn(C,world,'getNativeBallzLineDrawingStackBytes',0x40);
+ if(!(raw instanceof Uint8Array)||raw.length!==0x40)C.fail('explicit64-byte stack');
+ const stack=memory.registerStackStorage(raw),Q=nativeRuntimeSpan(stack);
+ if(Q===null)return lineDrawing(K).registered(ballz,destination,frame,offset,model,row,first,second,style,memory,stack);
+ const get=o=>spanInt(Q,4+o),put=(o,v)=>spanSetInt(Q,4+o,v),flag=v=>spanSetByte(Q,0x1c,v),pointer=v=>memory.writePointer(stack,0x14,v);
+ const coordinator=K.S,at=o=>{if(coordinator.life.freed)coordinator.access();return coordinator.data.getInt32(0x1c+o,true);};
+ put(0,style);put(4,244);put(8,244);put(0xc,0);pointer(null);put(0x14,0);flag(0);
+ const finish=()=>memory.releaseStackStorage(stack);
+ const base=zInt(K,0x150);
+ if((first>=base&&zActive(K)[first-base]<=0)||(second>=base&&zActive(K)[second-base]<=0)){finish();return;}
+ const colors=zModel(K);
+ if(B(K,C,colors,0x35cc+first)||B(K,C,colors,0x35cc+second)||W(K,C,frame,0x144+first*2)<=0||W(K,C,frame,0x144+second*2)<=0){finish();return;}
+ const points=framePoints(K,C,frame),x=at(0);
+ put(0x1c,(x+W(K,C,points,first*10)-1)|0);const y=at(4);put(0x20,(y+W(K,C,points,first*10+2)-1)|0);
+ put(0x24,(x+W(K,C,points,second*10)-1)|0);put(0x28,(y+W(K,C,points,second*10+2)-1)|0);
+ if(get(0x1c)===get(0x24)&&get(0x20)===get(0x28)){finish();return;}
+ const diameter1=Math.min(W(K,C,frame,0x144+first*2)*2-1,127),diameter2=Math.min(W(K,C,frame,0x144+second*2)*2-1,127);
+ const width1=Math.trunc(Math.imul(I(K,C,model,row+0xc),diameter1)/100),width2=Math.trunc(Math.imul(I(K,C,model,row+0x10),diameter2)/100);
+ if(width1<1&&width2<1){finish();return;}
+ put(0x2c,Math.max(width1,1));put(0x30,Math.max(width2,1));
+ put(4,I(K,C,model,row+0x14));put(8,I(K,C,model,row+0x18));put(0x34,I(K,C,model,row+0x1c));put(0x38,I(K,C,model,row+0x20));
+ const color=get(4),average=()=>Math.trunc(((zShade(K)[second]+zShade(K)[first])|0)/2);
+ if(color>=0&&!zByte(K,C,0x78e9+first)&&!zByte(K,C,0x78e9+second))put(4,shadeColor(color,average()));
+ else{
+  const selected=color===-1?first:second;put(4,shadeColor(I(K,C,colors,0xd7d4+selected*4),average()));
+  const texture=P(K,C,zTextures(K),selected*4);
+  if(!(texture===null||texture===0)&&get(4)>=10&&get(4)<150){
+   if(world.recolorNativeBallzLineTexture492360===undefined)recolor(K,texture,get(4));else callIn(C,world,'recolorNativeBallzLineTexture492360',texture,get(4));pointer(texture);
+   let value=Math.imul((I(K,C,texture,0x140)+1)|0,10);if(I(K,C,texture,0x120)<0)value=(value-10)|0;
+   put(0x14,value);flag(Number(I(K,C,texture,0x120)>=0));
+  }else{pointer(null);put(0x14,0);flag(0);}
+ }
+ put(0xc,I(K,C,model,row+8));if(B(K,C,callIn(C,world,'getShell'),4))pointer(null);
+ if(world.drawNativeSurfaceLine4684a0===undefined)surface(K,destination,stack,Q);else callIn(C,world,'drawNativeSurfaceLine4684a0',destination,penRecord(memory,stack));finish();
+}
+const penRecord=(memory,stack)=>{const views=createNativeHeapRecordViews(memory,stack);views.pointers.add(0x14);return views.record(4,0x3c,{bytes:[0x18]});};
+// 492360 texture recoloring (+13c shade, +140 band).
+function recolor(K,texture,color){
+ const C=LINES,s=spanOf(K,texture),set=(o,v)=>{if(fits(s,texture,o,4))s.data.setInt32(s.offset+o,v,true);else C.data(texture).setInt32(o,v,true);};
+ if(color<10||color>=150){set(0x13c,-1);set(0x140,-1);return;}
+ const band=B(K,C,texture,0x11c)?Math.trunc((color-10)/10):0;set(0x140,band);set(0x13c,(color-10)%10);
+}
+
+// 4684a0 for the line pen at +4 of L, the line's automatic bytes.
+const CX=[0,8,0x10,0x18],CY=[4,0xc,0x14,0x1c];
+function surface(K,destination,lineStack,L){
+ const {world,memory}=K,C=SURFACE_LINE,bytes=C.bytes,data=C.data;
+ const raw=callIn(C,world,'getNativeSurfaceLineStackBytes',0x94);if(!(raw instanceof Uint8Array)||raw.length!==0x94)C.fail('explicit148-byte stack');
+ const stack=memory.registerStackStorage(raw),S=freshSpan(K,destination),Q=nativeRuntimeSpan(stack);
+ if(S===null||S.offset+0x1c>S.bytes.length||L.life.freed||!intact(K)||Q===null)return surfaceLine(K).registered(destination,penRecord(memory,lineStack),memory,stack);
+ const finish=()=>memory.releaseStackStorage(stack);
+ let views;const record=(at,n)=>(views??=createNativeHeapRecordViews(memory,stack)).record(at,n);
+ const pi=o=>spanInt(L,4+o),qi=o=>spanInt(Q,0x34+o),qs=(o,v)=>spanSetInt(Q,0x34+o,v),si=o=>spanInt(S,o);
+ const global=(name,service)=>world[name]===undefined?callIn(C,world,service):world[name];
+ const mapColor=color=>{const index=color===255?244:color===0?245:color===8?7:color===9?248:color;return data(global('global663388','getNativeBitmapColorMap')).getUint8(index);};
+ // Receivers' 0xa0 spans for this call: the surface and the pen's texture.
+ let surfaceSpan,textureValue,textureSpan;
+ const receiver=value=>{
+  if(value===destination){if(surfaceSpan===undefined){surfaceSpan=freshSpan(K,value);if(surfaceSpan!==null&&surfaceSpan.offset+0xa0>surfaceSpan.bytes.length)surfaceSpan=null;}return surfaceSpan;}
+  if(value!==textureValue){textureValue=value;textureSpan=freshSpan(K,value);if(textureSpan!==null&&textureSpan.offset+0xa0>textureSpan.bytes.length)textureSpan=null;}
+  return textureSpan;
+ };
+ const FIELD={0:'field0',4:'field4',8:'field8',0xc:'fieldc'};
+ // A receiver without a span uses its 0xa0 projection, as the checked code.
+ const projections=new Map(),project=value=>{let r=projections.get(value);if(!r){const m=nativeRuntimeMemoryFor(value);if(!m)C.fail('shared receiver');const owner=m.owner(value);r=nativePlainHeapRecord(m,owner,m.bytes(value).byteOffset-m.bytes(owner).byteOffset,0xa0,[0,0x94]);projections.set(value,r);}return r;};
+ const dispatch=(s,value,slot,...args)=>{const table=s.field0;
+  if(table?.address===0x5aa34c){if(slot===0x10)return s.field1c;if(slot===4)return s.field94;if(slot===8)return;if(slot===0xc){const out=args[0];out.field0=0;out.field4=0;out.field8=s.field14;out.fieldc=s.field18;return out;}}
+  if(table?.address===0x5ab550)return world.invokeNativeTextureSurfaceVirtual===undefined?(K.textures??=createNativeTextureSurfaceVirtuals(world)).invoke(value,table,slot,...args):callIn(C,world,'invokeNativeTextureSurfaceVirtual',value,table,slot,...args);
+  return callIn(C,world,'invokeNativeSurfaceLineVirtual',value,table,slot,...args);
+ };
+ const virtual=(value,slot,at)=>{
+  const R=receiver(value);
+  if(!R){const result=dispatch(project(value),value,slot,...(slot===0xc?[record(at,16)]:[]));return slot===0xc?o=>result[FIELD[o]]:result;}
+  const table=spanPointer(R,0);
+  if(table?.address===0x5aa34c){
+   if(slot===0x10)return spanInt(R,0x1c);if(slot===4)return spanPointer(R,0x94);if(slot===8)return;
+   if(slot===0xc){spanSetInt(Q,at,0);spanSetInt(Q,at+4,0);spanSetInt(Q,at+8,spanInt(R,0x14));spanSetInt(Q,at+12,spanInt(R,0x18));return o=>spanInt(Q,at+o);}
+  }
+  const args=slot===0xc?[record(at,16)]:[];
+  if(table?.address===0x5ab550){
+   if(world.invokeNativeTextureSurfaceVirtual===undefined){
+    if((slot===0xc||slot===0x10)&&R.length>=24){
+     R.access();const d=R.data,base=R.offset;
+     if(slot===0x10)return d.getInt32(base+20,true);
+     spanSetInt(Q,at,d.getInt32(base+4,true));spanSetInt(Q,at+4,d.getInt32(base+8,true));spanSetInt(Q,at+8,d.getInt32(base+12,true));spanSetInt(Q,at+12,d.getInt32(base+16,true));return o=>spanInt(Q,at+o);
+    }
+    const value2=textureInvoke(K,value,table,slot,...args);return slot===0xc?o=>value2[FIELD[o]]:value2;
+   }
+   const value2=callIn(C,world,'invokeNativeTextureSurfaceVirtual',value,table,slot,...args);return slot===0xc?o=>value2[FIELD[o]]:value2;
+  }
+  const value2=callIn(C,world,'invokeNativeSurfaceLineVirtual',value,table,slot,...args);return slot===0xc?o=>value2[FIELD[o]]:value2;
+ };
+ spanSetInt(L,4+0xc,Math.max(0,Math.min(7,pi(0xc))));
+ qs(0,pi(0x1c));qs(8,pi(0x1c));qs(4,pi(0x20));qs(0xc,pi(0x20));qs(0x10,pi(0x24));qs(0x18,pi(0x24));qs(0x14,pi(0x28));qs(0x1c,pi(0x28));
+ qs(0x20,0);qs(0x24,0);qs(0x28,0);qs(0x2c,0);qs(0x30,pi(0xc));
+ const dx=(pi(0x1c)-pi(0x24))|0,dy=(pi(0x28)-pi(0x20))|0,length=2*Math.sqrt((Math.imul(dx,dx)+Math.imul(dy,dy))|0);
+ const ax=nativeSignedRound(Math.imul((pi(0x2c)-1)|0,dx)/length),ay=nativeSignedRound(Math.imul((pi(0x2c)-1)|0,dy)/length);
+ qs(0,(qi(0)-ay)|0);qs(4,(qi(4)-ax)|0);qs(8,(qi(8)+ay)|0);qs(0xc,(qi(0xc)+ax)|0);
+ const bx=nativeSignedRound(Math.imul((pi(0x30)-1)|0,dx)/length),by=nativeSignedRound(Math.imul((pi(0x30)-1)|0,dy)/length);
+ qs(0x10,(qi(0x10)+by)|0);qs(0x14,(qi(0x14)+bx)|0);qs(0x18,(qi(0x18)-by)|0);qs(0x1c,(qi(0x1c)-bx)|0);
+ const width=(si(0x14)-si(0xc))|0,left=(Math.trunc(pi(0xc)/2)-si(0xc))|0,bottom=(si(0x18)-si(0x10)-1)|0,top=(-si(0x10))|0;
+ for(let j=0;j<4;j++){const x=CX[j],y=CY[j],right=(Math.trunc(pi(0xc)/2)-pi(0xc)+width-1)|0;qs(x,Math.max(left,Math.min(right,qi(x))));qs(y,Math.max(top,Math.min(bottom,qi(y))));}
+ const scan=K.scan??=createNativeLineScanlines(world);
+ if(!scan.boundsAt(Q,0x34)){finish();return;}
+ const type=pi(0);if(type!==0){if(type===1||type===2)callIn(C,world,'drawNativeSurfacePolygon43f670',destination,record(0x34,0x34),type===2?-1:pi(4),type===2?244:pi(8));finish();return;}
+ for(let j=0;j<4;j++){const x=CX[j],y=CY[j];qs(x,(qi(x)-qi(0x20))|0);qs(y,(qi(y)-qi(0x24))|0);}
+ if(!(spanPointer(L,0x14)===null||spanPointer(L,0x14)===0)){
+  const width=qi(0x28),r=virtual(spanPointer(L,0x14),0xc,0x74);
+  if(width>((r(8)-r(0))|0)){finish();return;}
+  const height=qi(0x2c),r2=virtual(spanPointer(L,0x14),0xc,0x74);
+  if(height>((r2(0xc)-r2(4))|0)){finish();return;}
+ }
+ raster(K,Q,0x34);
+ let stride=virtual(destination,0x10),at=(Math.imul((si(0x18)-si(0x10)-qi(0x2c)-qi(0x24))|0,stride)+Math.imul((qi(0x20)+si(0xc))|0,3))|0;
+ const pixels=bytes(virtual(destination,4)),fill=mapColor(pi(4)),leftColor=pi(8)<0?fill:mapColor(pi(8)),rightColor=pi(0x34)<0?fill:mapColor(pi(0x34));
+ stride=virtual(destination,0x10);const rows=data(global('global663488','getNativeLineScanlines')),height=qi(0x2c);
+ let paletteOwner,paletteBytes;const palette=()=>{const owner=world.global662cd8;if(owner===undefined||owner!==paletteOwner){paletteBytes=bytes(global('global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;}return paletteBytes;};
+ let texture=null,textureStride=0,source=0;const owner=spanPointer(L,0x14);
+ if(!(owner===null||owner===0)){
+  const width=qi(0x28);texture=bytes(virtual(owner,4));textureStride=virtual(owner,0x10);
+  let r=virtual(owner,0xc,0x74),x=Math.trunc((((r(8)-r(0))|0)-width|0)/2);
+  r=virtual(owner,0xc,0x84);const y=Math.trunc((((r(0xc)-r(4))|0)-height|0)/2);
+  source=(Math.imul(virtual(owner,0x10),y)+x)|0;
+ }
+ const mode=pi(0x38);
+ if(mode===-1||mode===0||mode===1){
+  for(let row=height-1;row>=0;row--){const start=rows.getInt32(row*8,true),end=rows.getInt32(row*8+4,true),count=(end-start+1)|0;
+   const selective=spanByte(L,4+0x18)!==0,shift=pi(0x14),colors=palette();
+   let first=start,last=end;
+   if(mode===0&&start<=end){if(count<=2){fillNativePaletteSpan(pixels,colors,at+start*3,end-start+1,leftColor);first=end+1;}else{fillNativePaletteSpan(pixels,colors,at+start*3,1,leftColor);first=start+1;last=end-1;}}
+   if(texture)copyNativeTextureSpan(pixels,colors,at+first*3,texture,source+first,last-first+1,selective,shift);
+   else fillNativePaletteSpan(pixels,colors,at+first*3,last-first+1,fill);
+   if(mode===0&&count>2&&start<=end)fillNativePaletteSpan(pixels,colors,at+end*3,1,rightColor);
+   source=(source+textureStride)|0;at=(at+stride)|0;
+  }
+ }
+ if(texture)virtual(spanPointer(L,0x14),8);
+ if(pi(0x38)===1){
+  for(let j=0;j<4;j++){const x=CX[j],y=CY[j];qs(x,(qi(x)+si(0xc)+qi(0x20))|0);qs(y,(si(0x18)-((qi(y)+si(0x10)+qi(0x24))|0)-1)|0);}
+  const edge=(a,b,color)=>{const pixels=bytes(virtual(destination,4)),stride=virtual(destination,0x10),palette=bytes(global('global662cd8','getNativeBitmapDibPalette'));let x=qi(CX[a]),y=qi(CY[a]);const tx=qi(CX[b]),ty=qi(CY[b]),dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;
+   const put=()=>fillNativePaletteSpan(pixels,palette,Math.imul(y,stride)+Math.imul(x,3),1,color);put();
+   if(dx>dy){let e=dy-dx/2;while(x!==tx){if(e>=0){y+=sy;e-=dx;}x+=sx;e+=dy;put();}}else{let e=dx-dy/2;while(y!==ty){if(e>=0){x+=sx;e-=dy;}y+=sy;e+=dx;put();}}
+  };
+  edge(0,3,leftColor);edge(1,2,rightColor);
+ }
+ virtual(destination,8);finish();
+}
+
+// 467500 for a pen record (or a function making it) whose span is P (64
+// bytes, pointers +10/+3c).
+const circleModule=K=>K.circleModule??=createNativeSurfaceCircle(K.world);
+const nil=v=>v===null||v===0;
+// The span nativeDrawRecordSpan(value,length) would give now, or null.
+const recordSpan=(K,v,length)=>{const s=freshSpan(K,v);return s!==null&&s.offset+length<=s.bytes.length?s:null;};
+const recordOf=pen=>typeof pen==='function'?pen():pen;
+function circle(K,surface,pen,P){
+ const {world}=K,C=SURFACE_CIRCLE,S=recordSpan(K,surface,0x1c);
+ if(S===null||P.life.freed||!intact(K))return circleModule(K).draw(surface,recordOf(pen));
+ const get=o=>spanInt(P,o),put=(o,v)=>spanSetInt(P,o,v),half=n=>((n-(n>>31))|0)>>1;
+ let width=(get(0x28)-get(0x20))|0;
+ if(width<=1)return false;
+ put(0xc,Math.max(0,Math.min(7,get(0xc))));
+ width=(get(0x28)-get(0x20))|0;
+ if(((width+get(0xc)-1)|0)>127){
+  const left=get(0x20),top=get(0x24),right=get(0x28),bottom=get(0x2c),extent=(128-get(0xc))|0;
+  put(0x20,0);put(0x24,0);put(0x28,extent);put(0x2c,extent);
+  const dx=(half((right+left)|0)-half(extent))|0,dy=(half((bottom+top)|0)-half(extent))|0;
+  put(0x20,(get(0x20)+dx)|0);put(0x28,(extent+dx)|0);put(0x24,(get(0x24)+dy)|0);put(0x2c,(get(0x2c)+dy)|0);
+ }
+ const parent=spanPointer(P,0x3c);
+ if(nil(parent)){
+  let origin=spanInt(S,0xc);
+  if(get(0x20)<(-origin|0)||get(0x28)>((spanInt(S,0x14)-origin)|0))return false;
+  origin=spanInt(S,0x10);
+  if(get(0x24)<(-origin|0)||get(0x2c)>((spanInt(S,0x18)-origin)|0))return false;
+ }
+ const type=get(0);
+ if(type===1||type===2){
+  const record=recordOf(pen),memory=nativeRuntimeMemoryFor(record),raw=memory.bytes(record,0x20,16),owner=memory.owner(raw);
+  callIn(C,world,'drawNativeSurfaceEllipse43f8e0',surface,createNativeHeapRecordViews(memory,owner).record(memory.bytes(raw).byteOffset-owner.byteOffset,16),type===2?-1:get(4),type===2?244:get(8));
+  return true;
+ }
+ if(type!==0)return false;
+ let result=true;
+ if(!nil(parent))result=world.drawNativeClippedCircle466920===undefined?clipped(K,surface,pen,P):Boolean(Number(callIn(C,world,'drawNativeClippedCircle466920',surface,recordOf(pen)))&255);
+ else switch(get(0x1c)){
+  case -4:{let n=(128-get(0x34))|0;if(n< -128)n=(n+((((127-n)|0)>>>8)<<8))|0;if(n>128)n=(n+(-(((n+127)|0)>>>8)<<8))|0;put(0x34,n);}
+   result=world.drawNativeRotatedCircle4651e0===undefined?createNativeRotatedCircle(world).draw(surface,recordOf(pen)):Boolean(Number(callIn(C,world,'drawNativeRotatedCircle4651e0',surface,recordOf(pen)))&255);break;
+  case -3:if(world.drawNativeHighlightCircle467360===undefined)createNativeHighlightCircle(world).draw(surface,recordOf(pen));else callIn(C,world,'drawNativeHighlightCircle467360',surface,recordOf(pen));break;
+  case -2:case 0:if(world.drawNativeThinCircle465a70===undefined)body(K,surface,pen,P,THIN_BODY);else callIn(C,world,'drawNativeThinCircle465a70',surface,recordOf(pen));break;
+  case -1:if(world.drawNativeFilledCircle4657c0===undefined)body(K,surface,pen,P,FILLED_BODY);else callIn(C,world,'drawNativeFilledCircle4657c0',surface,recordOf(pen));break;
+  default:if(world.drawNativeThickCircle466000===undefined)body(K,surface,pen,P,THICK_BODY);else callIn(C,world,'drawNativeThickCircle466000',surface,recordOf(pen));break;
+ }
+ const table=spanPointer(S,0);
+ if(table?.address!==0x5aa34c)callIn(C,world,'invokeNativeSurfaceCircleVirtual',surface,table,8);
+ return result;
+}
+// The circle bodies: frame size and stride output, provider, module and hooks.
+const FILLED_BODY={C:FILLED,size:0x24,out:0x20,name:'getNativeFilledCircleStackBytes',bytes:'actual36-byte automatic storage',module:createNativeFilledCircle,virtual:'invokeNativeFilledCircleVirtual',texture:'invokeNativeFilledCircleTextureVirtual'};
+const THIN_BODY={C:THIN,size:0x30,out:0x1c,name:'getNativeThinCircleStackBytes',bytes:'actual48-byte automatic storage',module:createNativeThinCircle,virtual:'invokeNativeThinCircleVirtual',texture:'invokeNativeThinCircleTextureVirtual'};
+const THICK_BODY={C:THICK,size:0x4c,out:0x28,name:'getNativeThickCircleStackBytes',bytes:'actual76-byte automatic storage',module:createNativeThickCircle,virtual:'invokeNativeThickCircleVirtual',texture:'invokeNativeThickCircleTextureVirtual'};
+function body(K,surface,pen,P,kind){
+ const {world,memory}=K,C=kind.C;
+ const raw=callIn(C,world,kind.name,kind.size);if(!(raw instanceof Uint8Array)||raw.length!==kind.size)C.fail(kind.bytes);
+ const scratch=memory.registerStackStorage(raw),S=recordSpan(K,surface,0xac),O=nativeRuntimeSpan(scratch);
+ if(S===null||P.life.freed||!intact(K)||O===null){const bodies=K.bodies??=new Map();if(!bodies.has(kind))bodies.set(kind,kind.module(world));return bodies.get(kind).registered(surface,recordOf(pen),memory,raw,scratch);}
+ try{
+  if(kind===FILLED_BODY)filledBody(K,surface,pen,P,S,O,raw,scratch);else if(kind===THIN_BODY)thinBody(K,surface,pen,P,S,O,raw,scratch);else thickBody(K,surface,pen,P,S,O,raw,scratch);
+  memory.releaseStackStorage(scratch);
+ }catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(scratch);throw error;}
+}
+const mapIndex=index=>index===255?244:index===0?245:index===8?7:index===9?248:index;
+const bodyGlobal=(K,C,name,service)=>K.world[name]===undefined?callIn(C,K.world,service):K.world[name];
+const plainRecord=(C,raw,length,pointers)=>{const h=nativeRuntimeMemoryFor(raw);if(!h)C.fail(C===FILLED?'actual shared receiver':'shared storage');const owner=h.owner(raw),offset=h.bytes(raw).byteOffset-owner.byteOffset;return nativePlainHeapRecord(h,owner,offset,length,pointers);};
+// The published palette, reacquired when its owner changes (the paint loops make no calls).
+function palettes(K,C){let paletteOwner,paletteBytes;return ()=>{const owner=K.world.global662cd8;if(owner===undefined||owner!==paletteOwner){paletteBytes=C.bytes(bodyGlobal(K,C,'global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;}return paletteBytes;};}
+// The body's texture window (4643d0 into its stride output) and +8 release.
+function bodyTexture(K,surface,pen,P,size,O,scratch,kind){
+ return K.world.prepareNativeFilledCircleTexture4643d0===undefined?prepareTexture(K,surface,pen,P,size,O,kind.out,scratch):callIn(kind.C,K.world,'prepareNativeFilledCircleTexture4643d0',surface,recordOf(pen),size,createNativeHeapRecordViews(K.memory,scratch).record(kind.out,4));
+}
+function releaseTexture(K,C,kind,P){
+ const {world}=K,owner=spanPointer(P,0x10),T=recordSpan(K,owner,4),table=T?spanPointer(T,0):plainRecord(C,owner,4,[0]).field0;
+ if(world[kind.texture]!==undefined)callIn(C,world,kind.texture,owner,table,8);
+ else if(world.invokeNativeTextureSurfaceVirtual!==undefined)callIn(C,world,'invokeNativeTextureSurfaceVirtual',owner,table,8);
+ else textureInvoke(K,owner,table,8);
+}
+function filledBody(K,surface,pen,P,S,O,raw,scratch){
+ const {world,memory}=K,C=FILLED,data=C.data,bytes=C.bytes;
+ const virtual=slot=>{const table=spanPointer(S,0);if(table?.address===0x5aa34c){if(slot===0x10)return spanInt(S,0x1c);if(slot===4)return spanPointer(S,0x94);}return callIn(C,world,FILLED_BODY.virtual,surface,table,slot);};
+ const size=((spanInt(P,0x28)-spanInt(P,0x20))|0)-1|0;
+ const color=data(bodyGlobal(K,C,'global663388','getNativeBitmapColorMap')).getUint8(mapIndex(spanInt(P,4)));
+ raw[0x20]=color;
+ const stride=virtual(0x10),height=spanInt(S,0x18),top=spanInt(P,0x24),originY=spanInt(S,0x10);
+ let destination=(Math.imul((height-top-originY-size)|0,Math.trunc(stride/3)) + spanInt(S,0xc) + spanInt(P,0x20))|0;
+ const pixels=bytes(virtual(4));destination=Math.imul(destination,3);
+ const product=Math.imul((size-1)|0,size),tableIndex=((product-(product>>31))|0)>>1;
+ if(world.global663530===undefined)C.fail('initialized global663530 widths');
+ const widths=data(world.global663530),offset=0x2c+Math.imul(spanInt(P,0xc),12);
+ const deltas=data(offset>=0&&offset+12<=S.length?spanPointer(S,offset):plainRecord(C,memory.bytes(surface,offset,12),12,[0]).field0);let deltaOffset=Math.imul(tableIndex,2);
+ const palette=palettes(K,C);
+ if(!nil(spanPointer(P,0x10))){
+  const textureBytes=bytes(bodyTexture(K,surface,pen,P,size,O,scratch,FILLED_BODY));let source=0,delta=deltas.getInt16(deltaOffset,true);deltaOffset+=2;
+  source=(source+delta)|0;destination=(destination+Math.imul(delta,3))|0;
+  for(let row=0;row<size;row++){
+   const count=widths.getUint8(tableIndex+row),selective=spanByte(P,0x18)!==0,shift=spanInt(P,0x14);
+   copyNativeTextureSpan(pixels,palette(),destination,textureBytes,source,count,selective,shift);
+   delta=deltas.getInt16(deltaOffset,true);deltaOffset+=2;destination=(destination+Math.imul(delta,3))|0;
+   source=(source+delta+spanInt(O,0x20))|0;
+  }
+  releaseTexture(K,C,FILLED_BODY,P);
+ }else{
+  for(let row=0;row<size;row++){
+   const delta=deltas.getInt16(deltaOffset,true);deltaOffset+=2;destination=(destination+Math.imul(delta,3))|0;
+   fillNativePaletteSpan(pixels,palette(),destination,widths.getUint8(tableIndex+row),color);
+  }
+ }
+}
+function thinBody(K,surface,pen,P,S,O,raw,scratch){
+ const {world,memory}=K,C=THIN,data=C.data,bytes=C.bytes;
+ const virtual=slot=>{const table=spanPointer(S,0);if(table?.address===0x5aa34c)return slot===0x10?spanInt(S,0x1c):spanPointer(S,0x94);return callIn(C,world,THIN_BODY.virtual,surface,table,slot);};
+ const map=index=>data(bodyGlobal(K,C,'global663388','getNativeBitmapColorMap')).getUint8(mapIndex(index));
+ const size=(((spanInt(P,0x28)-spanInt(P,0x20))|0)-1)|0,color=map(spanInt(P,4));raw[0x1c]=color;
+ const stride=virtual(0x10);let destination=(Math.imul((spanInt(S,0x18)-spanInt(P,0x24)-spanInt(S,0x10)-size)|0,Math.trunc(stride/3))+spanInt(S,0xc)+spanInt(P,0x20))|0;
+ const pixels=bytes(virtual(4));destination=Math.imul(destination,3);
+ const product=Math.imul(size-1,size),index=((product-(product>>31))|0)>>1;
+ if(world.global663530===undefined)C.fail('initialized global663530');const widths=data(world.global663530);
+ const offset=0x2c+Math.imul(spanInt(P,0xc),12);
+ const deltas=data(offset>=0&&offset+12<=S.length?spanPointer(S,offset):plainRecord(C,memory.bytes(surface,offset,12),12,[0]).field0);let deltaOffset=index*2;
+ const edge=map(spanInt(P,8));raw[0x10]=edge;const left=spanInt(P,0x1c)===0;
+ const palette=palettes(K,C),paint=(at,value)=>fillNativePaletteSpan(pixels,palette(),at,1,value);
+ if(spanPointer(P,0x10)!==null&&spanPointer(P,0x10)!==0){
+  const texture=bytes(bodyTexture(K,surface,pen,P,size,O,scratch,THIN_BODY));let delta=deltas.getInt16(deltaOffset,true),source=delta;deltaOffset+=2;destination=(destination+Math.imul(delta,3))|0;
+  for(let row=0;row<size;row++){
+   if(left)paint(destination,edge);
+   const count=widths.getUint8(index+row)-1,shift=spanInt(P,0x14),selective=spanByte(P,0x18)!==0;
+   copyNativeTextureSpan(pixels,palette(),destination+(left?3:0),texture,source,count,selective,shift);
+   if(!left)paint(destination+Math.max(count,0)*3,edge);
+   delta=deltas.getInt16(deltaOffset,true);deltaOffset+=2;destination=(destination+Math.imul(delta,3))|0;source=(source+delta+spanInt(O,0x1c))|0;
+  }
+  releaseTexture(K,C,THIN_BODY,P);
+ }else{
+  for(let row=0;row<size;row++){
+   const delta=deltas.getInt16(deltaOffset,true);deltaOffset+=2;destination=(destination+Math.imul(delta,3))|0;
+   if(left)paint(destination,edge);
+   const count=widths.getUint8(index+row)-1;
+   fillNativePaletteSpan(pixels,palette(),destination+(left?3:0),count,color);
+   if(!left)paint(destination+widths.getUint8(index+row)*3-3,edge);
+  }
+ }
+}
+function thickBody(K,surface,pen,P,S,O,raw,scratch){
+ const {world,memory}=K,C=THICK,data=C.data,bytes=C.bytes,heap=memory;
+ const virtual=slot=>{const table=spanPointer(S,0);if(table?.address===0x5aa34c)return slot===0x10?spanInt(S,0x1c):spanPointer(S,0x94);return callIn(C,world,THICK_BODY.virtual,surface,table,slot);};
+ const map=index=>data(bodyGlobal(K,C,'global663388','getNativeBitmapColorMap')).getUint8(mapIndex(index));
+ const triangle=n=>{const v=Math.imul(n-1,n);return ((v-(v>>31))|0)>>1;};
+ const vector=(owner,offset)=>{const G=recordSpan(K,owner,0);return G&&G.memory===heap&&offset>=0&&offset+12<=G.length?spanPointer(G,offset):plainRecord(C,heap.bytes(owner,offset,12),12,[0]).field0;};
+ const size=(((spanInt(P,0x28)-spanInt(P,0x20))|0)-1)|0,color=map(spanInt(P,4));raw[0x28]=color;
+ const stride=virtual(0x10);let destination=(Math.imul((spanInt(S,0x18)-spanInt(P,0x24)-spanInt(S,0x10)-size)|0,Math.trunc(stride/3))+spanInt(P,0x20)+spanInt(S,0xc))|0;
+ const pixels=bytes(virtual(4));destination=Math.imul(destination,3);
+ const index=triangle(size);if(world.global663530===undefined)C.fail('initialized global663530');const widths=data(world.global663530);
+ const deltas=data(vector(surface,0x2c+Math.imul(spanInt(P,0xc),12)));let deltaOffset=index*2;
+ const edge=map(spanInt(P,8));raw[8]=edge;const thickness=(spanInt(P,0x1c)-1)|0,double=(thickness*2)|0;
+ const palette=palettes(K,C),fill=(at,count,value)=>fillNativePaletteSpan(pixels,palette(),at,count,value),paint=(at,value)=>fill(at,1,value);
+ const solid=size<=double;
+ const textured=!solid&&spanPointer(P,0x10)!==null&&spanPointer(P,0x10)!==0;
+ let texture=null,source=0;
+ if(textured){
+  texture=bytes(bodyTexture(K,surface,pen,P,size,O,scratch,THICK_BODY));const delta=deltas.getInt16(deltaOffset,true);deltaOffset+=2;source=delta;destination=(destination+Math.imul(delta,3))|0;
+ }
+ let innerIndex=0,innerOffset=0,outerOffset=index,offsets=null;
+ if(!solid&&thickness>0){
+  innerIndex=triangle((size-double)|0);innerOffset=innerIndex;
+  if(world.global663328===undefined)C.fail('initialized global663328');
+  offsets=data(vector(world.global663328,Math.imul(spanInt(P,0xc),12)));
+ }
+ const textureFill=(at,start,count)=>{const selective=spanByte(P,0x18)!==0,shift=spanInt(P,0x14);copyNativeTextureSpan(pixels,palette(),at,texture,start,count,selective,shift);};
+ for(let row=0;row<size;row++){
+  if(!textured){const delta=deltas.getInt16(deltaOffset,true);deltaOffset+=2;destination=(destination+Math.imul(delta,3))|0;}
+  if(solid)fill(destination,widths.getUint8(index+row),edge);
+  else if(thickness<=0){
+   paint(destination,edge);const count=widths.getUint8(index+row)-2;
+   if(textured){textureFill(destination+3,source+1,count);paint(destination+3+Math.max(count,0)*3,edge);}
+   else{fill(destination+3,Math.max(count,0),color);paint(destination+widths.getUint8(index+row)*3-3,edge);}
+  }else{
+   const width=widths.getUint8(index+row);
+   if(row<thickness||row>=size-thickness)fill(destination,width,edge);
+   else{
+    const difference=(width-widths.getUint8(innerIndex))|0,candidate=(offsets.getInt8(innerOffset)-offsets.getInt8(outerOffset)+thickness)|0;
+    const left=candidate<1?1:candidate>difference?difference:candidate,right=(difference-left)|0;
+    fill(destination,left,edge);
+    const count=widths.getUint8(innerIndex);
+    if(textured)textureFill(destination+left*3,source+left,count);else fill(destination+left*3,count,color);
+    fill(destination+(width-right)*3,right,edge);innerIndex++;innerOffset++;
+   }
+   outerOffset++;
+  }
+  if(textured){const delta=deltas.getInt16(deltaOffset,true);deltaOffset+=2;destination=(destination+Math.imul(delta,3))|0;source=(source+delta+spanInt(O,0x28))|0;}
+ }
+ if(textured)releaseTexture(K,C,THICK_BODY,P);
+}
+// 4643d0: the texture window for a body whose stride output is O at outAt.
+const FIELDS={0:'field0',4:'field4',8:'field8',0xc:'fieldc'};
+function prepareTexture(K,surface,pen,P,size,O,outAt,scratch){
+ const {world,memory}=K,C=TEXTURE;
+ const raw=callIn(C,world,'getNativeCircleTextureStackBytes',0x24);if(!(raw instanceof Uint8Array)||raw.length!==0x24)C.fail('actual36-byte automatic storage');
+ const stack=memory.registerStackStorage(raw),S=recordSpan(K,surface,0x20),Out=nativeRuntimeSpan(stack);
+ if(S===null||P.life.freed||!intact(K)||Out===null)return (K.texture??=createNativeCircleTexture(world)).registered(surface,recordOf(pen),size,createNativeHeapRecordViews(memory,scratch).record(outAt,4),memory,stack);
+ try{const result=prepareSpans(K,surface,P,size,O,outAt,S,stack,Out);memory.releaseStackStorage(stack);return result;}
+ catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(stack);throw error;}
+}
+function prepareSpans(K,surface,P,size,O,outAt,S,stack,Out){
+ const {world,memory}=K,C=TEXTURE,half=n=>((n-(n>>31))|0)>>1,textures=K.textures??=createNativeTextureSurfaceVirtuals(world);
+ // The module's 0x14 output record and its plain field projections.
+ let output;const out=()=>output??=createNativeHeapRecordViews(memory,stack).record(0x14,16);
+ const record=(v,length,pointers=[])=>{const m=nativeRuntimeMemoryFor(v);if(!m)C.fail('actual shared storage');const owner=m.owner(v),offset=m.bytes(v).byteOffset-owner.byteOffset,views=createNativeHeapRecordViews(m,owner);for(const p of pointers)views.pointers.add(offset+p);return views.record(offset,length);};
+ // The texture's +0 table pointer, as record(texture,4,[0]).field0 reads it (a
+ // texture with a span reads the same word; the projection is not kept).
+ const table=texture=>{const T=recordSpan(K,texture,4);return T?spanPointer(T,0):record(texture,4,[0]).field0;};
+ const textureVirtual=(texture,slot,...args)=>world.invokeNativeTextureSurfaceVirtual===undefined?textureInvoke(K,texture,table(texture),slot,...args):callIn(C,world,'invokeNativeTextureSurfaceVirtual',texture,table(texture),slot,...args);
+ const read=(texture,slot)=>{
+  if(world.invokeNativeTextureSurfaceVirtual===undefined){
+   const T=recordSpan(K,texture,4);
+   if(T){
+    const table=spanPointer(T,0);
+    if((table===NATIVE_TEXTURE_VTABLE||table?.address===0x5ab550)&&T.length>=24){
+     T.access();const data=T.data,at=T.offset;
+     if(slot===0x10)return data.getInt32(at+20,true);
+     spanSetInt(Out,0x14,data.getInt32(at+4,true));spanSetInt(Out,0x18,data.getInt32(at+8,true));spanSetInt(Out,0x1c,data.getInt32(at+12,true));spanSetInt(Out,0x20,data.getInt32(at+16,true));
+     return o=>spanInt(Out,0x14+o);
+    }
+    if(slot===0x10)return textures.invoke(texture,table,slot);
+    const r=record(textures.invoke(texture,table,slot,out()),16);return o=>r[FIELDS[o]];
+   }
+  }
+  if(slot===0x10)return textureVirtual(texture,slot);
+  const r=record(textureVirtual(texture,slot,out()),16);return o=>r[FIELDS[o]];
+ };
+ const texture=spanPointer(P,0x10),buffer=textureVirtual(texture,4);
+ const stride=spanPointer(S,0)?.address===0x5aa34c?spanInt(S,0x1c):callIn(C,world,'invokeNativeCircleTextureSurfaceVirtual',surface,spanPointer(S,0),0x10);
+ spanSetInt(O,outAt,(read(texture,0x10)-Math.trunc(stride/3))|0);
+ const extent=(spanInt(P,0xc)+size)|0;
+ let r=read(texture,0xc),x=half(((r(8)-r(0))|0)-extent|0);r=read(texture,0xc);
+ let y=half(((r(0xc)-r(4))|0)-extent|0);
+ const anglePointer=spanPointer(P,0x30);
+ if(!nil(anglePointer)){
+  const A=recordSpan(K,anglePointer,8),angles=A?null:record(anglePointer,8),angle=o=>A?spanInt(A,o):angles[FIELDS[o]];
+  if(angle(0)!==0||angle(4)!==0){
+   const centerX=x,centerY=y,dx=Math.trunc(Math.imul(angle(0),extent)/128),dy=Math.trunc(Math.imul(angle(4),extent)/128);
+   x=(x+dx)|0;y=(y+dy)|0;
+   const period=offset=>{const T=recordSpan(K,texture,0x138),owner=T?spanPointer(T,0x134):record(texture,0x138,[0x134]).field134,D=recordSpan(K,owner,0x184);return D?spanInt(D,offset):record(owner,0x184)[`field${offset.toString(16)}`];};
+   if(x<0){const step=period(0x17c);if(step<=0)C.fail('positive horizontal repeat period');do{x=(x+step)|0;}while(x<0);}
+   r=read(texture,0xc);while(((x+extent)|0)>((r(8)-r(0))|0)){const step=period(0x17c);if(step<=0)C.fail('positive horizontal repeat period');x=(x-step)|0;r=read(texture,0xc);}
+   if(y<0){const step=period(0x180);if(step<=0)C.fail('positive vertical repeat period');do{y=(y+step)|0;}while(y<0);}
+   r=read(texture,0xc);while(((y+extent)|0)>((r(0xc)-r(4))|0)){const step=period(0x180);if(step<=0)C.fail('positive vertical repeat period');y=(y-step)|0;r=read(texture,0xc);}
+   if(x!==((centerX+dx)|0)||y!==((centerY+dy)|0)){
+    const live=spanPointer(P,0x30),L=recordSpan(K,live,8),liveAngles=L?null:record(live,8);
+    const ax=Math.trunc((((x-centerX)|0)<<7)/extent)|0;if(L)spanSetInt(L,0,ax);else liveAngles.field0=ax;
+    const ay=Math.trunc((((y-centerY)|0)<<7)/extent)|0;if(L)spanSetInt(L,4,ay);else liveAngles.field4=ay;
+   }
+  }
+ }
+ const offset=(Math.imul(read(texture,0x10),y)+x)|0;
+ const owner=nativeRuntimeMemoryFor(buffer);if(!owner)C.fail('actual texture pixels');
+ return owner.bytes(buffer,offset);
+}
+
+// 5ab550 +4/+8 (492410 lock, 492560 unlock) for a texture whose bytes are a
+// base 0x144 allocation and whose data is a base 0x184 XTextureData with its
+// own variant pointer array. The texture view's and the data's accessors are
+// fixed when they are made, so reading their bytes is reading them; the
+// XMemory lock and unlock are the raw memory module's own calls. Any other
+// texture, data or table takes the texture virtual itself.
+const IMAGES=checked('Native texture images');
+const images=K=>K.images??=createNativeTextureImages(K.world);
+const rawMemory=K=>K.raw??=createNativeRawMemory(K.world);
+const imagesCall=(world,n,...a)=>{if(typeof world?.[n]!=='function')IMAGES.fail(n);const r=world[n].call(world,...a);if(r&&typeof r.then==='function')IMAGES.fail(`synchronous ${n}`);return r;};
+const liveRecord=v=>{if(!v||typeof v!=='object'||Array.isArray(v))IMAGES.fail('live receiver');return v;};
+function textureInvoke(K,texture,table,slot,...args){
+ if((slot===4||slot===8)&&(table===NATIVE_TEXTURE_VTABLE||table?.address===0x5ab550)&&intact(K)){
+  const T=freshSpan(K,texture);
+  if(T!==null&&T.offset===0&&T.length===0x144&&T.bytes.length===0x144)return slot===4?lockPixels(K,T):unlockPixels(K,T);
+ }
+ return (K.textures??=createNativeTextureSurfaceVirtuals(K.world)).invoke(texture,table,slot,...args);
+}
+// The texture's data and its variant array, when canonical (checked once per draw).
+function textureData(K,data){
+ if(data===null||typeof data!=='object')return null;
+ const known=K.textureData??=new Map();let D=known.get(data);
+ if(D===undefined){D=nativeRuntimeSpan(data);if(D!==null&&(D.memory!==K.memory||D.bytes!==data||data.length!==0x184||data.byteOffset&3||data.field154!==K.memory.pointerWords(data,0x154,10)))D=null;known.set(data,D);}
+ return D;
+}
+// variant(data,texture) and pointer(array[index]) of 492410/492560.
+function variantAt(T,D,data){
+ if(T.life.freed)T.access();const index=T.data.getInt32(0x13c,true);liveRecord(data);
+ if(index<0||index>=10)IMAGES.fail('allocated variant slot');
+ if(D.life.freed)D.access();return D.resolvePointer(D.data.getUint32(0x154+index*4,true));
+}
+function lockPixels(K,T){
+ const d=T.data,raw=T.bytes;
+ // The lookups before the first write only read; anything unusual takes the
+ // checked lock from the start.
+ if(T.life.freed)T.access();
+ const plain=d.getUint8(0x138)===0&&d.getInt32(0x13c,true)>=0&&d.getInt32(0x140,true)>=0;
+ const data=plain?T.resolvePointer(d.getUint32(0x134,true)):null,D=plain?textureData(K,data):null;
+ if(D===null||d.getInt32(0x13c,true)>=10)return images(K).lockPixels(createNativeTextureStorage(raw));
+ if(T.life.freed)T.access();d.setUint8(0x138,1);
+ try{
+  let cached=variantAt(T,D,data);
+  if(nil(cached)||nil(rawMemory(K).lock(cached,1,0)))images(K).buildVariant(createNativeTextureStorage(raw));
+  cached=variantAt(T,D,data);
+  const result=liveRecord(cached).field4;
+  if(T.life.freed)T.access();d.setUint8(0x138,0);
+  return result;
+ }catch(error){
+  if(!Number.isInteger(error?.nativeCode))throw error;
+  const {world}=K,view=createNativeTextureStorage(raw),array=liveRecord(data).field154,index=view.field13c;
+  if(!Array.isArray(array)||index<0||index>=array.length)IMAGES.fail('allocated variant slot');
+  const cached=array[index];
+  if(!nil(cached)){
+   if(world?.destroyRawMemory!==undefined||liveRecord(cached).field0!==NATIVE_RAW_MEMORY_VTABLE)imagesCall(world,'destroyRawMemory',cached,1);
+   else (K.destruction??=createNativeMemoryDestruction(world)).deleteMemory(cached,1);
+   array[index]=null;
+  }
+  view.field138=0;
+  const state=liveRecord(imagesCall(world,'getRawMemoryErrorState'));
+  imagesCall(world,'reportRawMemoryDiagnostic',0x63ac58,0x644e30,0x14d,state.code);
+  const current=liveRecord(imagesCall(world,'getRawMemoryErrorState'));
+  const raised=new Error(`Native texture lock failed (${current.code}): ${current.parameter}`);
+  raised.code=raised.nativeCode=current.code;raised.parameter=current.parameter;
+  throw raised;
+ }
+}
+function unlockPixels(K,T){
+ const d=T.data;
+ if(T.life.freed)T.access();
+ const index=d.getInt32(0x13c,true),plain=d.getUint8(0x138)===0&&index>=0&&d.getInt32(0x140,true)>=0&&index<10;
+ const data=plain?T.resolvePointer(d.getUint32(0x134,true)):null,D=plain?textureData(K,data):null;
+ if(D===null)return images(K).unlockPixels(createNativeTextureStorage(T.bytes));
+ if(D.life.freed)D.access();
+ rawMemory(K).unlock(D.resolvePointer(D.data.getUint32(0x154+index*4,true)));
+}
+
+// 458740 on the coordinator's XColor (+40 of its frame).
+const PEN=checked('Native Ballz pen');
+// The +10f0 rotation pair a pen names: one plain projection per Ballz index.
+// Only its token is stored (by owner and offset), so a projection made once
+// serves later draws of the same allocation.
+const angleViews=new WeakMap();
+function penPrepare(K,h,index){
+ const {world,memory,ballz}=K,C=PEN,{pen,state,frame}=h,S=K.S;
+ if(!intact(K))return (K.penModule??=createNativeBallzPen(world)).prepare(h.actor,ballz,pen,state,frame,index);
+ // data(pen): its bytes are checked once; later stores to them are not.
+ if(S.life.freed)S.access();
+ const p=S.data,at=S.offset+0x40,texture=P(K,C,zTextures(K),index*4),color=p.getInt32(at+4,true);
+ if(nil(texture)||color<10||color>=150){p.setInt32(at+0x10,0,true);p.setInt32(at+0x14,0,true);p.setUint8(at+0x18,0);return;}
+ recolor(K,texture,color);memory.writePointer(pen,0x10,texture);
+ let band=Math.imul((I(K,C,texture,0x140)+1)|0,10);if(I(K,C,texture,0x120)<0)band=(band-10)|0;
+ p.setInt32(at+0x14,band,true);p.setUint8(at+0x18,Number(I(K,C,texture,0x120)>=0));
+ if(!B(K,C,zModel(K),0x8e0+index*20)){p.setInt32(at+0x30,0,true);return;}
+ const raw=world.getNativeBallzPenStackBytes?.(0x50);if(!(raw instanceof Uint8Array)||raw.length!==0x50)C.fail('getNativeBallzPenStackBytes(0x50)');
+ const stack=memory.registerStackStorage(raw),sd=new DataView(raw.buffer,raw.byteOffset,raw.length),points=framePoints(K,C,frame),point=C.data(points),pointOffset=index*10;
+ for(let j=0;j<9;j++)sd.setInt32(0x2c+j*4,j%4===0?256:0,true);
+ let stateData;const stateWord=o=>(stateData??=C.data(state)).getInt32(o,true);
+ for(let row=0;row<3;row++){
+  let vector=[sd.getInt32(0x2c+row*12,true),sd.getInt32(0x2c+row*12+4,true),sd.getInt32(0x2c+row*12+8,true)];
+  vector=rotateNativeAddedOffset(vector,[point.getInt8(pointOffset+6),point.getInt8(pointOffset+7),point.getInt8(pointOffset+8)]);
+  const category=I(K,C,zModel(K),0x74+index*4),head=NATIVE_HEAD_FLAGS[category];if(head===undefined)C.fail('native head category');
+  if(head&&(index<zInt(K,0x150)||zActive(K)[index-zInt(K,0x150)]>0))vector=rotateHeadPoint(vector,[stateWord(0x54),stateWord(0x58),stateWord(0x5c)]);
+  vector=rotateNativeActorPoint(vector,{yaw:stateWord(0x40),pitch:stateWord(0x48),roll:stateWord(0x44),tilt:stateWord(0x4c)});
+  for(let c=0;c<3;c++)sd.setInt32(0x2c+row*12+c*4,vector[c],true);
+ }
+ const old=0x10f8+index*52,d=C.data(ballz);
+ //4589d0 computes transpose(previous)*current, wrapping each product/sum.
+ for(let r=0;r<3;r++)for(let c=0;c<3;c++){
+  let sum=0;for(let k=0;k<3;k++)sum=(sum+Math.imul(d.getInt32(old+k*12+r*4,true),sd.getInt32(0x2c+k*12+c*4,true)))|0;
+  sd.setInt32(8+r*12+c*4,Math.trunc(sum/256),true);
+ }
+ const x=sd.getInt32(0x20,true),y=sd.getInt32(0x24,true),z=sd.getInt32(0x28,true);
+ const angle=(a,b)=>a===0&&b===0?0:nativeSignedRound(Math.atan2(a,b)*256/(world.global6631a0===undefined?6.283185307179586:world.global6631a0));
+ const dx=angle(x,z),base=0x10e8+index*52;d.setInt32(base,dx,true);
+ const dy=angle(y,z);d.setInt32(base+4,dy,true);d.setInt32(base+8,(d.getInt32(base+8,true)+dx)|0,true);d.setInt32(base+12,(d.getInt32(base+12,true)+dy)|0,true);
+ for(let j=0;j<9;j++)d.setInt32(old+j*4,sd.getInt32(0x2c+j*4,true),true);
+ const owner=memory.owner(ballz),relative=C.bytes(ballz).byteOffset-C.bytes(owner).byteOffset;
+ let views=angleViews.get(owner);if(!views)angleViews.set(owner,views=new Map());
+ const key=relative+base+8;let view=views.get(key);if(!view)views.set(key,view=nativePlainHeapRecord(memory,owner,key,8));
+ memory.writePointer(pen,0x30,view);
+ memory.releaseStackStorage(stack);
+}
+
+// 458b70 PaintBall lists for the coordinator's XColor, with 474640 prepare,
+// 4748d0 placement and 474b30 draw. A paint row is the registered byte view
+// heap.bytes(storage,row*0x90,0x90), as in the checked code; its XColor at
+// +4c (pointers +10/+30/+3c) and rectangle at +6c are spans of that view.
+const PAINT=checked('Native Ballz paint');
+// The checked module's view(p,o,n,pointers): a plain projection of p's owner.
+const paintView=(p,o,n,pointers=[])=>{const h=nativeRuntimeMemoryFor(p),owner=h.owner(p),at=PAINT.bytes(p).byteOffset-owner.byteOffset+o;return nativePlainHeapRecord(h,owner,at,n,pointers);};
+// A projection whose only use is its pointer token, which is per owner and
+// offset: one is made per owner offset and kept.
+const tokenViews=new WeakMap();
+function tokenView(memory,p,o,n){
+ const owner=memory.owner(p),at=PAINT.bytes(p).byteOffset-owner.byteOffset+o;
+ let views=tokenViews.get(owner);if(!views)tokenViews.set(owner,views=new Map());
+ let view=views.get(at);if(!view)views.set(at,view=nativePlainHeapRecord(memory,owner,at,n));
+ return view;
+}
+const derived=(s,offset,length)=>({...s,offset:s.offset+offset,length});
+const round87=n=>{if(Number.isNaN(n))return -2147483648;if(n===0)return 0;const t=Math.trunc(n),integer=Number.isFinite(t)&&t>=-2147483648&&t<=2147483647?t:-2147483648;return n>0?(integer+Number(!(n-integer<0.5)))|0:(integer-Number(!(integer-n<0.5)))|0;};
+function paint(K,h,index){
+ const {world,memory:heap,ballz}=K,C=PAINT,{destination,state,frame,pen:parentPen}=h;
+ const raw=callIn(C,world,'getNativeBallzPaintStackBytes',0x30);if(!(raw instanceof Uint8Array)||raw.length!==0x30)C.fail('actual48-byte automatic storage');
+ const stack=heap.registerStackStorage(raw),Q=intact(K)?nativeRuntimeSpan(stack):null;
+ if(Q===null)return (K.paintModule??=createNativeBallzPaint(world)).registered(ballz,destination,index,parentPen,state,frame,heap,stack);
+ // point: the frame's 12-byte record at +24. A row that starts after the
+ // heap's methods were replaced is the checked row.
+ const pointGet=o=>spanInt(Q,0x24+o),pointSet=(o,v)=>spanSetInt(Q,0x24+o,v);
+ let point;const pointRecord=()=>point??=createNativeHeapRecordViews(heap,stack).record(0x24,12);
+ try{
+  const count=I(K,C,zModel(K),0x8e8+index*20),size=(I(K,C,parentPen,0x28)-I(K,C,parentPen,0x20)-1)|0;
+  if(size>=4)for(let row=count-1;row>=0;row--){
+   if(!intact(K)){(K.paintModule??=createNativeBallzPaint(world)).drawRow(ballz,destination,index,parentPen,state,frame,heap,pointRecord(),row,size);continue;}
+   const storage=P(K,C,zModel(K),0x8e4+index*20),bytes=heap.bytes(storage,row*0x90,0x90),R=paintPrepare(K,bytes,size,pointGet,pointSet);
+   const pen=derived(R,0x4c,64),penRecord=()=>paintView(bytes,0x4c,64,[0x10,0x30,0x3c]);
+   const p=C.data(framePoints(K,C,frame)),offset=index*10;let vector=rotateNativeAddedOffset([pointGet(0),pointGet(4),pointGet(8)],[p.getInt8(offset+6),p.getInt8(offset+7),p.getInt8(offset+8)]);
+   pointSet(0,vector[0]);pointSet(4,vector[1]);pointSet(8,vector[2]);
+   const category=I(K,C,zModel(K),0x74+index*4),head=NATIVE_HEAD_FLAGS[category];if(head===undefined)C.fail('native head category');
+   if(head&&(index<zInt(K,0x150)||zActive(K)[index-zInt(K,0x150)]>0)){vector=rotateHeadPoint(vector,[I(K,C,state,0x54),I(K,C,state,0x58),I(K,C,state,0x5c)]);pointSet(0,vector[0]);pointSet(4,vector[1]);pointSet(8,vector[2]);}
+   vector=rotateNativeActorPoint(vector,{yaw:I(K,C,state,0x40),pitch:I(K,C,state,0x48),roll:I(K,C,state,0x44),tilt:I(K,C,state,0x4c)});pointSet(0,vector[0]);pointSet(4,vector[1]);pointSet(8,vector[2]);
+   const override=I(K,C,bytes,0x48);if(override>=0){const color=I(K,C,ballz,0x7aec+override*4);if(color>=0)spanSetInt(pen,4,color);}
+   let color=spanInt(pen,4);const shade=I(K,C,ballz,0xa220+index*4);if(color>=10&&color<150){const band=Math.trunc((color-10)/10);color=Math.max(band*10+10,Math.min(band*10+19,(color+shade)|0));}spanSetInt(pen,4,color);
+   const textureIndex=I(K,C,bytes,0x34);
+   if(textureIndex>=0){
+    const textures=P(K,C,zModel(K),0x8cc);
+    if(nil(textures)&&textureIndex===0){paintDraw(K,bytes,R,pen,penRecord,destination,pointGet,parentPen);continue;}
+    const texture=P(K,C,textures,textureIndex*4);
+    if(nil(texture)||color<10||color>=150){heap.writePointer(bytes,0x5c,null);spanSetInt(pen,0x14,0);spanSetByte(pen,0x18,0);}
+    else{
+     recolor(K,texture,color);heap.writePointer(bytes,0x5c,texture);
+     let band=Math.imul((I(K,C,texture,0x140)+1)|0,10);if(I(K,C,texture,0x120)<0)band=(band-10)|0;spanSetInt(pen,0x14,band);spanSetByte(pen,0x18,Number(I(K,C,texture,0x120)>=0));
+     if(!nil(P(K,C,parentPen,0x30))&&!nil(spanPointer(pen,0x30))){
+      const target=spanPointer(pen,0x30),A=recordSpan(K,target,8),angles=A?null:paintView(target,0,8),base=0x10e8+index*52;
+      const get=o=>A?spanInt(A,o):angles[o?'field4':'field0'],set=(o,v)=>{if(A)spanSetInt(A,o,v);else angles[o?'field4':'field0']=v;};
+      set(0,(get(0)+I(K,C,ballz,base))|0);set(4,(get(4)+I(K,C,ballz,base+4))|0);
+     }
+    }
+   }
+   paintDraw(K,bytes,R,pen,penRecord,destination,pointGet,parentPen);
+  }
+  heap.releaseStackStorage(stack);
+ }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(stack);throw error;}
+}
+// 474640 for the paint row bytes; returns the row's span (checked once, as data(paint)).
+function paintPrepare(K,bytes,size,pointGet,pointSet){
+ const C=PAINT,d=C.data(bytes),R=spanOf(K,bytes);
+ if(size!==I(K,C,bytes,0x1c)){
+  const diameter=Math.trunc(Math.imul(I(K,C,bytes,0x18),size)/100)|0;
+  d.setInt32(0x24,diameter,true);d.setInt32(0x6c,0,true);d.setInt32(0x70,0,true);d.setInt32(0x74,(diameter+1)|0,true);d.setInt32(0x78,(diameter+1)|0,true);d.setInt32(0x1c,size,true);
+  const vector=[d.getFloat64(0,true),d.getFloat64(8,true),d.getFloat64(16,true)],radius=((size-(size>>31))|0)>>1;d.setInt32(0x20,radius,true);
+  const scale=radius/Math.sqrt(vector[0]*vector[0]+vector[1]*vector[1]+vector[2]*vector[2]);
+  for(let axis=0;axis<3;axis++)d.setInt32(0x28+axis*4,round87(vector[axis]*scale),true);
+ }
+ const heap=K.memory;heap.writePointer(bytes,0x7c,tokenView(heap,bytes,0x3c,8));heap.writePointer(bytes,0x5c,null);
+ pointSet(0,I(K,C,bytes,0x28));pointSet(4,I(K,C,bytes,0x2c));pointSet(8,I(K,C,bytes,0x30));d.setInt32(0x50,I(K,C,bytes,0x38),true);
+ return R;
+}
+// 4748d0 placement and 474b30 draw of one paint row.
+function paintDraw(K,bytes,R,pen,penRecord,destination,pointGet,parentPen){
+ const {world,memory:heap}=K,C=PAINT,half=n=>((n-(n>>31))|0)>>1;
+ // view(parentPen,0x20,16): the coordinator's rectangle; then place's data(paint).
+ if(K.S.life.freed)K.S.access();
+ C.data(bytes);
+ const parent=derived(K.S,0x60,16),rect=derived(R,0x6c,16),ri=o=>spanInt(rect,o),rs=(o,v)=>spanSetInt(rect,o,v),move=(x,y)=>{rs(0,(ri(0)+x)|0);rs(8,(ri(8)+x)|0);rs(4,(ri(4)+y)|0);rs(0xc,(ri(0xc)+y)|0);};
+ if(B(K,C,bytes,0x44)){
+  if(pointGet(8)>=0)return;
+  const halfSize=I(K,C,bytes,0x20),distance=Math.min(halfSize,(-pointGet(8))|0);if(halfSize===0)C.fail('nonzero projected radius');
+  const diameter=Math.trunc(Math.imul(I(K,C,bytes,0x24),distance)/halfSize)|0;if(diameter<=1)return;
+  rs(0,0);rs(4,0);rs(8,(diameter+1)|0);rs(0xc,(diameter+1)|0);
+ }
+ const ownX=half((ri(8)+ri(0))|0),ownY=half((ri(0xc)+ri(4))|0),centerX=half((spanInt(parent,8)+spanInt(parent,0))|0),centerY=half((spanInt(parent,0xc)+spanInt(parent,4))|0);
+ move((centerX-ownX)|0,(centerY-ownY)|0);
+ let x=pointGet(0),y=pointGet(4);
+ if(pointGet(8)>0){
+  if(x===0&&y===0)return;
+  const length=Math.sqrt((Math.imul(x,x)+Math.imul(y,y))|0),radius=(I(K,C,bytes,0x20)+pointGet(8))|0;
+  y=round87(Math.imul(y,radius)/length);x=round87(Math.imul(x,radius)/length);
+ }
+ move(x,y);
+ heap.writePointer(bytes,0x88,parentPen);
+ if(world.drawNativeSurfaceCircle467500===undefined)circle(K,destination,penRecord,pen);else callIn(C,world,'drawNativeSurfaceCircle467500',destination,penRecord());
+ heap.writePointer(bytes,0x88,null);
+}
+
+// 466920 for a pen record (or a function making it) whose span is P.
+const CLIPPED=checked('Native clipped circle',p=>nativeRuntimeMemoryFor(p)?.bytes(p)??(p instanceof Uint8Array?p:CLIPPED.fail('explicit bytes')));
+function clipped(K,surface,pen,P){
+ const {world,memory:heap}=K,C=CLIPPED,record=()=>typeof pen==='function'?pen():pen;
+ const raw=callIn(C,world,'getNativeClippedCircleStackBytes',0x60);if(!(raw instanceof Uint8Array)||raw.length!==0x60)C.fail('actual96-byte automatic storage');
+ const stack=heap.registerStackStorage(raw),S=recordSpan(K,surface,0xac),Q=nativeRuntimeSpan(stack);
+ // The captured parent: the pen's +3c XColor, read before any write.
+ const parentValue=S!==null&&!P.life.freed&&intact(K)&&Q!==null?spanPointer(P,0x3c):null,PP=parentValue===null?null:recordSpan(K,parentValue,64);
+ if(PP===null)return (K.clippedModule??=createNativeClippedCircle(world)).registered(surface,record(),heap,raw,stack);
+ const data=C.data,bytes=C.bytes,pi=o=>spanInt(P,o),si=o=>spanInt(S,o);
+ const global=(name,service)=>world[name]===undefined?callIn(C,world,service):world[name];
+ const mapped=n=>data(global('global663388','getNativeBitmapColorMap')).getUint8(n===255?244:n===0?245:n===8?7:n===9?248:n);
+ const triangle=n=>{const product=Math.imul(n-1,n);return ((product-(product>>31))|0)>>1;};
+ const virtual=slot=>{const table=spanPointer(S,0);if(table?.address===0x5aa34c)return slot===0x10?spanInt(S,0x1c):spanPointer(S,0x94);return callIn(C,world,'invokeNativeClippedCircleVirtual',surface,table,slot);};
+ // A projection of the live parent, as record(p.field3c,64) at the point of use.
+ const parentReader=value=>{const L=value===parentValue?PP:recordSpan(K,value,64);if(L)return o=>spanInt(L,o);const r=plainRecord(C,value,64,[]);return o=>r[`field${o.toString(16)}`];};
+ const vectorAt=(owner,offset)=>{const G=recordSpan(K,owner,0);return G&&offset>=0&&offset+12<=G.length?spanPointer(G,offset):plainRecord(C,heap.bytes(owner,offset,12),12,[0]).field0;};
+ try{
+  const size=(((pi(0x28)-pi(0x20))|0)-1)|0,color=mapped(pi(4));raw[0x48]=color;
+  const pixelStart=(get,size)=>{const stride=virtual(0x10);return Math.imul((Math.imul((si(0x18)-get(0x24)-si(0x10)-size)|0,Math.trunc(stride/3))+si(0xc)+get(0x20))|0,3);};
+  const wordOffsets=(fuzz,size)=>({data:data(vectorAt(surface,0x2c+Math.imul(fuzz,12))),at:Math.imul(triangle(size),2)});
+  let destination=pixelStart(pi,size);const pixelBytes=bytes(virtual(4)),childIndex=triangle(size),widths=data(world.global663530),child=wordOffsets(pi(0xc),size);
+  const edge=pi(8)<0?color:mapped(pi(8));raw[0x30]=edge;
+  const captured=parentReader(spanPointer(P,0x3c)),thickness=(pi(0x1c)-1)|0,parentSize=(((captured(0x28)-captured(0x20))|0)-1)|0;
+  spanSetInt(Q,0x2c,thickness);
+  let parentDestination=pixelStart(captured,parentSize);const parentPixels=bytes(virtual(4));
+  if(parentPixels.buffer!==pixelBytes.buffer)C.fail('comparable surface pixel addresses');parentDestination=(parentDestination+parentPixels.byteOffset-pixelBytes.byteOffset)|0;
+  let parentIndex=triangle(parentSize);const parent=wordOffsets(captured(0xc),parentSize),live=parentReader(spanPointer(P,0x3c)),inset=Math.max(0,(live(0x1c)-1)|0);
+  const left=(live(0x20)+inset)|0,top=(live(0x24)+inset)|0,right=(live(0x28)-inset)|0,bottom=(live(0x2c)-inset)|0;
+  const skip=Math.max(0,(top-pi(0x24))|0),end=(size-Math.max(0,(pi(0x2c)-bottom)|0))|0;
+  if(end<=skip||pi(0x20)>=right||pi(0x24)>=bottom||pi(0x28)<=left||pi(0x2c)<=top){heap.releaseStackStorage(stack);return false;}
+  const advance=(live(0x2c)-pi(0x2c)-end+size)|0;
+  for(let i=0;i<advance;i++){parentDestination=(parentDestination+Math.imul(parent.data.getInt16(parent.at,true),3))|0;parent.at+=2;parentIndex++;}
+  const palette=palettes(K,C),fill=(at,count,index)=>fillNativePaletteSpan(pixelBytes,palette(),at,count,index);
+  const clippedSpan=width=>{
+   parentDestination=(parentDestination+Math.imul(parent.data.getInt16(parent.at,true),3))|0;
+   const offset=(Math.trunc(((parentDestination-destination)|0)/3)+inset)|0,parentWidth=(widths.getUint8(parentIndex)-Math.imul(inset,2))|0;
+   return offset>0?{start:offset,count:Math.min((width-offset)|0,parentWidth)}:{start:0,count:Math.min(width,(parentWidth+offset)|0)};
+  };
+  if(!nil(spanPointer(P,0x10))){
+   const pointer=world.prepareNativeFilledCircleTexture4643d0===undefined?prepareTexture(K,surface,record,P,size,Q,0x2c,stack):callIn(C,world,'prepareNativeFilledCircleTexture4643d0',surface,record(),size,createNativeHeapRecordViews(heap,stack).record(0x2c,4));
+   const texture=bytes(pointer);let delta=child.data.getInt16(child.at,true);child.at+=2;let source=delta;destination=(destination+Math.imul(delta,3))|0;
+   for(let remaining=size,row=0;remaining>skip;remaining--,row++){
+    if(remaining<=end){
+     const {start,count}=clippedSpan(widths.getUint8(childIndex+row));
+     if(count>0){const selective=spanByte(P,0x18)!==0,shift=pi(0x14);copyNativeTextureSpan(pixelBytes,palette(),destination+start*3,texture,source+start,count,selective,shift);}
+     parentIndex++;parent.at+=2;
+    }
+    delta=child.data.getInt16(child.at,true);child.at+=2;destination=(destination+Math.imul(delta,3))|0;source=(source+delta+spanInt(Q,0x2c))|0;
+   }
+   const owner=spanPointer(P,0x10),T=recordSpan(K,owner,4),table=T?spanPointer(T,0):plainRecord(C,owner,4,[0]).field0;
+   if(world.invokeNativeClippedCircleTextureVirtual!==undefined)callIn(C,world,'invokeNativeClippedCircleTextureVirtual',owner,table,8);
+   else if(world.invokeNativeTextureSurfaceVirtual!==undefined)callIn(C,world,'invokeNativeTextureSurfaceVirtual',owner,table,8);
+   else textureInvoke(K,owner,table,8);
+  }else{
+   const outlined=size>Math.imul(thickness,2)&&pi(0x1c)!==-1;
+   let innerIndex=0,innerOffset=0,outerOffset=childIndex,offsets=null;
+   if(outlined){innerIndex=triangle((size-Math.imul(thickness,2))|0);innerOffset=innerIndex;offsets=data(plainRecord(C,heap.bytes(world.global663328,Math.imul(pi(0xc),12),12),12,[0]).field0);}
+   for(let remaining=size,row=0;remaining>skip;remaining--,row++){
+    destination=(destination+Math.imul(child.data.getInt16(child.at,true),3))|0;child.at+=2;
+    const innerRow=remaining>thickness&&remaining<=((size-thickness)|0);
+    if(remaining<=end){
+     const width=widths.getUint8(childIndex+row),span=clippedSpan(width);
+     if(span.count>0){
+      if(!outlined)fill(destination+span.start*3,span.count,pi(0x1c)===-1?color:edge);
+      else if(!innerRow)fill(destination+span.start*3,span.count,edge);
+      else{
+       const difference=(width-widths.getUint8(innerIndex))|0,candidate=(offsets.getInt8(innerOffset)-offsets.getInt8(outerOffset)+thickness)|0;
+       const leftEdge=candidate<1?1:candidate>difference?difference:candidate,rightEdge=(difference-leftEdge)|0;
+       let at=destination+span.start*3,count=span.count,offset=span.start,leftRemaining=(leftEdge-offset)|0;
+       if(leftRemaining>0){const n=Math.min(count,leftRemaining);fill(at,n,edge);at+=n*3;count-=n;offset=0;}else offset=(offset-leftEdge)|0;
+       if(count>0){const middle=(width-rightEdge-leftEdge-offset)|0;if(middle>0){const n=Math.min(count,middle);fill(at,n,color);at+=n*3;count-=n;}if(count>0)fill(at,Math.min(count,rightEdge),edge);}
+      }
+     }
+     parentIndex++;parent.at+=2;
+    }
+    if(outlined&&innerRow){innerIndex++;innerOffset++;}outerOffset++;
+   }
+  }
+  heap.releaseStackStorage(stack);return true;
+ }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(stack);throw error;}
+}
+
+// 468470 for the polygon at base of a span: the scanline module's rasterAt
+// with its global vector read through world (as its accessors do) and the
+// fuzz vector through a span of the fuzz storage.
+const SCAN=checked('Native line scanlines',p=>{const m=nativeRuntimeMemoryFor(p);if(!m)SCAN.fail('actual shared storage');return m.bytes(p);});
+function raster(K,Q,base){
+ const {world,memory}=K,C=SCAN,get=o=>spanInt(Q,base+o),scan=K.scan??=createNativeLineScanlines(world);
+ const global=n=>{if(world[n]===undefined)C.fail(n);return world[n];};
+ const v={get field0(){return global('global663488');},set field0(x){world.global663488=x;},get field4(){return global('global66348c');},set field4(x){world.global66348c=x;},get field8(){return global('global663490');},set field8(x){world.global663490=x;}};
+ if(v.field4<get(0x2c)){const wanted=Math.max(get(0x2c),v.field4*2|0);scan.reserve(v,wanted,8);if(wanted>v.field4)C.bytes(v.field0).fill(0,v.field4*8,wanted*8);v.field4=wanted;}
+ const once=read=>{let view=null;return ()=>view??=C.data(read());},cleared=once(()=>v.field0);
+ for(let y=get(0x2c)-1;y>=0;y--){cleared().setInt32(y*8,32767,true);cleared().setInt32(y*8+4,-32768,true);}
+ world.global665620=get(0x2c);
+ const edges=once(()=>v.field0),visit=(x,y)=>{const d=edges();if(x<d.getInt32(y*8,true))d.setInt32(y*8,x,true);if(x>d.getInt32(y*8+4,true))d.setInt32(y*8+4,x,true);};
+ for(let j=3;j>=0;j--){const other=j>0?j-1:3;let x=get(CX[j]),y=get(CY[j]);const tx=get(CX[other]),ty=get(CY[other]),dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;visit(x,y);
+  if(dx>dy){let error=dy-dx/2;while(x!==tx){if(error>=0){y+=sy;error-=dx;}x+=sx;error+=dy;visit(x,y);}}
+  else{let error=dx-dy/2;while(y!==ty){if(error>=0){x+=sx;error-=dy;}y+=sy;error+=dx;visit(x,y);}}
+ }
+ const fuzz=get(0x30);if(fuzz<=0)return;
+ // vector(global6634a0,fuzz*12): its 12-byte projection (pointer +0, count +4).
+ const storage=global('global6634a0'),at=fuzz*12;
+ const projection=()=>{const m=nativeRuntimeMemoryFor(storage);if(!m)C.fail('actual shared storage');const owner=m.owner(storage);return nativePlainHeapRecord(m,owner,m.bytes(storage).byteOffset-owner.byteOffset+at,12,[0]);};
+ const G=intact(K)?recordSpan(K,storage,at+12):null,f=G===null?projection():null;
+ const oldCount=G?spanInt(G,at+4):f.field4;
+ if(oldCount<get(0x2c)){const r=f??projection(),wanted=v.field4;scan.reserve(r,wanted,4);if(wanted>r.field4)C.bytes(r.field0).fill(0,r.field4*4,wanted*4);r.field4=wanted;
+  const random=world.nextRandom;if(typeof random!=='function')C.fail('nextRandom');
+  for(let j=oldCount;j<r.field4;j++){const level=get(0x30),sample=random.call(world);if(!Number.isInteger(sample)||sample<0||sample>32767)C.fail('CRT rand');C.data(r.field0).setInt32(j*4,(sample>>2)%(level+1)-Math.trunc(level/2),true);}
+ }
+ const rows=once(()=>v.field0),offsets=once(()=>G?spanPointer(G,at):f.field0);
+ for(let y=get(0x2c)-1;y>=0;y--){const d=rows();d.setInt32(y*8,(d.getInt32(y*8,true)+offsets().getInt32(y*4,true))|0,true);d.setInt32(y*8+4,(d.getInt32(y*8+4,true)+offsets().getInt32(y*4,true))|0,true);}
+}
+// The coordinator's attached resource at a ball (its retained array row +c):
+// the count check reads only, so a ball within the count takes the checked lookup.
+const resourceAt=(K,C,h,state,index)=>{const retained=P(K,C,state,0xe4);return index>=I(K,C,retained,4)?null:h.resource(state,index);};

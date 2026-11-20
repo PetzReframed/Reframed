@@ -31,7 +31,7 @@ def check(url):
     body,_=get('/api/native-application/'+row['file'],row['size'])
     assert len(body)==row['size'] and hashlib.sha256(body).hexdigest()==row['sha256']
     config=json.loads(get('/api/runtime-config')[0]);assert config.get('buildId')
-    for path in ('/.env','/api/pet-samples','/api/catalog','/tests/native-application-persistence-fixture.js'):
+    for path in ('/.env','/api/pet-samples','/api/catalog','/tests/petz/native-application-persistence-fixture.js'):
         try:urlopen(url+path,timeout=5)
         except HTTPError as error:
             assert error.code==404,(path,error.code);error.close()

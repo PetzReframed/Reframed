@@ -1,0 +1,16 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNativePetPreferredPlayTarget} from '../../web/native-pet-preferred-play-target.js';
+import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativeSocialCandidateQuery} from '../../web/native-social-candidate-query.js';
+import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,heads=new Map(),live=new Set(),events=[];
+ const make=()=>{const a=createNativeActorStorage(heap,alloc(0x4be4),'pet');a.execution.field0={address:0x5b88c0};a.field130={field4:0};const h={};h.field4=h;h.field8=h;heads.set(a,h);return a;},owner=make(),favorite=make(),other=make(),personality={};owner.execution.field3d44=personality;
+ const world={allocateNativePetConstruction:n=>{events.push('allocate');const p=alloc(n);live.add(p);return p;},freeNativePetConstruction:p=>{assert.ok(live.delete(p));heap.hostServices.freeNativePetConstruction(p);},resolveReferenceLinkHead:a=>heads.get(a),findNativePersonalityPreferredTarget52fe20:(p,kind)=>{assert.equal(p,personality);assert.equal(kind,6);events.push('favorite');return favorite;}};
+ const vectors=createNativeSocialCandidateQuery(world),links=createNativeReferenceLink(world),append=(vector,target)=>links.assign(vectors.appendNull(vector),target);world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,...args)=>{assert.equal(a,owner);assert.equal(s,0x384);assert.deepEqual([args[0],args[1],args[3],args[4]],[1,0,1,0]);append(args[2],other);append(args[2],favorite);return 2;};
+ return{heap,owner,favorite,other,world,events,live,heads,vectors,append,api:createNativePetPreferredPlayTarget(world)};
+}
+test('preferred pointer is captured before allocation and all candidate references retire',()=>{const f=fixture();assert.equal(f.api.select(f.owner),f.favorite);assert.deepEqual(f.events.slice(0,2),['favorite','allocate']);for(const a of[f.favorite,f.other])assert.equal(f.heads.get(a).field4,f.heads.get(a));assert.equal(f.live.size,0);assert.equal(f.heap.stackDiagnostics().frames,0);});
+test('query return count limits membership while cleanup still retires all actual rows',()=>{const f=fixture(),query=f.world.invokeNativeGoalCandidateOwnerVirtual;f.world.invokeNativeGoalCandidateOwnerVirtual=(...args)=>{query(...args);return 1;};assert.equal(f.api.select(f.owner),null);assert.equal(f.heads.get(f.favorite).field4,f.heads.get(f.favorite));assert.equal(f.live.size,0);});
+test('absent favorite returns null without replacing it with a candidate',()=>{const f=fixture();f.world.findNativePersonalityPreferredTarget52fe20=()=>null;assert.equal(f.api.select(f.owner),null);assert.equal(f.live.size,0);});
+test('native query failure destroys its partial owned rows and automatic vector',()=>{const f=fixture();f.world.invokeNativeGoalCandidateOwnerVirtual=(_a,_t,_s,...args)=>{f.append(args[2],f.favorite);throw{nativeCode:1};};assert.throws(()=>f.api.select(f.owner),e=>e.nativeCode===1);assert.equal(f.heads.get(f.favorite).field4,f.heads.get(f.favorite));assert.equal(f.live.size,0);assert.equal(f.heap.stackDiagnostics().frames,0);});

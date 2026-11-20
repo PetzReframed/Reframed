@@ -43,7 +43,7 @@ export function createNativeBallzDrawing(world){
  };
  //XSprite::DrawStacked 48d230 is +70 of every AlpoSprite class in Petz 5.exe and the Resource modules
  //(a held toy, garment, caught Mouse or carried pet): +74(this+140, this+140, port, flags) through the
- //sprite +74 dispatch the world frame draws with (tests/test_native_held_sprite_drawing.py).
+ //sprite +74 dispatch the world frame draws with (tests/petz/test_native_held_sprite_drawing.py).
  const invokeOwn=(actor,p,slot,...args)=>{const table=ptr(p,0);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0&&table?.address===0x5aa34c)return createNativeSurfaceDestruction(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&isNativeFrameActorTable(table)){const heap=nativeRuntimeMemoryFor(p),owner=heap.owner(p),rect=createNativeHeapRecordViews(heap,owner).record(heap.bytes(p).byteOffset-heap.bytes(owner).byteOffset+0x140,16);return (frameActors??=createNativeWorldFrameActorDrawing(world)).virtual(p,table,0x74,rect,rect,...args);}if(world.invokeNativeBallzDrawingVirtual===undefined)fail('invokeNativeBallzDrawingVirtual for '+(table?.module?.container??'EXE')+' table '+Number(table?.rva??table?.address??0).toString(16)+' slot '+Number(slot).toString(16)+' owner '+nativeRuntimeMemoryFor(p).token(p));return call('invokeNativeBallzDrawingVirtual',actor,p,table,slot,...args);};
  //Breed palettes (native-pet-palettes.js): what the pet carries or wears as a sprite (DrawStacked, slot 70) is drawn with
  //the game's palette; a carried pet's own draw takes its own.

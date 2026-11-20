@@ -46,7 +46,7 @@ const equal = (a, b) => a.field0 === b.field0 && a.field4 === b.field4 && a.fiel
 // The +74/+50 drawing owner of each verified sprite table; Pet drawing takes the rest.
 export const nativeFrameActorDrawingFactory = table => nativeEditorOutlineKind(table)?createNativeEditorObjects:isNativeFootprintTable(table)?createNativeFootprint:table===NATIVE_HART_TABLES.root?createNativeHartDrawing:table===NATIVE_BANNER_SPRITE_TABLES.root?createNativeBannerDrawing:isNativeCaseTable(table)?createNativeCaseDrawing:isNativeLairTable(table)?createNativeLairPhases:nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)?createNativeFamilyRoomToyPhases:nativeFamilyRoomBackgroundKind(table)?createNativeFamilyRoomBackgroundPhases:nativeAdoptionBackgroundKind(table)?createNativeAdoptionBackgroundDrawing:isNativeAdoptionSpriteTable(table)?createNativeAdoptionSpriteDrawing:table===NATIVE_DOOR_TABLES.root?createNativeAdoptionDoorDrawing:table===NATIVE_CURSOR_TABLES.root?createNativeCursorDrawing:nativeWeatherParticleKind(table)?createNativeWeatherParticleDrawing:isNativeKitchenCabinetTable(table)?createNativeKitchenCabinet:nativeKitchenPropKind(table)?createNativeKitchenPropPhases:isNativeToyDrawingTable(table)?createNativeToyDrawing:null;
 // A verified sprite table (one drawn here, or a pet's), cached per table. Every AlpoSprite class holds
-// DrawStacked 48d230 at +70 and the same +10c/+28/+3c/+44/+48 bodies (tests/test_native_held_sprite_drawing.py).
+// DrawStacked 48d230 at +70 and the same +10c/+28/+3c/+44/+48 bodies (tests/petz/test_native_held_sprite_drawing.py).
 const verified = new WeakMap();
 export const isNativeFrameActorTable = table => {
   if (table === null || typeof table !== 'object') return false;

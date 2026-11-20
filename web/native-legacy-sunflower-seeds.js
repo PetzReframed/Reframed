@@ -8,7 +8,7 @@
 // 3b60..3b74 -> 3c6c, 3c68/3c70, 3c74..3c88). Host, member, banner and Alpo
 // flags move +10; parent, depth, film and Away +110. Root slots from +30 move
 // +4 and from +274 +8; Area GetAdjRegion +44 -> +b0. The P3 bodies equal P5
-// 4a1cd0..4a4d4f except the profile below (tests/test_native_legacy_sunflower_seeds.py).
+// 4a1cd0..4a4d4f except the profile below (tests/petz/test_native_legacy_sunflower_seeds.py).
 export const NATIVE_LEGACY_SUNFLOWER_SEEDS=Object.freeze({
  container:'Toyz/Sunflower Seeds.toy',sha256:'fa160f56e8dcf935da7cfbbddca74a1c72a950427d64402e9dc3b7c2865191c2',
  box:Object.freeze({prefix:'Sprite_SBox_S1',sourceSize:0x3b74,sourceHead:0x3b68,size:0x3c84,head:0x3c78,tables:Object.freeze([0x3844,0x380c,0x37fc,0x37ec]),vb:Object.freeze([0x3b38,0x3b30])}),

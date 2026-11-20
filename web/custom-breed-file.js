@@ -16,7 +16,7 @@
 // - buildBreedStartupPacket(...): the packet native-texture-resources.js loads, built as the server builds it for a
 //   shipped breed (petz/native_texture_resources.py native_startup_resource_packet): the file's own rows are cut from
 //   its bytes; the rows of the two shared Rez modules come from the shipped packets the game already holds.
-//   tests/custom-breed-file.test.mjs proves the result equal to the server's packet for all 32 shipped files.
+//   tests/petz/custom-breed-file.test.mjs proves the result equal to the server's packet for all 32 shipped files.
 import {NATIVE_BREED_CODE_EVIDENCE,NATIVE_PETZ4_BREED_CODE_EVIDENCE} from './native-breed-code-evidence.js';
 import {nativeLnzInventory,validateNativeResourceBitmap} from './native-resource-inspection.js';
 

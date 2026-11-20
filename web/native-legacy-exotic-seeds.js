@@ -8,7 +8,7 @@
 // 3c9c/head3c90. The P4 bodies equal P5 4a1cd0..4a2c6b under fields -8 from
 // 3c70 (Host-relative 848 -> 840), parent 3b68 -> 3b64, depth 3b70 -> 3b6c,
 // root slots +198.. -4 and Area GetAdjRegion +48 -> +b0. Only the flower
-// constants and the parent-pot test below differ (tests/test_native_legacy_exotic_seeds.py).
+// constants and the parent-pot test below differ (tests/petz/test_native_legacy_exotic_seeds.py).
 const art=code=>{const folder=`\\Art\\Sprites\\Toyz\\FlowerBox_${code}\\`;return Object.freeze({film:`${folder}Flower_${code}.spr`,away:`${folder}Flower_${code}_Away.spr`,banner:`${folder}BEvent_Flower_${code}.txt`});};
 export const NATIVE_LEGACY_EXOTIC_SEEDS=Object.freeze({
  modules:Object.freeze([

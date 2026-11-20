@@ -1,4 +1,4 @@
-// Writes the voice-command test fixtures (tests/fixtures/voice/*.wav, 16 kHz
+// Writes the voice-command test fixtures (tests/petz/fixtures/voice/*.wav, 16 kHz
 // mono PCM16) with the Kokoro-82M voices (Apache-2.0) through Moonshine Voice's
 // text to speech (MIT code; @moonshine-ai/moonshine-wasm 0.1.5, as fetched by
 // tools/petz/fetch_voice_engine.py). The Kokoro and English G2P assets are fetched
@@ -26,7 +26,7 @@ const assets=new Map(walk(assetsDir).map(p=>[relative(assetsDir,p).split(sep).jo
 function resample(audio,rate){const out=new Float32Array(Math.floor(audio.length*16000/rate));for(let i=0;i<out.length;i++){const x=i*rate/16000,j=Math.floor(x),f=x-j;out[i]=(audio[j]??0)*(1-f)+(audio[j+1]??0)*f;}return out;}
 function wav(samples){const data=Buffer.alloc(44+samples.length*2);data.write('RIFF',0);data.writeUInt32LE(36+samples.length*2,4);data.write('WAVEfmt ',8);data.writeUInt32LE(16,16);data.writeUInt16LE(1,20);data.writeUInt16LE(1,22);data.writeUInt32LE(16000,24);data.writeUInt32LE(32000,28);data.writeUInt16LE(2,32);data.writeUInt16LE(16,34);data.write('data',36);data.writeUInt32LE(samples.length*2,40);samples.forEach((x,i)=>data.writeInt16LE(Math.max(-32768,Math.min(32767,Math.round(x*32767))),44+i*2));return data;}
 const pad=(speech)=>{const out=new Float32Array(8000+speech.length+16000);out.set(speech,8000);return out;};
-const out=join(root,'tests','fixtures','voice'),rows=[];mkdirSync(out,{recursive:true});
+const out=join(root,'tests','petz','fixtures','voice'),rows=[];mkdirSync(out,{recursive:true});
 const voices=new Map();
 for(const [file,voice,text] of VOICE_FIXTURES){
  if(!voices.has(voice)){const tts=new TextToSpeech().language('en_us').voice(voice).assets(assets);await tts.load();voices.set(voice,tts);}

@@ -12,7 +12,7 @@ export function createNativeShiftSpriteUpdate(world) {
     if (typeof world.invokeNativeShiftSpriteUpdateVirtual !== 'function') {
       // Every AlpoSprite class (toys, garments, the Mouse and the pets) holds the same bodies for
       // +10c (47f510), +28 (420c10), +3c (4a8180), +44 (420840) and +48 (4207b0); +40 is each class's own,
-      // routed by the light frame host (tests/test_native_held_sprite_drawing.py). Unverified tables stay strict.
+      // routed by the light frame host (tests/petz/test_native_held_sprite_drawing.py). Unverified tables stay strict.
       if (!isNativeFrameActorTable(table)) fail('invokeNativeShiftSpriteUpdateVirtual');
       const geometry=createNativeLightFrameHost(world);
       if(slot===0x3c){const p=geometry.invoke(actor,table,slot,{});Object.assign(args[0],{field0:p.x,field4:p.y});return args[0];}

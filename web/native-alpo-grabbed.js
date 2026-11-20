@@ -34,7 +34,7 @@ export function createNativeAlpoGrabbed(world,invokeVirtual){
    heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
- //AlpoSprite grabbed update 4a7780 is +1a0 of every AlpoSprite class (tests/test_native_held_sprite_drawing.py).
+ //AlpoSprite grabbed update 4a7780 is +1a0 of every AlpoSprite class (tests/petz/test_native_held_sprite_drawing.py).
  function invoke(actor,table,slot){if(isNativeFrameActorTable(table)&&slot===0x1a0)return run(actor);return call('invokeUnknownNativeAlpoGrabbedVirtual',actor,table,slot);}
  return{run,invoke,adjust};
 }

@@ -12,7 +12,7 @@ import { constructNativePetzInfo } from "./native-petz-info-construction.js";
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // PetSprite ctor 4cf750..4cfc62 (1298 bytes, NOT 1336):
 // 5682b6324454af3c1947a42aafadb1e0a7d9bd518c6ccd0e175bc51fe976255b.
-// tests/test_native_pet_construction.py pins all small member/token bodies.
+// tests/petz/test_native_pet_construction.py pins all small member/token bodies.
 //
 // construct(virtualBaseFlag) is the real outer ctor, NOT allocation or startup.
 // actor/execution and any existing embedded records are live storage. The byte

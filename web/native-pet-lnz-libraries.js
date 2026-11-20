@@ -19,7 +19,7 @@ import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 // LnzInfo::library preparation4c6e60..4c70f2, Large ctor46d2c0..46d440,
 // add46d6c0..46d7bb. Verified executable SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
-// Complete bytes/unwind evidence: tests/test_native_pet_lnz_libraries.py.
+// Complete bytes/unwind evidence: tests/petz/test_native_pet_lnz_libraries.py.
 // Canonical descriptors.fielddcc is the constructed vector {field0:Array of
 // eight-byte rows {field0:WORD id,field4:NUL bytes},field4:count,field8:capacity}.
 // fielddc8 owns the prepared Large library. The module argument is a library

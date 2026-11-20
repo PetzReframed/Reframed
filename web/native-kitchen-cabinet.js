@@ -86,7 +86,7 @@ export const isNativeKitchenCabinetTable=t=>roots.has(t);
 export const isNativeKitchenCabinetHostTable=t=>t===NATIVE_KITCHEN_CABINET_TABLES.host;
 // A toy's +1a8 GetMoreRoom, +1cc PutStuffInShelf, +2cc MoveAwayFrameTo and +2d4
 // DrawAwayFrameTo by class, over every AlpoSprite class of Petz 5.exe and the
-// Resource modules (tests/test_native_kitchen_cabinet_children.py): 'own' for the
+// Resource modules (tests/petz/test_native_kitchen_cabinet_children.py): 'own' for the
 // classes with their own body, else the inherited body. +1a8: Sprite_Bask, the
 // treat and seed boxes 4cfdb0, Sprite_PCan 49e300, Sprite_Pres 4a0bd0, both Xmas
 // boxes, the Coal Bag and the Marble Vase (each `mov al,1`), else 4b2670 (false).

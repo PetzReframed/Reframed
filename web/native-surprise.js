@@ -31,7 +31,7 @@ import {createNativePetStartupWorldReferences} from './native-pet-startup-world-
 import {createNativeFamilyRoomToyPhases} from './native-family-room-toy-phases.js';
 import {createNativeWorldUpdate} from './native-world-update.js';
 // Surprise.toy (module RVAs; full bodies and every table slot pinned by
-// tests/test_native_surprise.py). GetSprite 100026c0 builds, by LoadInfo selector:
+// tests/petz/test_native_surprise.py). GetSprite 100026c0 builds, by LoadInfo selector:
 //  0 Sprite_Pres_W1 : Sprite_Pres (0x3c84 bytes, head 3c78; EXE 4a0af0, tables 5038/5004/4ff4/4fe4),
 //  1 Sprite_PLid_W1 : Sprite_PLid (0x3c74, head 3c68; EXE 4a0960, tables 4ce0/4cac/4c9c/4c8c),
 //  2 Sprite_Bubl_B1 : ToySprite (0x3c74, head 3c68; 4eb7d0 inline, tables 4980/494c/493c/492c),

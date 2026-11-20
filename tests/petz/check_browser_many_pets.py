@@ -1,0 +1,504 @@
+"""Many pets out (port addition: PETZ_MAX_PETS, the default, and PETZ_MAX_PETS_CAP, the most a player may choose).
+
+Production page in headless Edge, empty browser storage, PETZ_SKIP_PREGAME. The server's runtime config is read through
+petz.runtime_config from a temporary .env (PETZ_MAX_PETS=2, PETZ_MAX_PETS_CAP=--cap). The check makes its own pets in
+the Adoption Center: each round goes there (the scene request a Go To row makes; noted), puts a new pet of a listed cat
+or dog breed in both preview slots through 4ddfe0 (the call the Adoption Center's Pick A Pet command 3000+row makes),
+presses Adopt Now and answers the naming dialogs and the Petz Care Alert. With --pets N (default 20; real input except
+where noted):
+- Cheat Options lists 2..cap ("Maximum pets out (2-cap)") and saves N; the running game keeps the original two slots;
+- N pets are adopted; Save Petz, close the game (a clean native Close) and reload: the limit applies;
+- pets come out until N are out: all but the last through the WM_COMMAND a Pick A Pet row posts (pet IDs 3000..3999 to
+  the main window, with the Case's selected slot +3dc0 at the ready slot, as Pick A Pet 4e3420 sets it; noted), the
+  last one with real input: the arrows to the ready slot, its slot button, and its row in Pick A Pet (scrolled into
+  view with the mouse wheel when the list is taller than the game area); the game keeps running;
+- the arrows page through every slot to the ready one and back, one slot a press, disabled at the ends. Pets that came
+  out crowd the Case, and a pet standing in front of a Case button takes the press as a player's: each press waits for
+  the Case to be at rest, and a press that was not taken while a pet's bounds covered the button first drags the Case
+  by its handle clear of the pets, as a player does (check_browser_native_case_camera_bar's method; both recorded);
+- Go To the Kitchen and back with every pet, then Go To the Adoption Center (the pets stay out of it) and back;
+- Save Petz, close and reload: the same roster, every pet file loads and every pet comes out again;
+- Cheat Options lowers the limit to 4; after Save Petz, close and reload all adopted pets are kept (roster and files)
+  and the Case has four slots.
+--measure 2,10,20,50,80 is a separate mode: it adopts the largest count (the server default and cap are then that count,
+at most 80), and for each --runtime given (worker,main: the same pets, the page reloads with the other runtime) brings
+pets out to each count in the Family Room, lets them settle and measures the update (402f30) time, the interval between
+updates, the update and frame rates, memory (native heap, the page's measured memory and its parts, the Edge processes'
+private bytes) and the machine's CPU load. After the first count Pick A Pet brings out the last of all the adopted pets
+(its row reached with the wheel), and each runtime ends with a clean native Close. Results go to --out as JSON, with
+every fifth pet out logged and the count reached when a run stops. Either mode fails at once when the game stops: the
+page crashes, or its worker closes while the game runs (out of memory, for one)."""
+from tests.petz.native_manual_save import save_petz
+import argparse, json, os, subprocess, tempfile, threading, time
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from petz.import_assets import load_project_assets
+from petz.runtime_config import load_runtime_config
+from petz.server import handler_for, PetzHTTPServer
+from tests.petz.native_application_context import native
+from tests.petz.check_browser_native_goto import AREA, BUTTON, PETS_AT, SNAPSHOT, travel
+from tests.petz.check_browser_native_max_pets import STATE
+from tests.petz.check_browser_native_options import menu
+from tests.petz.check_browser_native_family_mode_upgrade import close_game
+
+PLAYING = "()=>{const s=entryModule.applicationSession?.snapshot();return s?.phase==='playing'&&s.application.tick>=20;}"
+BREEDS = """R=>{const {world:w,heap:h}=R.owners,out=[];for(let i=0;i<w.global66a59c;i++){const b=h.bytes(w.global66a598,i*0x430+0x202,0x100),t=String.fromCharCode(...b.subarray(0,b.indexOf(0)));
+ if(/\\\\Resource\\\\(Catz|Dogz)\\\\/i.test(t))out.push(i);}return out;}"""
+# The Adoption Center's Pick A Pet command 3000+row runs 4ddfe0 for the slot its button press selected (+3d04).
+INSERT = """(R,C,G,[slot,row])=>{const w=R.owners.world,a=w.global66aacc,s=a.execution;if(s['field'+(0x3cf0+slot*16).toString(16)]!==null)return false;s.field3d04=slot;return w.insertNativeAdoptionPet4ddfe0(a,3000+row,1,1);}"""
+# Pick A Pet (4e3420) stores the logical slot in +3dc0; its row posts WM_COMMAND(pet ID) to the main window (4ce4b0 -> +2dc).
+ADMIT = """(R,C,G,id)=>{const {world:w,messages}=R.owners,s=w.global66ab54.execution,k=w.nativeCaseSlots.firstEmpty(s);if(k<0)return -1;
+ s.field3dc0=k;if(!messages.hostServices.postMessageA(w.getShlGlobals().field540,273,id,0))throw Error('WM_COMMAND not posted');return k;}"""
+GOTO = """async(R,C,G,name)=>{const {createNativeOberonInitialization}=await import('/native-oberon-initialization.js'),w=R.owners.world;
+ createNativeOberonInitialization(w).request(w.global66a810,Uint8Array.from([...name+'\\0'].map(c=>c.charCodeAt(0))));return true;}"""
+# What blocks the Case's input (4e17a0): a held sprite (66a094) or another selected one (66a0a4).
+HELD = """R=>{const w=R.owners.world,d=x=>{if(x===null||x===0||x===undefined)return null;try{const e=x.execution??x;return{id:e.field3694&65535,table:e.field0?.address??null,module:e.field0?.module?.container??null};}catch{return 'unreadable';}};
+ return{held:d(w.global66a094),selected:d(w.global66a0a4)};}"""
+# The Case's rectangle (+140), drag handle (+3bb0) and whether the cursor holds it (+3c38 is the cursor 66a338).
+CASE = """R=>{const {world:w}=R.owners,s=w.global66ab54.execution;return{rect:[s.field140,s.field144,s.field148,s.field14c],handle:[s.field3bb0,s.field3bb4,s.field3bb8,s.field3bbc],held:s.field3c38===w.global66a338};}"""
+# The bounds (+140..+14c) of every pet in the current room.
+PETS_RECTS = """async(R,C,G)=>{const {isNativeBreedVtable}=await import('/native-breed-startup-values.js');const {world,manager}=R.owners;
+ return manager.actors.slice(0,manager.actorCount).filter(a=>{try{const e=a.execution;return isNativeBreedVtable(e.field0)&&e.field3b64===world.global66a820;}catch{return false;}}).map(a=>{const e=a.execution;return[e.field140,e.field144,e.field148,e.field14c];});}"""
+FILES = """async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}"""
+# Update timing: 402f30 runs through world.updateNativeApplication402f30Task when it is defined (native-shell-timer.js).
+TIMING = """async(R,C,G)=>{const w=R.owners.world;if(!G.__manyPets){const m=await import('/native-application-update.js'),u=m.createNativeApplicationUpdate(w);G.__manyPets={d:[],s:[]};
+ w.updateNativeApplication402f30Task=function*(app){const t=performance.now();G.__manyPets.s.push(t);yield* u.updateNativeApplication402f30Task(app);G.__manyPets.d.push(performance.now()-t);};}
+ G.__manyPets.d.length=0;G.__manyPets.s.length=0;return true;}"""
+MEMORY = """async()=>{const r=await performance.measureUserAgentSpecificMemory(),parts={};
+ for(const b of r.breakdown){const k=(b.attribution[0]?.scope??'shared')+':'+(b.types.join('+')||'other');parts[k]=(parts[k]??0)+b.bytes;}return{bytes:r.bytes,parts};}"""
+TIMES = """(R,C,G)=>{const q=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s.length?Math.round(s[Math.min(s.length-1,Math.floor(p*s.length))]*10)/10:null;};
+ const d=G.__manyPets.d,s=G.__manyPets.s,iv=s.slice(1).map((x,i)=>x-s[i]),h=R.owners.heap.diagnostics();
+ return{updates:d.length,updateMin:q(d,0),updateMedian:q(d,0.5),updateP95:q(d,0.95),updateMax:q(d,1),intervalMedian:q(iv,0.5),intervalP95:q(iv,0.95),
+  nativeHeapMB:Math.round(h.allocatedBytes/1048576*10)/10,nativeAllocations:h.heapAllocations,actors:R.owners.manager.actorCount};}"""
+
+
+def runtime_config(cap, default=2):
+    """The server's config read from a .env, as a deployment's (petz.runtime_config)."""
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / '.env'
+        path.write_text(f'PETZ_SKIP_PREGAME=true\nPETZ_MAX_PETS={default}\nPETZ_MAX_PETS_CAP={cap}\n', encoding='utf-8')
+        return load_runtime_config(path, {})
+
+
+def machine_load():
+    try:
+        out = subprocess.run(['powershell', '-NoProfile', '-Command', '(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average'], capture_output=True, text=True, timeout=60)
+        return float(out.stdout.strip())
+    except Exception:
+        return None
+
+
+def edge_private_mb(browser):
+    """Private bytes of this browser's processes (CDP SystemInfo.getProcessInfo gives their IDs)."""
+    try:
+        cdp = browser.new_browser_cdp_session()
+        ids = [p['id'] for p in cdp.send('SystemInfo.getProcessInfo')['processInfo']]
+        cdp.detach()
+        out = subprocess.run(['powershell', '-NoProfile', '-Command', f'(Get-Process -Id {",".join(map(str, ids))} -ErrorAction SilentlyContinue | Measure-Object -Property PrivateMemorySize64 -Sum).Sum'], capture_output=True, text=True, timeout=60)
+        return round(float(out.stdout.strip()) / 1048576)
+    except Exception:
+        return None
+
+
+class Game:
+    def __init__(self, browser, context, origin, runtime, log):
+        self.browser, self.context, self.origin, self.runtime, self.log = browser, context, origin, runtime, log
+        self.page = context.new_page(); self.errors = []; self.taken = []; self.moved = []
+        self.page.on('pageerror', lambda e: self.errors.append(getattr(e, 'stack', None) or str(e)))
+        # A game that runs out of memory stops: on the main thread the renderer crashes with the page; the worker's
+        # Application worker closes while the page stays. Either fails the run at once instead of waiting on it.
+        self.page.on('crash', lambda *_: self.errors.append('The page crashed: its renderer process died.'))
+        self.reloading = True
+        def worker(w):
+            if w.url.split('?')[0].endswith('/browser-native-application-worker.js'):
+                w.on('close', lambda *_: self.reloading or self.errors.append('The game worker closed while the game ran.'))
+        self.page.on('worker', worker)
+        self.open(runtime)
+
+    def open(self, runtime):
+        self.runtime = runtime; self.reloading = True
+        self.page.goto(self.origin + ('/?runtime=main' if runtime == 'main' else '/'))
+        self.page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        self.poll(PLAYING, timeout=300); self.reloading = False
+
+    def check(self):
+        if self.errors: raise RuntimeError('\n'.join(self.errors))
+        st = self.page.evaluate(SNAPSHOT)
+        if st['error'] or self.errors: raise RuntimeError(st['error'] or '\n'.join(self.errors))
+        return st
+
+    def poll(self, expression, arg=None, timeout=240):
+        until = time.monotonic() + timeout
+        while time.monotonic() < until:
+            self.check()
+            if self.page.evaluate(expression, arg): return
+            self.page.wait_for_timeout(50)
+        raise AssertionError({'timedOut': expression, 'tick': self.tick(), 'dialogs': [t[:200] for t in self.page.locator('[role=dialog],[role=alertdialog]').all_inner_texts()[:3]]})
+
+    def tick(self): return self.page.evaluate(SNAPSHOT)['tick']
+    def wait(self, n, timeout=600): self.poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", self.tick() + n, timeout)
+    def native(self, source, arg=None):
+        if self.errors: raise RuntimeError('\n'.join(self.errors))  # without its worker the page would wait forever
+        return native(self.page, source, arg)
+    def area(self): return self.native(AREA)
+    def state(self): return self.native(STATE)
+
+    def help_boxes(self):
+        # A scene's first-visit help (a message box) holds the input; answer it.
+        while self.page.locator('[role=alertdialog] button').count():
+            self.page.locator('[role=alertdialog] button').first.click(); self.page.wait_for_timeout(200)
+
+    def stable(self):
+        """The Case state once the Case is at rest and not held: its rectangle, handle and buttons unchanged over three
+        reads (as check_browser_native_case_camera_bar's stable_case)."""
+        last, equal = None, 0
+        for _ in range(200):
+            c, s = self.native(CASE), self.state()
+            key = (c['rect'], c['handle'], s['buttons'], s['arrows'])
+            equal = equal + 1 if key == last else 0; last = key
+            if equal >= 3 and not c['held']: return s
+            self.check(); self.page.wait_for_timeout(100)
+        raise AssertionError({'unstableCase': c})
+
+    def move_case(self):
+        """What a player does when pets stand in front of the Case: drag the Case by its handle (+3bb0) to the
+        nearest place inside the room and clear of every pet (as check_browser_native_case_camera_bar's move_case)."""
+        c = self.native(CASE); k, h = c['rect'], c['handle']; hx, hy = (h[0] + h[2]) / 2, (h[1] + h[3]) / 2
+        busy = self.native(PETS_RECTS)
+        overlap = lambda a, b: a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+        def free(dx, dy):
+            r = [k[0] + dx - 20, k[1] + dy - 20, k[2] + dx + 20, k[3] + dy + 20]
+            return r[0] >= 0 and r[1] >= 0 and r[2] <= 1024 and r[3] <= 768 and not any(overlap(r, b) for b in busy)
+        places = [(dx, dy) for dy in range(-768, 768, 40) for dx in range(-1024, 1024, 40) if (dx, dy) != (0, 0) and free(dx, dy)]
+        if not places: self.moved.append({'noFreePlace': True}); self.wait(20); return
+        dx, dy = min(places, key=lambda d: abs(d[0]) + abs(d[1])); t = self.state()['transform']
+        at = lambda x, y: (t['left'] + x * t['sx'], t['top'] + y * t['sy'])
+        self.page.mouse.move(*at(hx, hy)); self.page.mouse.down(); self.wait(2); held = self.native(CASE)['held']
+        if held: self.page.mouse.move(*at(hx + dx, hy + dy), steps=8); self.wait(2)
+        self.page.mouse.up(); self.wait(20); self.moved.append({'by': [dx, dy], 'held': held})
+
+    def click(self, rect):
+        """Press and release the middle of a Case button."""
+        self.help_boxes(); t = self.state()['transform']
+        self.page.mouse.move(t['left'] + (rect[0] + rect[2]) / 2 * t['sx'], t['top'] + (rect[1] + rect[3]) / 2 * t['sy'])
+        self.page.mouse.down(); self.wait(2); self.page.mouse.up(); self.wait(3)
+
+    def press(self, get, taken):
+        """Press a Case button (`get` reads its rectangle from a stable Case state; `taken` says whether the press did
+        what it should). A pet in front of a Case button takes the press, as a player's; with many pets out they crowd
+        the Case they came out of. A press that was not taken while a pet's bounds covered the button moves the Case
+        clear of the pets first (six presses at most); one no pet could have taken fails at once."""
+        for attempt in range(6):
+            s = self.stable(); rect = get(s); at = [(rect[0] + rect[2]) // 2, (rect[1] + rect[3]) // 2]
+            over = self.native(PETS_AT, at); self.click(rect)
+            if taken(s): return
+            over = over or self.native(PETS_AT, at)
+            self.taken.append({'rect': rect, 'petsOver': over, **self.native(HELD)})
+            assert over, ('a press no pet could have taken was not taken', rect, self.taken[-1])
+            self.move_case()
+        raise AssertionError(('the press was not taken in six presses', self.taken[-6:], self.moved[-6:]))
+
+    def go(self, name):
+        """Go To through the Case's button 3 (in the Adoption Center, the Adoption sprite's)."""
+        sprite, offset = ('global66aacc', 0x3c60 + 3 * 16) if self.area() == 'Adoption Center' else ('global66ab54', 0x3ca4)
+        self.help_boxes()
+        for _ in range(3):
+            if sprite != 'global66ab54': break
+            r = self.native(BUTTON, [sprite, offset, None])['rect']
+            if not self.native(PETS_AT, [(r[0] + r[2]) // 2, (r[1] + r[3]) // 2]): break
+            self.move_case()
+        try: moved = travel(self.page, self.poll, self.tick, sprite, offset, name)
+        except AssertionError as error:
+            raise AssertionError({'goTo': name, 'from': self.area(), **self.native(HELD), 'dialogs': [t[:200] for t in self.page.locator('[role=dialog],[role=alertdialog]').all_inner_texts()[:3]]}) from error
+        self.wait(10); self.help_boxes(); return moved['area']
+
+    def request(self, name):
+        """The scene change a Go To row requests (native-oberon-initialization.js request, a native call as in
+        check_browser_native_max_pets's rounds): setup only; the trips with the pets out use real Go To."""
+        self.native(GOTO, name); until = time.monotonic() + 180
+        while self.area() != name:
+            assert time.monotonic() < until, self.area()
+            self.check(); self.page.wait_for_timeout(100)
+        self.wait(5); self.help_boxes()
+
+    def adopt(self, count, breeds, named=0, insert=INSERT):
+        """Rounds of two Adoption Center pets each until `count` more pets are adopted; returns the names used.
+        `insert` puts a preview pet in a slot (INSERT, or a caller's variant of it with the same arguments)."""
+        names = []
+        while len(names) < count:
+            if self.area() != 'Adoption Center': self.request('Adoption Center')
+            self.help_boxes()
+            for slot in (0, 1):
+                self.native(insert, [slot, breeds[(named + len(names) + slot) % len(breeds)]])
+            self.wait(10); self.help_boxes()
+            # Adopt Now (Sprite_Adpt button 2). A preview pet or a walk-in stray standing in front of the button takes
+            # the press, as a player's: a press that brings no dialog within 20 seconds is made again (six at most).
+            pressed, started, begun = 0, None, False
+            until = time.monotonic() + 300
+            while self.area() != 'Family Room':
+                assert time.monotonic() < until, self.area()
+                if started is None or (not begun and time.monotonic() - started > 20):
+                    assert pressed < 6, ('Adopt Now was not taken in six presses', self.area())
+                    point = self.native(BUTTON, ['global66aacc', 0x3c60 + 2 * 16, None])
+                    self.page.mouse.move(point['x'], point['y']); self.page.mouse.down(); self.wait(2); self.page.mouse.up()
+                    pressed += 1; started = time.monotonic()
+                self.check(); self.help_boxes()
+                dialog = self.page.locator('[role=dialog][data-native-dialog-id]')
+                identity = dialog.last.get_attribute('data-native-dialog-id') if dialog.count() else None
+                begun = begun or identity in ('163', '164', '177')
+                if identity == '163':
+                    name = f'Many{named + len(names):03d}'
+                    field = self.page.locator('[role=dialog] [data-native-control-id="1102"]').last
+                    field.click(); self.page.keyboard.press('Control+A'); self.page.keyboard.press('Delete'); self.page.keyboard.type(name)
+                    self.page.locator('[role=dialog] [data-native-control-id="1"]').last.click()
+                    self.page.locator('[role=dialog][data-native-dialog-id="164"]').wait_for(timeout=60000)
+                    self.page.locator('[role=dialog][data-native-dialog-id="164"] [data-native-control-id="1"]').click(); names.append(name)
+                elif identity == '177':  # the Petz Care Alert (more than two adopted pets): Proceed
+                    self.page.locator('[role=dialog][data-native-dialog-id="177"] [data-native-control-id="1"]').click()
+                elif identity not in (None, '164'):
+                    raise AssertionError('Unexpected dialog ' + identity)
+                self.page.wait_for_timeout(100)
+            self.wait(5)
+            self.log('adopted', named + len(names), 'roster', len(self.state()['roster']))
+        return names
+
+    def admit(self, pet):
+        """The WM_COMMAND a Pick A Pet row posts, with the Case's selected slot at the first empty one."""
+        slot = self.native(ADMIT, pet); assert slot >= 0, ('no empty slot', pet, self.state())
+        until = time.monotonic() + 300
+        while pet not in self.out():
+            assert time.monotonic() < until, ('admission', pet, self.state())
+            self.check(); self.help_boxes(); self.page.wait_for_timeout(100)
+
+    def out(self): return [p['id'] for p in self.state()['pets']]
+
+    def arrow(self, step):
+        """Press and release the up (-1) or down (+1) arrow: the page moves one slot. Returns the new state."""
+        which = 0 if step < 0 else 1; before = self.stable()['page']
+        self.press(lambda s: s['arrows'][which]['rect'], lambda _s: self.state()['page'] != before)
+        s = self.state(); assert s['page'] == before + step, (before, step, s['page'])
+        self.log('page', s['page'], 'repeated', len(self.taken), 'case moves', len(self.moved)); return s
+
+    def soon(self, expression, seconds=5):
+        until = time.monotonic() + seconds
+        while time.monotonic() < until:
+            if self.page.evaluate(expression): return True
+            self.page.wait_for_timeout(100)
+        return False
+
+    def to_ready_slot(self):
+        """The arrows until a slot button shows the first empty slot; returns that button's rectangle."""
+        s = self.state(); empty = s['slots'].index(None)
+        while empty not in (s['page'], s['page'] + 1): s = self.arrow(1 if empty > s['page'] else -1)
+        return s['buttons'][empty - s['page']], empty
+
+    def pick(self, pet):
+        """Real input: the slot button showing the ready slot, then the pet's row in Pick A Pet. A list taller than
+        the game area scrolls (the browser's stand-in for the custom menu's timer scrolling): the mouse wheel over
+        the list brings the row into view, and it must then lie inside the list and the game area."""
+        _rect, empty = self.to_ready_slot(); opened = "()=>document.querySelector('[data-native-popup=true]')!==null"
+        self.press(lambda s: s['buttons'][empty - s['page']], lambda _s: self.soon(opened))
+        panel = self.page.locator('[data-native-popup="true"]'); row = panel.locator(f'[data-command-id="{pet}"]')
+        # The visible game area: the popup's container, inside the window.
+        area = panel.evaluate("e=>{const r=e.parentElement.getBoundingClientRect();return{left:Math.max(0,r.left),top:Math.max(0,r.top),right:Math.min(innerWidth,r.right),bottom:Math.min(innerHeight,r.bottom)};}")
+        inside = lambda b, r: b and r and b['y'] >= r['y'] and b['y'] + b['height'] <= r['y'] + r['height']
+        wheel = 0
+        while not inside(row.bounding_box(), panel.bounding_box()) and wheel < 400:
+            p = panel.bounding_box(); self.page.mouse.move(p['x'] + p['width'] / 2, p['y'] + p['height'] / 2)
+            self.page.mouse.wheel(0, 60); wheel += 1; self.page.wait_for_timeout(30)
+        box, rows = row.bounding_box(), panel.locator('[data-command-id]').count()
+        reach = {'pet': pet, 'rows': rows, 'row': box, 'area': area, 'list': panel.bounding_box(), 'wheel': wheel}
+        assert inside(box, panel.bounding_box()) and box['y'] >= area['top'] and box['y'] + box['height'] <= area['bottom'] and box['x'] >= area['left'] and box['x'] + box['width'] <= area['right'], reach
+        self.page.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+        until = time.monotonic() + 300
+        while pet not in self.out():
+            assert time.monotonic() < until, ('Pick A Pet admission', pet, self.state())
+            self.check(); self.help_boxes(); self.page.wait_for_timeout(100)
+        return {**reach, 'slot': empty}
+
+    def cheat_limit(self, value, cap):
+        menu(self.page, '^Cheat Options'); p = self.page.locator('[data-browser-options=cheat]'); p.wait_for(state='visible')
+        self.poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
+        select = p.get_by_label(f'Maximum pets out (2–{cap})', exact=True)
+        offered = select.evaluate("e=>[...e.options].map(o=>Number(o.value))"); assert offered == list(range(2, cap + 1)), offered
+        select.select_option(str(value)); p.get_by_role('button', name='Save pet limit', exact=True).click()
+        self.poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
+        text = next((line for line in p.inner_text().splitlines() if line.startswith('Current game:')), None)
+        assert text and f'Next game: {value}.' in text, p.inner_text()
+        p.get_by_role('button', name='Close', exact=True).click(); p.wait_for(state='detached'); return text
+
+    def save_close_reload(self):
+        save_petz(self.page); self.page.get_by_role('status').filter(has_text='saved').first.wait_for(timeout=600000)
+        self.reloading = True; closed = close_game(self.page, self.poll)  # a native Close ends the worker
+        self.page.reload(); self.page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        self.poll(PLAYING, timeout=300); self.reloading = False; self.wait(20); self.help_boxes()
+        return {'heap': closed['heap'], 'stack': closed['stack'], 'outAfterReload': len(self.out())}
+
+    def measure(self, settle, updates, seconds):
+        self.native(TIMING); self.wait(settle, timeout=max(600, settle * 10)); self.help_boxes()
+        self.native(TIMING); load0 = machine_load()
+        c0 = self.page.evaluate("()=>entryModule.applicationSession.runtime.rateCounters?.()??null"); w0 = time.monotonic()
+        until = w0 + seconds
+        while time.monotonic() < until and self.native("(R,C,G)=>G.__manyPets.d.length") < updates:
+            self.check(); self.page.wait_for_timeout(250)
+        c1 = self.page.evaluate("()=>entryModule.applicationSession.runtime.rateCounters?.()??null"); w1 = time.monotonic()
+        m = self.native(TIMES); wall = w1 - w0
+        m.update({'wall': round(wall, 1), 'tps': round((c1['ticks'] - c0['ticks']) / wall, 2), 'fps': round((c1['frames'] - c0['frames']) / wall, 2),
+                  'machineLoad': [load0, machine_load()], 'edgePrivateMB': edge_private_mb(self.browser)})
+        try:  # the page's measured memory, and its parts by scope (the page, the worker) and kind
+            r = self.page.evaluate(MEMORY)
+            m['pageMeasuredMB'] = round(r['bytes'] / 1048576); m['pageMeasuredPartsMB'] = {k: round(v / 1048576) for k, v in r['parts'].items()}
+        except Exception:
+            m['pageMeasuredMB'] = None
+        return m
+
+
+def crashed(game):
+    """Whether the game's page crashed (its context is then left to the browser's close)."""
+    return game is not None and any(e.startswith('The page crashed') for e in game.errors)
+
+
+def check(browser, origin, runtime, pets, cap, log):
+    context = browser.new_context(viewport={'width': 1200, 'height': 900})
+    out = {'runtime': runtime, 'pets': pets, 'cap': cap}
+    g = None
+    try:
+        g = Game(browser, context, origin, runtime, log)
+        assert g.area() == 'Adoption Center', g.area()
+        # The deployment default (2) applies; Cheat Options offers 2..cap and keeps the choice for the next game.
+        assert g.page.evaluate("()=>entryModule.applicationSession.snapshot().petLimit") == {'current': 2, 'next': 2, 'pending': False}
+        out['limitSaved'] = g.cheat_limit(pets, cap); assert g.state()['arrows'] is None
+        breeds = g.native(BREEDS); t = time.monotonic()
+        names = g.adopt(pets, breeds); out['adopted'] = {'names': len(names), 'seconds': round(time.monotonic() - t)}
+        roster = sorted(g.state()['roster']); assert len(roster) == pets, roster
+        out['firstReload'] = g.save_close_reload(); s = g.state(); log('reloaded', out['firstReload'])
+        assert sorted(s['roster']) == roster and len(s['slots']) == pets, s
+        assert g.page.evaluate("()=>entryModule.applicationSession.snapshot().petLimit")['current'] == pets
+        if g.area() != 'Family Room': g.go('Family Room')
+        # All but the last roster pet through the posted WM_COMMAND, the last with real Pick A Pet input.
+        t = time.monotonic()
+        for pet in roster[:-1]:
+            if pet not in g.out(): g.admit(pet)
+        log('out', len(g.out())); g.wait(60)  # the pets just out stand around the Case; give them time to wander off
+        out['pickAPet'] = g.pick(roster[-1]); out['broughtOut'] = round(time.monotonic() - t)
+        s = g.state(); assert sorted(x for x in s['slots'] if x) == roster and s['length'] == pets, s
+        log('all out', len(g.out()))
+        g.wait(40); out['running'] = {'tick': g.tick(), 'out': len(g.out())}
+        # Page through every slot and back: one slot a press, disabled at the ends.
+        while s['page'] > 0: s = g.arrow(-1)
+        pages = [s['page']]
+        while s['arrows'][1]['enabled']: s = g.arrow(1); pages.append(s['page'])
+        assert pages == list(range(pets - 1)) and not s['arrows'][1]['enabled'] and s['arrows'][0]['enabled'], (pages, s)
+        assert [s['slots'][s['page']], s['slots'][s['page'] + 1]] == s['slots'][-2:], s
+        while s['arrows'][0]['enabled']: s = g.arrow(-1)
+        assert s['page'] == 0 and not s['arrows'][0]['enabled'], s
+        out['pages'] = len(pages); out['pressesRepeated'] = g.taken; out['caseMoves'] = g.moved; log('paged', len(pages), 'repeated', len(g.taken), 'case moves', len(g.moved))
+        # Go To with every pet: the Kitchen and back; the Adoption Center (the pets stay out of it) and back.
+        trips = []
+        for name in ('Kitchen', 'Family Room', 'Adoption Center', 'Family Room'):
+            assert g.go(name) == name
+            s = g.state(); trips.append({'area': name, 'out': len(g.out()), 'slotted': len([x for x in s['slots'] if x]), 'roster': len(s['roster'])})
+            log('trip', trips[-1])
+            if name == 'Kitchen': assert trips[-1]['out'] == pets, trips
+        out['trips'] = trips
+        # Save, close and reload: the same roster, and every pet comes out again.
+        files = g.page.evaluate(FILES); assert len([f for f in files if f.startswith('Many')]) == pets, files
+        out['secondReload'] = g.save_close_reload(); s = g.state()
+        assert sorted(s['roster']) == roster and g.page.evaluate(FILES) == files, (s, files)
+        if g.area() != 'Family Room': g.go('Family Room')
+        for pet in roster:
+            if pet not in g.out(): g.admit(pet)
+        assert sorted(g.out()) == roster; g.wait(20); out['outAgain'] = len(g.out())
+        # A lower limit keeps every adopted pet.
+        out['lowered'] = g.cheat_limit(4, cap)
+        out['thirdReload'] = g.save_close_reload(); s = g.state()
+        assert len(s['slots']) == 4 and sorted(s['roster']) == roster and g.page.evaluate(FILES) == files, (s, files)
+        assert not g.errors, g.errors
+        out['status'] = 'passed'; return out
+    finally:
+        if not crashed(g): context.close()
+
+
+def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, out_dir):
+    context = browser.new_context(viewport={'width': 1200, 'height': 900})
+    out = {'counts': counts, 'runtimes': runtimes, 'settle': settle, 'updates': updates, 'seconds': seconds, 'rows': []}
+    record = lambda: out_dir and (out_dir / 'measure.json').write_text(json.dumps(out, indent=1), encoding='utf-8')
+    g = None
+    try:
+        g = Game(browser, context, origin, runtimes[0], log)
+        heap = "R=>Math.round(R.owners.heap.diagnostics().allocatedBytes/1048576*10)/10"
+        out['startHeapMB'] = g.native(heap); breeds = g.native(BREEDS); t = time.monotonic()
+        g.adopt(max(counts), breeds); out['adoptSeconds'] = round(time.monotonic() - t); roster = sorted(g.state()['roster'])
+        out['adoptedHeapMB'] = g.native(heap); record()
+        closes = out['closes'] = []
+        def close():  # a clean native Close (it ends the worker)
+            g.reloading = True; closes.append({k: v for k, v in close_game(g.page, g.poll).items() if k in ('heap', 'stack')})
+        for i, runtime in enumerate(runtimes):
+            if i: close(); record(); g.open(runtime)
+            if g.area() != 'Family Room': g.go('Family Room')
+            g.help_boxes()
+            for n in counts:
+                current = set(g.out())
+                for pet in roster:
+                    if len(current) >= n: break
+                    if pet not in current:
+                        g.admit(pet); current.add(pet); out['reached'] = {'runtime': runtime, 'out': len(current)}
+                        if len(current) % 5 == 0: log('out', len(current), 'native heap MB', g.native(heap)); record()
+                row = {'runtime': runtime, 'pets': len(g.out())}
+                row.update(g.measure(settle, updates, seconds)); out['rows'].append(row); record(); log(json.dumps(row))
+                if i == 0 and n == counts[0]:
+                    # Pick A Pet with every adopted pet listed: the last row, reached with the wheel, brings its pet out.
+                    out['pickAPet'] = g.pick(next(p for p in reversed(roster) if p not in g.out())); record(); log('pick', out['pickAPet'])
+        close(); assert not g.errors, g.errors
+        out['status'] = 'passed'; record(); return out
+    except BaseException as error:
+        out['stopped'] = {'error': str(error)[:600], **out.get('reached', {})}; record(); raise
+    finally:
+        if not crashed(g): context.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    parser.add_argument('--runtime', default='worker', help='main or worker; --measure also takes main,worker')
+    parser.add_argument('--pets', type=int, default=20, help='the limit chosen and the pets taken out (at least 5)')
+    parser.add_argument('--cap', type=int, default=40, help='PETZ_MAX_PETS_CAP for the check')
+    parser.add_argument('--measure', default=None, help='counts to measure, e.g. 2,10,20,50,80 (separate mode)')
+    parser.add_argument('--settle', type=int, default=60, help='measure mode: updates before each measurement')
+    parser.add_argument('--updates', type=int, default=200, help='measure mode: updates measured at most')
+    parser.add_argument('--seconds', type=int, default=90, help='measure mode: seconds measured at most')
+    parser.add_argument('--out', default=None, help='a new folder for the JSON result')
+    a = parser.parse_args()
+    runtimes = a.runtime.split(',')
+    assert all(r in ('main', 'worker') for r in runtimes) and (a.measure or len(runtimes) == 1), a.runtime
+    counts = sorted(int(x) for x in a.measure.split(',')) if a.measure else None
+    if counts: config = runtime_config(max(counts), max(counts))
+    else:
+        assert 5 <= a.pets <= a.cap, (a.pets, a.cap); config = runtime_config(a.cap)
+    out_dir = Path(a.out) if a.out else None
+    if out_dir: out_dir.mkdir(parents=True, exist_ok=False)
+    log = lambda *x: print(time.strftime('%X'), *x, flush=True)
+    base = handler_for(load_project_assets(), runtime_config=config)
+
+    class Handler(base):
+        def log_message(self, *x): pass
+
+    server = PetzHTTPServer(('127.0.0.1', 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    origin = f'http://127.0.0.1:{server.server_port}'
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel='msedge', headless=True)
+            try:
+                result = measure(browser, origin, runtimes, counts, a.settle, a.updates, a.seconds, log, out_dir) if counts else check(browser, origin, runtimes[0], a.pets, a.cap, log)
+            finally:
+                # A browser left with a crashed page may not close: end the check after three minutes.
+                closing = threading.Timer(180, lambda: os._exit(3)); closing.daemon = True; closing.start()
+                browser.close(); closing.cancel()
+    finally:
+        server.shutdown(); server.server_close()
+    if out_dir: (out_dir / 'result.json').write_text(json.dumps(result, indent=1), encoding='utf-8')
+    print(json.dumps(result), flush=True)
+
+
+if __name__ == '__main__':
+    main()

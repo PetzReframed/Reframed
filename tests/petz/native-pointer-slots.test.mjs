@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory,nativeRuntimePointerSlots} from '../../web/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+
+// Gate for nativeRuntimePointerSlots (scene vector slots) and for
+// pointerToken's single owner lookup: slot reads equal readPointer, every
+// storage the fast path cannot vouch for yields null, and pointer tokens of
+// records, raw allocations, freed and foreign storage behave as before.
+function rng(seed){let s=seed>>>0;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/2**32;};}
+const outcome=f=>{try{return{value:f()};}catch(error){return{error:error.message};}};
+test('slot reads equal readPointer over seeded vectors',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),random=rng(3),targets=[];
+ for(let i=0;i<20;i++)targets.push(heap.hostServices.allocateNativePetConstruction(8));
+ for(let round=0;round<200;round++){
+  const count=Math.floor(random()*12),vector=heap.hostServices.allocateNativePetConstruction(count*4+(random()<0.2?2:0));
+  for(let i=0;i<count;i++)heap.writePointer(vector,i*4,random()<0.3?null:targets[Math.floor(random()*targets.length)]);
+  const slots=nativeRuntimePointerSlots(vector);
+  assert.ok(slots);assert.equal(slots.count,heap.pointerWordCount(vector));assert.equal(slots.memory,heap);
+  for(let i=0;i<count;i++)assert.equal(slots.read(i*4),heap.readPointer(vector,i*4));
+  if(random()<0.3){const freed=targets.splice(Math.floor(random()*targets.length),1)[0];heap.hostServices.freeNativePetConstruction(freed);
+   for(let i=0;i<count;i++)assert.deepEqual(outcome(()=>slots.read(i*4)),outcome(()=>heap.readPointer(vector,i*4)));
+   targets.push(heap.hostServices.allocateNativePetConstruction(8));}
+  heap.hostServices.freeNativePetConstruction(vector);
+  assert.equal(nativeRuntimePointerSlots(vector),null);
+ }
+});
+test('storage the slots cannot vouch for gives null',()=>{
+ const shared=new Uint8Array(64),heap=createNativeRuntimeMemory({allocateBytes:n=>n===6?shared.subarray(2,8):new Uint8Array(n)});
+ const base=heap.hostServices.allocateNativePetConstruction(16);
+ assert.equal(nativeRuntimePointerSlots(heap.bytes(base,4,8)),null,'interior view');
+ assert.equal(nativeRuntimePointerSlots(createNativeHeapRecordViews(heap,base).record(0,16)),null,'record');
+ assert.equal(nativeRuntimePointerSlots(new Uint8Array(8)),null,'unowned');
+ assert.equal(nativeRuntimePointerSlots(null),null);assert.equal(nativeRuntimePointerSlots(0),null);
+ assert.equal(nativeRuntimePointerSlots(heap.hostServices.allocateNativePetConstruction(6)),null,'misaligned');
+ for(const name of['bytes','pointerWords','readPointer','writePointer']){
+  const original=heap[name];heap[name]=(...a)=>original.apply(heap,a);
+  assert.equal(nativeRuntimePointerSlots(base),null,name+' replaced');heap[name]=original;
+ }
+ assert.ok(nativeRuntimePointerSlots(base));
+});
+test('pointer tokens keep their owner checks',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),other=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const slot=heap.hostServices.allocateNativePetConstruction(16),target=heap.hostServices.allocateNativePetConstruction(32),record=createNativeHeapRecordViews(heap,target).record(8,8);
+ heap.writePointer(slot,0,target);heap.writePointer(slot,4,record);
+ assert.equal(heap.readPointer(slot,0),target);assert.equal(heap.token(record),heap.token(record));
+ assert.notEqual(heap.token(record),heap.token(target));
+ const foreign=other.hostServices.allocateNativePetConstruction(8);
+ assert.deepEqual(outcome(()=>heap.writePointer(slot,8,foreign)),{error:'Native runtime memory requires owned allocation.'});
+ const freed=heap.hostServices.allocateNativePetConstruction(8);heap.hostServices.freeNativePetConstruction(freed);
+ assert.deepEqual(outcome(()=>heap.writePointer(slot,8,freed)),{error:'Native runtime memory requires allocation that has not been freed.'});
+ heap.hostServices.freeNativePetConstruction(target);
+ assert.deepEqual(outcome(()=>heap.token(record)),{error:'Native runtime memory requires allocation that has not been freed.'});
+});

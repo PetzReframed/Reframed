@@ -1,0 +1,75 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory}from'../../web/native-runtime-memory.js';
+import {createNativeBackYardConstruction,nativeBackYardTables,NATIVE_BACK_YARD_MODULE_SHA256,isNativeBackYardAreaTable}from'../../web/native-back-yard-construction.js';
+import {createNativeBackYardInitialization,NATIVE_BACK_YARD_LEDGES,NATIVE_BACK_YARD_LAIRS,NATIVE_BACK_YARD_REGIONS}from'../../web/native-back-yard-initialization.js';
+import {createNativeBackYardLifecycle,NATIVE_BACK_YARD_HOST_ARGUMENTS}from'../../web/native-back-yard-lifecycle.js';
+import {isNativeSceneAreaTable,nativeSceneOfAreaTable,nativeSceneExtendsWorldTop}from'../../web/native-scene-area-tables.js';
+import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides}from'../../web/native-scene-area-virtuals.js';
+import {isNativeModuleReleasingReferenceTable}from'../../web/native-reference-link.js';
+import {isNativeUtilitySpriteTable}from'../../web/native-utility-sprite-tables.js';
+import {runNativeSynchronousTask}from'../../web/native-runtime-continuation.js';
+// Back Yard.env Area_BackYard: constructor 10001960, GetSprite 10003bb0, RealInitArea
+// 100029e0, SetAdjRegion 10002730, RunUpdate 10001b00, MakeHostCharacter 10003970,
+// PatchDownloadedScripts 100037a0.
+function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeAreaConstructionScratch:()=>new Uint8Array(52),getScriptCallbackGlobals:()=>({field4fc:3}),getNativeBackYardInitializationStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativeBackYardLifecycleStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativeBackYardPropsStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativeHostCharacterStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},module={container:'Area/Back Yard.env',sha256:NATIVE_BACK_YARD_MODULE_SHA256};
+ return{heap,world,module,construct:()=>createNativeBackYardConstruction(world).construct(world.allocateNativePetConstruction(0xd00),module),api:createNativeBackYardInitialization(world)};}
+function shellAt(f,tick){const bytes=f.heap.registerStaticStorage(new Uint8Array(0x800));Object.defineProperty(bytes,'field368',{get:()=>tick.value});bytes.field278=0;bytes.field2ac=0;bytes.field2b0=0;bytes.field2b4=1024;bytes.field2b8=768;return bytes;}
+test('Back Yard constructs the DownloadArea with its tables, weather and night flags and the host smart pointer',()=>{const f=fixture(),area=f.construct(),t=nativeBackYardTables(f.module);
+ assert.equal(area.field0,t.root);assert.equal(area.fieldae8.field0,t.download);assert.equal(area.fieldc18.field0,t.banner);assert.equal(area.field4,t.vb);assert.equal(area.fieldcf4.field0,t.head);
+ for(const k of['flag694','flag6a9','flag9bc','flag9bd'])assert.equal(area[k],1,k);for(const o of[0xc6c,0xc70,0xc74,0xc78])assert.equal(area['field'+o.toString(16)],null);
+ const link=area.fieldcb8;assert.equal(link.field0,t.hostLink);assert.equal(link.field4,link);assert.equal(link.fieldc,null);assert.ok(isNativeModuleReleasingReferenceTable(t.hostLink));
+ assert.ok(isNativeBackYardAreaTable(t.root)&&isNativeSceneAreaTable(t.root)&&nativeSceneExtendsWorldTop(t.root));assert.equal(nativeSceneOfAreaTable(t.root),'backYard');assert.ok(isNativeUtilitySpriteTable(t.util));});
+test('Back Yard module identity is verified and GetSprite answers the secondary XDownload for 1..4',()=>{const f=fixture(),library={};assert.throws(()=>nativeBackYardTables({container:'Area/Back Yard.env',sha256:'0'.repeat(64)}),/verified original module/);
+ assert.equal(f.api.getSprite(f.module,{field308:5},library),null);for(const field308 of[1,2,3,4]){const out=f.api.getSprite(f.module,{field308},library);assert.equal(out.field0,nativeBackYardTables(f.module).secondary);assert.equal(out.field4,library);}});
+test('Back Yard slots: the module overrides, +cc false, +e4 false, +e8 true, and the castle host arguments',()=>{const f=fixture(),t=nativeBackYardTables(f.module),area=f.construct();
+ for(const slot of[0x8,0x1c,0x30,0x7c,0x8c,0x90,0xcc,0xe8,0xf0,0xf4,0xf8,0x11c,0x138,0x13c])assert.ok(nativeSceneAreaOverrides(t.root,slot));for(const slot of[0x0,0x14,0x20,0x70,0x74,0x78,0x84,0x134,0x120])assert.ok(!nativeSceneAreaOverrides(t.root,slot));
+ const v=createNativeSceneAreaVirtuals(f.world);assert.equal(v.flags(t.root,0xe4),0);assert.equal(v.flags(t.root,0xe8),1);assert.equal(v.invoke(area,t.root,0xcc),0);
+ assert.deepEqual(NATIVE_BACK_YARD_HOST_ARGUMENTS,['\\Art\\Sprites\\Area\\BackYard\\',0x3fc,'pg-FantCasthost.lnz','BEvent_Dog_pg_fantcasthost.txt','FantasyCastle DogHostInfo Key',0,0x3fd,'bn-FantCasthost.lnz','BEvent_Cat_bn_fantcasthost.txt','FantasyCastle CatHostInfo Key',0]);
+ assert.equal(NATIVE_BACK_YARD_LEDGES.length,2);assert.equal(NATIVE_BACK_YARD_LAIRS.length,2);assert.equal(NATIVE_BACK_YARD_REGIONS.length,14);});
+test('Back Yard RunUpdate draws nothing off the twentieth tick and asks for a host only past tick 50 with none held',()=>{const f=fixture(),area=f.construct(),tick={value:41};const shell=shellAt(f,tick);f.world.getShlGlobals=()=>shell;f.world.nextRandom=()=>{throw Error('unexpected draw');};
+ f.world.runNativeBackYardBaseAreaUpdateTask=()=>undefined;let hosts=0;const life=createNativeBackYardLifecycle({...f.world,invokeNativeBackYardLifecycleVirtual:(a,t,slot)=>{if(slot===0x138)hosts++;}});
+ runNativeSynchronousTask(life.runUpdateTask(area,()=>{}));assert.equal(hosts,0);assert.equal(shell[1],0);});
+test('Back Yard MakeHostCharacter skips 80% of calls after a host was made this visit',()=>{const f=fixture(),area=f.construct();const draws=[79];f.world.nextRandom=()=>draws.shift()*4;area.flagcc8=1;
+ createNativeBackYardLifecycle(f.world).makeHost(area);assert.equal(draws.length,0);assert.equal(area.fieldcb8.fieldc,null);});
+test('Back Yard PatchDownloadedScripts refuses a pet with downloaded actions before any clock read',()=>{const f=fixture(),area=f.construct();f.world.global66a820=area;f.world.timeGetTime=()=>{throw Error('no clock read expected');};
+ const life=createNativeBackYardLifecycle({...f.world,getNativeBackYardLifecycleStackBytes:f.world.getNativeBackYardLifecycleStackBytes});
+ const pet={execution:{field338c:1}};area.field110=null;area.field114=0;assert.equal(life.patch(area,pet,'none',0),0);});
+import {createNativeBackYardBehavior,nativeBackYardBehaviorTable,isNativeBackYardBehaviorTable}from'../../web/native-back-yard-behavior.js';
+import {createNativeGoalCandidateFilters}from'../../web/native-goal-candidate-filters.js';
+// GoalDistantDogBarking Filter 100011f0: dogs only (pet adjective 1 == 1), event 13 from the
+// sprite named DistantDog; every earlier gate returns 0 without a draw.
+test('GoalDistantDogBarking filter is routed and rejects cats and other events before any draw',()=>{const f=fixture(),table=nativeBackYardBehaviorTable(f.module);assert.ok(isNativeBackYardBehaviorTable(table));
+ const answers={0x47c:0,0x480:0,0x7e8:1},calls=[];let adjective1=0;
+ const world={...f.world,nextRandom:()=>{throw Error('no draw expected');},getShlGlobals:()=>({flag2b:0,field30:1}),castNativeGoalCandidateOwnerToPet:o=>o,
+  invokeNativeGoalCandidateOwnerVirtual:(a,t,slot,...args)=>{calls.push(slot);return slot===0x18c?adjective1:answers[slot];}};
+ const pet={execution:{field0:{address:1},field4900:-1}},descriptor={field0:table,flag19:0,flag1a:0,flag1b:0},link={fieldc:null},out={field0:0};
+ const api=createNativeBackYardBehavior(world);assert.equal(api.filter(descriptor,pet,0,13,out,link,link),0);assert.ok(calls.includes(0x18c));
+ adjective1=1;assert.equal(api.filter(descriptor,pet,0,12,out,link,link),0);assert.equal(out.field0,0);
+ adjective1=0;assert.equal(createNativeGoalCandidateFilters(world).invoke(descriptor,table,0xc,pet,0,13,out,link,link),0);}); //the shared candidate dispatch routes slot 0xc here
+import {createNativeAreaHeadDeletion}from'../../web/native-area-head-deletion.js';
+import {NATIVE_REFERENCE_LINK_BASE_VTABLE}from'../../web/native-reference-link.js';
+// Back Yard.env deleting head 100043a0 -> 10001a70: 10001ab0 unlinks the host link (+cb8),
+// then ~DownloadArea 4afee0, the head (+cf4) and, with bit 0, PetzDelete.
+test('Back Yard deleting head unlinks the host link, runs ~DownloadArea and frees the allocation',()=>{const f=fixture(),area=f.construct(),t=nativeBackYardTables(f.module);let destroyed=0,freed=null;
+ const world={...f.world,destroyNativeAreaDownload4afee0:a=>{assert.equal(a,area);assert.equal(area.fieldcb8.field0,NATIVE_REFERENCE_LINK_BASE_VTABLE);destroyed++;},freeNativePetConstruction:p=>{freed=p;}};
+ createNativeAreaHeadDeletion(world).invoke(area,area.fieldcf4,t.head,8,1);assert.equal(destroyed,1);assert.equal(f.heap.owner(area),freed);});
+import {createNativeLedgeDestruction}from'../../web/native-ledge-destruction.js';
+import {createNativeAdoptionAreaInitialization}from'../../web/native-adoption-area-initialization.js';
+// Back Yard.env Ledge subclass 716c +8 (10002f10): Ledge::~Ledge 4c6c00, then PetzDelete.
+test('Back Yard ledges delete through the shared Ledge destructor',()=>{const f=fixture(),t=nativeBackYardTables(f.module),raw=f.world.allocateNativePetConstruction(48),rect={field0:0x28,field4:0x93,field8:0x1e0,fieldc:0x98};
+ const ledge=createNativeAdoptionAreaInitialization(f.world).constructLedge(raw,rect,1,1);ledge.field0=t.ledge;let freed=[];
+ createNativeLedgeDestruction({...f.world,freeNativePetConstruction:p=>freed.push(p)}).invoke(ledge,t.ledge,8,1);assert.ok(freed.includes(raw)||freed.length>=1);});
+import {createNativeFamilyRoomToyConstruction}from'../../web/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY}from'../../web/native-family-room-toy-resource-inventory.js';
+// RunUpdate's butterfly arrival (1000248a..100026bc): DLLNew(2, Flowers.toy, 1), then the XDownload ->
+// ToySprite RTTI cast. The production page has no host cast service; the butterfly (Sprite_BFly_X1) is
+// a ToySprite, so the cast returns it, as in the Arabia, Beach and Fantasy Castle lifecycles (soak 2026-11-02).
+test('a Back Yard butterfly arrives without a host cast service',()=>{const f=fixture(),area=f.construct(),tick={value:40},shell=shellAt(f,tick);f.world.getShlGlobals=()=>shell;
+ for(const k of['flagc7c','flagc7d','flagc88','flagc94','flagca0','flagca1'])area[k]=0;area.fieldca8=0;
+ // Every ambience gate off (99), rand2(30,200), the 5% butterfly gate (0), rand2(2,3), then the edge (odd, odd, y).
+ f.world.nextRandom=()=>0; const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Flowers.toy'),toy=createNativeFamilyRoomToyConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3cbc),module,true);
+ const draws=[99,99,99,99,99,99,99,0,0,0,1,1,300];f.world.nextRandom=()=>{assert.ok(draws.length,'draw');return draws.shift()<<2;};
+ const calls=[],world={...f.world,global66a820:area,global66a810:{field4:{fieldc:area},get field10(){return this.field4.fieldc;}},resolveReferenceLinkHead:(a,o)=>a.execution[`field${o.toString(16)}`],runNativeBackYardBaseAreaUpdateTask:()=>undefined,
+  loadNativeBackYardToy:(type,path,index)=>{assert.deepEqual([type,Buffer.from(path).toString('latin1'),index],[2,String.raw`\Resource\Toyz\Flowers.toy`+'\0',1]);return toy;},invokeNativeBackYardToyVirtual:(a,t,slot,...args)=>{assert.equal(a,toy);calls.push([slot,...args.slice(1)]);}};
+ delete world.castNativeHostToyDownload;runNativeSynchronousTask(createNativeBackYardLifecycle(world).runUpdateTask(area,()=>{}));
+ assert.equal(draws.length,0);assert.deepEqual(calls,[[0x2d8,0],[0x38,1034,300]]);assert.equal(toy.execution.field3b58.fieldc,area);assert.equal(f.heap.stackDiagnostics().frames,0);});

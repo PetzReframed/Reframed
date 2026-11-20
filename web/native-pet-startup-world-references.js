@@ -29,7 +29,7 @@ export function castNativeStartupArea(host, world) {
   const table = record(host).field0;
   if (table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib || table === NATIVE_DOWNLOAD_AREA_TABLES.root || isNativeAdoptionAreaTable(table) || (isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))) || isNativeEditorAreaTable(table)) return host;
   // Original __RTDynamicCast(Host 63bf30 -> Area 643c98) reads the Host vtable's COL. Its RTTI
-  // (tests/test_native_startup_area_host_rtti.py) has three Host shapes: the 23 Area classes, whose
+  // (tests/petz/test_native_startup_area_host_rtti.py) has three Host shapes: the 23 Area classes, whose
   // Host is at +0; the bare Host 5b6930 (UpdateInterface, ~Host), also at +0; and 612 AlpoSprite
   // classes, none of them an Area, whose Host is at +3430 (+3450 for a garment's interior ToySprite).
   // So a heap Host at +3430 or +3450 of its allocation is an AlpoSprite's and casts to null.

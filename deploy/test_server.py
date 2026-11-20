@@ -30,7 +30,7 @@ class DeploymentTests(unittest.TestCase):
                      '/api/rehoming/name-rules'):
             self.assertTrue(allowed_get(path), path)
         for path in ('/.env', '/LICENSE', '/api/pet-samples', '/api/catalog', '/api/frames/cat-test',
-                     '/api/individual-preview/cat-test', '/api/scenes/test', '/tests/native-application-persistence-fixture.js',
+                     '/api/individual-preview/cat-test', '/api/scenes/test', '/tests/petz/native-application-persistence-fixture.js',
                      '/api/native-application/../../.env', '/voice/../.env', '/content/images/../x.jxl', '/content/images/sub/x.jxl', '/content/images/.jxl', '/content/x.jxl', '/api/rehoming/pets/' + 'a1' * 12, '/api/rehoming/pets/' + 'a1' * 12 + '/claim',
                      '/api/rehoming/pets/x/preview', '/api/rehoming/pets/' + 'a1' * 12 + '/preview/..'):
             self.assertFalse(allowed_get(path), path)
@@ -158,7 +158,7 @@ class DeploymentTests(unittest.TestCase):
                         self.assertIn("'wasm-unsafe-eval'",answer.headers['Content-Security-Policy'])
                         self.assertNotIn("'unsafe-eval'",answer.headers['Content-Security-Policy'])
                         answer.read()
-                for path in ('/.env','/api/catalog','/api/pet-samples','/tests/native-application-persistence-fixture.js'):
+                for path in ('/.env','/api/catalog','/api/pet-samples','/tests/petz/native-application-persistence-fixture.js'):
                     with self.assertRaises(HTTPError) as result:urlopen(url+path,timeout=5)
                     self.assertEqual(result.exception.code,404);result.exception.close()
                 with self.assertRaises(HTTPError) as result:

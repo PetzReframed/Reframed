@@ -10,7 +10,7 @@ export function createBrowserOptionPlatform({storage,namespace}){
  // Parsed records are kept per key with the exact stored text they came from
  // and reused while getItem returns that text. A kept record is never changed:
  // writers build a new one and keep it once setItem has stored its text. The
- // reference implementation is tests/browser-option-platform-reference.js.
+ // reference implementation is tests/petz/browser-option-platform-reference.js.
  const parsed=new Map();
  function entry(key){const raw=storage.getItem(key);if(raw===null)return null;const kept=parsed.get(key);if(kept!==undefined&&kept.raw===raw)return kept;parsed.delete(key);const data=JSON.parse(raw);if(!data||data.version!==1||!Array.isArray(data.values))throw Error('Invalid browser option storage record.');const fresh={raw,data,canonical:null};if(typeof raw==='string')parsed.set(key,fresh);return fresh;}
  function read(key){return entry(key)?.data??null;}

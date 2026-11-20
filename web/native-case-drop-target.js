@@ -22,7 +22,7 @@ export function createNativeCaseDropTarget(world,childVirtual){
  }
  function child(actor,table,slot,...args){if(childVirtual)return childVirtual(actor,table,slot,...args);if(world.invokeNativeCaseDropTargetVirtual!==undefined)return call('invokeNativeCaseDropTargetVirtual',actor,table,slot,...args);
   if(slot===0x28&&isNativeCaseTable(table))return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
-  //+144 GetCaseable 4205b0, +210 4a8620 and +34 48d490 in every AlpoSprite class (tests/test_native_held_sprite_drawing.py).
+  //+144 GetCaseable 4205b0, +210 4a8620 and +34 48d490 in every AlpoSprite class (tests/petz/test_native_held_sprite_drawing.py).
   if(isNativeFrameActorTable(table)){if(slot===0x144)return actor.execution.flag365d;if(slot===0x210)return children(actor);if(slot===0x34){const s=actor.execution,right=s.field148,left=s.field140,top=s.field144,bottom=s.field14c,p=args[0];p.field0=Math.trunc(((right+left)|0)/2)|0;p.field4=Math.trunc(((bottom+top)|0)/2)|0;return p;}}
   return call('invokeUnknownNativeCaseDropTargetVirtual',actor,table,slot,...args);
  }

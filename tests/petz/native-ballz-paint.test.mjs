@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeBallzPaint} from '../../web/native-ballz-paint.js';
+function fixture(){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeBallzPaintStackBytes:n=>new Uint8Array(n).fill(0xa5)},alloc=n=>world.allocateNativePetConstruction(n);
+ const view=(raw,n,pointers=[])=>{const v=createNativeHeapRecordViews(heap,raw);for(const p of pointers)v.pointers.add(p);return v.record(0,n);};
+ const paint=alloc(0x90),d=new DataView(paint.buffer,paint.byteOffset,paint.length);d.setFloat64(16,-1,true);d.setInt32(0x18,50,true);d.setInt32(0x1c,-1,true);d.setInt32(0x34,-1,true);d.setInt32(0x38,24,true);d.setInt32(0x48,-1,true);
+ return {heap,world,alloc,view,paint,d,api:createNativeBallzPaint(world)};
+}
+test('PaintBall caches normalized integer position by parent size and refreshes live pen aliases',()=>{
+ const f=fixture(),point={};const pen=f.api.prepare(f.paint,10,point);assert.deepEqual(point,{field0:0,field4:0,field8:-5});assert.deepEqual([pen.field20,pen.field24,pen.field28,pen.field2c],[0,0,6,6]);assert.equal(pen.field4,24);assert.equal(f.heap.bytes(pen).byteOffset-f.paint.byteOffset,0x4c);
+ f.d.setFloat64(0,1,true);f.d.setInt32(0x38,31,true);f.api.prepare(f.paint,10,point);assert.equal(point.field0,0);assert.equal(pen.field4,31);
+ f.api.prepare(f.paint,12,point);assert.deepEqual(point,{field0:4,field4:0,field8:-4});assert.equal(f.d.getInt32(0x20,true),6);
+});
+test('placement rejects projected back face before rectangle writes and retains center prefix on front-axis rejection',()=>{
+ const f=fixture(),point={};f.api.prepare(f.paint,10,point);const parent={field0:10,field4:20,field8:30,fieldc:40};
+ f.d.setUint8(0x44,1);assert.equal(f.api.place(f.paint,{field0:1,field4:2,field8:0},parent),false);assert.equal(f.d.getInt32(0x6c,true),0);
+ assert.equal(f.api.place(f.paint,{field0:1,field4:2,field8:-4},parent),true);assert.deepEqual([0x6c,0x70,0x74,0x78].map(o=>f.d.getInt32(o,true)),[19,30,24,35]);
+ f.d.setUint8(0x44,0);assert.equal(f.api.place(f.paint,{field0:0,field4:0,field8:1},parent),false);assert.deepEqual([0x6c,0x70].map(o=>f.d.getInt32(o,true)),[18,28]);
+});
+test('PaintBall draw publishes actual parent pointer and only clears it after successful circle return',()=>{
+ const f=fixture(),point={},parent=f.view(f.alloc(64),64,[0x30]),surface={};Object.assign(parent,{field20:0,field24:0,field28:20,field2c:20});f.api.prepare(f.paint,10,point);
+ f.world.drawNativeSurfaceCircle467500=(s,p)=>{assert.equal(s,surface);assert.equal(p.field3c,parent);assert.equal(f.heap.readPointer(f.paint,0x88),parent);};f.api.drawPaint(f.paint,surface,point,parent);assert.equal(f.heap.readPointer(f.paint,0x88),null);
+ f.world.drawNativeSurfaceCircle467500=()=>{throw new Error('renderer');};assert.throws(()=>f.api.drawPaint(f.paint,surface,point,parent),/renderer/);assert.equal(f.heap.readPointer(f.paint,0x88),parent);
+});
+test('actual paint vector traverses backwards, uses live model after draw and shades source colors',()=>{
+ const f=fixture(),model=f.alloc(0x2000),ballz=f.view(f.alloc(0xb000),0xb000,[0x184]),state=f.alloc(0x80),frame={field544:f.alloc(10)},parent=f.view(f.alloc(64),64,[0x30]),rows=f.alloc(0x120);Object.assign(ballz,{field184:model,field150:1});Object.assign(parent,{field20:0,field24:0,field28:11,field2c:11});
+ rows.set(f.paint);rows.set(f.paint,0x90);const rd=new DataView(rows.buffer,rows.byteOffset,rows.length);rd.setInt32(0x90+0x38,35,true);f.heap.writePointer(model,0x8e4,rows);new DataView(model.buffer,model.byteOffset,model.length).setInt32(0x8e8,2,true);f.heap.bytes(ballz).set(new Uint8Array(4),0xa220);
+ const nextModel=f.alloc(0x2000),nextRows=f.alloc(0x120);nextRows.set(rows);new DataView(nextRows.buffer,nextRows.byteOffset,nextRows.length).setInt32(0x38,44,true);f.heap.writePointer(nextModel,0x8e4,nextRows);new DataView(f.heap.bytes(ballz).buffer,f.heap.bytes(ballz).byteOffset).setInt32(0xa220,3,true);
+ const events=[];f.world.drawNativeSurfaceCircle467500=(_s,p)=>{events.push(p.field4);ballz.field184=nextModel;};f.api.draw({},ballz,{},0,parent,state,frame);assert.deepEqual(events,[38,47]);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+
+test('zero-length normalized paint direction retains original x87 indefinite DWORDs',()=>{
+ const f=fixture(),point={};f.d.setFloat64(16,0,true);f.api.prepare(f.paint,10,point);
+ assert.deepEqual(point,{field0:-2147483648,field4:-2147483648,field8:-2147483648});
+});
+
+test('resizing a paint ball preserves the sign and order of all three authored offsets',()=>{
+ const {d,paint,api}=fixture(),point={};
+ d.setFloat64(0,-2,true);d.setFloat64(8,3,true);d.setFloat64(16,-6,true);
+ api.prepare(paint,15,point);
+ assert.deepEqual(point,{field0:-2,field4:3,field8:-6});
+ api.prepare(paint,28,point);
+ assert.deepEqual(point,{field0:-4,field4:6,field8:-12});
+});
+
+test('fixed-colour Bunny paint retains texture75 and mapped119 with distinct shades; out-of-band185 disables it',()=>{
+ const f=fixture(),model=f.alloc(0x2000),ballz=f.view(f.alloc(0xb000),0xb000,[0x184]),state=f.alloc(0x80),frame={field544:f.alloc(10)},parent=f.view(f.alloc(64),64,[0x30]),textures=f.alloc(12),texture=f.alloc(0x144);
+ Object.assign(ballz,{field184:model,field150:1});Object.assign(parent,{field20:0,field24:0,field28:11,field2c:11});
+ f.heap.writePointer(model,0x8e4,f.paint);f.heap.writePointer(model,0x8cc,textures);f.heap.writePointer(textures,8,texture);
+ new DataView(model.buffer,model.byteOffset,model.length).setInt32(0x8e8,1,true);f.d.setInt32(0x34,2,true);
+ const td=new DataView(texture.buffer,texture.byteOffset,texture.length);td.setUint8(0x11c,0);td.setInt32(0x120,-1,true);
+ const bd=new DataView(f.heap.bytes(ballz).buffer,f.heap.bytes(ballz).byteOffset);let seen;
+ f.world.drawNativeSurfaceCircle467500=(_surface,pen)=>{seen={color:pen.field4,texture:f.heap.readPointer(pen,0x10),band:pen.field14};};
+ for(const [color,shade,expected]of[[75,0,75],[119,0,119],[75,-20,70],[75,20,79],[185,0,185],[75,0,75]]){
+  f.d.setInt32(0x38,color,true);bd.setInt32(0xa220,shade,true);f.api.draw({},ballz,{},0,parent,state,frame);
+  assert.equal(seen.color,expected);assert.equal(seen.texture,color===185?null:texture);
+  if(color===185)assert.equal(seen.band,0);
+  else{assert.equal(td.getInt32(0x140,true),0,'mode0 keeps original bitmap colours');assert.equal(td.getInt32(0x13c,true),(expected-10)%10,'palette remapping can change texture shade even without dropping it');}
+  assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ }
+});

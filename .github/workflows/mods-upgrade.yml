@@ -13,11 +13,11 @@ on:
       - 'web/browser-file-backup.js'
       - 'web/content/ui-en.json'
       - 'petz/server.py'
-      - 'tests/check_browser_mods.py'
-      - 'tests/check_browser_local_files_playscenes.py'
-      - 'tests/test_mods_config.py'
-      - 'tests/mod-fixture-build.mjs'
-      - 'tests/mod-pack-fixture.mjs'
+      - 'tests/petz/check_browser_mods.py'
+      - 'tests/petz/check_browser_local_files_playscenes.py'
+      - 'tests/petz/test_mods_config.py'
+      - 'tests/petz/mod-fixture-build.mjs'
+      - 'tests/petz/mod-pack-fixture.mjs'
 permissions:
   contents: read
 jobs:
@@ -46,9 +46,9 @@ jobs:
           python -m pip install 'playwright==1.63.0' 'pefile==2024.8.26'
           python -m playwright install --with-deps chromium
       - name: Check the room-in-use refusal
-        run: python -m unittest tests.test_mods_config.ModsConfigTests.test_room_disable_requires_the_specific_room_in_use
+        run: python -m unittest tests.petz.test_mods_config.ModsConfigTests.test_room_disable_requires_the_specific_room_in_use
       - name: Check recovery after a game update
-        run: python -m tests.check_browser_mods --engine-recovery-only --browser chromium --out "$RUNNER_TEMP/mods-upgrade"
+        run: python -m tests.petz.check_browser_mods --engine-recovery-only --browser chromium --out "$RUNNER_TEMP/mods-upgrade"
   pack-room:
     if: github.event_name == 'workflow_dispatch' && inputs.pack_room && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-24.04
@@ -80,7 +80,7 @@ jobs:
       - name: Visit, restore and unmount an Editor room
         run: |
           for runtime in worker main; do
-            python -u -m tests.check_browser_local_files_playscenes --pack-room --browser chromium --runtime "$runtime" --out "$RUNNER_TEMP/pack-room-$runtime"
+            python -u -m tests.petz.check_browser_local_files_playscenes --pack-room --browser chromium --runtime "$runtime" --out "$RUNNER_TEMP/pack-room-$runtime"
           done
       - name: Keep acceptance results
         if: always()

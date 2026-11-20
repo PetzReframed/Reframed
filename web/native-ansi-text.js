@@ -6,7 +6,7 @@
 // WideCharToMultiByte(1252, 0) gives it: the character's own byte, else Windows' best-fit character (c for U+010D,
 // A for a full-width A), else '?' (0x3f; each half of a surrogate pair is one '?'). One difference: the C1 controls
 // U+0080-U+009F, which nobody types, keep their value, so the port's strings that hold bytes as characters pass.
-// The best-fit pairs were read from Windows; tests/test_native_ansi_text.py compares every code unit with it.
+// The best-fit pairs were read from Windows; tests/petz/test_native_ansi_text.py compares every code unit with it.
 const HIGH='\u20ac\x81\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\x8d\u017d\x8f\x90\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\x9d\u017e\u0178';
 const BEST_FIT=
  '\u0100A\u0101a\u0102A\u0103a\u0104A\u0105a\u0106C\u0107c\u0108C\u0109c\u010aC\u010bc'+

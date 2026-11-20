@@ -102,7 +102,7 @@ class PortableContracts(unittest.TestCase):
     def test_exact_public_close_helpers(self):
         for name,file in [('request_close','native_manual_close.py'),('strict_close','check_browser_native_pig_environment.py')]:
             find=lambda tree:next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name==name)
-            self.assertEqual(ast.dump(find(TREE)),ast.dump(find(ast.parse((ROOT/'tests'/file).read_text()))))
+            self.assertEqual(ast.dump(find(TREE)),ast.dump(find(ast.parse((ROOT/'tests'/'petz'/file).read_text()))))
     def test_final_traffic_after_close_cannot_pass(self):
         child=next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=='child');final=next(n for n in child.body if isinstance(n,ast.Try)).finalbody
         code=compile(ast.fix_missing_locations(ast.Module(body=final,type_ignores=[])),'actual-finally','exec')

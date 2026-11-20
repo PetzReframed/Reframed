@@ -230,7 +230,7 @@ export function createNativeSceneMembership(world) {
     if ((scene.field0===NATIVE_CASE_TABLES.host||isNativeKitchenCabinetHostTable(scene.field0)||nativeKitchenPropHostKind(scene.field0)==='circuswagon') && offset===0x28) { //Sprite_Cabn Host +28 is the same 4e3f80
       //Case4e3f80 clears placement mode/adjective before base4a7e00.
       const invoke=(slot,...args)=>{const receiver=state(actor),table=receiver.field0;
-        // Sprite_Door and every AlpoSprite class reach the same 4206c0..420700 bodies (tests/test_native_held_sprite_drawing.py).
+        // Sprite_Door and every AlpoSprite class reach the same 4206c0..420700 bodies (tests/petz/test_native_held_sprite_drawing.py).
         if(table?.address===0x5bad18||isNativeFrameActorTable(table)){if(slot===0x1c4)return receiver.field3b98;if(slot===0x1c8){receiver.field3b98=args[0];return;}if(slot===0x18c)return receiver[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x190){receiver[`field${(0x3ac4+args[0]*4).toString(16)}`]=args[1];return;}}
         return call("invokeNativeSceneChildVirtual",actor,table,slot,...args);
       };

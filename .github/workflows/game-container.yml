@@ -88,8 +88,8 @@ jobs:
           "$READY_WORK/venv/bin/python" -m pip install 'playwright==1.63.0' 'pefile==2024.8.26'
           npm ci --ignore-scripts
           npm run verify:wasm
-          node --test tests/build-web-release.test.mjs
-          "$READY_WORK/venv/bin/python" -m unittest tests.test_asset_checkout_bytes tests.test_runtime_assets tests.test_server_runtime_assets tests.test_private_image_destination deploy.test_container_readiness deploy.test_check_oddballz_image deploy.test_cache deploy.test_compression deploy.test_web_releases
+          node --test tests/shared/build-web-release.test.mjs
+          "$READY_WORK/venv/bin/python" -m unittest tests.petz.test_asset_checkout_bytes tests.petz.test_runtime_assets tests.petz.test_server_runtime_assets tests.petz.test_private_image_destination deploy.test_container_readiness deploy.test_check_oddballz_image deploy.test_cache deploy.test_compression deploy.test_web_releases
       - name: Prepare the pinned Playwright browser runner
         run: |
           docker pull "$BROWSER_IMAGE"
@@ -122,7 +122,7 @@ jobs:
           docker exec "$READY_CONTAINER-browsers" mkdir -m 700 /tmp/browser-home
       - name: Verify iPhone WebKit touch, cursor and cache before preparing the image
         run: |
-          docker exec -e PETZ_CHECK_WEBKIT=1 "$READY_CONTAINER-browsers" python3 -m tests.check_native_cursor_browser --iphone webkit --packet-cache
+          docker exec -e PETZ_CHECK_WEBKIT=1 "$READY_CONTAINER-browsers" python3 -m tests.petz.check_native_cursor_browser --iphone webkit --packet-cache
       - name: Export only prepared runtime files and compress offline
         run: |
           # The build writes the bundle's byte files that hold pictures only as their JPEG XL forms (Node checks each);
@@ -181,7 +181,7 @@ jobs:
       - name: Verify the production game in iPhone WebKit
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: |
-          docker exec -e PETZ_CHECK_WEBKIT=1 "$READY_CONTAINER-browsers" timeout --kill-after=10s 8m python3 -m tests.check_browser_mobile_webkit --base-url http://127.0.0.1:18080 --out /out/browser-mobile-webkit
+          docker exec -e PETZ_CHECK_WEBKIT=1 "$READY_CONTAINER-browsers" timeout --kill-after=10s 8m python3 -m tests.petz.check_browser_mobile_webkit --base-url http://127.0.0.1:18080 --out /out/browser-mobile-webkit
       - name: Verify the production game in Chromium worker
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: |

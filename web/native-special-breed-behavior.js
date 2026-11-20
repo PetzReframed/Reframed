@@ -35,7 +35,7 @@ import {randomSample} from './goal-selection.js';
 // Bunny.cat goal 5554 (class 0x4e94): Filter 10001c30 is `xor eax,eax; ret 0x24`,
 // so the goal is never chosen; its Execute 10001c40 and plan 5544's 10001d30 are
 // unreachable from the registry.
-// Pig.dog (byte evidence in tests/test_native_special_breed_behavior.py):
+// Pig.dog (byte evidence in tests/petz/test_native_special_breed_behavior.py):
 //  goal 8e08 GoalRooting          Filter 10003d30, Execute 10004080 -> plan 8dbc
 //  goal 8df4 GoalNaughtyMakeAMess Filter 10002c40, Execute 10002ed0 -> EXE plan 58
 //  goal 8de0 GoalPigRollOnGround  Filter 10002fa0, Execute 10003240 -> plan 8dac

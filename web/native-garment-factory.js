@@ -211,7 +211,7 @@ export const NATIVE_GARMENT_MODULES=Object.freeze([
 // Sprite_Clot_More 0x3cd4 (+3cc8) in place of Petz 4's 0x3cdc. Their own slots are the Petz 5
 // ones they translate to: the deleting destructor, InitToyExtraCode (Petz 4 +2e8, Petz 3 +2dc;
 // Petz 5 +2e4) and, for the Petz 4 modules, GetHoldMagic (Petz 4 +208; Petz 5 +204), 300,300.
-// The tables are the module's own (opaque identities). See tests/test_native_legacy_garments.py.
+// The tables are the module's own (opaque identities). See tests/petz/test_native_legacy_garments.py.
 export const NATIVE_LEGACY_GARMENT_MODULES=Object.freeze([
 {"container":"Clothes/Bunny Sweater.clo","sha256":"c9f45351641234357413d567fb8d48927495c907e9fad8d38fdc45c0c3391c49","kind":"flat","name":"Sprite_Clot_SweaterBunny","legacy":"Petz 3.exe","six":-1,"seven":-1,"tables":{"clot":10020,"download":9180,"host":9968,"root":9224,"member":9208,"head":9192,"vb":10040,"hostVb":10032}},
 {"container":"Clothes/Desert Camouflage Sweater.clo","sha256":"06bfee29a9cb1ef6979358317d6e102a433bd1ffbafc0a8eb23ca31b61118844","kind":"flat","name":"Sprite_Clot_SweaterCamoD","legacy":"Petz 3.exe","six":-1,"seven":-1,"tables":{"clot":10028,"download":9180,"host":9228,"root":9284,"member":9212,"head":9196,"vb":10048,"hostVb":10040}},

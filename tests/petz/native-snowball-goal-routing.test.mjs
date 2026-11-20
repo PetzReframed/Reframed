@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeSnowballGoal,NATIVE_SNOWBALL_GOAL_MODULE_SHA256} from '../../web/native-snowball-goal.js';
+import {initializeNativeBehaviorRegistryStorage,getNativeGoalRegistry,releaseNativeBehaviorRegistries} from '../../web/native-behavior-registry.js';
+import {createNativeGoalCandidateFilters} from '../../web/native-goal-candidate-filters.js';
+import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
+test('registered Snowball goal dispatch resumes a manager retry once and releases its retained library on registry shutdown',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeSnowballGoalStackBytes:n=>new Uint8Array(n)},module={container:'Toyz/Snowballz.toy',sha256:NATIVE_SNOWBALL_GOAL_MODULE_SHA256},library={};
+ let retains=0,releases=0;world.getRawMemoryLibrary=l=>{assert.equal(l,library);retains++;return l;};world.deleteRawMemoryLibrary=(l,flag)=>{assert.equal(l,library);assert.equal(flag,1);releases++;};
+ initializeNativeBehaviorRegistryStorage(world);
+ const api=createNativeSnowballGoal(world),ball={execution:{field0:{module},field4:library}},raw=heap.registerStackStorage(new Uint8Array(44));api.register(ball,raw);heap.releaseStackStorage(raw);
+ const descriptor=getNativeGoalRegistry(world).field0[ball.execution.field3c68];assert.ok(descriptor instanceof Uint8Array);assert.equal(retains,1);
+ assert.equal(createNativeGoalCandidateFilters(world).invoke(descriptor,descriptor.field0,12),0);
+ const manager={field0:{address:0x5bf1ec}},owner={execution:{field0:{address:0x5b7e28},field3d50:manager}},current={field34:9},token={field34:3,field3c:0},calls=[];
+ world.invokeNativeSnowballGoalManagerVirtual=function*(a,m,t,slot){assert.equal(a,owner);assert.equal(m,manager);calls.push(slot);if(slot===12)return current;assert.equal(slot,20);assert.equal(current.field34,0);yield{kind:'manager-retry'};};
+ const dispatch=createNativePetGoalDispatch(world),task=dispatch.dispatchGoalTask(owner,0,token);
+ assert.deepEqual(task.next(),{done:false,value:{kind:'manager-retry'}});assert.equal(token.field3c,1);assert.deepEqual(calls,[12,20]);assert.equal(task.next().done,true);assert.deepEqual(calls,[12,20]);
+ dispatch.dispatchGoal(owner,0,token);assert.equal(token.field34,5);assert.deepEqual(calls,[12,20]);
+ releaseNativeBehaviorRegistries(world);assert.equal(releases,1);assert.throws(()=>heap.bytes(descriptor),/freed|retired|released/);assert.equal(heap.diagnostics().heapAllocations,0);assert.deepEqual(heap.stackDiagnostics(),{frames:0,bytes:0});
+});

@@ -1,0 +1,225 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {identifyLocalPetFile,localPetKind,LOCAL_PET_VERSIONS} from '../../web/browser-local-pet-files.js';
+import {createBrowserLocalFilesPets} from '../../web/browser-local-files-pets.js';
+import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
+import {LocalFileError} from '../../web/browser-local-files-types.js';
+import {prepareLocalPetImportFiles} from '../../web/browser-local-pet-upload.js';
+
+test('legacy import stages the exact Windows-1252 filename and preserves the selected payload',()=>{
+ const bytes=Uint8Array.of(0x92,0x80,0xff),file={name:'D’Art€.pet',bytes,mtime:675};
+ const staged=prepareLocalPetImportFiles([file]);
+ assert.equal(staged?.[0].name,'D\x92Art\x80.pet');
+ assert.equal(staged[0].bytes,bytes);
+ assert.equal(staged[0].mtime,675);
+ assert.equal(file.name,'D’Art€.pet');
+ for(const name of ['x\x81.pet','x\x7f.pet','../x.pet','x\\y.pet','x:y.pet','x∕y.pet','猫.pet','.','..'])
+  assert.equal(prepareLocalPetImportFiles([{...file,name}]),undefined,name);
+ assert.equal(prepareLocalPetImportFiles(null),null);
+});
+// File > Local Files' Petz folder: which game a pet file comes from (browser-local-pet-files.js, every file built here,
+// none taken from a game or a player), and the game's side of the folder (browser-local-files-pets.js) over the real
+// virtual filesystem with a recorded roster and pet removal.
+const enc=text=>Uint8Array.from(text,c=>c.charCodeAt(0)),STATE=enc('p.f.magicpetzIII\0'),FAMILY=enc('PfMaGiCpEtZIII\0'),PICTURE=enc('PFMAGICPETZIII\0'),LNZ_END=Uint8Array.of(0xaa,0xcc,0xbb,3);
+const i32=v=>{const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,v,true);return b;};
+const cat=(...parts)=>{const out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let at=0;for(const p of parts){out.set(p,at);at+=p.length;}return out;};
+const zeros=n=>new Uint8Array(n),text=v=>cat(i32(v.length),enc(v)),sum=b=>{let s=0;for(const v of b)s+=v;return s&0xffff;};
+const ancestry=(name,adopter)=>cat(zeros(16),text(name),text('Calico'),text(adopter),zeros(12),zeros(1),Uint8Array.of(0,0));
+const genome=()=>{const half=cat(...[41,22,25].map(n=>cat(i32(n),zeros(15*n))));return cat(half,half);};
+const picture=()=>{const d=new Uint8Array(40+25920),v=new DataView(d.buffer);v.setUint32(0,40,true);v.setInt32(4,108,true);v.setInt32(8,80,true);v.setUint16(12,1,true);v.setUint16(14,24,true);return d;};
+// A saved pet in the game's layout. version 0xacb0003 (Petz 5) or 0xacb0002 (Petz 3 and Petz 4: 0xd04 appearance bytes,
+// no litter count, no game results). unborn: one unborn kitten (Petz 3/4); child: a dependent newborn kept in her file.
+function buildPet({version=0x0acb0003,name='Biscuit',breed='Calico',path=null,species=0,unborn=false,child=false,guid=1}={}){
+ const old=version===0x0acb0002,header=new Uint8Array(0x330),view=new DataView(header.buffer);view.setInt16(0,3000,true);header.set(enc(name),2);header.set(enc(breed),0x102);header.set(enc(path??`\\Resource\\Catz\\${breed}.cat`),0x202);
+ view.setInt32(0x310,species,true);view.setUint32(0x318,version,true);header[0x320]=guid;
+ const aggregate=()=>cat(enc('[Species]\n1\n'),zeros(1),LNZ_END,enc('[Species]\n1\n'),zeros(1),LNZ_END,zeros(4+(old?0xd04:0xdc8)),i32(0));
+ const info=({dependent=0,unbornFlag=0,offspring=0,kids=[]})=>cat(STATE,zeros(1+32+1+32+0x960),...Array.from({length:9},()=>i32(50)),zeros(10),i32(512),zeros(512),i32(15),zeros(60),i32(512),zeros(2048),zeros(4),STATE,aggregate(),STATE,Uint8Array.of(1,0,dependent,unbornFlag),
+  i32(0),i32(0),genome(),...(old?[]:[i32(unbornFlag)]),...(unbornFlag?[genome(),aggregate(),ancestry('Kit','Owner Alpha'),zeros(5)]:[]),STATE,i32(41),zeros(41*23),i32(22),zeros(22*23),zeros(20),FAMILY,zeros(4),ancestry(name,'Owner Alpha'),text('Owner Alpha'),text('Likes yarn'),zeros(4),i32(0),Uint8Array.of(offspring),...kids,zeros(old?13:77),zeros(12));
+ const payload=info({unbornFlag:unborn||child?1:0,offspring:child?1:0,kids:child?[info({dependent:1})]:[]});
+ view.setUint16(0x31e,sum(payload),true);view.setUint16(0x31c,sum(header),true);
+ const pictures=[picture(),...(child?[picture()]:[])];
+ return cat(header,payload,PICTURE,...pictures.map(p=>cat(i32(p.length),p)));
+}
+// CheckForValidV2Pet's file: the 800-byte header and the 0x81c4-byte body, both checksums (as the native tests build one).
+function buildPetzII({name='Legacy',breed='Calico'}={}){
+ const b=new Uint8Array(0x84e4),v=new DataView(b.buffer);v.setInt16(0,3010,true);b.set(enc(name),2);b.set(enc(breed),0x102);v.setInt32(0x318,0x4d3,true);v.setInt32(0x324,12,true);
+ v.setUint16(0x31e,sum(b.subarray(0x320)),true);v.setUint16(0x31c,sum(b.subarray(0,0x320)),true);return b;
+}
+const refusedAs=(work,reason,version)=>assert.throws(work,error=>error instanceof LocalFileError&&error.code==='pet-damaged'&&(reason===undefined||reason.test(error.detail))&&(version===undefined||error.version===version));
+const CATZ='[Catz]\r\npetName=Cleo\r\nAge1=2\r\nCat1=C:\\CATZ\\PTZFILES\\CAT\\RESOURCE\\ASIAMESE.LNZ\r\n',DOGZ='[Dogz]\r\nPet Name="Rex"\r\nage=3\r\nYour Pet=C:\\DOGZ\\DATA\\BIGDOG.LNZ\r\n',LNZ='[256 Eyelid Color]\r\n20\r\n[256 Ball Color]\r\n1\r\n2\r\n';
+
+test('Petz 5 Local Files displays the embedded Windows-1252 pet and breed names and preserves the picked file',()=>{
+ const filename='Chosen–file.pet',bytes=buildPet({name:'M\x8c\x80',breed:'Br\x9a'}),original=bytes.slice();
+ assert.deepEqual(identifyLocalPetFile(filename,bytes),{version:'petz5',name:filename,pet:{name:'MŒ€',breed:'Brš',kind:'cat'}});
+ assert.deepEqual(bytes,original);
+ bytes[2]^=1;
+ refusedAs(()=>identifyLocalPetFile(filename,bytes),/header checksum/,'petz5');
+});
+
+test('Catz and Dogz 1.0 Local Files show Windows-1252 INI names and preserve import bytes',()=>{
+ for(const [version,file,ini,kind] of [['catz1','Mine.cat',CATZ.replace('Cleo','L\x92\x8c'),'cat'],['dogz1','dogz.ini',DOGZ.replace('Rex','L\x92\x8c'),'dog']]){
+  const bytes=enc(ini),original=bytes.slice();
+  assert.deepEqual(identifyLocalPetFile(file,bytes),{version,name:file,pet:{name:'L’Œ',breed:'',kind}});
+  assert.deepEqual(bytes,original);
+ }
+ assert.deepEqual(identifyLocalPetFile('saved.lnz',enc(LNZ)),{version:'dogz1',name:'saved.lnz',part:'colours'});
+});
+
+test('legacy Petz binary identification displays printable Windows-1252 names and rejects control bytes',()=>{
+ for(const [version,make] of [['petz3',fields=>buildPet({version:0x0acb0002,...fields})],['petz2',buildPetzII]]){
+  const data=make({name:'D\x92Art\x80',breed:'\x8cuvre\x97Mix'});
+  const original=data.slice();
+  assert.deepEqual(identifyLocalPetFile('selected.pet',data),{
+   version,name:'selected.pet',pet:{name:'D’Art€',breed:'Œuvre—Mix',kind:'cat'}
+  });
+  assert.deepEqual(data,original,'the converter still receives the original file bytes');
+  for(const byte of [0x1f,0x7f,0x81,0x8d,0x8f,0x90,0x9d]){
+   for(const key of ['name','breed']){
+    const broken=make({[key]:'A'+String.fromCharCode(byte)+'B'});
+    refusedAs(()=>identifyLocalPetFile('selected.pet',broken),/control characters/,version);
+   }
+  }
+ }
+});
+
+test('a pet file says by its bytes which game wrote it, and each is read whole first',()=>{
+ assert.deepEqual(LOCAL_PET_VERSIONS,['petz5','petz4','petz3','petz2','catz1','dogz1']);
+ assert.deepEqual(identifyLocalPetFile('Biscuit.pet',buildPet()),{version:'petz5',name:'Biscuit.pet',pet:{name:'Biscuit',breed:'Calico',kind:'cat'}});
+ // Petz 3 and Petz 4 write one format, so the bytes say "Petz 3 or Petz 4" (petz3): the Petz 3 importer takes either.
+ assert.deepEqual(identifyLocalPetFile('Pepper.pet',buildPet({version:0x0acb0002,name:'Pepper',breed:'Scottie',path:'\\Resource\\Dogz\\Scottie.dog',species:1})),{version:'petz3',name:'Pepper.pet',pet:{name:'Pepper',breed:'Scottie',kind:'dog'}});
+ assert.equal(identifyLocalPetFile('Mum.pet',buildPet({version:0x0acb0002,unborn:true})).version,'petz3','a pregnant Petz 3 or Petz 4 cat: one unborn, no litter count');
+ assert.equal(identifyLocalPetFile('Mum.pet',buildPet({version:0x0acb0002,child:true})).version,'petz3','her dependent newborn and its picture follow hers');
+ assert.deepEqual(identifyLocalPetFile('Legacy.pet',buildPetzII()),{version:'petz2',name:'Legacy.pet',pet:{name:'Legacy',breed:'Calico',kind:'cat'}});
+ assert.deepEqual(identifyLocalPetFile('Cleo.cat',enc(CATZ)),{version:'catz1',name:'Cleo.cat',pet:{name:'Cleo',breed:'',kind:'cat'}});
+ assert.deepEqual(identifyLocalPetFile('dogz.ini',enc(DOGZ)),{version:'dogz1',name:'dogz.ini',pet:{name:'Rex',breed:'',kind:'dog'}});
+ assert.deepEqual(identifyLocalPetFile('saved.lnz',enc(LNZ)),{version:'dogz1',name:'saved.lnz',part:'colours'},'a Dogz 1.0 dog\'s colours: not a pet alone');
+ // Anything else is not a pet: the window identifies it as it would any file.
+ for(const [name,bytes]of [['a.bmp',cat(enc('BM'),zeros(60))],['a.wav',cat(enc('RIFF'),zeros(4),enc('WAVE'),zeros(40))],['Calico.cat',cat(enc('MZ'),zeros(0x400))],['tool.pet',cat(enc('MZ'),zeros(0x400))],['notes.txt',enc('hello\r\n')],['empty.pet',zeros(0)],['tiny.bin',zeros(100)],['other.ini',enc('[Settings]\r\nPet Name=No\r\n')]])assert.equal(identifyLocalPetFile(name,bytes),null,name);
+ // A file named like a pet that none of these games wrote is refused, its game never guessed.
+ const unknown=buildPet();new DataView(unknown.buffer).setUint32(0x318,0x0acb0001,true);
+ for(const [name,bytes,detail]of [['tiny.pet',zeros(100),''],['Old.PET',unknown,'0xacb0001']])assert.throws(()=>identifyLocalPetFile(name,bytes),error=>error instanceof LocalFileError&&error.code==='pet-unknown'&&error.detail===detail,name);
+});
+test('a file that claims a game but fails its reader is refused, with the reader\'s reason, never thrown otherwise',()=>{
+ const v3=buildPet({version:0x0acb0002}),v5=buildPet(),v2=buildPetzII();
+ for(const [label,data,version]of [['v3',v3,'petz3'],['v5',v5,'petz5']])for(let cut=0x31c;cut<data.length;cut+=997)refusedAs(()=>identifyLocalPetFile('x.pet',data.subarray(0,cut)),undefined,version,label+' cut at '+cut);
+ refusedAs(()=>identifyLocalPetFile('x.pet',cat(v3,zeros(1))),/after the pet pictures/);
+ const flip=(data,at)=>{const b=data.slice();b[at]^=1;return b;};refusedAs(()=>identifyLocalPetFile('x.pet',flip(v3,0x200)),/header checksum/);
+ const noName=v3.slice();noName.fill(0,2,0x102);refusedAs(()=>identifyLocalPetFile('x.pet',noName),/name is empty/);
+ const huge=v3.slice(),at=0x330+17+1+32+1+32+0x960+36+10;new DataView(huge.buffer).setInt32(at,0x7fffffff,true);refusedAs(()=>identifyLocalPetFile('x.pet',huge),/saved-color count/);
+ refusedAs(()=>identifyLocalPetFile('x.pet',v2.subarray(0,0x84e0)),/size of a Petz II pet/);refusedAs(()=>identifyLocalPetFile('x.pet',flip(v2,0x5000)),/body checksum/);refusedAs(()=>identifyLocalPetFile('x.pet',flip(v2,0x10)),/header checksum/);
+ refusedAs(()=>identifyLocalPetFile('x.pet',flip(v5,0x31c)),/checksum/);
+ refusedAs(()=>identifyLocalPetFile('Cleo.cat',enc('[Catz]\r\npetName=\r\n')),/names no pet/,'catz1');refusedAs(()=>identifyLocalPetFile('dogz.ini',enc('[Dogz]\r\nPet Name=\r\n')),/names no pet/,'dogz1');
+ // An INI with the game's section is that game's pet even without the name: refused, not passed by.
+ refusedAs(()=>identifyLocalPetFile('Bad.cat',enc('[Catz]\r\nAge1=2\r\n')),/names no pet \(petName\)/,'catz1');refusedAs(()=>identifyLocalPetFile('dogz.ini',enc('[DOGZ]\r\nage=3\r\n')),/names no pet \(Pet Name\)/,'dogz1');
+ refusedAs(()=>identifyLocalPetFile('x.pet',v2.subarray(0,0x84e0)),undefined,'petz2');
+ assert.equal(identifyLocalPetFile('big.ini',cat(enc(CATZ),new Uint8Array(70000).fill(32))),null,'a text file over 64 KB is not one of these games\' INI files');
+});
+test('a pet\'s animal is its breed file\'s folder, or the pig and the bunny the game keeps as a dog and a cat',()=>{
+ assert.deepEqual(['\\Resource\\Catz\\Calico.cat','\\Resource\\Dogz\\Mutt.dog','\\Resource\\Pigz\\Pig.pig','\\Resource\\Bunnyz\\Bunny.bunny','\\Resource\\Dogz\\Pig.dog','\\Resource\\Catz\\Bunny.cat'].map(p=>localPetKind(p,0)),['cat','dog','pig','bunny','pig','bunny']);
+ assert.equal(localPetKind('',1),'dog');assert.equal(localPetKind('',0),'cat');
+});
+
+// The game's side: the files of Adopted Petz, matched to the roster by name and saved GUID.
+const ADOPTED='C:\\Petz\\Adopted Petz';
+test('Local Files lists only each mounted pet header and downloads the complete independent file',()=>{
+ const entries=['Pip','Max'].map((name,i)=>{
+  const bytes=new Uint8Array(0x330+1024*(i+1));
+  bytes.set(enc(name),2);bytes[bytes.length-1]=0xa0+i;
+  return {path:ADOPTED+'\\'+name+'.pet',bytes};
+ });
+ const fs=createBrowserRuntimeFilesystem({files:entries,directories:['C:\\Petz',ADOPTED],currentDirectory:'C:\\Petz'});
+ const reads=[],host=fs.hostServices;
+ const filesystem={...fs,hostServices:{...host,fread(...args){
+  const count=host.fread(...args);reads.push(count*args[1]);return count;
+ }},fileBytes(path){const bytes=fs.fileBytes(path);reads.push(bytes.length);return bytes;}};
+ const pets=createBrowserLocalFilesPets({world:{},filesystem,cheatPets:{remove(){},owned:()=>[]}});
+ fs.setLastError(123);
+ const before=fs.diagnostics();
+ assert.deepEqual(pets.list().map(p=>[p.name,p.size]),[['Max',entries[1].bytes.length],['Pip',entries[0].bytes.length]]);
+ assert.deepEqual(reads,[0x330,0x330]);
+ assert.deepEqual(fs.diagnostics(),before);assert.equal(fs.getLastError(),123);
+ const downloaded=pets.read({file:'Pip.pet'}).bytes;
+ assert.deepEqual(downloaded,entries[0].bytes);assert.deepEqual(reads,[0x330,0x330,downloaded.length]);
+ downloaded.fill(0);assert.deepEqual(fs.fileBytes(entries[0].path),entries[0].bytes);
+});
+test('Local Files preserves short pet names and propagates deferred and failed reads without open handles',()=>{
+ const path=ADOPTED+'\\Short.pet';
+ const mounted=bytes=>createBrowserRuntimeFilesystem({files:[{path,bytes,size:8}],directories:['C:\\Petz',ADOPTED],currentDirectory:'C:\\Petz'});
+ const folder=filesystem=>createBrowserLocalFilesPets({world:{},filesystem,cheatPets:{remove(){},owned:()=>[]}});
+ const fs=mounted(new Uint8Array(8));
+ assert.deepEqual(folder(fs).list().map(p=>[p.name,p.size]),[['Short',8]]);
+ assert.throws(()=>folder(mounted(null)).list(),/deferred file/);
+ const broken={...fs,hostServices:{...fs.hostServices,fread(){throw Error('failed header read');}}};
+ assert.throws(()=>folder(broken).list(),/failed header read/);assert.equal(fs.diagnostics().openFiles,0);
+ const minimal={...fs,hostServices:{...fs.hostServices,fread:undefined}};
+ assert.equal(folder(minimal).list()[0].name,'Short');
+});
+const field=(value,size=256)=>{const b=new Uint8Array(size);b.set(enc(value));return b;};
+const row=(id,name,breed,guid,path=`\\Resource\\Catz\\${breed}.cat`)=>{const g=new Uint8Array(16);g[0]=guid;return{field0:id,field2:field(name),field102:field(breed),field202:field(path,260),field310:0,field320:g,field330:field(breed)};};
+function gameSide({removed=[],answer=null}={}){
+ const files=[['Biscuit.pet',buildPet({name:'Biscuit',guid:1})],['Pepper.pet',buildPet({name:'Pepper',guid:2})],['Stray.pet',buildPet({name:'Stray',guid:9})],['Clover.pet',buildPet({name:'Clover',guid:7})],['notes.txt',enc('x')]];
+ const filesystem=createBrowserRuntimeFilesystem({files:files.map(([name,bytes])=>({path:ADOPTED+'\\'+name,bytes})),directories:['C:\\Petz',ADOPTED],currentDirectory:'C:\\Petz'});
+ // Clover's roster row has another GUID: her file is not this game's pet (a copy of an older one), so it is not linked.
+ const world={global66aa04:3,global66aa00:[row(3000,'Biscuit','Calico',1),row(3001,'Pepper','Siamese',2),row(3002,'Clover','Calico',8)],global66aa10:[{flag5bbb2:0,field5bc10:null},{flag5bbb2:0,field5bc10:{}},{flag5bbb2:0,field5bc10:null}]};
+ const cheatPets={owned:()=>[{id:3000,out:true},{id:3001,out:false},{id:3002,out:false}],remove:async id=>{removed.push(id);return answer?.(id)??{ok:true,name:'Biscuit'};}};
+ return createBrowserLocalFilesPets({world,filesystem,cheatPets});
+}
+test('the folder lists the pet files of Adopted Petz; a file is this game\'s pet only by its pet\'s name and saved GUID',()=>{
+ const pets=gameSide(),list=pets.list();
+ assert.deepEqual(list.map(p=>[p.file,p.name,p.breed,p.kind,p.place,p.id,p.leave]),[
+  ['Biscuit.pet','Biscuit','Calico','cat','out',3000,true],['Clover.pet','Clover','Calico','cat',null,null,false],['Pepper.pet','Pepper','Siamese','cat','case',3001,false],['Stray.pet','Stray','Calico','cat',null,null,false]]);
+ assert.ok(list.every(p=>p.size>0));
+ assert.throws(()=>createBrowserLocalFilesPets({world:{},filesystem:null,cheatPets:{}}),TypeError);
+});
+test('Local Files matches a large roster by filename once and distinguishes pets with the same name by GUID',t=>{
+ const names=Array.from({length:24},(_,i)=>'Pet'+i);
+ const rows=names.map((name,i)=>row(3000+i,name,'Calico',i+1));
+ rows.unshift(row(5000,names[0],'Wrong breed',91));
+ const files=names.map((name,i)=>{
+  const bytes=new Uint8Array(0x330);
+  bytes.set(enc(name),2);bytes[0x320]=i+1;
+  return {path:ADOPTED+'\\'+name+'.pet',bytes};
+ });
+ const filesystem=createBrowserRuntimeFilesystem({files,directories:['C:\\Petz',ADOPTED],currentDirectory:'C:\\Petz'});
+ const world={global66aa04:rows.length,global66aa00:rows,global66aa10:rows.map(()=>null)};
+ const pets=createBrowserLocalFilesPets({world,filesystem,cheatPets:{owned:()=>[],remove:()=>assert.fail()}});
+ let folded=0;
+ const lower=String.prototype.toLowerCase;
+ t.mock.method(String.prototype,'toLowerCase',function(){
+  if(/^Pet\d+\.pet$/i.test(this))folded++;
+  return lower.call(this);
+ });
+ const listed=pets.list();
+ assert.equal(listed.length,names.length);
+ for(const p of listed){assert.equal(p.id,3000+Number(p.name.slice(3)));assert.equal(p.breed,'Calico');}
+ assert.ok(folded<=3*names.length+1,'filename case conversions: '+folded);
+});
+test('Local Files lists and downloads Windows-1252 pet filenames with their display characters',async()=>{
+ const raw='M'+String.fromCharCode(0x8c,0x80),name='MŒ€',breed='Br'+String.fromCharCode(0x9a);
+ const bytes=buildPet({name:raw,breed,guid:3}),other=buildPet({name:raw+'2',breed,guid:4});
+ const filesystem=createBrowserRuntimeFilesystem({directories:['C:\\Petz',ADOPTED],currentDirectory:'C:\\Petz',
+  files:[{path:ADOPTED+'\\'+raw+'.pet',bytes},{path:ADOPTED+'\\'+raw+'2.pet',bytes:other}]});
+ const world={global66aa04:1,global66aa00:[row(3000,raw,breed,3)],global66aa10:[{flag5bbb2:0,field5bc10:null}]};
+ const removed=[],pets=createBrowserLocalFilesPets({world,filesystem,cheatPets:{owned:()=>[{id:3000,out:true}],
+  async remove(id){removed.push(id);return {ok:true,name:raw};}}});
+ const list=pets.list();
+ assert.deepEqual(list.map(p=>[p.file,p.name,p.breed,p.id]),[
+  [name+'.pet',name,'Brš',3000],[name+'2.pet',name+'2','Brš',null]]);
+ assert.deepEqual(pets.read({file:'mœ€.PET'}),{ok:true,name:name+'.pet',bytes});
+ assert.deepEqual(await pets.remove({file:name+'2.pet'}),{ok:false,code:'pet-not-loaded'});
+ assert.deepEqual(await pets.remove({file:name+'.pet'}),{ok:true,name,file:name+'.pet'});
+ assert.deepEqual(removed,[3000]);
+});
+test('a pet file is read by its name in the folder, which is never a path',()=>{
+ const pets=gameSide(),read=pets.read({file:'biscuit.PET'});
+ assert.equal(read.ok,true);assert.equal(read.name,'Biscuit.pet');assert.deepEqual(identifyLocalPetFile(read.name,read.bytes).pet.name,'Biscuit');
+ for(const file of ['..\\Biscuit.pet','C:\\Petz\\Adopted Petz\\Biscuit.pet','Nobody.pet',null,42])assert.deepEqual(pets.read({file}),{ok:false,code:'missing'},String(file));
+});
+test('Delete is the pet removal Cheat Options had: only a pet of this game, its refusals as the window\'s codes',async()=>{
+ const removed=[],pets=gameSide({removed});
+ assert.deepEqual(await pets.remove({file:'Biscuit.pet'}),{ok:true,name:'Biscuit',file:'Biscuit.pet'});assert.deepEqual(removed,[3000]);
+ for(const file of ['Stray.pet','Clover.pet'])assert.deepEqual(await pets.remove({file}),{ok:false,code:'pet-not-loaded'},file);
+ assert.deepEqual(await pets.remove({file:'Nobody.pet'}),{ok:false,code:'missing'});assert.deepEqual(removed,[3000],'nothing else was asked');
+ for(const [code,want]of [['window','pet-window'],['newborn','pet-newborn'],['mother','pet-mother'],['missing','busy'],['put-away','pet-put-away'],['failed','pet-delete-failed'],['strange','pet-delete-failed']]){
+  const refusing=gameSide({answer:()=>({ok:false,code})});assert.deepEqual(await refusing.remove({file:'Pepper.pet'}),{ok:false,code:want},code);
+ }
+});
