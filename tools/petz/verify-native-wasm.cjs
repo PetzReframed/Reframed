@@ -21,7 +21,7 @@ try {
     const result = spawnSync(process.execPath, [join(root, 'node_modules/assemblyscript/bin/asc.js'), ...common, ...(simd ? ['--enable', 'simd'] : []), '-o', output], {cwd: root, stdio: 'inherit'});
     if (result.error) throw result.error;
     if (result.status !== 0) throw Error(`Compiler failed for ${name}: ${result.status}`);
-    const actual = readFileSync(output), committed = readFileSync(join(root, 'web', name));
+    const actual = readFileSync(output), committed = readFileSync(join(root, 'web', 'petz', name));
     const hash = bytes => createHash('sha256').update(bytes).digest('hex');
     console.log(`${name}: ${actual.length} bytes; rebuilt sha256 ${hash(actual)}; committed sha256 ${hash(committed)}`);
     if (!actual.equals(committed)) throw Error(`${name} does not match the committed binary`);
