@@ -352,10 +352,16 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   // whole page, which gives every scroll box in it a new identity in its compositor; a scroll the compositor asks the
   // page about meanwhile is dropped (a port window's list, a scroll box drawn into the page, does not scroll).
   style(page,{padding:'8px',maxWidth:'100%',margin:'0 auto',...(phone?{display:'flex',flexDirection:'column'}:{})});
-  const top=Math.max(0,viewport.getBoundingClientRect().top),availableWidth=Math.max(1,viewport.clientWidth),place=browserMobilePlacement(availableWidth,height-top,{bar:phone}),{availableHeight,side}=place,fit={scale:place.scale,width:place.width,height:place.height};
+  // The game's menu bar keeps its text size while the game is scaled down, so it is taller than its scaled row. It is
+  // raised by the difference (lift) into room kept above the game, where it covers none of the game's picture.
+  const mainBar=phone?workspace.querySelector(MAIN_CLIENT)?.previousElementSibling:null,barHeight=mainBar?.offsetHeight||0;
+  const top=Math.max(0,viewport.getBoundingClientRect().top-(parseFloat(viewport.style.marginTop)||0)),availableWidth=Math.max(1,viewport.clientWidth);
+  let place=browserMobilePlacement(availableWidth,height-top,{bar:phone}),lift=barHeight*(1-place.scale);
+  if(lift>0){place=browserMobilePlacement(availableWidth,height-top-lift,{bar:phone});lift=barHeight*(1-place.scale);}
+  const {availableHeight,side}=place,fit={scale:place.scale,width:place.width,height:place.height};
   // The workspace is scaled and raised by its unshown rows; the viewport clips them at its top edge and nowhere
   // else, since menus, popups and dialogs may reach past the fitted game.
-  state={mobile:true,...fit,side,zoom:1};style(viewport,{height:fit.height+'px',width:fit.width+'px',flex:'none',overflow:'visible',clipPath:'inset(0 -100vmax -100vmax)'});style(workspace,{transformOrigin:'0 0',transform:`scale(${fit.scale}) translateY(${-BROWSER_GAME_TOP}px)`,marginTop:'0',overflow:'visible'});
+  state={mobile:true,...fit,side,zoom:1};style(viewport,{height:fit.height+'px',width:fit.width+'px',flex:'none',overflow:'visible',marginTop:lift+'px',clipPath:`inset(${-lift}px -100vmax -100vmax)`});style(workspace,{transformOrigin:'0 0',transform:`scale(${fit.scale}) translateY(${-BROWSER_GAME_TOP}px)`,marginTop:'0',overflow:'visible'});
   if(side){style(page,{display:'flex',flexDirection:'row',alignItems:'flex-end',gap:'8px'});style(viewport,{marginBottom:'0'});style(touchBar.element,{width:BROWSER_TOUCH_COLUMN+'px',flex:'none'});}
   else if(phone){style(page,{display:'flex',flexDirection:'column',boxSizing:'border-box',minHeight:Math.max(0,height-Math.max(0,page.getBoundingClientRect().top))+'px'});style(touchBar.element,{marginTop:'auto'});}
   if(phone)style(doc.documentElement,{overscrollBehavior:'none'});
@@ -377,7 +383,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   // The menu bar and its nested menus keep their normal CSS text size; the bar is as wide as the shown game.
   const shownWidth=geometry?fit.width+(geometry.width-geometry.cw)*fit.scale:fit.width;
   for(const bar of workspace.querySelectorAll('[role=menubar]')){
-   style(bar,{transformOrigin:'0 0',transform:`scale(${1/fit.scale})`,width:Math.max(1,shownWidth-4)+'px',zIndex:'1'});
+   style(bar,{transformOrigin:'0 0',transform:bar===mainBar?`translateY(${-lift/fit.scale}px) scale(${1/fit.scale})`:`scale(${1/fit.scale})`,width:Math.max(1,shownWidth-4*fit.scale)+'px',zIndex:'1'});
    if(bar.parentElement)style(bar.parentElement,{overflow:'visible'});
    for(const menu of bar.querySelectorAll('[role=menu]'))if(menu.parentElement===bar)style(menu,{maxHeight:Math.max(80,roomHeight-50)+'px',maxWidth:Math.max(1,fit.width-8)+'px'});
   }

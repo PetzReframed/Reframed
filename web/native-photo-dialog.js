@@ -123,7 +123,7 @@ export function createNativePhotoDialog(world){
     query(all,NATIVE_WORLD_OUTPUT_PREDICATE,0); //41b990 with Match(0)
     for(let i=0;i<all.field4;i++){
      const actor=pointerAt(all.field0,i);if(!(Number(actor.execution.flag3668)&255))continue;
-     if(!toys&&toy(actor))continue; //port addition: Toyz unticked
+     if((!toys&&toy(actor))||tips(actor))continue; //port additions: Toyz unticked; the tips are never in a photo
      const d=drawRect(actor);let l=d.field0,t=d.field4,r=d.field8,b=d.fieldc;
      const dirty=createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor).record(0x17c,16);
      if(dirty.field0!==0||dirty.field8!==0||dirty.field4!==0||dirty.fieldc!==0){
@@ -161,7 +161,7 @@ export function createNativePhotoDialog(world){
  // background layer +136 first), but without the toys, in the renderer buffer at the frame's origin, and cut from
  // it as the photo without background is. The rectangle is clamped to the client as 48eb40 clamps the screen's.
  // A room that is fading is drawn at full brightness (the frame's 43e770 is not run).
- function room(renderer,area){
+ function room(renderer,area,toys=false){
   return automatic(0x2c,(raw)=>{
    const all=vector(raw,0),r=rect(raw,12),client=rect(raw,28);
    const state=createNativeHeapRecordViews(nativeRuntimeMemoryFor(renderer),renderer);for(const o of[0,4,8,0xc])state.pointers.add(o);const s=state.record(0,0xbc),port=s.fieldc;
@@ -176,10 +176,23 @@ export function createNativePhotoDialog(world){
     if(!nil(s.field4)&&s.flagb4===0)frame('drawNativeFramePublicationBackground',renderer,port,r);else if(shell().field274!==3)surfaceVirtual(port,0x18,r,s.fieldb0);
     const drawing=createNativeWorldFrameActorDrawing(world);
     for(const layer of[true,false])for(let i=0;i<all.field4;i++){
-     const actor=pointerAt(all.field0,i);if(Boolean(nativeRuntimeMemoryFor(actor).bytes(actor,0x136,1)[0])!==layer||toy(actor))continue;
+     const actor=pointerAt(all.field0,i);if(Boolean(nativeRuntimeMemoryFor(actor).bytes(actor,0x136,1)[0])!==layer||(!toys&&toy(actor))||tips(actor))continue;
      const d=drawRect(actor);if(d.field0<r.field8&&d.field4<r.fieldc&&r.field0<d.field8&&r.field4<d.fieldc)drawing.drawChild(actor,port,0);
     }
     return createNativeSurfaceDibExport(world).exportBitmap(port,r);
+   }finally{release(all);}
+  });
+ }
+ // Port addition: the tips Banner (66a240, in the scene while Show On-screen Tips is on) is left out of a photo.
+ const tips=actor=>actor===zero('global66a240');
+ function tipsIn(area){
+  if(nil(zero('global66a240')))return false;
+  return automatic(12,(raw)=>{
+   const all=vector(raw,0);
+   try{
+    query(all,NATIVE_WORLD_OUTPUT_PREDICATE,0);
+    for(let i=0;i<all.field4;i++){const actor=pointerAt(all.field0,i);if(!tips(actor))continue;const d=drawRect(actor);return d.field0<area.field8&&d.field4<area.fieldc&&area.field0<d.field8&&area.field4<d.fieldc;}
+    return false;
    }finally{release(all);}
   });
  }
@@ -203,7 +216,7 @@ export function createNativePhotoDialog(world){
    }
    return dib;
   }
-  if(!toys)return room(renderer,area);
+  if(!toys||tipsIn(area))return room(renderer,area,toys); //port addition: the on-screen tips are not part of a photo
   return automatic(0x38,(raw,h)=>{
    const views=createNativeHeapRecordViews(h,raw),point=views.record(0,8),near=views.record(8,8),far=views.record(16,8),client=views.record(24,16),screen=views.record(40,16),window=shell().field540;
    point.field0=area.field0;point.field4=area.field4;call('clientToScreen',window,point);

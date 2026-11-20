@@ -80,6 +80,14 @@
     {
       "type": "fix",
       "message": "Startup and room loading use less temporary memory. Room loading updates the progress indicator only when its percentage changes. Background downloads follow your latest room choice, even when you return to a room that has already loaded. When rooms load on demand, you can check room download progress in General Options, pause background downloads or download the remaining rooms together. If checking saved room files times out, you can retry from that panel without reloading the game. If browser storage fills up, downloads stop and you can still enter rooms online."
+    },
+    {
+      "type": "tweak",
+      "message": "Photos no longer include the on-screen tips."
+    },
+    {
+      "type": "fix",
+      "message": "On phones, the menu bar sits above the game and lines up with it, and no longer covers the top of the picture."
     }
   ]
 }
