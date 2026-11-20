@@ -28,12 +28,12 @@ def main() -> int:
     disk = {"type": Path, "default": os.environ.get(ENVIRONMENT), "help": f"the Oddballz disk folder, read only (default: {ENVIRONMENT})"}
     esp = {"type": Path, "default": os.environ.get(DOWNLOADS),
            "help": f"the folder of downloadable eggs (.esp cabinets), read only (default: {DOWNLOADS})"}
-    one = commands.add_parser("extract", help="the installer disk and the downloadable eggs -> assets-oddballz/")
+    one = commands.add_parser("extract", help="the installer disk and the downloadable eggs -> resources/oddballz/")
     one.add_argument("--disk-dir", **disk)
     one.add_argument("--esp-dir", **esp)
     one.add_argument("--out", type=Path, default=TREE_ROOT)
     one.add_argument("--jxl-tools", type=Path, help="the folder holding libjxl's cjxl and djxl (default: PETZ_JXL_TOOLS)")
-    two = commands.add_parser("build", help="assets-oddballz/ -> the original files (build/assets-oddballz/, or --out)")
+    two = commands.add_parser("build", help="resources/oddballz/ -> the original files (build/resources/oddballz/, or --out)")
     two.add_argument("--tree", type=Path, default=TREE_ROOT)
     two.add_argument("--out", type=Path, default=BUILD_ROOT)
     three = commands.add_parser("verify", help="rebuild in memory and check every record (and the disk, with --disk-dir; "
@@ -41,7 +41,7 @@ def main() -> int:
     three.add_argument("--tree", type=Path, default=TREE_ROOT)
     three.add_argument("--disk-dir", **disk)
     three.add_argument("--esp-dir", **esp)
-    four = commands.add_parser("bundle", help="assets-oddballz/ -> what the Oddballz page loads (build/assets-oddballz/bundle/, or --out)")
+    four = commands.add_parser("bundle", help="resources/oddballz/ -> what the Oddballz page loads (build/resources/oddballz/bundle/, or --out)")
     four.add_argument("--tree", type=Path, default=TREE_ROOT)
     four.add_argument("--out", type=Path, default=BUNDLE_ROOT)
     four.add_argument("--include-food", action="store_true", help="include the five FoodSprite owners' models, scripts, sounds and state tables")

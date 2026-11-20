@@ -17,7 +17,7 @@ import {createOddballzSprite,moveOddballzSprite} from '../web/oddballz/egg.js';
 import {readOddballzStageContentsFixture} from './oddballz-stage-contents-fixture.mjs';
 import {stockSharedWaveBundle} from './oddballz-stock-wave-fixture.mjs';
 const stage={width:640,height:480};
-const original={skip:!existsSync(new URL('../assets-oddballz/common/retail/lnz/LOLP.lnz',import.meta.url))&&'Original shelf and food resources unavailable'};
+const original={skip:!existsSync(new URL('../resources/oddballz/common/retail/lnz/LOLP.lnz',import.meta.url))&&'Original shelf and food resources unavailable'};
 const world=strip=>createOddballzWorld({shelf:strip,eggs:[]},stage,createOddballzRandom(123));
 
 test('General Options keeps Show Popup Help independent from on-screen tips across playpens',original,()=>{
@@ -43,7 +43,7 @@ test('General Options keeps Show Popup Help independent from on-screen tips acro
 });
 
 test('stock Auto-feed opens and closes the shelved Slime Food dispenser through General Options',original,()=>{
- const f=readOddballzStageContentsFixture(),read=path=>readFileSync(new URL('../assets-oddballz/'+path,import.meta.url));
+ const f=readOddballzStageContentsFixture(),read=path=>readFileSync(new URL('../resources/oddballz/'+path,import.meta.url));
  const scene={shelf:f.strip,eggs:[],stageContents:f.resources,measureTextHeight:f.platform.measureTextHeight,
   header:readOddballzBallzHeader(read('common/base/animations/ODD.bhd')),animations:n=>read('common/base/animations/ODD'+n+'.bdt'),drawing:{},
   createShelfSound:rng=>createOddballzShelfSound({table:f.resources.shelf.defaultSounds,bytes:new Map()},{running:false,playWave(){return 1;}},rng,()=>100)};
@@ -72,7 +72,7 @@ test('stock Auto-feed opens and closes the shelved Slime Food dispenser through 
 for(const [seed,action,label,first,last] of [[1,10,'fear',147,152],[2,21,'idle',169,177]])
 test('pulling a Grub from its jar plays the '+label+' voice chosen by its own GRUB script layer',original,async()=>{
  const f=readOddballzStageContentsFixture(),heard=[];
- const read=path=>readFileSync(new URL('../assets-oddballz/'+path,import.meta.url));
+ const read=path=>readFileSync(new URL('../resources/oddballz/'+path,import.meta.url));
  const base=['GR_FEAR3','GR_FEAR5','EY_IDLE1','EY_IDLE2','EY_IDLE3','GR_IDL10','GR_IDL11','GR_IDL12'];
  const retail=['GR_FEAR1','GR_FEAR4','EY_IDLE4','EY_IDLE5','EY_IDLE6'];
  const resources=await loadOddballzShelfWaves(stockSharedWaveBundle(retail,base).bundle);
@@ -122,7 +122,7 @@ test('pulling a Grub from its jar plays the '+label+' voice chosen by its own GR
 
 test('Fire releases Snow at DroppedA1, plays its authored sound, and queues Cat event 147 once',original,()=>{
  const f=readOddballzStageContentsFixture(),w=world(f.strip);
- const wave=readFileSync(new URL('../assets-oddballz/sounds/retail/sounds/FE_SPRA1.wav',import.meta.url)),heard=[];
+ const wave=readFileSync(new URL('../resources/oddballz/sounds/retail/sounds/FE_SPRA1.wav',import.meta.url)),heard=[];
  const sound=createOddballzShelfSound({table:f.resources.shelf.defaultSounds,bytes:new Map([['FE_SPRA1.WAV',wave]])},
   {running:true,playWave(bytes){if(bytes!==null)heard.push(bytes);return 1;}},w.random,()=>100);
  sound.bindShell(w.shell);

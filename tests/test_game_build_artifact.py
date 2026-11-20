@@ -22,12 +22,12 @@ class GameBuildArtifactTests(unittest.TestCase):
 
     def test_deterministic_asset_free_archive_and_exact_contract(self):
         files = self.files()
-        for name in ['build/assets/source/Resource/Dogz/Pig.dog', 'build/assets/native-application/data.bin',
+        for name in ['build/resources/petz/source/Resource/Dogz/Pig.dog', 'build/resources/petz/native-application/data.bin',
                      'local/private.pet', '.env', '.env.production', '.env.example.local',
                      'web/.secret.json', 'web/photo.png', 'tests/private.pet',
                      # JPEG XL ships only as an Intro page picture: web/content/images/<name>.jxl
                      'web/photo.jxl', 'web/content/photo.jxl', 'web/content/images/sub/photo.jxl', 'web/content/images/photo.png',
-                     'web/content/images/.hidden.jxl', 'branding/petz5-reframed-logo.jxl', 'assets/rooms/Kitchen/bitmaps/KITCHEN.jxl',
+                     'web/content/images/.hidden.jxl', 'resources/shared/branding/petz5-reframed-logo.jxl', 'resources/petz/rooms/Kitchen/bitmaps/KITCHEN.jxl',
                      'compose.https.yaml', 'deploy/Dockerfile.gateway', 'deploy/Caddyfile']:
             files[name] = b'MUST NOT SHIP'
             self.assertFalse(allowed(name))
@@ -102,7 +102,7 @@ class GameBuildArtifactTests(unittest.TestCase):
     def test_opt_in_validator_binds_real_poodle_identity_to_package_and_member(self):
         from tests.check_browser_packed_breed import DOG, package as breed_package
         root = Path(__file__).resolve().parents[1]
-        original = Path(os.environ.get('PETZ_GAME_DIR', root/'build/assets/source'))/'Resource/Dogz/Poodle.dog'
+        original = Path(os.environ.get('PETZ_GAME_DIR', root/'build/resources/petz/source'))/'Resource/Dogz/Poodle.dog'
         if not original.is_file():
             self.skipTest('Requires original Poodle.dog')
         sha = lambda data: hashlib.sha256(data).hexdigest()
@@ -188,7 +188,7 @@ class GameBuildArtifactTests(unittest.TestCase):
             git('config', 'user.email', 'fixture@example.invalid')
             git('config', 'user.name', 'Fixture')
             git('config', 'core.autocrlf', 'false')
-            files = self.files() | {'build/assets/source/original.dog': b'private'}
+            files = self.files() | {'build/resources/petz/source/original.dog': b'private'}
             for name, data in files.items():
                 p = root/name
                 p.parent.mkdir(parents=True, exist_ok=True)

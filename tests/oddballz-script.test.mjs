@@ -11,7 +11,7 @@ import {createOddballzRandom} from '../web/oddballz/raster.js';
 import {readOddballzBallzHeader,readOddballzBallzFrames} from '../web/oddballz/ballz.js';
 import {referenceScriptSprite,REFERENCE_VERB_COUNTS,REFERENCE_VERB_NAMES} from './oddballz_script_reference.mjs';
 
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),tree=path.join(root,'assets-oddballz');
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),tree=path.join(root,'resources/oddballz');
 const V=name=>30000+ODDBALLZ_VERBS.findIndex(verb=>verb.name===name),R=(lo,hi)=>[V('rand2'),lo,hi];
 // A script library's bytes: actions {start, end, glue, transition, scripts: [[the words between startPos and endPos]]}.
 function oddballzLibrary({states,start,any=0,actions,text=ODDBALLZ_SCRIPT_TEXT}){
@@ -235,7 +235,7 @@ const libraries=hasTree?fs.readdirSync(tree,{recursive:true}).map(String).filter
 const bhd=hasTree?readOddballzBallzHeader(fs.readFileSync(path.join(tree,'common/base/animations/ODD.bhd'))):null;
 const flagsOf=()=>{const flags=new Uint8Array(bhd.frames);bhd.animations.forEach(({first,count})=>{if(count){flags[first]|=1;flags[first+count-1]|=2;}});return flags;};
 
-test('the tree: every script of every library decodes with the program\'s verbs',{skip:!hasTree&&'no assets-oddballz/ tree'},()=>{
+test('the tree: every script of every library decodes with the program\'s verbs',{skip:!hasTree&&'no resources/oddballz/ tree'},()=>{
  assert.equal(libraries.length,17);
  const totals={};
  for(const name of libraries){
@@ -247,7 +247,7 @@ test('the tree: every script of every library decodes with the program\'s verbs'
  assert.deepEqual([totals.ODD.slice(0,4),totals.GRUB.slice(0,4),totals.LOLP.slice(0,4),totals.SNOW.slice(0,4)],[[176,82,0,1043],[11,5,0,42],[3,1,0,2],[5,4,0,4]]);
 });
 
-test('the tree: the frame flags sequenceToEnd1 and sequenceToStart1 stop at are the BDT frames\' seventh words',{skip:!hasTree&&'no assets-oddballz/ tree'},()=>{
+test('the tree: the frame flags sequenceToEnd1 and sequenceToStart1 stop at are the BDT frames\' seventh words',{skip:!hasTree&&'no resources/oddballz/ tree'},()=>{
  const flags=flagsOf();let checked=0;
  bhd.animations.forEach(({first,count},n)=>{
   if(!count)return;const folder=fs.existsSync(path.join(tree,`common/base/animations/ODD${n}.bdt`))?'common/base':'common/retail';
@@ -256,7 +256,7 @@ test('the tree: the frame flags sequenceToEnd1 and sequenceToStart1 stop at are 
  assert.equal(checked,11158);
 });
 
-test('the tree: every script of every creature runs as the second writing runs it',{skip:!hasTree&&'no assets-oddballz/ tree',timeout:900000},()=>{
+test('the tree: every script of every creature runs as the second writing runs it',{skip:!hasTree&&'no resources/oddballz/ tree',timeout:900000},()=>{
  const flags=flagsOf(),totals={scripts:0,frames:0,plays:0,transitions:0,warnings:0,sounds:0,layers:0};
  for(const name of libraries){
   const bytes=fs.readFileSync(path.join(tree,name)),lib=readOddballzScripts(bytes);
@@ -292,7 +292,7 @@ test('the tree: every script of every creature runs as the second writing runs i
  console.log('scripts run both ways:',JSON.stringify(totals));
 });
 
-test('the tree: Walret\'s load, and the frames one of its actions shows are the BDT frames its script names',{skip:!hasTree&&'no assets-oddballz/ tree'},()=>{
+test('the tree: Walret\'s load, and the frames one of its actions shows are the BDT frames its script names',{skip:!hasTree&&'no resources/oddballz/ tree'},()=>{
  const flags=flagsOf(),trace=[],b=testBody(trace,f=>flags[f]),random=createOddballzRandom(1),copy=createOddballzRandom(1),sprite=createOddballzScriptSprite(random);sprite.trace=trace;
  const lib=readOddballzScripts(fs.readFileSync(path.join(tree,'eggs/WALRET/odd/scripts/WA.scp')));
  loadOddballzScripts(sprite,lib,b);

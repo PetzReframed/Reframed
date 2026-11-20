@@ -429,11 +429,11 @@ test('hatch response scans nine live signed weights in order with a strict thres
  assert.equal(random.calls,0);
 });
 
-const stockDefaults=new URL('../assets-oddballz/program/native/brain-defaults.bin',import.meta.url);
+const stockDefaults=new URL('../resources/oddballz/program/native/brain-defaults.bin',import.meta.url);
 test('hatch reinforcement raises a retail Walret trick above the recall threshold after eight rewards',{skip:!existsSync(stockDefaults)&&'Original Brain defaults unavailable'},async()=>{
  const bytes=readFileSync(stockDefaults),random=rng();
  const brain=await create({events:bytes.subarray(0,3960),responses:bytes.subarray(3960,4676),groups:bytes.subarray(4676)},random);
- const walret=readFileSync(new URL('../assets-oddballz/eggs/WALRET/odd/lnz/WA.lnz',import.meta.url),'latin1');
+ const walret=readFileSync(new URL('../resources/oddballz/eggs/WALRET/odd/lnz/WA.lnz',import.meta.url),'latin1');
  const rate=Number(/\[Learning Rate\]\s+(-?\d+)/i.exec(walret)[1]);assert.equal(rate,5);
  const packet=[9,25,252,-1,-1,99];
  for(let i=0;i<7;i++)brain.reinforceResponse(packet,rate);

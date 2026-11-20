@@ -1,8 +1,8 @@
-"""Oddballz' files as named files (assets-oddballz/) and the tools that turn them back into the exact original bytes.
+"""Oddballz' files as named files (resources/oddballz/) and the tools that turn them back into the exact original bytes.
 
 python -m tools.oddballz_assets extract --disk-dir PATH --esp-dir PATH
-                                                   the installer disk and the downloadable eggs -> assets-oddballz/
-python -m tools.oddballz_assets build [--out DIR]          assets-oddballz/ -> the original files (build/assets-oddballz/)
+                                                   the installer disk and the downloadable eggs -> resources/oddballz/
+python -m tools.oddballz_assets build [--out DIR]          resources/oddballz/ -> the original files (build/resources/oddballz/)
 python -m tools.oddballz_assets verify [--disk-dir PATH] [--esp-dir PATH]
                                                    rebuild in memory and check every size and SHA-256 (and, with the
                                                    disk and the downloadable eggs, every byte against them)

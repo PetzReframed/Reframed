@@ -1,7 +1,7 @@
 // Oddballz drawing (web/oddballz/draw.js): the order the balls are drawn in and their shades (ODDBALLZ.WAD 1030:7a46),
 // the colour of a shade (1030:817b). Each against a second writing of the decompiled statements; the shade's floating
 // point worked out the x87's way (64-bit significands, rounded to nearest, cut by __ftol) in whole numbers. The first
-// tests make their own inputs; the last ones read the asset tree (assets-oddballz/) and are skipped without it.
+// tests make their own inputs; the last ones read the asset tree (resources/oddballz/) and are skipped without it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -373,7 +373,7 @@ test('lights off draws the two eyes and pupils with black eyelids and suppresses
 });
 
 // ---- With the asset tree: Walret standing. ----
-const tree=path.join(root,'assets-oddballz'),reason=!fs.existsSync(path.join(tree,'index.json'))?'no assets-oddballz/ tree':false;
+const tree=path.join(root,'resources/oddballz'),reason=!fs.existsSync(path.join(tree,'index.json'))?'no resources/oddballz/ tree':false;
 const entries=folder=>JSON.parse(fs.readFileSync(path.join(tree,folder,'module.json'),'utf8')).entries;
 const resource=(folder,file)=>{const entry=entries(folder).find(e=>e.file===file)??assert.fail(`${folder} has no ${file}`),bytes=new Uint8Array(entry.padded);bytes.set(fs.readFileSync(path.join(tree,folder,file)));return bytes;};
 export function walret(){
@@ -393,7 +393,7 @@ test('the tree: Walret\'s order and shades over its standing animation, as the s
   if(k===0)assert.deepEqual([[...ours.order.subarray(0,8)],[...ours.shade.subarray(0,8)]],[[67,44,45,41,0,43,46,1],[5,4,0,2,-6,-6,-2,-6]]);
  }
 });
-const hairBmp=path.join(root,'build/assets-oddballz/installed/art/textures/HAIR10.BMP');
+const hairBmp=path.join(root,'build/resources/oddballz/installed/art/textures/HAIR10.BMP');
 test('the tree: Walret\'s standing animation drawn frame by frame as the statements written out again draw it; frame 0 pinned',{skip:reason||(!fs.existsSync(hairBmp)&&'no rebuilt HAIR10.BMP (python -m tools.oddballz_assets build)')},async()=>{
  const {createOddballzSpanTables}=await import('../web/oddballz/raster.js'),{readOddballzTexture}=await import('../web/oddballz/texture.js'),{readOddballzPalette,oddballzColourLookup}=await import('../web/oddballz/art.js');
  const {model,ballz,frames}=walret(),rgb=readOddballzPalette(fs.readFileSync(path.join(tree,'common/base/text/PAL.out'))),colours=oddballzColourLookup(rgb);

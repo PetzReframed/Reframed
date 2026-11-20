@@ -3,7 +3,7 @@
 The browser's fake capture device plays a generated fixture
 (tests/fixtures/voice, see provenance.json) in a loop. The check covers the off
 state (no voice module, no getUserMedia, nothing fetched from /voice/), Options >
-Voice Commands..., the pinned engine from assets/voice (python -m
+Voice Commands..., the pinned engine from resources/petz/voice (python -m
 tools.fetch_voice_engine), the word ids reaching the game worker's native voice
 hook, Mic Off and Disable, with either speech engine (--engine vosk|moonshine,
 chosen in the panel). The goal side is covered with saved pets by

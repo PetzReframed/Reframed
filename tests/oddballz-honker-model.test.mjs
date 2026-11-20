@@ -11,7 +11,7 @@ import {shapeOddballzFrames} from '../web/oddballz/shape.js';
 import {readOddballzTexture} from '../web/oddballz/texture.js';
 import {openStockOddballzPictures} from './oddballz-stock-pictures-fixture.mjs';
 
-const tree=new URL('../assets-oddballz/',import.meta.url);
+const tree=new URL('../resources/oddballz/',import.meta.url);
 const unavailable=!existsSync(new URL('index.json',tree))&&'Original Oddballz assets unavailable';
 const read=path=>readFileSync(new URL(path,tree));
 function honkerParents(){

@@ -1,6 +1,6 @@
 // The Oddballz playpen (web/oddballz/art.js, playpen.js, bundle.js): the palette and colour look-up, the filmstrip and
 // bitmap readers, the stage's drawing and the bundle loader. The first tests make their own inputs and need nothing.
-// The last ones need the asset tree (assets-oddballz/) and the project's Python (to write the bundle from it): they
+// The last ones need the asset tree (resources/oddballz/) and the project's Python (to write the bundle from it): they
 // are skipped, with the reason, without them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -108,7 +108,7 @@ test('a filmstrip: its frame table, its FLM cut back out of the sheet, frames by
  assert.throws(()=>readOddballzFilmstrip(flh,flm.subarray(0,20)),/outside its pixels/);
 });
 
-test('stock Shelf and Walret sheet bands restore the original filmstrip hashes',{skip:!fs.existsSync(path.join(root,'assets-oddballz/index.json'))&&'requires the Oddballz asset tree'},async()=>{
+test('stock Shelf and Walret sheet bands restore the original filmstrip hashes',{skip:!fs.existsSync(path.join(root,'resources/oddballz/index.json'))&&'requires the Oddballz asset tree'},async()=>{
  const pictures=await openStockOddballzPictures();
  // filmstrip() compares the reconstructed FLM with its original module digest.
  for(const [module,name] of [['common/base','SHLF'],['eggs/WALRET/odd','WA']]){
@@ -153,9 +153,9 @@ test('a bitmap background: an index is kept only where the bitmap\'s colour is t
 });
 function canonOf(colours,index){return colours.index(index);}
 
-test('stock PLAIN background resolves repeated palette indices once',{skip:!fs.existsSync(path.join(root,'assets-oddballz/index.json'))&&'requires the Oddballz asset tree'},async()=>{
+test('stock PLAIN background resolves repeated palette indices once',{skip:!fs.existsSync(path.join(root,'resources/oddballz/index.json'))&&'requires the Oddballz asset tree'},async()=>{
  const pictures=await openStockOddballzPictures(),bmp=pictures.bitmap('art/playpenz/PLAIN.BMP');
- const rgb=readOddballzPalette(fs.readFileSync(path.join(root,'assets-oddballz/common/base/text/PAL.out')));
+ const rgb=readOddballzPalette(fs.readFileSync(path.join(root,'resources/oddballz/common/base/text/PAL.out')));
  const colours=oddballzColourLookup(rgb),view=new DataView(bmp.buffer,bmp.byteOffset,bmp.byteLength);
  const indices=bmp.subarray(view.getUint32(10,true),view.getUint32(10,true)+1024);
  const expected=Uint8Array.from(indices,index=>{
@@ -540,8 +540,8 @@ test('a manifest is checked before anything is fetched from it',()=>{
 });
 
 // ---- With the asset tree: the bundle written by the project's tool, read by the page's code. ----
-const tree=path.join(root,'assets-oddballz'),python=path.join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
-const reason=!fs.existsSync(path.join(tree,'index.json'))?'no assets-oddballz/ tree':!fs.existsSync(python)?'no project Python (.venv) to write the bundle':false;
+const tree=path.join(root,'resources/oddballz'),python=path.join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
+const reason=!fs.existsSync(path.join(tree,'index.json'))?'no resources/oddballz/ tree':!fs.existsSync(python)?'no project Python (.venv) to write the bundle':false;
 let cached=null;
 function treeBundle(){
  if(cached)return cached;

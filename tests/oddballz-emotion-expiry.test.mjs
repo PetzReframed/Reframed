@@ -82,7 +82,7 @@ const stockEmotionActions=[
  ['MODVARK','AE',150,287,989],['102','DA',10,288,990],['GRINNZ','GZ',110,292,994],
  ['GRINNZ','GZ',109,293,995],['JESTER','JE',7,296,998],
 ];
-const originalEggs=new URL('../assets-oddballz/eggs/',import.meta.url);
+const originalEggs=new URL('../resources/oddballz/eggs/',import.meta.url);
 for(const [name,folder,code,event,source,choice,id,action,priority] of [
  ['retail Lips Atomic Ball burst enters local 79 for response 97 only in its original form','LIPS','LP',107,19,100,97,1014,50],
  ['retail Dynaroo swallowing a Lollipop enters local 79 for response 98 even when transformed','DYNAROO','DI',94,25,0,98,734,75],

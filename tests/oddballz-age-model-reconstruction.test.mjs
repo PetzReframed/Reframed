@@ -15,7 +15,7 @@ const rng={next:()=>0};
 const word=value=>BigInt.asIntN(16,BigInt(value));
 function weighted(a,b,age){const first=word(a),weight=word(100n-word(age));return Number(BigInt.asIntN(16,first+BigInt.asIntN(32,(word(b)-first)*weight)/100n));}
 
-const sourceTree=new URL('../assets-oddballz/',import.meta.url);
+const sourceTree=new URL('../resources/oddballz/',import.meta.url);
 test('breed and OddLove names inherit independently and age reconstruction keeps both primary tokens',async()=>{
  const names=m=>[m.breedName,m.oddLoveBreedName],read=(source,base)=>readOddballzLnzModel(text(source),base);
  const base=valid();assert.deepEqual(names(base),['','']);

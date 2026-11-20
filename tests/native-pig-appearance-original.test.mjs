@@ -19,7 +19,7 @@ function parse(source,seed){
  return Object.fromEntries(section.field17c.field0.slice(0,section.field17c.field4).map(row=>[decode(row.field0),row.field4.slice(0,row.field8).map(x=>normalize(decode(x))).filter(Boolean)]));
 }
 test('256 native Pig seeds reach all authored palettes, both tails and each independent spot on/off',context=>{
- if(!existsSync(python)||!existsSync(`${root}/assets/index.json`)){context.skip('Imported original resources and project Python required');return;}
+ if(!existsSync(python)||!existsSync(`${root}/resources/petz/index.json`)){context.skip('Imported original resources and project Python required');return;}
  const result=spawnSync(python,['-c',"import json;from petz.import_assets import load_project_assets;s=load_project_assets();p=s.pe(s.resource_root/'Dogz/Pig.dog');r=next(r for r in p.resources if r.kind=='LNZ' and r.name.upper()=='PG');print(json.dumps(p.data[r.offset:r.offset+r.size].decode('latin1')))"] ,{cwd:root,encoding:'utf8',maxBuffer:1<<22});
  assert.equal(result.status,0,result.stderr);const source=JSON.parse(result.stdout).replaceAll('\r','').replaceAll('\0','');
  const paint=source.split('[Paint Ballz]')[1].split('\n[')[0].replace(/;[^\n]*/g,''),blocks=[...paint.matchAll(/#3([\s\S]*?)##/g)].map(m=>m[1].split(/#(?:2|1)/).map(branch=>branch.trim()?normalize(branch):''));

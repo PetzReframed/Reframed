@@ -289,7 +289,7 @@ test('camera with an empty incubator shows its original notice without capturing
 });
 
 test('the retail Shelf camera button dispatches the empty notice and opens Photo after a tray pickup',
- {skip:!existsSync(new URL('../assets-oddballz/common/retail/lnz/LOLP.lnz',import.meta.url))},()=>{
+ {skip:!existsSync(new URL('../resources/oddballz/common/retail/lnz/LOLP.lnz',import.meta.url))},()=>{
  const stock=readOddballzStageContentsFixture(),pointer=createOddballzPointer();
  const w=createOddballzWorld({shelf:stock.strip,eggs:[{code:'WA',tray:1,slot:7}]},
   {width:640,height:480},createOddballzRandom(1));

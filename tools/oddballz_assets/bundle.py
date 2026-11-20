@@ -1,6 +1,6 @@
-"""The Oddballz bundle: what the Oddballz page loads (web/oddballz/bundle.js), written from assets-oddballz/.
+"""The Oddballz bundle: what the Oddballz page loads (web/oddballz/bundle.js), written from resources/oddballz/.
 
-    python -m tools.oddballz_assets bundle        ->  build/assets-oddballz/bundle/
+    python -m tools.oddballz_assets bundle        ->  build/resources/oddballz/bundle/
 
 manifest.json (FORMAT) lists every item by name; an item is one content-addressed file, <SHA-256>.bin:
 - a picture (a filmstrip's sheet, a playpen background) travels as a package of web/browser-picture-jxl.js: the

@@ -20,7 +20,7 @@ PHOTO_OWNER="""R=>{const{world,heap}=R.owners,d=world.getNativeApplicationGlobal
 def centre(r):return((r[0]+r[2])/2,(r[1]+r[3])/2)
 def overlap(a,b):return a[0]<b[2] and b[0]<a[2] and a[1]<b[3] and b[1]<a[3]
 def hashes():
-    paths=[p for base in [ROOT/'web',ROOT/'build/assets/native-application'] for p in base.rglob('*') if p.is_file()]+list((ROOT/'petz').glob('*.py'))+list((ROOT/'tests').glob('*.py'))+[fixture_pet_path('Pouncer')]
+    paths=[p for base in [ROOT/'web',ROOT/'build/resources/petz/native-application'] for p in base.rglob('*') if p.is_file()]+list((ROOT/'petz').glob('*.py'))+list((ROOT/'tests').glob('*.py'))+[fixture_pet_path('Pouncer')]
     return{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 def child(args,out):
     out.mkdir(parents=True,exist_ok=False);result={'status':'running','runtime':args.runtime,'scope':__doc__,'stages':[]};proof={'before':hashes()};s=None;closed=False

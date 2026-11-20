@@ -190,7 +190,7 @@ def main():
     args = parser.parse_args()
     out = ROOT / args.evidence_prefix; out.mkdir(parents=True, exist_ok=False)
     # Include shared Python helpers, served JS/WASM, published bundle and fonts.
-    paths = sorted(set(p for directory in ('web', 'petz', 'tests', 'assets') for p in (ROOT / directory).rglob('*') if p.is_file() and '__pycache__' not in p.parts and (directory == 'assets' or p.suffix in ('.py', '.js', '.wasm'))))
+    paths = sorted(set(p for directory in ('web', 'petz', 'tests', 'resources/petz') for p in (ROOT / directory).rglob('*') if p.is_file() and '__pycache__' not in p.parts and (directory == 'assets' or p.suffix in ('.py', '.js', '.wasm'))))
     paths += [ADOPTED / 'Chip.pet']
     def hashes():
         values = {}

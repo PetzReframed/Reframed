@@ -93,7 +93,7 @@ test('concurrent egg editions share one verified common Brain when their own tab
  assert.equal(banks.get('WA').SDB,banks.get('WA').RDB);
 });
 
-const stock=new URL('../assets-oddballz/',import.meta.url);
+const stock=new URL('../resources/oddballz/',import.meta.url);
 test('authored egg Brain banks overlay indexed event/response rows and sequential groups before learning',{skip:!existsSync(new URL('index.json',stock))},async()=>{
  const read=path=>readFileSync(new URL(path,stock));
  const seed=read('program/native/brain-defaults.bin');

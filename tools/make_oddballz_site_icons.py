@@ -1,10 +1,10 @@
 """Writes the Oddballz page icons from the game's own icon, as tools/make_site_icons.py does for the site icon.
 
-The picture is the icon of ODDBALLZ.EXE in the named asset tree (assets-oddballz/loader/icons/1.ico: 32 x 32, 16
+The picture is the icon of ODDBALLZ.EXE in the named asset tree (resources/oddballz/loader/icons/1.ico: 32 x 32, 16
 colours, with its transparency mask). Nothing is redrawn: icon-32.png holds its pixels, icon-192.png the same pixels
 six times as large, favicon.ico the 32 pixel PNG.
 
-Usage: python tools/make_oddballz_site_icons.py [--tree assets-oddballz] [--out web/oddballz/icons]
+Usage: python tools/make_oddballz_site_icons.py [--tree resources/oddballz] [--out web/oddballz/icons]
 """
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ def site_icons(tree: Path) -> dict[str, bytes]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--tree', type=Path, default=ROOT / 'assets-oddballz')
+    parser.add_argument('--tree', type=Path, default=ROOT / 'resources/oddballz')
     parser.add_argument('--out', type=Path, default=ROOT / 'web' / 'oddballz' / 'icons')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)

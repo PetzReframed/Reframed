@@ -43,7 +43,7 @@ class CircusCandidateTransport(unittest.TestCase):
             self.assertIs(resources.HOST_SCENES,original)
 
     def test_candidate_builder_rejects_published_destination_before_export(self):
-        for destination in [ROOT/'build/assets/native-application',ROOT/'build/assets/arbitrary-candidate',ROOT/'assets/arbitrary-candidate']:
+        for destination in [ROOT/'build/resources/petz/native-application',ROOT/'build/resources/petz/arbitrary-candidate',ROOT/'resources/petz/arbitrary-candidate']:
             with self.assertRaisesRegex(ValueError,'outside published assets'):prepare(destination)
 
 if __name__=='__main__':unittest.main()

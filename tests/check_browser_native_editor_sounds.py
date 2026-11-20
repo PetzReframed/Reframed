@@ -215,12 +215,12 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     store = load_project_assets()
     # The application bundle from this tree (it carries the Playscene Editor sounds), built into a private folder so the
-    # shared build/assets/native-application bundle is left as it is. As shipped, a byte file with pictures is written
+    # shared build/resources/petz/native-application bundle is left as it is. As shipped, a byte file with pictures is written
     # only as its JPEG XL form (tools/bundle_jxl.py).
     bundle = OUT / 'bundle'
     if args.rebuild or not (bundle / 'manifest.json').exists():
         payload = application_startup_payload(store, fonts=load_native_font_packet(ASSET_ROOT / 'native-application-fonts.json'))
-        export_application_bundle(payload, bundle, pictures=tree_pictures(ROOT / 'assets'))
+        export_application_bundle(payload, bundle, pictures=tree_pictures(ROOT / 'resources/petz'))
     base = handler_for(store, application_bundle_root=bundle, runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
 
     class Handler(base):

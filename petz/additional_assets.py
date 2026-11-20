@@ -1,4 +1,4 @@
-"""Add reviewed clothing, toys and loose textures to the named asset tree (assets/).
+"""Add reviewed clothing, toys and loose textures to the named asset tree (resources/petz/).
 
 Containers are inspected as data only. Import does not establish gameplay support.
 """
@@ -66,7 +66,7 @@ def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT, tree: Pat
     as the tree makes them today. Internal identity variants require exact reviewed
     conflicts, a reason and a separate effective ID. The server must be stopped.
 
-    The files go into assets/ where a person looks for them (toys/<toy>/,
+    The files go into resources/petz/ where a person looks for them (toys/<toy>/,
     clothes/<garment>/, textures/), marked as legacy downloads in its index, and root
     (an asset directory python -m tools.assets build made: build.json) is built again.
     """
@@ -201,7 +201,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plan", required=True, type=Path)
     parser.add_argument("--assets-dir", type=Path, default=ASSET_ROOT)
-    parser.add_argument("--tree", type=Path, help="the named asset tree a generated --assets-dir is made from (default: assets/)")
+    parser.add_argument("--tree", type=Path, help="the named asset tree a generated --assets-dir is made from (default: resources/petz/)")
     args = parser.parse_args()
     manifest = import_additional_assets(args.plan, args.assets_dir, args.tree)
     print(f"Validated bundle: {len(manifest['files'])} source files")

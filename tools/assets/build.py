@@ -1,4 +1,4 @@
-"""assets/ -> the exact files the runtime reads, in an asset directory (build/assets/: native-application/, help/,
+"""resources/petz/ -> the exact files the runtime reads, in an asset directory (build/resources/petz/: native-application/, help/,
 the font packets, the voice vocabulary, the bunny sounds' notice, build.json).
 
 The game's files are made from the tree in memory (tools/assets/source.py) and none of them is written: every module
@@ -20,7 +20,7 @@ from tools.assets.kinds import RAW, Entry, is_preview
 from tools.assets.pe import join
 from tools.assets.tree import GAME_ROOT, indexed_files
 
-BUILD_ROOT = GAME_ROOT.parent / "build" / "assets"
+BUILD_ROOT = GAME_ROOT.parents[1] / "build" / "resources" / "petz"
 
 
 class BuildError(ValueError):
@@ -267,7 +267,7 @@ def tree_signature(game: Path) -> str:
 
 
 def ensure_built(out: Path, game: Path = GAME_ROOT, log=print) -> bool:
-    """Make the asset directory from assets/ when it has no build of this format yet (build.json), or when the tree
+    """Make the asset directory from resources/petz/ when it has no build of this format yet (build.json), or when the tree
     changed since its build. Returns whether it built.
     A code change to a packet or bundle layout needs an explicit `python -m tools.assets build`."""
     out, game = Path(out), Path(game)

@@ -64,9 +64,9 @@ def prepare(destination=DEFAULT_DESTINATION):
     from petz.native_font_transport import load_native_font_packet
     destination=Path(destination).resolve()
     # Publishing is deliberately outside this test helper's contract.
-    if destination==ROOT/'build/assets/native-application' or ROOT/'assets' in destination.parents or ROOT/'build/assets' in destination.parents:
+    if destination==ROOT/'build/resources/petz/native-application' or ROOT/'resources/petz' in destination.parents or ROOT/'build/resources/petz' in destination.parents:
         raise ValueError('Circus candidate must be outside published assets')
-    protected=[ROOT/'build/assets/native-application/manifest.json',ROOT/'assets/index.json',
+    protected=[ROOT/'build/resources/petz/native-application/manifest.json',ROOT/'resources/petz/index.json',
                ROOT/'web/native-family-room-toy-resource-inventory.js',ROOT/'petz/native_family_room_toy_inventory.py']
     before={p:sha256(p.read_bytes()).hexdigest() for p in protected}
     original=list(INVENTORY)
@@ -77,10 +77,10 @@ def prepare(destination=DEFAULT_DESTINATION):
             if same is not None: assert same==row,row['container']
             else: INVENTORY.append(row)
         assets=load_project_assets()
-        fonts=load_native_font_packet(ROOT/'build/assets/native-application-fonts.json')
+        fonts=load_native_font_packet(ROOT/'build/resources/petz/native-application-fonts.json')
         payload=candidate_payload(assets,fonts)
         bundle.BYTE_KEYS=original_byte_keys|{'circus'}
-        manifest=bundle.export_application_bundle(payload,destination,pictures=tree_pictures(ROOT/'assets'))
+        manifest=bundle.export_application_bundle(payload,destination,pictures=tree_pictures(ROOT/'resources/petz'))
         total=manifest['strings']['size']+manifest.get('bytes',{}).get('size',0)+sum(e['size'] for e in manifest['entries'])
         result={'bundle':str(destination),'breeds':len(payload['breeds']),'packets':len(manifest['entries']),
                 'bytes':total,'candidateToys':[r['container'] for r in candidate_rows()],

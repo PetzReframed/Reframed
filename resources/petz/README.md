@@ -2,7 +2,7 @@
 
 Every asset of the game as a file you can open: pictures, sounds, text and data, in folders named for what
 they are. `python -m tools.assets build` makes the files the game reads from them (the original containers,
-packets and the application bundle, byte for byte) in `build/assets/`, which Git ignores; the server does it at
+packets and the application bundle, byte for byte) in `build/resources/petz/`, which Git ignores; the server does it at
 startup when this tree changed. `python -m tools.assets verify` proves it. Full description: Petz5Reframed-Docs
 `asset-layout.md`.
 

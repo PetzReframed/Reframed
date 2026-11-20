@@ -242,7 +242,7 @@ test("fgets finishes an unterminated final line without peeking outside exact al
 
 test("original Editor sound-list final bird-call line survives bounded XMemory line reading",async context=>{
  const {existsSync}=await import('node:fs'),{spawnSync}=await import('node:child_process');
- if(!existsSync('assets/index.json')){context.skip('Imported original Editor required');return;}
+ if(!existsSync('resources/petz/index.json')){context.skip('Imported original Editor required');return;}
  const python=process.env.PETZ_TEST_PYTHON??(process.platform==='win32'?'.venv/Scripts/python.exe':'.venv/bin/python');
  const result=spawnSync(python,['-c',"from pathlib import Path; import base64; from petz.assets import PeFile;from tools.assets.source import game_file; print(base64.b64encode(PeFile(game_file('Resource/Area/Editor.env')).get('TXT','SOUNDS_AREA_EDITOR')).decode())"],{encoding:'utf8'});
  assert.equal(result.status,0,result.stderr);const original=Buffer.from(result.stdout.trim(),'base64');

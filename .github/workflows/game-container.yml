@@ -25,7 +25,7 @@ jobs:
       READY_IMAGE: petz-ready-ci:${{ github.run_id }}-${{ github.run_attempt }}
       # Matches the Python package in the source checks. CI only.
       BROWSER_IMAGE: mcr.microsoft.com/playwright/python:v1.63.0-noble@sha256:96b39581c89131729a7ecb8d532314af54c7f9bcc7a61fe15c7a9e77602acf59
-      APPROVED_ASSETS: ${{ github.workspace }}/assets
+      APPROVED_ASSETS: ${{ github.workspace }}/resources/petz
       OWNER_KIND: ${{ github.event.repository.owner.type }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -39,9 +39,9 @@ jobs:
             tests
             wasm
             deploy
-            assets
+            resources/petz
             oddballz
-            assets-oddballz
+            resources/oddballz
       - name: Validate dated player changelog
         run: python3 tools/check_changelog.py
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -77,7 +77,7 @@ jobs:
           if not value or '\n' in value or '\r' in value or not root.is_absolute():
               raise SystemExit('Repository assets must name an absolute directory')
           if not (root/'index.json').is_file():
-              raise SystemExit('Committed asset tree (assets/index.json) is missing')
+              raise SystemExit('Committed asset tree (resources/petz/index.json) is missing')
           work = tempfile.mkdtemp(prefix='petz-ready-', dir=os.environ['RUNNER_TEMP'])
           with open(os.environ['GITHUB_ENV'], 'a', encoding='utf8') as output:
               output.write('READY_WORK='+work+'\n')

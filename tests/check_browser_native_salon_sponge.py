@@ -237,8 +237,8 @@ def run(browser,origin,runtime,out,pet_name='Pouncer'):
 def main():
  args=parser().parse_args()
  out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False);observed=observer_source()
- paths=sorted(p for folder in ('web','build/assets/native-application') for p in (ROOT/folder).rglob('*') if p.is_file())
- paths+=[Path(__file__),fixture_pet_path(args.pet),ROOT/'build/assets/native-application-fonts.json']
+ paths=sorted(p for folder in ('web','build/resources/petz/native-application') for p in (ROOT/folder).rglob('*') if p.is_file())
+ paths+=[Path(__file__),fixture_pet_path(args.pet),ROOT/'build/resources/petz/native-application-fonts.json']
  paths+=sorted({Path(m.__file__).resolve() for n,m in sys.modules.copy().items() if n.startswith('tests.') and getattr(m,'__file__',None)})
  hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
  proof={'before':hashes(),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'servedObserverSha256':hashlib.sha256(observed).hexdigest(),'helpers':{n:hashlib.sha256((ROOT/'tests'/n).read_bytes()).hexdigest() for n in ['check_browser_native_carrying.py','check_browser_native_salon_towel.py','check_browser_native_room_inventory.py','native_checkpoint_options.py','check_browser_native_paint.py','check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_garden.py','check_browser_native_flower_seeds.py','native_case_admission_browser.py','check_browser_native_family_mode_upgrade.py','native_application_context.py']}}

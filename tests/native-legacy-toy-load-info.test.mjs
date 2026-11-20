@@ -16,8 +16,8 @@ import {createNativeCaseOptions} from '../web/native-case-options.js';
 import {createNativeOptionStorage} from '../web/native-option-storage.js';
 
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
-// The legacy downloads are the tree's tracked record of them (tests/legacy_downloads.py: assets/index.json); their files are read from the built asset directory.
-const skip=existsSync('assets/index.json')?false:'the built asset directory (python -m tools.assets build) is missing';
+// The legacy downloads are the tree's tracked record of them (tests/legacy_downloads.py: resources/petz/index.json); their files are read from the built asset directory.
+const skip=existsSync('resources/petz/index.json')?false:'the built asset directory (python -m tools.assets build) is missing';
 const original=skip?[]:JSON.parse(execFileSync('.venv/Scripts/python.exe',['-c',`
 from pathlib import Path
 import json,base64,hashlib

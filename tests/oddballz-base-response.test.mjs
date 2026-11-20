@@ -41,14 +41,14 @@ function fixture(){
  return Object.assign(f,{w,shared,platform,shell});
 }
 
-const lipsBank=new URL('../assets-oddballz/eggs/LIPS/odx/text/LP.rdb',import.meta.url);
-const dynarooBank=new URL('../assets-oddballz/eggs/DYNAROO/odx/text/DI.rdb',import.meta.url);
-const grinnzBank=new URL('../assets-oddballz/eggs/GRINNZ/odx/text/GZ.rdb',import.meta.url);
+const lipsBank=new URL('../resources/oddballz/eggs/LIPS/odx/text/LP.rdb',import.meta.url);
+const dynarooBank=new URL('../resources/oddballz/eggs/DYNAROO/odx/text/DI.rdb',import.meta.url);
+const grinnzBank=new URL('../resources/oddballz/eggs/GRINNZ/odx/text/GZ.rdb',import.meta.url);
 for(const [name,folder,code,event,choice,id,selectors,indices,target] of [
  ['retail Honker swallowing the Atomic Ball drives both authored shape banks','HONKER','HK',106,50,173,[13,14],[31,32],100],
  ['retail Walret Atomic Ball burst drives both authored shape banks','WALRET','WA',107,0,178,[1,5],[14,16],-150],
-])test(name,{skip:!existsSync(new URL('../assets-oddballz/eggs/'+folder+'/odx/text/'+code+'.rdb',import.meta.url))},()=>{
- const read=path=>readFileSync(new URL('../assets-oddballz/'+path,import.meta.url));
+])test(name,{skip:!existsSync(new URL('../resources/oddballz/eggs/'+folder+'/odx/text/'+code+'.rdb',import.meta.url))},()=>{
+ const read=path=>readFileSync(new URL('../resources/oddballz/'+path,import.meta.url));
  const bytes=read('program/native/brain-defaults.bin');
  const tables=readOddballzSpeciesBrain(read('eggs/'+folder+'/odx/text/'+code+'.rdb'),{events:bytes.subarray(0,3960),responses:bytes.subarray(3960,4676),groups:bytes.subarray(4676)});
  const f=fixture(),{w,cat}=f,brainRolls=[choice,0],rolls=[100,0,1,2,60,3],writes=[];
@@ -69,7 +69,7 @@ for(const [name,folder,code,event,choice,id,selectors,indices,target] of [
  assert.equal(cat.timedEmotions[0],-1);assert.deepEqual(rolls,[]);
 });
 test('retail Grinnz reopening the Shelf grows ball and model scale and restores both on expiry',{skip:!existsSync(grinnzBank)},()=>{
- const f=fixture(),{cat,w}=f,bytes=readFileSync(new URL('../assets-oddballz/program/native/brain-defaults.bin',import.meta.url));
+ const f=fixture(),{cat,w}=f,bytes=readFileSync(new URL('../resources/oddballz/program/native/brain-defaults.bin',import.meta.url));
  const tables=readOddballzSpeciesBrain(readFileSync(grinnzBank),{events:bytes.subarray(0,3960),responses:bytes.subarray(3960,4676),groups:bytes.subarray(4676)});
  const picks=[50,0],rolls=[0,5,0,70,4],writes=[];
  w.brain=createOddballzBrain(tables,{next:()=>picks.shift()});f.onRandom=()=>rolls.shift();
@@ -105,7 +105,7 @@ test('compound resize distinguishes Magnet shrink timer suppression and the fast
  }
 });
 test('retail Dynaroo swallowing the Dropper protects the first coat until response 171 expires',{skip:!existsSync(dynarooBank)},()=>{
- const f=fixture(),{cat,w}=f,bytes=readFileSync(new URL('../assets-oddballz/program/native/brain-defaults.bin',import.meta.url));
+ const f=fixture(),{cat,w}=f,bytes=readFileSync(new URL('../resources/oddballz/program/native/brain-defaults.bin',import.meta.url));
  const tables=readOddballzSpeciesBrain(readFileSync(dynarooBank),{events:bytes.subarray(0,3960),responses:bytes.subarray(3960,4676),groups:bytes.subarray(4676)});
  w.brain=createOddballzBrain(tables,{next:()=>0});
  const model=emptyOddballzLnzModel(),ballz={balls:1,added:0,paintFlags:Int16Array.of(3),materialTextures:[null]};
@@ -126,7 +126,7 @@ test('retail Dynaroo swallowing the Dropper protects the first coat until respon
  assert.deepEqual(calls,[['save',1],['restore',1]]);
 });
 test('retail Lips Atomic Ball burst selects the authored layer action without replacing its primary script',{skip:!existsSync(lipsBank)},()=>{
- const read=path=>readFileSync(new URL('../assets-oddballz/'+path,import.meta.url));
+ const read=path=>readFileSync(new URL('../resources/oddballz/'+path,import.meta.url));
  const bytes=read('program/native/brain-defaults.bin');
  const tables=readOddballzSpeciesBrain(readFileSync(lipsBank),{events:bytes.subarray(0,3960),responses:bytes.subarray(3960,4676),groups:bytes.subarray(4676)});
  const library=readOddballzScripts(read('eggs/LIPS/odd/scripts/LP.scp'));
@@ -157,7 +157,7 @@ test('retail Lips Atomic Ball burst selects the authored layer action without re
  }
 });
 test('retail Lips camera response 172 wears the current playpen pattern until its native timer expires',{skip:!existsSync(lipsBank)},()=>{
- const bytes=readFileSync(new URL('../assets-oddballz/program/native/brain-defaults.bin',import.meta.url));
+ const bytes=readFileSync(new URL('../resources/oddballz/program/native/brain-defaults.bin',import.meta.url));
  const tables=readOddballzSpeciesBrain(readFileSync(lipsBank),{events:bytes.subarray(0,3960),responses:bytes.subarray(3960,4676),groups:bytes.subarray(4676)});
  for(const tipsEnabled of [1,0]){
   const f=fixture(),{w,cat}=f,draws=[160,0],order=[];

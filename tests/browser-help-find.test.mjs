@@ -43,9 +43,9 @@ test('Find: all words and topics with nothing typed; words beginning with the ty
  assert.deepEqual(title(findHelpTopics(list,HELP,'petz t',new Set([word('toy')]))),['Playing']);
 });
 
-// The converted original help (build/assets/help/petz5-help.json from the installation's Petz5.hlp), when imported.
+// The converted original help (build/resources/petz/help/petz5-help.json from the installation's Petz5.hlp), when imported.
 test('Find over the converted Petz5.hlp: every titled topic is listed, and a word finds the topics whose text has it',async t=>{
- let help;try{help=JSON.parse(await readFile(new URL('../build/assets/help/petz5-help.json',import.meta.url),'utf8'));}catch{t.skip('help not imported');return;}
+ let help;try{help=JSON.parse(await readFile(new URL('../build/resources/petz/help/petz5-help.json',import.meta.url),'utf8'));}catch{t.skip('help not imported');return;}
  const list=buildHelpWordList(help),all=findHelpTopics(list,help,'');
  assert.equal(all.topics.length,help.topics.filter(x=>x.title).length);
  const flat=x=>[x.title,...[...x.nonScroll,...x.body].flatMap(p=>p.runs).flatMap(function f(r){return r.t==='text'?[r.text]:r.t==='link'?r.runs.flatMap(f):[];})].join(' ').toLowerCase();

@@ -334,7 +334,7 @@ test('the first tick after a paired egg opens uses the selected age and keeps th
  assert.deepEqual([w.cat.ticks,w.cat.age,w.cat.lastAge],[2,0,0]);
 });
 
-const tree=new URL('../assets-oddballz/',import.meta.url);
+const tree=new URL('../resources/oddballz/',import.meta.url);
 test('type 1 supplies the placed shelf center for eye food steering at startup and after resize',()=>{
  const {w}=fixture({hatching:false}),shelf=w.resolveSprite(1);
  function expectedMiddle(){

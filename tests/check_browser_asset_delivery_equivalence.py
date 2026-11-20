@@ -38,7 +38,7 @@ def small_bundle(directory):
     from tools.bundle_jxl import tree_pictures
     store=load_project_assets();ids=[next(k for k,v in store.breeds.items() if v[1].name==name) for name in ['Alley Cat.cat','Dalmatian.dog']]
     # As shipped: the byte files that hold the tree's pictures as their JPEG XL forms.
-    export_application_bundle(application_startup_payload(store,breed_ids=ids,fonts=native_font_resource_packet(splash=True,banner=True)),directory,pictures=tree_pictures(ROOT/'assets'))
+    export_application_bundle(application_startup_payload(store,breed_ids=ids,fonts=native_font_resource_packet(splash=True,banner=True)),directory,pictures=tree_pictures(ROOT/'resources/petz'))
     return directory
 
 
@@ -47,13 +47,13 @@ def main():
     parser.add_argument('--updates',type=int,default=3000)
     parser.add_argument('--route',default='300:Arabia,1300:Wild West,2300:Kitchen',help='update:room, ...: the rooms the session travels to')
     parser.add_argument('--every',type=int,default=100,help='updates between per-actor rows')
-    parser.add_argument('--bundle',type=Path,default=None,help='a bundle directory (default: build/assets/native-application; "small" exports one with two breeds)')
+    parser.add_argument('--bundle',type=Path,default=None,help='a bundle directory (default: build/resources/petz/native-application; "small" exports one with two breeds)')
     arguments=parser.parse_args()
     route=[(int(at),scene.strip()) for at,scene in (step.split(':',1) for step in arguments.route.split(','))]
     assert route and all(0<at<arguments.updates-1 for at,_ in route) and [at for at,_ in route]==sorted({at for at,_ in route}),route
     assert 2<=arguments.updates<=20000 and arguments.every>=1,arguments
     with tempfile.TemporaryDirectory(prefix='petz-delivery-bundle-') as directory:
-        bundle=small_bundle(Path(directory)) if str(arguments.bundle)=='small' else arguments.bundle or ROOT/'build'/'assets'/'native-application'
+        bundle=small_bundle(Path(directory)) if str(arguments.bundle)=='small' else arguments.bundle or ROOT/'build'/'resources'/'petz'/'native-application'
         manifest=json.loads((bundle/'manifest.json').read_text(encoding='utf-8'));names={row['name'] for row in manifest['bytes']['files']}
         assert '@heads' in names,'the bundle has no head-row copies'
         files=['Area/'+scene+'.env' for _,scene in route]

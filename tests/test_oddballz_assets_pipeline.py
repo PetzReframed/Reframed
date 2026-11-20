@@ -1,6 +1,6 @@
 """The Oddballz import, build and verify commands on a small disk and a downloadable egg made here: every imported file
 comes back byte for byte, everything else is listed as not imported, and damage is noticed. Needs neither the owner's
-disk, nor the downloadable eggs, nor assets-oddballz/; the picture test also needs Node.js (it packs with the game's
+disk, nor the downloadable eggs, nor resources/oddballz/; the picture test also needs Node.js (it packs with the game's
 own codec, as tests may)."""
 
 from hashlib import sha256

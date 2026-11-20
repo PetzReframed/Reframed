@@ -58,7 +58,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
-            assets
+            resources/petz
             deploy
             petz
             tests
@@ -75,7 +75,7 @@ jobs:
         run: |
           python -m pip install 'playwright==1.63.0' 'pefile==2024.8.26'
           npm ci --ignore-scripts
-          python -m tools.assets build --out build/assets
+          python -m tools.assets build --out build/resources/petz
           python -m playwright install --with-deps chromium
       - name: Visit, restore and unmount an Editor room
         run: |

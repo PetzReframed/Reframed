@@ -437,7 +437,7 @@ test('releasing either dangling eye inside the upper Cat margin restores it with
 });
 
 test('stock eye return requests the absent EY_SND cue 67 while the Magnet plays its own Wave at 67',{
- skip:!existsSync(new URL('../assets-oddballz/sounds/retail/module.json',import.meta.url))
+ skip:!existsSync(new URL('../resources/oddballz/sounds/retail/module.json',import.meta.url))
 },async()=>{
  const {createOddballzShelfSound,loadOddballzShelfWaves}=await import('../web/oddballz/shelf-sound.js');
  const {playOddballzPhysicalSound}=await import('../web/oddballz/physical-owner.js');

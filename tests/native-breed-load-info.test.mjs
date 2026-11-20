@@ -78,7 +78,7 @@ test('DLL wrapper deletes its supplied owned library after parser return',()=>{
   const f=fixture(),owned=f.libraries.clone(f.library);assert.equal(f.api.getLoadInfo(f.vector,1,'Alley Cat.cat',owned),owned);f.dispose();
 });
 
-test('all 32 original breed descriptors execute from unchanged RT_STRING and RCDATA bytes',{skip:!existsSync('assets/index.json')},()=>{
+test('all 32 original breed descriptors execute from unchanged RT_STRING and RCDATA bytes',{skip:!existsSync('resources/petz/index.json')},()=>{
   const rows=JSON.parse(execFileSync('.venv/Scripts/python.exe',['-c',`import json,base64
 from pathlib import PureWindowsPath
 from petz.import_assets import load_project_assets

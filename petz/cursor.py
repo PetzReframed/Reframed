@@ -107,7 +107,7 @@ class CursorAssets:
         except FileNotFoundError as exc:
             raise AssetError(
                 "The cursor resources (cursor-resources.bin) are missing from the game's files; they are made from "
-                "the asset tree (assets/)"
+                "the asset tree (resources/petz/)"
             ) from exc
         return decode_cursor_resources(data)
 

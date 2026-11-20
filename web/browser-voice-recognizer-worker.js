@@ -1,11 +1,11 @@
 // Voice commands (port addition, off by default): dedicated worker that runs
 // the chosen self-hosted speech engine (fetched by tools/fetch_voice_engine.py
-// into assets/voice and served under /voice/) on speech segments, then maps
+// into resources/petz/voice and served under /voice/) on speech segments, then maps
 // the words to ids with the project-owned matcher. Vosk (Apache-2.0) decodes
 // against a grammar of the game's words (browser-voice-vosk.js); Moonshine
 // Voice with the Base English model (MIT) transcribes freely. The matcher
 // compares sounds from the CMU Pronouncing Dictionary (BSD-style licence;
-// fetched with the engines into assets/voice/dictionary) when it is installed,
+// fetched with the engines into resources/petz/voice/dictionary) when it is installed,
 // otherwise from its letter-to-sound rules. Audio and
 // transcripts stay in memory and are dropped after each result. Engine paths
 // are built at run time so the page's static module graph never includes them.

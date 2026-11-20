@@ -124,7 +124,7 @@ class ChangelogTests(unittest.TestCase):
             self.assertEqual(check_changelog.main(['--directory', str(self.directory)]), 1)
 
     def test_player_changes_require_a_note_but_internal_changes_do_not(self):
-        for path in ['web/native-toy.js', 'web/content/ui-en.json', 'assets/toy.json']:
+        for path in ['web/native-toy.js', 'web/content/ui-en.json', 'resources/petz/toy.json']:
             with self.subTest(path=path), self.assertRaises(changelog.ChangelogError):
                 check_changelog.check_changes([path], 'Fix behavior')
             check_changelog.check_changes([path, 'web/content/changelog/2026-11-16.json'], 'Fix behavior')
@@ -138,17 +138,17 @@ class ChangelogTests(unittest.TestCase):
 
     def test_oddballz_only_development_does_not_require_player_notes(self):
         paths = ['web/oddballz/app.js', 'web/oddballz/content/status.json',
-                 'web/oddballz/icons/icon-32.png', 'assets-oddballz/eggs/egg.json']
+                 'web/oddballz/icons/icon-32.png', 'resources/oddballz/eggs/egg.json']
         for path in paths:
             with self.subTest(path=path):
                 check_changelog.check_changes([path], 'Continue Oddballz development')
         check_changelog.check_changes(paths, 'Continue Oddballz development', [])
 
     def test_oddballz_exemption_does_not_cover_shared_or_similarly_named_paths(self):
-        oddballz = ['web/oddballz/app.js', 'assets-oddballz/eggs/egg.json']
+        oddballz = ['web/oddballz/app.js', 'resources/oddballz/eggs/egg.json']
         for path in ['web/games/chooser.js', 'web/games/chooser.css', 'web/content/ui-en.json',
-                     'web/native-toy.js', 'assets/toy.json', 'web/oddballz-tools.js',
-                     'web/oddballz', 'assets/oddballz/egg.json']:
+                     'web/native-toy.js', 'resources/petz/toy.json', 'web/oddballz-tools.js',
+                     'web/oddballz', 'resources/oddballz-extra/egg.json']:
             with self.subTest(path=path), self.assertRaises(changelog.ChangelogError):
                 check_changelog.check_changes([*oddballz, path], 'Mixed player changes')
         check_changelog.check_changes([*oddballz, 'web/games/chooser.js'], 'Mixed player changes',
@@ -187,15 +187,15 @@ class ChangelogTests(unittest.TestCase):
         git('init', '-q', '--initial-branch=main', '--object-format=sha1')
         git('config', 'uploadpack.allowFilter', 'true')
         (origin/'web').mkdir()
-        (origin/'assets').mkdir()
+        (origin/'resources/petz').mkdir(parents=True)
         (origin/'web/game.js').write_text('before\n', encoding='utf-8')
-        (origin/'assets/stub.bin').write_bytes(b'fixture asset, not original game data')
+        (origin/'resources/petz/stub.bin').write_bytes(b'fixture asset, not original game data')
         old_note = origin/'old-history.txt'
         old_note.write_text('Old heading\n' + 'Player-visible history.\n'*20, encoding='utf-8')
         git('add', '.')
         git('commit', '-qm', 'Base')
         base = git('rev-parse', 'HEAD')
-        asset = git('rev-parse', 'HEAD:assets/stub.bin')
+        asset = git('rev-parse', 'HEAD:resources/petz/stub.bin')
         (origin/'web/game.js').write_text('after\n', encoding='utf-8')
         old_note.unlink()
         (origin/'dated-history.txt').write_text('Dated heading\n' + 'Player-visible history.\n'*20, encoding='utf-8')

@@ -14,7 +14,7 @@ import {createOddballzSpanTables,createOddballzRandom} from '../web/oddballz/ras
 import {oddballzCreatureBallPoint} from '../web/oddballz/creature.js';
 import {addTransformerFilmstrips,readOddballzStageContentsFixture} from './oddballz-stage-contents-fixture.mjs';
 
-const tree=new URL('../assets-oddballz/',import.meta.url),stage={width:640,height:480};
+const tree=new URL('../resources/oddballz/',import.meta.url),stage={width:640,height:480};
 const original={skip:!existsSync(new URL('index.json',tree))&&'Original Oddballz resources unavailable'};
 function sceneFixture(){
  const {strip,resources,platform}=readOddballzStageContentsFixture();

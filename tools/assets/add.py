@@ -1,4 +1,4 @@
-"""Add files to the named asset tree (assets/): a legacy download or another addition lands where extract would
+"""Add files to the named asset tree (resources/petz/): a legacy download or another addition lands where extract would
 put it (toys/<toy>/, clothes/<garment>/, textures/<file>.bmp ...), with its index rows in extract's order, so the
 build makes it like every other file. petz.additional_assets uses this for reviewed legacy downloads.
 """

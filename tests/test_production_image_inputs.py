@@ -53,7 +53,7 @@ class ImageInputsTests(unittest.TestCase):
     def test_private_image_checks_the_retail_oddballz_bundle_in_both_chooser_modes(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text()
         checkout = re.search(r'sparse-checkout:\s*\|\n((?:[ ]{12}[^\n]*\n)+)', workflow)[1].split()
-        self.assertTrue({'assets-oddballz', 'oddballz'} <= set(checkout))
+        self.assertTrue({'resources/oddballz', 'oddballz'} <= set(checkout))
         package = workflow.index('-m tools.oddballz_assets bundle --include-food')
         export = workflow.index('--oddballz-bundle "$READY_WORK/oddballz"')
         image = workflow.index('docker buildx build')
@@ -76,11 +76,11 @@ class ImageInputsTests(unittest.TestCase):
         self.assertRegex(workflow, r'runs-on:\s*ubuntu-24\.04\b')
         self.assertNotIn('self-hosted', workflow)
         self.assertNotIn('environment: original-assets-validation', workflow)
-        self.assertIn('APPROVED_ASSETS: ${{ github.workspace }}/assets', workflow)
+        self.assertIn('APPROVED_ASSETS: ${{ github.workspace }}/resources/petz', workflow)
         self.assertNotIn('vars.PETZ_APPROVED_ASSETS_DIR', workflow)
         checkout = re.search(r'sparse-checkout:\s*\|\n((?:[ ]{12}[^\n]*\n)+)', workflow)
         self.assertIsNotNone(checkout)
-        self.assertIn('assets', checkout.group(1).split())
+        self.assertIn('resources/petz', checkout.group(1).split())
         self.assertNotIn('PETZ_PREPARED_IMAGE', workflow)
         self.assertIn('ghcr.io/${GITHUB_REPOSITORY,,}', workflow)
         # The committed named asset tree is built into the files the export reads (Petz5Reframed-Docs asset-layout.md).
@@ -102,7 +102,7 @@ class ImageInputsTests(unittest.TestCase):
         # files a browser keeps are not in the image: the server offers them from its own folder (PETZ_VOICE_ENGINE_DIR).
         lines = [line for line in workflow[compress:build].splitlines() if '-m tools.prepare_http_compression' in line]
         self.assertEqual([re.search(r'--kind (\S+)', line)[1] for line in lines], ['bundle', 'help', 'oddballz'])
-        self.assertNotIn('assets/voice', workflow)
+        self.assertNotIn('resources/petz/voice', workflow)
         self.assertTrue(all(line.rstrip().endswith('--brotli node') for line in lines), lines)
         self.assertLess(workflow.index('actions/setup-node'), compress)
         for check in (smoke, worker, main):
@@ -146,7 +146,7 @@ class ImageInputsTests(unittest.TestCase):
         self.assertLess(export, compress)
         self.assertLess(compress, build)
         self.assertEqual(re.findall(r'-m tools\.prepare_http_compression --kind (\S+)', workflow), ['bundle', 'help', 'oddballz'])
-        self.assertNotIn('assets/voice', workflow)
+        self.assertNotIn('resources/petz/voice', workflow)
         self.assertRegex(workflow, r'additional_contexts:\s*\n\s+runtime_assets:')
         self.assertNotRegex(workflow, r'target:\s*runtime\b')
         self.assertNotIn('/app/assets', workflow)

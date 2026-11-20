@@ -5,7 +5,7 @@ teal, each with its game's icon and name), inside the window without sideways sc
 and without a console error. The keyboard reaches both tiles and opens one; on the phone they are tapped. The
 Oddballz tile opens /oddballz/: the page says it is being built, names its milestone, writes its version record to
 its own database (read back here from the browser's IndexedDB), and its link goes back to the chooser. With the
-asset tree (assets-oddballz/; the check writes the Oddballz bundle from it into a folder of its own) the page draws
+asset tree (resources/oddballz/; the check writes the Oddballz bundle from it into a folder of its own) the page draws
 the playpen of a first start on its canvas over the space the page gives it (the stage of
 tests/check_browser_oddballz_playpen.py's rule), inside the window at both sizes, and the canvas's pixels are the ones
 Node draws from the same bundle for that stage (the same SHA-256); ?background=ODD_MOON draws that background; a
@@ -21,7 +21,7 @@ the chooser's files are not served. /petz5/ is not an address in either state.
 --runtime main pins Petz 5's main-thread runtime; --server production puts the production handler (deploy/server.py:
 its route filter and caching) in front of the same pages; --out DIR keeps screenshots of the chooser, the Oddballz
 page (oddballz-<size>.png) and the playpen alone (playpen-<size>.png).
-Needs the Petz 5 assets (build/assets), as every check that starts the game does.
+Needs the Petz 5 assets (build/resources/petz), as every check that starts the game does.
 """
 import sys
 from pathlib import Path
@@ -173,7 +173,7 @@ def chooser_on(browser, origin, runtime, size, out, folder):
             if out: page.locator('#oddballz-playpen').screenshot(path=str(out / f'playpen-{size}.png'))
         else:
             assert playpen['hidden'] and playpen['note'] == 'The Oddballz art is not on this server.', playpen
-        result['playpen'] = playpen if HAS_TREE else 'left out: no assets-oddballz/ tree'
+        result['playpen'] = playpen if HAS_TREE else 'left out: no resources/oddballz/ tree'
         if out: page.screenshot(path=str(out / f'oddballz-{size}.png'))
         # More Oddballz data, through its own names: a setting and a cache.
         page.evaluate("async()=>{const {oddballzStorageName}=await import('/oddballz/storage.js');localStorage.setItem(oddballzStorageName('check'),'kept');await(await caches.open(oddballzStorageName('check.v1'))).put('/oddballz/check',new Response('kept'));}")

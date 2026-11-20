@@ -83,7 +83,7 @@ test('original portrait BMP comparison checks dimensions, indices and visible pa
  assert.throws(()=>readPortraitBitmap(truncated),/incomplete BMP scanlines/);
 });
 
-const root=new URL('../assets-oddballz/',import.meta.url),read=path=>readFileSync(new URL(path,root));
+const root=new URL('../resources/oddballz/',import.meta.url),read=path=>readFileSync(new URL(path,root));
 const breeds={WA:['WALRET','common/base'],JE:['JESTER','eggs/JESTER/odd']};
 async function compareCache(dir,sample){
  const {code,stem,frame,width,height,buttonFace,eyelidAngle,lightsOn}=sample;

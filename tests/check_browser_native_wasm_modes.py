@@ -33,11 +33,11 @@ def main():
     args = parser.parse_args()
     out = ROOT / args.evidence_prefix
     out.mkdir(parents=True, exist_ok=False)
-    bundle = ROOT / 'build/assets/native-application'
-    paths = sorted(p for folder in ['web', 'build/assets/native-application']
+    bundle = ROOT / 'build/resources/petz/native-application'
+    paths = sorted(p for folder in ['web', 'build/resources/petz/native-application']
                    for p in (ROOT / folder).rglob('*') if p.is_file())
     paths += [ROOT / name for name in [
-        'build/assets/native-application-fonts.json',
+        'build/resources/petz/native-application-fonts.json',
         'tests/check_browser_native_wasm_modes.py',
         'tests/check_browser_application_startup.py',
         'tests/browser-application-startup-fixture.mjs',

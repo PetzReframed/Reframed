@@ -9,7 +9,7 @@ import {initializeOddballzCatSchedules,applyOddballzPeriodicCalendar} from '../w
 
 const text=value=>new TextEncoder().encode(value+'\0');
 const schedule=(name,values)=>'['+name+' Times]\n'+values.join(', ')+'\n';
-const walret=new URL('../assets-oddballz/eggs/WALRET/odd/lnz/WA.lnz',import.meta.url);
+const walret=new URL('../resources/oddballz/eggs/WALRET/odd/lnz/WA.lnz',import.meta.url);
 test('Farminator Switches retain five signed parent words through partial overlays and ageing',()=>{
  const parent=emptyOddballzLnzModel(),young=emptyOddballzLnzModel(),active=emptyOddballzLnzModel();
  assert.deepEqual(Array.from(parent.farminatorSwitches),[0,0,0,0,0]);

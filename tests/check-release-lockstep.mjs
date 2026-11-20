@@ -111,7 +111,7 @@ async function observe(context,tag,m,source,arrive,summary){
 
 test('release lockstep: checked source and release build agree update by update',async context=>{
  if(!releaseDir){context.skip('PETZ_RELEASE_WEB names the release build to compare');return;}
- if(!existsSync(python)||!existsSync(`${root}/assets/index.json`)||!existsSync(fixturePetPath(primaryName))){context.skip('Imported originals, saved test pets and project Python required');return;}
+ if(!existsSync(python)||!existsSync(`${root}/resources/petz/index.json`)||!existsSync(fixturePetPath(primaryName))){context.skip('Imported originals, saved test pets and project Python required');return;}
  const result=spawnSync(python,['-c',`import json;from tests.native_saved_pet_world_inputs import payload;print(json.dumps(payload(companion=${JSON.stringify(companionBreed)})))`],{cwd:root,encoding:'utf8',maxBuffer:1024*1024*1024});assert.equal(result.status,0,result.stderr);
  const [checked,release]=[await modules(''),await modules('?release')];
  const arrive=createLockstep(),summaries={'':{times:[]},'?release':{times:[]}};

@@ -14,7 +14,7 @@ from tests.check_browser_native_options import start,menu,unlock_supported_toys
 from tests.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.check_browser_native_garden import CASE_ROW,centre
 ROOT=Path(__file__).parents[1]
-DEFAULT_DESTINATION=ROOT/'build/assets/native-application'
+DEFAULT_DESTINATION=ROOT/'build/resources/petz/native-application'
 NAMES=['Red Pillow','Red Round Pillow','Satin Pillow','Burlap Scratching Post','Wool Scratching Post']
 
 from tests.check_browser_native_flower_seeds import NAV,CASE_STATE

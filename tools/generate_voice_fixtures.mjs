@@ -4,7 +4,7 @@
 // tools/fetch_voice_engine.py). The Kokoro and English G2P assets are fetched
 // separately from https://download.moonshine.ai/tts/ (see provenance.json);
 // pass their directory. Usage:
-//   node tools/generate_voice_fixtures.mjs <tts-asset-dir> [assets/voice/engine]
+//   node tools/generate_voice_fixtures.mjs <tts-asset-dir> [resources/petz/voice/engine]
 // Silence and noise are generated here. Each clip has 0.5 s of silence before
 // and 1 s after the speech, so a looped clip still has clear gaps.
 globalThis.navigator??={hardwareConcurrency:4,userAgent:'node'};
@@ -12,7 +12,7 @@ import {readFileSync,readdirSync,statSync,writeFileSync,mkdirSync} from 'node:fs
 import {join,relative,sep,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {pathToFileURL,fileURLToPath} from 'node:url';
-const root=fileURLToPath(new URL('..',import.meta.url)),[assetsDir,engineDir=join(root,'assets','voice','engine')]=process.argv.slice(2);
+const root=fileURLToPath(new URL('..',import.meta.url)),[assetsDir,engineDir=join(root,'resources','petz','voice','engine')]=process.argv.slice(2);
 if(!assetsDir)throw Error('Pass the Kokoro/G2P asset directory.');
 export const VOICE_FIXTURES=[
  ['sit-down.wav','kokoro_af_heart','Sit down.'],['good-boy.wav','kokoro_am_michael','Good boy!'],['no.wav','kokoro_am_michael','No!'],

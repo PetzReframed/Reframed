@@ -192,7 +192,7 @@ def run(browser, origin, runtime, attempt, published=False):
         if published:
             root = Path(__file__).resolve().parents[1]
             provenance = {}
-            for url, path in [('/api/native-application/manifest.json', root/'build/assets/native-application/manifest.json'),
+            for url, path in [('/api/native-application/manifest.json', root/'build/resources/petz/native-application/manifest.json'),
                               ('/native-family-room-toy-resource-inventory.js', root/'web/native-family-room-toy-resource-inventory.js')]:
                 response = context.request.get(origin+url)
                 assert response.ok and response.body() == path.read_bytes(), f'Published resource was overridden: {url}'

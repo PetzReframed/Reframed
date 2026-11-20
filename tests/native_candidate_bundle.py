@@ -2,7 +2,7 @@
 
 A candidate check was written against a private bundle (local/<name>-candidate, built by its
 tests/prepare_native_<name>_candidate.py) that adds toy modules or scene packets the published catalog did not have yet.
-Once those are published, the shared bundle (build/assets/native-application) carries them and the private one is only an
+Once those are published, the shared bundle (build/resources/petz/native-application) carries them and the private one is only an
 older copy. served() decides, in one place for every such check:
 
 - the shared bundle, with no module overlays, when every candidate row is in the published family inventory
@@ -15,7 +15,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SHARED_BUNDLE = ROOT / 'build/assets/native-application'
+SHARED_BUNDLE = ROOT / 'build/resources/petz/native-application'
 
 
 class IncompleteBundle(RuntimeError):

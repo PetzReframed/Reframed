@@ -1,5 +1,5 @@
 import {readFileSync} from 'node:fs';
-const tree=new URL('../assets-oddballz/',import.meta.url);
+const tree=new URL('../resources/oddballz/',import.meta.url);
 
 export function stockSharedWaveBundle(retail,base=[]){
  const read=path=>readFileSync(new URL(path,tree)),files={},data=new Map(),hashes=new Map();

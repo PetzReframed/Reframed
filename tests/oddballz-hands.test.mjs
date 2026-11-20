@@ -2,7 +2,7 @@
 // filmstrip, the sprite base's slide and the crate (egg.js), the state machines and the egg states (states.js) and the
 // playpen that runs them (world.js), against second writings of the decompiled statements of ODDBALLZ.WAD (Ghidra
 // selector:offset; the program is read, never run: no run of the original exists to compare with). The first tests make
-// their own inputs; the last ones read the asset tree (assets-oddballz/) and are skipped without it.
+// their own inputs; the last ones read the asset tree (resources/oddballz/) and are skipped without it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -296,8 +296,8 @@ test('a settled playpen checks each adjacent depth once, preserving retail order
 });
 
 // ---- With the asset tree: the bundle, the first start, an egg taken out, hatching, returned. ----
-const hasTree=fs.existsSync(path.join(root,'assets-oddballz/index.json')),bundleDir=path.join(root,'build/assets-oddballz/bundle');
-const reason=!hasTree?'no assets-oddballz/ tree':!fs.existsSync(path.join(bundleDir,'manifest.json'))?'no Oddballz bundle (python -m tools.oddballz_assets bundle)':false;
+const hasTree=fs.existsSync(path.join(root,'resources/oddballz/index.json')),bundleDir=path.join(root,'build/resources/oddballz/bundle');
+const reason=!hasTree?'no resources/oddballz/ tree':!fs.existsSync(path.join(bundleDir,'manifest.json'))?'no Oddballz bundle (python -m tools.oddballz_assets bundle)':false;
 async function playpenFrom(stage){
  const {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,ODDBALLZ_BUNDLE_ROUTE}=await import('../web/oddballz/bundle.js'),{createOddballzPlaypen}=await import('../web/oddballz/playpen.js');
  const {createBrowserPictureKeeper}=await import('../web/browser-picture-keep.js'),keeper=createBrowserPictureKeeper({Worker:null});

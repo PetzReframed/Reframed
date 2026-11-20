@@ -10,8 +10,8 @@ import {createOddballzWorld,updateOddballzWorld} from '../web/oddballz/world.js'
 import {createOddballzPointer} from '../web/oddballz/input.js';
 import {createOddballzSurface} from '../web/oddballz/playpen.js';
 
-const programFile=name=>new URL('../assets-oddballz/program/'+name,import.meta.url);
-const originalHelp=new URL('../assets-oddballz/help/ODDZHELP.HLP',import.meta.url);
+const programFile=name=>new URL('../resources/oddballz/program/'+name,import.meta.url);
+const originalHelp=new URL('../resources/oddballz/help/ODDZHELP.HLP',import.meta.url);
 test('Help command 108 reads the original WinHelp index, article and table text without executing header macros',{
  skip:!existsSync(originalHelp)
 },async()=>{
@@ -369,7 +369,7 @@ test('TextTips with the Cat in its Egg advances the authored tutorial and preser
  assert.deepEqual([owner.field8083,owner.field8077,owner.tipBuffer[0]],[0x2380,0,0x68]);
 });
 
-const walretTable=new URL('../assets-oddballz/eggs/WALRET/odd/text/WA.stb',import.meta.url);
+const walretTable=new URL('../resources/oddballz/eggs/WALRET/odd/text/WA.stb',import.meta.url);
 
 test('TextTips draw fills the indexed strip and submits centered native text for both countdown parities',async()=>{
  const {drawOddballzTextTips}=await import('../web/oddballz/text-tips.js');

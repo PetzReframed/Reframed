@@ -35,7 +35,7 @@ test('a palette file is an uncompressed 8-bit bitmap with all 256 colours; its t
 });
 
 test('the game palette of the original has the form a palette file must have',context=>{
- const path=`${root}/build/assets/native-application`;if(!existsSync(path)){context.skip('Imported resources unavailable');return;}
+ const path=`${root}/build/resources/petz/native-application`;if(!existsSync(path)){context.skip('Imported resources unavailable');return;}
  // \Art\palette.bmp, as the importer carries it (23 x 23, 256 colours).
  const header=Uint8Array.from(atob('Qk1eBgAAAAAAADYEAAAoAAAAFwAAABcAAAABAAgAAAAAACgCAAASCwAAEgsA'),c=>c.charCodeAt(0)),view=new DataView(header.buffer);
  assert.deepEqual([view.getUint32(10,true),view.getUint32(14,true),view.getUint16(28,true),view.getUint32(30,true)],[54+1024,40,8,0]);

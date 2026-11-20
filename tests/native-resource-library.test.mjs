@@ -215,7 +215,7 @@ test("provider validates its opaque root and clones and does not fabricate alloc
 test("real imported provider -> source construction -> pixel lock -> destruction owns five real library clones", async context => {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const python = process.env.PETZ_TEST_PYTHON ?? join(root, ".venv", "Scripts", "python.exe");
-  if (!existsSync(join(root, "assets", "index.json")) || !existsSync(python)) {
+  if (!existsSync(join(root, "resources", "petz", "index.json")) || !existsSync(python)) {
     context.skip("Imported resources or project interpreter unavailable"); return;
   }
   const result = spawnSync(python, ["-c",

@@ -1,6 +1,6 @@
-"""tools/assets/source.py: the installation's tree read from assets/ in memory.
+"""tools/assets/source.py: the installation's tree read from resources/petz/ in memory.
 
-Needs the asset tree (assets/index.json) and, for a picture, Node.js; skipped without them."""
+Needs the asset tree (resources/petz/index.json) and, for a picture, Node.js; skipped without them."""
 
 import json
 from hashlib import sha256
@@ -11,14 +11,14 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-TREE = ROOT / "assets"
+TREE = ROOT / "resources/petz"
 
 
 def digest(data: bytes) -> str:
     return sha256(data).hexdigest()
 
 
-@unittest.skipUnless((TREE / "index.json").is_file(), "the asset tree (assets/) is not in this checkout")
+@unittest.skipUnless((TREE / "index.json").is_file(), "the asset tree (resources/petz/) is not in this checkout")
 class SourceTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

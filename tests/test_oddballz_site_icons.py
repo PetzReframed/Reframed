@@ -1,7 +1,7 @@
 """The Oddballz page icons (web/oddballz/icons), made from the game's icon by tools/make_oddballz_site_icons.py.
 
 The committed files are checked as they are (no assets needed). With the named asset tree present they are also made
-again from assets-oddballz/loader/icons/1.ico and compared pixel for pixel; without it that test is skipped.
+again from resources/oddballz/loader/icons/1.ico and compared pixel for pixel; without it that test is skipped.
 """
 from pathlib import Path
 import struct
@@ -12,7 +12,7 @@ from tools.make_oddballz_site_icons import SOURCE, enlarged, icon_pixels, site_i
 
 ROOT = Path(__file__).resolve().parents[1]
 ICONS = ROOT / 'web' / 'oddballz' / 'icons'
-TREE = ROOT / 'assets-oddballz'
+TREE = ROOT / 'resources/oddballz'
 
 
 def png_pixels(data):
@@ -76,7 +76,7 @@ class SiteIconTests(unittest.TestCase):
 
     def test_the_committed_icons_are_the_game_icon_of_the_asset_tree(self):
         if not (TREE / SOURCE).is_file():
-            self.skipTest('the Oddballz asset tree (assets-oddballz/) is not in this checkout')
+            self.skipTest('the Oddballz asset tree (resources/oddballz/) is not in this checkout')
         made = site_icons(TREE)
         self.assertEqual(sorted(made), ['favicon.ico', 'icon-192.png', 'icon-32.png'])
         for name in ('icon-32.png', 'icon-192.png'):

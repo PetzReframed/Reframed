@@ -24,7 +24,7 @@ observer=r""" (()=>{
  })();
 """
 observed=source.replace(anchor,observer+anchor)
-paths=sorted(p for d in ('web','build/assets/native-application') for p in (ROOT/d).rglob('*') if p.is_file())
+paths=sorted(p for d in ('web','build/resources/petz/native-application') for p in (ROOT/d).rglob('*') if p.is_file())
 paths += [ROOT/p for p in ('tests/check_browser_native_options.py','tests/check_browser_native_family_mode_upgrade.py','tests/check_browser_native_goto.py','tests/native_application_context.py','petz/server.py')]+[Path(__file__)]
 paths += [Path(m.__file__).resolve() for n,m in sys.modules.copy().items() if n.startswith('tests.') and getattr(m,'__file__',None) and Path(m.__file__).resolve().is_relative_to(ROOT/'tests')]
 paths=sorted(set(paths))

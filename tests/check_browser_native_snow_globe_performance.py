@@ -194,7 +194,7 @@ def main():
     parser.add_argument('--runtime',choices=['main','worker'],default='worker')
     parser.add_argument('--evidence-prefix',required=True)
     args=parser.parse_args();out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
-    paths=sorted((ROOT/'web').rglob('*.js'))+[Path(__file__),ROOT/'tests/check_browser_native_legacy_snow_globe.py',ROOT/'tests/check_browser_case_search.py',ROOT/'tests/native_case_admission_browser.py',ROOT/'tests/native_application_context.py',ROOT/'tests/check_browser_native_family_mode_upgrade.py',ROOT/'tests/check_browser_native_options.py',ROOT/'tests/check_browser_native_goto.py',ROOT/'tests/fixture_pets.py',ROOT/'petz/server.py',ROOT/'build/assets/native-application/manifest.json',fixture_pet_path('Pouncer')]
+    paths=sorted((ROOT/'web').rglob('*.js'))+[Path(__file__),ROOT/'tests/check_browser_native_legacy_snow_globe.py',ROOT/'tests/check_browser_case_search.py',ROOT/'tests/native_case_admission_browser.py',ROOT/'tests/native_application_context.py',ROOT/'tests/check_browser_native_family_mode_upgrade.py',ROOT/'tests/check_browser_native_options.py',ROOT/'tests/check_browser_native_goto.py',ROOT/'tests/fixture_pets.py',ROOT/'petz/server.py',ROOT/'build/resources/petz/native-application/manifest.json',fixture_pet_path('Pouncer')]
     hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     proof={'before':hashes()};(out/'provenance.json').write_text(json.dumps(proof,indent=2))
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})

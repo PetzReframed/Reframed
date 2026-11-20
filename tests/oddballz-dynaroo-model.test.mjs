@@ -12,8 +12,8 @@ import {shapeOddballzFrames} from '../web/oddballz/shape.js';
 import {createOddballzDrawState,drawOddballzBallzFrame,shadeOddballzColour} from '../web/oddballz/draw.js';
 import {createOddballzSpanTables,createOddballzRandom} from '../web/oddballz/raster.js';
 
-const tree=new URL('../assets-oddballz/',import.meta.url),available=existsSync(new URL('index.json',tree));
-test('the actual Dynaroo model poses and draws its two shown additions in three directions',{skip:available?false:'no assets-oddballz/ tree'},()=>{
+const tree=new URL('../resources/oddballz/',import.meta.url),available=existsSync(new URL('index.json',tree));
+test('the actual Dynaroo model poses and draws its two shown additions in three directions',{skip:available?false:'no resources/oddballz/ tree'},()=>{
  const source=(folder,file,sha,pad=false)=>{
   const manifest=JSON.parse(readFileSync(new URL(folder+'/module.json',tree),'utf8')),record=manifest.entries.find(row=>row.file===file);
   assert.ok(record,file);assert.equal(record.sha256,sha);const bytes=readFileSync(new URL(folder+'/'+file,tree));

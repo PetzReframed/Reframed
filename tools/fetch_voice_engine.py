@@ -2,7 +2,7 @@
 
 Run at image build (or once locally) from the repository root:
 
-    python -m tools.fetch_voice_engine [--root assets/voice] [--engine all|vosk|moonshine]
+    python -m tools.fetch_voice_engine [--root resources/petz/voice] [--engine all|vosk|moonshine]
 
 The CMU Pronouncing Dictionary the matcher compares sounds with is fetched
 with either engine. Every file is checked against its pinned SHA-256

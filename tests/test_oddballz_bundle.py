@@ -1,4 +1,4 @@
-"""The Oddballz bundle (tools/oddballz_assets/bundle.py): what the Oddballz page loads, written from assets-oddballz/.
+"""The Oddballz bundle (tools/oddballz_assets/bundle.py): what the Oddballz page loads, written from resources/oddballz/.
 
 Original-resource checks need the asset tree; synthetic input checks do not.
 What the page makes of the bundle is checked in tests/oddballz-playpen.test.mjs.
@@ -597,7 +597,7 @@ class WithoutATreeTests(unittest.TestCase):
         self.assertEqual(BUNDLE_ROOT, BUILD_ROOT / 'bundle')
 
 
-@unittest.skipUnless(HAS_TREE, 'needs the asset tree assets-oddballz/')
+@unittest.skipUnless(HAS_TREE, 'needs the asset tree resources/oddballz/')
 class BundleTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

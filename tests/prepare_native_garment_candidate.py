@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DESTINATION = ROOT / 'local/garment-candidate'
 FIXTURE = ROOT / 'tests/fixtures/garment-candidate/inventory.json'
-PROTECTED = ['build/assets/native-application/manifest.json', 'assets/index.json', 'web/native-garment-resource-inventory.js',
+PROTECTED = ['build/resources/petz/native-application/manifest.json', 'resources/petz/index.json', 'web/native-garment-resource-inventory.js',
              'web/native-garment-resources.js', 'petz/native_garment_inventory.py', 'petz/native_garment_resources.py']
 
 
@@ -107,10 +107,10 @@ def prepare(destination=DEFAULT_DESTINATION):
     try:
         INVENTORY[:] = rows  # also the catalog files (GARMENT_INVENTORY is this list)
         resources.native_garment_resource_packet = lambda s: native_fixed_resource_packet(s, rows + REZ_INVENTORY, 'garment-resources', 'Garments', max_resource_bytes=largest, max_total_bytes=total, max_resources=count)
-        payload = resources.application_startup_payload(assets, fonts=load_native_font_packet(ROOT / 'build/assets/native-application-fonts.json'))
+        payload = resources.application_startup_payload(assets, fonts=load_native_font_packet(ROOT / 'build/resources/petz/native-application-fonts.json'))
         import base64
         payload['files'].extend({'path': 'C:/Petz/Resource/Downloaded_Textures/' + p.name, 'encoded': base64.b64encode(p.read_bytes()).decode()} for p in loose_textures(assets))
-        manifest = export_application_bundle(payload, destination, pictures=tree_pictures(ROOT / 'assets'))
+        manifest = export_application_bundle(payload, destination, pictures=tree_pictures(ROOT / 'resources/petz'))
         (destination / 'test-module-overlays.json').write_text(json.dumps({p: b.decode('utf8') for p, b in module_overlays().items()}))
         size = manifest['strings']['size'] + manifest.get('bytes', {}).get('size', 0) + sum(e['size'] for e in manifest['entries'])
         return {'bundle': str(destination), 'packets': len(manifest['entries']), 'bytes': size, 'garmentModules': len(rows), 'garmentResources': count,

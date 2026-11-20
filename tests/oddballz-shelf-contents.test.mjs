@@ -6,7 +6,7 @@ import {createOddballzSprite} from '../web/oddballz/egg.js';
 import {publishOddballzShelfContents} from '../web/oddballz/shelf-contents.js';
 
 const ids=[16,17,18,19,20,21,22,24,25,15,26,23,32];
-const asset=new URL('../assets-oddballz/common/base/filmstrips/SHLF.flh',import.meta.url);
+const asset=new URL('../resources/oddballz/common/base/filmstrips/SHLF.flh',import.meta.url);
 const original={skip:!existsSync(asset)&&'Original SHLF frame table unavailable'};
 const rect=(left,top,right,bottom)=>({left,top,right,bottom});
 function fixture(frames=readOddballzFrameTable(readFileSync(asset)),base='ShlfA'){

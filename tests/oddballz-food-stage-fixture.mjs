@@ -5,7 +5,7 @@ import {registerOddballzFoodOwners,startOddballzFood} from '../web/oddballz/food
 import {createOddballzShelfLimbo,dirtyOddballzPhysicalOwner} from '../web/oddballz/physical-owner.js';
 import {createOddballzSoundSharedState} from '../web/oddballz/sound-queue.js';
 
-const file=path=>readFileSync(new URL('../assets-oddballz/'+path,import.meta.url));
+const file=path=>readFileSync(new URL('../resources/oddballz/'+path,import.meta.url));
 export function readFoodResources(){
  const entries=JSON.parse(file('common/base/module.json')).entries;
  const records=new Map(entries.map(row=>[row.type+'/'+row.name,row]));

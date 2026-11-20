@@ -1,7 +1,7 @@
 """The Oddballz playpen filling the page, in a browser, at several window sizes and while the window changes size, and
 the hands: an egg taken out of the crate with the pointer, carried, let go, hatching, its creature out.
 
-With the game chooser on and the Oddballz bundle written from the asset tree (assets-oddballz/) into a folder of this
+With the game chooser on and the Oddballz bundle written from the asset tree (resources/oddballz/) into a folder of this
 run, /oddballz/ is opened at a desktop size (1280 by 800), a small window (400 by 320), a phone upright (390 by 844) and
 sideways (844 by 390). The page's clock is Playwright's: it runs while the page loads and is paused once the playpen is
 drawn, so that what is looked at belongs to one update (the canvas's data-updates). At each size: the stage is the
@@ -2484,7 +2484,7 @@ def main():
         parser.error('--touch-info requires --include-food --browser chromium')
     if args.install_egg and not args.include_food:
         parser.error('--install-egg requires --include-food')
-    if not (TREE_ROOT / 'index.json').is_file(): sys.exit('needs the Oddballz asset tree (assets-oddballz/)')
+    if not (TREE_ROOT / 'index.json').is_file(): sys.exit('needs the Oddballz asset tree (resources/oddballz/)')
     if args.out: args.out.mkdir(parents=True, exist_ok=True)
     scratch = tempfile.TemporaryDirectory(); root = Path(scratch.name)
     folder, manifest = prepare_browser_bundle(root, args.include_food, args.install_egg, args.check_egg_pack, args.keep_egg_pack_fixtures)

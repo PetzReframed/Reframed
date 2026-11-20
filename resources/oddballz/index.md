@@ -1,6 +1,6 @@
 # Oddballz asset index
 
-Written by `python -m tools.oddballz_assets extract`. Paths are relative to `assets-oddballz/`.
+Written by `python -m tools.oddballz_assets extract`. Paths are relative to `resources/oddballz/`.
 
 ## Creatures
 

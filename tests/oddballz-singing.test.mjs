@@ -72,8 +72,8 @@ test('singing cues select the first beat present and use the correct phrase for 
  }
 });
 
-const walret=new URL('../assets-oddballz/eggs/WALRET/odd/',import.meta.url),scp=new URL('scripts/WA.scp',walret);
-const jester=new URL('../assets-oddballz/eggs/JESTER/odd/',import.meta.url);
+const walret=new URL('../resources/oddballz/eggs/WALRET/odd/',import.meta.url),scp=new URL('scripts/WA.scp',walret);
+const jester=new URL('../resources/oddballz/eggs/JESTER/odd/',import.meta.url);
 test('Jester singing handler plays its authored accessory frames through the end of local clip 10',
  {skip:!existsSync(new URL('scripts/JE.scp',jester))&&'Original Jester resources unavailable'},()=>{
  const {w,cat,sprite,body}=singing();

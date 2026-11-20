@@ -9,13 +9,13 @@ checked 2026-10-30. Base replaced Tiny after a fixture comparison (owner
 decision 2026-10-30; local/voice/voice-followup-report.md). The files are
 large, so they are downloaded at image build by tools/fetch-voice-engine.py and
 verified by SHA-256; they are never committed. The server serves only the files
-listed here, from assets/voice/, and only when the download completed.
+listed here, from resources/petz/voice/, and only when the download completed.
 
 The Vosk files and the dictionary table are kept by the browser
 (web/browser-voice-engine-store.js): it downloads them once, checks each
 against petz/voice_engine_files.py and loads the engine from its own copy.
 The server offers them from one folder: PETZ_VOICE_ENGINE_DIR (Compose:
-/data/voice, outside the image), else the checkout's assets/voice.
+/data/voice, outside the image), else the checkout's resources/petz/voice.
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ from pathlib import Path
 from petz.runtime_config import ENV_PATH, load_environment_values
 from petz.voice_engine_files import VOICE_ENGINE_FILES
 
-VOICE_ROOT = Path(__file__).resolve().parent.parent / "assets" / "voice"
+VOICE_ROOT = Path(__file__).resolve().parent.parent / "resources" / "petz" / "voice"
 MOONSHINE_NOTICES = VOICE_ROOT / "notices" / "moonshine-third-party.txt"
 MOONSHINE_NOTICES_SHA256 = "c112eb933a39db96f81768dd5bb27c83a459ee929f2051c28e6a5f79b36ba9bc"
 MOONSHINE_LICENSE_FILES = ("LICENSE", "THIRD_PARTY_NOTICES.txt")
@@ -162,7 +162,7 @@ VOSK_MODEL_FILES = {"am/final.mdl": 15962575, "graph/disambig_tid.int": 102, "gr
 
 # The files a browser keeps for Voice Commands: the Vosk engine module, the model files and the dictionary
 # table, each by its path under the voice folder, its size and its SHA-256 (petz/voice_engine_files.py, which
-# tools/voice_engine_manifest.py writes from the tracked assets/voice). The server answers /voice/vosk/ and /voice/dictionary/ only for
+# tools/voice_engine_manifest.py writes from the tracked resources/petz/voice). The server answers /voice/vosk/ and /voice/dictionary/ only for
 # its rows; the browser keeps a downloaded file only when it is a row's bytes (the server does not hash them).
 KEPT_ROUTES = ("/voice/vosk/", "/voice/dictionary/")
 VOICE_ENGINE_DIR_KEYS = ("PETZ_VOICE_ENGINE_DIR",)

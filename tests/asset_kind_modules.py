@@ -2,7 +2,7 @@
 
 Trees, each checked when present: the installation (PETZ_GAME_DIR) as tools.assets.pe.modules reads it (Petz 5.exe
 and Resource/), the legacy downloaded toys and clothes the project adds (the modules the installation lacks, made from
-the assets/ tree in memory by tools/assets/source.py), and the installation's other PE files (installers, DirectX,
+the resources/petz/ tree in memory by tools/assets/source.py), and the installation's other PE files (installers, DirectX,
 manuals, PetzPlayer), which are not game assets but carry more bitmaps, icons and cursors, read with pefile. Nothing is
 loaded or run.
 
@@ -83,7 +83,7 @@ def modules(tree: str):
     from tools.assets.pe import modules as pe_modules
 
     if tree == "legacy downloads":
-        return ((install, module.entries) for install, module in legacy_modules())             if (ROOT / "assets" / "index.json").is_file() else None
+        return ((install, module.entries) for install, module in legacy_modules())             if (ROOT / "resources/petz" / "index.json").is_file() else None
     root = _game_dir()
     if root is None:
         return None
@@ -101,7 +101,7 @@ class KindRoundTrip:
         found = modules(tree)
         if found is None:
             self.skipTest("Set PETZ_GAME_DIR for the original installation" if tree != "legacy downloads"
-                          else "the asset tree (assets/) is not in this checkout")
+                          else "the asset tree (resources/petz/) is not in this checkout")
         total = 0
         for install, entries in found:
             claimed = [entry for entry in entries if entry.type in self.kind.TYPES]

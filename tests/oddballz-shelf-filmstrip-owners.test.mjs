@@ -32,7 +32,7 @@ function fixture(path){
  return {strip,shelf,context,resources,lookups,flm};
 }
 
-const magnetHeader=new URL('../assets-oddballz/common/retail/filmstrips/MAGN.flh',import.meta.url);
+const magnetHeader=new URL('../resources/oddballz/common/retail/filmstrips/MAGN.flh',import.meta.url);
 test('the retail Magnet draws its owned MAGN frames at their changing physical bounds',{skip:!existsSync(magnetHeader)},async()=>{
  const path='\\art\\flmstrps\\Magn.flm',f=fixture(path);
  const flh=await readFile(magnetHeader);

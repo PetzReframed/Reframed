@@ -1,4 +1,4 @@
-"""Write the derived previews of assets/ again (<stem>.preview.png and the like), from the tree's own files.
+"""Write the derived previews of resources/petz/ again (<stem>.preview.png and the like), from the tree's own files.
 
 Previews are for looking at: the build never reads them, Git does not track them (.gitignore), and extract writes
 them too. This command remakes them in a fresh checkout without the original installation.

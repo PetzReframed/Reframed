@@ -32,18 +32,18 @@ test('window events clear the current script and reset the Grub reaction before 
  }
 });
 
-const jesterTable=new URL('../assets-oddballz/eggs/JESTER/odd/text/JE.sdb',import.meta.url);
-const zottTable=new URL('../assets-oddballz/eggs/ZOTT/odx/text/AN.rdb',import.meta.url);
-const lipsTable=new URL('../assets-oddballz/eggs/LIPS/odx/text/LP.rdb',import.meta.url);
-const skorchTable=new URL('../assets-oddballz/eggs/SKORCH/odx/text/PF.rdb',import.meta.url);
-const quadTable=new URL('../assets-oddballz/eggs/QUADRPUS/odx/text/QP.rdb',import.meta.url);
+const jesterTable=new URL('../resources/oddballz/eggs/JESTER/odd/text/JE.sdb',import.meta.url);
+const zottTable=new URL('../resources/oddballz/eggs/ZOTT/odx/text/AN.rdb',import.meta.url);
+const lipsTable=new URL('../resources/oddballz/eggs/LIPS/odx/text/LP.rdb',import.meta.url);
+const skorchTable=new URL('../resources/oddballz/eggs/SKORCH/odx/text/PF.rdb',import.meta.url);
+const quadTable=new URL('../resources/oddballz/eggs/QUADRPUS/odx/text/QP.rdb',import.meta.url);
 for(const [title,file,event,choice,source,id,destination,words,target=source] of [
  ['stock Zott Transformer event 63 can clear the prior script and return to idle through response 204',zottTable,63,0,16,204,5,[OP.disableFudgeAim,0,OP.glueScriptsBall,2]],
  ['stock Lips light event 161 finishes the interrupted action before resting through response 212',lipsTable,161,30,26,212,8,[31,OP.actionDone,OP.disableFudgeAim,0,OP.alignScripts]],
  ['stock Skorch Fire event 140 finishes the interrupted action before snubbing through response 187',skorchTable,140,50,22,187,10,[31,OP.actionDone,OP.disableFudgeAim,0,OP.alignScripts]],
  ['stock Quadrapus hunger response 202 preserves the Cat event source but directs feeding at the Slime Tube',quadTable,165,0,8,202,3,[31,OP.actionDone,OP.disableFudgeAim,0,OP.alignScripts],24],
 ])test(title,{skip:!existsSync(file)},()=>{
- const bytes=readFileSync(new URL('../assets-oddballz/program/native/brain-defaults.bin',import.meta.url));
+ const bytes=readFileSync(new URL('../resources/oddballz/program/native/brain-defaults.bin',import.meta.url));
  const banks=readOddballzSpeciesBrain(readFileSync(file),{events:bytes.subarray(0,3960),responses:bytes.subarray(3960,4676),groups:bytes.subarray(4676)});
  const w=fixture(event,15),{cat}=w,sprite=cat.being.sprite,stack=sprite.levels[0],picks=[choice,0];
  w.brain=createOddballzBrain(banks,{next:()=>picks.shift()});

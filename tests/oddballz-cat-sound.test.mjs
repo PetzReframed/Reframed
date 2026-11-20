@@ -56,7 +56,7 @@ test('Cat table loader authenticates the hatchable egg module and distinguishes 
  row.source.module='common/base';await assert.rejects(()=>api.loadOddballzCatSoundTables(bundle),/source/);
 });
 
-const tree=new URL('../assets-oddballz/',import.meta.url);
+const tree=new URL('../resources/oddballz/',import.meta.url);
 test('Grinnz tray slot 218 stays silent while neighboring slot 219 plays its own GZ_LAFF6', {skip:!existsSync(new URL('index.json',tree))},async()=>{
  const [{initializeOddballzCatSound:init,playOddballzEggVoice:voice}]=await modules();
  const root=new URL('eggs/GRINNZ/odd/',tree),table=readFileSync(new URL('text/GZ_SND.txt',root));

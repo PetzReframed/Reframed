@@ -72,7 +72,7 @@ test('at most four words per utterance and validated ids',()=>{
  assert.deepEqual(createBrowserVoiceMatcher({words},{wordThreshold:1}).match('set').ids,[-2],'threshold is configurable');
 });
 // A few CMU Pronouncing Dictionary words, front-coded as in the table that
-// tools/fetch_voice_engine.py builds (assets/voice/dictionary).
+// tools/fetch_voice_engine.py builds (resources/petz/voice/dictionary).
 const table=pairs=>{let previous='';return pairs.sort(([a],[b])=>a<b?-1:1).map(([word,sounds])=>{let k=0;while(k<Math.min(9,word.length-1,previous.length)&&word[k]===previous[k])k++;previous=word;return`${k}${word.slice(k)} ${sounds}`;}).join('\n')+'\n';};
 const DICTIONARY=parseVoiceDictionary(table(Object.entries({sit:'SIT',seat:'SiT',set:'SET',sat:'SaT',stay:'STe',beg:'BEG',big:'BIG',come:'KUM',here:'HIR',ball:'BOL',the:'8@',get:'GET',good:'G5D',no:'No',roll:'RoL',over:'oV3',speak:'SPiK',hide:'H1D',dead:'DED',down:'D2N',wheres:'WERZ',scrappy:'SKRaPi',
  hit:'HIT',sick:'SIK',kit:'KIT',it:'IT',is:'IZ',what:'WUT',time:'T1M',did:'DID',you:'Yu',see:'Si',kids:'KIDZ',are:'AR',at:'aT',school:'SKuL',noodle:'Nud@L',bug:'BUG'})));

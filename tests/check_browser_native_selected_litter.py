@@ -142,7 +142,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],required=True);p.add_argument('--evidence-prefix',required=True);a=p.parse_args()
     out=ROOT/a.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
     def hashes():
-        files=[p for directory in ('web','tests','petz','build/assets/native-application') for p in (ROOT/directory).rglob('*') if p.is_file() and '__pycache__' not in p.parts]+[fixture_pet_path(n) for n in ('Pouncer','Jeep','Chip')]
+        files=[p for directory in ('web','tests','petz','build/resources/petz/native-application') for p in (ROOT/directory).rglob('*') if p.is_file() and '__pycache__' not in p.parts]+[fixture_pet_path(n) for n in ('Pouncer','Jeep','Chip')]
         return {str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     before=hashes();served={url:(ROOT/url.lstrip('/')).read_text(encoding='utf-8').replace("from '../web/","from '/").encode() for url in (EYES,CHEATS)};counts={k:0 for k in served}
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'maxPets':2})

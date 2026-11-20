@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-test -s assets-oddballz/index.json
+test -s resources/oddballz/index.json
 required_stage_test() {
   local required="$1" selection="${2:-$1}"
   REQUIRED_NODE_TEST="$required" node --test --test-concurrency=1 \
@@ -10,8 +10,8 @@ required_stage_test() {
 node --test tests/required-node-test.test.mjs
 magnet_test='the retail Magnet draws its owned MAGN frames at their changing physical bounds'
 REQUIRED_NODE_TEST="$magnet_test" node --test --test-concurrency=1 --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tools/required-node-test.mjs --test-reporter-destination=stderr --test-name-pattern="$magnet_test" tests/oddballz-shelf-filmstrip-owners.test.mjs
-test -f assets-oddballz/common/base/filmstrips/SHLF.flh
-test -f assets-oddballz/sounds/retail/sounds/POP1.wav
+test -f resources/oddballz/common/base/filmstrips/SHLF.flh
+test -f resources/oddballz/sounds/retail/sounds/POP1.wav
 python -m unittest tests.test_game_chooser.RouteTableTests
 node --test --test-concurrency=1 tests/oddballz-egg-pack.test.mjs tests/oddballz-egg-pack-storage.test.mjs tests/oddballz-installed-pack-bundle.test.mjs
 node --test tests/oddballz-fetch.test.mjs tests/oddballz-stage-pin-text.test.mjs

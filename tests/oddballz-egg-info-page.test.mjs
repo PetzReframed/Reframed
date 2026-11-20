@@ -273,7 +273,7 @@ test('manual pictures retain inline offsets, original RGBA and focusable jump an
  click(jump);assert.equal(node('topic').selectedIndex,1);assert.deepEqual(article.children,['Arrived']);assert.equal(doc.activeElement,article);
 });
 
-const helpDisk=new URL('../assets-oddballz/help/ODDZHELP.HLP',import.meta.url);
+const helpDisk=new URL('../resources/oddballz/help/ODDZHELP.HLP',import.meta.url);
 test('retail manual displays the original 447 by 391 image and follows its authored hotspot controls',
  {skip:!existsSync(helpDisk)},async()=>{
  const {bindOddballzHelp}=await import('../web/oddballz/app.js'),{loadOddballzHelp}=await import('../web/oddballz/bundle.js');
@@ -306,7 +306,7 @@ test('retail manual displays the original 447 by 391 image and follows its autho
 
 test('retail walkthrough navigates real startup templates, returns from nested order, and ignores superseded pages',async()=>{
  const {bindOddballzStartupScreens}=await import('../web/oddballz/app.js'),{createUiAvailability}=await import('../web/ui-availability.js');
- const folder=new URL('../assets-oddballz/startup/retail/',import.meta.url),source=JSON.parse(readFileSync(new URL('module.json',folder)));
+ const folder=new URL('../resources/oddballz/startup/retail/',import.meta.url),source=JSON.parse(readFileSync(new URL('module.json',folder)));
  const templates=new Map(source.entries.filter(e=>e.type===5).map(e=>[e.name,JSON.parse(readFileSync(new URL(e.file,folder)))]));
  for(const mode of ['full','hidden order','disabled next','hidden startup','disabled startup']){
   const nodes=new Map();
@@ -358,7 +358,7 @@ test('retail walkthrough navigates real startup templates, returns from nested o
 test('How To Order opens original retail dialog 2005 on demand and closes to the visible Help summary',async()=>{
  const {hasOddballzOrder}=await import('../web/oddballz/bundle.js');
  const {prepareOddballzOrder}=await import('../web/oddballz/app.js');
- const read=name=>readFileSync(new URL('../assets-oddballz/startup/retail/'+name,import.meta.url));
+ const read=name=>readFileSync(new URL('../resources/oddballz/startup/retail/'+name,import.meta.url));
  const path='dialogs/2005 How To Order.json',template=JSON.parse(read(path));
  const entry=JSON.parse(read('module.json')).entries.find(row=>row.name===2005);
  const values=JSON.parse(read('strings.json'));assert.equal(values[1005],'2005');
@@ -718,7 +718,7 @@ test('Egg Info saves an installed Grinnz through the dialog and reopens it on th
 
 test('advertised Jester and installed Eggz Jester retain separate Egg Info notes across reopen',async()=>{
  const {indexedDB}=memoryOrigin();
- const readNotes=path=>readFileSync(new URL('../assets-oddballz/'+path,import.meta.url),'latin1').split('\0')[0].replace(/\r\n?/g,'\n');
+ const readNotes=path=>readFileSync(new URL('../resources/oddballz/'+path,import.meta.url),'latin1').split('\0')[0].replace(/\r\n?/g,'\n');
  const advertisedNotes=readNotes('common/base/text/HOW2CLCT.def'),installedNotes=readNotes('eggs/JESTER/odd/text/JE.def');
  async function open(collected){
   const page=fixture();

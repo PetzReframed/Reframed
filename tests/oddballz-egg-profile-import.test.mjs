@@ -9,7 +9,7 @@ import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 const ansi=text=>Buffer.from(text,'latin1');
 const parse=body=>readOddballzEggProfile(ansi('[ODDBALLZ]\r\n'+body));
 
-const programStrings=new URL('../assets-oddballz/program/strings.json',import.meta.url);
+const programStrings=new URL('../resources/oddballz/program/strings.json',import.meta.url);
 test('original egg INI maps the shipped resource labels and decodes the ANSI name',{skip:!existsSync(programStrings)},()=>{
  const labels=JSON.parse(readFileSync(programStrings,'utf8'));
  const expected=Array.from({length:15},(_,i)=>[i+6,i+1]).concat([[55,19],[56,11],[57,126],[99,0],[137,0]]);

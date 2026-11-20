@@ -1,5 +1,5 @@
 """The game's files for the server, the packager and the checks, read without executing game code: from the named
-asset tree (assets/) in memory, with the checks the runtime's own decoders make; and the packets of Petz 5.exe's data
+asset tree (resources/petz/) in memory, with the checks the runtime's own decoders make; and the packets of Petz 5.exe's data
 that an installation makes, from which python -m tools.assets extract derives their recipes."""
 
 from __future__ import annotations
@@ -76,7 +76,7 @@ def check_project_file(key: str, data: bytes) -> None:
 
 def load_project_assets(root: Path = ASSET_ROOT) -> AssetStore:
     """The game's files for the asset directory root, which python -m tools.assets build makes from the named asset
-    tree (assets/): read from that tree in memory, each put together and checked against its SHA-256 when it is first
+    tree (resources/petz/): read from that tree in memory, each put together and checked against its SHA-256 when it is first
     read (tools/assets/source.py). Nothing under root is read."""
     try:  # petz/ imports without the asset tools (the image holds no tree): only this reader needs them
         from tools.assets.source import store

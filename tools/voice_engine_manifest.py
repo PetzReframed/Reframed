@@ -1,7 +1,7 @@
 """Writes or checks the list of voice files a browser keeps (petz/voice_engine_files.py).
 
-    python -m tools.voice_engine_manifest               write the list from assets/voice
-    python -m tools.voice_engine_manifest --check       compare assets/voice with the list
+    python -m tools.voice_engine_manifest               write the list from resources/petz/voice
+    python -m tools.voice_engine_manifest --check       compare resources/petz/voice with the list
     python -m tools.voice_engine_manifest --check DIR   compare another folder (a server's voice folder) with it
 
 The list names the Vosk engine module, the model files and the dictionary table (petz/voice_engine.py,
@@ -20,7 +20,7 @@ from petz import voice_engine
 LIST_PATH = Path(voice_engine.__file__).with_name("voice_engine_files.py")
 HEADER = '''"""The voice files a browser keeps for Voice Commands: path under the voice folder, size, SHA-256.
 
-Written by tools/voice_engine_manifest.py from the tracked assets/voice; not edited by hand. petz/voice_engine.py
+Written by tools/voice_engine_manifest.py from the tracked resources/petz/voice; not edited by hand. petz/voice_engine.py
 serves only these rows from the voice folder and the browser checks every downloaded file against its row.
 """
 VOICE_ENGINE_FILES = (

@@ -5,7 +5,7 @@ import {createOddballzBrain,readOddballzSpeciesBrain} from '../web/oddballz/brai
 import {selectOddballzCatEvent} from '../web/oddballz/cat-events.js';
 import {readOddballzScripts} from '../web/oddballz/script.js';
 
-const originals=new URL('../assets-oddballz/',import.meta.url);
+const originals=new URL('../resources/oddballz/',import.meta.url);
 const read=path=>readFileSync(new URL(path,originals));
 
 test('retail Shelf Help selects authored shell-event responses across all thirteen creature banks',{skip:!existsSync(originals)},()=>{

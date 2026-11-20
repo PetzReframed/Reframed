@@ -7,7 +7,7 @@ import {createOddballzRandom} from '../web/oddballz/raster.js';
 import {setOddballzGlobal} from '../web/oddballz/states.js';
 
 export async function hatchModvark(hatchFirstRetailEgg,seed,extraProfile=[]){
- const root=new URL('../assets-oddballz/eggs/MODVARK/',import.meta.url);
+ const root=new URL('../resources/oddballz/eggs/MODVARK/',import.meta.url);
  const room=await hatchFirstRetailEgg('MODVARK','AE',seed,scene=>{
   const bank=path=>readOddballzSpeciesBrain(readFileSync(new URL(path,root)),scene.brainDefaults);
   scene.eggBrainTables=new Map([['AE',{RDB:bank('odx/text/AE.rdb'),SDB:bank('odd/text/AE.sdb')}]]);

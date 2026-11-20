@@ -3,7 +3,7 @@
 // (10a0:15b1, 1bc6, 080f, 20e5). Each against a second writing of the decompiled statements in the program's own
 // pointer arithmetic: a 1024 by 1024 work surface addressed by one linear pointer and the tables' row steps, as the
 // program draws a sprite (1080:0dfe). Floating point in the second writing works on exact fractions. The first tests
-// make their own inputs; the last ones read the asset tree (assets-oddballz/) and are skipped without it.
+// make their own inputs; the last ones read the asset tree (resources/oddballz/) and are skipped without it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -234,8 +234,8 @@ test('a texture made ready for a colour: the tables of DS:234e and DS:23b2, the 
 });
 
 // ---- With the asset tree: HAIR10, the texture Walret's balls use, and the program's own shade tables. ----
-const tree=path.join(root,'assets-oddballz');
-const reason=!fs.existsSync(path.join(tree,'index.json'))?'no assets-oddballz/ tree':false;
+const tree=path.join(root,'resources/oddballz');
+const reason=!fs.existsSync(path.join(tree,'index.json'))?'no resources/oddballz/ tree':false;
 let hairBitmap;
 function readHairBitmap(){
  return hairBitmap??=openStockOddballzPictures().then(pictures=>Buffer.from(pictures.bitmap('art/textures/HAIR10.BMP')));

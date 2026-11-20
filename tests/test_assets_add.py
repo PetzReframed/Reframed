@@ -1,5 +1,5 @@
 """tools/assets/add.py and petz.additional_assets on a generated asset directory: a legacy download lands in the named
-tree (assets/) where extract would put it, marked as a legacy download, and the build makes it like any other file."""
+tree (resources/petz/) where extract would put it, marked as a legacy download, and the build makes it like any other file."""
 
 import json
 import os

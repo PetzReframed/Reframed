@@ -211,7 +211,7 @@ def main():
     run,generated,install=build_run();(args.out/'generated-run.py').write_text(generated,encoding='utf-8')
     body=filter_observer((ROOT/'web/native-goal-hoop-filter.js').read_text(encoding='utf-8')).encode('utf-8')
     plan=plan_observer((ROOT/'web/native-plan-jump-through-hoop.js').read_text(encoding='utf-8')).encode('utf-8')
-    paths=sorted(p for folder in ('web','build/assets/native-application') for p in (ROOT/folder).rglob('*') if p.is_file())+imported_test_helpers()+[Path(__file__),Path(base.SAVED_PET),ROOT/'build/assets/native-application-fonts.json']
+    paths=sorted(p for folder in ('web','build/resources/petz/native-application') for p in (ROOT/folder).rglob('*') if p.is_file())+imported_test_helpers()+[Path(__file__),Path(base.SAVED_PET),ROOT/'build/resources/petz/native-application-fonts.json']
     hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     proof={'before':hashes(),'servedFilterSha256':hashlib.sha256(body).hexdigest(),'servedPlanSha256':hashlib.sha256(plan).hexdigest(),'budget':BUDGET,'requests':0,'planRequests':0}
     (args.out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')

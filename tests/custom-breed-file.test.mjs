@@ -17,9 +17,9 @@ import {createNativeResourceModuleRegistry} from '../web/native-texture-resource
 import {gameFiles} from './game-files.mjs';
 
 const root=fileURLToPath(new URL('..',import.meta.url)),hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const available=existsSync(`${root}/.venv/Scripts/python.exe`)&&existsSync(`${root}/assets/index.json`);
+const available=existsSync(`${root}/.venv/Scripts/python.exe`)&&existsSync(`${root}/resources/petz/index.json`);
 // Every stock breed in one request (one Python process, the pictures decoded together), the first time one is needed.
-const stocks=new Map(),stock=name=>{if(!stocks.size){const names=JSON.parse(readFileSync(`${root}/assets/index.json`,'utf8')).modules.map(r=>r.install).filter(n=>/^Resource\/(Catz|Dogz)\//.test(n));gameFiles(...names).forEach((bytes,i)=>stocks.set(names[i].split('/').pop(),bytes));}return stocks.get(name).slice();};
+const stocks=new Map(),stock=name=>{if(!stocks.size){const names=JSON.parse(readFileSync(`${root}/resources/petz/index.json`,'utf8')).modules.map(r=>r.install).filter(n=>/^Resource\/(Catz|Dogz)\//.test(n));gameFiles(...names).forEach((bytes,i)=>stocks.set(names[i].split('/').pop(),bytes));}return stocks.get(name).slice();};
 const refusal=(run,code)=>assert.throws(run,error=>error instanceof CustomBreedError&&error.code===code,code);
 const python=(script,maxBuffer)=>{const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c',script],{cwd:root,encoding:'utf8',maxBuffer});assert.equal(result.status,0,result.stderr);return JSON.parse(result.stdout);};
 const HEAD='import json\nfrom petz.import_assets import load_project_assets\nfrom petz.native_texture_resources import native_startup_resource_packet\ns=load_project_assets()\n';
@@ -103,7 +103,7 @@ test('a hexed breed is accepted with its own identity and resources, edited in p
 });
 
 function lightCalico(context,withFactoryRows=false){
- const prepared=`${root}/build/assets/native-application`,resource=`${process.env.PETZ_GAME_DIR??root+'/build/assets/source'}/Resource`;
+ const prepared=`${root}/build/resources/petz/native-application`,resource=`${process.env.PETZ_GAME_DIR??root+'/build/resources/petz/source'}/Resource`;
  if(!existsSync(`${prepared}/manifest.json`)||!existsSync(`${resource}/Catz/Calico.cat`)){context.skip('Prepared application and original Calico required');return;}
  const manifest=JSON.parse(readFileSync(`${prepared}/manifest.json`,'utf8'));
  const metadata=manifest.entries.find(row=>row.key==='breeds');
@@ -125,7 +125,7 @@ function lightCalico(context,withFactoryRows=false){
  return {calico,parentPacket};
 }
 test('private adoption fixture retains the stock Poodle program and adds the original-format Dexdog identity',context=>{
- const source=`${process.env.PETZ_GAME_DIR??root+'/build/assets/source'}/Resource/Dogz/Poodle.dog`;
+ const source=`${process.env.PETZ_GAME_DIR??root+'/build/resources/petz/source'}/Resource/Dogz/Poodle.dog`;
  if(!existsSync(source)){context.skip('Original Poodle.dog required');return;}
  const parent=new Uint8Array(readFileSync(source));
  const original=NATIVE_BREED_CODE_EVIDENCE.find(row=>row.name==='Poodle.dog');

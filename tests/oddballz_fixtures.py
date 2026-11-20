@@ -1,6 +1,6 @@
 """Synthetic Oddballz inputs for the tests: packed streams, InstallShield 3 archives, Microsoft cabinets and NE modules
 made here from nothing, so the reader tests need neither the owner's disk, nor the downloadable eggs, nor
-assets-oddballz/."""
+resources/oddballz/."""
 
 from __future__ import annotations
 

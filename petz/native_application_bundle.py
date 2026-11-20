@@ -384,9 +384,9 @@ def main():
     parser.add_argument('--fonts', type=Path, help='Combined preconverted gameplay and splash font packet')
     parser.add_argument('--breed', action='append', help='Installed breed ID; repeat for a bounded catalog (default: all)')
     parser.add_argument('--tree', type=Path, help="The asset tree the game's files are made from in memory and whose "
-                        'JPEG XL pictures the byte files travel as (default: assets/ of this checkout)')
+                        'JPEG XL pictures the byte files travel as (default: resources/petz/ of this checkout)')
     args = parser.parse_args()
-    tree = args.tree or Path(__file__).resolve().parents[1] / 'assets'
+    tree = args.tree or Path(__file__).resolve().parents[1] / 'resources' / 'petz'
     if not (tree / 'index.json').is_file():
         parser.exit(1, f'{tree} has no index.json\n')
     try:

@@ -1,5 +1,5 @@
 """The installation's tree (Resource/ modules and plain files, the packets, manifest.json: the files the runtime's
-readers take, by their paths under source/) read from assets/ in memory, with no copy on disk.
+readers take, by their paths under source/) read from resources/petz/ in memory, with no copy on disk.
 
 A file is made when it is first read: a module put together from its pe parts and its kinds' files, a plain file as
 the tree holds it, a picture as the bitmap its .jxl rebuilds (Node, tools/picture_jxl.mjs), a packet by its recipe;
@@ -236,7 +236,7 @@ class _Nothing:
     folder = has
 
     def read(self, name: str) -> bytes:
-        raise FileNotFoundError(f"source/{name}: the asset tree (assets/) is not in this checkout")
+        raise FileNotFoundError(f"source/{name}: the asset tree (resources/petz/) is not in this checkout")
 
     def warm(self, names) -> None:
         """Nothing to unpack."""
@@ -247,7 +247,7 @@ _SHARED: list = []
 
 def game_file(name: str = "") -> SourcePath:
     """A file or folder of the game by its path under source/ ("Resource/Toyz/Ball.toy"; "" the whole tree), as the
-    asset tree (assets/) makes it, from one Source the process shares: for checks and tools that name the game's files
+    asset tree (resources/petz/) makes it, from one Source the process shares: for checks and tools that name the game's files
     by path. read_bytes() gives a file's bytes (pefile takes them as data=). Without the tree it names nothing:
     is_file() and exists() are False, so a check can skip."""
     if not _SHARED:

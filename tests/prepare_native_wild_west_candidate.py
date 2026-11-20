@@ -62,8 +62,8 @@ def prepare(destination=DEFAULT_DESTINATION):
     import petz.native_application_bundle as bundle
     from tools.bundle_jxl import tree_pictures
     destination=Path(destination).resolve()
-    if destination==ROOT/'build/assets/native-application' or ROOT/'assets' in destination.parents or ROOT/'build/assets' in destination.parents: raise ValueError('Candidate output must be outside published assets')
-    protected=[ROOT/p for p in ['build/assets/native-application/manifest.json','assets/index.json','web/native-family-room-toy-resource-inventory.js','petz/native_family_room_toy_inventory.py']]
+    if destination==ROOT/'build/resources/petz/native-application' or ROOT/'resources/petz' in destination.parents or ROOT/'build/resources/petz' in destination.parents: raise ValueError('Candidate output must be outside published assets')
+    protected=[ROOT/p for p in ['build/resources/petz/native-application/manifest.json','resources/petz/index.json','web/native-family-room-toy-resource-inventory.js','petz/native_family_room_toy_inventory.py']]
     before={p:sha256(p.read_bytes()).hexdigest() for p in protected}
     original=list(INVENTORY);keys=bundle.BYTE_KEYS;packet=family.native_fixed_resource_packet;max_count=fixed.MAX_RESOURCES
     total,count=family_limits()
@@ -75,8 +75,8 @@ def prepare(destination=DEFAULT_DESTINATION):
         family.native_fixed_resource_packet=candidate_packet
         fixed.MAX_RESOURCES=max(max_count,count)
         bundle.BYTE_KEYS=keys|{'wildWest'}
-        payload=candidate_payload(load_project_assets(),load_native_font_packet(ROOT/'build/assets/native-application-fonts.json'))
-        manifest=bundle.export_application_bundle(payload,destination,pictures=tree_pictures(ROOT/'assets'))
+        payload=candidate_payload(load_project_assets(),load_native_font_packet(ROOT/'build/resources/petz/native-application-fonts.json'))
+        manifest=bundle.export_application_bundle(payload,destination,pictures=tree_pictures(ROOT/'resources/petz'))
         return {'bundle':str(destination),'breeds':len(payload['breeds']),'packets':len(manifest['entries']),'bytes':manifest['strings']['size']+manifest.get('bytes',{}).get('size',0)+sum(e['size'] for e in manifest['entries']),'familyModules':len(INVENTORY),'familyResources':count,'familyBytes':total,'wildWestResources':sum(len(m['resources']) for m in payload['wildWest']['modules'])}
     finally:
         INVENTORY[:]=original;bundle.BYTE_KEYS=keys;family.native_fixed_resource_packet=packet;fixed.MAX_RESOURCES=max_count

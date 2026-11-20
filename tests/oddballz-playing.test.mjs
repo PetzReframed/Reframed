@@ -62,7 +62,7 @@ for(const [breed,toyName,pickup,code,type,expectedRow] of [
  ['Dynaroo','Atomic Ball','shelf','DI',19,'99,80,200,50,100,-1,25,100,-1,25,100'],
  ['Zott','Gravitron','shelf','AN',18,'77,80,195,50,100,200,50,100,198,50,100'],
 ]){
-const rdb=new URL('../assets-oddballz/eggs/'+breed.toUpperCase()+'/odx/text/'+code+'.rdb',import.meta.url);
+const rdb=new URL('../resources/oddballz/eggs/'+breed.toUpperCase()+'/odx/text/'+code+'.rdb',import.meta.url);
 test(breed+' can finish greeting the '+toyName+' after its authored '+pickup+'-pickup response 200',
  {skip:!existsSync(rdb)&&'Original '+breed+' response table unavailable'},async()=>{
  const rows=readFileSync(rdb,'latin1').split(/\r?\n/).map(line=>line.trim().split(/\s+/).map(Number));
@@ -425,7 +425,7 @@ test('a second missed swat cue compares Walret’s striking ball to the live tar
  assert.equal(sprite.lookSprite,target);assert.deepEqual(draws,[]);
 });
 
-const soundNames=new URL('../assets-oddballz/common/base/text/ODDSND.txt',import.meta.url);
+const soundNames=new URL('../resources/oddballz/common/base/text/ODDSND.txt',import.meta.url);
 test('a cue-five hit pushes a released Grub, BigMetalBall or Slime tube and selects its native continuation',async()=>{
  const {stepOddballzSwatting}=await import('../web/oddballz/playing.js');
  for(const [type,active] of [[5,true],[5,false],[9,true],[10,true],[11,true],[17,true],[21,true],[23,true],[24,true],[25,true]]){
@@ -1053,11 +1053,11 @@ test('grooming chooses the authored stage or shelf site and resets its selected 
  }
 });
 
-const modvarkBrain=new URL('../assets-oddballz/eggs/MODVARK/odx/text/AE.rdb',import.meta.url);
-const zottBrain=new URL('../assets-oddballz/eggs/ZOTT/odx/text/AN.rdb',import.meta.url);
-const lipsFlavorBrain=new URL('../assets-oddballz/eggs/LIPS/odx/text/LP.rdb',import.meta.url);
-const dynarooIdleBrain=new URL('../assets-oddballz/eggs/DYNAROO/odx/text/DI.rdb',import.meta.url);
-const honkerGrubBrain=new URL('../assets-oddballz/eggs/HONKER/odx/text/HK.rdb',import.meta.url);
+const modvarkBrain=new URL('../resources/oddballz/eggs/MODVARK/odx/text/AE.rdb',import.meta.url);
+const zottBrain=new URL('../resources/oddballz/eggs/ZOTT/odx/text/AN.rdb',import.meta.url);
+const lipsFlavorBrain=new URL('../resources/oddballz/eggs/LIPS/odx/text/LP.rdb',import.meta.url);
+const dynarooIdleBrain=new URL('../resources/oddballz/eggs/DYNAROO/odx/text/DI.rdb',import.meta.url);
+const honkerGrubBrain=new URL('../resources/oddballz/eggs/HONKER/odx/text/HK.rdb',import.meta.url);
 for(const [title,brain,source,event,response,choice,action,expected,ageDraw] of [
  ['stock Zott Magnet return response 206 sets both mood sliders and plays action 932 without a source look',zottBrain,18,78,206,100,932,[20,20,60]],
  ['stock Lips favorite Flavorizer response 190 plays action 709 without a source look',lipsFlavorBrain,23,159,190,0,709,[70,80,35]],
@@ -1067,7 +1067,7 @@ for(const [title,brain,source,event,response,choice,action,expected,ageDraw] of 
 ])test(title,{skip:!existsSync(brain)},async()=>{
  const {createOddballzBrain,readOddballzSpeciesBrain}=await import('../web/oddballz/brain.js');
  const {processOddballzCatEvents}=await import('../web/oddballz/cat-events.js');
- const bytes=readFileSync(new URL('../assets-oddballz/program/native/brain-defaults.bin',import.meta.url));
+ const bytes=readFileSync(new URL('../resources/oddballz/program/native/brain-defaults.bin',import.meta.url));
  const banks=readOddballzSpeciesBrain(readFileSync(brain),{events:bytes.subarray(0,3960),responses:bytes.subarray(3960,4676),groups:bytes.subarray(4676)});
  const draws=ageDraw===undefined?[]:[ageDraw];
  const {w,cat,sprite}=fixture(source,draws),body=cat.being.body,picks=[choice,0];
@@ -1089,7 +1089,7 @@ for(const [title,brain,source,event,response,choice,action,expected,ageDraw] of 
 test('retail Modvark neutral Flavorizer paint selects 211 and starts grooming at the Dropper',{skip:!existsSync(modvarkBrain)},async()=>{
  const {createOddballzBrain,readOddballzSpeciesBrain}=await import('../web/oddballz/brain.js');
  const {processOddballzCatEvents}=await import('../web/oddballz/cat-events.js');
- const bytes=readFileSync(new URL('../assets-oddballz/program/native/brain-defaults.bin',import.meta.url));
+ const bytes=readFileSync(new URL('../resources/oddballz/program/native/brain-defaults.bin',import.meta.url));
  const banks=readOddballzSpeciesBrain(readFileSync(modvarkBrain),{events:bytes.subarray(0,3960),responses:bytes.subarray(3960,4676),groups:bytes.subarray(4676)});
  const draws=[99,99],{cat,w,sprite,owners}=fixture(23,draws),pick=[0,0];
  w.brain=createOddballzBrain(banks,{next:()=>pick.shift()});w.stage={width:320,height:200};
@@ -1204,11 +1204,11 @@ test('grooming walk halves its contact width and aligns ball seven only inside t
 });
 
 test('stock Lips can select an attack on its Lollipop after either a gentle drop or a throw',async t=>{
- const path=new URL('../assets-oddballz/eggs/LIPS/odx/text/LP.rdb',import.meta.url);
+ const path=new URL('../resources/oddballz/eggs/LIPS/odx/text/LP.rdb',import.meta.url);
  if(!existsSync(path)){t.skip('original Lips RDB unavailable');return;}
  const {createOddballzBrain,readOddballzSpeciesBrain}=await import('../web/oddballz/brain.js');
  const {selectOddballzCatEvent}=await import('../web/oddballz/cat-events.js');
- const raw=readFileSync(new URL('../assets-oddballz/program/native/brain-defaults.bin',import.meta.url));
+ const raw=readFileSync(new URL('../resources/oddballz/program/native/brain-defaults.bin',import.meta.url));
  const tables=readOddballzSpeciesBrain(readFileSync(path),{events:raw.subarray(0,3960),responses:raw.subarray(3960,4676),groups:raw.subarray(4676)});
  for(const [event,priority] of [[91,25],[92,99]]){
   const rolls=[0,0],brain=createOddballzBrain(tables,{next:()=>rolls.shift()});
@@ -1288,11 +1288,11 @@ for(const [name,type,cases,stock] of [
  const {stepOddballzLocomotion}=await import('../web/oddballz/locomotion.js');
  if(stock){
   const [folder,code,event,pick]=stock,{existsSync,readFileSync}=await import('node:fs');
-  const path=new URL('../assets-oddballz/eggs/'+folder+'/odx/text/'+code+'.rdb',import.meta.url);
+  const path=new URL('../resources/oddballz/eggs/'+folder+'/odx/text/'+code+'.rdb',import.meta.url);
   if(!existsSync(path)){t.skip('original species RDB unavailable');return;}
   const {createOddballzBrain,readOddballzSpeciesBrain}=await import('../web/oddballz/brain.js');
   const {selectOddballzCatEvent}=await import('../web/oddballz/cat-events.js');
-  const raw=readFileSync(new URL('../assets-oddballz/program/native/brain-defaults.bin',import.meta.url));
+  const raw=readFileSync(new URL('../resources/oddballz/program/native/brain-defaults.bin',import.meta.url));
   const tables=readOddballzSpeciesBrain(readFileSync(path),{events:raw.subarray(0,3960),responses:raw.subarray(3960,4676),groups:raw.subarray(4676)});
   const rolls=[pick,0],brain=createOddballzBrain(tables,{next:()=>rolls.shift()});
   const cat=createOddballzCat();cat.events.fill(-1);cat.events[0]=event;

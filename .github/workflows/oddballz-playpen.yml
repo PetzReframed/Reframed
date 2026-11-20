@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/oddballz-playpen.yml'
-      - 'assets-oddballz/**'
+      - 'resources/oddballz/**'
       - 'oddballz/**'
       - 'web/oddballz/**'
       - 'web/browser-menubar.js'
@@ -49,7 +49,7 @@ jobs:
           persist-credentials: false
           filter: blob:none
           sparse-checkout: |
-            assets-oddballz
+            resources/oddballz
             deploy
             oddballz
             petz

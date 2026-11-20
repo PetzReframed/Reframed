@@ -10,7 +10,7 @@ import {readOddballzTexture} from '../web/oddballz/texture.js';
 import {openStockOddballzPictures} from './oddballz-stock-pictures-fixture.mjs';
 import {idbModel} from './mod-music-idb-model.mjs';
 
-const tree=new URL('../assets-oddballz/',import.meta.url),read=path=>readFileSync(new URL(path,tree));
+const tree=new URL('../resources/oddballz/',import.meta.url),read=path=>readFileSync(new URL(path,tree));
 const available=existsSync(new URL('index.json',tree));
 function card(world,code){
  const intro={description:'',defaultNotes:''};

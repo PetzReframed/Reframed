@@ -168,13 +168,13 @@ def run(browser, origin, runtime):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
-    parser.add_argument('--published', action='store_true', help='serve the published bundle (build/assets/native-application) with no overlays, once the candidate is published')
+    parser.add_argument('--published', action='store_true', help='serve the published bundle (build/resources/petz/native-application) with no overlays, once the candidate is published')
     args = parser.parse_args()
     # Without --published the shared bundle is served once its garment packet names every candidate garment (served()).
     if not args.published: args.published = served()[0] == SHARED_BUNDLE
     if not args.published: require_complete(DEFAULT_DESTINATION, 'python -m tests.prepare_native_garment_candidate')
     overlays = {} if args.published else saved_overlays()
-    base = handler_for(load_project_assets(), application_bundle_root=ROOT / 'build/assets/native-application' if args.published else DEFAULT_DESTINATION, runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
+    base = handler_for(load_project_assets(), application_bundle_root=ROOT / 'build/resources/petz/native-application' if args.published else DEFAULT_DESTINATION, runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
 
     class Handler(base):
         def log_message(self, *a): pass

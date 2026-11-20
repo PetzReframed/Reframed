@@ -1,6 +1,6 @@
 """The cabinet reader (oddballz/cabinet.py) and the folder of downloadable eggs (oddballz/downloads.py), on cabinets made
 in the test (tests/oddballz_fixtures.py): MSZIP blocks whose dictionary runs on through a folder, checksums, reserved
-areas, and every shape the reader refuses. Needs neither the downloadable eggs nor assets-oddballz/."""
+areas, and every shape the reader refuses. Needs neither the downloadable eggs nor resources/oddballz/."""
 
 import os
 from pathlib import Path

@@ -312,7 +312,7 @@ test('public Toy Options stays hidden without live owners and omits an unavailab
 });
 
 test('right double-click on the retail Shelf toy area opens Toy Options only for an unclaimed pointer inside its published bounds',
- {skip:!existsSync(new URL('../assets-oddballz/common/retail/lnz/LOLP.lnz',import.meta.url))},()=>{
+ {skip:!existsSync(new URL('../resources/oddballz/common/retail/lnz/LOLP.lnz',import.meta.url))},()=>{
  const {doc,dialog,nodes}=page(),stage={width:640,height:480},pointer=createOddballzPointer();
  const fixture=readOddballzStageContentsFixture(),world=createOddballzWorld({shelf:fixture.strip,eggs:[]},stage,createOddballzRandom(1));
  initializeOddballzStageContents(world,fixture.resources,fixture.platform);

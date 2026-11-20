@@ -17,7 +17,7 @@ import {createOddballzRandom} from '../web/oddballz/raster.js';
 import {expectedWalretHatch} from './oddballz-walret-hatch-reference.mjs';
 import {createOddballzCreature,updateOddballzCreature,oddballzPoseState,ODDBALLZ_PASS_THE_TIME,ODDBALLZ_UPDATE_MS} from '../web/oddballz/creature.js';
 
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),tree=path.join(root,'assets-oddballz');
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),tree=path.join(root,'resources/oddballz');
 const s16=v=>(v<<16)>>16,sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 
 test('a layered frame: positions moved by (frame - first) but for [Dont Layer Ballz], size changes summed (1030:4b02)',()=>{
@@ -55,7 +55,7 @@ function walret(stage={width:1280,height:757}){
   random,stage,frame:header.animations[1].first,scene:null});
 }
 
-test('the tree: Walret\'s glue ball and layer list, and the pose cache: four poses keyed by the first 0x3a words only',{skip:!hasTree&&'no assets-oddballz/ tree'},()=>{
+test('the tree: Walret\'s glue ball and layer list, and the pose cache: four poses keyed by the first 0x3a words only',{skip:!hasTree&&'no resources/oddballz/ tree'},()=>{
  const c=walret();
  assert.equal(c.model.glueBall,6);assert.equal(c.model.dontLayer.reduce((a,b)=>a+b),0);
  const state=Int16Array.from(c.state),first=c.poseOf(state);
@@ -112,7 +112,7 @@ function referenceSprite(c){
    e3.set(c79);return{left,top,right,bottom};
   }};
 }
-test('the tree: Walret\'s rectangle over 1,500 updates, as the decompiled statements move it, at two stage sizes',{skip:!hasTree&&'no assets-oddballz/ tree',timeout:300000},()=>{
+test('the tree: Walret\'s rectangle over 1,500 updates, as the decompiled statements move it, at two stage sizes',{skip:!hasTree&&'no resources/oddballz/ tree',timeout:300000},()=>{
  for(const stage of [{width:1280,height:757},{width:390,height:781}]){
   const c=walret(stage),ref=referenceSprite(c);
   ref.pose(c.state);ref.pose(c.state);
@@ -137,7 +137,7 @@ test('the tree: Walret\'s rectangle over 1,500 updates, as the decompiled statem
  }
 });
 
-test('the tree: Walret moves: frames change one an update, its rectangle moves, its poses differ',{skip:!hasTree&&'no assets-oddballz/ tree'},()=>{
+test('the tree: Walret moves: frames change one an update, its rectangle moves, its poses differ',{skip:!hasTree&&'no resources/oddballz/ tree'},()=>{
  const c=walret(),frames=[],rects=new Set(),started=performance.now();
  for(let u=0;u<300;u++){updateOddballzCreature(c);frames.push(c.state[0]);rects.add(JSON.stringify(c.rect));}
  const ms=(performance.now()-started)/300;
@@ -153,7 +153,7 @@ test('the tree: Walret moves: frames change one an update, its rectangle moves, 
 // ---- With the asset tree and the project's Python: the bundle written by the tool, read and drawn by the page's code. ----
 const python=process.env.ODDBALLZ_TEST_PYTHON||path.join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
 const firstStartBundle=process.env.ODDBALLZ_TEST_FIRST_START_BUNDLE;
-const reason=!hasTree?'no assets-oddballz/ tree':!fs.existsSync(python)?'no project Python (.venv) to write the bundle':false;
+const reason=!hasTree?'no resources/oddballz/ tree':!fs.existsSync(python)?'no project Python (.venv) to write the bundle':false;
 test('the tree\'s bundle: the stages the browser check compares, replayed with a pointer\'s inputs (milestone 6), pinned',{skip:firstStartBundle?false:reason,timeout:300000},async()=>{
  const out=firstStartBundle||fs.mkdtempSync(path.join(os.tmpdir(),'oddballz-bundle-'));
  try{

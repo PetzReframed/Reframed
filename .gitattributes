@@ -2,18 +2,18 @@
 * text=auto
 
 # The named asset files must retain their exact bytes.
-assets/** -text
+resources/petz/** -text
 
 # Original resources retain their original whitespace as well.
-assets/** -whitespace
+resources/petz/** -whitespace
 
 # The same for the named asset files of Oddballz, the second game.
-assets-oddballz/** -text
-assets-oddballz/** -whitespace
+resources/oddballz/** -text
+resources/oddballz/** -whitespace
 
 # The vendored JPEG XL codec and its notices keep the exact bytes their recorded SHA-256 values describe.
 web/vendor/jxl* -text
 
 # The project's own pictures are JPEG XL files and keep their exact bytes.
-branding/** -text
+resources/shared/branding/** -text
 web/content/images/** -text

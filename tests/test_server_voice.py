@@ -384,7 +384,7 @@ class FetchScriptTests(unittest.TestCase):
         self.assertEqual(sum(size for size, _ in listed.values()), 75837030)
         self.assertTrue(all(re.fullmatch('[a-f0-9]{64}', digest) for _, digest in listed.values()))
 
-    @unittest.skipUnless(voice_engine.vosk_engine_available(), 'the tracked assets/voice files are required')
+    @unittest.skipUnless(voice_engine.vosk_engine_available(), 'the tracked resources/petz/voice files are required')
     def test_the_kept_file_list_is_the_tracked_files(self):
         from tools import voice_engine_manifest
         self.assertEqual(voice_engine_manifest.problems(voice_engine.VOICE_ROOT), [])

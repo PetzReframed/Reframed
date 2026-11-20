@@ -13,11 +13,11 @@ class OddballzCheckoutBytesTests(unittest.TestCase):
     def test_tree_files_keep_exact_bytes_while_code_normalizes(self):
         attributes = (ROOT / '.gitattributes').read_bytes()
         assets = {
-            'assets-oddballz/eggs/DYNAROO/odd/lnz/DI.lnz': b';dynaroo\r\n[Ballz Info]\r\n1 2 3\r\n',
-            'assets-oddballz/eggs/DYNAROO/odd/text/DI.def': b'Favorite Color:\r\nOTHER OBSERVATIONS:',
-            'assets-oddballz/eggs/DYNAROO/odd/module.json': b'{\n  "format": "oddballz-module-v1"\n}\n',
-            'assets-oddballz/text/README.TXT': b'Mixed\r\nline\nends \t \r\n',
-            'assets-oddballz/index.md': b'# Oddballz asset index\n',
+            'resources/oddballz/eggs/DYNAROO/odd/lnz/DI.lnz': b';dynaroo\r\n[Ballz Info]\r\n1 2 3\r\n',
+            'resources/oddballz/eggs/DYNAROO/odd/text/DI.def': b'Favorite Color:\r\nOTHER OBSERVATIONS:',
+            'resources/oddballz/eggs/DYNAROO/odd/module.json': b'{\n  "format": "oddballz-module-v1"\n}\n',
+            'resources/oddballz/text/README.TXT': b'Mixed\r\nline\nends \t \r\n',
+            'resources/oddballz/index.md': b'# Oddballz asset index\n',
         }
         code = b'"""fixture"""\r\n'
 

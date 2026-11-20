@@ -1,7 +1,7 @@
 """Round trips shared by the tests/test_assets_<kind>.py files of the text and data kinds.
 
 Every resource of a kind, in every module the runtime uses (the original installation from PETZ_GAME_DIR and the
-legacy toys and clothes the project adds, made from the assets/ tree in memory), goes to files and back through
+legacy toys and clothes the project adds, made from the resources/petz/ tree in memory), goes to files and back through
 tools.assets.kinds.roundtrip and must come back byte-identical.
 
 python -m tests.asset_kind_roundtrip [KIND_MODULE ...] prints the per-module count report (needs PETZ_GAME_DIR).

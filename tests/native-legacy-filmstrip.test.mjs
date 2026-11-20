@@ -10,7 +10,7 @@ import { createNativeFilmstripPlayback } from '../web/native-filmstrip-playback.
 import { createNativeTextureBitmap } from '../web/native-texture-bitmap.js';
 
 test('converted legacy toy art loads, plays every original frame and releases native owners', {
-  skip: !existsSync('assets/index.json') && 'the built asset directory (python -m tools.assets build) is missing',
+  skip: !existsSync('resources/petz/index.json') && 'the built asset directory (python -m tools.assets build) is missing',
 }, () => {
   const prepared = spawnSync('.venv/Scripts/python.exe', ['-c', String.raw`
 import base64,json

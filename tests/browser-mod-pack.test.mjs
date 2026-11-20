@@ -61,7 +61,7 @@ test('manifest bytes: size, UTF-8, JSON grammar and duplicate members',async()=>
  await assert.rejects(validateModPack({...input,manifestBytes:duplicate,expectedManifestSha256:null}),code('manifest-json'));
 });
 test('paths cannot leave the pack, repeat, alias by case or name a device',async()=>{
- for(const path of ['../escape.bmp','/abs.bmp','C:/x.bmp','a\\b.bmp','assets/./x.bmp','assets/con.bmp','assets/x.bmp.','manifest.json'])
+ for(const path of ['../escape.bmp','/abs.bmp','C:/x.bmp','a\\b.bmp','resources/petz/./x.bmp','assets/con.bmp','assets/x.bmp.','manifest.json'])
   await assert.rejects(validateModPack((await buildPack({edit:(m,files)=>{const row=m.files[0],bytes=files.get(row.path);files.delete(row.path);row.path=path;files.set(path,bytes);}})).input()),e=>e instanceof ModPackError&&['unsafe-path','duplicate-path','file-extension'].includes(e.code),path);
  const twice=await buildPack({files:{'assets/skins/a.bmp':skinBmp(),'assets/skins/A.bmp':skinBmp([1,2,3]),'notices/LICENSE.txt':notice},rows:{'assets/skins/A.bmp':{target:'author.pack:second'}}});
  await assert.rejects(validateModPack(twice.input()),code('duplicate-path'));

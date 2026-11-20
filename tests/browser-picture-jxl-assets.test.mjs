@@ -8,11 +8,11 @@ import {BROWSER_PICTURE_JXL_FORMAT,loadBrowserPictureJxl,browserPictureJxlUnpack
 // module and the vendored decoder: each .jxl a module.json row or an index.json "files" row records ("picture"), its
 // recipe completed with the colour table index.json keeps for it. The bitmap must be the one the record names: the
 // file row's size and SHA-256, a BMP resource's, or for an RT_BITMAP resource those of the packed DIB (the bitmap
-// without its 14-byte file header); a filmstrip sheet is checked against its recipe alone. Without assets/ (the
+// without its 14-byte file header); a filmstrip sheet is checked against its recipe alone. Without resources/petz/ (the
 // asset-free CI checkout) it is skipped.
-const ROOT=fileURLToPath(new URL('..',import.meta.url)),ASSETS=path.join(ROOT,'assets');
+const ROOT=fileURLToPath(new URL('..',import.meta.url)),ASSETS=path.join(ROOT,'resources','petz');
 const present=existsSync(path.join(ASSETS,'index.json')),sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
-test('every picture of the asset tree rebuilds the bitmap its record names',{skip:!present&&'assets/ is not in this checkout'},async t=>{
+test('every picture of the asset tree rebuilds the bitmap its record names',{skip:!present&&'resources/petz/ is not in this checkout'},async t=>{
  await loadBrowserPictureJxl();
  const index=JSON.parse(readFileSync(path.join(ASSETS,'index.json'),'utf8')),{format,palettes}=index.pictures,items=[];
  assert.equal(format,BROWSER_PICTURE_JXL_FORMAT);

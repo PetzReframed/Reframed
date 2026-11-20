@@ -31,7 +31,7 @@ function respond(event,id,licks,bindSound){
 }
 
 test('Walret response 203 submits the original retail Wave only while licks remain',
- {skip:!existsSync(new URL('../assets-oddballz/index.json',import.meta.url))&&'Original Oddballz tables unavailable'},async()=>{
+ {skip:!existsSync(new URL('../resources/oddballz/index.json',import.meta.url))&&'Original Oddballz tables unavailable'},async()=>{
  const {read,bundle,hashes}=stockSharedWaveBundle(['LO_TRIP1']);
  const resources=await loadOddballzShelfWaves(bundle),heard=[];
  const path='\\ptzfiles\\odd\\wa\\wa_snd.txt',table=read('eggs/WALRET/odd/text/WA_SND.txt');

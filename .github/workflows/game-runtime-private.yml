@@ -35,7 +35,7 @@ jobs:
             petz
             tools
             oddballz
-            assets-oddballz
+            resources/oddballz
             wasm
             deploy
             tests

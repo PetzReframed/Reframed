@@ -1,13 +1,13 @@
-"""Where each file of the installation (and each project addition) lives in assets/, by what it is."""
+"""Where each file of the installation (and each project addition) lives in resources/petz/, by what it is."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path, PurePosixPath
 
-# The tree of named asset files is assets/ itself. The files the runtime reads are built from it into the
-# asset directory (petz.asset_root.ASSET_ROOT, build/assets by default), never into assets/.
-GAME_ROOT = Path(__file__).resolve().parents[2] / "assets"
+# The tree of named asset files is resources/petz/ itself. The files the runtime reads are built from it into the
+# asset directory (petz.asset_root.ASSET_ROOT, build/resources/petz by default), never into resources/petz/.
+GAME_ROOT = Path(__file__).resolve().parents[2] / "resources" / "petz"
 
 # Whole modules with a fixed place. Order = storage order for duplicates (an earlier module keeps the copy).
 MODULES = {
@@ -52,7 +52,7 @@ TEXT_FOLDER = "text"  # loose Resource/*.txt
 # tools/assets/fonts.py and joined back by the build.
 FONTS = ("native-fonts.json", "native-splash-fonts.json", "native-application-fonts.json")
 ORDER = ("program", "common", "species", "sounds", "intro", "rooms", "editor", "toys", "clothes", "breeds")
-# Everything of the tree directly under assets/. Other entries there (voice/: the speech engines) are not the tree's.
+# Everything of the tree directly under resources/petz/. Other entries there (voice/: the speech engines) are not the tree's.
 TOP = ("program", "common", "species", "breeds", "sounds", "intro", "rooms", "editor", "toys", "clothes", "textures",
        "songs", "wallpaper", "skins", "help", "text", "links", "fonts", "README.md", "index.json", "index.md")
 
@@ -73,7 +73,7 @@ def tree_path(install: str) -> str:
         return f"{PLAIN_FOLDERS[parent]}/{path.name}"
     if parent == "Resource" and path.suffix.lower() == ".txt":
         return f"{TEXT_FOLDER}/{path.name}"
-    raise ValueError(f"No place in assets/ for {install!r}; add it to tools/assets/tree.py")
+    raise ValueError(f"No place in resources/petz/ for {install!r}; add it to tools/assets/tree.py")
 
 
 def order_key(tree: str) -> tuple:

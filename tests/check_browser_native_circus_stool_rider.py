@@ -209,7 +209,7 @@ def rider_matches(stool,ball,expected_stool,expected_ball):
 def main():
  parser=argparse.ArgumentParser();parser.add_argument('--runtime',choices=['main','worker'],required=True);parser.add_argument('--output',required=True);args=parser.parse_args()
  out=Path(args.output).resolve();assert out.is_relative_to(ROOT/'local');out.mkdir(parents=True,exist_ok=False)
- files=sorted(p for folder in ['web','tests','petz','build/assets/native-application']for p in(ROOT/folder).rglob('*')if p.is_file()and '__pycache__'not in p.parts)+[Path(__file__)]
+ files=sorted(p for folder in ['web','tests','petz','build/resources/petz/native-application']for p in(ROOT/folder).rglob('*')if p.is_file()and '__pycache__'not in p.parts)+[Path(__file__)]
  original=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'));files += [original/x for x in ['Petz 5.exe','Resource/Area/Circus.env','Resource/Toyz/Short Stool.toy','Resource/Toyz/Tennis Ball.toy']]
  assert all(p.is_file()for p in files),'All original and maintained provenance inputs must exist'
  def hashes():

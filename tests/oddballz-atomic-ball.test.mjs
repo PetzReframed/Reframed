@@ -48,7 +48,7 @@ test('Atomic Ball held over the Cat grows the two bounded scales and sounds once
 });
 
 test('held Atomic Ball growth plays each original WAV through the toy sound table',{
- skip:!existsSync(new URL('../assets-oddballz/sounds/retail/sounds/STRETCH2.wav',import.meta.url))
+ skip:!existsSync(new URL('../resources/oddballz/sounds/retail/sounds/STRETCH2.wav',import.meta.url))
 },async()=>{
  const stems=['STRETCH2','STRETCH1','GROW2','MUTATE11'];
  const {bundle,hashes}=stockSharedWaveBundle(stems.slice(0,2),stems.slice(2));

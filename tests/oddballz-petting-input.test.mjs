@@ -138,7 +138,7 @@ test('a free coat stroke interrupts a mouth carry and drops the Transformer wher
  assert.deepEqual(gun.rect,{left:76,top:20,right:88,bottom:32});assert.deepEqual(tips,[0x2358]);
 });
 
-const jester=new URL('../assets-oddballz/eggs/JESTER/odd/',import.meta.url);
+const jester=new URL('../resources/oddballz/eggs/JESTER/odd/',import.meta.url);
 test('stroking a sprayed creature clears the visible fuzz and settles two Snow contacts',()=>{
  const {w,cat}=fixture(),{sprite,body,model}=cat.being;
  const shelf=w.resolveSprite(1),snow={field7fc5:2},gun=createOddballzSprite(22),events=[];
@@ -393,7 +393,7 @@ test('saved cursor distance uses signed WORD deltas, the padded rectangle is inc
  assert.equal(oddballzPettingDistance(w),5);
 });
 
-const tree=new URL('../assets-oddballz/',import.meta.url),walretScript=new URL('eggs/WALRET/odd/scripts/WA.scp',tree);
+const tree=new URL('../resources/oddballz/',import.meta.url),walretScript=new URL('eggs/WALRET/odd/scripts/WA.scp',tree);
 test('Walret active petting advances the authored region 3 script through original BDT poses', {skip:!existsSync(walretScript)&&'Original Walret resources unavailable'},()=>{
  const f=activeFixture([100,100,100,0,100,0,100,100,0]),{w,cat,sprite}=f;
  sprite.library=readOddballzScripts(readFileSync(walretScript));

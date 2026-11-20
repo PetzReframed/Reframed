@@ -1,6 +1,6 @@
 // Oddballz ballz (web/oddballz/ballz.js, lnz.js): the LNZ as the program reads it, the version 11 animations, the
 // turning tables and the pose of a frame (ODDBALLZ.WAD 1030:4e80 with 1030:61a8). The first tests make their own
-// inputs and need nothing; the last ones read the asset tree (assets-oddballz/) and are skipped, with the reason,
+// inputs and need nothing; the last ones read the asset tree (resources/oddballz/) and are skipped, with the reason,
 // without it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -243,8 +243,8 @@ test('the pose: what each rule does, on small numbers',()=>{
 });
 
 // ---- With the asset tree: Walret's LNZ and the shared animations. ----
-const tree=path.join(root,'assets-oddballz'),python=path.join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
-const reason=!fs.existsSync(path.join(tree,'index.json'))?'no assets-oddballz/ tree':false;
+const tree=path.join(root,'resources/oddballz'),python=path.join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
+const reason=!fs.existsSync(path.join(tree,'index.json'))?'no resources/oddballz/ tree':false;
 const entries=folder=>JSON.parse(fs.readFileSync(path.join(tree,folder,'module.json'),'utf8')).entries;
 // A resource as the program has it: its bytes and the zero padding up to its padded length.
 const resource=(folder,file)=>{const entry=entries(folder).find(e=>e.file===file)??assert.fail(`${folder} has no ${file}`),bytes=new Uint8Array(entry.padded);bytes.set(fs.readFileSync(path.join(tree,folder,file)));return bytes;};

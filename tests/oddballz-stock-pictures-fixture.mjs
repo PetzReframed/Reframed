@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {BROWSER_PICTURE_JXL_FORMAT,browserPictureJxlUnpack,loadBrowserPictureJxl} from '../web/browser-picture-jxl.js';
 import {oddballzSheetFrames,readOddballzFilmstrip,readOddballzFrameTable} from '../web/oddballz/art.js';
 
-const tree=new URL('../assets-oddballz/',import.meta.url);
+const tree=new URL('../resources/oddballz/',import.meta.url);
 const read=path=>readFileSync(new URL(path,tree));
 const json=path=>JSON.parse(read(path).toString('utf8'));
 

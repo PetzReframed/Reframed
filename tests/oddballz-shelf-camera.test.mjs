@@ -17,7 +17,7 @@ import {initializeOddballzStageContents} from '../web/oddballz/stage-contents.js
 import {createOddballzWorld,updateOddballzWorld} from '../web/oddballz/world.js';
 import {readOddballzStageContentsFixture} from './oddballz-stage-contents-fixture.mjs';
 
-const assets=new URL('../assets-oddballz/',import.meta.url);
+const assets=new URL('../resources/oddballz/',import.meta.url);
 test('retail Shelf camera displays message 7009 once for an empty incubator on release inside',
  {skip:!existsSync(new URL('common/retail/lnz/LOLP.lnz',assets))},()=>{
   const fixture=readOddballzStageContentsFixture(),pointer=createOddballzPointer(),messages=[];

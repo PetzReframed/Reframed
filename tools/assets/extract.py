@@ -1,4 +1,4 @@
-"""Original installation (+ the project's additions) -> assets/: module folders, plain files, index, README."""
+"""Original installation (+ the project's additions) -> resources/petz/: module folders, plain files, index, README."""
 
 from __future__ import annotations
 
@@ -241,7 +241,7 @@ def extract(game_dir: Path, out: Path = GAME_ROOT, tree: Path | None = None) -> 
     rows = [row for row in rows if row[0] not in FONTS]
     registered = registered_kinds()
     # Written in place: unchanged files are left alone; files the previous index listed that the tree no longer has
-    # are removed. Nothing else under assets/ (voice/, other tools' files) is touched.
+    # are removed. Nothing else under resources/petz/ (voice/, other tools' files) is touched.
     previous = previous_files(out)
     items = sorted(((tree_path(key), key, data, origin, row) for key, data, origin, row in rows),
                    key=lambda item: order_key(item[0]))

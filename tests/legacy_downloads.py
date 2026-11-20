@@ -1,10 +1,10 @@
 """The legacy downloads the project took in, from its tracked record of them: every module and plain file that the
-asset tree's index (assets/index.json) marks as a legacy download, as rows of the import plan that added them
+asset tree's index (resources/petz/index.json) marks as a legacy download, as rows of the import plan that added them
 (petz.additional_assets): destination, sha256 and size as imported, provenance and source. An accepted edit
 (python -m tools.assets accept) keeps the imported values here; the tree records them beside the edited ones.
 
 Tests that check every imported legacy file read this rather than the owner's untracked copy of the plan
-(assets/imports/legacy-petz/inventory.json), so they run in every checkout that has the tree."""
+(resources/petz/imports/legacy-petz/inventory.json), so they run in every checkout that has the tree."""
 import json
 from pathlib import Path
 
@@ -17,7 +17,7 @@ def _imported(row: dict) -> tuple[int, str]:
 
 
 def legacy_downloads(root: Path = ROOT) -> list[dict]:
-    tree = root / "assets"
+    tree = root / "resources" / "petz"
     index = json.loads((tree / "index.json").read_text(encoding="utf-8"))
     rows = []
     for row in index["modules"]:

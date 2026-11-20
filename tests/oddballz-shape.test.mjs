@@ -2,7 +2,7 @@
 // Each change is checked against a second writing of the decompiled statements, with the frame as the program has it
 // (bytes, ball b at offset 0xe + 6b) and the offsets as Ghidra prints them; and, where Petz 5 has the same work (its
 // XBallzData::Catz* functions, ported in web/native-raw-*.js), against the Petz 5 port on frames where 16 bits do not
-// overflow. The first tests make their own inputs; the last ones read the asset tree (assets-oddballz/) and are skipped,
+// overflow. The first tests make their own inputs; the last ones read the asset tree (resources/oddballz/) and are skipped,
 // with the reason, without it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -195,7 +195,7 @@ test('body, legs, face, head, ears, feet and projection give what the Petz 5 por
 });
 
 // ---- With the asset tree: Walret's shape and every animation of every creature. ----
-const tree=path.join(root,'assets-oddballz'),reason=!fs.existsSync(path.join(tree,'index.json'))?'no assets-oddballz/ tree':false;
+const tree=path.join(root,'resources/oddballz'),reason=!fs.existsSync(path.join(tree,'index.json'))?'no resources/oddballz/ tree':false;
 const entries=folder=>JSON.parse(fs.readFileSync(path.join(tree,folder,'module.json'),'utf8')).entries;
 const resource=(folder,file)=>{const entry=entries(folder).find(e=>e.file===file)??assert.fail(`${folder} has no ${file}`),bytes=new Uint8Array(entry.padded);bytes.set(fs.readFileSync(path.join(tree,folder,file)));return bytes;};
 const bdt=n=>fs.readFileSync(path.join(tree,fs.existsSync(path.join(tree,`common/base/animations/ODD${n}.bdt`))?'common/base':'common/retail','animations',`ODD${n}.bdt`));

@@ -37,8 +37,8 @@ test('affectionate entry sets both cursor targets and tests mood only on the fir
 });
 
 test('Walret authored response 213 lowers fear and retains the interrupted frame while turning to the hand',()=>{
- const defaults=readFileSync(new URL('../assets-oddballz/program/native/brain-defaults.bin',import.meta.url));
- const rdb=readFileSync(new URL('../assets-oddballz/eggs/WALRET/odx/text/WA.rdb',import.meta.url));
+ const defaults=readFileSync(new URL('../resources/oddballz/program/native/brain-defaults.bin',import.meta.url));
+ const rdb=readFileSync(new URL('../resources/oddballz/eggs/WALRET/odx/text/WA.rdb',import.meta.url));
  const tables=readOddballzSpeciesBrain(rdb,{events:defaults.subarray(0,3960),responses:defaults.subarray(3960,4676),groups:defaults.subarray(4676)});
  // WA event 169 weights 221/181/213 at 10/200/20. Select the third interval.
  const draws=[211,0],brain=createOddballzBrain(tables,{next:()=>draws.shift()});

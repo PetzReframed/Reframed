@@ -30,9 +30,9 @@ function fixture(){
  return{manifest,data,calls,bundle,put};
 }
 
-test('retail Startup Screens resolve the authored page order and five original DIBs only on page visits',{skip:!existsSync(new URL('../assets-oddballz/index.json',import.meta.url))},async()=>{
+test('retail Startup Screens resolve the authored page order and five original DIBs only on page visits',{skip:!existsSync(new URL('../resources/oddballz/index.json',import.meta.url))},async()=>{
  const {loadOddballzStartupScreens}=await import('../web/oddballz/bundle.js');
- const root=new URL('../assets-oddballz/',import.meta.url),read=path=>readFileSync(new URL(path,root));
+ const root=new URL('../resources/oddballz/',import.meta.url),read=path=>readFileSync(new URL(path,root));
  const pictures=await openStockOddballzPictures(),folder='startup/retail',files={},reads=[];
  const table=JSON.parse(read(folder+'/strings.json')),entries=JSON.parse(read(folder+'/module.json')).entries;
  const strings=Buffer.concat(Array.from({length:16},(_,i)=>{
@@ -66,7 +66,7 @@ test('retail Startup Screens resolve the authored page order and five original D
  await assert.rejects(()=>book.page(2004),/Invalid original startup artwork 2301/);
 });
 test('retail Egg Info introductory cards decode the two original program DIBs on their respective page visits',{
- skip:!existsSync(new URL('../assets-oddballz/index.json',import.meta.url))
+ skip:!existsSync(new URL('../resources/oddballz/index.json',import.meta.url))
 },async()=>{
  const {loadOddballzEggInfo}=await import('../web/oddballz/bundle.js');
  const {manifest,put,bundle}=fixture();
@@ -75,7 +75,7 @@ test('retail Egg Info introductory cards decode the two original program DIBs on
   put('egg-info/strings/'+block,new Uint8Array(16),{source:{module:'program',type:6,name:block,path:'strings.json'}});
  for(const stem of ['ODDBALLZ','HOW2CLCT'])for(const ext of ['inf','def'])
   put('egg-info/common/'+stem+'/'+ext,text(stem),{source:{module:'common/base',type:ext.toUpperCase(),name:stem,path:'text/'+stem+'.'+ext}});
- const rows=JSON.parse(readFileSync(new URL('../assets-oddballz/program/module.json',import.meta.url))).entries;
+ const rows=JSON.parse(readFileSync(new URL('../resources/oddballz/program/module.json',import.meta.url))).entries;
  const pictures=await openStockOddballzPictures(),reads=[];
  const expected=[
   ['welcome',2000,146,99,15716,'3d751c90461db3121f331374473fd5cf93b8b405b8359bd86bdf92b81f4d051c'],
@@ -100,7 +100,7 @@ test('retail Egg Info introductory cards decode the two original program DIBs on
 const scene={rgb:new Uint8Array(768),colours:{index:i=>i,lookup:new Uint8Array(32768)}};
 
 test('advertised Jester loads only its original common portrait model and textures on page demand',{
- skip:!existsSync(new URL('../assets-oddballz/index.json',import.meta.url))
+ skip:!existsSync(new URL('../resources/oddballz/index.json',import.meta.url))
 },async()=>{
  const {loadOddballzEggInfo}=await import('../web/oddballz/bundle.js');
  const {manifest,put,bundle,calls}=fixture();
@@ -108,7 +108,7 @@ test('advertised Jester loads only its original common portrait model and textur
  for(const block of [441,442,444,445,447,582])
   put('egg-info/strings/'+block,new Uint8Array(16),{source:{module:'program',type:6,name:block,path:'strings.json'}});
  const common='common/base',root='egg-info/portraits/common/',modelKey=root+'JE/lnz';
- const read=path=>readFileSync(new URL('../assets-oddballz/'+common+'/'+path,import.meta.url));
+ const read=path=>readFileSync(new URL('../resources/oddballz/'+common+'/'+path,import.meta.url));
  for(const stem of ['ODDBALLZ','HOW2CLCT'])for(const ext of ['inf','def'])
   put('egg-info/common/'+stem+'/'+ext,text(stem),{source:{module:common,type:ext.toUpperCase(),name:stem,path:'text/'+stem+'.'+ext}});
  put('egg-info/entries/JE/tag',read('text/JE.tag'),{source:{module:common,type:'TAG',name:'JE',path:'text/JE.tag'}});
@@ -146,13 +146,13 @@ for(const spec of [
  {name:'Jester',code:'JE',dir:'JESTER',folder:'eggs/JESTER/odd',clip:10,offset:0,first:403,count:22,
   scale:90,pan:-50,head:[25,-6,-9],lid:0,tilt:0,sha:'db23912fdb54653008de587daf26e1f5791ce1776a58c8d1b6c71696cf098150'}
 ])test('retail Egg Info poses use the adult '+spec.name+' and its original clip without changing the living Cat',{
- skip:!existsSync(new URL('../assets-oddballz/index.json',import.meta.url))
+ skip:!existsSync(new URL('../resources/oddballz/index.json',import.meta.url))
 },async()=>{
  const {createOddballzEggInfo}=await import('../web/oddballz/egg-info.js');
  const {readOddballzLnzModel}=await import('../web/oddballz/lnz.js');
  const {createOddballzBallz,readOddballzBallzHeader,readOddballzBallzFrames,poseOddballzFrame,realizeOddballzMaterials}=await import('../web/oddballz/ballz.js');
  const {shapeOddballzFrames}=await import('../web/oddballz/shape.js');
- const root=new URL('../assets-oddballz/',import.meta.url),read=path=>readFileSync(new URL(path,root));
+ const root=new URL('../resources/oddballz/',import.meta.url),read=path=>readFileSync(new URL(path,root));
  const model=readOddballzLnzModel(read('eggs/'+spec.dir+'/odd/lnz/'+spec.code+'.lnz'),readOddballzLnzModel(read('common/base/lnz/MASTER.lnz')));
  const expectedModel=structuredClone(model),header=readOddballzBallzHeader(read(spec.folder+'/animations/ODD.bhd'));
  const bytes=read(spec.folder+'/animations/ODD'+spec.clip+'.bdt'),calls=[];
@@ -374,7 +374,7 @@ test('linked parent rejects source identity, original hash, padding and primary-
  for(const mutate of damage){const f=fixture();mutate(f);await assert.rejects(()=>loadOddballzHatching(f.bundle,scene),error=>error.name==='Error'&&/parent|resource|Little|little|source/i.test(error.message));}
 });
 
-const tree=new URL('../assets-oddballz/',import.meta.url);
+const tree=new URL('../resources/oddballz/',import.meta.url);
 test('Jester loads the selected original header and three local clips alongside inherited common clips',{skip:!existsSync(new URL('index.json',tree))},async()=>{
  const f=fixture(),read=path=>readFileSync(new URL(path,tree)),module='eggs/JESTER/odd';
  f.manifest.eggs.push({code:'JE',name:'Jester',tray:1,slot:5,sourceModule:'EGGZ/JESTER/JESTER.ODD'});

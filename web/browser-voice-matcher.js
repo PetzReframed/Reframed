@@ -116,7 +116,7 @@ export function voiceEditDistance(a,b){
 }
 const similarity=(a,b)=>a===b?1:!a.length||!b.length?0:1-voiceEditDistance(a,b)/Math.max(a.length,b.length);
 const soundSimilarity=(a,b)=>a===b?1:!a.length||!b.length?0:Math.max(0,1-voiceSoundDistance(a,b)/Math.max(a.length,b.length));
-// The compact dictionary table (assets/voice/dictionary): one word per line,
+// The compact dictionary table (resources/petz/voice/dictionary): one word per line,
 // sorted, as "<letters shared with the previous word, 0-9><rest of the
 // word> <sounds>", the sounds in the alphabet above. Returns a Map.
 export function parseVoiceDictionary(text){

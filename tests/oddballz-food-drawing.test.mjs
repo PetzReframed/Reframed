@@ -142,7 +142,7 @@ test('world suppresses hidden and offstage Food before requesting a pose or touc
 });
 
 test('visible original Grub and Eye models composite their working poses in stage order on a reusable surface',
- {skip:!existsSync(new URL('../assets-oddballz/common/base/animations/GRUB.bhd',import.meta.url))},()=>{
+ {skip:!existsSync(new URL('../resources/oddballz/common/base/animations/GRUB.bhd',import.meta.url))},()=>{
  const w=stage(),owners=installOddballzFoodStageFixture(w),background=surface(),out=surface();
  background.pixels.fill(213);
  // The fixture uses original LNZ/BHD/BDT and script bytes with a flat decoded texture.

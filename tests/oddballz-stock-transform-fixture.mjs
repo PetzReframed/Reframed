@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 
-const tree=new URL('../assets-oddballz/',import.meta.url);
+const tree=new URL('../resources/oddballz/',import.meta.url);
 
 export async function loadStockOddballzTransformResolver(folders={HK:'HONKER',WA:'WALRET',LP:'LIPS',AN:'ZOTT',AE:'MODVARK',QP:'QUADRPUS',DI:'DYNAROO'}){
  const {loadOddballzTransformations}=await import('../web/oddballz/bundle.js');

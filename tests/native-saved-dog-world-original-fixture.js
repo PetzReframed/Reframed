@@ -9,7 +9,7 @@ import {runNativeSavedPetWorldFixture} from './native-saved-pet-world-fixture.js
 const BUILT_DOG={name:'Chip',species:'dog',breed:'Scottie',sex:'male',age:51};
 export async function runSavedDogWorldOriginal(writable,context,{tickCount=Number(process.env.PETZ_SAVED_PET_TICKS??55),afterLiveTicks=null,familyMode=1,initialOptionValues=[],exportOptionValues=null,expectedCasePaths=null}={}){
  const root=fileURLToPath(new URL('..',import.meta.url)),python=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;
- if(!existsSync(python)||!existsSync(`${root}/assets/index.json`)){context.skip('Imported originals and project Python required');return;}
+ if(!existsSync(python)||!existsSync(`${root}/resources/petz/index.json`)){context.skip('Imported originals and project Python required');return;}
  const result=spawnSync(python,['-c',"import json;from tests.native_saved_pet_world_inputs import payload;from petz.import_assets import load_project_assets;from petz.native_texture_resources import native_startup_resource_packet;p=payload();p['pouncer']=native_startup_resource_packet(load_project_assets(),'dog-8666fb443a39c1fa');print(json.dumps(p))"],{cwd:root,encoding:'utf8',maxBuffer:512*1024*1024});assert.equal(result.status,0,result.stderr);
  const built=await buildNativePet(BUILT_DOG),source=JSON.parse(result.stdout),original=built.bytes.slice();
  const audio=createAdoptionAudioFixture(createAdoptionTestAudioContext(),source.sounds);

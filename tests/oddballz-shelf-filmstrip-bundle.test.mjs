@@ -37,7 +37,7 @@ function fixture(){
  return {files,requests,open,put};
 }
 
-const retail=new URL('../assets-oddballz/common/retail/',import.meta.url);
+const retail=new URL('../resources/oddballz/common/retail/',import.meta.url);
 function addRetailModel(f,owner,stem,read){
  for(const [key,path] of [['model','lnz/'+stem+'.lnz'],['header','animations/'+stem+'.bhd'],['scripts','scripts/'+stem+'.scp'],
   ['animation0','animations/'+stem+'0.bdt'],['animation1','animations/'+stem+'1.bdt']]){

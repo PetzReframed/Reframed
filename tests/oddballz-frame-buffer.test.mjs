@@ -226,11 +226,11 @@ test('slow Playpen Background requests cannot replace a newer preview or a reope
 });
 
 test('retail Playpen Background previews stock bitmaps, preserves Cancel and redraws the same stage on OK',{
- skip:!existsSync(new URL('../assets-oddballz/playpens/EMERALD.jxl',import.meta.url))
+ skip:!existsSync(new URL('../resources/oddballz/playpens/EMERALD.jxl',import.meta.url))
 },async()=>{
  const pictures=await openStockOddballzPictures(),stems=['AGAR','EMERALD','PLAIN'];
  const bmps=new Map(stems.map(stem=>[stem,pictures.bitmap('art/playpenz/'+stem+'.BMP')]));
- const palette=readFileSync(new URL('../assets-oddballz/common/base/text/PAL.out',import.meta.url));
+ const palette=readFileSync(new URL('../resources/oddballz/common/base/text/PAL.out',import.meta.url));
  const bundle={manifest:{eggs:[],playpens:stems},file:async key=>key==='palette'?palette:bmps.get(key.slice(9,-4)),
   filmstrip:async key=>pictures.filmstrip('common/base',key.split('/').pop())};
  const scene=await loadOddballzPlaypen(bundle),game=createOddballzPlaypen(scene,{width:640,height:480}),w=game.world;
@@ -470,14 +470,14 @@ test('Robo Pogo loads all seven retail Wave slots and rejects a partial sound gr
 });
 
 test('Pop Box stop cue plays the retail POP1 through its own ODDSND table',{
- skip:!existsSync(new URL('../assets-oddballz/sounds/retail/sounds/POP1.wav',import.meta.url))
+ skip:!existsSync(new URL('../resources/oddballz/sounds/retail/sounds/POP1.wav',import.meta.url))
 },async()=>{
  const {loadOddballzShelfWaves,createOddballzShelfSound}=await import('../web/oddballz/shelf-sound.js');
  const {createOddballzSoundOwner}=await import('../web/oddballz/sound-queue.js');
  const {createOddballzSprite}=await import('../web/oddballz/egg.js');
  const {tickOddballzPopBox}=await import('../web/oddballz/pop-box.js');
  const f=mountSoundFixture({popBox:true});
- const stock=path=>new Uint8Array(readFileSync(new URL('../assets-oddballz/'+path,import.meta.url)));
+ const stock=path=>new Uint8Array(readFileSync(new URL('../resources/oddballz/'+path,import.meta.url)));
  const wave=stock('sounds/retail/sounds/POP1.wav');
  f.add('sounds/POP1',wave,'sounds/retail','WAV','POP1','sounds/POP1.wav');
  f.add('common/default_sounds',stock('common/base/text/ODDSND.txt'),'common/base','TXT','ODDSND','text/ODDSND.txt');
@@ -784,11 +784,11 @@ test('Shelf cover opens and closes through its original ODDSND slots; early mode
 });
 
 test('Play Sound Effects gates the stock Shelf Wave on OK, preserves Cancel and reopens the saved setting',{
- skip:!existsSync(new URL('../assets-oddballz/sounds/base/sounds/EC_MIN1.wav',import.meta.url))
+ skip:!existsSync(new URL('../resources/oddballz/sounds/base/sounds/EC_MIN1.wav',import.meta.url))
 },async()=>{
  const {loadOddballzShelfWaves,createOddballzShelfSound}=await import('../web/oddballz/shelf-sound.js');
  const fixture=mountSoundFixture({shelfTab:true}),heard=[],writes=[];
- const original=readFileSync(new URL('../assets-oddballz/sounds/base/sounds/EC_MIN1.wav',import.meta.url));
+ const original=readFileSync(new URL('../resources/oddballz/sounds/base/sounds/EC_MIN1.wav',import.meta.url));
  fixture.add('sounds/EC_MIN1',original,'sounds/base','WAV','EC_MIN1','sounds/EC_MIN1.wav');
  const resources=await loadOddballzShelfWaves(fixture.bundle);
  const {indexedDB}=memoryOrigin(),store=await openOddballzStorage({indexedDB});

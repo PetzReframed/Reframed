@@ -76,10 +76,10 @@ class TakePacketsTests(unittest.TestCase):
 
 class ProjectFontPacketTests(unittest.TestCase):
     def test_todays_packets_round_trip_byte_for_byte(self):
-        paths = {name: ROOT / "build" / "assets" / name for name in PACKETS}
+        paths = {name: ROOT / "build" / "resources" / "petz" / name for name in PACKETS}
         packets = {name: path.read_bytes() for name, path in paths.items() if path.is_file()}
         if not packets:
-            self.skipTest("no converted font packets in build/assets/")
+            self.skipTest("no converted font packets in build/resources/petz/")
         files = fonts.split(packets)
         self.assertEqual(fonts.join(files), packets)
         if len(packets) == 3:
@@ -87,7 +87,7 @@ class ProjectFontPacketTests(unittest.TestCase):
             self.assertLess(sum(map(len, files.values())), sum(map(len, packets.values())) // 2)
 
     def test_the_tree_fonts_are_windows_1252(self):
-        tree = ROOT / "assets" / "fonts"
+        tree = ROOT / "resources/petz" / "fonts"
         shared = json.loads((tree / "shared tables.json").read_text(encoding="utf-8"))
         self.assertEqual((shared["codePage"], shared["complexBytes"]), (1252, [0xAD]))
         for name in ("MS Sans Serif size 1", "MS Sans Serif size 2 bold", "System (stock 13)", "SmallFonts size 0", "Times New Roman size 3"):
@@ -106,4 +106,4 @@ class ProjectFontPacketTests(unittest.TestCase):
         self.assertEqual([fonts._label(font) for font in made], ["MS Sans Serif size 1", "MS Sans Serif size 1 bold", "MS Sans Serif size 1 italic",
                                                                  "MS Sans Serif size 1 bold italic", "System (stock 13)"])
         for font in made:
-            self.assertEqual(fonts._dump_font(font), (ROOT / "assets" / "fonts" / (fonts._label(font) + ".json")).read_bytes(), fonts._label(font))
+            self.assertEqual(fonts._dump_font(font), (ROOT / "resources/petz" / "fonts" / (fonts._label(font) + ".json")).read_bytes(), fonts._label(font))

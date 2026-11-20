@@ -124,7 +124,7 @@ function funnelPcmFixture(){
  return {table:new TextEncoder().encode('Sounds root path=Sounds\n'+names.join('\n')+'\n\n'),bytes};
 }
 
-const stockSoundManifest=new URL('../assets-oddballz/common/base/module.json',import.meta.url);
+const stockSoundManifest=new URL('../resources/oddballz/common/base/module.json',import.meta.url);
 for(const stock of [false,true])
 test('mounted Wave output reuses decoded PCM across fresh native funnel admissions'+(stock?' with original waves':''),
  {skip:stock&&!existsSync(stockSoundManifest)&&'Original Oddballz assets are unavailable'},async()=>{

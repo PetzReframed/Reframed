@@ -280,7 +280,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--evidence-prefix',required=True);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--gift-index',type=int,choices=range(7),default=None);args=parser.parse_args()
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
     def hashes():
-        files=[p for base in (ROOT/'web',ROOT/'build/assets/native-application') for p in base.rglob('*') if p.is_file()]+list((ROOT/'build/assets').glob('*fonts*.json'))+list((ROOT/'tests').glob('*.py'))+[ROOT/FIXTURE.lstrip('/')]+list((ROOT/'petz').glob('*.py'))+[FIXTURE_PETS/'Chip.pet']
+        files=[p for base in (ROOT/'web',ROOT/'build/resources/petz/native-application') for p in base.rglob('*') if p.is_file()]+list((ROOT/'build/resources/petz').glob('*fonts*.json'))+list((ROOT/'tests').glob('*.py'))+[ROOT/FIXTURE.lstrip('/')]+list((ROOT/'petz').glob('*.py'))+[FIXTURE_PETS/'Chip.pet']
         return {str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     served={'/native-south-seas-lifecycle.js':lifecycle_observer((ROOT/'web/native-south-seas-lifecycle.js').read_text(),args.gift_index).encode(),'/browser-native-application.js':checkpoint_observer((ROOT/'web/browser-native-application.js').read_text()).encode(),FIXTURE:(ROOT/FIXTURE.lstrip('/')).read_text().replace("from '../web/","from '/").encode()}
     proof={'harnessPath':str(Path(__file__).resolve()),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'evidencePrefix':args.evidence_prefix,'requestedGiftIndex':args.gift_index,'before':hashes(),'served':{p:hashlib.sha256(b).hexdigest() for p,b in served.items()},'requests':{p:0 for p in served}}

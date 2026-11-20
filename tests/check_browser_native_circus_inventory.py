@@ -164,7 +164,7 @@ def main():
     if not args.published and args.bundle is None: args.published = served()[0] == SHARED_BUNDLE
     if not args.published: require_complete(args.bundle or DEFAULT_DESTINATION, 'python -m tests.prepare_native_circus_candidate')
     scope = 'published' if args.published else 'candidate'
-    bundle = Path(__file__).parents[1]/'build/assets/native-application' if args.published else args.bundle or DEFAULT_DESTINATION
+    bundle = Path(__file__).parents[1]/'build/resources/petz/native-application' if args.published else args.bundle or DEFAULT_DESTINATION
     bundle_args = {} if args.published else {'application_bundle_root': bundle}
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True}, **bundle_args)
     overlay = None if args.published else family_inventory_overlay()

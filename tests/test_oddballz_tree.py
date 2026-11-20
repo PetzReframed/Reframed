@@ -1,4 +1,4 @@
-"""The committed Oddballz asset tree (assets-oddballz/): every listed file is there with its size and SHA-256, every
+"""The committed Oddballz asset tree (resources/oddballz/): every listed file is there with its size and SHA-256, every
 format parses, the counts are the game's, and the tree rebuilds every imported original file. Skipped without the
 tree; the rebuild needs Node.js (it decodes the pictures); the comparison with the disk needs ODDBALLZ_DISK_DIR, with
 the downloadable eggs' cabinets ODDBALLZ_ESP_DIR."""
@@ -36,7 +36,7 @@ CABINETS = {"102.esp": (589029, "fccef19d3fbe0fce71aed5255634d3839429edd6fd34995
 
 def setUpModule():
     if not (TREE_ROOT / "index.json").is_file():
-        raise unittest.SkipTest("assets-oddballz/ is not in this checkout (python -m tools.oddballz_assets extract makes it)")
+        raise unittest.SkipTest("resources/oddballz/ is not in this checkout (python -m tools.oddballz_assets extract makes it)")
 
 
 def digest(data: bytes) -> str:
@@ -82,7 +82,7 @@ class TreeTests(unittest.TestCase):
             if row is not None:
                 data = (TREE_ROOT / path).read_bytes()
                 self.assertEqual((len(data), digest(data)), (row["size"], row["sha256"]), path)
-        self.assertEqual(len(found), 2824)
+        self.assertEqual(len(found), 2825)
         # Old picture formats exist only at import and export: the tree keeps none.
         self.assertEqual(sorted(name for name in found if name.lower().endswith((".bmp", ".dib", ".png", ".gif"))), [])
         self.assertEqual(sum(1 for name in found if name.endswith(".jxl")), 129)

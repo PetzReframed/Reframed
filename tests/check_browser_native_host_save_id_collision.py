@@ -87,7 +87,7 @@ def assert_preserved(v):
 def main():
     a=argparse.ArgumentParser();a.add_argument('--runtime',choices=['main','worker'],required=True);a.add_argument('--evidence-prefix',required=True);a.add_argument('--reload',action='store_true',help='Verify committed current-ID Host rows and colors across public Family Room refresh');args=a.parse_args()
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
-    hashes=lambda:{str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for d in ['web','tests','petz','build/assets/native-application'] for p in (ROOT/d).rglob('*') if p.is_file() and '__pycache__' not in str(p)}
+    hashes=lambda:{str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for d in ['web','tests','petz','build/resources/petz/native-application'] for p in (ROOT/d).rglob('*') if p.is_file() and '__pycache__' not in str(p)}
     before=hashes();result={'status':'failed','scope':'Selected native saved-ID collision; original resources and actual loader; setup property/option writes are intentional, not public workflow.'}
     server=PetzHTTPServer(('127.0.0.1',0),handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True}));threading.Thread(target=server.serve_forever,daemon=True).start()
     try:

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {readOddballzSpeciesBrain} from '../web/oddballz/brain.js';
 
-const source=new URL('../assets-oddballz/eggs/LIPS/odx/text/LP.rdb',import.meta.url);
+const source=new URL('../resources/oddballz/eggs/LIPS/odx/text/LP.rdb',import.meta.url);
 const activities=new Map([[221,31],[222,32],[223,24]]);
 
 export async function exerciseStockCollectionResponse(hatchFirstRetailEgg,stationary){

@@ -1,4 +1,4 @@
-"""assets-oddballz/ -> the original files, byte for byte, and the check that it does.
+"""resources/oddballz/ -> the original files, byte for byte, and the check that it does.
 
 rebuild() makes every imported file from the tree alone: a module from its ne/ parts and its resources (each read
 back by the kind that wrote it and padded to its recorded length), a plain file as the tree holds it, a picture as

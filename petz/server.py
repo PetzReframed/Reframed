@@ -2160,7 +2160,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     # without it answers its addresses as files that are not there.
     if oddballz_bundle_root is None:
         oddballz_bundle_root = (prepared_runtime.oddballz_bundle_root if prepared_runtime is not None
-                               else ASSET_ROOT.parent / "assets-oddballz" / "bundle")
+                               else ASSET_ROOT.parent / "oddballz" / "bundle")
     scripts = ScriptLibrary(store) if store is not None else None
     sounds = SoundLibrary(store, audio_root) if store is not None else None
     textures = TextureLibrary(store, texture_root) if store is not None else None
@@ -2934,7 +2934,7 @@ def main() -> None:
             LOG.warning("Release build failed, serving the checked source: %s", exc)
     try:
         if not args.game_dir:
-            # Made from the named tree (assets/) when the directory has no build yet or one older than the tree.
+            # Made from the named tree (resources/petz/) when the directory has no build yet or one older than the tree.
             # The store reads the game's files from the tree in memory.
             from tools.assets.build import ensure_built
             ensure_built(args.assets_dir, log=LOG.info)

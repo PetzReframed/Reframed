@@ -1,4 +1,4 @@
-"""assets/index.json, index.md and README.md."""
+"""resources/petz/index.json, index.md and README.md."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ README = """# Game assets
 
 Every asset of the game as a file you can open: pictures, sounds, text and data, in folders named for what
 they are. `python -m tools.assets build` makes the files the game reads from them (the original containers,
-packets and the application bundle, byte for byte) in `build/assets/`, which Git ignores; the server does it at
+packets and the application bundle, byte for byte) in `build/resources/petz/`, which Git ignores; the server does it at
 startup when this tree changed. `python -m tools.assets verify` proves it. Full description: Petz5Reframed-Docs
 `asset-layout.md`.
 
@@ -64,7 +64,7 @@ def write_index(index: dict, registered: list) -> dict:
         else:
             sections.append(f"  {json.dumps(key)}: {json.dumps(value, ensure_ascii=False)}")
     result = {"index.json": ("{\n" + ",\n".join(sections) + "\n}\n").encode("utf-8")}
-    lines = ["# Asset index", "", "Written by `python -m tools.assets extract`. Paths are relative to `assets/`.", "",
+    lines = ["# Asset index", "", "Written by `python -m tools.assets extract`. Paths are relative to `resources/petz/`.", "",
              "## Modules", "", "| Folder | Installation file | Origin |", "| --- | --- | --- |"]
     lines += [f"| `{m['tree']}/` | `{m['install']}` | {m['origin']} |" for m in index["modules"]]
     lines += ["", "## Plain files", "", "| File | Installation path | Origin | Bytes |", "| --- | --- | --- | ---: |"]

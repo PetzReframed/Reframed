@@ -25,12 +25,12 @@ def prepare(destination=DEFAULT_DESTINATION):
     from petz.native_application_bundle import export_application_bundle
     from tools.bundle_jxl import tree_pictures
     destination=Path(destination).resolve()
-    if destination==ROOT/'build/assets/native-application' or ROOT/'assets' in destination.parents or ROOT/'build/assets' in destination.parents:raise ValueError('Candidate output must be outside published assets')
-    protected=ROOT/'build/assets/native-application/manifest.json';before=sha256(protected.read_bytes()).hexdigest()
-    payload=application_startup_payload(load_project_assets(),fonts=load_native_font_packet(ROOT/'build/assets/native-application-fonts.json'))
+    if destination==ROOT/'build/resources/petz/native-application' or ROOT/'resources/petz' in destination.parents or ROOT/'build/resources/petz' in destination.parents:raise ValueError('Candidate output must be outside published assets')
+    protected=ROOT/'build/resources/petz/native-application/manifest.json';before=sha256(protected.read_bytes()).hexdigest()
+    payload=application_startup_payload(load_project_assets(),fonts=load_native_font_packet(ROOT/'build/resources/petz/native-application-fonts.json'))
     names={r['name'] for r in payload['obstacleCourse']['modules'][0]['resources']}
     assert names=={'MONKEY','OBSTACLE_COURSE','OC_BRIDGEBUTTON','OC_HOOP_BUTTON','OC_POLES_BUTTON','OC_SELECTOR_BKGD','OC_TABLE_BUTTON'},names
-    manifest=export_application_bundle(payload,destination,pictures=tree_pictures(ROOT/'assets'))
+    manifest=export_application_bundle(payload,destination,pictures=tree_pictures(ROOT/'resources/petz'))
     assert before==sha256(protected.read_bytes()).hexdigest(),'Published manifest changed'
     return {'bundle':str(destination),'packets':len(manifest['entries']),'obstacleCourseResources':len(names),'manifestSha256':sha256((destination/'manifest.json').read_bytes()).hexdigest()}
 

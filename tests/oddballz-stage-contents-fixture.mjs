@@ -5,7 +5,7 @@ import {readOddballzBallzHeader} from '../web/oddballz/ballz.js';
 import {readOddballzLnzModel} from '../web/oddballz/lnz.js';
 import {createOddballzSoundSharedState} from '../web/oddballz/sound-queue.js';
 
-const read=path=>readFileSync(new URL('../assets-oddballz/'+path,import.meta.url));
+const read=path=>readFileSync(new URL('../resources/oddballz/'+path,import.meta.url));
 function geometry(module,stem){
  const frames=readOddballzFrameTable(read('common/'+module+'/filmstrips/'+stem+'.flh'));
  return {frames,named(name){const frame=frames.find(row=>row.name===name);

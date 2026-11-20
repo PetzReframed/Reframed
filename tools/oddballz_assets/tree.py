@@ -1,4 +1,4 @@
-"""Where each file of the Oddballz disk and of the downloadable eggs lives in assets-oddballz/, or why it is not
+"""Where each file of the Oddballz disk and of the downloadable eggs lives in resources/oddballz/, or why it is not
 imported."""
 
 from __future__ import annotations
@@ -8,11 +8,11 @@ from pathlib import Path, PurePosixPath
 from oddballz.downloads import INFO
 from tools.assets.kinds import safe_name
 
-TREE_ROOT = Path(__file__).resolve().parents[2] / "assets-oddballz"
-BUILD_ROOT = TREE_ROOT.parent / "build" / "assets-oddballz"
+TREE_ROOT = Path(__file__).resolve().parents[2] / "resources/oddballz"
+BUILD_ROOT = TREE_ROOT.parents[1] / "build" / "resources" / "oddballz"
 
 # How a module is kept: "module" = rebuilt whole from its ne/ parts and its resources; "resources" = a program, whose
-# resources are imported and whose code is not kept (as Petz 5.exe in assets/program): the file is not rebuilt.
+# resources are imported and whose code is not kept (as Petz 5.exe in resources/petz/program): the file is not rebuilt.
 MODULES = {  # packed in the archives
     "ODDBALLZ.WAD": ("program", "resources"),     # the program
     "ODDBALLZ.EXE": ("loader", "resources"),      # loads WinG, then the program
@@ -68,7 +68,7 @@ def place(archive: str | None, path: str) -> tuple:
     modules = LOOSE_MODULES if archive is None else MODULES
     if upper in modules:
         return ("module", *modules[upper])
-    raise TreeError(f"no place in assets-oddballz/ for {path!r}" + (f" of {archive}" if archive else " on the disk")
+    raise TreeError(f"no place in resources/oddballz/ for {path!r}" + (f" of {archive}" if archive else " on the disk")
                     + "; add it to tools/oddballz_assets/tree.py")
 
 

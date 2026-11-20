@@ -9,7 +9,7 @@ import {openStockOddballzPictures} from './oddballz-stock-pictures-fixture.mjs';
 
 export async function exerciseStockCamera(hatch,code='WA',input='shelf'){
  const pictures=await openStockOddballzPictures();
- const rgb=readOddballzPalette(readFileSync(new URL('../assets-oddballz/common/base/text/PAL.out',import.meta.url)));
+ const rgb=readOddballzPalette(readFileSync(new URL('../resources/oddballz/common/base/text/PAL.out',import.meta.url)));
  const colours=oddballzColourLookup(rgb),textures=new Map();
  const {w,pointer,step}=await hatch(1,false,null,scene=>{
   scene.rgb=rgb;scene.colours=colours;scene.drawing.index=colours.index;

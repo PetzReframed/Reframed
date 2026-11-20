@@ -18,7 +18,7 @@ class GameFilesTests(unittest.TestCase):
     def test_the_game_files_come_from_the_named_tree_whatever_the_directory(self):
         from tools.assets.tree import GAME_ROOT
         if not (GAME_ROOT / "index.json").is_file():
-            self.skipTest("assets/ is not extracted (no assets/index.json)")
+            self.skipTest("resources/petz/ is not extracted (no resources/petz/index.json)")
         with tempfile.TemporaryDirectory() as temp:
             store = load_project_assets(Path(temp) / "never-built")
         self.assertEqual(str(store.root), "source/")  # tools/assets/source.py, in memory
@@ -46,7 +46,7 @@ class InstallationPacketTests(unittest.TestCase):
         made = installation_packets(Path(os.environ["PETZ_GAME_DIR"]))
         self.assertEqual(set(made), set(packets.SOURCES))
         if not game_file("manifest.json").is_file():
-            self.skipTest("assets/ is not extracted (no assets/index.json)")
+            self.skipTest("resources/petz/ is not extracted (no resources/petz/index.json)")
         for name, data in made.items():
             self.assertEqual(data, game_file(name).read_bytes(), name)
 

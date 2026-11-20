@@ -79,11 +79,11 @@ For multi-step tasks, state a brief plan:
   Original installation/source trees, player files and `.env` remain excluded.
   Keep `.pet`, `.dog` and `.cat` compatibility intact. The canonical engine
   artifact and intermediate `runtime` image used by source CI remain asset-free.
-- Imported assets are byte-exact inputs: keep `assets/** -text` in Git attributes.
+- Imported assets are byte-exact inputs: keep `resources/petz/** -text` in Git attributes.
   Validate packaging from committed blobs or a fresh checkout; a Windows working
   copy can hide newline conversion. Do not rewrite manifest hashes to accept it.
 - Oddballz, the second game, has its own readers (`oddballz/`), asset tool
-  (`tools/oddballz_assets`) and tracked tree (`assets-oddballz/**`, also `-text`,
+  (`tools/oddballz_assets`) and tracked tree (`resources/oddballz/**`, also `-text`,
   under the same byte-exact rule; docs `oddballz.md`). No Petz 5 path moves for it.
 - `.github/workflows/game-build.yml` owns source gates and invokes the reusable
   `game-container.yml` publisher after they pass. Publish the same repository
@@ -119,7 +119,7 @@ For multi-step tasks, state a brief plan:
 - Changelogs describe visible gameplay or interface changes. Keep CI, Docker,
   server logging, tests and internal refactoring in technical documentation.
 - Do not add Oddballz player changelog entries until Oddballz is fully done.
-  Its isolated `web/oddballz/` and `assets-oddballz/` development paths are exempt
+  Its isolated `web/oddballz/` and `resources/oddballz/` development paths are exempt
   from the note requirement; Petz and shared chooser/UI changes remain gated.
 - Run `python -m tools.check_changelog`. CI requires dated notes for changed
   gameplay/UI or assets. For internal-only changes to those paths, use a

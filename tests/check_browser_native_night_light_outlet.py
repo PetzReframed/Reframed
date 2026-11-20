@@ -142,7 +142,7 @@ def run(browser,origin,runtime,out):
 def main():
  parser=argparse.ArgumentParser();parser.add_argument('--runtime',choices=['main','worker'],required=True);parser.add_argument('--evidence-prefix',required=True);args=parser.parse_args();out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
  def hashes():
-  paths=[p for directory in ['web','build/assets/native-application','tests','petz'] for p in (ROOT/directory).rglob('*') if p.is_file() and (directory in ['web','build/assets/native-application'] or p.suffix in ['.py','.js','.mjs'])]+[Path(__file__),ROOT/'build/assets/native-application-fonts.json']
+  paths=[p for directory in ['web','build/resources/petz/native-application','tests','petz'] for p in (ROOT/directory).rglob('*') if p.is_file() and (directory in ['web','build/resources/petz/native-application'] or p.suffix in ['.py','.js','.mjs'])]+[Path(__file__),ROOT/'build/resources/petz/native-application-fonts.json']
   return{str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(set(paths))}
  proof={'before':hashes()};base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
  class Handler(base):

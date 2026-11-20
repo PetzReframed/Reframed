@@ -252,7 +252,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--controlled-target',action='store_true');parser.add_argument('--runtime',choices=('main','worker'),default='worker');parser.add_argument('--evidence-prefix',default='local/back-yard-selected-hole-worker-attempt1');args=parser.parse_args()
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
     def hashes():
-        files=[p for base in (ROOT/'web',ROOT/'build/assets/native-application') for p in base.rglob('*') if p.is_file()]+list((ROOT/'build/assets').glob('*fonts*.json'))+list((ROOT/'tests').glob('*.py'))+[ROOT/'tests/native-back-yard-selected-dig-fixture.js']+list((ROOT/'petz').glob('*.py'))+[FIXTURE_PETS/'Chip.pet']
+        files=[p for base in (ROOT/'web',ROOT/'build/resources/petz/native-application') for p in base.rglob('*') if p.is_file()]+list((ROOT/'build/resources/petz').glob('*fonts*.json'))+list((ROOT/'tests').glob('*.py'))+[ROOT/'tests/native-back-yard-selected-dig-fixture.js']+list((ROOT/'petz').glob('*.py'))+[FIXTURE_PETS/'Chip.pet']
         return{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     app=checkpoint_observer((ROOT/'web/browser-native-application.js').read_text(encoding='utf-8')).encode();host=load_observer((ROOT/'web/native-host-saved-objects.js').read_text(encoding='utf-8')).encode()
     fixture=(ROOT/'tests/native-back-yard-selected-dig-fixture.js').read_text(encoding='utf-8').replace("from '../web/","from '/").encode()

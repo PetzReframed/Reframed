@@ -1,7 +1,7 @@
-"""tools/assets: the named asset tree (assets/) and the pipeline that makes today's bytes from it.
+"""tools/assets: the named asset tree (resources/petz/) and the pipeline that makes today's bytes from it.
 
 Asset-free checks always run. With PETZ_GAME_DIR (the Petz 5 installation): every module comes apart and back
-together byte for byte, and assets/ (when extracted) rebuilds every module and Petz 5.exe resource exactly.
+together byte for byte, and resources/petz/ (when extracted) rebuilds every module and Petz 5.exe resource exactly.
 """
 
 import json
@@ -113,7 +113,7 @@ class TreeTests(unittest.TestCase):
 
     def test_every_file_of_the_game_has_a_place(self):
         if not (GAME_ROOT / "index.json").is_file():
-            self.skipTest("assets/ is not extracted (no assets/index.json)")
+            self.skipTest("resources/petz/ is not extracted (no resources/petz/index.json)")
         from tools.assets.source import Source
         for key in Source(GAME_ROOT).names():
             if key not in packets.SOURCES and key != "manifest.json":
@@ -178,7 +178,7 @@ class InstallationTests(unittest.TestCase):
 
     def test_the_tree_rebuilds_every_module_and_program_resource_exactly(self):
         if not (GAME_ROOT / "index.json").is_file():
-            self.skipTest("assets/ is not extracted (no assets/index.json)")
+            self.skipTest("resources/petz/ is not extracted (no resources/petz/index.json)")
         from tools.assets.build import module_bytes, program_parts
         from tools.assets.pe import read_pe
         index = json.loads((GAME_ROOT / "index.json").read_text(encoding="utf-8"))

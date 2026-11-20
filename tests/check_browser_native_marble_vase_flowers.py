@@ -204,12 +204,12 @@ def run(browser,origin,runtime,phase):
    while not all(toy(s)['live']for s in planted):
     assert time.monotonic()<deadline,[toy(s)for s in planted];wait(20)
    rooted=[toy(s)for s in planted];progress('seeds-rooted',seeds=rooted)
-   context.storage_state(path=str(PROFILE));MARKER.write_text(json.dumps({'seeds':[(t['module'],t['id'])for t in rooted],'manifestSha256':hashlib.sha256((ROOT/'build/assets/native-application/manifest.json').read_bytes()).hexdigest()}))
+   context.storage_state(path=str(PROFILE));MARKER.write_text(json.dumps({'seeds':[(t['module'],t['id'])for t in rooted],'manifestSha256':hashlib.sha256((ROOT/'build/resources/petz/native-application/manifest.json').read_bytes()).hexdigest()}))
    print(json.dumps({'stage':'vase-flowers-planted','runtime':runtime,'seeds':[(t['module'],t['id'],t['stage'])for t in rooted]}),flush=True)
    return
 
   # Phase vase: the saved profile restores each rooted plant live at stage 1.
-  assert meta['manifestSha256']==hashlib.sha256((ROOT/'build/assets/native-application/manifest.json').read_bytes()).hexdigest(),'profile from another bundle'
+  assert meta['manifestSha256']==hashlib.sha256((ROOT/'build/resources/petz/native-application/manifest.json').read_bytes()).hexdigest(),'profile from another bundle'
   quiet_yard();back_yard();assert not state()['pets'],'a pet or a Mouse is in the Back Yard: run --phase plant again (its profile keeps hosts and mice out)';clear_case()
   plants=[find(m,i)['token']for m,i in meta['seeds']];assert all(toy(t)['live']and toy(t)['stage']<=1 for t in plants),[toy(t)for t in plants] # restored at stage 1; 0 once its timer has run out
   for t in plants:water(t)

@@ -1,4 +1,4 @@
-"""The Oddballz installer disk and the downloadable eggs -> assets-oddballz/: module folders, plain files, index,
+"""The Oddballz installer disk and the downloadable eggs -> resources/oddballz/: module folders, plain files, index,
 README.
 
 The disk folder and the folder of downloadable eggs (.esp cabinets) are only read. Every file they hold is either
@@ -29,7 +29,7 @@ README = """# Oddballz assets
 
 Every file of the original Oddballz (PF.Magic, 1996) that the port uses, as files you can open: pictures, sounds,
 text and data, in folders named for what they are. `python -m tools.oddballz_assets build` makes the original files
-from them again, byte for byte, in `build/assets-oddballz/` (which Git ignores); `python -m tools.oddballz_assets
+from them again, byte for byte, in `build/resources/oddballz/` (which Git ignores); `python -m tools.oddballz_assets
 verify` proves it. Full description: Petz5Reframed-Docs `oddballz.md`.
 
 | Folder | What it holds |
@@ -129,7 +129,7 @@ def write_index(index: dict) -> dict:
         return f"`{where['path']}` in `{packed}`" if packed else f"`{where['disk']}` on the disk"
 
     lines = ["# Oddballz asset index", "",
-             "Written by `python -m tools.oddballz_assets extract`. Paths are relative to `assets-oddballz/`.", "",
+             "Written by `python -m tools.oddballz_assets extract`. Paths are relative to `resources/oddballz/`.", "",
              "## Creatures", "", "| Code | Name | Tray | Slot | Came | Folder |", "| --- | --- | ---: | ---: | --- | --- |"]
     lines += [f"| {row['code']} | {row['name']} | {row['tray']} | {row['slot']} | "
               f"{'on the disk' if row['origin'] == 'retail' else 'as a download, `' + row['cabinet'] + '`'} | `{row['egg']}/` |"

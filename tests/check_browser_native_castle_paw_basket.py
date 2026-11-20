@@ -221,8 +221,8 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['worker','main'],default='worker');parser.add_argument('--evidence-prefix',required=True);parser.add_argument('--species',type=int,choices=[0],default=0);args=parser.parse_args()
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
     def hashes():
-        paths=[p for directory in ['web','build/assets/native-application','tests','petz'] for p in (ROOT/directory).rglob('*') if p.is_file() and (directory in ['web','build/assets/native-application'] or p.suffix in ['.py','.js','.mjs'])]
-        paths += [ROOT/'build/assets/native-application-fonts.json',Path(__file__),ROOT/'tests/native_castle_notice.py',ROOT/'tests/native_case_clear_subject.py']
+        paths=[p for directory in ['web','build/resources/petz/native-application','tests','petz'] for p in (ROOT/directory).rglob('*') if p.is_file() and (directory in ['web','build/resources/petz/native-application'] or p.suffix in ['.py','.js','.mjs'])]
+        paths += [ROOT/'build/resources/petz/native-application-fonts.json',Path(__file__),ROOT/'tests/native_castle_notice.py',ROOT/'tests/native_case_clear_subject.py']
         return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(set(paths))}
     proof={'before':hashes(),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'helperHashes':{name:hashlib.sha256((ROOT/'tests'/name).read_bytes()).hexdigest() for name in ['check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_cleanup.py','check_browser_native_held_toy_position.py','check_browser_case_search.py','check_browser_native_family_mode_upgrade.py','native_application_context.py','native_checkpoint_options.py','native_case_clear_subject.py']}}
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})

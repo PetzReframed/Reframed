@@ -1,6 +1,6 @@
 # Asset index
 
-Written by `python -m tools.assets extract`. Paths are relative to `assets/`.
+Written by `python -m tools.assets extract`. Paths are relative to `resources/petz/`.
 
 ## Modules
 

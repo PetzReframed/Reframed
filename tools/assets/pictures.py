@@ -1,6 +1,6 @@
 """The tree's pictures as JPEG XL (Petz5Reframed-Docs/jpeg-xl-pictures.md, asset-layout.md).
 
-assets/ holds a Windows bitmap as <stem>.jxl, a lossless picture any JPEG XL viewer opens (a palette bitmap as its
+resources/petz/ holds a Windows bitmap as <stem>.jxl, a lossless picture any JPEG XL viewer opens (a palette bitmap as its
 palette colours), and a recipe that puts the bitmap's exact bytes back together: the value "picture" in the record
 that describes the file, the resource's row in module.json or the file's row in index.json "files". Recipes of palette
 bitmaps name their colour table by a key into index.json "pictures" "palettes", where each table is stored once.
