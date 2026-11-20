@@ -1,6 +1,7 @@
 import ast,unittest,tempfile,json,sys
 from contextlib import redirect_stdout
 import io
+import re
 import subprocess
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -53,13 +54,23 @@ class BrowserSelectionTests(unittest.TestCase):
         firefox=next(line for line in workflow.splitlines() if 'deploy/check_browser.py' in line and '--browser firefox' in line)
         self.assertIn('--runtime worker',firefox)
         self.assertLess(workflow.index(firefox),workflow.index('docker push'))
-        install=next(line for line in workflow.splitlines() if 'playwright install' in line)
-        self.assertIn('firefox',install)
-        self.assertIn('chromium',install)
+        self.assertIn('docker exec "$READY_CONTAINER-browsers"',firefox)
+
+    def test_publisher_uses_matching_preinstalled_browsers_for_every_browser_probe(self):
+        workflow=(ROOT/'.github/workflows/game-container.yml').read_text()
+        version=re.search(r"'playwright==([\d.]+)'",workflow)[1]
+        self.assertRegex(workflow,rf'BROWSER_IMAGE: mcr\.microsoft\.com/playwright/python:v{re.escape(version)}-noble@sha256:[0-9a-f]{{64}}\b')
+        self.assertNotIn('playwright install',workflow)
+        for line in workflow.splitlines():
+            if ('-m tests.check_' in line or 'deploy/check_browser.py' in line
+                    or ('-m deploy.check_oddballz_image' in line and '--browser' in line)):
+                self.assertIn('docker exec',line)
+                self.assertIn('"$READY_CONTAINER-browsers"',line)
+        self.assertIn('docker rm -f "$READY_CONTAINER-browsers"',workflow)
 
     def test_publisher_provides_runner_audio_before_browser_acceptance(self):
         workflow=(ROOT/'.github/workflows/game-container.yml').read_text()
-        validation=workflow[workflow.index('id: ready'):workflow.index('docker push')]
+        validation=workflow[workflow.index('docker pull "$BROWSER_IMAGE"'):workflow.index('docker push')]
         commands=['sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils',
                   'pulseaudio --start --exit-idle-time=-1',
                   'pactl load-module module-null-sink sink_name=petz_ci_output rate=48000 channels=2',
