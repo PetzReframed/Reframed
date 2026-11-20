@@ -1,6 +1,7 @@
 // Optional crash evidence: canvas pixels, already committed game files and the game's own
 // localStorage keys (settings, room contents, Case toys), as in the player backup.
 // No native callback/save is performed and no other browser storage is read.
+import {createBrowserI18n} from './browser-i18n.js';
 const MiB=1024*1024,MAX_PIXELS=2*MiB;
 const budget=(value,fallback)=>Number.isSafeInteger(value)&&value>0?value:fallback;
 function base64(bytes){let text='';for(let i=0;i<bytes.length;i+=0x8000)text+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(text);}
@@ -13,20 +14,21 @@ async function openPersistedStores(view){
   return stores;
  }catch(error){for(const store of Object.values(stores))store.close();throw error;}
 }
-export function createBrowserCrashAttachments({document,configuration={},openStores=()=>openPersistedStores(document?.defaultView),exportBackup=null}={}){
+export function createBrowserCrashAttachments({document,configuration={},t=createBrowserI18n().t,openStores=()=>openPersistedStores(document?.defaultView),exportBackup=null}={}){
  const limits={screenshot:budget(configuration.maxScreenshotBytes,2*MiB),savedData:budget(configuration.maxSavedDataBytes,8*MiB),request:budget(configuration.maxRequestBytes,16*MiB)};
- let preparing=false;let frozen=null,captureError='No visible game canvas was captured.';
+ const noCanvas=t('error.attachments.noCanvas');
+ let preparing=false;let frozen=null,captureError=noCanvas;
  function dispose(){if(frozen){frozen.width=0;frozen.height=0;frozen=null;}}
  function capture(container){
-  dispose();captureError='No visible game canvas was captured.';
+  dispose();captureError=noCanvas;
   if(!configuration.screenshotEnabled)return{available:false,error:null};
   try{
    // The shot is the game as shown: inside the browser window and below the top of the page's game view (browser-game-area.js).
    const view=document.defaultView,rect=container.getBoundingClientRect(),left=Math.max(0,rect.left),top=Math.max(0,rect.top,container.closest?.('[data-game-view]')?.getBoundingClientRect().top??0),right=Math.min(view.innerWidth,rect.right),bottom=Math.min(view.innerHeight,rect.bottom),width=Math.ceil(right-left),height=Math.ceil(bottom-top);
    if(width<=0||height<=0)throw Error(captureError);
-   if(!Number.isFinite(width*height))throw Error('Game screenshot dimensions are invalid.');
+   if(!Number.isFinite(width*height))throw Error(t('error.attachments.dimensions'));
    const scale=Math.min(1,Math.sqrt(MAX_PIXELS/(width*height)),4096/width,4096/height);
-   const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.floor(width*scale));canvas.height=Math.max(1,Math.floor(height*scale));const ctx=canvas.getContext('2d');if(!ctx)throw Error('Game screenshot capture is unavailable.');
+   const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.floor(width*scale));canvas.height=Math.max(1,Math.floor(height*scale));const ctx=canvas.getContext('2d');if(!ctx)throw Error(t('error.attachments.captureUnavailable'));
    ctx.scale(scale,scale);let count=0;
    for(const source of container.querySelectorAll('canvas')){
     const r=source.getBoundingClientRect(),style=view.getComputedStyle(source);
@@ -40,25 +42,37 @@ export function createBrowserCrashAttachments({document,configuration={},openSto
  async function prepare({screenshot=false,savedData=false}={}, {signal}={}){
   signal?.throwIfAborted();
   if(!screenshot&&!savedData)return{};
-  if(preparing)throw Error('Crash attachments are still being prepared.');
+  if(preparing)throw Error(t('error.attachments.preparing'));
   preparing=true;try{
-  signal?.throwIfAborted();const result={};
+  signal?.throwIfAborted();const files={};
   if(screenshot){
-   if(!configuration.screenshotEnabled)throw Error('Screenshot attachments are disabled.');
-   if(!frozen)throw Error(captureError??'Game screenshot is unavailable.');
-   const source=frozen,blob=await new Promise((resolve,reject)=>{try{source.toBlob(value=>value?resolve(value):reject(Error('Game screenshot encoding failed.')),'image/png');}catch(error){reject(error);}});
-   signal?.throwIfAborted();if(blob.size>limits.screenshot)throw Error('The game screenshot exceeds the attachment size limit.');
-   result.screenshot=base64(new Uint8Array(await blob.arrayBuffer()));
+   if(!configuration.screenshotEnabled)throw Error(t('error.attachments.screenshotDisabled'));
+   if(!frozen)throw Error(captureError??t('error.attachments.screenshotUnavailable'));
+   const source=frozen,blob=await new Promise((resolve,reject)=>{try{source.toBlob(value=>value?resolve(value):reject(Error(t('error.attachments.encoding'))),'image/png');}catch(error){reject(error);}});
+   signal?.throwIfAborted();if(blob.size>limits.screenshot)throw Error(t('error.attachments.screenshotLimit',{bytes:blob.size,limit:limits.screenshot}));
+   files.screenshot=blob;
   }
   if(savedData){
-   if(!configuration.savedDataEnabled)throw Error('Saved game attachments are disabled.');
+   if(!configuration.savedDataEnabled)throw Error(t('error.attachments.savedDataDisabled'));
    signal?.throwIfAborted();const stores=await openStores();
    try{signal?.throwIfAborted();const exportFile=exportBackup??(await import('./browser-player-backup.js')).exportBrowserPlayerBackup,resultFile=await exportFile({...stores,maxBytes:limits.savedData,maxFiles:2047,signal});
-    signal?.throwIfAborted();if(resultFile.file.size>limits.savedData)throw Error('The saved game ZIP exceeds the attachment size limit.');
-    result.savedData=base64(new Uint8Array(await resultFile.file.arrayBuffer()));
+    signal?.throwIfAborted();if(resultFile.file.size>limits.savedData)throw Error(t('error.attachments.savedDataLimit',{bytes:resultFile.file.size,limit:limits.savedData}));
+    files.savedData=resultFile.file;
    }finally{for(const store of Object.values(stores))store.close();}
   }
-  signal?.throwIfAborted();if(new TextEncoder().encode(JSON.stringify(result)).length>limits.request)throw Error('The selected attachments exceed the request size limit.');
+  signal?.throwIfAborted();
+  // Base64 and these field names are ASCII and need no JSON escaping. Reject
+  // an oversized attachment object before allocating a binary copy of either file.
+  const keys=Object.keys(files);
+  let bytes=2+Math.max(0,keys.length-1); // Braces and commas.
+  for(const key of keys)bytes+=`"${key}":""`.length+4*Math.ceil(files[key].size/3);
+  if(bytes>limits.request)throw Error(t('error.attachments.requestLimit',{bytes,limit:limits.request}));
+  const result={};
+  for(const key of keys){
+   const buffer=await files[key].arrayBuffer();
+   signal?.throwIfAborted();
+   result[key]=base64(new Uint8Array(buffer));
+  }
   return result;
   }finally{preparing=false;}
  }

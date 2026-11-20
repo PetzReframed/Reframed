@@ -51,6 +51,26 @@ test('exit frees animation then consumes a real borrowed actor snapshot with cal
  const original=f.world.invokeNativeAreaActivationVirtual;f.world.invokeNativeAreaActivationVirtual=(receiver,table,slot,...args)=>{if(receiver===actor.execution){f.events.push(slot);if(slot===0x1b0)receiver.field0={address:223};else assert.equal(table.address,223);return slot===0x20?1:slot===0x18c?100:0;}return original(receiver,table,slot,...args);};
  f.api.exit(f.area);assert.equal(f.area.field690,null);assert.equal(f.area.field6a4,1);assert.equal(actor.execution.field3ca0,0);assert.deepEqual(f.events,[0x90,0x1b0,0x10,0x1c,0x20,0x18c,0x80]);assert.throws(()=>f.heap.bytes(owner),/freed|released|live/i);
 });
+test('RealExitArea dispatches pet reset inside an enabled child Host before the departing Area saves pets',()=>{
+ const f=fixture();
+ const child=flag1c8=>({execution:{field0:{address:222},flag1c8,field3e0c:1,field3430:{flag8:0}}});
+ const waiting=child(0),retired=child(1),caseActor={execution:{field0:{address:223},flag1c8:0,
+  field3430:{flag8:1,field114:2,field110:[waiting,retired]}}};
+ f.area.field110=f.alloc(4);f.heap.writePointer(f.area.field110,0,caseActor);f.area.field114=1;f.area.field118=1;
+ // The Case's child Host and the Door's open byte are independent. Observe
+ // the pet and Area virtual boundaries without substituting the exit walk.
+ const calls=[],original=f.world.invokeNativeAreaActivationVirtual;
+ f.world.isNativeSceneActorUnavailable=actor=>actor.execution.flag1c8!==0;
+ f.world.invokeNativeAreaActivationVirtual=(state,table,slot,...args)=>{
+  if(state===f.area){if(slot===0x80)calls.push('save');return original(state,table,slot,...args);}
+  if(state===retired.execution)assert.fail('marked child was dispatched');
+  if(slot===0x10)return Number(state===waiting.execution);
+  if(slot===0x918)calls.push(state);
+  return 0;
+ };
+ f.api.exit(f.area);assert.deepEqual(calls,[waiting.execution,'save']);
+ calls.length=0;caseActor.execution.field3430.flag8=0;f.api.exit(f.area);assert.deepEqual(calls,['save']);
+});
 test('native exit failure retires temporary vector without pretending to destroy later owned media',()=>{
  const f=fixture();f.byte(0x9bc,1);f.area.field9b8=f.alloc(68);const owner=f.area.field9b8,freed=[],free=f.world.freeNativePetConstruction;f.world.freeNativePetConstruction=p=>{freed.push(p);return free(p);};f.world.destroyNativeAreaSound4f1950=()=>{throw Object.assign(new Error('sound'),{nativeCode:7});};
  assert.throws(()=>f.api.exit(f.area),/sound/);assert.equal(f.area.field9b8,owner);assert.equal(freed.length,1);assert.equal(f.heap.bytes(owner).length,68);

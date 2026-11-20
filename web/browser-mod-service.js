@@ -135,7 +135,12 @@ export async function createBrowserModService({config,indexedDB=globalThis.index
   if(!catalog)reject('catalog-source');
   const index=await catalog.index({signal}),record=await catalog.project(id,{signal}),o=await store.overview(),active=o.entries.map(e=>e.key),p=record.project;
   return{id:p.id,name:p.name.en.slice(0,200),description:p.description.en.slice(0,2000),authors:p.authors.slice(0,8).map(a=>a.name),license:p.license,categories:p.categories,links:p.links??{},
-   releases:record.releases.map(r=>({version:r.version,bytes:r.bytes,expandedBytes:r.expandedBytes,published:r.published??null,changelog:r.changelog??null,types:r.types??[],dependencies:r.dependencies??[],conflicts:r.conflicts??[],support:{...support(r,index),note:r.unsupportedReason??null},installed:o.packs.some(s=>s.key===r.id+'@'+r.version),enabled:active.includes(r.id+'@'+r.version)}))};
+   releases:record.releases.map(r=>{
+    const key=r.id+'@'+r.version,stored=o.packs.find(pack=>pack.key===key);
+    const changed=Boolean(stored&&changedRelease(stored,r)),installed=Boolean(stored)&&!changed;
+    const availability=changed?{installable:false,reason:'catalog-changed'}:support(r,index);
+    return{version:r.version,bytes:r.bytes,expandedBytes:r.expandedBytes,published:r.published??null,changelog:r.changelog??null,types:r.types??[],dependencies:r.dependencies??[],conflicts:r.conflicts??[],support:{...availability,note:r.unsupportedReason??null},installed,enabled:installed&&active.includes(key)};
+   })};
  }
  // What installing id@version would do: every version needed (dependencies first), which must be downloaded
  // and how many bytes that is, the resulting selection and the enabled version it replaces.

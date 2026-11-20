@@ -144,6 +144,23 @@ test('damaged packets fail before runtime payload publication',async()=>{
 test('network failure is surfaced and no partial payload is returned',async()=>{
  const f=setup();f.options.fetchImpl=async()=>({ok:false,status:422});await assert.rejects(loadNativeApplicationPayload(f.options),/resources \(422\)/);
 });
+test('validating the startup string table avoids allocating a tuple for every string',async t=>{
+ const f=setupV2({}),table={};
+ for(let i=0;i<64;i++){const value='fixture string '+i;table[createHash('sha256').update(value).digest('hex')]=value;}
+ const first=Object.keys(table)[0];f.replace(f.manifest.strings,table);
+ f.replace(f.entries[0],{name:{$nativeString:first}});
+ const entries=Object.entries;let tuples=0;
+ const monitor=t.mock.method(Object,'entries',value=>{
+  const result=entries(value);if(Object.hasOwn(value,first))tuples+=result.length;return result;
+ });
+ let payload;
+ try{payload=await loadNativeApplicationPayload(f.options);}finally{monitor.mock.restore();}
+ assert.equal(payload.breeds.name,table[first]);assert.equal(tuples,0);
+ for(const extra of [{['__proto__']:'unexpected'},{[first]:false}]){
+  f.replace(f.manifest.strings,{...table,...extra});
+  await assert.rejects(openNativeApplicationBundle(f.options),/Invalid native application string table/);
+ }
+});
 test('resource strings are restored across packets without changing payload owners',async()=>{
  const f=setup(),value='binary-resource'.repeat(100),identity=createHash('sha256').update(value).digest('hex');
  function replace(entry,value){const body=Buffer.from(JSON.stringify(value)),sha256=createHash('sha256').update(body).digest('hex');Object.assign(entry,{sha256,file:sha256+'.json',size:body.length});f.bodies.set('/bundle/'+entry.file,body);}

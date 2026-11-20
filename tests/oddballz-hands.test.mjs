@@ -21,7 +21,7 @@ import {oddballzCrateRects,takeOddballzEgg,updateOddballzFunnel,openOddballzFunn
 
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
-test('loose egg handles secondary owner release and a signaled throw once per edge',()=>{
+test('loose egg distinguishes a hand drop from secondary release and suppresses a simultaneous grab',()=>{
  const stage={width:640,height:480},events=[],cursors=[];
  const w={stage,shelf:{rect:{left:0,top:0,right:100,bottom:70}},shell:createOddballzShell(stage),
   event:id=>events.push(id),cursor:(id,force)=>cursors.push([id,force])};
@@ -32,12 +32,16 @@ test('loose egg handles secondary owner release and a signaled throw once per ed
  assert.equal(egg.heldRight,1);
  egg.field7e37=1;sampleOddballzSpriteFlags(egg);
  egg.speed=10;updateOddballzEgg(egg,w);
- assert.deepEqual([egg.heldRight,egg.speed,events],[0,0,[40]]);
+ assert.deepEqual([egg.heldRight,egg.speed,events],[0,9.5,[]]);
  egg.field7e39=1;sampleOddballzSpriteFlags(egg);
- egg.speed=60;updateOddballzEgg(egg,w);
- assert.deepEqual(events,[40,41]);assert.equal(egg.speed,57);
- egg.field7e39=1;sampleOddballzSpriteFlags(egg);updateOddballzEgg(egg,w);
- assert.deepEqual(events,[40,41]);assert.deepEqual(cursors,[[0,0],[0,0]]);
+ egg.held=1;updateOddballzEgg(egg,w);
+ assert.deepEqual([events,cursors],[[],[]],'a rising +160 suppresses the new hand grab');
+ sampleOddballzSpriteFlags(egg);egg.held=0;egg.speed=60;updateOddballzEgg(egg,w);
+ assert.deepEqual(events,[41]);assert.equal(egg.speed,57);
+ egg.held=1;egg.field7e39=1;sampleOddballzSpriteFlags(egg);
+ egg.held=0;egg.speed=10;updateOddballzEgg(egg,w);
+ assert.deepEqual(events,[41,40]);assert.equal(egg.speed,0);
+ assert.deepEqual(cursors,[[0,0],[0,0]]);
 });
 
 test('Shelf depth reads only ShlfA and follows relocation and resize without changing crate slots',()=>{

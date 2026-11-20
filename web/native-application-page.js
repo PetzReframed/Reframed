@@ -126,7 +126,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  Object.assign(interrupted.style,{position:'absolute',left:'50%',top:'64px',transform:'translateX(-50%)',boxSizing:'border-box',width:'max-content',maxWidth:'90%',margin:'0',padding:'8px 14px',background:'#000b',color:'#fff',font:'14px Tahoma, sans-serif',borderRadius:'4px',textAlign:'center',pointerEvents:'auto',zIndex:'21'});
  if(startRecord?.previous){const link=doc.createElement('a');link.href='/diagnostics.html';link.textContent=t('capability.diagnostics');link.style.color='#9cf';interrupted.append(t('start.interrupted',{step:startRecord.previous.step}),' ',link);}
  overlay.append(start,progress);viewport.append(workspace,overlay,interrupted);
- const crashDialog=createBrowserCrashDialog({document:doc,t,configuration:uiConfiguration.crashReports,area:workspace,reload:()=>view.location.reload()}),crashAttachments=createBrowserCrashAttachments({document:doc,configuration:uiConfiguration.crashReports});
+ const crashDialog=createBrowserCrashDialog({document:doc,t,configuration:uiConfiguration.crashReports,area:workspace,reload:()=>view.location.reload()}),crashAttachments=createBrowserCrashAttachments({document:doc,t,configuration:uiConfiguration.crashReports});
  const {copy:copyError,download:downloadError,send:sendError,status:copyStatus,details:errorDetails,text:errorText}=crashDialog;
  let currentErrorReport=null;
  bindBrowserErrorReportUpload({button:sendError,status:copyStatus,t,configuration:uiConfiguration.crashReports,getReport:()=>currentErrorReport,onPending:value=>crashDialog.setPending(value),getAttachments:({signal}={})=>{const selected=crashDialog.selections();return crashAttachments.prepare(selected,{signal});},fetch:(...args)=>view.fetch(...args),setTimeout:(...args)=>view.setTimeout(...args),clearTimeout:id=>view.clearTimeout(id),AbortController:view.AbortController??globalThis.AbortController});
@@ -315,7 +315,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // Help > Report a Bug... (port addition, browser-bug-report-dialog.js): the crash report's content, taken as it opens, with
  // the player's answers; the game keeps running under the dialog, whose module loads at the first opening. The picture it
  // may attach is held by its own attachments owner, so a crash meanwhile still has the crash popup's.
- const bugAttachments=createBrowserCrashAttachments({document:doc,configuration:uiConfiguration.crashReports});let bugReport=null;
+ const bugAttachments=createBrowserCrashAttachments({document:doc,t,configuration:uiConfiguration.crashReports});let bugReport=null;
  function openBugReport(){
   if(!['playing','stopped'].includes(phase))return;const context={...reportContext(phase),now:new Date()};
   bugReport??=import('./browser-bug-report-dialog.js').then(m=>m.createBrowserBugReportDialog({document:doc,i18n,configuration:uiConfiguration.crashReports,area:workspace,attachments:bugAttachments,download:downloadFile,fetch:(...args)=>view.fetch(...args),setTimeout:(...args)=>view.setTimeout(...args),clearTimeout:id=>view.clearTimeout(id),AbortController:view.AbortController??globalThis.AbortController}));

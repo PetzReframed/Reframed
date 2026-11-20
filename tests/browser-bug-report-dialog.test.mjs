@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserBugReportDialog,browserBugReportSize} from '../web/browser-bug-report-dialog.js';
+import {createBrowserCrashAttachments} from '../web/browser-crash-attachments.js';
+import {createBrowserI18n} from '../web/browser-i18n.js';
 const events=()=>{const map=new Map();return{map,addEventListener(type,fn,options){if(!map.has(type))map.set(type,[]);map.get(type).push({fn,options});},removeEventListener(type,fn){const rows=map.get(type)??[],i=rows.findIndex(row=>row.fn===fn);if(i>=0)rows.splice(i,1);},fire(type,event={}){const e={type,target:this,defaultPrevented:false,stopped:false,preventDefault(){this.defaultPrevented=true;},stopPropagation(){this.stopped=true;},...event};for(const {fn}of [...(map.get(type)??[])])fn(e);return e;},listening(type){return (map.get(type)??[]).length;}};};
 function dom({width=1200,height=900,visual=null}={}){
  const view={...events(),innerWidth:width,innerHeight:height,visualViewport:visual,CSSStyleSheet:class{replaceSync(text){this.text=text;}},navigator:{clipboard:{written:[],async writeText(text){this.written.push(text);}}},AbortController,fetch:()=>assert.fail('nothing is sent without Send')};
@@ -16,6 +18,22 @@ const t=(key,values)=>key+(values?JSON.stringify(values):'');
 const i18n={t};
 const tick=async(n=6)=>{for(let i=0;i<n;i++)await Promise.resolve();};
 const click=element=>Promise.all((element.map.get('click')??[]).map(({fn})=>fn({type:'click',target:element,stopPropagation(){},preventDefault(){}})));
+
+test('bug report displays localized attachment limits and preserves literal storage failures',async()=>{
+ const language=createBrowserI18n({messages:{'error.attachments.savedDataLimit':'Archive de {bytes} octets. Limite de {limit} octets.',
+  'bugReport.savedDataUnavailable':'Pièce indisponible — {message}'}});
+ for(const reason of [null,'IndexedDB: readonly volume']){
+  const doc=dom(),configuration={enabled:true,savedDataEnabled:true,maxSavedDataBytes:2};
+  const attachments=createBrowserCrashAttachments({document:doc,configuration,t:language.t,
+   openStores:async()=>({}),exportBackup:async()=>{if(reason)throw Error(reason);return{file:new Blob(['zip'])};}});
+  const report=createBrowserBugReportDialog({document:doc,i18n:language,configuration,attachments});
+  const session=report.open(context()),saved=session.choices.savedData;
+  await tick(15);
+  assert.equal(saved.parent.children[1].textContent,'Pièce indisponible — '+(reason??'Archive de 3 octets. Limite de 2 octets.'));
+  assert.equal(saved.disabled,true);assert.equal(saved.checked,false);
+  report.close();
+ }
+});
 const context=()=>({phase:'playing',runtime:'worker',snapshot:{scene:'Family Room',tick:500,state:'running'},environment:{userAgent:'Test browser',capabilities:'runtime=worker webAudio=1'},viewport:{width:1200,height:900},now:new Date('2026-11-12T10:00:00Z'),breadcrumbs:[{action:'command',command:61312}]});
 const ZIP='UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==',PNG='iVBORw0KGgo=';
 function files({available=true,measure=null}={}){const calls=[];let release;return{calls,capture(area){calls.push(['capture',area]);return{available,width:100,height:60};},preview(canvas,width,height){calls.push(['preview',width,height]);return true;},

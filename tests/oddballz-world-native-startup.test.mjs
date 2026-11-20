@@ -721,6 +721,32 @@ test('an imported Walret profile supplies the age on the next pointer hatch and 
  await visit(19,100,125,125);
 });
 
+test('a failed tray checkpoint preserves a peer’s later tray when the older playpen closes',async()=>{
+ const {indexedDB}=memoryOrigin(),local=await openOddballzStorage({indexedDB}),peer=await openOddballzStorage({indexedDB});
+ const {scene}=fixture({hatching:false});
+ scene.eggs=[{code:'WA',tray:1,slot:1},{code:'HK',tray:2,slot:1}];
+ scene.creatureProfiles=await local.readCreatureProfiles();
+ let fail=true;
+ scene.writeToyOptions=async(changes,guard)=>{
+  if(fail){fail=false;return false;}
+  await local.writeToyOptions(changes,guard);return true;
+ };
+ const {w}=fixture({scene});w.crate.tray=2;await w.checkpointEggTray();
+ await peer.writeToyOptions(new Map([[129,2]]));
+ await w.checkpointEggTray();
+ async function reopen(){
+  const store=await openOddballzStorage({indexedDB});
+  try{return fixture({scene:{...scene,creatureProfiles:await store.readCreatureProfiles()}}).w.crate.tray;}
+  finally{store.close();}
+ }
+ try{
+  assert.equal(await reopen(),3);
+  w.crate.tray=1;await w.checkpointEggTray();assert.equal(await reopen(),1);
+  w.crate.tray=2;fail=true;await w.checkpointEggTray();
+  await w.checkpointEggTray();assert.equal(await reopen(),2);
+ }finally{local.close();peer.close();}
+});
+
 test('tray saves retry a failed background write and preserve a return to the original tray',async()=>{
  const {scene}=fixture();scene.creatureProfiles={toyOptions:new Map([[0x81,0]])};
  const pending=[];
@@ -3066,6 +3092,33 @@ test('a shelf Gravitron attracts the loose Seismo-Ball on retail playpen pointer
  assert.ok(magnet.player.current>=6&&magnet.player.current<=17,'attracting PlayLoopA frame');
  pointer.leftUp();step();assert.equal(magnet.holder,null);assert.equal(magnet.held,0);
  assert.equal(magnet.player.strip.frames[magnet.player.current].name,'DroppedA');
+});
+
+test('a loose Gravitron gently pulls the Walret egg released from the retail tray',originalWalret,()=>{
+ const {w,pointer,step}=modernEggWorld('WALRET','WA');
+ const {magnet,egg}=w;
+ pointer.moveTo(magnet.middle.x,magnet.middle.y);step();pointer.leftDown();step();
+ assert.equal(magnet.held,1);
+ pointer.moveTo(480,300);step();step();pointer.leftUp();step();
+ assert.deepEqual([magnet.holder,magnet.held,magnet.field7f73,Number(w.shell.magnetOnlyWhenHeld)],[null,0,1,0]);
+
+ const slot=oddballzCrateRects(w.crate,w.place).slots[w.scene.eggs[0].slot-1];
+ pointer.moveTo((slot.left+slot.right)>>1,(slot.top+slot.bottom)>>1);step();step();pointer.leftDown();step();
+ assert.deepEqual([egg.code,egg.held],['WA',1]);
+ pointer.moveTo(magnet.middle.x+55,magnet.middle.y);step();step();pointer.leftUp();step();
+ assert.deepEqual([egg.shown,egg.holder,egg.held,egg.speed,egg.push.active],[1,null,0,0,1]);
+ const dx=egg.middle.x-magnet.middle.x,dy=egg.middle.y-magnet.middle.y;
+ const impulse=egg.push.speed;
+ assert.ok(dx>30&&dx<90&&Math.abs(dy)<25,`released egg offset ${dx},${dy}`);
+ // At the stock intensity (50), a 30–95 pixel separation gives a weak
+ // impulse below 3 pixels; a generic 1.0 owner gets at least 8 instead.
+ assert.equal(w.shell.magnetIntensity,2);assert.ok(impulse>0&&impulse<3,`egg impulse ${impulse}`);
+ const before={...egg.middle},fraction={...egg.fraction},angle=egg.push.angle;
+ step();
+ // +f4 records physical movement before the hatch filmstrip can shift the rectangle.
+ assert.ok(egg.places[0].x<before.x);
+ assert.ok(Math.abs(egg.places[0].x-(before.x+fraction.x+Math.cos(angle)*impulse))<1e-5);
+ assert.ok(Math.abs(egg.places[0].y-(before.y+fraction.y+Math.sin(angle)*impulse))<1e-5);
 });
 
 test('Walret starts playing with BigMetalBall and arms its jump during ordinary stage walking',originalWalret,()=>{
@@ -5471,6 +5524,24 @@ test('dropping the stock Walret egg and tapping next tray between updates leaves
  for(let tick=0;tick<500&&w.cat.inEgg;tick++)step();
  assert.deepEqual([w.cat.code,w.cat.inEgg,w.cat.shown,w.cat.age],['WA',0,1,7]);
  assert.deepEqual([w.crate.tray,w.shell.eggTray,w.shell.eggSlot,w.crate.out],[2,1,6,[{tray:1,slot:6}]]);
+});
+
+test('a hardware right click on the tray preserves the preceding finger drop of Walret on the floor',originalWalret,()=>{
+ const {w,pointer,step}=modernEggWorld('WALRET','WA'),canvas=new EventTarget(),win=new EventTarget();
+ const touch=bindStageTouch(w,pointer,win,canvas);
+ step();step();
+ const slot=oddballzCrateRects(w.crate,w.place).slots[6],x=(slot.left+slot.right)>>1,y=(slot.top+slot.bottom)>>1;
+ touch('pointerdown',1,x,y);step();touch('pointermove',1,500,360);step();step();
+ assert.deepEqual([w.egg.held,w.held],[1,1]);
+ touch('pointerup',1,500,360);
+ const bounds=canvas.getBoundingClientRect(),click={clientX:bounds.left+x/2,clientY:bounds.top+y/2,button:2,detail:1};
+ canvas.dispatchEvent(Object.assign(new Event('mousedown',{cancelable:true}),click,{buttons:2}));
+ step();
+ assert.deepEqual([w.shell.x[0],w.shell.y[0],w.shell.right[0],w.egg.held,w.egg.holder===null],[500,360,0,0,true]);
+ assert.deepEqual(w.crate.out,[{tray:1,slot:6}]);
+ step();assert.deepEqual([w.shell.x[0],w.shell.y[0],w.shell.right[0]],[x,y,1]);
+ win.dispatchEvent(Object.assign(new Event('mouseup'),click,{buttons:0}));step();
+ assert.deepEqual([w.shell.right[0],w.egg.code,w.egg.holder===null],[0,'WA',true]);
 });
 
 test('cancelling the first stock Walret drag drops its egg before a new finger touches the tray',originalWalret,()=>{

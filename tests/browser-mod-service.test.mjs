@@ -349,11 +349,22 @@ test('the catalog installer verifies published content types, expanded size and 
 test('an already present pack cannot silently replace the reviewed download or skip its review status',async()=>{
  const {service,files,packs}=await fixture();
  const changed=await skin('base.lib',{name:'Different archive under the same id'});
- await service.importLocal((await buildArchive(changed)).file());await service.disable(changed.key);
+ const browseRelease=async()=>(await service.details(changed.id)).releases.find(r=>r.version===changed.version);
+ await service.importLocal((await buildArchive(changed)).file());
+ assert.ok((await service.state()).active.includes(changed.key));
+ for(const active of [true,false]){
+  if(!active)await service.disable(changed.key);
+  const row=await browseRelease();
+  assert.deepEqual([row.installed,row.enabled,row.support.installable,row.support.reason],[false,false,false,'catalog-changed']);
+ }
  await assert.rejects(service.plan('top.app','1.0.0'),code('catalog-changed'));
  assert.deepEqual((await service.state()).active,[]);
  await service.remove(changed.key);
- await service.importLocal((await buildArchive(packs.lib)).file());await service.disable(packs.lib.key);
+ await service.importLocal((await buildArchive(packs.lib)).file());
+ const exact=await browseRelease();
+ assert.deepEqual([exact.installed,exact.enabled,exact.support.installable,exact.support.reason],[true,true,true,null]);
+ await service.disable(packs.lib.key);
+ const disabled=await browseRelease();assert.deepEqual([disabled.installed,disabled.enabled,disabled.support.installable],[true,false,true]);
  rewrite(files,'projects/base.lib.json',r=>{r.releases[0].validation='structure-only';});
  await service.browse({refresh:true});
  await assert.rejects(service.plan('top.app','1.0.0'),code('dependency-unavailable'));

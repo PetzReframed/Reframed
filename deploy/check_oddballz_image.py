@@ -170,10 +170,12 @@ def verify_first_visit_saved(before, after):
 
 def verify_hatch(initial, picked, carried, released, hatched):
     phases = [picked, carried, released, hatched]
-    ticks = [initial['updates'], *(p['updates'] for p in phases)]
+    ticks = [initial['updates'], picked['updates'], carried['updates'], released['updates']]
+    if released != hatched:
+        ticks.append(hatched['updates'])
     if any(a >= b for a, b in zip(ticks, ticks[1:])) or any(p['egg'] != 'WA' for p in phases):
         raise ValueError(f'Missing ordered Walret updates: {phases}')
-    if any(p['creature'] for p in phases[:3]) or carried['cursor'] != '1005' or released['cursor'] != '1000':
+    if picked['creature'] or carried['creature'] or carried['cursor'] != '1005' or released['cursor'] != '1000':
         raise ValueError(f'Walret pickup, carry or release failed: {phases[:3]}')
     width, height = initial['size']
     left, top, right, bottom = map(int, hatched['creature'].split(','))
@@ -307,8 +309,11 @@ def hatch_walret(page, canvas, initial, remaining):
             carried = after_input({'pointer': f'{x},{y}', 'egg': 'WA'})
     finally:
         page.mouse.up()
-    released = after_input({'cursor': '1000', 'egg': 'WA'})
-    hatched = wait_for(released['updates'], {'states': '9,32', 'egg': 'WA'})
+    # The first neutral-cursor paint can already contain the emerging or hatched Walret.
+    released = wait_for(carried['updates'], {'cursor': '1000', 'egg': 'WA'})
+    hatched = released
+    if released['states'] != '9,32':
+        hatched = wait_for(released['updates'], {'states': '9,32', 'egg': 'WA'})
     verify_hatch(initial, picked, carried, released, hatched)
     grip = carry_visible_walret(page, canvas, move, remaining)
     return dict(picked=picked, carried=carried, released=released, hatched=hatched, grip=grip)

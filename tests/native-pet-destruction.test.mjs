@@ -6,6 +6,9 @@ import {createNativePetConstruction,NATIVE_PET_CONSTRUCTION_VTABLES} from '../we
 import {createNativePetDestruction} from '../web/native-pet-destruction.js';
 import {createNativeReferenceLink,constructNativeSpriteReference} from '../web/native-reference-link.js';
 import {nativePetEventRow,NATIVE_PET_EVENT_TABLE} from '../web/native-pet-event-insertion.js';
+import {createNativeAreaRestoredPets} from '../web/native-area-restored-pets.js';
+import {nativeOberonSceneReferences} from '../web/native-oberon-construction.js';
+import {createNativeWorldSceneChanges} from '../web/native-world-scene-changes.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={flag2c:0,flag2d:1,field2c8:null};
  const world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>20,getNativeNullSprite:()=>null,getShlGlobals:()=>shell,
@@ -52,6 +55,59 @@ test('active pet persistence preserves original action/save ordering before reso
 });
 
 function saving(f){const s=f.actor.execution;s.flag3b68=1;s.field4902=-1;s.flag366a=1;s.field39a8=0;s.field4b64.flag5bbb2=0;Object.assign(f.shell,{flag2c:1,field30:1});f.world.getNativeShellGlobalStorage=()=>({global668a84:{flag10:0}});const seen=[];f.world.performNativePetDestructionAction4d3620=()=>seen.push('picture');f.world.saveNativePet57f840=()=>seen.push('synchronize');return seen;}
+test('MovePetz retires an inactive Door-state pet and calls its live save only when eligible',()=>{
+ for(const mode of ['writable','read-only','suppressed info']){
+  const f=fixture(),{world,heap,actor,shell}=f,s=actor.execution,info=s.field4b64,manager=world.global66a810;
+  Object.assign(s,{field3694:3004,field3d04:14,flag3e0c:1,flag3b68:1,field4900:-1,field4902:-1,
+   flag366a:1,field39a8:mode==='read-only'?0x200:0});
+  info.flag5bbb2=Number(mode==='suppressed info');
+  Object.assign(shell,{flag2b:0,flag2c:1,flag2d:0,field30:1});
+  const alloc=world.allocateNativePetConstruction;
+  const saved=alloc(16),actors=alloc(4),infos=alloc(32),descriptors=alloc(2*0x430);
+  const ref=nativeOberonSceneReferences(saved)[0];
+  constructNativeSpriteReference(ref);createNativeReferenceLink(world).assign(ref,actor);
+  heap.writePointer(actors,0,actor);Object.assign(manager,{field4c:actors,field50:1});
+  heap.writePointer(infos,28,info); // The fixture pet is the second registry entry.
+  const seen=[],scope={},expectActor=p=>assert.equal(p,actor);
+  Object.assign(world,{global66a0e8:saved,global66a0ec:1,global66a110:null,global66a114:0,
+   global6597e4:null,global66aa10:infos,global66aa00:descriptors,
+   getScriptCallbackGlobals:()=>shell,getReservedAlpoInitializationIds:()=>({count:2,entries:[{field0:3000},{field0:3004}]}),
+   getNativeShellGlobalStorage:()=>({global668a84:{flag10:0}}),getNativeResourceLibraryModuleQueue:()=>({field4:0}),
+   // Area placement, movement into the Crib and animation cleanup are scene services.
+   addNativeRestoredPetToCurrent:(m,p,index)=>{assert.equal(m,manager);expectActor(p);assert.equal(index,-1);seen.push('restore');},
+   invokeNativeActorRemovalVirtual:(p,table,slot,...args)=>{
+    expectActor(p);assert.equal(table,s.field0);seen.push(slot);
+    if(slot===0x470)return s.flag3b68;
+    if(slot===0x918)assert.deepEqual(args,[]);else{assert.equal(slot,0x3a0);assert.deepEqual(args,[-1,666]);}
+   },
+   findNativeArea4ced30:(m,name,index)=>{assert.equal(m,manager);assert.equal(name,'Crib');assert.equal(index,-1);return scope;},
+   moveNativeActorToArea:(m,p,area)=>{assert.equal(m,manager);expectActor(p);assert.equal(area,scope);seen.push('move');},
+   notifyNativeAlpoDestruction4cefd0:()=>{},
+   performNativePetDestructionAction4d3620:(p,id)=>{expectActor(p);assert.equal(id,243);seen.push('picture');},
+   saveNativePet57f840:(p,flag)=>{expectActor(p);assert.equal(flag,0);seen.push('synchronize');},
+   // 57f770 itself resolves the actual actor's info and descriptor before this persistence boundary.
+   saveNativeLivePetCoordinator:function*(row,record,sync){
+    assert.equal(record,info);assert.equal(row.backing.byteOffset-descriptors.byteOffset,0x430);
+    assert.equal(sync,1);seen.push('write');return yield 'pending write';
+   }
+  });
+  createNativeAreaRestoredPets(world).restore();
+  assert.deepEqual(seen,['restore',0x470,0x918,0x3a0,'move']);
+  assert.equal(world.global66a0ec,0);assert.equal(s.flag1c8,1);assert.equal(manager.field50,1);
+  seen.length=0;
+  const retire=createNativeWorldSceneChanges(world).resolveWorldSceneChangesTask(manager);
+  if(mode==='writable'){
+   assert.deepEqual(retire.next(),{done:false,value:'pending write'});assert.equal(manager.field50,1);
+   assert.deepEqual(seen,['picture','synchronize','write']);assert.equal(retire.next(true).done,true);
+  }else{
+   assert.equal(retire.next().done,true);assert.deepEqual(seen,mode==='read-only'?[]:['synchronize']);
+  }
+  assert.equal(manager.field50,0);assert.throws(()=>heap.bytes(actor),/freed/);
+  for(const allocation of [descriptors,infos,actors,saved])world.freeNativePetConstruction(allocation);
+  assert.equal(heap.diagnostics().heapAllocations,0);
+ }
+});
+
 test('pet deletion holds actual info and observer owners through durable-save suspension, including canceled result',()=>{for(const committed of[true,false]){const f=fixture(),seen=saving(f),info=f.actor.execution.field4b64,observer=constructNativeSpriteReference({});observer.fieldc=f.actor;createNativeReferenceLink(f.world).link(observer,f.actor.execution.field4bd8);f.world.saveNativePet57f770=function*(){seen.push('write');const result=yield{kind:'write',bytes:Uint8Array.of(1,2)};assert.equal(result,committed);seen.push('settled');return result;};const task=f.ops.deletePetTask(f.actor,1),first=task.next();assert.equal(first.done,false);assert.equal(first.value.kind,'write');assert.equal(observer.fieldc,f.actor);assert.doesNotThrow(()=>f.heap.bytes(info));assert.deepEqual(seen,['picture','synchronize','write']);assert.equal(task.next(committed).done,true);assert.deepEqual(seen,['picture','synchronize','write','settled']);assert.equal(observer.fieldc,null);assert.equal(f.heap.diagnostics().heapAllocations,0);}});
 test('throwing into suspended save preserves native destructor unwind versus host failure',()=>{for(const native of[true,false]){const f=fixture();saving(f);const vector=f.actor.execution.field48e0.field0,before=f.heap.diagnostics(),error=Object.assign(Error('save rejected'),native?{nativeCode:7}:{});f.world.saveNativePet57f770=function*(){yield{kind:'write'};};const task=f.ops.deletePetTask(f.actor,1);assert.equal(task.next().done,false);assert.throws(()=>task.throw(error),e=>e===error);assert.doesNotThrow(()=>f.heap.bytes(f.actor));if(native){assert.equal(f.actor.execution.field48e0.field0,null);assert.throws(()=>f.heap.bytes(vector));}else assert.deepEqual(f.heap.diagnostics(),before);}});
 

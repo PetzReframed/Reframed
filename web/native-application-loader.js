@@ -10,6 +10,14 @@
 // was added still loads, without that scene in the Area catalog.
 const SCENE_KEYS=['kitchen','arabia','backYard','asianTemple','fantasyCastle','beach','salon','hauntedMansion','southSeas','snowScene','circus','wildWest','miniGames','scarabCrunch','mrBonez','mrKnight','obstacleCourse','garments','bunnyLooks'];
 const KEYS=['breeds','case','family','adoption','nursery','enchantedBox','commands','familyToys','adoptionToys','sounds','application','media','files','gotoIcons','intro','editor','suitcase','mouse','icon','ui','splash','palette','fonts','cursor','clothes'];
+const stringDigest=/^[a-f0-9]{64}$/;
+function validStringTable(table){
+ if(!table||Array.isArray(table)||typeof table!=='object')return false;
+ for(const key in table){
+  if(Object.hasOwn(table,key)&&(!stringDigest.test(key)||typeof table[key]!=='string'))return false;
+ }
+ return true;
+}
 const validFile=(entry,extension='.json')=>entry&&Number.isSafeInteger(entry.size)&&entry.size>0&&(/^[a-f0-9]{64}$/).test(entry.sha256)&&entry.file===entry.sha256+extension;
 // The byte table is {size,parts}, its files in order, or one file (older preparations); null if invalid.
 const byteParts=bytes=>bytes===undefined?[]:validFile(bytes,'.bin')?[bytes]:Array.isArray(bytes?.parts)&&bytes.parts.length>0&&bytes.parts.every(part=>validFile(part,'.bin'))&&bytes.parts.reduce((sum,part)=>sum+part.size,0)===bytes.size?bytes.parts:null;
@@ -392,7 +400,7 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
  const transport=createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files:[manifest.strings,...parts,...manifest.entries],clock,cacheStorage,verifyStored,pictureKeeper,keepFiles:[manifest.strings,...parts.map(part=>formOf(part)??part),...manifest.entries,...scenes.flatMap(scene=>[scene.packet,scene.bytes])]}),payload={};
  if(parts.some(formOf))transport.warm();
  const strings=await transport.read(manifest.strings,'strings');
- if(!strings||Array.isArray(strings)||typeof strings!=='object'||Object.entries(strings).some(([key,value])=>!(/^[a-f0-9]{64}$/).test(key)||typeof value!=='string'))throw Error('Invalid native application string table.');
+ if(!validStringTable(strings))throw Error('Invalid native application string table.');
  // The packets (small) load before the byte table (large), and every $nativeBytes they hold is recorded. Each
  // table part is then cut into those arrays as it arrives and let go: the table is never held whole beside its
  // copies (it was, which doubled what a start holds; a phone's browser ends a page that holds too much).

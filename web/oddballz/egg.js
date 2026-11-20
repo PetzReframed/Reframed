@@ -383,7 +383,9 @@ export function updateOddballzFunnel(world){
 // Made by 1158:0000 / 0142: type 14, friction 0.95, no spread, put away in the shelf.
 export const ODDBALLZ_EGG_FUNNEL_FRAMES=Object.freeze(['WobblesA','WobblesA','WobblesA','GrabbedA']);
 export function createOddballzEgg(shelf){
- const egg=createOddballzSprite(14);egg.friction=ODDBALLZ_SPRITE_PHYSICS.eggFriction;egg.spread=0;egg.player=null;egg.code=null;egg.falling=0;egg.fall=0;
+ const egg=createOddballzSprite(14);egg.friction=ODDBALLZ_SPRITE_PHYSICS.eggFriction;egg.spread=0;
+ egg.field7f45=0.1; // 1158:0000 copies the magnetic coefficient from DS:4566.
+ egg.player=null;egg.code=null;egg.falling=0;egg.fall=0;
  putOddballzSpriteAway(egg,1,shelf);return egg;
 }
 // The world these take: {shell, stage, crate, place (the shelf's), funnel (sprite), strips(code) (an egg's filmstrip),
@@ -443,7 +445,7 @@ export function updateOddballzEgg(egg,w){
   if(egg.was.field7e49||!egg.field7e49){w.cursor(5,1);w.event(0x25);}
  }else if(e.enteredHolder){
   returnOddballzEgg(w.crate,shell.eggTray,shell.eggSlot,w);w.note('sound',99);w.playEggSound?.(99);w.cursor(0,0);w.event(0x26);
- }else if(e.dropped||e.droppedRight||(!egg.was.field7e47&&egg.field7e47)){
+ }else if(e.dropped){
   w.cursor(0,0);
   if(egg.speed<=ODDBALLZ_SPRITE_PHYSICS.dropMost){
    if(!oddballzNearFunnel(currentShelfRect(w),egg.middle.x,egg.middle.y))w.event(0x28);
@@ -453,7 +455,9 @@ export function updateOddballzEgg(egg,w){
    }
    egg.speed=0;
   }else w.event(0x29);
- }else if(e.grabbed||e.grabbedRight){
+ // 1158:0608 rechecks +158 inside the three-edge release arm. The
+ // other two release edges suppress grabbing but do not drop the egg.
+ }else if(!e.droppedRight&&(egg.was.field7e47||!egg.field7e47)&&(e.grabbed||e.grabbedRight)){
   clearOddballzFilmstrip(egg.player);queueOddballzFilmstrip(egg.player,'GrabbedA');
   if(e.grabbed){
    w.cursor(5,1);const voice=random.next()%2===1?0xb1:0xb0;

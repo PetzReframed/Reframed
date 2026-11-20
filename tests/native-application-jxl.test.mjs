@@ -45,6 +45,57 @@ async function fixture(){
 }
 const inline=()=>createBrowserPictureKeeper({Worker:null});
 
+test('one exact-cover picture keeps its private worker reply while borrowed decoder replies remain isolated',async()=>{
+ const picture=bmp24(7,3,5),form=writeForm(picture,[{offset:0,length:picture.length,package:filler(16,7)}]);
+ const replies=[],progress=[];let replyView=null;
+ class PictureWorker{
+  postMessage({op}){assert.equal(op,'unpack');const source=picture.slice();
+   const message=structuredClone({bytes:source},{transfer:[source.buffer]});assert.equal(source.byteLength,0);
+   if(replyView)message.bytes=replyView;
+   replies.push(message.bytes);queueMicrotask(()=>this.onmessage({data:message}));
+  }
+  terminate(){}
+ }
+ const original=Object.getOwnPropertyDescriptor(globalThis,'Worker');let keeper;
+ try{
+  Object.defineProperty(globalThis,'Worker',{configurable:true,value:PictureWorker});
+  keeper=createBrowserPictureKeeper();
+  const first=await rebuildNativeApplicationJxl(form,picture.length,keeper,{onProgress:event=>progress.push(event)});
+  const second=await rebuildNativeApplicationJxl(form,picture.length,keeper);
+  assert.deepEqual(progress,[{done:0,count:1},{done:1,count:1}]);assert.deepEqual(first,picture);assert.deepEqual(second,picture);
+  assert.notEqual(first.buffer,second.buffer);second[0]=0;assert.equal(first[0],picture[0]);
+  const borrowed=await rebuildNativeApplicationJxl(form,picture.length,{slots:1,unpack:async()=>first});
+  assert.deepEqual(borrowed,picture);assert.notEqual(borrowed.buffer,first.buffer);
+  const publicReply=await keeper.unpack(filler(16,1)),originalUnpack=keeper.unpack;
+  keeper.unpack=async()=>publicReply;
+  const replaced=await rebuildNativeApplicationJxl(form,picture.length,keeper);
+  assert.deepEqual(replaced,picture);assert.notEqual(replaced.buffer,publicReply.buffer);keeper.unpack=originalUnpack;
+  const pkg=filler(16,7),twice=concat([picture,picture]);
+  const repeated=writeForm(twice,[{offset:0,length:picture.length,package:pkg},{offset:picture.length,length:picture.length,package:pkg}]);
+  const before=replies.length;assert.deepEqual(await rebuildNativeApplicationJxl(repeated,twice.length,keeper),twice);
+  assert.equal(replies.length,before+1);
+  const views=[new Uint8Array(picture.length+2).subarray(1,-1)];
+  if(typeof SharedArrayBuffer==='function')views.push(new Uint8Array(new SharedArrayBuffer(picture.length)));
+  for(replyView of views){
+   replyView.set(picture);const privateCopy=await rebuildNativeApplicationJxl(form,picture.length,keeper);
+   replyView[0]=0;assert.deepEqual(privateCopy,picture);assert.notEqual(privateCopy.buffer,replyView.buffer);
+  }
+  replyView=null;
+  const stop=new AbortController();
+  await assert.rejects(rebuildNativeApplicationJxl(form,picture.length,keeper,{signal:stop.signal,onProgress:({done})=>{
+   if(done)stop.abort();
+  }}),{name:'AbortError'});
+  const file=bundleFixture(picture,form);
+  const payload=await loadNativeApplicationPayload({...file.options,pictureKeeper:keeper,cacheStorage:null});
+  assert.equal(payload.breeds.encoded.buffer,replies.at(-1).buffer);
+  assert.equal(sha(payload.breeds.encoded),file.plain.sha256);
+  replyView=picture.slice();replyView[0]^=1;
+  const {value:error}=await quiet(()=>loadNativeApplicationPayload({...file.options,pictureKeeper:keeper,cacheStorage:null}));
+  assert.match(error.message,/rebuilt file is not the one the manifest names/);
+  assert.ok(first.buffer===replies[0].buffer,'an exact-cover worker reply needs no second output allocation');
+ }finally{keeper?.close();if(original)Object.defineProperty(globalThis,'Worker',original);else delete globalThis.Worker;}
+});
+
 test('a form rebuilds its byte file exactly; equal pictures share one package',async()=>{
  const {data,form,packA,packB}=await fixture(),unpacked=[],keeper=inline(),spy={slots:keeper.slots,unpack:packed=>{unpacked.push(packed.length);return keeper.unpack(packed);}};
  const layout=readNativeApplicationJxl(form,data.length);

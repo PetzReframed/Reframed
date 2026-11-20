@@ -33,6 +33,14 @@ import {browserPictureKeepSlots} from './browser-picture-codec-slots.js';
 export {BROWSER_PICTURE_KEEP_SLOTS,browserPictureKeepSlots} from './browser-picture-codec-slots.js';
 export const BROWSER_PICTURE_KEEP_LOCK='petz-picture-codec',BROWSER_PICTURE_KEEP_QUIET_MS=20000,BROWSER_PICTURE_KEEP_WARM_BYTES=48*1024*1024;
 const IDLE_MS=5000,RETRY_MS=1000;
+const exactUnpack=Symbol('exact application picture'),applicationKeepers=new WeakMap();
+// Only the normal codec worker can supply a fresh, exclusively transferred reply.
+// Replacement methods and other keepers keep their usual borrowed-result contract.
+export function unpackExactApplicationPicture(keeper,packed,options){
+ const unpack=keeper.unpack,privateKeeper=applicationKeepers.get(keeper);
+ if(privateKeeper&&unpack===privateKeeper.unpack)return privateKeeper.exact(packed,options);
+ return Promise.resolve(unpack.call(keeper,packed,options)).then(bytes=>({bytes,owned:false}));
+}
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 const turn=()=>new Promise(resolve=>setTimeout(resolve,0));
 const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
@@ -101,11 +109,11 @@ export function createBrowserPictureKeeper({Worker=globalThis.Worker,locks=globa
   const stop=()=>done(reject,pictureAbort(signal),false);
   const done=(settle,value,keep)=>{if(settled)return;settled=true;active.delete(unit);unit.cancel=null;signal.removeEventListener('abort',stop);unit.worker.onmessage=unit.worker.onerror=unit.worker.onmessageerror=null;if(keep&&!closed){unit.used=true;unit.timer=clock.setTimeout(()=>{idle.splice(idle.indexOf(unit),1);end(unit);},IDLE_MS);unit.timer?.unref?.();idle.push(unit);}else end(unit);settle(value);};
   unit.cancel=()=>done(reject,new DOMException('The picture keeper is closed.','AbortError'),false);
-  unit.worker.onmessage=({data})=>data?.error?done(reject,Object.assign(Error(String(data.error.message)),data.error.reason?{reason:data.error.reason}:{}),true):done(resolve,answer(op,data),true);
+  unit.worker.onmessage=({data})=>data?.error?done(reject,Object.assign(Error(String(data.error.message)),data.error.reason?{reason:data.error.reason}:{}),true):done(resolve,op===exactUnpack?{bytes:data?.bytes,owned:true}:answer(op,data),true);
   // A worker that fails before its first answer could not be started here (its script, module workers): none is tried again.
   unit.worker.onerror=unit.worker.onmessageerror=event=>{if(settled)return;event?.preventDefault?.();if(!unit.used)workerless=true;done(reject,unavailable(event?.message),false);};
   signal.addEventListener('abort',stop,{once:true});
-  try{const copy=bytes.slice();unit.worker.postMessage({op,bytes:copy,side},[copy.buffer]);}catch(error){done(reject,error,false);}
+  try{const copy=bytes.slice();unit.worker.postMessage({op:op===exactUnpack?'unpack':op,bytes:copy,side},[copy.buffer]);}catch(error){done(reject,error,false);}
  });}
  async function job(op,bytes,side=0,signal){
   if(signal.aborted)throw pictureAbort(signal);
@@ -116,6 +124,7 @@ export function createBrowserPictureKeeper({Worker=globalThis.Worker,locks=globa
   try{
    if(op==='pack'){const made=await packBrowserPictureTurns(bytes,{thumb:side});return answer(op,made.packed?{bytes:made.packed,thumb:made.thumb}:made);}
    if(op==='photo'){const made=await browserPictureJxlPhotoTurns(bytes,{thumb:side}).catch(error=>{if(error?.reason)return{reason:error.reason};throw error;});return answer(op,made.jxl?{bytes:made.jxl,thumb:made.thumb,alpha:made.alpha}:made);}
+   if(op===exactUnpack)return {bytes:await unpackBrowserPictureTurns(bytes),owned:false};
    return op==='pixels'?browserPictureJxlPixels(bytes):op==='chosen'?browserPictureJxlChosen(bytes):op==='thumb'?await thumbBrowserPictureTurns(bytes,side):await unpackBrowserPictureTurns(bytes);
   }finally{await turn();}
  }
@@ -156,7 +165,10 @@ export function createBrowserPictureKeeper({Worker=globalThis.Worker,locks=globa
  const unpack=(packed,{signal}={})=>perform('unpack',packed,0,false,signal),pixels=bytes=>perform('pixels',bytes),chosen=bytes=>perform('chosen',bytes);
  const later=work=>{const timer=setTimeout(()=>{if(!closed)work();},quiet);timer?.unref?.();};
  function close(){closed=true;for(const controller of pending)controller.abort(new DOMException('The picture keeper is closed.','AbortError'));for(const unit of active)unit.cancel();for(const unit of idle.splice(0))end(unit);}
- return{pack,thumb,photo,unpack,pixels,chosen,unpackNow:unpackBrowserPictureNow,ready:()=>loadBrowserPictureJxl(),later,close,slots:names.length};
+ const keeper={pack,thumb,photo,unpack,pixels,chosen,unpackNow:unpackBrowserPictureNow,ready:()=>loadBrowserPictureJxl(),later,close,slots:names.length};
+ if(typeof Worker==='function'&&Worker===globalThis.Worker&&url===null&&locks===(globalThis.navigator?.locks??null))
+  applicationKeepers.set(keeper,{unpack,exact:(packed,{signal})=>perform(exactUnpack,packed,0,false,signal)});
+ return keeper;
 }
 // The pictures a start finds in an old form, packed one after the other in the background. pending() answers the tokens
 // of the pictures to work on; read(token) answers {id, bytes} for one kept as its old form (BMP, PNG, GIF), {id, jxl} for

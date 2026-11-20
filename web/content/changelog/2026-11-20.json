@@ -3,6 +3,14 @@
   "changes": [
     {
       "type": "fix",
+      "message": "Mods now distinguishes a catalog release from a locally imported pack with the same ID and version but different files."
+    },
+    {
+      "type": "tweak",
+      "message": "Crash and bug reports show the attachment size and limit when an encoded screenshot or saved-game ZIP is too large."
+    },
+    {
+      "type": "fix",
       "message": "If Refresh fails while the Mods list is opening, the latest verified list stays available."
     },
     {

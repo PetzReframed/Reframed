@@ -12,6 +12,7 @@
 //   k package lengths;
 //   the byte file's other bytes, in order;
 //   the k packages, each placed wherever its picture lies (equal pictures share one).
+import {unpackExactApplicationPicture} from './browser-picture-keep.js';
 export const NATIVE_APPLICATION_JXL_VERSION=1;
 const MAGIC=[0x50,0x5a,0x4a,0x46],MOST=65536,HEAD=16;
 const refuse=reason=>{throw Object.assign(Error(`Unusable JPEG XL form (${reason}).`),{reason});};
@@ -91,9 +92,16 @@ export async function rebuildNativeApplicationJxl(form,size,keeper,{signal,onPro
     const index=next++,range=packages[index];
     await limited(slots,controller.signal,async()=>{
      try{
-      const bytes=await keeper.unpack(form.subarray(range.start,range.end),{signal:controller.signal});check();
-      writePicture(bytes,range.first);
-      if(range.repeats)for(const place of range.repeats)writePicture(bytes,place);
+      const packed=form.subarray(range.start,range.end),options={signal:controller.signal};
+      if(places.length===1&&range.first.length===size){
+       const {bytes,owned}=await unpackExactApplicationPicture(keeper,packed,options);check();
+       if(owned&&bytes instanceof Uint8Array&&bytes.length===size&&bytes.byteOffset===0&&
+          bytes.buffer instanceof ArrayBuffer&&bytes.buffer.byteLength===size&&!bytes.buffer.resizable)out=bytes;
+       else writePicture(bytes,range.first);
+      }else{
+       const bytes=await keeper.unpack(packed,options);check();writePicture(bytes,range.first);
+       if(range.repeats)for(const place of range.repeats)writePicture(bytes,place);
+      }
       onProgress({done:++done,count:packages.length});check();
      }catch(error){controller.abort(error);throw error;}
     });

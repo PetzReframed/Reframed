@@ -96,7 +96,7 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
  // What this playpen last saw or successfully submitted, independently of
  // what other connections may have committed since. Never alias the live Cat.
  const seenIntegers=new Map(),brains=new Map(),coats=new Map(),paintLayouts=new Map();
- let committedShelf;
+ let committedShelf,committedTray;
  let loaded=false;
  function remember({tray,slot,values,code,brain,paintStem,paint,paintBallIds},defaults=false){
   const save=(map,key,value)=>{if(!defaults||!map.has(key))map.set(key,value);};
@@ -174,7 +174,7 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
    });
   },
   async writeToyOptions(changes,guard){
-   let shelfWrite;
+   let shelfWrite,trayWrite;
    const result=await run('readwrite',store=>{
     let read;
     for(const [id,value] of changes){
@@ -182,11 +182,15 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
      const put=()=>{
       store.put({id:key,value});
       if(id===1&&Array.isArray(value))shelfWrite=value.slice();
+      if(id===0x81)trayWrite=value;
      };
      if(guard&&id===(guard.key??46)){
       read=store.get(key);
       read.onsuccess=()=>{
-       const previous=read.result?.value,expected=id===1&&committedShelf!==undefined?committedShelf:guard.expected;
+       const previous=read.result?.value;
+       let expected=guard.expected;
+       if(id===1&&committedShelf!==undefined)expected=committedShelf;
+       if(id===0x81&&committedTray!==undefined)expected=committedTray;
        if(previous===expected||(id===1&&Array.isArray(previous)&&Array.isArray(expected)&&
           previous.length===expected.length&&previous.every((word,i)=>word===expected[i])))put();
       };
@@ -194,9 +198,10 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
     }
     return read;
    });
-   // Publish our shelf baseline only after IndexedDB commits the write.
+   // Publish our Shelf and tray baselines only after IndexedDB commits the write.
    // A rejected transaction or a comparison that observed a peer owns none.
    if(shelfWrite)committedShelf=shelfWrite;
+   if(trayWrite!==undefined)committedTray=trayWrite;
    return result;
   },
   writePopBoxSelection:(names,changes)=>run('readwrite',store=>{

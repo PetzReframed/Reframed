@@ -44,13 +44,27 @@ class OddballzImageTests(unittest.TestCase):
         probe.verify_hatch(initial, *phases)
         for index, change in [(0, dict(egg='HK')), (1, dict(cursor='1000')),
                               (2, dict(updates=28)), (2, dict(cursor='1005')),
-                              (2, dict(creature='0,0,5,5')), (3, dict(states='28,83')),
+                              (1, dict(creature='0,0,5,5')), (3, dict(states='28,83')),
                               (3, dict(frame='')), (3, dict(creature='901,60,905,110')),
                               (3, dict(creature='20,20,20,40'))]:
             bad = phases.copy()
             bad[index] = {**bad[index], **change}
             with self.subTest(index=index, change=change), self.assertRaises(ValueError):
                 probe.verify_hatch(initial, *bad)
+
+    def test_release_can_already_show_walret_emerging_or_fully_hatched(self):
+        initial = dict(size=[1280, 757], updates=8)
+        picked = dict(updates=13, egg='WA', cursor='1040', states='28,84', frame='', creature='')
+        carried = dict(picked, updates=39, cursor='1005')
+        emerging = dict(carried, updates=44, cursor='1000', states='28,83',
+                        frame='126', creature='494,406,536,448')
+        hatched = dict(emerging, updates=52, states='9,32', frame='134', creature='466,424,554,529')
+        probe.verify_hatch(initial, picked, carried, emerging, hatched)
+        probe.verify_hatch(initial, picked, carried, hatched, hatched)
+        with self.assertRaises(ValueError):
+            probe.verify_hatch(initial, picked, carried, emerging, dict(hatched, updates=44))
+        with self.assertRaises(ValueError):
+            probe.verify_hatch(initial, picked, carried, emerging, emerging)
 
     def test_carried_walret_pixels_follow_the_grip_in_both_directions(self):
         for origin, target in ((200, 600), (600, 200)):

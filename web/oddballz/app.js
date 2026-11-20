@@ -177,9 +177,9 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
      if(second){touchDouble=false;p.leftDoubleClick();}
      else{mouseButtons|=1;p.leftDown();}
     }else if(e.button===2){
-     // A physical right press has its own native latch and target. The
-     // previous left button can release in that same sample.
-     p.mouseAfterTouchLift=null;
+     // A neutral touch can release alongside the new right press. A held
+     // object must first drop at the completed finger gesture's location.
+     if(!playpen.world.held)p.mouseAfterTouchLift=null;
      if(second){touchDouble=false;p.rightDoubleClick();}
      else{mouseButtons|=2;p.rightDown();}
     }

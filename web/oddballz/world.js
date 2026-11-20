@@ -143,7 +143,7 @@ export function createOddballzWorld(scene,stage,random,{readLocalTime=()=>new Da
  if(Number.isInteger(savedTray)&&savedTray>=0&&savedTray<oddballzEggTrayCount(world.crate))world.crate.tray=savedTray+1;
  // A smaller roster may display tray one in place of a saved tray it lacks.
  // Only a change from the tray this playpen displayed owns a checkpoint.
- let persistedTray=world.crate.tray-1,trayRevision=0;
+ let persistedTray=world.crate.tray-1,lastTrayAttempt,trayRevision=0;
  let savedShelf=scene.creatureProfiles?.toyOptions?.get(1),shelfRevision=0;
  const openingShelfPreference=savedShelf;
  let openingShelfRect=null,lastShelfAttempt=null;
@@ -173,12 +173,14 @@ export function createOddballzWorld(scene,stage,random,{readLocalTime=()=>new Da
   // when the funnel automatically turns to the returning creature's tray.
   const index=world.crate.tray-1;
   if(persistedTray===index)return;
+  const guard=lastTrayAttempt===index?{key:0x81,expected:savedTray}:undefined;
+  lastTrayAttempt=index;
   scene.creatureProfiles?.toyOptions?.set(0x81,index);
   // A later checkpoint can arrive before the hidden-tab write finishes.
   // Only the newest successful write can suppress a subsequent save.
   const revision=++trayRevision;
   persistedTray=null;
-  const saved=await scene.writeToyOptions?.(new Map([[0x81,index]]));
+  const saved=await scene.writeToyOptions?.(new Map([[0x81,index]]),guard);
   if(saved!==false&&revision===trayRevision)persistedTray=index;
  };
  if(scene.createShelfSound){

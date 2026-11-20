@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createOddballzSprite,createOddballzFilmstripPlayer,moveOddballzSprite,updateOddballzSprite} from '../web/oddballz/egg.js';
 import {tickOddballzMagnet,playOddballzMagnetContact} from '../web/oddballz/magnet.js';
+import {createOddballzEgg,pointOddballzEgg,setOddballzSpriteRect,updateOddballzEgg} from '../web/oddballz/egg.js';
+import {createOddballzPointer,createOddballzShell,sampleOddballzShell} from '../web/oddballz/input.js';
 
 function field(){
  const stage={width:800,height:600},shelf=createOddballzSprite(1);
@@ -28,6 +30,26 @@ test('Gravitron field applies signed stock intensity, strict range and near-cent
   if(speed!==0)assert.equal(ball.push.angle,Math.fround(-3.14159265358979));
   assert.equal(magnet.field7f79,active);
  }
+});
+
+test('the Gravitron pulls a freshly released tray egg by its original two pixels',()=>{
+ const {w,owners,tick}=field(),shelf=owners[1];
+ const slot={left:290,top:90,right:310,bottom:110};
+ shelf.contents={slots:Array.from({length:25},()=>({...slot})),home:new Int16Array(25),crateBounds:slot};
+ shelf.contents.home[13]=1;setOddballzSpriteRect(shelf,slot,w.stage);
+ const egg=owners[14]=createOddballzEgg(shelf);
+ setOddballzSpriteRect(egg,slot,w.stage);
+ Object.assign(w,{shelf,shell:createOddballzShell(w.stage),crate:{eggs:[{code:'WA',tray:1,slot:1}],tray:1,most:1,out:[]},
+  strips:()=>({frames:[{name:'GrabbedA',flags:4,left:0,top:0,right:20,bottom:20}]}),
+  note(){},cursor(){},random:{next:()=>0}});
+ const pointer=createOddballzPointer();
+ function stepEgg(){sampleOddballzShell(w.shell,pointer);pointOddballzEgg(egg,w);updateOddballzEgg(egg,w);}
+ pointer.moveTo(300,100);stepEgg();pointer.leftDown();stepEgg();
+ assert.deepEqual([egg.held,egg.code],[1,'WA']);
+ pointer.moveTo(140,100);stepEgg();stepEgg();pointer.leftUp();stepEgg();
+ assert.deepEqual([egg.held,egg.holder,egg.middle],[0,null,{x:140,y:100}]);
+ tick();assert.equal(egg.push.speed,2);
+ stepEgg();assert.deepEqual(egg.middle,{x:138,y:100});
 });
 
 test('Gravitron attenuation moves the loose Transformer and Flavorizer to their native screen pixels',()=>{
