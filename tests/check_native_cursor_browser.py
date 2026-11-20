@@ -15,6 +15,11 @@ from petz.import_assets import load_project_assets
 
 ROOT = Path(__file__).parents[1]
 ORIGIN = "http://127.0.0.1:49317"
+# Use the game's mobile viewport so WebKit hit-tests in device-width CSS pixels.
+CURSOR_PAGE = """<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>summary { width: 9rem; padding: 1rem; }</style>
+<main><details><summary>Touch test</summary>Opened</details></main>"""
 
 
 def check_phone(engine, *, packet_cache=False):
@@ -45,12 +50,24 @@ def check_phone(engine, *, packet_cache=False):
             browser.close()
 
 
+def check_phone_tap(page):
+    summary = page.locator("summary")
+    hit = summary.evaluate("""element => {
+      const r = element.getBoundingClientRect();
+      const target = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return {width: innerWidth, scale: visualViewport.scale, target: target?.tagName};
+    }""")
+    assert hit == {"width": page.viewport_size["width"], "scale": 1, "target": "SUMMARY"}, hit
+    summary.tap(timeout=5000)
+    page.locator("details[open]").wait_for(state="visible", timeout=5000)
+
+
 def check_cursor_profile(context, name, manifest):
     page = context.new_page()
     page.route(f"{ORIGIN}/**", lambda route: route.fulfill(
         content_type="text/javascript", path=ROOT / "web" / "native-cursor-frame.js")
         if urlsplit(route.request.url).path == "/native-cursor-frame.js" else
-        route.fulfill(content_type="text/html", body="<main><details><summary>Touch test</summary>Opened</details></main>"))
+        route.fulfill(content_type="text/html", body=CURSOR_PAGE))
     page.goto(ORIGIN, timeout=10000)
     result = page.evaluate("""async ({manifest, desktop}) => {
               const {loadOriginalCursorFrames,createBrowserCursorFrameHost,createNativeCursorFrame} =
@@ -101,8 +118,7 @@ def check_cursor_profile(context, name, manifest):
         assert result["cursor"] == "default" and result["pixel"] is None, result
         from tests.check_browser_mobile_webkit import phone_input_profile
         phone_input_profile(page)
-        page.locator("summary").tap()
-        page.locator("details[open]").wait_for(state="visible", timeout=5000)
+        check_phone_tap(page)
     return page
 
 
