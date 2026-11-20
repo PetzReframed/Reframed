@@ -35,8 +35,8 @@ from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.check_browser_native_options import start
 from tests.check_browser_oddballz_playpen import layout, pins, tray_one_glyph
-from tools.oddballz_assets.bundle import bundle
-from tools.oddballz_assets.tree import TREE_ROOT
+from tools.oddballz.assets.bundle import bundle
+from tools.oddballz.assets.tree import TREE_ROOT
 
 SIZES = {'desktop': dict(viewport={'width': 1280, 'height': 800}),
          'phone': dict(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)}

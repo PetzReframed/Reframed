@@ -4,7 +4,7 @@ import struct
 import unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 class DogbedBehaviorSource(unittest.TestCase):
  @classmethod
  def setUpClass(cls):

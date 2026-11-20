@@ -5,7 +5,7 @@ import struct
 import unittest
 
 from tests.asset_kind_roundtrip import SKIP, round_trip, summary
-from tools.assets.kinds import Entry, menus, roundtrip
+from tools.petz.assets.kinds import Entry, menus, roundtrip
 
 
 def text(value: str) -> bytes:

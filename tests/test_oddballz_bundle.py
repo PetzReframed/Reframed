@@ -1,4 +1,4 @@
-"""The Oddballz bundle (tools/oddballz_assets/bundle.py): what the Oddballz page loads, written from resources/oddballz/.
+"""The Oddballz bundle (tools/oddballz/assets/bundle.py): what the Oddballz page loads, written from resources/oddballz/.
 
 Original-resource checks need the asset tree; synthetic input checks do not.
 What the page makes of the bundle is checked in tests/oddballz-playpen.test.mjs.
@@ -12,16 +12,16 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.oddballz_assets.bundle import BUNDLE_ROOT, FORMAT, bundle
-from tools.oddballz_assets.egg_pack import egg_pack, reconstruct_egg_manifest
-from tools.oddballz_assets.tree import BUILD_ROOT, TREE_ROOT, TreeError
+from tools.oddballz.assets.bundle import BUNDLE_ROOT, FORMAT, bundle
+from tools.oddballz.assets.egg_pack import egg_pack, reconstruct_egg_manifest
+from tools.oddballz.assets.tree import BUILD_ROOT, TREE_ROOT, TreeError
 
 HAS_TREE = (TREE_ROOT / 'index.json').is_file()
 
 @unittest.skipUnless(HAS_TREE, 'needs the committed Oddballz resource tree')
 class HonkerSourceTests(unittest.TestCase):
     def test_startup_walkthrough_exports_four_dialogs_and_five_program_bitmap_recipes(self):
-        from tools.oddballz_assets.bundle import _startup_resources
+        from tools.oddballz.assets.bundle import _startup_resources
         program = json.loads((TREE_ROOT / 'program/module.json').read_text(encoding='utf-8'))['entries']
         files, pictures = {}, {}
         def put(key, payload, **metadata):
@@ -318,7 +318,7 @@ class HonkerSourceTests(unittest.TestCase):
         self.assertEqual([len(local['animations'][n]) for n in (339,340)], [77,0])
 
     def test_all_thirteen_tray_tables_resolve_stock_pickup_and_first_visit_wave_bytes(self):
-        from tools.oddballz_assets.bundle import _tray_wave_stems
+        from tools.oddballz.assets.bundle import _tray_wave_stems
         eggs = json.loads((TREE_ROOT / 'index.json').read_text(encoding='utf-8'))['creatures']
         self.assertEqual(len(eggs), 13)
         for egg in eggs:
@@ -360,7 +360,7 @@ class HonkerSourceTests(unittest.TestCase):
                 self.assertEqual(written[out / record['file']], raw)
 
     def test_original_zott_recall_resolves_five_egg_local_waves(self):
-        from tools.oddballz_assets.bundle import _zott_recall_wave_stems
+        from tools.oddballz.assets.bundle import _zott_recall_wave_stems
         folder = TREE_ROOT / 'eggs/ZOTT/odd'
         stems = _zott_recall_wave_stems((folder / 'text/AN_SND.txt').read_bytes())
         self.assertEqual(stems, ['AN_ODDD1', 'AN_ODDD2', 'AN_XTRA3', 'AN_XTRA4', 'AN_XTRA5'])
@@ -372,7 +372,7 @@ class HonkerSourceTests(unittest.TestCase):
             self.assertEqual((len(data), sha256(data).hexdigest()), (row['size'], row['sha256']))
 
     def test_original_singing_slots_resolve_to_51_authenticated_egg_waves(self):
-        from tools.oddballz_assets.bundle import _singing_wave_stems
+        from tools.oddballz.assets.bundle import _singing_wave_stems
         catalog = [('HK', 'HONKER', 7), ('QP', 'QUADRPUS', 5), ('AN', 'ZOTT', 9), ('WA', 'WALRET', 7),
                    ('DI', 'DYNAROO', 8), ('AE', 'MODVARK', 6), ('LP', 'LIPS', 9)]
         for code, directory, count in catalog:
@@ -388,7 +388,7 @@ class HonkerSourceTests(unittest.TestCase):
                 self.assertEqual((data[:4], len(data), sha256(data).hexdigest()), (b'RIFF', row['size'], row['sha256']))
 
     def test_original_retail_hatch_waves_resolve_two_ids_to_six_unique_resources(self):
-        from tools.oddballz_assets.bundle import _hatch_wave_stems
+        from tools.oddballz.assets.bundle import _hatch_wave_stems
         catalog = [('QP', 'QUADRPUS', 'QP_EGOT1', 47660), ('AN', 'ZOTT', 'AN_EGOT2', 43175),
                    ('WA', 'WALRET', 'WA_EGOT1', 35797), ('DI', 'DYNAROO', 'DI_EGOT2', 28195),
                    ('AE', 'MODVARK', 'AE_EGOT1', 35014), ('LP', 'LIPS', 'LP_EGOT2', 28195)]
@@ -407,8 +407,8 @@ class HonkerSourceTests(unittest.TestCase):
 
     def test_candidate_catalog_exports_authentic_honker_parents_script_texture_and_egg_sound(self):
         from tests.test_oddballz_food_bundle import FoodBundleTests
-        from tools.assets.pictures import palettes, expand
-        from tools.bundle_jxl import package
+        from tools.petz.assets.pictures import palettes, expand
+        from tools.petz.bundle_jxl import package
 
         helper = FoodBundleTests()
         fixture = helper.fixture()
@@ -536,9 +536,9 @@ class WithoutATreeTests(unittest.TestCase):
                 'glob': lambda path, pattern: iter(()),
             }.items():
                 stack.enter_context(patch.object(Path, name, replacement))
-            stack.enter_context(patch('tools.oddballz_assets.bundle.palettes', return_value={}))
-            stack.enter_context(patch('tools.oddballz_assets.bundle.expand', side_effect=lambda record, table: record))
-            stack.enter_context(patch('tools.oddballz_assets.bundle.package', side_effect=lambda recipe, data: b'packed:' + data))
+            stack.enter_context(patch('tools.oddballz.assets.bundle.palettes', return_value={}))
+            stack.enter_context(patch('tools.oddballz.assets.bundle.expand', side_effect=lambda record, table: record))
+            stack.enter_context(patch('tools.oddballz.assets.bundle.package', side_effect=lambda recipe, data: b'packed:' + data))
             manifest = bundle(tree, out)
             retail_module = tree / 'common/retail/module.json'
             for stem in ('WIND', 'FIRE', 'DROP'):

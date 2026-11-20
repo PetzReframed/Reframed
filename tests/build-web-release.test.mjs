@@ -5,7 +5,7 @@ import os from 'node:os';
 import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {buildWebRelease,auditOutput} from '../tools/build_web_release.mjs';
+import {buildWebRelease,auditOutput} from '../tools/shared/build_web_release.mjs';
 
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 async function fixture(t){

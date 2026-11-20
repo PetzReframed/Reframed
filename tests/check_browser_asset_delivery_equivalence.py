@@ -35,7 +35,7 @@ def small_bundle(directory):
     from petz.native_application_resources import application_startup_payload
     from petz.native_font_resources import native_font_resource_packet
     from petz.native_application_bundle import export_application_bundle
-    from tools.bundle_jxl import tree_pictures
+    from tools.petz.bundle_jxl import tree_pictures
     store=load_project_assets();ids=[next(k for k,v in store.breeds.items() if v[1].name==name) for name in ['Alley Cat.cat','Dalmatian.dog']]
     # As shipped: the byte files that hold the tree's pictures as their JPEG XL forms.
     export_application_bundle(application_startup_payload(store,breed_ids=ids,fonts=native_font_resource_packet(splash=True,banner=True)),directory,pictures=tree_pictures(ROOT/'resources/petz'))

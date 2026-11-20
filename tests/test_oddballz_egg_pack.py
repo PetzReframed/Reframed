@@ -9,8 +9,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from tools.oddballz_assets.egg_pack import egg_pack
-from tools.oddballz_assets.tree import TreeError
+from tools.oddballz.assets.egg_pack import egg_pack
+from tools.oddballz.assets.tree import TreeError
 
 
 class EggPackTest(unittest.TestCase):
@@ -51,7 +51,7 @@ class EggPackTest(unittest.TestCase):
             (directory / 'manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
 
     def test_prepare_egg_pack_cli_preserves_served_bytes_and_original_download_order(self):
-        from tools.oddballz_assets.__main__ import main
+        from tools.oddballz.assets.__main__ import main
         existing = [{'code': code, 'tray': 2, 'slot': i, 'name': code} for i, code in enumerate(['PF', 'DA'], 1)]
         for manifest in (self.original, self.full):
             manifest['eggs'][:0] = existing
@@ -75,7 +75,7 @@ class EggPackTest(unittest.TestCase):
                 out = self.root / f'prepared-{i}'
                 argv = ['oddballz_assets', 'prepare-egg-pack', 'JE', '--base', str(base), '--out', str(out),
                         '--tree', str(self.root / 'tree')]
-                with patch('sys.argv', argv), patch('tools.oddballz_assets.prepare_egg_pack.bundle', writer), redirect_stdout(io.StringIO()):
+                with patch('sys.argv', argv), patch('tools.oddballz.assets.prepare_egg_pack.bundle', writer), redirect_stdout(io.StringIO()):
                     self.assertEqual(main(), 0)
                 self.assertEqual(calls[-2:], [['PF', 'DA'], ['PF', 'DA', 'JE']])
                 pack = json.loads((out / 'pack.json').read_bytes())
@@ -84,7 +84,7 @@ class EggPackTest(unittest.TestCase):
                 self.assertEqual((self.base / 'manifest.json').read_bytes(), raw)
 
     def test_prepare_egg_pack_rejects_divergent_and_unavailable_bases_before_output(self):
-        from tools.oddballz_assets.prepare_egg_pack import prepare_egg_pack
+        from tools.oddballz.assets.prepare_egg_pack import prepare_egg_pack
         for case in ('non-egg setting', 'replaced info page', 'legacy', 'installed'):
             served = copy.deepcopy(self.original)
             if case == 'non-egg setting':
@@ -96,7 +96,7 @@ class EggPackTest(unittest.TestCase):
             else:
                 served['eggs'] = served.pop('downloads')
             (self.base / 'manifest.json').write_text(json.dumps(served), encoding='utf-8')
-            with self.subTest(case=case), patch('tools.oddballz_assets.prepare_egg_pack.bundle', return_value=self.original) as writer:
+            with self.subTest(case=case), patch('tools.oddballz.assets.prepare_egg_pack.bundle', return_value=self.original) as writer:
                 with self.assertRaises(TreeError):
                     prepare_egg_pack(self.root / 'tree', self.base, self.out, 'JE')
                 self.assertEqual(writer.call_count, 1 if case in ('non-egg setting', 'replaced info page') else 0)
@@ -183,7 +183,7 @@ class EggPackTest(unittest.TestCase):
                 self.assertFalse(self.out.exists())
 
     def test_apply_publishes_a_complete_bundle_and_preserves_both_inputs(self):
-        from tools.oddballz_assets.apply_egg_pack import apply_egg_pack
+        from tools.oddballz.assets.apply_egg_pack import apply_egg_pack
         pack = egg_pack(self.base, self.installed, self.out, 'JE')
         target = self.root / 'expanded'
         self.assertEqual(apply_egg_pack(self.base, self.out, target), self.full)
@@ -220,12 +220,12 @@ class EggPackTest(unittest.TestCase):
         return gz_pack, shared, added['files'][shared]['file']
 
     def test_install_two_independent_egg_packs_from_one_base(self):
-        from tools.oddballz_assets.apply_egg_pack import apply_egg_pack
+        from tools.oddballz.assets.apply_egg_pack import apply_egg_pack
         gz_pack, _, _ = self.prepare_independent_packs()
         for codes, packs in [(['JE', 'GZ'], [self.out, gz_pack]), (['GZ', 'JE'], [gz_pack, self.out])]:
             target = self.root / '-'.join(codes)
             if codes[0] == 'JE':
-                from tools.oddballz_assets.__main__ import main
+                from tools.oddballz.assets.__main__ import main
                 argv = ['oddballz_assets', 'apply-egg-pack', '--base', str(self.base), '--pack', str(packs[0]),
                         '--pack', str(packs[1]), '--out', str(target)]
                 with patch('sys.argv', argv), redirect_stdout(io.StringIO()) as output:
@@ -245,7 +245,7 @@ class EggPackTest(unittest.TestCase):
                 self.assertEqual(sha256((target / row['file']).read_bytes()).hexdigest(), row['sha256'])
 
     def test_combined_packs_reject_incompatible_or_damaged_inputs_before_publication(self):
-        from tools.oddballz_assets.apply_egg_pack import apply_egg_pack
+        from tools.oddballz.assets.apply_egg_pack import apply_egg_pack
         gz_pack, shared, shared_file = self.prepare_independent_packs()
         target = self.root / 'invalid'
         with self.assertRaisesRegex(TreeError, 'occupied slot|already installed'):
@@ -271,7 +271,7 @@ class EggPackTest(unittest.TestCase):
         self.assertFalse(target.exists())
 
     def test_apply_does_not_publish_a_damaged_resource_or_a_mismatched_base(self):
-        from tools.oddballz_assets.apply_egg_pack import apply_egg_pack
+        from tools.oddballz.assets.apply_egg_pack import apply_egg_pack
         egg_pack(self.base, self.installed, self.out, 'JE')
         target = self.root / 'expanded'
         for path in [self.base / self.original['files']['cat-sounds/JE']['file'],

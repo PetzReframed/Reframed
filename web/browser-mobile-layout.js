@@ -191,16 +191,18 @@ function introPage(dialog,width,height,menuRow,scale,style,scroll){
  style(dialog,{width:panelWidth+'px',height:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'52px',bottom:'8px',overflowX:'hidden',overflowY:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
  const caption=dialog.querySelector('.nd-caption');if(caption)style(caption,{height:'46px',lineHeight:'46px',fontSize:'16px'});
+ // A phone held sideways has little height: a smaller logo and the buttons four to a row leave room for the text.
+ const short=height<480,columns=short&&inner>=420?4:2;
  let y=8;
- if(picture){const box=rect(picture),whole=rect(canvas),k=Math.min(1,inner/(box.w/logoScale)),left=8+(inner-box.w*k)/2;style(canvas,{left:(left-box.x*k)+'px',top:(y-box.y*k)+'px',width:whole.w*k+'px',height:whole.h*k+'px'});y+=box.h*k+8;}
+ if(picture){const box=rect(picture),whole=rect(canvas),k=Math.min(1,inner/(box.w/logoScale),short?height*0.22/Math.max(1,box.h):1),left=8+(inner-box.w*k)/2;style(canvas,{left:(left-box.x*k)+'px',top:(y-box.y*k)+'px',width:whole.w*k+'px',height:whole.h*k+'px'});y+=box.h*k+8;}
  for(const node of texts.sort((a,b)=>rect(a).y-rect(b).y)){
   if(!node.textContent.trim()){style(node,{display:'none'});continue;}
   style(node,{left:'8px',top:y+'px',width:inner+'px',height:'auto',minHeight:'22px',fontSize:'16px',lineHeight:'22px',whiteSpace:'pre-wrap',overflowWrap:'anywhere',textAlign:'left',overflow:'visible'});y+=node.offsetHeight+8;
  }
- if(notes){const room=Math.max(80,height-16)-68-y-Math.ceil(buttons.length/2)*52-8;style(notes,{left:'8px',top:y+'px',width:inner+'px',height:'auto',fontSize:'16px',lineHeight:'22px'});
+ if(notes){const room=Math.max(80,height-16)-68-y-Math.ceil(buttons.length/columns)*52-8;style(notes,{left:'8px',top:y+'px',width:inner+'px',height:'auto',fontSize:'16px',lineHeight:'22px'});
   style(notes,{height:Math.min(notes.scrollHeight+2,Math.max(3*22+8,room))+'px'});y+=notes.offsetHeight+8;} //the box takes the room left above the buttons, at least three lines
- const half=(inner-8)/2;
- for(const [i,button]of buttons.entries()){style(button,{left:(8+(i%2)*(half+8))+'px',top:y+'px',width:(i===buttons.length-1&&i%2===0?inner:half)+'px',height:'44px',fontSize:'16px',lineHeight:'20px',whiteSpace:'normal',padding:'4px'});if(i%2===1||i===buttons.length-1)y+=52;}
+ const half=(inner-8*(columns-1))/columns;
+ for(const [i,button]of buttons.entries()){style(button,{left:(8+(i%columns)*(half+8))+'px',top:y+'px',width:(columns===2&&i===buttons.length-1&&i%2===0?inner:half)+'px',height:'44px',fontSize:'16px',lineHeight:'20px',whiteSpace:'normal',padding:'4px'});if(i%columns===columns-1||i===buttons.length-1)y+=52;}
  style(dialog,{height:Math.min(y+68,Math.max(80,height-16))+'px'});client.scrollTop=scroll?.top??0;return true;
 }
 // Petz Photo (dialog 135) becomes one column: the size line, the photo (the native paint surface cropped to
@@ -371,7 +373,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   // bar's column lies against the fitted game, so the room beside it is as wide as the fitted game.
   const client=phone?workspace.querySelector(MAIN_CLIENT):null,staged=client?.clientWidth>0&&client.clientHeight>0;geometry=null;
   const bar=phone&&!side?Math.max(0,(touchBar.element.offsetHeight||0)+20-64):0;
-  const roomWidth=Math.max(fit.width,side?(staged?availableWidth-BROWSER_TOUCH_COLUMN-8:0):availableWidth),roomHeight=Math.max(fit.height,availableHeight-bar);
+  const roomWidth=Math.max(fit.width,side?(staged?availableWidth-BROWSER_TOUCH_COLUMN-8:0):availableWidth),roomHeight=Math.max(fit.height,availableHeight-bar+(phone&&!side&&!(touchBar.element.offsetHeight>0)?56:0)); //no touch bar on the page (before Play): its row is the pages' too
   // The magnified view: what the client measures unmagnified, and the room the page has for its window.
   if(staged){
    const v=viewport.getBoundingClientRect(),c=client.getBoundingClientRect();
@@ -379,7 +381,11 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    // magnified picture, a tall menu, a popup or a dialog is always inside the game's own area and never over the page.
    style(viewport,{width:roomWidth+'px',height:roomHeight+'px',background:'#16181a'});
    geometry={client,cw:client.clientWidth,ch:client.clientHeight,left:c.left-v.left,top:c.top-v.top,aw:(roomWidth-(fit.width-c.width))/fit.scale,ah:(roomHeight-(fit.height-c.height))/fit.scale,max:Math.max(BROWSER_MOBILE_ZOOM_STEP,1.5/fit.scale)};applyZoom();geometry.arranged=[geometry.width,geometry.height];
-  }else{zoom={scale:1,x:0,y:0};unpublish();}
+  }else{zoom={scale:1,x:0,y:0};unpublish();
+   // A page of the game shown before play (Welcome, the Intro pages) is taller than the fitted game: the game's own
+   // backdrop colour fills the room behind it, so the page does not hang out of a short box.
+   if(phone&&workspace.querySelector('[data-native-dialog-id="2000"],[data-native-dialog-id="2006"],[data-native-dialog-id="2007"]'))style(viewport,{width:roomWidth+'px',height:roomHeight+'px',background:'#285b60'});
+  }
   // The menu bar and its nested menus keep their normal CSS text size; the bar is as wide as the shown game.
   const shownWidth=geometry?fit.width+(geometry.width-geometry.cw)*fit.scale:fit.width;
   for(const bar of workspace.querySelectorAll('[role=menubar]')){

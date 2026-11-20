@@ -13,7 +13,7 @@ from playwright.sync_api import expect, sync_playwright
 if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 
 from petz.assets import PeFile
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 
 ROOT = "http://127.0.0.1:8000"
 RESOURCES = game_file("Resource")

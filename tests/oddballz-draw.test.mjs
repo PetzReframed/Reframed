@@ -394,7 +394,7 @@ test('the tree: Walret\'s order and shades over its standing animation, as the s
  }
 });
 const hairBmp=path.join(root,'build/resources/oddballz/installed/art/textures/HAIR10.BMP');
-test('the tree: Walret\'s standing animation drawn frame by frame as the statements written out again draw it; frame 0 pinned',{skip:reason||(!fs.existsSync(hairBmp)&&'no rebuilt HAIR10.BMP (python -m tools.oddballz_assets build)')},async()=>{
+test('the tree: Walret\'s standing animation drawn frame by frame as the statements written out again draw it; frame 0 pinned',{skip:reason||(!fs.existsSync(hairBmp)&&'no rebuilt HAIR10.BMP (python -m tools.oddballz.assets build)')},async()=>{
  const {createOddballzSpanTables}=await import('../web/oddballz/raster.js'),{readOddballzTexture}=await import('../web/oddballz/texture.js'),{readOddballzPalette,oddballzColourLookup}=await import('../web/oddballz/art.js');
  const {model,ballz,frames}=walret(),rgb=readOddballzPalette(fs.readFileSync(path.join(tree,'common/base/text/PAL.out'))),colours=oddballzColourLookup(rgb);
  const hair=readOddballzTexture(fs.readFileSync(hairBmp),rgb,colours),scene={tables:createOddballzSpanTables(),index:colours.index,textures:n=>model.textureList[n].name.toLowerCase()==='\\art\\textures\\hair10.bmp'?hair:null};

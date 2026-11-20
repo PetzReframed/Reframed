@@ -10,7 +10,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from tools.build_game_artifact import MOD_VALIDATOR_FILES, package
+from tools.shared.build_game_artifact import MOD_VALIDATOR_FILES, package
 from tests.test_game_build_artifact import GameBuildArtifactTests
 
 

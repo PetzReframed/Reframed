@@ -4,7 +4,7 @@ The browser's fake capture device plays a generated fixture
 (tests/fixtures/voice, see provenance.json) in a loop. The check covers the off
 state (no voice module, no getUserMedia, nothing fetched from /voice/), Options >
 Voice Commands..., the pinned engine from resources/petz/voice (python -m
-tools.fetch_voice_engine), the word ids reaching the game worker's native voice
+tools.petz.fetch_voice_engine), the word ids reaching the game worker's native voice
 hook, Mic Off and Disable, with either speech engine (--engine vosk|moonshine,
 chosen in the panel). The goal side is covered with saved pets by
 tests/native-voice-recognition-original.test.mjs.
@@ -285,7 +285,7 @@ def main():
     parser.add_argument('--out', type=Path, default=ROOT / 'local' / 'voice-accuracy')
     args = parser.parse_args()
     if not (vosk_engine_available() if args.engine == 'vosk' else voice_engine_available()):
-        raise SystemExit(f'Voice engine {args.engine} not installed: run python -m tools.fetch_voice_engine')
+        raise SystemExit(f'Voice engine {args.engine} not installed: run python -m tools.petz.fetch_voice_engine')
     args.out.mkdir(parents=True, exist_ok=True)
     store = load_project_assets()
     # One origin (the store belongs to it), two settings: straight into the game, and with the Welcome page first.

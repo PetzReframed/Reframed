@@ -33,7 +33,7 @@ from petz.import_assets import ASSET_ROOT
 from petz.native_application_bundle import export_application_bundle
 from petz.native_application_resources import application_startup_payload
 from petz.native_font_transport import load_native_font_packet
-from tools.bundle_jxl import tree_pictures
+from tools.petz.bundle_jxl import tree_pictures
 from tests.native_application_context import native
 from tests.check_browser_native_goto import SNAPSHOT, travel, press, arrive
 from tests.check_browser_native_editor_save import session, start
@@ -216,7 +216,7 @@ def main():
     store = load_project_assets()
     # The application bundle from this tree (it carries the Playscene Editor sounds), built into a private folder so the
     # shared build/resources/petz/native-application bundle is left as it is. As shipped, a byte file with pictures is written
-    # only as its JPEG XL form (tools/bundle_jxl.py).
+    # only as its JPEG XL form (tools/petz/bundle_jxl.py).
     bundle = OUT / 'bundle'
     if args.rebuild or not (bundle / 'manifest.json').exists():
         payload = application_startup_payload(store, fonts=load_native_font_packet(ASSET_ROOT / 'native-application-fonts.json'))

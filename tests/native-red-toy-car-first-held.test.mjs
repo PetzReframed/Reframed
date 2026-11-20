@@ -13,7 +13,7 @@ const decoded=spawnSync(join(root,'.venv',process.platform==='win32'?'Scripts/py
 from pathlib import Path
 import base64, hashlib
 from petz.assets import PeFile
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 
 path=game_file('Resource/Toyz/Red Toy Car.toy')
 assert hashlib.sha256(path.read_bytes()).hexdigest()=='cdaca94d8bccde4f2055711ab482f49fef064986ba6498aec8a0c60fa7f5da5e'

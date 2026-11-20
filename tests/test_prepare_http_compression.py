@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools import prepare_http_compression as tool
+from tools.shared import prepare_http_compression as tool
 
 
 class CompressionTests(unittest.TestCase):
@@ -230,7 +230,7 @@ class CompressionTests(unittest.TestCase):
                 self.assertFalse(list(self.out.glob('.compression-*')))
 
 
-@unittest.skipUnless(shutil.which('node'), 'Brotli representations are made by Node (tools/http_brotli.mjs)')
+@unittest.skipUnless(shutil.which('node'), 'Brotli representations are made by Node (tools/shared/http_brotli.mjs)')
 class BrotliTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

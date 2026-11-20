@@ -1,4 +1,4 @@
-"""tools/assets/add.py and petz.additional_assets on a generated asset directory: a legacy download lands in the named
+"""tools/petz/assets/add.py and petz.additional_assets on a generated asset directory: a legacy download lands in the named
 tree (resources/petz/) where extract would put it, marked as a legacy download, and the build makes it like any other file."""
 
 import json
@@ -9,12 +9,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.assets import pictures
-from tools.assets.add import add, mark_same, take_back
-from tools.assets.build import module_bytes
-from tools.assets.extract import ExtractError
-from tools.assets.kinds import kinds
-from tools.assets.source import game_file
+from tools.petz.assets import pictures
+from tools.petz.assets.add import add, mark_same, take_back
+from tools.petz.assets.build import module_bytes
+from tools.petz.assets.extract import ExtractError
+from tools.petz.assets.kinds import kinds
+from tools.petz.assets.source import game_file
 
 BUILT = game_file()
 GARMENT = "Resource/Clothes/Winter Earmuffs.clo"
@@ -25,7 +25,7 @@ LEGACY = {"provenance": "Legacy Petz download collection; original container pre
 
 
 @unittest.skipUnless((BUILT / GARMENT).is_file() and (BUILT / TEXTURE).is_file(),
-                     "the built asset directory (python -m tools.assets build) is missing")
+                     "the built asset directory (python -m tools.petz.assets build) is missing")
 class AddToTreeTests(unittest.TestCase):
     def setUp(self):
         environment = patch.dict(os.environ, {pictures.VENDORED: "vendored"})  # the vendored encoder, asked for
@@ -68,7 +68,7 @@ class AddToTreeTests(unittest.TestCase):
 
     def test_a_failed_add_takes_its_files_back(self):
         before = (self.tree / "index.json").read_bytes()
-        with patch("tools.assets.add.write_index", side_effect=OSError("disk full")), self.assertRaises(OSError):
+        with patch("tools.petz.assets.add.write_index", side_effect=OSError("disk full")), self.assertRaises(OSError):
             add(self.rows(), self.tree, log=lambda *_: None)
         self.assertEqual(sorted(p.name for p in self.tree.iterdir()), ["index.json"])
         self.assertEqual((self.tree / "index.json").read_bytes(), before)
@@ -101,9 +101,9 @@ class ImportIntoTreeTests(unittest.TestCase):
         entry = {"size": 3, "sha256": "x", "source": "C:\\d\\New.toy", "provenance": "reviewed",
                  "loadIdentity": {"numericId": 2, "internalName": "Sprite_New"}}
         calls = []
-        with patch("tools.assets.add.add", return_value=[self.tree / "toys/New/module.json"]) as added, \
-                patch("tools.assets.add.take_back", side_effect=lambda *a: calls.append("take back")), \
-                patch("tools.assets.build.build", side_effect=[RuntimeError("pinned"), None]) as built:
+        with patch("tools.petz.assets.add.add", return_value=[self.tree / "toys/New/module.json"]) as added, \
+                patch("tools.petz.assets.add.take_back", side_effect=lambda *a: calls.append("take back")), \
+                patch("tools.petz.assets.build.build", side_effect=[RuntimeError("pinned"), None]) as built:
             with self.assertRaisesRegex(RuntimeError, "pinned"):
                 _import_into_tree([("Resource/Toyz/New.toy", None, b"new", entry)], self.root, self.tree)
         (rows, _), _ = added.call_args

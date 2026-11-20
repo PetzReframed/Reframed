@@ -1,7 +1,7 @@
-"""tools/assets/pictures.py: the tree's bitmaps as JPEG XL pictures with a recipe in the records.
+"""tools/petz/assets/pictures.py: the tree's bitmaps as JPEG XL pictures with a recipe in the records.
 
 Asset-free: every bitmap is made here. The pictures are packed with the vendored encoder and unpacked with the vendored
-decoder through Node (tools/picture_jxl.mjs), as the build does; without Node those tests are skipped. With
+decoder through Node (tools/petz/picture_jxl.mjs), as the build does; without Node those tests are skipped. With
 PETZ_JXL_TOOLS (the folder of libjxl's cjxl and djxl, a development tool) the cjxl path and the reading of a .jxl a
 paint program saved are checked too.
 """
@@ -16,8 +16,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.assets import pictures
-from tools.assets.kinds import Entry, bitmaps as bitmaps_kind
+from tools.petz.assets import pictures
+from tools.petz.assets.kinds import Entry, bitmaps as bitmaps_kind
 
 NODE = shutil.which("node")
 TOOLS = os.environ.get(pictures.TOOLS)
@@ -148,7 +148,7 @@ class BitmapTests(unittest.TestCase):
             pictures.expand(one, {})
 
 
-@unittest.skipUnless(NODE, "Node.js runs the vendored JPEG XL codec (tools/picture_jxl.mjs)")
+@unittest.skipUnless(NODE, "Node.js runs the vendored JPEG XL codec (tools/petz/picture_jxl.mjs)")
 class CodecTests(unittest.TestCase):
     def setUp(self):
         environment = patch.dict(os.environ)
@@ -167,7 +167,7 @@ class CodecTests(unittest.TestCase):
             pictures.pack([samples()["colour"]])
         self.assertEqual(pictures.pack([]), [])  # nothing to store asks for nothing
         with tempfile.TemporaryDirectory() as temp:  # extract refuses before it writes anything
-            from tools.assets.extract import extract
+            from tools.petz.assets.extract import extract
             with self.assertRaisesRegex(pictures.PictureError, "--jxl-tools"):
                 extract(Path(temp) / "no-game", Path(temp) / "no-project", Path(temp) / "out")
             self.assertFalse((Path(temp) / "out").exists())
@@ -232,8 +232,8 @@ class CodecTests(unittest.TestCase):
         self.assertEqual(lenient["bitmaps/2010.jxl"], made["palette"])
 
     def test_plain_bitmaps_are_added_built_verified_and_converted(self):
-        from tools.assets.add import add
-        from tools.assets.edit import AcceptError, accept
+        from tools.petz.assets.add import add
+        from tools.petz.assets.edit import AcceptError, accept
         made = samples()
         root = self.tree()
         (root / "index.json").write_text(json.dumps(EMPTY_INDEX), encoding="utf-8")
@@ -265,8 +265,8 @@ class CodecTests(unittest.TestCase):
             accept([root / "wallpaper/Stripes.jxl"], root, log=lambda *_: None)
 
     def test_a_bmp_dropped_in_a_pictures_place_is_stored_as_its_jxl(self):
-        from tools.assets.add import add
-        from tools.assets.edit import AcceptError, accept
+        from tools.petz.assets.add import add
+        from tools.petz.assets.edit import AcceptError, accept
         made = samples()
         root = self.tree()
         (root / "index.json").write_text(json.dumps(EMPTY_INDEX), encoding="utf-8")
@@ -315,15 +315,15 @@ class CodecTests(unittest.TestCase):
                          [data for _, data in found])
         problems = []
         self.assertEqual((pictures.check(root, problems), problems), (2, []))
-        from tools.assets.tree import indexed_files
+        from tools.petz.assets.tree import indexed_files
         self.assertIn(root / "help/pictures/bm1.jxl", indexed_files(root))
 
     def test_the_petz4_rows_keep_their_bitmaps_as_pictures(self):
         import base64
-        from tools.assets.add import add
-        from tools.assets.edit import accept
-        from tools.assets.tree import indexed_files
-        from tools.bundle_jxl import tree_pictures
+        from tools.petz.assets.add import add
+        from tools.petz.assets.edit import accept
+        from tools.petz.assets.tree import indexed_files
+        from tools.petz.bundle_jxl import tree_pictures
         made = samples()
         dib, cotton = made["palette"][14:], made["sixteen"]  # RT_BITMAP 1050 (a packed DIB) and BMP COTTONGREY
 
@@ -463,8 +463,8 @@ class ToolTests(unittest.TestCase):
             pictures.decode(self.cjxl("g.pam", bytes(transparent)))
 
     def test_accept_takes_an_edited_plain_picture_and_takes_it_back(self):
-        from tools.assets.add import add
-        from tools.assets.edit import AcceptError, accept, edits
+        from tools.petz.assets.add import add
+        from tools.petz.assets.edit import AcceptError, accept, edits
         made = samples()
         root = Path(self.temp.name).resolve() / "assets"
         (root / "program").mkdir(parents=True)

@@ -11,10 +11,10 @@ from types import SimpleNamespace
 from petz.assets import PeFile
 from petz.native_sound_inventory import INVENTORY
 from petz.native_sound_resources import native_sound_resource_packet
-from tools.assets.build import read_file
-from tools.assets.kinds.sounds import from_file
-from tools.assets.pe import _section_from_headers
-from tools.assets.tree import GAME_ROOT
+from tools.petz.assets.build import read_file
+from tools.petz.assets.kinds.sounds import from_file
+from tools.petz.assets.pe import _section_from_headers
+from tools.petz.assets.tree import GAME_ROOT
 
 
 def named_module(expected, indexed):

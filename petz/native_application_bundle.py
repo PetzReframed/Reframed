@@ -17,7 +17,7 @@ FORMAT = 'petz-native-application-v2'
 # Packets whose resource loaders accept transported bytes in place of their
 # canonical base64 `encoded` text (web/native-base64.js). The pictures of 'ui',
 # 'splash', 'media', 'palette' and 'bunnyLooks' travel so too: in byte files, which
-# their JPEG XL forms replace (tools/bundle_jxl.py), not as text in the strings.
+# their JPEG XL forms replace (tools/petz/bundle_jxl.py), not as text in the strings.
 BYTE_KEYS = frozenset({'breeds', 'case', 'family', 'adoption', 'nursery', 'kitchen', 'arabia', 'backYard', 'asianTemple', 'fantasyCastle', 'beach', 'salon', 'hauntedMansion', 'southSeas', 'snowScene', 'circus', 'miniGames', 'scarabCrunch', 'mrBonez', 'mrKnight', 'obstacleCourse', 'garments', 'enchantedBox', 'wildWest', 'familyToys',
                        'adoptionToys', 'sounds', 'files', 'gotoIcons', 'intro', 'editor', 'suitcase',
                        'mouse', 'clothes', 'ui', 'splash', 'media', 'palette', 'bunnyLooks'})
@@ -180,16 +180,16 @@ def byte_files(manifest):
 
 def manifest_files(manifest):
     """Every content-addressed file a manifest lists, deferred scene packets included; a byte file that travels only as
-    its JPEG XL form (`jxl`, tools/bundle_jxl.py) is that form."""
+    its JPEG XL form (`jxl`, tools/petz/bundle_jxl.py) is that form."""
     scenes = [row for scene in manifest.get('scenes', []) for row in (scene['packet'], scene['bytes'])]
     return [manifest['strings'], *manifest['entries'], *(row.get('jxl', row) for row in byte_files(manifest)), *scenes]
 
 
 def byte_file(root, row):
     """A v2 byte file's bytes: read, or, for one published only as its JPEG XL form, rebuilt in memory through Node
-    (tools/bundle_jxl.py rebuilt); nothing is written."""
+    (tools/petz/bundle_jxl.py rebuilt); nothing is written."""
     if 'jxl' in row:
-        from tools.bundle_jxl import rebuilt
+        from tools.petz.bundle_jxl import rebuilt
         return rebuilt(Path(root) / row['jxl']['file'], row['size'], row['sha256'])
     return (Path(root) / row['file']).read_bytes()
 
@@ -248,7 +248,7 @@ def export_application_bundle(payload, destination, plan=None, pictures=None):
     The manifest also lists, for load on demand: `modules` (every shipped module: its byte file, offset, size and
     SHA-256, by installation path under Resource/) and, per packet entry, `refers` (the byte files it refers into).
 
-    pictures: the asset tree's pictures (tools/bundle_jxl.py tree_pictures). Every byte file that holds one of them is
+    pictures: the asset tree's pictures (tools/petz/bundle_jxl.py tree_pictures). Every byte file that holds one of them is
     published only as its JPEG XL form, checked by rebuilding it in Node first: its row is {name, size, sha256, jxl:
     {file, size, sha256}}, the size and SHA-256 of the byte file the form rebuilds, and no plain file is written.
     """
@@ -353,19 +353,19 @@ def export_application_bundle(payload, destination, plan=None, pictures=None):
     if files:
         found = {}
         if pictures:
-            from tools.bundle_jxl import picture_places
+            from tools.petz.bundle_jxl import picture_places
             found = picture_places(files, references, modules, pictures)
 
         def byte_row(name):
             data = bytes(files[name])
             if name not in found:
                 return {'name': name, **publish(data, '.bin')}
-            from tools.bundle_jxl import form
+            from tools.petz.bundle_jxl import form
             return {'name': name, 'size': len(data), 'sha256': sha256(data).hexdigest(), 'jxl': publish(form(data, found[name], pictures), '.bin')}
 
         rows = [byte_row(name) for name in order]
         if found:
-            from tools.bundle_jxl import FormError, check_forms
+            from tools.petz.bundle_jxl import FormError, check_forms
             try:
                 check_forms([{'form': destination / row['jxl']['file'], 'size': row['size'], 'sha256': row['sha256'], 'name': row['name']}
                              for row in rows if 'jxl' in row])
@@ -390,8 +390,8 @@ def main():
     if not (tree / 'index.json').is_file():
         parser.exit(1, f'{tree} has no index.json\n')
     try:
-        from tools.assets.source import store as tree_store
-        from tools.bundle_jxl import tree_pictures
+        from tools.petz.assets.source import store as tree_store
+        from tools.petz.bundle_jxl import tree_pictures
         store = tree_store(tree)
         fonts = load_native_font_packet(args.fonts or args.assets_dir / 'native-application-fonts.json')
         payload = application_startup_payload(store, fonts=fonts, breed_ids=args.breed)

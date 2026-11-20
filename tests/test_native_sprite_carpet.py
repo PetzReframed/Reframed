@@ -8,7 +8,7 @@ import unittest
 
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 
 ROOT = Path(__file__).resolve().parents[1]
 SHAS = {'Blue Carpet': 'ecb07b4bbadd306e7abd3aee67d991023d43b312bd9be238d326fc3a710efd68',

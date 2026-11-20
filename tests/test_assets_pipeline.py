@@ -1,4 +1,4 @@
-"""tools/assets: the named asset tree (resources/petz/) and the pipeline that makes today's bytes from it.
+"""tools/petz/assets: the named asset tree (resources/petz/) and the pipeline that makes today's bytes from it.
 
 Asset-free checks always run. With PETZ_GAME_DIR (the Petz 5 installation): every module comes apart and back
 together byte for byte, and resources/petz/ (when extracted) rebuilds every module and Petz 5.exe resource exactly.
@@ -13,9 +13,9 @@ import types
 import unittest
 from unittest.mock import patch
 
-from tools.assets import kinds as kind_registry, packets, tables
-from tools.assets.kinds import RAW, Entry, roundtrip, safe_name, stem
-from tools.assets.tree import GAME_ROOT, tree_path
+from tools.petz.assets import kinds as kind_registry, packets, tables
+from tools.petz.assets.kinds import RAW, Entry, roundtrip, safe_name, stem
+from tools.petz.assets.tree import GAME_ROOT, tree_path
 
 ROOT = Path(__file__).resolve().parents[1]
 GAME_DIR = os.environ.get("PETZ_GAME_DIR")
@@ -49,7 +49,7 @@ class KindInterfaceTests(unittest.TestCase):
     def test_registry_rejects_a_type_claimed_twice(self):
         fakes = {}
         for name, kind in (("fake_one", "pictures"), ("fake_two", "photos")):
-            module = types.ModuleType(f"tools.assets.kinds.{name}")
+            module = types.ModuleType(f"tools.petz.assets.kinds.{name}")
             module.KIND, module.TYPES = kind, (2,)
             fakes[module.__name__] = module
         with patch.dict(sys.modules, fakes), patch.object(kind_registry, "KIND_MODULES", ("fake_one", "fake_two")):
@@ -114,7 +114,7 @@ class TreeTests(unittest.TestCase):
     def test_every_file_of_the_game_has_a_place(self):
         if not (GAME_ROOT / "index.json").is_file():
             self.skipTest("resources/petz/ is not extracted (no resources/petz/index.json)")
-        from tools.assets.source import Source
+        from tools.petz.assets.source import Source
         for key in Source(GAME_ROOT).names():
             if key not in packets.SOURCES and key != "manifest.json":
                 tree_path(key)
@@ -123,7 +123,7 @@ class TreeTests(unittest.TestCase):
 class GeneratedDirectoryTests(unittest.TestCase):
     def test_a_directory_built_in_an_earlier_format_or_from_another_tree_is_built_again(self):
         import tempfile
-        from tools.assets import build as builder
+        from tools.petz.assets import build as builder
         with tempfile.TemporaryDirectory() as temp:
             out, game = Path(temp) / "built", Path(temp) / "assets"
             out.mkdir()
@@ -142,7 +142,7 @@ class GeneratedDirectoryTests(unittest.TestCase):
 
     def test_a_build_removes_only_files_it_did_not_make_inside_its_own_folders(self):
         import tempfile
-        from tools.assets.build import OWNED, prune
+        from tools.petz.assets.build import OWNED, prune
         with tempfile.TemporaryDirectory() as temp:
             out = Path(temp)
             made = {name: "" for name in ("notices/bunny-sounds-LICENSE.md",
@@ -168,7 +168,7 @@ class GeneratedDirectoryTests(unittest.TestCase):
 @unittest.skipUnless(GAME_DIR, "Set PETZ_GAME_DIR for original-asset checks")
 class InstallationTests(unittest.TestCase):
     def test_every_module_comes_apart_and_back_together_exactly(self):
-        from tools.assets.pe import join, modules, split
+        from tools.petz.assets.pe import join, modules, split
         count = 0
         for install, module in modules(Path(GAME_DIR)):
             description, parts = split(module)
@@ -179,8 +179,8 @@ class InstallationTests(unittest.TestCase):
     def test_the_tree_rebuilds_every_module_and_program_resource_exactly(self):
         if not (GAME_ROOT / "index.json").is_file():
             self.skipTest("resources/petz/ is not extracted (no resources/petz/index.json)")
-        from tools.assets.build import module_bytes, program_parts
-        from tools.assets.pe import read_pe
+        from tools.petz.assets.build import module_bytes, program_parts
+        from tools.petz.assets.pe import read_pe
         index = json.loads((GAME_ROOT / "index.json").read_text(encoding="utf-8"))
         registered = kind_registry.kinds()
         for row in index["modules"]:

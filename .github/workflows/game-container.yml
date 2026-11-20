@@ -43,7 +43,7 @@ jobs:
             oddballz
             resources/oddballz
       - name: Validate dated player changelog
-        run: python3 tools/check_changelog.py
+        run: python3 tools/shared/check_changelog.py
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
@@ -105,7 +105,7 @@ jobs:
           pulse_socket="${XDG_RUNTIME_DIR}/pulse/native"
           test -S "$pulse_socket"
           packages=$("$READY_WORK/venv/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
-          # The cursor comparison reads the committed tree, whose JPEG XL pictures Node.js decodes (tools/picture_jxl.mjs).
+          # The cursor comparison reads the committed tree, whose JPEG XL pictures Node.js decodes (tools/petz/picture_jxl.mjs).
           node_bin=$(dirname "$(readlink -f "$(command -v node)")")
           mkdir -p "$READY_WORK/browser-evidence"
           docker run -d --init --name "$READY_CONTAINER-browsers" --network host --shm-size=1g \
@@ -127,17 +127,17 @@ jobs:
         run: |
           # The build writes the bundle's byte files that hold pictures only as their JPEG XL forms (Node checks each);
           # the export copies them, so neither the image nor the sidecars hold a plain copy of those files.
-          "$READY_WORK/venv/bin/python" -m tools.assets build --out "$READY_WORK/built-assets"
-          "$READY_WORK/venv/bin/python" -m tools.oddballz_assets bundle --include-food --out "$READY_WORK/oddballz"
+          "$READY_WORK/venv/bin/python" -m tools.petz.assets build --out "$READY_WORK/built-assets"
+          "$READY_WORK/venv/bin/python" -m tools.oddballz.assets bundle --include-food --out "$READY_WORK/oddballz"
           node --input-type=module - "$READY_WORK/oddballz/manifest.json" <<'JS'
           import {readFileSync} from 'node:fs';
           import {checkOddballzManifest} from './web/oddballz/bundle.js';
           checkOddballzManifest(JSON.parse(readFileSync(process.argv[2], 'utf8')));
           JS
           "$READY_WORK/venv/bin/python" -m petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets" --oddballz-bundle "$READY_WORK/oddballz"
-          "$READY_WORK/venv/bin/python" -m tools.prepare_http_compression --kind bundle --root "$READY_WORK/context/assets/native-application" --out "$READY_WORK/context/http-compression" --brotli node
-          "$READY_WORK/venv/bin/python" -m tools.prepare_http_compression --kind help --root "$READY_WORK/context/assets/help" --out "$READY_WORK/context/http-compression/help" --brotli node
-          "$READY_WORK/venv/bin/python" -m tools.prepare_http_compression --kind oddballz --root "$READY_WORK/context/assets/oddballz/bundle" --out "$READY_WORK/context/http-compression/oddballz" --brotli node
+          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind bundle --root "$READY_WORK/context/assets/native-application" --out "$READY_WORK/context/http-compression" --brotli node
+          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind help --root "$READY_WORK/context/assets/help" --out "$READY_WORK/context/http-compression/help" --brotli node
+          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind oddballz --root "$READY_WORK/context/assets/oddballz/bundle" --out "$READY_WORK/context/http-compression/oddballz" --brotli node
           python - <<'PY'
           import hashlib, os
           from pathlib import Path
@@ -198,7 +198,7 @@ jobs:
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          "$READY_WORK/venv/bin/python" -m tools.require_private_image --image "$PRODUCTION_IMAGE" --owner "$GITHUB_REPOSITORY_OWNER" --owner-kind "$OWNER_KIND"
+          "$READY_WORK/venv/bin/python" -m tools.shared.require_private_image --image "$PRODUCTION_IMAGE" --owner "$GITHUB_REPOSITORY_OWNER" --owner-kind "$OWNER_KIND"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           tag="sha-$GITHUB_SHA-assets-${READY_ASSET_SHA:0:12}"
           docker tag "$READY_IMAGE" "$PRODUCTION_IMAGE:$tag"

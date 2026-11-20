@@ -2,7 +2,7 @@
 and version blocks. Each has a decoder that also says where the template ends (a resource is padded to 512 bytes)
 and an encoder that gives the same bytes back.
 
-They differ from the 32-bit forms Petz 5 uses (tools/assets/kinds): text is Windows-1252 bytes, not UTF-16; a
+They differ from the 32-bit forms Petz 5 uses (tools/petz/assets/kinds): text is Windows-1252 bytes, not UTF-16; a
 string table entry has a one-byte length; a dialog has a one-byte control count, no extended styles and one-byte
 class atoms; nothing is aligned except the version block.
 """

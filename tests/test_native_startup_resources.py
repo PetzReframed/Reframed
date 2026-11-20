@@ -7,7 +7,7 @@ from petz.assets import AssetError, Resource
 from petz.import_assets import load_project_assets
 from petz.native_texture_resources import native_startup_resource_packet, native_lnz_resource_packet
 from tests.test_native_lnz_resource_provider import Store
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 
 
 def fixture():

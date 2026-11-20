@@ -1,4 +1,4 @@
-// Lockstep differential gate for the release build (tools/build_release.py).
+// Lockstep differential gate for the release build (tools/shared/build_release.py).
 // Runs the saved test cat pair's natural observation (the cat-pair harness:
 // Family Room, ordinary world updates, only platform time advancing) twice in
 // one process: once on the checked source (web/) and once on the release build,

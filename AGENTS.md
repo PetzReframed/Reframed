@@ -83,7 +83,7 @@ For multi-step tasks, state a brief plan:
   Validate packaging from committed blobs or a fresh checkout; a Windows working
   copy can hide newline conversion. Do not rewrite manifest hashes to accept it.
 - Oddballz, the second game, has its own readers (`oddballz/`), asset tool
-  (`tools/oddballz_assets`) and tracked tree (`resources/oddballz/**`, also `-text`,
+  (`tools/oddballz/assets`) and tracked tree (`resources/oddballz/**`, also `-text`,
   under the same byte-exact rule; docs `oddballz.md`). No Petz 5 path moves for it.
 - `.github/workflows/game-build.yml` owns source gates and invokes the reusable
   `game-container.yml` publisher after they pass. Publish the same repository
@@ -121,7 +121,7 @@ For multi-step tasks, state a brief plan:
 - Do not add Oddballz player changelog entries until Oddballz is fully done.
   Its isolated `web/oddballz/` and `resources/oddballz/` development paths are exempt
   from the note requirement; Petz and shared chooser/UI changes remain gated.
-- Run `python -m tools.check_changelog`. CI requires dated notes for changed
+- Run `python -m tools.shared.check_changelog`. CI requires dated notes for changed
   gameplay/UI or assets. For internal-only changes to those paths, use a
   descriptive commit trailer `Changelog: none - <reason>` rather than adding
   developer-only content to the player changelog.

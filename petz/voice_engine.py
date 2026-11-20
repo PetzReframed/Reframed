@@ -162,7 +162,7 @@ VOSK_MODEL_FILES = {"am/final.mdl": 15962575, "graph/disambig_tid.int": 102, "gr
 
 # The files a browser keeps for Voice Commands: the Vosk engine module, the model files and the dictionary
 # table, each by its path under the voice folder, its size and its SHA-256 (petz/voice_engine_files.py, which
-# tools/voice_engine_manifest.py writes from the tracked resources/petz/voice). The server answers /voice/vosk/ and /voice/dictionary/ only for
+# tools/petz/voice_engine_manifest.py writes from the tracked resources/petz/voice). The server answers /voice/vosk/ and /voice/dictionary/ only for
 # its rows; the browser keeps a downloaded file only when it is a row's bytes (the server does not hash them).
 KEPT_ROUTES = ("/voice/vosk/", "/voice/dictionary/")
 VOICE_ENGINE_DIR_KEYS = ("PETZ_VOICE_ENGINE_DIR",)
@@ -227,7 +227,7 @@ def vosk_engine_module(package: bytes) -> bytes:
     worker = worker[worker.index("\n", 10) + 1:]
     start, end = worker.index("var LoadVosk = (function() {"), worker.index("module.exports = LoadVosk;")
     code = worker[start:worker.rindex("\n", 0, end) + 1]
-    return ("// Extracted by tools/fetch_voice_engine.py from vosk-browser 0.0.8 dist/vosk.js\n"
+    return ("// Extracted by tools/petz/fetch_voice_engine.py from vosk-browser 0.0.8 dist/vosk.js\n"
             "// (Apache-2.0; see COPYING and NOTICE): the Emscripten module of its worker.\n"
             + code + "export default LoadVosk;\n").encode("utf-8")
 

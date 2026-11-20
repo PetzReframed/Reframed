@@ -60,7 +60,7 @@ PET_SAMPLE_ROOT = WEB_ROOT.parent / "local" / "pet-samples"
 PET_SAMPLES = {"chip": "Chip.pet", "jester": "Jester.pet"}
 STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charset=utf-8"),
           "/": ("index.html", "text/html; charset=utf-8"),
-          # The site icon: the paw in a frame, drawn by tools/make_site_icons.py. The other files in web/icons
+          # The site icon: the paw in a frame, drawn by tools/petz/make_site_icons.py. The other files in web/icons
           # (larger sizes and the logo on a background) are kept for the project and are not served.
           "/favicon.ico": ("icons/favicon.ico", "image/x-icon"),
           "/icons/favicon-16.png": ("icons/favicon-16.png", "image/png"),
@@ -2096,7 +2096,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 public_url: str | None = None, kept_voice_root: Path | None = None,
                 game_chooser: bool | None = None, oddballz_bundle_root: Path | None = None) -> type[BaseHTTPRequestHandler]:
     # web_root serves the STATIC game modules: web/ (checked source, the default
-    # here and in tests) or the release build of tools/build_release.py.
+    # here and in tests) or the release build of tools/shared/build_release.py.
     # kept_voice_root: the folder of the voice files a browser keeps (petz/voice_engine.py); without one it is
     # PETZ_VOICE_ENGINE_DIR, else voice_root, and none at all for a prepared runtime, which does not contain them.
     if (store is None) == (prepared_runtime is None):
@@ -2156,7 +2156,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
         runtime_config['gameChooser'] = True
     else:
         runtime_config.pop('gameChooser', None)
-    # The Oddballz bundle's folder (python -m tools.oddballz_assets bundle), sent only with the chooser on; a server
+    # The Oddballz bundle's folder (python -m tools.oddballz.assets bundle), sent only with the chooser on; a server
     # without it answers its addresses as files that are not there.
     if oddballz_bundle_root is None:
         oddballz_bundle_root = (prepared_runtime.oddballz_bundle_root if prepared_runtime is not None
@@ -2655,7 +2655,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     if parsed.query:
                         raise RequestError("Native help does not accept query parameters")
                     if not help_packet.is_file():
-                        raise AssetError("Help is not built; run python -m tools.assets build")
+                        raise AssetError("Help is not built; run python -m tools.petz.assets build")
                     self.send_data(200, help_packet.read_bytes(), "application/json")
                 elif parsed.path == "/api/native-palette-sources":
                     if parsed.query:
@@ -2920,14 +2920,14 @@ def main() -> None:
     source.add_argument("--assets-dir", type=Path, default=ASSET_ROOT, help="Self-contained project assets (default)")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--release", action="store_true",
-                        help="Serve the release build of web/ (tools/build_release.py) instead of the checked source")
+                        help="Serve the release build of web/ (tools/shared/build_release.py) instead of the checked source")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     web_root = WEB_ROOT
     if args.release:
-        # The release build is a generated copy of web/ (tools/build_release.py),
+        # The release build is a generated copy of web/ (tools/shared/build_release.py),
         # rebuilt here whenever web/ or the build tool changed.
-        from tools.build_release import BuildError, ensure_built
+        from tools.shared.build_release import BuildError, ensure_built
         try:
             web_root = ensure_built()
         except BuildError as exc:
@@ -2936,7 +2936,7 @@ def main() -> None:
         if not args.game_dir:
             # Made from the named tree (resources/petz/) when the directory has no build yet or one older than the tree.
             # The store reads the game's files from the tree in memory.
-            from tools.assets.build import ensure_built
+            from tools.petz.assets.build import ensure_built
             ensure_built(args.assets_dir, log=LOG.info)
         store = AssetStore(args.game_dir) if args.game_dir else load_project_assets(args.assets_dir)
         audio_root = AUDIO_ROOT if args.game_dir else args.assets_dir / "audio"

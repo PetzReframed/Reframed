@@ -10,13 +10,13 @@ import { createNativeFilmstripPlayback } from '../web/native-filmstrip-playback.
 import { createNativeTextureBitmap } from '../web/native-texture-bitmap.js';
 
 test('converted legacy toy art loads, plays every original frame and releases native owners', {
-  skip: !existsSync('resources/petz/index.json') && 'the built asset directory (python -m tools.assets build) is missing',
+  skip: !existsSync('resources/petz/index.json') && 'the built asset directory (python -m tools.petz.assets build) is missing',
 }, () => {
   const prepared = spawnSync('.venv/Scripts/python.exe', ['-c', String.raw`
 import base64,json
 from pathlib import Path
 from petz.assets import PeFile
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 from petz.legacy_filmstrip import decode_legacy_filmstrip,legacy_filmstrip_sprite
 from tests.legacy_downloads import legacy_downloads
 out=[]

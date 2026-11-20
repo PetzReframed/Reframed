@@ -1,4 +1,4 @@
-// The Oddballz bundle (port addition; tools/oddballz_assets/bundle.py writes it, the server sends it only with the game
+// The Oddballz bundle (port addition; tools/oddballz/assets/bundle.py writes it, the server sends it only with the game
 // chooser on): manifest.json names every item and its content-addressed file, <SHA-256>.bin. Each file is checked
 // against its size and SHA-256 when it arrives. A picture (a filmstrip's sheet, a playpen background) arrives as a
 // JPEG XL package and is rebuilt in memory, exactly, by the project's picture keeper (browser-picture-keep.js); a

@@ -26,10 +26,10 @@ def main():
     # response. Use the production byte table and verified resource packets.
     with tempfile.TemporaryDirectory(prefix='petz-startup-bundle-') as directory:
         bundle=Path(directory)
-        # As shipped: the byte files that hold the tree's pictures as their JPEG XL forms (tools/bundle_jxl.py).
+        # As shipped: the byte files that hold the tree's pictures as their JPEG XL forms (tools/petz/bundle_jxl.py).
         tree=ROOT/'resources/petz'
         if (tree/'index.json').is_file():
-            from tools.bundle_jxl import tree_pictures
+            from tools.petz.bundle_jxl import tree_pictures
             manifest=export_application_bundle(application_startup_payload(),bundle,pictures=tree_pictures(tree))
         else:
             manifest=export_application_bundle(application_startup_payload(),bundle)

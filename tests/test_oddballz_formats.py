@@ -7,7 +7,7 @@ import unittest
 from oddballz import ballz, scp, tables
 from oddballz.ne import nametable_bytes
 from oddballz.win16 import strings_bytes
-from tools.oddballz_assets.kinds import true_sizes
+from tools.oddballz.assets.kinds import true_sizes
 
 TEXT = b"(c) 1996 test\0"
 

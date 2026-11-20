@@ -344,7 +344,7 @@ class OnTests(unittest.TestCase):
         import shutil
         from deploy.check_oddballz_image import verify_transfer
         from deploy.compression import CompressionIndex
-        from tools.prepare_http_compression import prepare
+        from tools.shared.prepare_http_compression import prepare
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             bundle = root / 'bundle'

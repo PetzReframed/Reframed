@@ -1,4 +1,4 @@
-"""Release build (tools/build_release.py): structure, staleness and serving.
+"""Release build (tools/shared/build_release.py): structure, staleness and serving.
 
 Behaviour equivalence is the lockstep gate's job (tests/check_release_lockstep.py);
 these tests check that the build applies to the current source, fails loudly
@@ -11,8 +11,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools import build_release
-from tools.build_release import BuildError, build, build_current, field_names
+from tools.shared import build_release
+from tools.shared.build_release import BuildError, build, build_current, field_names
 
 ROOT = Path(__file__).resolve().parent.parent
 NODE = shutil.which('node')

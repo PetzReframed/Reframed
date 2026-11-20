@@ -113,7 +113,7 @@ test('Help default English and parameterized failure keep arbitrary error values
  const g=dom(),failed=createBrowserHelpViewer({...g,i18n:createBrowserI18n({messages:{'helpViewer.loadError':'Load test: {error}'}}),load:async()=>{throw Error('<bad> {error}');}});await failed.request({file:'Petz5.hlp',command:3});assert.equal(find(g,'p').textContent,'Load test: <bad> {error}');
  for(const count of [0,1,2])assert.equal(createBrowserI18n().t('helpViewer.foundCount',{count}),`${count} Topic${count===1?'':'s'} Found`);
 });
-// A Help picture travels as a JPEG XL package (tools/bundle_jxl.py help_pictures): the viewer rebuilds its BMP in memory.
+// A Help picture travels as a JPEG XL package (tools/petz/bundle_jxl.py help_pictures): the viewer rebuilds its BMP in memory.
 function helpBmp(){
  const width=5,height=3,stride=8,palette=[[0,0,0],[255,0,0],[0,128,255],[255,255,255]],out=new Uint8Array(54+16+stride*height),v=new DataView(out.buffer);
  out[0]=0x42;out[1]=0x4d;v.setUint32(2,out.length,true);v.setUint32(10,70,true);v.setUint32(14,40,true);v.setInt32(18,width,true);v.setInt32(22,height,true);v.setUint16(26,1,true);v.setUint16(28,8,true);v.setUint32(34,stride*height,true);v.setUint32(46,4,true);

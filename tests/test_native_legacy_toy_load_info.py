@@ -10,7 +10,7 @@ import pefile
 
 from petz.additional_assets import load_identity
 from petz.assets import PeFile
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 
 
 ROOT = Path(__file__).resolve().parents[1]

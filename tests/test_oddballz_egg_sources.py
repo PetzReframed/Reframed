@@ -4,7 +4,7 @@ import json
 import unittest
 
 from tests import test_oddballz_food_bundle as food_fixture
-from tools.oddballz_assets.tree import TreeError
+from tools.oddballz.assets.tree import TreeError
 
 
 class EggSourceTests(unittest.TestCase):

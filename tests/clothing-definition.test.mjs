@@ -30,7 +30,7 @@ test('unsupported variation directives fail explicitly',()=>{
 // Optional local provenance check; no original CLZ or bitmap payloads are committed.
 // PETZ_CLOTHING_PACK_DIR optionally selects a nested download; otherwise the
 // game's Resource/Clothes when it holds all nine, else the game's files as the asset tree makes them
-// (tools/assets/source.py: its Resource/Clothes and Resource/Downloaded_Textures).
+// (tools/petz/assets/source.py: its Resource/Clothes and Resource/Downloaded_Textures).
 // PETZ_GAME_DIR points at an original/imported game root containing Resource.
 import { spawnSync } from 'node:child_process';
 test('nine reviewed garments decode with their actual materials for both species', {skip:!process.env.PETZ_GAME_DIR},()=>{
@@ -40,7 +40,7 @@ from pathlib import Path
 from petz.assets import PeFile
 from petz.textures import indexed_bitmap
 names={'Bunny Sweater.clo','Desert Camouflage Sweater.clo','Jungle Camouflage Sweater.clo','Elf Hat.clo','Elf Pants.clo','Elf Sweater.clo','Winter Earmuffs.clo','Winter Pants.clo','Winter Sweater.clo'}
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 game=Path(os.environ['PETZ_GAME_DIR']);clothes=game/'Resource'/'Clothes'
 # The nine are downloads: an original install lacks them, the project's imported copy has them.
 root=Path(os.environ['PETZ_CLOTHING_PACK_DIR']) if os.environ.get('PETZ_CLOTHING_PACK_DIR') else clothes if all((clothes/n).exists() for n in names) else game_file('Resource')

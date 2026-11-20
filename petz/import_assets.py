@@ -1,6 +1,6 @@
 """The game's files for the server, the packager and the checks, read without executing game code: from the named
 asset tree (resources/petz/) in memory, with the checks the runtime's own decoders make; and the packets of Petz 5.exe's data
-that an installation makes, from which python -m tools.assets extract derives their recipes."""
+that an installation makes, from which python -m tools.petz.assets extract derives their recipes."""
 
 from __future__ import annotations
 
@@ -75,14 +75,14 @@ def check_project_file(key: str, data: bytes) -> None:
 
 
 def load_project_assets(root: Path = ASSET_ROOT) -> AssetStore:
-    """The game's files for the asset directory root, which python -m tools.assets build makes from the named asset
+    """The game's files for the asset directory root, which python -m tools.petz.assets build makes from the named asset
     tree (resources/petz/): read from that tree in memory, each put together and checked against its SHA-256 when it is first
-    read (tools/assets/source.py). Nothing under root is read."""
+    read (tools/petz/assets/source.py). Nothing under root is read."""
     try:  # petz/ imports without the asset tools (the image holds no tree): only this reader needs them
-        from tools.assets.source import store
-        from tools.assets.tree import GAME_ROOT
+        from tools.petz.assets.source import store
+        from tools.petz.assets.tree import GAME_ROOT
     except ImportError as exc:
-        raise AssetError("The asset tools (tools/assets) are not in this checkout") from exc
+        raise AssetError("The asset tools (tools/petz/assets) are not in this checkout") from exc
     if not (GAME_ROOT / "index.json").is_file():
         raise AssetError(f"The asset tree is missing ({GAME_ROOT / 'index.json'}): the game's files are made from it")
     return store(GAME_ROOT)
@@ -90,7 +90,7 @@ def load_project_assets(root: Path = ASSET_ROOT) -> AssetStore:
 
 def installation_packets(game_dir: Path) -> dict[str, bytes]:
     """The nine packets of Petz 5.exe's data as the runtime reads them, made in memory from an installation (its
-    resources and tables as data; nothing is run). python -m tools.assets extract derives their recipes from them."""
+    resources and tables as data; nothing is run). python -m tools.petz.assets extract derives their recipes from them."""
     game_dir = Path(game_dir).resolve()
     original = AssetStore(game_dir)
     executable = game_dir / "Petz 5.exe"

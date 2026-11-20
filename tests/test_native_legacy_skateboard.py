@@ -3,7 +3,7 @@ import hashlib,re,struct,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 ROOT=Path(__file__).resolve().parents[1]
 P3=Path(r'D:\Others\Petz 3\Petz 3.exe');P4=Path(r'D:\Others\Petz 4\Petz 4.exe');P5=Path(r'D:\Others\Petz 5\Petz 5.exe')
 SHA='f1948be33c213bb1f250add9936f6b4c8c0e75bdd2a9eb19b82f6386248ea176'

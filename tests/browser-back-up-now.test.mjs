@@ -75,7 +75,7 @@ test('the download starts only while the press\'s user activation lasts',()=>{
 
 test('the pictures are 16 by 16 and use the 16-colour palette; each disabled picture is grey and white',()=>{
  const palette=new Set(['#000000','#800000','#008000','#808000','#000080','#800080','#008080','#c0c0c0','#808080','#ff0000','#00ff00','#ffff00','#0000ff','#ff00ff','#00ffff','#ffffff']);
- assert.deepEqual(Object.keys(BROWSER_BACK_UP_NOW_GLYPHS),['disk','diskDisabled','download','downloadDisabled','busy']);
+ assert.deepEqual(Object.keys(BROWSER_BACK_UP_NOW_GLYPHS),['disk','diskDisabled','download','downloadDisabled','full','windowed','busy']);
  for(const [name,svg]of Object.entries(BROWSER_BACK_UP_NOW_GLYPHS)){
   assert.match(svg,/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="16" height="16" shape-rendering="crispEdges">/,name);
   const colours=[...svg.matchAll(/fill="(#[0-9a-f]{6})"/g)].map(m=>m[1]);assert.ok(colours.length&&colours.every(c=>palette.has(c)),name);
@@ -83,7 +83,7 @@ test('the pictures are 16 by 16 and use the 16-colour palette; each disabled pic
  }
  for(const name of ['diskDisabled','downloadDisabled'])assert.deepEqual([...new Set([...BROWSER_BACK_UP_NOW_GLYPHS[name].matchAll(/fill="(#[0-9a-f]{6})"/g)].map(m=>m[1]))].sort(),['#808080','#ffffff'],name);
  assert.ok(BROWSER_BACK_UP_NOW_GLYPHS.download.includes('fill="#008000"')&&!BROWSER_BACK_UP_NOW_GLYPHS.download.includes('fill="#000080"'),'a green arrow, not the disk\'s navy');
- assert.equal(new Set(Object.values(BROWSER_BACK_UP_NOW_GLYPHS)).size,5,'five different pictures');
+ assert.equal(new Set(Object.values(BROWSER_BACK_UP_NOW_GLYPHS)).size,7,'seven different pictures');
 });
 
 // The page's saveNow (native-application-page.js), run as the page has it: File > Save Petz's own savePets, once, only

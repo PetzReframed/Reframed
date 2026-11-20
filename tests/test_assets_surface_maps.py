@@ -5,7 +5,7 @@ import struct
 import unittest
 
 from tests.asset_kind_roundtrip import SKIP, round_trip, summary
-from tools.assets.kinds import Entry, roundtrip, surface_maps
+from tools.petz.assets.kinds import Entry, roundtrip, surface_maps
 
 
 def surface(rows: int, columns: int, grid: bytes) -> bytes:

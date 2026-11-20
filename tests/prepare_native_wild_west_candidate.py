@@ -60,7 +60,7 @@ def prepare(destination=DEFAULT_DESTINATION):
     import petz.native_family_room_toy_resources as family
     import petz.native_fixed_resources as fixed
     import petz.native_application_bundle as bundle
-    from tools.bundle_jxl import tree_pictures
+    from tools.petz.bundle_jxl import tree_pictures
     destination=Path(destination).resolve()
     if destination==ROOT/'build/resources/petz/native-application' or ROOT/'resources/petz' in destination.parents or ROOT/'build/resources/petz' in destination.parents: raise ValueError('Candidate output must be outside published assets')
     protected=[ROOT/p for p in ['build/resources/petz/native-application/manifest.json','resources/petz/index.json','web/native-family-room-toy-resource-inventory.js','petz/native_family_room_toy_inventory.py']]

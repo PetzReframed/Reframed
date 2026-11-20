@@ -26,7 +26,7 @@ const byteParts=bytes=>bytes===undefined?[]:validFile(bytes,'.bin')?[bytes]:Arra
 // bytes is the `sha256` beside the reference. null if invalid.
 // A byte file that holds pictures of the game travels only as its JPEG XL form (native-application-jxl.js; docs
 // jpeg-xl-pictures.md, "Shipped pictures"): its row is {name,size,sha256,jxl:{file,size,sha256}}, the size and SHA-256
-// of the byte file the form rebuilds, and names no plain file (tools/bundle_jxl.py).
+// of the byte file the form rebuilds, and names no plain file (tools/petz/bundle_jxl.py).
 const formOf=row=>row?.jxl??null;
 const validRow=row=>(row?.jxl===undefined?validFile(row,'.bin'):row.file===undefined&&validFile(row.jxl,'.bin')&&Number.isSafeInteger(row.size)&&row.size>0&&(/^[a-f0-9]{64}$/).test(row.sha256))&&typeof row.name==='string'&&row.name.length>0;
 const byteFiles=bytes=>bytes===undefined?[]:Array.isArray(bytes?.files)&&bytes.files.length>0&&bytes.files.every(validRow)&&new Set(bytes.files.map(row=>row.name)).size===bytes.files.length&&bytes.files.reduce((sum,row)=>sum+row.size,0)===bytes.size?bytes.files:null;

@@ -3,7 +3,7 @@ import unittest,hashlib,struct
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 BODIES=[(5712, 654, '8c604577dda04dae05829c631988c176b8baed819876087aa634dc6118293f83'),(4320, 287, '41d6b7a65f8e73cba7aae52664515cdaeb69bc8cdf6b38a5415fd9dc24e74b85'), (4624, 43, '5a587d75cb734bb6e4840768b96ef106594779335f39757e97b725a034171885'), (4672, 157, '775999676180ba349a966e585168a66f9782179215b9f9ba72dffad19c3c4fb3'), (4832, 466, '095f7b4fae14be988e6644cd2311680e015507ca1dfde4a2ce60b2b6966092f5'), (5312, 8, 'a9e4b1382597e77e0cd2af7f25d506b11b6365f659f3234b48b6aa6b15e8cff5'), (5328, 379, '51b5d5915ea9deaec7f5e8cb9f49580f86a3565a9eb0019cdcc4f1c614820e9c'), (11152, 47, '558a62d3bd2326bacaa1217da4350c0d49b7428bc53103eff579d988bce3245e')]
 class LegacySnowflakeSource(unittest.TestCase):
  @classmethod

@@ -51,7 +51,7 @@ import {zlibSync,Unzlib} from './vendor/fflate.js';
 //   program wrote) gives null from the packer; browserPictureJxlLayout says why for a bitmap (Error.reason 'corrupt',
 //   'header', 'compression', 'bits', 'dimensions' or 'size'), browserPictureJxlPackTurns for any file. A recipe over
 //   1 MB also gives null.
-// - The project's own asset tree (tools/assets/pictures.py, through tools/picture_jxl.mjs) passes {trusted:true} to
+// - The project's own asset tree (tools/petz/assets/pictures.py, through tools/petz/picture_jxl.mjs) passes {trusted:true} to
 //   the layout, the packer and the unpacker, which lifts the bound on a side and keeps the others (its filmstrip
 //   sheets are narrow and up to 12,854 pixels tall), and gives the packer the codestream another lossless encoder
 //   made of the same pixels ({jxl}), which the packer then describes instead of encoding one; its pictures are never

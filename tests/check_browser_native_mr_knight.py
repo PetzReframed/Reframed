@@ -27,7 +27,7 @@ from tests.native_application_context import native,application_worker
 from tests.prepare_native_mr_knight_candidate import served
 import struct
 from tests.check_browser_native_scarab_crunch import CASE_STATE,READ_GAME_SAVED,PRIZE_STATE,COMMITTED,overlaps
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 
 KNIGHT=[0x2fd,0x32,0x339,0x12c]  # Fantasy Castle RunClicks 10002bf0: CheckForMiniGameStart rectangle
 BUTTONS=[97,80,271,146]  # Rock, Paper and Scissor strip bounds (RockBtnstill, PaperBtnstill, ScissorBtnstill)

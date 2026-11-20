@@ -13,7 +13,7 @@ from unittest.mock import patch
 from petz.assets import AssetError, PeFile
 from petz.scp import command_table
 from tests.test_assets import synthetic_pe
-from tools.export_sprite_inventory import (
+from tools.petz.export_sprite_inventory import (
     OUTPUT, build_inventory, class_metadata, deleting_destructor, engine_sprite_bases, export_inventory,
     named_exports, primary_sprite_metadata, vtable_slots,
 )
@@ -330,7 +330,7 @@ class SpriteInventoryTests(unittest.TestCase):
 
     def test_malformed_native_module_is_not_silently_skipped(self):
         (self.game / "Resource" / "broken.toy").write_bytes(b"broken")
-        with patch("tools.export_sprite_inventory.EXE_SHA256", sha256(self.data).hexdigest()):
+        with patch("tools.petz.export_sprite_inventory.EXE_SHA256", sha256(self.data).hexdigest()):
             with self.assertRaisesRegex(AssetError, "Expected a native PE"):
                 build_inventory(self.game)
 
@@ -339,7 +339,7 @@ class SpriteInventoryTests(unittest.TestCase):
         toy.write_bytes(self.data)
         (self.game / "Resource" / "plain.txt").write_text("not a module", encoding="utf-8")
         destination = self.root / "export"
-        with patch("tools.export_sprite_inventory.EXE_SHA256", sha256(self.data).hexdigest()):
+        with patch("tools.petz.export_sprite_inventory.EXE_SHA256", sha256(self.data).hexdigest()):
             counts = export_inventory(self.game, destination)
             first = {p.name: p.read_bytes() for p in destination.iterdir()}
             self.assertEqual(counts, {"classes": 1, "modules": 2})
@@ -376,7 +376,7 @@ class SpriteInventoryTests(unittest.TestCase):
         struct.pack_into("<H", data, 648, 4)
         data[650:658] = "TEST".encode("utf-16-le")
         self.exe.write_bytes(data)
-        with patch("tools.export_sprite_inventory.EXE_SHA256", sha256(data).hexdigest()):
+        with patch("tools.petz.export_sprite_inventory.EXE_SHA256", sha256(data).hexdigest()):
             inventory = build_inventory(self.game)
         self.assertEqual(inventory["classes"][0]["resourceNameLeads"],
                          [{"module": "Petz 5.exe", "kind": "10", "name": "TEST", "language": "1033"}])

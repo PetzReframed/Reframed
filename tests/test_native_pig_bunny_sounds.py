@@ -15,7 +15,7 @@ from pathlib import Path
 
 from petz.assets import PeFile
 from petz.native_bunny_sounds import BUNNY_SOUND_FILES, BUNNY_SOUND_MODULE_SHA256
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 
 RESOURCE = Path(r"D:\Others\Petz 5\Resource")
 PIG, BUNNY = RESOURCE / "Dogz" / "Pig.dog", RESOURCE / "Catz" / "Bunny.cat"

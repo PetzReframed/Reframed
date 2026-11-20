@@ -79,7 +79,7 @@ export async function loadIntroPages(fetchImpl=globalThis.fetch,decode=decodeInt
 // The Welcome page shows all dates, newest first, with typed player-facing changes.
 // Missing or invalid dates are omitted with a warning; no version numbers are displayed.
 export const INTRO_CHANGELOG_FILE='changelog.json';
-// A change's type and the mark shown before it, as on the Discord announcement (tools/publish_changelog_discord.py):
+// A change's type and the mark shown before it, as on the Discord announcement (tools/shared/publish_changelog_discord.py):
 // something new, a fix, a change to something that was there, something taken away.
 export const INTRO_CHANGE_TYPES=Object.freeze(['add','fix','tweak','remove']);
 export const INTRO_CHANGE_MARKS=Object.freeze({add:'\u{1F195}',fix:'\u{1F41B}',tweak:'⚒️',remove:'❌'});

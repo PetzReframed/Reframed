@@ -18,7 +18,7 @@ from petz.native_petz4_breed_resources import (
     extract_petz4_breed_resources, petz4_restored_rows,
 )
 from petz.native_texture_resources import native_startup_resource_packet, native_texture_resource_packet
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 
 PETZ4 = Path(r"D:\Others\Petz 4")
 PETZ5 = Path(r"D:\Others\Petz 5")

@@ -16,7 +16,7 @@ test('required named tests accept real passes and reject empty, skipped, todo an
     suite('WAV suite', () => { test('unrelated child', () => {}); });
     test('broken WAV', () => { throw new Error('playback failed'); });
   `);
-  const reporter = new URL('../tools/required-node-test.mjs', import.meta.url).href;
+  const reporter = new URL('../tools/shared/required-node-test.mjs', import.meta.url).href;
   // Node sets this marker in test workers to suppress recursive CLI discovery.
   // The child exercises the same standalone --test invocation as the workflow.
   const cliEnv = {...process.env};

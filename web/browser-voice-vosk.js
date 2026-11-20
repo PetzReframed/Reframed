@@ -1,7 +1,7 @@
 // Voice commands (port addition, off by default): the closed-vocabulary
 // engine. Vosk (vosk-browser 0.0.8's WebAssembly build of the Vosk API and
 // Kaldi, Apache-2.0, with the vosk-model-small-en-us-0.15 model, Apache-2.0;
-// fetched by tools/fetch_voice_engine.py into resources/petz/voice/vosk) decodes each
+// fetched by tools/petz/fetch_voice_engine.py into resources/petz/voice/vosk) decodes each
 // speech segment against a grammar: the original vocabulary, the adopted pet
 // names, a few words said to pets and "[unk]", so speech can only come out as
 // those words. The project-owned matcher then maps the words to ids as for

@@ -12,7 +12,7 @@ from petz.import_assets import load_project_assets
 from petz.native_clothing_resources import native_clothing_catalog, native_clothing_resource_packet
 from tests.test_assets import synthetic_pe
 from tests.test_native_texture_resources import bitmap_fixture
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 
 
 class Store:

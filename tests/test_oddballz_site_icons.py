@@ -1,4 +1,4 @@
-"""The Oddballz page icons (web/oddballz/icons), made from the game's icon by tools/make_oddballz_site_icons.py.
+"""The Oddballz page icons (web/oddballz/icons), made from the game's icon by tools/oddballz/make_site_icons.py.
 
 The committed files are checked as they are (no assets needed). With the named asset tree present they are also made
 again from resources/oddballz/loader/icons/1.ico and compared pixel for pixel; without it that test is skipped.
@@ -8,7 +8,7 @@ import struct
 import unittest
 import zlib
 
-from tools.make_oddballz_site_icons import SOURCE, enlarged, icon_pixels, site_icons
+from tools.oddballz.make_site_icons import SOURCE, enlarged, icon_pixels, site_icons
 
 ROOT = Path(__file__).resolve().parents[1]
 ICONS = ROOT / 'web' / 'oddballz' / 'icons'

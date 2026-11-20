@@ -68,17 +68,17 @@ def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT, tree: Pat
 
     The files go into resources/petz/ where a person looks for them (toys/<toy>/,
     clothes/<garment>/, textures/), marked as legacy downloads in its index, and root
-    (an asset directory python -m tools.assets build made: build.json) is built again.
+    (an asset directory python -m tools.petz.assets build made: build.json) is built again.
     """
     root = root.resolve()
     plan = json.loads(plan_path.read_text(encoding="utf-8-sig"))
     if not isinstance(plan, dict) or plan.get("version") != 1 or not isinstance(plan.get("files"), list) or not plan["files"]:
         raise AssetError("Expected a nonempty version-1 additional asset plan")
     if not (root / "build.json").is_file():
-        raise AssetError(f"{root} is not an asset directory a build made (python -m tools.assets build --out DIR)")
-    from tools.assets.build import ensure_built
-    from tools.assets.source import store
-    from tools.assets.tree import GAME_ROOT
+        raise AssetError(f"{root} is not an asset directory a build made (python -m tools.petz.assets build --out DIR)")
+    from tools.petz.assets.build import ensure_built
+    from tools.petz.assets.source import store
+    from tools.petz.assets.tree import GAME_ROOT
     tree = (tree or GAME_ROOT).resolve()
     ensure_built(root, tree)
     held = store(tree).root  # the checks below compare with the game's files as the tree makes them today
@@ -169,8 +169,8 @@ def import_additional_assets(plan_path: Path, root: Path = ASSET_ROOT, tree: Pat
 def _import_into_tree(prepared: list, root: Path, tree: Path) -> dict:
     """Add validated rows to the named tree as legacy downloads, then build root from it; on a failure the tree is
     put back and root built again from it."""
-    from tools.assets.add import INDEX_FILES, add, take_back
-    from tools.assets.build import build
+    from tools.petz.assets.add import INDEX_FILES, add, take_back
+    from tools.petz.assets.build import build
     lock = tree / ".importing"
     try:
         stream = lock.open("x")
@@ -193,7 +193,7 @@ def _import_into_tree(prepared: list, root: Path, tree: Path) -> dict:
             raise
     finally:
         lock.unlink()
-    from tools.assets.source import Source
+    from tools.petz.assets.source import Source
     return json.loads(Source(tree).read("manifest.json"))  # the build checked every file it makes
 
 

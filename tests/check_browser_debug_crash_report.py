@@ -35,7 +35,7 @@ def debug(browser,out,runtime,trigger='debug'):
  def record(): (out/'evidence.json').write_text(json.dumps(e,indent=2,default=str),encoding='utf8')
  with tempfile.TemporaryDirectory(prefix='petz-crash-debug-') as temp:
   directory=Path(temp)/'reports';config=replace(CrashReportConfig(),enabled=True,directory=directory,screenshot_enabled=True,saved_data_enabled=True)
-  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},crash_report_config=config)
+  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True,'testCrash':True},crash_report_config=config)
   fault_source=None
   if trigger=='runtime':
    original=(ROOT/'web/native-shell-timer.js').read_bytes();fault_source=runtime_fault_source(original)

@@ -135,7 +135,7 @@ class CompressionIndex:
                 raise ValueError('Compressed representation does not match its raw source')
             codings = {'gzip': (encoded, entry['gzipSize'], entry['gzipSha256'], stamp(encoded))}
             if brotli:
-                # Python cannot decode brotli: tools/http_brotli.mjs decoded this representation and compared it
+                # Python cannot decode brotli: tools/shared/http_brotli.mjs decoded this representation and compared it
                 # with the raw file when it made it (and does so again with --verify). Here it must be exactly the
                 # file that tool recorded for exactly this raw file.
                 compact = source_path(encoded_root, entry['br'])

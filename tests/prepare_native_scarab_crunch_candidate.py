@@ -23,7 +23,7 @@ def prepare(destination=DEFAULT_DESTINATION):
     from petz.native_font_transport import load_native_font_packet
     from petz.native_application_resources import application_startup_payload
     from petz.native_application_bundle import export_application_bundle
-    from tools.bundle_jxl import tree_pictures
+    from tools.petz.bundle_jxl import tree_pictures
     destination=Path(destination).resolve()
     if destination==ROOT/'build/resources/petz/native-application' or ROOT/'resources/petz' in destination.parents or ROOT/'build/resources/petz' in destination.parents:raise ValueError('Candidate output must be outside published assets')
     protected=ROOT/'build/resources/petz/native-application/manifest.json';before=sha256(protected.read_bytes()).hexdigest()

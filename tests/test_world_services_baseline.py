@@ -1,5 +1,5 @@
-"""tools/world_services.py: every name a game module requires and no host provides has a reviewed entry in
-tools/world_services_baseline.json (Petz5Reframed-Docs testing.md, "Host services no host provides").
+"""tools/petz/world_services.py: every name a game module requires and no host provides has a reviewed entry in
+tools/petz/world_services_baseline.json (Petz5Reframed-Docs testing.md, "Host services no host provides").
 
 A name nothing defines stops the game the first time its line runs ("Native ... requires <name>."), while the
 module's own unit test passes with a function of that name it supplies itself. A new such name, or a new module
@@ -10,10 +10,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tools import world_services as tool
+from tools.petz import world_services as tool
 
-HOW = ('\nProvide each new name on the shared world, or review it: python tools/world_services.py --update, then set '
-       'its status and a one-line reason in tools/world_services_baseline.json (testing.md, "Host services no host '
+HOW = ('\nProvide each new name on the shared world, or review it: python tools/petz/world_services.py --update, then set '
+       'its status and a one-line reason in tools/petz/world_services_baseline.json (testing.md, "Host services no host '
        'provides").')
 
 
@@ -24,7 +24,7 @@ class GameBaselineTests(unittest.TestCase):
 
     def test_baseline_file_is_in_its_written_form(self):
         text = tool.BASELINE.read_text(encoding='utf-8')
-        self.assertEqual(text, tool.dump(json.loads(text)), 'write the baseline with tools/world_services.py --update')
+        self.assertEqual(text, tool.dump(json.loads(text)), 'write the baseline with tools/petz/world_services.py --update')
 
 
 class ScanTests(unittest.TestCase):

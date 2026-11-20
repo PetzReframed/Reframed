@@ -341,9 +341,12 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
    fact('format',item.format==='jxl'?t('pictureGallery.format.jxl'):item.format?.toUpperCase());fact('pixels',t('pictureGallery.pixels',{width:item.width??'?',height:item.height??'?'}));fact('bytes',size(item.size));fact(item.kind==='photo'?'saved':'added',when(item.time));
    if(item.kind==='photo'&&!photoAlbum)fact('room',item.room??t('pictureGallery.noRoom'));
    if(item.kind==='frame')fact('frames',[here.length?t('pictureGallery.framesHere',{names:here.join(', ')}):'',elsewhere?t('pictureGallery.framesElsewhere',{count:elsewhere}):''].filter(Boolean).join('; ')||t('pictureGallery.noFrames'));
-   const starred=button(t(item.favorite?'pictureGallery.unfavorite':'pictureGallery.favorite'),()=>favorite([item]));starred.setAttribute('aria-pressed',String(item.favorite===true));
-   const deleteOne=button(t('pictureGallery.delete'),()=>ask([item]));deleteOne.disabled=Boolean(item.favorite);deleteOne.title=item.favorite?t('pictureGallery.deleteRefused.favorite'):'';
-   acts.append(...(p.viewing?[]:[button(t('pictureGallery.open'),()=>show(p.at))]),...(choose?[button(t('pictureGallery.use'),()=>use(item))]:[button(t('pictureGallery.rename'),()=>rename(item)),starred,...(photoAlbum?[]:[button(t('pictureGallery.put'),()=>put(item))]),button(t('pictureGallery.download'),()=>downloadMany([item])),deleteOne]));
+   // With pictures ticked in the grid, Favorite, Download and Delete here act on the ticked pictures, as the bar's do (never on
+   // the active picture alone, which may not be one of them); in the viewer they act on the picture shown.
+   const chosen=()=>!p.viewing&&p.selected.size?targets(false):[item];
+   const starred=button(t(item.favorite?'pictureGallery.unfavorite':'pictureGallery.favorite'),()=>favorite(chosen()));starred.setAttribute('aria-pressed',String(item.favorite===true));
+   const deleteOne=button(t('pictureGallery.delete'),()=>ask(chosen()));deleteOne.disabled=Boolean(item.favorite)&&chosen().length===1&&chosen()[0]===item;deleteOne.title=item.favorite?t('pictureGallery.deleteRefused.favorite'):'';
+   acts.append(...(p.viewing?[]:[button(t('pictureGallery.open'),()=>show(p.at))]),...(choose?[button(t('pictureGallery.use'),()=>use(item))]:[button(t('pictureGallery.rename'),()=>rename(item)),starred,...(photoAlbum?[]:[button(t('pictureGallery.put'),()=>put(item))]),button(t('pictureGallery.download'),()=>downloadMany(chosen())),deleteOne]));
    const name=node('h3',title(item));name.dataset.galleryName='';side.replaceChildren(name,facts,acts);
   }
   // ---- the viewer

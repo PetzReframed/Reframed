@@ -1,5 +1,5 @@
 // Voice commands (port addition, off by default): dedicated worker that runs
-// the chosen self-hosted speech engine (fetched by tools/fetch_voice_engine.py
+// the chosen self-hosted speech engine (fetched by tools/petz/fetch_voice_engine.py
 // into resources/petz/voice and served under /voice/) on speech segments, then maps
 // the words to ids with the project-owned matcher. Vosk (Apache-2.0) decodes
 // against a grammar of the game's words (browser-voice-vosk.js); Moonshine

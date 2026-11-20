@@ -6,7 +6,7 @@ import struct
 import unittest
 
 from tests.asset_kind_roundtrip import SKIP, round_trip, summary
-from tools.assets.kinds import Entry, roundtrip, strings
+from tools.petz.assets.kinds import Entry, roundtrip, strings
 
 
 def block(*texts: str) -> bytes:
@@ -66,7 +66,7 @@ class OriginalStringTableTests(unittest.TestCase):
         self.assertGreaterEqual(len(rows), 800)
 
     def test_every_breed_toy_garment_and_room_is_named_after_its_file(self):
-        from tools.assets.pe import modules
+        from tools.petz.assets.pe import modules
         named = 0
         for install, pe in modules(Path(os.environ["PETZ_GAME_DIR"])):
             name = strings.display_name(pe.entries)
@@ -78,7 +78,7 @@ class OriginalStringTableTests(unittest.TestCase):
         self.assertEqual(named, 392)
 
     def test_every_string_is_windows_1252_text_as_the_game_reads_it(self):
-        from tools.assets.pe import modules
+        from tools.petz.assets.pe import modules
         count = 0
         for install, pe in modules(Path(os.environ["PETZ_GAME_DIR"])):
             for text in strings.string_table(pe.entries).values():

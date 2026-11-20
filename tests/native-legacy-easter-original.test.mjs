@@ -18,7 +18,7 @@ test('all ten original Egg films load through the actual resource constructor, p
 import base64,json
 from pathlib import Path
 from petz.assets import PeFile
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 from petz.legacy_filmstrip import legacy_filmstrip_sprite
 p=PeFile(game_file('Resource/Toyz/Easter Egg.toy'));out={}
 for r in p.resources:out[r.kind+':'+r.name]=base64.b64encode(p.data[r.offset:r.offset+r.size]).decode()

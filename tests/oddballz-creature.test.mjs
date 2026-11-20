@@ -158,7 +158,7 @@ test('the tree\'s bundle: the stages the browser check compares, replayed with a
  const out=firstStartBundle||fs.mkdtempSync(path.join(os.tmpdir(),'oddballz-bundle-'));
  try{
   if(!firstStartBundle){
-   const run=spawnSync(python,['-m','tools.oddballz_assets','bundle','--out',out],{cwd:root,encoding:'utf8',env:{...process.env,PYTHONPATH:root}});
+   const run=spawnSync(python,['-m','tools.oddballz.assets','bundle','--out',out],{cwd:root,encoding:'utf8',env:{...process.env,PYTHONPATH:root}});
    assert.equal(run.status,0,run.stdout+run.stderr);
   }
   // Walret's egg (slot 7) taken at update 1, carried 20 updates 25 left and 8 up, let go at update 22.

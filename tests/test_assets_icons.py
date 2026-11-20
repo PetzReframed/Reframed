@@ -4,8 +4,8 @@ import struct
 import unittest
 
 from tests.asset_kind_modules import KindRoundTrip
-from tools.assets.kinds import Entry, icons, roundtrip
-from tools.assets.kinds._graphics import read_container
+from tools.petz.assets.kinds import Entry, icons, roundtrip
+from tools.petz.assets.kinds._graphics import read_container
 
 
 def icon(size=16, bits=4):

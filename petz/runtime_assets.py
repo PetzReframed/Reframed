@@ -120,7 +120,7 @@ def native_inventory(root, verified=None):
                 raise ValueError('Invalid native byte parts')
             if any(not isinstance(p, dict) or type(p.get('size')) is not int for p in parts) or sum(p['size'] for p in parts) != table.get('size'):
                 raise ValueError('Native byte table size mismatch')
-            # A byte file that holds pictures travels only as its JPEG XL form (tools/bundle_jxl.py): its row names
+            # A byte file that holds pictures travels only as its JPEG XL form (tools/petz/bundle_jxl.py): its row names
             # the form and no plain file.
             if any('jxl' in p and 'file' in p for p in parts):
                 raise ValueError('Invalid native byte file row')
@@ -277,10 +277,10 @@ def load_runtime_assets(root):
 
 
 def export_runtime_assets(imported_root, destination, oddballz_bundle=None):
-    """Copies exactly the files the runtime serves from an asset directory a build made (python -m tools.assets
+    """Copies exactly the files the runtime serves from an asset directory a build made (python -m tools.petz.assets
     build), which needs neither the asset tree nor the game's files: the bundle, the help, the voice vocabulary and the
     bunny sounds' notice, each as its build record (build.json) lists it (the approval/integrity boundary; offline
-    only). The bundle's byte files that hold pictures are already JPEG XL forms there (tools/bundle_jxl.py): the export
+    only). The bundle's byte files that hold pictures are already JPEG XL forms there (tools/petz/bundle_jxl.py): the export
     copies the forms and never a plain copy of those byte files."""
     imported_root, destination = Path(imported_root).absolute(), Path(destination).absolute()
     if destination.resolve().is_relative_to(imported_root.resolve()):
@@ -290,7 +290,7 @@ def export_runtime_assets(imported_root, destination, oddballz_bundle=None):
     built = read_json(checked_path(imported_root, 'build.json')).get('files', {})
     for name in sorted(names):
         if built.get(name) is None or built[name] != digest_file(checked_path(imported_root, name)):
-            raise ValueError('Not the file its build recorded (python -m tools.assets build): '+name)
+            raise ValueError('Not the file its build recorded (python -m tools.petz.assets build): '+name)
     validate_vocabulary(read_json(checked_path(imported_root, VOCABULARY), 3*1024*1024))
     voices, voice = voice_inventory(imported_root); names |= voices
     sources = {name: checked_path(imported_root, name) for name in names}

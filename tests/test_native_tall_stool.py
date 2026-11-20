@@ -4,7 +4,7 @@ from pathlib import Path
 import pefile
 from petz.ui_assets import decode_ui_sprite
 from tests.test_native_sprite_stool import EXE_BODIES,MODULE_BODIES
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 ROOT=Path(__file__).parents[1]
 GAME=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
 class TallStoolSource(unittest.TestCase):

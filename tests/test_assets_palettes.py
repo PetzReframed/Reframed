@@ -3,7 +3,7 @@
 import unittest
 
 from tests.asset_kind_modules import KindRoundTrip
-from tools.assets.kinds import Entry, palettes, roundtrip
+from tools.petz.assets.kinds import Entry, palettes, roundtrip
 
 
 def module(*items):

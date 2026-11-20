@@ -4,7 +4,7 @@ import os
 import unittest
 
 from tests.asset_kind_roundtrip import SKIP, round_trip, summary
-from tools.assets.kinds import Entry, roundtrip, state_names
+from tools.petz.assets.kinds import Entry, roundtrip, state_names
 
 
 class StateNameTableTests(unittest.TestCase):

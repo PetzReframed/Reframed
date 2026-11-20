@@ -18,7 +18,7 @@ const decoded=spawnSync(join(root,'.venv',process.platform==='win32'?'Scripts/py
 from pathlib import Path
 import base64, hashlib
 from petz.assets import PeFile
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 from petz.legacy_filmstrip import legacy_filmstrip_sprite
 path=game_file('Resource/Toyz/Easter Basket.toy')
 assert hashlib.sha256(path.read_bytes()).hexdigest()=='00d9a19cbb441e49e642c6868f09e58de2c9b3f47866eeafb3d83509ac92f639'

@@ -4,7 +4,7 @@ import struct
 import unittest
 
 from tests.asset_kind_modules import KindRoundTrip
-from tools.assets.kinds import Entry, bitmaps, dialogs, roundtrip
+from tools.petz.assets.kinds import Entry, bitmaps, dialogs, roundtrip
 
 
 def dib(width=3, height=2, bits=8, used=0):

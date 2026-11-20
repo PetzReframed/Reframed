@@ -99,7 +99,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const petLimit=createBrowserPetLimitSetting({storage:optionStorage,defaultMaxPets:uiConfiguration.maxPets,maxPetsCap:uiConfiguration.maxPetsCap}),runtimeConfiguration={...uiConfiguration,maxPets:petLimit.current,...(new URLSearchParams(view.location?.search??'').get('assets')==='all'?{assetDelivery:'all'}:{})};
  const page=doc.createElement('main'),start=doc.createElement('button'),fileInput=doc.createElement('input'),status=doc.createElement('p'),viewport=doc.createElement('div'),workspace=doc.createElement('div'),overlay=doc.createElement('div'),progress=doc.createElement('p');
  fileInput.type='file';fileInput.accept='.pet';fileInput.hidden=true;
- // The start button shows the game icon (web/icons, drawn by tools/make_site_icons.py) in place of the word: style.css
+ // The start button shows the game icon (web/icons, drawn by tools/petz/make_site_icons.py) in place of the word: style.css
  // (.run-icon) paints the icon as the button's background, hides the text and gives the button its raised, pressable
  // look. The word stays the button's text, so it keeps its name for screen readers, and is its tooltip.
  const runFace=()=>{start.className='run-button run-icon';start.title=t('action.run');start.textContent=t('action.run');};
@@ -377,7 +377,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   optionsPanels??=createBrowserOptionsPanels({container:workspace,keybinds:{snapshot:()=>application.keybindOptions.snapshot(),apply:value=>application.keybindOptions.apply(value)},hosts:{rooms:BROWSER_HOST_ROOMS,snapshot:()=>application.hostOptions.snapshot(),apply:value=>application.hostOptions.apply(value),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)})},i18n,
    sound:{snapshot:()=>application.soundOptions.snapshot(),apply:value=>application.soundOptions.apply(value),backgroundMute:availability.hidden(BROWSER_BACKGROUND_MUTE_CONTROL)?null:{enabled:()=>backgroundMute.enabled,set:value=>backgroundMute.set(value),allowed:()=>availability.allowed(BROWSER_BACKGROUND_MUTE_CONTROL)}},
    cheats:{snapshot:()=>application.cheatOptions.snapshot(),apply:value=>application.cheatOptions.apply(value),hostStatus:()=>application.cheatOptions.hostStatus(),control:key=>({hidden:availability.hidden(key),allowed:availability.allowed(key)}),i18n,petLimit:{cap:petLimit.cap,snapshot:petLimit.snapshot,set:value=>{if(!availability.allowed(BROWSER_PET_LIMIT_CONTROL))throw Error(t('petLimit.disabled'));try{return petLimit.set(value);}catch(error){throw Error(t('petLimit.saveFailed',{message:error.message}));}}}},
-   debug:{...Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>application.debugOptions[name]()])),testCrash:availability.hidden('menu.options.debug_options.test_crash')?undefined:requestTestCrash,canTestCrash:()=>availability.allowed('menu.options.debug_options.test_crash'),touchControls:{shown:()=>mobileControls.visible,set:value=>mobileControls.setVisible(value)}},
+   debug:{...Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>application.debugOptions[name]()])),testCrash:uiConfiguration.testCrash!==true||availability.hidden('menu.options.debug_options.test_crash')?undefined:requestTestCrash,canTestCrash:()=>availability.allowed('menu.options.debug_options.test_crash'),touchControls:{shown:()=>mobileControls.visible,set:value=>mobileControls.setVisible(value)}},
    reset:resetGame});
   void optionsPanels.open(kind);
  }
@@ -493,7 +493,10 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    const capabilities=capabilityApi?.probe(view)??null;
    if(capabilities?.missing.required.length)throw Object.assign(Error(t('capability.unsupported',{names:capabilities.missing.required.join(', ')})),{name:'UnsupportedBrowser',unsupported:true});
    noteStartStep('start');
-   audio=new view.AudioContext();audioUnlock=createBrowserAudioUnlock({audio,target:view});if(automatic!==true)void activateAudio();
+   audio=new view.AudioContext();audioUnlock=createBrowserAudioUnlock({audio,target:view});
+   // A press starts the sound; the browser reports it a moment later. Wait that moment (at most 400 ms) before asking for a
+   // second press, so the Start game button does not flash after the icon was pressed.
+   if(automatic!==true){await Promise.race([activateAudio().catch(()=>false),new Promise(done=>view.setTimeout(done,400))]);if(phase!=='loading')return;}
    if(audio.state!=='running'){
     phase='awaiting-audio';start.className='run-button';start.title='';start.textContent=t('audio.start');spinner.style.display='none';showProgress(t('audio.wait'));start.focus({preventScroll:true});
     const running=await audioUnlock.waitUntilRunning();if(phase==='failed')return;if(!running)throw Error('Audio activation ended before startup.');
@@ -600,6 +603,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  function syncFileIcons(){
   const phone=phase==='playing'&&mobileLayout?.snapshot()?.mobile===true&&mobileControls.visible;let moved=false;
   for(const node of page.querySelectorAll(`[data-port-command="${BROWSER_SAVE_NOW.kind}"],[data-port-command="${BROWSER_BACK_UP_NOW.kind}"]`)){const kind=node.dataset.portCommand,place=touchControls.contains(node)?'touchbar':'menubar',state=(kind===BROWSER_SAVE_NOW.kind?browserSaveNowState:browserBackUpNowState)({policy:availability,phase,saving,importing,busy:backingUp,phone,place});if(applyBrowserFileIcon(node,kind,state,t)&&place==='touchbar')moved=true;}
+  for(const node of page.querySelectorAll('[role=menubar]>[data-port-command="full-screen"]'))if(node.hidden!==phone)node.hidden=phone; //phone mode: the touch bar's full screen icon instead
   if(moved){mobileControls.showFiles();mobileLayout?.refresh();}
  }
  // Files are only added. A backup's game settings, room contents and Case toys would replace this browser's, so the player is asked.

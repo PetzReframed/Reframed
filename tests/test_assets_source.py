@@ -1,4 +1,4 @@
-"""tools/assets/source.py: the installation's tree read from resources/petz/ in memory.
+"""tools/petz/assets/source.py: the installation's tree read from resources/petz/ in memory.
 
 Needs the asset tree (resources/petz/index.json) and, for a picture, Node.js; skipped without them."""
 
@@ -22,7 +22,7 @@ def digest(data: bytes) -> str:
 class SourceTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from tools.assets.source import Source, SourcePath
+        from tools.petz.assets.source import Source, SourcePath
         cls.source = Source(TREE)
         cls.root = SourcePath(cls.source)
         cls.index = json.loads((TREE / "index.json").read_text(encoding="utf-8"))
@@ -96,7 +96,7 @@ class SourceTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "Node.js decodes the tree's pictures")
     def test_the_store_over_the_tree_lists_the_breeds_and_rooms_and_reads_a_module(self):
-        from tools.assets.source import store
+        from tools.petz.assets.source import store
         assets = store(TREE)
         self.assertEqual((len(assets.breeds), len(assets.scenes)), (32, 16))
         self.assertEqual(sorted(path.name for path in assets.scenes.values())[0], "Adoption Center.env")
@@ -109,8 +109,8 @@ class SourceTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "Node.js decodes the tree's pictures")
     def test_warm_unpacks_the_pictures_of_many_files_in_one_run(self):
-        from tools.assets import pictures
-        from tools.assets.source import Source
+        from tools.petz.assets import pictures
+        from tools.petz.assets.source import Source
         source = Source(TREE)
         names = ["Resource/Toyz/Menorah.toy", "Resource/Toyz/Goldfish Bowl.toy", "Skinz/Default.bmp", "texture-remap.bin"]
         calls = []
@@ -124,7 +124,7 @@ class SourceTest(unittest.TestCase):
             self.assertEqual(data, self.source.read(name), name)
 
     def test_game_file_names_a_file_of_one_shared_source_and_nothing_without_the_tree(self):
-        from tools.assets import source as module
+        from tools.petz.assets import source as module
         self.assertIs(module.game_file("Resource/Petz 5 Snd.dll").source, module.game_file().source)
         self.assertEqual(module.game_file("Resource/Toyz/Menorah.toy"), module.game_file("Resource") / "Toyz/Menorah.toy")
         self.assertTrue(module.game_file("Resource/Toyz/Menorah.toy").is_file())

@@ -28,12 +28,14 @@ export function createBrowserMobileControls({container,controls,i18n,onArrow=nul
  // sideways the pad would otherwise run off the screen. Closing the pad brings it back.
  const files=onSave||onBackUp?doc.createElement('div'):null;if(files){files.dataset.mobileFiles='true';Object.assign(files.style,{gap:'12px',flex:'1 1 auto'});show(files,false,'flex');group.appendChild(files);}
  const icon=handler=>{if(!handler)return null;const button=make('',files),glyph=doc.createElement('span');glyph.setAttribute('aria-hidden','true');button.appendChild(glyph);button.style.minWidth='44px';button.hidden=true;button.addEventListener('click',()=>handler());return button;};
- const backUp=icon(onBackUp),save=icon(onSave),showFiles=()=>{if(files)show(files,[backUp,save].some(button=>button&&!button.hidden)&&!(offered&&expanded),'flex');};
+ const backUp=icon(onBackUp),save=icon(onSave),showFiles=()=>{if(files)show(files,[backUp,save,files&&full].some(button=>button&&!button.hidden)&&!(offered&&expanded),'flex');};
  // Full screen hides the browser's bars where the browser allows a page to do that (not on an iPhone).
- const root=doc.documentElement,full=doc.fullscreenEnabled===true&&typeof root?.requestFullscreen==='function'?make(t('mobile.fullscreen','Full screen')):null;
- const fullChanged=()=>press(full,doc.fullscreenElement!=null);
- if(full){press(full,false);full.addEventListener('click',()=>{void Promise.resolve(doc.fullscreenElement?doc.exitFullscreen():root.requestFullscreen({navigationUI:'hide'})).catch(()=>{});});doc.addEventListener('fullscreenchange',fullChanged);}
- let expanded=false,lifting=null,offered=true,layoutArrows=()=>{};const pointers=new Map();
+ // With the icons' line it is that line's last icon (data-port-command full-screen: browser-back-up-now.js draws it).
+ const root=doc.documentElement,full=doc.fullscreenEnabled===true&&typeof root?.requestFullscreen==='function'?make(files?'':t('mobile.fullscreen','Full screen'),files??undefined):null;
+ if(full&&files){const glyph=doc.createElement('span');glyph.setAttribute('aria-hidden','true');full.appendChild(glyph);full.style.minWidth='44px';full.dataset.portCommand='full-screen';}
+ const fullChanged=()=>{const on=doc.fullscreenElement!=null;press(full,on);if(files){const text=t(on?'fullscreen.leave':'mobile.fullscreen',on?'Leave full screen':'Full screen');full.title=text;full.setAttribute('aria-label',text);}};
+ if(full){fullChanged();full.addEventListener('click',()=>{void Promise.resolve(doc.fullscreenElement?doc.exitFullscreen():root.requestFullscreen({navigationUI:'hide'})).catch(()=>{});});doc.addEventListener('fullscreenchange',fullChanged);}
+ let expanded=false,lifting=null,offered=true,layoutArrows=()=>{};const pointers=new Map();showFiles();
  const arrowHeld=button=>{for(const held of pointers.values())if(held.button===button)return true;return false;};
  function releaseArrow(id,button){
   const held=pointers.get(id);if(held?.button!==button)return;

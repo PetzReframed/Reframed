@@ -1,5 +1,5 @@
 {
- "generator": "tools/generate_voice_fixtures.mjs",
+ "generator": "tools/petz/generate_voice_fixtures.mjs",
  "engine": "@moonshine-ai/moonshine-wasm 0.1.5 TextToSpeech (MIT)",
  "voices": "Kokoro-82M v1.0 (Apache-2.0, hexgrad/Kokoro-82M) as packaged by Moonshine; English G2P: CMUdict-derived lexicon (BSD-style) and Moonshine OOV model",
  "assetSource": "https://download.moonshine.ai/tts/",

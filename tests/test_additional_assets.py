@@ -13,7 +13,7 @@ from petz.import_assets import digest
 
 class AdditionalAssetsTests(unittest.TestCase):
     """The checks petz.additional_assets makes on a generated asset directory, against the game's files as the tree
-    makes them (tools/assets/source.py; here a folder of fixture files in their place), before anything goes into the
+    makes them (tools/petz/assets/source.py; here a folder of fixture files in their place), before anything goes into the
     tree. Adding to the tree and building is tests/test_assets_add.py's."""
 
     def setUp(self):
@@ -36,8 +36,8 @@ class AdditionalAssetsTests(unittest.TestCase):
         self.original_manifest = self.manifest_path.read_bytes()
         self.plan_path = self.base / 'plan.json'
         patch('petz.additional_assets.load_identity', side_effect=self.identity).start()
-        patch('tools.assets.build.ensure_built').start()
-        patch('tools.assets.source.store', return_value=SimpleNamespace(root=self.source)).start()
+        patch('tools.petz.assets.build.ensure_built').start()
+        patch('tools.petz.assets.source.store', return_value=SimpleNamespace(root=self.source)).start()
         self.into_tree = patch('petz.additional_assets._import_into_tree', side_effect=self.added).start()
         self.addCleanup(patch.stopall)
 
@@ -87,7 +87,7 @@ class AdditionalAssetsTests(unittest.TestCase):
 
     def test_only_a_directory_a_build_made_takes_downloads(self):
         (self.root / 'build.json').unlink()
-        with self.assertRaisesRegex(AssetError, 'tools.assets build'):
+        with self.assertRaisesRegex(AssetError, 'tools.petz.assets build'):
             self.run_plan(self.row())
         self.assert_unchanged()
 

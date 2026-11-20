@@ -297,7 +297,7 @@ test('a settled playpen checks each adjacent depth once, preserving retail order
 
 // ---- With the asset tree: the bundle, the first start, an egg taken out, hatching, returned. ----
 const hasTree=fs.existsSync(path.join(root,'resources/oddballz/index.json')),bundleDir=path.join(root,'build/resources/oddballz/bundle');
-const reason=!hasTree?'no resources/oddballz/ tree':!fs.existsSync(path.join(bundleDir,'manifest.json'))?'no Oddballz bundle (python -m tools.oddballz_assets bundle)':false;
+const reason=!hasTree?'no resources/oddballz/ tree':!fs.existsSync(path.join(bundleDir,'manifest.json'))?'no Oddballz bundle (python -m tools.oddballz.assets bundle)':false;
 async function playpenFrom(stage){
  const {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,ODDBALLZ_BUNDLE_ROUTE}=await import('../web/oddballz/bundle.js'),{createOddballzPlaypen}=await import('../web/oddballz/playpen.js');
  const {createBrowserPictureKeeper}=await import('../web/browser-picture-keep.js'),keeper=createBrowserPictureKeeper({Worker:null});

@@ -10,8 +10,8 @@ import unittest
 
 from deploy.compression import CompressionIndex
 from deploy.web_releases import WebReleases
-from tools.prepare_http_compression import prepare
-from tools.build_game_artifact import allowed
+from tools.shared.prepare_http_compression import prepare
+from tools.shared.build_game_artifact import allowed
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -54,7 +54,7 @@ class ImageInputsTests(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text()
         checkout = re.search(r'sparse-checkout:\s*\|\n((?:[ ]{12}[^\n]*\n)+)', workflow)[1].split()
         self.assertTrue({'resources/oddballz', 'oddballz'} <= set(checkout))
-        package = workflow.index('-m tools.oddballz_assets bundle --include-food')
+        package = workflow.index('-m tools.oddballz.assets bundle --include-food')
         export = workflow.index('--oddballz-bundle "$READY_WORK/oddballz"')
         image = workflow.index('docker buildx build')
         enabled = workflow.index('--mode enabled --browser')
@@ -85,22 +85,22 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('ghcr.io/${GITHUB_REPOSITORY,,}', workflow)
         # The committed named asset tree is built into the files the export reads (Petz5Reframed-Docs asset-layout.md).
         self.assertIn("(root/'index.json').is_file()", workflow)
-        tree = workflow.index('-m tools.assets build --out "$READY_WORK/built-assets"')
+        tree = workflow.index('-m tools.petz.assets build --out "$READY_WORK/built-assets"')
         self.assertIn('-m petz.runtime_assets --assets-dir "$READY_WORK/built-assets"', workflow)
         export = workflow.index('-m petz.runtime_assets')
-        compress = workflow.index('-m tools.prepare_http_compression')
+        compress = workflow.index('-m tools.shared.prepare_http_compression')
         build = workflow.index('docker buildx build')
         smoke = workflow.index('deploy/smoke.py')
         worker = workflow.index('--runtime worker')
         main = workflow.index('--runtime main')
-        private = workflow.index('-m tools.require_private_image')
+        private = workflow.index('-m tools.shared.require_private_image')
         push = workflow.index('docker push')
         self.assertLess(tree, export)
         self.assertLess(export, compress)
         self.assertLess(compress, build)
         # Published images carry brotli beside gzip for the bundle and the help packet; Node makes it. The voice
         # files a browser keeps are not in the image: the server offers them from its own folder (PETZ_VOICE_ENGINE_DIR).
-        lines = [line for line in workflow[compress:build].splitlines() if '-m tools.prepare_http_compression' in line]
+        lines = [line for line in workflow[compress:build].splitlines() if '-m tools.shared.prepare_http_compression' in line]
         self.assertEqual([re.search(r'--kind (\S+)', line)[1] for line in lines], ['bundle', 'help', 'oddballz'])
         self.assertNotIn('resources/petz/voice', workflow)
         self.assertTrue(all(line.rstrip().endswith('--brotli node') for line in lines), lines)
@@ -141,11 +141,11 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('environment: original-assets-validation', workflow)
         self.assertIn('self-hosted', workflow)
         export = workflow.index('-m petz.runtime_assets')
-        compress = workflow.index('-m tools.prepare_http_compression')
+        compress = workflow.index('-m tools.shared.prepare_http_compression')
         build = workflow.index('docker compose up --build')
         self.assertLess(export, compress)
         self.assertLess(compress, build)
-        self.assertEqual(re.findall(r'-m tools\.prepare_http_compression --kind (\S+)', workflow), ['bundle', 'help', 'oddballz'])
+        self.assertEqual(re.findall(r'-m tools.shared.prepare_http_compression --kind (\S+)', workflow), ['bundle', 'help', 'oddballz'])
         self.assertNotIn('resources/petz/voice', workflow)
         self.assertRegex(workflow, r'additional_contexts:\s*\n\s+runtime_assets:')
         self.assertNotRegex(workflow, r'target:\s*runtime\b')
@@ -166,7 +166,7 @@ class ImageInputsTests(unittest.TestCase):
         # Brotli: made and decoded back by Node in the web build and listed by the Python stage; Node decodes the
         # supplied bundle representations before the final image takes them; the help index is checked. No stage
         # reads voice files: the list of the ones a browser keeps comes with petz/ and Compose names their folder.
-        self.assertIn('RUN node tools/http_brotli.mjs --root /build/web-release --out /build/web-brotli', docker)
+        self.assertIn('RUN node tools/shared/http_brotli.mjs --root /build/web-release --out /build/web-brotli', docker)
         self.assertIn('--kind engine --root /build/web-release --out /build/web-compression --brotli /build/web-brotli', docker)
         check = docker.split('AS asset-brotli-check', 1)[1].split('\nFROM ', 1)[0]
         for source, sidecars in (('native-application', ''), ('help', '/help'), ('oddballz/bundle', '/oddballz')):
@@ -203,19 +203,19 @@ class ImageInputsTests(unittest.TestCase):
             for name in ('native-wasm-kernels.wasm', 'native-wasm-kernels-scalar.wasm', 'vendor/jxl_dec.wasm', 'vendor/jxl_enc.wasm'):
                 (web / name).write_bytes(b'\0asm\x01\0\0\0')
             release_root, gzip_root = root / 'web-release', root / 'web-compression'
-            result = subprocess.run(['node', str(ROOT / 'tools/build_web_release.mjs'), '--web-root', str(web), '--out', str(release_root)],
+            result = subprocess.run(['node', str(ROOT / 'tools/shared/build_web_release.mjs'), '--web-root', str(web), '--out', str(release_root)],
                                     cwd=ROOT, text=True, capture_output=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stderr)
             releases = WebReleases(release_root)
             # As the image build does: Node makes the brotli files, the Python stage lists them beside gzip.
             brotli_root = root / 'web-brotli'
-            made = subprocess.run(['node', str(ROOT / 'tools/http_brotli.mjs'), '--root', str(release_root), '--out', str(brotli_root)],
+            made = subprocess.run(['node', str(ROOT / 'tools/shared/http_brotli.mjs'), '--root', str(release_root), '--out', str(brotli_root)],
                                   cwd=ROOT, text=True, capture_output=True, timeout=120)
             self.assertEqual(made.returncode, 0, made.stderr)
             manifest = prepare(release_root, gzip_root, 'engine', brotli=brotli_root)
             index = CompressionIndex(release_root, gzip_root, 'engine')
             self.assertTrue(all('br' in row for row in manifest['entries']))
-            checked = subprocess.run(['node', str(ROOT / 'tools/http_brotli.mjs'), '--root', str(release_root), '--out', str(gzip_root), '--verify'],
+            checked = subprocess.run(['node', str(ROOT / 'tools/shared/http_brotli.mjs'), '--root', str(release_root), '--out', str(gzip_root), '--verify'],
                                      cwd=ROOT, text=True, capture_output=True, timeout=120)
             self.assertEqual(checked.returncode, 0, checked.stderr)
             self.assertIn(f"Verified {len(manifest['entries'])} brotli representations", checked.stdout)

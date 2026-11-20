@@ -29,7 +29,7 @@ def prepare(destination=DEFAULT_DESTINATION):
  import petz.native_family_room_toy_resources as family
  import petz.native_fixed_resources as fixed
  from petz.native_application_bundle import export_application_bundle
- from tools.bundle_jxl import tree_pictures
+ from tools.petz.bundle_jxl import tree_pictures
  destination=Path(destination).resolve()
  if destination!=DEFAULT_DESTINATION.resolve():raise ValueError('Use the isolated flute-candidate destination')
  protected=[ROOT/p for p in ['build/resources/petz/native-application/manifest.json','resources/petz/index.json','web/native-family-room-toy-resource-inventory.js','petz/native_family_room_toy_inventory.py']]

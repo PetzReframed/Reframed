@@ -12,7 +12,7 @@ from petz.runtime_config import ENV_PATH, load_environment_values
 KEYS = ('PETZ_GAME_CHOOSER',)
 GAMES_PAGE = '/games/'
 ODDBALLZ_PAGE = '/oddballz/'
-# The Oddballz bundle (tools/oddballz_assets/bundle.py): its manifest and its content-addressed files, group 1 the file.
+# The Oddballz bundle (tools/oddballz/assets/bundle.py): its manifest and its content-addressed files, group 1 the file.
 ODDBALLZ_BUNDLE = re.compile(r'/api/oddballz/bundle/(manifest\.json|[a-f0-9]{64}\.bin)')
 
 

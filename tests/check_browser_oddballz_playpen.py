@@ -44,11 +44,11 @@ from deploy.check_oddballz_image import VISIBLE_CAT_POINT
 from deploy.server import GameServer, production_handler
 from petz.crash_reports import CrashReportConfig
 from petz.server import PetzHTTPServer, handler_for
-from tools.oddballz_assets.bundle import INSTALLABLE_EGGS, bundle
-from tools.oddballz_assets.egg_pack import egg_pack
-from tools.oddballz_assets.apply_egg_pack import apply_egg_pack
-from tools.oddballz_assets.tree import TREE_ROOT
-from tools.assets.kinds._graphics import png
+from tools.oddballz.assets.bundle import INSTALLABLE_EGGS, bundle
+from tools.oddballz.assets.egg_pack import egg_pack
+from tools.oddballz.assets.apply_egg_pack import apply_egg_pack
+from tools.oddballz.assets.tree import TREE_ROOT
+from tools.petz.assets.kinds._graphics import png
 from oddballz import ballz as original_ballz
 
 SIZES = {'desktop': dict(viewport={'width': 1280, 'height': 800}),

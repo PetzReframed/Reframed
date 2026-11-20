@@ -4,7 +4,7 @@ from pathlib import Path
 import pefile
 from petz.assets import PeFile
 from petz.legacy_filmstrip import decode_legacy_filmstrip,legacy_filmstrip_sprite
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 ROOT=Path(__file__).resolve().parents[1]
 P4=Path(r'D:\Others\Petz 4\Petz 4.exe')
 P5=Path(r'D:\Others\Petz 5\Petz 5.exe')

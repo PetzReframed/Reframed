@@ -3,7 +3,7 @@ import os
 import unittest
 
 from tests.asset_kind_roundtrip import SKIP, round_trip, summary
-from tools.assets.kinds import Entry, roundtrip, scripts
+from tools.petz.assets.kinds import Entry, roundtrip, scripts
 
 
 class ScriptsTests(unittest.TestCase):

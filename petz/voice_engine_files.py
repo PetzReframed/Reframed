@@ -1,6 +1,6 @@
 """The voice files a browser keeps for Voice Commands: path under the voice folder, size, SHA-256.
 
-Written by tools/voice_engine_manifest.py from the tracked resources/petz/voice; not edited by hand. petz/voice_engine.py
+Written by tools/petz/voice_engine_manifest.py from the tracked resources/petz/voice; not edited by hand. petz/voice_engine.py
 serves only these rows from the voice folder and the browser checks every downloaded file against its row.
 """
 VOICE_ENGINE_FILES = (

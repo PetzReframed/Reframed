@@ -1,7 +1,7 @@
 import io
 import json
 import unittest
-from tools.require_private_image import package_endpoint, require_private
+from tools.shared.require_private_image import package_endpoint, require_private
 
 
 class PrivateImageDestinationTests(unittest.TestCase):

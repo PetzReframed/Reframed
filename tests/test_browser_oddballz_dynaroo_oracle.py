@@ -15,7 +15,7 @@ from tests import check_browser_oddballz_playpen as checker
 from tests.check_browser_oddballz_playpen import capture_failure, verify_installed_eggs, verify_hatch_render, verify_pickup_waves, verify_switch_pixels, verify_walret_grub_reward, walret_grub_response, walret_offer_point
 from tests.check_browser_oddballz_playpen import stock_egg_brain_resources, verify_egg_brain_delivery
 from tests.check_browser_oddballz_playpen import verify_funnel_hint, verify_info_tap, walret_touch_points
-from tools.oddballz_assets.tree import TREE_ROOT
+from tools.oddballz.assets.tree import TREE_ROOT
 
 
 class HostedBrowserScopeTests(unittest.TestCase):
@@ -378,7 +378,7 @@ class WalretGrubRewardTests(unittest.TestCase):
 
     def test_source_agrees_with_the_first_retained_grub_rows(self):
         from oddballz.tables import brain_table
-        from tools.oddballz_assets.tree import TREE_ROOT
+        from tools.oddballz.assets.tree import TREE_ROOT
         source = TREE_ROOT / 'eggs/WALRET/odx/text/WA.rdb'
         if not source.is_file():
             self.skipTest('needs the original Walret retail table')

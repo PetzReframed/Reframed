@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import unittest
 
-from tools.assets import fonts
+from tools.petz.assets import fonts
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKETS = ("native-application-fonts.json", "native-fonts.json", "native-splash-fonts.json")
@@ -42,9 +42,9 @@ class TakePacketsTests(unittest.TestCase):
     def test_newly_converted_packets_replace_the_tree_fonts_and_their_index_records(self):
         from hashlib import sha256
         import tempfile
-        from tools.assets.index import write_index
-        from tools.assets.kinds import kinds
-        from tools.assets.tree import FONTS
+        from tools.petz.assets.index import write_index
+        from tools.petz.assets.kinds import kinds
+        from tools.petz.assets.tree import FONTS
         sans, bold, serif = font("MS Sans Serif", 1, 0), font("MS Sans Serif", 1, 1), font("Times New Roman", 3, 0)
         first = dict(zip(FONTS, (packet(sans, serif), packet(sans), packet(sans, bold, serif))))
         with tempfile.TemporaryDirectory() as folder:

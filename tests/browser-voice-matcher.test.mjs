@@ -72,7 +72,7 @@ test('at most four words per utterance and validated ids',()=>{
  assert.deepEqual(createBrowserVoiceMatcher({words},{wordThreshold:1}).match('set').ids,[-2],'threshold is configurable');
 });
 // A few CMU Pronouncing Dictionary words, front-coded as in the table that
-// tools/fetch_voice_engine.py builds (resources/petz/voice/dictionary).
+// tools/petz/fetch_voice_engine.py builds (resources/petz/voice/dictionary).
 const table=pairs=>{let previous='';return pairs.sort(([a],[b])=>a<b?-1:1).map(([word,sounds])=>{let k=0;while(k<Math.min(9,word.length-1,previous.length)&&word[k]===previous[k])k++;previous=word;return`${k}${word.slice(k)} ${sounds}`;}).join('\n')+'\n';};
 const DICTIONARY=parseVoiceDictionary(table(Object.entries({sit:'SIT',seat:'SiT',set:'SET',sat:'SaT',stay:'STe',beg:'BEG',big:'BIG',come:'KUM',here:'HIR',ball:'BOL',the:'8@',get:'GET',good:'G5D',no:'No',roll:'RoL',over:'oV3',speak:'SPiK',hide:'H1D',dead:'DED',down:'D2N',wheres:'WERZ',scrappy:'SKRaPi',
  hit:'HIT',sick:'SIK',kit:'KIT',it:'IT',is:'IZ',what:'WUT',time:'T1M',did:'DID',you:'Yu',see:'Si',kids:'KIDZ',are:'AR',at:'aT',school:'SKuL',noodle:'Nud@L',bug:'BUG'})));
@@ -101,10 +101,10 @@ test('names with the dictionary: in it, made of two of its words, or by the rule
   for(const m of rules.match(said).matches.filter(m=>m.kind==='name'))assert.ok(cmu.match(said).matches.find(x=>x.id===m.id).score>=m.score-1e-9,`${said}: ${m.text}`);
  }
 });
-// The installed table (python -m tools.fetch_voice_engine), when present.
+// The installed table (python -m tools.petz.fetch_voice_engine), when present.
 test('installed CMU dictionary: sound-alikes of game words and test names',async context=>{
  const path=fileURLToPath(new URL('../assets/voice/dictionary/cmudict-sounds.txt.gz',import.meta.url));
- if(!existsSync(path)){context.skip('dictionary not installed (python -m tools.fetch_voice_engine)');return;}
+ if(!existsSync(path)){context.skip('dictionary not installed (python -m tools.petz.fetch_voice_engine)');return;}
  const dictionary=parseVoiceDictionary(gunzipSync(readFileSync(path)).toString());assert.ok(dictionary.size>100000);
  const cmu=createBrowserVoiceMatcher({words,names:[{id:1000,text:'Pouncer'},{id:1001,text:'Jeep'}],dictionary}),heard=t=>cmu.match(t).ids;
  for(const said of ['seat','set','sat','sit'])assert.deepEqual(heard(said),[id('sit')],said);

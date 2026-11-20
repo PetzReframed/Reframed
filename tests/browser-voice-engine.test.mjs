@@ -5,7 +5,7 @@ import {createBrowserVoiceMatcher,parseVoiceDictionary} from '../web/browser-voi
 import {buildNativeVoiceDictionary,nativeVoiceVocabularySummary} from '../web/native-voice-vocabulary.js';
 // Engine check without a browser: the generated fixtures (tests/fixtures/voice,
 // see provenance.json) go through the capture worklet's segmentation, the
-// pinned Moonshine engine and model (python -m tools.fetch_voice_engine) and
+// pinned Moonshine engine and model (python -m tools.petz.fetch_voice_engine) and
 // the matcher over the original vocabulary. Skips when the engine, the Petz 5
 // installation or the fixtures are absent.
 const root=fileURLToPath(new URL('..',import.meta.url)),engine=`${root}/assets/voice/engine`,model=`${root}/assets/voice/model/base-en`,fixtures=`${root}/tests/fixtures/voice`;
@@ -23,7 +23,7 @@ function vocabulary(){
 }
 test('fixtures: segmentation, Moonshine transcription and matching to Petz 4 concepts',async context=>{
  const words=existsSync(`${engine}/transcriber.js`)&&existsSync(`${model}/encoder_model.ort`)&&existsSync(`${fixtures}/provenance.json`)?vocabulary():null;
- if(!words){context.skip('Voice engine (tools.fetch_voice_engine), fixtures and Petz 5 installation required');return;}
+ if(!words){context.skip('Voice engine (tools.petz.fetch_voice_engine), fixtures and Petz 5 installation required');return;}
  globalThis.navigator??={hardwareConcurrency:4,userAgent:'node'};
  const {Transcriber}=await import(pathToFileURL(`${engine}/transcriber.js`).href),{ModelArch}=await import(pathToFileURL(`${engine}/enums.js`).href);
  const transcriber=await Transcriber.load({files:{'encoder_model.ort':readFileSync(`${model}/encoder_model.ort`),'decoder_model_merged.ort':readFileSync(`${model}/decoder_model_merged.ort`),'tokenizer.bin':readFileSync(`${model}/tokenizer.bin`)},modelArch:ModelArch.Base});

@@ -5,7 +5,7 @@ import unittest
 import zlib
 
 from tests.asset_kind_modules import KindRoundTrip
-from tools.assets.kinds import Entry, roundtrip, sprites
+from tools.petz.assets.kinds import Entry, roundtrip, sprites
 
 
 def sequence(name: bytes, bits: int, frames: list) -> bytes:

@@ -1,4 +1,4 @@
-"""Editing an asset: tools/assets/pe.py relayout (a resource of another size), python -m tools.assets accept (checks,
+"""Editing an asset: tools/petz/assets/pe.py relayout (a resource of another size), python -m tools.petz.assets accept (checks,
 records, transactional, back to the original) and verify's comparison of an edited module with the original."""
 
 import json
@@ -8,14 +8,14 @@ import struct
 import tempfile
 import unittest
 
-from tools.assets.add import add
-from tools.assets.build import module_bytes
-from tools.assets.edit import AcceptError, accept, edits, overlay
-from tools.assets.kinds import kinds
-from tools.assets.pe import _debug_in_overlay, join, read_pe, relayout, split
-from tools.assets.validate import check_bitmap, check_wave
-from tools.assets.verify import compare_edited_module
-from tools.assets.source import game_file
+from tools.petz.assets.add import add
+from tools.petz.assets.build import module_bytes
+from tools.petz.assets.edit import AcceptError, accept, edits, overlay
+from tools.petz.assets.kinds import kinds
+from tools.petz.assets.pe import _debug_in_overlay, join, read_pe, relayout, split
+from tools.petz.assets.validate import check_bitmap, check_wave
+from tools.petz.assets.verify import compare_edited_module
+from tools.petz.assets.source import game_file
 
 BUILT = game_file()
 ROOM = BUILT / "Resource/Area/Kitchen.env"
@@ -41,7 +41,7 @@ def bmp(width, height, bits=8, header=40, compression=0) -> bytes:
     return struct.pack("<2sIHHI", b"BM", offset + stride * height, 0, 0, offset) + info + bytes(4 * colors + stride * height)
 
 
-@unittest.skipUnless(ROOM.is_file() and LEGACY.is_file(), "the built asset directory (python -m tools.assets build) is missing")
+@unittest.skipUnless(ROOM.is_file() and LEGACY.is_file(), "the built asset directory (python -m tools.petz.assets build) is missing")
 class RelayoutTests(unittest.TestCase):
     def changed(self, path, change):
         data = path.read_bytes()
@@ -108,7 +108,7 @@ class ValidateTests(unittest.TestCase):
         self.assertIn("sampleRate 11025 -> 22050", check_wave(tone(22050), tone())[1][0])
 
 
-@unittest.skipUnless((BUILT / TOY).is_file(), "the built asset directory (python -m tools.assets build) is missing")
+@unittest.skipUnless((BUILT / TOY).is_file(), "the built asset directory (python -m tools.petz.assets build) is missing")
 class AcceptTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

@@ -1,9 +1,9 @@
-"""Lockstep gate for the release build (tools/build_release.py).
+"""Lockstep gate for the release build (tools/shared/build_release.py).
 
 Builds the release copy of web/ into a temporary directory and runs
 tests/check-release-lockstep.mjs, which plays the checked source and the
 release build side by side and compares them after every update. With
---mutations, each deliberately wrong transform of tools.build_release.MUTATIONS
+--mutations, each deliberately wrong transform of tools.shared.build_release.MUTATIONS
 is built and run too; the gate must report every one of them.
 
     python -m tests.check_release_lockstep [--updates 300] [--mutations] [--release DIR]
@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from tools.build_release import MUTATIONS, build, release_passes  # noqa: E402
+from tools.shared.build_release import MUTATIONS, build, release_passes  # noqa: E402
 
 NODE = os.environ.get("PETZ_NODE", r"C:\Users\Dvir.FITOUSSI\AppData\Roaming\Elgato\StreamDeck\NodeJS\20.20.2\node.exe")
 

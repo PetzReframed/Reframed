@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {BROWSER_PICTURE_JXL_FORMAT,loadBrowserPictureJxl,browserPictureJxlUnpack} from '../web/browser-picture-jxl.js';
-// Every picture of the asset tree, rebuilt as the build rebuilds it (tools/assets/pictures.py), with the game's own
+// Every picture of the asset tree, rebuilt as the build rebuilds it (tools/petz/assets/pictures.py), with the game's own
 // module and the vendored decoder: each .jxl a module.json row or an index.json "files" row records ("picture"), its
 // recipe completed with the colour table index.json keeps for it. The bitmap must be the one the record names: the
 // file row's size and SHA-256, a BMP resource's, or for an RT_BITMAP resource those of the packed DIB (the bitmap

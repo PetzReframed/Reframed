@@ -1,8 +1,8 @@
 """Game modules for the kind round-trip tests and their count report.
 
-Trees, each checked when present: the installation (PETZ_GAME_DIR) as tools.assets.pe.modules reads it (Petz 5.exe
+Trees, each checked when present: the installation (PETZ_GAME_DIR) as tools.petz.assets.pe.modules reads it (Petz 5.exe
 and Resource/), the legacy downloaded toys and clothes the project adds (the modules the installation lacks, made from
-the resources/petz/ tree in memory by tools/assets/source.py), and the installation's other PE files (installers, DirectX,
+the resources/petz/ tree in memory by tools/petz/assets/source.py), and the installation's other PE files (installers, DirectX,
 manuals, PetzPlayer), which are not game assets but carry more bitmaps, icons and cursors, read with pefile. Nothing is
 loaded or run.
 
@@ -19,7 +19,7 @@ import os
 from pathlib import Path
 import sys
 
-from tools.assets.kinds import Entry, roundtrip
+from tools.petz.assets.kinds import Entry, roundtrip
 
 ROOT = Path(__file__).resolve().parents[1]
 TREES = ("installation", "legacy downloads", "other installation files")
@@ -30,7 +30,7 @@ def _game_dir() -> Path | None:
 
 
 def _other_modules(root: Path):
-    """(installation path, entries) of the installation's PE files that tools.assets.pe.modules leaves out (it reads
+    """(installation path, entries) of the installation's PE files that tools.petz.assets.pe.modules leaves out (it reads
     Petz 5.exe and Resource/; Resource/Keys holds files the game writes)."""
     import pefile
 
@@ -66,8 +66,8 @@ def legacy_modules():
     """(installation path, PeModule) of the legacy downloaded toys and clothes, made from the asset tree in memory, in
     path order."""
     from tests.legacy_downloads import legacy_downloads
-    from tools.assets.pe import read_pe
-    from tools.assets.source import game_file
+    from tools.petz.assets.pe import read_pe
+    from tools.petz.assets.source import game_file
 
     installs = sorted(row["destination"] for row in legacy_downloads() if row["destination"].endswith((".toy", ".clo")))
     game_file().source.warm(installs)  # their pictures decoded together
@@ -80,7 +80,7 @@ def legacy_modules():
 
 def modules(tree: str):
     """(installation path, entries) of every module of a tree, in path order; None when the tree is not here."""
-    from tools.assets.pe import modules as pe_modules
+    from tools.petz.assets.pe import modules as pe_modules
 
     if tree == "legacy downloads":
         return ((install, module.entries) for install, module in legacy_modules())             if (ROOT / "resources/petz" / "index.json").is_file() else None
@@ -93,7 +93,7 @@ def modules(tree: str):
 
 class KindRoundTrip:
     """Mixin for unittest.TestCase: every resource a kind claims, in every module of each tree, comes back byte for
-    byte (tools.assets.kinds.roundtrip). Set kind, and the trees in which the kind must find resources."""
+    byte (tools.petz.assets.kinds.roundtrip). Set kind, and the trees in which the kind must find resources."""
     kind = None
     expected_trees = TREES
 
@@ -153,4 +153,4 @@ def report(kinds: list) -> str:
 
 if __name__ == "__main__":
     names = sys.argv[1:] or ["bitmaps", "icons", "cursors", "palettes", "sprites", "filmstrips"]
-    sys.stdout.write(report([importlib.import_module(f"tools.assets.kinds.{name}") for name in names]))
+    sys.stdout.write(report([importlib.import_module(f"tools.petz.assets.kinds.{name}") for name in names]))

@@ -1,6 +1,6 @@
-"""JPEG XL forms of the application bundle's byte files (tools/bundle_jxl.py, written by the bundle's export,
+"""JPEG XL forms of the application bundle's byte files (tools/petz/bundle_jxl.py, written by the bundle's export,
 petz/native_application_bundle.py; docs jpeg-xl-pictures.md, "Shipped pictures"). A small tree and payload of the
-test's own: the pictures are packed with the vendored encoder (tools/picture_jxl.mjs), every byte file that holds one is
+test's own: the pictures are packed with the vendored encoder (tools/petz/picture_jxl.mjs), every byte file that holds one is
 published only as its form (even where the form is not smaller), each form is rebuilt in Node through the browser's
 code before the manifest names it, and readers rebuild it in memory. Needs Node.js, no original asset."""
 import base64
@@ -49,7 +49,7 @@ class BundleJxlTests(unittest.TestCase):
         """A tree with a room module (a BMP resource and an RT_BITMAP icon) and a loose wallpaper, and a payload whose
         room rows go to the byte file '@breeds' (with a text row between the pictures), the wallpaper to 'Wallpaper' and
         a sound to 'Songz'."""
-        from tools.assets.pictures import compact, pack
+        from tools.petz.assets.pictures import compact, pack
         background, icon, loose = bmp24(160, 120), bmp8(25, 25), bmp8(24, 24)
         (back_recipe, back_jxl), (icon_recipe, icon_jxl), (loose_recipe, loose_jxl) = pack([background, icon, loose])
         table, tree = {}, root / 'tree'
@@ -72,7 +72,7 @@ class BundleJxlTests(unittest.TestCase):
         return tree, payload, background, dib, loose, text
 
     def test_every_byte_file_with_pictures_is_published_only_as_its_form(self):
-        from tools import bundle_jxl
+        from tools.petz import bundle_jxl
         with tempfile.TemporaryDirectory() as temp:
             tree, payload, background, dib, loose, text = self.fixture(Path(temp))
             plain, bundle = Path(temp) / 'plain', Path(temp) / 'bundle'
@@ -119,8 +119,8 @@ class BundleJxlTests(unittest.TestCase):
             self.assertFalse((other / 'manifest.json').exists(), 'no manifest names a form that failed')
 
     def test_the_help_packet_sends_the_trees_pictures_of_its_bitmaps(self):
-        from tools import bundle_jxl
-        from tools.assets.pictures import compact, pack, unpack
+        from tools.petz import bundle_jxl
+        from tools.petz.assets.pictures import compact, pack, unpack
         with tempfile.TemporaryDirectory() as temp:
             tree = Path(temp) / 'tree'
             (tree / 'help/pictures').mkdir(parents=True)
@@ -146,7 +146,7 @@ class BundleJxlTests(unittest.TestCase):
                 bundle_jxl.help_pictures(json.dumps(packet).encode(), tree)
 
     def test_the_export_copies_the_forms_and_no_plain_copy(self):
-        from tools import bundle_jxl
+        from tools.petz import bundle_jxl
         with tempfile.TemporaryDirectory() as temp:
             tree, payload, *_ = self.fixture(Path(temp))
             source = Path(temp) / 'assets'
@@ -167,7 +167,7 @@ class BundleJxlTests(unittest.TestCase):
                              {'manifest.json', *(row['file'] for row in manifest_files(manifest))}, 'nothing else, no plain copy')
             # The production server's start check and the sidecars' inventory take a form row's form as its file.
             from deploy.server import verify_bundle
-            from tools.prepare_http_compression import bundle_inventory
+            from tools.shared.prepare_http_compression import bundle_inventory
             verify_bundle(exported.root)
             self.assertEqual(set(bundle_inventory(exported.application_bundle_root.resolve())[0]), {row['file'] for row in manifest_files(manifest)})
             form = exported.application_bundle_root / forms[0]['jxl']['file']

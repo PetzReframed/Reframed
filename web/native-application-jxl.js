@@ -1,7 +1,7 @@
 // The JPEG XL form of a byte file of the application bundle (port addition; docs jpeg-xl-pictures.md, "Shipped
 // pictures"). A byte file (native-application-loader.js) whose bytes hold pictures of the game (RT_BITMAP and BMP
 // resources of its modules, loose .bmp files) travels only in this form, which the bundle's export
-// (petz/native_application_bundle.py, tools/bundle_jxl.py) writes in its place: the byte file with its pictures' bytes
+// (petz/native_application_bundle.py, tools/petz/bundle_jxl.py) writes in its place: the byte file with its pictures' bytes
 // taken out, and each different picture as a package of browser-picture-jxl.js (the asset tree's JPEG XL picture and
 // its recipe). The manifest names it in the byte file's row ({jxl: {file, size, sha256}}). The loader fetches it and
 // keeps it as it is, and rebuilds the byte file from it when the game needs that file; the game's code never sees it.

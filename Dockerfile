@@ -5,19 +5,20 @@ COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY wasm/ wasm/
 COPY web/ web/
-COPY tools/verify-native-wasm.cjs tools/build_web_release.mjs tools/http_brotli.mjs tools/
+COPY tools/petz/verify-native-wasm.cjs tools/petz/
+COPY tools/shared/build_web_release.mjs tools/shared/http_brotli.mjs tools/shared/
 RUN npm run verify:wasm
 ARG PETZ_BUILD_COMMIT
 RUN npm run build:web -- --out /build/web-release
 # Brotli comes from Node (Python has none): made and decoded back here, listed by the compression stage.
-RUN node tools/http_brotli.mjs --root /build/web-release --out /build/web-brotli
+RUN node tools/shared/http_brotli.mjs --root /build/web-release --out /build/web-brotli
 
 FROM python:3.12-slim-bookworm AS web-compression
 WORKDIR /build
-COPY tools/prepare_http_compression.py tools/prepare_http_compression.py
+COPY tools/shared/prepare_http_compression.py tools/shared/prepare_http_compression.py
 COPY --from=web-build /build/web-release/ web-release/
 COPY --from=web-build /build/web-brotli/ web-brotli/
-RUN python tools/prepare_http_compression.py --kind engine --root /build/web-release --out /build/web-compression --brotli /build/web-brotli
+RUN python tools/shared/prepare_http_compression.py --kind engine --root /build/web-release --out /build/web-compression --brotli /build/web-brotli
 
 FROM python:3.12-slim-bookworm AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app
@@ -44,9 +45,9 @@ CMD ["python", "-m", "deploy.server", "--assets-dir", "/app/assets", "--web-rele
 FROM web-build AS asset-brotli-check
 COPY --from=runtime_assets /http-compression/ /check/http-compression/
 RUN --mount=type=bind,from=runtime_assets,source=/assets,target=/check/assets \
-    node tools/http_brotli.mjs --root /check/assets/native-application --out /check/http-compression --verify \
-    && node tools/http_brotli.mjs --root /check/assets/help --out /check/http-compression/help --verify \
-    && if [ -d /check/http-compression/oddballz ]; then node tools/http_brotli.mjs --root /check/assets/oddballz/bundle --out /check/http-compression/oddballz --verify; fi \
+    node tools/shared/http_brotli.mjs --root /check/assets/native-application --out /check/http-compression --verify \
+    && node tools/shared/http_brotli.mjs --root /check/assets/help --out /check/http-compression/help --verify \
+    && if [ -d /check/http-compression/oddballz ]; then node tools/shared/http_brotli.mjs --root /check/assets/oddballz/bundle --out /check/http-compression/oddballz --verify; fi \
     && echo verified > /check/brotli-verified
 
 # Prepared original resources enter only through an explicitly supplied context.

@@ -26,7 +26,7 @@ from tests.native_application_context import native,application_worker
 from tests.prepare_native_mr_bonez_candidate import served
 import struct
 from tests.check_browser_native_scarab_crunch import CASE_STATE,READ_GAME_SAVED,PRIZE_STATE,COMMITTED,overlaps
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 
 BONEZ=[0x1c6,0x5a,0x235,0xac]  # Haunted Mansion RunClicks 10003440: CheckForMiniGameStart rectangle
 # Tile hit RECTs (5898f0) and, per colour, a column inside it that crosses no other tile from y 250.

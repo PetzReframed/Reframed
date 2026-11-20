@@ -65,7 +65,7 @@ function filmstripBytes(){
  const flm=new Uint8Array(24+8);[[...frames[0].rows].reverse(),[...frames[1].rows].reverse()].forEach((rows,k)=>rows.forEach((row,r)=>{const stride=k?4:8,at=(k?24:0)+r*stride;flm.fill(99,at,at+stride);flm.set(row,at);}));
  return{flh,flm,frames};
 }
-// The sheet the asset tree keeps (tools/assets/kinds/filmstrips.py sheet()): an 8-bit bitmap as wide as the widest
+// The sheet the asset tree keeps (tools/petz/assets/kinds/filmstrips.py sheet()): an 8-bit bitmap as wide as the widest
 // padded row, the distinct frames stacked from the top in the order of their offsets, each band's rows the FLM's.
 function sheetOf(blocks,flm,filler=253){
  const width=Math.max(...blocks.map(b=>b[0])),height=blocks.reduce((sum,b)=>sum+b[1],0),bmp=new Uint8Array(14+40+1024+width*height),view=new DataView(bmp.buffer);
@@ -545,7 +545,7 @@ const reason=!fs.existsSync(path.join(tree,'index.json'))?'no resources/oddballz
 let cached=null;
 function treeBundle(){
  if(cached)return cached;
- const out=fs.mkdtempSync(path.join(os.tmpdir(),'oddballz-bundle-')),run=spawnSync(python,['-m','tools.oddballz_assets','bundle','--out',out],{cwd:root,encoding:'utf8',env:{...process.env,PYTHONPATH:root}});
+ const out=fs.mkdtempSync(path.join(os.tmpdir(),'oddballz-bundle-')),run=spawnSync(python,['-m','tools.oddballz.assets','bundle','--out',out],{cwd:root,encoding:'utf8',env:{...process.env,PYTHONPATH:root}});
  assert.equal(run.status,0,run.stdout+run.stderr);
  return cached=readTreeBundle(out);
 }

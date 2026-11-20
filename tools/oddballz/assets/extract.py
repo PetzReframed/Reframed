@@ -1,0 +1,307 @@
+"""The Oddballz installer disk and the downloadable eggs -> resources/oddballz/: module folders, plain files, index,
+README.
+
+The disk folder and the folder of downloadable eggs (.esp cabinets) are only read. Every file they hold is either
+placed in the tree (tools/oddballz/assets/tree.py) or listed in the index as not imported, with its size, SHA-256 and
+the reason. Written in place: unchanged files are left alone and files the previous index listed that the tree no
+longer has are removed.
+"""
+
+from __future__ import annotations
+
+from hashlib import sha256
+import json
+from pathlib import Path
+import struct
+
+from oddballz import tables
+from oddballz.disk import Disk, Installed
+from oddballz.downloads import ENVIRONMENT as DOWNLOADS, INFO, Downloads, info
+from tools.petz.assets import pictures
+from tools.petz.assets.extract import asset_row, convert, module_json, put
+from tools.oddballz.assets import module as ne_module
+from tools.oddballz.assets.kinds import KINDS, RAW
+from tools.oddballz.assets.tree import TOP, TREE_ROOT, order_key, place, place_download
+
+MODULE_FORMAT, INDEX_FORMAT = "oddballz-module-v1", "oddballz-index-v1"
+
+README = """# Oddballz assets
+
+Every file of the original Oddballz (PF.Magic, 1996) that the port uses, as files you can open: pictures, sounds,
+text and data, in folders named for what they are. `python -m tools.oddballz.assets build` makes the original files
+from them again, byte for byte, in `build/resources/oddballz/` (which Git ignores); `python -m tools.oddballz.assets
+verify` proves it. Full description: Petz5Reframed-Docs `oddballz.md`.
+
+| Folder | What it holds |
+| --- | --- |
+| `program/` | The resources of `ODDBALLZ.WAD`, the program: dialogs, the menu, strings, cursors, icons, bitmaps, palettes, state names |
+| `loader/` | The resources of `ODDBALLZ.EXE`, which loads the program |
+| `startup/starter/`, `startup/retail/` | The startup screens' dialogs (`ODDZITRO.DLL`, `ODDZITRX.DLL`) |
+| `common/base/`, `common/retail/` | Art, animations, scripts and texts all creatures share (`ODDZREZ.DLL`, `ODDZREZX.DLL`) |
+| `sounds/base/`, `sounds/retail/` | The sound libraries (`ODDZSND.DLL`, `ODDZSNDX.DLL`) |
+| `eggs/<NAME>/odd/`, `eggs/<NAME>/odx/` | One creature: its egg (`.ODD`) and the egg's extension (`.ODX`); seven from the disk, six from downloadable eggs |
+| `eggs/<NAME>/espinfo.inf` | A downloadable egg's package line, byte for byte |
+| `playpens/`, `textures/`, `songs/`, `help/`, `text/` | Plain files: playpen backgrounds, textures, songs, the help file, the README |
+
+A folder with a `module.json` is one original module: its resources are in one folder per kind, `ne/` holds the
+parts that are not resources (headers, the small code and data segments of a resource library) and `module.json`
+says how they go back together. Resources are padded to 512 bytes in the modules; a file here holds a resource's
+true bytes and `module.json` records the padded length. `program/` and `loader/` have no `ne/`: the project keeps no
+program code, and those two files are not rebuilt. `index.json` lists every file of the disk and of the downloadable
+eggs' cabinets: where it is in this tree, its size and SHA-256, or why it was not imported; each cabinet with its size
+and SHA-256 (its files are rebuilt, the cabinet is not); and the creatures (`creatures`: each egg's code, name, tray and
+slot from its TAG, and whether it came on the disk, `retail`, or as a download). `index.md` shows the same as tables.
+
+Pictures are JPEG XL files (`.jxl`), lossless. The build rebuilds each Windows bitmap byte for byte from its picture
+and the recipe kept in the record that describes the file (`"picture"` in `module.json`, or in `index.json` for a
+plain file) and checks it against the recorded SHA-256.
+
+`python -m tools.oddballz.assets extract --disk-dir <disk folder> --esp-dir <folder of .esp files>` writes this tree
+again from the disk and the downloadable eggs.
+"""
+
+
+class ExtractError(ValueError):
+    """The disk does not convert to a tree that rebuilds it."""
+
+
+#Only this verified retail WAD has the recovered1120 default-table layout.
+#Other program versions remain resource-only, without guessed native data.
+_BRAIN_WAD_SHA256 = '2f189e93ef49aafb9b03448cac9c067cb13686652ec998037397890dc5b79f1c'
+
+
+def digest(data: bytes) -> str:
+    return sha256(data).hexdigest()
+
+
+def quirk(data: bytes) -> str | None:
+    """What is odd about a plain file's own header, when its size field disagrees with the file (kept as it is)."""
+    if data[:2] == b"BM" and len(data) >= 6 and struct.unpack_from("<I", data, 2)[0] != len(data):
+        return f"the bitmap header gives the file's size as {struct.unpack_from('<I', data, 2)[0]} bytes"
+    if data[:4] == b"RIFF" and len(data) >= 8 and 8 + struct.unpack_from("<I", data, 4)[0] != len(data):
+        return f"the RIFF header gives the file's size as {8 + struct.unpack_from('<I', data, 4)[0]} bytes"
+    return None
+
+
+def entry_row(entry, kind) -> dict:
+    """A resource's line in module.json."""
+    row = {"type": entry.type, "name": entry.name, "ids": entry.ids, "flags": f"0x{entry.flags:04X}",
+           "offset": entry.rva, "padded": entry.size + len(entry.tail), "size": entry.size, "sha256": entry.sha256,
+           "kind": kind.KIND, "file": entry.file}
+    if any(entry.tail):  # padding that is not zeros (the startup libraries' holds stray bytes)
+        row["tail"] = entry.tail.hex()
+    if entry.note:
+        row["note"] = entry.note
+    if entry.picture:
+        row["picture"] = entry.picture
+    return row
+
+
+def indexed_files(out: Path) -> tuple[set, list]:
+    """(the files the tree's index says extract wrote, the cabinets it took downloadable eggs from); none without an
+    index."""
+    if not (out / "index.json").is_file():
+        return set(), []
+    index = json.loads((out / "index.json").read_text(encoding="utf-8"))
+    names = {"README.md", "index.json", "index.md"}
+    names |= {f"{row['tree']}/module.json" for row in index["modules"]}
+    names |= {row["path"] for row in index["assets"]} | {row["tree"] for row in index["files"]}
+    return {out / name for name in names if name.split("/", 1)[0] in TOP}, [row["name"] for row in index.get("downloads", [])]
+
+
+def write_index(index: dict) -> dict:
+    """{file name: bytes} of index.json, index.md and README.md."""
+    sections = []
+    for key, value in index.items():
+        if key == "pictures":  # one colour table per line
+            rows = ",\n".join(f"      {json.dumps(name)}: {json.dumps(table)}" for name, table in value["palettes"].items())
+            sections.append(f'  "pictures": {{\n    "format": {json.dumps(value["format"])},\n    "palettes": {{\n{rows}\n    }}\n  }}')
+        elif isinstance(value, list):
+            rows = ",\n".join("    " + json.dumps(row, ensure_ascii=False) for row in value)
+            sections.append(f"  {json.dumps(key)}: [\n{rows}\n  ]")
+        else:
+            sections.append(f"  {json.dumps(key)}: {json.dumps(value, ensure_ascii=False)}")
+    result = {"index.json": ("{\n" + ",\n".join(sections) + "\n}\n").encode("utf-8")}
+
+    def source(row: dict) -> str:
+        where = row["source"]
+        packed = where.get("archive") or where.get("cabinet")
+        return f"`{where['path']}` in `{packed}`" if packed else f"`{where['disk']}` on the disk"
+
+    lines = ["# Oddballz asset index", "",
+             "Written by `python -m tools.oddballz.assets extract`. Paths are relative to `resources/oddballz/`.", "",
+             "## Creatures", "", "| Code | Name | Tray | Slot | Came | Folder |", "| --- | --- | ---: | ---: | --- | --- |"]
+    lines += [f"| {row['code']} | {row['name']} | {row['tray']} | {row['slot']} | "
+              f"{'on the disk' if row['origin'] == 'retail' else 'as a download, `' + row['cabinet'] + '`'} | `{row['egg']}/` |"
+              for row in index["creatures"]]
+    lines += ["", "## Downloadable eggs", "",
+              "Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; the cabinet itself is not "
+              "rebuilt (its compressed stream depends on the program that made it), so only its size and SHA-256 are kept.",
+              "", "| Cabinet | Bytes | SHA-256 | Files | Title |", "| --- | ---: | --- | ---: | --- |"]
+    lines += [f"| `{row['name']}` | {row['size']} | `{row['sha256']}` | {row['files']} | {row['info']['title']} |"
+              for row in index["downloads"]]
+    lines += ["", "## Modules", "", "| Folder | Original file | Kept as | Bytes |", "| --- | --- | --- | ---: |"]
+    lines += [f"| `{row['tree']}/` | {source(row)} | {'resources only' if row['rebuild'] == 'resources' else 'whole module'} "
+              f"| {row['size']} |" for row in index["modules"]]
+    lines += ["", "## Plain files", "", "| File | Original file | Bytes |", "| --- | --- | ---: |"]
+    lines += [f"| `{row['tree']}` | {source(row)} | {row['size']} |" for row in index["files"]]
+    lines += ["", "## Not imported", "", "| Original file | Bytes | SHA-256 | Reason |", "| --- | ---: | --- | --- |"]
+    lines += [f"| {source(row)} | {row['size']} | `{row['sha256']}` | {row['reason']} |" for row in index["notImported"]]
+    lines += ["", "## Module files", "", "| File | Kind | Resource | Bytes |", "| --- | --- | --- | ---: |"]
+    for row in index["assets"]:
+        resources = ", ".join("/".join(str(part) for part in key[:2]) for key in row.get("resources", []))
+        same = f" (same bytes as `{row['sameAs']}`)" if "sameAs" in row else ""
+        lines.append(f"| `{row['path']}`{same} | {row['kind']} | {resources} | {row['size']} |")
+    result["index.md"] = ("\n".join(lines) + "\n").encode("utf-8")
+    kinds = [f"- `{kind.KIND}`: {' '.join(kind.README.split())}" for kind in (*KINDS, RAW) if getattr(kind, "README", None)]
+    result["README.md"] = (README + "\n## File formats\n\n" + "\n".join(kinds) + "\n").encode("utf-8")
+    return result
+
+
+def creatures(modules: list, read: list) -> list:
+    """The catalogue: every egg (an eggs/<NAME>/odd module) with its TAG's code, name, tray and slot, and where it came
+    from ("retail": the disk; "download": a cabinet, named), in shelf order."""
+    found = []
+    for (tree, _, source, _), module in zip(modules, read):
+        if tree.startswith("eggs/") and tree.endswith("/odd"):
+            tags = [entry for entry in module.entries if entry.type == "TAG"]
+            if len(tags) != 1:
+                raise ExtractError(f"{tree}: an egg has one TAG, this one has {len(tags)}")
+            try:
+                row = {"code": tags[0].name, **tables.tag(tags[0].data)}
+            except tables.TableError as error:
+                raise ExtractError(f"{tree}: {error}") from error
+            row |= {"origin": "download", "cabinet": source["cabinet"]} if "cabinet" in source else {"origin": "retail"}
+            found.append(row | {"egg": tree[:-len("/odd")]})
+    return sorted(found, key=lambda row: (row["tray"], row["slot"], row["code"]))
+
+
+def extract(disk_dir: Path, out: Path = TREE_ROOT, log=print, esp_dir: Path | None = None) -> dict:
+    pictures.encoder()  # bitmaps are stored with libjxl's tools: refused before anything is written without them
+    disk, out = Disk(Path(disk_dir)), Path(out).resolve()
+    downloads = None if esp_dir is None else Downloads(Path(esp_dir))
+    previous, cabinets = indexed_files(out)
+    if downloads is None and cabinets:
+        raise ExtractError(f"{out} holds the downloadable eggs of {', '.join(cabinets)}: name their folder with --esp-dir "
+                           f"or {DOWNLOADS}, or this import would remove them")
+    modules, plain, skipped = [], [], []
+    for item in disk.installed():
+        placed = place(item.archive, item.path)
+        source = {"archive": item.archive, "path": item.path} if item.archive else {"disk": item.path}
+        if placed[0] == "skip":
+            skipped.append({"source": source, "size": len(item.data), "sha256": digest(item.data), "reason": placed[1]})
+        elif placed[0] == "module":
+            modules.append((placed[1], placed[2], source, item))
+        else:
+            plain.append((placed[1], source, item))
+    for package in downloads.packages if downloads else ():
+        for path, placed in place_download(list(package.files)).items():
+            source, item = {"cabinet": package.name, "path": path}, Installed(None, placed[-1], package.files[path])
+            if placed[0] == "module":
+                modules.append((placed[1], placed[2], source, item))
+            else:
+                plain.append((placed[1], source, item))
+    modules.sort(key=lambda row: order_key(row[0]))
+    plain.sort(key=lambda row: order_key(row[0]))
+    trees = [row[0].lower() for row in modules + plain]
+    installs = [row[-1].path.upper() for row in modules + plain]
+    if len(set(trees)) != len(trees) or len(set(installs)) != len(installs):
+        raise ExtractError("two files of the disk or the downloadable eggs have the same place in the tree or the same "
+                           "installed path")
+    read = [ne_module.read(tree, item.path, item.data) for tree, _, _, item in modules]
+    everything = [entry for module in read for entry in module.entries]
+    for kind in KINDS:
+        if hasattr(kind, "prepare"):
+            kind.prepare(everything)
+    written, palettes, stored = set(), {}, {}
+    packages = []
+    for package in downloads.packages if downloads else ():
+        data, files = downloads.files[package.name], package.files
+        try:
+            about = info(next(blob for path, blob in files.items() if path.lower() == INFO))
+        except ValueError as error:
+            raise ExtractError(f"{package.name}: {error}") from error
+        # "contents": the cabinet's files are rebuilt byte for byte; the cabinet is not (its MSZIP stream depends on
+        # the compressor that made it), so the index keeps its size and SHA-256.
+        packages.append({"name": package.name, "size": len(data), "sha256": digest(data), "rebuild": "contents",
+                         "files": len(files), "unpacked": sum(len(blob) for blob in files.values()), "info": about})
+    index = {"format": INDEX_FORMAT,
+             "disk": [{"name": name, "size": len(data), "sha256": digest(data)} for name, data in disk.files.items()],
+             "archives": [{"name": packed.name, "volumes": list(packed.volumes), "files": len(packed.archive.members),
+                           "unpacked": sum(member.size for member in packed.archive.members)} for packed in disk.archives],
+             "downloads": packages, "modules": [], "files": [], "assets": [], "notImported": skipped,
+             "creatures": creatures(modules, read)}
+
+    def same(path: str, payload: bytes) -> str | None:
+        first = stored.setdefault(digest(payload), path)
+        return None if first == path else first
+
+    for (tree, rebuild, source, item), module in zip(modules, read):
+        files, owner, groups, held = convert(module, KINDS)
+        records = pictures.store(files, held, palettes)
+        for entry in module.entries:
+            entry.picture = records.get(entry.file)
+        doc = {"format": MODULE_FORMAT, "install": item.path, "source": source, "rebuild": rebuild,
+               "size": len(item.data), "sha256": digest(item.data), "ne": None}
+        if tree == 'program' and item.path == 'ODDBALLZ.WAD' and doc['sha256'] == _BRAIN_WAD_SHA256:
+            segment = module.segments[59] if len(module.segments) >= 60 else None
+            start, size, path = ne_module.BRAIN_OFFSET, ne_module.BRAIN_SIZE, ne_module.BRAIN_FILE
+            if segment is None or not segment.is_data or not segment.offset or segment.size < start + size:
+                raise ExtractError('The recognized native brain data segment is missing or truncated.')
+            offset = segment.offset + start
+            payload = module.data[offset:offset + size]
+            files[path] = payload; groups[path] = 'native'
+            doc['nativeData'] = {'brain': {'file': path, 'size': size, 'sha256': digest(payload),
+                'source': {'segment': 60, 'selector': 0x11d8, 'offset': start, 'fileOffset': offset},
+                'tables': ne_module.BRAIN_TABLES}}
+        if rebuild == "module":
+            doc["ne"], parts = ne_module.split(module)
+            padded = [(entry.rva, entry.data + entry.tail) for entry in module.entries]
+            if ne_module.join(len(item.data), doc["ne"], parts, padded) != item.data:
+                raise ExtractError(f"{item.path} does not come back from its parts and resources")
+            files.update(parts)
+            groups.update({path: "ne" for path in parts})
+        doc["entries"] = [entry_row(entry, owner[entry]) for entry in module.entries]
+        held_by: dict = {}
+        for entry in module.entries:
+            held_by.setdefault(entry.file, []).append(entry)
+        for path in sorted(files, key=str.lower):
+            if path.lower().endswith(".bmp"):
+                raise ExtractError(f"{tree}/{path}: a bitmap the tree cannot store as a picture")
+            put(out / tree / path, files[path], written)
+            index["assets"].append(asset_row(tree, path, groups[path], files[path], held_by.get(path, []),
+                                             same(f"{tree}/{path}", files[path])))
+        put(out / tree / "module.json", module_json(doc), written)
+        index["modules"].append({"tree": tree, "install": item.path, "source": source, "rebuild": rebuild,
+                                 "size": len(item.data), "sha256": digest(item.data)})
+    for tree, source, item in plain:
+        payload, row = item.data, {"tree": tree, "install": item.path, "source": source, "size": len(item.data),
+                                   "sha256": digest(item.data)}
+        if tree.lower().endswith(".bmp"):  # a bitmap is stored as JPEG XL
+            if not pictures.packs(item.data):
+                raise ExtractError(f"{item.path}: a bitmap the tree cannot store as a picture")
+            row["tree"] = tree = pictures.stored_name(tree)
+            files = {tree: item.data}
+            row["picture"] = pictures.store(files, {tree}, palettes)[tree]
+            payload = files[tree]
+        if quirk(item.data):
+            row["quirk"] = quirk(item.data)
+        first = same(tree, payload)
+        if first:
+            row["sameAs"] = first
+        put(out / tree, payload, written)
+        index["files"].append(row)
+    index["pictures"] = {"format": pictures.FORMAT, "palettes": dict(sorted(palettes.items()))}
+    for name, payload in write_index(index).items():
+        put(out / name, payload, written)
+    stale = {path for path in previous if path not in written}
+    for path in sorted(stale):
+        if path.is_file():
+            path.unlink()
+    for path in sorted({parent for path in stale for parent in path.parents if out in parent.parents}, reverse=True):
+        if path.is_dir() and not any(path.iterdir()):
+            path.rmdir()
+    log(f"Extracted {len(index['modules'])} modules, {len(index['files'])} plain files and {len(index['assets'])} "
+        f"module files into {out}, {len(packages)} downloadable eggs among them; {len(skipped)} files of the disk are "
+        "not imported (listed in index.json)")
+    return index

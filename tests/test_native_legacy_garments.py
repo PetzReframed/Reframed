@@ -17,7 +17,7 @@ import hashlib, json, os, re, struct, unittest
 from pathlib import Path
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 
 ROOT = os.path.join(os.path.dirname(__file__), '..')
 GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')

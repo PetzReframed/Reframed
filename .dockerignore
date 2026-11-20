@@ -12,10 +12,10 @@
 !wasm/
 !wasm/**
 !tools/
-!tools/verify-native-wasm.cjs
-!tools/build_web_release.mjs
-!tools/http_brotli.mjs
-!tools/prepare_http_compression.py
+!tools/petz/verify-native-wasm.cjs
+!tools/shared/build_web_release.mjs
+!tools/shared/http_brotli.mjs
+!tools/shared/prepare_http_compression.py
 !deploy/
 !deploy/**
 **/__pycache__

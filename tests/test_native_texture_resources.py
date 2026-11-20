@@ -9,7 +9,7 @@ from petz.assets import AssetError, Resource
 from petz.import_assets import load_project_assets
 from petz.native_texture_resources import native_texture_resource_packet
 from petz.textures import MissingTextureError, TextureLibrary
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 
 
 def bitmap_fixture():

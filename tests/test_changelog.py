@@ -14,7 +14,7 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 
 from petz import changelog
-from tools import check_changelog
+from tools.shared import check_changelog
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -227,7 +227,7 @@ class ChangelogTests(unittest.TestCase):
         self.assertFalse((ROOT/'changelog-pending.json').exists())
         self.assertFalse((ROOT/'web/content/changelog.json').exists())
         workflow = (ROOT/'.github/workflows/game-build.yml').read_text()
-        self.assertIn('tools/check_changelog.py --event "$GITHUB_EVENT_PATH"', workflow)
+        self.assertIn('tools/shared/check_changelog.py --event "$GITHUB_EVENT_PATH"', workflow)
         self.assertIn('fetch-depth: 0', workflow)
         self.assertNotIn('release-changelog:', workflow)
         self.assertNotIn('git push', workflow)

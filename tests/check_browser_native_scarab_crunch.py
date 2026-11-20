@@ -23,7 +23,7 @@ from tests.native_case_admission_browser import admit_native_case_pet_out
 from tests.check_browser_native_wild_west_optional import EFFECTIVE_STORAGE
 from tests.native_application_context import native,application_worker
 from tests.prepare_native_scarab_crunch_candidate import served
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 
 VASES=[60,300,160,460]  # Arabia RunClicks 100016f0: CheckForMiniGameStart rectangle
 INSTALL="""async(R,C,G)=>{

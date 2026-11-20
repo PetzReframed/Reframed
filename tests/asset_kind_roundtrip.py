@@ -2,7 +2,7 @@
 
 Every resource of a kind, in every module the runtime uses (the original installation from PETZ_GAME_DIR and the
 legacy toys and clothes the project adds, made from the resources/petz/ tree in memory), goes to files and back through
-tools.assets.kinds.roundtrip and must come back byte-identical.
+tools.petz.assets.kinds.roundtrip and must come back byte-identical.
 
 python -m tests.asset_kind_roundtrip [KIND_MODULE ...] prints the per-module count report (needs PETZ_GAME_DIR).
 """
@@ -28,8 +28,8 @@ def form(path: str) -> str:
 def round_trip(kind) -> tuple[list, list]:
     """([(source, install, entries, Counter of file forms)], [(source, install, resource key) not exact])."""
     from tests.asset_kind_modules import legacy_modules
-    from tools.assets.kinds import roundtrip
-    from tools.assets.pe import modules
+    from tools.petz.assets.kinds import roundtrip
+    from tools.petz.assets.pe import modules
     rows, failures = [], []
     game = Path(os.environ["PETZ_GAME_DIR"])
     for source, found in ((game.name, modules(game)), ("legacy downloads", legacy_modules())):
@@ -51,7 +51,7 @@ def summary(kind, rows: list) -> str:
 
 def main(names: list) -> None:
     for name in names or D_KINDS:
-        kind = importlib.import_module(f"tools.assets.kinds.{name}")
+        kind = importlib.import_module(f"tools.petz.assets.kinds.{name}")
         rows, failures = round_trip(kind)
         print(f"\n## {summary(kind, rows)}; {len(failures)} not exact\n")
         print("| source | module | resources | JSON | original bytes | kept raw |")

@@ -116,7 +116,7 @@ export function createBrowserHelpViewer({container,load,portTopic=null,i18n=crea
   const key='bitmap:'+i;
   return urls.get(key)??blob(key,b.bytes??Uint8Array.from(atob(b.data),c=>c.charCodeAt(0)),b.mime);
  }
- // A picture travels as a JPEG XL package ("jxl": tools/bundle_jxl.py help_pictures). Its BMP is rebuilt in memory,
+ // A picture travels as a JPEG XL package ("jxl": tools/petz/bundle_jxl.py help_pictures). Its BMP is rebuilt in memory,
  // checked by the SHA-256 the package names, when the help is first opened (browser-picture-keep.js); one that does
  // not rebuild is named on the console and the help says it cannot be loaded.
  async function rebuildPictures(value){

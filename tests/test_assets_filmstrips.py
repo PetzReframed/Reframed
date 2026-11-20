@@ -4,8 +4,8 @@ import struct
 import unittest
 
 from tests.asset_kind_modules import KindRoundTrip
-from tools.assets.kinds import Entry, filmstrips, roundtrip
-from tools.assets.kinds._graphics import dib_size
+from tools.petz.assets.kinds import Entry, filmstrips, roundtrip
+from tools.petz.assets.kinds._graphics import dib_size
 
 
 def table(*frames) -> bytes:

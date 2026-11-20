@@ -4,8 +4,8 @@ import struct
 import unittest
 
 from tests.asset_kind_modules import KindRoundTrip
-from tools.assets.kinds import Entry, cursors, roundtrip
-from tools.assets.kinds._graphics import read_container
+from tools.petz.assets.kinds import Entry, cursors, roundtrip
+from tools.petz.assets.kinds._graphics import read_container
 
 
 def cursor(size=32, hotspot=(3, 7)):

@@ -5,7 +5,7 @@ import unittest
 import pefile
 from petz.assets import PeFile
 from petz.import_assets import load_project_assets
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 
 
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR')

@@ -30,7 +30,7 @@ jobs:
             oddballz
             .github
       - name: Validate dated player changelog and missing entries
-        run: python3 tools/check_changelog.py --event "$GITHUB_EVENT_PATH"
+        run: python3 tools/shared/check_changelog.py --event "$GITHUB_EVENT_PATH"
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
@@ -66,10 +66,10 @@ jobs:
           node --test tests/oddballz-attacking.test.mjs
       - name: Compile optional release copy
         run: |
-          python -m tools.build_release
-          python -m tools.build_release --check
+          python -m tools.shared.build_release
+          python -m tools.shared.build_release --check
       - name: Package committed canonical engine
-        run: python tools/build_game_artifact.py --out build/game-artifact
+        run: python tools/shared/build_game_artifact.py --out build/game-artifact
       - name: Record trusted Mods artifact coordinates
         run: |
           python - <<'PY'
@@ -143,14 +143,14 @@ jobs:
             petz
             web/content
       - name: Validate dated changelog
-        run: python3 tools/check_changelog.py
+        run: python3 tools/shared/check_changelog.py
       - name: Post the new changes to Discord
         id: post
         env:
           GITHUB_TOKEN: ${{ github.token }}
           CHANGELOG_DISCORD_WEBHOOK: ${{ secrets.CHANGELOG_DISCORD_WEBHOOK }}
           GAME_PUBLIC_URL: ${{ vars.GAME_PUBLIC_URL }}
-        run: python3 tools/publish_changelog_discord.py --receipt "$RUNNER_TEMP/changelog-delivery-receipt.json"
+        run: python3 tools/shared/publish_changelog_discord.py --receipt "$RUNNER_TEMP/changelog-delivery-receipt.json"
       - name: Preserve confirmed delivery receipts
         if: always() && steps.post.outputs.receipt == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

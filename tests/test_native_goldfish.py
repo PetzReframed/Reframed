@@ -2,7 +2,7 @@
 import hashlib,struct,unittest
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 BODIES={4368: (292,
         '8507598e5381dcb99f49835b4e093fedb17a589324b701244eb304328973c88d'),
  4672: (42, '8e60c046c67de42261ad2c252a809a8ae19a42a965ba50019990539ac5baf34a'),

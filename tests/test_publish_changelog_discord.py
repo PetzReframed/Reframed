@@ -11,7 +11,7 @@ import urllib.request
 import zipfile
 
 from petz import changelog
-from tools import publish_changelog_discord as tool
+from tools.shared import publish_changelog_discord as tool
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = 'Zz9-' * 17

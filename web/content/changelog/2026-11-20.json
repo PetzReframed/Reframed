@@ -88,6 +88,26 @@
     {
       "type": "fix",
       "message": "On phones, the menu bar sits above the game and lines up with it, and no longer covers the top of the picture."
+    },
+    {
+      "type": "fix",
+      "message": "In the Picture Gallery, Delete, Favorite and Download in the Details panel now act on the ticked pictures instead of the last picture you pointed at."
+    },
+    {
+      "type": "add",
+      "message": "A Full screen icon sits in the corner of the menu bar, next to the save icon. On phones it is an icon in the touch bar."
+    },
+    {
+      "type": "remove",
+      "message": "The Test crash report button no longer shows in Debug Options."
+    },
+    {
+      "type": "fix",
+      "message": "The old Start game button no longer flashes for a moment after you press the game icon."
+    },
+    {
+      "type": "tweak",
+      "message": "On phones, the Welcome and Intro pages use the whole screen, so more of the text shows. With the phone held sideways the logo is smaller and all the buttons fit."
     }
   ]
 }

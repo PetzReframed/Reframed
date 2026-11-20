@@ -6,7 +6,7 @@ import {voskWordSymbols,createVoskLexicon,voskNameSpellings,voskGrammar} from '.
 import {buildNativeVoiceDictionary,nativeVoiceVocabularySummary} from '../web/native-voice-vocabulary.js';
 // The closed-vocabulary engine: grammar building without the model, then the
 // generated fixtures (tests/fixtures/voice) through the capture worklet, the
-// pinned Vosk engine and model (python -m tools.fetch_voice_engine) and the
+// pinned Vosk engine and model (python -m tools.petz.fetch_voice_engine) and the
 // matcher over the original vocabulary. The engine part skips when the engine,
 // the Petz 5 installation or the fixtures are absent.
 const root=fileURLToPath(new URL('..',import.meta.url)),vosk=`${root}/assets/voice/vosk`,model=`${vosk}/model/vosk-model-small-en-us-0.15`,fixtures=`${root}/tests/fixtures/voice`;
@@ -40,7 +40,7 @@ test('with the CMU dictionary, model words and names are compared by their dicti
  assert.equal(lexicon.soundsOf('noodle'),'Nud@L');assert.equal(lexicon.soundsOf('noodlebug'),'Nud@LBUG');
  assert.deepEqual(voskNameSpellings('Noodlebug',lexicon),['noodle bug']);
 });
-// The installed dictionary table (python -m tools.fetch_voice_engine), as the recognizer worker loads it.
+// The installed dictionary table (python -m tools.petz.fetch_voice_engine), as the recognizer worker loads it.
 const dictionaryPath=`${root}/assets/voice/dictionary/cmudict-sounds.txt.gz`;
 const installedDictionary=()=>existsSync(dictionaryPath)?parseVoiceDictionary(gunzipSync(readFileSync(dictionaryPath)).toString()):null;
 function wav(name){const b=readFileSync(`${fixtures}/${name}`);assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.readUInt32LE(24),16000);const n=b.readUInt32LE(40)/2,out=new Float32Array(n);for(let i=0;i<n;i++)out[i]=b.readInt16LE(44+i*2)/32768;return out;}
@@ -57,7 +57,7 @@ function vocabulary(){
 }
 test('fixtures: segmentation, Vosk grammar decoding and matching to Petz 4 concepts',async context=>{
  const words=existsSync(`${vosk}/engine/vosk-engine.mjs`)&&existsSync(`${model}/graph/Gr.fst`)&&existsSync(`${fixtures}/provenance.json`)?vocabulary():null;
- if(!words){context.skip('Vosk engine (tools.fetch_voice_engine), fixtures and Petz 5 installation required');return;}
+ if(!words){context.skip('Vosk engine (tools.petz.fetch_voice_engine), fixtures and Petz 5 installation required');return;}
  globalThis.self??=globalThis;globalThis.location??={href:pathToFileURL(`${vosk}/engine/`).href};
  const {default:LoadVosk}=await import(pathToFileURL(`${vosk}/engine/vosk-engine.mjs`).href),engine=await LoadVosk();engine.SetLogLevel(-1);
  const {VOSK_FILES}=JSON.parse(spawnSync(`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`,['-c','import json;from petz.voice_engine import VOSK_MODEL_FILES;print(json.dumps({"VOSK_FILES":list(VOSK_MODEL_FILES)}))'],{cwd:root,encoding:'utf8'}).stdout);

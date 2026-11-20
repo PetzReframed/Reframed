@@ -5,7 +5,7 @@ import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 from petz.assets import PeFile
 from petz.legacy_filmstrip import legacy_filmstrip_sprite,decode_legacy_filmstrip
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 ROOT=Path(__file__).resolve().parents[1]
 SOURCE=game_file('Resource/Toyz/Menorah.toy')
 SHA='5b4b8c2318f876a63eba741494bc984a1994e039d44943cc1077dfe7bddf1271'

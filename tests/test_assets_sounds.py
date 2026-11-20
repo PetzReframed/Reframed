@@ -1,4 +1,4 @@
-"""Sounds kind (tools/assets/kinds/sounds.py): every WAV resource becomes a valid .wav and comes back byte for byte."""
+"""Sounds kind (tools/petz/assets/kinds/sounds.py): every WAV resource becomes a valid .wav and comes back byte for byte."""
 from collections import Counter
 import io
 import json
@@ -8,9 +8,9 @@ import struct
 import unittest
 import wave
 
-from tools.assets.kinds import Entry, roundtrip
-from tools.assets.kinds import sounds
-from tools.assets.source import game_file
+from tools.petz.assets.kinds import Entry, roundtrip
+from tools.petz.assets.kinds import sounds
+from tools.petz.assets.source import game_file
 
 PCM8 = struct.pack("<HHIIHH", 1, 1, 22050, 22050, 1, 8)
 IMA = struct.pack("<HHIIHHHH", 17, 1, 22050, 11100, 512, 4, 2, 1017)
@@ -132,7 +132,7 @@ class SoundConversionTests(unittest.TestCase):
 
 def sound_entries(root):
     """(install path, WAV entries, WAV + TXT entries) per module; other resources are dropped to save memory."""
-    from tools.assets.pe import modules
+    from tools.petz.assets.pe import modules
     found = []
     for install, module in modules(root):
         kept = [entry for entry in module.entries if entry.type in sounds.TYPES or entry.type == "TXT"]

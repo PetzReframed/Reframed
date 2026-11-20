@@ -8,9 +8,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from tools.oddballz_assets.extract import extract, ExtractError
-from tools.oddballz_assets.tree import TreeError
-from tools.oddballz_assets.build import rebuild, module_bytes, BuildError
+from tools.oddballz.assets.extract import extract, ExtractError
+from tools.oddballz.assets.tree import TreeError
+from tools.oddballz.assets.build import rebuild, module_bytes, BuildError
 from tests import test_oddballz_food_bundle as food
 
 START, SIZE, FILE_OFFSET = 0x2d56, 5276, 1024
@@ -49,9 +49,9 @@ class BrainBundleTests(unittest.TestCase):
         fingerprint = sha256(raw).hexdigest() if recognized else '0' * 64
         # This NE has no image resources. Bypass only unused codec discovery;
         # parsing, conversion, native extraction, indexing and writes stay real.
-        with patch('tools.oddballz_assets.extract.pictures.encoder', return_value=None), \
-             patch('tools.oddballz_assets.extract.Disk', return_value=disk), \
-             patch('tools.oddballz_assets.extract._BRAIN_WAD_SHA256', fingerprint, create=True):
+        with patch('tools.oddballz.assets.extract.pictures.encoder', return_value=None), \
+             patch('tools.oddballz.assets.extract.Disk', return_value=disk), \
+             patch('tools.oddballz.assets.extract._BRAIN_WAD_SHA256', fingerprint, create=True):
             return extract(Path('synthetic-disk'), target, log=lambda _: None)
 
     def test_importer_preserves_exact_data_packet_source_and_index_without_copying_code(self):

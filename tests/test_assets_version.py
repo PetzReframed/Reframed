@@ -5,7 +5,7 @@ import struct
 import unittest
 
 from tests.asset_kind_roundtrip import SKIP, round_trip, summary
-from tools.assets.kinds import Entry, roundtrip, version
+from tools.petz.assets.kinds import Entry, roundtrip, version
 
 
 def node(key: str, kind: int, value_length: int, value: bytes, *children: bytes, extra_length: int = 0) -> bytes:

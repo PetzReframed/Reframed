@@ -56,7 +56,7 @@ export function readOddballzFrameTable(bytes){
   return{index:i,name,left,top,right,bottom,width:right-left,height:bottom-top,stride:right-left+3&~3,flags:view.getUint32(at+32,true),offset:view.getUint32(at+36,true)};
  });
 }
-// The FLM bytes of a filmstrip from its sheet, the 8-bit bitmap the asset tree keeps it as (tools/assets/kinds/
+// The FLM bytes of a filmstrip from its sheet, the 8-bit bitmap the asset tree keeps it as (tools/petz/assets/kinds/
 // filmstrips.py frames(), the exact inverse of its sheet()): the distinct frames, in the order of their offsets, are
 // stacked from the sheet's top, each band as wide as its frame's padded rows.
 export function oddballzSheetFrames(table,bmp){

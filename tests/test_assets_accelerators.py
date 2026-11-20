@@ -5,7 +5,7 @@ import struct
 import unittest
 
 from tests.asset_kind_roundtrip import SKIP, round_trip, summary
-from tools.assets.kinds import Entry, accelerators, roundtrip
+from tools.petz.assets.kinds import Entry, accelerators, roundtrip
 
 
 class AcceleratorTableTests(unittest.TestCase):

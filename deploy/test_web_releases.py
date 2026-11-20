@@ -18,7 +18,7 @@ from deploy.compression import CompressionIndex
 from deploy.server import GameServer, production_handler
 from petz.crash_reports import CrashReportConfig
 from petz.server import handler_for
-from tools.prepare_http_compression import prepare
+from tools.shared.prepare_http_compression import prepare
 
 
 def make_image(root, revision='first', mutate=None, raw_manifest=None):

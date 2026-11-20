@@ -7,7 +7,7 @@ import tempfile
 import subprocess
 import unittest
 import zipfile
-from tools.build_game_artifact import allowed, package, committed_files, MOD_VALIDATOR_FILES
+from tools.shared.build_game_artifact import allowed, package, committed_files, MOD_VALIDATOR_FILES
 
 class GameBuildArtifactTests(unittest.TestCase):
     def files(self):
@@ -17,7 +17,7 @@ class GameBuildArtifactTests(unittest.TestCase):
                 'web/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm', 'web/vendor/jxl_enc.wasm',
                 'web/vendor/jxl.LICENSE', 'web/vendor/jxl-third-party.LICENSE', 'web/content/images/petz5-reframed-logo.jxl',
                 'deploy/server.py', 'deploy/healthcheck.py', 'deploy/compression.py', 'deploy/web_releases.py',
-                'tools/build_web_release.mjs', 'tools/prepare_http_compression.py', 'tools/http_brotli.mjs', 'tools/verify-native-wasm.cjs',
+                'tools/shared/build_web_release.mjs', 'tools/shared/prepare_http_compression.py', 'tools/shared/http_brotli.mjs', 'tools/petz/verify-native-wasm.cjs',
                 'package.json', 'package-lock.json', '.env.example', 'Dockerfile', 'compose.yaml']}
 
     def test_deterministic_asset_free_archive_and_exact_contract(self):
@@ -156,8 +156,8 @@ class GameBuildArtifactTests(unittest.TestCase):
 
     def test_each_deployment_entrypoint_is_required_before_output_creation(self):
         for name in ['deploy/server.py', 'deploy/healthcheck.py', 'deploy/compression.py',
-                     'deploy/web_releases.py', 'tools/build_web_release.mjs',
-                     'tools/prepare_http_compression.py', 'tools/http_brotli.mjs', 'tools/verify-native-wasm.cjs',
+                     'deploy/web_releases.py', 'tools/shared/build_web_release.mjs',
+                     'tools/shared/prepare_http_compression.py', 'tools/shared/http_brotli.mjs', 'tools/petz/verify-native-wasm.cjs',
                      'package.json', 'package-lock.json', 'web/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm',
                      'web/vendor/jxl_enc.wasm', 'web/vendor/jxl.LICENSE', 'web/vendor/jxl-third-party.LICENSE',
                      'petz/changelog.py']:

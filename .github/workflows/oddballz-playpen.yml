@@ -14,11 +14,11 @@ on:
       - 'web/browser-photo-encoding.js'
       - 'web/vendor/jxl_dec.*'
       - 'web/vendor/jxl_enc.*'
-      - 'tools/required-node-test.mjs'
+      - 'tools/shared/required-node-test.mjs'
       - 'tests/required-node-test.test.mjs'
-      - 'tools/oddballz_assets/**'
-      - 'tools/assets/**'
-      - 'tools/bundle_jxl.py'
+      - 'tools/oddballz/assets/**'
+      - 'tools/petz/assets/**'
+      - 'tools/petz/bundle_jxl.py'
       - 'petz/server.py'
       - 'deploy/server.py'
       - 'deploy/check_oddballz_image.py'
@@ -77,7 +77,7 @@ jobs:
         run: |
           ODDBALLZ_TEST_PYTHON="$(command -v python)" node --test --test-concurrency=1 \
             --test-reporter=tap --test-reporter-destination=stdout \
-            --test-reporter=./tools/required-node-test.mjs --test-reporter-destination=stderr \
+            --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr \
             --test-name-pattern="$REQUIRED_NODE_TEST" tests/oddballz-creature.test.mjs
       - name: Check Chromium retail play, phone Info taps and Chromium multi-touch Toy Options
         id: retail-playpen

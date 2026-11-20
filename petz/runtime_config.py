@@ -7,7 +7,7 @@ from pathlib import Path
 # project's tests set it, so that a developer's private .env never reaches them).
 ENV_PATH = Path(os.environ['PETZ_ENV_FILE']) if 'PETZ_ENV_FILE' in os.environ else Path(__file__).resolve().parent.parent / '.env'
 ASSET_DELIVERY = ('all', 'shadow', 'rooms')
-KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_SKIP_PREGAME', 'PETZ_FRAME_INTERPOLATION', 'PETZ_FPS', 'PETZ_PIGS_BUNNIES', 'PETZ_PREVENT_OFFLINE_NEGLECT', 'PETZ_PREVENT_PUT_AWAY_NEGLECT', 'PETZ_CATS_EAT_MICE', 'PETZ_MAX_PETS', 'PETZ_MAX_PETS_CAP', 'PETZ_MAX_HOSTS', 'PETZ_HOSTS_WITH_MANY_PETS', 'PETZ_INTRO_ALWAYS', 'PETZ_LOCAL_FILES_MAX_MB', 'PETZ_LOCAL_FILES_MAX_FILES', 'PETZ_ASSET_DELIVERY', 'PETZ_ASSET_BACKGROUND')
+KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_SKIP_PREGAME', 'PETZ_FRAME_INTERPOLATION', 'PETZ_FPS', 'PETZ_PIGS_BUNNIES', 'PETZ_PREVENT_OFFLINE_NEGLECT', 'PETZ_PREVENT_PUT_AWAY_NEGLECT', 'PETZ_CATS_EAT_MICE', 'PETZ_TEST_CRASH', 'PETZ_MAX_PETS', 'PETZ_MAX_PETS_CAP', 'PETZ_MAX_HOSTS', 'PETZ_HOSTS_WITH_MANY_PETS', 'PETZ_INTRO_ALWAYS', 'PETZ_LOCAL_FILES_MAX_MB', 'PETZ_LOCAL_FILES_MAX_FILES', 'PETZ_ASSET_DELIVERY', 'PETZ_ASSET_BACKGROUND')
 FRAME_INTERPOLATION = ('pose', 'translation', 'off')
 # Most pets out (port addition): the most a deployment may allow, and the cap a deployment that sets none keeps.
 # The Case could index 1000 (pet IDs 3000..3999), but one page cannot hold that many: each pet out takes about
@@ -107,6 +107,8 @@ def load_runtime_config(path=ENV_PATH, environ=None):
             'preventPutAwayNeglect': boolean('PETZ_PREVENT_PUT_AWAY_NEGLECT', 'false'), 'maxPets': max_pets, 'maxPetsCap': cap,
             # Cats hunt and eat mice (port addition, deliberate deviation), off by default.
             'catsEatMice': boolean('PETZ_CATS_EAT_MICE', 'false'),
+            # Debug Options' Test crash report button (a testing aid): shown only when asked for.
+            'testCrash': boolean('PETZ_TEST_CRASH', 'false'),
             # Local Files (port addition): the most the player's own files may take together, in MiB, and the most files.
             'localFilesMaxMb': local_files_mb, 'localFilesMaxFiles': local_files_count,
             # Most hosts at once and whether hosts still visit with more than two pets out (port additions).

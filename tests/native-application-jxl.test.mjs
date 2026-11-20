@@ -9,7 +9,7 @@ import {loadNativeApplicationPayload,openNativeApplicationBundle} from '../web/n
 
 // JPEG XL forms of the bundle's byte files (docs jpeg-xl-pictures.md, "Shipped pictures"): the form, the loader's
 // path through it, and its failures (there is no plain file to go back to). The pictures are the tests' own, packed
-// with the vendored encoder; the form is written here in the layout tools/bundle_jxl.py writes.
+// with the vendored encoder; the form is written here in the layout tools/petz/bundle_jxl.py writes.
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const keys=['breeds','case','family','adoption','nursery','enchantedBox','commands','familyToys','adoptionToys','sounds','application','media','files','gotoIcons','intro','editor','suitcase','mouse','icon','ui','splash','palette','fonts','cursor','clothes'];
 // A 24-bit BMP file with row padding (as a room's BMP resource) and an 8-bit packed DIB (as an RT_BITMAP resource).

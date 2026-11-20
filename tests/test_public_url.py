@@ -21,7 +21,7 @@ from deploy.web_releases import WebReleases
 from petz import server as development
 from petz.crash_reports import CrashReportConfig
 from petz.public_url import load_public_url, with_public_url
-from tools.prepare_http_compression import gzip_bytes, prepare
+from tools.shared.prepare_http_compression import gzip_bytes, prepare
 
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = 'https://reframed.example'
@@ -226,10 +226,10 @@ class DevelopmentServerTests(Served):
         self.assertNotIn(b'"><script', body)
 
     def test_an_invalid_address_stops_the_development_server_with_a_message(self):
-        import tools.assets.build
+        import tools.petz.assets.build
         errors = io.StringIO()
         with patch.dict(os.environ, {'PETZ_PUBLIC_URL': 'https://reframed.example/game'}), \
-                patch.object(tools.assets.build, 'ensure_built'), patch.object(development.logging, 'basicConfig'), \
+                patch.object(tools.petz.assets.build, 'ensure_built'), patch.object(development.logging, 'basicConfig'), \
                 patch.object(development, 'load_project_assets', return_value=SimpleNamespace(breeds={}, scenes={}, resource_root=self.root)), \
                 patch('sys.argv', ['petz.server', '--assets-dir', str(self.root), '--port', '0']), \
                 contextlib.redirect_stderr(errors), self.assertRaises(SystemExit) as stopped:
@@ -243,7 +243,7 @@ class ProductionServerTests(Served):
     def release(self):
         image = self.root / 'image'
         identifier, _, _ = make_image(image, 'compressible' * 1000)
-        # The entry page as tools/build_web_release.mjs writes it: the shipped page selecting the release.
+        # The entry page as tools/shared/build_web_release.mjs writes it: the shipped page selecting the release.
         html = index_html().replace(b'href="/style.css"', f'href="/releases/{identifier}/style.css"'.encode())
         html = html.replace(b'src="/app.js"', f'src="/releases/{identifier}/app.js"'.encode())
         (image / 'index.html').write_bytes(html)

@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tools.prepare_http_compression import prepare, gzip_bytes, digest
+from tools.shared.prepare_http_compression import prepare, gzip_bytes, digest
 
 from deploy import compression
 

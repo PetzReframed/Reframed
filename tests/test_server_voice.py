@@ -376,7 +376,7 @@ class FetchScriptTests(unittest.TestCase):
         self.assertEqual(voice_engine.DICTIONARY_COMMIT, '74790861f652b15e4ac49015a90074ad62a27690')
 
     def test_the_kept_file_list_names_the_pinned_files(self):
-        # petz/voice_engine_files.py (tools/voice_engine_manifest.py): what the server offers and a browser keeps.
+        # petz/voice_engine_files.py (tools/petz/voice_engine_manifest.py): what the server offers and a browser keeps.
         listed = voice_engine.kept_files()
         self.assertEqual(list(listed), voice_engine.kept_file_names())
         self.assertEqual(listed['vosk/engine/vosk-engine.mjs'][1], voice_engine.VOSK_ENGINE[1])
@@ -386,7 +386,7 @@ class FetchScriptTests(unittest.TestCase):
 
     @unittest.skipUnless(voice_engine.vosk_engine_available(), 'the tracked resources/petz/voice files are required')
     def test_the_kept_file_list_is_the_tracked_files(self):
-        from tools import voice_engine_manifest
+        from tools.petz import voice_engine_manifest
         self.assertEqual(voice_engine_manifest.problems(voice_engine.VOICE_ROOT), [])
         self.assertEqual(voice_engine_manifest.LIST_PATH.read_text(encoding='utf-8'), voice_engine_manifest.source(voice_engine_manifest.build(voice_engine.VOICE_ROOT)))
         with tempfile.TemporaryDirectory() as directory:

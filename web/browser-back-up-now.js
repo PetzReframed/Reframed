@@ -1,4 +1,4 @@
-import {BROWSER_SAVE_NOW,browserSaveNowKeys,BROWSER_BACK_UP_NOW,browserBackUpNowKeys} from './browser-application-menu-platform.js';
+import {BROWSER_SAVE_NOW,browserSaveNowKeys,BROWSER_BACK_UP_NOW,browserBackUpNowKeys,BROWSER_FULL_SCREEN,browserFullScreenAvailable,toggleBrowserFullScreen} from './browser-application-menu-platform.js';
 // The page samples this clock while playing. Defer a due reminder while another
 // notice is visible, and show only one when a suspended tab comes back.
 export function createBackupReminderClock(now=()=>performance.now()){
@@ -25,7 +25,7 @@ export function createBackupReminderClock(now=()=>performance.now()){
 // - Save Petz (a floppy disk) runs File > Save Petz itself (command 61402, whose File menu row it replaces: the menu
 //   platform), that is the page's savePets with the same save and messages.
 // The page keeps every icon's state (browserSaveNowState, browserBackUpNowState, applyBrowserFileIcon) and installs their look.
-export {BROWSER_SAVE_NOW,browserSaveNowKeys,BROWSER_BACK_UP_NOW,browserBackUpNowKeys};
+export {BROWSER_SAVE_NOW,browserSaveNowKeys,BROWSER_BACK_UP_NOW,browserBackUpNowKeys,BROWSER_FULL_SCREEN,browserFullScreenAvailable,toggleBrowserFullScreen};
 // An icon's state. Shown only while the game runs, unless a deployment hides the icon or its File action, and only in its
 // own bar: the touch bar's in phone mode (phone), the menu bar's otherwise. allowed: a press may act now, wherever the icon is.
 // Back up now is disabled whenever File > Back Up... is (saving, importing, or a deployment's restriction), when a
@@ -65,6 +65,8 @@ export function startBrowserBackupDownload(view,file){
 const COLOURS={K:'#000000',N:'#000080',D:'#008000',G:'#808080',S:'#c0c0c0',W:'#ffffff',Y:'#ffff00'};
 const FLOPPY=['................','.KKKKKKKKKKKKK..','.KNNWWWWWWWWNNK.','.KNNWWWWWWWWNNK.','.KNNWGGGGGGWNNK.','.KNNWWWWWWWWNNK.','.KNNWGGGGGGWNNK.','.KNNWWWWWWWWNNK.','.KNNNNNNNNNNNNK.','.KNNNNNNNNNNNNK.','.KNNNSSSSSSNNNK.','.KNNNSKKSSSNNNK.','.KNNNSKKSSSNNNK.','.KNNNSSSSSSNNNK.','.KKKKKKKKKKKKKK.','................'];
 const DOWNLOAD=['................','......KKKK......','......KDDK......','......KDDK......','......KDDK......','......KDDK......','..KKKKKDDKKKKK..','...KDDDDDDDDK...','....KDDDDDDK....','.KK..KDDDDK..KK.','.KSK..KDDK..KSK.','.KSK...KK...KSK.','.KSKKKKKKKKKKSK.','.KSSSSSSSSSSSSK.','.KKKKKKKKKKKKKK.','................'];
+const FULL=['................','.KKKKK....KKKKK.','.KKKKK....KKKKK.','.KK..........KK.','.KK..........KK.','.KK..........KK.','................','................','................','................','.KK..........KK.','.KK..........KK.','.KK..........KK.','.KKKKK....KKKKK.','.KKKKK....KKKKK.','................'];
+const WINDOWED=['................','....KK....KK....','....KK....KK....','....KK....KK....','.KKKKK....KKKKK.','.KKKKK....KKKKK.','................','................','................','................','.KKKKK....KKKKK.','.KKKKK....KKKKK.','....KK....KK....','....KK....KK....','....KK....KK....','................'];
 const HOURGLASS=['................','..KKKKKKKKKKKK..','...KWWWWWWWWK...','...KWWWWWWWWK...','....KYYYYYYK....','.....KYYYYK.....','......KYYK......','.......KK.......','......KWWK......','.....KWWWWK.....','....KWWYYWWK....','...KWYYYYYYWK...','...KYYYYYYYYK...','..KKKKKKKKKKKK..','................','................'];
 // Each layer is rows of letters, the colour of each letter, and an offset; same-coloured runs share one path.
 export function browserBackUpNowGlyph(layers){
@@ -82,6 +84,8 @@ export const BROWSER_BACK_UP_NOW_GLYPHS=Object.freeze({
  diskDisabled:embossed(FLOPPY,'KNG'),
  download:browserBackUpNowGlyph([{rows:DOWNLOAD,colours:COLOURS}]),
  downloadDisabled:embossed(DOWNLOAD,'KDG'),
+ full:browserBackUpNowGlyph([{rows:FULL,colours:COLOURS}]),
+ windowed:browserBackUpNowGlyph([{rows:WINDOWED,colours:COLOURS}]),
  busy:browserBackUpNowGlyph([{rows:HOURGLASS,colours:COLOURS}])});
 // Every icon's look, a constructed sheet (the page's CSP has no inline style elements) whose pictures are blob URLs (its
 // img-src allows them). In the menu bar: flat on the bar, a thin raised edge under the pointer and a sunken one while
@@ -93,13 +97,15 @@ const installed=new WeakSet();
 export function installBrowserBackUpNowStyle(doc){
  const view=doc.defaultView;if(installed.has(doc)||typeof view?.CSSStyleSheet!=='function')return;installed.add(doc);
  const url=svg=>`url("${view.URL.createObjectURL(new view.Blob([svg],{type:'image/svg+xml'}))}")`,glyph=BROWSER_BACK_UP_NOW_GLYPHS,kind=k=>`[data-port-command="${k}"]`;
- const save=kind(BROWSER_SAVE_NOW.kind),download=kind(BROWSER_BACK_UP_NOW.kind),icon=`:is(${save},${download})`,bar='[role=menubar]>button'+icon,touch='[data-mobile-files]>button'+icon;
+ const save=kind(BROWSER_SAVE_NOW.kind),download=kind(BROWSER_BACK_UP_NOW.kind),full=kind(BROWSER_FULL_SCREEN.kind),icon=`:is(${save},${download},${full})`,bar='[role=menubar]>button'+icon,touch='[data-mobile-files]>button'+icon;
  const raised='inset -1px -1px #808080,inset 1px 1px #fff',sunken='inset 1px 1px #808080,inset -1px -1px #fff',sheet=new view.CSSStyleSheet();
  sheet.replaceSync(`${icon}>span{display:block;width:16px;height:16px;margin:0 auto;background:no-repeat;pointer-events:none}
 ${save}>span{background-image:${url(glyph.disk)}}
 ${save}:disabled>span{background-image:${url(glyph.diskDisabled)}}
 ${download}>span{background-image:${url(glyph.download)}}
 ${download}:disabled>span{background-image:${url(glyph.downloadDisabled)}}
+${full}>span{background-image:${url(glyph.full)}}
+${full}[aria-pressed=true]>span{background-image:${url(glyph.windowed)}}
 ${icon}[aria-busy=true]>span{background-image:${url(glyph.busy)}}
 ${bar}{flex:none;width:24px;min-width:24px;margin:0 0 0 auto;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;box-shadow:none;transition:none;opacity:1}
 ${bar}:not([hidden])~button${icon}{margin-left:6px}

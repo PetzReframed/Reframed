@@ -59,7 +59,7 @@ def candidate_payload(assets, fonts):
 def prepare(destination=DEFAULT_DESTINATION):
     from petz.import_assets import load_project_assets
     import petz.native_application_bundle as bundle
-    from tools.bundle_jxl import tree_pictures
+    from tools.petz.bundle_jxl import tree_pictures
     from petz.native_family_room_toy_inventory import INVENTORY
     from petz.native_font_transport import load_native_font_packet
     destination=Path(destination).resolve()

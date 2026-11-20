@@ -17,12 +17,12 @@ import {createNativeOptionStorage} from '../web/native-option-storage.js';
 
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 // The legacy downloads are the tree's tracked record of them (tests/legacy_downloads.py: resources/petz/index.json); their files are read from the built asset directory.
-const skip=existsSync('resources/petz/index.json')?false:'the built asset directory (python -m tools.assets build) is missing';
+const skip=existsSync('resources/petz/index.json')?false:'the built asset directory (python -m tools.petz.assets build) is missing';
 const original=skip?[]:JSON.parse(execFileSync('.venv/Scripts/python.exe',['-c',`
 from pathlib import Path
 import json,base64,hashlib
 from petz.assets import PeFile
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 from petz.additional_assets import load_identity
 from tests.legacy_downloads import legacy_downloads
 names=[Path(r['destination']).name for r in legacy_downloads() if r['destination'].endswith('.toy')]

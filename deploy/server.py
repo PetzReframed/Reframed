@@ -85,7 +85,7 @@ def verify_bundle(root):
         raise ValueError('Invalid application byte table parts')
     if parts and sum(part['size'] for part in parts) != byte_table.get('size'):
         raise ValueError('Application byte table size mismatch')
-    # A byte file that holds pictures travels only as its JPEG XL form (tools/bundle_jxl.py), named in its row.
+    # A byte file that holds pictures travels only as its JPEG XL form (tools/petz/bundle_jxl.py), named in its row.
     for entry in [value['strings'], *entries, *(part.get('jxl', part) for part in parts)]:
         if not isinstance(entry, dict):
             raise ValueError('Invalid application resource descriptor')
@@ -371,7 +371,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
 
 def voice_compression(voice_dir):
     """The prepared representations of the kept voice files, when the voice folder has them in http-compression/
-    (tools/prepare_http_compression.py --kind voice); None without them. The folder is filled by hand on the
+    (tools/shared/prepare_http_compression.py --kind voice); None without them. The folder is filled by hand on the
     server, so one that is missing, half copied or unreadable never stops the start: the files then go as they are."""
     if voice_dir is None:
         return None

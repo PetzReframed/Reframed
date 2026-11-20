@@ -46,6 +46,11 @@ export const browserPlayerFileKeys=kind=>{const row=BROWSER_PLAYER_FILE_COMMANDS
 // the page keeps their state and look. Each icon's own key restricts it together with every key of its File action. The
 // save icon takes the place of File > Save Petz, so that row is in a File menu only where its bar has no save icon a press
 // can use (a deployment hides or disables the icon, or the bar is not the main window's), which keeps one way to save.
+// The full screen icon (port addition): the game's page fills the screen, and leaves it again, where the browser lets a
+// page do that (not on an iPhone). It sits after the save icon in the menu bar, and in the touch bar's line in phone mode.
+export const BROWSER_FULL_SCREEN=Object.freeze({kind:'full-screen',key:'menu.full_screen'});
+export const browserFullScreenAvailable=doc=>doc?.fullscreenEnabled===true&&typeof doc.documentElement?.requestFullscreen==='function';
+export function toggleBrowserFullScreen(doc){return Promise.resolve(doc.fullscreenElement?doc.exitFullscreen():doc.documentElement.requestFullscreen({navigationUI:'hide'})).catch(()=>{});}
 export const BROWSER_SAVE_NOW=Object.freeze({kind:'save-now',key:'menu.save_now'});
 export const browserSaveNowKeys=()=>[...browserPlayerFileKeys('save'),BROWSER_SAVE_NOW.key];
 export const BROWSER_BACK_UP_NOW=Object.freeze({kind:'back-up-now',key:'menu.back_up_now'});
@@ -238,8 +243,14 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   if(main&&typeof playerFiles==='function')for(const [icon,keys,text]of [[BROWSER_BACK_UP_NOW,browserBackUpNowKeys(),i18n.t('backup.now')],[BROWSER_SAVE_NOW,browserSaveNowKeys(),i18n.t('action.save')]]){
    if(keys.some(policy.hidden))continue;const b=doc.createElement('button'),glyph=doc.createElement('span'),allowed=()=>keys.every(policy.allowed);b.type='button';b.setAttribute('role','menuitem');b.dataset.uiControl=icon.key;b.dataset.portCommand=icon.kind;b.title=text;b.setAttribute('aria-label',text);b.disabled=!allowed();glyph.setAttribute('aria-hidden','true');b.appendChild(glyph);
    b.addEventListener('click',()=>{if(b.disabled||!allowed())return;close();playerFiles(icon.kind);});container.appendChild(b);bindings.push(b);}
+  let stopFullScreen=()=>{};
+  // The full screen icon (BROWSER_FULL_SCREEN), last in the corner, where the browser lets a page fill the screen.
+  if(main&&browserFullScreenAvailable(doc)&&!policy.hidden(BROWSER_FULL_SCREEN.key)){
+   const b=doc.createElement('button'),glyph=doc.createElement('span'),sync=()=>{const on=doc.fullscreenElement!=null,text=i18n.t(on?'fullscreen.leave':'mobile.fullscreen');b.setAttribute('aria-pressed',String(on));b.title=text;b.setAttribute('aria-label',text);};
+   b.type='button';b.setAttribute('role','menuitem');b.dataset.uiControl=BROWSER_FULL_SCREEN.key;b.dataset.portCommand=BROWSER_FULL_SCREEN.kind;b.disabled=!policy.allowed(BROWSER_FULL_SCREEN.key);glyph.setAttribute('aria-hidden','true');b.appendChild(glyph);sync();
+   b.addEventListener('click',()=>{if(b.disabled)return;close();void toggleBrowserFullScreen(doc);});doc.addEventListener('fullscreenchange',sync);stopFullScreen=()=>doc.removeEventListener('fullscreenchange',sync);container.appendChild(b);bindings.push(b);}
   const key=event=>{if(event.key==='Escape'){const owned=nativeMenuLoop&&inMenuLoop;close();bindings.find(b=>!b.disabled)?.focus();event.preventDefault();if(owned)event.stopPropagation();}};container.addEventListener('keydown',key);
-  return{height:22,dispose(){disposed=true;stopDismissal();close(false);inMenuLoop=false;owners.delete(hwnd);container.removeEventListener('keydown',key);for(const b of bindings)b.remove();},resources};
+  return{height:22,dispose(){disposed=true;stopDismissal();close(false);inMenuLoop=false;owners.delete(hwnd);container.removeEventListener('keydown',key);stopFullScreen();for(const b of bindings)b.remove();},resources};
  }
  return{attachMenu,allowsCommand};
 }

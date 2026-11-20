@@ -8,10 +8,10 @@ import struct
 import unittest
 from unittest.mock import patch
 
-from tools.oddballz_assets.bundle import bundle
-from tools.oddballz_assets.__main__ import main
-from tools.oddballz_assets.tree import TreeError
-from tools.assets.kinds.state_names import encode
+from tools.oddballz.assets.bundle import bundle
+from tools.oddballz.assets.__main__ import main
+from tools.oddballz.assets.tree import TreeError
+from tools.petz.assets.kinds.state_names import encode
 from oddballz.win16 import dialog_bytes, strings_bytes
 
 
@@ -190,10 +190,10 @@ class FoodBundleTests(unittest.TestCase):
                 'glob':lambda p,pattern:(f for f in contents if f.parent == p and f.match(pattern) and p != out)}.items():
                 stack.enter_context(patch.object(Path,name,fn))
             for name, value in [('FILMSTRIPS',()),('HATCHABLE',hatchable)]:
-                stack.enter_context(patch('tools.oddballz_assets.bundle.'+name,value))
-            stack.enter_context(patch('tools.oddballz_assets.bundle.palettes',return_value={}))
-            stack.enter_context(patch('tools.oddballz_assets.bundle.expand',side_effect=lambda r,t:r))
-            stack.enter_context(patch('tools.oddballz_assets.bundle.package',side_effect=lambda r,d:b'packed:'+d))
+                stack.enter_context(patch('tools.oddballz.assets.bundle.'+name,value))
+            stack.enter_context(patch('tools.oddballz.assets.bundle.palettes',return_value={}))
+            stack.enter_context(patch('tools.oddballz.assets.bundle.expand',side_effect=lambda r,t:r))
+            stack.enter_context(patch('tools.oddballz.assets.bundle.package',side_effect=lambda r,d:b'packed:'+d))
             if cli_args is not None:
                 with patch('sys.argv',['oddballz_assets','bundle','--tree',str(tree),'--out',str(out),*cli_args]), redirect_stdout(io.StringIO()):
                     self.assertEqual(main(),0)

@@ -8,7 +8,7 @@ and lists a pet and a song stored before Run, as in the game (closed again, the 
 its template, centred in the game area, its row centred; its logo is drawn two thirds as large and the box below it,
 16 pixels in from the sides and 8 above the row, shows the changelog
 (combined from web/content/changelog/), every entry "<date> - <summary>" with its change lines, with a classic
-scroll bar; each line after its type's mark, the Discord announcement's (tools/publish_changelog_discord.py), in a
+scroll bar; each line after its type's mark, the Discord announcement's (tools/shared/publish_changelog_discord.py), in a
 column of its own: the shipped lines with their own types, the fixture's plain-string lines as tweaks. A 40-entry
 changelog (a fixture, given through a browser route) scrolls inside the box by the wheel, the
 bar's arrow and thumb, the keyboard and, on a phone, by touch, and the dialog does not grow; the Run overlay has no
@@ -33,7 +33,7 @@ if not __package__: import browser_launch_guard  # started as a script: keeps Ch
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 from tests.test_rehoming import build_pet
-from tools.publish_changelog_discord import MARKS
+from tools.shared.publish_changelog_discord import MARKS
 from datetime import date, timedelta
 
 DISCORD='https://discord.gg/6YS8SAqZsV'

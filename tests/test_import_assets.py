@@ -16,16 +16,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class GameFilesTests(unittest.TestCase):
     def test_the_game_files_come_from_the_named_tree_whatever_the_directory(self):
-        from tools.assets.tree import GAME_ROOT
+        from tools.petz.assets.tree import GAME_ROOT
         if not (GAME_ROOT / "index.json").is_file():
             self.skipTest("resources/petz/ is not extracted (no resources/petz/index.json)")
         with tempfile.TemporaryDirectory() as temp:
             store = load_project_assets(Path(temp) / "never-built")
-        self.assertEqual(str(store.root), "source/")  # tools/assets/source.py, in memory
+        self.assertEqual(str(store.root), "source/")  # tools/petz/assets/source.py, in memory
         self.assertEqual((len(store.breeds), len(store.scenes)), (32, 16))
 
     def test_without_the_tree_there_are_no_game_files(self):
-        from tools.assets import tree
+        from tools.petz.assets import tree
         with tempfile.TemporaryDirectory() as temp, patch.object(tree, "GAME_ROOT", Path(temp)):
             with self.assertRaisesRegex(AssetError, "asset tree is missing"):
                 load_project_assets()
@@ -41,8 +41,8 @@ class GameFilesTests(unittest.TestCase):
 @unittest.skipUnless(os.environ.get("PETZ_GAME_DIR"), "Set PETZ_GAME_DIR for the packets of the installation")
 class InstallationPacketTests(unittest.TestCase):
     def test_the_installation_makes_the_nine_packets_the_tree_makes(self):
-        from tools.assets import packets
-        from tools.assets.source import game_file
+        from tools.petz.assets import packets
+        from tools.petz.assets.source import game_file
         made = installation_packets(Path(os.environ["PETZ_GAME_DIR"]))
         self.assertEqual(set(made), set(packets.SOURCES))
         if not game_file("manifest.json").is_file():
@@ -54,11 +54,11 @@ class InstallationPacketTests(unittest.TestCase):
 @unittest.skipUnless(os.environ.get("PETZ_ASSETS_DIR"), "Set PETZ_ASSETS_DIR for project-only integration")
 class ProjectAssetTests(unittest.TestCase):
     def test_all_runtime_assets_with_external_file_access_denied(self):
-        from tools.assets.tree import GAME_ROOT
+        from tools.petz.assets.tree import GAME_ROOT
         root = Path(os.environ["PETZ_ASSETS_DIR"]).resolve()
-        # The game's files are made from the tree (and the packets' recipes in tools/assets); the picture decoder
+        # The game's files are made from the tree (and the packets' recipes in tools/petz/assets); the picture decoder
         # exchanges its files through the temporary folder. Nothing else is read.
-        places = (root, GAME_ROOT.resolve(), (ROOT / "tools" / "assets").resolve(), Path(tempfile.gettempdir()).resolve())
+        places = (root, GAME_ROOT.resolve(), (ROOT / "tools" / "petz" / "assets").resolve(), Path(tempfile.gettempdir()).resolve())
         AssetStore.pe.cache_clear()
         open_file, io_open, scan = builtins.open, io.open, os.scandir
 

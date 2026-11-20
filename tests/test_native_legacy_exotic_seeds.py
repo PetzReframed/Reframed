@@ -3,7 +3,7 @@ import difflib,hashlib,json,os,re,struct,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 ROOT=Path(__file__).resolve().parents[1]
 TOYZ=game_file('Resource/Toyz')
 MODULES={'Exotic Seeds I.toy':('e38477c704ea428e6870988d4dce154ce6cae74f38efec9f560dbfdb4640e361','E1',959242959),'Exotic Seeds II.toy':('1163d97f3cd13855fd19b2ac1387842dfb2870bbaf2ad303c0c3fcb3220e7b57','E2',959242960)}

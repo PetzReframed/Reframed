@@ -8,7 +8,7 @@ from petz.assets import AssetError, Resource
 from petz.import_assets import load_project_assets
 from petz.native_texture_resources import native_lnz_resource_packet, native_texture_resource_packet
 from petz.textures import TextureLibrary
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 
 
 class Store:

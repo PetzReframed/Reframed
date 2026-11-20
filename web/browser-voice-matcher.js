@@ -6,7 +6,7 @@
 // voiceless pairs) cost less than unrelated ones, so "seat", "set" and "sat"
 // are near "sit" while "stay" is not. A word's sounds come from the CMU
 // Pronouncing Dictionary when it is installed (parseVoiceDictionary; built by
-// tools/fetch_voice_engine.py), otherwise from rough English letter-to-sound
+// tools/petz/fetch_voice_engine.py), otherwise from rough English letter-to-sound
 // rules written for this project, which also cover words and names the
 // dictionary lacks. A name scores the better of the two, so it never matches
 // worse than with the rules alone. A rejection threshold and a margin between

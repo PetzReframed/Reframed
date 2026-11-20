@@ -7,7 +7,7 @@ import unittest
 from petz.assets import AssetError, PeFile
 from petz.legacy_filmstrip import decode_legacy_filmstrip, legacy_filmstrip_packet, legacy_filmstrip_images
 from petz.ui_assets import decode_ui_sprite
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 
 
 def fixture():
@@ -101,7 +101,7 @@ class LegacyFilmstripTests(unittest.TestCase):
     def test_all_audited_unique_download_frames(self):
         root = Path(__file__).resolve().parents[1]
         if not game_file("manifest.json").is_file():
-            self.skipTest("The built asset directory (python -m tools.assets build) is missing")
+            self.skipTest("The built asset directory (python -m tools.petz.assets build) is missing")
         from tests.legacy_downloads import legacy_downloads
         count = pairs = 0
         for row in legacy_downloads(root):

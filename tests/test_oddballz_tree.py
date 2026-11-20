@@ -17,9 +17,9 @@ from oddballz.disk import ENVIRONMENT
 from oddballz.ne import nametable_bytes
 from petz.assets import lnz_sections
 from petz.legacy_filmstrip import decode_legacy_filmstrip
-from tools.assets.kinds.filmstrips import blocks
-from tools.oddballz_assets.build import resources, verify
-from tools.oddballz_assets.tree import TREE_ROOT
+from tools.petz.assets.kinds.filmstrips import blocks
+from tools.oddballz.assets.build import resources, verify
+from tools.oddballz.assets.tree import TREE_ROOT
 
 EGGS = {"DYNAROO": ("Dynaroo", 8, 133), "HONKER": ("Honker", 1, 123), "LIPS": ("Lips", 10, 134), "MODVARK": ("Modvark", 9, 117),
         "QUADRPUS": ("Quadrapus", 2, 116), "WALRET": ("Walret", 7, 131), "ZOTT": ("Zott", 4, 123)}  # name, slot, sounds
@@ -36,7 +36,7 @@ CABINETS = {"102.esp": (589029, "fccef19d3fbe0fce71aed5255634d3839429edd6fd34995
 
 def setUpModule():
     if not (TREE_ROOT / "index.json").is_file():
-        raise unittest.SkipTest("resources/oddballz/ is not in this checkout (python -m tools.oddballz_assets extract makes it)")
+        raise unittest.SkipTest("resources/oddballz/ is not in this checkout (python -m tools.oddballz.assets extract makes it)")
 
 
 def digest(data: bytes) -> str:

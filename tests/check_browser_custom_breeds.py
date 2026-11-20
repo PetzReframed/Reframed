@@ -82,7 +82,7 @@ NODE = str(ROOT / '.venv/Lib/site-packages/playwright/driver/node.exe')
 def build(out, name, number, palette=None):
     """A Calico with every ball blue, under the given breed name and ID (the shipped ones for a replacement);
     palette: the palette its adult definition names."""
-    from tools.assets.source import game_file
+    from tools.petz.assets.source import game_file
     parent = out / 'stock' / 'Calico.cat'  # the stock breed as the asset tree makes it; the fixture reads a file
     parent.parent.mkdir(exist_ok=True)
     parent.write_bytes(game_file('Resource/Catz/Calico.cat').read_bytes())

@@ -3,7 +3,7 @@ import difflib,hashlib,json,os,re,struct,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 ROOT=Path(__file__).resolve().parents[1]
 SOURCE=game_file('Resource/Toyz/Sunflower Seeds.toy')
 SHA='fa160f56e8dcf935da7cfbbddca74a1c72a950427d64402e9dc3b7c2865191c2'

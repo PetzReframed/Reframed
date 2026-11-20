@@ -18,9 +18,9 @@ from oddballz.disk import Disk, DiskError
 from oddballz.ne import nametable_bytes
 from tests.oddballz_fixtures import archive, cabinet, ne_module
 from tests.test_oddballz_formats import ACTIONS, FRAMES, SCRIPTS, bdt, bhd, library
-from tools.oddballz_assets.build import build, verify
-from tools.oddballz_assets.extract import ExtractError, extract
-from tools.oddballz_assets.tree import TreeError, place, place_download
+from tools.oddballz.assets.build import build, verify
+from tools.oddballz.assets.extract import ExtractError, extract
+from tools.oddballz.assets.tree import TreeError, place, place_download
 
 
 def wave(samples: bytes, riff_off: int = 0) -> bytes:

@@ -31,7 +31,7 @@ test('original Skateboard and Away films load with module tables and play every 
 import base64,json
 from pathlib import Path
 from petz.assets import PeFile
-from tools.assets.source import game_file
+from tools.petz.assets.source import game_file
 from petz.legacy_filmstrip import legacy_filmstrip_sprite
 p=PeFile(game_file('Resource/Toyz/Skateboard.toy'));out={}
 for r in p.resources:
