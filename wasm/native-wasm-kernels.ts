@@ -35,6 +35,16 @@ export function bgrToRgba(src: usize, dst: usize, n: i32): void {
   }
 }
 
+// The uploaded DIB spans contiguous memory but its logical rows can run
+// backwards and can include a physical pitch wider than the clipped output.
+export function bgrRowsToRgba(src: usize, dst: usize, width: i32, rows: i32, pitch: i32): void {
+  for (let y = 0; y < rows; y++) {
+    bgrToRgba(src, dst, width);
+    src += <usize>pitch;
+    dst += <usize>width * 4;
+  }
+}
+
 // motionMask(current,previous,mask,owner,n,z) -> any: over n packed pixels, a
 // pixel whose BGR bytes differ gets mask byte 1 and owner word z; otherwise mask
 // byte 0 and its owner word unchanged. Returns nonzero when any pixel differed.

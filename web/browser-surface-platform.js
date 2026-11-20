@@ -1,5 +1,5 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {nativeWasmKernels} from './native-wasm-kernels.js';
+import {nativeWasmKernels,nativeDisplayRows} from './native-wasm-kernels.js';
 
 //Narrow browser storage/publication adapter, not a GDI emulator.
 //Supported: BITMAPINFOHEADER40, BI_RGB8/24, DIB_RGB_COLORS, owned sections.
@@ -445,7 +445,9 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
        wasm.bgrToRgba(0,at,width*(endY-startY));
       }else{
        u8.set(sourcePixels.subarray(low,low+span));
-       for(let row=startY,out=at;row<endY;row++,out+=width*4)wasm.bgrToRgba(rowAt(row)-low,out,width);
+       const rows=capacity===null&&endY-startY>1&&nativeDisplayRows(wasm);
+       if(rows)rows(first-low,at,width,endY-startY,source.topDown?source.stride:-source.stride);
+       else for(let row=startY,out=at;row<endY;row++,out+=width*4)wasm.bgrToRgba(rowAt(row)-low,out,width);
       }
       rgba.set(clamped.subarray(at,at+rgba.length));converted=true;
      }

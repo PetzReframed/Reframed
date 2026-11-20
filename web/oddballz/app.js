@@ -201,6 +201,8 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
     reconcileMouseButtons(e);
     if(!modalOpen()&&!overControl(e.target))move(e);
    });
+   // A cancelled mouse can lose its grip without a mouseup or a window blur.
+   on(win??doc,'pointercancel',e=>{if(e.pointerType==='mouse')reconcileMouseButtons({buttons:0});});
    on(canvas,'contextmenu',e=>e.preventDefault());
    const tapDistance=e=>Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y);
    // Pointer capture keeps e.target on the canvas even over a visible control.

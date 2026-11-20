@@ -177,6 +177,7 @@ tests/browser-remote-objects.test.mjs
 tests/browser-runtime-filesystem.test.mjs
 tests/browser-sound-options.test.mjs
 tests/browser-sound-routing.test.mjs
+tests/native-wasm-kernels.test.mjs
 tests/browser-surface-display-copy.test.mjs
 tests/browser-surface-platform.test.mjs
 tests/browser-system-time.test.mjs

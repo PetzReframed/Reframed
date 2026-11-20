@@ -83,6 +83,34 @@ test('installed breed pack details use singular and plural catalog labels',async
  }finally{panel.close();}
 });
 
+test('catalog confirmation installs the reviewed plan and offers a fresh review if it changed',async()=>{
+ const doc=panelDocument({AbortController}),body=doc.body;
+ const project={id:'pack',name:'Pack',authors:[],categories:[],description:''};
+ const release={version:'1.0.0',bytes:22,dependencies:[],conflicts:[],support:{installable:true}};
+ const key='pack@1.0.0',approved={root:key,packs:[{key,name:'Pack'}],downloadBytes:22,replaced:[]};
+ let plans=0,submitted;
+ const service={
+  state:()=>({active:[],packs:[],catalog:true}),browse:()=>({configured:true,projects:[project]}),
+  details:()=>({...project,releases:[release]}),plan:()=>{plans++;return approved;},
+  install:(id,version,options)=>{submitted=options.approvedPlan;throw Object.assign(Error('changed'),{code:'plan-changed'});}
+ };
+ const panel=createBrowserModsPanel({container:body,service,boot:{subscribe:()=>()=>{},setActive(){}},
+  i18n:{t:key=>key,list:items=>items.join(', ')}});
+ const button=text=>body.find(e=>e.textContent===text);
+ const settle=()=>new Promise(resolve=>setImmediate(resolve));
+ try{
+  await panel.open();await settle();
+  body.find(e=>e.dataset.modsRow==='pack').click();await settle();
+  button('mods.action.install').click();await settle();
+  button('mods.action.confirm').click();await settle();
+  assert.equal(submitted,approved);
+  assert.ok(body.find(e=>e.dataset.modsError).textContent);
+  assert.equal(button('mods.action.confirm'),undefined);
+  button('mods.action.install').click();await settle();
+  assert.equal(plans,2);assert.ok(button('mods.action.confirm'));
+ }finally{panel.close();}
+});
+
 for(const staleOutcome of ['success','failure'])test('Mods Browse keeps the newer Refresh and Details after an older '+staleOutcome,async()=>{
  const doc=panelDocument(),body=doc.body;
  const reads=[],detailReads=[];

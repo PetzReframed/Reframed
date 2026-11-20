@@ -164,13 +164,16 @@ export async function createBrowserModService({config,indexedDB=globalThis.index
   if(o.count+needed.length>MOD_STORE_LIMITS.packs||o.bytes+needed.reduce((n,key)=>n+releases.get(key).release.expandedBytes,0)>o.maxBytes)reject('store-quota');
   return{resolved,needed,releases,names,downloadBytes,index,overview:o};
  }
- async function plan(id,version,options){
-  const p=await planned(id,version,options);
-  return{root:id+'@'+version,downloadBytes:p.downloadBytes,selection:p.resolved.selection,replaced:p.resolved.replaced,overrides:[],packs:p.resolved.order.filter(key=>p.resolved.added.includes(key)||p.needed.includes(key)).map(key=>({key,name:p.names.get(key)??key,download:p.needed.includes(key),bytes:p.releases.get(key)?.bytes??0}))};
+ function presentPlan(id,version,p){
+  return{root:id+'@'+version,downloadBytes:p.downloadBytes,selection:p.resolved.selection,replaced:p.resolved.replaced,overrides:[],
+   archives:p.needed.map(key=>{const {sha256,manifestSha256,bytes}=p.releases.get(key).release;return [key,sha256,manifestSha256,bytes];}),
+   packs:p.resolved.order.filter(key=>p.resolved.added.includes(key)||p.needed.includes(key)).map(key=>({key,name:p.names.get(key)??key,download:p.needed.includes(key),bytes:p.releases.get(key)?.bytes??0}))};
  }
+ async function plan(id,version,options){return presentPlan(id,version,await planned(id,version,options));}
  const sameRows=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
- async function install(id,version,{signal,onProgress,references}={}){return exclusive(async()=>{
+ async function install(id,version,{signal,onProgress,references,approvedPlan}={}){return exclusive(async()=>{
   const p=await planned(id,version,{signal}),progress=value=>{try{onProgress?.(value);}catch{}};
+  if(approvedPlan!==undefined&&!sameRows(approvedPlan,presentPlan(id,version,p)))reject('plan-changed');
   for(const key of p.resolved.replaced)await inUse(p.overview.packs.find(s=>s.key===key),references);
   let done=0;
   let expectedRevision=p.overview.revision;

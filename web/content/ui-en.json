@@ -1089,6 +1089,7 @@
   "mods.error.inUse": "The game is using this mod. Choose something else in the game, restart, then try again.",
   "mods.error.running": "A running game still has this mod loaded. Restart the game, then remove it.",
   "mods.error.enabled": "Disable this mod first.",
+  "mods.error.planChanged": "The installation plan has changed. Review it again before installing.",
   "mods.error.changed": "The mods changed in another window. The list was read again.",
   "mods.error.cancelled": "Cancelled. Nothing was changed.",
   "mods.error.installed": "This version is already installed.",

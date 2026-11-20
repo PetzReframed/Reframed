@@ -56,7 +56,7 @@ import {createOddballzRandom,createOddballzSpanTables} from '../web/oddballz/ras
 import {ODDBALLZ_UPDATE_MS,oddballzCreatureDrawing,oddballzCreaturePickupRect,oddballzCreatureBallPoint,oddballzCreatureHitBall,oddballzCreaturePetRegion} from '../web/oddballz/creature.js';
 import {ejectOddballzEye} from '../web/oddballz/food.js';
 const long=(a,i)=>(a[i]&65535)|(a[i+1]<<16);
-function fixture({hatching=true,scene:given,actions=1,scriptFrames=[0]}={}){
+function fixture({hatching=true,scene:given,actions=1,scriptFrames=[0],readLocalTime=stockPlaypenClock}={}){
  const events=[],base={left:0,top:0,right:200,bottom:100,width:200,height:100},small={left:0,top:0,right:8,bottom:8,width:8,height:8};
  const scene=given??{shelf:{named:n=>n==='ShlfA'?base:small},eggs:[]};
  if(!given&&hatching){
@@ -72,7 +72,7 @@ function fixture({hatching=true,scene:given,actions=1,scriptFrames=[0]}={}){
    animations:n=>{assert.equal(n,0);events.push('animation');return animation;},standFrame:0,drawing:{},
    creatures:new Map([['0',{name:'tiny',model,scripts:bytes,textures:[]} ]])});
  }
- const random={next(){events.push('rng');return 100;}},w=createOddballzWorld(scene,{width:640,height:480},random);
+ const random={next(){events.push('rng');return 100;}},w=createOddballzWorld(scene,{width:640,height:480},random,{readLocalTime});
  return{w,events,scene,draws:()=>events.filter(e=>e==='rng').length};
 }
 test('the playpen Shelf receives the inherited swat impulse on its own physical fields',()=>{
@@ -170,12 +170,22 @@ test('hatching world constructs one hidden body and76 controllers before the rea
  assert.equal(w.cat.sliders.length,15);assert.equal(w.cat.fear,w.cat.sliders[7].value);assert.equal(w.cat.age,56);assert.equal(w.cat.lastAge,56);
  assert.equal(w.shapePercentages[7],100);assert.equal(w.shapePercentages[9],100);assert.equal(w.shapePercentages[10],0);
 });
+test('a fresh retail start on day three consumes both startup hunger draws',()=>{
+ const {draws}=fixture({readLocalTime:()=>new Date(2026,11,3,12,5)});
+ assert.equal(draws(),165); // 163 on day two, plus the hunger roll and slider value.
+});
 test('hidden world ticks advance existing controller history without reloading geometry or scripts',()=>{
  const {w,events,draws}=fixture(),b=w.cat.being;assert.ok(b);
  const bank=b.sprite.fudgers[6],before=bank.value,owners=b.sprite.fudgers.slice(),pointer=createOddballzPointer();
- updateOddballzWorld(w,pointer);updateOddballzWorld(w,pointer);
+ const initial=draws();
+ updateOddballzWorld(w,pointer);
+ assert.equal(draws()-initial,2,'first hidden tick closes the eyes and polls the egg');
+ assert.deepEqual([w.cat.field9465,w.cat.field9467],[2,1]);
+ updateOddballzWorld(w,pointer);
+ assert.equal(draws()-initial,3,'second tick counts down the blink and polls only the egg');
+ assert.deepEqual([w.cat.field9465,w.cat.field9467],[1,1]);
  assert.equal(w.cat.being,b);owners.forEach((f,i)=>assert.equal(b.sprite.fudgers[i],f));assert.notEqual(bank.value,before);
- assert.equal(b.library,null);assert.equal(draws(),165);assert.equal(events.filter(e=>e==='animation').length,1);assert.equal(w.cat.shown,0);
+ assert.equal(b.library,null);assert.equal(events.filter(e=>e==='animation').length,1);assert.equal(w.cat.shown,0);
 });
 test('live Cat tick snapshots push, advances physical history and all fifteen sliders before age and pointer handling',()=>{
  const {w}=fixture(),cat=w.cat,order=[];
@@ -6993,6 +7003,18 @@ for(const [gesture,title] of [
  assert.deepEqual(heard,[wave]);
  assert.equal(new TextDecoder().decode(w.textTips.tipBuffer.subarray(0,w.textTips.tipBuffer.indexOf(0))),
   'To play with other Oddballz, first drop this one in the funnel.');
+ if(gesture==='mouse'){
+  // The stage may have all program TextTips and no per-egg STB files.
+  // Inspect the real draw callback before this FLH-only fixture needs toy pixels.
+  assert.ok(!w.scene.eggTipTables);assert.equal(w.textTips.shown,1);
+  const inspected=Error('program hint painted'),background=createOddballzSurface(w.stage.width,w.stage.height);
+  w.scene.textPlatform={systemColorIndex:id=>id,drawText(surface,bytes,r){
+   assert.equal(new TextDecoder().decode(bytes),'To play with other Oddballz, first drop this one in the funnel.');
+   assert.equal(r.bottom,w.stage.height);assert.equal(surface.pixels[w.textTips.rect.top*surface.width],0);
+   throw inspected;
+  }};
+  assert.throws(()=>drawOddballzWorld(w,background),error=>error===inspected);
+ }
  if(gesture==='drag'){
   step();assert.deepEqual([w.shell.x[0],w.shell.y[0]],[480,270]);
   touch('pointerup',1,480,270);
@@ -8504,6 +8526,31 @@ test('directed Walret fold-back ejects two carried toys at the closed Incubator 
   assert.ok(toy.holder===null);assert.equal(toy.shown,1);
   assert.deepEqual(toy.middle,outlet);assert.deepEqual([toy.speed,toy.angle],[40,-Math.PI/2]);
  }
+});
+
+test('a stock Walret folding back into its egg realigns both nonzero body angles after the visit save',originalWalret,async()=>{
+ const {w,step}=await hatchFirstRetailEgg('WALRET','WA',1);
+ const {cat}=w,{sprite,body}=cat.being;
+ // The stock animations choose their own angles. Arrange a tilted and rolled
+ // final pose at the native save boundary to exercise both conditional banks.
+ const save=w.saveSelectedCreature;
+ let saved=false;
+ w.saveSelectedCreature=()=>{
+  const result=save();
+  if(cat.sm.state===84){
+   saved=true;
+   body.state[10]=19;body.state[11]=-7;
+   sprite.fudgers[2].setNow(19);sprite.fudgers[1].setNow(-7);
+  }
+  return result;
+ };
+ setOddballzGlobal(w,28);
+ assert.equal(cat.sm.state,82);
+ for(let tick=0;tick<200&&cat.sm.state===82;tick++)step();
+ assert.deepEqual([cat.sm.state,cat.inEgg,cat.shown,saved],[84,1,0,true]);
+ assert.equal(sprite.swing,0);
+ for(const bank of [sprite.fudgers[2],sprite.fudgers[1]])
+  assert.deepEqual([bank.alignmentValue,bank.alignmentFrames,bank.mode],[0,5,3]);
 });
 
 test('shaking a dangling Walret releases the Seismo-Ball it swallowed in Eat Everything',originalWalret,async()=>{

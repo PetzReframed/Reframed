@@ -712,6 +712,20 @@ test('returning to the playpen after a mouse release outside the page cannot rep
  }
 });
 
+test('canceling a hardware mouse releases its stage grip before another move or focus change',()=>{
+ const f=fixture();
+ f.canvas.emit('mousedown',{button:0,buttons:1});f.canvas.emit('mousedown',{button:2,buttons:3});
+ assert.deepEqual(f.sample(),[1,1,0]);
+ f.win.emit('pointercancel',{pointerType:'touch'});
+ assert.deepEqual(f.sample(),[1,1,0]);
+ const point=[f.pointer.x,f.pointer.y];
+ f.win.emit('pointercancel',{pointerType:'mouse',clientX:0,clientY:0});
+ assert.deepEqual(f.sample(),[0,0,0]);
+ assert.deepEqual([f.pointer.x,f.pointer.y],point);
+ f.win.emit('mousemove',{buttons:0});f.canvas.emit('mousedown',{button:2,buttons:2});
+ assert.deepEqual(f.sample(),[0,1,0]);
+});
+
 test('returning with only one mouse button held releases the other without starting a new grip',()=>{
  const f=fixture();f.canvas.emit('mousedown');f.canvas.emit('mousedown',{button:2});
  f.win.emit('blur');f.win.emit('focus');f.win.emit('mousemove',{buttons:2});

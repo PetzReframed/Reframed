@@ -2,8 +2,12 @@
   "summary": "Custom playscenes, game display, controls and pet saves",
   "changes": [
     {
+      "type": "tweak",
+      "message": "The game draws room updates with fewer WebAssembly calls, including clipped updates that cover only part of the screen."
+    },
+    {
       "type": "fix",
-      "message": "Installing mods and restoring a mod selection now check the full dependency chain even when several packs share a dependency. Chains up to 16 links are supported. Refreshing the Mods catalog offline keeps the list you already opened when the catalog cache is unavailable. A slow earlier refresh can no longer replace newer listings. Opening Mods twice during startup now opens one window, and installed previews reappear when you return to the Installed tab. Downloading a large mod uses less temporary memory and stops failed transfers before retrying."
+      "message": "Installing mods and restoring a mod selection now check the full dependency chain even when several packs share a dependency. Chains up to 16 links are supported. Refreshing the Mods catalog offline keeps the list you already opened when the catalog cache is unavailable. A slow earlier refresh can no longer replace newer listings. Opening Mods twice during startup now opens one window, and installed previews reappear when you return to the Installed tab. Downloading a large mod uses less temporary memory and stops failed transfers before retrying. If a catalog install changes after you review it, Mods asks you to review the new selection before downloading."
     },
     {
       "type": "fix",

@@ -84,7 +84,7 @@ function selectedEggTip(owner,world,selector){
  const {eggTray,eggSlot}=world.shell;
  if(eggTray>=0&&eggSlot>=0){
   const egg=world.scene.eggs.find(e=>e.tray===eggTray&&e.slot===eggSlot+1);
-  const bytes=egg&&world.scene.eggTipTables.get(egg.code);
+  const bytes=egg&&world.scene.eggTipTables?.get(egg.code);
   if(bytes){
    let pos=0;
    const row=new Uint8Array(256);

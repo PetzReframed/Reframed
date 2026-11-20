@@ -18,7 +18,7 @@ const MESSAGES=Object.freeze({hash:['archive-hash','manifest-hash','file-hash','
  unsupported:['unsupported-type','unsupported-capability','unsupported-override','unsupported-behavior','engine-mismatch','not-installable','yanked','incomplete-record'],
  large:['too-large','download-size','archive-size','file-size','expanded-size','decoded-size','file-count','type-count','manifest-size'],quota:['store-quota','browser-quota'],network:['network','http-status','timeout','origin-not-allowed'],archiveTimeout:['archive-timeout'],rate:['rate-limited'],
  catalog:['catalog-index','catalog-record','catalog-source','unknown-project','unknown-release'],conflict:['conflict','version-conflict'],dependency:['missing-dependency','dependency-unavailable','dependency-cycle','dependency-depth','dependency-failed','missing-pack'],required:['required-by'],inUse:['in-use'],running:['in-use-running','retained'],enabled:['enabled'],
- changed:['revision-conflict'],cancelled:['cancelled'],installed:['already-installed'],importOff:['local-import-disabled'],store:['store','store-unavailable','stored-summary','busy','no-previous'],
+ planChanged:['plan-changed'],changed:['revision-conflict'],cancelled:['cancelled'],installed:['already-installed'],importOff:['local-import-disabled'],store:['store','store-unavailable','stored-summary','busy','no-previous'],
  invalid:['archive','manifest-json','manifest-schema','duplicate-path','unsafe-path','file-extension','type-not-in-categories','target-namespace','duplicate-target','metadata-target','missing-file','no-content','notice-not-listed','preview-not-listed','declared-size','nested-archive','lfs-pointer','invalid-skin','invalid-music','invalid-breed','invalid-playscene','invalid-preview','invalid-notice']});
 export function browserModErrorMessage(error,t){
  const code=typeof error?.code==='string'?error.code:'unexpected',kind=Object.keys(MESSAGES).find(key=>MESSAGES[key].includes(code))??'other',detail=String(error?.detail??'').slice(0,120);
@@ -145,9 +145,10 @@ export function createBrowserModsPanel({container,service,boot,references=()=>[]
    }
    else if(!pack.preview){p.details=null;setPreview(null);}
   }
-  function install(id,version){
+  function install(id,version,approvedPlan){
+   p.plan=null;
    const key=id+'@'+version;
-   return run('install',key,async()=>mods.install(id,version,{signal:p.abort.signal,references:await references(),onProgress:v=>{if(!alive())return;if(v.stage==='download')progress(t('mods.progress.download',{pack:v.key,loaded:megabytes(v.loaded),total:megabytes(v.total)}),v.loaded,v.total);else progress(t('mods.progress.'+(v.stage==='verify'?'verify':'activate'),v.stage==='verify'?{pack:v.key}:{}));}}),()=>{p.plan=null;p.details=null;return t('mods.done.installed',{pack:key});});
+   return run('install',key,async()=>mods.install(id,version,{approvedPlan,signal:p.abort.signal,references:await references(),onProgress:v=>{if(!alive())return;if(v.stage==='download')progress(t('mods.progress.download',{pack:v.key,loaded:megabytes(v.loaded),total:megabytes(v.total)}),v.loaded,v.total);else progress(t('mods.progress.'+(v.stage==='verify'?'verify':'activate'),v.stage==='verify'?{pack:v.key}:{}));}}),()=>{p.plan=null;p.details=null;return t('mods.done.installed',{pack:key});});
   }
   async function plan(id,version){await run('plan',id+'@'+version,async()=>{progress(t('mods.plan.planning'));return mods.plan(id,version,{signal:p.abort.signal});},result=>{p.plan=result;});}
   function renderCatalogDetails(id){
@@ -178,7 +179,7 @@ export function createBrowserModsPanel({container,service,boot,references=()=>[]
    if(planned){
     const packs=names(planned.packs.map(x=>x.name===x.key?x.key:x.name+' ('+x.key+')')),line=fact(planned.downloadBytes?t('mods.plan.download',{size:megabytes(planned.downloadBytes),packs}):t('mods.plan.noDownload',{packs}));line.dataset.modsPlan='true';line.style.fontWeight='700';
     if(planned.replaced.length)fact(t('mods.plan.replace',{packs:names(planned.replaced)}));
-    actions.append(button(t('mods.action.confirm'),()=>install(id,d.version)),button(t('mods.action.cancel'),async()=>{p.plan=null;render();}));
+    actions.append(button(t('mods.action.confirm'),()=>install(id,d.version,planned)),button(t('mods.action.cancel'),async()=>{p.plan=null;render();}));
    }else if(release&&release.support.installable&&!release.enabled)actions.append(button(t(release.installed?'mods.action.enable':'mods.action.install'),()=>plan(id,d.version)));
   }
   function render(){

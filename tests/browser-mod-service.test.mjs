@@ -79,6 +79,33 @@ test('Go To transition aliases cannot shadow an existing room during pack select
 });
 const rewrite=(files,path,edit)=>{const value=JSON.parse(new TextDecoder().decode(files.get(path)));edit(value);files.set(path,canonical(value));};
 // A catalog of: base.lib, top.app (needs base.lib), solo.pack 1.0.0 and 1.1.0, rival.pack (conflicts with solo.pack).
+test('catalog installation honors the reviewed selection and package identities',async()=>{
+ const {service,files,host}=await fixture();
+ try{
+  const latest='1.1.0',id='solo.pack';
+  const before=await service.plan(id,latest);
+  await service.install(id,'1.0.0');
+  async function verifyNoDownload(stale){
+   const at=host.log.length;
+   await assert.rejects(service.install(id,latest,{approvedPlan:stale}),code('plan-changed'));
+   assert.deepEqual((await service.state()).active,['solo.pack@1.0.0']);
+   assert.ok(!host.log.slice(at).some(path=>path.includes('/packages/')));
+  }
+  await verifyNoDownload(before);
+  const reviewed=await service.plan(id,latest);
+  assert.deepEqual(reviewed.replaced,['solo.pack@1.0.0']);
+  const path='projects/solo.pack.json',original=files.get(path);
+  const changed=JSON.parse(new TextDecoder().decode(original));
+  changed.releases.find(row=>row.version===latest).sha256='f'.repeat(64);
+  files.set(path,canonical(changed));await service.browse({refresh:true});
+  await verifyNoDownload(reviewed);
+  files.set(path,original);await service.browse({refresh:true});
+  const fresh=await service.plan(id,latest);
+  await service.install(id,latest,{approvedPlan:structuredClone(fresh)});
+  assert.deepEqual((await service.state()).active,['solo.pack@1.1.0']);
+ }finally{service.close();}
+});
+
 async function fixture({config={},list=null,model=idbModel(),locks=lockManager(),cache=memoryCache()}={}){
  const packs={lib:await skin('base.lib'),app:await skin('top.app',{dependencies:[dep('base.lib')]}),solo:await buildPack({id:'solo.pack',files:{'assets/skins/a.bmp':skinBmp(),'assets/music/t.wav':tone(0.05),'preview.png':png(),'notices/LICENSE.txt':notice}}),solo2:await skin('solo.pack',{version:'1.1.0'}),rival:await skin('rival.pack',{conflicts:['solo.pack']})};
  const files=await buildCatalog(list??Object.values(packs).map(pack=>({pack}))),host=catalogHost(files);

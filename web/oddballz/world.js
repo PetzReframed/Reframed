@@ -568,7 +568,7 @@ export function updateOddballzWorld(w,pointer){
  if(w.atomicBall&&w.quark&&w.retail&&w.brain)tickOddballzAtomicBall(w.atomicBall,w);
  if(w.quark)tickOddballzQuark(w.quark,w);
  // 11a0:407e ticks Text (+b2) before the Shelf popup (+b6) and retail toys.
- if(w.textTips&&w.scene.eggTipTables)w.textTips.tick(w);
+ if(w.textTips&&(w.scene.eggTipTables||w.scene.stageContents?.tipStrings?.size))w.textTips.tick(w);
  if(w.shelfPopup)tickOddballzShelfPopup(w);
  // 11a0:4fd8 dispatches the retail shell's +7e BigMetalBall before Fire.
  if(w.bigMetalBall&&w.retail&&w.brain)tickOddballzBigMetalBall(w.bigMetalBall,w);
@@ -620,7 +620,7 @@ export function drawOddballzWorld(w,background=null,surface=null){
  else if(background&&background.width===stage.width&&background.height===stage.height)surface.pixels.set(background.pixels);else drawOddballzBackground(surface,scene.tile);
  // 1060:0423 draws the background manager's shown owners after the fill.
  // Its secondary TextTips does not use the primary manager's +67 eligibility.
- if(w.textTips&&scene.textPlatform&&scene.eggTipTables)drawOddballzTextTips(w.textTips,surface,scene.textPlatform);
+ if(w.textTips&&scene.textPlatform&&(scene.eggTipTables||scene.stageContents?.tipStrings?.size))drawOddballzTextTips(w.textTips,surface,scene.textPlatform);
  let whiskered;
  for(const owner of w.list){
   if(!owner.shown||(!lightsOn&&!owner.field67))continue;

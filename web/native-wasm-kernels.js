@@ -16,6 +16,14 @@ const FILES={simd:'./native-wasm-kernels.wasm',scalar:'./native-wasm-kernels-sca
 // One request per module. Streaming compile needs the application/wasm
 // response type; otherwise the bytes are compiled from a copy of the response.
 // Node reads file: URLs directly.
+const displayRows=new WeakMap();
+// Delegated kernels keep each original row callback and receiver, including
+// wrappers which spread a real native adapter and replace its converter.
+export function nativeDisplayRows(adapter){
+ const owned=displayRows.get(adapter);
+ if(!owned)return null;
+ return Object.getOwnPropertyDescriptor(adapter,'bgrToRgba')?.value===owned.single?owned.rows:null;
+}
 async function instantiate(file){
  const url=new URL(file,import.meta.url);
  if(url.protocol==='file:'){const {readFile}=await import('node:fs/promises');return (await WebAssembly.instantiate(await readFile(url))).instance.exports;}
@@ -45,13 +53,19 @@ export async function createNativeWasmKernels({simd=true}={}){
   const buffer=memory.buffer;
   return input===buffer||output===buffer?buffer.byteLength-base:null;
  }
- return {ready:true,simd,reserve,aliasedCapacity,
+ const adapter={ready:true,simd,reserve,aliasedCapacity,
   bgrToRgba:(src,dst,n)=>k.bgrToRgba(base+src,base+dst,n),
   motionMask:(current,previous,mask,owner,n,z)=>k.motionMask(base+current,base+previous,base+mask,base+owner,n,z)};
+ if(typeof k.bgrRowsToRgba==='function')displayRows.set(adapter,{single:adapter.bgrToRgba,
+  rows:(src,dst,width,height,pitch)=>k.bgrRowsToRgba(base+src,base+dst,width,height,pitch)});
+ return adapter;
 }
 // The shared kernels load in the background: a module worker that awaited them
 // at import would install its message handler late and miss the page's first
 // messages. Until (or unless) they load, ready is false and callers run their
 // JS loops, which give the same bytes.
 export const nativeWasmKernels={ready:false,simd:false,reserve:null,bgrToRgba:null,motionMask:null};
-export const nativeWasmKernelsLoaded=createNativeWasmKernels().then(k=>{if(k)Object.assign(nativeWasmKernels,k);return k;});
+export const nativeWasmKernelsLoaded=createNativeWasmKernels().then(k=>{if(k){
+ Object.assign(nativeWasmKernels,k);
+ const rows=displayRows.get(k);if(rows)displayRows.set(nativeWasmKernels,rows);
+}return k;});

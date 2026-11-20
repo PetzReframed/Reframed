@@ -106,6 +106,30 @@ test('packed dirty rectangles convert across row boundaries in one WASM call',()
  }
 });
 
+test('native display batches bottom-up and padded rows across the actual WASM boundary',async()=>{
+ const original=WebAssembly.instantiate;
+ for(const simdMode of [true,false]){
+  const crossings=[];let kernel;
+  WebAssembly.instantiate=async function(...args){
+   const {instance}=await original.apply(this,args),exports={...instance.exports};
+   for(const name of ['bgrToRgba','bgrRowsToRgba']){
+    const f=exports[name];if(f)exports[name]=(...xs)=>{crossings.push([name,...xs.slice(2)]);return f(...xs);};
+   }
+   return {instance:{exports}};
+  };
+  try{kernel=await createNativeWasmKernels({simd:simdMode});}finally{WebAssembly.instantiate=original;}
+  for(const [height,sign] of [[32,-1],[-32,1]]){
+   const blits=[[0,0,47,32,0,0],[3,-2,31,9,5,3],[1,2,40,7,-2,-1]];
+   crossings.length=0;
+   assert.deepEqual(displayFrames(kernel,47,height,blits,83),displayFrames(null,47,height,blits,83));
+   assert.deepEqual(crossings,[['bgrRowsToRgba',47,32,sign*144],['bgrRowsToRgba',31,7,sign*144],['bgrRowsToRgba',38,6,sign*144]]);
+   let rows=0;const wrapped={...kernel,bgrToRgba(...args){assert.equal(this,wrapped);rows++;return kernel.bgrToRgba(...args);}};
+   assert.deepEqual(displayFrames(wrapped,47,height,blits,83),displayFrames(null,47,height,blits,83));
+   assert.equal(rows,45);
+  }
+ }
+});
+
 test('sparse display reserves clipped scratch and avoids an unnecessary WASM page growth',async()=>{
  const k=await createNativeWasmKernels(),initial=k.reserve(0).u8,reserved=[];
  const observed={...k,reserve(size){reserved.push(size);return k.reserve(size);}};

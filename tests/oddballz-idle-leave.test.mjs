@@ -36,6 +36,6 @@ test('legacy loaded creatures without supplied banks retain the documented stand
  assert.deepEqual(f.cat.baseSize,{width:16,height:30});assert.equal(f.cat.gs.state,9);assert.equal(f.sprite.acuteness,9);assert.equal(f.sprite.updates,0);assert.equal(f.calls(),0);
 });
 test('a partially supplied bank fails after bounds capture and before replacing the old global state',()=>{
- const f=fixture();delete f.banks[13];assert.throws(()=>setOddballzGlobal(f.w,G.lazy),/Idle leave fudger 13/i);
+ const f=fixture();delete f.banks[13];assert.throws(()=>setOddballzGlobal(f.w,G.lazy),/Cat fudger 13 is not ported/);
  assert.deepEqual(f.cat.baseSize,{width:16,height:30});assert.equal(f.cat.gs.state,5);assert.equal(f.cat.gs.leaving,1);assert.equal(f.cat.sm.state,0);assert.equal(f.banks[0].drift,0);
 });

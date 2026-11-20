@@ -1631,7 +1631,7 @@ function enterEgg(w,enter,leave){
  }
  if(cat.out)w.centreCat(egg.middle.x,egg.middle.y);
  const answer=stepOddballzScript(sprite,body);w.afterScript();
- if(answer&1){w.releaseCatContents();setState(w,ODDBALLZ_STATE.inEgg);}
+ if(answer&1){w.releaseCatContents();setLocalStateAndAlign(w,ODDBALLZ_STATE.inEgg);}
 }
 // inEgg (10d8:0386). Entering: hidden, held by the egg, the egg's tray and slot kept (-0x6e5f, -0x6e5d). Each update:
 // the interpreter once; then, with probability 2 in 101 (rand() % 101 <= 1), while an egg is out: the creature's
@@ -1690,7 +1690,7 @@ function exitEgg(w,enter,leave){
    w.shell.field4=19;
   cat.lastAge=-1;cat.holder=null;cat.z=0;w.centreCat(egg.middle.x,egg.middle.y);
   playOddballzAction(cat.being.sprite,0x98,-1,cat.being.body);
-  if(w.textTips&&w.scene.eggTipTables){
+  if(w.textTips&&(w.scene.eggTipTables||w.scene.stageContents?.tipStrings?.size)){
    w.textTips.showEggTip(w,w.retail?0:1);
    w.textTips.field8077=0;
   }

@@ -323,6 +323,16 @@ test('requested TextTips publish the measured bottom strip and invalidate it for
  assert.deepEqual([owner.fieldab.width,owner.fieldab.height],[374,26]);
 });
 
+test('an unavailable per-egg STB clears the previous hint while the timed program tutorial continues',()=>{
+ const context=stage(640),tipStrings=new Map([[0x2353,new TextEncoder().encode('Tutorial')]]);
+ const owner=createOddballzTextTips({defaultSounds:new TextEncoder().encode('Sounds root path=S\none\n\n'),tipStrings},context);
+ const world={retail:true,cat:{holder:null},shell:{eggTray:1,eggSlot:0},scene:{eggs:[{code:'WA',tray:1,slot:1}],eggTipTables:null}};
+ owner.field7f73=1;owner.showTip(0x2353);owner.field8077=140;
+ owner.tick(world);assert.deepEqual([owner.tipBuffer[0],owner.field8077,owner.field7f75,owner.shown],[0,141,3,1]);
+ owner.field8077=561;owner.tick(world);
+ assert.equal(new TextDecoder().decode(owner.tipBuffer.subarray(0,owner.tipBuffer.indexOf(0))),'Tutorial');
+});
+
 test('normal timer publishes the shell TextTips preference before primary pointer dispatch',()=>{
  const rect={left:0,top:0,right:30,bottom:15,width:30,height:15};
  const w=createOddballzWorld({shelf:{named:()=>rect},eggs:[]},{width:640,height:480},{next:()=>100});
