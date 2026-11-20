@@ -22,6 +22,11 @@ class CompressionTests(unittest.TestCase):
         self.out = Path(self.temp.name) / 'compressed'
         self.root.mkdir()
 
+    def test_unknown_compression_kind_is_rejected_before_writing_output(self):
+        with self.assertRaisesRegex(ValueError, '^Compression kind must be '):
+            tool.prepare(self.root, self.out, 'other')
+        self.assertFalse(self.out.exists())
+
     def entry(self, raw, extension='.json'):
         sha = hashlib.sha256(raw).hexdigest()
         name = sha + extension
@@ -307,8 +312,6 @@ class BrotliTests(unittest.TestCase):
         result = tool.prepare(help_root, self.out, 'help', brotli='node')
         self.assertEqual([entry['path'] for entry in result['entries']], ['petz5-help.json'])
         self.assertIn('br', result['entries'][0])
-        with self.assertRaisesRegex(ValueError, 'engine, bundle, help or voice'):
-            tool.prepare(help_root, self.out, 'other')
 
     def test_voice_kind_lists_the_installed_vosk_files_and_nothing_else(self):
         from petz import voice_engine
