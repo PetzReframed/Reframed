@@ -51,6 +51,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
+from tests.browser_gallery_replacement import verify_replaced_thumbnail
 from tests.native_application_context import native
 from tests.check_browser_frame_picture_backup import Game
 from tests.check_browser_native_picture_selection import picture
@@ -370,7 +371,8 @@ def run_idle(browser, origin, out):
     context = browser.new_context(viewport={'width': 1200, 'height': 850}, accept_downloads=True); page = context.new_page(); errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     try:
-        page.goto(origin); idle(page); seeds = page.evaluate(SEED); png = bytes(seeds['png'])
+        page.goto(origin); idle(page); verify_replaced_thumbnail(page)
+        seeds = page.evaluate(SEED); png = bytes(seeds['png'])
         for row in [['petz91.bmp', 60], ['petz92.bmp', 120]]: page.evaluate(ADD, row)
         window = gallery_from_file(page)
         for key in ['petz90.bmp', 'petz0.png', 'petz91.bmp', 'petz92.bmp']: cell(window, 'photo', key).wait_for(timeout=60000)

@@ -17,7 +17,7 @@ def instrument(source):
     change(old,old+'const __caseDirect=[...pending].map(backing=>visibles.get(backing));')
     old='   if(t>=1)motions.delete(visible);'
     change(old,'   globalThis.__caseMotionObserve?.(visible,m,phase);\n'+old)
-    old='  for(const {record} of overlays.splice(0))place(record,1);'
+    old='  if(overlays.length)for(const {record} of overlays.splice(0))place(record,1);'
     change(old,old+"\n  if(__caseLastOverlay)for(const visible of __caseDirect)globalThis.__caseMotionObserve?.(visible,{frame:++__caseDirectFrame,overlays:[__caseLastOverlay]},1);")
     old="context.drawImage(source,0,0);context.globalCompositeOperation='source-over';"
     change(old,old+'globalThis.__caseNativeFrameObserve?.(visible,source);')
@@ -29,6 +29,8 @@ def accept(rows,fps):
         p=r.get('panel',{})
         assert p.get('width')==PANEL[0] and p.get('height')==PANEL[1] and p.get('compared')==PANEL[0]*PANEL[1] and p.get('mismatch')==0,('Incomplete or mismatching panel',r)
         assert r['left']==r['x']+math.floor(r['dx']*(1-r['phase'])+0.5) and r['top']==r['y']+math.floor(r['dy']*(1-r['phase'])+0.5),('Search drift',r)
+        camera=r.get('camera',{})
+        assert camera.get('shown') and camera['actual']==camera['expected'],('Missing or drifting camera zone',r)
         assert 0<r['phase']<=1,r
     for leg in (0,1):
         samples=[r for r in rows if r['leg']==leg]

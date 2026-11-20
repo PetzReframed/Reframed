@@ -5,6 +5,7 @@ import {validateModPack,decodeModArchive,modPackLimits,MOD_PACK_LIMITS,MOD_ENGIN
 import {MOD_FILE_TYPES,MOD_SUPPORTED_ASSET_TYPES,MOD_SKIN_BYTES,ModPackError} from '../web/browser-mod-content-types.js';
 import {sha256} from '../web/browser-mod-music-storage.js';
 import {buildPack,buildArchive,skinBmp,tone,png,canonical,ENGINE} from './mod-pack-fixture.mjs';
+import {buildEditorPlayscene,playsceneBmp,playsceneWave,fullEditorPlayscene} from './playscene-fixture.mjs';
 globalThis.File??=File;
 const enc=new TextEncoder(),notice=enc.encode('Authored; MIT.');
 const code=expected=>error=>{assert(error instanceof ModPackError,String(error));assert.equal(error.code,expected,error.message);return true;};
@@ -16,7 +17,28 @@ test('a pack of a skin, a track, a preview and a notice validates and owns its b
  assert.equal(got.storedBytes,pack.manifestBytes.length+[...pack.files.values()].reduce((n,b)=>n+b.length,0));assert(got.decodedBytes>0);
  input.files.get('assets/skins/blue.bmp').fill(0);input.manifestBytes.fill(0);
  assert.deepEqual(new Map(got.files).get('assets/skins/blue.bmp'),pack.files.get('assets/skins/blue.bmp'));assert.deepEqual(got.manifestBytes,pack.manifestBytes);
- assert.deepEqual(MOD_SUPPORTED_ASSET_TYPES,['music','skins']);
+ assert.deepEqual(MOD_SUPPORTED_ASSET_TYPES,['music','playscenes','skins']);
+});
+test('Editor playscene pack admission checks embedded media, native room names and the shared decoded budget',async()=>{
+ const path='assets/playscenes/garden.env';
+ const build=(room,target='author.pack:garden')=>buildPack({files:{[path]:room,'notices/LICENSE.txt':notice},rows:{[path]:{target}}});
+ const scene=buildEditorPlayscene({backdrop:playsceneBmp(2,3),sounds:[{name:'Bird.wav',bytes:playsceneWave({frames:5,channels:2,bits:16})}]});
+ const pack=await build(scene),decodedBytes=2*3*4+5*2*4;
+ // The full Editor archive also contains a menu icon, five animation frames and two ADPCM variants.
+ const complete=await validateModPack((await build(fullEditorPlayscene())).input());
+ const pictureBytes=(32*32+64*48+2*20*12+9*7+2*8*6)*4;
+ const soundBytes=(64+2*505+200*2+64+2*500)*4;
+ assert.equal(complete.decodedBytes,pictureBytes+soundBytes);
+ const valid=await validateModPack({...pack.input(),limits:modPackLimits({decodedBytes})});
+ assert.equal(valid.decodedBytes,decodedBytes);
+ assert.deepEqual(valid.content.map(({type,target})=>[type,target]),[['playscenes','author.pack:garden']]);
+ await assert.rejects(validateModPack({...pack.input(),limits:modPackLimits({decodedBytes:decodedBytes-1})}),code('decoded-size'));
+ for(const invalid of [scene.slice(0,-1),Uint8Array.of(0x4d,0x5a,1,0),fullEditorPlayscene({backdrop:Uint8Array.of(1)})]){
+  await assert.rejects(validateModPack((await build(invalid)).input()),code('invalid-playscene'));
+ }
+ for(const name of ['garden.copy','a'.repeat(50)]){
+  await assert.rejects(validateModPack((await build(scene,'author.pack:'+name)).input()),code('target-namespace'));
+ }
 });
 test('a local package without a catalog hash takes the manifest hash found',async()=>{const pack=await full(),got=await validateModPack({...pack.input(),expectedManifestSha256:null});assert.equal(got.manifestSha256,pack.manifestSha256);});
 test('identity, engine and capability constraints',async()=>{

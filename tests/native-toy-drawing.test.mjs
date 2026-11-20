@@ -2,6 +2,7 @@ import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '..
 import {createNativeWorldFrameActorDrawing} from '../web/native-world-frame-actor-drawing.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeAdoptionBallConstruction} from '../web/native-adoption-ball-construction.js';
 import {createNativeAdoptionStarterToyConstruction} from '../web/native-adoption-starter-toy-construction.js';
@@ -36,6 +37,28 @@ test('Star reaches actual indexed Filmstrip pixels through the shared texture ow
  const bounds=rect(1,0,4,2);f.api.invoke(f.actor,f.s.field0,0x74,bounds,bounds,surface,0);
  assert.deepEqual([...pixels.subarray(25,28)],[1,2,3]);assert.deepEqual([...pixels.subarray(17,20)],[4,5,6]);
  assert.equal(pixels[24],0xee);assert.equal(pixels[28],0xee);assert.equal(locks,1);
+});
+
+test('Alpo filmstrip dispatch reuses the texture renderer across actors and observes live nested drawing',async()=>{
+ const url=new URL('../web/native-toy-drawing.js',import.meta.url);
+ const source=readFileSync(url,'utf8').replace(/from (['"])(\.\/[^'"]+)\1/g,(_,q,path)=>'from '+JSON.stringify(new URL(path,url).href))
+  .replace('import {createNativeTextureDrawing}','import {createNativeTextureDrawing as makeTextureDrawing}')
+  .replace('import {createNativePetDrawing}','import {createNativePetDrawing as makePetDrawing}');
+ const traced=source+'\nexport const built=[],petRenderers=[];function createNativeTextureDrawing(world){built.push(world);return makeTextureDrawing(world);}'
+  +'\nfunction createNativePetDrawing(world){petRenderers.push(world);return makePetDrawing(world);}';
+ const {createNativeToyDrawing:toys,built,petRenderers}=await import('data:text/javascript;base64,'+Buffer.from(traced).toString('base64'));
+ const f=fixture(),other=fixture(),bounds=rect(0,0,1,1),surface={},events=[];
+ const draw=(w,actor)=>toys(w).invoke(actor,f.s.field0,0x74,bounds,bounds,surface,0);
+ draw(f.world,f.actor);assert.deepEqual(built,[]);
+ const next={execution:{field3c24:{fieldc:1,field112:2}}};
+ f.s.field3c24={fieldc:1,field112:1};other.s.field3c24={fieldc:1,field112:3};
+ f.world.drawNativeBitmap=function(_film,frame){assert.equal(this,f.world);events.push(frame);
+  f.world.drawNativeBitmap=(_film,i)=>events.push(i);draw(f.world,next);};
+ other.world.drawNativeBitmap=(_film,i)=>events.push(i);
+ draw(f.world,f.actor);draw(other.world,other.actor);draw(f.world,next);
+ assert.deepEqual(events,[1,2,3,2]);
+ assert.equal(built.length,2);assert.equal(built[0],f.world);assert.equal(built[1],other.world);
+ assert.equal(petRenderers.length,0,'the filmstrip virtual draws without constructing a pet renderer');
 });
 
 test('Milk and Bone use actual ScriptSprite BallState without reading Pet-only fields',()=>{

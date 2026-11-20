@@ -32,7 +32,73 @@ test('picker default English, translated size failure and Escape keep cancellati
  assert.equal(find(f,'p').textContent,'Limit 16 MB test');assert.equal(find(f,'button','Open').disabled,true);find(f,'dialog').fire('cancel');assert.equal(await result,null);
  const plain=createBrowserOpenFilePicker(f).open({kind:'open-file'});assert.equal(find(f,'button','Cancel').textContent,'Cancel');find(f,'dialog').fire('cancel');await plain;
 });
+test('interactive Open shows Windows-1252 labels and returns ordered native filenames',async()=>{
+ const f=dom(),picker=createBrowserOpenFilePicker(f),answer=picker.open({kind:'open-file',multiple:true});
+ const input=find(f,'input'),status=find(f,'p'),open=find(f,'button','Open');
+ const file=(name,n)=>({name,size:1,lastModified:n,arrayBuffer:async()=>Uint8Array.of(n).buffer});
+ for(const name of ['x\x81.pet','../x.pet','x∕y.pet','..','猫.pet']){
+  input.files=[file(name,1)];input.fire('change');await settle();assert.equal(open.disabled,true,name);
+ }
+ input.files=[file('D’Art.pet',1),file('€uro.pet',2)];input.fire('change');await settle();
+ assert.equal(open.disabled,false);assert.equal(status.textContent,'D’Art.pet, €uro.pet');open.fire('click');
+ assert.deepEqual(await answer,[{name:'D\x92Art.pet',bytes:Uint8Array.of(1),mtime:1},{name:'\x80uro.pet',bytes:Uint8Array.of(2),mtime:2}]);
+});
 function helpData(){return{title:'Authored <title> {title}',defaultTopic:0,fonts:[],topics:[{title:'Original topic',nonScroll:[],body:[],prev:null,next:null}],contents:[{level:1,text:'Original topic',topic:0}],keywords:[{text:'Authored keyword',topics:[0]}]};}
+test('opening Help again retries a failed load and returns to the topics list',async()=>{
+ const f=dom();let attempts=0;
+ const viewer=createBrowserHelpViewer({...f,load:async()=>{
+  if(++attempts===1)throw Error('temporarily offline');
+  return helpData();
+ }});
+ const open={file:'Petz5.hlp',command:9};
+ await viewer.request(open);
+ assert.match(find(f,'p').textContent,/temporarily offline/);
+ await viewer.request(open);
+ assert.equal(attempts,2);
+ assert.ok(find(f,'button','Contents'));
+ assert.equal(viewer.diagnostics().topic,null);
+ await viewer.request(open);
+ assert.equal(attempts,2);
+});
+
+test('closing Help during a pending load keeps the window closed after success or failure',async()=>{
+ for(const fail of [false,true]){
+  const f=dom();let ready,failed,attempts=0;
+  const viewer=createBrowserHelpViewer({...f,load:()=>{
+   if(++attempts>1)return helpData();
+   return new Promise((resolve,reject)=>{ready=resolve;failed=reject;});
+  }});
+  const open={file:'Petz5.hlp',command:9},first=viewer.request(open);
+  await viewer.request({...open,command:2});
+  if(fail)failed(Error('offline'));else ready(helpData());
+  await first;
+  assert.equal(viewer.diagnostics().open,false);
+  assert.equal(find(f,'button','Contents'),undefined);
+  await viewer.request(open);
+  assert.equal(viewer.diagnostics().open,true);
+  assert.ok(find(f,'button','Contents'));
+  assert.equal(attempts,fail?2:1);
+ }
+});
+
+test('a superseded Help topic read cannot replace the latest editable topic',async()=>{
+ const f=dom(),data=helpData(),reads=[];
+ let firstRead;
+ const started=new Promise(resolve=>{firstRead=resolve;});
+ const viewer=createBrowserHelpViewer({...f,load:async()=>data,portTopic:()=>new Promise(resolve=>{
+  reads.push(resolve);firstRead();
+ })});
+ const menu={file:'Petz5.hlp',command:9},old=viewer.request(menu);
+ await started;viewer.quit();
+ const latest=viewer.request(menu);
+ await settle();assert.equal(reads.length,2);
+ const topic=title=>({title,nonScroll:[],body:[],prev:null,next:null});
+ reads[1](topic('Latest help'));await latest;
+ reads[0](topic('Closed help'));await old;
+ assert.equal(data.topics.at(-1).title,'Latest help');
+ assert.ok(find(f,'span','Latest help'));
+});
+
 test('Help injected chrome retains authored titles, Index, Find and native command transport',async()=>{
  const f=dom(),data=helpData(),i18n=createBrowserI18n({messages:{'helpViewer.topicsTitle':'Topics test: {title}','helpViewer.index':'Index test','helpViewer.find':'Find test','helpViewer.close':'Close test','helpViewer.foundCount':{one:'{count} result test',other:'{count} results test'}}});
  const viewer=createBrowserHelpViewer({...f,i18n,load:async()=>data});await viewer.request({file:'Petz5.hlp',command:9});
@@ -54,6 +120,71 @@ function helpBmp(){
  palette.forEach(([r,g,b],k)=>{out[54+k*4]=b;out[55+k*4]=g;out[56+k*4]=r;});
  for(let y=0;y<height;y++)for(let x=0;x<width;x++)out[70+y*stride+x]=(x+y)%4;return out;
 }
+test('reopening a Help topic reuses its bitmap URL without unpacking the original picture twice',async t=>{
+ const data=helpData(),bmp=helpBmp(),bytes=Buffer.from(bmp).toString('base64');
+ data.topics[0].body=[{spaceAbove:0,rightIndent:0,spaceBelow:0,leftIndent:0,firstIndent:0,align:'left',tabs:[],
+  runs:[{t:'image',bitmap:0,align:'inline'},{t:'image',bitmap:0,align:'inline'}]}];
+ data.bitmaps=[{name:'bm0',width:5,height:3,mime:'image/bmp',data:bytes}];
+ const decode=globalThis.atob;let decodes=0;
+ t.mock.method(globalThis,'atob',value=>{if(value===bytes)decodes++;return decode(value);});
+ const f=dom(),viewer=createBrowserHelpViewer({...f,load:async()=>data}),contents={file:'Petz5.hlp',command:3};
+ await viewer.request(contents);const url=find(f,'img').src;
+ viewer.quit();await viewer.request(contents);
+ assert.equal(find(f,'img').src,url);
+ assert.deepEqual(new Uint8Array(await resolveObjectURL(url).arrayBuffer()),bmp);
+ assert.equal(decodes,1);
+});
+
+test('Help limits materialized picture packages to the available decoder slots',async t=>{
+ const {browserPictureKeeper}=await import('../web/browser-picture-keep.js');
+ const keeper=browserPictureKeeper(),slots=keeper.slots;
+ const data=helpData(),bmp=helpBmp(),reads=[];
+ const total=slots+5;
+ data.bitmaps=Array.from({length:total},(_,index)=>({name:'bm'+index,jxl:btoa(String.fromCharCode(index))}));
+ let started;
+ const first=new Promise(resolve=>{started=resolve;});
+ const gates=[];
+ t.mock.method(keeper,'unpack',bytes=>new Promise(resolve=>{
+  reads.push(bytes[0]);gates.push(()=>resolve(bmp));
+  if(reads.length===slots)started();
+ }));
+ const f=dom(),viewer=createBrowserHelpViewer({...f,load:async()=>data});
+ const pending=viewer.request({file:'Petz5.hlp',command:9});
+ await first;
+ const initial=reads.length;
+ while(gates.length){gates.shift()();await settle();}
+ await pending;
+ assert.equal(initial,slots,'packages materialized before any decoder finished');
+ assert.deepEqual(reads,Array.from({length:total},(_,i)=>i));
+ assert.ok(data.bitmaps.every(item=>item.bytes===bmp));
+});
+
+test('a failed Help picture cancels sibling decodes and leaves queued pictures unread',async t=>{
+ const {browserPictureKeeper}=await import('../web/browser-picture-keep.js');
+ const keeper=browserPictureKeeper(),data=helpData(),started=[],late=[];
+ data.bitmaps=Array.from({length:keeper.slots+3},(_,i)=>({name:'bm'+i,jxl:btoa(String.fromCharCode(i))}));
+ let rejectFirst,allStarted;
+ const active=new Promise(resolve=>{allStarted=resolve;});
+ t.mock.method(keeper,'unpack',(bytes,{signal})=>new Promise((resolve,reject)=>{
+  started.push(signal);
+  if(started.length===keeper.slots)allStarted();
+  if(bytes[0]===0)rejectFirst=reject;
+  else late.push(()=>resolve(helpBmp()));
+ }));
+ const warnings=t.mock.method(console,'error',()=>{});
+ const f=dom(),viewer=createBrowserHelpViewer({...f,load:async()=>data});
+ const request=viewer.request({file:'Petz5.hlp',command:3});
+ await active;assert.equal(typeof rejectFirst,'function');
+ rejectFirst(Error('damaged data'));
+ await request;
+ assert.equal(started.length,keeper.slots);
+ assert.ok(started.every(signal=>signal.aborted));
+ late.forEach(finish=>finish());await settle();
+ assert.ok(data.bitmaps.every(row=>row.bytes===undefined));
+ assert.equal(warnings.mock.callCount(),1);
+ assert.match(find(f,'p').textContent,/help picture bm0 cannot be shown/);
+});
+
 test('a Help picture sent as a JPEG XL package is rebuilt into its exact BMP when the Help opens; one that does not rebuild is reported',async()=>{
  await loadBrowserPictureJxl({encoder:true});
  const bmp=helpBmp(),pkg=writeBrowserPictureJxlPackage(browserPictureJxlPack(bmp)),data=helpData();

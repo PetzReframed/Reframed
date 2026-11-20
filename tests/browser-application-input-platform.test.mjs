@@ -6,6 +6,24 @@ test('unavailable browser cursor preserves POINT bytes; actual pointer coordinat
 
 const packed=(x,y)=>((y&65535)<<16)|(x&65535);
 const application=()=>({flag2c:0,flag2d:0});
+test('pagehide alone releases raw modifiers and cursor pull before the next page visit',()=>{
+ const f=fixture(),{getAsyncKeyState,setCursorPos}=f.api.hostServices,drawn=[];
+ f.api.watchPull(delta=>drawn.push(delta));
+ f.event('pointermove',{pointerType:'mouse',clientX:120,clientY:85});
+ assert.equal(setCursorPos(25,31),true);assert.deepEqual(f.api.pullDelta(),{x:5,y:-4});
+ f.event('keydown',{key:'Control',keyCode:17});assert.equal(getAsyncKeyState(17),-32767);
+ f.event('keydown',{key:'Shift',keyCode:16});
+ f.document.defaultView.dispatchEvent(new Event('pagehide'));
+ assert.equal(getAsyncKeyState(17),0);
+ assert.equal(getAsyncKeyState(16),1,'one unobserved press edge survives just as it does on blur');
+ assert.equal(getAsyncKeyState(16),0);
+ assert.deepEqual(f.api.cursorPosition(),{x:20,y:35});assert.equal(f.api.cursorPull(),null);
+ f.document.hidden=true;f.event('visibilitychange',{});
+ assert.deepEqual(drawn,[{x:5,y:-4},null]);
+ f.document.hidden=false;f.event('visibilitychange',{});f.document.defaultView.dispatchEvent(new Event('pageshow'));
+ f.event('keydown',{key:'Control',keyCode:17});assert.equal(getAsyncKeyState(17),-32767);
+ f.api.dispose();
+});
 function record(f,a,message,x=12,y=23){if(message===513)a.flag2c=1;if(message===514)a.flag2c=0;if(message===516)a.flag2d=1;if(message===517)a.flag2d=0;f.api.recordApplicationPointer(a,message,packed(x,y));}
 test('application short tap preserves both sampled edges and their signed message positions',()=>{
  const f=fixture(),a=application();record(f,a,513,-12,23);record(f,a,514,45,-67);

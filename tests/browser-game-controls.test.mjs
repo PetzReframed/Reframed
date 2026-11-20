@@ -30,6 +30,23 @@ test('actual controls callback keeps idle menu and touch phases separate, and re
  for(const phase of ['idle','loading','playing','stopped','failed','closed']){const before=releases;controls(phase);assert.equal(f.nav.hidden,!['idle','closed'].includes(phase),phase);assert.equal(f.touch.hidden,phase!=='playing',phase);assert.equal(releases-before,phase==='playing'?0:1,phase);}
  assert.equal(syncs,6);assert.deepEqual(withdrawn,[false,false,false,false,false]);
 });
+test('cancelling a slow exit confirmation resumes car arrows and backup reminders',()=>{
+ const start=source.indexOf(' function sampleWhilePlaying(){'),end=source.indexOf(' const picturePicker=',start);
+ assert.ok(start>=0&&end>start);
+ const timers=new Map(),seen=[],view={setTimeout(callback,delay){
+  assert.equal(timers.has(delay),false,'each poll owns one timer');
+  timers.set(delay,callback);
+ }};
+ const watch=Function('view','sampleErrorContext','backupReminders','availability','reminderClock','canShowBackupReminder','gameStatus','t','mobileControls','application','BROWSER_BACKUP_REMINDERS_CONTROL',
+  `let phase='playing';${source.slice(start,end)} return {start(){sampleWhilePlaying();watchToyCar();},phase(value){phase=value;}};`
+ )(view,()=>seen.push('context'),{enabled:true},{hidden:()=>false},{sample:canShow=>canShow()},()=>true,
+   {show:()=>seen.push('reminder')},v=>v,{visible:true,setArrows:value=>seen.push(value)},{redToyCarOut:()=>true,snapshot:()=>assert.fail('car visibility requested full gameplay diagnostics')},'reminders');
+ const tick=delay=>{const callback=timers.get(delay);assert.equal(typeof callback,'function');timers.delete(delay);callback();};
+ watch.start();assert.deepEqual(seen,['context','reminder',true]);seen.length=0;
+ watch.phase('closing');tick(500);tick(5000);assert.deepEqual(seen,[]);
+ watch.phase('playing');tick(500);tick(5000);assert.deepEqual(seen,[true,'context','reminder']);
+ watch.phase('closed');tick(500);tick(5000);assert.equal(timers.size,0);
+});
 test('real touch module selects the mode on the native workspace from the bar outside the game',()=>{
  const f=mounted(),group=f.touch.children[0],[lift]=group.children;lift.listeners.click();assert.equal(f.workspace['data-touch-mode'],'lift');assert.equal(lift['aria-pressed'],'true');assert.equal(lift.style.background,'#285b60');assert.equal(group.style.flexWrap,'wrap');
  assert.equal(f.session.snapshot().phase,'idle');

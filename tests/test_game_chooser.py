@@ -57,14 +57,19 @@ def served(variant, chooser, public_url=''):
         options = dict(runtime_config={'hidden': [], 'disabled': []}, public_url=public_url, game_chooser=chooser,
                        crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'),
                        oddballz_bundle_root=root / 'oddballz-bundle')
-        (root / 'oddballz-bundle').mkdir()
-        (root / 'oddballz-bundle' / 'manifest.json').write_bytes(BUNDLE_MANIFEST)
-        (root / 'oddballz-bundle' / BUNDLE_ROUTES[1].rsplit('/', 1)[1]).write_bytes(BUNDLE_FILE)
-        (root / 'oddballz-bundle' / 'notes.txt').write_bytes(b'not a bundle file')
+        if 'prepared' in variant:
+            del options['oddballz_bundle_root']
+            folder = root / 'oddballz' / 'bundle'
+        else:
+            folder = options['oddballz_bundle_root']
+        folder.mkdir(parents=True)
+        (folder / 'manifest.json').write_bytes(BUNDLE_MANIFEST)
+        (folder / BUNDLE_ROUTES[1].rsplit('/', 1)[1]).write_bytes(BUNDLE_FILE)
+        (folder / 'notes.txt').write_bytes(b'not a bundle file')
         # The build id hashes every module of web/ at each start; it is not what these tests are about.
         with patch('petz.server.report_build_id', return_value='test-build'):
             if 'prepared' in variant:
-                base = handler_for(None, prepared_runtime=RuntimeAssets(root, {}, []), **options)
+                base = handler_for(None, prepared_runtime=RuntimeAssets(root, {}, [], folder), **options)
             else:
                 base = handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), root / 'audio', root / 'textures',
                                    font_packet_path=root / 'fonts.json', application_bundle_root=root / 'bundle',
@@ -155,6 +160,13 @@ class SettingTests(unittest.TestCase):
 
 
 class RouteTableTests(unittest.TestCase):
+    def test_the_browser_egg_pack_importer_and_its_manifest_dependency_have_javascript_routes(self):
+        for module in ('egg-pack-import.js', 'egg-pack.js'):
+            with self.subTest(module=module):
+                name = 'oddballz/' + module
+                self.assertEqual(CHOOSER_STATIC['/' + name], (name, 'text/javascript; charset=utf-8'))
+                self.assertTrue(allowed_get('/' + name))
+
     def test_every_chooser_and_oddballz_file_has_its_route(self):
         files = {path.relative_to(WEB_ROOT).as_posix() for folder in ('games', 'oddballz') for path in (WEB_ROOT / folder).rglob('*') if path.is_file()}
         self.assertEqual({str(name) for name, _ in CHOOSER_STATIC.values()}, files)
@@ -298,6 +310,79 @@ class OnTests(unittest.TestCase):
                 for route in (BUNDLE + 'notes.txt', BUNDLE + 'a' * 64 + '.bin', BUNDLE + 'A' * 64 + '.bin', BUNDLE + 'manifest.json/', BUNDLE,
                               BUNDLE + 'a' * 63 + '.bin', BUNDLE + '../oddballz-bundle/manifest.json', BUNDLE + '%2e%2e/manifest.json', '/api/oddballz/', '/api/oddballz/status'):
                     self.assertEqual(get(route), absent, route)
+
+    def test_production_serves_only_the_oddballz_folder_selected_by_the_prepared_export(self):
+        from petz.runtime_assets import export_runtime_assets, load_runtime_assets
+        from tests.test_runtime_assets import RuntimeAssetsTests
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fixture = RuntimeAssetsTests()
+            source, bundle = root / 'petz', root / 'odd'
+            fixture.fixture(source)
+            _, blob = fixture.oddballz_fixture(bundle)
+            route = BUNDLE + blob['file']
+            for folder in (None, bundle):
+                prepared = root / ('combined' if folder else 'petz-only')
+                export_runtime_assets(source, prepared, oddballz_bundle=folder)
+                assets = load_runtime_assets(prepared)
+                for enabled in (False, True):
+                    with self.subTest(packaged=bool(folder), chooser=enabled), patch('petz.server.report_build_id', return_value='test-build'):
+                        base = handler_for(None, prepared_runtime=assets, game_chooser=enabled,
+                                           crash_report_config=CrashReportConfig(enabled=False, directory=root/'reports'))
+                        get = start(production_handler(base), GameServer)
+                        status, _, body = get(route)
+                        if folder and enabled:
+                            self.assertEqual((status, body), (200, (bundle/blob['file']).read_bytes()))
+                            self.assertEqual(get(BUNDLE + 'manifest.json')[2], (bundle/'manifest.json').read_bytes())
+                        else:
+                            self.assertEqual(status, 404)
+                            self.assertEqual(get(BUNDLE + 'manifest.json')[0], 404)
+
+    def test_offline_oddballz_transfers_revalidate_and_obey_the_chooser(self):
+        import gzip
+        import shutil
+        from deploy.check_oddballz_image import verify_transfer
+        from deploy.compression import CompressionIndex
+        from tools.prepare_http_compression import prepare
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle = root / 'bundle'
+            bundle.mkdir()
+            data = b'animation samples' * 250
+            digest = sha256(data).hexdigest()
+            row = {'file': digest + '.bin', 'size': len(data), 'sha256': digest}
+            (bundle / row['file']).write_bytes(data)
+            manifest = json.dumps({'format': 'oddballz-bundle-v1', 'eggs': [], 'playpens': [],
+                                   'files': {'animation/0': row, 'animation/1': row}}).encode()
+            (bundle / 'manifest.json').write_bytes(manifest)
+            (bundle / 'private.txt').write_text('unlisted')
+            out = root / 'compressed'
+            brotli = 'node' if shutil.which('node') else None
+            result = prepare(bundle, out, 'oddballz', brotli=brotli)
+            self.assertEqual({r['path'] for r in result['entries']}, {'manifest.json', row['file']})
+            index = CompressionIndex(bundle, out, 'oddballz')
+            for enabled in (True, False):
+                base = handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), game_chooser=enabled,
+                                   oddballz_bundle_root=bundle, runtime_config={},
+                                   crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'))
+                get = start(production_handler(base, compression=(index,)), GameServer)
+                for name, raw in (('manifest.json', manifest), (row['file'], data)):
+                    route = BUNDLE + name
+                    status, headers, body = get(route, Accept_Encoding='gzip')
+                    if not enabled:
+                        self.assertEqual(status, 404)
+                        continue
+                    self.assertEqual((status, headers['Content-Encoding'], gzip.decompress(body)), (200, 'gzip', raw))
+                    for encoding in (('gzip', 'br') if brotli else ('gzip',)):
+                        verify_transfer(lambda path, limit, headers: get(path, **headers), route, len(raw), encoding)
+                    self.assertLess(len(body), len(raw))
+                    self.assertEqual(headers['Vary'], 'Accept-Encoding')
+                    self.assertEqual(get(route, Accept_Encoding='gzip', If_None_Match=headers['ETag'])[::2], (304, b''))
+                    self.assertEqual(get(route, Accept_Encoding='identity', If_None_Match=headers['ETag'])[::2], (200, raw))
+            (bundle / 'manifest.json').write_bytes(manifest + b' ')
+            with self.assertRaisesRegex(ValueError, 'different.*manifest'):
+                CompressionIndex(bundle, out, 'oddballz')
 
     def test_a_server_without_the_bundle_answers_its_addresses_as_files_that_are_not_there(self):
         with tempfile.TemporaryDirectory() as directory:

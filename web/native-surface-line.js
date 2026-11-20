@@ -1,5 +1,5 @@
 import {createNativeTextureSurfaceVirtuals} from './native-texture-surface-virtuals.js';
-import {nativeRuntimeMemoryFor,nativeByteDataView,nativeRuntimeByteDataView} from './native-runtime-memory.js';
+import {NativeRuntimeView,nativeRuntimeMemoryFor,nativeByteDataView,nativeRuntimeByteDataView} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeLineScanlines} from './native-line-scanlines.js';
 import {nativeSignedRound} from './color-state.js';
@@ -10,12 +10,30 @@ import {nativeDrawRecordSpan,spanInt,spanByte,spanSetInt,spanPointer} from './na
 // Polygon corner fields: x at +0,+8,+10,+18 and y at +4,+c,+14,+1c.
 const CORNER_X=['field0','field8','field10','field18'],CORNER_Y=['field4','fieldc','field14','field1c'];
 const CX=[0,8,0x10,0x18],CY=[4,0xc,0x14,0x1c],FIELD={0:'field0',4:'field4',8:'field8',0xc:'fieldc'};
+const surfaceSpan=receiver=>nativeDrawRecordSpan(receiver,0xa0);
+// A line uses its destination and optionally one texture. A virtual may
+// replace the pen's texture mid-draw, so retain additional receivers on demand.
+function lineReceiverLookup(surface,project){
+ let destination,texture,textureValue,others;
+ return receiver=>{
+  if(receiver===surface){
+   if(destination===undefined)destination=project(receiver);
+   return destination;
+  }
+  if(textureValue===undefined){textureValue=project(receiver);texture=receiver;}
+  if(receiver===texture)return textureValue;
+  others??=new Map();
+  if(!others.has(receiver))others.set(receiver,project(receiver));
+  return others.get(receiver);
+ };
+}
 export function createNativeSurfaceLine(world){
  const fail=n=>{throw new Error(`Native surface line requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n].call(world,...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const bytes=p=>{const m=nativeRuntimeMemoryFor(p);if(m)return m.bytes(p);if(p instanceof Uint8Array)return p;fail('explicit byte storage');};
  const data=p=>nativeRuntimeByteDataView(p)??nativeByteDataView(bytes(p));
  const record=(p,n,pointers=[])=>{const m=nativeRuntimeMemoryFor(p);if(!m)fail('shared receiver');const owner=m.owner(p),offset=m.bytes(p).byteOffset-m.bytes(owner).byteOffset;return nativePlainHeapRecord(m,owner,offset,n,pointers);};
+ const surfaceRecord=receiver=>record(receiver,0xa0,[0,0x94]);
  const nil=p=>p===null||p===0;
  let textureSurfaces;
  // s is the receiver's 0xa0 projection; its table and fields are read live.
@@ -32,33 +50,44 @@ export function createNativeSurfaceLine(world){
  // projection becomes a span at its first virtual call; known surface and
  // texture +c/+10 virtuals read it directly, other virtuals are the same calls
  // with record arguments. A +c result is returned as a field reader.
- function drawSpans(surface,pen,memory,stack,views,S,P,Q){
+ function drawSpans(surface,pen,memory,stack,views,checkedBase,S,P,Q){
   const finish=()=>memory.releaseStackStorage(stack);
   const pi=o=>spanInt(P,o),qi=o=>spanInt(Q,0x34+o),qs=(o,v)=>spanSetInt(Q,0x34+o,v),si=o=>spanInt(S,o);
-  const polygon=()=>views.record(0x34,0x34),output=at=>views.record(at,16);
-  const spans=new Map(),projections=new Map();
+  const stackRecord=(offset,length)=>(views??=createNativeHeapRecordViews(memory,stack,checkedBase)).record(offset,length);
+  const spanFor=lineReceiverLookup(surface,surfaceSpan);
+  let recordFor;
   const virtual=(receiver,slot,at)=>{
-   let R=spans.get(receiver);if(R===undefined){R=nativeDrawRecordSpan(receiver,0xa0);spans.set(receiver,R);}
-   const args=slot===0xc?[output(at)]:[];
-   if(!R){let r=projections.get(receiver);if(!r)projections.set(receiver,r=record(receiver,0xa0,[0,0x94]));const value=dispatch(r,receiver,slot,...args);return slot===0xc?o=>value[FIELD[o]]:value;}
+   const R=spanFor(receiver);
+   // Keep checked stack projections and an overridden bindView observable.
+   const checkedOut=slot===0xc&&(views||memory.bindView!==checkedBase.bindView)?stackRecord(at,16):null;
+   if(!R){
+    const out=slot===0xc?(checkedOut??stackRecord(at,16)):null;
+    recordFor??=lineReceiverLookup(surface,surfaceRecord);
+    const s=recordFor(receiver);
+    if(!out)return dispatch(s,receiver,slot);
+    const value=dispatch(s,receiver,slot,out);return o=>value[FIELD[o]];
+   }
    const table=spanPointer(R,0);
    if(table?.address===0x5aa34c){
     if(slot===0x10)return spanInt(R,0x1c);if(slot===4)return spanPointer(R,0x94);if(slot===8)return;
     if(slot===0xc){spanSetInt(Q,at,0);spanSetInt(Q,at+4,0);spanSetInt(Q,at+8,spanInt(R,0x14));spanSetInt(Q,at+12,spanInt(R,0x18));return o=>spanInt(Q,at+o);}
    }
+   let method='invokeNativeSurfaceLineVirtual';
    if(table?.address===0x5ab550){
+    method='invokeNativeTextureSurfaceVirtual';
     if(world.invokeNativeTextureSurfaceVirtual===undefined){
-     textureSurfaces??=createNativeTextureSurfaceVirtuals(world);
      if((slot===0xc||slot===0x10)&&R.length>=24){
       R.access();const d=R.data,base=R.offset;
       if(slot===0x10)return d.getInt32(base+20,true);
       spanSetInt(Q,at,d.getInt32(base+4,true));spanSetInt(Q,at+4,d.getInt32(base+8,true));spanSetInt(Q,at+8,d.getInt32(base+12,true));spanSetInt(Q,at+12,d.getInt32(base+16,true));return o=>spanInt(Q,at+o);
      }
-     const value=textureSurfaces.invoke(receiver,table,slot,...args);return slot===0xc?o=>value[FIELD[o]]:value;
+     textureSurfaces??=createNativeTextureSurfaceVirtuals(world);
+     if(slot!==0xc)return textureSurfaces.invoke(receiver,table,slot);
+     const value=textureSurfaces.invoke(receiver,table,slot,checkedOut??stackRecord(at,16));return o=>value[FIELD[o]];
     }
-    const value=call('invokeNativeTextureSurfaceVirtual',receiver,table,slot,...args);return slot===0xc?o=>value[FIELD[o]]:value;
    }
-   const value=call('invokeNativeSurfaceLineVirtual',receiver,table,slot,...args);return slot===0xc?o=>value[FIELD[o]]:value;
+   if(slot!==0xc)return call(method,receiver,table,slot);
+   const value=call(method,receiver,table,slot,checkedOut??stackRecord(at,16));return o=>value[FIELD[o]];
   };
   spanSetInt(P,0xc,Math.max(0,Math.min(7,pi(0xc))));
   qs(0,pi(0x1c));qs(8,pi(0x1c));qs(4,pi(0x20));qs(0xc,pi(0x20));qs(0x10,pi(0x24));qs(0x18,pi(0x24));qs(0x14,pi(0x28));qs(0x1c,pi(0x28));
@@ -71,7 +100,7 @@ export function createNativeSurfaceLine(world){
   const width=(si(0x14)-si(0xc))|0,left=(Math.trunc(pi(0xc)/2)-si(0xc))|0,bottom=(si(0x18)-si(0x10)-1)|0,top=(-si(0x10))|0;
   for(let j=0;j<4;j++){const x=CX[j],y=CY[j],right=(Math.trunc(pi(0xc)/2)-pi(0xc)+width-1)|0;qs(x,Math.max(left,Math.min(right,qi(x))));qs(y,Math.max(top,Math.min(bottom,qi(y))));}
   if(!scan.boundsAt(Q,0x34)){finish();return;}
-  const type=pi(0);if(type!==0){if(type===1||type===2)call('drawNativeSurfacePolygon43f670',surface,polygon(),type===2?-1:pi(4),type===2?244:pi(8));finish();return;}
+  const type=pi(0);if(type!==0){if(type===1||type===2)call('drawNativeSurfacePolygon43f670',surface,stackRecord(0x34,0x34),type===2?-1:pi(4),type===2?244:pi(8));finish();return;}
   for(let j=0;j<4;j++){const x=CX[j],y=CY[j];qs(x,(qi(x)-qi(0x20))|0);qs(y,(qi(y)-qi(0x24))|0);}
   if(!nil(spanPointer(P,0x10))){
    const width=qi(0x28),r=virtual(spanPointer(P,0x10),0xc,0x74);
@@ -121,14 +150,21 @@ export function createNativeSurfaceLine(world){
  // draw after its automatic bytes are registered; also the checked
  // continuation of the Ballz drawing kernel (native-ballz-draw-kernel.js).
  function registered(surface,pen,memory,stack){
-  const views=createNativeHeapRecordViews(memory,stack);
+  // Validate the stack before the surface and pen. For an ordinary fixed
+  // stack the span covers its bytes; only a record-taking call needs views.
+  const checkedBase=NativeRuntimeView.base(memory,stack);
+  const ordinaryStack=checkedBase?.fixed&&Object.getPrototypeOf(stack)===Uint8Array.prototype
+   &&!Object.hasOwn(stack,'buffer')&&stack.buffer instanceof ArrayBuffer;
+  let views=ordinaryStack?null:createNativeHeapRecordViews(memory,stack,checkedBase);
   const S=nativeDrawRecordSpan(surface,0x1c),P=nativeDrawRecordSpan(pen,0x3c),Q=nativeDrawRecordSpan(stack,0x94);
-  if(S&&P&&Q)return drawSpans(surface,pen,memory,stack,views,S,P,Q);
+  if(S&&P&&Q)return drawSpans(surface,pen,memory,stack,views,checkedBase,S,P,Q);
+  views??=createNativeHeapRecordViews(memory,stack,checkedBase);
   const polygon=views.record(0x34,0x34),out=views.record(0x74,16),out2=views.record(0x84,16),s=record(surface,0x1c),p=record(pen,0x3c,[0x10]);
   const finish=()=>memory.releaseStackStorage(stack);
   // One projection per receiver for this draw; plain projections are reused
   // while their layout is unchanged, and nothing here reshapes a receiver.
-  const projections=new Map(),virtual=(receiver,slot,...args)=>{let r=projections.get(receiver);if(!r)projections.set(receiver,r=record(receiver,0xa0,[0,0x94]));return dispatch(r,receiver,slot,...args);};
+  const recordFor=lineReceiverLookup(surface,surfaceRecord);
+  const virtual=(receiver,slot,...args)=>dispatch(recordFor(receiver),receiver,slot,...args);
   p.fieldc=Math.max(0,Math.min(7,p.fieldc));
   polygon.field0=p.field1c;polygon.field8=p.field1c;polygon.field4=p.field20;polygon.fieldc=p.field20;polygon.field10=p.field24;polygon.field18=p.field24;polygon.field14=p.field28;polygon.field1c=p.field28;
   polygon.field20=0;polygon.field24=0;polygon.field28=0;polygon.field2c=0;polygon.field30=p.fieldc;

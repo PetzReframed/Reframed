@@ -9,6 +9,7 @@ import {createBrowserRemotePageObjects} from './browser-remote-objects.js';
 import {createBrowserFramePresenter} from './browser-frame-presenter.js';
 import {createBrowserPageSound,mirrorBrowserAudioState} from './browser-remote-audio.js';
 import {createBrowserBallzPoseWorker} from './browser-ballz-pose-link.js';
+import {browserPictureKeepSlots} from './browser-picture-codec-slots.js';
 
 export const browserNativeApplicationWorkerAvailable=view=>browserRemoteChannelAvailable(view)&&typeof view.Worker==='function'&&typeof view.OffscreenCanvas==='function';
 
@@ -40,6 +41,11 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  // Retire events share the frame FIFO, but draining remote calls may already have released their handles.
  // Keep only the received publication owner; normal publications still require a live remote handle.
  function publication(id){const visible=objects.object(id);publications.set(id,visible);return visible;}
+ const emptyStyles=Object.freeze([]);
+ function overlay(record){
+  const element=objects.object(record.element),styles=record.styles;
+  return {...record,element,styles:styles===undefined||styles.length===0?emptyStyles:styles.map(([e,k,v])=>[objects.object(e),k,v])};
+ }
  // The worker reads the AudioContext state from shared memory; it is refreshed
  // on statechange and whenever the page serves the worker.
  channel=createBrowserRemotePageChannel(buffer,{handle:(message,posted)=>{refreshAudioState?.();return objects.handle(message,posted);}});
@@ -48,8 +54,8 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
   if(data.k==='poke'){channel.serve();return;}
   // A message the worker posted after leaving a posted slot message follows it.
   channel.drain();
-  if(data.k==='frame')presenter.submit(publication(data.i),data.b,data.m,data.f,data.o?data.o.map(o=>({...o,element:objects.object(o.element),styles:o.styles.map(([e,k,v])=>[objects.object(e),k,v])})):null);
-  else if(data.k==='poses')presenter.submitPoses(publication(data.i),data.p);
+  if(data.k==='frame')presenter.submit(publication(data.i),data.b,data.m,data.f,data.o?data.o.map(overlay):null,data.expectsPoses);
+  else if(data.k==='poses')presenter.submitPoses(publication(data.i),data.p,true);
   else if(data.k==='frameRetired'){const visible=publications.get(data.i);publications.delete(data.i);if(visible)presenter.retire(visible);}
   else if(data.k==='pose')presenter.submitPose(data.p);
   else if(data.k==='poseWorker')startPoseWorker();
@@ -63,7 +69,7 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  }catch(error){try{dispose();}catch{}throw error;}
 }
 
-export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,language=null,photoFormat=null,petAutosave=null,onAutosaveStatus=()=>{},onProgress=()=>{},onAssetStatus=()=>{},onSceneLoad=()=>{},onImportRequest=null,onPlayerFilesRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,onJukeboxRequest=null,onRehomeRequest=null,onRehomeConfirm=null,onVaseSendRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,weatherFast=null,pigsBunnies=null,neglectOffline=null,neglectPutAway=null,catsEatMice=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
+export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,language=null,photoFormat=null,petAutosave=null,onAutosaveStatus=()=>{},onProgress=()=>{},onAssetStatus=()=>{},onSceneLoad=()=>{},onImportRequest=null,onPlayerFilesRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,onJukeboxRequest=null,onRehomeRequest=null,onRehomeConfirm=null,onVaseSendRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,backupReminders=null,weatherFast=null,pigsBunnies=null,neglectOffline=null,neglectPutAway=null,catsEatMice=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
  const view=container?.ownerDocument?.defaultView;
  if(!view||!browserNativeApplicationWorkerAvailable(view))throw Error('Worker Application requires a cross-origin isolated page with module workers and OffscreenCanvas.');
  if(!optionStorage?.getItem||!audioContext||typeof viewport!=='function')throw Error('Worker Application requires option storage, a caller-owned AudioContext and a viewport.');
@@ -90,6 +96,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
    case 'gpuDrawing':gpuDrawing?.choose(data.v);break;
    case 'language':language?.set(data.v);break;
    case 'photoFormat':photoFormat?.store(data.key,data.v);break;
+   case 'backupReminders':backupReminders?.set(data.v);break;
    case 'voiceFeedback':voiceFeedback?.set(data.v);break;
    case 'weatherFast':weatherFast?.set(data.v);break;
    case 'pigsBunnies':for(const which of ['pig','bunny'])pigsBunnies?.set(which,data.v?.[which]===true);break;
@@ -122,7 +129,8 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   if(terminated)return Promise.reject(Error('Worker Application has ended.'));
   const i=nextCommand++;return new Promise((resolve,reject)=>{results.set(i,{resolve,reject});worker.postMessage({k:'command',i,name,args});});
  }
- await command('create',{buffer:bridge.buffer,roots:bridge.roots,locale:language?.locale??'en',photoFormat:photoFormat?.format??'png',photoOptions:photoFormat?.snapshot?.()??null,petAutosave:petAutosave?.snapshot(),uiConfiguration,storageNamespace,helpMenu,frameRate:frameRate?.fps??uiConfiguration.fps??60,rateOverlay:rateOverlay?.enabled===true,gpuDrawing:gpuDrawing?{available:gpuDrawing.available===true,chosen:gpuDrawing.chosen??null}:null,voiceFeedback:voiceFeedback?.enabled!==false,weatherFast:weatherFast?.enabled!==false,pigsBunnies:pigsBunnies?pigsBunnies.enabled:uiConfiguration?.pigsBunnies===true,neglectOffline:neglectOffline?neglectOffline.enabled===true:uiConfiguration.preventOfflineNeglect===true,neglectPutAway:neglectPutAway?neglectPutAway.enabled===true:uiConfiguration.preventPutAwayNeglect===true,catsEatMice:catsEatMice?catsEatMice.enabled===true:uiConfiguration.catsEatMice===true});
+ const pictureSlots=view.navigator?browserPictureKeepSlots(view.navigator):undefined;
+ await command('create',{pictureSlots,saveData:view.navigator?.connection?.saveData===true,buffer:bridge.buffer,roots:bridge.roots,locale:language?.locale??'en',photoFormat:photoFormat?.format??'png',photoOptions:photoFormat?.snapshot?.()??null,petAutosave:petAutosave?.snapshot(),uiConfiguration,storageNamespace,helpMenu,frameRate:frameRate?.fps??uiConfiguration.fps??60,rateOverlay:rateOverlay?.enabled===true,gpuDrawing:gpuDrawing?{available:gpuDrawing.available===true,chosen:gpuDrawing.chosen??null}:null,voiceFeedback:voiceFeedback?.enabled!==false,backupReminders:backupReminders?.enabled!==false,weatherFast:weatherFast?.enabled!==false,pigsBunnies:pigsBunnies?pigsBunnies.enabled:uiConfiguration?.pigsBunnies===true,neglectOffline:neglectOffline?neglectOffline.enabled===true:uiConfiguration.preventOfflineNeglect===true,neglectPutAway:neglectPutAway?neglectPutAway.enabled===true:uiConfiguration.preventPutAwayNeglect===true,catsEatMice:catsEatMice?catsEatMice.enabled===true:uiConfiguration.catsEatMice===true});
  return Object.freeze({
   runtime:'worker',
   initialize:()=>command('initialize'),
@@ -138,10 +146,13 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   rehoming:{snapshot:()=>command('rehomeSnapshot'),file:id=>command('rehomeFile',id),describe:pet=>command('rehomeDescribe',pet),surrender:id=>command('rehomeSurrender',id),visit:text=>command('rehomeVisit',text),visitor:()=>command('rehomeVisitor'),sendHome:()=>command('rehomeSendHome'),forget:()=>command('rehomeForget')},
   vaseSend:{move:(token,name)=>command('vaseSendMove',token,name)},
   pictureGallery:{frames:()=>command('pictureGalleryFrames'),references:()=>command('pictureGalleryReferences'),put:request=>command('pictureGalleryPut',request),removePicture:request=>command('pictureGalleryRemovePicture',request),removePhoto:request=>command('pictureGalleryRemovePhoto',request)},
-  localFiles:{snapshot:()=>command('localFilesSnapshot'),sync:entry=>command('localFilesSync',entry),skin:request=>command('localFilesSkin',request),switch:request=>command('localFilesSwitch',request),playscene:async(action,request)=>{const answer=await command('localFilesPlayscene',action,request);if(typeof answer?.bytes!=='string')return answer;const text=atob(answer.bytes),bytes=new Uint8Array(text.length);for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);return{...answer,bytes};},pets:async(action,request)=>{const answer=await command('localFilesPets',action,request);if(typeof answer?.bytes!=='string')return answer;const text=atob(answer.bytes),bytes=new Uint8Array(text.length);for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);return{...answer,bytes};}},
+  localFiles:{snapshot:()=>command('localFilesSnapshot'),sync:entry=>command('localFilesSync',entry),skin:request=>command('localFilesSkin',request),switch:request=>command('localFilesSwitch',request),
+   playscene:(action,request)=>command('localFilesPlayscene',action,request),pets:(action,request)=>command('localFilesPets',action,request)},
   voiceOptions:{enable:value=>command('voiceEnable',value),disable:()=>command('voiceDisable'),words:value=>command('voiceWords',value),snapshot:()=>command('voiceSnapshot')},
   debugOptions:Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>command('debug',name)])),
   close:async(request=null)=>{const closed=await command('close',request?.id??null);if(closed===true)release();return closed;},
+  currentTick:()=>!terminated&&latest?.state==='initialized'?(latest.tick??null):null,
+  redToyCarOut:()=>!terminated&&latest?.state==='initialized'&&latest.redToyCar===true,
   snapshot:()=>latest,
   presentation:()=>bridge.presenter.stats(),
   // FPS / TPS overlay: presented frames here, native updates from the snapshot the worker already posts every 50 ms.

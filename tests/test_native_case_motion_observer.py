@@ -5,7 +5,13 @@ from tests.native_case_motion_observer import accept,accept_native20,instrument,
 
 class CaseMotionObserver(unittest.TestCase):
     def rows(self):
-        return [{'frame':leg*10+frame,'leg':leg,'phase':0.5,'x':100,'y':80,'dx':-3,'dy':1,'left':99,'top':81,'panel':{'width':PANEL[0],'height':PANEL[1],'compared':PANEL[0]*PANEL[1],'mismatch':0}} for leg in (0,1) for frame in range(3)]
+        return [{'frame':leg*10+frame,'leg':leg,'phase':0.5,'x':100,'y':80,'dx':-3,'dy':1,'left':99,'top':81,'camera':{'shown':True,'actual':[123,81,27,20],'expected':[123,81,27,20]},'panel':{'width':PANEL[0],'height':PANEL[1],'compared':PANEL[0]*PANEL[1],'mismatch':0}} for leg in (0,1) for frame in range(3)]
+
+    def test_hidden_or_drifting_camera_zone_is_rejected(self):
+        for change in ({'shown':False},{'actual':[122,81,27,20]}):
+            rows=self.rows()
+            rows[0]['camera'].update(change)
+            with self.assertRaisesRegex(AssertionError,'camera zone'):accept(rows,40)
 
     def test_complete_frames_and_negative_js_rounding(self):
         accept(self.rows(),40)
@@ -57,11 +63,12 @@ import assert from 'node:assert/strict';
 const backing={},visible={},element={dataset:{caseSearch:'true'},style:{},hidden:true};
 const newer={seq:2,element,x:100,y:80,dx:-3,dy:1,hidden:false,styles:[]},stale={...newer,seq:1,x:999};
 const visibles=new Map([[backing,visible]]),pending=new Set([backing]),submitted=new Map(),motions=new Map(),overlaid=new WeakMap(),overlays=[{record:newer},{record:stale}],waiters=[];
-let frame=1,frames=0,draws=0;const draw=(v,b)=>{assert.equal(v,visible);assert.equal(b,backing);draws++;},shown=()=>{},schedule=()=>{};
+let disposed=false,frame=1,frames=0,draws=0;const draw=(v,b)=>{assert.equal(v,visible);assert.equal(b,backing);draws++;},shown=()=>{},schedule=()=>{};
 const seen=[];globalThis.__caseMotionObserve=(v,m,phase)=>{assert.equal(draws,1);assert.equal(element.style.left,'100px');assert.equal(element.style.top,'80px');assert.equal(element.hidden,false);assert.equal(v,visible);assert.equal(m.overlays[0],newer);assert.equal(phase,1);seen.push(m.frame);};
 BODY
 present(0);assert.deepEqual(seen,[1]);assert.equal(pending.size,0);
 present(50);assert.deepEqual(seen,[1],'no observation when nothing directly presented');
+disposed=true;pending.add(backing);present(100);assert.deepEqual(seen,[1]);assert.equal(draws,1,'a retired presenter cannot produce a camera or search observation');
 """.replace('BODY',body)
         result=subprocess.run(['node','--input-type=module','-e',script],capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stderr)

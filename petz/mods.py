@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 from petz.runtime_config import ENV_PATH, load_environment_values
 
 KEYS = ('PETZ_MODS_ENABLED', 'PETZ_MODS_CATALOG_URL', 'PETZ_MODS_ALLOWED_ORIGINS', 'PETZ_MODS_ALLOW_LOCAL_IMPORT',
-        'PETZ_MODS_MAX_DOWNLOAD_BYTES', 'PETZ_MODS_MAX_EXPANDED_BYTES', 'PETZ_MODS_MAX_FILES')
+        'PETZ_MODS_MAX_DOWNLOAD_BYTES', 'PETZ_MODS_MAX_EXPANDED_BYTES', 'PETZ_MODS_MAX_FILES', 'PETZ_MODS_BREEDS_ENABLED')
 MIB = 1024 * 1024
 # The browser installer's own ceilings (web/browser-mod-pack.js); a deployment can only go lower.
 MAX_DOWNLOAD_BYTES, MAX_EXPANDED_BYTES, MAX_FILES, MAX_ORIGINS = 129 * MIB, 128 * MIB, 64, 16
@@ -28,11 +28,12 @@ class ModsConfig:
     max_download_bytes: int = 64 * MIB
     max_expanded_bytes: int = 64 * MIB
     max_files: int = MAX_FILES
+    allow_breed_packs: bool = False
 
     def public(self):
         """What /api/runtime-config gives the page; absent when the feature is off."""
         return {'enabled': True, 'catalogUrl': self.catalog_url, 'allowedOrigins': list(self.allowed_origins),
-                'localImport': self.local_import, 'maxDownloadBytes': self.max_download_bytes,
+                'localImport': self.local_import, 'allowBreedPacks': self.allow_breed_packs, 'maxDownloadBytes': self.max_download_bytes,
                 'maxExpandedBytes': self.max_expanded_bytes, 'maxFiles': self.max_files}
 
     def connect_sources(self):
@@ -74,4 +75,5 @@ def load_mods_config(path=ENV_PATH, environ=None):
     return ModsConfig(boolean('PETZ_MODS_ENABLED'), catalog, origins, boolean('PETZ_MODS_ALLOW_LOCAL_IMPORT'),
         integer('PETZ_MODS_MAX_DOWNLOAD_BYTES', 64 * MIB, 65536, MAX_DOWNLOAD_BYTES),
         integer('PETZ_MODS_MAX_EXPANDED_BYTES', 64 * MIB, 65536, MAX_EXPANDED_BYTES),
-        integer('PETZ_MODS_MAX_FILES', MAX_FILES, 1, MAX_FILES))
+        integer('PETZ_MODS_MAX_FILES', MAX_FILES, 1, MAX_FILES),
+        allow_breed_packs=boolean('PETZ_MODS_BREEDS_ENABLED'))

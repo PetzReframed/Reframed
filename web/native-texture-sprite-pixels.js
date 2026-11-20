@@ -1,5 +1,15 @@
 import { copyNativeTextureBytes } from "./native-texture-images.js";
 import { runNativeTextureSpriteKernel } from "./native-texture-sprite-pixels-kernel.js";
+import { nativeByteDataView } from "./native-runtime-memory.js";
+
+// Borrow the whole fixed byte view; readers still use the live frame offset.
+// Delegated metadata and growable or shared storage keep the native window.
+export function fixedSpriteDataView(bytes) {
+  if (!ArrayBuffer.isView(bytes) || Object.getPrototypeOf(bytes) !== Uint8Array.prototype ||
+      Object.hasOwn(bytes, 'buffer') || Object.hasOwn(bytes, 'byteOffset') ||
+      Object.hasOwn(bytes, 'length') || Object.hasOwn(bytes, 'byteLength')) return null;
+  return bytes.buffer instanceof ArrayBuffer && !bytes.buffer.resizable ? nativeByteDataView(bytes) : null;
+}
 
 // Complete43a970. field8 is the original encoded allocation; field18 contains
 // 24-byte descriptors (+8 height, +a width, +c allocation offset, +14 mode).
@@ -36,8 +46,10 @@ export function createNativeTextureSpritePixels(world, views) {
     const source = pointer(sprite.field8);
     if (nil(source)) return false;
     bytes(descriptors, descriptorOffset, 24);
-    const descriptor = new DataView(descriptors.buffer, descriptors.byteOffset + descriptorOffset, 24);
-    let sourceOffset = descriptor.getUint32(12, true);
+    const table = fixedSpriteDataView(descriptors);
+    const descriptor = table ?? new DataView(descriptors.buffer, descriptors.byteOffset + descriptorOffset, 24);
+    const at = table ? descriptorOffset : 0;
+    let sourceOffset = descriptor.getUint32(at + 12, true);
     const destination = views.lock(surface), stride = signed(views.stride(surface));
     const origin = views.origin(surface, {});
     let x = add(signed(origin.field0), signed(area.field0));
@@ -53,13 +65,14 @@ export function createNativeTextureSpritePixels(world, views) {
     if (y >= sub(signed(checked.fieldc), signed(checked.field4)) || x < 0 || y < 0) return false;
     checked = views.rectangle(surface, boundsOut);
     // Right-edge equality is rejected; y-height must remain nonnegative.
-    if (add(x, descriptor.getUint16(10, true)) >= sub(signed(checked.field8), signed(checked.field0)) ||
-        sub(y, descriptor.getUint16(8, true)) < 0) return false;
+    if (add(x, descriptor.getUint16(at + 10, true)) >= sub(signed(checked.field8), signed(checked.field0)) ||
+        sub(y, descriptor.getUint16(at + 8, true)) < 0) return false;
     let destinationOffset = add(Math.imul(y, stride), Math.trunc(Math.imul(signed(views.bitDepth(surface)), x) / 8));
     bytes(source, sourceOffset, 4);
-    const length = new DataView(source.buffer, source.byteOffset + sourceOffset, 4).getUint32(0, true);
+    const stream = fixedSpriteDataView(source);
+    const length = stream ? stream.getUint32(sourceOffset, true) : new DataView(source.buffer, source.byteOffset + sourceOffset, 4).getUint32(0, true);
     sourceOffset = add(sourceOffset, 4);
-    const mode = descriptor.getUint32(20, true);
+    const mode = descriptor.getUint32(at + 20, true);
     let column = 0, palette = null, runs = 0;
     const read = () => bytes(source, sourceOffset)[sourceOffset++];
     const skip = count => { destinationOffset = add(destinationOffset, Math.imul(count, 3)); };
@@ -79,11 +92,11 @@ export function createNativeTextureSpritePixels(world, views) {
     function beforeEnd() {
       const live = pointer(sprite.field8);
       if (!(live instanceof Uint8Array) || live.buffer !== source.buffer) fail("comparable live encoded allocation");
-      return source.byteOffset + sourceOffset < live.byteOffset + descriptor.getUint32(12, true) + length;
+      return source.byteOffset + sourceOffset < live.byteOffset + descriptor.getUint32(at + 12, true) + length;
     }
     // The same runs over the typed arrays when nothing they store can reach their reads.
     if (mode >= 1 && mode <= 4 && !runNativeTextureSpriteKernel(views, sprite, descriptors, descriptor, source, destination,
-        sourceOffset, destinationOffset, length, stride, mode)) {
+        sourceOffset, destinationOffset, length, stride, mode, at)) {
       while (beforeEnd()) {
         if (++runs > 1048576) fail("bounded encoded run traversal");
         const control = read(), count = (control & (mode === 3 ? 63 : 127)) || (mode === 3 ? 64 : 128);
@@ -120,7 +133,7 @@ export function createNativeTextureSpritePixels(world, views) {
           }
         }
         column = (column + count) >>> 0;
-        const width = descriptor.getUint16(10, true);
+        const width = descriptor.getUint16(at + 10, true);
         if (column >= width) {
           if (width === 0) fail("nonzero run row divisor");
           column %= width;

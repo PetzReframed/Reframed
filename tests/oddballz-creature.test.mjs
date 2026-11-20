@@ -14,6 +14,7 @@ import {blendOddballzFrames,readOddballzBallzHeader,createOddballzBallz,poseOddb
 import {readOddballzLnzModel} from '../web/oddballz/lnz.js';
 import {readOddballzScripts} from '../web/oddballz/script.js';
 import {createOddballzRandom} from '../web/oddballz/raster.js';
+import {expectedWalretHatch} from './oddballz-walret-hatch-reference.mjs';
 import {createOddballzCreature,updateOddballzCreature,oddballzPoseState,ODDBALLZ_PASS_THE_TIME,ODDBALLZ_UPDATE_MS} from '../web/oddballz/creature.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),tree=path.join(root,'assets-oddballz');
@@ -79,11 +80,12 @@ test('the tree: Walret\'s glue ball and layer list, and the pose cache: four pos
 function referenceSprite(c){
  const cache=[null,null,null,null];let slot=0;
  const key=w=>w.subarray(0,0x3a).join(','),frame=g=>c.frames.frame(g);
+ const returned=(w,p)=>{w[0x3a]=p.bounds.left;w[0x3b]=p.bounds.top;w[0x3c]=p.bounds.right;w[0x3d]=p.bounds.bottom;return p;};
  const pose=w=>{
-  const k=key(w);for(const e of cache)if(e&&e.key===k)return e.pose;
+  const k=key(w);for(const e of cache)if(e&&e.key===k)return returned(w,e.pose);
   slot=slot+1>3?0:slot+1;let f=frame(w[0]);
   for(let i=0;i<5;i++)if(w[0x41+i]>=0&&w[0x46+i]>=0&&w[0x41+i]!==w[0x46+i])f=blendOddballzFrames(f,frame(w[0x41+i]),frame(w[0x46+i]),c.ballz.balls,c.model);
-  const p=poseOddballzFrame(f,c.ballz,c.model,oddballzPoseState(w));cache[slot]={key:k,pose:p};return p;
+  const p=poseOddballzFrame(f,c.ballz,c.model,oddballzPoseState(w));cache[slot]={key:k,pose:p};return returned(w,p);
  };
  const same=(a,b)=>key(a)===key(b);
  const r50=(rect,nw,od)=>{
@@ -149,25 +151,39 @@ test('the tree: Walret moves: frames change one an update, its rectangle moves, 
 });
 
 // ---- With the asset tree and the project's Python: the bundle written by the tool, read and drawn by the page's code. ----
-const python=path.join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
+const python=process.env.ODDBALLZ_TEST_PYTHON||path.join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
+const firstStartBundle=process.env.ODDBALLZ_TEST_FIRST_START_BUNDLE;
 const reason=!hasTree?'no assets-oddballz/ tree':!fs.existsSync(python)?'no project Python (.venv) to write the bundle':false;
-test('the tree\'s bundle: the stages the browser check compares, replayed with a pointer\'s inputs (milestone 6), pinned',{skip:reason,timeout:300000},async()=>{
- const out=fs.mkdtempSync(path.join(os.tmpdir(),'oddballz-bundle-'));
+test('the tree\'s bundle: the stages the browser check compares, replayed with a pointer\'s inputs (milestone 6), pinned',{skip:firstStartBundle?false:reason,timeout:300000},async()=>{
+ const out=firstStartBundle||fs.mkdtempSync(path.join(os.tmpdir(),'oddballz-bundle-'));
  try{
-  const run=spawnSync(python,['-m','tools.oddballz_assets','bundle','--out',out],{cwd:root,encoding:'utf8',env:{...process.env,PYTHONPATH:root}});
-  assert.equal(run.status,0,run.stdout+run.stderr);
+  if(!firstStartBundle){
+   const run=spawnSync(python,['-m','tools.oddballz_assets','bundle','--out',out],{cwd:root,encoding:'utf8',env:{...process.env,PYTHONPATH:root}});
+   assert.equal(run.status,0,run.stdout+run.stderr);
+  }
   // Walret's egg (slot 7) taken at update 1, carried 20 updates 25 left and 8 up, let go at update 22.
   const inputs=[[0,'move',1014,589],[1,'leftDown'],...Array.from({length:20},(_,i)=>[2+i,'move',1014-25*(i+1),589-8*(i+1)]),[22,'leftUp']];
-  const looks=[[0,0],[0,3],[0,12],[0,28],[0,40],[0,60],[1,61]];
-  const pins=spawnSync(process.execPath,[path.join(root,'tests/oddballz_stage_pins.mjs'),out,JSON.stringify([{sizes:[[1280,757],[900,557]],inputs,looks}])],
+  const hatch=expectedWalretHatch(2,23),outTick=hatch+13;
+  const looks=[[0,0],[0,3],[0,12],[0,28],[0,hatch+5],[0,outTick],[1,outTick+1]];
+  const pins=spawnSync(process.execPath,[path.join(root,'tests/oddballz_stage_pins.mjs'),out,JSON.stringify([{civilTime:'2026-11-18T12:05:00Z',startupSeed:1,sizes:[[1280,757],[900,557]],inputs,looks,walretReferenceAt:looks.map(([,update])=>update)}])],
    {cwd:root,encoding:'utf8',env:{...process.env,NODE_OPTIONS:'--max-old-space-size=4096'},maxBuffer:1<<24});
   assert.equal(pins.status,0,pins.stdout+pins.stderr);
   const [desktop]=JSON.parse(pins.stdout);
   // Update 0 is the first start of milestones 3 and 4 (the same canvas); the egg out at update 2, the hand closing; carried;
-  // let go (the hand open again); hatching (exitEgg); out, passing the time; then the window made smaller.
-  assert.deepEqual(desktop.steps.map(s=>[s.updates,s.egg,s.states.join(','),s.cursor,s.creature&&s.creature.join(','),s.frame,s.sha256.slice(0,16)]),[
-   [0,null,'28,84',1000,null,null,'819a0e7e222a448d'],[3,'WA','28,84',1040,null,null,'dba17add0fe29d5b'],[12,'WA','28,84',1005,null,null,'89520cdd1e6d7660'],
-   [28,'WA','28,84',1000,null,null,'aa522c6fa3820e28'],[40,'WA','28,83',1000,'443,364,571,506',126,'cf4595ca26f99b5a'],[60,'WA','9,21',1000,'436,457,561,590',145,'829dd6209de0189a'],
-   [61,'WA','9,21',1000,'435,457,561,592',146,'f127736bc01eb58a']]);
- }finally{fs.rmSync(out,{recursive:true,force:true});}
+  // let go (the hand open again); then the fifth update after exitEgg begins.
+  assert.deepEqual(desktop.steps.slice(0,5).map(s=>[s.updates,s.egg,s.states.join(','),s.cursor,s.creature&&s.creature.join(','),s.frame]),[
+   [0,null,'28,84',1000,null,null],[3,'WA','28,84',1040,null,null],[12,'WA','28,84',1005,null,null],
+   [28,'WA','28,84',1000,null,null],[hatch+5,'WA','28,83',1000,'479,388,554,472',126]]);
+  for(const step of desktop.steps){
+   assert.equal(step.sha256,step.reference,`full stage pixels at update ${step.updates}`);
+   assert.deepEqual(step.shelf,step.stage[0]===1280?[922,440]:[562,440]);
+  }
+  const [outFrame,resized]=desktop.steps.slice(5);
+  for(const step of [outFrame,resized]){
+   assert.deepEqual([step.egg,step.states,step.cursor],['WA',[9,32],1000]);
+   const [left,top,right,bottom]=step.creature;assert.ok(left<right&&top<bottom);
+  }
+  assert.equal(resized.frame,outFrame.frame+1);
+  assert.deepEqual(resized.stage,[900,557]);
+ }finally{if(!firstStartBundle)fs.rmSync(out,{recursive:true,force:true});}
 });

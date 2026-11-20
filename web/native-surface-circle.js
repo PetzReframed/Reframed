@@ -13,6 +13,7 @@ import {nativeDrawRecordSpan,spanInt,spanSetInt,spanPointer} from './native-draw
 //viewport admission, not the original type/material selection. Known surface
 //+8 is4098f0 (bare RET); unknown tables require their real release operation.
 export function createNativeSurfaceCircle(world){
+ let rotatedCircle,highlightCircle,filledCircle;
  const fail=n=>{throw new Error(`Native surface circle requires ${n}.`);};
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const result=world[name].call(world,...args);if(result?.then)fail(`synchronous ${name}`);return result;};
  const view=(raw,length,pointers=[])=>{const memory=nativeRuntimeMemoryFor(raw);if(!memory)fail('actual shared storage');const owner=memory.owner(raw),offset=memory.bytes(raw).byteOffset-owner.byteOffset,views=createNativeHeapRecordViews(memory,owner);for(const p of pointers)views.pointers.add(offset+p);return views.record(offset,length);};
@@ -51,10 +52,10 @@ export function createNativeSurfaceCircle(world){
   let result=true;
   if(parent!==null&&parent!==0)result=world.drawNativeClippedCircle466920===undefined?createNativeClippedCircle(world).draw(surface,pen):Boolean(Number(call('drawNativeClippedCircle466920',surface,pen))&255);
   else switch(get(0x1c)){
-   case -4:put(0x34,angle((128-get(0x34))|0));result=world.drawNativeRotatedCircle4651e0===undefined?createNativeRotatedCircle(world).draw(surface,pen):Boolean(Number(call('drawNativeRotatedCircle4651e0',surface,pen))&255);break;
-   case -3:if(world.drawNativeHighlightCircle467360===undefined)createNativeHighlightCircle(world).draw(surface,pen);else call('drawNativeHighlightCircle467360',surface,pen);break;
+   case -4:put(0x34,angle((128-get(0x34))|0));result=world.drawNativeRotatedCircle4651e0===undefined?(rotatedCircle??=createNativeRotatedCircle(world)).draw(surface,pen):Boolean(Number(call('drawNativeRotatedCircle4651e0',surface,pen))&255);break;
+   case -3:if(world.drawNativeHighlightCircle467360===undefined)(highlightCircle??=createNativeHighlightCircle(world)).draw(surface,pen);else call('drawNativeHighlightCircle467360',surface,pen);break;
    case -2:case 0:if(world.drawNativeThinCircle465a70===undefined)createNativeThinCircle(world).draw(surface,pen);else call('drawNativeThinCircle465a70',surface,pen);break;
-   case -1:if(world.drawNativeFilledCircle4657c0===undefined)createNativeFilledCircle(world).draw(surface,pen);else call('drawNativeFilledCircle4657c0',surface,pen);break;
+   case -1:if(world.drawNativeFilledCircle4657c0===undefined)(filledCircle??=createNativeFilledCircle(world)).draw(surface,pen);else call('drawNativeFilledCircle4657c0',surface,pen);break;
    default:if(world.drawNativeThickCircle466000===undefined)createNativeThickCircle(world).draw(surface,pen);else call('drawNativeThickCircle466000',surface,pen);break;
   }
   const table=spanPointer(S,0);
@@ -92,10 +93,10 @@ export function createNativeSurfaceCircle(world){
   let result=true;
   if(parent!==null&&parent!==0)result=world.drawNativeClippedCircle466920===undefined?createNativeClippedCircle(world).draw(surface,pen):Boolean(Number(call('drawNativeClippedCircle466920',surface,pen))&255);
   else switch(p.field1c){
-   case -4:p.field34=angle((128-p.field34)|0);result=world.drawNativeRotatedCircle4651e0===undefined?createNativeRotatedCircle(world).draw(surface,pen):Boolean(Number(call('drawNativeRotatedCircle4651e0',surface,pen))&255);break;
-   case -3:if(world.drawNativeHighlightCircle467360===undefined)createNativeHighlightCircle(world).draw(surface,pen);else call('drawNativeHighlightCircle467360',surface,pen);break;
+   case -4:p.field34=angle((128-p.field34)|0);result=world.drawNativeRotatedCircle4651e0===undefined?(rotatedCircle??=createNativeRotatedCircle(world)).draw(surface,pen):Boolean(Number(call('drawNativeRotatedCircle4651e0',surface,pen))&255);break;
+   case -3:if(world.drawNativeHighlightCircle467360===undefined)(highlightCircle??=createNativeHighlightCircle(world)).draw(surface,pen);else call('drawNativeHighlightCircle467360',surface,pen);break;
    case -2:case 0:if(world.drawNativeThinCircle465a70===undefined)createNativeThinCircle(world).draw(surface,pen);else call('drawNativeThinCircle465a70',surface,pen);break;
-   case -1:if(world.drawNativeFilledCircle4657c0===undefined)createNativeFilledCircle(world).draw(surface,pen);else call('drawNativeFilledCircle4657c0',surface,pen);break;
+   case -1:if(world.drawNativeFilledCircle4657c0===undefined)(filledCircle??=createNativeFilledCircle(world)).draw(surface,pen);else call('drawNativeFilledCircle4657c0',surface,pen);break;
    default:if(world.drawNativeThickCircle466000===undefined)createNativeThickCircle(world).draw(surface,pen);else call('drawNativeThickCircle466000',surface,pen);break;
   }
   const table=s.field0;

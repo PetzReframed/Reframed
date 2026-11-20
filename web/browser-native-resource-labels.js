@@ -44,8 +44,11 @@ export function createBrowserNativeResourceLabels({mainModule,i18n}){
  // DIALOGEX161/162: NO is the default; formatted pet text 1107 stays native.
  const returnButtons=[[1,128,0x50010000,'YES','control.1'],[2,128,0x50010001,'NO','control.2']];
  const returnDialogs={161:{title:'Return a Petz',labels:[...returnButtons,[0xffffffff,130,0x50020001,'Are you Sure you want to return','label.question']]},162:{title:'Return a Petz Confirmation',labels:[...returnButtons,[0xffffffff,130,0x50020001,'Are you absolutely sure?','label.question'],[0xffffffff,130,0x50020001,'You will not be able to play with','label.consequence']]}};
- // DIALOGEX185's gender-dependent buttons and both dialogs' formatted text remain native.
+ // Dialog 185 starts with the Neuter captions. INIT replaces them with strings 7150/7151 for a female pet.
+ const spayChoices=[[1,0x50010000,'Neuter','Spay'],[2,0x50010001,"Don't Neuter","Don't Spay"]];
  const spayDialogs={184:{entry:NATIVE_SPAY_DIALOG,title:'Spay/Neuter Petz',labels:[[1,128,0x50010001,'Yes','control.1'],[2,128,0x50010000,'No','control.2']]},185:{entry:NATIVE_SPAY_CONFIRM_DIALOG,title:'Spay/Neuter Petz Confirmation',labels:[[0xffffffff,130,0x50020001,'THIS CANNOT BE UNDONE!','label.warning']]}};
+ const importControls=[[1,0x50010001,'OK'],[2,0x50010000,'Cancel'],[9,0x50010000,'Help'],
+  [1206,0x50000009,'Male'],[1207,0x50000009,'Female'],[1208,0x50000009,"Don't Know"]];
  const labels=authored.map(([id,kind,style,original,key])=>({id,kind,style,original,text:i18n.t(key)}));
  const title=i18n.t('native.main.dialog.128.title'),buttons=new Map();
  for(const id of [1,2,9]){
@@ -56,12 +59,19 @@ export function createBrowserNativeResourceLabels({mainModule,i18n}){
   buttons.set(id,text);
  }
  return({module,resourceType,id,entry,part,controlId,controlClass,controlStyle,original,nativeText})=>{
-  if(module===mainModule&&resourceType===5&&id===167&&entry===NATIVE_IMPORT_CONFIRM_DIALOG){
-   if(part==='title')return original==='Import Petz from Petz II'?i18n.t('native.main.dialog.167.title'):null;
-   return part==='control'&&controlId===1&&controlClass===128&&controlStyle===0x50010001&&original==='OK'?i18n.t('native.main.dialog.167.control.1'):null;
+  if(module===mainModule&&resourceType===5&&(id===167||id===171)&&entry===NATIVE_IMPORT_CONFIRM_DIALOG){
+   if(part==='title')return original===(id===167?'Import Petz from Petz II':'Import Petz')?i18n.t(`native.main.dialog.${id}.title`):null;
+   if(controlClass!==128||id===167&&(controlId===2||controlId===9))return null;
+   const match=importControls.some(([key,style,text])=>key===controlId&&style===controlStyle&&text===original&&part===(style===0x50000009?'authoredControl':'control'));
+   return match?i18n.t(`native.main.dialog.${id}.control.${controlId}`):null;
   }
   if(module===mainModule&&resourceType===5&&(id===184||id===185)&&entry===spayDialogs[id].entry){
    const dialog=spayDialogs[id];if(part==='title')return original===dialog.title?i18n.t(`native.main.dialog.${id}.title`):null;
+   if(id===185&&controlClass===128){
+    const choice=spayChoices.find(([key,style,caption])=>key===controlId&&style===controlStyle&&caption===original);
+    if(choice&&part==='control')return i18n.t(`native.main.dialog.185.control.${controlId}.neuter`);
+    if(choice&&part==='initializedControl'&&nativeText===choice[3])return i18n.t(`native.main.dialog.185.control.${controlId}.spay`);
+   }
    const row=dialog.labels.find(([id,kind,style,text])=>id===controlId&&kind===controlClass&&style===controlStyle&&text===original&&part===(kind===128?'control':'authoredControl'));
    return row?i18n.t(`native.main.dialog.${id}.${row[4]}`):null;
   }

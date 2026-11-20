@@ -15,14 +15,20 @@ const floatBytes = new DataView(new ArrayBuffer(4));
 const float = bits => { floatBytes.setInt32(0, bits, true); return floatBytes.getFloat32(0, true); };
 const equalOrUnordered = (a, b) => a === b || Number.isNaN(a) || Number.isNaN(b);
 const recordCache = new WeakMap();
-function record(owner, offset, length, pointerOffsets = []) {
+const rendererPointers = [0, 4, 8, 0xc], regionPointers = [0, 0xc, 0x2c];
+// One bit per distinct layout within an owner's private projection.
+const rendererBit = 1, regionBits = { 0x14: 2, 0x48: 4, 0x7c: 8, 0x160: 16, 0x194: 32 };
+function record(owner, offset, length, pointerOffsets, layoutBit) {
   const memory = nativeRuntimeMemoryFor(owner); if (!memory) fail('live heap receiver');
   let views = recordCache.get(owner);
   if (!views) { views = createNativeHeapRecordViews(memory, owner); recordCache.set(owner, views); }
-  for (const pointer of pointerOffsets) views.pointers.add(offset + pointer);
+  if (pointerOffsets && !(views.publicationLayouts & layoutBit)) {
+    for (const pointer of pointerOffsets) views.pointers.add(offset + pointer);
+    views.publicationLayouts |= layoutBit;
+  }
   return views.record(offset, length);
 }
-const region = (owner, offset) => record(owner, offset, 0x34, [0, 0xc, 0x2c]);
+const region = (owner, offset) => record(owner, offset, 0x34, regionPointers, regionBits[offset]);
 const rectangle = (owner, offset) => record(owner, offset, 16);
 
 export function createNativeWorldFramePublication(world) {
@@ -66,7 +72,7 @@ export function createNativeWorldFramePublication(world) {
   const actorRecord = actor => record(actor, 0, 0x1c8);
   function publish(renderer, vector) {
     const memory = nativeRuntimeMemoryFor(renderer); if (!memory) fail('renderer storage');
-    const state = record(renderer, 0, 0xbc, [0, 4, 8, 0xc]);
+    const state = record(renderer, 0, 0xbc, rendererPointers, rendererBit);
     const stack = memory.registerStackStorage(call('getNativeFramePublicationStackBytes', 0x1c));
     const scratchRect = rectangle(stack, 0xc);
     try {

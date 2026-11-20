@@ -43,6 +43,85 @@ class RuntimeAssetsTests(unittest.TestCase):
     def export(self, source, output):
         return runtime.export_runtime_assets(source, output)
 
+    def oddballz_fixture(self, folder):
+        folder.mkdir()
+        data = b'original authored pixels'
+        digest = hashlib.sha256(data).hexdigest()
+        row = {'file': digest + '.bin', 'size': len(data), 'sha256': digest}
+        (folder / row['file']).write_bytes(data)
+        manifest = {'format': 'oddballz-bundle-v1', 'eggs': [], 'playpens': [],
+                    'files': {'egg-info/strings/441': row.copy(), 'egg-tips/WA': row.copy(), 'cat-sounds/WA': row.copy(), 'art/alias': row.copy()}}
+        (folder / 'manifest.json').write_bytes(runtime.canonical(manifest))
+        return manifest, row
+
+    def test_optional_oddballz_exports_only_authored_files_and_verifies_each_blob_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); source = root / 'input'; self.fixture(source)
+            bundle = root / 'bundle'; _, row = self.oddballz_fixture(bundle)
+            (bundle / ('0' * 64 + '.bin')).write_bytes(b'unreferenced')
+            (bundle / 'source.txt').write_text('unused', encoding='utf8')
+            out = root / 'prepared'
+            exported = runtime.export_runtime_assets(source, out, oddballz_bundle=bundle)
+            self.assertEqual(exported.oddballz_bundle_root, out / 'oddballz/bundle')
+            self.assertEqual({p.name for p in exported.oddballz_bundle_root.iterdir()}, {'manifest.json', row['file']})
+            self.assertEqual((exported.oddballz_bundle_root / 'manifest.json').read_bytes(), (bundle / 'manifest.json').read_bytes())
+            with patch.object(runtime, 'digest_file', wraps=runtime.digest_file) as digest_file:
+                loaded = runtime.load_runtime_assets(out)
+            blob = loaded.oddballz_bundle_root / row['file']
+            self.assertEqual(sum(call.args == (blob,) for call in digest_file.call_args_list), 1)
+            self.assertEqual(blob.read_bytes(), (bundle / row['file']).read_bytes())
+            self.assertIsNone(self.export(source, root / 'old').oddballz_bundle_root)
+
+    def test_optional_oddballz_rejects_invalid_rows_and_mismatched_descriptor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); source = root / 'input'; self.fixture(source)
+            bundle = root / 'bundle'; manifest, row = self.oddballz_fixture(bundle)
+            path = bundle / 'manifest.json'
+            for change in [{'file': '../private.bin'}, {'file': row['file'].upper()},
+                           {'sha256': '0' * 64}, {'size': row['size'] + 1}, {'size': True}]:
+                with self.subTest(change=change):
+                    manifest['files']['art/alias'] = {**row, **change}
+                    path.write_bytes(runtime.canonical(manifest))
+                    with self.assertRaises(ValueError):
+                        runtime.export_runtime_assets(source, root / 'bad', oddballz_bundle=bundle)
+                    self.assertFalse((root / 'bad').exists())
+            manifest['files']['art/alias'] = row
+            path.write_bytes(runtime.canonical(manifest))
+            source_blob = bundle / row['file']
+            original = source_blob.read_bytes()
+            source_blob.unlink()
+            with self.assertRaisesRegex(ValueError, 'integrity'):
+                runtime.export_runtime_assets(source, root / 'missing', oddballz_bundle=bundle)
+            source_blob.write_bytes(b'x' * len(original))
+            with self.assertRaisesRegex(ValueError, 'integrity'):
+                runtime.export_runtime_assets(source, root / 'corrupt', oddballz_bundle=bundle)
+            source_blob.write_bytes(original)
+            out = root / 'prepared'
+            prepared = runtime.export_runtime_assets(source, out, oddballz_bundle=bundle)
+            blob = prepared.oddballz_bundle_root / row['file']
+            blob.write_bytes(b'x' * row['size'])
+            with self.assertRaisesRegex(ValueError, 'integrity'):
+                runtime.load_runtime_assets(out)
+            # A descriptor agreeing with tampered file bytes still disagrees
+            # with the digest named by the authored Oddballz manifest.
+            for entry in prepared.manifest['files']:
+                if entry['path'].endswith(row['file']):
+                    entry['sha256'] = hashlib.sha256(blob.read_bytes()).hexdigest()
+            (out / runtime.DESCRIPTOR).write_bytes(runtime.canonical(prepared.manifest))
+            with self.assertRaisesRegex(ValueError, 'integrity'):
+                runtime.load_runtime_assets(out)
+
+    def test_optional_oddballz_rejects_symlinked_payload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); source = root / 'input'; self.fixture(source)
+            bundle = root / 'bundle'; _, row = self.oddballz_fixture(bundle)
+            blob = bundle / row['file']; outside = root / 'outside'; blob.rename(outside)
+            try: blob.symlink_to(outside)
+            except OSError: self.skipTest('Host does not permit creating symlinks')
+            with self.assertRaisesRegex(ValueError, 'symlink'):
+                runtime.export_runtime_assets(source, root / 'bad', oddballz_bundle=bundle)
+            self.assertFalse((root / 'bad').exists())
+
     def test_export_is_exact_runtime_only_and_deterministic(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); source=root/'input'; self.fixture(source)

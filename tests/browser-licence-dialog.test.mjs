@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createBrowserLicenceDialog,validateBrowserHelpMenu} from '../web/browser-help-content.js';
+import {createBrowserModService} from '../web/browser-mod-service.js';
+import {buildPack,buildArchive,skinBmp,ENGINE} from './mod-pack-fixture.mjs';
+import {idbModel} from './mod-music-idb-model.mjs';
 function dom(){
  const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{navigator:{clipboard:{writeText:async()=>{}}},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};
  doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,checked:false,tabIndex:0,value:'',textContent:'',parentElement:null,
@@ -24,6 +27,47 @@ test('the concise editable licence preserves component credits and authoritative
  assert.ok(links.length>5);assert.deepEqual(all.filter(n=>n.tag==='a').map(n=>[n.textContent,n.dataset.href]),links);
  for(const name of ['fflate','Vosk','Moonshine','CMU'])assert.ok(all.some(n=>n.textContent.includes(name)),name);
  assert.ok(source.length<20000,'Licence should remain a concise credits page');assert.ok(all.every(n=>!['script','iframe','img'].includes(n.tag)));api.dispose();
+});
+test('the public Licence details display the full verified notice of a pack from the previous engine',async()=>{
+ const {indexedDB}=idbModel(),notice='Earlier build licence text.\n'.repeat(810);
+ const pack=await buildPack({id:'earlier.case',engine:ENGINE,files:{'assets/skins/a.bmp':skinBmp(),'notices/LICENSE.txt':new TextEncoder().encode(notice)}});
+ const first=await createBrowserModService({config:{engineVersion:ENGINE,localImport:true},indexedDB,catalogCache:null});
+ await first.importLocal((await buildArchive(pack)).file());first.close();
+ const next=await createBrowserModService({config:{engineVersion:'git-'+'4'.repeat(40)},indexedDB,catalogCache:null});
+ const f=dom(),api=createBrowserLicenceDialog({container:f.container,installedMods:async()=>next,fetch:async()=>({ok:true,text:async()=>'# Licence'})});
+ try{
+  await api.open();
+  const picker=nodes(f.container).find(n=>n.tag==='select');assert.ok(picker.children.some(n=>n.value===pack.key));
+  picker.value=pack.key;await picker.listeners.get('change')[0]();
+  const notices=nodes(f.container).filter(n=>n.tag==='select')[1];
+  assert.equal(notices.children[1].textContent,'notices/LICENSE.txt');
+  notices.value='0';await notices.listeners.get('change')[0]();
+  assert.ok(nodes(f.container).some(n=>n.textContent===notice));
+  assert.deepEqual(await next.notices(pack.key),[{path:'notices/LICENSE.txt',text:notice}]);
+  assert.deepEqual(await next.notices('missing.pack@1.0.0'),[]);
+ }finally{api.dispose();next.close();}
+});
+test('installed mod credits open on demand and late reads cannot replace a different version',async()=>{
+ const f=dom(),reads=[],signals=[],pending=[];
+ const service={state:async()=>({packs:['a','b'].map(key=>({key,name:'Same name'}))}),credits:(key,{signal})=>{reads.push(key);signals.push(signal);return new Promise(resolve=>pending.push(resolve));}};
+ const api=createBrowserLicenceDialog({container:f.container,installedMods:async()=>service,fetch:async()=>({ok:true,text:async()=>'# Licence'})});
+ await api.open();
+ const all=()=>nodes(f.container),picker=all().find(n=>n.tag==='select');
+ assert.deepEqual(picker.children.map(n=>n.value),['','a','b']);assert.deepEqual(reads,[]);
+ const choose=async(select,value)=>{select.value=value;await select.listeners.get('change')[0]();};
+ const first=choose(picker,'a'),second=choose(picker,'b');assert.equal(signals[0].aborted,true);
+ pending[1]({authors:['Alice','Bob'],license:'MIT',notices:[{path:'FIRST.txt',text:'First notice'},{path:'SECOND.txt',text:'<script>literal</script>'}]});await second;
+ pending[0]({authors:['Stale author'],license:'Z',notices:[]});await first;
+ assert.ok(all().some(n=>n.textContent.includes('Alice, Bob')));assert.ok(!all().some(n=>n.textContent.includes('Stale author')));
+ const noticePicker=all().filter(n=>n.tag==='select')[1];await choose(noticePicker,'1');
+ assert.ok(all().some(n=>n.textContent==='<script>literal</script>'));assert.ok(!all().some(n=>n.tag==='script'));
+ await choose(picker,'');assert.equal(all().filter(n=>n.tag==='select').length,1);
+ const late=choose(picker,'a');api.close();assert.equal(signals[2].aborted,true);pending[2]({authors:['Closed'],license:'MIT',notices:[]});await late;
+ assert.equal(f.container.children.length,1);
+});
+test('installed mod storage failure leaves the built-in licence readable',async()=>{
+ const f=dom(),api=createBrowserLicenceDialog({container:f.container,installedMods:async()=>{throw Error('unavailable');},fetch:async()=>({ok:true,text:async()=>'# Licence\n\nCore notice'})});
+ await api.open();assert.ok(nodes(f.container).some(n=>n.textContent==='Core notice'));assert.ok(nodes(f.container).some(n=>n.attributes.role==='alert'));api.dispose();
 });
 test('Licence is separate from native About and rejects mixed actions and paths',()=>{
  const row={key:'licence',label:'Licence...',command:61311,action:'licence',page:'licence.md'};

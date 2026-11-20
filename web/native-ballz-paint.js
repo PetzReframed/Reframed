@@ -6,6 +6,17 @@ import {NATIVE_HEAD_FLAGS} from './native-base-ball-sizes.js';
 import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint} from './texture-orientation.js';
 import {nativeSignedRound} from './color-state.js';
 
+// The paint normal is three doubles at +0/+8/+10. Read them before publishing
+// the new radius and its signed x87-rounded offsets in the same record.
+export function writeNativePaintOffsets(data,radius,round){
+ const x=data.getFloat64(0,true),y=data.getFloat64(8,true),z=data.getFloat64(16,true);
+ data.setInt32(0x20,radius,true);
+ const scale=radius/Math.sqrt(x*x+y*y+z*z);
+ data.setInt32(0x28,round(x*scale),true);
+ data.setInt32(0x2c,round(y*scale),true);
+ data.setInt32(0x30,round(z*scale),true);
+}
+
 //458b70..458df5, PaintBall prepare474640..4748c8, placement4748d0..474b30,
 //and draw474b30..474b6e. Paint lists traverse backwards and reload their model.
 export function createNativeBallzPaint(world){
@@ -24,9 +35,7 @@ export function createNativeBallzPaint(world){
   if(size!==i(paint,0x1c)){
    const diameter=Math.trunc(Math.imul(i(paint,0x18),size)/100)|0;
    d.setInt32(0x24,diameter,true);d.setInt32(0x6c,0,true);d.setInt32(0x70,0,true);d.setInt32(0x74,(diameter+1)|0,true);d.setInt32(0x78,(diameter+1)|0,true);d.setInt32(0x1c,size,true);
-   const vector=[d.getFloat64(0,true),d.getFloat64(8,true),d.getFloat64(16,true)],radius=half(size);d.setInt32(0x20,radius,true);
-   const scale=radius/Math.sqrt(vector[0]*vector[0]+vector[1]*vector[1]+vector[2]*vector[2]);
-   for(let axis=0;axis<3;axis++)d.setInt32(0x28+axis*4,round(vector[axis]*scale),true);
+   writeNativePaintOffsets(d,half(size),round);
   }
   const heap=nativeRuntimeMemoryFor(paint);heap.writePointer(paint,0x7c,view(paint,0x3c,8));heap.writePointer(paint,0x5c,null);
   point.field0=i(paint,0x28);point.field4=i(paint,0x2c);point.field8=i(paint,0x30);d.setInt32(0x50,i(paint,0x38),true);

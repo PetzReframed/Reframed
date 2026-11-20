@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserApplicationMenuPlatform} from '../web/browser-application-menu-platform.js';
+import {createBrowserApplicationMenuPlatform,attachBrowserIdleFileMenu} from '../web/browser-application-menu-platform.js';
 import {validateBrowserHelpMenu} from '../web/browser-help-content.js';
 import {createBrowserI18n} from '../web/browser-i18n.js';
 import {createNativeApplicationUiResources,NATIVE_APPLICATION_UI_INVENTORY} from '../web/native-application-ui-resources.js';
@@ -58,6 +58,22 @@ test('native MENU120 display labels preserve readbacks, policies, command IDs an
  root.children[3].fire('click');assert.equal(f.panel().children[0].textContent,'Authored Help <literal>');f.panel().children[0].fire('click');assert.equal(requests.length,1);
  binding.dispose();h.destroyMenu(handle);assert.deepEqual(api.diagnostics(),{menus:0});
 });
+test('original Import From and Select Skinz captions follow their MENU120 rows',async t=>{
+ const {api,handle}=await menuResourceFixture(t),h=api.hostServices,f=fixture(),hwnd={},sent=[];
+ f.binding.dispose();
+ const i18n=createBrowserI18n({messages:{'native.main.menu.120.popup.0.1':'Import from here','native.main.menu.120.command.20114':'Choose a skin'}});
+ const binding=createBrowserApplicationMenuPlatform(api,{i18n,sendMessage:(...args)=>sent.push(args)}).attachMenu(handle,f.root,hwnd);
+ const openFile=()=>f.root.children.find(node=>node.dataset.uiControl==='menu.file').fire('click');
+ openFile();
+ const imports=f.panel().children.find(node=>node.dataset.uiControl==='menu.file.import_from');
+ assert.equal(imports.textContent,'Import from here');imports.fire('click');
+ openFile();const skin=()=>f.panel().children.find(node=>node.dataset.uiCommand==='20114');
+ assert.equal(skin().textContent,'Choose a skin');skin().fire('click');assert.deepEqual(sent.at(-1),[hwnd,0x111,20114,0]);
+ const file=h.getSubMenu(handle,0);h.modifyMenuA(file,20114,0,20114,'Player skin label');
+ openFile();assert.equal(skin().textContent,'Player skin label');
+ binding.dispose();h.destroyMenu(handle);
+});
+
 test('native MENU120 display rejects mismatched resource identities and leaves unauthored menus literal',{concurrency:false},async t=>{
  const {api,handle}=await menuResourceFixture(t),f=fixture(),root=f.root;f.binding.dispose();
  const mount=resources=>createBrowserApplicationMenuPlatform(resources,{i18n:createBrowserI18n({messages:menuMessages}),sendMessage:()=>{}}).attachMenu(handle,root,{});
@@ -120,7 +136,7 @@ test('Sound, Keybind, Debug, Cheat and Hosts Options rows use their callbacks, c
 
 test('browser-added Options labels use the catalog while policy keys and command callbacks keep their identities',()=>{
  for(const [kind,id,key,english]of[['sound',61200,'sound_options','Sound Options...'],['keybind',61206,'keybind_options','Keybind Options...'],['debug',61201,'debug_options','Debug Options...'],['cheat',61202,'cheat_options','Cheat Options...'],['voice',61203,'voice_commands','Voice Commands...'],['hosts',61204,'hosts_options','Hosts Options...'],['mods',61205,'mods','Mods...']]){
-  const message=kind==='keybind'?'keybinds.menu':'menu.options.'+kind,translated='Changed '+kind+' <literal>';let calls=0;
+  const message=kind==='keybind'?'keybinds.menu':'menu.options.'+kind,translated='Changed '+kind+' & <literal> && more';let calls=0;
   const setup=(messages=null,uiConfiguration={})=>{const f=fixture(true,{...(messages?{i18n:createBrowserI18n({messages})}:{}),uiConfiguration,optionsPanels:{[kind]:()=>calls++}});f.root.children[1].fire('click');return[f,f.panel()?.children.find(n=>n.dataset.portCommand===kind+'-options')];};
   const [fallback,plain]=setup();assert.equal(plain.textContent,english);fallback.binding.dispose();
   const [f,row]=setup({[message]:translated});assert.equal(row.textContent,translated);assert.equal(row.dataset.uiControl,'menu.options.'+key);assert.equal(row.dataset.uiCommand,String(id));row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.equal(f.sent.filter(([,m])=>m===0x212).length,1);assert.ok(!f.sent.some(([,m])=>m===0x111));f.binding.dispose();
@@ -150,6 +166,29 @@ test('About Host follows the current room and policy without dispatching native 
  present=true;f.open();const row=f.panel().children[0];assert.equal(row.textContent,'About Host...');row.fire('click');assert.equal(opened,1);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,m])=>m===0x111));
  f.open();present=false;f.panel().children[0].fire('click');assert.equal(opened,1);
  present=true;for(const key of ['menu.help.about_host','command.61310']){const hidden=fixture(false,{helpMenu,aboutHost,uiConfiguration:{hidden:[key]}});hidden.open();assert.equal(hidden.panel().children.length,0);const disabled=fixture(false,{helpMenu,aboutHost,uiConfiguration:{disabled:[key]}});disabled.open();assert.equal(disabled.panel().children[0].disabled,true);disabled.panel().children[0].fire('click');assert.equal(opened,1);}
+});
+
+test('idle File menu uses the page catalog and shows only gallery, backup and restore',()=>{
+ const f=fixture(),calls=[];f.binding.dispose();
+ const i18n=createBrowserI18n({messages:{'menu.file.title':'Files & data','picturePicker.gallery':'My album','action.backup':'Back up copy','action.restore':'Restore copy'}});
+ const binding=attachBrowserIdleFileMenu(f.root,{i18n,uiConfiguration:{},playerFiles:value=>calls.push(value),pictureGallery:()=>calls.push('album')});
+ const header=f.root.children[0];assert.equal(header.textContent,'Files & data');assert.equal(header.dataset.uiControl,'menu.file');
+ header.fire('click');const rows=f.panel().children.filter(node=>node.tag==='button');
+ assert.deepEqual(rows.map(row=>row.textContent),['My album','Back up copy...','Restore copy...']);
+ rows[0].fire('click');assert.deepEqual(calls,['album']);binding.dispose();
+});
+
+test('local file actions use literal catalog captions with stable dispatch and policy keys',()=>{
+ const messages={'action.save':'Save & keep','action.backup':'Archive','action.restore':'Recover','menu.file.localFiles':'My <files>','picturePicker.gallery':'Photos & drawings'};
+ const calls=[],f=fixture(false,{i18n:createBrowserI18n({messages}),playerFiles:kind=>calls.push(kind),
+  optionsPanels:{localFiles:()=>calls.push('local-files'),pictureGallery:()=>calls.push('picture-gallery')},uiConfiguration:{disabled:['command.61401']}});
+ for(const [kind,text,id,key] of [['save','Save & keep',61402,'save_petz'],['backup','Archive...',61400,'back_up'],['restore','Recover...',61401,'restore'],['local-files','My <files>',61403,'local_files'],['picture-gallery','Photos & drawings',61404,'picture_gallery']]){
+  f.root.children.find(node=>node.dataset.uiControl==='menu.file').fire('click');
+  const row=f.panel().children.find(node=>node.dataset.portCommand===kind);
+  assert.equal(row.textContent,text);assert.equal(row.dataset.uiCommand,String(id));assert.equal(row.dataset.uiControl,'menu.file.'+key);
+  assert.equal(row.disabled,kind==='restore');row.fire('click');
+ }
+ assert.deepEqual(calls,['save','backup','local-files','picture-gallery']);f.binding.dispose();
 });
 
 test('File Save Petz, Back Up and Restore close the menu, use page callbacks and retain legacy restrictions',()=>{
@@ -188,9 +227,22 @@ test('Editor Delete honors deployment restrictions and is unavailable without a 
 });
 
 test('Editor labels can be translated without changing its File policy or Delete command',()=>{
- const f=fixture(true,{editorFiles:{canDelete:()=>true},i18n:{t:key=>({'editor.file':'Files translated','editor.delete':'Delete translated'})[key]}},true);
+ const f=fixture(true,{editorFiles:{canDelete:()=>true},i18n:{t:key=>({'editor.file':'Files translated','editor.delete':'Delete & remove'})[key]}},true);
  const file=f.root.children[2];assert.equal(file.textContent,'Files translated');assert.equal(file.dataset.uiControl,'menu.file');file.fire('click');
- const remove=f.panel().children.at(-1);assert.equal(remove.textContent,'Delete translated');assert.equal(remove.dataset.uiControl,'menu.editor.file.delete');remove.fire('click');assert.deepEqual(f.sent.at(-1).slice(1),[0x111,61500,0]);
+ const remove=f.panel().children.at(-1);assert.equal(remove.textContent,'Delete & remove');assert.equal(remove.dataset.uiControl,'menu.editor.file.delete');remove.fire('click');assert.deepEqual(f.sent.at(-1).slice(1),[0x111,61500,0]);
+});
+
+test('authored Help and Licence captions preserve literal punctuation from the menu file',()=>{
+ const helpMenu=validateBrowserHelpMenu({version:1,items:[
+  {key:'help',label:'Care & Feeding...',command:20020,page:'help.md'},
+  {key:'licence',label:'Credits && Licences...',command:61311,action:'licence',page:'licence.md'}
+ ]});
+ const requests=[];
+ const f=fixture(false,{helpMenu,onHelpMenuRequest:item=>requests.push(item)});
+ f.open();
+ assert.deepEqual(f.panel().children.map(row=>row.textContent),['Care & Feeding...','Credits && Licences...']);
+ f.panel().children[1].fire('click');
+ assert.deepEqual(requests,[helpMenu.items[1]]);
 });
 
 test('Licence uses its port callback, translated label and stable Help policy without native About',()=>{

@@ -15,9 +15,68 @@ import {createOddballzFilmstripPlayer,clearOddballzFilmstrip,queueOddballzFilmst
  keepOddballzSpriteInside,oddballzNearFunnel,oddballzFunnelX,ODDBALLZ_SPRITE_PHYSICS} from '../web/oddballz/egg.js';
 import {createOddballzStateMachine,setOddballzState,tickOddballzState} from '../web/oddballz/states.js';
 import {createOddballzRandom} from '../web/oddballz/raster.js';
-import {sortOddballzSprites} from '../web/oddballz/world.js';
+import {expectedWalretHatch,expectedWalretPixels} from './oddballz-walret-hatch-reference.mjs';
+import {createOddballzWorld,resizeOddballzWorld,sortOddballzSprites} from '../web/oddballz/world.js';
+import {oddballzCrateRects,takeOddballzEgg,updateOddballzFunnel,openOddballzFunnel,oddballzOnCrate} from '../web/oddballz/egg.js';
 
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+
+test('Shelf depth reads only ShlfA and follows relocation and resize without changing crate slots',()=>{
+ const names=[],base={left:-7,top:3,right:93,bottom:63,width:100,height:60};
+ const shelf={named(name){
+  names.push(name);if(name==='ShlfA')return base;
+  if(name==='Shlf_FnlA')return{left:1,top:5,right:9,bottom:10};
+  const i='ABCDEFGHIJKL'.indexOf(name.slice(3));assert.ok(i>=0);
+  return{left:i*5,top:12,right:i*5+4,bottom:16};
+ }};
+ const w=createOddballzWorld({shelf,eggs:[{tray:1,slot:12,code:'L'}]}, {width:640,height:480},{next:()=>100});
+ function checkDepth(){
+  const {x,y}=w.place;names.length=0;
+  const rect=w.shelf.rect;assert.deepEqual(rect,{left:x,top:y,right:x+100,bottom:y+60});assert.deepEqual(names,['ShlfA']);
+  rect.left=999;names.length=0;
+  const other={type:2,z:0,rect:{left:0,top:0,right:1,bottom:1}},list=[other,w.shelf];sortOddballzSprites(list);
+  assert.deepEqual(names,['ShlfA']);assert.equal(list[0],w.shelf);
+ }
+ checkDepth();w.place={x:450,y:300};checkDepth();
+ resizeOddballzWorld(w,{width:120,height:90});assert.notDeepEqual(w.place,{x:450,y:300});checkDepth();
+ const {x,y}=w.place,rects=oddballzCrateRects(w.crate,w.place);
+ assert.equal(rects.slots.length,12);assert.deepEqual(rects.slots[11],{left:x+62,top:y+9,right:x+66,bottom:y+13});
+ names.length=0;
+ updateOddballzFunnel(w);
+ assert.deepEqual(names,['ShlfA'],'an idle funnel needs only the shelf bounds');
+ names.length=0;
+ openOddballzFunnel(w,1);
+ assert.deepEqual(names,['ShlfA','Shlf_FnlA']);assert.deepEqual(w.funnel.rect,rects.funnel);
+ names.length=0;
+ assert.equal(oddballzOnCrate(w.crate,w.place,rects.crate.right,rects.crate.bottom),true);
+ assert.deepEqual(names,['ShlfA','EggA','EggL']);
+ const taken=takeOddballzEgg(w.crate,w.place,{x:[x+66],y:[y+13]});
+ assert.equal(taken.slot,11);assert.equal(taken.egg.code,'L');assert.deepEqual(taken.rect,rects.slots[11]);
+});
+test('taking an egg uses the visible shelf slot and its published occupancy',()=>{
+ const slot={left:221,top:42,right:238,bottom:53},bounds={left:200,top:30,right:360,bottom:84};
+ const slots=Array.from({length:25},()=>({left:0,top:0,right:0,bottom:0}));
+ slots[13]=slots[14]=slot;
+ slots[24]={left:312,top:35,right:355,bottom:79};
+ const missRect={left:216,top:30,right:360,bottom:84};
+ const home=new Int16Array(25);home[14]=1;
+ const shelf={field7f73:1,field7f77:1,contents:{slots,home,crateBounds:bounds}};
+ const crate={most:1,out:[],tray:1,eggs:[{tray:1,slot:1,code:'A'},{tray:1,slot:2,code:'B'}],
+  strip:{named(){assert.fail('retail pickup already has the displayed slot rectangles');}}};
+ const shell={x:[slot.right],y:[slot.bottom]};
+ const take=()=>takeOddballzEgg(crate,{x:0,y:0},shell,shelf);
+ const result=take();
+ assert.equal(result.egg.code,'B');assert.deepEqual([shell.eggTray,shell.eggSlot],[1,1]);
+ assert.deepEqual(result.rect,slot);assert.notEqual(result.rect,slot);
+ assert.deepEqual(take(),{rect:null});
+ crate.out.length=0;home[14]=0;
+ assert.deepEqual(take(),{rect:missRect});assert.deepEqual([shell.eggTray,shell.eggSlot],[-1,-1]);
+ home[14]=1;shelf.field7f77=0;
+ shelf.contents.crateBounds={left:0,top:0,right:0,bottom:0};
+ assert.deepEqual(take(),{rect:missRect},'closing the tray disables pickup but retains both endpoint rectangles');
+ slots[24]={left:-32768,top:35,right:32767,bottom:79};
+ assert.deepEqual(take().rect,{...missRect,left:32763,right:-32764});
+});
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const s16=v=>(v<<16)>>16;
 
@@ -190,6 +249,29 @@ test('the stage\'s order: a sprite goes before the one in front of it when its b
  const two=[sp('c',0,300,0),sp('d',100,150,0),sp('e',0,10,0)];sortOddballzSprites(two);assert.deepEqual(two.map(s=>s.name),['c','e','d']);
 });
 
+test('a settled playpen checks each adjacent depth once, preserving retail order after objects move',()=>{
+ let reads=0;
+ function actor(top,bottom,z){
+  const bounds={top,bottom};
+  return {z,bounds,get rect(){reads++;return bounds;}};
+ }
+ const settled=Array.from({length:40},(_,i)=>actor(i*4,i*4+3,0));
+ const original=settled.slice();
+ sortOddballzSprites(settled);
+ assert.equal(reads,2*(settled.length-1));assert.deepEqual(settled,original);
+ // Include overlaps, ties, a held toy, and a sprite moving to the back.
+ for(const [index,top,bottom,z] of [[37,-20,-10,0],[15,48,85,0],[0,80,90,10000],[9,36,39,-10000],[16,48,85,0]]){
+  Object.assign(settled[index].bounds,{top,bottom});settled[index].z=z;
+  const native=settled.slice();
+  for(let i=1;i<native.length;i++)for(let j=i;j<native.length;j++){
+   const current=native[j],prior=native[j-1];
+   if(current.bounds.bottom+current.z<prior.bounds.top+prior.z){native[j-1]=current;native[j]=prior;}
+  }
+  sortOddballzSprites(settled);
+  assert.ok(settled.every((item,i)=>item===native[i]));
+ }
+});
+
 // ---- With the asset tree: the bundle, the first start, an egg taken out, hatching, returned. ----
 const hasTree=fs.existsSync(path.join(root,'assets-oddballz/index.json')),bundleDir=path.join(root,'build/assets-oddballz/bundle');
 const reason=!hasTree?'no assets-oddballz/ tree':!fs.existsSync(path.join(bundleDir,'manifest.json'))?'no Oddballz bundle (python -m tools.oddballz_assets bundle)':false;
@@ -198,7 +280,7 @@ async function playpenFrom(stage){
  const {createBrowserPictureKeeper}=await import('../web/browser-picture-keep.js'),keeper=createBrowserPictureKeeper({Worker:null});
  const fetch=async url=>{const bytes=fs.readFileSync(path.join(bundleDir,url.slice(ODDBALLZ_BUNDLE_ROUTE.length)));return{ok:true,status:200,json:async()=>JSON.parse(bytes.toString('utf8')),arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};};
  const bundle=await openOddballzBundle({fetch,unpack:p=>keeper.unpack(p)}),scene=await loadOddballzPlaypen(bundle);Object.assign(scene,await loadOddballzHatching(bundle,scene));
- return{scene,playpen:createOddballzPlaypen(scene,stage),close:()=>keeper.close?.()};
+ return{scene,playpen:createOddballzPlaypen(scene,stage,{readLocalTime:()=>new Date(2026,10,18,12,5)}),close:()=>keeper.close?.()};
 }
 test('the tree\'s bundle: Walret\'s egg taken out, carried, let go, wobbling and hatching, the hand as it goes; then another egg back through the funnel',{skip:reason,timeout:300000},async()=>{
  const {oddballzCrateRects}=await import('../web/oddballz/egg.js'),{oddballzSurfaceRgba}=await import('../web/oddballz/playpen.js');
@@ -209,14 +291,22 @@ test('the tree\'s bundle: Walret\'s egg taken out, carried, let go, wobbling and
   // SHLF's EggA (46,110)-(74,147) and EggL (137,203)-(165,239) moved by the place less ShlfA's corner (29,24), 5 more each way.
   assert.deepEqual([w.place,rects.crate,slot],[{x:922,y:440},{left:934,top:521,right:1063,bottom:660},{left:1000,top:571,right:1028,bottom:608}]);
   // The egg lies hidden in the shelf with the crate's rectangle (1150:4b86); the creature in its egg (global state egg, inEgg).
-  assert.deepEqual([w.egg.holder,w.egg.shown,w.egg.rect,w.cat.gs.state,w.cat.sm.state,w.cat.shown],['shelf',0,rects.crate,0x1c,0x54,0]);
+  assert.deepEqual([w.egg.holder,w.egg.shown,w.egg.rect,w.cat.gs.state,w.cat.sm.state,w.cat.shown],[w.shelf,0,rects.crate,0x1c,0x54,0]);
   p.moveTo(1014,589);step();step();p.leftDown();step();
   // Taken (1130:0ed6 then 1158:024a/0608): slot 7's egg, out of the crate, GrabbedA centred on the slot; the hand closes.
   assert.deepEqual([w.egg.code,w.crate.out,w.egg.holder,w.egg.held,w.egg.player.current,w.egg.rect],['WA',[{tray:1,slot:6}],null,1,1,{left:995,top:564,right:1033,bottom:614}]);
   assert.deepEqual(w.cat.heard,[['event',0x25]]);
   for(let i=0;i<20;i++){p.moveTo(p.x-25,p.y-8);step();}
   // Carried by the pointer's moves (the first held update keeps its place).
-  assert.deepEqual(w.egg.middle,{x:1014-25*20,y:589-8*20});
+  const grip={x:1014-25*20,y:589-8*20};
+  assert.deepEqual([w.egg.hold.x,w.egg.hold.y],[grip.x,grip.y]);
+  // An authored wobble can shift the drawn frame's centre under the moving hand.
+  const {strip,current}=w.egg.player,frame=strip.frames[current],grabbed=strip.named('GrabbedA');
+  const centre=(f,a,b)=>Math.trunc((f[a]+f[b])/2);
+  assert.deepEqual(w.egg.middle,{
+   x:grip.x+centre(frame,'left','right')-centre(grabbed,'left','right'),
+   y:grip.y+centre(frame,'top','bottom')-centre(grabbed,'top','bottom')
+  });
   p.leftUp();step();
   // Let go without a move since the update before: speed 0, a drop (<= 50), event 0x28, the egg stays.
   assert.deepEqual([w.egg.held,w.egg.speed,w.cat.heard.at(-1)],[0,0,['event',0x28]]);
@@ -227,17 +317,19 @@ test('the tree\'s bundle: Walret\'s egg taken out, carried, let go, wobbling and
   const hatch=w.updates;
   // Hatching (10d8:0626): Walret loaded, its middle on the egg's; the egg opens (DroppedA, frames 2..10 of WA), the
   // creature shown on the third update, out at its script's cue 0 (the egg put away), then global state lazy (age 0).
-  assert.equal(w.cat.being.model===scene.creatures.get('WA').model,true);
+  assert.equal(w.cat.code,'WA');
+  assert.notEqual(w.cat.being.model,scene.creatures.get('WA').model);
   const after=[];for(let i=0;i<40&&w.cat.gs.state===0x1c;i++){step();after.push([w.egg.player.current,w.cat.shown,w.egg.holder]);}
   assert.deepEqual(after.slice(0,10).map(a=>a[0]),[2,3,4,5,6,7,8,9,10,10]);assert.deepEqual(after.slice(0,3).map(a=>a[1]),[0,1,1]);
-  assert.deepEqual([w.cat.gs.state,w.cat.sm.state,w.cat.out,w.cat.inEgg,w.egg.holder,w.crate.out],[9,0x15,1,0,'shelf',[{tray:1,slot:6}]]);
+  assert.deepEqual([w.cat.gs.state,w.cat.sm.state,w.cat.targetType,w.cat.field94c7,w.cat.out,w.cat.inEgg,w.egg.holder,w.crate.out],[9,32,5,0,1,0,w.shelf,[{tray:1,slot:6}]]);
   // The first moment after hatching: action 0x3fc (1020) for a creature of age 0, without transitions.
   assert.ok(w.cat.being.sprite.history.includes(0x3fc));assert.ok(w.cat.being.sprite.history.includes(0x98));
-  const {surface}=playpen.draw();const canvas=sha(oddballzSurfaceRgba(surface,scene.rgb));
-  // Pinned (seed 1 after the span tables, the creature's 150 numbers at start-up): when the egg hatched and the stage then.
-  assert.deepEqual([hatch,w.updates,after.length,canvas],[35,48,13,'046f3a6258e15bb5723cfd244418a36c01ac89ef527b09b9c1685cf1ca898474']);
+  const expectedTick=expectedWalretHatch();
+  assert.deepEqual([hatch,w.updates,after.length],[expectedTick,expectedTick+13,13]);
+  const expected=expectedWalretPixels(scene,w.cat.being),{surface}=playpen.draw();
+  assert.equal(sha(oddballzSurfaceRgba(surface,scene.rgb)),sha(expected),'full post-hatch stage RGBA');
   // With one creature out, another egg cannot be taken: a press on the crate leaves everything (2a1b's count check).
   p.moveTo((rects.slots[1].left+rects.slots[1].right)>>1,(rects.slots[1].top+rects.slots[1].bottom)>>1);step();p.leftDown();step();p.leftUp();step();
-  assert.deepEqual([w.crate.out,w.egg.holder],[[{tray:1,slot:6}],'shelf']);
+  assert.deepEqual([w.crate.out,w.egg.holder],[[{tray:1,slot:6}],w.shelf]);
  }finally{close();}
 });

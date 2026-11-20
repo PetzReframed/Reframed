@@ -1,0 +1,133 @@
+{
+  "summary": "Mod recovery, moving controls and display performance",
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Startup uses less memory when replacing downloads that the browser cache can no longer verify."
+    },
+    {
+      "type": "fix",
+      "message": "The Toy Case search button tells screen readers whether the search field is open. Keyboard activation also works after a cancelled press."
+    },
+    {
+      "type": "fix",
+      "message": "Mods, Restore, the Playscene Editor and Local Files now catch room names that would make Go To open a pack’s room in place of a player’s room, or vice versa."
+    },
+    {
+      "type": "fix",
+      "message": "If a backup needs a missing mod and another installed mod conflicts with that backup, Restore explains both before asking you to import files."
+    },
+    {
+      "type": "fix",
+      "message": "Pets adopted from an active local breed pack can still load when the server turns off new breed imports."
+    },
+    {
+      "type": "fix",
+      "message": "If Local Files already has a different breed file with the same name, the game keeps the older browser copy so the move can be retried."
+    },
+    {
+      "type": "fix",
+      "message": "The game uses less temporary memory when loading resource lists, pictures and sounds at startup and when redrawing a narrow strip of the screen with WebAssembly."
+    },
+    {
+      "type": "fix",
+      "message": "Installing a mod from the catalog now checks that the downloaded or previously imported pack matches the reviewed release before enabling it."
+    },
+    {
+      "type": "fix",
+      "message": "Moving two game controls between screen updates now keeps both controls in position."
+    },
+    {
+      "type": "fix",
+      "message": "At 40 or 60 FPS, a toy moving beside a pet can update without redrawing the pet while its next pose loads. Pet animation uses less temporary memory on both the main thread and the drawing worker. Pets outside opposite edges of the room no longer cause the game to copy the whole picture. Drawing several moving pets in software also skips overlap checks where their visible pixels have moved clear. Hardware rendering skips extra pet texture uploads when a frame arrives after the animation has finished."
+    },
+    {
+      "type": "fix",
+      "message": "Mods checks the Case skin selected in your latest save before disabling or rolling back a pack. Switching away from an old skin releases its pack."
+    },
+    {
+      "type": "fix",
+      "message": "File > Restore warns you before replacing settings if the backup uses an unavailable mod Case skin. You can keep your current settings and restore just the files."
+    },
+    {
+      "type": "fix",
+      "message": "Published builds recognize mod packs that require their exact game revision. After an update, Mods lets you review and disable incompatible packs together while keeping their files."
+    },
+    {
+      "type": "fix",
+      "message": "Cancelling a mod installation during its final checks keeps your previously active packs selected. If verification stalls for ten minutes, Mods ends the attempt and lets you retry."
+    },
+    {
+      "type": "fix",
+      "message": "Mods reports when the browser is out of storage, including the first time you open it."
+    },
+    {
+      "type": "fix",
+      "message": "Mod recovery now waits for the game to start updating. A late reply from another game tab preserves your newer mod selection and its recovery status. Installing a mod also preserves changes another tab makes while the download is in progress."
+    },
+    {
+      "type": "add",
+      "message": "Mods can import packs containing rooms made with the Playscene Editor. Room names that are already in use are protected."
+    },
+    {
+      "type": "add",
+      "message": "Player backups now remember your mod pack versions. Restore can re-enable installed packs and lets you supply missing .petzmod files when local imports are enabled. If another tab enables a pack while the game is closing, Restore warns you before importing a room with the same name."
+    },
+    {
+      "type": "fix",
+      "message": "Dialog lists keep the latest scroll position and selection on screen when an older repaint finishes late."
+    },
+    {
+      "type": "fix",
+      "message": "Renaming a playscene in Local Files no longer leaves an extra copy when another tab has edited the room."
+    },
+    {
+      "type": "fix",
+      "message": "Closing a game window keeps pending screen updates and controls in other windows responsive. At 40 or 60 FPS, two game windows can repaint together without the first one taking the other’s pet animation frames."
+    },
+    {
+      "type": "fix",
+      "message": "When you zoom the room on a touchscreen and lift one of three fingers, the view stays in place. The remaining fingers can continue the pinch. Opening the gallery during a touch drag also stops the room from panning behind it."
+    },
+    {
+      "type": "fix",
+      "message": "After tapping the game with a finger, you can immediately use a stylus to pick up and release a pet with its side button. Touching the screen during a pen or mouse drag keeps the pet under the original pointer. An interrupted drag releases the held button."
+    },
+    {
+      "type": "fix",
+      "message": "You can switch fingers on a touch arrow while steering the Red Toy Car. It keeps steering until you lift the last finger. Switching to another app releases the touch arrows and cancels an active drag or Lift."
+    },
+    {
+      "type": "fix",
+      "message": "Enabling the same mod pack from two open tabs preserves the last different selection for Return to Previous Set."
+    },
+    {
+      "type": "fix",
+      "message": "At 60 FPS, GPU drawing skips redundant work when a moving object rounds to the same pixel between game ticks. At 40 and 60 FPS, software drawing repaints fewer pixels where pets and toys overlap and skips a second toy redraw when a new pet pose covers the same area."
+    },
+    {
+      "type": "fix",
+      "message": "At 40 and 60 FPS, late pet animation frames are discarded when a newer game frame replaces them. Software rendering skips intermediate frames when all pets being drawn stay outside the game window, and checking an animation against its original frame uses less CPU work."
+    },
+    {
+      "type": "fix",
+      "message": "Pictures waiting to load use less memory during startup, including the Supply Case artwork."
+    },
+    {
+      "type": "fix",
+      "message": "If browser storage fills up while loading the game, startup continues using cached files and downloads without repeatedly trying to save each remaining file."
+    },
+    {
+      "type": "fix",
+      "message": "When another tab replaces a photo with one of the same name, the Picture Gallery clears the old selection and shows the replacement thumbnail."
+    },
+    {
+      "type": "fix",
+      "message": "Screen readers can identify the pet name and owner name fields when adopting or renaming a pet."
+    },
+    {
+      "type": "fix",
+      "message": "Loading saved pets uses less memory, especially with a large roster. The game now uses one verified copy of each pet file in its virtual filesystem."
+    }
+  ]
+}

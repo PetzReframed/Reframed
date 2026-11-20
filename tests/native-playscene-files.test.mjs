@@ -1,13 +1,29 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createBrowserRuntimeFilesystem} from '../web/browser-runtime-filesystem.js';
-import {createBrowserNativePlayscenePersistence,BROWSER_PLAYSCENE_DIRECTORY} from '../web/browser-native-playscene-storage.js';
-import {createNativePlaysceneFiles,editorPlaysceneCompanions} from '../web/native-playscene-files.js';
+import {openBrowserNativePlaysceneStorage,createBrowserNativePlayscenePersistence,BROWSER_PLAYSCENE_DIRECTORY} from '../web/browser-native-playscene-storage.js';
+import {sharedIndexedDB} from './shared-tab-idb-model.mjs';
+import {createNativePlaysceneFiles,editorPlaysceneCompanions,mountedPlaysceneReferences} from '../web/native-playscene-files.js';
+import {nativeEditorAreaTables} from '../web/native-editor-area-construction.js';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {readEditorPlayscene} from '../web/browser-playscene-file.js';
 import {buildEditorPlayscene,fullEditorPlayscene,playsceneBmp,playsceneIcon,playsceneWave,playsceneImaWave,playsceneMsWave} from './playscene-fixture.mjs';
 // The Local Files Playscenes folder on the game's side: the real store owner over the real virtual filesystem, with
 // a recording store (the durable one is IndexedDB in the browser checks) and a recording game side. What the game
 // side itself decides (in use, the Area's registration) is checked in tests/check_browser_local_files.py.
 const AREA=BROWSER_PLAYSCENE_DIRECTORY,SHIPPED=AREA+'\\Kitchen.env';
+test('mounted rooms in use follow current, pending, Editor and Host toy owners between requests',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction;
+ const {root}=nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'});
+ const editor=alloc(0x102c),name=alloc(8);heap.bytes(name).set(new TextEncoder().encode('EDITED\0'));heap.writePointer(editor,0xdbc,name);
+ const rooms=['current','pending','edited','toy','idle'].map(label=>({label,path:AREA+'\\'+label+'.env'}));
+ const areas=rooms.map(r=>({field0:root,fielddd4:22,field32a:r.label}));
+ const host={field3b64:areas[3],flag366a:1},manager={field34:areas.map(fieldc=>({fieldc})),field38:areas.length,
+  field4:{fieldc:areas[0]},field14:{fieldc:areas[1]},actors:[{execution:host}],actorCount:1};
+ const world={getShlGlobals:()=>({field378:0}),global66a810:manager,global66a800:editor,global66a820:editor};
+ assert.deepEqual(mountedPlaysceneReferences(world,rooms),rooms.slice(0,4).map(r=>r.path));
+ world.global66a820=null;manager.field4.fieldc=areas[4];manager.field14.fieldc=null;host.flag366a=0;
+ assert.deepEqual(mountedPlaysceneReferences(world,rooms),[rooms[4].path]);
+});
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 // The store's contract: a commit or a removal applies only while the record still has the content its writer saw.
 // A record's path is in the game's character set (windows-1252), as the real store gives it.
@@ -16,6 +32,13 @@ function store(){
  const rows=new Map(),log=[];let fail=null;
  return{rows,log,failNext:error=>{fail=error;},async loadFiles(){return[];},
   async commit({name,bytes,stat,expectedId}){if(fail){const e=fail;fail=null;throw e;}const key=name.toLowerCase(),old=rows.get(key)??null;if((old?.id??null)!==expectedId)throw Error('Playscene save conflicts with a newer browser copy.');const row={key,name,id:await sha(bytes),bytes:bytes.slice(),stat,path:AREA+'\\'+ansi(name)};rows.set(key,row);log.push(['commit',name]);return{key,name,id:row.id,stat,path:row.path};},
+  async rename({name,to,stat,expectedId}){
+   if(fail){const e=fail;fail=null;throw e;}
+   const source=name.toLowerCase(),key=to.toLowerCase(),old=rows.get(source);
+   if(old?.id!==expectedId||old.name!==name||source!==key&&rows.has(key))throw Error('Playscene rename conflict.');
+   const row={...old,key,name:to,stat,path:AREA+'\\'+ansi(to)};
+   rows.delete(source);rows.set(key,row);log.push(['rename',name,to]);return row;
+  },
   async remove({name,expectedId}){if(fail){const e=fail;fail=null;throw e;}const key=name.toLowerCase(),old=rows.get(key);if(!old||old.id!==expectedId)throw Error('Playscene removal conflicts with a newer or missing browser copy.');rows.delete(key);log.push(['remove',name]);return old;}};
 }
 const SOUNDS='C:\\Petz\\Resource\\Playscene Editor',UPLOADS='C:\\Uploads',BIRD=Uint8Array.of(82,73,70,70,1,2,3);
@@ -27,6 +50,23 @@ async function fixture({use=()=>null,taken=()=>false,run=work=>work(),mounted=[]
  return{filesystem,store:s,calls,kept,persistence,files,listed:()=>persistence.list().map(h=>h.name)};
 }
 const scene=(change={})=>fullEditorPlayscene(change);
+
+test('playscene storage rename rolls back a staged destination and carries the current source bytes',async()=>{
+ const model=sharedIndexedDB(),open=tab=>openBrowserNativePlaysceneStorage({indexedDB:model.indexedDB(tab)});
+ const store=await open('game'),peer=await open('peer'),stat={ctime:1,mtime:2};
+ try{
+  const source=await store.commit({name:'Garden.env',bytes:scene(),stat,expectedId:null});
+  const latest=scene({author:'Peer edit'}),updated=await peer.commit({name:source.name,bytes:latest,stat,expectedId:source.id});
+  const rename=id=>store.rename({name:source.name,to:'Park.env',expectedId:id,stat});
+  await assert.rejects(rename(source.id),/conflicts/);
+  model.failNextDelete(Error('disk full while deleting source'));
+  await assert.rejects(rename(updated.id),/disk full/);
+  const [retained,...others]=await peer.loadFiles();
+  assert.deepEqual([retained.name,retained.id,retained.bytes,others],[source.name,updated.id,latest,[]]);
+  const head=await rename(updated.id),[saved,...rest]=await peer.loadFiles();
+  assert.deepEqual([head.name,head.id,saved.name,saved.id,saved.bytes,rest],['Park.env',updated.id,'Park.env',updated.id,latest,[]]);
+ }finally{peer.close();store.close();}
+});
 
 test('an added playscene is stored, enters the folder and is registered; then it can be read back',async()=>{
  const f=await fixture(),bytes=scene(),made=await f.files.add({name:'Flower Corner.env',bytes});
@@ -77,6 +117,47 @@ test('a playscene in use is not removed; otherwise the store, the folder and the
  assert.deepEqual(f.filesystem.fileBytes(AREA+'\\Park.env'),bytes);
  assert.deepEqual(await f.files.remove({name:'Garden.env'}),{ok:false,code:'missing',detail:''});assert.deepEqual(await f.files.remove({name:'Kitchen.env'}),{ok:false,code:'missing',detail:''});assert.equal(f.filesystem.fileExists(SHIPPED),true);
 });
+test('Local Files Add and Rename preserve mounted pack Go To names in both directions',async()=>{
+ for(const [packed,target] of [['GARDEN.env','GardenTrn.env'],['GardenTrn.env','garden.env']]){
+  const f=await fixture(),bytes=scene(),packBytes=scene({author:'Pack'});
+  f.filesystem.mountReadOnlyFile({path:AREA+'\\'+packed,bytes:packBytes});
+  assert.ok((await f.files.add({name:'Yard.env',bytes})).ok);
+  f.store.log.length=0;f.calls.length=0;
+  const refused={ok:false,code:'scene-original',detail:target};
+  assert.deepEqual(await f.files.add({name:target,bytes}),refused);
+  assert.deepEqual(await f.files.rename({name:'Yard.env',to:target}),refused);
+  assert.deepEqual(f.store.log,[]);assert.deepEqual(f.calls,[]);
+  assert.deepEqual(f.filesystem.fileBytes(AREA+'\\'+packed),packBytes);
+  assert.deepEqual(f.listed(),['Yard.env']);
+  assert.ok((await f.files.add({name:'YardTrn.env',bytes})).ok,'player-only room names keep their native behavior');
+ }
+});
+test('Local Files refuses replacement and case-only rename into a protected transition alias',async()=>{
+ const f=await fixture(),old=scene(),replacement=scene({author:'Updated'});
+ assert.ok((await f.files.add({name:'Garden.env',bytes:old})).ok);
+ f.filesystem.mountReadOnlyFile({path:AREA+'\\GardenTrn.env',bytes:scene({author:'Pack'})});
+ f.store.log.length=0;
+ assert.deepEqual(await f.files.add({name:'Garden.env',bytes:replacement,replace:true}),
+  {ok:false,code:'scene-original',detail:'Garden.env'});
+ assert.deepEqual(await f.files.rename({name:'Garden.env',to:'GARDEN.env'}),
+  {ok:false,code:'scene-original',detail:'GARDEN.env'});
+ assert.deepEqual(f.store.log,[]);assert.deepEqual(f.filesystem.fileBytes(AREA+'\\Garden.env'),old);
+ assert.ok((await f.files.rename({name:'Garden.env',to:'Yard.env'})).ok);
+});
+test('Local Files rename after a peer edit leaves no orphaned destination',async()=>{
+ const f=await fixture(),original=scene(),peer=scene({author:'Other player'});
+ const added=await f.files.add({name:'Garden.env',bytes:original});
+ assert.equal(added.ok,true);
+ await f.store.commit({name:'Garden.env',bytes:peer,stat:{ctime:1,mtime:2},expectedId:added.id});
+ f.calls.length=0;
+ const answer=await f.files.rename({name:'Garden.env',to:'Meadow.env'});
+ assert.deepEqual([answer.ok,answer.code],[false,'store']);
+ assert.deepEqual(f.store.rows.get('garden.env').bytes,peer);
+ assert.equal(f.store.rows.has('meadow.env'),false);
+ assert.equal(f.filesystem.fileExists(AREA+'\\Meadow.env'),false);
+ assert.deepEqual(f.listed(),['Garden.env']);
+ assert.deepEqual(f.calls,[['use','Garden']]);
+});
 test('a rename stores the new name before the old one goes, and keeps the bytes',async()=>{
  let held=null;const f=await fixture({use:()=>held}),bytes=scene();await f.files.add({name:'Garden.env',bytes});await f.files.add({name:'Park.env',bytes:scene({author:'P'})});
  assert.deepEqual(await f.files.rename({name:'Garden.env',to:'Park.env'}),{ok:false,code:'exists',detail:'Park.env'});
@@ -84,10 +165,10 @@ test('a rename stores the new name before the old one goes, and keeps the bytes'
  held='scene-toys';assert.deepEqual(await f.files.rename({name:'Garden.env',to:'Meadow.env'}),{ok:false,code:'scene-toys',detail:'Garden.env'});held=null;
  f.calls.length=0;f.store.log.length=0;
  const made=await f.files.rename({name:'Garden.env',to:'Meadow.env'});assert.deepEqual([made.ok,made.name],[true,'Meadow.env']);
- assert.deepEqual(f.store.log,[['commit','Meadow.env'],['remove','Garden.env']]);assert.deepEqual(f.calls,[['use','Garden'],['retire','Garden'],['register','Meadow'],['refresh'],['commit']]);
+ assert.deepEqual(f.store.log,[['rename','Garden.env','Meadow.env']]);assert.deepEqual(f.calls,[['use','Garden'],['retire','Garden'],['register','Meadow'],['refresh'],['commit']]);
  assert.deepEqual(f.filesystem.fileBytes(AREA+'\\Meadow.env'),bytes);assert.equal(f.filesystem.fileExists(AREA+'\\Garden.env'),false);assert.deepEqual(f.listed().sort(),['Meadow.env','Park.env']);
  // Other capitals: the same stored record under its new spelling.
- f.store.log.length=0;const again=await f.files.rename({name:'Meadow.env',to:'MEADOW.env'});assert.deepEqual([again.ok,again.name],[true,'MEADOW.env']);assert.deepEqual(f.store.log,[['commit','MEADOW.env']]);
+ f.store.log.length=0;const again=await f.files.rename({name:'Meadow.env',to:'MEADOW.env'});assert.deepEqual([again.ok,again.name],[true,'MEADOW.env']);assert.deepEqual(f.store.log,[['rename','Meadow.env','MEADOW.env']]);
  assert.deepEqual(f.listed().sort(),['MEADOW.env','Park.env']);assert.deepEqual(f.filesystem.fileBytes(AREA+'\\MEADOW.env'),bytes);assert.equal(f.store.rows.get('meadow.env').name,'MEADOW.env');
  assert.deepEqual(await f.files.rename({name:'MEADOW.env',to:'MEADOW.env'}),{ok:true,name:'MEADOW.env'});
 });

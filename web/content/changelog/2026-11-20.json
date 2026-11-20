@@ -1,0 +1,65 @@
+{
+  "summary": "Custom playscenes, game display, controls and pet saves",
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Installing mods and restoring a mod selection now check the full dependency chain even when several packs share a dependency. Chains up to 16 links are supported. Refreshing the Mods catalog offline keeps the list you already opened when the catalog cache is unavailable. A slow earlier refresh can no longer replace newer listings. Opening Mods twice during startup now opens one window, and installed previews reappear when you return to the Installed tab. Downloading a large mod uses less temporary memory and stops failed transfers before retrying."
+    },
+    {
+      "type": "fix",
+      "message": "If another tab deletes a photo, upload, Case skin or palette during a backup restore, Restore now brings that file back. If the other tab replaces it, Restore keeps the newer file. Frame pictures also keep any favorite star or label added during the restore."
+    },
+    {
+      "type": "fix",
+      "message": "Pets with names containing characters such as Œ or Š can be saved again after reopening the game. Local Files shows those characters in pet and breed names, accepts them in older Petz import filenames and keeps them in downloaded filenames. Opening the pet list reads just each file’s header, so larger collections need less memory. Saving or importing an identical pet file also uses less temporary memory. Starting the game with a large roster now reads two saved pets at a time to limit temporary memory use."
+    },
+    {
+      "type": "fix",
+      "message": "Taking a photo with the background included reads only the part of the game window in the shot on supported canvases. Startup skips a second pass over saved photos and uploads when checking for older pictures to convert. Saving camera photos as JPEG XL uses less temporary memory. Downloading a stored PNG or exporting a transparent JPEG XL photo as PNG also uses less temporary memory in the Picture Gallery."
+    },
+    {
+      "type": "fix",
+      "message": "Checking breed definitions at startup uses less temporary memory. Room loading uses less memory and spends less time updating the progress display. Loading custom playscenes uses less memory. A playscene added through Local Files now uses the same contents immediately and after a reload."
+    },
+    {
+      "type": "fix",
+      "message": "Connecting lines on pets reuse drawing storage between strokes. Pets outside the game window skip unnecessary drawing at every frame rate. At 40 and 60 FPS, smoothing movement clears less of the scene for narrow sprites. GPU drawing also reuses sprite depth information across frames when it stays the same and avoids extra graphics uploads between poses. Moving-sprite depth uses less graphics memory at first and grows as needed. When sprites keep the same drawing order, checking their depths also reuses temporary memory. At 20 FPS, redrawing the Case and camera uses less temporary memory. Animated toys reuse drawing data across frames and take less work to draw large patches of one colour. Sprites in separate columns or moving across the room skip copying untouched depth rows or columns. Partial row changes copy fewer pixels. Mostly offscreen pets can send just their visible rows. When a pet crosses the screen edge, software drawing skips rows that are entirely out of view."
+    },
+    {
+      "type": "fix",
+      "message": "At 40 and 60 FPS, the software renderer does less work when a pet or toy moves behind another object and uses less temporary memory when two moving sprites cross. Between pet poses, it skips rewriting background pixels that already have the right colour. After drawing a pet, the game can copy several changed-area records in one operation. GPU drawing also uses less temporary memory while waiting for a pet’s next pose."
+    },
+    {
+      "type": "fix",
+      "message": "Adoption Center pictures, dialog thumbnails, room resources and Local Files use less temporary memory. Some Adoption Center and postcard pictures can now be copied in one pass. Searching and sorting large Picture Galleries reuses the existing room filters and thumbnail list. Downloading pets and custom playscenes from Local Files uses less memory when the game runs in a worker."
+    },
+    {
+      "type": "fix",
+      "message": "Pausing the game now stops its motion-smoothing timer. Resizing the game releases unused sprite images. At 40 and 60 FPS, the drawing worker can reuse the previous pet pose to reduce data sent between frames. While waiting for a new pet pose, the game avoids redrawing the same image at 40 and 60 FPS. This also applies when WebGL drawing is active. At 20 FPS, the browser skips extra display updates after showing a frame that needs no smoothing. Moving the Case with its search field open also sends less data between the drawing worker and the page. When a window redraws and its pets need no in-between poses, the game reuses an empty drawing list."
+    },
+    {
+      "type": "fix",
+      "message": "Opening Help prepares fewer pictures at once, reducing memory use on phones. Opening it again retries a failed download. Closing Help during a download keeps it closed when the download finishes."
+    },
+    {
+      "type": "fix",
+      "message": "Editing the English catalog now updates the File menu’s photo and local-file labels, its pregame title, the original import and skin choices, and the Game Speed choices. Custom Help and Licence captions and translated Options and Editor actions preserve ampersands. In-game Help explains automatic pet saves, backup and restore, room cheats and reporting a problem."
+    },
+    {
+      "type": "fix",
+      "message": "Held touch and driving controls release when you navigate away, so they start fresh when you return to the game. On phones, switching away during a pinch or edge drag keeps the room at the same zoom and position when you return. You can drag again with one finger."
+    },
+    {
+      "type": "fix",
+      "message": "Cancelling Exit keeps touch driving controls and backup reminders working. Cancelling during startup also lets a healthy set of mods finish starting normally."
+    },
+    {
+      "type": "fix",
+      "message": "Cancelling startup while the game reads a cached file now stops its loading messages immediately. On a first visit, supported browsers can save large game files to the cache in small chunks, reducing the memory the loader needs up front. When retrying an older split download in the same session, the loader keeps verified parts and waits for complete resources before using them."
+    },
+    {
+      "type": "fix",
+      "message": "Startup and room loading use less temporary memory. Room loading updates the progress indicator only when its percentage changes. Background downloads follow your latest room choice, even when you return to a room that has already loaded. When rooms load on demand, you can check room download progress in General Options, pause background downloads or download the remaining rooms together. If checking saved room files times out, you can retry from that panel without reloading the game. If browser storage fills up, downloads stop and you can still enter rooms online."
+    }
+  ]
+}

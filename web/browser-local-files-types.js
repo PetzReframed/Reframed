@@ -251,5 +251,5 @@ export function checkLocalFileHead(folder,name,head,size){
 export function checkStoredLocalFile(folder,name,bytes){
  const place=localFileFolder(folder);
  if((place?.accepts==='skin'||place?.accepts==='music')&&!place.external&&bytes instanceof Uint8Array)try{checkLocalFileHead(folder,name,bytes.subarray(0,LOCAL_FILE_HEAD_BYTES),bytes.length);return;}catch{}
- checkLocalFile(folder,name,bytes);
+ return checkLocalFile(folder,name,bytes);
 }

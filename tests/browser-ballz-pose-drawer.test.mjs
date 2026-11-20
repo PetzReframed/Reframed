@@ -4,9 +4,9 @@ import {createBrowserBallzPoseDrawer} from '../web/browser-ballz-pose-drawer.js'
 import {BallzPoseMissing,BallzPoseUnsupported,ballzPoseMatchesNative} from '../web/browser-ballz-pose-replica.js';
 
 // The pose drawing worker's order of work and its answers, with a replica that draws what the test says.
-function fixture(render=(job,t)=>({left:1,top:2,width:1,height:1,pixels:Uint8Array.of(job.pet,job.sequence,Math.round(t*3)),mask:Uint8Array.of(1)})){
+function fixture(render=(job,t)=>({left:1,top:2,width:1,height:1,pixels:Uint8Array.of(job.pet,job.sequence,Math.round(t*3)),mask:Uint8Array.of(1)}),onGame=null){
  const game=[],page=[],turns=[],learned=[],drawn=[];let now=0;
- const drawer=createBrowserBallzPoseDrawer({toGame:message=>game.push(message),toPage:message=>page.push(message),now:()=>now,defer:fn=>turns.push(fn),
+ const drawer=createBrowserBallzPoseDrawer({toGame:message=>{game.push(message);onGame?.(message);},toPage:message=>page.push(message),now:()=>now,defer:fn=>turns.push(fn),
   createReplica:()=>({learn:news=>learned.push(news),render(job,t){drawn.push(`${job.pet}:${job.sequence}@${Math.round(t*3)}`);return render(job,t);}})});
  const job=(pet,sequence,extra={})=>({k:'job',pet,sequence,phases:[1/3,2/3],buffer:new ArrayBuffer(4),globals:{},learned:{added:[],named:[],upTo:[0,0]},verify:null,...extra});
  const run=()=>{while(turns.length)turns.shift()();};
@@ -19,6 +19,102 @@ test('every waiting pet\'s first phase is drawn before any second phase, each po
  assert.deepEqual(f.page.map(m=>[m.k,m.pet,m.sequence,Math.round(m.t*3),m.left,m.top]),[['pose',1,5,1,1,2],['pose',2,9,1,1,2],['pose',1,5,2,1,2],['pose',2,9,2,1,2]]);
  assert.deepEqual(f.kinds(),['recycle','recycle'],'each job\'s buffer goes back once');
  assert.deepEqual(f.drawer.stats(),{jobs:2,poses:4,dropped:0,stale:0,learning:0,needs:0,unsupported:0,mismatches:0,verified:0,pets:2,queued:0});
+});
+
+test('worker endpoint references survive superseded draws and recover after a missed job or forget',()=>{
+ const f=fixture(job=>({left:0,top:0,width:1,height:1,
+  pixels:Uint8Array.of(job.a.frame[0],job.a.points[0],job.b.points[0]),mask:Uint8Array.of(1)}));
+ const endpoint=n=>({frame:Uint8Array.of(n),points:Uint8Array.of(n+20)});
+ const send=(sequence,delta)=>f.drawer.receive(f.job(1,sequence,{phases:[0.5],keepEndpoint:true,
+  a:delta?{}:endpoint(sequence-1),aFrom:delta?sequence-1:undefined,b:endpoint(sequence)}));
+ send(1,false);send(2,true);f.run();
+ send(4,true);send(5,true);f.run();
+ f.drawer.receive({k:'forget',pet:1});
+ send(6,true);f.run();send(7,true);f.run();
+ assert.deepEqual(f.page.map(m=>[m.sequence,...m.pixels]),[[2,1,21,22],[5,4,24,25],[7,6,26,27]]);
+ assert.equal(f.game.filter(m=>m.k==='recycle').length,6);
+});
+
+test('incoming pose jobs and forget avoid replacement queue arrays',()=>{
+ const f=fixture(),jobs=[f.job(1,1),f.job(2,1),f.job(1,2),f.job(3,1,{phases:[]})];
+ let filters=0;const filter=Array.prototype.filter;
+ // Only the synchronous receive calls are measured. No replica answer or draw runs here.
+ Array.prototype.filter=function(...args){filters++;return filter.apply(this,args);};
+ try{for(const job of jobs)f.drawer.receive(job);f.drawer.receive({k:'forget',pet:2});}
+ finally{Array.prototype.filter=filter;}
+ assert.equal(filters,0);assert.equal(f.drawer.stats().dropped,2);f.run();
+ assert.deepEqual(f.drawn,['1:2@1','1:2@2']);for(const job of jobs)assert.equal(released(f,job),1);
+});
+
+for(const action of ['replace','forget'])test('incoming pose '+action+' keeps nested receives during recycle',()=>{
+ const f=fixture(undefined,message=>{
+  if(message.buffer===old.buffer){f.drawer.receive(other);f.drawer.receive(newest);}
+ });
+ const old=f.job(1,1),replacement=f.job(1,2),other=f.job(2,1),newest=f.job(1,3);
+ f.drawer.receive(old);
+ f.drawer.receive(action==='replace'?replacement:{k:'forget',pet:1});
+ f.run();
+ assert.deepEqual(f.drawn,['2:1@1','1:3@1','2:1@2','1:3@2']);
+ for(const job of [old,other,newest])assert.equal(released(f,job),1);
+ assert.equal(released(f,replacement),Number(action==='replace'));
+ assert.equal(f.drawer.stats().queued,0);
+});
+
+test('incoming pose replacement forgotten during recycle returns both buffers without publishing',()=>{
+ const f=fixture(undefined,message=>{if(message.buffer===first.buffer)f.drawer.receive({k:'forget',pet:1});});
+ const first=f.job(1,1),next=f.job(1,2);f.drawer.receive(first);f.drawer.receive(next);f.run();
+ assert.equal(f.drawer.stats().pets,0);assert.equal(f.drawer.stats().queued,0);
+ assert.deepEqual(f.drawn,[]);assert.equal(released(f,first),1);assert.equal(released(f,next),1);
+});
+
+test('worker phase dequeue preserves pet priority without allocating a removed-task array',()=>{
+ const f=fixture(),jobs=[f.job(1,5),f.job(2,6),f.job(3,7)];
+ for(const job of jobs)f.drawer.receive(job);
+ const splice=Array.prototype.splice;let removedArrays=0;
+ Array.prototype.splice=function(...args){
+  const removed=splice.apply(this,args);
+  if(removed.length===1&&jobs.includes(removed[0]?.job))removedArrays++;
+  return removed;
+ };
+ try{f.run();}finally{Array.prototype.splice=splice;}
+ assert.deepEqual(f.drawn,['1:5@1','2:6@1','3:7@1','1:5@2','2:6@2','3:7@2']);
+ assert.deepEqual(f.page.map(p=>Array.from(p.pixels)),[[1,5,1],[2,6,1],[3,7,1],[1,5,2],[2,6,2],[3,7,2]]);
+ assert.deepEqual(f.game.map(m=>jobs.findIndex(j=>j.buffer===m.buffer)),[0,1,2]);
+ assert.equal(removedArrays,0);
+});
+
+test('worker phase dequeue accepts a replacement synchronously during recycle',()=>{
+ const f=fixture(undefined,message=>{
+  if(message.buffer===first.buffer)f.drawer.receive(replacement);
+ });
+ const first=f.job(1,1),old=f.job(2,2),replacement=f.job(2,3);
+ f.drawer.receive(first);f.drawer.receive(old);f.run();
+ assert.deepEqual(f.drawn,['1:1@1','2:2@1','1:1@2','2:3@1','2:3@2']);
+ assert.equal(f.game.length,3);
+ assert.equal(f.game[0].buffer,first.buffer);assert.equal(f.game[1].buffer,old.buffer);assert.equal(f.game[2].buffer,replacement.buffer);
+ assert.equal(f.drawer.stats().dropped,1);
+ assert.equal(f.drawer.stats().queued,0);
+});
+
+test('the pose worker enqueues 40 and 60 FPS phases without traversing intermediate task arrays',()=>{
+ const f=fixture(),verify={area:{left:1,top:2,width:1,height:1},under:Uint8Array.of(0,0,0),native:Uint8Array.of(2,6,3)};
+ const first=f.job(1,5,{phases:[1/2]}),second=f.job(2,6,{verify}),empty=f.job(3,7,{phases:[]});
+ const iterator=Array.prototype[Symbol.iterator];let passes=0;
+ Array.prototype[Symbol.iterator]=function(){
+  const job=this[0]?.job;
+  if(job===first||job===second)passes++;
+  return iterator.call(this);
+ };
+ try{f.drawer.receive(first);f.drawer.receive(second);f.drawer.receive(empty);}
+ finally{Array.prototype[Symbol.iterator]=iterator;}
+ assert.equal(f.drawer.stats().queued,4);
+ assert.equal(f.game[0].buffer,empty.buffer);
+ first.phases[0]=0;second.phases.length=0;
+ f.run();
+ assert.deepEqual(f.drawn,['2:6@3','1:5@2','2:6@1','2:6@2']);
+ assert.deepEqual(f.page.map(p=>[p.pet,p.t,...p.pixels]),[[1,1/2,1,5,2],[2,1/3,2,6,1],[2,2/3,2,6,2]]);
+ assert.deepEqual(f.kinds(),['recycle','verified','recycle','recycle']);
+ assert.equal(passes,0,'task records go directly into the scheduling queue');
 });
 
 test('a job that arrives between two draws is seen, and a pet\'s next job replaces its earlier one',()=>{
@@ -117,3 +213,68 @@ test('a published pose matches the native draw when written pixels have its colo
  assert.equal(ballzPoseMatchesNative(output([0,0,0,8,8,8],[0,1],{left:2}),area,under,native),false,'another rectangle');
  assert.equal(ballzPoseMatchesNative(null,area,under,native),false);
 });
+
+// Observe only the drawer's pet holder, with unchanged Map behavior and no GC
+// assumptions. A completed job owns more than its recycled main buffer: frame,
+// verification and learned-byte arrays must lose this remaining root too.
+function observePetJobs(work){
+ const set=Map.prototype.set,owners=new Map();
+ Map.prototype.set=function(key,value){
+  if(Number.isInteger(key)&&value?.replica&&Array.isArray(value.have)&&Object.hasOwn(value,'learning')&&Object.hasOwn(value,'job'))set.call(owners,key,value);
+  return set.call(this,key,value);
+ };
+ try{return work(owners);}finally{Map.prototype.set=set;}
+}
+const released=(f,job)=>f.game.filter(message=>message.k==='recycle'&&message.buffer===job.buffer).length;
+
+test('terminal job ownership: each queued phase retains the job until its final recycle',{concurrency:false},()=>observePetJobs(owners=>{
+ const f=fixture(),job=f.job(1,5,{a:{frame:new Uint8Array(8)},b:{state:new Uint8Array(8)},learned:{added:[{bytes:new Uint8Array(8)}],named:[],upTo:[1,0]}});
+ f.drawer.receive(job);assert.equal(owners.get(1).job,job);
+ f.turns.shift()();assert.equal(owners.get(1).job,job);assert.equal(released(f,job),0);
+ f.run();assert.equal(owners.get(1).job,null,'the pet stops retaining completed snapshot and learned-byte arrays');assert.equal(released(f,job),1);assert.equal(f.page.length,2);
+}));
+
+for(const phases of [[1/3,2/3],[]])test(`terminal job ownership: ${phases.length?'stale':'zero-phase'} work releases its holder`,{concurrency:false},()=>observePetJobs(owners=>{
+ const f=fixture(),job=f.job(1,5,{phases});f.drawer.receive(job);f.at(151);f.run();
+ assert.equal(owners.get(1).job,null);assert.equal(released(f,job),1);assert.equal(f.page.length,0);
+}));
+
+test('terminal job ownership: a zero-phase metadata-only job has no buffer owner to retain',{concurrency:false},()=>observePetJobs(owners=>{
+ const f=fixture(),job=f.job(1,5,{phases:[],buffer:null});f.drawer.receive(job);f.run();
+ assert.equal(owners.get(1).job,null);assert.equal(f.game.length,0);assert.equal(f.page.length,0);
+}));
+
+for(const kind of ['unsupported','mismatch'])test(`terminal job ownership: ${kind} work releases snapshots`,{concurrency:false},()=>observePetJobs(owners=>{
+ const area={left:1,top:2,width:1,height:1},f=fixture(()=>{if(kind==='unsupported')throw new BallzPoseUnsupported('unknown drawing');return {...area,pixels:Uint8Array.of(4,5,7),mask:Uint8Array.of(1)};});
+ const job=f.job(1,5,{verify:kind==='mismatch'?{area,under:Uint8Array.of(9,9,9),native:Uint8Array.of(4,5,6)}:null});
+ f.drawer.receive(job);f.run();assert.equal(owners.get(1).job,null);assert.equal(released(f,job),1);assert.equal(f.page.length,0);
+}));
+
+test('terminal job ownership: replacing a partially drawn job retains only its replacement',{concurrency:false},()=>observePetJobs(owners=>{
+ const f=fixture(),first=f.job(1,5),second=f.job(1,6);f.drawer.receive(first);f.turns.shift()();f.drawer.receive(second);
+ assert.equal(released(f,first),1);assert.equal(owners.get(1).job,second);assert.equal(released(f,second),0);
+ f.run();assert.equal(owners.get(1).job,null);assert.equal(released(f,first),1);assert.equal(released(f,second),1);
+}));
+
+for(const news of [true,false])test(`terminal job ownership: learning retains bytes until ${news?'completed':'empty'} answer`,{concurrency:false},()=>observePetJobs(owners=>{
+ let known=false;const f=fixture(()=>{if(!known)throw new BallzPoseMissing('token',0x80000020);return null;}),job=f.job(1,5);
+ f.drawer.receive(job);f.run();assert.equal(owners.get(1).learning,job);assert.equal(owners.get(1).job,job);assert.equal(released(f,job),0);
+ known=true;f.drawer.receive({k:'answer',pet:1,added:news?[{id:4,kind:'heap',length:4,bytes:new Uint8Array(4)}]:[],named:[],upTo:[Number(news),0],globals:{}});
+ assert.equal(owners.get(1).learning,null);assert.equal(owners.get(1).job,null);assert.equal(released(f,job),1);assert.equal(f.page.length,0);
+}));
+
+test('terminal job ownership: recycling another rejected job preserves a queued owner',{concurrency:false},()=>observePetJobs(owners=>{
+ const area={left:1,top:2,width:1,height:1};let queued,rejected,checked=false;
+ const f=fixture(()=>({...area,pixels:Uint8Array.of(4,5,7),mask:Uint8Array.of(1)}),message=>{
+  if(message.k==='mismatch'){f.drawer.receive(rejected);assert.equal(owners.get(1).job,queued);assert.equal(released(f,rejected),1);checked=true;}
+ });
+ queued=f.job(1,5,{verify:{area,under:Uint8Array.of(9,9,9),native:Uint8Array.of(4,5,6)}});rejected=f.job(1,6);
+ f.drawer.receive(queued);f.turns.shift()();assert.equal(checked,true);
+ f.drawer.receive({k:'forget',pet:1});f.run();assert.equal(released(f,queued),1);assert.equal(f.drawer.stats().pets,0);
+}));
+
+test('terminal job ownership: a new job received during recycling remains queued',{concurrency:false},()=>observePetJobs(owners=>{
+ let second=null,posted=false;const f=fixture(undefined,message=>{if(message.k==='recycle'&&!posted){posted=true;f.drawer.receive(second);}}),first=f.job(1,5,{phases:[1/3]});second=f.job(1,6,{phases:[1/3]});
+ f.drawer.receive(first);f.turns.shift()();assert.equal(owners.get(1).job,second);assert.equal(released(f,first),1);assert.equal(released(f,second),0);
+ f.run();assert.equal(owners.get(1).job,null);assert.equal(released(f,second),1);assert.deepEqual(f.page.map(message=>message.sequence),[5,6]);
+}));

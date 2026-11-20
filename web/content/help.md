@@ -4,7 +4,9 @@ Use the original game menus to adopt pets, visit rooms and play with toys. This 
 
 ## Saving your pets
 
-Use **Save pets** to save the current pets in this browser. Follow the game's prompts when closing. Browser data belongs to this site and browser profile; keep copies of your original and imported pet files outside the browser.
+Active pets are saved in this browser every minute by default. To save immediately, choose **File > Save Petz**. In **Options > General Options**, the **Pet autosave** group lets you turn automatic saving on or off and choose a 30-second, 1-minute, 2-minute or 5-minute interval.
+
+To keep a copy outside this browser, choose **File > Back Up...** and keep the downloaded ZIP. Choose **File > Restore...** to load a backup. You can turn off **Backup reminders** in General Options.
 
 ## Sound and General Options
 
@@ -18,7 +20,7 @@ Open **Options > Cheat Options** to add supported toys to the suitcase or change
 
 Select a pet before using **Satisfy needs**, **Heal pet**, **Set age** or **Finish current pregnancy**. Age / growth uses the game's 0–100 scale, not calendar days. Growth changes are unavailable for dependent youngsters and pregnant pets. Finishing a pregnancy makes an existing complete litter due; resume the game outside the Nursery to begin the normal delivery. It does not create a pregnancy.
 
-Toy unlocks are stored in this browser. Use **Save pets** to keep pet changes. Opening the panel or selecting a pet does not change the game.
+Where supported, the room controls change the current room’s weather and time of day. Toy unlocks are stored in this browser. Choose **File > Save Petz** to save pet changes immediately.
 
 ## Debug controls
 
@@ -37,6 +39,6 @@ Cancel either confirmation to keep your data. Deletion removes the browser's sav
 
 ## Reporting problems
 
-Copy diagnostics from Debug Options, or use **Copy error report** if an error appears. If browser clipboard access is denied, the text is selected so you can press **Ctrl+C**. Include the action you took and whether you used the main or worker runtime.
+If the game is still running, open **Help > Report a Bug...** to describe what happened and what you expected. If the game stops, use **Copy error report** in the crash window. You can also copy diagnostics from Debug Options. If browser clipboard access is denied, the text is selected so you can press **Ctrl+C**. Include the action you took and whether you used the main or worker runtime.
 
 See **Help > About...** for project information.

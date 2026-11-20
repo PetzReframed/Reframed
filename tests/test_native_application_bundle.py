@@ -15,6 +15,15 @@ from tests.test_server import TestStore
 
 
 class NativeApplicationBundleTests(unittest.TestCase):
+    def test_pack_room_lookup_index_uses_first_original_translation_key(self):
+        kit = b'Coal\tCoal\r\nexact\texact\r\nWrong\texact\r\nDen\tplay-den\r\nBig Room\tBig Room\r\nEnd\tlast\xffSkip\tskip'
+        row = {'path': 'C:/Petz/Resource/TranslationKit.txt', 'encoded': base64.b64encode(kit).decode()}
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = export_application_bundle({'files': [row]}, directory)
+            self.assertEqual(manifest['reservedRoomTranslations'], ['coal', 'last', 'play-den'])
+            manifest = export_application_bundle({'files': []}, directory)
+            self.assertNotIn('reservedRoomTranslations', manifest)
+
     def test_content_addressed_publication_repairs_damage_and_keeps_prior_packet(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

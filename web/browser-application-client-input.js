@@ -139,6 +139,12 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  // An ordered cancellation also clears button messages posted before DOM cancellation. An abandoned one (a press the
  // phone page took for its two-finger view) comes up without acting (browser-application-input-platform.js).
  function cancelPointerInput(abandoned=false){if(!inputPlatform.cancelApplicationPointers)return;inputPlatform.cancelApplicationPointers(abandoned);for(const hwnd of windows.keys())post(hwnd,0x1f,0,0);}
+ function cancelMousePointer(){
+  if(pointerButtons&1)inputPlatform.observeButton(0,false);
+  if(pointerButtons&2)inputPlatform.observeButton(2,false);
+  if(pointerButtons&4)inputPlatform.observeButton(1,false);
+  pointerButtons=0;alternate=null;cancelPointerInput();changeCapture(null);pointerId=null;
+ }
  function activate(next){if(active===next)return;active=next;for(const hwnd of windows.keys())send(hwnd,0x1c,next?1:0,0);}
  function listen(owner,name,fn,capture=false){owner.addEventListener(name,fn,capture);listeners.push([owner,name,fn,capture]);}
  // Touch owns one continuous native mouse gesture. The selected button stays
@@ -146,7 +152,10 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  // A tap may wander TAP_SLOP and a double tap's second tap may land TAP_REPEAT
  // away, both in CSS pixels: a fingertip is the same size whatever scale the
  // game is shown at (4 native pixels were 1.5 CSS pixels on a phone).
- function touchMouse(e,type,buttons){const t=touch;if(!t)return;t.point={clientX:e.clientX,clientY:e.clientY};mouse({type,target:windows.get(t.hwnd)?.client??e.target,clientX:e.clientX,clientY:e.clientY,buttons,button:t.button,detail:t.detail,shiftKey:false,ctrlKey:false,preventDefault:()=>e.preventDefault()});}
+ function touchMouse(e,type,buttons){const t=touch;if(!t)return;
+  // The final pointerup sample may be the first one outside the tap radius.
+  if(type!=='mousedown')t.moved||=Math.hypot(e.clientX-t.start.clientX,e.clientY-t.start.clientY)>TAP_SLOP;
+  t.point={clientX:e.clientX,clientY:e.clientY};mouse({type,target:windows.get(t.hwnd)?.client??e.target,clientX:e.clientX,clientY:e.clientY,buttons,button:t.button,detail:t.detail,shiftKey:false,ctrlKey:false,preventDefault:()=>e.preventDefault()});}
  function cancelTouch(abandoned=false){lastTap=null;if(!touch)return;const t=touch;touch=null;inputPlatform.observeButton(t.button,false);cancelPointerInput(abandoned);pointerButtons=0;const client=windows.get(t.hwnd)?.client;if(client?.hasPointerCapture?.(t.id))client.releasePointerCapture(t.id);changeCapture(null);pointerId=null;}
  // Port addition: a left touch held still for HOLD milliseconds where longPress(hwnd) answers that the right button
  // acts and the left press started nothing to undo (a pet the right button lifts, browser-touch-long-press.js)
@@ -155,10 +164,16 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  // then the left release, both at the finger's place. The touch keeps the right button until it ends.
  function secondary(t){const p=t.point,press=(type,button,buttons)=>mouse({type,target:windows.get(t.hwnd)?.client,clientX:p.clientX,clientY:p.clientY,buttons,button,detail:1,shiftKey:false,ctrlKey:false,preventDefault(){}});
   press('mousedown',2,3);press('mouseup',0,2);t.button=2;}
+ // A primary pen delivers compatibility mouse events for its tip and barrel buttons.
+ const mouseSource=e=>e.pointerType==='mouse'||(e.pointerType==='pen'&&e.isPrimary);
+ // A finger cannot replace the captured native cursor while a mouse or pen button is down.
+ const capturedDrag=()=>!touch&&!pagePress&&capture!==null&&pointerId!==null&&pointerButtons!==0;
+ const unwatchDrag=inputPlatform.watchCapturedDrag?.(capturedDrag);
  listen(doc,'pointerdown',e=>{
-  if(e.pointerType==='mouse'){suppressMouse=false;pointerId=e.pointerId;pointerButtons=e.buttons;return;}
+  if(mouseSource(e)){if(!touch){suppressMouse=false;pointerId=e.pointerId;pointerButtons=e.buttons;}return;}
   if(e.pointerType!=='touch'||touch||e.isPrimary===false||editable(e.target))return;
   let hwnd=hit(e.target);if(hwnd===null){const target=pointed(e);if(editable(target))return;hwnd=hit(target);}if(hwnd===null)return;
+  if(capturedDrag()){e.preventDefault();return;}
   const button=container.getAttribute?.('data-touch-mode')==='lift'?2:0;
   const double=lastTap&&lastTap.hwnd===hwnd&&lastTap.button===button&&e.timeStamp-lastTap.time>=0&&e.timeStamp-lastTap.time<=500&&Math.hypot(e.clientX-lastTap.clientX,e.clientY-lastTap.clientY)<=TAP_REPEAT;
   touch={id:e.pointerId,hwnd,button,detail:double?2:1,start:{clientX:e.clientX,clientY:e.clientY},started:e.timeStamp,moved:false};lastTap=null;suppressMouse=true;pointerId=e.pointerId;pointerButtons=button===2?2:1;
@@ -170,11 +185,11 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  // game after a tap on a page panel over it (which keeps its pointer events to itself, so this hears it first) is a
  // new single tap, not the second half of a double click.
  listen(doc,'pointerdown',e=>{if(hit(e.target)===null&&hit(pointed(e))===null)lastTap=null;},true);
- listen(doc,'pointermove',e=>{if(!touch){if(e.pointerType==='mouse')suppressMouse=false;return;}if(e.pointerId===touch.id){touch.moved||=Math.hypot(e.clientX-touch.start.clientX,e.clientY-touch.start.clientY)>TAP_SLOP;touchMouse(e,'mousemove',touch.button===2?2:1);}else if(touch.point)inputPlatform.observePointer(touch.point);});
+ listen(doc,'pointermove',e=>{if(!touch){if(mouseSource(e))suppressMouse=false;return;}if(e.pointerId===touch.id)touchMouse(e,'mousemove',touch.button===2?2:1);else if(touch.point)inputPlatform.observePointer(touch.point);});
  listen(doc,'pointerup',e=>{if(touch&&e.pointerId===touch.id){touchMouse(e,'mouseup',0);const t=touch;if(!t.moved&&t.detail===1&&e.timeStamp-t.started>=0&&e.timeStamp-t.started<=500)lastTap={hwnd:t.hwnd,button:t.button,...t.start,time:e.timeStamp};touch=null;pointerButtons=0;const client=windows.get(t.hwnd)?.client;if(client?.hasPointerCapture?.(t.id))client.releasePointerCapture(t.id);pointerId=null;return;}if(e.pointerId===pointerId)pointerButtons=e.buttons;});
  // The phone page's two-finger view takes the touch with a pointercancel it marks viewGesture (browser-mobile-layout.js).
- listen(doc,'pointercancel',e=>{if(touch&&e.pointerId===touch.id){cancelTouch(e.viewGesture===true);return;}if(e.pointerId===pointerId){cancelPointerInput();pointerButtons=0;changeCapture(null);pointerId=null;}});
- listen(doc,'lostpointercapture',e=>{if(touch&&e.pointerId===touch.id){cancelTouch();return;}if(pointerButtons&&e.pointerId===pointerId&&windows.get(capture)?.client===e.target){cancelPointerInput();changeCapture(null);}});
+ listen(doc,'pointercancel',e=>{if(touch&&e.pointerId===touch.id){cancelTouch(e.viewGesture===true);return;}if(e.pointerId===pointerId)cancelMousePointer();});
+ listen(doc,'lostpointercapture',e=>{if(touch&&e.pointerId===touch.id){cancelTouch();return;}if(pointerButtons&&e.pointerId===pointerId&&windows.get(capture)?.client===e.target)cancelMousePointer();});
  for(const name of ['mousedown','mouseup','mousemove'])listen(doc,name,e=>{if(suppressMouse||touch){if(hit(e.target)!==null&&!editable(e.target))e.preventDefault();return;}mouse(e);});
  for(const name of ['keydown','keyup'])listen(doc,name,keyboard);
  listen(doc,'contextmenu',e=>{if(capture!==null||hit(e.target)!==null)e.preventDefault();});
@@ -182,7 +197,14 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  listen(doc,'focusout',e=>{if(hit(e.relatedTarget)===null||editable(e.relatedTarget))releaseBindings();if(e.relatedTarget&&!container.contains?.(e.relatedTarget))activate(false);});
  listen(doc.defaultView,'focus',()=>{if(container.contains?.(doc.activeElement))activate(true);});
  listen(doc.defaultView,'blur',()=>{releaseBindings();cancelTouch();activate(false);cancelPointerInput();keys.clear();altAlone=false;alternate=null;pointerButtons=0;changeCapture(null);pointerId=null;});
+ function releasePageInput(){
+  releaseBindings();keys.clear();altAlone=false;alternate=null;lastTap=null;
+  if(touch)cancelTouch();
+  else if(pointerButtons||capture!==null){cancelPointerInput();changeCapture(null);pointerButtons=0;pointerId=null;}
+ }
+ listen(doc.defaultView,'pagehide',releasePageInput);
+ listen(doc,'visibilitychange',()=>{if(doc.hidden)releasePageInput();});
  function suspend(){live();if(suspended)fail('exclusive asynchronous input suspension');suspended=true;let released=false;return()=>{if(released)return;released=true;suspended=false;};}
- function dispose(){if(disposed)return;unsubscribeBindings?.();for(const binding of heldBindings.values())inputPlatform.setGameKey(binding.action.vk,false);heldBindings.clear();cancelTouch();changeCapture(null);for(const [owner,name,fn,capture]of listeners)owner.removeEventListener(name,fn,capture);for(const w of windows.values()){w.client.removeEventListener('wheel',w.onWheel);if(w.client.style)w.client.style.touchAction=w.previousTouchAction??'';}windows.clear();keys.clear();alternates.clear();disposed=true;}
+ function dispose(){if(disposed)return;unwatchDrag?.();unsubscribeBindings?.();for(const binding of heldBindings.values())inputPlatform.setGameKey(binding.action.vk,false);heldBindings.clear();cancelTouch();changeCapture(null);for(const [owner,name,fn,capture]of listeners)owner.removeEventListener(name,fn,capture);for(const w of windows.values()){w.client.removeEventListener('wheel',w.onWheel);if(w.client.style)w.client.style.touchAction=w.previousTouchAction??'';}windows.clear();keys.clear();alternates.clear();disposed=true;}
  return{bindWindow,unbindWindow,alternatePress,suspend,dispose,hostServices:{setCapture,releaseCapture,getCapture:()=>{live();return capture;}},diagnostics:()=>({windows:windows.size,captured:capture!==null,active,disposed})};
 }

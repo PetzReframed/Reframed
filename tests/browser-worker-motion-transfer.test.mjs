@@ -4,6 +4,22 @@ import assert from 'node:assert/strict';
 import {createBrowserFrameMotionCapture,composeBrowserFrameMotion} from '../web/browser-frame-motion.js';
 import {createNativeWasmKernels} from '../web/native-wasm-kernels.js';
 
+test('native-rate bitmap-only worker frames transfer independently without allocating motion deduplication sets',()=>{
+ const bitmaps=Array.from({length:4},(_,i)=>Uint8Array.of(i+1).buffer);
+ const SetType=globalThis.Set,lists=[];let sets=0;
+ try{
+  globalThis.Set=class extends SetType{constructor(...args){super(...args);sets++;}};
+  for(const bitmap of bitmaps)lists.push(browserFrameTransfers(bitmap,null));
+ }finally{globalThis.Set=SetType;}
+ for(let i=0;i<bitmaps.length;i++){
+  assert.deepEqual(lists[i],[bitmaps[i]]);
+  const moved=structuredClone(bitmaps[i],{transfer:lists[i]});
+  assert.equal(bitmaps[i].byteLength,0);
+  assert.deepEqual([...new Uint8Array(moved)],[i+1]);
+ }
+ assert.equal(sets,0,'a native bitmap is the only transferable on these frames');
+});
+
 // Static paint owns pixels even though it needs no transported layer buffers.
 for(const mode of ['js','scalar','simd'])test(`static foreground retains occlusion without layer payload (${mode})`,async()=>{
  const wasm=mode==='js'?null:await createNativeWasmKernels({simd:mode==='simd'});

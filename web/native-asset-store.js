@@ -27,6 +27,18 @@ export function createNativeAssetBackgroundSetting({storage=null,fallback=true,s
  let enabled=chosen==='true'||(chosen!=='false'&&fallback===true&&!saveData);const listeners=new Set();
  return Object.freeze({get enabled(){return enabled;},set(value){value=value===true;if(value===enabled)return;enabled=value;try{storage?.setItem(NATIVE_ASSET_BACKGROUND_KEY,String(value));}catch{}for(const listener of listeners)listener(value);},subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);}});
 }
+// Both runtime hosts create their General Options dialog on the thread that owns the room store.
+export function createNativeRoomDownloads(assets,options){
+ if(assets?.mode!=='rooms')return null;
+ const preference=createNativeAssetBackgroundSetting(options);
+ assets.setBackground(preference.enabled);
+ return Object.freeze({
+  snapshot:()=>assets.snapshot(),
+  setBackground(value,{preview=false}={}){if(!preview)preference.set(value);assets.setBackground(value);},
+  downloadAll:()=>assets.downloadAll(),
+  subscribe:listener=>assets.subscribe(listener),
+ });
+}
 // A manifest-listed file the server no longer has (404/410; the development server answers 422): a later release
 // replaced the bundle and the copies kept for running sessions (deploy/bundle_retention.py) are gone too.
 const gone=error=>[404,410,422].includes(error?.status);
@@ -85,7 +97,7 @@ export function indexNativeAssetReferences(payload){
 // deferred filesystem file: listed, never opened). Anything else unresolved is an error (the caller loads all).
 // discard, when supplied by the owning loader, retires only replaced references after the whole plan validates.
 export function deferNativeAssetRows(payload,heads,plan,discard=null){
- const pending=new Map(),changes=[],fail=what=>{throw Error(`Native asset plan cannot defer ${what}.`);};
+ const pending=new Map(),moduleDescriptors=new WeakMap(),changes=[],fail=what=>{throw Error(`Native asset plan cannot defer ${what}.`);};
  const hold=(file,item)=>{if(!plan.deferred.has(file))fail(`a reference into ${file}`);let list=pending.get(file);if(!list)pending.set(file,list=[]);list.push(item);};
  const walk=(value,module)=>{
   if(!value||typeof value!=='object'||ArrayBuffer.isView(value))return;
@@ -99,7 +111,12 @@ export function deferNativeAssetRows(payload,heads,plan,discard=null){
     const head=heads.get(rowKey(module.container,value.type,value.name))?.encoded,keeper={sha256:value.sha256,encoded:value.encoded};
     const metadata={type:value.type,name:value.name,language:value.language,offset:value.offset,size:value.size,sha256:value.sha256,...(Object.hasOwn(value,'conversion')?{conversion:value.conversion}:{}),container:module.container};
     const copy=head instanceof Uint8Array?head:null;changes.push(()=>{if(copy!==null)discard?.(keeper);value.encoded=copy;});
-    hold(file,{module:Object.freeze({container:module.container,size:module.size,sha256:module.sha256}),metadata:Object.freeze(metadata),keeper,proven:reference.length===4&&typeof value.sha256==='string',head:copy!==null});
+    let descriptor=moduleDescriptors.get(module);
+    if(!descriptor){
+     descriptor=Object.freeze({container:module.container,size:module.size,sha256:module.sha256});
+     moduleDescriptors.set(module,descriptor);
+    }
+    hold(file,{module:descriptor,metadata:Object.freeze(metadata),keeper,proven:reference.length===4&&typeof value.sha256==='string',head:copy!==null});
    }
   }
   for(const key of Object.keys(value))if(key!=='encoded')walk(value[key],module);
@@ -119,9 +136,12 @@ export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=n
  const checkOpen=()=>{if(controller.signal.aborted)throw controller.signal.reason;};
  const notify=()=>{for(const listener of listeners)try{listener();}catch{}};
  // A pause that ends early when the browser reports a connection again, and with a rejection when the store closes.
- const pause=ms=>new Promise((resolve,reject)=>{
+ const backgroundRetry={},startupDelay={};
+ const pause=(ms,wait=null)=>new Promise((resolve,reject)=>{
   if(controller.signal.aborted){reject(controller.signal.reason);return;}
-  const end=()=>{clock.clearTimeout(timer);controller.signal.removeEventListener('abort',stop);events.removeEventListener?.('online',end);resolve();},stop=()=>{clock.clearTimeout(timer);events.removeEventListener?.('online',end);reject(controller.signal.reason);},timer=clock.setTimeout(end,ms);
+  const clear=()=>{clock.clearTimeout(timer);controller.signal.removeEventListener('abort',stop);events.removeEventListener?.('online',end);if(wait?.end===end)delete wait.end;};
+  const end=()=>{clear();resolve();},stop=()=>{clear();reject(controller.signal.reason);},timer=clock.setTimeout(end,ms);
+  if(wait)wait.end=end;
   controller.signal.addEventListener('abort',stop,{once:true});events.addEventListener?.('online',end,{once:true});
  });
  const room=name=>plan.rooms.get(String(name).toLowerCase())??null;
@@ -180,8 +200,15 @@ export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=n
   try{
    for(let delay=2000;;delay=Math.min(delay*2,30000)){
     try{
-     checkOpen();const names=missing.filter(file=>!bundle.present(file));onStatus({state:'loading',room:what,files:missing.slice(),percent:0});checkOpen();
-     if(names.length)await bundle.loadModules(names,{onProgress:event=>{if(!controller.signal.aborted&&event?.bytes?.total>0)onStatus({state:'loading',room:what,files:missing.slice(),percent:Math.min(100,Math.floor(event.bytes.loaded*100/event.bytes.total))});}});
+     checkOpen();const names=missing.filter(file=>!bundle.present(file));
+     let lastPercent=0;
+     onStatus({state:'loading',room:what,files:missing.slice(),percent:0});checkOpen();
+     if(names.length)await bundle.loadModules(names,{onProgress:event=>{
+      if(controller.signal.aborted||!(event?.bytes?.total>0))return;
+      const percent=Math.min(100,Math.floor(event.bytes.loaded*100/event.bytes.total));
+      if(percent===lastPercent)return;
+      lastPercent=percent;onStatus({state:'loading',room:what,files:missing.slice(),percent});
+     }});
      checkOpen();
      break;
     }catch(error){if(controller.signal.aborted||error?.name==='AbortError'||error?.jxl===true)throw error;onStatus({state:gone(error)?'updated':'waiting',room:what,error:String(error?.message??error)});await pause(delay);}
@@ -212,7 +239,7 @@ export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=n
   return missing.length?Object.freeze({kind:'assets',room:entry.name,files:Object.freeze(missing)}):null;
  }
  // rooms: what a scene will need soon (the travel command has been given): the background queue fetches it first.
- function sceneRequested(scene,custom){if(!rooms)return;const entry=custom?room('Editor'):room(sceneName(scene));if(entry&&entry.files.some(file=>!ledger.has(file)))wanted=entry;}
+ function sceneRequested(scene,custom){if(rooms)wanted=custom?room('Editor'):room(sceneName(scene));}
  async function resolve(intent){
   if(intent?.kind!=='assets'||!Array.isArray(intent.files))throw Error('Native asset store requires its own intent.');
   const started=clock.performance?.now?.()??Date.now();waits++;if(freeze)freeze();
@@ -227,48 +254,133 @@ export function createNativeAssetStore({mode,plan,index,heads=new Map(),bundle=n
  const cacheUrl=file=>new URL(base+file,globalThis.location?.href??'http://localhost/').href;
  const kept=file=>ledger.has(file)||onDevice.has(file);
  // A file that travels as its JPEG XL form (part.jxl) is on the device as that form.
- const marked=async(cache,file)=>(await cache.match(cacheUrl(file.file)))?.headers.get(VERIFIED)===file.sha256;
+ // The browser cannot cancel CacheStorage.open or Cache.match. Stop waiting on
+ // Close or the packet loader's 60-second cache deadline; only the winner
+ // may inspect the result or schedule the next read.
+ async function discover(read){
+  checkOpen();
+  let timer,onAbort;
+  try{
+   const stop=new Promise((_,reject)=>{
+    timer=clock.setTimeout(()=>reject(new DOMException('Room cache discovery timed out.','TimeoutError')),60000);
+    onAbort=()=>reject(controller.signal.reason);
+    controller.signal.addEventListener('abort',onAbort,{once:true});
+   });
+   return await Promise.race([stop,Promise.resolve().then(()=>{checkOpen();return read();})]);
+  }finally{clock.clearTimeout(timer);controller.signal.removeEventListener('abort',onAbort);}
+ }
+ let discoveryFailure=null,sizesRequested=false;
  const seed=()=>controller.signal.aborted?Promise.resolve(false):seeded??=(async()=>{
   try{
-   Promise.resolve(bundle.sizes?.()).then(value=>{if(!controller.signal.aborted&&value?.files&&typeof value.files==='object'){wire=value.files;notify();}},()=>{});
-   checkOpen();const cache=await cacheStorage.open(PACKET_CACHE);checkOpen();
-   for(const part of bundle.files)if(plan.deferred.has(part.name)&&!kept(part.name)){const found=await marked(cache,part.jxl??part);checkOpen();if(found)onDevice.add(part.name);}
+   if(!sizesRequested){
+    sizesRequested=true;
+    Promise.resolve(bundle.sizes?.()).then(value=>{if(!controller.signal.aborted&&value?.files&&typeof value.files==='object'){wire=value.files;notify();}},()=>{});
+   }
+   const cache=await discover(()=>cacheStorage.open(PACKET_CACHE));checkOpen();
+   for(const part of bundle.files)if(plan.deferred.has(part.name)&&!kept(part.name)){
+    const file=part.jxl??part,response=await discover(()=>cache.match(cacheUrl(file.file)));checkOpen();
+    if(response?.headers.get(VERIFIED)===file.sha256)onDevice.add(part.name);
+   }
    return true;
-  }catch{return false;}finally{if(!controller.signal.aborted)notify();}
+  }catch(error){discoveryFailure=error?.name==='TimeoutError'?'cacheTimeout':'unavailable';return false;}finally{if(!controller.signal.aborted)notify();}
  })();
- const next=()=>[...(wanted?wanted.files:[]),...[...plan.rooms.values()].flatMap(entry=>entry.files)].find(file=>!kept(file)&&!lost.has(file))??null;
+ const needed=file=>!kept(file)&&!lost.has(file);
+ let ordinaryOrder,ordinary;
+ function next(){
+  if(wanted){
+   const priority=wanted.files.find(needed);
+   if(priority!==undefined)return priority;
+   wanted=null;
+  }
+  // Kept and unavailable files stay settled for this store's lifetime.
+  // Retain the first unresolved file across a retry, pause or priority change.
+  if(!ordinaryOrder){
+   ordinaryOrder=plan.deferred.values();
+   ordinary=ordinaryOrder.next();
+  }
+  while(!ordinary.done&&!needed(ordinary.value))ordinary=ordinaryOrder.next();
+  return ordinary.done?null:ordinary.value;
+ }
  // The queue runs from the game's start (startBackground) while the switch is on (setBackground; on unless told
  // otherwise), or until everything is there once "Download everything now" was pressed (downloadAll). A failure
  // is tried again 5 s to 5 min later, at once when the browser is online again; a file the server no longer has
  // is left out.
- function run(){
-  if(!rooms||controller.signal.aborted||!cacheStorage||typeof bundle.prefetch!=='function')return queue??Promise.resolve();
+ function run(retryDiscovery=false){
+  if(!rooms||controller.signal.aborted)return queue??Promise.resolve();
+  if(!cacheStorage||typeof bundle.prefetch!=='function'){forced=false;backgroundState='unavailable';notify();return Promise.resolve();}
   return queue??=(async()=>{
    try{
+    // A status refresh never reopens the cache. An explicit download or re-enable may retry a timeout.
+    if(retryDiscovery&&discoveryFailure==='cacheTimeout'){seeded=null;discoveryFailure=null;}
+    backgroundState='loading';
     const available=await seed();if(controller.signal.aborted)throw controller.signal.reason;
-    if(!available){backgroundState='unavailable';return;}
+    if(!available){backgroundState=discoveryFailure;return;}
     for(let failures=0,file;(enabled||forced)&&(file=next())!==null;){
      if(controller.signal.aborted)throw controller.signal.reason;
-     if(holding){backgroundState='paused';await new Promise(resolve=>resume.push(resolve));continue;}
+     if(holding){backgroundState='paused';await new Promise(resolve=>{resume.push(resolve);notify();});continue;}
+     if(bundle.canCache?.()===false){backgroundState='unavailable';return;}
      backgroundState='loading';notify();
      if(controller.signal.aborted)throw controller.signal.reason;
-     try{await bundle.prefetch([file]);if(controller.signal.aborted)throw controller.signal.reason;onDevice.add(file);failures=0;}
-     catch(error){if(controller.signal.aborted)throw error;if(gone(error)){lost.add(file);continue;}backgroundState='retrying';notify();await pause(Math.min(5000*2**failures++,300000));}
+     try{
+      const stored=await bundle.prefetch([file],{confirmStorage:true});
+      if(controller.signal.aborted)throw controller.signal.reason;
+      // A foreground cut can use the same bytes even when the cache is full.
+      // Only the foreground ledger can count that copy once it is admitted.
+      if(stored===false){backgroundState='unavailable';return;}
+      onDevice.add(file);failures=0;
+     }
+     catch(error){
+      if(controller.signal.aborted)throw error;
+      if(gone(error)){lost.add(file);continue;}
+      if(!enabled&&!forced)continue;
+      backgroundState='retrying';
+      const retry=pause(Math.min(5000*2**failures++,300000),backgroundRetry);
+      notify();await retry;
+     }
     }
     backgroundState=next()!==null?'off':lost.size?'updated':'complete';
    }catch{backgroundState='stopped';}
-   finally{forced=false;queue=null;notify();}
+   finally{forced=false;queue=null;if(!controller.signal.aborted)notify();}
   })();
  }
- function startBackground({delay=5000}={}){started=true;return!enabled?Promise.resolve():delay>0?pause(delay).then(run,()=>{}):run();}
- function setBackground(value){enabled=value===true;if(enabled&&started)void run();}
- function downloadAll(){forced=true;return run();}
+ function startBackground({delay=5000}={}){
+  started=true;
+  if(!enabled)return Promise.resolve();
+  return delay>0?pause(delay,startupDelay).then(()=>enabled?run():undefined,()=>{}):run();
+ }
+ function setBackground(value){
+  if(enabled===(value===true))return;
+  enabled=value===true;
+  if(!enabled)startupDelay.end?.();
+  if(!enabled&&!forced){backgroundRetry.end?.();for(const go of resume.splice(0))go();}
+  notify();if(enabled&&started)void run(true);
+ }
+ function downloadAll(){if(controller.signal.aborted)return Promise.resolve();forced=true;const work=run(true);if(queue)notify();return work;}
  // For the options panel: bytes of the bundle's byte files on this device and in all (as they travel, when the
  // server tells: bundle.sizes(); else raw; a file with a JPEG XL form by its form), and what the queue is doing.
+ let totals=null;
  function snapshot(){
-  let loaded=0,total=0;if(rooms&&cacheStorage)void seed();
-  for(const part of bundle?.files??[]){const shipped=part.jxl??part,size=wire?.[shipped.file]??shipped.size;total+=size;if(!plan.deferred.has(part.name)||kept(part.name))loaded+=size;}
-  return{loaded,total,complete:loaded===total,background:backgroundState,enabled,forced,downloading:queue!==null};
+  if(rooms&&cacheStorage)void seed();
+  // Both sets only gain files. Queue state can change between byte updates.
+  if(!totals||totals.residentCount!==ledger.size||totals.cachedCount!==onDevice.size||totals.wire!==wire){
+   let loaded=0,total=0;
+   for(const part of bundle?.files??[]){
+    const shipped=part.jxl??part,size=wire?.[shipped.file]??shipped.size;
+    total+=size;
+    if(!plan.deferred.has(part.name)||kept(part.name))loaded+=size;
+   }
+   totals={loaded,total,residentCount:ledger.size,cachedCount:onDevice.size,wire};
+  }
+  const {loaded,total}=totals,complete=loaded===total,downloading=queue!==null;
+  let background=backgroundState;
+  if(rooms&&!downloading&&!forced){
+   if(controller.signal.aborted)background='stopped';
+   else if(complete)background='complete';
+   else if(!cacheStorage||typeof bundle?.prefetch!=='function'||bundle.canCache?.()===false)background='unavailable';
+   else if(discoveryFailure)background=discoveryFailure;
+   else if(!enabled&&background==='idle')background='off';
+  }
+  return{loaded,total,complete,background,enabled,forced,downloading};
  }
  // Only a factory-owned bundle supplies this callback; injected/shared bundles keep their own lifetime.
  function dispose(reason=new DOMException('Native asset store was closed.','AbortError')){if(controller.signal.aborted)return;controller.abort(reason);disposeBundle?.(controller.signal.reason);for(const go of resume.splice(0))go();}
@@ -287,21 +399,22 @@ export async function loadNativeApplicationAssets({delivery='all',onStatus,start
  let retained=false;
  const unlink=()=>{for(const signal of signals)signal.removeEventListener('abort',forward);},disposeBundle=reason=>{transport.abort(reason);unlink();};
  try{
- const base=(options.manifestUrl??'/api/native-application/manifest.json').replace(/[^/]*$/,''),sizes=new Map();let skipped=0,skippedFiles=0;
+ const base=(options.manifestUrl??'/api/native-application/manifest.json').replace(/[^/]*$/,'');let skipped=0,skippedFiles=0;
  // The transport's totals count every file of the manifest: the files this start leaves out are taken off.
  const onProgress=typeof options.onProgress==='function'?progress=>options.onProgress(progress?.bytes?{...progress,files:{done:progress.files.done,count:Math.max(progress.files.done,progress.files.count-skippedFiles)},bytes:{loaded:progress.bytes.loaded,total:Math.max(progress.bytes.loaded,progress.bytes.total-skipped)}}:progress):undefined;
  const bundle=await openNativeApplicationBundle({...options,signal:transport.signal,...(onProgress?{onProgress}:{})});
- const formed=new Set(bundle.files.filter(part=>part.jxl).map(part=>part.name));
- if(!bundle.files.length||delivery==='all'&&!formed.size){await bundle.loadModules();if(transport.signal.aborted)throw transport.signal.reason;const payload=bundle.payload();takeNativeAssetHeads(payload);return{payload,assets:null};}
+ if(!bundle.files.length||delivery==='all'&&!bundle.files.some(part=>part.jxl)){await bundle.loadModules();if(transport.signal.aborted)throw transport.signal.reason;const payload=bundle.payload();takeNativeAssetHeads(payload);return{payload,assets:null};}
  const payload=bundle.payload({partial:true}),heads=takeNativeAssetHeads(payload),index=indexNativeAssetReferences(payload),plan=createNativeAssetPlan(bundle);
  const everything=async()=>{skipped=0;skippedFiles=0;await bundle.loadModules();if(transport.signal.aborted)throw transport.signal.reason;bundle.attach(payload);for(const row of heads.values())bundle.attach(row);};
  if(delivery==='shadow'||!heads.size||!plan.rooms.has('family room')){await everything();if(transport.signal.aborted)throw transport.signal.reason;return{payload,assets:delivery==='shadow'?createNativeAssetStore({mode:'shadow',plan,index,heads}):null};}
- for(const part of bundle.files)sizes.set(part.name,part.size);
- // rooms: the start set and the Family Room now, any other room's files when it is entered. all: every file now, but
- // another room's JPEG XL forms only downloaded (kept as forms) and rebuilt when the room is entered.
- const first=new Set([...plan.start,...plan.rooms.get('family room').files]),names=bundle.files.map(part=>part.name);
- const start=names.filter(name=>first.has(name)||delivery==='all'&&!formed.has(name)),ahead=delivery==='all'?names.filter(name=>!start.includes(name)):[];
- if(delivery==='rooms')for(const [name,size] of sizes)if(!start.includes(name)){skipped+=size;skippedFiles++;}
+ // Keep manifest order. In all-files mode the remaining room forms are
+ // downloaded now, then rebuilt when the player enters the room.
+ const familyFiles=new Set(plan.rooms.get('family room').files),start=[],ahead=[];
+ for(const part of bundle.files){
+  if(!plan.deferred.has(part.name)||familyFiles.has(part.name)||(delivery==='all'&&!part.jxl))start.push(part.name);
+  else if(delivery==='all')ahead.push(part.name);
+  else{skipped+=part.size;skippedFiles++;}
+ }
  await Promise.all([bundle.loadModules(start),ahead.length?bundle.prefetch(ahead,{hold:true}):undefined]);bundle.attach(payload);for(const row of heads.values())bundle.attach(row);
  let pending;
  try{pending=deferNativeAssetRows(payload,heads,plan,bundle.discard);}catch(error){console.warn(error);await everything();if(transport.signal.aborted)throw transport.signal.reason;return{payload,assets:null};}

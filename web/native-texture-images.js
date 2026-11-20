@@ -71,6 +71,25 @@ export function copyNativeTextureDescriptor(destination, source) {
   copyNativeTextureBytes(destination, source, 0x120);
 }
 
+// Only ordinary private views can omit the native destination/source tails.
+function directRowBytes(bytes) {
+  return ArrayBuffer.isView(bytes) && Object.getPrototypeOf(bytes) === Uint8Array.prototype &&
+    !Object.hasOwn(bytes, 'subarray') && !Object.hasOwn(bytes, 'set') && !Object.hasOwn(bytes, 'constructor') &&
+    !Object.hasOwn(bytes, 'buffer') && !Object.hasOwn(bytes, 'length') && !Object.hasOwn(bytes, 'byteOffset') && !Object.hasOwn(bytes, 'byteLength') &&
+    Object.getPrototypeOf(bytes.buffer) === ArrayBuffer.prototype;
+}
+export function copyNativeTextureRow(destination, source, destinationOffset, sourceOffset, count, tail) {
+  if (directRowBytes(destination) && directRowBytes(source) && destinationOffset >= 0 && destinationOffset <= destination.length &&
+      sourceOffset >= 0 && sourceOffset <= source.length && count <= destination.length - destinationOffset && count <= source.length - sourceOffset &&
+      (destination.buffer !== source.buffer || destination.byteOffset + destinationOffset + count <= source.byteOffset + sourceOffset ||
+       source.byteOffset + sourceOffset + count <= destination.byteOffset + destinationOffset)) {
+    if (count <= 48) for (let i = 0; i < count; i++) destination[destinationOffset + i] = source[sourceOffset + i];
+    else destination.set(source.subarray(sourceOffset, sourceOffset + count), destinationOffset);
+    return;
+  }
+  copyNativeTextureBytes(tail(destination, destinationOffset), tail(source, sourceOffset), count);
+}
+
 export function copyNativeTextureBytes(destination, source, count) {
   bytes(destination); bytes(source);
   if (!Number.isInteger(count) || count < 0 || count > 0xffffffff) fail("unsigned byte copy count");

@@ -21,14 +21,34 @@ import {createBrowserBallzPoseReplica,BallzPoseMissing,ballzPoseMatchesNative} f
 const STALE=150;
 export function createBrowserBallzPoseDrawer({toGame,toPage,now=()=>performance.timeOrigin+performance.now(),defer,createReplica=createBrowserBallzPoseReplica}){
  const pets=new Map(),counts={jobs:0,poses:0,dropped:0,stale:0,learning:0,needs:0,unsupported:0,mismatches:0,verified:0};
- let queue=[],pumping=false,order=0;
- const pet=id=>{let p=pets.get(id);if(!p){p={replica:createReplica(),have:[0,0],learning:null,job:null,failed:false};pets.set(id,p);}return p;};
- function recycle(job){if(job.buffer&&!job.recycled){job.recycled=true;if(job.buffer.byteLength)toGame({k:'recycle',buffer:job.buffer},[job.buffer]);}}
+ const queue=[];let pumping=false,order=0;
+ const pet=id=>{let p=pets.get(id);if(!p){p={replica:createReplica(),have:[0,0],learning:null,job:null,queued:0,failed:false};pets.set(id,p);}return p;};
+ function recycle(job){const p=pets.get(job.pet);if(p?.job===job)p.job=null;if(job.buffer&&!job.recycled){job.recycled=true;if(job.buffer.byteLength)toGame({k:'recycle',buffer:job.buffer},[job.buffer]);}}
  function finish(job){job.left--;if(job.left<=0&&pets.get(job.pet)?.learning!==job)recycle(job);}
+ // Detach every waiting phase before recycle can synchronously receive another
+ // message. The currently running phase, if any, still owns its share of left.
+ function detach(id,p){
+  let done=p.learning;
+  if(p.queued){
+   let write=0;
+   for(let read=0;read<queue.length;read++){
+    const task=queue[read];
+    if(task.job.pet===id){if(--task.job.left===0&&!task.job.recycled)done=task.job;}
+    else{if(write!==read)queue[write]=task;write++;}
+   }
+   queue.length=write;p.queued=0;
+  }
+  p.learning=null;
+  return done;
+ }
  function learn(p,learned){p.replica.learn(learned);p.have=[Math.max(p.have[0],learned.upTo[0]),Math.max(p.have[1],learned.upTo[1])];}
  // Draws for the game's answers until the draw completes or misses nothing new.
  function study(id,p,job,missed=null){
-  try{if(missed)throw missed;p.replica.render(job,1);p.learning=null;toGame({k:'learned',pet:id});recycle(job);}
+  try{
+   if(missed)throw missed;
+   if(p.replica.study)p.replica.study(job);else p.replica.render(job,1,true);
+   p.learning=null;toGame({k:'learned',pet:id});recycle(job);
+  }
   catch(error){
    if(error instanceof BallzPoseMissing){p.learning=job;counts.needs++;toGame({k:'need',pet:id,[error.kind==='global'?'globals':'tokens']:[error.key]});}
    else{p.learning=null;counts.unsupported++;toGame({k:'unsupported',pet:id,reason:String(error?.message??error)});recycle(job);}
@@ -38,16 +58,20 @@ export function createBrowserBallzPoseDrawer({toGame,toPage,now=()=>performance.
  const behind=(p,job)=>p.have[0]>job.learned.upTo[0]||p.have[1]>job.learned.upTo[1];
  function run(task){
   const {job,t,verify}=task,p=pets.get(job.pet);
+  if(p)p.queued--;
   if(!p||p.job!==job||job.failed){finish(job);return;}
   if(now()-job.at>STALE){counts.stale++;finish(job);return;}
   // An answer came while the job waited: the job only teaches, as one that arrives after the answer does.
   if(behind(p,job)){job.failed=true;counts.learning++;study(job.pet,p,job);finish(job);return;}
   try{
-   const output=p.replica.render(job,t);
    if(verify){
-    if(ballzPoseMatchesNative(output,job.verify.area,job.verify.under,job.verify.native)){counts.verified++;toGame({k:'verified',pet:job.pet,sequence:job.sequence});}
+    const matches=p.replica.verify?p.replica.verify(job):ballzPoseMatchesNative(p.replica.render(job,t,true),job.verify.area,job.verify.under,job.verify.native);
+    if(matches){counts.verified++;toGame({k:'verified',pet:job.pet,sequence:job.sequence});}
     else{job.failed=true;p.failed=true;counts.mismatches++;toGame({k:'mismatch',pet:job.pet});}
-   }else if(output){counts.poses++;toPage({k:'pose',pet:job.pet,sequence:job.sequence,t,left:output.left,top:output.top,width:output.width,height:output.height,pixels:output.pixels,mask:output.mask},[output.pixels.buffer,output.mask.buffer]);}
+   }else{
+    const output=p.replica.render(job,t,true);
+    if(output){counts.poses++;toPage({k:'pose',pet:job.pet,sequence:job.sequence,t,left:output.left,top:output.top,width:output.width,height:output.height,pixels:output.pixels,mask:output.mask},[output.pixels.buffer,output.mask.buffer]);}
+   }
   }catch(error){
    job.failed=true;
    if(error instanceof BallzPoseMissing){counts.learning++;study(job.pet,p,job,error);finish(job);return;}
@@ -59,7 +83,9 @@ export function createBrowserBallzPoseDrawer({toGame,toPage,now=()=>performance.
   pumping=false;if(!queue.length)return;
   // The earliest phase first; among equal phases, the job that came first.
   let best=0;for(let i=1;i<queue.length;i++)if(queue[i].rank<queue[best].rank||(queue[i].rank===queue[best].rank&&queue[i].order<queue[best].order))best=i;
-  const [task]=queue.splice(best,1);run(task);
+  const task=queue[best],last=queue.pop();
+  if(best<queue.length)queue[best]=last;
+  run(task);
   if(queue.length&&!pumping){pumping=true;defer(pump);}
  }
  function receive(message){
@@ -68,16 +94,31 @@ export function createBrowserBallzPoseDrawer({toGame,toPage,now=()=>performance.
    // A replica whose published pose differed from the native one draws nothing more.
    if(p.failed){recycle(job);return;}
    // The pet's earlier job is over: its frame has been replaced.
-   const before=queue.length;queue=queue.filter(task=>{if(task.job.pet!==job.pet)return true;finish(task.job);return false;});counts.dropped+=before-queue.length;
-   if(p.learning&&p.learning!==job){const old=p.learning;p.learning=null;recycle(old);}
+   counts.dropped+=p.queued;
+   const old=detach(job.pet,p);
    p.job=job;
+   // An ordered game port can refer to the immediately preceding endpoint, including
+   // one whose queued draws were superseded. Keep only the two coordinate planes.
+   const prior=p.endpoint;
+   let missing=false;
+   if(job.aFrom!==undefined){
+    if(prior&&prior.sequence===job.aFrom&&job.sequence===prior.sequence+1){
+     job.a={...job.a,frame:prior.frame,points:prior.points};
+    }else missing=true;
+   }
+   p.endpoint=job.keepEndpoint?{sequence:job.sequence,frame:job.b.frame,points:job.b.points}:null;
    // A copy the replica learned after this job's bytes were taken has no bytes in it: the job only teaches.
    const late=behind(p,job);
-   learn(p,job.learned);
+   try{learn(p,job.learned);}finally{if(old)recycle(old);}
+   if(p.job!==job){recycle(job);return;}
+   if(missing){counts.dropped++;recycle(job);return;}
    if(late){counts.learning++;job.left=1;study(job.pet,p,job);return;}
-   const tasks=[...(job.verify?[{job,t:1,verify:true,rank:-1}]:[]),...job.phases.map((t,rank)=>({job,t,verify:false,rank}))];
-   job.left=tasks.length;for(const task of tasks){task.order=order++;queue.push(task);}
-   if(!tasks.length)recycle(job);
+   const phases=job.phases,count=phases.length;
+   job.left=count+(job.verify?1:0);
+   p.queued=job.left;
+   if(job.verify)queue.push({job,t:1,verify:true,rank:-1,order:order++});
+   for(let rank=0;rank<count;rank++)queue.push({job,t:phases[rank],verify:false,rank,order:order++});
+   if(!job.left)recycle(job);
    if(!pumping){pumping=true;defer(pump);}
   }else if(message.k==='answer'){
    const p=pets.get(message.pet);if(!p)return;
@@ -88,8 +129,7 @@ export function createBrowserBallzPoseDrawer({toGame,toPage,now=()=>performance.
    if(news)study(message.pet,p,job);else{p.learning=null;recycle(job);}
   }else if(message.k==='forget'){
    const p=pets.get(message.pet);if(!p)return;
-   queue=queue.filter(task=>{if(task.job.pet!==message.pet)return true;finish(task.job);return false;});
-   if(p.learning)recycle(p.learning);pets.delete(message.pet);
+   const old=detach(message.pet,p);p.job=null;pets.delete(message.pet);if(old)recycle(old);
   }
  }
  return {receive,stats:()=>({...counts,pets:pets.size,queued:queue.length})};

@@ -72,7 +72,7 @@ function generalOptions(dialog,width,height,menuRow,scale,style,scroll){
  const client=extension?.parentElement??nativeCheck.parentElement,visible=node=>node.style.display!=='none'&&node.style.visibility!=='hidden';
  const rect=node=>({node,x:parseFloat(node.style.left)||0,y:parseFloat(node.style.top)||0,w:parseFloat(node.style.width)||0,h:parseFloat(node.style.height)||0});
  const nodes=[...client.children,...(extension?.children??[])].filter(visible),groups=nodes.filter(n=>n.classList.contains('nd-group')).map(rect),buttons=nodes.filter(n=>['1','2','9'].includes(n.dataset.nativeControlId));
- const rows=nodes.filter(n=>!n.classList.contains('nd-group')&&!buttons.includes(n)&&(n.dataset.nativeControlId||n.tagName==='LABEL')).map(rect);
+ const rows=nodes.filter(n=>!n.classList.contains('nd-group')&&!buttons.includes(n)&&(n.dataset.nativeControlId||n.tagName==='LABEL'||n.dataset.optionsRow==='true')).map(rect);
  groups.sort((a,b)=>a.x-b.x||a.y-b.y);
  const panelWidth=Math.min(480,width-16),panelHeight=Math.max(80,height-16),innerWidth=panelWidth-16;
  style(dialog,{width:panelWidth+'px',height:panelHeight+'px',fontSize:'16px',lineHeight:'20px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
@@ -299,7 +299,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   if(panBy(dx,dy))geometry.client.dispatchEvent(new view.PointerEvent('pointermove',{pointerId:id,pointerType:'touch',isPrimary:true,bubbles:true,clientX:f.x,clientY:f.y,buttons:1}));
  };
  const down=e=>{
-  if(taking||e.pointerType!=='touch'||!geometry||!geometry.client.contains(e.target))return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,view:false});if(fingers.size!==2)return;
+  if(taking||e.pointerType!=='touch'||!geometry||!geometry.client.contains(e.target))return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,view:pinch!==null});if(fingers.size!==2)return;
   taking=true;try{for(const [id,f]of fingers){f.view=true;const cancel=new view.PointerEvent('pointercancel',{pointerId:id,pointerType:'touch',bubbles:true});cancel.viewGesture=true;geometry.client.dispatchEvent(cancel);}}finally{taking=false;}pinch=span();
  };
  const move=e=>{
@@ -307,9 +307,29 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   if(pinch&&fingers.size>=2&&geometry){const next=span();zoomAt(zoom.scale*next.distance/pinch.distance,pinch.x,pinch.y);panBy(next.x-pinch.x,next.y-pinch.y);pinch=next;}
   else if(!edge&&!f.view&&zoom.scale>1)drift();
  };
- const up=e=>{if(taking||!fingers.delete(e.pointerId))return;if(fingers.size<2&&pinch){pinch=null;if(zoom.scale<1.05){zoom={scale:1,x:0,y:0};applyZoom();report(false);}}};
- const blur=()=>{fingers.clear();pinch=null;};
- doc.addEventListener('pointerdown',down,true);doc.addEventListener('pointermove',move,true);for(const type of ['pointerup','pointercancel'])doc.addEventListener(type,up,true);view.addEventListener('blur',blur);
+ const up=e=>{
+  if(taking||!fingers.delete(e.pointerId)||!pinch)return;
+  // If a third contact replaces a pinch finger, start measuring the new
+  // pair at its current positions. Lifting a finger does not move the view.
+  if(fingers.size>=2){pinch=span();return;}
+  pinch=null;if(zoom.scale<1.05){zoom={scale:1,x:0,y:0};applyZoom();report(false);}
+ };
+ function releaseGesture(){
+  fingers.clear();pinch=null;
+  if(edge){view.cancelAnimationFrame(edge);edge=0;}
+ }
+ const visibilityChanged=()=>{if(doc.hidden)releaseGesture();};
+ const lost=e=>{
+  const finger=fingers.get(e.pointerId);
+  // The gameplay client relinquishes its finger before opening the gallery.
+  // A pinch, by contrast, already belongs to the view when it gives up capture.
+  if(e.pointerType!=='touch'||e.target!==geometry?.client||!finger||finger.view)return;
+  fingers.delete(e.pointerId);
+  if(edge){view.cancelAnimationFrame(edge);edge=0;}
+ };
+ doc.addEventListener('lostpointercapture',lost,true);
+ doc.addEventListener('pointerdown',down,true);doc.addEventListener('pointermove',move,true);for(const type of ['pointerup','pointercancel'])doc.addEventListener(type,up,true);view.addEventListener('blur',releaseGesture);
+ view.addEventListener('pagehide',releaseGesture);doc.addEventListener('visibilitychange',visibilityChanged);
  function refresh(){
   if(disposed)return;if(refreshing){queue();return state;}refreshing=true;try{return arrange();}finally{refreshing=false;}
  }
@@ -408,5 +428,5 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
  const mutation=new view.MutationObserver(queue);mutation.observe(workspace,{childList:true,subtree:true});
  const resize=typeof view.ResizeObserver==='function'?new view.ResizeObserver(queue):null;resize?.observe(viewport);
  view.addEventListener('resize',resized);view.visualViewport?.addEventListener('resize',resized);refresh();
- return{refresh,toggleZoom,zoomAt,panBy,snapshot:()=>state,dispose(){if(disposed)return;disposed=true;mutation.disconnect();resize?.disconnect();view.removeEventListener('resize',resized);view.visualViewport?.removeEventListener('resize',resized);doc.removeEventListener('pointerdown',down,true);doc.removeEventListener('pointermove',move,true);for(const type of ['pointerup','pointercancel'])doc.removeEventListener(type,up,true);view.removeEventListener('blur',blur);unpublish();restore();}};
+ return{refresh,toggleZoom,zoomAt,panBy,snapshot:()=>state,dispose(){if(disposed)return;disposed=true;mutation.disconnect();resize?.disconnect();view.removeEventListener('resize',resized);view.visualViewport?.removeEventListener('resize',resized);doc.removeEventListener('pointerdown',down,true);doc.removeEventListener('pointermove',move,true);doc.removeEventListener('lostpointercapture',lost,true);for(const type of ['pointerup','pointercancel'])doc.removeEventListener(type,up,true);view.removeEventListener('blur',releaseGesture);view.removeEventListener('pagehide',releaseGesture);doc.removeEventListener('visibilitychange',visibilityChanged);releaseGesture();unpublish();restore();}};
 }

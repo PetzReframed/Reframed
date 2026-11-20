@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
 import { createNativeHeapRecordViews } from '../web/native-actor-storage.js';
 import { createNativeWorldFrameActorDrawing } from '../web/native-world-frame-actor-drawing.js';
+import { createBrowserFrameMotionCapture } from '../web/browser-frame-motion.js';
 
 function fixture(rectangles = []) {
   const memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
@@ -61,6 +62,70 @@ test('full coverage or field138 draws complete union once; no intersections stil
     assert.deepEqual(f.log, [['draw', [10, 10, 30, 30], [10, 10, 30, 30]], ['finish']]);
   }
   const f = fixture([[0, 0, 5, 5]]); f.draw(); assert.deepEqual(f.log, [['finish']]);
+});
+function captureDrawing(f) {
+  const pixels = new Uint8Array(40 * 40 * 3), canvas = {};
+  const motion = createBrowserFrameMotionCapture({wasm:null, surface:{
+    bitmapForSurface: () => f.destination, bitmapPixels: () => pixels,
+    describeBitmap: () => ({bitsPerPixel:24,topDown:true,stride:120,width:40,height:40}),
+    bitmapOriginForSurface: () => ({x:0,y:0}),
+  }});
+  f.world.nativeFrameMotion = motion;
+  motion.display(canvas, {source:f.destination,x:0,y:0,sourceX:0,sourceY:0});
+  return {motion,pixels,canvas};
+}
+test('disjoint native dirty region keeps actor motion anchor without copying untouched bitmap rows', () => {
+  const f = fixture([[0, 0, 5, 5]]);
+  const {motion,pixels,canvas} = captureDrawing(f);
+  let copied = 0;
+  const typedArray = Object.getPrototypeOf(Uint8Array.prototype), originalSet = typedArray.set;
+  try {
+    typedArray.set = function(source, ...rest) {
+      if (source.buffer === pixels.buffer) copied += source.byteLength;
+      return originalSet.call(this, source, ...rest);
+    };
+    f.draw();
+  } finally { typedArray.set = originalSet; }
+  assert.deepEqual(f.log, [['finish']]);
+  assert.equal(motion.take(canvas), null);
+  f.put(f.bounds, [12,10,32,30]);
+  f.actor.state.flag13c = 1;
+  const virtual = f.world.invokeNativeFramePublicationVirtual;
+  f.world.invokeNativeFramePublicationVirtual = (receiver, table, slot, ...args) => {
+    if (slot === 0x74) pixels[(12 + 10 * 40) * 3] = 71;
+    return virtual(receiver, table, slot, ...args);
+  };
+  f.draw();
+  const [layer] = motion.take(canvas).layers;
+  assert.deepEqual([layer.dx,layer.dy,layer.z,layer.color[0],layer.under[0]], [-2,0,1,71,0]);
+  assert.equal(copied, 0);
+});
+test('delegated region pixel writes precede the first intersecting paint and stay in the actor layer', () => {
+  const f = fixture([[0,0,5,5]]);
+  const {motion,pixels,canvas} = captureDrawing(f);
+  f.draw();
+  motion.take(canvas);
+  f.put(f.bounds,[12,10,32,30]);
+  const delegate = {field0:{}}, clip = f.alloc(16).state;
+  f.put(clip,[12,10,15,12]);
+  f.region.state.field2c=delegate;
+  const virtual=f.world.invokeNativeFramePublicationVirtual, at=(12+10*40)*3;
+  let counts=0;
+  f.world.invokeNativeFramePublicationVirtual=(receiver,table,slot,...args)=>{
+    if(receiver===delegate) {
+      if(slot===8) { pixels[at]=61; return counts++===0?1:0; }
+      assert.equal(slot,0x10);
+      pixels[at+1]=62;
+      return clip;
+    }
+    if(slot===0x74)pixels[at+2]=63;
+    return virtual(receiver,table,slot,...args);
+  };
+  f.draw();
+  const [layer]=motion.take(canvas).layers;
+  assert.deepEqual([...layer.under.subarray(0,3)],[0,0,0]);
+  assert.deepEqual([...layer.color.subarray(0,3)],[61,62,63]);
+  assert.deepEqual([layer.mask[0],layer.z,layer.dx],[1,1,-2]);
 });
 test('delegated region virtuals ignore index and reload live count after each clipped draw', () => {
   const f = fixture(), delegate = { field0: {} }, calls = [], r = f.alloc(16).state;

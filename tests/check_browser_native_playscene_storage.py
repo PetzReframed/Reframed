@@ -82,7 +82,18 @@ SCRIPT=r"""async()=>{
  await reject(()=>deletion.remove({name:'../A.env',expectedId:newer.id}),'filename');
  check((await deletion.loadFiles())[0].id===newer.id,'stale delete keeps latest head');
  const erase=IDBObjectStore.prototype.delete;IDBObjectStore.prototype.delete=function(...args){if(this.transaction.db.name===deletionName)throw new DOMException('Injected deletion failure','UnknownError');return erase.apply(this,args);};
- try{await reject(()=>deletion.remove({name:'A.env',expectedId:newer.id}),'Injected deletion');}finally{IDBObjectStore.prototype.delete=erase;}
+ const rename=(to,expectedId=newer.id)=>deletion.rename({name:'A.env',to,expectedId,stat:{ctime:6,mtime:6}});
+ try{
+  await reject(()=>deletion.remove({name:'A.env',expectedId:newer.id}),'Injected deletion');
+  await reject(()=>rename('C.env'),'Injected deletion');
+ }finally{IDBObjectStore.prototype.delete=erase;}
+ await reject(()=>rename('C.env',da.id),'conflicts');
+ let collision;try{await rename('B.env');}catch(error){collision=error;}
+ check(collision?.name==='ConstraintError','occupied destination rejects rename');
+ const namesAfter=await deletion.loadFiles();
+ check(namesAfter.length===2&&namesAfter[0].id===newer.id&&namesAfter[1].id===db.id,'failed renames preserve both source and peer destination');
+ const changedCase=await rename('a.env');
+ check(changedCase.ordinal===newer.ordinal&&changedCase.name==='a.env'&&changedCase.id===newer.id,'case-only rename retains ordinal and content');
  check((await deletion.loadFiles()).length===2&&(await deletion.loadFiles())[0].id===newer.id,'aborted delete preserves records');
  const removed=await deletion.remove({name:'a.env',expectedId:newer.id});check(removed.id===newer.id,'delete returns exact removed head');deletion.close();
  const deletedReopened=await openBrowserNativePlaysceneStorage({name:deletionName}),kept=await deletedReopened.loadFiles();

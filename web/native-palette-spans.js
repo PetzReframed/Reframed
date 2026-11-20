@@ -11,11 +11,45 @@ import {nativeByteDataView} from './native-runtime-memory.js';
 const bufferCheck=()=>{let last=null,other=null,apart=false;return (pixels,source)=>{if(pixels!==last||source!==other){last=pixels;other=source;apart=pixels.buffer!==source.buffer;}return apart;};};
 const paletteApart=bufferCheck(),textureApart=bufferCheck();
 
+// One private BGR edge after the caller has checked both surfaces, the
+// inclusive address range and its native Bresenham arithmetic.
+export function drawNativeBgrEdge(pixels,first,rowStep,xStep,dx,dy,blue,green,red){
+ const shallow=dx>dy,major=shallow?dx:dy,minor=shallow?dy:dx;
+ const majorStep=shallow?xStep:rowStep,minorStep=shallow?rowStep:xStep;
+ let at=first,error=minor-major/2;
+ for(let remaining=major/2;;remaining--){
+  pixels[at]=blue;pixels[at+1]=green;pixels[at+2]=red;
+  if(remaining===0)break;
+  if(error>=0){at+=minorStep;error-=major;}
+  at+=majorStep;error+=minor;
+ }
+}
+
 export function fillNativePaletteSpan(pixels,palette,at,count,index){
  if(count<=0)return;
  const color=(index&255)*4,end=at+count*3;
  if(at>=0&&end<=pixels.length&&color+3<=palette.length&&paletteApart(pixels,palette)){
   const blue=palette[color],green=palette[color+1],red=palette[color+2];
+  // A grey BGR scanline is one contiguous run of identical bytes.
+  if(count>=8&&blue===green&&blue===red&&typeof blue==='number'&&Number.isInteger(at)&&Number.isInteger(count)
+   &&ArrayBuffer.isView(pixels)&&pixels instanceof Uint8Array&&pixels.buffer instanceof ArrayBuffer){
+   Uint8Array.prototype.fill.call(pixels,blue,at,end);return;
+  }
+  if(count>=8&&Number.isInteger(at)&&Number.isInteger(count)
+   &&ArrayBuffer.isView(pixels)&&pixels instanceof Uint8Array&&pixels.buffer instanceof ArrayBuffer&&!pixels.buffer.resizable
+   &&ArrayBuffer.isView(palette)&&palette instanceof Uint8Array){
+   // Four BGR pixels span three little-endian words, even at an unaligned start.
+   const bgrb=blue|(green<<8)|(red<<16)|(blue<<24);
+   const grbg=green|(red<<8)|(blue<<16)|(green<<24);
+   const rbgr=red|(blue<<8)|(green<<16)|(red<<24);
+   const out=nativeByteDataView(pixels);
+   let p=at;
+   for(;p+12<=end;p+=12){
+    out.setUint32(p,bgrb,true);out.setUint32(p+4,grbg,true);out.setUint32(p+8,rbgr,true);
+   }
+   for(;p<end;p+=3){pixels[p]=blue;pixels[p+1]=green;pixels[p+2]=red;}
+   return;
+  }
   for(let p=at;p<end;p+=3){pixels[p]=blue;pixels[p+1]=green;pixels[p+2]=red;}
   return;
  }

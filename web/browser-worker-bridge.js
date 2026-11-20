@@ -6,11 +6,13 @@ import {createBrowserRemoteWorkerObjects} from './browser-remote-objects.js';
 import {createBrowserWorkerCanvases} from './browser-worker-canvas.js';
 import {createBrowserRemoteAudioContext} from './browser-remote-audio.js';
 
-// Motion payload arrays are owned by this published frame; poses are not.
+// Motion payload arrays are owned by this published frame.
 export function browserFrameTransfers(bitmap,motion){
- const transfers=[bitmap],seen=new Set(transfers);
+ const transfers=[bitmap];
+ if(!motion)return transfers;
+ const seen=new Set(transfers);
  const add=view=>{const buffer=view?.buffer;if(buffer instanceof ArrayBuffer&&!seen.has(buffer)){seen.add(buffer);transfers.push(buffer);}};
- if(motion){add(motion.base);add(motion.patch?.owner);for(const layer of motion.patch?.layers??[]){add(layer.mask);add(layer.color);add(layer.under);}}
+ add(motion.base);add(motion.patch?.owner);for(const layer of motion.patch?.layers??[]){add(layer.mask);add(layer.color);add(layer.under);}
  return transfers;
 }
 
@@ -30,8 +32,61 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
  let objects=null;
  const channel=createBrowserRemoteWorkerChannel(buffer,{poke:()=>post({k:'poke'}),handle:request=>objects.invoke(request)});
  // A frame's overlays name their page elements by handle (the page presenter places them).
- const overlay=o=>({seq:o.seq,element:objects.handleOf(o.element),x:o.x,y:o.y,hidden:o.hidden,dx:o.dx,dy:o.dy,styles:o.styles.map(([e,k,v])=>[objects.handleOf(e),k,v])});
- const canvases=createBrowserWorkerCanvases({send:(canvas,bitmap,motion,frame,overlays)=>post({k:'frame',i:objects.handleOf(canvas),b:bitmap,m:motion,f:frame,o:overlays&&overlays.map(overlay)},browserFrameTransfers(bitmap,motion)),sendPoses:(canvas,poses)=>post({k:'poses',i:objects.handleOf(canvas),p:poses}),sendPose:(_canvas,pose)=>post({k:'pose',p:pose}),sendRetire:canvas=>post({k:'frameRetired',i:objects.handleOf(canvas)})});
+ function overlay(o){
+  const record={seq:o.seq,element:objects.handleOf(o.element),x:o.x,y:o.y,hidden:o.hidden,dx:o.dx,dy:o.dy};
+  const styles=o.styles;
+  if(styles.length)record.styles=styles.map(([e,k,v])=>[objects.handleOf(e),k,v]);
+  return record;
+ }
+ // Erase planes are retained by native capture. For a rectangle wholly
+ // outside this readback, even a later crossing pose can't sample either
+ // plane. Keep its ordered slot and an uploadable BGR rectangle on the wire.
+ let emptyBgr;
+ // WebGL's vertex shader converts its integer pixel coordinates to float32.
+ const pixel=value=>Number.isInteger(value)&&Math.abs(value)<=0x1000000;
+ const validRect=r=>r&&pixel(r.x)&&pixel(r.y)&&pixel(r.width)&&pixel(r.height)&&r.width>0&&r.height>0;
+ function fullPlane(plane,length){
+  return ArrayBuffer.isView(plane)&&Object.getPrototypeOf(plane)===Uint8Array.prototype&&
+   !Object.hasOwn(plane,'buffer')&&!Object.hasOwn(plane,'byteOffset')&&!Object.hasOwn(plane,'length')&&
+   plane.buffer instanceof ArrayBuffer&&!plane.buffer.resizable&&plane.byteOffset===0&&plane.length===length&&plane.buffer.byteLength===length;
+ }
+ function sendPoses(canvas,header,owned,planes=[]){
+  const base=header.base,whole=owned instanceof ArrayBuffer&&base instanceof Uint8ClampedArray&&base.buffer===owned&&base.byteOffset===0&&base.byteLength===owned.byteLength;
+  const message={k:'poses',i:objects.handleOf(canvas),p:header};
+  let transfer=whole?[owned,...planes]:planes,pets;
+  if(validRect(header)&&Array.isArray(header.pets))for(let i=0;i<header.pets.length;i++){
+   const pet=header.pets[i],e=pet?.erase;
+   if(!validRect(e)||(e.width===1&&e.height===1))continue;
+   const x=e.x-header.x,y=e.y-header.y,right=x+e.width,bottom=y+e.height;
+   if(!pixel(x)||!pixel(y)||!pixel(right)||!pixel(bottom))continue;
+   const length=e.width*e.height*3;
+   let erase;
+   if(x<header.width&&y<header.height&&right>0&&bottom>0){
+    // All compositors sample only this header's pixels, even for a late pose.
+    // Clip whole rows only when both snapshots would otherwise clone a large
+    // invisible prefix or suffix. The retained capture buffers stay attached.
+    if(x<0||right>header.width||(y>=0&&bottom<=header.height))continue;
+    const top=Math.max(0,y),rows=Math.min(header.height,bottom)-top,size=rows*e.width*3;
+    if(size*2>length||length-size<1024||!fullPlane(e.native,length)||!fullPlane(e.under,length)||
+       e.native.buffer===e.under.buffer)continue;
+    const first=(top-y)*e.width*3,packed=new Uint8Array(2*size);
+    packed.set(new Uint8Array(e.native.buffer,first,size));
+    packed.set(new Uint8Array(e.under.buffer,first,size),size);
+    erase={...e,y:header.y+top,height:rows,native:packed.subarray(0,size),under:packed.subarray(size)};
+    if(transfer===planes)transfer=planes.slice();
+    transfer.push(packed.buffer);
+   }else{
+    if(!(e.native instanceof Uint8Array)||!(e.under instanceof Uint8Array)||e.native.length!==length||e.under.length!==length)continue;
+    emptyBgr??=new Uint8Array(3);
+    erase={...e,width:1,height:1,native:emptyBgr,under:emptyBgr};
+   }
+   pets??=header.pets.slice();
+   pets[i]={...pet,erase};
+  }
+  if(pets)message.p={...header,pets};
+  post(message,transfer);
+ }
+ const canvases=createBrowserWorkerCanvases({send:(canvas,bitmap,motion,frame,overlays,expectsPoses)=>post({k:'frame',expectsPoses,i:objects.handleOf(canvas),b:bitmap,m:motion,f:frame,o:overlays&&overlays.map(overlay)},browserFrameTransfers(bitmap,motion)),sendPoses,sendPose:(_canvas,pose,planes)=>post({k:'pose',p:pose},planes),sendRetire:canvas=>post({k:'frameRetired',i:objects.handleOf(canvas)})});
  // Queued writes and later() calls left at the end of a task are posted.
  objects=createBrowserRemoteWorkerObjects({call:message=>channel.call(message),post:message=>channel.post(message),canvasFactory:proxy=>canvases.wrap(proxy)});
  const root=(name,info)=>roots[name]===undefined?undefined:objects.proxy(roots[name],info);

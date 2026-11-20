@@ -4,63 +4,504 @@
 // 11a0:407e mode 0 and drawn in the stage's order (1080:18ac, 1080:19f5). Everything here is plain data (numbers,
 // strings, arrays) apart from the art it draws with, so a later milestone can save it.
 import {createOddballzShell,sampleOddballzShell} from './input.js';
+import {pointOddballzCreature} from './pointer.js';
+import {pointOddballzGrubJar,pointOddballzPhysicalToy,sampleOddballzPhysicalFlags} from './grub-jar.js';
+import {pointOddballzFlavorPicker,drawOddballzFlavorPicker} from './flavor-picker.js';
+import {tickOddballzLollipop} from './lollipop.js';
+import {tickOddballzDropper} from './dropper.js';
+import {tickOddballzRoboPogo} from './robo-pogo.js';
+import {tickOddballzBigMetalBall} from './big-metal-ball.js';
+import {tickOddballzAtomicBall} from './atomic-ball.js';
+import {tickOddballzPopBox,drawOddballzPopBox,pushOddballzPopBoxHead} from './pop-box.js';
+import {tickOddballzMagnet} from './magnet.js';
+import {tickOddballzFire,tickOddballzRaygun} from './fire.js';
+import {tickOddballzSlimeFood} from './slime-food.js';
+import {processOddballzCatEvents} from './cat-events.js';
+import {tickOddballzRayBullet} from './raygun.js';
+import {tickOddballzQuark} from './quark.js';
+import {setOddballzPhysicalHolder,showOddballzPhysicalOwner,tickOddballzLightSwitch} from './physical-owner.js';
+import {initializeOddballzStageContents} from './stage-contents.js';
+import {cleanupOddballzShelfToys,enableLegacyShelfButton,oddballzEggTrayCount,pointOddballzShelf,pointOddballzShelfButtons,refreshOddballzShelfPaint,refreshOddballzShelfFlavor,refreshOddballzShelfLollipop,tickOddballzShelfCovers,tickOddballzShelfHandEdges} from './shelf-contents.js';
+import {tickOddballzSnow} from './snow.js';
+import {drawOddballzTextTips} from './text-tips.js';
+import {requestOddballzShelfPopup,tickOddballzShelfPopup,drawOddballzShelfPopup} from './shelf-popup.js';
+import {updateOddballzCatAttachment} from './cat-attachment.js';
+import {initializeOddballzCatSound,initializeOddballzTrayVoices} from './cat-sound.js';
+import {updateOddballzPeriodicCat} from './cat-periodic.js';
+import {pointOddballzFood,startOddballzFood,tickOddballzFood} from './food.js';
 import {createOddballzCursor,setOddballzCursor,goOddballzCursor,playOddballzCursor,resetOddballzCursor,tickOddballzCursor,ODDBALLZ_CURSOR_RESOURCE} from './cursor.js';
-import {createOddballzSprite,createOddballzEgg,createOddballzCrate,oddballzCrateRects,oddballzEggsAtHome,pointOddballzEgg,updateOddballzEgg,updateOddballzFunnel,
- putOddballzSpriteAway,setOddballzSpriteRect,moveOddballzSprite,ODDBALLZ_Z} from './egg.js';
-import {createOddballzCat,startOddballzCat,tickOddballzCat,queueOddballzEvent} from './states.js';
-import {createOddballzBallz} from './ballz.js';
-import {readOddballzScripts,createOddballzScriptSprite} from './script.js';
-import {createOddballzCreature,oddballzCreatureDrawing} from './creature.js';
-import {drawOddballzBallzFrame} from './draw.js';
-import {oddballzShelfPlace,oddballzShelfKeptInside,drawOddballzShelf,drawOddballzFrame,drawOddballzBackground,createOddballzSurface} from './playpen.js';
+import {createOddballzSprite,createOddballzEgg,createOddballzCrate,oddballzEggCrateRect,oddballzShelfRect,oddballzEggsAtHome,pointOddballzEgg,updateOddballzEgg,updateOddballzFunnel,
+ putOddballzSpriteAway,setOddballzSpriteRect,spriteCenterHalf,moveOddballzSprite,pushOddballzSprite,updateOddballzSprite,stepOddballzFilmstrip,keepOddballzSpriteInside,openOddballzFunnel,oddballzFunnelX,ODDBALLZ_Z} from './egg.js';
+import {changeOddballzGlobalMachine,createOddballzCat,startOddballzCat,tickOddballzCat,queueOddballzEvent,resetOddballzEmotionRecords,initializeOddballzCatFudgers,applyOddballzCatHeadLimits,ODDBALLZ_STATE} from './states.js';
+import {createOddballzBallz,paintableBalls,resetOddballzPaint,saveOddballzPaint,snapshotOddballzPaint,restoreOddballzPaint} from './ballz.js';
+import {completeOddballzLearnedBrain,createOddballzBrain} from './brain.js';
+import {initializeOddballzCatSchedules} from './cat-calendar.js';
+import {readOddballzScripts,createOddballzScriptSprite,loadOddballzScripts,clearOddballzScript,createOddballzThrowMotion} from './script.js';
+import {createUnloadedOddballzCreature,oddballzCreatureDrawing,publishOddballzCreatureRect} from './creature.js';
+import {createOddballzScriptFudgers} from './fudger.js';
+import {createOddballzCatSliderBank,initializeOddballzCatSliderBank,saveOddballzCatSliderValues} from './cat-sliders.js';
+import {emptyOddballzLnzModel} from './lnz.js';
+import {reconstructOddballzAgeModel,reconstructOddballzSameParentModel} from './model.js';
+import {drawOddballzBallzFrame,prepareOddballzStageWhiskers} from './draw.js';
+import {ODDBALLZ_SHELF_STRIP,oddballzShelfPlace,oddballzShelfKeptInside,drawOddballzShelf,drawOddballzFrame,drawOddballzBackground,createOddballzSurface} from './playpen.js';
+import {bindOddballzPopBoxTunes} from './pop-box-tunes.js';
+import {bindOddballzToySettings} from './toy-settings.js';
 const s16=v=>(v<<16)>>16;
+function resetVisitResponseIds(cat){
+ // 10c0:1a22 invalidates the response word of each packet (+9265, +9273,
+ // +9295). Source, event and countdown words retain their previous values.
+ (cat.transformationPacket??=new Array(7))[2]=-1;
+ cat.field9273=-1;
+ cat.field9295=-1;
+}
+function initializeWorldCatSliders(w){
+ const date=w.shell.openingDate;
+ const {eggTray:tray,eggSlot:slot}=w.shell;
+ const {lastAge,awayOverTwoDays}=initializeOddballzCatSliderBank(w.cat.sliders,w.cat.being.model,{
+  ...w.catProfile,random:w.random,retail:w.retail,tray,slot,date
+ });
+ // 1a22 writes the three date rows during setup. Row 20 stays at its
+ // previously saved age until 1913 checkpoints the live slider bank.
+ if(tray>=0&&slot>=0){
+  const values=date.map((value,i)=>[55+i,value]);
+  w.scene.rememberCreatureDefaults?.({tray,slot,values:[...values,...w.cat.sliders.map((slider,i)=>[6+i,slider.value])]});
+  w.scene.writeCreatureProfile?.({tray,slot,values});
+ }
+ w.cat.lastAge=lastAge;
+ w.cat.awayOverTwoDays=awayOverTwoDays;
+ // 10c0:1a22 clears the sampling state before a new creature takes input.
+ w.cat.field93ab=w.cat.field93d9=w.cat.field93d5=w.cat.field93d7=w.cat.field917b=0;
+ w.cat.field9465=0;w.cat.field9467=0;
+ // 1a22 → 1118:217f compares the active LNZ's OddLove name with the
+ // original registered TAG names. Player-edited pet names belong to the profile.
+ const partner=w.cat.being.model.oddLoveBreedName;
+ w.cat.hasOddLovePartner=!!partner&&w.scene.eggs.some(egg=>(egg.name??w.scene.creatures?.get(egg.code)?.name)===partner);
+ w.cat.oddLoveTicks=0xc4e;
+ w.cat.cursorDirections??=new Int16Array(20);
+ w.cat.targetType=0;
+ w.cat.field94b1=0;
+ w.cat.field94b7=0;
+ w.cat.field94ed=0;
+ w.cat.field94f1=0;
+ w.cat.field94f5=0;
+ w.cat.field94bb=0;
+ w.cat.field94c1=0;w.cat.field94c3=0;w.cat.field94c5=0; // 10c0:237d..2391, last examined toy.
+ // 10c0:1a22 sets the navigation words before the creature's first idle choice.
+ const approach=w.cat.approach??={};
+ approach.target=5;approach.action=152;approach.repeats=2;approach.mode=1;
+ w.cat.field9455=0;
+ w.cat.field9211=0; // 10c0:1a22 starts each creature with its temporary coat inactive.
+ w.cat.field921d=w.cat.being.model.grubLove;
+ w.cat.field921f=w.cat.being.model.numTricks;
+ w.cat.field9221=w.cat.being.model.favoriteToy;
+ w.cat.field9223=w.cat.being.model.favoriteFlavor;
+ w.cat.field9225=w.cat.being.model.poisonFlavor;
+ w.cat.field9227=w.cat.being.model.clumsiness; // 10c0:22c1 copies the active LNZ value when the Cat is initialized.
+ // 10c0:1a22 copies +246d into the five inline selectors at Cat +9213.
+ (w.cat.farminatorSwitches??=new Int16Array(5)).set(w.cat.being.model.farminatorSwitches);
+ initializeOddballzCatSchedules(w.cat);
+ if(w.scene.catSoundTables)initializeOddballzCatSound(w);
+ // Older playpen bundles omit Snow, the physical owner used by +214.
+ if(w.scene.stageContents&&(!w.retail||w.scene.stageContents.shelf?.snow)){
+  w.cat.field9199=129;
+  w.cat.field920f=10;
+  updateOddballzPeriodicCat(w);
+ }
+}
 // scene: what bundle.js loads (palette, shelf, eggs with their filmstrips, the background's tile, the funnel's
 // filmstrip, the creatures that can hatch); random: the C library's stream (after the drawing surface's span tables).
-export function createOddballzWorld(scene,stage,random){
+export function createOddballzWorld(scene,stage,random,{readLocalTime=()=>new Date(),retainTrace=true}={}){
  const size={width:stage.width,height:stage.height},base=scene.shelf.named('ShlfA');
  const shell=createOddballzShell(size),hand=createOddballzCursor();
- const world={scene,stage:size,shell,hand,random,held:0,grabWait:0,updates:0,retail:true,screenSaver:false,trace:[],
-  place:oddballzShelfKeptInside(size,oddballzShelfPlace(size,base),base),shelfWidth:base.width,
-  crate:createOddballzCrate(scene.shelf,scene.eggs),egg:createOddballzEgg(),funnel:createOddballzSprite(2),cat:createOddballzCat(),catSprite:null};
- world.shelf={type:1,z:ODDBALLZ_Z.shelf,shown:1,get rect(){return oddballzCrateRects(world.crate,world.place).shelf;}};
- world.funnel.takeable=0;putOddballzSpriteAway(world.funnel,1);world.funnel.z=ODDBALLZ_Z.funnel;
- // The stage's list (1080:1647 puts each new sprite at the front; made shelf, funnel, ..., cat, ..., egg).
- world.list=[world.egg,world.cat,world.funnel,world.shelf];
+ // 11a8:098a captures three local date words in the shell. Every 10c0:1a22
+ // compares the selected slot with those same words until the program reopens.
+ const now=readLocalTime();
+ shell.openingDate=[now.getDate(),now.getMonth()+1,now.getFullYear()-1900];
+ const savedPaint=scene.creatureProfiles?.toyOptions?.get(0x32);
+ // A smaller/older bundle may no longer carry a saved pattern index.
+ if(Number.isInteger(savedPaint)&&savedPaint>=0&&savedPaint<16+(scene.colours?.patterns?.length??0))shell.field404=savedPaint;
+ // 11a0:026a constructs the shared DS:82d0 owner and calls 1120:0063
+ // before creating the stage sprites. Legacy bundles omit the defaults packet.
+ const brain=scene.brainDefaults===undefined?null:createOddballzBrain(scene.brainDefaults,random);
+ //DS24d6's179 percentage words start at0 and persist across creature loads.
+ const world={scene,brain,readLocalTime,shapePercentages:new Int16Array(179),shapeDefaults:new Int16Array(179),stage:size,shell,physicalPointer:shell.physicalPointer,hand,random,held:0,grabWait:0,updates:0,retail:true,lightsOn:true,screenSaver:false,debugWord:0,trace:[],
+  place:oddballzShelfKeptInside(size,oddballzShelfPlace(size,base,scene.creatureProfiles?.toyOptions?.get(1)),base),shelfWidth:base.width,
+  crate:createOddballzCrate(scene.shelf,scene.eggs),funnel:createOddballzSprite(2),limboSprite:createOddballzSprite(4),cursorSprite:createOddballzSprite(5),cat:createOddballzCat({retainTrace}),catSprite:null};
+ // The egg table reads profile row 0x81 after counting trays. Its index is
+ // zero-based, while an authored TAG and the browser crate number start at one.
+ const playSound=scene.creatureProfiles?.toyOptions?.get(0x2b);
+ if(playSound===0||playSound===1)shell.field432=playSound;
+ const grubPreference=scene.creatureProfiles?.toyOptions?.get(0x2f);
+ if(grubPreference===0||grubPreference===1)shell.field436=grubPreference;
+ const autoFeed=scene.creatureProfiles?.toyOptions?.get(0x30);
+ if(autoFeed===0||autoFeed===1)shell.field43a=autoFeed;
+ const popupPreference=scene.creatureProfiles?.toyOptions?.get(0x3a);
+ if(popupPreference===0||popupPreference===1)shell.field440=popupPreference;
+ const tipPreference=scene.creatureProfiles?.toyOptions?.get(0x60);
+ if(tipPreference===0||tipPreference===1)shell.field442=tipPreference;
+ const savedTray=scene.creatureProfiles?.toyOptions?.get(0x81);
+ if(Number.isInteger(savedTray)&&savedTray>=0&&savedTray<oddballzEggTrayCount(world.crate))world.crate.tray=savedTray+1;
+ // A smaller roster may display tray one in place of a saved tray it lacks.
+ // Only a change from the tray this playpen displayed owns a checkpoint.
+ let persistedTray=world.crate.tray-1,trayRevision=0;
+ let savedShelf=scene.creatureProfiles?.toyOptions?.get(1),shelfRevision=0;
+ const openingShelfPreference=savedShelf;
+ let openingShelfRect=null,lastShelfAttempt=null;
+ function shelfWords(){
+  const {left,top,right,bottom}=world.shelf.rect;
+  return [left,top,right,bottom];
+ }
+ world.checkpointShelfPosition=async()=>{
+  if(!scene.writeToyOptions)return;
+  // The playpen destructor calls Shelf +2c and writes its current RECT via
+  // 1020:04a9. Ignore a superseded completion if two checkpoints overlap.
+  const rect=shelfWords();
+  if(Array.isArray(savedShelf)&&rect.every((word,i)=>word===savedShelf[i]))return;
+  const atOpening=openingShelfRect&&rect.every((word,i)=>word===openingShelfRect[i]);
+  const repeated=lastShelfAttempt&&rect.every((word,i)=>word===lastShelfAttempt[i]);
+  lastShelfAttempt=rect;
+  const revision=++shelfRevision;
+  savedShelf=null;
+  const saved=await scene.writeToyOptions(new Map([[1,rect]]),atOpening||repeated?{key:1,expected:openingShelfPreference}:undefined);
+  if(saved!==false&&revision===shelfRevision){
+   if(!atOpening)openingShelfRect=null;
+   savedShelf=rect;
+  }
+ };
+ world.checkpointEggTray=async()=>{
+  // The table destructor saves its current index, including changes made
+  // when the funnel automatically turns to the returning creature's tray.
+  const index=world.crate.tray-1;
+  if(persistedTray===index)return;
+  scene.creatureProfiles?.toyOptions?.set(0x81,index);
+  // A later checkpoint can arrive before the hidden-tab write finishes.
+  // Only the newest successful write can suppress a subsequent save.
+  const revision=++trayRevision;
+  persistedTray=null;
+  const saved=await scene.writeToyOptions?.(new Map([[0x81,index]]));
+  if(saved!==false&&revision===trayRevision)persistedTray=index;
+ };
+ if(scene.createShelfSound){
+  world.shelfSound=scene.createShelfSound(random);
+  world.shelfSound.bindShell(shell);
+  if(scene.stageContents)initializeOddballzTrayVoices(world);
+ }
+ // Older bundles have neither the stock response tables nor the form catalog.
+ if(brain&&scene.resolveTransformation)world.processCatEvents=()=>processOddballzCatEvents(world);
+ world.whiskerPhase=0;
+ world.cat.field67=1; // 10c0:1017, Cat setup enables drawing with the lights off.
+ // 1150:0214 constructs the shared physical before the Shelf overrides
+ // its friction and bounce. A shelved toy swat uses inherited +184.
+ world.shelf={...createOddballzSprite(1),z:ODDBALLZ_Z.shelf,field67:1,friction:0.5,spread:0,field7f45:0,
+  field7f73:1,field7f75:0,field7f77:1,field7f79:0,field7f7b:0,
+  publishShelfPosition(r){world.place.x=r.left;world.place.y=r.top;},
+  get rect(){
+   if(!this.player)return oddballzShelfRect(world.crate,world.place);
+   const f=this.player.strip.frames[this.player.current],{x,y}=world.place;
+   return{left:x,top:y,right:s16(x+f.right-f.left),bottom:s16(y+f.bottom-f.top)};
+  },
+  get middle(){
+   const r=this.rect;
+   return{x:spriteCenterHalf(r.right,r.left),y:spriteCenterHalf(r.bottom,r.top)};
+  }};
+ world.egg=createOddballzEgg(world.shelf);
+ enableLegacyShelfButton(world,10);enableLegacyShelfButton(world,11);
+ world.funnel.takeable=0;putOddballzSpriteAway(world.funnel,1,world.shelf);world.funnel.z=ODDBALLZ_Z.funnel;
+ // 1140:0183: the type5 Cursor toy is detached and hidden. Its +30 returns
+ // the stored middle, independently of the visible Windows hand cursor.
+ world.cursorSprite.shown=0;
+ //1140:009c: Limbo is detached and hidden. This logical Sprite owner omits
+ //unused inherited native sound/resource setup, as the Cursor adapter does.
+ world.limboSprite.shown=0;
+ //1080:1647 prepends each owner; Limbo is made before Cursor. Hidden zero
+ //rectangles still participate in the native incomplete sort below.
+ world.list=[world.egg,world.cat,world.cursorSprite,world.limboSprite,world.funnel,world.shelf];
+ world.secondarySprites=[];
  // Start-up (11b0:18a3): the pointing hand; the creature's set-up (10c0:0fcf) makes the hand's delay 1 and its script
  // sprite (1068:10d0: 150 random numbers); then its global state (11a0:1bbb): egg.
  setOddballzCursor(hand,0,shell);hand.delay=1;
+ if(scene.header||scene.animations){
+  // 07fa constructs the embedded XSliders once. Their clock uses the
+  // browser session's elapsed milliseconds in the native 17 ms units.
+  const cat=world.cat,integers=scene.creatureProfiles?.integers??new Map();
+  cat.sliders=createOddballzCatSliderBank(()=>Math.trunc((performance.now()>>>0)/17));
+  for(const [field,i] of [['fear',7],['age',14]])Object.defineProperty(cat,field,{
+   enumerable:true,configurable:true,get(){return cat.sliders[i].value;},set(value){cat.sliders[i].setValue(value);}
+  });
+  world.catProfile={
+   readProfileInt(id,fallback,tray,slot){return integers.get(`${tray}/${slot}/${id}`)??fallback;},
+   writeProfileInt(id,value,tray,slot){integers.set(`${tray}/${slot}/${id}`,s16(value));},
+   onInvalidProfileSlot(){world.note('invalid profile slot',world.shell.eggTray,world.shell.eggSlot);}
+  };
+ }
  world.catSprite=createOddballzScriptSprite(random);
- bindWorld(world);startOddballzCat(world);
+ //0fcf builds the real hidden body from constructor defaults and common
+ //animation resources before any egg is loaded. Shelf-only bundles do not
+ //have those resources and retain their explicit no-creature boundary.
+ if(scene.header||scene.animations){
+  if(!scene.header||typeof scene.animations!=='function')throw Error('The hidden creature requires the common header and animations.');
+  const model=emptyOddballzLnzModel();world.catSprite.fudgers=createOddballzScriptFudgers();
+  world.cat.being=createUnloadedOddballzCreature({model,ballz:createOddballzBallz(scene.header,model),header:scene.header,animations:scene.animations,
+   random,stage:world.stage,scene:scene.drawing,sprite:world.catSprite,physicalOwner:world.cat});
+  world.cat.scaleBounds=model.scaleBounds;
+ }
+ // The earlier hatchable bundle supplies the Cat and hand but omits stage
+ // contents, including TextTips and the three Grubs.
+ world.legacyCreatureStage=Boolean(world.cat.being&&!scene.stageContents);
+ bindWorld(world,retainTrace);
+ // 0fcf:123c runs 1a22 before the response resets at 21e1 and 23f5.
+ if(world.cat.being)initializeWorldCatSliders(world);
+ world.cat.field946d=0;if(world.cat.being){world.cat.ageTicks=0;world.cat.field93e5=0;world.cat.field920d=-1;}
+ resetVisitResponseIds(world.cat);resetOddballzEmotionRecords(world);
+ if(world.cat.being){
+  const being=world.cat.being;being.body.resolveSprite=world.resolveSprite;being.body.throwMotion=createOddballzThrowMotion(world.catSprite,world.physicalPointer);
+  being.body.updateAttachment=()=>updateOddballzCatAttachment(world);
+  initializeOddballzCatFudgers(world.catSprite,being.model);clearOddballzScript(world.catSprite,2,being.body);
+ }
+ if(scene.stageContents){
+  initializeOddballzStageContents(world,scene.stageContents,{measureTextHeight:scene.measureTextHeight,soundContext:world.shelfSound.soundContext});
+  world.cleanupPlaypen=()=>{
+   cleanupOddballzShelfToys(world);
+   if(world.crate.out.length&&world.egg.holder){
+    const {sprite,body}=world.cat.being;
+    clearOddballzScript(sprite,1,body);
+    changeOddballzGlobalMachine(world,5);
+   }
+  };
+ }
+ startOddballzCat(world);
+ if(world.foodOwners)for(const food of world.foodOwners)startOddballzFood(food);
+ if(world.slimeFood){refreshOddballzShelfPaint(world);refreshOddballzShelfFlavor(world);refreshOddballzShelfLollipop(world);}
  // The window's first painting (WM_PAINT, 1080:138c) draws the shelf, which gives the egg in it the crate's rectangle.
- if(world.egg.holder==='shelf')setOddballzSpriteRect(world.egg,oddballzCrateRects(world.crate,world.place).crate,world.stage);
+ if(world.publishShelfContents)world.publishShelfContents();
+ else if(world.egg.holder===world.shelf)setOddballzSpriteRect(world.egg,oddballzEggCrateRect(world.crate,world.place),world.stage);
+ if(scene.writeToyOptions)openingShelfRect=shelfWords();
  return world;
 }
-function bindWorld(w){
- w.note=(...what)=>{w.trace.push(what);};
+function bindWorld(w,retainTrace){
+ w.readShell=()=>w.shell;
+ bindOddballzToySettings(w);
+ if(w.scene.popBoxTunes&&w.shelfSound)bindOddballzPopBoxTunes(w);
+ // Older bundles omit the entire food library. A partially registered
+ // modern stage still needs all three Grubs for the held-state callbacks.
+ w.canPickUpCreature=()=>(!w.scene.stageContents&&!w.list.some(s=>s.type>=9&&s.type<=13))||
+  [9,10,11].every(type=>w.list.some(owner=>owner.type===type));
+ // 1080:17dc searches the main stage, then the background manager. On a
+ // miss it returns the first left eye in the main list, or a null pointer.
+ w.resolveSprite=type=>{
+  type=s16(type);
+  return w.list.find(s=>s.type===type)??w.secondarySprites.find(s=>s.type===type)??w.list.find(s=>s.type===12)??null;
+ };
+ w.note=retainTrace?(...what)=>{w.trace.push(what);}:()=>{};
  // +0x1d0 (1130:21cc): with reset the pointing hand at once (1038:0cfb), then toward resting hand base (1038:08f1).
  w.cursor=(base,reset)=>{if(reset)setOddballzCursor(w.hand,0,w.shell);goOddballzCursor(w.hand,base,w.shell);};
  w.cursorGo=base=>goOddballzCursor(w.hand,base,w.shell);w.cursorReset=keep=>resetOddballzCursor(w.hand,keep);w.cursorRun=(r,hold)=>playOddballzCursor(w.hand,r,hold,w.shell);
  w.event=n=>queueOddballzEvent(w.cat,n);
  w.strips=code=>w.scene.eggs.find(egg=>egg.code===code)?.filmstrip??(()=>{throw Error(`The bundle has no egg ${code}.`);})();
  w.moveEgg=(x,y)=>moveOddballzSprite(w.egg,x,y,w.stage);
- // 10c0:1408: the egg's creature loaded (its LNZ, its egg's scripts: 1068:2d9a draws its random numbers), its middle
- // put on the egg's (1130:0373). An egg whose creature the port cannot draw yet is not hatched (see canHatch).
+ const activeModel=w.cat.being?.model;
+ // The current catalog has one installed egg per code. 1120:02ab saves the
+ // preceding egg's three tables (0d4a/0ea1), then 0776 resets the same Brain
+ // before loading the selected tables. An existing browser profile supplies
+ // the starting contents of the egg's learned file.
+ const learned=w.scene.creatureProfiles?.learned??new Map();
+ let brainEgg=null;
+ const snapshotBrainEgg=()=>{
+  if(brainEgg===null)return null;
+  const code=brainEgg,{events,responses,groups}=w.brain;
+  const brain={events:events.slice(),responses:responses.slice(),groups:groups.slice()};
+  return {code,brain};
+ };
+ const closeBrainEgg=()=>{
+  const file=snapshotBrainEgg();
+  if(file){
+   learned.set(file.code,file.brain);
+   brainEgg=null; // 1120:0d4a clears its filename after the 0ea1 write.
+  }
+  return file;
+ };
+ const selectBrainEgg=code=>{
+  const brain=w.brain;
+  const previous=closeBrainEgg();
+  if(previous)w.scene.writeCreatureProfile?.({values:[],...previous});
+  // 02ab accepts all three dense saved tables together. If that read
+  // fails, 0776 starts again at 0063 and reads the selected species table.
+  const saved=learned.get(code),banks=['events','responses','groups'];
+  const complete=completeOddballzLearnedBrain(saved,brain);
+  if(!complete)brain.reset();
+  const species=w.scene.eggBrainTables?.get(code);
+  // 1118:0e83 probes this slot's .RDB. Only retail + a successful open
+  // selects that edition. 0776 otherwise requests the slot's .SDB.
+  const edition=species&&w.retail&&Object.hasOwn(species,'RDB')?'RDB':'SDB';
+  const selected=complete?saved:species?.[edition];
+  if(selected)for(const key of banks)brain[key].set(selected[key]);
+  brainEgg=code;
+ };
+ let savedModel=null,selectedCreature=null,modelScene=w.scene.drawing,paintStem=null;
+ let loadedTray=-1,loadedSlot=-1,loadedEggVisit=null;
+ const savedPaint=w.scene.creatureProfiles?.paint??new Map();
+ const saveCurrentPaint=()=>{
+  const paint=saveOddballzPaint(w.cat.being.ballz,activeModel);
+  if(paint!==null)savedPaint.set(paintStem,paint);
+  return paint;
+ };
+ w.saveCatPaint=()=>{
+  const paint=saveCurrentPaint();
+  if(paint!==null)w.scene.writeCreatureProfile?.({values:[],paintStem,paint});
+ };
+ w.restoreCatPaint=()=>restoreOddballzPaint(w.cat.being.ballz,savedPaint.get(paintStem),activeModel,modelScene);
+ w.saveSelectedCreature=()=>{
+  if(w.shell.eggTray===-1||w.shell.eggSlot===-1||!w.cat.sliders)return;
+  const learnedFile=closeBrainEgg();
+  const paint=w.retail&&paintStem!==null&&!w.cat.being.ballz.field0dfa?saveCurrentPaint():null;
+  saveOddballzCatSliderValues(w.cat.sliders,{
+   ...w.catProfile,get slot(){return w.shell.eggSlot;},get tray(){return w.shell.eggTray;}
+  });
+  if(w.scene.writeCreatureProfile){
+   const {eggSlot:slot,eggTray:tray}=w.shell,values=[];
+   for(let id=6;id<=20;id++)values.push([id,w.catProfile.readProfileInt(id,0,tray,slot)]);
+   for(const id of [55,56,57])values.push([id,w.catProfile.readProfileInt(id,0,tray,slot)]);
+   w.scene.writeCreatureProfile({tray,slot,values,...learnedFile,paintStem,paint});
+  }
+ };
+ // At shutdown the native Cat saves its selected profile before disposal.
+ // A page can also close while a different egg is still in the player's hand.
+ w.checkpointActiveCreature=({continuing=false}={})=>{
+  const {cat,egg,shell}=w;
+  // Local 82 forms the loose egg at cue zero, before local 84 saves the creature.
+  const changingEgg=cat.sm.state===ODDBALLZ_STATE.enterEgg||cat.sm.state===ODDBALLZ_STATE.exitEgg;
+  // A re-formed floor egg can still lose Fear on each wobble in local 84.
+  // Returning the egg removes this visit from the crate's out list. Even
+  // taking the same slot again creates a new visit before its Cat is loaded.
+  const inLoadedEgg=cat.sm.state===ODDBALLZ_STATE.inEgg&&loadedEggVisit!==null&&w.crate.out.includes(loadedEggVisit);
+  if((cat.inEgg&&!changingEgg&&!inLoadedEgg)||cat.code!==egg.code||
+     shell.eggTray!==loadedTray||shell.eggSlot!==loadedSlot)return;
+  if(!continuing)return w.saveSelectedCreature();
+  const {eggTray:tray,eggSlot:slot}=shell;
+  if(!w.scene.writeCreatureProfile||tray===-1||slot===-1||!cat.sliders)return;
+  const values=[];
+  saveOddballzCatSliderValues(cat.sliders,{...w.catProfile,tray,slot,writeProfileInt(id,value){values.push([id,value]);}});
+  for(const id of [55,56,57])values.push([id,w.catProfile.readProfileInt(id,0,tray,slot)]);
+  const paint=w.retail&&paintStem!==null&&!cat.being.ballz.field0dfa?snapshotOddballzPaint(cat.being.ballz,activeModel):null;
+  return w.scene.writeCreatureProfile({tray,slot,values,...snapshotBrainEgg(),paintStem,paint});
+ };
+ const publishModel=model=>{
+  const library=selectedCreature?.header?selectedCreature:w.scene;
+  w.cat.being.reloadModel({model,header:library.header,animations:library.animations,scene:modelScene});
+  w.cat.scaleBounds=model.scaleBounds;
+  if(w.retail&&paintStem!==null)restoreOddballzPaint(w.cat.being.ballz,savedPaint.get(paintStem),model,modelScene);
+ };
+ // 28a9 calls 380d with the raw parents and the current age. Before selection
+ // both parent pointers are null: 4ac3 returns, but 380d still publishes geometry.
+ w.refreshCatAgeModel=()=>{
+  if(selectedCreature){
+   modelScene={...w.scene.drawing,textures:selectedCreature.textures};
+   paintStem=w.cat.code;
+  }
+  if(selectedCreature?.parents){
+   const {primary,secondary}=selectedCreature.parents;
+   reconstructOddballzAgeModel(activeModel,primary,secondary,w.cat.age,w.random);
+  }else if(selectedCreature){
+   reconstructOddballzSameParentModel(activeModel,selectedCreature.model,w.random);
+  }
+  publishModel(activeModel);
+ };
+ // 10f8:04cd..0688 loads a named form or the egg in the selected tray slot.
+ // 380d publishes the new model into the existing creature and pose owners.
+ w.applySelectedCatTransformation=form=>{
+  const {eggTray,eggSlot}=w.shell,cat=w.cat;
+  const egg=w.crate.eggs.find(entry=>entry.tray===eggTray&&entry.slot===eggSlot+1);
+  const source=form===0?w.scene.creatures?.get(egg?.code):w.scene.resolveTransformation?.(cat.code,form);
+  if(!source?.model?.valid)throw Error(form===0?`The selected egg has no original model in tray ${eggTray}, slot ${eggSlot}.`:`Transformation ${form} has no model for ${cat.code}.`);
+  const {model}=source,ballz=cat.being.ballz;
+  cat.sliders[12].setValue(model.locomoteTypes[0]);
+  cat.sliders[13].setValue(model.locomoteTypes[1]);
+  if(form!==0&&w.retail)w.saveCatPaint();
+  modelScene={...w.scene.drawing,textures:source.textures};
+  // Ballz names its .sav from the logical LNZ path. The retail eggs that
+  // provide COW.LNZ therefore share COW.SAV even with separate model owners.
+  paintStem=form===0?egg.code:source.stem;
+  reconstructOddballzAgeModel(activeModel,model,model,cat.age,w.random);
+  publishModel(activeModel);
+  resetOddballzPaint(ballz,activeModel,modelScene);
+  if(form!==0)w.scene.rememberCreatureDefaults?.({paintStem,paint:snapshotOddballzPaint(ballz,activeModel),
+   paintBallIds:[...paintableBalls(ballz,activeModel)]});
+  cat.field920d=form===0?-1:form;
+  if(form===0){
+   if(w.retail)restoreOddballzPaint(ballz,savedPaint.get(paintStem),activeModel,modelScene);
+   cat.lastAge=cat.age;
+   w.refreshCatAgeModel();
+  }
+ };
+ // 1408(0) first builds the saved model, then the active model, then loads
+ // scripts. The selected profile age is read only after those operations.
  w.loadCreature=code=>{
   const c=w.scene.creatures?.get(code)??(()=>{throw Error(`The creature of egg ${code} is not in the bundle.`);})();
-  const being=createOddballzCreature({model:c.model,ballz:createOddballzBallz(w.scene.header,c.model),header:w.scene.header,animations:w.scene.animations,library:readOddballzScripts(c.scripts),
-   random:w.random,stage:w.stage,frame:w.scene.standFrame,scene:{...w.scene.drawing,textures:c.textures},sprite:w.catSprite});
-  w.cat.being=being;w.cat.code=code;w.cat.name=c.name;
+  //Validate the byte format before mutating live owners. This browser input
+  //boundary deliberately does not reproduce native malformed-file side effects.
+  const library=readOddballzScripts(c.scripts),being=w.cat.being;
+  if(!being)throw Error('The creature requires the common startup resources.');
+  selectedCreature=c;modelScene={...w.scene.drawing,textures:c.textures};paintStem=code;
+  if(c.parents){
+   const {primary,secondary}=c.parents;
+   savedModel??=emptyOddballzLnzModel();
+   reconstructOddballzAgeModel(savedModel,primary,secondary,w.cat.age,w.random);
+   publishModel(savedModel);
+   reconstructOddballzAgeModel(activeModel,savedModel,savedModel,w.cat.age,w.random);
+  }else{
+   // Earlier bundles contain only the adult LNZ.
+   reconstructOddballzSameParentModel(activeModel,c.model,w.random);
+  }
+  publishModel(activeModel);
+  loadOddballzScripts(being.sprite,library,being.body);being.library=library;
+  if(w.brain)selectBrainEgg(code);
+  // On a first visit there may be no stored comparison. Use the actual loaded
+  // edition's tables and published coat before any gameplay edits.
+  w.scene.rememberCreatureDefaults?.({code,brain:w.brain&&{events:w.brain.events,responses:w.brain.responses,groups:w.brain.groups},
+   paintStem,paint:w.retail?snapshotOddballzPaint(being.ballz,activeModel):null,
+   paintBallIds:w.retail?[...paintableBalls(being.ballz,activeModel)]:undefined});
+  // 1408:154a reinitializes the same bank after loading the model and scripts.
+  w.shelfSound?.selectEgg?.(code);
+  initializeWorldCatSliders(w);
+  w.cat.field946d=0;w.cat.ageTicks=0;w.cat.field93e5=0;w.cat.field920d=-1;
+  resetVisitResponseIds(w.cat);resetOddballzEmotionRecords(w);applyOddballzCatHeadLimits(being.sprite,being.model);
+  w.cat.code=code;w.cat.name=c.name;
+  loadedTray=w.shell.eggTray;loadedSlot=w.shell.eggSlot;
+  loadedEggVisit=w.crate.out.find(item=>item.tray===loadedTray&&item.slot===loadedSlot)??null;
  };
- w.centreCat=(x,y)=>{const r=w.cat.being.rect,dy=s16(y-Math.trunc((r.bottom+r.top)/2)),dx=s16(x-Math.trunc((r.right+r.left)/2));r.left+=dx;r.right+=dx;r.top+=dy;r.bottom+=dy;};
+ w.centreCat=(x,y)=>{const c=w.cat.being,r=c.rect,dy=s16(y-Math.trunc(s16(r.bottom+r.top)/2)),dx=s16(x-Math.trunc(s16(r.right+r.left)/2));
+  publishOddballzCreatureRect(c,{left:r.left+dx,top:r.top+dy,right:r.right+dx,bottom:r.bottom+dy});
+ };
  w.afterScript=()=>{const b=w.cat.being;b.pose=b.poseOf(b.state);b.updates++;};
+ // 10d8:0fb7 (+0x5b8): release each sprite the Cat holds, in type-id order,
+ // except utility 7 and food/eyeballs 9..13. They emerge at the shelf's funnel,
+ // thrown straight up; this neither returns an egg slot nor puts a toy away.
+ w.releaseCatContents=()=>{
+  for(let type=1;type<0x26;type++){
+   if(type===7||(type>=9&&type<=13))continue;
+   const s=w.list.find(sprite=>sprite.type===type);
+   if(!s||(s.holder!==w.cat&&s.holder!=='cat'))continue;
+   // 1150:27b0 reads Shelf +2c for each release, including the closed Incubator frame.
+   const shelf=w.resolveSprite(1).rect;
+   setOddballzPhysicalHolder(s,null,w);
+   moveOddballzSprite(s,oddballzFunnelX(shelf),shelf.top,w.stage);
+   pushOddballzSprite(s,0,-40);showOddballzPhysicalOwner(s);
+  }
+ };
  w.canHatch=code=>!!w.scene.creatures?.has(code);
 }
 // 1080:18ac: for i = 1 .. n-1, for j = i .. n-1: sprite j goes before sprite j-1 when its bottom plus z is above
 // sprite j-1's top plus z (so this is not a full sort; it runs every update).
 const rectOf=s=>s===undefined?null:(s.type===8?(s.being?s.being.rect:{left:0,top:0,right:0,bottom:0}):s.rect);
 export function sortOddballzSprites(list){
- for(let i=1;i<list.length;i++)for(let j=i;j<list.length;j++){
-  const a=list[j],b=list[j-1];if(rectOf(a).bottom+a.z<rectOf(b).top+b.z){list[j-1]=a;list[j]=b;}
+ for(let i=1;i<list.length;i++){
+  let swapped=false;
+  for(let j=i;j<list.length;j++){
+   const a=list[j],b=list[j-1];
+   if(rectOf(a).bottom+a.z<rectOf(b).top+b.z){list[j-1]=a;list[j]=b;swapped=true;}
+  }
+  // Every later pass compares a subset of these same neighbours.
+  if(!swapped)break;
  }
 }
 // One update (one WM_TIMER message: 11b0:286e(0), 11a0:407e mode 0): the pointer read (input.js), the hand's step
@@ -68,19 +509,100 @@ export function sortOddballzSprites(list){
 // updates (+0xf4: the shelf, the funnel, the egg, then the creature), the stage's order. The shelf's drawing then gives
 // the egg in the shelf the crate's rectangle (1150:4b86).
 export function updateOddballzWorld(w,pointer){
+ w.pointer=pointer;
  sampleOddballzShell(w.shell,pointer);
+ // 11a0:40dc publishes the virtual pointer before the hand tick at 4be8.
+ moveOddballzSprite(w.cursorSprite,w.shell.x[0],w.shell.y[0],w.stage);
  tickOddballzCursor(w.hand,w.shell);
- for(let i=w.list.length-1;i>=0;i--)if(w.list[i]===w.egg)pointOddballzEgg(w.egg,w);
+ // 11a0:4bf3..4c00 copies the shell preference to the registered Text owner.
+ if(w.textTips)w.textTips.field7f73=s16(w.shell.field442);
+ // 11a0:4c28..4d70 visits front first. The type-8 and type-14 rows both
+ // call +f0, so an input claimed by either reaches the next owner as held.
+ for(let i=w.list.length-1;i>=0;i--){
+  const owner=w.list[i];
+  // WM_SIZE sets DS:82e2. Before this owner's +f0, clamp the egg and
+  // physical toys (+124) unless +4c reports an attachment to the Cat.
+  if(w.windowResized&&(owner.type===14||(owner.type>=16&&owner.type<=25))&&owner.field5f===0){
+   keepOddballzSpriteInside(owner,w.stage);
+  }
+  if(owner===w.egg)pointOddballzEgg(owner,w);
+  else if(owner===w.shelf){
+   if(owner.contents&&w.retail){
+    pointOddballzShelf(w);
+   }else{
+    sampleOddballzPhysicalFlags(owner,w);
+    if(owner.contents||owner.staticButtons)pointOddballzShelfButtons(w,owner.staticButtons);
+   }
+  }
+  else if(owner===w.flavorPicker)pointOddballzFlavorPicker(owner,w);
+  else if(owner.type>=9&&owner.type<=13&&w.foodOwners)pointOddballzFood(owner,w);
+  else if(owner.type===15)pointOddballzGrubJar(owner,w);
+  else if(owner.type===16&&w.rayBullet&&w.processCatEvents)pointOddballzPhysicalToy(owner,w);
+  else if((owner===w.bigMetalBall||owner===w.magnet||owner===w.roboPogo||owner===w.lollipop||owner===w.dropper||owner===w.jack||(owner===w.atomicBall&&w.quark))&&w.retail&&w.brain)pointOddballzPhysicalToy(owner,w);
+  else if(owner.type===22&&w.retail&&w.snow&&w.brain)pointOddballzPhysicalToy(owner,w);
+  else if(owner===w.slimeFood&&w.retail)pointOddballzPhysicalToy(owner,w);
+  else if(owner===w.lightSwitch&&(!w.retail||(w.brain&&w.cat.sliders)))pointOddballzPhysicalToy(owner,w);
+  else if(owner===w.cat&&owner.being)pointOddballzCreature(w,owner);
+ }
+ // Shelf +f4 (1150:1cf4) slides before the cover and funnel checks.
+ const beforeX=w.place.x,beforeY=w.place.y;
+ updateOddballzSprite(w.shelf,w.shell,w.stage,w.random);
+ if(w.shelfPopup&&w.shelf.contents)requestOddballzShelfPopup(w);
+ if(w.crate.funnel&&(beforeX!==w.place.x||beforeY!==w.place.y))openOddballzFunnel(w,0);
+ if(w.foodOwners)tickOddballzShelfCovers(w);
  updateOddballzFunnel(w);
+ if(w.retail&&w.shelf.contents)tickOddballzShelfHandEdges(w);
+ if(w.shelf.player&&w.shelf.holder===null){
+  const next=stepOddballzFilmstrip(w.shelf.player,w.shelf.rect);
+  if(next)setOddballzSpriteRect(w.shelf,next,w.stage);
+ }
+ w.shelf.z=ODDBALLZ_Z.shelf;
+ Object.assign(w.shelf.clampRect,w.shelf.rect);
+ w.shelf.clampRect.bottom=s16(w.shelf.clampRect.top+ODDBALLZ_SHELF_STRIP);
+ keepOddballzSpriteInside(w.shelf,w.stage);
+ // 11a0:4e00..4eac updates the three grubs and two eyes in fixed order before the egg.
+ if(w.foodOwners)for(const food of w.foodOwners)tickOddballzFood(food,w);
  updateOddballzEgg(w.egg,w);
+ if(w.rayBullet&&w.processCatEvents)tickOddballzRaygun(w.resolveSprite(16),w);
+ if(w.rayBullet&&w.brain)tickOddballzRayBullet(w.rayBullet,w);
+ if(w.atomicBall&&w.quark&&w.retail&&w.brain)tickOddballzAtomicBall(w.atomicBall,w);
+ if(w.quark)tickOddballzQuark(w.quark,w);
+ // 11a0:407e ticks Text (+b2) before the Shelf popup (+b6) and retail toys.
+ if(w.textTips&&w.scene.eggTipTables)w.textTips.tick(w);
+ if(w.shelfPopup)tickOddballzShelfPopup(w);
+ // 11a0:4fd8 dispatches the retail shell's +7e BigMetalBall before Fire.
+ if(w.bigMetalBall&&w.retail&&w.brain)tickOddballzBigMetalBall(w.bigMetalBall,w);
+ if(w.magnet&&w.retail&&w.brain)tickOddballzMagnet(w.magnet,w);
+ if(w.jack&&w.retail&&w.brain)tickOddballzPopBox(w.jack,w);
+ if(w.roboPogo)tickOddballzRoboPogo(w.roboPogo,w);
+ if(w.retail&&w.snow&&w.brain)tickOddballzFire(w.resolveSprite(22),w);
+ // 11a0:5096..512e dispatches Snow, LightSwitch, SlimeFood, Lollipop and Dropper in order.
+ if(w.retail&&w.snow)tickOddballzSnow(w.snow,w);
+ if(w.lightSwitch)tickOddballzLightSwitch(w.lightSwitch,w);
+ if(w.retail&&w.slimeFood)tickOddballzSlimeFood(w.slimeFood,w);
+ if(w.lollipop)tickOddballzLollipop(w.lollipop,w);
+ if(w.dropper)tickOddballzDropper(w.dropper,w);
  tickOddballzCat(w);
+ if(w.windowResized){w.event(1);w.windowResized=false;}
+ // 11a0:5241..53dd consumes one WM_MOVE latch. The angle subtracts
+ // signed WORDs; the squared length subtracts the expanded coordinates.
+ if(pointer.windowMoved){
+  w.event(0);
+  if(w.retail&&w.jack){
+   const dx=w.shell.x[1]-w.shell.x[0],dy=w.shell.y[1]-w.shell.y[0];
+   const x=s16(dx),y=s16(dy);
+   pushOddballzPopBoxHead(w.jack,Math.sqrt(Math.fround(dx*dx+dy*dy)),x||y?Math.atan2(y,x):0);
+  }
+  pointer.windowMoved=false;
+ }
  sortOddballzSprites(w.list);
- if(w.egg.holder==='shelf')setOddballzSpriteRect(w.egg,oddballzCrateRects(w.crate,w.place).crate,w.stage);
+ if(!w.publishShelfContents&&w.egg.holder===w.shelf)setOddballzSpriteRect(w.egg,oddballzEggCrateRect(w.crate,w.place),w.stage);
  w.updates++;
 }
 // A new size of the window (WM_SIZE, then the next update): the stage takes it; the shelf's strip is kept inside
 // (1130:0739 from 1150:1cf4).
 export function resizeOddballzWorld(w,stage){
+ if(stage.width!==w.stage.width||stage.height!==w.stage.height)w.windowResized=true;
  const base=w.scene.shelf.named('ShlfA');w.stage.width=stage.width;w.stage.height=stage.height;w.shell.width=stage.width;w.shell.height=stage.height;
  w.place=oddballzShelfKeptInside(w.stage,w.place,base);
  if(w.cat.being)w.cat.being.stage={...w.stage};
@@ -88,14 +610,85 @@ export function resizeOddballzWorld(w,stage){
 // The stage drawn (1080:19f5): the background, then the sprites shown in the list's order, the first under the rest.
 // The shelf draws its funnel frame only while the funnel sprite is not out, and the eggs at home; the funnel sprite
 // "FunlA" at its rectangle; the egg its filmstrip's frame at its rectangle's corner; the creature its frame.
-export function drawOddballzWorld(w,background=null){
- const {scene,stage}=w,surface=createOddballzSurface(stage.width,stage.height),clear=scene.colours.index(253);
- if(background&&background.width===stage.width&&background.height===stage.height)surface.pixels.set(background.pixels);else drawOddballzBackground(surface,scene.tile);
+export function drawOddballzWorld(w,background=null,surface=null){
+ const {scene,stage}=w,clear=scene.colours.index(253),lightsOn=w.lightsOn??true;
+ surface??=createOddballzSurface(stage.width,stage.height);
+ if(surface.width!==stage.width||surface.height!==stage.height||!(surface.pixels instanceof Uint8Array)||surface.pixels.length!==stage.width*stage.height)
+  throw Error('The indexed draw surface must match the stage size.');
+ // 1060:17ab maps the RGB black at DS:1402 through 1010:0646's RGB lookup.
+ if(!lightsOn)surface.pixels.fill(scene.colours.lookup[0]);
+ else if(background&&background.width===stage.width&&background.height===stage.height)surface.pixels.set(background.pixels);else drawOddballzBackground(surface,scene.tile);
+ // 1060:0423 draws the background manager's shown owners after the fill.
+ // Its secondary TextTips does not use the primary manager's +67 eligibility.
+ if(w.textTips&&scene.textPlatform&&scene.eggTipTables)drawOddballzTextTips(w.textTips,surface,scene.textPlatform);
+ let whiskered;
+ for(const owner of w.list){
+  if(!owner.shown||(!lightsOn&&!owner.field67))continue;
+  const cat=owner===w.cat;
+  const body=cat?owner.being:owner;
+  if(!body?.model?.whiskers?.length||(!cat&&!(owner.type>=9&&owner.type<=13)&&!((owner===w.lollipop||owner.type===29)&&owner.holder===null)))continue;
+  const frame=oddballzCreatureDrawing(body);
+  if(!cat)frame.pose=body.poseOf(body.state);
+  (whiskered??=new Map()).set(owner,{frame,rect:body.publishedRect??body.rect});
+ }
+ if(whiskered)prepareOddballzStageWhiskers(surface,whiskered,lightsOn,w);
  for(const s of w.list){
-  if(s===w.shelf)drawOddballzShelf(surface,scene.shelf,{clear,place:w.place,funnel:!w.crate.funnel,eggs:oddballzEggsAtHome(w.crate).sort((a,b)=>a.slot-b.slot)});
+  if(!lightsOn&&!s.field67)continue; // 1080:19f5, before the owner's +1c draw
+  if(s===w.shelf){
+   const layout=w.publishShelfContents?.();
+   // The retail layout publishes the tray in paint order and marks the five native out slots in home.
+   const eggs=layout?.trayEggs&&w.crate.out.length<=5?layout.trayEggs:oddballzEggsAtHome(w.crate).sort((a,b)=>a.slot-b.slot);
+   drawOddballzShelf(surface,scene.shelf,{clear,place:w.place,funnel:!w.crate.funnel,eggs,home:layout?.home,owner:layout?w.shelf:null,
+    tray:w.crate.tray,drawEggTrayNumber:scene.textPlatform?.drawEggTrayNumber,staticButtons:w.shelf.staticButtons});
+  }
+  else if(s===w.shelfPopup)drawOddballzShelfPopup(s,surface,scene.textPlatform);
   else if(s===w.funnel){if(s.shown)drawOddballzFrame(surface,scene.funnel.named('FunlA'),s.rect.left,s.rect.top,clear);}
   else if(s===w.egg){if(s.shown&&s.player)drawOddballzFrame(surface,s.player.strip.frames[s.player.current],s.rect.left,s.rect.top,clear);}
-  else if(s===w.cat){if(s.shown&&s.being)drawOddballzBallzFrame(surface,s.being.scene,oddballzCreatureDrawing(s.being));}
+  else if(s===w.jack&&s.shown&&s.holder===null&&s.player?.current!==undefined)
+   drawOddballzPopBox(s,w,surface,clear);
+  else if(s===w.flavorPicker&&s.shown&&s.field7f7b)drawOddballzFlavorPicker(s,w,surface,clear);
+  else if((s.type===22||s.type===16||(s===w.atomicBall&&w.quark)||s===w.magnet||s===w.roboPogo||s===w.dropper||s===w.bigMetalBall||s===w.rayBullet||s===w.slimeFood||
+           (s===w.quark&&s.player.current!==undefined))&&s.shown&&s.holder===null&&s.player)
+   drawOddballzFrame(surface,s.player.strip.frames[s.player.current],s.rect.left,s.rect.top,clear);
+  else if(s===w.cat&&s.shown&&s.being){
+   const frame=whiskered?.get(s)?.frame??oddballzCreatureDrawing(s.being);
+   if(lightsOn&&s.attachedType===20){
+    frame.attachedBall=s.attachedBall;
+    // Jack +20 calls its multipart +1c, including the spring head.
+    frame.drawAttachment=()=>drawOddballzPopBox(w.resolveSprite(20),w,surface,clear);
+   }else if(lightsOn&&((s.attachedType>=16&&s.attachedType<=24)||s.attachedType===26)){
+    frame.attachedBall=s.attachedBall;
+    frame.drawAttachment=()=>{
+     // 1080:0a53 -> +20 -> physical Filmstrip +1c (1130:2d0e).
+     // The attachment draws even when its stage owner is hidden. LightSwitch
+     // (26) has this receiver too, but its constructor supplies no player.
+     const toy=w.resolveSprite(s.attachedType);
+     if(toy.player&&toy.holder===null)
+      drawOddballzFrame(surface,toy.player.strip.frames[toy.player.current],toy.rect.left,toy.rect.top,clear);
+    };
+   }else if(lightsOn&&((s.attachedType>=9&&s.attachedType<=13)||s.attachedType===25)){
+    frame.attachedBall=s.attachedBall;
+    frame.drawAttachment=()=>{
+     // 1080:0a82 passes the attached owner's +6d rectangle to its +1c.
+     // Its position already follows the anchor through the physical update.
+     const owner=w.resolveSprite(s.attachedType);
+     if(owner.type===25&&owner.holder!==null)return;
+     const attached=oddballzCreatureDrawing(owner);
+     attached.pose=owner.poseOf(owner.state);
+     drawOddballzBallzFrame(surface,scene.drawing,attached,lightsOn,w);
+    };
+   }
+   drawOddballzBallzFrame(surface,s.being.scene,frame,lightsOn,w);
+  }
+  else if(s.shown&&((s.type>=9&&s.type<=13)||((s===w.lollipop||s.type===29)&&s.holder===null))){
+   const r=s.rect;
+   if(r.right<=0||r.bottom<=0||r.left>=stage.width||r.top>=stage.height||r.left>=r.right||r.top>=r.bottom)continue;
+   // Food +1c (1108:12bc), released Snow (1140:299e) and Lollipop (1158:bce2)
+   // draw the working BallState at +c79 with the owner's realized materials.
+   let frame=whiskered?.get(s)?.frame;
+   if(!frame){frame=oddballzCreatureDrawing(s);frame.pose=s.poseOf(s.state);}
+   drawOddballzBallzFrame(surface,scene.drawing,frame,lightsOn,w);
+  }
  }
  return{surface,shelf:{x:w.place.x,y:w.place.y,width:w.shelfWidth,height:scene.shelf.named('ShlfA').height}};
 }

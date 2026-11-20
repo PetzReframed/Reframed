@@ -11,6 +11,12 @@ globalThis.__caseMotionObserve=(canvas,m,phase)=>{
  const template=globalThis.__casePanelTemplate;
  if(template){
   const x=o.x+Math.round((o.dx??0)*(1-phase))+template.ox,y=o.y+Math.round((o.dy??0)*(1-phase))+template.oy,w=template.width,h=template.height;
+  // The native camera cell (+3c94) has a separate interactive DOM zone.
+  // Its offset is taken from the settled Case's button rectangle, independently of that zone.
+  const camera=root.parentElement.querySelector('[data-camera-options=true]'),zone=camera?.querySelector('[data-camera-zone=true]');
+  const [cx,cy,cw,ch]=template.camera;
+  result.camera={shown:Boolean(zone&&zone.getClientRects().length&&!camera.hidden),
+   expected:[x+cx,y+cy,cw,ch],actual:zone?[parseFloat(camera.style.left),parseFloat(camera.style.top),parseFloat(zone.style.width),parseFloat(zone.style.height)]:null};
   const actual=canvas.getContext('2d').getImageData(x,y,w,h).data;
   let mismatch=0;const first=[];
   for(let i=0;i<actual.length;i+=4){let different=false;for(let c=0;c<4;c++)if(actual[i+c]!==template.pixels[i+c])different=true;

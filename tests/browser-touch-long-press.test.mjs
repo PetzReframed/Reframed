@@ -18,6 +18,26 @@ function setup(answer=()=>true){const doc=new EventTarget();doc.defaultView=new 
 // Client point (10,10): page (70,100) on a client at (50,80) shown at twice its size.
 const AT=(10<<16)|10;
 
+test('a Petz touch sample reads each game container extent once per bounds lookup',()=>{
+ const f=setup();let bounds=0,widths=0,heights=0;
+ const measure=f.container.getBoundingClientRect;
+ f.container.getBoundingClientRect=()=>{bounds++;return measure();};
+ Object.defineProperties(f.container,{
+  clientWidth:{get(){widths++;return 500;}},clientHeight:{get(){heights++;return 300;}}
+ });
+ try{
+  f.event('pointerdown');f.take();bounds=widths=heights=0;
+  f.event('pointermove',{clientX:90,clientY:110});
+  assert.deepEqual(f.take(),[[0x200,1,(15<<16)|20]]);
+  assert.deepEqual(f.input.cursorPosition(),{x:40,y:45});
+  assert.ok(bounds>0);assert.deepEqual([widths,heights],[bounds,bounds]);
+  widths=heights=0;f.container.getBoundingClientRect=()=>({left:10,top:20,width:0,height:0});
+  f.event('pointermove',{clientX:90,clientY:110});
+  assert.deepEqual(f.input.cursorPosition(),{x:80,y:90});
+  assert.deepEqual([widths,heights],[0,0]);
+ }finally{f.event('pointerup');f.bridge.dispose();f.input.dispose();}
+});
+
 test('a finger held still where the game answers yes becomes the right button there: right press, then left release, and the right button until the finger lifts',t=>{
  t.mock.timers.enable({apis:['setTimeout']});const f=setup();
  f.event('pointerdown');assert.deepEqual(f.take(),[[0x201,1,AT]],'the left press reaches the game at once');

@@ -9,6 +9,36 @@
   "size": 1488896,
   "sha256": "2f189e93ef49aafb9b03448cac9c067cb13686652ec998037397890dc5b79f1c",
   "ne": null,
+  "nativeData": {
+    "brain": {
+      "file": "native/brain-defaults.bin",
+      "size": 5276,
+      "sha256": "c478ea3cc1a91116fc3a98960bad52bf4e08b4302b9e643f48ac0592e9f0d4ec",
+      "source": {
+        "segment": 60,
+        "selector": 4568,
+        "offset": 11606,
+        "fileOffset": 921942
+      },
+      "tables": {
+        "events": {
+          "offset": 0,
+          "rows": 198,
+          "stride": 20
+        },
+        "responses": {
+          "offset": 3960,
+          "rows": 179,
+          "stride": 4
+        },
+        "groups": {
+          "offset": 4676,
+          "rows": 25,
+          "stride": 24
+        }
+      }
+    }
+  },
   "entries": [
     {"type": 15, "name": 1, "ids": [32783, 32769], "flags": "0x1C30", "offset": 1029632, "padded": 512, "size": 74, "sha256": "6d1b2aae22cac750c4d4d77a015a1313208df776305b1125dddecc3cf444b26e", "kind": "names", "file": "names/1.json"},
     {"type": 1, "name": 1, "ids": [32769, 32769], "flags": "0x1C10", "offset": 1030144, "padded": 512, "size": 308, "sha256": "b911fd09dbfb2f8640ed9589e8199b62275d9b90848690302a5a06ae31b34920", "kind": "cursors", "file": "cursors/1000.cur", "note": {"image": 0}},

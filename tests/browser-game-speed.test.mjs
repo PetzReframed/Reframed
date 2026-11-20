@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createBrowserI18n} from '../web/browser-i18n.js';
 import {createBrowserGameSpeed,browserFramePhaseRate,BROWSER_GAME_SPEED_MENU} from '../web/browser-game-speed.js';
 import {createBrowserMessagePlatform} from '../web/browser-message-platform.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -109,11 +110,11 @@ function element(doc,tag){
   querySelector(){return null;},click(){this.listeners.click?.();}};
  return e;
 }
-function harness({config={},state={rate:1,paused:false,canPause:true,canResume:false}}={}){
+function harness({config={},i18n,state={rate:1,paused:false,canPause:true,canResume:false}}={}){
  const doc={addEventListener(){},removeEventListener(){},defaultView:{addEventListener(){},removeEventListener(){}},createElement:tag=>element(doc,tag)},root=element(doc,'div');root.parentElement={clientHeight:500};
  const sent=[],chosen=[],options={},handle={},current={...state};
  const trees=new Map([[handle,[{text:'&Options',id:null,flags:0,children:options}]],[options,[{text:'&Sound',id:40001,flags:0}]]]);
- const platform=createBrowserApplicationMenuPlatform({menuItems:h=>trees.get(h)},{uiConfiguration:config,gameSpeed:{state:()=>({...current}),choose:speed=>chosen.push(speed)},sendMessage:(...a)=>sent.push(a)});
+ const platform=createBrowserApplicationMenuPlatform({menuItems:h=>trees.get(h)},{uiConfiguration:config,i18n,gameSpeed:{state:()=>({...current}),choose:speed=>chosen.push(speed)},sendMessage:(...a)=>sent.push(a)});
  platform.attachMenu(handle,root,{});
  const open=()=>{root.children[0].click();return root.children.at(-1);};
  const speeds=panel=>{const sub=panel.children.find(c=>c.dataset?.uiControl==='menu.options.game_speed');if(!sub)return null;sub.click();return panel.children.find(c=>c.tag==='div').children;};
@@ -130,6 +131,14 @@ test('Options gains a port-only Game Speed submenu with radio rows',()=>{
  assert.deepEqual(items.map(i=>i.getAttribute('aria-checked')),['false','true','false','false']);
  assert.ok(items.every(i=>i.getAttribute('role')==='menuitemradio'));
  assert.deepEqual(BROWSER_GAME_SPEED_MENU.items.map(i=>i.speed),[0,1,2,3]);
+});
+
+test('localized Game Speed choices keep numeric rates, checkmarks and original policy keys',()=>{
+ const messages={'menu.speed.title':'Pace & timing','menu.speed.pause':'Stop','menu.speed.normal':'Default','menu.speed.double':'Twice','menu.speed.triple':'Triple'};
+ const h=harness({i18n:createBrowserI18n({messages}),config:{disabled:['menu.options.game_speed.pause']}}),panel=h.open();
+ assert.equal(panel.children.find(c=>c.dataset.uiControl==='menu.options.game_speed').textContent,'Pace & timing');
+ const rows=h.speeds(panel);assert.deepEqual(rows.map(c=>c.textContent),['Stop','✓ Default','Twice','Triple']);
+ assert.equal(rows[0].disabled,true);rows[0].click();rows[2].click();assert.deepEqual(h.chosen,[2]);
 });
 
 test('choosing a row asks the Application and never reaches the native window',()=>{

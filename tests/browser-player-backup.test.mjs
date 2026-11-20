@@ -4,6 +4,7 @@ import {zipSync,unzipSync} from '../web/vendor/fflate.js';
 import {encodeBackupArchive} from '../web/browser-file-backup.js';
 import {buildEditorPlayscene,playsceneBmp} from './playscene-fixture.mjs';
 import {createBrowserI18n} from '../web/browser-i18n.js';
+import {browserRestoreModIssues} from '../web/browser-player-backup.js';
 import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,browserRestoreNotice,browserRestoreQuestion,createBrowserSettingsBackupStore,BROWSER_PLAYER_BACKUP_FORMAT,BROWSER_PLAYER_BACKUP_VERSION,BROWSER_SETTINGS_BACKUP_MEMBER,BROWSER_SETTINGS_BACKUP_FORMAT} from '../web/browser-player-backup.js';
 // The archive layout (Pets/<name>.pet, Pets/<folder>/<name>.pet, Playscenes/<name>.env,
 // Photos/<name>.bmp and backup.json), its whole-archive validation and the restore order, with
@@ -22,6 +23,19 @@ const archive=(manifest,members)=>new File([encodeBackupArchive('backup.json',ma
 // An independent ZIP reader: every member name in order, with its bytes.
 const unzip=async zip=>unzipSync(new Uint8Array(await zip.arrayBuffer()));
 const euro=new TextDecoder('windows-1252').decode(Uint8Array.of(0x80));
+
+test('restore explains missing, conflicting, in-use, damaged and incompatible mod packs separately',()=>{
+ const {t}=createBrowserI18n(),pack='case.skin@1.0.0',other='song.pack@1.0.0';
+ const issue=(code,key=pack)=>({key,code});
+ const missing=browserRestoreModIssues([issue('missing-pack'),issue('missing-pack',other)],t);
+ assert.deepEqual(missing.split('\n'),[t('restore.modIssue.missing',{count:2}),pack,other]);
+ assert.match(browserRestoreModIssues([issue('missing-pack')],t),/^One pack is missing/);
+ for(const [code,advice] of [['package-identity',/different archive.*cannot be replaced in place/i],['in-use',/saved settings.*close the game/i],['file-hash',/failed verification/i],['invalid-breed',/failed verification/i],['path-collision',/name or breed ID/i],['engine-mismatch',/compatible game build/i],['missing-dependency',/required versions/i],['future-code',/could not verify/i]]){
+  const line=browserRestoreModIssues([issue(code)],t);
+  assert.ok(line.startsWith(pack+' — '));assert.match(line,advice);
+ }
+ assert.equal(browserRestoreModIssues([issue('future-code',null)],t),t('restore.modIssue.unknown'));
+});
 
 test('restore validates before asking to close the game, and cancellation writes nothing',async()=>{
  const empty={format:BROWSER_PLAYER_BACKUP_FORMAT,version:BROWSER_PLAYER_BACKUP_VERSION,pets:[],playscenes:[],photos:[]},target=stores();let confirmations=0;
@@ -212,6 +226,204 @@ const played={'unrelated.site-key':'kept',[NS+':world-checkpoint.v1']:roomCheckp
 const playedEntries=Object.entries(played).filter(([key])=>key!=='unrelated.site-key').sort(([a],[b])=>a<b?-1:1);
 const emptyList={format:BROWSER_PLAYER_BACKUP_FORMAT,version:BROWSER_PLAYER_BACKUP_VERSION,pets:[],playscenes:[],photos:[]};
 const settingsMember=async entries=>{const bytes=new TextEncoder().encode(JSON.stringify({format:BROWSER_SETTINGS_BACKUP_FORMAT,version:1,entries}));return{bytes,row:{id:await sha(bytes),size:bytes.length,keys:entries.length}};};
+
+const lockMember='Mods/lock.json';
+const noMods={lockVersion:1,assetApi:1,engineVersion:'git-'+'a'.repeat(40),order:[],overrides:[],packs:[]};
+const localPack={key:'test.sounds@1.0.0',id:'test.sounds',version:'1.0.0',manifestSha256:'c'.repeat(64),
+ source:'local',packageSha256:'d'.repeat(64),packageBytes:128,dependencies:[]};
+const oneMod={...noMods,order:[localPack.key],packs:[localPack]};
+
+test('player backup mod lock round-trips an explicit empty or populated selection before restoring files',async()=>{
+ const photo=await file(null,'petz0.bmp',shot,{ctime:1,mtime:2});
+ for(const lock of [noMods,oneMod]){
+  const backup=await exportBrowserPlayerBackup({...stores([],[],[photo]),loadModLock:async()=>lock});
+  assert.equal(backup.modSelection,true);
+  const members=await unzip(backup.file),bytes=members[lockMember],manifest=JSON.parse(new TextDecoder().decode(members['backup.json']));
+  assert.deepEqual(Object.keys(members).sort(),[lockMember,'Photos/petz0.bmp','backup.json']);
+  assert.deepEqual(manifest.mods,{version:1,id:await sha(bytes),size:bytes.length});
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(bytes)),lock);
+  const target=stores();
+  const result=await restoreBrowserPlayerBackup({...target,file:backup.file,
+   prepareMods(saved){assert.deepEqual(saved,lock);target.calls.push(['prepare']);return{apply(){target.calls.push(['apply']);}};},
+   beforeRestore(){target.calls.push(['close']);return true;}});
+  assert.equal(result.photos.imported,1);
+  assert.deepEqual(target.calls.map(c=>c[0]),['prepare','close','apply','pets','playscenes','photos']);
+  assert.deepEqual(target.calls.at(-1)[1][0].bytes,shot);
+ }
+});
+
+test('player backup mod lock validates listing, schema, hash and ZIP CRC before preflight or close',async()=>{
+ const bytes=new TextEncoder().encode(JSON.stringify(noMods)),mods={version:1,id:await sha(bytes),size:bytes.length};
+ const member={[lockMember]:bytes},listed={...emptyList,mods};
+ const malformed=new TextEncoder().encode('{}');
+ const zip=await archive(listed,member).arrayBuffer(),corrupt=new Uint8Array(zip);
+ // STORE leaves the payload literal; change only its last byte, retaining both original CRC fields.
+ const offset=Buffer.from(zip).indexOf(bytes);
+ assert.ok(offset>=0);corrupt[offset+bytes.length-1]^=1;
+ for(const [bad,error] of [
+  [archive(listed,{}),/Invalid mod lockfile/],
+  [archive(emptyList,member),/Unlisted mod lockfile/],
+  [archive({...listed,mods:{...mods,id:'0'.repeat(64)}},member),/does not match backup.json/],
+  [archive({...listed,mods:{...mods,size:bytes.length+1}},member),/Invalid mod lockfile/],
+  [archive({...listed,mods:{version:1,id:await sha(malformed),size:malformed.length}},{[lockMember]:malformed}),/Invalid mod backup lockfile/],
+  [new File([corrupt],'bad.zip'),/CRC mismatch/i],
+ ]){
+  const target=stores();
+  await assert.rejects(restoreBrowserPlayerBackup({...target,file:bad,prepareMods:()=>assert.fail('unexpected preflight'),
+   beforeRestore:()=>assert.fail('unexpected close')}),error);
+  assert.deepEqual(target.calls,[]);
+ }
+});
+
+test('player backup mod lock respects selection decline, native close cancellation and pack skin files-only fallback',async()=>{
+ const skin='C:\\Petz\\Skinz\\mod_'+'12'.repeat(32)+'.bmp';
+ const entries=[[REGISTRY,JSON.stringify({version:1,values:[{name:'CASE SKINNAME',bytes:[...new TextEncoder().encode(skin+'\0')]}]})]];
+ const photo=await file(null,'petz0.bmp',shot,{ctime:1,mtime:2});
+ const backup=await exportBrowserPlayerBackup({...stores([],[],[photo]),settings:{loadEntries:()=>entries},loadModLock:()=>oneMod});
+ async function restore({decline=false,filesOnly=false,missing=false,acceptFiles=false,close=true}={}){
+  const target=stores(),mark=label=>target.calls.push([label]);
+  const result=await restoreBrowserPlayerBackup({...target,file:backup.file,
+   settings:{restoreEntries(saved){assert.deepEqual(saved,entries);mark('settings');return{keys:1};}},
+   hasPackSkin:()=>assert.fail('skin availability comes from the planned selection'),
+   prepareMods(){mark('prepare');return decline?null:{filesOnly,skinPaths:missing?[]:[skin.toUpperCase()],apply(){mark('apply');}};},
+   confirmFilesOnly(path){assert.equal(path,skin);mark('missing');return acceptFiles;},
+   beforeRestore(){mark('close');return close;}});
+  if(result)assert.equal(result.photos.imported,1);
+  return target.calls.map(c=>c[0]);
+ }
+ const files=['pets','playscenes','photos'];
+ assert.deepEqual(await restore({decline:true}),['prepare']);
+ assert.deepEqual(await restore({close:false}),['prepare','close']);
+ assert.deepEqual(await restore({missing:true}),['prepare','missing']);
+ assert.deepEqual(await restore({missing:true,acceptFiles:true}),['prepare','missing','close',...files]);
+ assert.deepEqual(await restore({filesOnly:true}),['prepare','close',...files]);
+ assert.deepEqual(await restore(),['prepare','close','apply',...files,'settings']);
+});
+
+test('player backup mod lock notice identifies Mods-only restore and omits files-only selections',async()=>{
+ const i18n=createBrowserI18n();
+ for(const lock of [noMods,oneMod]){
+  const backup=await exportBrowserPlayerBackup({...stores(),loadModLock:()=>lock});
+  const restore=prepareMods=>restoreBrowserPlayerBackup({...stores(),file:backup.file,prepareMods});
+  const result=await restore(()=>({apply(){}}));
+  assert.equal(result.modSelection,true);
+  assert.equal(browserRestoreNotice(result,i18n),'Restored 0 pets, 0 playscenes, 0 photos and mod pack selection.');
+  const filesOnly=await restore(()=>({filesOnly:true}));
+  assert.equal(Object.hasOwn(filesOnly,'modSelection'),false);
+  assert.equal(browserRestoreNotice(filesOnly,i18n),'Restored 0 pets, 0 playscenes and 0 photos.');
+ }
+});
+
+test('player backup mod lock retries a file-store failure after apply with a fresh preflight',async()=>{
+ const area=await file(null,'Garden.env',good,{ctime:1,mtime:2});
+ const photo=await file(null,'petz0.bmp',shot,{ctime:1,mtime:2});
+ const backup=await exportBrowserPlayerBackup({...stores([],[area],[photo]),loadModLock:()=>oneMod});
+ const target=stores(),saved=new Map(),steps=[];
+ let active=null,full=true;
+ target.playscenes.restoreFiles=async([entry])=>{
+  steps.push('playscene');
+  const duplicates=Number(saved.has(entry.key));saved.set(entry.key,entry.id);
+  return{imported:1-duplicates,duplicates,kept:0,total:1};
+ };
+ const restorePhoto=target.photos.restoreFiles;
+ target.photos.restoreFiles=async entries=>{
+  steps.push('photo');if(full)throw Error('photo quota');
+  return restorePhoto(entries);
+ };
+ const run=()=>restoreBrowserPlayerBackup({...target,file:backup.file,beforeRestore(){steps.push('close');return true;},
+  prepareMods(lock){steps.push(active?'already selected':'new selection');return{apply(){steps.push('apply');active=lock;}};}});
+ await assert.rejects(run(),/photo quota/);
+ assert.deepEqual(active,oneMod);assert.equal(saved.get('garden.env'),area.id);
+ assert.deepEqual(steps,['new selection','close','apply','playscene','photo']);
+ full=false;steps.length=0;
+ const result=await run();
+ assert.deepEqual(steps,['already selected','close','apply','playscene','photo']);
+ assert.deepEqual([result.modSelection,result.playscenes.imported,result.playscenes.duplicates,result.photos.imported],[true,0,1,1]);
+ assert.deepEqual(target.calls.at(-1)[1][0].bytes,shot);
+});
+
+test('player backup mod lock is absent for legacy saves and never read for bounded crash ZIPs',async()=>{
+ for(const source of [{loadModLock:()=>undefined},{maxBytes:4096,loadModLock(){assert.fail('crash reports must never read installed mods');}}]){
+  const backup=await exportBrowserPlayerBackup({...stores(),...source}),members=await unzip(backup.file);
+  assert.deepEqual(Object.keys(members),['backup.json']);
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(members['backup.json'])),emptyList);
+  assert.equal(Object.hasOwn(backup,'modSelection'),false);
+  const target=stores();
+  await restoreBrowserPlayerBackup({...target,file:backup.file,prepareMods:()=>assert.fail('an absent section leaves mods alone')});
+  assert.deepEqual(target.calls.map(c=>c[0]),['pets','playscenes','photos']);
+ }
+});
+
+test('restore detects a pack room collision before closing or writing any player file',async()=>{
+ const packRooms=['C:\\Petz\\Resource\\Area\\garden.env'],target=stores();
+ for(const name of ['Garden.env','GARDEN.extra.env','gardenTrn.env','gardenTrn.old.env']){
+  const file=await withScenes([[name,scene([1])]]);
+  await assert.rejects(restoreBrowserPlayerBackup({...target,file,activePackRooms:async()=>packRooms,
+   beforeRestore:()=>assert.fail('closed before the name check')}),error=>error.code==='mod-room-collision'&&error.room===name);
+  assert.deepEqual(target.calls,[]);
+ }
+ const backup=await exportBrowserPlayerBackup({...stores(),loadModLock:()=>oneMod});
+ target.playscenes.listNames=async()=>['Garden.env'];
+ await assert.rejects(restoreBrowserPlayerBackup({...target,file:backup.file,
+  prepareMods:async()=>({playscenePaths:packRooms,apply:()=>assert.fail('published the collision')}),
+  activePackRooms:()=>assert.fail('planned selection should take precedence'),
+  beforeRestore:()=>assert.fail('closed before inspecting the player store')}),
+  error=>error.code==='mod-room-collision'&&error.room==='Garden.env');
+ assert.deepEqual(target.calls,[]);
+ const separate=await withScenes([['Porch.env',scene([2])]]);
+ const restored=await restoreBrowserPlayerBackup({...target,file:separate,activePackRooms:async()=>packRooms});
+ assert.equal(restored.playscenes.imported,1);
+});
+
+test('Restore rechecks incoming room names if a pack is enabled while the game closes',async()=>{
+ const area=await file(null,'Garden.env',good,{ctime:1,mtime:2});
+ for(const filesOnly of [false,true]){
+  const backup=await exportBrowserPlayerBackup({...stores([],[area]),loadModLock:()=>filesOnly?oneMod:undefined});
+  const target=stores();let closed=false,preparations=0;
+  await assert.rejects(restoreBrowserPlayerBackup({...target,file:backup.file,
+   prepareMods:async()=>{preparations++;return{filesOnly:true,apply:()=>assert.fail('unexpected pack activation')};},
+   activePackRooms:async()=>closed?['C:\\Petz\\Resource\\Area\\gardenTrn.env']:[],
+   beforeRestore:async()=>{closed=true;return true;}}),
+   error=>error.code==='mod-room-collision'&&error.room==='Garden.env');
+  assert.equal(preparations,Number(filesOnly));assert.equal(closed,true);assert.deepEqual(target.calls,[]);
+ }
+});
+
+test('Restore keeps a mounted or planned transition playscene from shadowing a player room',async()=>{
+ const transition=['C:\\Petz\\Resource\\Area\\gardenTrn.env'];
+ const target=stores();
+ const beforeRestore=()=>assert.fail('Restore closed the game before checking the transition name');
+ const incoming=await withScenes([['Garden.env',scene([1])]]);
+ const collision=error=>error.code==='mod-room-collision'&&error.room==='Garden.env';
+ await assert.rejects(restoreBrowserPlayerBackup({...target,file:incoming,activePackRooms:async()=>transition,beforeRestore}),collision);
+ const backup=await exportBrowserPlayerBackup({...stores(),loadModLock:()=>oneMod});
+ target.playscenes.listNames=async()=>['Garden.env'];
+ const prepareMods=async()=>({playscenePaths:transition,apply:()=>assert.fail('conflicting selection published')});
+ await assert.rejects(restoreBrowserPlayerBackup({...target,file:backup.file,prepareMods,beforeRestore}),collision);
+ assert.deepEqual(target.calls,[]);
+});
+
+test('restore preflights the effective pack Case skin before closing or importing files',async()=>{
+ const name='mod_'+'1a'.repeat(32)+'.bmp',skin='C:\\Petz\\Skinz\\'+name;
+ const reg=path=>JSON.stringify({version:1,values:[{name:'CASE SKINNAME',type:3,bytes:[...new TextEncoder().encode(path+'\0'),0,65]}]});
+ const run=async({checkpoint,base=reg(skin),available=false,files=false,replace=true,legacy=false})=>{
+  const entries=[[REGISTRY,base]];
+  if(checkpoint!==undefined)entries.push([NS+':world-checkpoint.v1',JSON.stringify({version:1,entries:[[REGISTRY,checkpoint]]})]);
+  const m=await settingsMember(entries),file=await withScenes([],legacy?{}:{manifest:{settings:m.row},members:{[BROWSER_SETTINGS_BACKUP_MEMBER]:m.bytes}});
+  const seen=[],target=stores();
+  const result=await restoreBrowserPlayerBackup({...target,file,settings:{restoreEntries(saved){seen.push('settings');assert.deepEqual(saved,entries);return{keys:saved.length};}},
+   confirmSettings(){seen.push('confirm');return replace;},hasPackSkin(path){seen.push('check');assert.equal(path,skin);return available;},
+   confirmFilesOnly(){seen.push('missing');return files;},beforeRestore(){seen.push('close');return true;}});
+  if(result)assert.equal(result.photos.imported,1);else assert.deepEqual(target.calls,[]);
+  return seen;
+ };
+ assert.deepEqual(await run({}),['confirm','check','missing']);
+ assert.deepEqual(await run({files:true}),['confirm','check','missing','close']);
+ assert.deepEqual(await run({replace:false}),['confirm','close']);
+ assert.deepEqual(await run({legacy:true}),['close']);
+ for(const checkpoint of [null,reg('\\Skinz\\default.bmp')])assert.deepEqual(await run({checkpoint}),['confirm','close','settings']);
+ assert.deepEqual(await run({available:true,base:reg('\\Skinz\\default.bmp'),checkpoint:reg('\\SKINZ\\'+name.toUpperCase())}),['confirm','check','close','settings']);
+});
 
 test('export carries every game settings key in key order; restore replaces the set in this browser after the files and leaves other keys alone',async()=>{
  const source=webStorage(played),settings=createBrowserSettingsBackupStore(source),first=await exportBrowserPlayerBackup({...stores(),settings}),again=await exportBrowserPlayerBackup({...stores(),settings});

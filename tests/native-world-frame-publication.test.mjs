@@ -100,6 +100,50 @@ test('first actor region callback reloads the actual vector before dirty flag re
   ]);
 });
 
+test('partial publication preserves two actors’ rectangle order without re-registering their region pointers', () => {
+  const f = fixture(), slots = f.memory.pointerWords(f.vector.field0);
+  f.vector.field4 = 2;
+  const actorOffsets = new Set();
+  for (let i = 0; i < 2; i++) {
+    const actor = f.alloc(0x1c8);
+    slots[i] = actor.raw;
+    actor.record.flag136 = actor.record.flag137 = 1;
+    actor.record.flag13d = i;
+    for (const [index, offset] of [0x194, 0x160].entries()) {
+      for (const n of [0, 12, 44]) {
+        actor.views.pointers.add(offset + n);
+        actorOffsets.add(offset + n);
+      }
+      const region = actor.views.record(offset, 0x34), rect = f.alloc(16);
+      const x = 2 * i + index;
+      rect.record.field0 = x; rect.record.field8 = x + 1; rect.record.fieldc = 1;
+      region.field0 = rect.raw; region.field4 = 1;
+    }
+  }
+  const frame = () => {
+    const pixels = new Uint8Array(4), rects = [];
+    f.world.blitNativeFramePublicationSurface = (_from, _to, src, dst) => {
+      assert.equal(src, dst);
+      rects.push([src.field0, src.field4, src.field8, src.fieldc]);
+      pixels.fill(rects.length, src.field0, src.field8);
+    };
+    f.api.hostServices.publishWorldFrameOutput(f.vector);
+    assert.deepEqual(rects, [0,1,2,3,0,1,2,3].map(x => [x,0,x+1,1]));
+    assert.deepEqual([...pixels], [5,6,7,8]);
+  };
+  frame();
+  const add = Set.prototype.add;
+  let registrations = 0;
+  try {
+    Set.prototype.add = function(value) {
+      if (actorOffsets.has(value)) registrations++;
+      return add.call(this, value);
+    };
+    frame();
+  } finally { Set.prototype.add = add; }
+  assert.equal(registrations, 0);
+});
+
 test('delegated region indexing ignores index and reloads the live delegate for each call', () => {
   const f = fixture(), region = f.regions[0], first = { field0: {} }, second = { field0: {} };
   region.field2c = first; region.field30 = 81;

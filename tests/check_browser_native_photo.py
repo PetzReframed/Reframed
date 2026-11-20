@@ -56,9 +56,17 @@ from tests.native_case_admission_browser import WAITING
 
 ROOT = Path(__file__).parents[1]
 OUT = ROOT / 'local' / 'photo-capture'
-# The middle choice's picture at strip index 1 (bitmap 229, a BI_RGB 24-bit DIB), from the original executable.
-FRAME_229 = (Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')) / 'Petz 5.exe').read_bytes()[6631688:6631688 + 396618]
-assert hashlib.sha256(FRAME_229).hexdigest() == '920011be3674bf42813fc670334ccc4a5aa2031499ae963f0b5d914fdccb1de9'
+def read_postcard_frame_229():
+    """Read the verified 24-bit DIB for the middle choice at strip index 1."""
+    path = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')) / 'Petz 5.exe'
+    with path.open('rb') as source:
+        source.seek(6631688)
+        frame = source.read(396618)
+    if hashlib.sha256(frame).hexdigest() != '920011be3674bf42813fc670334ccc4a5aa2031499ae963f0b5d914fdccb1de9':
+        raise ValueError(f'Unexpected original postcard bitmap 229 in {path}')
+    return frame
+
+
 DIALOG = '[data-native-dialog-id="135"]'
 IDS = r"""R=>{const {world,heap}=R.owners,rows=[];for(let i=0;i<world.global66aa04;i++){const b=heap.bytes(world.global66aa00,i*0x430,0x102),d=new DataView(b.buffer,b.byteOffset,2);rows.push({name:String.fromCharCode(...b.subarray(2,b.indexOf(0,2))),id:d.getUint16(0,true)});}return rows;}"""
 EMPTY_SLOT = """R=>{const {world,heap,windows}=R.owners,actor=world.global66ab54,s=actor.execution,shell=world.getShlGlobals(),index=[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null);if(index===undefined)throw Error('No empty native Case slot');const b=heap.bytes(actor,0x3c74+index*16,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();return{index,x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/client.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/client.clientHeight};}"""
@@ -114,7 +122,7 @@ def postcards(page, poll, out, runtime, formats, files):
     page.locator(f'{POSTCARD} [data-native-control-id="1306"]').click()
     wait_native(page, "R=>R.owners.world.global63b474===0&&(R.owners.world.global658acc??[]).indexOf(R.owners.world.global659764)===1")
     chosen = run(page, CARD); out['postcardChosen'] = chosen
-    assert chosen['card']['first'] == list(FRAME_229[40:46]) and chosen['file'] == 0, out
+    assert chosen['card']['first'] == list(read_postcard_frame_229()[40:46]) and chosen['file'] == 0, out
     # > scrolls the strip (index 2); Right moves the photo 4 pixels, less when the photo nearly fills the postcard.
     right, down = kept(4, int(photo['width'] / 2), 0xd4), kept(4, int(photo['height'] / 2), 0x95)
     page.locator(f'{POSTCARD} [data-native-control-id="1268"]').click(); wait_native(page, "R=>R.owners.world.global6590c0===2")

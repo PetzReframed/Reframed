@@ -4,9 +4,11 @@
 // a stack of words, and the interpreter reads that stack once an update until it reaches a frame: one animation frame
 // an update. Words below 30000 are frames (global frame numbers of the ballz's animations), the others are verbs
 // (ODDBALLZ_VERBS) followed by their operands. What the words do to the creature's body (frames aligned from one
-// script to the next, the sprite's rectangle) is the body's (creature.js); what they would do to fudgers, head
-// tracking, sounds and other sprites is read, evaluated (with the random numbers the original draws) and recorded in
-// the trace, not applied (milestone 5).
+// script to the next, the sprite's rectangle) is the body's (creature.js). Fudger verbs apply when the sprite supplies
+// its controller bank; trace-only bodies retain the milestone-5 interface. Look tracking also uses supplied banks;
+// target tracking samples the resolved stage owner twice per update, before gaze and the script layers.
+import {x87Int,x87Double,x87Mul,x87Div,x87Round,x87Store,x87Sqrt,x87Chop} from './raster.js';
+import {playOddballzTransformedSound} from './response-sound.js';
 const fail=message=>{throw Error(message);};
 const s16=v=>(v<<16)>>16;
 export const ODDBALLZ_VERB_BASE=30000;
@@ -83,8 +85,8 @@ export function decodeOddballzScript(library,at){
 }
 // An XStack (1088): words, the read position (+0x8a), the top (+0x84), a stack of saved positions (+0x8c, +0xa0) and the
 // state and action a level keeps while a deeper one plays (+0x3a, +0x3c).
-const createStack=()=>({words:new Int16Array(ODDBALLZ_STACK_WORDS),pos:0,top:0,saved:[],state:0,action:0,most:0});
-function pushWord(stack,word){if(stack.top>=ODDBALLZ_STACK_WORDS)fail('A script stack is full (5,000 words).');stack.words[stack.top++]=word;if(stack.top>stack.most)stack.most=stack.top;}
+const createStack=capacity=>({words:new Int16Array(capacity),pos:0,top:0,saved:[],state:0,action:0,most:0});
+function pushWord(stack,word){if(stack.top>=stack.words.length)fail(`A script stack is full (${stack.words.length} words).`);stack.words[stack.top++]=word;if(stack.top>stack.most)stack.most=stack.top;}
 // 1088:0548: the unread words to the front.
 function compact(stack){if(stack.pos!==0){stack.words.copyWithin(0,stack.pos,stack.top);stack.top-=stack.pos;stack.pos=0;}}
 const empty=stack=>stack.top===stack.pos;
@@ -99,16 +101,17 @@ function operand(sprite,stack){
 }
 // 1068:2755: the next of the 150 random values made at the start (the index wraps from 149 to 0).
 function tableValue(sprite){if(sprite.tableIndex>149)sprite.tableIndex=0;return sprite.table[sprite.tableIndex++];}
-// 1068:10d0 (the creature's script sprite, mode 2) and the constructor 1068:0524: 150 rand() values for the table;
-// the library comes with load (1068:2d9a).
-export function createOddballzScriptSprite(random,{levels=ODDBALLZ_SCRIPT_LEVELS,layers=ODDBALLZ_SCRIPT_LAYERS}={}){
+// 1068:10d0 configures the script sprite, including 150 rand() values for the table.
+// The raw constructor 1068:0524 does not fill it; the library comes with load (1068:2d9a).
+export function createOddballzScriptSprite(random,{levels=ODDBALLZ_SCRIPT_LEVELS,layers=ODDBALLZ_SCRIPT_LAYERS,stackWords=ODDBALLZ_STACK_WORDS}={}){
  const table=new Int16Array(ODDBALLZ_RANDOM_TABLE);for(let i=0;i<table.length;i++)table[i]=random.next();
+ const stack=()=>createStack(stackWords);
  return{random,table,tableIndex:0,library:null,transitions:null,states:0,start:-12,any:-11,planned:-12,current:-12,action:-1,
   frameCount:0,interruptible:0,quiet:0,align:0,loopDepth:0,loopCounts:new Int16Array(16),loopPositions:new Int16Array(16),
-  history:new Int16Array(10),levels:Array.from({length:levels},createStack),level:0,layers:Array.from({length:layers},createStack),
+  history:new Int16Array(10),levels:Array.from({length:levels},stack),level:0,layers:Array.from({length:layers},stack),
   layerFirst:new Int16Array(layers).fill(-1),layerAction:new Int16Array(layers).fill(-1),layerRepeat:new Int16Array(layers),
-  cues:0,layerCues:0,lookSprite:0,targetSprite:0,swing:0,alignBall:{set:0,ball:0,x:0,y:0},alignGoal:0,
-  acuteness:4,acutenessDefault:4,trackMode:0,reverseTrack:0,updates:0,trace:null};
+  cues:0,layerCues:0,lookSprite:0,targetSprite:0,targetWidth:0,targetHeight:0,targetDivisor:0,swing:0,alignBall:{set:0,ball:0,x:0,y:0},alignGoal:0,
+  acuteness:4,acutenessDefault:4,trackMode:0,reverseTrack:0,throwDeceleration:6,updates:0,trace:null};
 }
 const stackOf=sprite=>sprite.levels[sprite.level];
 const note=(sprite,...event)=>{if(sprite.trace)sprite.trace.push(event);};
@@ -154,6 +157,7 @@ function transitionTo(sprite,target,body){
  if(!searchTransitions(sprite,found,sprite.planned,target))note(sprite,'warning','no transition',sprite.planned,target);
  for(const a of found)if(a>=0)playOddballzAction(sprite,a,-1,body);
 }
+export {pushList as pushOddballzScript,transitionTo as transitionOddballzScript};
 // 1068:6fb0 (vtable +0x94): play action (script: a variant, or -1 for the next table value modulo the action's count).
 // The history (+0x2671) takes it first; the transitions to its start state are pushed (1068:69ee); then [actionStart1
 // action], its script's words, [alignScripts0 actionDone0]; the planned state becomes its end state unless that is the
@@ -173,16 +177,17 @@ export function playOddballzAction(sprite,action,script,body){
 }
 // 1068:3c8d mode 2 (vtable +0x70, as 1068:2d9a calls it, with no action playing): the planned state is the current one,
 // loops and levels are dropped, the stack is emptied and [disableFudgeAim1 0, glueScriptsBall1 <default glue ball>] is
-// pushed. (Its other modes interrupt a running action; they belong to the brain.)
+// pushed. Running actions use clearOddballzScript below.
 function clearForLoad(sprite,body){
  if(sprite.action>=0)fail('Clearing a playing action is not ported.');
  sprite.loopDepth=0;sprite.planned=sprite.current;sprite.quiet=0;sprite.level=0;
  const stack=stackOf(sprite);stack.pos=stack.top=0;sprite.alignGoal=0;sprite.alignBall.set=0;
  pushList(sprite,[op.disableFudgeAim,0,op.glueScriptsBall,body.defaultGlue],body);
 }
-// 1068:3c8d modes 1 and 2 (vtable +0x70) with an action playing or not: what the creature is doing is dropped. Mode 1
-// does nothing to an action that may not be interrupted (+0x26b9, or its record's word 10) once it has played two
-// frames (it goes on as mode 0, not ported). With an action playing, the frames left in the current level's stack
+// 1068:3c8d (vtable +0x70). Mode 0 keeps the current stack through actionDone0 or interruptionsEnable0, compacts
+// it and swaps it into level 0, dropping parent continuations. Its tail disables fudge aim and aligns the next script.
+// Mode 1 takes this path when interruption is disabled (+0x26b9, or the action's word 10) after two frames.
+// Otherwise modes 1 and 2 drop the running action. The frames left in the current level's stack
 // are counted up to its actionDone0 or interruptionsEnable0 (rand2 operands drawn as the interpreter draws them, other
 // operands skipped by the table's counts), the read position kept; the creature is taken to be in the action's start
 // state when more frames are left than it has played, else in its end state. Then loops, levels and the stack are
@@ -191,8 +196,18 @@ function clearForLoad(sprite,body){
 export function clearOddballzScript(sprite,mode,body){
  const library=sprite.library,row=sprite.action>=0?library.actions[sprite.action]:null;
  sprite.loopDepth=0;
- if(mode===1){let free=sprite.interruptible;if(row&&row.transition!==0)free=0;if(free===0&&sprite.frameCount>1)fail('Interrupting an action that may not be interrupted (1068:3c8d mode 0) is not ported.');}
- else if(mode!==2)fail(`1068:3c8d mode ${mode} is not ported.`);
+ if(mode===1){let free=sprite.interruptible;if(row&&row.transition!==0)free=0;if(free===0&&sprite.frameCount>1)mode=0;}
+ if(mode===0){
+  const stack=stackOf(sprite),keep=stack.pos;
+  if(empty(stack))fail('Cannot finish an interrupted action from an empty script stack.');
+  do{const w=operand(sprite,stack);if(w===op.actionDone||w===op.interruptionsEnable)break;if(w>29999)skip(stack,tableCount(w));}while(stack.pos<stack.top);
+  if(stack.pos>stack.top)fail('An interrupted action has a truncated script operand.');
+  stack.top=stack.pos;stack.pos=keep;stack.most=Math.max(stack.most,stack.top);compact(stack);
+  if(sprite.level!==0){sprite.levels[sprite.level]=sprite.levels[0];sprite.levels[0]=stack;sprite.level=0;}
+  sprite.planned=row?row.end:sprite.current;
+  pushList(sprite,[op.disableFudgeAim,0,op.alignScripts],body);return;
+ }
+ if(mode!==1&&mode!==2)fail(`1068:3c8d mode ${mode} is not ported.`);
  let state;
  if(!row)state=sprite.current;
  else{
@@ -206,12 +221,139 @@ export function clearOddballzScript(sprite,mode,body){
  let glue=row?(row.glue===body.ballCount?body.defaultGlue:row.glue):body.defaultGlue;if(glue<0||glue>=body.ballCount)glue=body.defaultGlue;
  pushList(sprite,[op.disableFudgeAim,0,op.glueScriptsBall,glue],body);
 }
-// 1068:4283 (vtable +0x74): reset: loops, sprites watched, levels and the stack, the look words (1068:3c62), the
-// fudgers (not ported: idle anyway).
-function reset(sprite,body){
+// 1070:0052 stops tilt then roll when throwMe is read; 1068:7d03 runs after
+// rectangle/drawn-state publication and the done alignment tail. Bodies that only
+// record script effects leave this adapter absent. A release state requires it.
+export function createOddballzThrowMotion(sprite,physicalPointer){
+ if(!(physicalPointer?.x?.length>=3&&physicalPointer?.y?.length>=3))fail('Throw motion requires three samples of physical pointer history.');
+ const bank=i=>sprite.fudgers?.[i]??fail(`Throw motion requires fudger ${i}.`);
+ const velocity=history=>{
+  const first=s16(Math.trunc(0.75*s16(history[0]-history[1])));
+  return Math.max(-125,Math.min(125,s16(Math.trunc(first+0.25*s16(history[1]-history[2])))));
+ };
+ return{
+  begin(){bank(2).stop();bank(1).stop();},
+  finish(){
+   sprite.swing=0;
+   const stack=stackOf(sprite),keep=stack.pos;let count=0;
+   try{
+    if(empty(stack))fail('Throw motion cannot scan an empty script stack.');
+    do{const w=operand(sprite,stack);if(w===op.actionDone)break;if(w<30000)count=s16(count+1);else skip(stack,tableCount(w));}while(stack.pos<stack.top);
+    if(stack.pos>stack.top)fail('Throw motion has a truncated script operand.');
+   }finally{stack.pos=keep;}
+   const duration=s16(count-1),tilt=bank(2),roll=bank(1);
+   if(duration<1){tilt.reset();roll.reset();return;}
+   tilt.saveAlignment(0);roll.saveAlignment(0);tilt.startAlignment(duration);roll.startAlignment(duration);
+   const x=velocity(physicalPointer.x),y=velocity(physicalPointer.y),tx=bank(12),ty=bank(13);
+   tx.setDrift(0);ty.setDrift(20);
+   tx.startDeceleration(x,sprite.throwDeceleration);ty.startDeceleration(y,sprite.throwDeceleration);
+  },
+ };
+}
+//1068:3b24/3b9d copy the inline Sprite block, not its pointed-to owners.
+//The random table(+2635), library, stack buffers, Ballz/cache and live RNG stay
+//external. +25e1's level pointer slots DO restore, separately from the one
+//current stack read-position push/pop. Port traces/update counters stay external.
+const PREDICTION_SCALARS=['tableIndex','states','start','any','planned','current','action','frameCount',
+ 'interruptible','quiet','align','loopDepth','level','cues','layerCues','lookSprite','targetSprite','targetWidth','targetHeight','targetDivisor','swing',
+ 'alignGoal','acuteness','acutenessDefault','trackMode','reverseTrack','throwDeceleration','table','library','transitions'];
+const PREDICTION_ARRAYS=['history','loopCounts','loopPositions','layerFirst','layerAction','layerRepeat'];
+const PREDICTION_BANK_FIELDS=['name','type','mode','once','aimDisabled','target','value','velocity','reference',
+ 'direction','oldDirection','resumeMode','min','max','defaultTarget','alignmentValue','alignmentPending',
+ 'alignmentFrames','alignmentTicks','alignmentTotal','alignmentStep','swingEnergy','swingDelta','steps',
+ 'lookahead','damping','maxSpeed','acceleration','savedSpeed','savedAcceleration','savedDamping','drift',
+ 'deceleration','swingDirection','swingOlder','swingPrevious','swingUnused'];
+const ALIGNMENT_FIELDS=['rateX','rateY','totalX','totalY','ticks','frames'];
+let predictionSnapshot=null; //native shared DAT_6ba6/6ba8, one snapshot slot
+export const isOddballzScriptPredicting=()=>predictionSnapshot!==null;
+const copyFields=(owner,names)=>names.map(name=>[Object.hasOwn(owner,name),owner[name]]);
+function restoreFields(owner,names,values){
+ names.forEach((name,i)=>{if(values[i][0])owner[name]=values[i][1];else delete owner[name];});
+}
+export function saveOddballzScriptPrediction(sprite,body){
+ if(predictionSnapshot)return;
+ if(!body.capturePrediction||!body.restorePrediction)fail('Native prediction body snapshot is not ported.');
+ const stack=stackOf(sprite);stack.saved.push(stack.pos);
+ const saved={sprite,body};predictionSnapshot=saved;
+ try{
+  saved.scalars=copyFields(sprite,PREDICTION_SCALARS);
+  saved.arrays=PREDICTION_ARRAYS.map(name=>({owner:sprite[name],words:sprite[name].slice()}));
+  saved.levels={owner:sprite.levels,slots:sprite.levels.slice()};saved.layers={owner:sprite.layers,slots:sprite.layers.slice()};
+  saved.banks={owner:sprite.fudgers,slots:Array.from({length:76},(_,i)=>sprite.fudgers?.[i]??fail(`Prediction requires fudger ${i}.`))};
+  saved.bankValues=saved.banks.slots.map(bank=>copyFields(bank,PREDICTION_BANK_FIELDS));
+  saved.alignBall={owner:sprite.alignBall,values:copyFields(sprite.alignBall,['set','ball','x','y'])};
+  const request=sprite.soundActor?.soundRequest;
+  if(request)saved.soundRequest={request,values:{...request}};
+  saved.spatial=sprite.spatialAlignment?{owner:sprite.spatialAlignment,values:copyFields(sprite.spatialAlignment,ALIGNMENT_FIELDS)}:null;
+  saved.bodyState=body.capturePrediction();
+ }catch(error){predictionSnapshot=null;stack.pos=stack.saved.pop();throw error;}
+}
+export function restoreOddballzScriptPrediction(sprite,body){
+ const saved=predictionSnapshot;if(!saved)return;
+ if(saved.sprite!==sprite||saved.body!==body)fail('Prediction restore requires its original sprite/body owner.');
+ predictionSnapshot=null;
+ restoreFields(sprite,PREDICTION_SCALARS,saved.scalars);
+ PREDICTION_ARRAYS.forEach((name,i)=>{const a=saved.arrays[i];sprite[name]=a.owner;a.owner.set(a.words);});
+ for(const name of ['levels','layers']){const a=saved[name];sprite[name]=a.owner;a.owner.length=a.slots.length;a.slots.forEach((owner,i)=>{a.owner[i]=owner;});}
+ sprite.fudgers=saved.banks.owner;saved.banks.slots.forEach((bank,i)=>{sprite.fudgers[i]=bank;restoreFields(bank,PREDICTION_BANK_FIELDS,saved.bankValues[i]);});
+ sprite.alignBall=saved.alignBall.owner;restoreFields(sprite.alignBall,['set','ball','x','y'],saved.alignBall.values);
+ if(saved.soundRequest){
+  sprite.soundActor.soundRequest=saved.soundRequest.request;
+  Object.assign(sprite.soundActor.soundRequest,saved.soundRequest.values);
+ }
+ if(saved.spatial){sprite.spatialAlignment=saved.spatial.owner;restoreFields(sprite.spatialAlignment,ALIGNMENT_FIELDS,saved.spatial.values);}else delete sprite.spatialAlignment;
+ body.restorePrediction(saved.bodyState);
+ const stack=stackOf(sprite);stack.pos=stack.saved.pop();
+}
+//1068:805d (+c8), after glue and before Y/X controller translation. Old
+//accumulator truncations narrow to WORDs before the extended subtraction.
+//Every accumulator update stores a float; never force the final endpoint.
+const alignmentFloat=value=>Math.fround(x87Store(value,24));
+export function applyOddballzSpatialAlignment(sprite,rect){
+ if(!sprite.alignGoal)return;
+ const a=sprite.spatialAlignment??fail('Spatial alignment accumulators are not ported.');
+ const oldX=s16(x87Chop(x87Double(a.totalX))),oldY=s16(x87Chop(x87Double(a.totalY)));
+ a.totalX=alignmentFloat(x87Round(x87Double(a.rateX)+x87Double(a.totalX)));
+ a.totalY=alignmentFloat(x87Round(x87Double(a.rateY)+x87Double(a.totalY)));
+ const dy=s16(x87Chop(x87Round(x87Double(a.totalY)-x87Int(oldY)))),dx=s16(x87Chop(x87Round(x87Double(a.totalX)-x87Int(oldX))));
+ rect.left=s16(rect.left+dx);rect.top=s16(rect.top+dy);rect.right=s16(rect.right+dx);rect.bottom=s16(rect.bottom+dy);
+ a.ticks=s16(a.ticks+1);if(a.ticks>=s16(a.frames))sprite.alignGoal=0;
+}
+// 1068:813d (+c4), after publication and the done alignment tail, before throwMe's continuation. Look ahead
+// through the current stack without consuming its position; standalone rand2 consumes live RNG, but random
+// operands of skipped verbs do not. The ball-count sentinel arms fudgers only, with no predictive body steps.
+function finishFudgerAlignment(sprite,body){
+ const stack=stackOf(sprite);stack.saved.push(stack.pos);let count=0;
+ try{
+  if(empty(stack))fail('Fudger alignment cannot scan an empty script stack.');
+  do{
+   const w=operand(sprite,stack);if(w===op.alignBallToPtStop||w===op.actionDone||w===op.actionStart)break;
+   if(w<30000)count=s16(count+1);else skip(stack,tableCount(w));
+  }while(stack.pos<stack.top);
+  if(stack.pos>stack.top)fail('Fudger alignment has a truncated script operand.');
+ }finally{stack.pos=stack.saved.pop();}
+ if(count<=0)return;
+ for(let i=0;i<76;i++)(sprite.fudgers[i]??fail(`Alignment requires fudger ${i}.`)).startAlignment(count);
+ if(sprite.alignBall.ball!==body.ballCount){
+  if(!body.predictionPoint)fail('Spatial prediction anchor geometry is not ported.');
+  saveOddballzScriptPrediction(sprite,body);let point;
+  try{
+   for(let i=0;i<count;i++)stepOddballzScript(sprite,body);
+   point=body.predictionPoint(sprite.alignBall.ball);
+  }finally{restoreOddballzScriptPrediction(sprite,body);}
+  sprite.alignGoal=1;
+  const dx=s16(-s16(point.x-sprite.alignBall.x)),dy=s16(-s16(point.y-sprite.alignBall.y));
+  sprite.spatialAlignment={rateX:alignmentFloat(x87Div(x87Int(dx),x87Int(count))),rateY:alignmentFloat(x87Div(x87Int(dy),x87Int(count))),totalX:0,totalY:0,ticks:0,frames:count};
+ }
+}
+// 1068:4283 (vtable +0x74): reset loops, watched sprites, stack and look words, then all76 existing fudgers.
+// The trace-only path keeps its established behavior until a controller bank is explicitly supplied.
+export function resetOddballzScriptSprite(sprite,body){
  sprite.loopDepth=0;sprite.targetSprite=0;sprite.lookSprite=0;sprite.quiet=0;sprite.level=0;
  const stack=stackOf(sprite);stack.pos=stack.top=0;lookReset(sprite,body.state);
- sprite.alignGoal=0;sprite.alignBall.set=0;sprite.interruptible=1;
+ sprite.alignGoal=0;sprite.alignBall.set=0;
+ if(sprite.fudgers){for(let i=0;i<76;i++)(sprite.fudgers[i]??fail(`Reset requires fudger ${i}.`)).reset();sprite.acuteness=4;}
+ sprite.interruptible=1;
 }
 // 1068:2d9a (vtable +0x68): load the library. rand() % 150 is the table's index. Then, for each action whose start or end
 // state is the "any" state, each of its scripts is played (with +0x26bb set, so without transitions) after clearing the
@@ -239,13 +381,20 @@ export function loadOddballzScripts(sprite,library,body){
  sprite.transitions=T;
  clearForLoad(sprite,body);
  sprite.planned=sprite.current=library.start;sprite.action=-1;sprite.swing=0;sprite.trackMode=0;
- reset(sprite,body);
+ resetOddballzScriptSprite(sprite,body);
+}
+// 1068:6c52 (vtable +0x9c): drop this layer's stack and first frame, stop its repeats.
+// The last displayed layer frame and action record remain; a negative first frame disables the layer.
+export function clearOddballzScriptLayer(sprite,layer,body){
+ const stack=sprite.layers[layer]??fail(`There is no layer ${layer}.`);
+ stack.pos=stack.top=0;sprite.layerFirst[layer]=-1;body.state[0x41+layer]=-1;sprite.layerRepeat[layer]=0;
 }
 // 1068:6cc2 (vtable +0xa0): layered action on layer layer, played count times (999: for ever): the variant from the
 // table, its words on the layer's stack, and its first frame looked up ahead (+0x2615; reading through rand2 operands
 // there calls rand()), the stack's place kept; 0 when it has none.
 function playLayered(sprite,action,script,count,layer,body){
- if(count===0)return;
+ // 1068:6cc2 checks the script pool before choosing a variant.
+ if(sprite.library===null||count===0)return;
  const library=sprite.library,row=library.actions[action]??fail(`The script library has no action ${action}.`),stack=sprite.layers[layer]??fail(`There is no layer ${layer}.`);
  sprite.layerRepeat[layer]=count;sprite.layerAction[layer]=action;
  if(script===-1)script=tableValue(sprite);
@@ -265,37 +414,176 @@ function playLayered(sprite,action,script,count,layer,body){
  stack.pos=stack.saved.pop();
  if(left===0)sprite.layerFirst[layer]=0;
 }
+// ScriptSprite +80 (1068:6a37): whether the given layer has an unread frame. The
+// first frame ends the scan; only standalone rand draws live randomness.
+// Restore the read position, not RNG. Malformed operands are an explicit
+// port boundary rather than a read into unrelated native stack storage.
+export {playLayered as playOddballzLayeredAction,emotionLayerHasFrame as oddballzLayerZeroHasFrame,emotionLayerHasFrame as oddballzLayerHasFrame};
+function emotionLayerHasFrame(sprite,layer=0){
+ const stack=sprite.layers[layer]??fail(`Emotion animation requires script layer${layer}.`);
+ if(empty(stack))return false;
+ stack.saved.push(stack.pos);
+ try{
+  while(stack.pos<stack.top){
+   if(stack.words[stack.pos]===op.rand&&stack.pos+3>stack.top)fail('Emotion layer has a truncated rand operand.');
+   const word=operand(sprite,stack);if(word<30000)return true;
+   for(let n=tableCount(word);n>0;n--){
+    if(stack.pos>=stack.top)fail('Emotion layer has a truncated verb operand.');
+    const width=stack.words[stack.pos]===op.rand?3:1;
+    if(stack.pos+width>stack.top)fail('Emotion layer has a truncated rand operand.');
+    stack.pos+=width;
+   }
+  }
+  return false;
+ }finally{stack.pos=stack.saved.pop();}
+}
+// Cat +410 (10b8:0ea0) maps ordinary emotions to layered actions.
+const EMOTION_ACTIONS=[-1,0x2df,0x30d,0x2e0,0x2e1,0x2e2,0x2e3,0x2e4,0x2e5,0x2e6,0x2e7,0x2e8,0x2e9,0x2ea,0x2eb,0x2ec,
+ 0x2ed,0x2ee,0x2ef,0x2f0,0x2f1,0x347,0x2f2,0x2f3,0x2f4,0x2f5,0x2f6,0x2f7,0x348,0x2f8,0x2f9,0x2fa,
+ 0x2fb,0x2fc,0x2fd,0x2fe,0x2ff,0x300,0x301,0x302,0x303,0x304,0x305,0x306,-1,0x370,0x406,0x407];
+const EMOTION_INTERRUPTS=[24,30,32,38,41];
+// Cat +414 (10b8:0c83), ordinary held/drop/funnel emotion animations.
+// Queue the real layer action before the probability draw: its first-frame
+// lookahead can consume RNG too. Special44 has a separate sound owner.
+export function playOddballzEmotionAnimation(cat,emotion,world){
+ const id=s16(emotion);if(id<1||id>=EMOTION_ACTIONS.length)fail(`Emotion animation ${id} requires an unported action or sound record.`);
+ const {sprite,body,model}=cat.being??fail('Emotion animation requires a loaded creature.');
+ if(emotionLayerHasFrame(sprite)){
+  if(EMOTION_INTERRUPTS.includes(id))clearOddballzScriptLayer(sprite,0,body);
+  else{
+   if(cat.sm.state!==0x30||sprite.random.next()%101>=20||s16(cat.field94e1)<=7)return;
+   clearOddballzScriptLayer(sprite,0,body);cat.field94e1=0;
+  }
+ }
+ if(id===44){
+  playLayered(sprite,0x349,-1,1,0,body);
+  return playOddballzTransformedSound(cat,world);
+ }
+ playLayered(sprite,EMOTION_ACTIONS[id],-1,1,0,body);
+ const roll=sprite.random.next()%101,probability=model.extraSounds;
+ if(!Number.isInteger(probability))fail('Emotion animation requires the model Extra Sounds word.');
+ if(roll<s16(probability))playLayered(sprite,0x370,-1,1,0,body);
+}
 // The creature's BallState words the interpreter writes (body.state): 0 frame, 9 pan (body), 0x20 eye widening, 0x2f
 // look mode, 0x41..0x45 layers' first frames, 0x46..0x4a layers' frames.
 const LAYER_FIRST=0x41,LAYER_FRAME=0x46,EYE_WIDEN=0x20,LOOK_MODE=0x2f;
 // 1068:3c62 (vtable +0xcc), before every look-at verb: head tracking's acuteness back to its default, look mode 1, eye
 // widening 0.
 function lookReset(sprite,state){sprite.acuteness=sprite.acutenessDefault;state[LOOK_MODE]=1;state[EYE_WIDEN]=0;}
-// 1070:3d8c: the sound verbs, reading from stack (the main one or a layer's). A play or queue verb reads its operands,
-// keeps those >= 0 and, if any, picks one with rand() % count; a play goes on to 1068:85aa, which draws one more rand()
-// for its pitch (100 + 0 - rand() % 1). Milestone 5 plays no sound: each is recorded. Answers whether it was a sound verb.
+const lookBank=(sprite,i)=>sprite.fudgers[i]??fail(`Look tracking requires fudger ${i}.`);
+const lookWrap=value=>{value=s16(value);while(value<-128)value+=256;while(value>128)value-=256;return value;};
+// ScriptSprite +ac (1068:7230): neck point in the published Sprite rectangle,
+// not the interpreter's working rectangle. WORD differences are stored floats;
+// eye division takes AX as a signed WORD, whereas distance/acuteness is DWORD.
+// atan2 is stored double; Math's transcendental results retain the same explicit
+// precision boundary as the pose/raster code, not an x87 transcendental proof.
+export function lookAtPoint(sprite,body,point){
+ if(!sprite.fudgers)return;
+ const head=lookBank(sprite,3),low=s16(head.min),high=s16(head.max),state=body.state;
+ if(point===null){for(const i of [3,4,10,11])lookBank(sprite,i).setTarget(0);state[LOOK_MODE]=1;return;}
+ // +30 returns both point words before +ac invokes the posing callback.
+ const tx=s16(point.x),ty=s16(point.y),origin=(body.lookPoint??fail('Look tracking requires the projected neck point.'))();
+ let x=Math.fround(s16(origin.x-tx)),y=Math.fround(s16(origin.y-ty));
+ if(sprite.reverseTrack){x=Math.fround(-x);y=Math.fround(-y);}
+ lookBank(sprite,10).setTarget(Math.trunc(s16(-x)/10)|0);lookBank(sprite,11).setTarget(Math.trunc(s16(-y)/10)|0);state[LOOK_MODE]=1;
+ let rotation=0,tilt=0;
+ if(x!==0||y!==0){
+  const divisor=s16(sprite.acuteness);if(divisor===0)fail('Look tracking requires nonzero acuteness divisor.');
+  const angle=Math.atan2(y,x),distance=x87Chop(x87Sqrt(x87Int(x*x+y*y)));
+  const radius=Math.max(-64,Math.min(64,Math.trunc(distance/divisor)));
+  rotation=s16(x87Chop(x87Mul(x87Int(radius),x87Double(Math.cos(angle)))));
+  tilt=s16(x87Chop(x87Mul(x87Int(radius),x87Double(Math.sin(angle)))));
+  const pan=state[9];
+  if(sprite.trackMode===1)rotation=lookWrap(pan<-64||pan>64?s16(128-pan-rotation):s16(rotation-pan));
+  else rotation=s16(rotation-pan);
+ }
+ if(sprite.trackMode===0){
+  if(rotation>high&&rotation>130&&lookWrap(s16(high-state[9]))<-64)rotation=high;
+  if(rotation<high&&rotation<-130&&lookWrap(s16(low-state[9]))>64)rotation=low;
+ }
+ head.setTarget(lookWrap(rotation));lookBank(sprite,4).setTarget(tilt);
+}
+// Sprite +23a9 points to the sound owner; +23ad is a separate inline request.
+// The original shares the request with direct physical calls and all script layers.
+export function bindOddballzScriptSound(sprite,actor,shell){
+ actor.soundRequest??={loop:0,pan:0,pitch:100,volume:100,id:0,filenameFlag:0};
+ sprite.soundActor=actor;sprite.soundShell=shell;
+}
+function restoreSoundDefaults(actor){
+ const request=actor.soundRequest,defaults=actor.sound.requestDefaults;
+ request.loop=defaults.field3a;request.pan=defaults.field3c;
+ request.pitch=defaults.field40;request.volume=defaults.field44;request.filenameFlag=0;
+}
+// 1070:3d8c handles both the main and layered streams. Queues retain the
+// scripted pan. 1068:85aa computes direct playback pan on a local request.
 function soundVerb(sprite,w,stack){
- const name=ODDBALLZ_VERBS[w-30000]?.name??'';
- if(w===op.soundEmptyQueue||w===op.soundStop){note(sprite,'sound',name);return true;}
- if(w===op.soundLoop||w===op.soundSetPan||w===op.soundSetDefltVocPitch||w===op.soundSetPitch||w===op.soundSetVolume){note(sprite,'sound',name,operand(sprite,stack));return true;}
+ const name=ODDBALLZ_VERBS[w-30000]?.name??'',actor=sprite.soundActor;
+ if(w===op.soundEmptyQueue||w===op.soundStop){
+  if(w===op.soundEmptyQueue)actor?.sound.clear();
+  else if(actor)actor.sound.stop();
+  else sprite.random.next();
+  note(sprite,'sound',name);return true;
+ }
+ if(w===op.soundLoop||w===op.soundSetPan||w===op.soundSetDefltVocPitch||w===op.soundSetPitch||w===op.soundSetVolume){
+  const value=operand(sprite,stack);
+  if(actor){
+   if(w===op.soundLoop)actor.soundRequest.loop=value;
+   else if(w===op.soundSetPan)actor.soundRequest.pan=value;
+   else if(w===op.soundSetPitch)actor.soundRequest.pitch=value;
+   else if(w===op.soundSetVolume)actor.soundRequest.volume=value;
+   else actor.sound.requestDefaults.field40=value;
+  }
+  note(sprite,'sound',name,value);return true;
+ }
  const play=w>=SOUND_PLAY&&w<SOUND_PLAY+5,queue=w>=SOUND_QUEUE&&w<SOUND_QUEUE+5;
  if(!play&&!queue)return false;
  const count=w-(play?SOUND_PLAY:SOUND_QUEUE)+1,kept=[];
  for(let i=0;i<count;i++){const v=operand(sprite,stack);if(v>-1)kept.push(v);}
- if(kept.length){const sound=kept[sprite.random.next()%kept.length];if(play)sprite.random.next();note(sprite,'sound',name,sound);}
- else note(sprite,'sound',name,-1);
+ if(!kept.length){note(sprite,'sound',name,-1);return true;}
+ const id=kept[sprite.random.next()%kept.length];
+ if(actor){
+  const request=actor.soundRequest;request.id=id;
+  if(play){
+   const shell=sprite.soundShell;
+   const pan=Math.max(-100,Math.min(100,Math.trunc(s16(actor.middle.x)*200/shell.width)-100));
+   sprite.random.next(); // The native call still draws when the pitch range is zero.
+   actor.sound.admit({...request,pan},shell);
+  }else actor.sound.enqueueIndexed(request);
+  restoreSoundDefaults(actor);
+ }else if(play)sprite.random.next();
+ note(sprite,'sound',name,id);
  return true;
 }
 // The verbs that set fudgers (1068:79fa picks them: one of 76, or a group) or that need head tracking, sprites or
 // aiming: their operands are read as the interpreter reads them (rand2 calls rand()) and recorded.
 const RECORDED=new Set(['alignFudgeBallToPtSetup','disableFudgeAim','enableFudgeAim','resetFudger','resumeFudging','setFudgeAimDefaults',
  'setFudgerDrift','setFudgerRate','setFudgerTarget','setFudgerNow','stopFudging','suspendFudging','lookAtLocation','lookAtSprite','enableSwing'].map(name=>op[name]));
+const FUDGE_METHODS=new Map([
+ ['alignFudgeBallToPtSetup','saveAlignment'],['disableFudgeAim','disableAim'],['enableFudgeAim','enableAim'],
+ ['resetFudger','reset'],['resumeFudging','resume'],['setFudgeAimDefaults','configure'],['setFudgerDrift','setDrift'],
+ ['setFudgerRate','setRate'],['setFudgerTarget','setTarget'],['setFudgerNow','setNow'],['stopFudging','stop'],['suspendFudging','suspend'],
+].map(([verb,method])=>[op[verb],method]));
+// 1068:79fa builds a sparse selection table, then the verb scans its slots in
+// order. Selector82 deliberately stores bank21 in slot22 (7b90..7ba7).
+const FUDGE_GROUPS=[[6,7],[8,9],[19,20],[21,22],[23,24],[21,23],[21,24],[21,22,23,24],
+ [25,26],[27,28],[25,27],[26,28],[25,26,27,28],Array.from({length:76},(_,i)=>i)];
+function applyFudgerVerb(sprite,word,values){
+ const method=FUDGE_METHODS.get(word);if(!sprite.fudgers||!method)return;
+ const [selector,...args]=values;
+ if(selector<0)fail(`Negative native fudger selector ${selector} is not ported.`);
+ const selected=selector<76?[selector]:FUDGE_GROUPS[selector-76]??[];
+ for(const index of selected){
+  const controller=sprite.fudgers[index]??fail(`Script requires fudger ${index}.`);
+  controller[method](...args);
+ }
+}
 // 1070:0052, one update of the script sprite: read the stack until a frame (BallState word 0) or the end of what was
 // pushed. The body (creature.js, or a test's) provides state (the BallState words), frameFlags(frame), defaultGlue,
 // stage {width, height}, alignedFrame(frame) (a frame read while alignScripts is pending) and endOfUpdate(glue) (the
 // sprite's rectangle; glue: the ball glued this update or -1). Answers bit 1 when nothing is left to play.
 export function stepOddballzScript(sprite,body){
  const state=body.state;let glue=-1,answer=0,lookUser=false,alignGo=false,throwMe=false;
+ if(sprite.soundActor){sprite.soundActor.sound.drain();restoreSoundDefaults(sprite.soundActor);}
  sprite.cues=0;sprite.layerCues=0;sprite.updates++;
  for(;;){
   let stack=stackOf(sprite);
@@ -337,10 +625,13 @@ export function stepOddballzScript(sprite,body){
    case op.glueScriptsBall:{const b=operand(sprite,stack);glue=b<0||b===body.ballCount?body.defaultGlue:b;break;}
    case op.lookAtRandomPt:{
     lookReset(sprite,state);const x=sprite.random.next()%body.stage.width,y=sprite.random.next()%body.stage.height;
-    sprite.lookSprite=0;note(sprite,'verb','lookAtRandomPt0',x,y);break;
+    sprite.lookSprite=0;lookAtPoint(sprite,body,{x,y});note(sprite,'verb','lookAtRandomPt0',x,y);break;
    }
-   case op.lookAtUser:lookReset(sprite,state);lookUser=true;sprite.lookSprite=0;state[LOOK_MODE]=2;state[EYE_WIDEN]=0;note(sprite,'verb','lookAtUser0');break;
-   case op.lookFoward:lookReset(sprite,state);sprite.lookSprite=0;note(sprite,'verb','lookFoward0');break;
+   case op.lookAtUser:
+    lookReset(sprite,state);lookUser=true;
+    if(sprite.fudgers){lookBank(sprite,3).setTarget(s16(-state[9]));lookBank(sprite,4).setTarget(0);}
+    sprite.lookSprite=0;state[LOOK_MODE]=2;state[EYE_WIDEN]=0;note(sprite,'verb','lookAtUser0');break;
+   case op.lookFoward:lookReset(sprite,state);lookAtPoint(sprite,body,null);sprite.lookSprite=0;note(sprite,'verb','lookFoward0');break;
    case op.playAction:{
     const a=operand(sprite,stack),n=operand(sprite,stack);note(sprite,'verb','playAction2',a,n);
     if(n!==0){pushLevel(sprite);for(let i=n;i>0;i--)playOddballzAction(sprite,a,-1,body);transitionTo(sprite,sprite.planned,body);}
@@ -368,28 +659,60 @@ export function stepOddballzScript(sprite,body){
     break;
    }
    case op.targetSprite:{
-    const a=operand(sprite,stack),x=operand(sprite,stack),y=operand(sprite,stack),z=operand(sprite,stack);
-    sprite.targetSprite=a===0?0:a;note(sprite,'verb','targetSprite4',a,x,y,z);break;
+    const type=operand(sprite,stack);
+    if(type===0){
+     sprite.targetSprite=0;
+     const width=operand(sprite,stack),height=operand(sprite,stack),divisor=operand(sprite,stack);
+     note(sprite,'verb','targetSprite4',type,width,height,divisor);
+    }else{
+     sprite.targetSprite=sprite.fudgers?body.resolveSprite(type):type;
+     sprite.targetWidth=operand(sprite,stack);
+     sprite.targetHeight=operand(sprite,stack);
+     sprite.targetDivisor=operand(sprite,stack);
+     note(sprite,'verb','targetSprite4',type,sprite.targetWidth,sprite.targetHeight,sprite.targetDivisor);
+    }
+    break;
    }
-   case op.throwMe:throwMe=true;note(sprite,'verb','throwMe0');break;
+   case op.throwMe:body.throwMotion?.begin();throwMe=true;note(sprite,'verb','throwMe0');break;
    default:
     if(RECORDED.has(w)){
      if(w===op.lookAtLocation||w===op.lookAtSprite)lookReset(sprite,state);
+     if(w===op.alignFudgeBallToPtSetup){sprite.alignBall.set=1;sprite.alignBall.ball=body.ballCount;}
      const values=Array.from({length:tableCount(w)},()=>operand(sprite,stack));
-     // lookAtSprite1 and enableSwing1 look the sprite up on the stage (1080:17dc): no other sprite is ported, so none
-     // is found and none is followed.
-     if(w===op.lookAtSprite)sprite.lookSprite=0;
-     if(w===op.enableSwing)sprite.swing=0;
-     if(w===op.alignFudgeBallToPtSetup)sprite.alignBall.set=1;
+     // Effectful swing keeps the resolved stage owner, whose stored point the
+     // body samples before updating roll/tilt. Trace-only bodies stay unchanged.
+     if(w===op.lookAtLocation&&sprite.fudgers){lookAtPoint(sprite,body,{x:values[0],y:values[1]});sprite.lookSprite=0;}
+     if(w===op.lookAtSprite){
+      if(sprite.fudgers&&values[0]!==0){const resolve=body.resolveSprite??fail('Look tracking requires the native stage sprite resolver.');sprite.lookSprite=resolve(values[0])||resolve(5);}
+      else sprite.lookSprite=0;
+     }
+     if(w===op.enableSwing)sprite.swing=sprite.fudgers
+      ?(body.resolveSprite??fail('Swing requires the native stage sprite resolver.'))(values[0]):0;
+     applyFudgerVerb(sprite,w,values);
      note(sprite,'verb',ODDBALLZ_VERBS[w-30000].name,...values);
     }else if(!soundVerb(sprite,w,stack))note(sprite,'warning','verb not recognized',w);
   }
  }
  sprite.frameCount++;
  if(empty(stackOf(sprite))){sprite.planned=sprite.current;answer|=1;}
+ // 1070:27f4..290f. Posing may move the owner. +30 returns two WORDs
+ // by value before +a8, then supplies a fresh point for the inclusive test.
+ if(sprite.fudgers&&sprite.targetSprite){
+  const first=sprite.targetSprite.middle;
+  body.aimAtTarget({x:s16(first.x),y:s16(first.y)});
+  const rect=body.targetRectangle(sprite.targetWidth,sprite.targetHeight,sprite.targetDivisor);
+  const second=sprite.targetSprite.middle,x=s16(second.x),y=s16(second.y);
+  if(x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom)answer|=2;
+ }
+ // 1070:291c..2960: persistent look owner, then swing, then layer execution.
+ if(sprite.fudgers&&sprite.lookSprite)lookAtPoint(sprite,body,sprite.lookSprite.middle??fail('Look tracking requires the native stored sprite point.'));
+ body.prepareSwing?.();
  stepLayers(sprite,state,body);
  body.endOfUpdate(glue,{lookUser,alignGo,throwMe});
  if(answer&1){pushList(sprite,[op.alignScripts],body);note(sprite,'done');}
+ if(alignGo&&sprite.fudgers)finishFudgerAlignment(sprite,body);
+ if(throwMe)body.throwMotion?.finish();
+ body.updateAttachment?.();
  return answer;
 }
 // 1068:4eaf (vtable +0xe4): a deeper level for playAction2 / playTransitionToAction1: this level keeps the planned

@@ -35,6 +35,27 @@ const FIRST_TOKEN=0xc0000000;
 // Tables the drawing code compares by identity.
 const TABLES=new Map([NATIVE_TEXTURE_VTABLE,NATIVE_RAW_MEMORY_VTABLE].map(table=>[table.address,table]));
 const GLOBAL=/^global[0-9a-f]{6}$/,STACK=/^getNative[A-Za-z0-9]+StackBytes$/;
+const rowSet=Uint8Array.prototype.set,rowCopyWithin=Uint8Array.prototype.copyWithin;
+
+function restorePackedRows(raw,info,line,bytes,first,last){
+ const rows=last-first;
+ if(rows<8||!Number.isSafeInteger(rows)||!Number.isSafeInteger(bytes)||bytes<=0||Object.getPrototypeOf(raw)!==Uint8Array.prototype||
+    Object.hasOwn(raw,'set')||Object.hasOwn(raw,'copyWithin')||Object.hasOwn(raw,'buffer')||Object.hasOwn(raw,'length')||
+    !(raw.buffer instanceof ArrayBuffer)||raw.buffer.resizable||raw.set!==rowSet||raw.copyWithin!==rowCopyWithin)return false;
+ const stride=Object.getOwnPropertyDescriptor(info,'stride')?.value,down=Object.getOwnPropertyDescriptor(info,'topDown')?.value;
+ const height=Object.getOwnPropertyDescriptor(info,'height')?.value;
+ if(stride!==bytes||typeof down!=='boolean'||!Number.isSafeInteger(height))return false;
+ const start=(down?first:height-last)*bytes,length=rows*bytes;
+ if(!Number.isSafeInteger(start)||start<0||start+length>raw.length)return false;
+ // Every physical row in this band is identical. Seed the first row, then
+ // double the initialized bytes without allocating a larger tile.
+ raw.set(line,start);
+ for(let written=bytes;written<length;written*=2){
+  const count=Math.min(written,length-written);
+  raw.copyWithin(start+written,start,start+count);
+ }
+ return true;
+}
 
 export function createBrowserBallzPoseReplica(){
  const nodes=new Map(),numbers=new Set(),refused=new Set(),named=new Set(),blocks=new Map(),views=new Map();
@@ -53,7 +74,7 @@ export function createBrowserBallzPoseReplica(){
   Object.defineProperty(receiver,key,{value,writable:true,configurable:true,enumerable:false});
   return value;
  }}));
- let shell=null,frame=null,replay=null,random=null,sentinel=null,line=null;
+ let shell=null,frame=null,replay=null,random=null,sentinel=null,line=null,drawing=null;
  world.getShell=()=>shell??(()=>{throw new BallzPoseMissing('root','shell');})();
  world.globalLock=handle=>{const block=blocks.get(handle);if(!block)throw new BallzPoseUnsupported('lock of an unknown block');block.locks++;return block.raw;};
  world.globalUnlock=handle=>{const block=blocks.get(handle);if(!block)throw new BallzPoseUnsupported('unlock of an unknown block');if(block.locks===0)return false;return --block.locks!==0;};
@@ -101,7 +122,27 @@ export function createBrowserBallzPoseReplica(){
   }
  }
  // The job's bytes: every copy (the part of it the replica has values for) as it was when the native draw began.
- function restore(job){const {layout,buffer}=job;for(let i=0;i<layout.length;i+=4)node(layout[i]).raw.set(new Uint8Array(buffer,layout[i+1],layout[i+3]),layout[i+2]);}
+ const packetViews=new WeakMap();
+ function restore(job,ownedJob){
+  const {layout,buffer}=job;
+  // The drawer owns the packet through its last phase. Reuse its source
+  // views while restoring the current bytes on every draw.
+  let ranges;
+  if(ownedJob&&(job.phases?.length>1||(job.verify&&job.phases?.length))&&
+     buffer instanceof ArrayBuffer&&!buffer.resizable){
+   ranges=packetViews.get(job);
+   if(!ranges){ranges=[];packetViews.set(job,ranges);}
+  }
+  for(let i=0;i<layout.length;i+=4){
+   const raw=node(layout[i]).raw,at=layout[i+1],length=layout[i+3];
+   let view=ranges?.[i/4];
+   if(!view||view.buffer!==buffer||view.byteOffset!==at||view.byteLength!==length){
+    view=new Uint8Array(buffer,at,length);
+    if(ranges)ranges[i/4]=view;
+   }
+   raw.set(view,layout[i+2]);
+  }
+ }
  function globals(job){
   for(const [name,value] of Object.entries(job.globals)){
    const now=value&&typeof value==='object'?(value.node===undefined?value.value:nodes.get(value.node)?.kind==='loose'?node(value.node).raw:reference(value)):value;
@@ -119,34 +160,67 @@ export function createBrowserBallzPoseReplica(){
   return left<right&&top<bottom?{left,top,width:right-left,height:bottom-top}:null;
  }
  // A colour that is not in the palette (BGR), and the bitmap filled with it.
- function background(bits){
-  const palette=world.global662cd8,used=new Set();for(let i=0;i+2<palette.length;i+=4)used.add(palette[i]|palette[i+1]<<8|palette[i+2]<<16);
-  let colour=sentinel??0x00fe01fe;while(used.has(colour))colour=(colour+0x010203)&0xffffff;
-  if(colour!==sentinel||!bits.clean){const {raw}=bits,b=colour&255,g=colour>>8&255,r=colour>>16&255;for(let i=0;i+2<raw.length;i+=3){raw[i]=b;raw[i+1]=g;raw[i+2]=r;}sentinel=colour;bits.clean=true;line=null;}
+ function background(bits,info){
+  const palette=world.global662cd8;let colour=sentinel??0x00fe01fe,collision=false;
+  // Recheck the current palette each phase, allocating its colour Set only
+  // when the previous sentinel is occupied and another colour must be found.
+  for(let i=0;i+2<palette.length;i+=4)if((palette[i]|palette[i+1]<<8|palette[i+2]<<16)===colour)collision=true;
+  if(collision){const used=new Set();for(let i=0;i+2<palette.length;i+=4)used.add(palette[i]|palette[i+1]<<8|palette[i+2]<<16);while(used.has(colour))colour=(colour+0x010203)&0xffffff;}
+  const {width,height,stride}=info;
+  // Each destination owns its colour and row layout. Padding is not a pixel;
+  // another bitmap may already have selected a new palette-safe colour.
+  if(colour!==bits.colour||!bits.clean||width!==bits.width||height!==bits.height||stride!==bits.stride){
+   const {raw}=bits,b=colour&255,g=colour>>8&255,r=colour>>16&255;
+   for(let y=0;y<height;y++)for(let i=y*stride,end=i+width*3;i<end;i+=3){raw[i]=b;raw[i+1]=g;raw[i+2]=r;}
+   bits.colour=colour;bits.width=width;bits.height=height;bits.stride=stride;bits.clean=true;line=null;
+  }
+  sentinel=colour;
   return colour;
  }
  // Draws the pose at t between the job's two snapshots (t = 1 is the published pose). Returns {left, top, width,
  // height, pixels, mask} in world coordinates (BGR, top-down; pixels the draw did not write hold the background
  // colour and have no mask), or null when the pose is off the bitmap.
- function render(job,t){
-  restore(job);globals(job);
+ function render(job,t,ownedJob=false,mode='pose'){
+  restore(job,ownedJob);globals(job);
   shell=reference(job.shell);
   const ballz=reference(job.ballz),m=mapping(job),target=presentation();
   const a=t<1?job.a:job.b,b=job.b,r=ballzPoseRect(b.bounds),pa=ballzPoseRect(a.bounds),area=clip(m,Math.min(r.left,pa.left),Math.min(r.top,pa.top),Math.max(r.right,pa.right),Math.max(r.bottom,pa.bottom));
   if(!area)return null;
-  frame=interpolateBallzPose(a,b,t,target);replay={draws:b.draws,at:0};random=new NativeRandom(0x5eed1234);
+  frame=interpolateBallzPose(a,b,t,target,ownedJob);replay={draws:b.draws,at:0};random=new NativeRandom(0x5eed1234);
   const bounds={};for(const k of ['field0','field4','field8','fieldc'])bounds[k]=ballzPoseLerp(a.bounds[k],b.bounds[k],t);
   // Before the draw has asked for the destination's bits there is nothing to draw into: the draw runs until it does.
-  if(!m.bits){createNativeBallzDrawing(world).draw(null,ballz,m.destination,bounds,target.state);return null;}
-  const colour=background(m.bits),outer=clip(m,area.left-MARGIN,area.top-MARGIN,area.left+area.width+MARGIN,area.top+area.height+MARGIN);
+  // One helper graph belongs to this replica's private world. The helpers read
+  // current globals/bytes on each draw; no game heap or job is captured here.
+  drawing??=createNativeBallzDrawing(world);
+  if(!m.bits){drawing.draw(null,ballz,m.destination,bounds,target.state);return null;}
+  const colour=background(m.bits,m.info),outer=clip(m,area.left-MARGIN,area.top-MARGIN,area.left+area.width+MARGIN,area.top+area.height+MARGIN);
   const raw=m.bits.raw,blue=colour&255,green=colour>>8&255,red=colour>>16&255;
   m.bits.clean=false;
   try{
-   createNativeBallzDrawing(world).draw(null,ballz,m.destination,bounds,target.state);
+   drawing.draw(null,ballz,m.destination,bounds,target.state);
+   if(mode==='study')return;
+   if(mode==='verify'){
+    const {area:expected,under,native}=job.verify;
+    if(area.left!==expected.left||area.top!==expected.top||area.width!==expected.width||area.height!==expected.height)return false;
+    for(let y=0,q=0;y<area.height;y++){
+     const start=m.row(area.left,area.top+y);
+     for(let x=0,p=start;x<area.width;x++,p+=3,q+=3){
+      const b=raw[p],g=raw[p+1],r=raw[p+2];
+      if(b===blue&&g===green&&r===red){
+       if(under[q]!==native[q]||under[q+1]!==native[q+1]||under[q+2]!==native[q+2])return false;
+      }else if(b!==native[q]||g!==native[q+1]||r!==native[q+2])return false;
+     }
+    }
+    return true;
+   }
    const pixels=new Uint8Array(area.width*area.height*3),mask=new Uint8Array(area.width*area.height);
    for(let y=0;y<area.height;y++){
-    const at=m.row(area.left,area.top+y),line=y*area.width;pixels.set(raw.subarray(at,at+area.width*3),line*3);
-    for(let x=0,p=at;x<area.width;x++,p+=3)if(raw[p]!==blue||raw[p+1]!==green||raw[p+2]!==red)mask[line+x]=1;
+    const at=m.row(area.left,area.top+y),line=y*area.width;
+    // Copy the private bitmap while checking its mask, without a row view.
+    for(let x=0,p=at,q=line*3;x<area.width;x++,p+=3,q+=3){
+     const b=raw[p],g=raw[p+1],r=raw[p+2];pixels[q]=b;pixels[q+1]=g;pixels[q+2]=r;
+     if(b!==blue||g!==green||r!==red)mask[line+x]=1;
+    }
    }
    return {...area,pixels,mask};
   }finally{
@@ -156,17 +230,21 @@ export function createBrowserBallzPoseReplica(){
    for(const block of blocks.values())block.locks=0;
    const {info}=m,bytes=info.width*3;if(!line||line.length!==bytes){line=new Uint8Array(bytes);for(let p=0;p<bytes;p+=3){line[p]=blue;line[p+1]=green;line[p+2]=red;}}
    const first=Math.max(0,outer.top+m.oy-1),last=Math.min(info.height,outer.top+m.oy+outer.height+1);
-   for(let y=first;y<last;y++)raw.set(line,(info.topDown?y:info.height-1-y)*info.stride);
+   if(!ownedJob||!restorePackedRows(raw,info,line,bytes,first,last)){
+    for(let y=first;y<last;y++)raw.set(line,(info.topDown?y:info.height-1-y)*info.stride);
+   }
    m.bits.clean=true;
   }
  }
  // Whether the private bitmap holds only the background colour (checks).
  function blank(){
-  const bits=[...nodes.values()].find(item=>item.kind==='bits');if(!bits||sentinel===null)return true;
-  const {raw}=bits,b=sentinel&255,g=sentinel>>8&255,r=sentinel>>16&255;for(let i=0;i+2<raw.length;i+=3)if(raw[i]!==b||raw[i+1]!==g||raw[i+2]!==r)return false;
+  for(const bits of nodes.values())if(bits.kind==='bits'&&bits.colour!==undefined){
+   const {raw,colour,width,height,stride}=bits,b=colour&255,g=colour>>8&255,r=colour>>16&255;
+   for(let y=0;y<height;y++)for(let i=y*stride,end=i+width*3;i<end;i+=3)if(raw[i]!==b||raw[i+1]!==g||raw[i+2]!==r)return false;
+  }
   return true;
  }
- return {learn,render,blank,stats:()=>({copies:nodes.size,names:named.size,bytes:[...nodes.values()].reduce((n,item)=>n+item.raw.length,0)})};
+ return {learn,render,verify:job=>render(job,1,true,'verify'),study:job=>render(job,1,true,'study'),blank,stats:()=>({copies:nodes.size,names:named.size,bytes:[...nodes.values()].reduce((n,item)=>n+item.raw.length,0)})};
 }
 // Whether a t = 1 render reproduces the native draw: every written pixel has the native colour and every other pixel
 // of the pet's area kept its underlay. output and the area {left, top, width, height} are in world coordinates.

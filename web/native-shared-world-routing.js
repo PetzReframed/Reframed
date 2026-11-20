@@ -483,8 +483,9 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
     if(host.field0!==factory.tables.update)fail('canonical breed Host table');
     return registerActor(actor,factory);
   }
-  async function registerStartupProvider(provider) {
+  async function registerStartupProvider(provider,onRollback) {
     if (provider?.moduleRegistry !== moduleRegistry || !provider.breedModuleBytes) fail('startup provider using the shared module registry');
+    if(!libraries.has(provider.library))onRollback?.(()=>libraries.delete(provider.library));
     libraries.set(provider.library, provider);
     const module = provider.modules[0];
     if (!factories.has(module)) {
@@ -504,7 +505,8 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
         });
         factory = await createNativeBreedConstruction(module, provider.breedModuleBytes, memory, scopedWorld);
         for (const name of Object.keys(factory.hostServices)) if (!knownServices.has(name)) fail(`explicit ABI classification for ${name}`);
-        for(const [name,callback]of Object.entries(factory.sharedHostServices)){if(!actorServices.includes(name)&&!sharedKernelServices.includes(name))fail(`explicit shared actor ABI for ${name}`);if(!sharedOperations.has(name))sharedOperations.set(name,callback);}
+        for(const [name,callback]of Object.entries(factory.sharedHostServices)){if(!actorServices.includes(name)&&!sharedKernelServices.includes(name))fail(`explicit shared actor ABI for ${name}`);if(!sharedOperations.has(name)){onRollback?.(()=>sharedOperations.delete(name));sharedOperations.set(name,callback);}}
+        onRollback?.(()=>{roots.delete(factory.tables.root);hosts.delete(factory.tables.update);});
         roots.set(factory.tables.root, factory); hosts.set(factory.tables.update, factory);
         return Object.freeze({ ...factory,
           construct: () => registerActor(factory.construct(), factory),
@@ -512,6 +514,7 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
         });
       })();
       factories.set(module, pending);
+      onRollback?.(()=>factories.delete(module));
       try { await pending; } catch (error) { factories.delete(module); throw error; }
     }
     return Object.freeze({ provider, factory: await factories.get(module) });

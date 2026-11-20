@@ -299,7 +299,12 @@ function* unpackBitmap(recipe,jxl,{trusted=false}={},use=instances()){
 // PNG: the photo writer's chunks (encodePhotoPng): the signature, IHDR, IDAT..., IEND and nothing else, CRCs right.
 const PNG=[137,80,78,71,13,10,26,10],CRC=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0;});
 const crc32=(bytes,from,to)=>{let c=0xffffffff;for(let i=from;i<to;i++)c=CRC[(c^bytes[i])&255]^(c>>>8);return(c^0xffffffff)>>>0;};
-function chunk(type,data){const out=new Uint8Array(12+data.length),v=view(out);v.setUint32(0,data.length);for(let i=0;i<4;i++)out[4+i]=type.charCodeAt(i);out.set(data,8);v.setUint32(8+data.length,crc32(out,4,8+data.length));return out;}
+function writePngChunk(out,v,at,type,data){
+ const length=data?.length??0,end=at+8+length;
+ v.setUint32(at,length);for(let i=0;i<4;i++)out[at+4+i]=type.charCodeAt(i);
+ if(length)out.set(data,at+8);
+ v.setUint32(end,crc32(out,at+4,end));return end+4;
+}
 function pngLayout(bytes){
  if(bytes.length>BROWSER_PICTURE_JXL_LIMITS.bytes)refuse('size');if(bytes.length<45||!PNG.every((x,i)=>bytes[i]===x))refuse('corrupt');
  const v=view(bytes),idat=[];let at=8,width=0,height=0,ended=false;
@@ -334,8 +339,17 @@ function* unpackPng(recipe,jxl,use=instances()){
  const rgba=yield* decoded(recipe,jxl,width,height,use),channels=head[25]===6?4:3,line=width*channels+1,raw=new Uint8Array(height*line);
  for(let y=0;y<height;y++)for(let x=0,s=y*line+1,d=y*width*4;x<width;x++,s+=channels,d+=4){raw[s]=rgba[d];raw[s+1]=rgba[d+1];raw[s+2]=rgba[d+2];if(channels===4)raw[s+3]=rgba[d+3];}
  yield;const stream=zlibSync(raw),sizes=idat??[stream.length];if(sizes.reduce((a,b)=>a+b,0)!==stream.length)refuse('checksum');
- const parts=[head];for(let at=0,i=0;i<sizes.length;at+=sizes[i++])parts.push(chunk('IDAT',stream.subarray(at,at+sizes[i])));parts.push(chunk('IEND',new Uint8Array(0)));
- const out=concat(parts);if(out.length!==size||sha256(out)!==digest)refuse('checksum');return out;
+ // The original chunk boundaries and compressed length determine the final
+ // file size. Write each payload directly into the independently owned file.
+ if(head.length+stream.length+12*(sizes.length+1)!==size)refuse('checksum');
+ const out=new Uint8Array(size),outputView=view(out);out.set(head);
+ let from=0,at=head.length;
+ for(const length of sizes){
+  at=writePngChunk(out,outputView,at,'IDAT',stream.subarray(from,from+length));
+  from+=length;
+ }
+ writePngChunk(out,outputView,at,'IEND');
+ if(sha256(out)!==digest)refuse('checksum');return out;
 }
 // GIF: the photo writer's file (encodePhotoGif): GIF89a with a colour table, one image at 0,0 of the whole size, no
 // local table, not interlaced, its data in sub-blocks, the trailer, and nothing else.

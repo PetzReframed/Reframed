@@ -2,7 +2,7 @@
 // Adoption Center button's geometry and press and the page's chooser. Pets are built here in the game's layout.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readRehomingPet,RehomingPetFileError} from '../web/browser-rehoming-pet-file.js';
+import {readRehomingPet,readSavedPetBreedPaths,RehomingPetFileError} from '../web/browser-rehoming-pet-file.js';
 import {browserRehomingPicture,createBrowserRehoming,createBrowserRehomingShareChoice,BROWSER_REHOMING_SHARE_KEY} from '../web/browser-rehoming.js';
 import {createNativeAdoptionRehome,createNativeRehomingOperations} from '../web/native-adoption-rehome.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -12,20 +12,50 @@ const enc=text=>Uint8Array.from(text,c=>c.charCodeAt(0)),STATE=enc('p.f.magicpet
 const i32=v=>{const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,v,true);return b;};
 const cat=(...parts)=>{const out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let at=0;for(const p of parts){out.set(p,at);at+=p.length;}return out;};
 const zeros=n=>new Uint8Array(n),text=v=>cat(i32(v.length),enc(v));
-const ancestry=(name,adopter,parents=[])=>cat(zeros(16),text(name),text('Calico'),text(adopter),zeros(12),zeros(1),...[0,1].map(i=>parents[i]?cat(Uint8Array.of(1),parents[i]):Uint8Array.of(0)));
+const ancestry=(name,adopter,parents=[],breed='Calico')=>cat(zeros(16),text(name),text(breed),text(adopter),zeros(12),zeros(1),...[0,1].map(i=>parents[i]?cat(Uint8Array.of(1),parents[i]):Uint8Array.of(0)));
 const aggregate=lnz=>cat(enc(lnz),zeros(1),LNZ_END,enc(lnz),zeros(1),LNZ_END,zeros(4+0xdc8),i32(0));
 const genome=()=>{const half=cat(...[41,22,25].map(n=>cat(i32(n),zeros(15*n))));return cat(half,half);};
 const sum=b=>{let s=0;for(const v of b)s+=v;return s&0xffff;};
-function buildPet({name='Biscuit',breed='Calico',path=null,species=0,owner='Owner Alpha',lnz='[Species]\n1\n',brain=50,dependent=0,offspring=0,history=0,dib=null,tail=zeros(0),family=null}={}){
+function buildPet({name='Biscuit',breed='Calico',path=null,species=0,owner='Owner Alpha',lnz='[Species]\n1\n',brain=50,dependent=0,offspring=0,history=0,dib=null,tail=zeros(0),family=null,children=[],sire=null,payloadOnly=false}={}){
  const header=new Uint8Array(0x330),view=new DataView(header.buffer);view.setInt16(0,3000,true);header.set(enc(name),2);header.set(enc(breed),0x102);header.set(enc(path??`\\Resource\\Catz\\${breed}.cat`),0x202);
  view.setInt32(0x310,species,true);view.setUint32(0x318,0x0acb0003,true);
- const payload=cat(STATE,zeros(1+32+1+32+0x960),...Array.from({length:9},()=>i32(brain)),zeros(10),i32(512),zeros(512),i32(15),zeros(60),i32(512),zeros(2048),zeros(4),STATE,aggregate(lnz),STATE,Uint8Array.of(0,0,dependent,0),
-  i32(history),i32(0),genome(),i32(0),STATE,i32(41),zeros(41*23),i32(22),zeros(22*23),zeros(20),FAMILY,zeros(4),family??ancestry(name,owner,[ancestry('Mother','Owner Beta')]),text(owner),text('Likes yarn'),zeros(4),i32(0),Uint8Array.of(offspring),zeros(77),zeros(12));
+ const payload=cat(STATE,zeros(1+32+1+32+0x960),...Array.from({length:9},()=>i32(brain)),zeros(10),i32(512),zeros(512),i32(15),zeros(60),i32(512),zeros(2048),zeros(4),STATE,aggregate(lnz),STATE,Uint8Array.of(0,0,dependent,Number(Boolean(sire))),
+  i32(history),i32(0),genome(),i32(sire?1:children.length),...(sire?[genome(),aggregate(lnz),sire,zeros(5)]:[]),STATE,i32(41),zeros(41*23),i32(22),zeros(22*23),zeros(20),FAMILY,zeros(4),family??ancestry(name,owner,[ancestry('Mother','Owner Beta')]),text(owner),text('Likes yarn'),zeros(4),i32(0),Uint8Array.of(children.length?1:offspring),...children.map(child=>buildPet({...child,payloadOnly:true})),zeros(77),zeros(12));
+ if(payloadOnly)return payload;
  view.setUint16(0x31e,sum(payload),true);view.setUint16(0x31c,sum(header),true);
  const picture=dib??(()=>{const d=new Uint8Array(40+25920+5024),v=new DataView(d.buffer);v.setUint32(0,40,true);v.setInt32(4,108,true);v.setInt32(8,80,true);v.setUint16(12,1,true);v.setUint16(14,24,true);v.setUint32(20,25920,true);d[40]=0x30;d[41]=0x20;d[42]=0x10;return d;})();
  return cat(header,payload,PICTURE,i32(picture.length),picture,tail);
 }
 const BREEDS=new Set(['Calico']);
+test('saved breed paths protect the file, unborn sire and dependent breed without treating family history as installed assets',()=>{
+ const historical=ancestry('Grandma','Owner',[],'Past Breed');
+ const sire=ancestry('Father','Owner',[historical],'Stud');
+ const kitten={dependent:1,family:ancestry('Kitten','Owner',[historical],'Patchwork')};
+ const file=buildPet({breed:'Dam',path:'\\Resource\\Catz\\Dam file.cat',children:[kitten],sire});
+ assert.deepEqual([...readSavedPetBreedPaths(file)].sort(),['dam file','patchwork','stud'].map(name=>'c:\\petz\\resource\\catz\\'+name+'.cat'));
+ assert.throws(()=>readRehomingPet(buildPet({children:[kitten]})),/dependent newborns/);
+ const scrambled=file.slice();scrambled[0x330+18]^=1;
+ assert.throws(()=>readSavedPetBreedPaths(scrambled),/checksum/);
+ assert.throws(()=>readSavedPetBreedPaths(file.subarray(0,3300)),RehomingPetFileError);
+});
+
+test('File Restore checks family breed references from the incoming pet before closing the game',async()=>{
+ const {exportBrowserPlayerBackup,restoreBrowserPlayerBackup}=await import('../web/browser-player-backup.js');
+ const bytes=buildPet({path:'\\Resource\\Catz\\Hexcat.cat',children:[{dependent:1,family:ancestry('Kitten','Owner',[],'Patchwork')}]});
+ const id=Buffer.from(await crypto.subtle.digest('SHA-256',bytes)).toString('hex');
+ const pets={loadFiles:async()=>[{directory:'Adopted Petz',name:'Biscuit.pet',stat:{mtime:2,ctime:1},id,bytes}]};
+ const empty={loadFiles:async()=>[]},lock={lockVersion:1,assetApi:1,engineVersion:'git-'+'a'.repeat(40),order:[],overrides:[],packs:[]};
+ const backup=await exportBrowserPlayerBackup({pets,playscenes:empty,photos:empty,loadModLock:async()=>lock});
+ let checked=false;
+ const result=await restoreBrowserPlayerBackup({file:backup.file,pets,playscenes:empty,photos:empty,
+  beforeRestore:()=>assert.fail('closing would interrupt the running game'),
+  prepareMods:async(proposed,readIncoming)=>{
+   assert.deepEqual(proposed,lock);
+   assert.deepEqual([...(await readIncoming())].sort(),['c:\\petz\\resource\\catz\\hexcat.cat','c:\\petz\\resource\\catz\\patchwork.cat']);
+   checked=true;return null;
+  }});
+ assert.equal(result,null);assert(checked);
+});
 
 test('a pet in the game layout reads exactly to its end',()=>{
  assert.deepEqual({...readRehomingPet(buildPet(),{breeds:BREEDS})},{name:'Biscuit',breed:'Calico',species:'cat'});

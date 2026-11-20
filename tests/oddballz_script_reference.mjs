@@ -121,7 +121,8 @@ export function referenceScriptSprite(rand,body){
  function r3d8c(v,k){
   const n=NAMES[v-30000];
   switch(v){
-   case 0x755a:case 0x756a:log('sound',n);return 1;
+   case 0x756a:rand(); //1018:1f02 writes the shared epoch even without playback.
+   case 0x755a:log('sound',n);return 1;
    case 0x755b:case 0x755c:case 0x7567:case 0x7568:case 0x7569:log('sound',n,ARG(k));return 1;
   }
   if(v>=0x755d&&v<=0x7566){

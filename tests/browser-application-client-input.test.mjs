@@ -100,6 +100,47 @@ test('Lift touch locks right button, ignores second contact, and cancellation cl
  }
 });
 
+test('hiding the game without blur cancels native Lift and mouse capture until a fresh press',()=>{
+ for(const pointerType of ['touch','mouse']){
+  const f=setup();f.container.getAttribute=()=>'lift';
+  try{
+   const press=()=>{
+    f.event('pointerdown',{pointerType,pointerId:11,isPrimary:true,buttons:pointerType==='touch'?1:2});
+    if(pointerType==='mouse')f.event('mousedown',{button:2,buttons:2});
+   };
+   press();f.flush();f.bridge.hostServices.setCapture(f.hwnd);
+   f.doc.hidden=false;f.doc.dispatchEvent(new Event('visibilitychange'));
+   assert.equal(f.input.buttonDown(2),true);assert.ok(f.captures.has(11));
+   f.doc.hidden=true;f.doc.dispatchEvent(new Event('visibilitychange'));f.flush();
+   assert.equal(f.input.buttonDown(2),false);assert.equal(f.captures.size,0);
+   assert.ok(f.received.some(m=>m.message===31),'the native window received WM_CANCELMODE');
+   assert.equal(f.received.some(m=>m.message===517),false,'hiding did not turn the hold into a right click');
+   f.doc.hidden=false;f.doc.dispatchEvent(new Event('visibilitychange'));
+   press();f.flush();assert.equal(f.input.buttonDown(2),true);
+   assert.equal(f.received.filter(m=>m.message===516).length,2);
+  }finally{f.bridge.dispose();f.input.dispose();}
+ }
+});
+test('pagehide releases a held pet and remapped arrow when visibility and blur have not fired',()=>{
+ const settings=createBrowserKeybindSettings();settings.apply({...BROWSER_KEYBIND_DEFAULTS,up:'KeyW'});
+ const f=setup(settings);
+ try{
+  f.container.getAttribute=()=> 'lift';
+  const press=()=>f.event('pointerdown',{pointerType:'touch',pointerId:11,isPrimary:true,buttons:1});
+  press();f.flush();f.bridge.hostServices.setCapture(f.hwnd);
+  f.event('keydown',{code:'KeyW',keyCode:87});f.flush();
+  assert.ok(f.received.some(m=>m.message===0x100&&m.wParam===38));
+  assert.equal(f.input.buttonDown(2),true);
+  f.doc.defaultView.dispatchEvent(new Event('pagehide'));f.flush();
+  assert.equal(f.input.buttonDown(2),false);assert.equal(f.captures.size,0);
+  assert.equal(f.received.filter(m=>m.message===0x101&&m.wParam===38).length,1);
+  f.doc.hidden=true;f.doc.dispatchEvent(new Event('visibilitychange'));f.flush();
+  assert.equal(f.received.filter(m=>m.message===0x1f).length,1);
+  assert.equal(f.received.some(m=>m.message===0x205),false);
+  f.doc.hidden=false;f.doc.defaultView.dispatchEvent(new Event('pageshow'));
+  press();f.flush();assert.equal(f.input.buttonDown(2),true);
+ }finally{f.bridge.dispose();f.input.dispose();}
+});
 test('touch on DOM controls is not captured or cancelled by the gameplay adapter',()=>{
  const f=setup(),button={closest:()=>({}),};const e=f.event('pointerdown',{pointerType:'touch',pointerId:1,isPrimary:true},button);f.flush();assert.equal(e.defaultPrevented,false);assert.equal(f.received.length,0);assert.equal(f.captures.size,0);f.bridge.dispose();f.input.dispose();
 });
@@ -110,6 +151,19 @@ test('touch double taps use native double-click messages but moved or changed-bu
  mode='lift';tap(3);tap(4);f.flush();assert.deepEqual(f.received.slice(-4).map(m=>m.message),[516,517,518,517]);
  f.event('pointerdown',{pointerType:'touch',pointerId:5,isPrimary:true});f.event('pointermove',{pointerType:'touch',pointerId:5,clientX:110});f.event('pointerup',{pointerType:'touch',pointerId:5,clientX:110});tap(6);f.flush();assert.equal(f.received.at(-2).message,516);f.bridge.dispose();f.input.dispose();
 });
+test('a drag first reported at finger release cannot turn the next phone tap into a double click',()=>{
+ for(const [mode,down,up,double] of [['interact',513,514,515],['lift',516,517,518]]){
+  const f=setup();f.container.getAttribute=()=>mode;
+  try{
+   const touch=(type,id,x,time)=>f.event(type,{pointerType:'touch',pointerId:id,isPrimary:true,clientX:x,clientY:50,eventTime:time});
+   touch('pointerdown',1,50,100);touch('pointerup',1,61,150);
+   touch('pointerdown',2,50,190);touch('pointerup',2,50,215);
+   touch('pointerdown',3,50,250);touch('pointerup',3,50,275);f.flush();
+   assert.deepEqual(f.received.map(m=>m.message),[down,up,down,up,double,up],mode);
+  }finally{f.bridge.dispose();f.input.dispose();f.messages.dispose();}
+ }
+});
+
 // A tap on a page panel over the game (outside the game's windows) between two taps on the same spot: the second is a
 // new single tap, as a click in another window ends a double click on Windows; the next tap then doubles as before.
 test('a touch outside the game windows ends a double tap',()=>{
@@ -142,6 +196,61 @@ test('real mouse hover resumes after touch while compatibility mouse and active-
   assert.deepEqual(f.received.at(-1)&&[f.received.at(-1).message,f.received.at(-1).lParam],[512,1310750]);
   assert.equal(f.received.length,3);assert.equal(f.input.buttonDown(1),false);
  }finally{f.bridge.dispose();f.input.dispose();}
+});
+
+test('a primary pen can pick up and release with its barrel button immediately after a finger tap',()=>{
+ const f=setup();try{
+  f.event('pointerdown',{pointerType:'touch',pointerId:11,isPrimary:true,buttons:1});
+  f.event('pointerdown',{pointerType:'pen',pointerId:12,isPrimary:true,button:2,buttons:2});
+  f.event('mousedown',{button:2,buttons:2});
+  f.event('pointerup',{pointerType:'pen',pointerId:12,isPrimary:true,button:2,buttons:0});
+  f.event('mouseup',{button:2,buttons:0});
+  f.event('pointerup',{pointerType:'touch',pointerId:11});f.flush();
+  assert.deepEqual(f.received.map(m=>m.message),[0x201,0x202]);
+  f.event('mousedown',{button:0,buttons:1});f.event('mouseup',{button:0,buttons:0});
+  f.event('pointerdown',{pointerType:'pen',pointerId:12,isPrimary:true,button:2,buttons:2});
+  f.event('mousedown',{button:2,buttons:2});f.flush();
+  assert.deepEqual(f.received.map(m=>m.message),[0x201,0x202,0x204]);
+  f.bridge.hostServices.setCapture(f.hwnd);
+  assert.equal(f.client.hasPointerCapture(12),true);
+  f.event('pointerup',{pointerType:'pen',pointerId:12,isPrimary:true,button:2,buttons:0});
+  f.event('mouseup',{button:2,buttons:0});f.flush();
+  assert.equal(f.received.at(-1).message,0x205);
+ }finally{f.bridge.dispose();f.input.dispose();}
+});
+test('a primary pen losing capture or being cancelled releases the native held button',()=>{
+ for(const cause of ['pointercancel','lostpointercapture']){
+  const f=setup();try{
+   f.event('pointerdown',{pointerType:'pen',pointerId:12,isPrimary:true,button:2,buttons:2});
+   f.event('mousedown',{button:2,buttons:2});f.flush();f.bridge.hostServices.setCapture(f.hwnd);
+   assert.equal(f.client.hasPointerCapture(12),true);
+   if(cause==='lostpointercapture')f.client.releasePointerCapture(12);
+   f.event(cause,{pointerType:'pen',pointerId:12,isPrimary:true});f.flush();
+   assert.equal(f.input.buttonDown(2),false,cause);assert.equal(f.bridge.diagnostics().captured,false,cause);
+   assert.deepEqual(f.received.map(m=>m.message),[0x204,0x1f]);
+  }finally{f.bridge.dispose();f.input.dispose();}
+ }
+});
+test('a finger landing during a captured mouse or pen drag preserves the right hand until release',()=>{
+ for(const pointerType of ['pen','mouse']){
+  const f=setup();try{
+   f.event('pointerdown',{pointerType,pointerId:12,isPrimary:true,button:2,buttons:2});
+   f.event('mousedown',{button:2,buttons:2});f.flush();f.bridge.hostServices.setCapture(f.hwnd);
+   const heldPoint=f.input.cursorPosition();
+   const finger={pointerType:'touch',pointerId:17,isPrimary:true,clientX:220,clientY:180,buttons:1};
+   const down=f.event('pointerdown',finger);
+   f.event('pointermove',{...finger,clientX:240});f.flush();
+   assert.deepEqual(f.received.map(m=>m.message),[0x204],pointerType);
+   assert.ok(down.defaultPrevented,'the rejected touch cannot synthesize compatibility mouse input');
+   assert.deepEqual(f.input.cursorPosition(),heldPoint);
+   assert.deepEqual([...f.captures],[12]);
+   f.event('pointerup',{...finger,buttons:0});assert.equal(f.input.buttonDown(2),true);
+   f.event('pointerup',{pointerType,pointerId:12,isPrimary:true,button:2,buttons:0});
+   f.event('mouseup',{button:2,buttons:0});f.flush();f.bridge.hostServices.releaseCapture();
+   f.event('pointerdown',finger);f.event('pointerup',{...finger,buttons:0});f.flush();
+   assert.deepEqual(f.received.map(m=>m.message),[0x204,0x205,0x201,0x202]);
+  }finally{f.bridge.dispose();f.input.dispose();}
+ }
 });
 
 // Tap tolerances are in CSS pixels, whatever scale the game is shown at (this client shows 200 native pixels in 400).

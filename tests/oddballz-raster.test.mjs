@@ -11,8 +11,10 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {createOddballzRandom,createOddballzSpanTables,drawOddballzBall,drawOddballzLine,ODDBALLZ_NOSE_COLOURS,ODDBALLZ_FUZZ_SEED} from '../web/oddballz/raster.js';
-import {ODDBALLZ_TEXTURE_SHADES,oddballzTextureFor,readOddballzTexture} from '../web/oddballz/texture.js';
+import {ODDBALLZ_TEXTURE_SHADES,createOddballzPaintPreview,oddballzTextureFor,readOddballzTexture} from '../web/oddballz/texture.js';
+import {remapOddballzFlavorFrames} from '../web/oddballz/food-filmstrip.js';
 import {readOddballzPalette,oddballzColourLookup} from '../web/oddballz/art.js';
+import {openStockOddballzPictures} from './oddballz-stock-pictures-fixture.mjs';
 
 const root=fileURLToPath(new URL('..',import.meta.url)),s16=v=>(v<<16)>>16,sha=b=>createHash('sha256').update(b).digest('hex');
 function rng(seed){return()=>{seed=(seed+0x6d2b79f5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
@@ -123,8 +125,7 @@ test('a ball of every size, fuzz level and outline type, plain and textured, as 
   if(ours.pixels.subarray(S*(y-80),S*(y+80)).some(Boolean))drawn++;clear();
  }
  assert.ok(drawn>2300,String(drawn));
- // Outline type -2 and the Windows circle modes are not ported: they say so.
- assert.throws(()=>drawOddballzBall(surfaceOf(),T,{left:10,top:10,right:20,bottom:20,colour:1,edge:2,outlineType:-2,diameter:10,fuzz:0,texture:null,mode:0},index),/-2/);
+ // Windows circle modes are not ported; type -2 has focused eyelid fixtures.
  assert.throws(()=>drawOddballzBall(surfaceOf(),T,{left:10,top:10,right:20,bottom:20,colour:1,edge:2,outlineType:1,diameter:10,fuzz:0,texture:null,mode:1},index),/render mode 1/);
 });
 test('one ball per kind, pixel for pixel: a radius-4 ball at fuzz 0 (rows from the tables, no jitter)',()=>{
@@ -185,6 +186,23 @@ function lineByHand(buf,block){
   if(param_4[iVar10+1]===local_10){local_10++;if(local_10===param_5+1)local_10=0;local_20=sl(local_10,param_4[iVar10+1]);}
  }
 }
+test('creature lines convert each stored x87 length once across solid and textured strokes',t=>{
+ const lines=[
+  {x1:220,y1:240,x2:251,y2:210,r1:4,r2:13,texture:null},
+  {x1:310,y1:265,x2:280,y2:325,r1:11,r2:5,texture:texture(rng(7),40)},
+  {x1:473,y1:412,x2:473,y2:367,r1:8,r2:8,texture:null},
+ ].map(line=>({...line,mode:0,colour:7,left:9,right:12}));
+ const expected=new Uint8Array(S*S),surface=surfaceOf();
+ for(const line of lines)lineByHand(expected,line);
+ const views=new Set(),write=DataView.prototype.setFloat64;let conversions=0;
+ t.mock.method(DataView.prototype,'setFloat64',function(...args){
+  conversions++;views.add(this);return write.apply(this,args);
+ });
+ for(const line of lines)drawOddballzLine(surface,line,index);
+ assert.deepEqual(surface.pixels,expected);
+ assert.deepEqual([conversions,views.size],[lines.length,1]);
+});
+
 test('a line of every direction, length and width, plain and textured, as 1040:3a80 and 1040:3368 draw it',()=>{
  const random=rng(11);let drawn=0;
  for(let n=0;n<3000;n++){
@@ -216,11 +234,42 @@ test('a texture made ready for a colour: the tables of DS:234e and DS:23b2, the 
 });
 
 // ---- With the asset tree: HAIR10, the texture Walret's balls use, and the program's own shade tables. ----
-const tree=path.join(root,'assets-oddballz'),hairBmp=path.join(root,'build/assets-oddballz/installed/art/textures/HAIR10.BMP');
-const reason=!fs.existsSync(path.join(tree,'index.json'))?'no assets-oddballz/ tree':!fs.existsSync(hairBmp)?'no rebuilt HAIR10.BMP (python -m tools.oddballz_assets build)':false;
-test('the tree: HAIR10 read as the program reads a texture (128 by 64, every index kept)',{skip:reason},()=>{
+const tree=path.join(root,'assets-oddballz');
+const reason=!fs.existsSync(path.join(tree,'index.json'))?'no assets-oddballz/ tree':false;
+let hairBitmap;
+function readHairBitmap(){
+ return hairBitmap??=openStockOddballzPictures().then(pictures=>Buffer.from(pictures.bitmap('art/textures/HAIR10.BMP')));
+}
+test('paint preview tiles the unshaded texture in filmstrip storage order, across both boundaries',()=>{
+ const raw=Uint8Array.from({length:8192},(_,i)=>10+(Math.floor(i/128)*3+i%128)%160);
+ const preview=createOddballzPaintPreview(raw);
+ assert.equal(preview.pixels,raw);
+ assert.deepEqual([preview.width,preview.height,preview.stride],[128,64,128]);
+ for(const bad of [new Uint8Array(8191),new Uint16Array(8192),new Uint8Array(8193)])
+  assert.throws(()=>createOddballzPaintPreview(bad),/128 by 64/);
+ const frame={width:130,height:65,stride:132,pixels:new Uint8Array(132*65).fill(250)};
+ frame.pixels[1]=9;
+ const player={strip:{frames:[frame]}};
+ remapOddballzFlavorFrames(player,[0],16,{index:n=>n,patterns:[preview]});
+ const result=player.strip.frames[0].pixels;
+ for(let y=0;y<65;y++)for(let x=0;x<132;x++)
+  assert.equal(result[y*132+x],y===0&&x===1?9:raw[(y%64)*128+x%128]);
+});
+
+test('the tree: HAIR10 paint preview starts with the BMP top row and preserves every game palette index',{skip:reason},async()=>{
+ const bytes=await readHairBitmap(),rgb=readOddballzPalette(fs.readFileSync(path.join(tree,'common/base/text/PAL.out')));
+ assert.equal(sha(bytes),'0ecf2fdddffa0a12ef25a45db2e433b77b92d57f45e20d3e81a07292ed8ff256');
+ const preview=createOddballzPaintPreview(readOddballzTexture(bytes,rgb,oddballzColourLookup(rgb)));
+ assert.deepEqual([preview.width,preview.height,preview.stride],[128,64,128]);
+ const offset=bytes.readUInt32LE(10);
+ for(let y=0;y<64;y++){
+  const source=offset+(63-y)*128;
+  assert.deepEqual(preview.pixels.subarray(y*128,(y+1)*128),new Uint8Array(bytes.subarray(source,source+128)));
+ }
+});
+test('the tree: HAIR10 read as the program reads a texture (128 by 64, every index kept)',{skip:reason},async()=>{
  const rgb=readOddballzPalette(fs.readFileSync(path.join(tree,'common/base/text/PAL.out'))),colours=oddballzColourLookup(rgb);
- const bytes=fs.readFileSync(hairBmp),pixels=readOddballzTexture(bytes,rgb,colours);
+ const bytes=await readHairBitmap(),pixels=readOddballzTexture(bytes,rgb,colours);
  assert.equal(sha(bytes),'0ecf2fdddffa0a12ef25a45db2e433b77b92d57f45e20d3e81a07292ed8ff256','the original file');
  // The bitmap's own rows, top row first, are the texture's: its colours are the game's for every index it uses.
  const data=bytes.readUInt32LE(10),want=new Uint8Array(128*64);for(let y=0;y<64;y++)want.set(bytes.subarray(data+(63-y)*128,data+(64-y)*128),y*128);

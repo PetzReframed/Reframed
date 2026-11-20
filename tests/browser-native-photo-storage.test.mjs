@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createBrowserRuntimeFilesystem} from '../web/browser-runtime-filesystem.js';
-import {createBrowserNativePhotoPersistence,BROWSER_PHOTO_DIRECTORY} from '../web/browser-native-photo-storage.js';
+import {createBrowserNativePhotoPersistence,createBrowserPhotoOutputClose,BROWSER_PHOTO_DIRECTORY} from '../web/browser-native-photo-storage.js';
 // The durable store is real IndexedDB in tests/check_browser_native_photo.py
 // (a reload keeps the photo and the next one takes the next number); here a
 // recording store checks the startup restore and the fclose commit driver.
@@ -72,6 +72,30 @@ test('actual player ZIP export/restore preserves BMP, PNG and GIF files without 
  await restoreBrowserPlayerBackup({pets:empty,playscenes:empty,photos:{restoreFiles:async entries=>{restored.push(...entries);return{added:entries.length,skipped:0};}},file:archive.file});
  assert.deepEqual(restored.map(x=>[x.name,x.bytes,x.stat]),rows.map(x=>[x.name,x.bytes,x.stat]));
 });
+test('native camera output close borrows encoded downloads and snapshots raw fallbacks synchronously',async()=>{
+ const downloads=[],record=item=>downloads.push(item);
+ let resolve,storage,copies=0;
+ const notifications=[];
+ const close=createBrowserPhotoOutputClose({closed(file){notifications.push(file.path);return storage;},onFileDownload:record,keeping:()=>false});
+ const withoutStore=createBrowserPhotoOutputClose({closed:()=>undefined,onFileDownload:record,keeping:()=>false});
+ const raw=Uint8Array.of(137,80,78,71);
+ raw.slice=function(){copies++;return Uint8Array.prototype.slice.call(this);};
+ const file=name=>({path:BROWSER_PHOTO_DIRECTORY+'\\'+name,bytes:raw});
+ const jxl=Uint8Array.of(255,10,34);
+ storage=new Promise(done=>{resolve=done;});close(file('petz0.JXL'));
+ assert.deepEqual(notifications,[file('petz0.JXL').path]);
+ raw.fill(99);resolve(jxl);await Promise.resolve();
+ assert.deepEqual(downloads,[{name:'petz0.JXL',bytes:jxl}]);assert.equal(downloads[0].bytes,jxl);
+ storage=Promise.resolve(null);close(file('failed.jxl'));await Promise.resolve();
+ assert.equal(downloads.length,1);
+ const encodedCopies=copies;
+ raw.fill(7);withoutStore(file('fallback.jxl'));raw.fill(8);
+ storage=Promise.resolve(jxl);close(file('petz1.png'));raw.fill(9);
+ assert.equal(copies-encodedCopies,2);await Promise.resolve();
+ assert.deepEqual(downloads.slice(1).map(d=>[d.name,[...d.bytes]]),[['fallback.jxl',[7,7,7,7]],['petz1.png',[8,8,8,8]]]);
+ assert.equal(encodedCopies,0,'a pending encoded result needs no raw PNG copy on close');
+});
+
 // What closed() answers is what a postcard's Save hands to the computer (browser-native-application.js onOutputClose).
 test('closed() answers the file as stored: for a .jxl the game wrote as PNG the JPEG XL file the store made, else the bytes; null when not stored',async()=>{
  const made=Uint8Array.of(0xff,0x0a,1,2,3),s=store(),commit=s.commit;s.commit=async write=>({...await commit(write),...(write.name.endsWith('.jxl')?{file:made}:{})});

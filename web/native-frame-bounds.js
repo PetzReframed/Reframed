@@ -7,6 +7,15 @@ import { nativeCartesianRecordData } from "./native-cartesian-buffers.js";
 // points through the record DataView; any failed validation runs the checked
 // loop, which raises its errors exactly as before.
 const RAW_NODE = ["field150", "field9cc", "field184"], RAW_FRAME = ["field544", "field144"], RAW_HEADER = ["points"];
+const typedArrayBuffer = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), "buffer").get;
+const recordBuffer = Object.getOwnPropertyDescriptor(DataView.prototype, "buffer").get;
+const bufferResizable = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, "resizable")?.get;
+const fixedPrivate = buffer => buffer instanceof ArrayBuffer && !(bufferResizable && bufferResizable.call(buffer));
+function completePrivateArray(value, prototype, count) {
+  return ArrayBuffer.isView(value) && Object.getPrototypeOf(value) === prototype &&
+    !Object.hasOwn(value, "length") && !Object.hasOwn(prototype, "length") &&
+    fixedPrivate(typedArrayBuffer.call(value)) && value.length >= count;
+}
 function rawBounds(node, frame, count) {
   try {
     if (!(node instanceof Uint8Array) || !nativeBallzAccessorsIntact(node, RAW_NODE) ||
@@ -19,6 +28,15 @@ function rawBounds(node, frame, count) {
         !own || typeof own !== "object" || Array.isArray(own)) return null;
     const omitted = own.field35cc;
     if (!(omitted instanceof Uint8Array)) return null;
+    // The canonical points array has one frozen row per ten storage bytes.
+    // With every possible index backed, omission and activity only affect
+    // the bounds calculation. Sparse buffers still require the per-ball proof.
+    if (points.length >= count && fixedPrivate(recordBuffer.call(data)) &&
+        completePrivateArray(omitted, Uint8Array.prototype, count) &&
+        completePrivateArray(radii, Int16Array.prototype, count) &&
+        (base >= count || completePrivateArray(activity, Int32Array.prototype, count - base))) {
+      return { base, activity, omitted, radii, data };
+    }
     for (let ball = 0; ball < count; ball++) {
       if (ball >= base) {
         const added = ball - base;

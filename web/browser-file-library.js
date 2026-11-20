@@ -40,14 +40,14 @@ function entryFor(record) {
   return { id, name, kind, size, importedAt };
 }
 
-async function verifiedFile(record, id, budget=null) {
+async function verifiedRecord(record, id, budget=null) {
   const entry = entryFor(record);
   if (entry.id !== id) throw new Error("Browser file library record identity mismatch.");
   if(budget)budget.reserve(entry.size);
   const bytes = new Uint8Array(await record.blob.arrayBuffer());
   if (await digest(bytes) !== id) throw new Error("Browser file library content digest mismatch.");
   inspect(bytes, entry.kind);
-  return new File([bytes], entry.name, { lastModified: Date.parse(entry.importedAt) });
+  return {entry, bytes};
 }
 
 function checkId(id) {
@@ -161,6 +161,10 @@ export async function openBrowserFileLibrary({ name = "petz-online.file-library.
     });
   }
 
+  async function read(id, budget) {
+    const record = await find(id, "readonly", (value, store, done) => done(value));
+    return verifiedRecord(record, id, budget);
+  }
   return {
     async listFiles() {
       return transaction("readonly", (store, done, observe) => {
@@ -177,25 +181,28 @@ export async function openBrowserFileLibrary({ name = "petz-online.file-library.
       const bytes = new Uint8Array(await file.arrayBuffer());
       inspect(bytes, kind);
       const id = await digest(bytes);
-      const record = { id, name: file.name, kind, size: bytes.length,
-        importedAt: new Date().toISOString(), blob: new Blob([bytes]) };
+      const name = file.name, importedAt = new Date().toISOString();
       const saved = await transaction("readwrite", (store, done, observe) => {
         observe(store.get(id), existing => {
           if (existing !== undefined) {
             entryFor(existing);
             done({ record: existing, duplicate: true });
           } else {
+            const record = { id, name, kind, size: bytes.length, importedAt, blob: new Blob([bytes]) };
             store.add(record);
             done({ record, duplicate: false });
           }
         });
       });
-      if (saved.duplicate) await verifiedFile(saved.record, id);
+      if (saved.duplicate) await verifiedRecord(saved.record, id);
       return { entry: entryFor(saved.record), duplicate: saved.duplicate };
     },
     async getFile(id, {budget=null}={}) {
-      const record = await find(id, "readonly", (value, store, done) => done(value));
-      return verifiedFile(record, id, budget);
+      const {entry, bytes} = await read(id, budget);
+      return new File([bytes], entry.name, { lastModified: Date.parse(entry.importedAt) });
+    },
+    async getFileBytes(id, {budget=null}={}) {
+      return (await read(id, budget)).bytes;
     },
     async exportBackup() {
       const records = await transaction("readonly", (store, done, observe) => {
@@ -214,9 +221,9 @@ export async function openBrowserFileLibrary({ name = "petz-online.file-library.
       });
       const files = [], entries = [];
       for (const record of records) {
-        const file = await verifiedFile(record, record.id);
-        entries.push(backupEntry(record));
-        files.push({ id: record.id, bytes: new Uint8Array(await file.arrayBuffer()) });
+        const {entry, bytes} = await verifiedRecord(record, record.id);
+        entries.push(entry);
+        files.push({ id: record.id, bytes });
       }
       ready();
       return encodeFileBackup({ format: FILE_BACKUP_FORMAT, version: FILE_BACKUP_VERSION, files: entries }, files);
@@ -238,7 +245,7 @@ export async function openBrowserFileLibrary({ name = "petz-online.file-library.
         seen.add(entry.id);
         const record = { ...entry, blob: new Blob([files.get(entry.id)]) };
         backupEntry(record);
-        await verifiedFile(record, entry.id);
+        await verifiedRecord(record, entry.id);
         records.push(record);
       }
       if (files.size !== seen.size) throw new Error("Browser file library backup has extra file entries.");
@@ -258,8 +265,8 @@ export async function openBrowserFileLibrary({ name = "petz-online.file-library.
             // alive with reads so other tabs cannot change a checked duplicate
             // before commit. Any validation/write failure rolls everything back.
             let settled = false, failure;
-            verifiedFile(existing, record.id).then(async file => {
-              const stored = new Uint8Array(await file.arrayBuffer()), incoming = files.get(record.id);
+            verifiedRecord(existing, record.id).then(({bytes: stored}) => {
+              const incoming = files.get(record.id);
               if (stored.length !== incoming.length || stored.some((byte, offset) => byte !== incoming[offset])) {
                 throw new Error("Browser file library backup content identity collision.");
               }

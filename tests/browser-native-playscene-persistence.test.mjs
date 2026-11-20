@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserRuntimeFilesystem} from '../web/browser-runtime-filesystem.js';
-import {createBrowserNativePlayscenePersistence,BROWSER_PLAYSCENE_DIRECTORY} from '../web/browser-native-playscene-storage.js';
+import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../web/browser-runtime-filesystem.js';
+import {NATIVE_RUNTIME_AREA_SIGNATURE} from '../web/native-runtime-area-file-filter.js';
+import {openBrowserNativePlaysceneStorage,createBrowserNativePlayscenePersistence,BROWSER_PLAYSCENE_DIRECTORY} from '../web/browser-native-playscene-storage.js';
 // The durable store is real IndexedDB in tests/check_browser_native_playscene_storage.py;
 // here a recording store checks the restore and close-commit driver.
 const z=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),SHIPPED='C:\\Petz\\Resource\\Area\\Kitchen.env';
@@ -8,6 +9,70 @@ const filesystem=(onOutputClose)=>createBrowserRuntimeFilesystem({files:[{path:S
 function store(files=[]){const commits=[];let fail=null;return{commits,failNext:e=>{fail=e;},async loadFiles(){return files;},async commit(write){if(fail){const e=fail;fail=null;throw e;}commits.push(write);const id=String(commits.length).repeat(64).slice(0,64);return{...write,id,path:BROWSER_PLAYSCENE_DIRECTORY+'\\'+write.name};}};}
 function save(fs,path,bytes){const h=fs.hostServices,out=h.constructNativeEditorFileOutput(z(path),0x82,h.getNativePetSaveFileOpenProtection(),1);h.writeNativeEditorFileOutput(out,bytes,bytes.length);h.closeNativeEditorFileOutput(out);h.destroyNativeEditorFileOutput(out);}
 
+function sceneBytes(){
+ const signature=new TextEncoder().encode(NATIVE_RUNTIME_AREA_SIGNATURE);
+ const bytes=new Uint8Array(9+signature.length),view=new DataView(bytes.buffer);
+ view.setUint32(0,0x05000000,true);view.setUint32(4,signature.length,true);
+ bytes.set(signature,8);return bytes;
+}
+test('IndexedDB scene mounts keep full verified records, compact subviews and reject a damaged scene before mounting',async()=>{
+ const input=sceneBytes(),id=Buffer.from(await crypto.subtle.digest('SHA-256',input)).toString('hex');
+ const wide=new Uint8Array(input.length+32);wide.set(input,12);
+ const rows=[stored('A.env',id,input),stored('B.env',id,wide.subarray(12,12+input.length))].map((row,i)=>({...row,ordinal:i+1}));
+ let lastRead;
+ const db={close(){},transaction(){
+  const tx={objectStore:()=>({getAll(){const req={};
+   queueMicrotask(()=>{lastRead=structuredClone(rows);req.result=lastRead;req.onsuccess();queueMicrotask(()=>tx.oncomplete());});return req;
+  }})};return tx;
+ }};
+ const store=await openBrowserNativePlaysceneStorage({indexedDB:{open(){const req={result:db};queueMicrotask(()=>req.onsuccess());return req;}}});
+ try{
+  const fs=filesystem(),p=await createBrowserNativePlayscenePersistence({store,filesystem:fs});
+  assert.deepEqual(p.list().map(f=>f.name),['A.env','B.env']);
+  assert.ok(isRuntimeFilesystemSnapshot(lastRead[0].bytes));
+  assert.equal(isRuntimeFilesystemSnapshot(lastRead[1].bytes),false);
+  const [first,second]=await store.mountFiles();
+  assert.equal(first.bytes,lastRead[0].bytes);assert.equal(second.bytes.buffer.byteLength,input.length);
+  assert.deepEqual(second.bytes,input);
+  const publicFiles=await store.loadFiles();assert.equal(publicFiles[0].owned,undefined);
+  publicFiles[0].bytes.fill(0);assert.deepEqual(fs.fileBytes(first.path),input);
+  rows[1].id='0'.repeat(64);const fresh=filesystem();
+  await assert.rejects(createBrowserNativePlayscenePersistence({store,filesystem:fresh}),/checksum mismatch/);
+  assert.equal(fresh.fileExists(first.path),false);
+ }finally{store.close();}
+});
+test('startup keeps the verified custom playscene buffer while deletion returns independent bytes',async()=>{
+ const fs=filesystem(),file=stored('Garden.env'),owned={...file,owned:true};
+ const s={mountFiles:async()=>[owned],loadFiles:()=>assert.fail('mountFiles owns the verified result'),remove:async()=>{}};
+ const persistence=await createBrowserNativePlayscenePersistence({store:s,filesystem:fs});
+ assert.ok(isRuntimeFilesystemSnapshot(file.bytes));
+ const stream=fs.hostServices.constructNativePetSaveFileInput(z(file.path),0xa1,0x1a4,1);
+ const removed=await persistence.remove(file.name);
+ assert.deepEqual(removed,file);assert.notEqual(removed.bytes,file.bytes);
+ removed.bytes.fill(255);
+ assert.deepEqual(stream.copyOriginal(),Uint8Array.of(0,0,0,5));
+ fs.hostServices.destroyNativePetSaveFileInput(stream);
+});
+test('deleting through the game can discard a room without reading its mounted bytes',async()=>{
+ const fs=filesystem(),file=stored('Discard.env');let mounted=false,removed;
+ const owned={...file,owned:true,get bytes(){assert.equal(mounted,false);return file.bytes;}};
+ const s={mountFiles:async()=>[owned],remove:async request=>{removed=request;}};
+ const p=await createBrowserNativePlayscenePersistence({store:s,filesystem:fs});mounted=true;
+ assert.equal(await p.remove(file.name,{returnFile:false}),undefined);
+ assert.deepEqual(removed,{name:file.name,expectedId:file.id});assert.equal(fs.fileExists(file.path),false);
+});
+test('a queued Local Files import mounts the same snapshot it submitted for the durable save',async()=>{
+ const fs=filesystem(),gate=deferred(),entered=deferred();
+ let saved;const s={loadFiles:async()=>[],async commit({name,bytes,stat}){
+  saved=bytes.slice();entered.resolve();await gate.promise;
+  return {...stored(name),stat};
+ }};
+ const p=await createBrowserNativePlayscenePersistence({store:s,filesystem:fs});
+ const input=sceneBytes(),original=input.slice(),pending=p.put('Garden.env',input);
+ input[0]=7;await entered.promise;input[1]=8;gate.resolve();
+ const head=await pending;
+ assert.deepEqual(saved,original);assert.deepEqual(fs.fileBytes(head.path),saved);
+});
 test('binary ofstream close reports its published bytes once; a failed open reports nothing',()=>{
  const closed=[],fs=filesystem(file=>closed.push(file)),h=fs.hostServices,prot=h.getNativePetSaveFileOpenProtection();
  const out=h.constructNativeEditorFileOutput(z('C:\\Petz\\Resource\\Area\\A.env'),0x82,prot,1);h.writeNativeEditorFileOutput(out,Uint8Array.of(1,2),2);assert.equal(closed.length,0);

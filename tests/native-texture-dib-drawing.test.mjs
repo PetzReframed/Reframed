@@ -30,6 +30,25 @@ test("24-bit rectangle blit copies bottom-up with lock, stride, view, depth call
   assert.deepEqual(f.events, ["lock", "stride", "origin", "rectangle", "origin", "rectangle", "rectangle", "depth"]);
 });
 
+test("24-bit private backdrop rows use one source range each and preserve destination padding", () => {
+  const width = 20, rows = 3, stride = 64, f = fixture(24, width, rows);
+  const source = Uint8Array.from({length: width * rows * 3}, (_, i) => i);
+  f.dib.fieldc = source;
+  f.world.getNativeTextureStride = () => stride;
+  const expected = f.destination.slice();
+  for (let y = 0; y < rows; y++) expected.set(source.subarray(y * 60, (y + 1) * 60), y * stride);
+  const prototype = Object.getPrototypeOf(Uint8Array.prototype), subarray = prototype.subarray;
+  let ranges = 0;
+  prototype.subarray = function(...args) {
+    if (this.buffer === source.buffer || this.buffer === f.destination.buffer) ranges++;
+    return subarray.apply(this, args);
+  };
+  try { assert.equal(f.blit(null), true); }
+  finally { prototype.subarray = subarray; }
+  assert.deepEqual(f.destination, expected);
+  assert.equal(ranges, rows);
+});
+
 test("null rectangle uses full live width and forward rows without origin calls", () => {
   const f = fixture();
   assert.equal(f.blit(null), true);

@@ -7,6 +7,43 @@ import {createNativeFamilyRoomToyConstruction} from '../web/native-family-room-t
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../web/native-family-room-toy-resource-inventory.js';
 import {createNativeFamilyRoomToyPhases} from '../web/native-family-room-toy-phases.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+test('Clock hands reuse the phase owner raster and respect an override installed by the minute hand',async()=>{
+ const {registerHooks}=await import('node:module');
+ const subject=new URL('../web/native-family-room-toy-phases.js?clock-raster-count',import.meta.url);
+ const original=new URL('../web/native-ballz-whiskers.js',import.meta.url);
+ const wrapper='data:text/javascript,'+encodeURIComponent(`import {createNativeBallzWhiskers as create} from ${JSON.stringify(original.href)};
+ export let constructions=0;
+ export function createNativeBallzWhiskers(world){constructions++;return create(world);}`);
+ const hooks=registerHooks({resolve(specifier,context,next){
+  if(context.parentURL===subject.href&&specifier==='./native-ballz-whiskers.js')return {url:wrapper,shortCircuit:true};
+  return next(specifier);
+ }});
+ let create;try{({createNativeFamilyRoomToyPhases:create}=await import(subject));}finally{hooks.deregister();}
+ const count=await import(wrapper),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices};
+ const alloc=n=>world.allocateNativePetConstruction(n);
+ const actor=createNativeFamilyRoomToyConstruction(world).construct(alloc(0x3cac),inventory[0]);
+ Object.assign(actor.execution,{field3c68:8,field3c6c:8,field3c70:24,field3c74:24});
+ const views=createNativeHeapRecordViews(heap,alloc(0xac));views.pointers.add(0);views.pointers.add(0x94);
+ const surface=views.record(0,0xac),pixels=alloc(32*32*3),palette=alloc(1024),ink=[12,34,56];
+ Object.assign(surface,{field0:{address:0x5aa34c},fieldc:0,field10:0,field14:32,field18:32,field1c:96,field94:pixels});
+ palette.set(ink,244*4);
+ const calls=[];
+ world.getNativeClockHandsStackBytes=()=>new Uint8Array(32);world.nextUnixTime=()=>123;world.localtime=()=>({field4:0,field8:3});
+ world.getNativeBitmapDibPalette=()=>{
+  world.drawNativeClockHand=(d,a,b,c)=>{assert.equal(d,surface);calls.push([a.field0,a.field4,b.field0,b.field4,c]);};
+  return palette;
+ };
+ const phases=create(world),expected=new Uint8Array(pixels.length),paint=(x,y)=>expected.set(ink,(31-y)*96+x*3);
+ phases.clockHands(actor,surface);
+ assert.deepEqual(calls,[[16,16,22,16,244]]);
+ for(let y=7;y<=16;y++)paint(16,y);
+ assert.deepEqual(pixels,expected);
+ delete world.drawNativeClockHand;world.global662cd8=palette;
+ create(world).clockHands(actor,surface);
+ for(let x=16;x<=22;x++)paint(x,16);
+ assert.deepEqual(pixels,expected);assert.equal(heap.stackDiagnostics().frames,0);
+ assert.equal(count.constructions,1);
+});
 test('Post captured RunUpdate invokes real base seam before reloading refresh root',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c74),inventory[3]),host=actor.execution.field3430.field0,foreign={},trace=[];
  world.runNativeFamilyRoomToyBaseUpdate=a=>{assert.equal(a,actor);trace.push('base');a.execution.field0=foreign;};world.invokeNativeFamilyRoomToyUpdateVirtual=(a,t,slot)=>{assert.equal(t,foreign);assert.equal(slot,0x1f8);trace.push('refresh');};

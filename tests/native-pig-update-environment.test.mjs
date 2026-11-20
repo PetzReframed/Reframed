@@ -25,6 +25,29 @@ async function fixture(kind,cursor=false,sample=0){
 }
 function ring(head){const rows=[];for(let p=head.field4;p!==head;p=p.field4){assert.ok(rows.length<12,'bounded intrusive ring');assert.equal(p.field4.field8,p);rows.push(p);}return rows;}
 
+test('Pig environment builds reference operations only for an admitted emotion',original,async()=>{
+ // Count the real constructor at this module's import boundary, leaving its
+ // reference operations, native Pig vtable, timer and RNG untouched.
+ const module=new URL('../web/native-pet-update-environment.js',import.meta.url);
+ const links=JSON.stringify(new URL('./native-reference-link.js',module).href);
+ const url=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
+ const observed=url(`import {createNativeReferenceLink as make} from ${links};
+  export * from ${links};
+  export function createNativeReferenceLink(world){world.countTestLinks();return make(world);}`);
+ const source=readFileSync(module,'utf8').replace(/from (['"])(\.\/[^'"]+)\1/g,(_,quote,path)=>
+  'from '+JSON.stringify(path==='./native-reference-link.js'?observed:new URL(path,module).href));
+ const {createNativePetUpdateEnvironment:environment}=await import(url(source));
+ const f=await fixture(4);let builds=0;f.world.countTestLinks=()=>builds++;
+ const update=environment(f.world);
+ f.s.field3d04=0;
+ for(let i=0;i<4;i++)update.handleMiscEnvironment(f.actor);
+ assert.equal(builds,0);assert.equal(f.draws(),0);assert.equal(f.s.field4c04,100);
+ assert.deepEqual(ring(f.head),[]);
+ f.s.field3d04=9;update.handleMiscEnvironment(f.actor);
+ assert.equal(builds,1);assert.equal(f.draws(),1);assert.equal(f.manager.field4[1].field4,4);
+ assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+
 for(const kind of [4,6])for(const cursor of [false,true])test(`Pig emotion${kind} retains only manager copies (${cursor?'cursor':'target'})`,original,async()=>{
  const f=await fixture(kind,cursor),before=f.heap.diagnostics();f.run();
  const event=f.manager.field4[1];assert.equal(event.field4,kind);assert.equal(event.field2c,55);assert.equal(event.field8.fieldc,f.subject);assert.equal(event.field18.fieldc,f.subject);

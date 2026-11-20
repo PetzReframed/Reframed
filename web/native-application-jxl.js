@@ -65,18 +65,41 @@ export async function rebuildNativeApplicationJxl(form,size,keeper,{signal,onPro
  const check=()=>{if(controller.signal.aborted)throw abortReason(controller.signal);};
  signal?.addEventListener('abort',cancel,{once:true});if(signal?.aborted)cancel();
  try{
-  check();const {places,packages,rest}=readNativeApplicationJxl(form,size),out=new Uint8Array(size),users=packages.map(()=>[]);
-  let from=rest,at=0,done=0;
-  for(const place of places){out.set(form.subarray(from,from+place.offset-at),at);from+=place.offset-at;at=place.offset+place.length;users[place.package].push(place);}
-  out.set(form.subarray(from,from+size-at),at);onProgress({done,count:packages.length});check();
+  check();const {places,packages,rest}=readNativeApplicationJxl(form,size);
+  let from=rest,at=0,done=0,out;
+  // Snapshot literal spans before calling the progress handler or waiting
+  // for a decoder. A file made entirely of pictures needs no output buffer yet.
+  function copyLiterals(length){
+   if(length){(out??=new Uint8Array(size)).set(form.subarray(from,from+length),at);from+=length;}
+  }
+  for(const place of places){
+   copyLiterals(place.offset-at);at=place.offset+place.length;
+   const range=packages[place.package];
+   if(range.first===undefined)range.first=place;
+   else (range.repeats??=[]).push(place);
+  }
+  copyLiterals(size-at);onProgress({done,count:packages.length});check();
   const slots=Math.max(1,Math.floor(Number(keeper.slots)||1));
-  await Promise.all(packages.map((range,index)=>limited(slots,controller.signal,async()=>{
-   try{
-    const bytes=await keeper.unpack(form.subarray(range.start,range.end),{signal:controller.signal});check();
-    for(const place of users[index]){if(!(bytes instanceof Uint8Array)||bytes.length!==place.length)refuse('picture');out.set(bytes,place.offset);}
-    onProgress({done:++done,count:packages.length});check();
-   }catch(error){controller.abort(error);throw error;}
-  })));
+  function writePicture(bytes,place){
+   if(!(bytes instanceof Uint8Array)||bytes.length!==place.length)refuse('picture');
+   (out??=new Uint8Array(size)).set(bytes,place.offset);
+  }
+  let next=0;
+  async function decodePictures(){
+   while(next<packages.length){
+    check();
+    const index=next++,range=packages[index];
+    await limited(slots,controller.signal,async()=>{
+     try{
+      const bytes=await keeper.unpack(form.subarray(range.start,range.end),{signal:controller.signal});check();
+      writePicture(bytes,range.first);
+      if(range.repeats)for(const place of range.repeats)writePicture(bytes,place);
+      onProgress({done:++done,count:packages.length});check();
+     }catch(error){controller.abort(error);throw error;}
+    });
+   }
+  }
+  await Promise.all(Array.from({length:Math.min(slots,packages.length)},decodePictures));
   check();return out;
  }catch(error){controller.abort(error);throw error;}
  finally{signal?.removeEventListener('abort',cancel);}

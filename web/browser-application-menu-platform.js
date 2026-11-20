@@ -1,3 +1,4 @@
+import {presentBrowserMenubar,presentBrowserMenuItem,presentBrowserMenuPanel,bindBrowserMenuDismissal} from './browser-menubar.js';
 import {createBrowserI18n} from './browser-i18n.js';
 import {createUiAvailability,menuControlKey} from './ui-availability.js';
 import {BROWSER_GAME_SPEED_MENU} from './browser-game-speed.js';
@@ -37,6 +38,7 @@ export const BROWSER_PICTURE_GALLERY_COMMAND=Object.freeze({id:61404,text:'Pictu
 export const browserPictureGalleryKeys=()=>[BROWSER_PICTURE_GALLERY_COMMAND.parent,menuControlKey(BROWSER_PICTURE_GALLERY_COMMAND.parent,BROWSER_PICTURE_GALLERY_COMMAND.text),'command.'+BROWSER_PICTURE_GALLERY_COMMAND.id];
 export const browserSelectSkinzKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.parent+'.select_skinz','command.'+BROWSER_LOCAL_FILES_COMMAND.after];
 export const browserLocalFilesKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,menuControlKey(BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.text),'command.'+BROWSER_LOCAL_FILES_COMMAND.id];
+export const browserPlayerFileCaption=(kind,t)=>t('action.'+kind)+(kind==='save'?'':'...');
 export const browserPlayerFileKeys=kind=>{const row=BROWSER_PLAYER_FILE_COMMANDS.find(row=>row.kind===kind);return row?['menu.file',row.key,row.alias,'command.'+row.id]:[];};
 // Port additions: two icons (browser-back-up-now.js) end the main window's menu bar (attachMenu's main), side by side at
 // its right end. The download icon makes the backup of File > Back Up... and downloads it (Back up now); the save icon
@@ -48,6 +50,20 @@ export const BROWSER_SAVE_NOW=Object.freeze({kind:'save-now',key:'menu.save_now'
 export const browserSaveNowKeys=()=>[...browserPlayerFileKeys('save'),BROWSER_SAVE_NOW.key];
 export const BROWSER_BACK_UP_NOW=Object.freeze({kind:'back-up-now',key:'menu.back_up_now'});
 export const browserBackUpNowKeys=()=>[...browserPlayerFileKeys('backup'),BROWSER_BACK_UP_NOW.key];
+export function attachBrowserIdleFileMenu(container,{i18n,uiConfiguration,playerFiles,pictureGallery}){
+ const root={},file={};
+ const resources={menuItems:handle=>handle===root?[{text:'File',displayText:i18n.t('menu.file.title'),children:file,flags:0}]:[]};
+ const hidden=[...(uiConfiguration.hidden??[]),'menu.file.save_petz','menu.file.local_files'];
+ const menus=createBrowserApplicationMenuPlatform(resources,{i18n,uiConfiguration:{...uiConfiguration,hidden},
+  sendMessage:()=>0,playerFiles,optionsPanels:{pictureGallery}});
+ return menus.attachMenu(root,container,root);
+}
+const nativeMenuLabels=[
+ ['0','menu',null,'&File','popup.0'],['1','menu',null,'&Options','popup.1'],['3','menu',null,'&Help','popup.3'],
+ ['0.1','menu.file',null,'Import From','popup.0.1'],['0.2','menu.file',20114,'Select Skinz...','command.20114'],
+ ['0.3','menu.file',20003,'E&xit','command.20003'],['1.0','menu.options',20010,'&General Options...','command.20010'],
+ ['1.3','menu.options',20014,'&Cleanup','command.20014'],
+];
 export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,playerFiles=null,optionsPanels=null,gameSpeed=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null,editorFiles=null,exitPaused=null,i18n=createBrowserI18n()}={}){
  if(!resources?.menuItems||typeof sendMessage!=='function')throw Error('Browser application menu requires owned resources and synchronous dispatch.');
  const policy=createUiAvailability(uiConfiguration),owners=new Map();
@@ -67,14 +83,13 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   // a catalog failure must not leave a partially attached menu behind.
   for(const [index,original]of resources.menuItems(handle).entries()){
    const editorFile=editorFileMenu&&index===2&&original.children&&label(original.text)==='Save',item=editorFile?{...original,text:'File'}:original,row=state(item,'menu');
-   if(!row.hidden)headers.push({index,item,row,text:editorFile?i18n.t('editor.file'):label(nativeLabel(item,{menu:handle,index,parentPath:'menu'}))});
+   if(!row.hidden)headers.push({index,item,row,text:editorFile?i18n.t('editor.file'):item.displayText??label(nativeLabel(item,{menu:handle,index,parentPath:'menu'}))});
   }
   owners.set(hwnd,handle);
-  container.setAttribute('role','menubar');Object.assign(container.style,{display:'flex',height:'22px',background:'ButtonFace',color:'ButtonText',font:'12px Tahoma, sans-serif',position:container.style.position||'relative'});
+  presentBrowserMenubar(container);container.style.position||='relative';
   let inMenuLoop=false,disposed=false;
   function close(complete=true){const exiting=complete&&inMenuLoop;if(exiting)inMenuLoop=false;for(const p of panels)p.remove();panels.clear();if(exiting)send(hwnd,0x212,0,0);}
-  const outside=event=>{if(!disposed&&panels.size&&![...panels,...bindings].some(node=>node.contains(event.target)))close();},blur=()=>{if(!disposed&&panels.size)close();};
-  doc.addEventListener('pointerdown',outside,true);doc.addEventListener('focusin',outside,true);doc.defaultView.addEventListener('blur',blur);
+  const stopDismissal=bindBrowserMenuDismissal(doc,{isOpen:()=>!disposed&&panels.size,contains:target=>[...panels,...bindings].some(node=>node.contains(target)),dismiss:()=>close()});
   // A flex column keeps an hr's auto side margins, which shrink it to a dot in a 14px gap: it fills the row instead.
   function separator(parent){const hr=doc.createElement('hr');Object.assign(hr.style,{alignSelf:'stretch',margin:'3px 1px'});parent.appendChild(hr);}
   // Only pristine resource120 rows receive catalog text. Native labels continue
@@ -84,11 +99,11 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    if(!context)return item.text;
    const source=resources.menuItemResource?.(context.menu,context.index);
    if(!source||source.module!==resources.module||source.root!==handle||source.resourceType!==4||source.id!==120||source.original!==item.text||source.commandId!==item.id||source.popup!==Boolean(item.children)||(item.flags&0x900))return item.text;
-   const rows=[['0','menu',null,'&File','popup.0'],['1','menu',null,'&Options','popup.1'],['3','menu',null,'&Help','popup.3'],['0.3','menu.file',20003,'E&xit','command.20003'],['1.0','menu.options',20010,'&General Options...','command.20010'],['1.3','menu.options',20014,'&Cleanup','command.20014']];
-   const found=rows.find(([path,parent,id,text])=>path===source.path.join('.')&&parent===context.parentPath&&id===item.id&&text===item.text);
+   const sourcePath=source.path.join('.');
+   const found=nativeMenuLabels.find(([path,parent,id,text])=>path===sourcePath&&parent===context.parentPath&&id===item.id&&text===item.text);
    return found?i18n.t('native.main.menu.120.'+found[4]):item.text;
   }
-  function button(item,row,context=null){const b=doc.createElement('button');b.type='button';b.textContent=label(nativeLabel(item,context));b.dataset.uiControl=row.key;if(!item.children)b.dataset.uiCommand=String(item.id);b.disabled=Boolean(item.flags&3)||!row.allowed;b.setAttribute('role',item.flags&8?'menuitemcheckbox':'menuitem');if(item.flags&8)b.setAttribute('aria-checked','true');Object.assign(b.style,{font:'inherit',color:'inherit',background:'ButtonFace',border:'0',padding:'2px 8px',textAlign:'left'});return b;}
+  function button(item,row,context=null){const b=doc.createElement('button');b.type='button';b.textContent=item.displayText??label(nativeLabel(item,context));b.dataset.uiControl=row.key;if(!item.children)b.dataset.uiCommand=String(item.id);b.disabled=Boolean(item.flags&3)||!row.allowed;presentBrowserMenuItem(b,item.flags&8?'menuitemcheckbox':'menuitem');if(item.flags&8)b.setAttribute('aria-checked','true');return b;}
   function helpRows(parent,anchor){
    let pending=false,hasRow=false;
    for(const entry of helpMenu.items){
@@ -98,7 +113,8 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     if(policy.hidden(key)||policy.hidden(command))continue;
     const allowed=()=>policy.allowed('menu.help')&&policy.allowed(key)&&allowsCommand(hwnd,entry.command)&&(entry.nativeCommand===undefined||allowsCommand(hwnd,entry.nativeCommand));
     if(pending){separator(parent);pending=false;}
-    const item=button({text:entry.action==='licence'?i18n.t('menu.help.licence'):entry.label,id:entry.command,flags:0},{key,allowed:allowed()});item.dataset.portCommand='help-content';
+    const caption=entry.action==='licence'&&entry.label==='Licence...'?i18n.t('menu.help.licence'):entry.label;
+    const item=button({displayText:caption,id:entry.command,flags:0},{key,allowed:allowed()});item.dataset.portCommand='help-content';
     item.addEventListener('click',()=>{if(item.disabled||!allowed()||(entry.action==='about-host'&&!aboutHost?.available()))return;close();anchor.focus();if(entry.action==='about-host')aboutHost.open();else if(entry.nativeCommand!==undefined)send(hwnd,0x111,entry.nativeCommand,0);else onHelpMenuRequest?.(entry);});parent.appendChild(item);hasRow=true;
    }
   }
@@ -108,7 +124,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     const key=menuControlKey(path,text),command='command.'+id;
     if(typeof optionsPanels[kind]!=='function'||policy.hidden(key)||policy.hidden(command))continue;
     const allowed=()=>policy.allowed(path)&&policy.allowed(key)&&policy.allowed(command);
-    const item=button({text:i18n.t(kind==='keybind'?'keybinds.menu':'menu.options.'+kind),id,flags:0},{key,allowed:allowed()});item.dataset.portCommand=kind+'-options';
+    const item=button({displayText:i18n.t(kind==='keybind'?'keybinds.menu':'menu.options.'+kind),id,flags:0},{key,allowed:allowed()});item.dataset.portCommand=kind+'-options';
     item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();optionsPanels[kind]();});parent.appendChild(item);
    }
   }
@@ -117,7 +133,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    const saveIcon=main&&browserSaveNowKeys().every(policy.allowed); //this bar's save icon, usable: it takes Save Petz's place (BROWSER_SAVE_NOW)
    const rows=BROWSER_PLAYER_FILE_COMMANDS.filter(row=>!(row.kind==='save'&&saveIcon)&&!browserPlayerFileKeys(row.kind).some(policy.hidden));if(!rows.length)return;
    if(parent.children.length)separator(parent);
-   for(const row of rows){const allowed=()=>browserPlayerFileKeys(row.kind).every(policy.allowed),item=button({text:row.text,id:row.id,flags:0},{key:row.key,allowed:allowed()});item.dataset.portCommand=row.kind;
+   for(const row of rows){const allowed=()=>browserPlayerFileKeys(row.kind).every(policy.allowed),item=button({displayText:browserPlayerFileCaption(row.kind,i18n.t),id:row.id,flags:0},{key:row.key,allowed:allowed()});item.dataset.portCommand=row.kind;
     item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();playerFiles(row.kind);});parent.appendChild(item);}
   }
   // Editor additions are presentation-only; the original menu graph stays intact.
@@ -125,7 +141,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    if(!editorFileMenu||path!=='menu.file')return;
    const id=61500,key='menu.editor.file.delete',allowed=()=>policy.allowed('menu.file')&&policy.allowed(key)&&policy.allowed('command.'+id)&&editorFiles?.canDelete()===true;
    if(policy.hidden(key)||policy.hidden('command.'+id))return;
-   const item=button({text:i18n.t('editor.delete'),id,flags:0},{key,allowed:allowed()});item.dataset.portCommand='delete-playscene';
+   const item=button({displayText:i18n.t('editor.delete'),id,flags:0},{key,allowed:allowed()});item.dataset.portCommand='delete-playscene';
    item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();send(hwnd,0x111,id,0);});parent.appendChild(item);
   }
   // Port addition: Options > Game Speed (browser-game-speed.js). Its radio rows
@@ -138,10 +154,10 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    const allowed=row=>policy.allowed(path)&&policy.allowed(key)&&(!row||policy.allowed(row.key)&&policy.allowed(row.command));
    const available=(row,s)=>allowed(row)&&(row.speed===0?s.canPause||s.paused:!s.paused||s.canResume);
    separator(parent);
-   const b=button({text,children:true,flags:0,id:0},{key,allowed:allowed()});b.setAttribute('aria-haspopup','menu');b.dataset.portCommand='game-speed';
+   const b=button({displayText:i18n.t('menu.speed.title'),children:true,flags:0,id:0},{key,allowed:allowed()});b.setAttribute('aria-haspopup','menu');b.dataset.portCommand='game-speed';
    b.addEventListener('click',()=>{if(b.disabled||!allowed())return;const children=doc.createElement('div');children.setAttribute('role','menu');Object.assign(children.style,{display:'flex',flexDirection:'column',paddingLeft:'12px'});
     const now=gameSpeed.state();
-    for(const row of speeds){const current=row.speed===0?now.paused:!now.paused&&now.rate===row.speed,item=button({text:(current?'✓ ':'')+row.text,flags:0,id:row.id},{key:row.key,allowed:available(row,now)});
+    for(const row of speeds){const current=row.speed===0?now.paused:!now.paused&&now.rate===row.speed,item=button({displayText:(current?'✓ ':'')+i18n.t(row.message),flags:0,id:row.id},{key:row.key,allowed:available(row,now)});
      item.setAttribute('role','menuitemradio');item.setAttribute('aria-checked',String(current));item.dataset.portCommand='game-speed';
      item.addEventListener('click',()=>{if(item.disabled||!available(row,gameSpeed.state()))return;close();anchor.focus();gameSpeed.choose(row.speed);});children.appendChild(item);}
     b.replaceWith(children);});
@@ -171,23 +187,23 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   const localFilesUsable=parentPath=>!editorFileMenu&&parentPath===BROWSER_LOCAL_FILES_COMMAND.parent&&typeof optionsPanels?.localFiles==='function'&&browserLocalFilesKeys().every(key=>!policy.hidden(key)&&policy.allowed(key));
   // The Picture Gallery's row follows the Local Files row wherever that row's place is (shown or not).
   function galleryRow(parent,parentPath,anchor,separate){
-   const {id,text,parent:fileMenu}=BROWSER_PICTURE_GALLERY_COMMAND,keys=browserPictureGalleryKeys();
+   const {id,parent:fileMenu}=BROWSER_PICTURE_GALLERY_COMMAND,keys=browserPictureGalleryKeys();
    if(editorFileMenu||parentPath!==fileMenu||typeof optionsPanels?.pictureGallery!=='function'||keys.some(policy.hidden))return false;
    if(separate)separator(parent);
-   const allowed=()=>keys.every(policy.allowed),item=button({text,flags:0,id},{key:keys[1],allowed:allowed()});item.dataset.portCommand='picture-gallery';
+   const allowed=()=>keys.every(policy.allowed),item=button({displayText:i18n.t('picturePicker.gallery'),flags:0,id},{key:keys[1],allowed:allowed()});item.dataset.portCommand='picture-gallery';
    item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();optionsPanels.pictureGallery();});parent.appendChild(item);return true;
   }
   function localFilesRow(parent,parentPath,anchor,separate){const shown=localFilesOnly(parent,parentPath,anchor,separate);return galleryRow(parent,parentPath,anchor,separate&&!shown)||shown;}
   function localFilesOnly(parent,parentPath,anchor,separate){
-   const {id,text,parent:fileMenu}=BROWSER_LOCAL_FILES_COMMAND,keys=browserLocalFilesKeys();
+   const {id,parent:fileMenu}=BROWSER_LOCAL_FILES_COMMAND,keys=browserLocalFilesKeys();
    if(editorFileMenu||parentPath!==fileMenu||typeof optionsPanels?.localFiles!=='function'||keys.some(policy.hidden))return false;
    if(separate)separator(parent);
-   const allowed=()=>keys.every(policy.allowed),item=button({text,flags:0,id},{key:keys[1],allowed:allowed()});item.dataset.portCommand='local-files';
+   const allowed=()=>keys.every(policy.allowed),item=button({displayText:i18n.t('menu.file.localFiles'),flags:0,id},{key:keys[1],allowed:allowed()});item.dataset.portCommand='local-files';
    item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();optionsPanels.localFiles();});parent.appendChild(item);return true;
   }
   function open(menu,anchor,index,path){
    if(anchor.disabled||!policy.allowed(path))return;
-   close(false);if(nativeMenuLoop&&!inMenuLoop){inMenuLoop=true;send(hwnd,0x211,0,0);send(hwnd,0x116,handle,0);}send(hwnd,0x117,menu,index);const panel=doc.createElement('div');panel.setAttribute('role','menu');Object.assign(panel.style,{position:'absolute',top:'22px',left:`${anchor.offsetLeft}px`,minWidth:'180px',maxWidth:'100%',maxHeight:`${Math.max(0,container.parentElement.clientHeight-48)}px`,overflow:'auto',zIndex:'10',display:'flex',flexDirection:'column',padding:'2px',border:'1px solid ButtonShadow',background:'ButtonFace',boxShadow:'2px 2px 3px #0005'});
+   close(false);if(nativeMenuLoop&&!inMenuLoop){inMenuLoop=true;send(hwnd,0x211,0,0);send(hwnd,0x116,handle,0);}send(hwnd,0x117,menu,index);const panel=doc.createElement('div');presentBrowserMenuPanel(panel);Object.assign(panel.style,{position:'absolute',top:'22px',left:`${anchor.offsetLeft}px`,minWidth:'180px',maxWidth:'100%',maxHeight:`${Math.max(0,container.parentElement.clientHeight-48)}px`,zIndex:'10'});
    function rows(parent,items,parentPath,sourceMenu){
     let pendingSeparator=false,hasRow=false;
     for(const [index,item]of(parentPath===BROWSER_IMPORT_PETZ_4_COMMAND.parent?[...items,BROWSER_IMPORT_PETZ_4_COMMAND]:items).entries()){
@@ -217,7 +233,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    if(keys.some(policy.hidden))continue;const b=doc.createElement('button'),glyph=doc.createElement('span'),allowed=()=>keys.every(policy.allowed);b.type='button';b.setAttribute('role','menuitem');b.dataset.uiControl=icon.key;b.dataset.portCommand=icon.kind;b.title=text;b.setAttribute('aria-label',text);b.disabled=!allowed();glyph.setAttribute('aria-hidden','true');b.appendChild(glyph);
    b.addEventListener('click',()=>{if(b.disabled||!allowed())return;close();playerFiles(icon.kind);});container.appendChild(b);bindings.push(b);}
   const key=event=>{if(event.key==='Escape'){const owned=nativeMenuLoop&&inMenuLoop;close();bindings.find(b=>!b.disabled)?.focus();event.preventDefault();if(owned)event.stopPropagation();}};container.addEventListener('keydown',key);
-  return{height:22,dispose(){disposed=true;doc.removeEventListener('pointerdown',outside,true);doc.removeEventListener('focusin',outside,true);doc.defaultView.removeEventListener('blur',blur);close(false);inMenuLoop=false;owners.delete(hwnd);container.removeEventListener('keydown',key);for(const b of bindings)b.remove();},resources};
+  return{height:22,dispose(){disposed=true;stopDismissal();close(false);inMenuLoop=false;owners.delete(hwnd);container.removeEventListener('keydown',key);for(const b of bindings)b.remove();},resources};
  }
  return{attachMenu,allowsCommand};
 }

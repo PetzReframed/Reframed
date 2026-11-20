@@ -8,23 +8,241 @@ not be used the browser is therefore not started at all (testing.md, "Mobile Web
 lacks or does differently is covered instead by tests/browser-capabilities.test.mjs and
 tests/check_browser_capabilities.py (Chromium with capabilities removed).
 
-With --launch-webkit the check first opens /diagnostics.html in WebKit: when that build lacks something the game
+With --base-url the check boots the existing production image using the iPhone 13 profile and compares native
+cursor allocations against the committed game's cursor assets. Without --base-url it first opens /diagnostics.html:
+when that build lacks something the game
 requires (the Windows build has no Web Audio) it stops there and names what is missing, instead of failing somewhere
 inside the game's start.
 """
-import argparse,hashlib,json,threading,time,traceback
+import argparse,hashlib,json,re,threading,time,traceback
 from pathlib import Path
-from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for,PetzHTTPServer
-from tests.check_browser_native_options import start
-from tests.check_browser_native_goto import AREA,BUTTON
-from tests.native_application_context import native
-from tests.check_browser_native_family_mode_upgrade import close_game
 ROOT=Path(__file__).parents[1]
-from tests.native_manual_close import request_close
+
+def observe_game_documents(page, evidence):
+    """An init script runs once per new document, including a cached reload.
+
+    The binding records loads outside the page. A same-document hash/history
+    change never runs an init script. An iframe gets its own script and frame.
+    """
+    documents = evidence['gameDocuments'] = []
+
+    def opened(source, url):
+        if source['frame'] == page.main_frame and url != 'about:blank':
+            documents.append(url)
+
+    page.expose_binding('recordPetzGameDocument', opened)
+    page.add_init_script('if (window === window.top) window.petzGameDocumentRecorded = window.recordPetzGameDocument(location.href);')
+
+    def verify():
+        # Wait for this document's message to reach Python before checking.
+        page.evaluate('() => window.petzGameDocumentRecorded.then(() => true)')
+        if len(documents) != 1:
+            raise AssertionError(f'Expected one uninterrupted game document, observed {documents!r}')
+    return verify
+
+def run_hosted(browser, device, origin, out, manifest, *, force_main=False):
+    """Exercise the shipped page. Observe browser allocations without substituting game assets."""
+    from playwright.sync_api import expect
+    from deploy.check_browser import wait_for_licence
+    from petz.cursor import CURSOR_FRAME_IDS
+
+    frames = manifest['frames']
+    assert len(frames) == len(CURSOR_FRAME_IDS) == 98
+    original_pngs = {row['pngSha256'] for row in frames}
+    context = browser.new_context(**{k: v for k, v in device.items() if k != 'default_browser_type'})
+    errors = []
+    evidence = {'engine': 'webkit', 'version': browser.version, 'device': 'iPhone 13',
+                'requestedRuntime': 'main' if force_main else 'auto', 'errors': errors}
+    try:
+        # Native startup decodes its embedded cursor PNGs into blob URLs. They
+        # never appear as server requests. Match their original bytes so other
+        # image/png allocations can continue to use the same platform API.
+        context.add_init_script("""(() => {
+          const create = URL.createObjectURL, digests = [];
+          const hash = async blob => Array.from(new Uint8Array(await crypto.subtle.digest(
+            'SHA-256', await blob.arrayBuffer())), x => x.toString(16).padStart(2,'0')).join('');
+          URL.createObjectURL = function(blob) {
+            const url = create.call(this, blob);
+            if (blob.type === 'image/png') {
+              digests.push(hash(blob));
+            }
+            return url;
+          };
+          window.readPngAllocations = () => Promise.all(digests);
+        })();""")
+        page = context.new_page()
+        verify_document = observe_game_documents(page, evidence)
+        notice = page.locator('[data-saved-data-note]')
+        page.add_locator_handler(notice, lambda: notice.get_by_role('button', name='OK', exact=True).tap())
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.on('crash', lambda _: errors.append('WebKit page crashed'))
+        config = context.request.get(origin + '/api/runtime-config')
+        assert config.ok and config.json().get('buildId'), 'Missing production build ID'
+        evidence['buildId'] = config.json()['buildId']
+        page.goto(origin + ('/?runtime=main' if force_main else '/'), wait_until='domcontentloaded')
+        verify_document()
+        evidence['input'] = page.evaluate("""() => ({
+          coarse: matchMedia('(any-pointer: coarse)').matches,
+          fine: matchMedia('(any-pointer: fine)').matches, touches: navigator.maxTouchPoints,
+          userAgent: navigator.userAgent
+        })""")
+        profile = evidence['input']
+        assert profile['coarse'] and not profile['fine'] and profile['touches'] > 0, profile
+        page.evaluate("""async () => {
+          const script = document.querySelector('script[type=module][src]');
+          window.entryModule = await import(script.src);
+        }""")
+        state_expr = 'entryModule.applicationSession.snapshot()'
+        deadline = time.monotonic() + 120
+        tapped_start = False
+        while time.monotonic() < deadline:
+            state = page.evaluate(state_expr)
+            assert not errors and not state.get('error') and state['phase'] != 'failed', (state, errors)
+            if state['phase'] == 'awaiting-audio' and not tapped_start:
+                page.get_by_role('button', name='Start game', exact=True).tap()
+                tapped_start = True
+            if state['phase'] == 'playing' and state['application']['tick'] >= 20:
+                break
+            page.wait_for_timeout(100)
+        else:
+            raise AssertionError(f"WebKit startup timed out at {state['phase']}")
+
+        runtime = page.evaluate("entryModule.applicationSession.runtime.runtime ?? 'main'")
+        expected = 'main' if force_main else page.evaluate("petzBrowserCapabilities.probe(window).runtime")
+        evidence['runtime'] = runtime
+        assert runtime == expected, (runtime, expected)
+        canvas = page.locator('[data-native-window-class]:has(> [role=menubar]) > div > canvas:visible')
+        client = canvas.locator('..')
+        client.tap()
+        expect(client).to_have_attribute('style', re.compile(r'\bcursor:\s*default\b'))
+        expect(canvas).to_have_css('cursor', 'default')
+        page.locator('[role=menubar] [data-ui-control="menu.help"]:visible').tap()
+        page.locator('[role=menubar] [data-ui-command="61311"]:visible').tap()
+        licence = page.locator('[data-licence=true]')
+        wait_for_licence(licence)
+        licence.get_by_role('button', name='OK', exact=True).tap()
+        licence.wait_for(state='detached')
+        tick = page.evaluate(state_expr)['application']['tick']
+        page.wait_for_function('tick => entryModule.applicationSession.snapshot().application.tick >= tick + 10',
+                               arg=tick, timeout=20000)
+        digests = page.evaluate('readPngAllocations()')
+        verify_document()
+        evidence.update(originalCursorPageAllocations=sum(h in original_pngs for h in digests),
+                        pngAllocations=len(digests), tickAfterTouch=page.evaluate(state_expr)['application']['tick'])
+        assert not original_pngs.intersection(digests) and not errors, evidence
+        evidence['status'] = 'passed'
+        return runtime
+    except Exception:
+        evidence.update(status='failed', error=traceback.format_exc())
+        raise
+    finally:
+        summary = json.dumps(evidence, indent=2)
+        path = 'evidence-main.json' if force_main else 'evidence.json'
+        (out / path).write_text(summary, encoding='utf-8')
+        print(summary, flush=True)
+        context.close()
+
+def original_cursor_rows(assets):
+    rows = []
+    for frame in (20, 21, 22):
+        record = assets._frame(frame)
+        rgba = b''.join(b'\0\0\0\0' if i is None else b'\xff'*4 if i else b'\0\0\0\xff' for i in record['indices'])
+        rows.append(dict(frame=frame, group=1000+frame, hotspot=[record['hotspotX'], record['hotspotY']],
+                         rgba=hashlib.sha256(rgba).hexdigest()))
+    return rows
+
+
+def served_cursor_packet(request, origin, original):
+    """Read just the cursor entry and, for packed image strings, the verified shared string table."""
+    import base64
+
+    base = origin + '/api/native-application/'
+    response = request.get(base + 'manifest.json')
+    assert response.ok, response.status
+    package = response.json()
+    assert package['format'] in ('petz-native-application-v1', 'petz-native-application-v2')
+
+    def packet(row):
+        digest = row['sha256']
+        assert re.fullmatch('[0-9a-f]{64}', digest) and row['file'] == digest + '.json', row
+        res = request.get(base + row['file'])
+        assert res.ok, (row['file'], res.status)
+        data = res.body()
+        assert len(data) == row['size'] and hashlib.sha256(data).hexdigest() == digest, row
+        return json.loads(data)
+
+    entry, = (row for row in package['entries'] if row['key'] == 'cursor')
+    cursor = packet(entry)
+    assert cursor['manifest'] == original, 'deployed cursor manifest differs from the original'
+    images = cursor['images']
+    assert set(images) == {str(row['frame']) for row in original['frames']}
+    strings = None
+    for row in original['frames']:
+        key = str(row['frame'])
+        encoded = images[key]
+        if isinstance(encoded, dict):
+            assert set(encoded) == {'$nativeString'}, encoded
+            if strings is None:
+                strings = packet(package['strings'])
+            encoded = strings[encoded['$nativeString']]
+            images[key] = encoded
+        assert hashlib.sha256(base64.b64decode(encoded, validate=True)).hexdigest() == row['pngSha256'], key
+    return cursor
+
+
+def original_cursor_animation(browser, origin, out, assets, manifest):
+    """Select already materialized frames on the shipped fine-pointer WebKit client."""
+    from deploy.check_browser import request_start
+
+    context = browser.new_context()
+    try:
+        served_cursor_packet(context.request, origin, manifest)
+        page = context.new_page()
+        notice = page.locator('[data-saved-data-note]')
+        page.add_locator_handler(notice, lambda: notice.get_by_role('button', name='OK', exact=True).click())
+        page.goto(origin + '/?runtime=main', wait_until='domcontentloaded')
+        page.evaluate("""async () => {
+          window.entryModule = await import(document.querySelector('script[type=module][src]').src);
+        }""")
+        state = 'entryModule.applicationSession.snapshot().phase'
+        page.wait_for_function(f"() => ['playing','failed','awaiting-audio'].includes({state})", timeout=120000)
+        if page.evaluate(state) == 'awaiting-audio':
+            request_start(page)
+        page.wait_for_function(f"() => ['playing','failed'].includes({state})", timeout=120000)
+        assert page.evaluate(state) == 'playing', page.evaluate('entryModule.applicationSession.snapshot()')
+        rows = page.evaluate(r"""async () => {
+          if(!matchMedia('(any-pointer: fine)').matches)throw Error('A fine pointer is required');
+          const {world,windows}=entryModule.applicationSession.runtime.owners;
+          const main=world.getShlGlobals(),target=windows.clientElement(main.field540);
+          const canvas=document.createElement('canvas');canvas.width=canvas.height=32;
+          const ctx=canvas.getContext('2d'),rows=[];
+          for(const frame of [20,21,22]){
+            const r=world.loadOriginalCursorResource(null,1000+frame);
+            world.setCursorWindowClass(null,main,r);
+            const css=getComputedStyle(target).cursor;
+            if(!r.image||r.image.naturalWidth!==32||r.image.naturalHeight!==32||
+               !css.includes(r.url)||!new RegExp(`\\s+${r.hotspotX}\\s+${r.hotspotY}\\s*,\\s*auto\\s*$`).test(css))throw Error('Missing cursor image or hotspot on frame '+frame);
+            ctx.clearRect(0,0,32,32);ctx.drawImage(r.image,0,0);
+            const hash=await crypto.subtle.digest('SHA-256',ctx.getImageData(0,0,32,32).data);
+            rows.push({frame,group:r.groupId,hotspot:[r.hotspotX,r.hotspotY],
+              rgba:Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')});
+          }
+          return rows;
+        }""")
+        expected = original_cursor_rows(assets)
+        assert rows == expected and len({row['rgba'] for row in rows}) > 1, rows
+        (out / 'original-cursor-animation.json').write_text(json.dumps(rows, indent=2), encoding='utf-8')
+    finally:
+        context.close()
+
 
 def run(browser,origin,out):
+ from tests.check_browser_native_options import start
+ from tests.check_browser_native_goto import AREA,BUTTON
+ from tests.native_application_context import native
+ from tests.check_browser_native_family_mode_upgrade import close_game
+ from tests.native_manual_close import request_close
  context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1);result={'engine':'webkit','runtime':'main','scope':'WebKit mobile emulation; taps only, not physical Safari or continuous touch drag'};page=None
  def save():(out/'evidence.json').write_text(json.dumps(result,indent=2,default=str),encoding='utf-8')
  try:
@@ -71,12 +289,30 @@ def missing(browser,origin):
   return page.evaluate("()=>({runtime:document.getElementById('diagnostics-verdict').dataset.runtime,required:petzBrowserCapabilities.probe(window).missing.required,report:document.getElementById('diagnostics-report').value})")
  finally:context.close()
 def main():
- p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);p.add_argument('--out',type=Path,default=ROOT/'local/mobile-webkit');p.add_argument('--launch-webkit',action='store_true',help='start Playwright WebKit (it may use the real GPU)');args=p.parse_args();out=args.out;out.mkdir(parents=True,exist_ok=True)
+ p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);p.add_argument('--out',type=Path,default=ROOT/'local/mobile-webkit');p.add_argument('--launch-webkit',action='store_true',help='start Playwright WebKit (it may use the real GPU)');p.add_argument('--base-url',help='exercise the production image already running at this URL');args=p.parse_args();out=args.out;out.mkdir(parents=True,exist_ok=True)
  import os
  if args.launch_webkit:os.environ['PETZ_CHECK_WEBKIT']='1'  # the launch guard reads it at the launch
  if os.environ.get('PETZ_CHECK_WEBKIT')!='1' and os.environ.get('PETZ_CHECK_GPU')!='1':
+  if args.base_url:raise SystemExit(SKIP)
   (out/'evidence.json').write_text(json.dumps({'engine':'webkit','status':'skipped','reason':SKIP},indent=2),encoding='utf-8');print('SKIPPED: '+SKIP);return
+ from playwright.sync_api import sync_playwright
+ if args.base_url:
+  from petz.cursor import CursorAssets
+  assets=CursorAssets(load_project_assets())
+  manifest=assets.manifest()
+  with sync_playwright() as pw:
+   browser=pw.webkit.launch(headless=True)
+   try:
+    device,origin=pw.devices['iPhone 13'],args.base_url.rstrip('/')
+    # Worker allocations belong to another JS realm. Exercise the page-owned
+    # cursor loader in a fresh context as well when auto selected a worker.
+    if run_hosted(browser,device,origin,out,manifest)=='worker':
+     run_hosted(browser,device,origin,out,manifest,force_main=True)
+    original_cursor_animation(browser,origin,out,assets,manifest)
+   finally:browser.close()
+  return
  pins={str(f.relative_to(ROOT)):hashlib.sha256(f.read_bytes()).hexdigest() for f in (ROOT/'web').rglob('*.js')};(out/'pins.json').write_text(json.dumps(pins,indent=2),encoding='utf-8')
+ from petz.server import handler_for,PetzHTTPServer
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
  class Handler(base):
   def log_message(self,*args):pass

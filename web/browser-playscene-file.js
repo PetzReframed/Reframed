@@ -30,6 +30,11 @@ const L=EDITOR_PLAYSCENE_LIMITS,view=b=>new DataView(b.buffer,b.byteOffset,b.byt
 // The name of a playscene's file, which is the playscene's name. Oberon's loader 4ce860 reads an Area's name as at
 // most 49 characters, Go To lists a file up to its first dot, the Editor refuses \ / : * ? " < > | (10010550), and
 // the port compares Area names as the C locale does, which covers ASCII only (native-area-lookup.js).
+export function playsceneLookupKeys(name){
+ const base=name.split('.',1)[0].toLowerCase();
+ // The directory scan takes the first component. Go To also probes <name>Trn before the room itself.
+ return /\.env$/i.test(name)&&base.endsWith('trn')?[base,base.slice(0,-3)]:[base];
+}
 export function editorPlaysceneFileName(name){
  if(typeof name!=='string'||!/\.env$/i.test(name))reject('name','ending');
  const base=name.slice(0,-4);
@@ -106,7 +111,7 @@ function wave(b,what){
   decoded=Math.ceil(data.size/f.block)*samples*4;
  }else reject('sound',what+' format');
  if(decoded>L.soundDecodedBytes)reject('sound',what+' length');
- return{format:f.tag,channels:f.channels,rate:f.rate,bits:f.bits};
+ return decoded;
 }
 // Reads the whole file or throws EditorPlaysceneError. Answers what it holds, for the window and the tests; files
 // lists each embedded copy by the file name the playscene recorded for it (a picture's path, a sound's name) and
@@ -146,8 +151,10 @@ export function readEditorPlayscene(bytes){
  }
  // -1 none, -2 the upper left pixel, a negative 0xRRGGBB, or one of the 256 palette entries (CXRGBColor 490da0).
  const colour=what=>{const v=i32(what);if(v>255)reject('value',what);return v;};
- const pictures=[],files=[],placed=(kind,name,part)=>files.push({kind,name,start:part.byteOffset-bytes.byteOffset,length:part.length});
- const embedded=(what,list)=>{if(i32(what)!==list.length)reject('picture',what+' count');for(const name of list){const part=memory(what,L.pictureBytes,'picture');pictures.push(picture(part,what));placed('picture',name,part);}};
+ let pictureCount=0,decodedBytes=0;
+ const imageBytes=image=>image.width*image.height*4;
+ const files=[],placed=(kind,name,part)=>files.push({kind,name,start:part.byteOffset-bytes.byteOffset,length:part.length});
+ const embedded=(what,list)=>{if(i32(what)!==list.length)reject('picture',what+' count');for(const name of list){const part=memory(what,L.pictureBytes,'picture');decodedBytes+=imageBytes(picture(part,what));pictureCount++;placed('picture',name,part);}};
  // A picture's recorded file name is the full path the Editor's file dialog gave. The Editor opens the picture by it
  // again when it opens the playscene, through the game's file names: a drive, no "." or ".." part.
  const fileName=(what,reason)=>{const name=text(what,L.path);if(name&&(!/^[A-Za-z]:\\[^/:*?"<>|]+$/.test(name)||name.split('\\').some(p=>p==='.'||p==='..')))reject(reason,what+' name');return name;};
@@ -191,16 +198,18 @@ export function readEditorPlayscene(bytes){
  // A tiled backdrop (mode 1) is drawn one tile at a time over the 1,024 by 768 scene whenever the scene is entered
  // (1000f300): a one-pixel tile is 786,432 draws, twelve seconds in the port.
  if(backdrop&&mode===1&&Math.ceil(1024/backdrop.width)*Math.ceil(768/backdrop.height)>L.tiles)reject('picture','backdrop tile');
- const carried=new Map();
+ if(menuIcon)decodedBytes+=imageBytes(menuIcon);
+ if(backdrop)decodedBytes+=imageBytes(backdrop);
+ const carried=new Set();
  for(;;){
   const marker=text('sound marker',4);if(marker==='done')break;
   if(marker!=='more'||carried.size>=L.sounds)reject('sound','marker');
   const path=text('sound name',L.path);if(!path.startsWith(EDITOR_PLAYSCENE_SOUND_FOLDER))reject('sound','name');
   const file=path.slice(EDITOR_PLAYSCENE_SOUND_FOLDER.length);
   if(!/^[^\\/:*?"<>|]+\.wav$/i.test(file)||file.trim()!==file||carried.has(file))reject('sound','name');
-  const part=memory('sound '+file,L.soundBytes,'sound');carried.set(file,wave(part,file));placed('sound',file,part);
+  const part=memory('sound '+file,L.soundBytes,'sound');decodedBytes+=wave(part,file);carried.add(file);placed('sound',file,part);
  }
  if(at!==bytes.length)reject('trailing',String(bytes.length-at));
  for(const file of referenced)if(!carried.has(file))reject('sound-missing',file);
- return{size:bytes.length,author,description,name,id,icon:menuIcon,backdrop,objects,pictures:pictures.length+(backdrop?1:0),sounds:[...carried.keys()],files};
+ return{size:bytes.length,author,description,name,id,icon:menuIcon,backdrop,objects,pictures:pictureCount+(backdrop?1:0),sounds:[...carried],files,decodedBytes};
 }

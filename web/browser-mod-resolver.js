@@ -17,11 +17,22 @@ export function checkModSelection(keys,available,limits=MOD_RESOLVER_LIMITS){
   for(const dep of pack.dependencies){const chosen=byId.get(dep.id);if(!chosen){if(!dep.optional)reject('missing-dependency',pack.key+' needs '+keyOf(dep.id,dep.version));continue;}if(chosen.version!==dep.version)reject('version-conflict',pack.key+' needs '+keyOf(dep.id,dep.version));}
   for(const id of pack.conflicts)if(byId.has(id))reject('conflict',pack.key+' conflicts with '+byId.get(id).key);
  }
- const order=[],done=new Set(),visiting=new Set();
+ const order=[],chainLengths=new Map(),visiting=new Set();
  function visit(pack,depth){
-  if(done.has(pack.id))return;if(visiting.has(pack.id))reject('dependency-cycle',pack.key);if(depth>limits.depth)reject('dependency-depth',pack.key);
-  visiting.add(pack.id);for(const dep of [...pack.dependencies].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)){const next=byId.get(dep.id);if(next)visit(next,depth+1);}
-  visiting.delete(pack.id);done.add(pack.id);order.push(pack.key);
+  if(visiting.has(pack.id))reject('dependency-cycle',pack.key);
+  const known=chainLengths.get(pack.id);
+  if(depth+(known??0)>limits.depth)reject('dependency-depth',pack.key);
+  if(known!==undefined)return known;
+  visiting.add(pack.id);
+  let longest=0;
+  for(const dep of [...pack.dependencies].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)){
+   const next=byId.get(dep.id);
+   if(next)longest=Math.max(longest,1+visit(next,depth+1));
+  }
+  visiting.delete(pack.id);
+  chainLengths.set(pack.id,longest);
+  order.push(pack.key);
+  return longest;
  }
  for(const key of [...keys].sort())visit(available.get(key),0);
  return order;

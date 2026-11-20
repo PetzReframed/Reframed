@@ -16,18 +16,16 @@
 // over 16 MB or 4096 pixels a side; a PNG or GIF the game's photo writers did not make) is not kept: the game has it
 // until it is closed, and the console says so. A record stored before this form holds bytes and is packed after a
 // start.
-import {browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptSize,browserPictureKeptForm,createBrowserPictureFiles,createBrowserPictureConversion} from './browser-picture-keep.js';
+import {canEncodeStorageName,nativeStorageName as nativeName,browserStorageName as browserName} from './browser-storage-filename.js';
+import {browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptSize,browserPictureKeptForm,createBrowserPictureFiles,createBrowserPictureConversion,restoreBrowserPictureFiles} from './browser-picture-keep.js';
 export const BROWSER_UPLOAD_DATABASE='petz-native.uploads.v1';
 export const BROWSER_UPLOAD_FOLDERS=Object.freeze({'Uploads':'C:\\Uploads','Playscene Editor':'C:\\Petz\\Resource\\Playscene Editor'});
 export const BROWSER_UPLOAD_MAX_BYTES=64*1024*1024;
 const STORE='files',BACKUP_PREFIX=Object.freeze({'Uploads':'Uploads\\','Playscene Editor':'Resource\\Playscene Editor\\'});
-const ansi=new Map(Array.from({length:256},(_,n)=>[new TextDecoder('windows-1252').decode(Uint8Array.of(n)),n]));
-const nativeName=name=>Array.from(name,c=>String.fromCharCode(ansi.get(c))).join('');
-const browserName=name=>new TextDecoder('windows-1252').decode(Uint8Array.from(name,c=>c.charCodeAt(0)));
 const hash=id=>typeof id==='string'&&/^[0-9a-f]{64}$/.test(id);
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 function folderName(folder){if(!Object.hasOwn(BROWSER_UPLOAD_FOLDERS,folder))throw Error('Upload storage requires the Uploads or Playscene Editor folder.');return folder;}
-function filename(name){if(typeof name!=='string'||!name||name.length>240||/[\x00-\x1f\\/:*?"<>|]/.test(name)||name.trim()!==name||[...name].some(c=>!ansi.has(c)))throw Error('Upload storage requires a bounded ANSI filename.');return name.toLowerCase();}
+function filename(name){if(typeof name!=='string'||!name||name.length>240||/[\x00-\x1f\\/:*?"<>|]/.test(name)||name.trim()!==name||!canEncodeStorageName(name))throw Error('Upload storage requires a bounded ANSI filename.');return name.toLowerCase();}
 const keyOf=(folder,name)=>folderName(folder)+'\\'+filename(name);
 function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))throw Error('Upload storage requires explicit signed32-bit file times.');return{mtime:stat.mtime,ctime:stat.ctime};}
 // The Add Sound Files panel keeps only files CWave::QuickCheckValid 43c180 accepts (RIFF....WAVE).
@@ -77,12 +75,15 @@ export async function openBrowserNativeUploadStorage({name=BROWSER_UPLOAD_DATABA
  // The stored files as a starting game mounts them: a packed bitmap is listed with its size and rebuilt when the game
  // opens it (createBrowserPictureFiles). The bitmaps still kept as BMP are packed afterwards.
  async function mountFiles(){
-  const rows=await transaction('readonly',(store,done,observe)=>observe(store.getAll(),done)),lazy=createBrowserPictureFiles({keeper}),files=[];let packed=false;
-  for(const row of rows){const entry=await rested(row);if(row.bytes)files.push({...entry,bytes:row.bytes,owned:true});else{packed=true;files.push({...entry,...lazy.file({path:entry.path,size:row.size,stat:entry.stat,packed:row.jxl})});}}
+  const rows=await transaction('readonly',(store,done,observe)=>observe(store.getAll(),done)),lazy=createBrowserPictureFiles({keeper}),files=[],legacy=[];let packed=false;
+  for(const row of rows){const entry=await rested(row);
+   if(waits(row))legacy.push(row.ordinal);
+   if(row.bytes)files.push({...entry,bytes:row.bytes,owned:true});else{packed=true;files.push({...entry,...lazy.file({path:entry.path,size:row.size,stat:entry.stat,packed:row.jxl})});}}
   // Without the decoder the game starts all the same: a packed bitmap stays listed and opens as a missing file,
   // reported as a picture that does not unpack (createBrowserPictureFiles).
   if(packed){try{await keeper.ready();}catch(error){console.warn('Stored uploads kept as JPEG XL cannot be opened: the picture decoder did not load.',error);}}
-  keeper.later(()=>convert());return files;
+  if(legacy.length)keeper.later(()=>convert(legacy));
+  return files;
  }
  // convert() packs every bitmap of Uploads a start finds still kept as bytes, convert([ordinal, ...]) those
  // (createBrowserPictureConversion); the bytes go only once their package has been rebuilt exactly.
@@ -114,13 +115,10 @@ export async function openBrowserNativeUploadStorage({name=BROWSER_UPLOAD_DATABA
  // Player-backup restore of checked entries: every name not stored yet is added in one transaction, a bitmap of
  // Uploads packed first (one the packer cannot describe is left out and named in skipped); a stored name is kept,
  // whatever its content.
- async function restoreFiles(entries){
-  const stored=new Set(await transaction('readonly',(store,done,observe)=>observe(store.getAll(),rows=>done(rows.map(row=>row.key))))),forms=new Map(),skipped=[];
-  for(const entry of entries)if(!stored.has(entry.key)){const kept=picture(entry.folder,entry.bytes)?await form(entry.bytes,entry.name):{bytes:entry.bytes};if(kept)forms.set(entry.key,kept);else skipped.push(entry.name);}
-  return transaction('readwrite',(store,done,observe)=>{let index=0,imported=0,duplicates=0,kept=0;
-   const next=()=>{if(index===entries.length){done({imported,duplicates,kept,total:entries.length,...(skipped.length?{skipped}:{})});return;}const entry=entries[index++];
-    observe(store.index('key').get(entry.key),previous=>{if(previous===undefined){if(forms.has(entry.key)){store.put({key:entry.key,folder:entry.folder,name:entry.name,id:entry.id,stat:entry.stat,...forms.get(entry.key)});imported++;}}else if(record(previous).id===entry.id)duplicates++;else kept++;next();});};
-   next();
+ function restoreFiles(entries){
+  return restoreBrowserPictureFiles(entries,transaction,record,async({key,folder,name,id,stat,bytes})=>{
+   const kept=picture(folder,bytes)?await form(bytes,name):{bytes};
+   return kept?{key,folder,name,id,stat,...kept}:null;
   });
  }
  return{loadFiles,mountFiles,convert,commit,remove,restoreFiles,close};

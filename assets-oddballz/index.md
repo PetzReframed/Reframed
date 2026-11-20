@@ -274,6 +274,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `program/icons/100.ico` (same bytes as `program/icons/1.ico`) | icons | 3/1, 14/100 | 766 |
 | `program/menus/1000.json` | menus | 4/1000 | 2071 |
 | `program/names/1.json` | names | 15/1 | 208 |
+| `program/native/brain-defaults.bin` | native |  | 5276 |
 | `program/palettes/10016.json` | palettes | PALT/10016 | 206 |
 | `program/palettes/10256.json` | palettes | PALT/10256 | 2966 |
 | `program/state names/1000.json` | state names | STBL/1000 | 2984 |

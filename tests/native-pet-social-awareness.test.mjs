@@ -4,6 +4,7 @@ import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
 import { createNativeActorStorage, createNativeHeapRecordViews } from '../web/native-actor-storage.js';
 import { constructNativeSpriteReference } from '../web/native-reference-link.js';
 import { createNativePetSocialAwareness } from '../web/native-pet-social-awareness.js';
+import { createNativeSceneCandidateQuery } from '../web/native-scene-candidate-query.js';
 
 function fixture() {
   const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
@@ -24,7 +25,7 @@ function fixture() {
     events.push([owner, table, slot, ...args]);
     if (slot !== 0x790 && slot !== 0x384) throw new Error(`unexpected slot ${slot.toString(16)}`);
   };
-  return { heap, world, pet, other, shell, scene, events, api: createNativePetSocialAwareness(world) };
+  return { heap, world, pet, other, shell, scene, events, makeActor: actor, api: createNativePetSocialAwareness(world) };
 }
 
 test('actual first tick queries canonical scene children and frees both native temporary vectors', () => {
@@ -46,6 +47,47 @@ test('nearby pet notification precedes timestamp storage and reloads tick after 
   f.api.handleSocialAwareness(f.pet); assert.equal(f.events.length, 1);
 });
 
+test('four-pet social scan reads live slots without building pointer accessors', () => {
+  for (const replaceMethod of [false, true]) {
+    const f = fixture(), third = f.makeActor(102), fourth = f.makeActor(103), replacement = f.makeActor(104);
+    f.scene.field110.push(f.other, third, fourth);
+    f.scene.field114 = 4;
+    let raw, accessorArray, accessors = 0, overriddenReads = 0;
+    const query = createNativeSceneCandidateQuery(f.world);
+    f.world.enumerateNativeSocialPets = (scene, out, predicate, flag) => {
+      const result = query.query(scene, out, predicate, flag);
+      raw = out.field0;
+      return result;
+    };
+    const notify = f.world.invokeNativePetSocialVirtual;
+    f.world.invokeNativePetSocialVirtual = (owner, table, slot, ...args) => {
+      notify(owner, table, slot, ...args);
+      if (args[2] !== f.other) return;
+      f.heap.writePointer(raw, 4, replacement);
+      f.shell.field368 = 77;
+      if (replaceMethod) {
+        const original = f.heap.pointerWords;
+        f.heap.pointerWords = (...params) => {
+          if (params[0] === raw) overriddenReads++;
+          return original(...params);
+        };
+      }
+    };
+    const define = Object.defineProperty;
+    Object.defineProperty = (value, key, descriptor) => {
+      if (key === 'backing' && raw && descriptor.value?.buffer === raw.buffer && Array.isArray(value)) accessorArray = value;
+      if (value === accessorArray && typeof key === 'number') accessors++;
+      return define(value, key, descriptor);
+    };
+    try { f.api.handleSocialAwareness(f.pet); }
+    finally { Object.defineProperty = define; }
+    assert.deepEqual(f.events.map(event => event[5]), [f.other, third, fourth]);
+    assert.deepEqual([101, 102, 103, 104].map(id => f.api.timestamp(f.pet, id)), [-1000, 77, 77, 77]);
+    assert.equal(overriddenReads > 0, replaceMethod);
+    assert.equal(accessors, replaceMethod ? 4 : 0);
+  }
+});
+
 test('timestamp lookup terminates at first zero WORD, keeps padding and never writes past 300 entries', () => {
   const f = fixture(), raw = f.heap.bytes(f.pet), data = new DataView(raw.buffer, raw.byteOffset, raw.length);
   data.setUint16(0x3f4e, 0xa5a5, true);
@@ -56,6 +98,66 @@ test('timestamp lookup terminates at first zero WORD, keeps padding and never wr
   f.pet.execution.field48ac = 900;
   f.api.timestamp(f.pet, 999, 9999, true);
   assert.equal(f.api.timestamp(f.pet, 999), -1000); assert.equal(f.pet.execution.field48ac, 900);
+});
+
+test('four-pet social scan copies live frame rectangles without forwarding getters', () => {
+  const f = fixture(), third = f.makeActor(102), fourth = f.makeActor(103);
+  f.scene.field110.push(f.other, third, fourth);
+  f.scene.field114 = 4;
+  const old = Object.defineProperty, fields = new Set(['field0', 'field4', 'field8', 'fieldc']);
+  let forwarders = 0;
+  Object.defineProperty = (target, key, descriptor) => {
+    if (fields.has(key) && typeof descriptor.get === 'function' && !('set' in descriptor) &&
+        !('enumerable' in descriptor) && !('configurable' in descriptor)) forwarders++;
+    return old(target, key, descriptor);
+  };
+  try { f.api.handleSocialAwareness(f.pet); }
+  finally { Object.defineProperty = old; }
+  assert.deepEqual(f.events.map(event => event[5]), [f.other, third, fourth]);
+  const publicRect = f.api.invoke(f.other, f.other.execution.field0, 0x28);
+  const output = { set field0(value) { assert.equal(value, 10); f.other.execution.field144 = 61; } };
+  assert.equal(f.api.relativeRectangle(f.pet, output, f.other), output);
+  assert.deepEqual([output.field4, output.field8, output.fieldc], [61, 30, 40]);
+  assert.equal(publicRect.field4, 61);
+  assert.equal(forwarders, 0);
+});
+
+test('social scan calls the selected heap reader once and uses native vector byte bounds', () => {
+  for (const adapter of ['reader', 'byteLength']) {
+    const f = fixture(), query = createNativeSceneCandidateQuery(f.world);
+    f.scene.field110.push(f.other);
+    f.scene.field114++;
+    const original = Object.getOwnPropertyDescriptor(f.heap, 'pointerWords');
+    let reads = 0, calls = 0, raw;
+    f.world.enumerateNativeSocialPets = (scene, out, predicate, flags) => {
+      const result = query.query(scene, out, predicate, flags);
+      raw = out.field0;
+      if (adapter === 'reader') {
+        Object.defineProperty(f.heap, 'pointerWords', { configurable: true, get() {
+          const selected = ++reads;
+          return function (storage) {
+            assert.equal(selected, ++calls);
+            assert.equal(this, f.heap);
+            return original.value.call(this, storage);
+          };
+        } });
+      } else {
+        Object.defineProperty(raw, 'byteLength', { configurable: true, get() {
+          throw new Error('host byteLength getter is not the native allocation extent');
+        } });
+      }
+      return result;
+    };
+    try { f.api.handleSocialAwareness(f.pet); }
+    finally {
+      Object.defineProperty(f.heap, 'pointerWords', original);
+      if (raw && adapter === 'byteLength') delete raw.byteLength;
+    }
+    assert.equal(f.events.length, 1);
+    assert.equal(f.events[0][5], f.other);
+    assert.equal(f.api.timestamp(f.pet, 101), 42);
+    if (adapter === 'reader') assert.equal(calls, 7);
+  }
 });
 
 test('relative rectangle resolves real target virtual28 instead of invented prepared pose', () => {

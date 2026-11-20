@@ -32,7 +32,9 @@ Run once per runtime:
 import argparse
 import io
 import json
+import re
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -43,9 +45,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from playwright.sync_api import sync_playwright
+from petz.mods import ModsConfig
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.check_browser_local_files import Game, sha
+from tests.check_browser_mods import verify_room_disable_error
 from tests.check_browser_native_goto import AREA, travel, press, arrive
 from tests.check_browser_native_editor_media import MEDIA, bmp24, explorer_choose
 from tests.check_browser_native_music_box_tracks import STATE as BOX
@@ -116,7 +120,7 @@ def png_rows(data):
     return rows
 
 
-def run(browser, origin, runtime, out):
+def run(browser, origin, runtime, out, pack_room=False):
     result = {'runtime': runtime, 'status': 'running', 'stages': []}
     files = out / 'fixtures'
     files.mkdir()
@@ -300,6 +304,17 @@ def run(browser, origin, runtime, out):
         assert read['ok'] and read['scene']['objects'] == {'ledges': 0, 'mouseholes': 0, 'below': 0, 'above': 0, 'interactions': 1, 'paths': 0}, read
         assert read['scene']['sounds'] == SOUNDS and read['scene']['backdrop'] == {'width': 64, 'height': 48, 'bits': 24} and read['scene']['pictures'] == 1, read
         save('downloaded', scene=read['scene'])
+
+        if pack_room:
+            g.close()
+            packed = files / 'local-pack'
+            subprocess.run(['node', str(ROOT / 'tests/mod-fixture-build.mjs'), str(packed), '--editor-room',
+                            str(out / (SCENE + '.env'))], check=True, cwd=ROOT, timeout=30)
+            exercise_room_pack(g, packed / 'gallery.petzmod', downloaded, go, go_custom, inside, scenes, save)
+            assert not g.errors, g.errors
+            result['status'] = 'passed'
+            save('accepted')
+            return
 
         # 3. Refusals, each for its reason; nothing is stored.
         first_wave = downloaded.index(b'RIFF')
@@ -535,14 +550,134 @@ def run(browser, origin, runtime, out):
                 game.end()
 
 
+def exercise_room_pack(game, package, editor_bytes, go, go_custom, inside, scenes, save):
+    """A player scene and a pack with identical content have independent native names and owners."""
+    page = game.page
+    mods = page.locator('[data-browser-options=mods]')
+    key = 'test.editor-room@1.0.0'
+    room = 'fixturegallery'
+    player_file = SCENE + '.env'
+    expected_player = [[player_file, len(editor_bytes), sha(editor_bytes)]]
+    upload_index = """async()=>{
+        const {openBrowserNativeUploadStorage,browserUploadBackupPath}=await import('/browser-native-upload-storage.js');
+        const store=await openBrowserNativeUploadStorage();
+        try{return (await store.loadFiles()).map(f=>[browserUploadBackupPath(f.folder,f.name),f.id]).sort();}
+        finally{store.close();}
+    }"""
+    player_uploads = page.evaluate(upload_index)
+
+    def open_mods():
+        page.get_by_role('menubar').first.get_by_role('menuitem', name='Options', exact=True).click()
+        page.get_by_role('menuitem', name='Mods...', exact=True).click()
+        mods.wait_for(state='visible')
+        mods.get_by_role('tab', name='Installed', exact=True).click()
+
+    def select_room():
+        mods.locator('[data-mods-list] [role=option]').filter(has_text='Gallery Room').click()
+
+    def disable_in_use():
+        open_mods()
+        select_room()
+        mods.get_by_role('button', name='Disable', exact=True).click()
+        alert = mods.locator('[data-mods-error]').filter(has_text=re.compile(r'\S'))
+        alert.wait_for(state='visible')
+        verify_room_disable_error(alert.inner_text(), room)
+        page.keyboard.press('Escape')
+        mods.wait_for(state='detached')
+
+    def transfer(command):
+        page.get_by_role('menubar').first.get_by_role('menuitem', name='File', exact=True).click()
+        page.locator('[data-port-command="' + command + '"]').click()
+        panel = page.locator('[data-player-transfer="' + command + '"]')
+        panel.wait_for(state='visible')
+        return panel
+
+    open_mods()
+    mods.locator('input[type=file]').set_input_files(str(package))
+    mods.locator('[data-mods-status]').filter(has_text='imported and enabled').wait_for(timeout=60000)
+    page.keyboard.press('Escape')
+    close_game(page, game.poll)
+    game.restart(click=False)
+    rows = go_custom(room)
+    assert set(rows) == {SCENE, room}, rows
+    evidence = inside(room)
+    assert page.evaluate(upload_index) == player_uploads
+    assert bytes(native(page, AREA_FILE, room + '.env')) == editor_bytes
+    assert page.evaluate(STORED) == expected_player
+    disable_in_use()
+    go('Family Room')
+    game.take_box()
+    game.wait(30)
+    assert native(page, MOVE, [room, True])
+    game.wait(20)
+    assert native(page, MOVE, [room, False])
+    disable_in_use()
+    save('pack-room-visited', menu=rows, inside=evidence)
+
+    panel = transfer('backup')
+    with page.expect_download(timeout=180000) as pending:
+        panel.get_by_role('link', name='Download backup', exact=True).click()
+    backup = Path(pending.value.path()).read_bytes()
+    panel.get_by_role('button', name='Close', exact=True).click()
+    with zipfile.ZipFile(io.BytesIO(backup)) as archive:
+        members = archive.namelist()
+        assert [m for m in members if m.startswith('Playscenes/')] == ['Playscenes/' + player_file], members
+        assert archive.read('Playscenes/' + player_file) == editor_bytes
+        contents = json.loads(archive.read('backup.json'))
+        assert sorted([e['path'], e['id']] for e in contents.get('uploads', [])) == player_uploads
+        assert json.loads(archive.read('Mods/lock.json'))['order'] == [key]
+        assert not any(m.endswith('.petzmod') for m in members)
+    # Change the toy's room to distinguish a real restore from simply reopening the same save.
+    go_custom(room)
+    assert native(page, BOX)['inArea'] and native(page, MOVE, ['Family Room', True])
+    go('Family Room')
+    game.wait(40)
+    assert native(page, BOX)['inArea']
+    panel = transfer('restore')
+    panel.locator('input[type=file]').set_input_files({'name': 'rooms.zip', 'mimeType': 'application/zip', 'buffer': backup})
+    def confirm_restore(dialog):
+        dialog.accept()
+    page.on('dialog', confirm_restore)
+    try:
+        panel.get_by_role('button', name='Restore and reload', exact=True).click()
+        with page.expect_navigation(wait_until='domcontentloaded', timeout=300000):
+            page.get_by_role('alertdialog').get_by_role('button', name='Yes', exact=True).click(timeout=180000)
+    finally:
+        page.remove_listener('dialog', confirm_restore)
+    game.playing()
+    go_custom(room)
+    assert native(page, BOX)['inArea'] and page.evaluate(STORED) == expected_player
+    assert native(page, MOVE, ['Family Room', True])
+    go('Family Room')
+    game.wait(40)
+    # A clean stop flushes the saved room and toy records checked by the installer.
+    close_game(page, game.poll)
+    game.restart(click=False)
+    open_mods()
+    select_room()
+    mods.get_by_role('button', name='Disable', exact=True).click()
+    mods.locator('[data-mods-status]').filter(has_text='disabled').wait_for(timeout=60000)
+    page.keyboard.press('Escape')
+    close_game(page, game.poll)
+    game.restart(click=False)
+    assert scenes() == [[SCENE, True]] and native(page, AREA_FILE, room + '.env') is None
+    assert go_custom(SCENE) == [SCENE] and page.evaluate(STORED) == expected_player
+    inside(SCENE)
+    close_game(page, game.poll)
+    save('pack-room-restored-and-unmounted', playerScene=player_file, lockKey=key, backupMembers=members)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--runtime', choices=['main', 'worker'], default='worker')
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--pack-room', action='store_true', help='Use the downloaded Editor room to check local mod installation, travel, backup, restore and removal.')
+    parser.add_argument('--browser', choices=['chromium', 'msedge'], default='msedge')
     args = parser.parse_args()
     out = (ROOT / args.out).resolve()
     out.mkdir(parents=True, exist_ok=False)
-    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
+    deployment = {'mods_config': ModsConfig(enabled=True, local_import=True)} if args.pack_room else {}
+    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True}, **deployment)
 
     class Handler(base):
         def log_message(self, *args):
@@ -552,9 +687,10 @@ def main():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(channel='msedge', headless=True, args=['--disable-gpu'])
+            channel = {'channel': 'msedge'} if args.browser == 'msedge' else {}
+            browser = p.chromium.launch(headless=True, args=['--disable-gpu'], **channel)
             try:
-                run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, out)
+                run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, out, args.pack_room)
             finally:
                 browser.close()
     finally:

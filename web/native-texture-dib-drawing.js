@@ -1,4 +1,4 @@
-import { copyNativeTextureBytes } from "./native-texture-images.js";
+import { copyNativeTextureRow } from "./native-texture-images.js";
 
 // Complete439e90. Lock/stride precede view calls; the lock is never released,
 // even on false returns or exceptions. Source pointer/stride are captured
@@ -68,7 +68,7 @@ export function createNativeTextureDibDrawing(world, views) {
       if (row >= 1048576) fail("bounded bitmap row traversal");
       if (depth === 24) {
         const length = count(width, dib.field8);
-        if (length) copyNativeTextureBytes(tail(destination, destinationOffset), tail(source, sourceOffset), length);
+        if (length) copyNativeTextureRow(destination, source, destinationOffset, sourceOffset, length, tail);
         destinationOffset = reverse ? sub(destinationOffset, destinationStride) : add(destinationOffset, destinationStride);
         sourceOffset = add(sourceOffset, sourceStride);
       } else {

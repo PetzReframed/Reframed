@@ -23,6 +23,32 @@ test('real touch pad drives original car keyboard branches without replacing nat
  fire(pad.children[0],'pointerdown',{pointerId:3,button:0});fire(toggle,'click');assert.equal(goals.userGoal(),0);fire(toggle,'click');fire(pad.children[0],'pointerdown',{pointerId:4,button:0});fire(doc.defaultView,'blur');assert.equal(goals.userGoal(),0);fire(pad.children[0],'pointerdown',{pointerId:5,button:0});api.dispose();assert.equal(goals.userGoal(),0);assert.equal(controls.children.length,0);
  core.clearGoals(actor);world.freeNativePetConstruction(actor);assert.equal(h.diagnostics().heapAllocations,0);assert.equal(h.stackDiagnostics().frames,0);input.dispose();
 });
+test('Red Toy Car keeps driving while a player hands the same touch arrow to another finger',()=>{
+ const doc=dom(),container=doc.createElement(),controls=doc.createElement(),input=createBrowserApplicationInputPlatform({container}),edges=[];
+ const api=createBrowserMobileControls({container,controls,onArrow(code,down){edges.push([code,down]);input.setTouchArrow(code,down);}});
+ const [,toggle,pad]=controls.children[0].children,up=pad.children[0];
+ const goals=createNativeRedToyCarGoals({...input.hostServices,getForegroundWindow:()=>1,getWindowThreadProcessId:()=>7,getCurrentThreadId:()=>7});
+ fire(toggle,'click');
+ for(const ending of ['pointerup','pointercancel','lostpointercapture']){
+  edges.length=0;
+  fire(up,'pointerdown',{pointerId:1,button:0,pointerType:'touch'});
+  fire(up,'pointerdown',{pointerId:2,button:0,pointerType:'touch',isPrimary:false});
+  fire(up,ending,{pointerId:1});
+  assert.equal(goals.userGoal(),1);
+  assert.equal(up.attrs.get('aria-pressed'),'true');
+  fire(up,'pointerup',{pointerId:2});
+  assert.equal(goals.userGoal(),0);
+  assert.deepEqual(edges,[[38,true],[38,false]]);
+ }
+ edges.length=0;
+ fire(up,'pointerdown',{pointerId:3,button:0});
+ fire(up,'pointerdown',{pointerId:4,button:0});
+ fire(doc.defaultView,'blur');
+ assert.equal(goals.userGoal(),0);
+ assert.equal(up.captured.size,0);
+ assert.deepEqual(edges,[[38,true],[38,false]]);
+ api.dispose();input.dispose();
+});
 test('actual MAIN method and host/worker command transport reach the same held-key owner and preserve foreground',async()=>{
  const source=read('browser-native-application.js'),methodStart=source.indexOf('function setTouchArrow(code,held)'),method=source.slice(methodStart,source.indexOf(String.fromCharCode(10),methodStart));
  const doc=dom(),input=createBrowserApplicationInputPlatform({container:doc.createElement()}),client={focus:o=>{assert.deepEqual(o,{preventScroll:true});focuses++;}};let focuses=0;

@@ -11,30 +11,7 @@ import {createBrowserPictureGallery} from '../web/browser-picture-gallery.js';
 // hold(tab, mode, n) keeps the n-th next transaction of a tab back until it is opened, so that the other tab's delete
 // lands at a chosen point of this tab's work. A running game is its photo persistence over its own filesystem and the
 // files its start mounted. The window's own texts and the game's frames are tests/check_browser_picture_gallery.py's.
-function sharedIndexedDB(){
- const stores=new Map(),holds=[];let made=false,turn=Promise.resolve();
- const order=(a,b)=>typeof a==='number'&&typeof b==='number'?a-b:String(a)<String(b)?-1:String(a)>String(b)?1:0,clone=v=>structuredClone(v);
- function transaction(tab,mode){
-  const queue=[];let draft=null,done=false,started=false,release;const mine=new Promise(resolve=>{release=resolve;});
-  const step=()=>{if(done)return;const next=queue.shift();if(next){next();queueMicrotask(step);return;}done=true;if(mode==='readwrite')for(const [name,s]of draft)stores.set(name,s);release();tx.oncomplete?.();};
-  const start=()=>{if(done){release();return;}started=true;draft=new Map([...stores].map(([name,s])=>[name,{...s,rows:new Map(s.rows)}]));queueMicrotask(step);};
-  const enqueue=()=>{const before=turn;turn=before.then(()=>mine);before.then(start);};
-  const ask=work=>{const request={};queue.push(()=>{request.result=work();request.onsuccess?.();});return request;};
-  const tx={error:null,abort(){if(done)throw Object.assign(Error('finished'),{name:'InvalidStateError'});done=true;if(started)release();queueMicrotask(()=>tx.onabort?.());},
-   objectStore(name){const s=()=>draft.get(name),keys=()=>[...s().rows.keys()].sort(order);
-    return{getAll:()=>ask(()=>keys().map(k=>clone(s().rows.get(k)))),getAllKeys:()=>ask(keys),get:k=>ask(()=>clone(s().rows.get(k))),getKey:k=>ask(()=>s().rows.has(k)?k:undefined),delete:k=>ask(()=>{s().rows.delete(k);}),
-     put:value=>ask(()=>{const row=clone(value);let k=row[s().keyPath];if(k===undefined&&s().autoIncrement){k=s().next++;row[s().keyPath]=k;}s().rows.set(k,row);return k;}),
-     index:field=>({get:k=>ask(()=>clone([...s().rows.values()].find(row=>row[field]===k)))}),
-     openCursor(){const request={};let list=null,at=0;const emit=()=>{queue.push(()=>{list??=keys();request.result=at<list.length?{value:clone(s().rows.get(list[at])),continue(){at++;emit();}}:null;request.onsuccess?.();});};emit();return request;}};}};
-  const held=holds.findIndex(h=>h.tab===tab&&h.mode===mode&&--h.count===0);
-  if(held<0)enqueue();else{const [h]=holds.splice(held,1);h.reached();h.opened.then(enqueue);}
-  return tx;
- }
- const connection=tab=>({createObjectStore(name,{keyPath=null,autoIncrement=false}={}){made=true;stores.set(name,{keyPath,autoIncrement,next:1,rows:new Map()});return{createIndex(){}};},close(){},transaction:(_names,mode)=>transaction(tab,mode)});
- return{rows:name=>[...(stores.get(name)?.rows.values()??[])],put:(name,row)=>{stores.get(name).rows.set(row[stores.get(name).keyPath],row);},
-  hold(tab,mode,count=1){const h={tab,mode,count};h.at=new Promise(resolve=>{h.reached=resolve;});h.opened=new Promise(resolve=>{h.open=resolve;});holds.push(h);return h;},
-  indexedDB:tab=>({open(){const request={};queueMicrotask(()=>{request.result=connection(tab);if(!made)request.onupgradeneeded?.();request.onsuccess?.();});return request;}})};
-}
+import {sharedIndexedDB} from './shared-tab-idb-model.mjs';
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 function bmp24(width,height,seed=0){const stride=(width*3+3)&~3,b=new Uint8Array(54+stride*height),d=new DataView(b.buffer);d.setUint16(0,0x4d42,true);d.setUint32(2,b.length,true);d.setUint32(10,54,true);d.setUint32(14,40,true);d.setInt32(18,width,true);d.setInt32(22,height,true);d.setUint16(26,1,true);d.setUint16(28,24,true);d.setUint32(34,stride*height,true);

@@ -28,7 +28,7 @@ import {createNativeAdoptionBackgroundDrawing} from './native-adoption-backgroun
 import { createNativePetDrawing } from './native-pet-drawing.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
-import { createNativeHeapRecordViews, nativePlainHeapRecord } from './native-actor-storage.js';
+import { createNativeHeapRecordViews, nativePlainHeapRecord, nativeHeapRecordHasDirectFields } from './native-actor-storage.js';
 import {createNativeKitchenCabinet,isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 import {nativeEditorOutlineKind} from './native-editor-outline.js';
 import {createNativeEditorObjects} from './native-editor-objects.js';
@@ -39,6 +39,7 @@ import {createNativeEditorObjects} from './native-editor-objects.js';
 const nil = value => value === null || value === 0;
 // Frozen, so nativePlainHeapRecord keeps its layout key.
 const STATE_POINTERS = Object.freeze([0]);
+const REGION_FIELDS = Object.freeze(['field0','field4','field2c']);
 const empty = r => r.field0 === 0 && r.field8 === 0 && r.field4 === 0 && r.fieldc === 0;
 const copy = (a, b) => { a.field0 = b.field0; a.field8 = b.field8; a.field4 = b.field4; a.fieldc = b.fieldc; };
 const equal = (a, b) => a.field0 === b.field0 && a.field4 === b.field4 && a.field8 === b.field8 && a.fieldc === b.fieldc;
@@ -65,19 +66,29 @@ export function createNativeWorldFrameActorDrawing(world) {
     for (const n of pointers) views.pointers.add(offset + n);
     return views.record(offset, length);
   }
-  const virtual = (receiver, table, slot, ...args) => world.invokeNativeFramePublicationVirtual === undefined && (slot === 0x74 || slot === 0x50)
-    ? (nativeFrameActorDrawingFactory(table) ?? createNativePetDrawing)(world).invoke(receiver, table, slot, ...args)
-    : call('invokeNativeFramePublicationVirtual', receiver, table, slot, ...args);
-  function count(region) {
+  let petDrawing;
+  function virtual(receiver, table, slot, ...args) {
+    if (world.invokeNativeFramePublicationVirtual !== undefined || (slot !== 0x74 && slot !== 0x50))
+      return call('invokeNativeFramePublicationVirtual', receiver, table, slot, ...args);
+    const factory = nativeFrameActorDrawingFactory(table);
+    const drawing = factory ? factory(world) : (petDrawing ??= createNativePetDrawing(world));
+    return drawing.invoke(receiver, table, slot, ...args);
+  }
+  function count(region, beforeDelegate) {
     const delegate = region.field2c;
-    return nil(delegate) ? region.field4 : virtual(delegate, delegate.field0, 8, region.field30);
+    if(nil(delegate))return region.field4;
+    beforeDelegate?.();
+    return virtual(delegate, delegate.field0, 8, region.field30);
   }
   // A region rectangle is only read here: the fresh projection's record,
   // reused while it still matches one.
-  function at(region, index) {
+  function at(region, index, beforeDelegate) {
     const delegate = region.field2c;
-    if (!nil(delegate)) return virtual(delegate, delegate.field0, 0x10, region.field30);
-    const rows = region.field0, memory = nativeRuntimeMemoryFor(rows); if (!memory) fail('actual heap storage');
+    if (!nil(delegate)) {beforeDelegate?.();return virtual(delegate, delegate.field0, 0x10, region.field30);}
+    const rows = region.field0;
+    // Resolving an indirect host owner can run its backing accessor.
+    if (beforeDelegate && (!ArrayBuffer.isView(rows) || 'backing' in rows)) beforeDelegate();
+    const memory = nativeRuntimeMemoryFor(rows); if (!memory) fail('actual heap storage');
     return nativePlainHeapRecord(memory, rows, Math.imul(index, 16), 16);
   }
   function draw(_renderer, actor, destination, region) {
@@ -91,7 +102,11 @@ export function createNativeWorldFrameActorDrawing(world) {
     // views serves them (record() would build a second for the same frame).
     const stack = memory.registerStackStorage(scratch), frameMemory = nativeRuntimeMemoryFor(stack); if (!frameMemory) fail('actual heap storage');
     const frame = createNativeHeapRecordViews(frameMemory, stack), combined = frame.record(0, 16), clipped = frame.record(16, 16);
-    const paint = clip => virtual(actor, state.field0, 0x74, clip, bounds, destination, 0);
+    let snapshot;
+    const paint = clip => {
+      snapshot?.();snapshot=null;
+      return virtual(actor, state.field0, 0x74, clip, bounds, destination, 0);
+    };
     try {
       combined.field0 = combined.field4 = combined.field8 = combined.fieldc = 0;
       if (!empty(bounds)) copy(combined, bounds);
@@ -104,10 +119,15 @@ export function createNativeWorldFrameActorDrawing(world) {
       }
       // Presentation-only observer (in-between frames): reads pixels and bounds.
       const motion = world.nativeFrameMotion;
-      motion?.before(actor, destination, combined);
+      if (motion) {
+        const beforeClip = motion.beforeClip;
+        if (beforeClip && beforeClip===motion.before && nativeHeapRecordHasDirectFields(region,REGION_FIELDS)) {
+          snapshot=beforeClip.call(motion,actor,destination,combined,scratch);
+        } else motion.before(actor,destination,combined);
+      }
       if (state.flag13c !== 0) paint(combined);
-      else for (let i = 0; i < count(region); i++) {
-        const r = at(region, i);
+      else for (let i = 0; i < count(region,snapshot); i++) {
+        const r = at(region, i,snapshot);
         if (combined.field0 < r.field8 && combined.field4 < r.fieldc && combined.field8 > r.field0 && combined.fieldc > r.field4) {
           clipped.field0 = Math.max(combined.field0, r.field0); clipped.field4 = Math.max(combined.field4, r.field4);
           clipped.field8 = Math.min(combined.field8, r.field8); clipped.fieldc = Math.min(combined.fieldc, r.fieldc);

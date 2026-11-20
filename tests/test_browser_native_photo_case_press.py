@@ -9,8 +9,11 @@ at its Door (states 13 to 16), so the camera step waits until none is and repeat
 tests drive press_until, and the photo check's camera step, against a scripted Case, and pin the postcard arrows'
 moves the photo check expects (kept)."""
 import contextlib
+import hashlib
+import importlib
 import io
 import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -98,7 +101,22 @@ class PressUntilTests(unittest.TestCase):
         self.assertEqual(caught.exception.args[0]['pets'], ['Pouncer']); self.assertEqual(len(case.presses), 8)
 
 
-@unittest.skipUnless(GAME_EXE.is_file(), 'the photo check reads the original Petz 5.exe when it is imported')
+class PostcardFrameTests(unittest.TestCase):
+    def test_import_without_game_and_read_only_on_request(self):
+        with tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {'PETZ_GAME_DIR': empty}):
+            import tests.check_browser_native_photo as photo
+            importlib.reload(photo)
+            with self.assertRaises(FileNotFoundError):
+                photo.read_postcard_frame_229()
+
+    @unittest.skipUnless(GAME_EXE.is_file(), 'requires the original postcard bitmap')
+    def test_verified_stock_postcard_frame(self):
+        from tests.check_browser_native_photo import read_postcard_frame_229
+        frame = read_postcard_frame_229()
+        self.assertEqual(len(frame), 396618)
+        self.assertEqual(hashlib.sha256(frame).hexdigest(), '920011be3674bf42813fc670334ccc4a5aa2031499ae963f0b5d914fdccb1de9')
+
+
 class PhotoCameraTests(unittest.TestCase):
     def camera(self, case):
         import tests.check_browser_native_photo as photo

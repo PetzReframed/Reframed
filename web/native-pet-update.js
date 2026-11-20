@@ -21,6 +21,28 @@ import { createNativePetBiorhythmUpdate } from './native-pet-biorhythm-update.js
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativePetHandleCatnipped} from './native-pet-handle-catnipped.js';
 
+// The native defaults receive the actor on each call and read live world
+// services. A world can reuse them across ticks, including nested updates.
+const environments = new WeakMap();
+function environmentFor(world) {
+  let environment = environments.get(world);
+  if (environment === undefined) {
+    environment = createNativePetUpdateEnvironment(world);
+    environments.set(world, environment);
+  }
+  return environment;
+}
+
+const tuggingByWorld=new WeakMap();
+function tuggingFor(world){
+ let service=tuggingByWorld.get(world);
+ if(service===undefined){
+  service=createNativePetUserTugging(world);
+  tuggingByWorld.set(world,service);
+ }
+ return service;
+}
+
 export function getNativePetUpdateSceneName(world) {
   const scene = world.global66a820, memory = nativeRuntimeMemoryFor(scene);
   const bytes = memory ? memory.bytes(scene, 0x32a, 256) : scene?.field32a;
@@ -198,7 +220,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
 
     if (byte(data().flag5bc80, "pet data.flag5bc80") === 0 &&
         brainValue(0x134) <= 10 && !sceneIs("adoption center") && brainValue(0x160) >= 50 &&
-        (word(virtual('getPetUpdateNamePointer', text => createNativePetUpdateEnvironment(world).getPetUpdateNamePointer(actor, text),
+        (word(virtual('getPetUpdateNamePointer', text => environmentFor(world).getPetUpdateNamePointer(actor, text),
           record(data().field5bbb8, 'pet name')), 'name pointer') >>> 0) !== 0x5b6428) {
       data().flag5bc80 = 1;
       const queued = boolean(call("isPetUpdateNoticeQueued"), "notice queue flag");
@@ -227,7 +249,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
       other.field3b8c = -1;
       links.assign(record(state().field4930, "pet linked reference"), null);
     }
-    yield* virtualTask("handleEvents", () => createNativePetUpdateEnvironment(world).handleEventsTask(actor));
+    yield* virtualTask("handleEvents", () => environmentFor(world).handleEventsTask(actor));
     // Port addition (voice option only): Petz 4 handled events 0x34/0x35 here.
     const voice = world.nativeVoiceRecognition;
     if (voice) voice.deliver(actor);
@@ -242,13 +264,13 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     }
     // Petz 4 RunUpdate 4ce636 called HandleVoiceRecognition (+610) here.
     if (voice) yield* voice.handleTask(actor);
-    virtual("handleMiscEnvironment", () => createNativePetUpdateEnvironment(world).handleMiscEnvironment(actor));
-    virtual("handleMiscLayering", () => createNativePetUpdateEnvironment(world).handleMiscLayering(actor));
+    virtual("handleMiscEnvironment", () => environmentFor(world).handleMiscEnvironment(actor));
+    virtual("handleMiscLayering", () => environmentFor(world).handleMiscLayering(actor));
     virtual('handleSocialAwareness', () => createNativePetSocialAwareness(world).handleSocialAwareness(actor));
-    yield* virtualTask('handleUserTugging', () => createNativePetUserTugging(world).handleUserTuggingTask(actor));
+    yield* virtualTask('handleUserTugging', () => tuggingFor(world).handleUserTuggingTask(actor));
     yield* virtualTask("handlePetting", petting().handlePettingTask);
     yield* virtualTask('handleBiorhythms', () => createNativePetBiorhythmUpdate(world).handleBiorhythmsTask(actor));
-    yield* virtualTask("handleEvents", () => createNativePetUpdateEnvironment(world).handleEventsTask(actor));
+    yield* virtualTask("handleEvents", () => environmentFor(world).handleEventsTask(actor));
     yield* virtualTask("updatePetEmotions", manager => createNativePetEmotions(actor, world).updateEmotionsTask(manager),
       record(state().field3d54, "emotion manager"));
     yield* virtualTask("updatePetGoals", goals().updateGoalsTask, record(state().field3d50, "goal manager"));

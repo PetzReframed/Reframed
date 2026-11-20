@@ -42,6 +42,27 @@ test('the link asks for the worker once, is live from ready until a failure, and
  link.post({k:'job'});assert.equal(p.posted.length,1);p.emit('message',{k:'need',pet:1});assert.deepEqual(heard,['need']);
 });
 
+test('only a copying pose transport confirms that job coordinates stay private',async()=>{
+ const fake=port(),unsafe=createBrowserBallzPoseLink();
+ unsafe.attach(fake);fake.emit('message',{k:'ready',endpointReuse:true});
+ assert.equal(unsafe.endpointReuse,false);
+ assert.equal(unsafe.post({k:'job'}),false);
+ const {port1,port2}=new MessageChannel(),link=createBrowserBallzPoseLink();
+ try{
+  link.attach(port1);
+  const ready=new Promise(resolve=>port1.addEventListener('message',resolve,{once:true}));
+  port2.postMessage({k:'ready'});await ready;
+  assert.equal(link.endpointReuse,false);
+  const negotiated=new Promise(resolve=>port1.addEventListener('message',resolve,{once:true}));
+  port2.postMessage({k:'ready',endpointReuse:true});await negotiated;
+  assert.equal(link.endpointReuse,true);
+  const delivered=new Promise(resolve=>{port2.onmessage=event=>resolve(event.data);});
+  const points=new Uint8Array([21]);
+  assert.equal(link.post({k:'job',points}),true);
+  points[0]=42;assert.deepEqual((await delivered).points,Uint8Array.of(21));
+ }finally{link.fail();port1.close();port2.close();}
+});
+
 test('an error event, a message that cannot be sent, a request that throws or fail() end the link',()=>{
  for(const end of [(link,p)=>p.emit('error'),(link,p)=>p.emit('messageerror'),link=>link.fail(),(link,p)=>{p.postMessage=()=>{throw Error('closed');};link.post({k:'job'});}]){
   const link=createBrowserBallzPoseLink(),p=port();link.attach(p);p.emit('message',{k:'ready'});assert.equal(link.live(),true);
@@ -50,4 +71,27 @@ test('an error event, a message that cannot be sent, a request that throws or fa
  const link=createBrowserBallzPoseLink({request(){throw Error('no worker');}});link.want();
  const p=port();link.attach(p);p.emit('message',{k:'ready'});assert.equal(link.live(),false,'a link whose request failed stays down');
  const second=createBrowserBallzPoseLink(),a=port(),b=port();second.attach(a);second.attach(b);assert.equal(b.started,false,'one port only');
+});
+
+test('terminal subscriptions detach independently and notify remaining owners once',()=>{
+ const link=createBrowserBallzPoseLink(),p=port(),heard=[],ended=[];link.attach(p);p.emit('message',{k:'ready'});
+ const remove=link.listen(message=>heard.push(['first',message.k]),()=>ended.push('first'));
+ link.listen(message=>heard.push(['second',message.k]),()=>ended.push('second'));
+ remove?.();remove?.();p.emit('message',{k:'need'});assert.deepEqual(heard,[['second','need']]);
+ link.fail();link.fail();p.emit('message',{k:'failed'});assert.deepEqual(ended,['second']);
+ const late=link.listen(()=>assert.fail('late listener received data'),()=>ended.push('late'));late?.();late?.();
+ assert.deepEqual(ended,['second','late']);p.emit('message',{k:'need'});assert.deepEqual(heard,[['second','need']]);
+});
+
+test('a failed worker request terminates registered owners even before attachment',()=>{
+ const ended=[],link=createBrowserBallzPoseLink({request(){throw Error('no worker');}});
+ link.listen(()=>assert.fail('no transport'),()=>ended.push('before'));link.want();link.want();
+ link.listen(()=>assert.fail('no late transport'),()=>ended.push('after'));assert.deepEqual(ended,['before','after']);assert.equal(link.live(),false);
+});
+
+test('terminal notification detaches event handlers without closing a borrowed transport',()=>{
+ const handlers=new Map();let closes=0,ends=0;
+ const p={addEventListener(type,fn){handlers.set(type,fn);},removeEventListener(type,fn){if(handlers.get(type)===fn)handlers.delete(type);},start(){},close(){closes++;},terminate(){closes++;},postMessage(){}};
+ const link=createBrowserBallzPoseLink();link.attach(p);link.listen(()=>{},()=>{ends++;});handlers.get('message')({data:{k:'ready'}});assert.equal(link.live(),true);
+ handlers.get('error')({});assert.equal(ends,1);assert.equal(handlers.size,0);assert.equal(closes,0);link.fail();assert.equal(ends,1);
 });

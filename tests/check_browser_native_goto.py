@@ -24,6 +24,7 @@ from petz.server import handler_for, PetzHTTPServer
 from tests.native_application_context import native, wait_native
 from tests.native_case_admission_browser import admit_native_case_pet
 from tests.fixture_pets import fixture_pet_path
+from tests.native_case_door_travel_evidence import require_waiting_pet, verify_travel_save
 
 SAVED_PET = str(fixture_pet_path('Pouncer'))
 # The saved test male cat (registry id 3004): its scene reference (+3b58) names its host.
@@ -139,7 +140,7 @@ PETS_AT = """async(R,C,G,[x,y])=>{const {isNativeBreedVtable}=await import('/nat
  return manager.actors.slice(0,manager.actorCount).filter(a=>{try{const e=a.execution;return isNativeBreedVtable(e.field0)&&e.field3b64===world.global66a820&&x>=e.field140&&x<e.field148&&y>=e.field144&&y<e.field14c;}catch{return false;}}).map(a=>{const t=a.execution.field3696;return String.fromCharCode(...t.slice(0,t.indexOf(0)))||'unnamed';});}"""
 
 
-def travel(page, poll, tick, global_name, offset, destination, avoid=None):
+def travel(page, poll, tick, global_name, offset, destination, avoid=None, before_select=None):
     """Go To through the button at `offset` of the sprite `global_name`, then the menu row `destination`. A pet standing
     in front of the button takes the press, as it would a player's (a walk-in stray in the Adoption Center): only while
     a pet's bounds cover the pressed point is the press repeated (eight times at most). A press that no pet could have
@@ -161,6 +162,8 @@ def travel(page, poll, tick, global_name, offset, destination, avoid=None):
     rows = page.evaluate(ROWS); groups = page.evaluate(GROUPS)
     held = native(page, "R=>R.owners.world.getShlGlobals().flag554")
     frozen = tick(); page.wait_for_timeout(500); frozen_after = tick()
+    if before_select is not None:
+        before_select()
     page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{destination}")').click()
     poll("()=>document.querySelector('[data-native-track-popup=true]')===null")
     arrive(page, poll, tick, destination)
@@ -193,7 +196,71 @@ def press_until(page, poll, tick, global_name, offset, done, avoid=None):
     raise AssertionError({'button': hex(offset), 'sprite': global_name, 'reason': 'a pet was over the button at each of eight presses', 'pets': before or after})
 
 
-def run(browser, origin, runtime, with_pet=False):
+def check_waiting_case_travel(page, poll, tick):
+    """Follow the fixture pet through a real scene change while the Case still owns it."""
+    state = """R=>{
+      const {world,manager,heap}=R.owners,c=world.global66ab54.execution;
+      const pets=manager.actors.slice(0,manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004);
+      const slots=[c.field3d98.fieldc,c.field3da8.fieldc];
+      const doors=manager.actors.slice(0,manager.actorCount).filter(a=>a?.execution?.field0?.address===0x5bad18&&
+        heap.token(a.execution.field3b64)===heap.token(c.field3430));
+      return {currentCase:heap.token(c.field3b64)===heap.token(world.global66a820),
+        pets:pets.map(a=>({id:a.execution.field3694&65535,state:a.execution.field3d04,
+        slot:slots.findIndex(target=>target&&heap.owner(target)===heap.owner(a)),
+        waiting:heap.token(a.execution.field3b64)===heap.token(c.field3430),
+        writable:!(a.execution.field39a8&0x200),departing:a.execution.flag4b6c})),
+        doors:doors.map(a=>a.execution.field3c60),
+        slots:slots.map(a=>a?.execution?.field3694??null)};
+    }"""
+    if not native(page, state)['pets']:
+        admit_native_case_pet(page, poll)
+
+    def arm():
+        # The Go To popup holds the shell. Confirm the pet is still waiting at
+        # command time, so an unsolicited Door departure cannot satisfy the test.
+        assert native(page, "R=>R.owners.world.getShlGlobals().flag554")
+        before = native(page, state)
+        slot = require_waiting_pet(before)
+        baseline['head'] = native(page, 'async(R,C)=>(await C.readApplicationDurablePet()).id')
+        baseline['autosaves'] = page.evaluate('()=>entryModule.applicationSession.snapshot().application.autosave.completed')
+        native(page, """(R,C,G,slot)=>{
+          const c=R.owners.world.global66ab54.execution;
+          G.travelSaves=C.observeApplicationLivePetSaves(R,[c.field3d98.fieldc,c.field3da8.fieldc][slot]);
+        }""", slot)
+
+    baseline = {}
+    def temple_poll(expression, arg=None):
+        notice = page.get_by_role('alertdialog').filter(has_text='Click on the monkey to play the mini-game.')
+        until = time.monotonic() + 90
+        while time.monotonic() < until:
+            poll('()=>true')
+            if notice.is_visible():
+                notice.get_by_role('button', name='OK', exact=True).click()
+            if page.evaluate(expression, arg):
+                return
+            page.wait_for_timeout(50)
+        raise AssertionError('Timed out waiting for ' + expression)
+
+    trip = travel(page, temple_poll, tick, 'global66ab54', 0x3ca4, 'AsianTemple', before_select=arm)
+    after = native(page, state)
+    saves = native(page, '(R,C,G)=>G.travelSaves.snapshot()')
+    autosaves = page.evaluate('()=>entryModule.applicationSession.snapshot().application.autosave.completed')
+    # Hash in the browser. No saved PET bytes, names, or hashes are printed.
+    verify = """async file=>{
+      const bytes=Uint8Array.from(atob(file.encoded),ch=>ch.charCodeAt(0));
+      const sum=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+      const digest=Array.from(sum,x=>x.toString(16).padStart(2,'0')).join('');
+      if(file.id!==digest)throw Error('Stored PET bytes differ from their content address');
+      return digest;
+    }"""
+    saved = native(page, "async(R,C)=>{const f=await C.inspectApplicationDepartedPet(R);return {verified:f.nativeReloadVerified,id:await (" + verify + ")(f)};}")
+    page.reload()
+    reopened = page.evaluate("async()=>{const f=await import('/tests/native-application-persistence-fixture.js');return (" + verify + ")(await f.readApplicationDurablePet());}")
+    verify_travel_save(after, saves, baseline, autosaves, saved, reopened)
+    return {'area': trip['area'], 'saveCount': len(saves), 'slotCleared': True, 'reloaded': True}
+
+
+def run(browser, origin, runtime, with_pet=False, case_door_travel=False):
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     try:
         page = context.new_page(); errors = []
@@ -237,6 +304,10 @@ def run(browser, origin, runtime, with_pet=False):
             out['startArea'] = native(page, AREA)
             if out['startArea'] != 'Family Room':
                 out['toStartFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+            if case_door_travel:
+                out['closedDoorTravel'] = check_waiting_case_travel(page, poll, tick)
+                assert not errors, errors
+                return out
             # A pet may walk out through the Door on its own (State 13/15) and
             # leave the scene; admit it again until it is in the Family Room.
             admissions, until = 0, time.monotonic() + 300
@@ -303,7 +374,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     parser.add_argument('--with-pet', action='store_true', help='travel with the saved test male cat in the Family Room')
+    parser.add_argument('--case-door-travel', action='store_true', help='check the closed Case Door save across travel and page reload in an isolated context')
     args = parser.parse_args()
+    if args.case_door_travel:
+        args.with_pet = True
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': not args.with_pet})
 
     class Handler(base):
@@ -315,7 +389,7 @@ def main():
         with sync_playwright() as p:
             browser = p.chromium.launch(channel='msedge', headless=True)
             try:
-                print(json.dumps(run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, args.with_pet)), flush=True)
+                print(json.dumps(run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, args.with_pet, args.case_door_travel)), flush=True)
             finally:
                 browser.close()
     finally:

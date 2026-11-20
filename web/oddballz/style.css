@@ -11,9 +11,107 @@ a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 header img{width:24px;height:24px}
 h1{margin:0 8px 0 -4px;font-size:20px;font-weight:600}
 header p{margin:0;font-size:13px}
+header details{position:relative}
+header summary{cursor:pointer}
+header details div{position:absolute;right:0;z-index:1;display:grid;min-width:100%;padding:3px;background:var(--teal)}
+#oddballz-menubar{display:flex;max-width:100%}
+#oddballz-menubar summary{list-style:none}
+#oddballz-menubar summary::-webkit-details-marker{display:none}
+#oddballz-menubar [role="menu"]>*{flex:none}
+#oddballz-menubar [role="menuitem"]:is(:focus-visible,:hover){outline:1px dotted currentColor;outline-offset:-2px}
+#oddballz-menubar>details[open]>div{z-index:3;left:0;right:auto;min-width:max-content}
+#oddballz-help-menu div{width:max-content}
+#odd-options-menu>div{width:max-content;max-width:calc(100vw - 1rem)}
+#odd-options-menu #odd-restore-colors>div{position:static}
+@media(max-width:54rem){
+ header{position:relative}
+ #oddballz-menubar>details{position:static}
+ #oddballz-menubar>details[open]>div{inset:100% .5rem auto;width:auto;min-width:0;max-width:none;max-height:calc(100dvh - 100% - .5rem);overflow:auto}
+}
+#oddballz-about-dialog{max-width:calc(100vw - 2rem);max-height:85dvh;overflow:auto}
+#oddballz-order-dialog{width:min(28rem,calc(100vw - 1rem));max-height:85dvh;overflow:auto}
+#oddballz-startup-dialog{width:min(42rem,calc(100vw - 1rem));max-height:90dvh;overflow:auto}
+#oddballz-startup-dialog h2{margin:0 0 .5rem}
+#oddballz-startup-body{display:grid;gap:.5rem;white-space:pre-line;overflow-wrap:anywhere}
+#oddballz-startup-body img{max-width:100%;height:auto}
+#oddballz-startup-body p{margin:.3rem 0 .65rem}
+#oddballz-startup-body[data-page="2001"]{grid-template-areas:"left right" "full full";grid-template-columns:1fr 2fr}
+#oddballz-startup-body[data-page="2003"]{grid-template-areas:"left middle right";grid-template-columns:1fr 1.3fr 1fr}
+#oddballz-startup-body[data-page="2004"]{grid-template-areas:"full full" "left right";grid-template-columns:1fr 1fr}
+.startup-left{grid-area:left}.startup-right{grid-area:right}.startup-middle{grid-area:middle}
+#oddballz-startup-body:is([data-page="2001"],[data-page="2004"]) .startup-full{grid-area:full}
+.startup-order-note{display:none}
+#oddballz-startup-dialog:has([data-page="2005"]) .startup-order-note{display:block}
+.startup-actions{display:flex;gap:.35rem;flex-wrap:wrap;justify-content:center;margin-top:.75rem}
+@media(max-width:32rem){#oddballz-startup-body[data-page]{display:flex;flex-direction:column}.startup-middle{order:-1}}
+#oddballz-help-dialog{position:fixed;inset:3rem .5rem auto auto;margin:0;z-index:2;max-width:min(38rem,calc(100vw - 1rem));max-height:calc(100dvh - 4rem);overflow:auto}
+@media(max-width:54rem){
+ /* A modeless manual shares the stage row so wrapped menu headings remain reachable. */
+ body:has(>#oddballz-help-dialog[open]:not(:modal)){display:grid;grid-template: auto minmax(0,1fr) / minmax(0,1fr)}
+ #oddballz-stage,#oddballz-help-dialog[open]:not(:modal){grid-area:2 / 1}
+ #oddballz-help-dialog[open]:not(:modal){position:relative;inset:auto;align-self:start;justify-self:end;max-height:100%;margin:0 .5rem}
+}
+#oddballz-help-topic{max-width:100%}
+#oddballz-help-article{max-height:55dvh;overflow:auto;white-space:pre-wrap}
+#oddballz-help-article a{color:inherit;text-decoration:underline}
+#oddballz-help-article button{font:inherit;padding:0;border:0;color:inherit;background:transparent;text-decoration:underline dotted;cursor:pointer}
+.odd-help-picture{position:relative;display:inline-block;max-width:100%;vertical-align:middle;line-height:0}
+.odd-help-picture[data-align=left]{float:left;max-width:calc(100% - .4rem);margin-right:.4rem}
+.odd-help-picture[data-align=right]{float:right;max-width:calc(100% - .4rem);margin-left:.4rem}
+.odd-help-picture canvas{position:static;max-width:100%;height:auto;touch-action:auto}
+.odd-help-picture .odd-help-hotspot{position:absolute;display:block;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
+.odd-help-picture .odd-help-hotspot:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+#oddballz-help-popup{position:absolute;bottom:2.5rem;left:.5rem;right:.5rem;background:Canvas;color:CanvasText;border:1px solid currentColor;padding:.65rem;box-shadow:0 2px 6px #0006}
+#oddballz-help-popup h3{margin:0 0 .4rem}
+#oddballz-help-popup-text{max-height:36dvh;overflow:auto;white-space:pre-wrap}
+#oddballz-about-credits{max-height:42dvh;overflow:auto;font-family:inherit;white-space:pre-wrap}
 p:empty{display:none}
 main{position:relative;flex:1;min-height:0;overflow:hidden}
 img,canvas{image-rendering:pixelated}
 canvas{position:absolute;display:block;touch-action:none;user-select:none}
 canvas[hidden]{display:none}
 main>p{position:absolute;inset:0;height:fit-content;margin:auto;padding:16px;text-align:center}
+#oddballz-toy-dialog{position:fixed;inset:3rem .5rem auto auto;margin:0;max-width:calc(100vw - 1rem);width:17rem;max-height:calc(100dvh - 4rem);overflow:auto;background:#f7f5ef;color:#173739;color-scheme:light;border:2px solid #316767;border-radius:5px;padding:.7rem}
+#oddballz-toy-dialog h2{font-size:1rem;margin:0 0 .35rem}
+#oddballz-toy-dialog fieldset{margin:0 0 .5rem;border:1px solid #839b96;padding:.3rem .65rem .5rem}
+#oddballz-toy-dialog legend{font-weight:600}
+.toy-number{display:grid;grid-template-columns:1fr 4rem;align-items:center;gap:0 .3rem}
+.toy-number input[type=range]{grid-column:1/-1;width:100%;margin:.15rem 0 .4rem}
+.toy-actions{display:flex;gap:.4rem}
+.toy-actions button:first-child{margin-right:auto}
+#oddballz-toys,.toy-actions button{min-height:2rem;padding:.2rem .65rem}
+#toy-choose-tunes{display:block;margin-top:.4rem}
+#toy-tunes-dialog{width:22rem;max-width:calc(100vw - 2rem);max-height:85dvh;overflow:auto;background:#f7f5ef;color:#173739;color-scheme:light;border:2px solid #316767;border-radius:5px}
+#odd-photo-dialog,#odd-camera-notice{color-scheme:light;background:#f7f5ef;color:#173739;border:2px solid #316767;border-radius:5px;max-width:calc(100vw - 1rem);max-height:85dvh;overflow:auto}
+#odd-photo-dialog h2,#odd-camera-notice h2{margin:0 0 .5rem;font-size:1.1rem}
+#odd-photo-preview{position:static;max-width:100%;max-height:50dvh;object-fit:contain;margin:auto;touch-action:auto}
+#oddballz-photos{color-scheme:light;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:.75rem;border:0;background:transparent}
+#oddballz-photos canvas{position:static;touch-action:auto}
+#oddballz-photos [data-gallery-big] canvas{touch-action:inherit}
+.photo-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.7rem}
+.photo-actions button{min-height:2rem}
+#odd-general-background:not([hidden]){display:grid;justify-items:center;gap:.35rem}
+#odd-background-preview{border:1px solid #839b96;image-rendering:pixelated}
+#odd-background-range{width:152px}
+#toy-tunes-dialog h2{font-size:1rem;margin:0}
+#toy-tunes-dialog p{margin:.4rem 0}
+#toy-tunes-list{max-height:40dvh;overflow:auto;border:1px solid #839b96;background:white}
+#toy-tunes-list label{display:flex;align-items:center;gap:.5rem;padding:.25rem;overflow-wrap:anywhere}
+#toy-tunes-list label:has(:checked){background:#d5e7e3}
+.tune-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}
+#egg-import-dialog,#egg-info-dialog{width:min(35rem,calc(100vw - 1rem));max-height:90dvh;overflow:auto;color-scheme:light;background:#f7f5ef;color:#173739;border:2px solid #316767;border-radius:5px}
+#egg-import-dialog input,#egg-import-dialog select{max-width:100%}
+#egg-import-status{overflow-wrap:anywhere}
+#egg-import-dialog::backdrop,#egg-info-dialog::backdrop{background:#001b1e99}
+#egg-import-dialog h2,#egg-info-dialog h2{font-size:1.2rem;margin:0 0 .7rem}
+#egg-info-status:empty{display:none}
+#egg-info-art:not([hidden]),#egg-info-portrait:not([hidden]){display:block;box-sizing:border-box;width:177px;max-width:100%;height:175px;padding:2px;margin:0 auto .75rem;border:1px solid;object-fit:none;object-position:center}
+#egg-info-portrait{position:static;background:#d4d0c8}
+#egg-info-dialog #egg-info-identity:not([hidden]),#egg-info-dialog .egg-info-text{display:grid;grid-template-columns:1fr 1fr;gap:.55rem 1rem;margin-bottom:.75rem}
+#egg-info-dialog label{display:grid;gap:.2rem;min-width:0}
+#egg-info-dialog input,#egg-info-dialog textarea{width:100%;font:inherit}
+#egg-info-dialog textarea{resize:vertical}
+#egg-info-description{max-height:14rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#egg-info-dialog .egg-info-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem}
+#egg-info-dialog button{min-height:2.25rem;padding:.25rem .7rem}
+@media(max-width:30rem){#egg-info-dialog .egg-info-text{grid-template-columns:1fr}#egg-info-description{max-height:8rem}}

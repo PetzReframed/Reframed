@@ -117,6 +117,10 @@ export async function createNativeBreedStartupDispatch(moduleOwner, moduleBytes,
   // Building the frame update virtuals reads and changes nothing; each call
   // reads world itself, so one instance serves every call.
   const frameUpdates = createNativeFrameUpdateVirtuals(world);
+  // Goal and plan invocations keep their actor and token in each call's own
+  // frame. The shared dispatcher retains only this adapter's live world.
+  let goalDispatcher;
+  const goals = () => goalDispatcher ??= createNativePetGoalDispatch(world);
   const hostServices = Object.freeze({
     ...createNativeFramePointVirtuals(world).hostServices,
     ...createNativeBallzAlignment(world).hostServices,
@@ -145,10 +149,10 @@ export async function createNativeBreedStartupDispatch(moduleOwner, moduleBytes,
     virtualPushStoredAction: sharedBody((actor, ...args) => createNativeStoredActions(actor, world).pushStoredAction(...args)),
     getPrimaryActionWords: sharedBody((_actor, source) => nativeStackWords(source)),
     pushTransitionToNeutralPos: sharedBody((actor, target) => createNativeActionTransitions(actor, world).pushTransitionToNeutralPos(target)),
-    dispatchPettingGoal: body((actor, id, token) => createNativePetGoalDispatch(world).dispatchPettingGoal(actor, id, token)),
-    dispatchPettingGoalTask: body((actor, id, token) => createNativePetGoalDispatch(world).dispatchPettingGoalTask(actor, id, token)),
-    dispatchPettingPlan: body((actor, token) => createNativePetGoalDispatch(world).dispatchPettingPlan(actor, token)),
-    dispatchPettingPlanTask: body((actor, token) => createNativePetGoalDispatch(world).dispatchPettingPlanTask(actor, token)),
+    dispatchPettingGoal: body((actor, id, token) => goals().dispatchPettingGoal(actor, id, token)),
+    dispatchPettingGoalTask: body((actor, id, token) => goals().dispatchPettingGoalTask(actor, id, token)),
+    dispatchPettingPlan: body((actor, token) => goals().dispatchPettingPlan(actor, token)),
+    dispatchPettingPlanTask: body((actor, token) => goals().dispatchPettingPlanTask(actor, token)),
     invokeNativePetStateVirtual: (actor, table, slot, ...args) => createNativePetStateVirtuals(world).invoke(actor, table, slot, ...args),
     invokeNativeStateTargetVirtual: (actor, slot, ...args) => createNativePetStateVirtuals(world).target(actor, slot, ...args),
     getPetFrameUpdateTick: body(actor => {

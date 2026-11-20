@@ -6,7 +6,7 @@ import {createNativePetEventInsertion} from './native-pet-event-insertion.js';
 import {createNativePetCaseOpen} from './native-pet-case-open.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeSocialCandidateQuery} from './native-social-candidate-query.js';
-import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { nativeRuntimeMemoryFor, readNativeRuntimePointerWord } from './native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { createNativePetStateVirtuals } from './native-pet-state-virtuals.js';
@@ -27,7 +27,13 @@ const nil = value => value === null || value === 0;
 const low = value => (Number(value) & 255) !== 0;
 const key = offset => `field${offset.toString(16)}`;
 const known = table => isNativeBreedVtable(table) || [0x5b7e28, 0x5b88c0, 0x5b92d8].includes(table?.address);
-const copy = (out, source) => { for (const field of ['field0', 'field4', 'field8', 'fieldc']) out[field] = source[field]; return out; };
+const copyFrameRect = (out, rect) => {
+  out.field0 = rect.left;
+  out.field4 = rect.top;
+  out.field8 = rect.right;
+  out.fieldc = rect.bottom;
+  return out;
+};
 const overlaps = (a, b) => a.field0 < b.field8 && a.field4 < b.fieldc && a.field8 > b.field0 && a.fieldc > b.field4;
 const inside = (p, r) => p.field0 >= r.field0 && p.field0 < r.field8 && p.field4 >= r.field4 && p.field4 < r.fieldc;
 
@@ -46,7 +52,12 @@ export function createNativePetSocialAwareness(world) {
     const heap = nativeRuntimeMemoryFor(raw); if (!heap) fail('shared heap allocation'); heap.bytes(raw).fill(0); return raw;
   };
   const free = raw => { if (!nil(raw)) call('freeNativePetConstruction', raw); };
-  const at = (v, i) => { const memory = nativeRuntimeMemoryFor(v.field0); if (!memory) fail('native vector'); return memory.pointerWords(v.field0)[i]; };
+  const at = (v, i) => {
+    const memory = nativeRuntimeMemoryFor(v.field0);
+    if (!memory) fail('native vector');
+    // A callback can replace the vector, its entries, or the heap methods.
+    return readNativeRuntimePointerWord(memory, memory.pointerWords, v.field0, i);
+  };
   const viewsCache = new WeakMap();
   function view(raw, offset, length, pointers = []) {
     const heap = nativeRuntimeMemoryFor(raw); if (!heap) fail('heap or stack record');
@@ -138,6 +149,9 @@ export function createNativePetSocialAwareness(world) {
     if (slot === 0x28 || slot === 0x34) {
       const result = createNativeFramePointVirtuals(world).invoke(actor, captured, slot);
       if (slot === 0x34) { args[0].field0 = result.x; args[0].field4 = result.y; return args[0]; }
+      // RelativeRectangle copies the live edges directly into its caller's RECT.
+      // Other +28 callers receive the field-addressed live view below.
+      if (args[0] === copyFrameRect) return copyFrameRect(args[1], result);
       const rect = {};
       for (const [field, name] of [['field0', 'left'], ['field4', 'top'], ['field8', 'right'], ['fieldc', 'bottom']])
         Object.defineProperty(rect, field, { get: () => result[name] });
@@ -148,8 +162,8 @@ export function createNativePetSocialAwareness(world) {
   }
   const virtual = (actor, slot, ...args) => invoke(actor, state(actor).field0, slot, ...args);
   function relativeRectangle(actor, output, target) {
-    if (nil(target)) return copy(output, virtual(global('global66a338'), 0x28));
-    if (!low(virtual(actor, 0x348, target)) || !low(virtual(actor, 0x34c))) return copy(output, virtual(target, 0x28));
+    if (nil(target)) return virtual(global('global66a338'), 0x28, copyFrameRect, output);
+    if (!low(virtual(actor, 0x348, target)) || !low(virtual(actor, 0x34c))) return virtual(target, 0x28, copyFrameRect, output);
     const memory = nativeRuntimeMemoryFor(actor), stack = memory.registerStackStorage(call('getNativeSocialRectangleStackBytes', 0x24));
     let ref = null;
     try {

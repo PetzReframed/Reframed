@@ -34,7 +34,7 @@ from deploy.server import GameServer, production_handler
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.check_browser_native_options import start
-from tests.check_browser_oddballz_playpen import layout, pins
+from tests.check_browser_oddballz_playpen import layout, pins, tray_one_glyph
 from tools.oddballz_assets.bundle import bundle
 from tools.oddballz_assets.tree import TREE_ROOT
 
@@ -56,7 +56,10 @@ SHELL = """()=>({title:document.title,isolated:crossOriginIsolated,status:docume
 # SHA-256 of its pixels as the browser holds them, all read before the first await so that they belong to one update.
 PLAYPEN = """async()=>{const canvas=document.getElementById('oddballz-playpen'),note=document.getElementById('oddballz-playpen-note'),r=canvas.getBoundingClientRect(),b=document.getElementById('oddballz-stage').getBoundingClientRect();
  const data=canvas.hidden?null:canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
- const look={hidden:canvas.hidden,size:[canvas.width,canvas.height],box:[Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)],view:[innerWidth,innerHeight],background:canvas.dataset.background??null,
+ // The chooser shares this context with Petz. Pass its actual civil clock to the
+ // empty-stage replay, representing the local components in the pin runner's UTC zone.
+ const now=new Date(),civilTime=new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate(),now.getHours(),now.getMinutes(),now.getSeconds())).toISOString();
+ const look={civilTime,startupSeed:Number(canvas.dataset.startupSeed),hidden:canvas.hidden,size:[canvas.width,canvas.height],box:[Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)],view:[innerWidth,innerHeight],background:canvas.dataset.background??null,
   label:canvas.getAttribute('aria-label'),rendering:getComputedStyle(canvas).imageRendering,note:note.textContent,noteRole:note.getAttribute('role'),sha256:null,updates:Number(canvas.dataset.updates??0),
   area:[Math.floor(b.right)-Math.ceil(b.left),Math.floor(b.bottom)-Math.ceil(b.top)],shelf:canvas.dataset.shelf??null};
  if(data)look.sha256=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -148,6 +151,8 @@ def chooser_on(browser, origin, runtime, size, out, folder):
             with page.expect_navigation(): tiles.nth(1).tap()
         # The Oddballz page.
         assert page.url == origin + '/oddballz/', page.url
+        assert page.evaluate("""async()=>{const wave=await import('/oddballz/sound-wave.js'),shelf=await import('/oddballz/shelf-sound.js');
+          return typeof wave.createOddballzWaveDevice==='function' && typeof shelf.loadOddballzShelfWaves==='function';}""")
         page.wait_for_function("()=>document.getElementById('oddballz-storage').textContent!==''||document.getElementById('oddballz-status').getAttribute('role')==='alert'")
         shell = page.evaluate(SHELL)
         assert shell == {'title': 'Oddballz', 'isolated': True, 'status': 'Oddballz is being built.', 'role': 'status', 'storage': 'Saved data: ready.', 'back': '/games/',
@@ -157,8 +162,8 @@ def chooser_on(browser, origin, runtime, size, out, folder):
         page.wait_for_function(PLAYPEN_DONE, timeout=120000); playpen = page.evaluate(PLAYPEN); width, height = SIZES[size]['viewport']['width'], SIZES[size]['viewport']['height']
         if HAS_TREE:
             # The stage is the space the page gives the playpen; its pixels are Node's for that stage at that update.
-            stage = list(layout(*playpen['area'])[0]); want = pins(folder, [{'sizes': [stage], 'looks': [[0, playpen['updates']]]}])[0]['steps'][0]
-            assert (playpen['hidden'], playpen['size'], playpen['background'], playpen['note'], playpen['rendering']) == (False, stage, 'Logo', '', 'pixelated'), playpen
+            stage = list(layout(*playpen['area'])[0]); want = pins(folder, [{'civilTime': playpen['civilTime'], 'startupSeed': playpen['startupSeed'], 'sizes': [stage], 'looks': [[0, playpen['updates']]], 'trayOneGlyph': tray_one_glyph(page)}])[0]['steps'][0]
+            assert (playpen['hidden'], playpen['size'], playpen['background'], playpen['note'], playpen['rendering']) == (False, stage, 'PLAIN', '', 'pixelated'), playpen
             # A first start (milestone 6): the eggs in their crate, one to drag out.
             assert playpen['label'] == 'The Oddballz playpen: drag an egg out of the crate on the shelf to hatch it' and playpen['sha256'] == want['sha256'], (playpen, want)
             assert playpen['shelf'] == f"{want['shelf'][0]},{want['shelf'][1]}", (playpen, want)
@@ -180,7 +185,7 @@ def chooser_on(browser, origin, runtime, size, out, folder):
         if HAS_TREE:
             # Another background, by its name in the address.
             other, more = watched(context); other.goto(origin + '/oddballz/?background=ODD_MOON'); other.wait_for_function(PLAYPEN_DONE, timeout=120000)
-            moon = other.evaluate(PLAYPEN); want = pins(folder, [{'sizes': [moon['size']], 'background': 'ODD_MOON', 'looks': [[0, moon['updates']]]}])[0]
+            moon = other.evaluate(PLAYPEN); want = pins(folder, [{'civilTime': moon['civilTime'], 'startupSeed': moon['startupSeed'], 'sizes': [moon['size']], 'background': 'ODD_MOON', 'looks': [[0, moon['updates']]], 'trayOneGlyph': tray_one_glyph(other)}])[0]
             assert (moon['background'], moon['sha256'], moon['hidden']) == ('ODD_MOON', want['steps'][0]['sha256'], False) and want['background'] == 'ODD_MOON', (moon, want)
             if out: other.locator('#oddballz-playpen').screenshot(path=str(out / f'playpen-moon-{size}.png'))
             other.close(); assert not more, more
@@ -250,7 +255,7 @@ def chooser_off(browser, origin, runtime, size):
     try:
         game, played = playing(context, origin, runtime)
         assert played['title'] == 'Petz 5 Reframed' and played['path'] == ('/?runtime=main' if runtime == 'main' else '/') and played['chooserTiles'] == 0 and played['isolated'] is True, played
-        absent = game.evaluate("async()=>{const out={};for(const path of ['/games/','/games/chooser.js','/games/chooser.css','/petz5/','/oddballz/','/oddballz/app.js','/oddballz/storage.js','/oddballz/playpen.js','/oddballz/icons/icon-192.png','/api/oddballz/bundle/manifest.json','/chooser.js','/chooser.css','/chooser.html','/no-such-address/']){const r=await fetch(path,{cache:'no-store'});out[path]=[r.status,await r.text()];}return out;}")
+        absent = game.evaluate("async()=>{const out={};for(const path of ['/games/','/games/chooser.js','/games/chooser.css','/petz5/','/oddballz/','/oddballz/app.js','/oddballz/storage.js','/oddballz/playpen.js','/oddballz/sound-wave.js','/oddballz/shelf-sound.js','/oddballz/icons/icon-192.png','/api/oddballz/bundle/manifest.json','/chooser.js','/chooser.css','/chooser.html','/no-such-address/']){const r=await fetch(path,{cache:'no-store'});out[path]=[r.status,await r.text()];}return out;}")
         assert set(map(tuple, absent.values())) == {(404, '{"error": "Not found"}')}, absent
         stored = game.evaluate(STORED); assert not oddballz(stored['names'] + stored['keys'] + stored['cacheNames']), stored
         return {'petz5': played, 'notServed': sorted(absent)}

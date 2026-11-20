@@ -1,3 +1,7 @@
+// The browser's ordinary automatic storage provider. Other hosts may supply
+// frame bytes with different allocation, contents or lifetime requirements.
+export const allocateNativeAutomaticBytes = size => new Uint8Array(size);
+
 // Browser ownership of the platform heap and HGLOBAL storage. This is not a
 // recovered CRT allocator: the caller supplies actual byte storage, including
 // its initial contents. No layout is selected from an allocation's size, and
@@ -161,6 +165,18 @@ export function nativeRuntimePointerWordsAreDirect(memory) {
   const internal = viewBases.get(memory);
   return internal !== undefined && memory.bytes === internal.bytes && memory.pointerWords === internal.pointerWords
     && memory.readPointer === internal.readPointer && memory.writePointer === internal.writePointer;
+}
+// The caller captures heap.pointerWords before evaluating its storage argument,
+// just as for heap.pointerWords(storage)[index]. Borrowed views, custom readers,
+// and out-of-range indices retain the original array access and its failures.
+export function readNativeRuntimePointerWord(memory, pointerWords, storage, index, fallback) {
+  const record = object(storage) ? registered.get(storage) : undefined;
+  if (record && record.memory === memory && pointerWords === record.internal.pointerWords &&
+      storage === record.raw && !record.freed && typedOffset.call(storage) % 4 === 0 &&
+      Number.isInteger(index) && index >= 0 && index < Math.floor(typedLength.call(storage) / 4))
+    return record.internal.readPointer(storage, index * 4);
+  const words = Reflect.apply(pointerWords, memory, [storage]);
+  return fallback ? fallback(words ?? storage, index) : words[index];
 }
 // Pointer slots of a live, DWORD-aligned base allocation of a heap whose byte
 // and pointer methods are its own: count is pointerWordCount(storage), and

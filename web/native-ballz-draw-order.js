@@ -1,4 +1,4 @@
-import { nativeRuntimeMemoryFor, nativeRuntimeSpan } from './native-runtime-memory.js';
+import { allocateNativeAutomaticBytes, nativeByteDataView, nativeRuntimeMemoryFor, nativeRuntimeSpan } from './native-runtime-memory.js';
 import { nativeBallzAccessorsIntact } from './native-ballz-storage.js';
 // Original EXE 458310..458719: 450669bf1760d56ee0e6bdf802195215c1e391f627b9e56d20a6438dd528637a.
 // Adjacent depth exchanges, shading hysteresis, then iris/feet constraints.
@@ -7,7 +7,15 @@ const fail = name => { throw new Error(`Native Ballz draw order requires ${name}
 const integer = value => Number.isInteger(value) ? value | 0 : fail('signed DWORD storage');
 function depth(storage, index) {
   const memory = nativeRuntimeMemoryFor(storage), bytes = memory ? memory.bytes(storage) : storage?.bytes;
-  if (bytes instanceof Uint8Array) return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getInt16(index * 10 + 4, true);
+  if (bytes instanceof Uint8Array) {
+    // The checked heap lookup still resolves each depth operand at its point
+    // of use. Reuse only the byte view over an ordinary fixed allocation.
+    const ordinary = memory && Object.getPrototypeOf(bytes) === Uint8Array.prototype &&
+      !Object.hasOwn(bytes, 'buffer') && !Object.hasOwn(bytes, 'byteOffset') && !Object.hasOwn(bytes, 'byteLength') &&
+      bytes.buffer instanceof ArrayBuffer && !bytes.buffer.resizable;
+    const data = ordinary ? nativeByteDataView(bytes) : new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return data.getInt16(index * 10 + 4, true);
+  }
   return integer(storage?.points?.[index]?.[2]);
 }
 // Validated sources for the exchange and shading loops, which call nothing
@@ -51,7 +59,16 @@ function round(value) {
   if (truncated < -2147483648 || truncated > 2147483647 || !Number.isFinite(value)) fail('representable native shading conversion');
   return (truncated + (value > 0 && value - truncated >= .5 ? 1 : value < 0 && truncated - value >= .5 ? -1 : 0)) | 0;
 }
+function inverseScratch(bytes) {
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const get = i => data.getInt32(0x28 + i * 4, true);
+  const set = (i, n) => data.setInt32(0x28 + i * 4, n, true);
+  const xorSwap = (a, b) => { set(a, get(a) ^ get(b)); set(b, get(b) ^ get(a)); set(a, get(a) ^ get(b)); };
+  return { bytes, get, set, xorSwap, feet: null };
+}
+
 export function createNativeBallzDrawOrder(world) {
+  let spareInverse = null;
   function sort(ballz, frame, tolerance) {
     tolerance = integer(tolerance);
     const total = (integer(ballz.field10c0) + integer(ballz.field150)) | 0, denominator = integer(frame.field12c);
@@ -67,15 +84,29 @@ export function createNativeBallzDrawOrder(world) {
     const order = ballz.field9a20;
     let swapped;
     const depths = total - 1 > 0 ? depthSource(frame, [order]) : null;
-    if (depths) do {
-      swapped = false;
-      for (let i = 0; i < total - 1; i++) {
+    const privateDepths = depths && depths.buffer instanceof ArrayBuffer && order.buffer instanceof ArrayBuffer;
+    if (depths) for (let start = 0, end = total - 1; start < end;) {
+      let firstExchange = -1, lastExchange = -1;
+      let currentDepth;
+      for (let i = start; i < end; i++) {
         const next = integer(order[i + 1]), current = integer(order[i]);
-        if ((depths.getInt16(next * 10 + 4, true) - depths.getInt16(current * 10 + 4, true) | 0) > tolerance) {
-          order[i + 1] = current; order[i] = next; swapped = true;
-        }
+        const nextDepth = depths.getInt16(next * 10 + 4, true);
+        if (i === start || !privateDepths) currentDepth = depths.getInt16(current * 10 + 4, true);
+        // On exchange the current ball moves right into the following pair.
+        // Otherwise the next ball takes that spot. Shared bytes need a fresh read.
+        if ((nextDepth - currentDepth | 0) > tolerance) {
+          if (lastExchange < 0) firstExchange = i;
+          order[i + 1] = current; order[i] = next; lastExchange = i;
+        } else currentDepth = nextDepth;
       }
-    } while (swapped);
+      if (lastExchange < 0) break;
+      // Before the first exchange both operands of each earlier comparison
+      // stayed in place. Its preceding pair can now change, at any tolerance.
+      if (privateDepths) start = Math.max(0, firstExchange - 1);
+      // A dirty (zero-tolerance) pass bubbles the smallest depth right.
+      // The suffix after its final exchange is already in descending order.
+      if (privateDepths && tolerance === 0) end = lastExchange;
+    }
     else do {
       swapped = false;
       for (let i = 0; i < total - 1; i++) {
@@ -120,31 +151,48 @@ export function createNativeBallzDrawOrder(world) {
     if (head < 0 || integer(model.field8a0) < 0) return;
     let iris = integer(model.field8a4);
     if (iris < 0 || integer(model.field880) < 0) return;
-    const bytes = world.getNativeBallzDrawOrderStackBytes?.(0x828);
+    const allocate = world.getNativeBallzDrawOrderStackBytes;
+    const privateStack = allocate === allocateNativeAutomaticBytes;
+    let scratch = privateStack ? spareInverse : null, bytes;
+    if (scratch) {
+      bytes = scratch.bytes;
+      spareInverse = null; // A nested sort needs independent scratch.
+      bytes.fill(0); // A missing inverse entry reads the original zero stack.
+    } else bytes = allocate == null ? undefined : Reflect.apply(allocate,world,[0x828]);
     if (!(bytes instanceof Uint8Array) || bytes.length < 0x828) fail('getNativeBallzDrawOrderStackBytes(0x828)');
-    // Native array begins at esp+38 after four pushes: local allocation offset28.
-    const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const get = i => data.getInt32(0x28 + i * 4, true), set = (i, n) => data.setInt32(0x28 + i * 4, n, true);
-    const xorSwap = (a, b) => { set(a, get(a) ^ get(b)); set(b, get(b) ^ get(a)); set(a, get(a) ^ get(b)); };
-    for (let i = 0; i < total; i++) set(integer(order[i]), i);
-    for (const key of ['field8a4', 'field8a0']) {
-      let points;
-      if (key === 'field8a0') { model = ballz.field184; points = frame.field544; iris = integer(model[key]); head = integer(model.field874); }
-      else points = frame.field544;
-      if (depth(points, iris) < depth(points, head) && get(iris) < get(head)) {
-        order[get(iris)] = head;
-        model = ballz.field184;
-        head = integer(model.field874); iris = integer(model[key]); order[get(head)] = iris;
-        model = ballz.field184; iris = integer(model[key]); head = integer(model.field874);
-        xorSwap(iris, head);
+    try {
+      // Native array begins at esp+38 after four pushes: local allocation offset28.
+      scratch ??= inverseScratch(bytes);
+      const {get, set, xorSwap} = scratch;
+      for (let i = 0; i < total; i++) set(integer(order[i]), i);
+      for (const key of ['field8a4', 'field8a0']) {
+        let points;
+        if (key === 'field8a0') { model = ballz.field184; points = frame.field544; iris = integer(model[key]); head = integer(model.field874); }
+        else points = frame.field544;
+        if (depth(points, iris) < depth(points, head) && get(iris) < get(head)) {
+          order[get(iris)] = head;
+          model = ballz.field184;
+          head = integer(model.field874); iris = integer(model[key]); order[get(head)] = iris;
+          model = ballz.field184; iris = integer(model[key]); head = integer(model.field874);
+          xorSwap(iris, head);
+        }
       }
-    }
-    model = ballz.field184;
-    if (!(integer(model.flag89e) & 255) || !(integer(model.flag89d) & 255)) return;
-    const sequence = [model.field880, model.field88c, model.field884, model.field888].map(integer);
-    for (let pass = 0; pass < 4; pass++) for (let j = 0; j < pass; j++) {
-      const second = sequence[j + 1], first = sequence[j], a = get(first), b = get(second);
-      if (a > b) { order[a] = second; order[b] = first; xorSwap(first, second); }
+      model = ballz.field184;
+      if (!(integer(model.flag89e) & 255) || !(integer(model.flag89d) & 255)) return;
+      let sequence;
+      if (privateStack) {
+        // The original reads all four fields before validating any of them.
+        const first = model.field880, second = model.field88c, third = model.field884, fourth = model.field888;
+        sequence = scratch.feet ??= new Array(4);
+        sequence[0] = integer(first); sequence[1] = integer(second);
+        sequence[2] = integer(third); sequence[3] = integer(fourth);
+      } else sequence = [model.field880, model.field88c, model.field884, model.field888].map(integer);
+      for (let pass = 0; pass < 4; pass++) for (let j = 0; j < pass; j++) {
+        const second = sequence[j + 1], first = sequence[j], a = get(first), b = get(second);
+        if (a > b) { order[a] = second; order[b] = first; xorSwap(first, second); }
+      }
+    } finally {
+      if (privateStack) spareInverse = scratch;
     }
   }
   return Object.freeze({ sort });

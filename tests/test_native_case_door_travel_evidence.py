@@ -1,0 +1,31 @@
+from unittest import TestCase
+
+from tests.native_case_door_travel_evidence import require_waiting_pet, verify_travel_save
+
+
+class CaseDoorTravelEvidenceTest(TestCase):
+    def test_closed_door_and_waiting_pet_required_at_command_time(self):
+        pet = dict(id=3004, slot=1, waiting=True, writable=True, state=15, departing=0)
+        state = dict(currentCase=True, pets=[pet], slots=[None, 3004], doors=[0])
+        self.assertEqual(require_waiting_pet(state), 1)
+        self.assertEqual(require_waiting_pet(dict(state, pets=[dict(pet, slot=0)], slots=[3004, None])), 0)
+        for change in [dict(doors=[1]), dict(slots=[None, None]), dict(pets=[dict(pet, departing=1)]),
+                       dict(pets=[dict(pet, waiting=False)]), dict(pets=[dict(pet, state=16)]),
+                       dict(pets=[dict(pet, id=3005)]), dict(pets=[dict(pet, slot=-1)]),
+                       dict(pets=[dict(pet, slot=0)], slots=[3005, 3004]), dict(currentCase=False)]:
+            with self.subTest(change=change), self.assertRaises(AssertionError):
+                require_waiting_pet(dict(state, **change))
+
+    def test_reloaded_head_must_belong_to_one_travel_save_without_autosave(self):
+        evidence = dict(after=dict(currentCase=True, pets=[], slots=[None, None]), saves=[dict(id=3004, sameActor=True)],
+                        baseline=dict(autosaves=2, head='before'), autosaves=2,
+                        saved=dict(id='after', verified=True), reopened='after')
+        verify_travel_save(**evidence)
+        for change in [dict(reopened='before'), dict(saved=dict(id='before', verified=True), reopened='before'),
+                       dict(autosaves=3), dict(saves=[]), dict(saves=[dict(id=3005)]),
+                       dict(saves=[dict(id=3004)] * 2), dict(saved=dict(id='after', verified=False)),
+                       dict(saves=[dict(id=3004, sameActor=False)]),
+                       dict(after=dict(currentCase=True, pets=[], slots=[3004, None])),
+                       dict(after=dict(currentCase=False, pets=[], slots=[None, None]))]:
+            with self.subTest(change=change), self.assertRaises(AssertionError):
+                verify_travel_save(**dict(evidence, **change))

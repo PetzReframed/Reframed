@@ -1,6 +1,7 @@
 import {createBrowserI18n} from './browser-i18n.js';
 import {installFilePickerStyle,browserCaptionMove} from './browser-classic-dialog-style.js';
 import {browserPictureFromPng,browserPictureFromJxl} from './browser-picture-picker.js';
+import {canStageBrowserFilename,nativeStorageName} from './browser-storage-filename.js';
 // The page's answer to a native GetOpenFileNameA ({kind:'open-file'}, File >
 // Import From): a modal "Open" dialog (the lpstrTitle NULL default) with a
 // file input limited to the extensions of the OPENFILENAMEA filter, Open and
@@ -39,12 +40,14 @@ export function createBrowserOpenFilePicker({container,area=container,i18n=creat
    chooser?.addEventListener('change',()=>{version++;const choice=choices[Number(chooser.value)];if(chooser.value===''||!choice){selected=null;use.disabled=true;status.textContent=t('filePicker.choose');return;}input.value='';selected={choice:choice.value};status.textContent=choice.label;use.disabled=false;});
    input.addEventListener('change',async()=>{const current=++version;selected=null;use.disabled=true;const files=[...(input.files??[])];if(!files.length)return;if(chooser)chooser.value='';
     try{
-     for(const file of files){if([...file.name].some(c=>c.charCodeAt(0)>255)||/[\\/:*?"<>|]/.test(file.name))throw Error(t('filePicker.ansiName'));
+     for(const file of files){if(!canStageBrowserFilename(file.name))throw Error(t('filePicker.ansiName'));
       if(file.name.length+12>=Math.min(intent.maxFile??0x200,intent.maxFileTitle||0x200))throw Error(t('filePicker.shorterName'));
       if(file.size>BROWSER_OPEN_FILE_MAX_BYTES)throw Error(t('filePicker.sizeLimit',{size:BROWSER_OPEN_FILE_MAX_BYTES/1024/1024}));}
      if(intent.multiple&&files.map(f=>f.name).join('\0').length+12>=(intent.maxFile??0x200))throw Error(t('filePicker.fewerFiles'));
      status.textContent=t('filePicker.reading');const read=[];for(const file of files){const entry={name:file.name,bytes:new Uint8Array(await file.arrayBuffer()),mtime:file.lastModified},converted=pictures?browserPictureFromPng(entry.bytes,entry.name,i18n)??await browserPictureFromJxl(entry.bytes,entry.name,i18n):null;if(converted){entry.bytes=converted;entry.name=entry.name.slice(0,-4)+'.bmp';}read.push(entry);}if(active!==dialog||current!==version)return;
-     selected=intent.multiple?read:read[0];status.textContent=read.map(f=>f.name).join(', ');use.disabled=false;
+     status.textContent=read.map(f=>f.name).join(', ');
+     for(const entry of read)entry.name=nativeStorageName(entry.name);
+     selected=intent.multiple?read:read[0];use.disabled=false;
     }catch(error){if(active===dialog&&current===version)status.textContent=error.message;}});
    use.addEventListener('click',()=>{if(selected)finish(selected);});cancel.addEventListener('click',()=>finish(null));dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});
    try{dialog.showModal();input.focus();}catch(error){active=null;dialog.remove();reject(error);}

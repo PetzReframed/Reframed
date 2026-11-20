@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
+import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {buildWebRelease,auditOutput} from '../tools/build_web_release.mjs';
@@ -12,6 +13,7 @@ async function fixture(t){
  t.after(async()=>{assert.ok(path.resolve(root).startsWith(path.resolve(os.tmpdir())+path.sep));await fs.rm(root,{recursive:true,force:true});});
  const web=path.join(root,'web');await fs.mkdir(path.join(web,'vendor'),{recursive:true});
  const files={'app.js':"import {value} from './shared.js'; export {value}; export const later=()=>import('./lazy.js');",'shared.js':'export const value=42;', 'lazy.js':'export const lazy=7;', 'browser-native-application-worker.js':"import {value} from './shared.js'; globalThis.workerValue=value;", 'browser-voice-recognizer-worker.js':'globalThis.voiceReady=true;', 'style.css':'body{color:black}', 'index.html':'<link rel="stylesheet" href="/style.css"><script id="game-entry" type="module" src="/app.js"></script>', 'vendor/fflate.js':'export const untouched=()=>42;', 'vendor/fflate.LICENSE':'fixture licence', 'native-wasm-kernels.wasm':'wasm fixture', 'native-wasm-kernels-scalar.wasm':'scalar fixture', 'browser-picture-keep-worker.js':"import {value} from './shared.js'; globalThis.pictureWorker=value;", 'browser-ballz-pose-worker.js':"import {value} from './shared.js'; globalThis.poseWorker=value;", 'vendor/jxl_dec.wasm':'decoder fixture', 'vendor/jxl_enc.wasm':'encoder fixture', 'vendor/jxl.LICENSE':'codec licence', 'vendor/jxl-third-party.LICENSE':'codec notices'};
+ files['browser-mod-archive-worker.js']="import {value} from './shared.js';globalThis.fixtureModWorker=value;";
  files['browser-voice-capture-worklet.js']="registerProcessor('fixture',class {});";
  for(const [name,body]of Object.entries(files))await fs.writeFile(path.join(web,name),body);
  return{root,web};
@@ -20,7 +22,7 @@ async function fixture(t){
 test('complete versioned graph is deterministic across output directories and binds exact emitted bytes',async t=>{
  const {root,web}=await fixture(t),a=path.join(root,'a'),b=path.join(root,'deeper','b');
  const first=await buildWebRelease({webRoot:web,outRoot:a}),second=await buildWebRelease({webRoot:web,outRoot:b});
- assert.equal(first.release,second.release);assert.equal(first.inputs,8);
+ assert.equal(first.release,second.release);assert.equal(first.inputs,9);
  const directory=path.join(a,'releases',first.release),bytes=await fs.readFile(path.join(directory,'manifest.json'));
  assert.equal(hash(bytes),first.release);
  const manifest=JSON.parse(bytes);assert.equal(manifest.entries.worker,'browser-native-application-worker.js');
@@ -33,6 +35,54 @@ test('complete versioned graph is deterministic across output directories and bi
  await fs.writeFile(path.join(web,'shared.js'),'export const value=43;');
  const changed=await buildWebRelease({webRoot:web,outRoot:a});assert.notEqual(changed.release,first.release);
  assert.equal(await fs.readFile(path.join(directory,'manifest.json'),'utf8'),bytes.toString());
+});
+
+test('an immutable release keeps the mod engine commit it was built with across deployments',async t=>{
+ const {root,web}=await fixture(t),outRoot=path.join(root,'out');
+ // Both entry points use the same immutable module, as the installer and runtime do.
+ await fs.copyFile(new URL('../web/browser-mod-engine.js',import.meta.url),path.join(web,'browser-mod-engine.js'));
+ await fs.copyFile(new URL('../web/browser-mod-archive-client.js',import.meta.url),path.join(web,'browser-mod-archive-client.js'));
+ await fs.writeFile(path.join(web,'shared.js'),"export {MOD_ENGINE_VERSION as value} from './browser-mod-engine.js';");
+ // The production lazy client constructs its own module-relative URL. A tiny decoder
+ // identifies the build that supplied it, on both the worker and page paths.
+ await fs.writeFile(path.join(web,'lazy.js'),"export {createModArchiveReader} from './browser-mod-archive-client.js';");
+ await fs.writeFile(path.join(web,'browser-mod-content-types.js'),'export class ModPackError extends Error {}');
+ await fs.writeFile(path.join(web,'browser-mod-pack.js'),"import {value} from './shared.js'; export const readModPackageFile=async()=>value;");
+ await fs.writeFile(path.join(web,'browser-mod-archive-worker.js'),"export {readModPackageFile} from './browser-mod-pack.js';");
+ const firstCommit='a'.repeat(40),secondCommit='b'.repeat(40);
+ const local=await buildWebRelease({webRoot:web,outRoot});
+ const localEntry=pathToFileURL(path.join(outRoot,'releases',local.release,'app.js')).href;
+ assert.equal((await import(localEntry)).value,'git-'+'0'.repeat(40));
+ const first=await buildWebRelease({webRoot:web,outRoot,engineCommit:firstCommit});
+ const second=await buildWebRelease({webRoot:web,outRoot,engineCommit:secondCommit});
+ assert.notEqual(first.release,second.release);
+ for(const [built,commit] of [[first,firstCommit],[second,secondCommit]]){
+  const directory=path.join(outRoot,'releases',built.release);
+  const entry=name=>pathToFileURL(path.join(directory,name)).href;
+  const app=await import(entry('app.js'));
+  assert.equal(app.value,'git-'+commit);
+  const {createModArchiveReader}=await app.later();
+  let requested,workerType;
+  class ModuleWorker{
+   constructor(url,options){requested=url.href;workerType=options.type;}
+   postMessage({file,options}){
+    import(requested).then(worker=>worker.readModPackageFile(file,options)).then(
+     result=>this.onmessage({data:{result}}),()=>this.onerror());
+   }
+   terminate(){}
+  }
+  const worker=createModArchiveReader(ModuleWorker),fallback=createModArchiveReader(null);
+  try{
+   assert.equal(await worker.read(null,{}),'git-'+commit);
+   assert.equal(requested,entry('browser-mod-archive-worker.js'));
+   assert.equal(workerType,'module');
+   assert.equal(await fallback.read(null,{}),'git-'+commit);
+  }finally{worker.close();fallback.close();}
+  try{await import(entry('browser-native-application-worker.js'));assert.equal(globalThis.workerValue,'git-'+commit);}
+  finally{delete globalThis.workerValue;}
+ }
+ await assert.rejects(buildWebRelease({webRoot:web,outRoot,engineCommit:'short'}),/engine commit/i);
+ assert.equal(JSON.parse(await fs.readFile(path.join(outRoot,'current.json'))).release,second.release);
 });
 
 test('nested update factories retain behavior without added function-name property writes',async t=>{

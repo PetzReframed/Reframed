@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from 'node:fs';
 import { createNativePetUpdate } from "../web/native-pet-update.js";
 import { createNativePetState, constructNativeGlobalPetStateMachine } from "../web/native-pet-state.js";
 import { createNativePetEmotions, createNativeEmotionManager } from "../web/native-pet-emotions.js";
@@ -38,6 +39,83 @@ function fixture() {
   return { actor, state: actor.execution, shell, world, events, api: createNativePetUpdate(actor, world) };
 }
 const names = f => f.events.map(([name]) => name);
+
+test('unheld pet updates reuse the native tugging dispatcher while sampling the live held pointer',async()=>{
+ const url=new URL('../web/native-pet-update.js',import.meta.url);
+ const source=readFileSync(url,'utf8').replace(/from (['"])(\.\/[^'"]+)\1/g,(_,q,path)=>'from '+JSON.stringify(new URL(path,url).href))
+  .replace('import { createNativePetUserTugging }','import { createNativePetUserTugging as makeTugging }');
+ const instrumented=source+`
+  export const owners=[];
+  function createNativePetUserTugging(world){owners.push(world);return makeTugging(world);}
+ `;
+ const {createNativePetUpdate:update,owners}=await import('data:text/javascript;base64,'+Buffer.from(instrumented).toString('base64'));
+ const first=fixture(),second=fixture(),other=fixture(),seen=[];
+ for(const f of [first,second,other]){
+  f.state.field0={address:0x5b88c0};
+  Object.defineProperty(f.state,'field32fc',{get(){seen.push(f.actor);return null;}});
+ }
+ const w=first.world;
+ // Both actors run the same world. Other native stages remain inert in this fixture.
+ for(const key of Object.keys(w))if(typeof w[key]==='function'&&!['getPetUpdateSceneName','getScriptCallbackGlobals','getAdjValue'].includes(key))w[key]=()=>{};
+ update(first.actor,w).runUpdate();assert.equal(owners.length,0);
+ delete w.handleUserTugging;
+ for(const f of [first,second,first])update(f.actor,w).runUpdate();
+ w.handleUserTuggingTask=function*(actor){seen.push('override');assert.equal(actor,second.actor);};
+ update(second.actor,w).runUpdate();delete w.handleUserTuggingTask;
+ delete other.world.handleUserTugging;update(other.actor,other.world).runUpdate();
+ assert.deepEqual(seen,[first.actor,second.actor,first.actor,'override',other.actor]);
+ // Suspend the active tug's native +620 call. An update of the second pet
+ // uses the same dispatcher without borrowing the suspended task's actor.
+ first.state.flag496c=1;first.state.field3d50.field0={};
+ const intent={kind:'durable-save'},tug=[];
+ w.invokeNativePetUserTuggingGoalVirtual=()=>first.actor;
+ w.invokeNativePetUserTuggingVirtual=function*(actor,table,slot,value){
+  assert.equal(table,first.state.field0);assert.equal(slot,0x620);assert.equal(value,0);
+  tug.push(actor);yield intent;tug.push(actor);
+ };
+ const task=update(first.actor,w).runUpdateTask();assert.deepEqual(task.next(),{done:false,value:intent});
+ update(second.actor,w).runUpdate();assert.equal(seen.at(-1),second.actor);
+ assert.equal(task.next().done,true);assert.deepEqual(tug,[first.actor,first.actor]);
+ assert.equal(owners.length,2);assert.equal(owners[0],w);assert.equal(owners[1],other.world);
+});
+
+test('pet update builds one default environment per world across ticks and nested actors',async()=>{
+ // Count the real factory without exposing mutable service objects to the game.
+ const url=new URL('../web/native-pet-update.js',import.meta.url);
+ const source=readFileSync(url,'utf8').replace(/from (['"])(\.\/[^'"]+)\1/g,(_,quote,path)=>'from '+JSON.stringify(new URL(path,url).href))
+  .replace('import { createNativePetUpdateEnvironment }','import { createNativePetUpdateEnvironment as makeEnvironment }');
+ const instrumented=source+`
+  export const constructions=[];
+  function createNativePetUpdateEnvironment(world){
+   constructions.push(world);
+   return makeEnvironment(world);
+  }`;
+ const {createNativePetUpdate:update,constructions}=await import('data:text/javascript;base64,'+Buffer.from(instrumented).toString('base64'));
+ const outer=fixture(),inner=fixture(),other=fixture(),w=outer.world,events=[];
+ for(const f of [outer,inner,other])Object.assign(f.state,{flag4b54:0,field4b4c:0,field4b48:{field0:null},
+  field3b6c:0,flag4914:0,field3dbc:0,field3e9c:0,field3e98:4,flag4910:0});
+ update(outer.actor,w).runUpdate();
+ assert.deepEqual(constructions,[],'world overrides bypass construction');
+ for(const name of ['handleEvents','handleMiscEnvironment','handleMiscLayering'])delete w[name];
+ for(const name of ['runAlpoUpdate','updatePetLifecycle'])w[name]=()=>{};
+ inner.state.field4928=2;
+ w.invokeNativePetUpdateEnvironmentVirtual=function(owner,table,slot){
+  assert.equal(this,w);assert.equal(owner,outer.actor);assert.equal(slot,0x4f0);
+  update(inner.actor,w).runUpdate();events.push('nested return');
+  w.handleEvents=owner=>{assert.equal(owner,outer.actor);events.push('override');};
+ };
+ update(outer.actor,w).runUpdate();
+ assert.deepEqual(events,['nested return','override']);
+ assert.equal(inner.state.field4928,1);assert.equal(inner.state.field3e98,4);assert.equal(outer.state.field3e98,3);
+ w.invokeNativePetUpdateEnvironmentVirtual=()=>events.push('replacement');
+ delete w.handleEvents;
+ update(outer.actor,w).runUpdate();
+ assert.deepEqual(events,['nested return','override','replacement']);assert.equal(outer.state.field3e98,2);
+ delete other.world.handleEvents;
+ update(other.actor,other.world).runUpdate();
+ assert.equal(constructions.length,2);
+ assert.equal(constructions[0],w);assert.equal(constructions[1],other.world);
+});
 
 test('RunUpdate task suspends goals and state in order without replaying lifecycle or earlier effects',()=>{const f=fixture(),goalIntent={kind:'goal-save'},stateIntent={kind:'state-save'};f.world.updatePetGoalsTask=function*(owner,manager){assert.equal(this,f.world);assert.equal(owner,f.actor);assert.equal(manager,f.state.field3d50);f.events.push(['goal-start']);assert.equal(yield goalIntent,7);f.events.push(['goal-resume']);};f.world.updatePetStateTask=function*(owner){assert.equal(owner,f.actor);f.events.push(['state-start']);assert.equal(yield stateIntent,9);f.events.push(['state-resume']);};const task=f.api.runUpdateTask();assert.deepEqual(task.next(),{done:false,value:goalIntent});assert.equal(f.state.field3e1c,1);assert.equal(f.state.flag490c,1);assert.equal(names(f).includes('handleCaseZSort'),false);assert.deepEqual(task.next(7),{done:false,value:stateIntent});assert.equal(names(f).filter(n=>n==='runAlpoUpdate').length,1);assert.equal(names(f).filter(n=>n==='updatePetLifecycle').length,1);assert.equal(names(f).includes('updatePetGoals'),false);assert.equal(names(f).includes('handleCaseZSort'),false);assert.deepEqual(task.next(9),{done:true,value:undefined});assert.equal(f.state.flag490c,0);assert.deepEqual(names(f).slice(-4),['state-start','state-resume','handleCaseZSort','updateShiftSprite']);assert.equal(f.state.field3e1c,1);});
 test('RunUpdate synchronous wrapper retains its pending task and resumes without replay',()=>{const f=fixture(),intent={kind:'save'};f.world.updatePetStateTask=function*(){f.events.push(['state-start']);yield intent;f.events.push(['state-end']);};let continuation;assert.throws(()=>f.api.runUpdate(),error=>{continuation=error.continuation;return isNativeTaskContinuation(continuation);});const before=names(f).slice(),task=claimNativeTaskContinuation(continuation);assert.deepEqual(task.next(),{done:false,value:intent});assert.deepEqual(names(f),before);assert.deepEqual(task.next(true),{done:true,value:undefined});assert.equal(names(f).filter(n=>n==='runAlpoUpdate').length,1);assert.equal(f.state.flag490c,0);});

@@ -6,6 +6,10 @@ on:
         description: Also run WORKER and MAIN public browser acceptance
         type: boolean
         default: true
+      packed_breed:
+        description: Verify private Cat and Dog pack adoption, cold reopening and File-menu transfer between profiles
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -17,7 +21,7 @@ jobs:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     environment: original-assets-validation
     runs-on: [self-hosted, linux, petz-original-assets]
-    timeout-minutes: 25
+    timeout-minutes: ${{ inputs.packed_breed && 60 || 25 }}
     env:
       COMPOSE_PROJECT_NAME: petz-ci-${{ github.run_id }}-${{ github.run_attempt }}
       PETZ_HTTP_PORT: '18080'
@@ -30,8 +34,11 @@ jobs:
             web
             petz
             tools
+            oddballz
+            assets-oddballz
             wasm
             deploy
+            tests
       - name: Require explicitly configured approved asset bundle
         env:
           APPROVED_ASSETS: ${{ vars.PETZ_APPROVED_ASSETS_DIR }}
@@ -51,9 +58,13 @@ jobs:
           PY
       - name: Export and compress the approved runtime assets
         run: |
-          python3 -m petz.runtime_assets --assets-dir "$PETZ_ASSETS_DIR" --out "$RUNTIME_CONTEXT/assets"
+          odd_work=$(mktemp -d "$RUNNER_TEMP/oddballz-bundle-XXXXXXXX")
+          trap 'rm -rf -- "$odd_work"' EXIT
+          python3 -m tools.oddballz_assets bundle --include-food --out "$odd_work"
+          python3 -m petz.runtime_assets --assets-dir "$PETZ_ASSETS_DIR" --out "$RUNTIME_CONTEXT/assets" --oddballz-bundle "$odd_work"
           python3 -m tools.prepare_http_compression --kind bundle --root "$RUNTIME_CONTEXT/assets/native-application" --out "$RUNTIME_CONTEXT/http-compression"
           python3 -m tools.prepare_http_compression --kind help --root "$RUNTIME_CONTEXT/assets/help" --out "$RUNTIME_CONTEXT/http-compression/help"
+          python3 -m tools.prepare_http_compression --kind oddballz --root "$RUNTIME_CONTEXT/assets/oddballz/bundle" --out "$RUNTIME_CONTEXT/http-compression/oddballz"
       - name: Prepare unique synthetic-report and browser validation configuration
         run: |
           cat > "$RUNNER_TEMP/compose-runtime-ci.yaml" <<'YAML'
@@ -64,6 +75,8 @@ jobs:
               build:
                 context: ${GITHUB_WORKSPACE:?CI checkout required}
                 dockerfile: Dockerfile
+                args:
+                  PETZ_BUILD_COMMIT: '${{ github.sha }}'
                 additional_contexts:
                   runtime_assets: ${RUNTIME_CONTEXT:?Prepared runtime context required}
               pull_policy: never
@@ -72,6 +85,9 @@ jobs:
                 PETZ_SKIP_PREGAME: 'true'
                 PETZ_UI_HIDDEN: ''
                 PETZ_UI_DISABLED: ''
+                PETZ_MODS_ENABLED: '${{ inputs.packed_breed && 'true' || 'false' }}'
+                PETZ_MODS_ALLOW_LOCAL_IMPORT: '${{ inputs.packed_breed && 'true' || 'false' }}'
+                PETZ_MODS_BREEDS_ENABLED: '${{ inputs.packed_breed && 'true' || 'false' }}'
                 PETZ_CRASH_REPORTS_ENABLED: 'true'
                 PETZ_CRASH_REPORTS_DIR: /data/reports
                 PETZ_CRASH_REPORT_MAX_BYTES: '8192'
@@ -93,7 +109,7 @@ jobs:
           printf 'CI_COMPOSE_OVERRIDE=%s\n' "$RUNNER_TEMP/compose-runtime-ci.yaml" >> "$GITHUB_ENV"
           printf 'COMPOSE_FILE=%s:%s\n' "$GITHUB_WORKSPACE/compose.yaml" "$RUNNER_TEMP/compose-runtime-ci.yaml" >> "$GITHUB_ENV"
       - name: Prepare clean pinned Chromium runner
-        if: inputs.browser_acceptance
+        if: inputs.browser_acceptance || inputs.packed_breed
         run: |
           test ! -e "$RUNNER_TEMP/petz-browser-venv"
           python3 -m venv "$RUNNER_TEMP/petz-browser-venv"
@@ -125,6 +141,23 @@ jobs:
       - name: Public MAIN startup, Licence and Exit
         if: inputs.browser_acceptance
         run: '"$RUNNER_TEMP/petz-browser-venv/bin/python" -X utf8 deploy/check_browser.py --url http://127.0.0.1:18080 --expected-build-id "$BROWSER_BUILD_ID" --runtime main --out "$RUNNER_TEMP/petz-browser-main-${{ github.run_id }}-${{ github.run_attempt }}"'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        if: inputs.packed_breed
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Adopt, reopen and transfer a private packed Cat between Chromium profiles
+        if: inputs.packed_breed
+        timeout-minutes: 20
+        run: |
+          test -f "$PETZ_ASSETS_DIR/source/Resource/Catz/Calico.cat"
+          TMPDIR="$RUNTIME_CONTEXT" "$RUNNER_TEMP/petz-browser-venv/bin/python" -B -m tests.check_browser_packed_breed --url http://127.0.0.1:18080 --calico "$PETZ_ASSETS_DIR/source/Resource/Catz/Calico.cat" --runtime worker --engine-commit "$GITHUB_SHA"
+      - name: Adopt, reopen and transfer a private packed Dog between Chromium profiles
+        if: inputs.packed_breed
+        timeout-minutes: 20
+        run: |
+          test -f "$PETZ_ASSETS_DIR/source/Resource/Dogz/Poodle.dog"
+          TMPDIR="$RUNTIME_CONTEXT" "$RUNNER_TEMP/petz-browser-venv/bin/python" -B -m tests.check_browser_packed_breed --url http://127.0.0.1:18080 --poodle "$PETZ_ASSETS_DIR/source/Resource/Dogz/Poodle.dog" --runtime worker --engine-commit "$GITHUB_SHA"
       - if: always()
         run: docker compose down --volumes
       # Never upload original bundles, player data, container exports or logs.

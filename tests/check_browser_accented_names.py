@@ -7,8 +7,8 @@ The pet picked here is named through the naming dialog (163), whose two edits ha
   accented Latin letter or a Windows-1252 symbol stays, a Latin letter of another code page becomes its best fit
   (C for C with caron), a character with no Windows-1252 byte is the '?' the filter refuses, the same through a
   phone keyboard and a finished IME composition; pasted text is not filtered (as in the original).
-- the pet "Zo\u00e9\u00fc\u00f1\u00df" of the owner "Ren\u00e9e \u0160\u0153" is adopted: the pledge shows both, the roster holds the name's Windows-1252
-  bytes, the pet file is "Zo\u00e9\u00fc\u00f1\u00df.pet", and the game draws the name on the Case with its own fonts (screenshot).
+- the pet "Zo\u00e9\u00fc\u00f1\u00df\u0152" of the owner "Ren\u00e9e \u0160\u0153" is adopted: the pledge shows both, the roster holds the name's Windows-1252
+  bytes, the pet file is "Zo\u00e9\u00fc\u00f1\u00df\u0152.pet", and the game draws the name on the Case with its own fonts (screenshot).
 - the Petz Profile (183) shows the name and the owner; a comment with accented letters, a dash and a euro sign is
   kept and shown again; Rename (160) gives the pet a name with a best-fit letter typed and the file follows.
 - Save Petz, an abrupt reload: the pet is in the roster under its name and the game draws it again.
@@ -27,9 +27,16 @@ from tests.check_browser_native_options import start as restart
 from tests.check_browser_naming_typing import PHONE, compose
 
 ROOT = Path(__file__).parents[1]
-NAME, OWNER = 'Zo\u00e9\u00fc\u00f1\u00df', 'Ren\u00e9e \u0160\u0153'
+NAME, OWNER = 'Zo\u00e9\u00fc\u00f1\u00df\u0152', 'Ren\u00e9e \u0160\u0153'
 COMMENT = 'Tr\u00e8s gentil \u2014 co\u00fbte 5 \u20ac'
-RENAMED_KEYS, RENAMED = '\u010cert \u00c5sa', 'Cert \u00c5sa'
+RENAMED_KEYS, RENAMED = '\u010cert \u00c5sa \u0160', 'Cert \u00c5sa \u0160'
+
+
+def mounted_path(stem):
+    # loadFiles exposes a native ANSI path with one JS character per byte.
+    return 'C:\\Petz\\Adopted Petz\\' + stem.encode('cp1252').decode('latin1') + '.pet'
+
+
 # (what is typed, what the edit holds): own bytes, best fits, and characters the filter refuses as '?'.
 TYPED = [('Zo\u00e9', 'Zo\u00e9'), ('M\u00fc\u00f1\u00df\u00c5\u00f8', 'M\u00fc\u00f1\u00df\u00c5\u00f8'), ('\u0160\u20ac\u0153\u017d', '\u0160\u20ac\u0153\u017d'), ('\u201cQ\u201d\u2026\u2122', '\u201cQ\u201d\u2026\u2122'),
          ('\u010cert\u0142\u0151', 'Certlo'), ('\uff21\uff42', 'Ab'), ('\u05d0\u05d1x\u0416', 'x'), ('a\U0001F600b', 'ab'), ('Ta/b:c&\u00e9', 'Tabc\u00e9')]
@@ -116,9 +123,9 @@ def run(browser, origin, runtime, out):
         assert result['rosterBytes'] == [list(NAME.encode('cp1252'))], result['rosterBytes']
         for _ in range(240):  # the save commit reaches the durable store a little later
             result['stored'] = page.evaluate(STORED)
-            if result['stored'] == [f'C:\\Petz\\Adopted Petz\\{NAME}.pet']: break
+            if result['stored'] == [mounted_path(NAME)]: break
             page.wait_for_timeout(250)
-        assert result['stored'] == [f'C:\\Petz\\Adopted Petz\\{NAME}.pet'], result['stored']
+        assert result['stored'] == [mounted_path(NAME)], result['stored']
         page.screenshot(path=str(out / f'{runtime}-3-family-room.png')); case_shot(page, out / f'{runtime}-3-case.png')
 
         def open_profile():
@@ -148,9 +155,9 @@ def run(browser, origin, runtime, out):
         rename.locator('[data-native-control-id="1"]').click(); rename.wait_for(state='detached', timeout=60000)
         for _ in range(240):
             result['renamedStore'] = page.evaluate(STORED)
-            if result['renamedStore'] == [f'C:\\Petz\\Adopted Petz\\{RENAMED}.pet']: break
+            if result['renamedStore'] == [mounted_path(RENAMED)]: break
             page.wait_for_timeout(250)
-        assert result['renamedStore'] == [f'C:\\Petz\\Adopted Petz\\{RENAMED}.pet'], result['renamedStore']
+        assert result['renamedStore'] == [mounted_path(RENAMED)], result['renamedStore']
         profile.locator('[data-native-control-id="2"]').click(); profile.wait_for(state='detached', timeout=60000)
         ticks(page, poll, tick, 20)
         assert native(page, ROSTER_BYTES) == [list(RENAMED.encode('cp1252'))]
@@ -163,6 +170,9 @@ def run(browser, origin, runtime, out):
         ticks(page, poll, tick, 60)
         result['reloadedRosterBytes'] = native(page, ROSTER_BYTES)
         assert result['reloadedRosterBytes'] == [list(RENAMED.encode('cp1252'))], result['reloadedRosterBytes']
+        save_petz(page)
+        poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>e.textContent==='Saved 1 pet in this browser.')")
+        assert page.evaluate(STORED) == [mounted_path(RENAMED)]
         page.mouse.move(5, 5); page.screenshot(path=str(out / f'{runtime}-6-reloaded.png'))
         assert not errors, errors
         return result

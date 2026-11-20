@@ -13,6 +13,7 @@ from petz.server import PetzHTTPServer, handler_for, STATIC, WEB_ROOT
 
 PETZ5 = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
 ROUTES = {'/browser-picture-jxl.js': 'text/javascript; charset=utf-8',
+          '/browser-picture-codec-slots.js': 'text/javascript; charset=utf-8',
           '/browser-picture-keep.js': 'text/javascript; charset=utf-8', '/browser-picture-keep-worker.js': 'text/javascript; charset=utf-8',
           '/vendor/jxl_dec.js': 'text/javascript; charset=utf-8', '/vendor/jxl_dec.wasm': 'application/wasm',
           '/vendor/jxl_enc.js': 'text/javascript; charset=utf-8', '/vendor/jxl_enc.wasm': 'application/wasm',

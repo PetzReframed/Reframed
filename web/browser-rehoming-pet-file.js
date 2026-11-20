@@ -7,6 +7,7 @@
 // 24-bit picture and nothing after it. The native loader trusts counts and
 // lengths, so a file with valid checksums but a huge or negative count would
 // make it allocate or loop without bound; such a file stops here.
+import {inspectPetHeader} from './pet-save.js';
 const HEADER=0x330,VERSION=0x0acb0003,MAX_LNZ=65536,MAX_TEXT=255,MAX_ROWS=4096,MAX_RECORDS=1024,MAX_ANCESTRY=1024,MAX_DEPTH=64,PICTURE=[40+108*3*80,65536];
 const bytesOf=text=>Uint8Array.from(text,c=>c.charCodeAt(0)),STATE=bytesOf('p.f.magicpetzIII\0'),FAMILY=bytesOf('PfMaGiCpEtZIII\0'),PICTURE_MARKER=bytesOf('PFMAGICPETZIII\0'),LNZ_END=Uint8Array.of(0xaa,0xcc,0xbb,0x03);
 const FOLDERS={Catz:['cat',0],Dogz:['dog',1],Pigz:['pig',null],Bunnyz:['bunny',null]},FILE_NAME=new Set([...'\\/:*?"<>|'].map(c=>c.charCodeAt(0)));
@@ -36,30 +37,52 @@ function aggregate(r,data){lnz(r,data,'adult');lnz(r,data,'juvenile');r.take(4+0
 function genome(r){for(let half=0;half<2;half++)for(const n of [41,22,25]){r.count('chromosome',n,{exact:n});r.take(n*15,'alleles');}}
 function ancestry(r,state,depth){
  if(depth>MAX_DEPTH)fail('Family tree is too deep');if(++state.nodes>MAX_ANCESTRY)fail('Family tree is too large');
- r.take(16,'ancestry GUID');r.text('ancestry name');r.text('ancestry breed');state.adopters.push(r.text('ancestry adopter'));r.take(12,'ancestry fields');r.byte('ancestry flags',[0,1,2,3]);
+ r.take(16,'ancestry GUID');r.text('ancestry name');const breed=r.text('ancestry breed');state.adopters.push(r.text('ancestry adopter'));r.take(12,'ancestry fields');r.byte('ancestry flags',[0,1,2,3]);
  for(let i=0;i<2;i++)if(r.byte('ancestry parent',[0,1]))ancestry(r,state,depth+1);
+ return breed;
 }
-function petzInfo(r,data,state){
+function petzInfo(r,data,state,depth=0){
+ if(depth>MAX_DEPTH)fail('Saved litter is too deep');
  r.marker(STATE,'state');r.take(1+4*8+1+4*8+0x960,'saved state');
  for(let i=0;i<9;i++){const v=r.int32('brain value');if(v<0||v>100)fail(`Saved brain value ${i} is out of range`);}
  r.take(4,'post-brain field');r.take(6,'saved-color fields');
  for(const [n,stride] of [[512,1],[15,4],[512,4]]){r.count('saved-color',n,{exact:n});r.take(n*stride,'saved colors');}
  r.take(4,'post-color field');r.marker(STATE,'appearance');aggregate(r,data);r.marker(STATE,'post-appearance');
- r.byte('sex',[0,1]);r.byte('spayed flag',[0,1]);if(r.byte('dependent flag',[0,1]))fail('A dependent newborn is kept with its mother');
+ r.byte('sex',[0,1]);r.byte('spayed flag',[0,1]);if(r.byte('dependent flag',[0,1])&&!state.breedPaths)fail('A dependent newborn is kept with its mother');
  const unborn=r.byte('pregnancy flag',[0,1]);
  for(let i=r.count('history',MAX_ROWS);i>0;i--){r.take(8,'history row');for(let k=0;k<2;k++)r.take(4*r.count('history value',MAX_ROWS),'history values');}
  r.take(40*r.count('history event',MAX_ROWS),'history events');genome(r);
- const litter=r.count('litter',4);if(unborn){genome(r);for(let i=0;i<litter;i++)aggregate(r,data);ancestry(r,state,0);r.take(5,'pregnancy fields');}
+ const litter=r.count('litter',4);if(unborn){genome(r);for(let i=0;i<litter;i++)aggregate(r,data);const sire=ancestry(r,state,0);if(state.breedPaths)recordFamilyBreed(data,sire,state);r.take(5,'pregnancy fields');}
  r.marker(STATE,'attitude');for(const n of [41,22]){r.count('attitude',n,{exact:n});r.take(n*23,'attitudes');}
  for(let i=r.count('sprite association',MAX_ROWS);i>0;i--){r.take(4*r.count('relationship index',MAX_ROWS),'relationship indexes');r.take(18,'sprite association');}
  for(let i=r.count('goal association',MAX_ROWS);i>0;i--){r.take(4*r.count('relationship index',MAX_ROWS),'relationship indexes');r.take(2,'goal association');}
  for(const label of ['association value','association time'])r.take(4*r.count(label,MAX_ROWS),label+'s');
  r.take(33*r.count('affinity',MAX_ROWS),'affinities');
- r.marker(FAMILY,'family');r.take(4,'family field');ancestry(r,state,0);
+ r.marker(FAMILY,'family');r.take(4,'family field');const ownBreed=ancestry(r,state,0);
+ if(depth)recordFamilyBreed(data,ownBreed,state);
  state.owner=r.text('owner');state.comment=r.text('comment',4096);r.take(4,'comment field');
  for(let i=r.count('comment row',MAX_ROWS);i>0;i--){r.text('comment row',4096);r.take(4,'comment row field');}
- if(r.byte('offspring flag',[0,1]))fail('A mother with dependent newborns cannot be rehomed');
+ if(r.byte('offspring flag',[0,1])){
+  if(!state.breedPaths)fail('A mother with dependent newborns cannot be rehomed');
+  for(let i=0;i<litter;i++)petzInfo(r,data,state,depth+1);
+ }
  r.take(40+24+13,'game results');for(let i=0;i<3;i++)r.take(24*r.count('timed record',MAX_ROWS),'timed records');
+}
+// A dependent's native LoadInfo rebuilds its resource path from its own family
+// record and the parent's species (4d96ac). Retain the pregnancy's sire as
+// well. Names elsewhere in the family tree are display history.
+function recordFamilyBreed(data,[offset,length],state){
+ const name=new TextDecoder('windows-1252').decode(data.subarray(offset+4,offset+4+length));
+ if(!name||/[\\/:*?"<>|\x00-\x1f]/.test(name))fail('Invalid saved family breed');
+ state.breedPaths.add(('C:\\Petz\\Resource\\'+(state.species==='dog'?'Dogz\\'+name+'.dog':'Catz\\'+name+'.cat')).toLowerCase());
+}
+export function readSavedPetBreedPaths(data){
+ const header=inspectPetHeader(data),path=header.definitionPath;
+ if(!/^\\Resource\\(?:Catz\\[^\\/:*?"<>|]+\.cat|Dogz\\[^\\/:*?"<>|]+\.dog|Pigz\\[^\\/:*?"<>|]+\.pig|Bunnyz\\[^\\/:*?"<>|]+\.bunny)$/i.test(path))fail('Unexpected saved breed path');
+ const breedPaths=new Set([('C:\\Petz'+path).toLowerCase()]),r=reader(data,HEADER);
+ petzInfo(r,data,{nodes:0,adopters:[],breedPaths,species:header.species});
+ if(sum16(data.subarray(HEADER,r.position))!==header.payloadChecksum)fail('Pet payload checksum mismatch');
+ return breedPaths;
 }
 // Whole-file check. breeds, when given, is the set of breed names this game has installed.
 export function readRehomingPet(data,{breeds=null}={}){

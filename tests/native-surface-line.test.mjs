@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeRuntimeMemory,nativeRuntimeByteDataView} from '../web/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {createNativeLineScanlines} from '../web/native-line-scanlines.js';
 import {createNativeSurfaceLine} from '../web/native-surface-line.js';
@@ -16,6 +16,170 @@ test('shared bottom-up24-bit line pixels match existing native polygon raster at
  const f=fixture();f.run();const reference=rasterNativeLine({a:{x:4,y:5},b:{x:9,y:5},startRadius:2,endRadius:2,startWidth:1,endWidth:1,color:'#21160b',lookup:new NativeLineFuzzLookup(()=>{throw Error('no RNG');}),viewport:{left:0,top:0,right:32,bottom:32}});
  const expected=new Uint8Array(32*96);for(let y=0;y<reference.height;y++)for(let x=0;x<reference.width;x++){const at=(y*reference.width+x)*4;if(reference.data[at+3])expected.set([11,22,33],(31-(5+reference.offsetY+y))*96+(4+reference.offsetX+x)*3);}
  assert.deepEqual(f.heap.bytes(f.pixels),expected);assert.equal(f.world.global665620,3);
+});
+test('a line follows texture replacements at both bounds checks and at unlock',()=>{
+ const f=fixture(),textures=[0,1,2].map(()=>f.record(0x144,[0]));
+ for(const texture of textures)texture.field0={address:0x123456};
+ f.pen.field10=textures[0];
+ const events=[],tile=new Uint8Array(1024).fill(12);
+ f.world.invokeNativeSurfaceLineVirtual=(receiver,table,slot,out)=>{
+  const index=textures.indexOf(receiver);events.push([index,slot]);
+  if(events.length<=2)f.pen.field10=textures[events.length];
+  if(slot===4){f.pen.field10=textures[0];return tile;}
+  if(slot===12){Object.assign(out,{field0:0,field4:0,field8:32,fieldc:32});return out;}
+  if(slot===16)return 32;
+  assert.equal(slot,8);
+ };
+ f.run();
+ assert.deepEqual(events,[[0,12],[1,12],[2,4],[2,16],[2,12],[2,12],[2,16],[0,8]]);
+ assert.ok(f.heap.bytes(f.pixels).some(n=>n===33));
+});
+
+test('horizontal body lines update row extrema independently of their pixel length',()=>{
+ function paint(endX,reverse){
+  const f=fixture(),start=reverse?endX:3,end=reverse?3:endX;
+  Object.assign(f.pen,{field1c:start,field24:end});
+  const storage=f.world.global663488.buffer,get=DataView.prototype.getInt32;
+  let reads=0;
+  DataView.prototype.getInt32=function(...args){
+   if(this.buffer===storage)reads++;
+   return Reflect.apply(get,this,args);
+  };
+  try{f.run();}finally{DataView.prototype.getInt32=get;}
+  const expected=new Uint8Array(32*96);
+  for(let y=3;y<=5;y++)for(let x=3;x<=endX;x++)expected.set([11,22,33],(31-y)*96+x*3);
+  assert.deepEqual(f.heap.bytes(f.pixels),expected);
+  return reads;
+ }
+ for(const reverse of [false,true])assert.equal(paint(27,reverse),paint(7,reverse));
+});
+
+for(const mode of ['shared','delegated'])test('horizontal record raster retains intermediate extrema on '+mode+' rows',t=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(
+  mode==='shared'?new SharedArrayBuffer(n):new ArrayBuffer(n))});
+ const rows=heap.hostServices.allocateNativePetConstruction(24),view=nativeRuntimeByteDataView(rows);
+ const world={global663488:rows,global66348c:3,global663490:3};
+ const scan=createNativeLineScanlines(world),writes=[],write=DataView.prototype.setInt32;
+ // Observe the shared row through its prototype so the view retains its
+ // ordinary shape. The delegated case installs the writer on the view itself.
+ t.mock.method(mode==='shared'?DataView.prototype:view,'setInt32',function(at,value,little){
+  if(this===view&&at===20)writes.push(value);
+  return write.call(this,at,value,little);
+ });
+ const polygon={field0:2,field4:0,field8:8,fieldc:0,field10:6,field14:2,field18:3,field1c:2,field30:0};
+ assert.ok(scan.bounds(polygon));scan.raster(polygon);
+ assert.deepEqual([0,8,16].map(at=>[view.getInt32(at,true),view.getInt32(at+4,true)]),[[2,8],[3,7],[3,6]]);
+ assert.deepEqual(writes,[-32768,3,4,5,6]);
+});
+
+test('solid span lines allocate stack record views only for delegated polygons',t=>{
+ const f=fixture(),pixels=f.heap.bytes(f.pixels);
+ f.run();
+ const expected=pixels.slice();
+ assert.ok(expected.some(n=>n===33));
+ const allocate=f.world.getNativeSurfaceLineStackBytes,construct=Reflect.construct;
+ let stack;
+ const records=[];
+ f.world.getNativeSurfaceLineStackBytes=size=>(stack=allocate(size));
+ t.mock.method(Reflect,'construct',(target,args,newTarget=target)=>{
+  const value=construct(target,args,newTarget);
+  if(stack&&args[0]?.backing===stack)records.push(value);
+  return value;
+ });
+ pixels.fill(0);f.run();
+ assert.deepEqual(pixels,expected);
+ assert.deepEqual(records,[]);
+ let delegated;
+ f.world.drawNativeSurfacePolygon43f670=(surface,polygon,fill,outline)=>{
+  assert.equal(surface,f.surface);
+  assert.deepEqual([polygon.field0,polygon.field4,fill,outline],[3,5,12,-1]);
+  delegated=polygon;
+ };
+ f.pen.field0=1;
+ f.run();
+ assert.equal(records.length,1);
+ assert.equal(records[0],delegated);
+});
+test('canonical texture bounds write directly to the line stack and delegated slots receive exact arguments',t=>{
+ const f=fixture(),texture=f.record(0x144,[0]),table={address:0x5ab550};
+ Object.assign(texture,{field0:table,field4:3,field8:5,fieldc:4,field10:37});
+ f.pen.field10=texture;
+ const allocate=f.world.getNativeSurfaceLineStackBytes,construct=Reflect.construct,records=[];
+ let stack;
+ f.world.getNativeSurfaceLineStackBytes=size=>(stack=allocate(size));
+ t.mock.method(Reflect,'construct',(target,args,newTarget=target)=>{
+  const value=construct(target,args,newTarget);
+  if(stack&&args[0]?.backing===stack)records.push(value);
+  return value;
+ });
+ f.run(); // The one-pixel-wide texture rejects the polygon at the first bounds check.
+ const bounds=new DataView(stack.buffer,stack.byteOffset+0x74,16);
+ assert.deepEqual([0,4,8,12].map(i=>bounds.getInt32(i,true)),[3,5,4,37]);
+ assert.ok(f.heap.bytes(f.pixels).every(n=>n===0));
+ const directRecords=records.length;
+ const slots=[],tile=new Uint8Array(1024).fill(12);
+ f.world.invokeNativeTextureSurfaceVirtual=function(receiver,vtable,slot,...args){
+  assert.equal(receiver,texture);assert.deepEqual(vtable,table);
+  assert.equal(args.length,slot===12?1:0);slots.push(slot);
+  if(slot===12){
+   assert.ok(records.includes(args[0]),'delegated bounds use the live stack record');
+   return Object.assign(args[0],{field0:0,field4:0,field8:32,fieldc:32});
+  }
+  if(slot===4)return tile;
+  if(slot===16)return 32;
+  assert.equal(slot,8);
+ };
+ f.run();
+ assert.deepEqual(slots,[12,12,4,16,12,12,16,8]);
+ assert.ok(f.heap.bytes(f.pixels).some(n=>n===33));
+ assert.equal(directRecords,0);
+});
+test('ordinary solid and textured surface lines draw without per-line receiver maps',()=>{
+ const f=fixture(),texture=f.record(0x144,[0]),tile=new Uint8Array(32*32).fill(12);
+ texture.field0={address:0x123456};
+ const slots=[];
+ f.world.invokeNativeSurfaceLineVirtual=(receiver,table,slot,out)=>{
+  assert.equal(receiver,texture);slots.push(slot);
+  if(slot===12){Object.assign(out,{field0:0,field4:0,field8:32,fieldc:32});return out;}
+  if(slot===4)return tile;
+  if(slot===16)return 32;
+  assert.equal(slot,8);
+ };
+ f.run();
+ const pixels=f.heap.bytes(f.pixels),expected=pixels.slice();
+ assert.ok(expected.some(n=>n===33));
+ const OriginalMap=globalThis.Map,allocations=[];
+ globalThis.Map=new Proxy(OriginalMap,{construct(target,args,newTarget){
+  const caller=new Error().stack.split('\n')[2];
+  if(caller?.includes('native-surface-line.js:'))allocations.push(caller.trim());
+  return Reflect.construct(target,args,newTarget);
+ }});
+ try{
+  for(const owner of [null,texture,null,texture]){
+   pixels.fill(0);f.pen.field10=owner;f.run();
+   assert.deepEqual(pixels,expected);
+  }
+ }finally{globalThis.Map=OriginalMap;}
+ assert.deepEqual(slots,[12,12,4,16,12,12,16,8,12,12,4,16,12,12,16,8]);
+ assert.deepEqual(allocations,[]);
+});
+test('surface lines follow replaced scanline storage without rebuilding vector accessors per draw',()=>{
+ const f=fixture(),pixels=f.heap.bytes(f.pixels);
+ f.run();const expected=pixels.slice();assert.ok(expected.some(n=>n===33));
+ const oldRows=f.world.global663488,rows=f.world.allocateNativePetConstruction(1024);
+ f.world.global663488=rows;
+ oldRows.fill(0x66);rows.fill(0x88);
+ const define=Object.defineProperty;
+ let vectorFields=0;
+ Object.defineProperty=function(receiver,key,descriptor){
+  if(typeof descriptor.get==='function'&&typeof descriptor.set==='function'&&
+     ['field0','field4','field8'].includes(key)&&!('configurable' in descriptor))vectorFields++;
+  return define(receiver,key,descriptor);
+ };
+ try{for(let i=0;i<2;i++){pixels.fill(0);f.run();assert.deepEqual(pixels,expected);}}
+ finally{Object.defineProperty=define;}
+ assert.ok(oldRows.every(n=>n===0x66));assert.ok(rows.slice(0,24).some(n=>n!==0x88));
+ assert.equal(vectorFields,0);
 });
 test('fuzz draws only on lazy vector growth and reuses previous shared offsets',()=>{
  const f=fixture();f.pen.fieldc=2;let draws=0;f.world.nextRandom=()=>{draws++;return 12;};f.run();assert.equal(draws,3);f.run();assert.equal(draws,3);

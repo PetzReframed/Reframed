@@ -36,9 +36,9 @@
 //   its list again; answers a function that stops it.
 // - frameReferences(storage): the frame pictures the stored game settings name (each picture frame's and the Wanted
 //   Poster's PictFile option), for a gallery opened without a running game.
-import {browserPngToBmp} from './browser-picture-png.js';
+import {browserPngImageData,browserPngToBmp} from './browser-picture-png.js';
 import {unzlibSync} from './vendor/fflate.js';
-import {encodePhotoPng,encodePhotoGif} from './browser-photo-encoding.js';
+import {encodePhotoPng,encodePhotoRgbaPng,encodePhotoGif} from './browser-photo-encoding.js';
 import {readBrowserPictureJxlPackage} from './browser-picture-jxl.js';
 import {createBackupArchiveWriter,crc32,backupArchiveFilename} from './browser-file-backup.js';
 export const BROWSER_PICTURE_GALLERY_ROOT='C:\\Petz\\Pictures\\';
@@ -56,7 +56,7 @@ export function browserPictureGalleryBmp(width,height,rgba){
 export function browserPictureGalleryPngPixels(bytes){
  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),width=v.getUint32(16),height=v.getUint32(20),channels=bytes[25]===6?4:3,parts=[];let total=0;
  for(let at=8;at+12<=bytes.length;){const size=v.getUint32(at);if(bytes[at+4]===0x49&&bytes[at+5]===0x44&&bytes[at+6]===0x41&&bytes[at+7]===0x54){parts.push(bytes.subarray(at+8,at+8+size));total+=size;}at+=size+12;}
- const packed=new Uint8Array(total);let o=0;for(const part of parts){packed.set(part,o);o+=part.length;}
+ const packed=browserPngImageData(parts,total);
  const line=width*channels+1,raw=unzlibSync(packed,{out:new Uint8Array(height*line)}),rgba=new Uint8Array(width*height*4);
  for(let y=0;y<height;y++)for(let x=0,s=y*line+1,d=y*width*4;x<width;x++,s+=channels,d+=4){rgba[d]=raw[s];rgba[d+1]=raw[s+1];rgba[d+2]=raw[s+2];rgba[d+3]=channels===4?raw[s+3]:255;}
  return{width,height,rgba};
@@ -77,14 +77,33 @@ export function browserPictureGalleryName(item,taken=new Set(),extension='bmp'){
 }
 // Newest first; a tie by kind, then key.
 const newest=(a,b)=>b.time-a.time||(a.kind===b.kind?(a.key<b.key?-1:a.key>b.key?1:0):a.kind<b.kind?-1:1);
+let galleryNameCollator;
 export function browserPictureGalleryView(items,{show='all',search='',sort='newest',fallback=''}={}){
- const words=String(search).trim().toLowerCase().split(/\s+/).filter(Boolean),title=item=>browserPictureGalleryTitle(item,fallback).toLowerCase();
+ const words=String(search).trim().toLowerCase().split(/\s+/).filter(Boolean);
+ const names=sort==='name'?new Map():null;
  const shown=item=>show==='photos'?item.kind==='photo':show==='frames'?item.kind==='frame':show==='favorites'?item.favorite===true:show.startsWith('room:')?item.room===show.slice(5):true;
- const order={oldest:(a,b)=>a.time-b.time||newest(a,b),name:(a,b)=>title(a).localeCompare(title(b),'en',{numeric:true,sensitivity:'base'})||newest(a,b),bytes:(a,b)=>b.size-a.size||newest(a,b),pixels:(a,b)=>(b.width??0)*(b.height??0)-(a.width??0)*(a.height??0)||newest(a,b)}[sort]??newest;
- return items.filter(item=>shown(item)&&words.every(word=>title(item).includes(word))).sort(order);
+ const matches=items.filter(item=>{
+  if(!shown(item))return false;
+  if(!words.length&&!names)return true;
+  const title=browserPictureGalleryTitle(item,fallback).toLowerCase();
+  if(!words.every(word=>title.includes(word)))return false;
+  names?.set(item,title);
+  return true;
+ });
+ if(names){
+  galleryNameCollator??=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+  return matches.sort((a,b)=>galleryNameCollator.compare(names.get(a),names.get(b))||newest(a,b));
+ }
+ const order={oldest:(a,b)=>a.time-b.time||newest(a,b),bytes:(a,b)=>b.size-a.size||newest(a,b),pixels:(a,b)=>(b.width??0)*(b.height??0)-(a.width??0)*(a.height??0)||newest(a,b)}[sort]??newest;
+ return matches.sort(order);
 }
 // The rooms photos were taken in, and how many pictures each Show choice has.
-export const browserPictureGalleryRooms=items=>[...new Set(items.map(item=>item.room).filter(room=>typeof room==='string'&&room))].sort();
+export function browserPictureGalleryRoomCounts(items){
+ const counts=new Map();
+ for(const {room} of items)if(typeof room==='string'&&room)counts.set(room,(counts.get(room)??0)+1);
+ return [...counts.keys()].sort().map(room=>[room,counts.get(room)]);
+}
+export const browserPictureGalleryRooms=items=>browserPictureGalleryRoomCounts(items).map(([room])=>room);
 export const browserPictureGalleryCounts=items=>({all:items.length,photos:items.filter(i=>i.kind==='photo').length,frames:items.filter(i=>i.kind==='frame').length,favorites:items.filter(i=>i.favorite===true).length});
 // Refresh favorite flags before confirmation; storage checks again inside its
 // deletion transaction, so a favorite added in another tab remains protected.
@@ -131,7 +150,16 @@ export function createBrowserPictureGallery({stores,keeper,decodeGif=null}){
  const pixels=async item=>{const bytes=await file(item);return item.kind==='photo'&&FORMAT(item.name)==='jxl'?decoded(bytes):browserPictureGalleryPngPixels(bytes);};
  async function download(item,format='jxl'){
   const own=item.kind==='photo'?FORMAT(item.name):'bmp',made=(bytes,extension,flat=false)=>({bytes,type:'image/'+extension,extension,flat,instead:false});
-  if(own==='jxl'&&format==='png'&&item.alpha===true){const {width,height,rgba}=await pixels(item),clear=new Uint8Array(width*height);for(let p=0;p<clear.length;p++)clear[p]=rgba[p*4+3]===0?1:0;return made(encodePhotoPng(browserPictureGalleryBmp(width,height,rgba).subarray(14),{width,height,clear}),'png');} //a Transparent JPEG XL photo's PNG keeps its transparency
+  if(own==='jxl'&&format==='png'&&item.alpha===true){
+   const {width,height,rgba}=await pixels(item);
+   if(ArrayBuffer.isView(rgba)&&!Object.hasOwn(rgba,'buffer')&&
+      (Object.getPrototypeOf(rgba)===Uint8Array.prototype||Object.getPrototypeOf(rgba)===Uint8ClampedArray.prototype)&&rgba.buffer instanceof ArrayBuffer)
+    return made(encodePhotoRgbaPng(width,height,rgba),'png');
+   // A delegated or shared pixel source can change between reads. Preserve
+   // the original mask-first and bottom-up colour sampling for these sources.
+   const clear=new Uint8Array(width*height);for(let p=0;p<clear.length;p++)clear[p]=rgba[p*4+3]===0?1:0;
+   return made(encodePhotoPng(browserPictureGalleryBmp(width,height,rgba).subarray(14),{width,height,clear}),'png');
+  }
   if(format==='jxl'&&own!=='jxl'){
    const found=await stored(item,{packed:true});if(!found)throw gone(item);const parts=found.jxl?readBrowserPictureJxlPackage(found.jxl):null;
    return parts&&parts.recipe?.streams===undefined?made(parts.jxl.slice(),'jxl'):{...await download(item,'png'),instead:true};

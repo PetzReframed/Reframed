@@ -36,7 +36,8 @@ const groups=['heap','stack','audio','watchers','messages','input','loop','displ
 // Keep only numeric/boolean counters from known diagnostic groups. Getters may
 // themselves be the failing subsystem, so each member is sampled independently.
 export function sampleBrowserErrorContext(application,last=null){
- const snapshot=attempt(()=>application?.snapshot()),result={};
+ const reportSnapshot=attempt(()=>application?.reportSnapshot);
+ const snapshot=attempt(()=>typeof reportSnapshot==='function'?reportSnapshot.call(application):application?.snapshot()),result={};
  for(const key of ['scene','tick','state','phase','actors','scenes','mixers','caseNull']){const value=read(snapshot,key)??read(last,key);if(value!==undefined)result[key]=value;}
  for(const group of groups){const source=read(snapshot,group)??read(last,group);if(source){const counters={};for(const key of attempt(()=>Object.keys(source))??[]){const value=read(source,key);if(/^[a-zA-Z][a-zA-Z0-9]{0,48}$/.test(key)&&(typeof value==='boolean'||typeof value==='number'&&Number.isFinite(value)))counters[key]=value;}result[group]=counters;}}
  result.counters=attempt(()=>application?.rateCounters())??read(last,'counters');

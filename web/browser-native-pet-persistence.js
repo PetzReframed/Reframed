@@ -1,10 +1,15 @@
+import {nativeStorageName} from './browser-storage-filename.js';
 import {nativeUnixTime} from './browser-system-time.js';
 // Drives native 4d9d20 yielded writes across the durable browser boundary.
 // Files become visible to the native scanner only after the head transaction.
 // File times are the native signed32-bit time_t, wrapped after 2038 like time().
 export async function createBrowserNativePetPersistence({store,filesystem,now=Date.now}){
  const pathKey=path=>path.replaceAll('/','\\').toLowerCase();
- const heads=new Map();for(const file of await store.loadFiles()){const directory=file.path.slice(0,file.path.lastIndexOf('\\'));if(typeof filesystem.directoryExists==='function'&&!filesystem.directoryExists(directory)&&!filesystem.createDirectory(directory))throw Error('Native pet restore requires its saved directory.');filesystem.mountFile(file);heads.set(pathKey(file.path),file);}
+ const heads=new Map();
+ // The filesystem owns its mounted bytes. A later save needs only the ID and original creation time.
+ function remember(key,file){heads.set(key,{id:file.id,ctime:file.stat.ctime});}
+ const filesToMount=()=>store.mountFiles?store.mountFiles():store.loadFiles();
+ for(const file of await filesToMount()){const directory=file.path.slice(0,file.path.lastIndexOf('\\'));if(typeof filesystem.directoryExists==='function'&&!filesystem.directoryExists(directory)&&!filesystem.createDirectory(directory))throw Error('Native pet restore requires its saved directory.');filesystem.mountFile(file);remember(pathKey(file.path),file);}
  const ansi=value=>{if(typeof value==='string')return value.split('\0')[0];if(!(value instanceof Uint8Array)||value.indexOf(0)<0)throw Error('Native file operation requires terminated ANSI paths.');return String.fromCharCode(...value.subarray(0,value.indexOf(0)));};
  function* moveNativePetFileTask(source,target){return yield {kind:'file-move',source:filesystem.normalizePath(ansi(source)),target:filesystem.normalizePath(ansi(target))};}
  function* deleteNativePetFileTask(path){return yield {kind:'file-delete',path:filesystem.normalizePath(ansi(path))};}
@@ -16,7 +21,7 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
  // the native fopen collision loop can advance; never replace the source/CAS.
  async function reconcileMoveCollision(source,target){
   const directory=pathKey(target.slice(0,target.lastIndexOf('\\'))),sourceKey=pathKey(source);
-  for(const file of await store.loadFiles()){const key=pathKey(file.path);if(key===sourceKey||pathKey(file.path.slice(0,file.path.lastIndexOf('\\')))!==directory)continue;heads.set(key,file);filesystem.mountFile(file);}
+  for(const file of await filesToMount()){const key=pathKey(file.path);if(key===sourceKey||pathKey(file.path.slice(0,file.path.lastIndexOf('\\')))!==directory)continue;filesystem.mountFile(file);remember(key,file);}
  }
  // Import From's CopyFileA and Petz II output (native-import-any-petz.js) place a
  // Petz 3 (0xacb0002) or Petz II (0x4d3) file in Adopted Petz for the rescan
@@ -34,16 +39,16 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
   while(!step.done){const intent=step.value;
    if(intent.kind==='write'){
     const name=intent.name+'.pet';if(intent.relativePath!=='\\Adopted Petz\\'+name)throw Error('Native save requires its original adopted-pet filename.');
-    const key=pathKey('C:\\Petz'+intent.relativePath),prior=heads.get(key),seconds=nativeUnixTime(now()),stat={ctime:prior?.stat.ctime??seconds,mtime:seconds};let committed;
+    const key=pathKey(nativeStorageName('C:\\Petz'+intent.relativePath)),prior=heads.get(key),seconds=nativeUnixTime(now()),stat={ctime:prior?.ctime??seconds,mtime:seconds};let committed;
     try{committed=await store.commit({name,bytes:intent.bytes,stat,expectedId:prior?.id??null});writeError=null;}
     catch(error){writeError=error;step=iterator.next(false);continue;}
-    heads.set(key,committed);filesystem.mountFile({path:committed.path,bytes:intent.bytes,stat:committed.stat});step=iterator.next(true);
+    remember(key,committed);filesystem.mountFile({path:committed.path,bytes:intent.bytes,stat:committed.stat});step=iterator.next(true);
    }else if(intent.kind==='file-move'){
     if(typeof store.move!=='function')throw Error('Native file move requires durable storage.');
     const source=filesystem.normalizePath(intent.source),target=filesystem.normalizePath(intent.target),error=filesystem.fileMoveError(source,target);if(error){filesystem.setLastError(error);step=iterator.next(0);continue;}
     const prior=heads.get(pathKey(source));let committed;
     try{committed=await store.move({source,target,expectedId:prior?.id??null});}catch(error){if(error?.win32Error===183)try{await reconcileMoveCollision(source,target);}catch(reloadError){error=reloadError;}step=iterator.next(fileFailure(error));continue;}
-    heads.delete(pathKey(source));heads.set(pathKey(target),committed);if(!filesystem.moveFile(source,target,committed.stat))throw Error('Committed native move lost its exclusive filesystem ownership.');step=iterator.next(1);
+    heads.delete(pathKey(source));remember(pathKey(target),committed);if(!filesystem.moveFile(source,target,committed.stat))throw Error('Committed native move lost its exclusive filesystem ownership.');step=iterator.next(1);
    }else if(intent.kind==='file-delete'){
     if(typeof store.remove!=='function')throw Error('Native file delete requires durable storage.');
     const path=filesystem.normalizePath(intent.path);if(!filesystem.fileExists(path)){filesystem.setLastError(2);step=iterator.next(0);continue;}

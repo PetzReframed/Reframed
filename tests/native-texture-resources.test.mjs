@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { createNativeTextureResourcesFromPayload, loadNativeTextureResources, createNativeResourceModuleRegistry } from "../web/native-texture-resources.js";
+import { createNativeTextureResourcesFromPayload, loadNativeTextureResources, createNativeResourceModuleRegistry, registerNativeResourceModules } from "../web/native-texture-resources.js";
 import { createNativeMemoryLoading } from "../web/native-memory-loading.js";
 import { NATIVE_RAW_MEMORY_VTABLE } from "../web/native-raw-memory.js";
 import { createNativePetLnzLoading } from "../web/native-pet-lnz-loading.js";
@@ -41,6 +41,37 @@ function fixture() {
   return { payload, resource, bytes };
 }
 const create = payload => createNativeTextureResourcesFromPayload({ payload, breedId });
+
+test("room resource lookup preserves deferred handles without rebuilding type lists",()=>{
+ const registry=createNativeResourceModuleRegistry(),h=registry.hostServices;
+ const module={container:"Area/Kitchen.env",size:3,sha256:"kitchen"};
+ const resources=[["SRF","KITCHEN"],["6","63"],["WAV","DRIP"]].map(([type,name],i)=>({
+  metadata:{container:module.container,type,name,size:1,offset:i,language:"1033",sha256:String(i)},bytes:null,
+ }));
+ registerNativeResourceModules(registry,[{module,resources}]);
+ const before=h.findResource(module,"drip","wav");
+ assert.throws(()=>h.loadResource(module,before),/deferred resource/);
+ registerNativeResourceModules(registry,[{module,resources:resources.map((r,i)=>({...r,bytes:Uint8Array.of(i)}))}]);
+ const includes=Array.prototype.includes;
+ let scans=0,found;
+ try{
+  Array.prototype.includes=function(...args){
+   if((this.length===4&&this[0]==="2")||(this.length===16&&this[0]==="BMP"))scans++;
+   return Reflect.apply(includes,this,args);
+  };
+  found=[h.findResource(module,"kitchen","srf"),h.findResource(module,63,6),h.findResource(module,"drip","wav"),
+   h.findResource(module,null,"unknown")];
+ }finally{Array.prototype.includes=includes;}
+ assert.deepEqual(found,[resources[0].metadata,resources[1].metadata,before,null]);
+ assert.equal(found[2],before);
+ assert.equal(h.findResource(module,"63","6"),found[1]);
+ for(const kind of ["__proto__","constructor","toString"])assert.equal(h.findResource(module,null,kind),null);
+ assert.throws(()=>h.findResource(module,63,"WAV"),/invalid bounded ANSI resource name/);
+ assert.throws(()=>h.findResource(module,65536,6),/integer outside bounds/);
+ const handle=h.loadResource(module,before);
+ assert.deepEqual(h.lockResource(handle),Uint8Array.of(2));h.freeResource(handle);
+ assert.equal(scans,0);
+});
 
 test("explicit shared module registry preserves common module identities and cross-provider leases", async () => {
   const moduleRegistry = createNativeResourceModuleRegistry(), a = fixture(), b = fixture();

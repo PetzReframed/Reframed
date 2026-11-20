@@ -1,3 +1,5 @@
+import {nativeResourceFailure as fail,nativeResourceName as nameKey,lnzResourceName,nativeLnzInventory as lnzInventory,validateNativeResourceBitmap} from './native-resource-inspection.js';
+export {nativeLnzInventory,validateNativeResourceBitmap} from './native-resource-inspection.js';
 import {NATIVE_CASE_TOY_RESOURCE_INVENTORY} from './native-case-toy-resource-inventory.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from './native-family-room-toy-resource-inventory.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
@@ -33,7 +35,6 @@ import { NATIVE_BUNNY_SOUND_FILES } from "./native-pig-bunny-sounds.js";
 const RESOURCE_LIMIT = 4 * 1024 * 1024;
 const TOTAL_LIMIT = 16 * 1024 * 1024;
 const MODULE_LIMIT = 512 * 1024 * 1024;
-const fail = message => { throw new Error(`Native texture resources: ${message}.`); };
 // Owner-approved restoration (petz/native_petz4_breed_resources.py): Petz 4's
 // Pig/Bunny rows Petz 5 left out, accepted only for the unchanged Petz 5 module
 // and these exact bytes. They join the module's own resources after them.
@@ -53,12 +54,6 @@ const object = value => {
 const integer = (value, low, high) => {
   if (!Number.isSafeInteger(value) || value < low || value > high) fail("integer outside bounds");
   return value;
-};
-const nameKey = value => {
-  if (typeof value !== "string" || !/^[\x20-\x7e]{1,123}$/.test(value) || /[\\/]/.test(value)) {
-    fail("invalid bounded ANSI resource name");
-  }
-  return value.toUpperCase();
 };
 const digestText = value => {
   if (typeof value !== "string" || !/^[0-9a-f]{64}$/.test(value)) fail("invalid SHA-256");
@@ -88,27 +83,13 @@ function sameBytes(a, b) {
   return true;
 }
 
-// Validate without synthesizing a BMP file header around original DIB bytes.
-export function validateNativeResourceBitmap(bytes) {
-  const file = bytes[0] === 66 && bytes[1] === 77, base = file ? 14 : 0;
-  if (bytes.length < base + 40) fail("truncated bitmap header");
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const width = view.getInt32(base + 4, true), height = view.getInt32(base + 8, true);
-  const colors = view.getUint32(base + 32, true) || 256;
-  if (view.getUint32(base, true) !== 40 || width <= 0 || height === 0 ||
-      width * Math.abs(height) > 1024 * 1024 || view.getUint16(base + 12, true) !== 1 ||
-      view.getUint16(base + 14, true) !== 8 || view.getUint32(base + 16, true) !== 0 ||
-      colors > 256) fail("requires bounded uncompressed indexed bitmap");
-  const paletteEnd = base + 40 + colors * 4;
-  const start = file ? view.getUint32(10, true) : paletteEnd;
-  const stride = Math.ceil(width / 4) * 4;
-  if (start < paletteEnd || start + stride * Math.abs(height) > bytes.length) fail("truncated bitmap pixels/palette");
-  for (let y = 0; y < Math.abs(height); y++) {
-    for (let x = 0; x < width; x++) if (bytes[start + y * stride + x] >= colors) fail("pixel exceeds palette");
-  }
-}
 
 const moduleRegistries = new WeakMap();
+// FindResource accepts WORD resource names for the four numeric Win32 types.
+const wordResourceNames = Object.freeze({
+  __proto__: null, BMP:false, LNZ:false, CLZ:false, BHD:false, BDT:false, SCP:false,
+  TXT:false, SPR:false, FLH:false, FLM:false, SRF:false, WAV:false, 2:true, 5:true, 6:true, 10:true,
+});
 // Explicitly shared by breed and clothing acquisition. Separate registries
 // remain isolated: identical metadata alone never authorizes a foreign handle.
 export function createNativeResourceModuleRegistry() {
@@ -140,8 +121,9 @@ export function createNativeResourceModuleRegistry() {
       if (typeof type === "number") type = String(integer(type, 0, 65535));
       if (typeof type !== "string") fail("resource type must be a string or WORD ID");
       const kind = type.toUpperCase();
-      if ((["2", "5", "6", "10"].includes(kind)) && typeof name === "number") name = String(integer(name, 0, 65535));
-      if (!["BMP", "LNZ", "CLZ", "BHD", "BDT", "SCP", "TXT", "SPR", "FLH", "FLM", "SRF", "WAV", "2", "5", "6", "10"].includes(kind)) return null;
+      const acceptsWord = wordResourceNames[kind];
+      if (acceptsWord === undefined) return null;
+      if (acceptsWord && typeof name === "number") name = String(integer(name, 0, 65535));
       return row.resources.get(`${kind}:${nameKey(name)}`)?.resource ?? null;
     },
     sizeofResource(module, resource) { return loaded(resourceRecord(module, resource)).length; },
@@ -205,7 +187,7 @@ async function shareVerifiedSnapshots(registry,snapshots,published){
 // Validate the complete transaction before adding a canonical module/resource.
 // bytes null registers a deferred row: its metadata (the resource handle) is
 // final, and a later registration with verified bytes supplies them in place.
-export function registerNativeResourceModules(registry, entries, {pinned = true} = {}) {
+export function registerNativeResourceModules(registry, entries, {pinned = true, onRollback} = {}) {
   const state = moduleRegistries.get(registry);
   if (!state) fail("explicit native resource module registry required");
   for (const {module, resources} of entries) {
@@ -224,21 +206,34 @@ export function registerNativeResourceModules(registry, entries, {pinned = true}
   return entries.map(({module, resources}) => {
     const key = module.container.toLowerCase();
     let canonical = state.modules.get(key);
-    if (!canonical) {
+    const existing = canonical !== undefined;
+    if (!existing) {
       canonical = module; state.modules.set(key, canonical);
       state.records.set(canonical, {resources:new Map(), pinned:false, references:0});
+      onRollback?.(() => { state.modules.delete(key); state.records.delete(canonical); });
     }
-    const row = state.records.get(canonical); row.pinned ||= pinned;
+    const row = state.records.get(canonical);
+    if(existing && !row.pinned && pinned)onRollback?.(() => { row.pinned=false; });
+    row.pinned ||= pinned;
     for (const {metadata, bytes} of resources) {
       const key = `${metadata.type}:${nameKey(metadata.name)}`;
       const previous = row.resources.get(key);
-      if (!previous) row.resources.set(key, {resource:metadata, bytes});
-      else if (previous.bytes === null && bytes !== null) previous.bytes = bytes;
+      if (!previous) {
+        if(existing)onRollback?.(() => { row.resources.delete(key); });
+        row.resources.set(key, {resource:metadata, bytes});
+      } else if (previous.bytes === null && bytes !== null) {
+        if(existing)onRollback?.(() => { previous.bytes=null; });
+        previous.bytes = bytes;
+      }
     }
     // Port addition (native-pig-bunny-icons.js): Pig's and Bunny's port-drawn icons stand
     // in for bitmap 1050 and their icon sprites from the first registration on.
     for (const [key, bytes] of NATIVE_PIG_BUNNY_ICONS[canonical.sha256] ?? []) {
       if (row.resources.get(key)?.port) continue;
+      if(existing&&onRollback){
+        const previous=row.resources.get(key);
+        onRollback(() => { if(previous)row.resources.set(key,previous);else row.resources.delete(key); });
+      }
       const [type, name] = key.split(":");
       row.resources.set(key, {resource:Object.freeze({name, type, language:"1033", offset:null, size:bytes.length,
         sha256:null, container:canonical.container, port:true}), bytes, port:true});
@@ -271,49 +266,6 @@ export function nativeResourceModuleReferences(registry, module) {
   return row.references;
 }
 
-function lnzResourceName(path) {
-  if (typeof path !== "string" || !/^[\x20-\x7e]{1,259}$/.test(path) || /[/:]/.test(path) ||
-      path.split("\\").some(part => part === "." || part === "..")) fail("unsupported LnZ resource reference");
-  const name = path.slice(path.lastIndexOf("\\") + 1);
-  if (!/\.lnz$/i.test(name)) fail("unsupported LnZ resource reference");
-  return nameKey(name.slice(0, -4));
-}
-
-// This proves static dependency closure, not LnZ parsing or variation selection.
-// Payload bytes remain untouched; only XLoad's rt path may strip CR/append NUL.
-function lnzInventory(bytes) {
-  if (!bytes.length || bytes.some(byte => ![9, 10, 13].includes(byte) && (byte < 32 || byte >= 127))) {
-    fail("LnZ requires bounded ASCII text without NUL");
-  }
-  let section = "", adult = false, directives = false;
-  const references = new Map();
-  for (let line of new TextDecoder().decode(bytes).replaceAll("\r", "").split("\n")) {
-    line = line.replace(/^[ \t\v\f]+/, "");
-    if (line.startsWith(";") || line.startsWith("//")) continue;
-    if (line.startsWith("[")) {
-      if (!line.includes("]")) fail("unterminated LnZ header");
-      section = line.slice(0, line.indexOf("]") + 1);
-      adult ||= section === "[Ballz Info]";
-      if (["[Default Linez File]", "[Little one]"].includes(section) && directives) {
-        fail("LnZ dependency after random directives is unprovable");
-      }
-    } else if (!line) section = "";
-    else if (line.startsWith("#")) {
-      directives = true;
-      if (["[Default Linez File]", "[Little one]"].includes(section)) fail("conditional LnZ dependency is unprovable");
-    } else if (["[Default Linez File]", "[Little one]"].includes(section)) {
-      if (references.has(section)) fail("requires a single static LnZ dependency per header");
-      if (section === "[Little one]") {
-        const comment = line.search(/;|\/\//);
-        if (comment >= 0) line = line.slice(0, comment).replace(/[ \t]+$/, "");
-      }
-      references.set(section, lnzResourceName(line));
-    }
-  }
-  return { adult, references };
-}
-// The packet builder for a player's breed file applies the same rule (custom-breed-file.js).
-export { lnzInventory as nativeLnzInventory };
 
 export function createNativeTextureResourcesFromPayload(options) {
   return createNativeResourcesFromPayload(options, false);
@@ -327,7 +279,7 @@ export function createNativeStartupResourcesFromPayload(options) {
   return createNativeResourcesFromPayload(options, true, true);
 }
 
-async function createNativeResourcesFromPayload({ payload, breedId, signal, moduleRegistry = createNativeResourceModuleRegistry() }, includeLnz, includeStartup = false) {
+async function createNativeResourcesFromPayload({ payload, breedId, signal, moduleRegistry = createNativeResourceModuleRegistry(), onRollback }, includeLnz, includeStartup = false) {
   signal?.throwIfAborted();
   const species = breedIdentity(breedId), packet = object(payload);
   if (packet.version !== 1 || packet.scope !== (includeStartup ? "breed-startup-resources" : includeLnz ? "breed-lnz-resources" : "breed-texture-list") ||
@@ -522,7 +474,7 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
   signal?.throwIfAborted();
   const canonicalModules = registerNativeResourceModules(moduleRegistry, modules.map(module => ({module,
     resources:jobs.filter(job => job.module === module).map(job => ({metadata:job.metadata,bytes:resourceRecords.get(job.metadata).bytes})),
-  })));
+  })), {onRollback});
   modules.splice(0, modules.length, ...canonicalModules);
   const library = Object.freeze({ breedId });
   const borrowedLibrary = createBorrowedNativeResourceLibrary(modules), libraries = new Set();

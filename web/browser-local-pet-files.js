@@ -19,6 +19,7 @@
 // and a file named like a pet that none of them wrote ('pet-unknown').
 import {readRehomingPet,RehomingPetFileError} from './browser-rehoming-pet-file.js';
 import {LocalFileError} from './browser-local-files-types.js';
+import {nativeAnsiDisplay,nativeAnsiText} from './native-ansi-text.js';
 // The games a pet can come from, newest first (File > Import From's rows, browser-application-menu-platform.js).
 export const LOCAL_PET_VERSIONS=Object.freeze(['petz5','petz4','petz3','petz2','catz1','dogz1']);
 // The animal a pet is, from its breed file's path (LoadInfo +202): the folder, or the pig and the bunny the game keeps
@@ -30,8 +31,15 @@ const bytesOf=text=>Uint8Array.from(text,c=>c.charCodeAt(0)),STATE=bytesOf('p.f.
 const latin=bytes=>{let s='';for(let i=0;i<bytes.length;i+=0x2000)s+=String.fromCharCode(...bytes.subarray(i,i+0x2000));return s;};
 const damaged=reason=>{throw new LocalFileError('pet-damaged',reason);};
 const sum16=bytes=>{let sum=0;for(const b of bytes)sum+=b;return sum&0xffff;};
-// A terminated name in a LoadInfo field: printable Latin-1, not empty.
-function field(data,start,end,label){const part=data.subarray(start,end),cut=part.indexOf(0);if(cut<=0)damaged(label+' is empty or not terminated');const text=part.subarray(0,cut);if(text.some(c=>c<0x20||c>=0x7f&&c<0xa0))damaged(label+' has control characters');return latin(text);}
+// The Windows ANSI table maps every printable header byte to its display
+// character and leaves the five unassigned high bytes as C1 controls.
+function field(data,start,end,label){
+ const part=data.subarray(start,end),cut=part.indexOf(0);
+ if(cut<=0)damaged(label+' is empty or not terminated');
+ const text=nativeAnsiText(part.subarray(0,cut));
+ if(/[\x00-\x1f\x7f-\x9f]/.test(text))damaged(label+' has control characters');
+ return text;
+}
 const path=data=>{const part=data.subarray(0x202,0x306),cut=part.indexOf(0);return latin(cut<0?new Uint8Array():part.subarray(0,cut));};
 function header(data,label){const view=new DataView(data.buffer,data.byteOffset,data.byteLength),species=view.getInt32(0x310,true);if(species!==0&&species!==1)damaged('unsupported species');return{name:field(data,2,0x102,label+' name'),breed:field(data,0x102,0x202,label+' breed'),kind:localPetKind(path(data),species)};}
 function reader(data,start){
@@ -119,13 +127,17 @@ const section=(lines,name)=>lines.some(raw=>{const line=raw.trim(),end=line.inde
 export function identifyLocalPetFile(name,data){
  if(!(data instanceof Uint8Array)||!data.length)return null;
  const view=new DataView(data.buffer,data.byteOffset,data.byteLength),version=data.length>=0x31c?view.getUint32(0x318,true):null;
- if(version===0x0acb0003)return as('petz5',()=>{let pet;try{pet=readRehomingPet(data);}catch(error){if(error instanceof RehomingPetFileError)damaged(error.message);throw error;}return{version:'petz5',name,pet:{name:pet.name,breed:pet.breed,kind:localPetKind(path(data),pet.species==='dog'?1:0)}};});
+ if(version===0x0acb0003)return as('petz5',()=>{
+  let pet;
+  try{pet=readRehomingPet(data);}catch(error){if(error instanceof RehomingPetFileError)damaged(error.message);throw error;}
+  return{version:'petz5',name,pet:{name:nativeAnsiDisplay(pet.name),breed:nativeAnsiDisplay(pet.breed),kind:localPetKind(path(data),pet.species==='dog'?1:0)}};
+ });
  if(version===0x0acb0002)return as('petz3',()=>({version:'petz3',name,pet:readPetz3(data)}));
  if(version===0x4d3)return as('petz2',()=>({version:'petz2',name,pet:readPetzII(data)}));
  const program=data[0]===0x4d&&data[1]===0x5a,lines=program?null:textLines(data);
  if(lines){
-  if(section(lines,'Catz'))return as('catz1',()=>{const cat=iniValue(lines,'Catz','petName');if(!cat)damaged('it names no pet (petName)');return{version:'catz1',name,pet:{name:cat.slice(0,255),breed:'',kind:'cat'}};});
-  if(section(lines,'Dogz'))return as('dogz1',()=>{const dog=iniValue(lines,'Dogz','Pet Name');if(!dog)damaged('it names no pet (Pet Name)');return{version:'dogz1',name,pet:{name:dog.slice(0,255),breed:'',kind:'dog'}};});
+  if(section(lines,'Catz'))return as('catz1',()=>{const cat=iniValue(lines,'Catz','petName');if(!cat)damaged('it names no pet (petName)');return{version:'catz1',name,pet:{name:nativeAnsiDisplay(cat.slice(0,255)),breed:'',kind:'cat'}};});
+  if(section(lines,'Dogz'))return as('dogz1',()=>{const dog=iniValue(lines,'Dogz','Pet Name');if(!dog)damaged('it names no pet (Pet Name)');return{version:'dogz1',name,pet:{name:nativeAnsiDisplay(dog.slice(0,255)),breed:'',kind:'dog'}};});
   if(lines.some(line=>line.startsWith('[256 Ball Color]')||line.startsWith('[256 Eyelid Color]')))return{version:'dogz1',name,part:'colours'};
  }
  if(!program&&/\.pet$/i.test(String(name)))throw new LocalFileError('pet-unknown',version===null?'':'0x'+version.toString(16));

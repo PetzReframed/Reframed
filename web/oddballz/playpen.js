@@ -8,6 +8,7 @@ import {drawOddballzBallzFrame} from './draw.js';
 import {createOddballzRandom,ODDBALLZ_FUZZ_SEED} from './raster.js';
 import {createOddballzPointer} from './input.js';
 import {createOddballzWorld,updateOddballzWorld,resizeOddballzWorld,drawOddballzWorld,oddballzWorldCursor} from './world.js';
+import {ODDBALLZ_SHELF_BUTTONS} from './shelf-contents.js';
 export const ODDBALLZ_MIN_STAGE=Object.freeze({width:375,height:300});
 // The port's scale (port's rule): one stage pixel per CSS pixel, the 96-per-inch reference pixel of the screens the
 // original drew on. Only a page that could hold a stage of ODDBALLZ_ZOOM_STAGE (the client area of a maximized window on
@@ -26,9 +27,15 @@ export const createOddballzSurface=(width,height)=>({width,height,pixels:new Uin
 // A frame's pixels with their top left at (x, y), clipped to the surface; an index equal to clear is skipped
 // (Filmstrip draw, XPLAT\XFLMSTRP.CPP 1048:1609). A frame's rows are bottom-up.
 export function drawOddballzFrame(surface,frame,x,y,clear=-1){
- for(let row=Math.max(0,-y);row<frame.height&&y+row<surface.height;row++){
+ const left=Math.max(0,-x),right=Math.min(frame.width,surface.width-x);
+ const top=Math.max(0,-y),bottom=Math.min(frame.height,surface.height-y);
+ if(left>=right||top>=bottom)return;
+ for(let row=top;row<bottom;row++){
   const from=(frame.height-1-row)*frame.stride,to=(y+row)*surface.width+x;
-  for(let column=Math.max(0,-x);column<frame.width&&x+column<surface.width;column++){const index=frame.pixels[from+column];if(index!==clear)surface.pixels[to+column]=index;}
+  for(let column=left;column<right;column++){
+   const index=frame.pixels[from+column];
+   if(index!==clear)surface.pixels[to+column]=index;
+  }
  }
 }
 // The background (XPLAT\XSAVEBUF.CPP): 1060:0d48 fills a pattern surface, the tile's size times (256 / size + 1) each
@@ -37,20 +44,36 @@ export function drawOddballzFrame(surface,frame,x,y,clear=-1){
 // (WM_SIZE -> 1080:0d17 -> 1060:09d0) makes the buffer again from the same corner.
 export function oddballzPattern(tile){
  const pattern=createOddballzSurface((Math.trunc(256/tile.width)+1)*tile.width,(Math.trunc(256/tile.height)+1)*tile.height);
- for(let y=0;y<pattern.height;y+=tile.height)for(let x=0;x<pattern.width;x+=tile.width)drawOddballzFrame(pattern,tile,x,y);
+ drawOddballzBackground(pattern,tile);
  return pattern;
 }
 export function drawOddballzBackground(surface,tile){
  if(!tile.width||!tile.height)throw Error('The playpen background has no pixels.');
- const pattern=oddballzPattern(tile);
- for(let y=0;y<surface.height;y+=pattern.height)for(let x=0;x<surface.width;x+=pattern.width)
-  for(let row=0;row<pattern.height&&y+row<surface.height;row++)surface.pixels.set(pattern.pixels.subarray(row*pattern.width,row*pattern.width+Math.min(pattern.width,surface.width-x)),(y+row)*surface.width+x);
+ const {width,height,pixels}=surface;
+ if(!width||!height)return;
+ // Seed one tile at the top left. Repeating directly in the destination preserves
+ // the pattern phase without allocating an intermediate pattern on every resize.
+ const columns=Math.min(width,tile.width),rows=Math.min(height,tile.height);
+ for(let y=0;y<rows;y++){
+  const source=(tile.height-1-y)*tile.stride,row=y*width;
+  for(let x=0;x<columns;x++)pixels[row+x]=tile.pixels[source+x];
+  for(let filled=columns;filled<width;filled*=2){
+   pixels.copyWithin(row+filled,row,row+Math.min(filled,width-filled));
+  }
+ }
+ for(let filled=rows;filled<height;filled*=2){
+  pixels.copyWithin(filled*width,0,Math.min(filled,height-filled)*width);
+ }
 }
 // The shelf (PETZ\OSHELF.CPP). Its place, 1150:07a1, computed once, when the shelf is made at start-up (11a0:1bbb): 20
 // pixels from the stage's right edge and 40 from its bottom, then moved inside the stage (right and bottom first, then
-// left and top). A place the player saved is not read yet.
-export function oddballzShelfPlace(stage,frame){
+// left and top). Profile rectangle 1 supplies the saved corner; the open
+// ShlfA filmstrip always supplies the width and height.
+export function oddballzShelfPlace(stage,frame,saved){
  let x=stage.width-frame.width-20,y=stage.height-frame.height-40;
+ if(Array.isArray(saved)&&saved.length===4&&saved.every(word=>Number.isInteger(word)&&word>=-32768&&word<=32767)){
+  [x,y]=saved;
+ }
  if(x+frame.width>stage.width)x=stage.width-frame.width;if(y+frame.height>stage.height)y=stage.height-frame.height;
  return{x:Math.max(0,x),y:Math.max(0,y)};
 }
@@ -77,18 +100,64 @@ export const ODDBALLZ_EGG_SLOTS='ABCDEFGHIJKL';
 // the transparent index (253 through the index mapping). In order: the funnel; the shelf; the shadow of each egg in
 // the crate; each toy that is at home (a button has a frame of its own only while it is pressed or lit); each egg's
 // own "PutAwayA" frame at its slot's rectangle. toys: the places to draw, eggs: [{slot (from 1), filmstrip}] of the
-// tray shown, place: where the shelf is (else oddballzShelfPlace for this surface). The tray's number, which the
-// original writes as text, is not drawn.
-export function drawOddballzShelf(surface,shelf,{clear,toys=ODDBALLZ_SHELF_TOYS,eggs=[],place=null,funnel=true}){
+// tray shown, place: where the shelf is (else oddballzShelfPlace for this surface).
+export function drawOddballzShelf(surface,shelf,{clear,toys=ODDBALLZ_SHELF_TOYS,home=null,eggs=[],place=null,funnel=true,owner=null,tray=1,drawEggTrayNumber,staticButtons=null}){
+ if(owner)return drawRetailShelf(surface,owner,clear,place,funnel,eggs,tray,drawEggTrayNumber);
  const base=shelf.named('ShlfA'),at=place??oddballzShelfPlace(surface,base),dx=at.x-base.left,dy=at.y-base.top;
  const draw=(frame,rect=frame)=>drawOddballzFrame(surface,frame,rect.left+dx,rect.top+dy,clear);
  const slot=egg=>{const letter=ODDBALLZ_EGG_SLOTS[egg.slot-1];if(!letter)throw Error(`The egg crate has no slot ${egg.slot}.`);return letter;};
  // The funnel's frame only while the funnel sprite is not out (+0x7f79; milestone 6, world.js).
  if(funnel)draw(shelf.named('Shlf_FnlA'));draw(base);
+ if(staticButtons?.entries[10]||staticButtons?.entries[11])drawEggTrayNumber?.(surface,tray,at.x+(tray<10?129:126),at.y+59);
+ if(staticButtons)for(let i=4;i<staticButtons.entries.length;i++){
+  const entry=staticButtons.entries[i];if(!entry)continue;
+  const offset=staticButtons.offsets[i],frame=shelf.frames[entry.start+offset];
+  const rect=entry.rect??={};
+  rect.left=frame.left+dx;rect.right=frame.right+dx;rect.top=frame.top+dy;rect.bottom=frame.bottom+dy;
+  if(offset)draw(frame);
+ }
  for(const egg of eggs)draw(shelf.named(`Egg${slot(egg)}_Shadow`));
- for(const name of ODDBALLZ_SHELF_TOYS)if(toys.includes(name))draw(shelf.named(name));
+ for(let i=0;i<ODDBALLZ_SHELF_TOYS.length;i++){
+  const name=ODDBALLZ_SHELF_TOYS[i];
+  if(home?home[i]:toys.includes(name))draw(shelf.named(name));
+ }
  for(const egg of eggs)draw(egg.filmstrip.named('PutAwayA'),shelf.named(`Egg${slot(egg)}`));
  return{x:at.x,y:at.y,width:base.width,height:base.height};
+}
+
+// 1150:4dbf..4e63, 5e14..6289. The stage has published the destination
+// rectangles before painting. They can differ from a sequence frame's own origin.
+function drawRetailShelf(surface,owner,clear,place,funnel,eggs,tray,drawEggTrayNumber){
+ const {strip,current}=owner.player,base=strip.frames[current],layout=owner.contents;
+ const at=place??oddballzShelfPlace(surface,base);
+ const placed={x:at.x,y:at.y,width:base.width,height:base.height};
+ const draw=(frame,rect)=>drawOddballzFrame(surface,frame,rect.left,rect.top,clear);
+ const sequence=(name,offset)=>strip.frames[strip.named(name).index+offset];
+ const open=owner.field7f73!==0,crateOpen=open&&owner.field7f77!==0;
+ if(layout.lights){
+  if(crateOpen&&funnel)draw(strip.named('Shlf_FnlA'),layout.funnel);
+  drawOddballzFrame(surface,base,at.x,at.y,clear);
+ }
+ // 1150:5bab..5c11 writes the one-based tray number before the controls and eggs.
+ if(crateOpen)drawEggTrayNumber?.(surface,tray,at.x+(tray<10?129:126),at.y+59);
+ if(!layout.lights){draw(strip.named('SwchB'),layout.slots[10]);return placed;}
+ // The retail draw skips button 12 even when the crate is open.
+ for(let i=0;i<(open?(crateOpen?12:10):7);i++){
+  const offset=owner.buttonFrameOffsets[i];
+  if(offset)draw(sequence(ODDBALLZ_SHELF_BUTTONS[i],offset),layout.buttons[i]);
+ }
+ if(crateOpen)for(const egg of eggs){
+  if(layout.home[12+egg.slot])draw(strip.named('Egg'+ODDBALLZ_EGG_SLOTS[egg.slot-1]+'_Shadow'),layout.shadows[egg.slot-1]);
+ }
+ if(open)for(let i=0;i<13;i++){
+  if(!layout.home[i]&&i!==12)continue;
+  const offset=i===9?owner.field825f:i===7?owner.field8265:0;
+  draw(sequence(ODDBALLZ_SHELF_TOYS[i],offset),layout.slots[i]);
+ }
+ if(crateOpen)for(const egg of eggs){
+  if(layout.home[12+egg.slot])draw(egg.filmstrip.named('PutAwayA'),layout.slots[12+egg.slot]);
+ }
+ return placed;
 }
 // The stage of a first start at a given size: background (or a copy of background, the same stage's background drawn
 // before), then the shelf (at place, else where 1150:07a1 puts it for this stage) with the eggs of its first tray. With
@@ -110,9 +179,9 @@ export function drawOddballzPlaypen({tile,shelf,eggs,colours,stage,place=null,cr
 // one timer message at a time with the pointer as the page last saw it (update; pointer: input.js) and drawn on demand.
 // The random numbers go on from the span tables' (scene.randomState, bundle.js loadOddballzHatching), so two playpens
 // made from one scene and given the same pointer move alike.
-export function createOddballzPlaypen(scene,stage){
- const random=createOddballzRandom(scene.randomState??ODDBALLZ_FUZZ_SEED),world=createOddballzWorld({...scene,eggs:scene.eggs??[]},stage,random),pointer=createOddballzPointer();
- const base=scene.shelf.named('ShlfA');let background=null;
+export function createOddballzPlaypen(scene,stage,{readLocalTime,retainTrace}={}){
+ const random=createOddballzRandom(scene.randomState??ODDBALLZ_FUZZ_SEED),world=createOddballzWorld({...scene,eggs:scene.eggs??[]},stage,random,{readLocalTime,retainTrace}),pointer=createOddballzPointer();
+ const base=scene.shelf.named('ShlfA');let background=null,backgroundTile=null;
  return{world,pointer,
   get stage(){return{...world.stage};},
   get shelf(){return{...world.place,width:base.width,height:base.height};},
@@ -122,14 +191,27 @@ export function createOddballzPlaypen(scene,stage){
   get cursor(){return oddballzWorldCursor(world);},
   resize(next){resizeOddballzWorld(world,next);},
   update(){updateOddballzWorld(world,pointer);},
-  draw(){
-   if(!background||background.width!==world.stage.width||background.height!==world.stage.height){background=createOddballzSurface(world.stage.width,world.stage.height);drawOddballzBackground(background,scene.tile);}
-   return drawOddballzWorld(world,background);
+  draw(surface){
+   if(!background||background.width!==world.stage.width||background.height!==world.stage.height){
+    background=createOddballzSurface(world.stage.width,world.stage.height);backgroundTile=null;
+   }
+   if(backgroundTile!==world.scene.tile){drawOddballzBackground(background,world.scene.tile);backgroundTile=world.scene.tile;}
+   return drawOddballzWorld(world,background,surface);
   }};
 }
+// The playpen uses one palette for its lifetime. Build the words through their bytes
+// so a native-endian word store always produces R,G,B,A bytes in canvas order.
+export function oddballzPackedPalette(rgb){
+ const bytes=new Uint8ClampedArray(256*4);
+ for(let i=0;i<256;i++){
+  bytes[i*4]=rgb[i*3];bytes[i*4+1]=rgb[i*3+1];bytes[i*4+2]=rgb[i*3+2];bytes[i*4+3]=255;
+ }
+ return new Uint32Array(bytes.buffer);
+}
 // The stage's colours: 4 bytes a pixel for a canvas, each index's palette colour (the 256-colour display's palette).
-export function oddballzSurfaceRgba(surface,rgb){
- const out=new Uint8ClampedArray(surface.pixels.length*4);
+// A canvas owner may reuse its RGBA destination; callers without one still receive an independent picture.
+export function oddballzSurfaceRgba(surface,rgb,out=new Uint8ClampedArray(surface.pixels.length*4)){
+ if(!(out instanceof Uint8ClampedArray)||out.length!==surface.pixels.length*4)throw Error('The RGBA destination must have four bytes per stage pixel.');
  for(let i=0;i<surface.pixels.length;i++){const at=surface.pixels[i]*3;out[i*4]=rgb[at];out[i*4+1]=rgb[at+1];out[i*4+2]=rgb[at+2];out[i*4+3]=255;}
  return out;
 }

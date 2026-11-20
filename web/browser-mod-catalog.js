@@ -52,7 +52,7 @@ export function compareModVersions(a,b){
 // Whether this build can install a release, and the stable reason when it cannot.
 export function modReleaseSupport(release,{engineVersion,catalogTypes=MOD_SUPPORTED_ASSET_TYPES,limits=MOD_PACK_LIMITS}={}){
  const no=reason=>({installable:false,reason});
- if(release.installable!==true)return no('not-installable');if(release.yanked===true)return no('yanked');
+ if(release.installable!==true||release.validation!=='engine-adapters')return no('not-installable');if(release.yanked===true)return no('yanked');
  if(!release.dependencies||!release.conflicts||!release.compatibility||!release.types)return no('incomplete-record');
  if(release.types.some(type=>!MOD_SUPPORTED_ASSET_TYPES.includes(type)||!catalogTypes.includes(type)))return no('unsupported-type');
  if(release.compatibility.assetApi!==1||release.compatibility.capabilities.length)return no('unsupported-capability');
@@ -68,15 +68,17 @@ export async function openModCatalogCache({indexedDB=globalThis.indexedDB,name=M
 }
 export function createModCatalog({source,fetch:fetchImpl=globalThis.fetch?.bind(globalThis),cache=null,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)),now=Date.now,limits=MOD_CATALOG_LIMITS}={}){
  if(!source?.index||!source.base||!Array.isArray(source.origins)||typeof fetchImpl!=='function')reject('catalog-source');
- const records=new Map();let current=null;
+ const records=new Map();let current=null,latestRequest=0;
  const allowed=address=>{let url;try{url=new URL(address);}catch{return false;}return source.origins.includes(url.origin);};
  // One bounded GET: no credentials, no referrer; a redirect must end on an approved origin; the body is read
  // in chunks and abandoned as soon as it passes the ceiling.
- async function once(address,maxBytes,{signal:outer,onProgress,cacheMode,budgetMs=limits.requestMs}){
+ async function once(address,maxBytes,{signal:outer,onProgress,cacheMode,budgetMs=limits.requestMs,exactSize=false}){
   // The time budget of one request, headers and body together; the caller's signal cancels it too.
   const control=new AbortController(),signal=control.signal,stop=()=>control.abort();let late=false;
   const timer=setTimeout(()=>{late=true;stop();},budgetMs);if(outer?.aborted)stop();outer?.addEventListener?.('abort',stop,{once:true});
-  try{return await read();}catch(error){if(late&&!outer?.aborted)reject('timeout');throw error;}finally{clearTimeout(timer);outer?.removeEventListener?.('abort',stop);}
+  try{return await read();}
+  catch(error){stop();if(late&&!outer?.aborted)reject('timeout');throw error;}
+  finally{clearTimeout(timer);outer?.removeEventListener?.('abort',stop);}
   async function read(){
   let response;try{response=await fetchImpl(address,{method:'GET',mode:'cors',credentials:'omit',redirect:'follow',referrerPolicy:'no-referrer',cache:cacheMode,signal});}catch(error){if(signal?.aborted)reject('cancelled');throw Object.assign(new ModPackError('network',String(error?.message??error).slice(0,120)),{retry:true});}
   if(response.url&&!allowed(response.url))reject('origin-not-allowed');
@@ -85,9 +87,21 @@ export function createModCatalog({source,fetch:fetchImpl=globalThis.fetch?.bind(
   const declared=Number(response.headers?.get?.('content-length')??NaN);if(Number.isFinite(declared)&&declared>maxBytes)reject('download-size');
   const reader=response.body?.getReader?.();
   if(!reader){const bytes=new Uint8Array(await response.arrayBuffer());if(bytes.length>maxBytes)reject('download-size');onProgress?.(bytes.length);return bytes;}
-  const chunks=[];let total=0;
-  try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>maxBytes){await reader.cancel().catch(()=>{});reject('download-size');}chunks.push(value);onProgress?.(total);}}
+  // Package manifests specify the exact byte count. Fill the final buffer
+  // as chunks arrive so a large download need not retain a second copy.
+  const chunks=exactSize?null:[];
+  let output=null,total=0;
+  try{for(;;){
+   const {done,value}=await reader.read();if(done)break;
+   const next=total+value.length;
+   if(next>maxBytes){await reader.cancel().catch(()=>{});reject('download-size');}
+   if(exactSize){
+    if(value.length){output??=new Uint8Array(maxBytes);output.set(value,total);}
+   }else chunks.push(value);
+   total=next;onProgress?.(total);
+  }}
   catch(error){if(error instanceof ModPackError)throw error;if(signal?.aborted)reject('cancelled');throw Object.assign(new ModPackError('network','interrupted'),{retry:true});}
+  if(exactSize){if(total!==maxBytes)reject('download-size','length');return output;}
   const bytes=new Uint8Array(total);let at=0;for(const chunk of chunks){bytes.set(chunk,at);at+=chunk.length;}return bytes;
   }
  }
@@ -107,17 +121,34 @@ export function createModCatalog({source,fetch:fetchImpl=globalThis.fetch?.bind(
  // forgets the project records read so far: a record can gain a release without the index changing.
  async function index({refresh=false,signal}={}){
   if(current&&!refresh)return current;
+  const request=++latestRequest;
   let failure=null;
   try{const bytes=await get(source.index,limits.indexBytes,{signal,cacheMode:'no-cache'}),value=accept(bytes),revision=await sha256(bytes);
-   records.clear();current={...value,revision,stale:false,fetchedAt:now(),error:null};
+   const fresh={...value,revision,stale:false,fetchedAt:now(),error:null};
+   // An older cold request may still provide the first usable offline copy.
+   if(request!==latestRequest&&current)return current;
+   records.clear();current=fresh;
    try{await cache?.write({source:source.index,bytes,revision,fetchedAt:current.fetchedAt});}catch{}
    return current;
   }catch(error){failure=error;if(error instanceof ModPackError&&error.code==='cancelled')throw error;}
-  let kept=null;try{kept=await cache?.read();}catch{}
+  if(request!==latestRequest&&current)return current;
+  let fallback=current,kept=null;try{kept=await cache?.read();}catch{}
   if(kept&&kept.source===source.index&&kept.bytes instanceof Uint8Array&&kept.bytes.length<=limits.indexBytes){
-   try{const value=accept(kept.bytes),revision=await sha256(kept.bytes);if(revision===kept.revision){current={...value,revision,stale:true,fetchedAt:kept.fetchedAt,error:failure.code??'network'};return current;}}catch{}
+   try{
+    const value=accept(kept.bytes),revision=await sha256(kept.bytes);
+    if(revision===kept.revision&&(!fallback||kept.fetchedAt>=fallback.fetchedAt)){
+     fallback={...value,revision,fetchedAt:kept.fetchedAt};
+    }
+   }catch{}
   }
-  throw failure;
+  if(request!==latestRequest&&current)return current;
+  if(!fallback)throw failure;
+  const stale={...fallback,stale:true,error:failure.code??'network'};
+  if(request===latestRequest){
+   if(current&&current.revision!==stale.revision)records.clear();
+   current=stale;
+  }
+  return stale;
  }
  // One project's record, fetched when the player opens it or a plan needs it.
  async function project(id,{signal}={}){
@@ -125,13 +156,15 @@ export function createModCatalog({source,fetch:fetchImpl=globalThis.fetch?.bind(
   if(records.has(id))return records.get(id);
   const value=shaped(await get(below(entry.record,'catalog-index'),limits.recordBytes,{signal,cacheMode:'no-cache'}),RECORD,'catalog-record');
   if(value.project.id!==id||value.releases.some(r=>r.id!==id)||new Set(value.releases.map(r=>r.version)).size!==value.releases.length)reject('catalog-record','identity');
-  value.releases.sort((a,b)=>compareModVersions(b.version,a.version));records.set(id,value);return value;
+  value.releases.sort((a,b)=>compareModVersions(b.version,a.version));
+  if(current===list)records.set(id,value);
+  return value;
  }
  // The package bytes of a release: its exact declared size, from a relative path or an approved https origin.
  async function download(release,{signal,onProgress,maxBytes=MOD_PACK_LIMITS.archiveBytes}={}){
-  if(release.bytes>maxBytes)reject('download-size');
+  if(!Number.isSafeInteger(release.bytes)||release.bytes<1||release.bytes>maxBytes||release.bytes>MOD_PACK_LIMITS.archiveBytes)reject('download-size');
   const address=/^https:\/\//.test(release.package)?release.package:below(release.package,'catalog-record');
-  const bytes=await get(address,release.bytes,{signal,budgetMs:limits.packageMs,onProgress:onProgress?loaded=>onProgress(loaded,release.bytes):undefined});
+  const bytes=await get(address,release.bytes,{signal,budgetMs:limits.packageMs,exactSize:true,onProgress:onProgress?loaded=>onProgress(loaded,release.bytes):undefined});
   if(bytes.length!==release.bytes)reject('download-size','length');return bytes;
  }
  return Object.freeze({source,index,project,download});

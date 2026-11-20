@@ -179,7 +179,16 @@ const NATIVE_SMALL_GOALS=new Map([
  [0x5be22c,[0,1,28,['field28','field28','field28']]],[0x5be90c,[0,1,88,['field28','field2c']]],[0x5be8e4,[1,null,85,[]]],
  [0x5be9ac,[0,null,94,[]]],[0x5be380,[0,null,10,['field28','field2c',null]]],
 ]);
+const NATIVE_GOAL_BATCH3_NAMES=new Map([
+  [0x5be614,'lureMouse'],[0x5be9c0,'tossSpriteWithPet'],[0x5be3bc,'bringSpriteToSprite'],
+  [0x5be9e8,'tugOnSprite'],[0x5be7b8,'reactToSound'],[0x5be4d4,'groomCapturedSprite'],
+  [0x5be7a4,'putToBed'],[0x5be790,'pushWithNose'],[0x5be510,'hoardSprites'],
+  [0x5be524,'hostPassThrough'],[0x5be394,'burySprite'],[0x5be830,'runawayFromSprite'],
+  [0x5be27c,'eat'],[0x5be970,'stealToy'],[0x5be2e0,'clothed'],
+  [0x5be574,'insanity'],[0x5be9d4,'trainTricks'],
+]);
 export function createNativePetGoalDispatch(world) {
+  let batch2Handlers;
   const call = (name, ...args) => {
     if (name === "getNativeCurrentPet" && world[name] === undefined && "global66acf8" in world) return world.global66acf8;
     if (name === "getNativeCurrentPet" && world[name] === undefined && typeof world.getNativeNullSprite === "function") return world.getNativeNullSprite();
@@ -359,9 +368,10 @@ export function createNativePetGoalDispatch(world) {
     if (address(descriptor.field0) === 0x5be484) return executeGreetNewSpeciesGoal(owner, token);
     if (address(descriptor.field0) === 0x5be704) return executeNurseGoal(owner, token);
     if (address(descriptor.field0) === 0x5be2f4) return executeClimbWallGoal(owner, token);
-    if (NATIVE_GOAL_BATCH2.has(address(descriptor.field0))) return NATIVE_GOAL_BATCH2.get(address(descriptor.field0))(owner, token);
+    const handlers=batch2Handlers??=createBatch2Handlers();
+    if (handlers.has(address(descriptor.field0))) return handlers.get(address(descriptor.field0))(owner, token);
     // Goal batch 3 (native-goal-batch-3.js): status machines over the acquire plans.
-    const batch3Goal=new Map([[0x5be614,'lureMouse'],[0x5be9c0,'tossSpriteWithPet'],[0x5be3bc,'bringSpriteToSprite'],[0x5be9e8,'tugOnSprite'],[0x5be7b8,'reactToSound'],[0x5be4d4,'groomCapturedSprite'],[0x5be7a4,'putToBed'],[0x5be790,'pushWithNose'],[0x5be510,'hoardSprites'],[0x5be524,'hostPassThrough'],[0x5be394,'burySprite'],[0x5be830,'runawayFromSprite'],[0x5be27c,'eat'],[0x5be970,'stealToy'],[0x5be2e0,'clothed'],[0x5be574,'insanity'],[0x5be9d4,'trainTricks']]).get(address(descriptor.field0));
+    const batch3Goal=NATIVE_GOAL_BATCH3_NAMES.get(address(descriptor.field0));
     if(batch3Goal!==undefined)return createNativeGoalBatch3(world,{call,cast:input=>known(input?.execution?.field0)?input:call('castNativeGoalCandidateOwnerToPet',input,0,0x649510,0x6477a0,1),ownerVirtual,managerVirtual})[batch3Goal](owner,token);
     if(typeof world.executeNativeGoalVirtual!=="function")throw Error(`Native goal dispatch requires executeNativeGoalVirtual (id${mapped}, table0x${Number(address(descriptor.field0)).toString(16)}).`);
     return yield* resolveNativeTaskResultTask(call("executeNativeGoalVirtual", descriptor, owner, token));
@@ -485,7 +495,7 @@ export function createNativePetGoalDispatch(world) {
   //goToSprite53e730 spraySprite54d1c0 switchSprite54ea30 mountSprite543a20.
   //575010 (newborn age bound) is xor eax,eax; watch/switch read [manager+14]
   //directly, the others use manager+c.
-  const NATIVE_GOAL_BATCH2=(()=>{
+  function createBatch2Handlers(){
     const ov=(actor,slot,...args)=>ownerVirtual(actor,actor.execution.field0,slot,...args),low=value=>(Number(value)&255)!==0,nil=value=>value===null||value===0||value===undefined;
     const draw=()=>randomSample(()=>call('nextRandom'))>>2,rand2=(lo,hi)=>{const span=(hi-lo)|0;return span<=0?lo:((draw()%((span+1)|0))+lo)|0;};
     const assign=(record,target)=>createNativeReferenceLink(world).assign(record,nil(target)?null:target);
@@ -586,7 +596,7 @@ export function createNativePetGoalDispatch(world) {
         if(low(ov(actor,0x26c,token.field40.field14))){const goal=managerVirtual(token.field14,0xc);if(goal.field4===60&&goal.field28===token.field28)token.field28=goal.field28===0?1:0;}
         token.field68=token.field28;}],
     ]);
-  })();
+  }
   //GoalSnubSprite54ca50..54cb2a: Plan86 with both target references taken
   //across the Empty accessor; status3/4 finishes with5.
   function executeSnubSpriteGoal(token){

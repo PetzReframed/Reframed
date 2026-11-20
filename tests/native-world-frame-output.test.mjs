@@ -28,6 +28,64 @@ test('collect captures current scene before allocation and aliases actual Oberon
   assert.equal(f.memory.stackDiagnostics().frames, 0);
   assert.equal(f.api.collect(f.vector, 0x10), 0); assert.equal(f.manager.field5c, 0);
 });
+test('native publication collects four live actors without temporary pointer-array accessors', () => {
+  const f = fixture(), actors = Array.from({length: 4}, () => f.actor(false));
+  f.world.global66a820 = f.scene(actors);
+  assert.equal(f.api.collect(f.vector, 0x10), 4);
+  const destination = f.vector.field0, words = f.memory.pointerWords(destination);
+  actors.forEach((actor, index) => assert.equal(words[index], actor));
+  const before = f.memory.diagnostics().heapAllocations;
+  actors.reverse();
+  const define = Object.defineProperty;
+  let accessors = 0;
+  Object.defineProperty = (value, key, descriptor) => {
+    if (Array.isArray(value) && value.backing instanceof Uint8Array &&
+        typeof key === 'number' && descriptor.get && descriptor.set) accessors++;
+    return define(value, key, descriptor);
+  };
+  try { assert.equal(f.api.collect(f.vector, 0x10), 4); }
+  finally { Object.defineProperty = define; }
+  assert.equal(f.vector.field0, destination);
+  actors.forEach((actor, index) => assert.equal(words[index], actor));
+  assert.equal(f.memory.diagnostics().heapAllocations, before);
+  assert.equal(f.memory.stackDiagnostics().frames, 0);
+  assert.equal(accessors, 0);
+});
+
+for (const when of ['before construction', 'during output reserve']) test('native publication retains a custom temporary pointer reader installed ' + when, () => {
+  const f = fixture(), actors = Array.from({length: 3}, () => f.actor(false));
+  f.world.global66a820 = f.scene(actors);
+  const allocate = f.world.allocateNativePetConstruction, pointerWords = f.memory.pointerWords;
+  let reads = 0;
+  const reserves = [];
+  function customReader(value, ...args) {
+    assert.equal(this, f.memory);
+    if (reserves.length === 2 && value === reserves[0]) {
+      reads++;
+      return [actors[2], null, actors[0]];
+    }
+    return pointerWords.call(this, value, ...args);
+  }
+  if (when === 'before construction') f.memory.pointerWords = customReader;
+  const api = createNativeWorldFrameOutput(f.world);
+  f.world.allocateNativePetConstruction = size => {
+    const storage = allocate(size);
+    // The flat scene enumerator reserves its child count up front. The
+    // manager then reserves the same count in an independent allocation.
+    if (size === 12) {
+      reserves.push(storage);
+      if (reserves.length === 2 && when === 'during output reserve') f.memory.pointerWords = customReader;
+    }
+    return storage;
+  };
+  assert.equal(api.collect(f.vector, 0x10), 3);
+  assert.equal(reserves.length, 2);
+  assert.equal(f.vector.field0, reserves[1]);
+  assert.equal(reads, 3);
+  const out = f.memory.pointerWords(f.vector.field0);
+  assert.equal(out[0], actors[2]);assert.equal(out[1], null);assert.equal(out[2], actors[0]);
+});
+
 test('flags0 is nonrecursive and retains post-predicate source slot across allocation callbacks', () => {
   const f = fixture(), first = f.actor(false), second = f.actor(false), replacement = f.actor(false);
   const scene = f.scene([first]); first.execution.field3430 = f.scene([second]);

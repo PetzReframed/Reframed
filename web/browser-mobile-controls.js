@@ -34,7 +34,14 @@ export function createBrowserMobileControls({container,controls,i18n,onArrow=nul
  const fullChanged=()=>press(full,doc.fullscreenElement!=null);
  if(full){press(full,false);full.addEventListener('click',()=>{void Promise.resolve(doc.fullscreenElement?doc.exitFullscreen():root.requestFullscreen({navigationUI:'hide'})).catch(()=>{});});doc.addEventListener('fullscreenchange',fullChanged);}
  let expanded=false,lifting=null,offered=true,layoutArrows=()=>{};const pointers=new Map();
- function releaseArrows(){for(const [id,{button,code}]of pointers){pointers.delete(id);press(button,false);if(button.hasPointerCapture?.(id))button.releasePointerCapture(id);onArrow?.(code,false);}}
+ const arrowHeld=button=>{for(const held of pointers.values())if(held.button===button)return true;return false;};
+ function releaseArrow(id,button){
+  const held=pointers.get(id);if(held?.button!==button)return;
+  pointers.delete(id);
+  if(button.hasPointerCapture?.(id))button.releasePointerCapture(id);
+  if(!arrowHeld(button)){press(button,false);onArrow(held.code,false);}
+ }
+ function releaseArrows(){for(const [id,{button}]of pointers)releaseArrow(id,button);}
  if(onArrow){
   // A cross: up over down, left and right beside the empty middle.
   const toggle=make(t('mobile.arrows','Arrow keys')),pad=doc.createElement('div');toggle.setAttribute('aria-expanded','false');pad.hidden=true;pad.setAttribute('role','group');pad.setAttribute('aria-label',t('mobile.arrows.help','Hold an arrow to drive the Red Toy Car'));Object.assign(pad.style,{display:'none',gridTemplateColumns:'repeat(3, 44px)',gridTemplateRows:'repeat(3, 44px)',gap:'4px'});
@@ -43,8 +50,13 @@ export function createBrowserMobileControls({container,controls,i18n,onArrow=nul
   toggle.addEventListener('click',()=>{expanded=!expanded;if(!expanded)releaseArrows();toggle.setAttribute('aria-expanded',String(expanded));layoutArrows();onChange?.();});
   for(const [code,label,glyph,cell]of [[38,'up','↑','1 / 2'],[40,'down','↓','3 / 2'],[37,'left','←','2 / 1'],[39,'right','→','2 / 3']]){
    const button=doc.createElement('button');button.type='button';button.textContent=glyph;button.setAttribute('aria-label',t('mobile.arrow.'+label,label));button.setAttribute('aria-pressed','false');Object.assign(button.style,{minWidth:'44px',minHeight:'44px',padding:'0',gridArea:cell,touchAction:'none',fontSize:'20px'});
-   button.addEventListener('pointerdown',e=>{if(e.button!==0||[...pointers.values()].some(p=>p.code===code))return;e.preventDefault();pointers.set(e.pointerId,{button,code});button.setPointerCapture?.(e.pointerId);press(button,true);onArrow(code,true);});
-   const release=e=>{const held=pointers.get(e.pointerId);if(held?.button!==button)return;pointers.delete(e.pointerId);press(button,false);if(button.hasPointerCapture?.(e.pointerId))button.releasePointerCapture(e.pointerId);onArrow(code,false);};
+   button.addEventListener('pointerdown',e=>{
+    if(e.button!==0||pointers.has(e.pointerId))return;
+    e.preventDefault();const first=!arrowHeld(button);
+    pointers.set(e.pointerId,{button,code});button.setPointerCapture?.(e.pointerId);
+    if(first){press(button,true);onArrow(code,true);}
+   });
+   const release=e=>releaseArrow(e.pointerId,button);
    for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,release);
    button.addEventListener('contextmenu',e=>e.preventDefault());pad.appendChild(button);
   }
@@ -74,8 +86,10 @@ export function createBrowserMobileControls({container,controls,i18n,onArrow=nul
  };
  const finish=event=>{if(lifting===null||event.pointerId!==lifting)return;if(event.viewGesture===true)lifting=null;else setMode('interact');};
  const blur=()=>{releaseArrows();if(lifting!==null)setMode('interact');};
+ const visibilityChanged=()=>{if(doc.hidden)blur();};
+ doc.addEventListener?.('visibilitychange',visibilityChanged);
  doc.addEventListener?.('pointerdown',observe,{capture:true});for(const type of ['pointerup','pointercancel'])doc.addEventListener?.(type,finish,{capture:true});
- view?.addEventListener?.('blur',blur);media?.addEventListener?.('change',visibility);
+ view?.addEventListener?.('blur',blur);view?.addEventListener?.('pagehide',blur);media?.addEventListener?.('change',visibility);
  controls.appendChild(group);setMode('interact');visibility();
- return{setMode,releaseArrows,setArrows,setZoom,setVisible,save,backUp,showFiles,get mode(){return mode;},get visible(){return shown();},get capable(){return capable();},dispose(){releaseArrows();view?.removeEventListener?.('blur',blur);doc.removeEventListener?.('pointerdown',observe,{capture:true});for(const type of ['pointerup','pointercancel'])doc.removeEventListener?.(type,finish,{capture:true});if(full)doc.removeEventListener('fullscreenchange',fullChanged);media?.removeEventListener?.('change',visibility);group.remove();container.removeAttribute('data-touch-mode');}};
+ return{setMode,releaseArrows,setArrows,setZoom,setVisible,save,backUp,showFiles,get mode(){return mode;},get visible(){return shown();},get capable(){return capable();},dispose(){releaseArrows();view?.removeEventListener?.('blur',blur);view?.removeEventListener?.('pagehide',blur);doc.removeEventListener?.('visibilitychange',visibilityChanged);doc.removeEventListener?.('pointerdown',observe,{capture:true});for(const type of ['pointerup','pointercancel'])doc.removeEventListener?.(type,finish,{capture:true});if(full)doc.removeEventListener('fullscreenchange',fullChanged);media?.removeEventListener?.('change',visibility);group.remove();container.removeAttribute('data-touch-mode');}};
 }

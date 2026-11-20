@@ -3,30 +3,44 @@
 // share an origin, so one model holds the data of both. Requests are answered in order, one per microtask; a
 // transaction completes when its requests are done. It models what the two games' storage and reset code ask of a
 // browser, not IndexedDB itself, which tests/check_browser_game_chooser.py exercises in a browser.
-export function memoryOrigin(){
+export function memoryOrigin({onPut}={}){
  const values=new Map(),databases=new Map(),caches=new Map(),later=work=>queueMicrotask(work);
  const failure=(name,message)=>Object.assign(Error(message),{name});
  const storage={get length(){return values.size;},key:i=>[...values.keys()][i]??null,getItem:key=>values.get(key)??null,setItem(key,value){values.set(key,String(value));},removeItem(key){values.delete(key);}};
  function connection(name){
   const record=databases.get(name);
-  return{name,createObjectStore(store,{keyPath}){record.stores.set(store,{keyPath,rows:new Map()});},close(){},
+  return{name,createObjectStore(store,{keyPath}){record.stores.set(store,{keyPath,rows:new Map(),transactions:[]});},close(){},
    transaction(store,mode='readonly'){
     if(!record.stores.has(store))throw failure('NotFoundError','No object store '+store+' in '+name);
-    const {keyPath,rows}=record.stores.get(store),queue=[];let done=false;
-    const step=()=>{const next=queue.shift();if(next){next();later(step);}else{done=true;tx.oncomplete?.();}};
+    const {keyPath,rows,transactions}=record.stores.get(store),queue=[];let done=false;
+    const step=()=>{
+     const next=queue.shift();
+     if(next){next();later(step);return;}
+     done=true;
+     try{tx.oncomplete?.();}finally{
+      transactions.shift();
+      if(transactions.length)later(transactions[0]);
+     }
+    };
     const ask=(work,request={})=>{if(done)throw failure('TransactionInactiveError','The transaction has finished.');queue.push(()=>{request.result=work();request.onsuccess?.();});return request;};
     const writing=()=>{if(mode!=='readwrite')throw failure('ReadOnlyError','The transaction is read-only.');};
     const records={
-     put(value){writing();return ask(()=>{rows.set(value[keyPath],structuredClone(value));return value[keyPath];});},
+     put(value){writing();return ask(()=>{onPut?.(name,store,value[keyPath]);rows.set(value[keyPath],structuredClone(value));return value[keyPath];});},
      get:key=>ask(()=>structuredClone(rows.get(key))),getAll:()=>ask(()=>[...rows.values()].map(value=>structuredClone(value))),
      clear(){writing();return ask(()=>{rows.clear();});},delete(key){writing();return ask(()=>{rows.delete(key);});},
      openCursor(){
-      const keys=[...rows.keys()],request={};let at=0;
-      const visit=()=>ask(()=>at<keys.length?{value:structuredClone(rows.get(keys[at])),delete(){writing();rows.delete(keys[at]);},continue(){at++;visit();}}:null,request);
+      const request={};let keys,at=0;
+      const visit=()=>ask(()=>{
+       keys??=[...rows.keys()];
+       return at<keys.length?{value:structuredClone(rows.get(keys[at])),delete(){writing();rows.delete(keys[at]);},continue(){at++;visit();}}:null;
+      },request);
       return visit();
      }};
     const tx={error:null,objectStore:()=>records};
-    later(step);return tx;
+    // Overlapping read/write transactions cannot observe the same stale row
+    // while merging age and First Time. This model serializes a store's users.
+    transactions.push(step);if(transactions.length===1)later(step);
+    return tx;
    }};
  }
  const indexedDB={

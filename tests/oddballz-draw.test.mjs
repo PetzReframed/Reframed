@@ -11,7 +11,7 @@ import {fileURLToPath} from 'node:url';
 import {readOddballzBallzHeader,readOddballzBallzFrames,createOddballzBallz,poseOddballzFrame} from '../web/oddballz/ballz.js';
 import {readOddballzLnzModel,emptyOddballzLnzModel} from '../web/oddballz/lnz.js';
 import {shapeOddballzFrames} from '../web/oddballz/shape.js';
-import {createOddballzDrawState,orderOddballzBalls,shadeOddballzColour,oddballzShadeSlope,drawOddballzBallzFrame,ODDBALLZ_RAMPS} from '../web/oddballz/draw.js';
+import {createOddballzDrawState,orderOddballzBalls,shadeOddballzColour,oddballzShadeSlope,drawOddballzBallzFrame,prepareOddballzStageWhiskers,ODDBALLZ_RAMPS} from '../web/oddballz/draw.js';
 import {drawOddballzBall,drawOddballzLine} from '../web/oddballz/raster.js';
 import {oddballzTextureFor} from '../web/oddballz/texture.js';
 
@@ -197,11 +197,179 @@ test('a frame: the balls far to near with their lines before (or after) them, th
   assert.ok(Buffer.from(a.pixels.buffer).equals(Buffer.from(b.pixels.buffer)),`frame ${n}`);compared++;
  }
  assert.equal(compared,300);
- // Not ported, and said so: whiskers, an eyelid that is not open, a shown added ball.
- const {model,ballz,pose}=creature(rng(1)),scene={tables,index,textures:()=>null},s={width:300,height:300,pixels:new Uint8Array(90000)};
- assert.throws(()=>drawOddballzBallzFrame(s,scene,{pose,ballz,model:{...model,whiskers:[{start:1,end:2,colour:0}]},drawState:createOddballzDrawState(),point:{x:100,y:100}}),/Whiskers/);
- assert.throws(()=>drawOddballzBallzFrame(s,scene,{pose,ballz,model,drawState:createOddballzDrawState(),point:{x:100,y:100},state:{eyelids:[30,30]}}),/Eyelids/);
- assert.throws(()=>drawOddballzBallzFrame(s,scene,{pose,ballz:{...ballz,shown:Int16Array.of(100)},model,drawState:createOddballzDrawState(),point:{x:100,y:100}}),/added ball/);
+});
+
+test('both line passes read authored ball links without allocating per-ball row views',async()=>{
+ const {createOddballzSpanTables}=await import('../web/oddballz/raster.js');
+ const scene={tables:createOddballzSpanTables(),index:c=>c,textures:()=>null};
+ const {model,ballz,pose}=creature(rng(21)),links=model.lineLists,point={x:60,y:60};
+ links[2]=links[1];links[1]=0; // Before scans all four slots; after stops at the empty slot.
+ let views=0;
+ links.subarray=function(...args){views++;return Uint8Array.prototype.subarray.apply(this,args);};
+ for(const before of [0,1]){
+  model.linesBefore=before;
+  const a={width:260,height:260,pixels:new Uint8Array(260*260)},b={...a,pixels:a.pixels.slice()};
+  drawOddballzBallzFrame(a,scene,{model,ballz,pose,point,drawState:createOddballzDrawState(),state:{}});
+  frameByHand(b,scene,{model,ballz,pose,point,drawState:createOddballzDrawState(),state:{}});
+  assert.ok(b.pixels.some(Boolean));assert.deepEqual(a.pixels,b.pixels);
+ }
+ assert.equal(views,0);
+});
+
+test('stock whisker pixels follow horizontal steps, radius inset and the shared six-frame twitch',async()=>{
+ const {createOddballzSpanTables}=await import('../web/oddballz/raster.js');
+ const scene={tables:createOddballzSpanTables(),index:c=>c===244?37:0,textures:()=>null};
+ const {model,ballz,pose}=creature(rng(1));
+ const surface={width:32,height:24,pixels:new Uint8Array(32*24)};
+ model.eyes=[-1,-1];model.irises=[-1,-1];
+ model.drawOmitted.fill(1);model.drawOmitted[0]=0;model.lineLists.fill(0);
+ model.colours[0]=0;model.outlines[0]=0;model.outlineTypes[0]=0;model.fuzz[0]=0;model.textures[0]=-1;
+ model.whiskers=[{start:0,end:1,colour:244}];
+ pose.bounds={left:0,top:0};pose.positions.set([6,8,0,18,8,0]);pose.radii[0]=4;
+ let draws=0;
+ const drawState=createOddballzDrawState({next(){draws++;return 4;}});
+ const draw=(x,y,tx,ty)=>{
+  pose.positions.set([x,y,0,tx,ty,0]);surface.pixels.fill(0);
+  drawOddballzBallzFrame(surface,scene,{model,ballz,pose,drawState,point:{x:0,y:0}});
+  return Array.from(surface.pixels).flatMap((p,at)=>p===37?[at]:[]);
+ };
+ const at=(x,y)=>32*y+x;
+ const flat=Array.from({length:10},(_,i)=>at(8+i,8));
+ for(let i=0;i<30;i++)assert.deepEqual(draw(6,8,18,8),flat);
+ assert.equal(draws,0);
+ assert.deepEqual(draw(2,8,18,8),[],'clipping at the first endpoint does not advance the twitch');
+ assert.deepEqual(draw(6,8,30,8),[],'the far endpoint must also clear the three-pixel margin');
+ const twitched=[...flat.slice(0,5),...Array.from({length:5},(_,i)=>at(13+i,9))];
+ for(let i=0;i<6;i++)assert.deepEqual(draw(6,8,18,8),twitched);
+ assert.equal(draws,6);assert.deepEqual(draw(6,8,18,8),flat);
+ // Source excludes the final x. Its integer slope steps vertically only
+ // after the countdown reaches zero, and a vertical segment paints nothing.
+ assert.deepEqual(draw(18,10,6,6),[at(7,8),at(8,8),at(9,8),at(10,8),at(11,9),at(12,9),at(13,9),at(14,9),at(15,10),at(16,10)]);
+ assert.deepEqual(draw(6,8,6,18),[]);
+});
+
+test('stage whiskers consume twitch in tile and actor order and copy only each work tile interior',async()=>{
+ const {createOddballzSpanTables}=await import('../web/oddballz/raster.js');
+ const scene={tables:createOddballzSpanTables(),index:c=>c===244?37:0,textures:()=>null};
+ const surface={width:785,height:32,pixels:new Uint8Array(785*32)};
+ function actor(x,y,endX,rect){
+  const {model,ballz,pose}=creature(rng(1));
+  model.eyes=[-1,-1];model.irises=[-1,-1];model.drawOmitted.fill(1);model.drawOmitted[0]=0;
+  model.lineLists.fill(0);model.colours[0]=model.outlines[0]=model.outlineTypes[0]=0;model.textures[0]=-1;
+  model.whiskers=[{start:0,end:1,colour:244}];pose.bounds={left:0,top:0};
+  pose.positions.set([x,y,0,endX,y,0]);pose.radii[0]=0;
+  return {frame:{model,ballz,pose,point:{x:0,y:0},drawState:createOddballzDrawState()},rect};
+ }
+ const seam={left:756,top:0,right:780,bottom:32};
+ const actors=[actor(758,8,778,seam),actor(758,18,778,seam)];
+ const random=[0,4,0],clock={whiskerPhase:29,random:{next:()=>random.shift()}};
+ const render=rows=>{
+  prepareOddballzStageWhiskers(surface,rows,true,clock);
+  for(const {frame} of rows)drawOddballzBallzFrame(surface,scene,frame,true,clock);
+ };
+ render(actors);
+ const at=(x,y)=>surface.pixels[y*surface.width+x];
+ assert.deepEqual([clock.whiskerPhase,random.length],[33,0]);
+ for(let x=758;x<778;x++){
+  assert.equal(at(x,x<769?8:9),37);
+  assert.equal(at(x,x<769?18:17),37);
+ }
+ assert.deepEqual([at(770,8),at(770,18),at(778,9)],[0,0,0]);
+ surface.pixels.fill(0);clock.whiskerPhase=0;
+ render([actor(-3,5,5,{left:-4,top:0,right:6,bottom:10})]);
+ assert.deepEqual(Array.from(surface.pixels).flatMap((ink,i)=>ink?[i]:[]),
+  [0,1,2,3,4].map(x=>5*surface.width+x));
+ assert.equal(clock.whiskerPhase,1);
+});
+
+test('each visible whisker anchor paints at its depth and concealed anchors leave the shared twitch untouched',async()=>{
+ const {createOddballzSpanTables}=await import('../web/oddballz/raster.js');
+ const scene={tables:createOddballzSpanTables(),index:c=>c,textures:()=>null};
+ const {model,ballz,pose}=creature(rng(4)),surface={width:32,height:24,pixels:new Uint8Array(32*24)};
+ model.eyes=[-1,-1];model.irises=[-1,-1];model.drawOmitted.fill(1);model.lineLists.fill(0);
+ model.keyBalls.chest=-1;model.fuzz.fill(0);model.extraFuzz.fill(0);model.textures.fill(-1);
+ model.outlineTypes.fill(0);model.colours.fill(0);model.outlines.fill(0);
+ // The endpoint is omitted. The added anchor starts hidden independently of
+ // omissions. Their coordinates straddle the entire inclusive surface margin.
+ const anchor=ballz.balls,end=1,cover=2;
+ model.drawOmitted[anchor]=0;model.whiskers=[{start:anchor,end,colour:244}];
+ pose.bounds={left:0,top:0};pose.positions.set([3,21,10],3*anchor);
+ pose.positions.set([29,21,0],3*end);pose.positions.set([15,21,0],3*cover);
+ pose.radii[anchor]=2;pose.radii[cover]=5;model.colours[cover]=184;model.outlines[cover]=184;
+ const clock={whiskerPhase:30,random:{next:()=>2}},at=x=>surface.pixels[21*32+x];
+ function render(lightsOn=true){
+  surface.pixels.fill(0);
+  drawOddballzBallzFrame(surface,scene,{pose,ballz,model,drawState:createOddballzDrawState(),point:{x:0,y:0}},lightsOn,clock);
+ }
+ render();assert.equal(clock.whiskerPhase,30);assert.equal(at(15),0);
+ ballz.shown[0]=1;render(false);assert.equal(clock.whiskerPhase,30);assert.equal(at(15),0);
+ model.drawOmitted[anchor]=1;render();assert.equal(clock.whiskerPhase,30);
+ model.drawOmitted[anchor]=0;model.drawOmitted[cover]=0;render();
+ assert.deepEqual([at(4),at(15),at(28),at(29),clock.whiskerPhase],[244,184,244,0,31]);
+ pose.positions[3*cover+2]=20;render();
+ assert.deepEqual([at(15),clock.whiskerPhase],[244,32]);
+});
+
+test('camouflage uses the raw pattern on base and group-zero coats and their connecting lines',async()=>{
+ const {createOddballzSpanTables}=await import('../web/oddballz/raster.js');
+ const scene={tables:createOddballzSpanTables(),index:c=>c,textures:()=>null};
+ const {model,ballz,pose}=creature(rng(7));
+ Object.assign(ballz,{balls:7,added:2,shown:Int16Array.of(1,1)});
+ model.added=[{group:0},{group:1}];
+ model.drawOmitted.fill(1);model.lineLists.fill(0);model.linesBefore=1;model.fuzz.fill(0);model.textures.fill(-1);
+ pose.bounds={left:0,top:0,right:160,bottom:60};pose.positions.fill(0);pose.radii.fill(6);
+ const columns=[[0,16],[7,48],[8,80],[6,104],[3,128]];
+ for(const [id,x] of columns){model.drawOmitted[id]=0;pose.positions.set([x,30,0],id*3);}
+ pose.positions.set([128,30,0],4*3);
+ for(const [n,start,end] of [[1,0,7],[2,7,8]]){
+  model.linez[n]={start,end,colour:45,left:244,right:244,startThickness:100,endThickness:100};
+  model.lineLists[start*4]=n;
+ }
+ const render=()=>{
+  const surface={width:160,height:60,pixels:new Uint8Array(9600).fill(240)};
+  drawOddballzBallzFrame(surface,scene,{model,ballz,pose,point:{x:0,y:0},drawState:createOddballzDrawState()});
+  return surface.pixels;
+ };
+ const ordinary=render();
+ const pattern=Uint8Array.from({length:256*256},(_,i)=>201+((i+(i>>8))%3));
+ ballz.textureOverride={pixels:pattern,stride:256,left:0,top:0,right:256,bottom:256,add:0};
+ const camouflaged=render(),coatColour=c=>c>=201&&c<=203;
+ for(const x of [16,32,48]){
+  const at=30*160+x;assert.ok(coatColour(camouflaged[at]));assert.notEqual(camouflaged[at],ordinary[at]);
+ }
+ // Mixed-group line, nonzero-group ball, nose and eye retain their complete
+ // ordinary raster, including outlines and the eye's independently drawn pupil.
+ for(const x of [64,80,104,128]){
+  for(let y=22;y<=38;y++)assert.deepEqual(camouflaged.subarray(y*160+x-6,y*160+x+7),ordinary.subarray(y*160+x-6,y*160+x+7));
+ }
+});
+
+test('lights off draws the two eyes and pupils with black eyelids and suppresses lines on either side of the balls',async()=>{
+ const {createOddballzSpanTables}=await import('../web/oddballz/raster.js');
+ const scene={tables:createOddballzSpanTables(),index:c=>c,textures:()=>null};
+ const {model,ballz,pose}=creature(rng(7)),point={x:80,y:80};
+ model.pupilColour=190;model.eyelidColour=230;
+ pose.positions.set([-25,0,0],3*3);pose.positions.set([25,0,0],3*5);
+ pose.radii[3]=pose.radii[5]=15;pose.radii[4]=5;
+ const render=(m,state,lights)=>{
+  const surface={width:300,height:300,pixels:new Uint8Array(90000).fill(211)};
+  drawOddballzBallzFrame(surface,scene,{model:m,ballz,pose,state,point,drawState:createOddballzDrawState()},lights);
+  return surface.pixels;
+ };
+ for(const linesBefore of [0,1]){
+  model.linesBefore=linesBefore;
+  // Independently build the visible geometry and materials in the ordinary renderer.
+  const eyesOnly=structuredClone(model);eyesOnly.lineLists.fill(0);eyesOnly.drawOmitted.fill(1);
+  for(const eye of model.eyes)eyesOnly.drawOmitted[eye]=0;
+  eyesOnly.eyelidColour=244;
+  for(const lid of [0,65]){
+   const state={eyelids:[lid,lid],lookMode:2};
+   const dark=render(model,state,false),expected=render(eyesOnly,state,true);
+   assert.deepEqual(dark,expected);
+   if(lid===0)assert.ok(dark.includes(190),'the pupils keep their authored colour');
+   else assert.notDeepEqual(dark,render({...eyesOnly,eyelidColour:230},state,true));
+  }
+ }
 });
 
 // ---- With the asset tree: Walret standing. ----

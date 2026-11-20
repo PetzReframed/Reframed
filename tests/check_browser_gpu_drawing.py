@@ -93,7 +93,7 @@ LIBRARY = "async()=>{" + FIXTURE + r"""
    report.canvas.composeMs+=performance.now()-started;report.canvas.compositions++;report.canvas.putBytes+=want.length;
    if(t<1)report.canvas.layerPixels+=kind==='motion'?2*area(data.patch.layers.filter(l=>l.moving)):data.pets.reduce((n,pet)=>{const p=pet.poses.find(p=>Math.abs(p.t-t)<1e-9);return p?n+pet.erase.width*pet.erase.height+p.width*p.height:n;},0);
    cpu.putImageData(new ImageData(want,box.width,box.height),box.x,box.y);
-   if(!gpu[kind](shown,data,t)){wrong??={kind,why:'not drawn',state:gpu.state()};shown.putImageData(new ImageData(want,box.width,box.height),box.x,box.y);continue;}
+   if(!gpu[kind](shown,data,t,frame.publication)){wrong??={kind,why:'not drawn',state:gpu.state()};shown.putImageData(new ImageData(want,box.width,box.height),box.x,box.y);continue;}
    report[kind]++;
    if(gl.getError()!==gl.NO_ERROR)wrong??={kind,why:'WebGL error'};
    if(!same(glPixels(gl,box.width,box.height),want.map((v,i)=>i%4===3||want[i|3]===255?v:Math.round(v*want[i|3]/255))))wrong??={kind,why:'context pixels'};
@@ -101,6 +101,35 @@ LIBRARY = "async()=>{" + FIXTURE + r"""
   }
   if(!same(cpu.getImageData(0,0,cpu.canvas.width,cpu.canvas.height).data,shown.getImageData(0,0,shown.canvas.width,shown.canvas.height).data))wrong??={kind:'canvas',why:'presented canvases differ'};
   report.phases++;return wrong;
+ }
+ function lateReplies(){
+  const cpu=surface(4,1),shown=surface(4,1),{gpu,gl}=create({checks:0});
+  const report={renderer:gpu.state().renderer,rows:[],phases:0,poses:0,contextReadbacks:0,canvas:{compositions:0,composeMs:0,putBytes:0,layerPixels:0}};
+  const bgr=(...values)=>Uint8Array.from(values.flatMap(v=>[v,v,v]));
+  const rgba=(...values)=>Uint8ClampedArray.from(values.flatMap(v=>[v,v,v,255]));
+  const pet=(x,ink)=>({erase:{x,y:0,width:1,height:1,native:bgr(ink),under:bgr(10)},poses:[]});
+  const rear=pet(0,40),front=pet(2,80),header={x:0,y:0,width:4,height:1,base:rgba(40,10,80,10),pets:[rear,front]};
+  const pose=(x,pixels,mask)=>({x,y:0,width:mask.length,height:1,t:1/3,pixels,mask:Uint8Array.from(mask)});
+  const frontReply={...front,poses:[pose(2,bgr(66,85),[0,1])]};
+  const rearReply={...rear,poses:[pose(1,bgr(45),[1])]};
+  function draw(label,publication,data,expected){
+   const before=gpu.state().uploads,wrong=phase(report,cpu,shown,gpu,gl,{poses:data,publication},1/3);
+   const actual=shown.getImageData(0,0,4,1).data;
+   report.rows.push({label,wrong,pixelsMatch:same(actual,rgba(...expected)),uploads:gpu.state().uploads-before});
+  }
+  try{
+   draw('header',header,header,[40,10,80,10]);
+   draw('front reply',header,{...header,pets:[rear,frontReply]},[40,10,10,85]);
+   const both={...header,pets:[rearReply,frontReply]};
+   draw('rear reply moves front atlas slots',header,both,[10,45,10,85]);
+   // The producer recycled these exact buffers into a new native frame.
+   header.base.set(rgba(50,12,90,12));rear.erase.native.fill(50);front.erase.native.fill(90);
+   rear.erase.under.fill(12);front.erase.under.fill(12);
+   rearReply.poses[0].pixels.fill(55);frontReply.poses[0].pixels.set(bgr(95,99));frontReply.poses[0].mask.set([1,0]);
+   const next={...header,frame:2};
+   draw('new publication with recycled bytes',next,{...both,frame:2},[12,55,95,12]);
+   report.fallbacks=gpu.state().fallbacks;return report;
+  }finally{gpu.dispose();}
  }
  function sequence(frames,width,height){
   const cpu=surface(width,height),shown=surface(width,height),{gpu,gl}=create({checks:0});
@@ -154,7 +183,7 @@ LIBRARY = "async()=>{" + FIXTURE + r"""
    gpu.dispose();const off=visible();out.disposed={...result(gpu,off,present(gpu,off)),contextReleased:gl.isContextLost()};}
   return out;
  }
- window.gpuCheck={sequence,generated,recorded,scaled,faults};
+ window.gpuCheck={sequence,generated,recorded,scaled,faults,lateReplies};
 }"""
 # probes: the detection's requests; released is whether nothing of one is left (no context was created, or it is lost).
 STATE = """()=>{const r=entryModule.applicationSession.runtime,c=r.rateCounters();return{drawing:c.drawing??null,frames:c.frames,ticks:c.ticks,contexts:window.gpuTestContexts.length,
@@ -189,7 +218,11 @@ def backends(context, origin, out, frames):
     page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
     page.goto(origin + '/browser-frame-gpu.js'); page.evaluate(LIBRARY)
     result = {'generated': page.evaluate('([n])=>gpuCheck.sequence(gpuCheck.generated(20261111,n,640,480),640,480)', [frames])}
+    result['lateReplies'] = late = page.evaluate('()=>gpuCheck.lateReplies()')
     g = result['generated']; out.joinpath('evidence-backends.json').write_text(json.dumps(result, indent=1), encoding='utf-8')
+    assert late['poses'] == late['contextReadbacks'] == 4 and late['fallbacks'] == 0, late
+    assert [row['uploads'] for row in late['rows']] == [5, 2, 6, 9], late
+    assert all(row['wrong'] is None and row['pixelsMatch'] for row in late['rows']), late
     assert g['backend'] == 'gpu' and SOFTWARE.search(g['renderer']), g
     assert not g['mismatches'] and g['gpu']['fallbacks'] == 0, g['mismatches']
     assert g['motion'] > frames and g['poses'] > frames and g['contextReadbacks'] == g['motion'] + g['poses'] and g['transparentFrames'] >= frames // 5, g

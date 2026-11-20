@@ -22,6 +22,51 @@ test('diagnostic failures are isolated and last scene/tick survives current snap
  const snapshot=sampleBrowserErrorContext({snapshot(){throw Error('heap gone');},rateCounters(){throw Error('loop gone');},presentation:()=>({frames:7,private:'ignored'})},{scene:'Kitchen',tick:42,heap:{heapAllocations:3}});
  const r=createBrowserErrorReport(broken,{snapshot,now:new Date(NaN)});for(const text of ['Tick: 42','Scene: Kitchen','heap.heapAllocations: 3','presentation.frames: 7'])assert.ok(r.text.includes(text));assert.ok(!r.text.includes('ignored'));assert.match(r.code,/^RF-/);
  const counters={heapBytes:9,get heapAllocations(){throw Error('counter failed');}};assert.deepEqual(sampleBrowserErrorContext({snapshot:()=>({heap:counters})}).heap,{heapBytes:9});
+ assert.equal(sampleBrowserErrorContext({get reportSnapshot(){throw Error('unavailable');},snapshot:()=>({tick:17})}).tick,17);
+ const lost=sampleBrowserErrorContext({reportSnapshot(){throw Error('heap gone');},presentation:()=>({frames:8})},snapshot);
+ assert.deepEqual([lost.scene,lost.tick,lost.presentation.frames],['Kitchen',42,8]);
+});
+test('main runtime breadcrumb samples retain live report fields without scanning actors or collecting unrelated diagnostics',()=>{
+ const source=readFileSync(new URL('../web/browser-native-application.js',import.meta.url),'utf8');
+ const collection=source.slice(source.indexOf('const sceneName='),source.indexOf('const debugPause='));
+ const reads={actors:0,autosave:0,intro:0},owner={diagnostics:()=>({count:3})};
+ const room={},otherRoom={},car=area=>({execution:{field0:{module:{container:'Toyz/Red Toy Car.toy'}},field3b64:area}});
+ const first=car(otherRoom),second=car(otherRoom),actors=[null,first,second];
+ const manager={field14:{fieldc:{field32a:'Kitchen'}},field38:2,actorCount:actors.length,
+  get actors(){reads.actors++;return actors;}};
+ const context={state:'initialized',app:{fieldc:1},world:{global66a820:room,getShlGlobals:()=>({field368:9})},
+  manager,petAutosaveController:{snapshot(){reads.autosave++;return {enabled:true};}},
+  introDialogs:{diagnostics(){reads.intro++;return {windows:2};}},caseNullWatch:{last:{tick:7}},mixerGlobals:{field662060:8},
+  audio:owner,watchPlatform:owner,messages:owner,clientInput:owner,loop:owner,heap:{stackDiagnostics:owner.diagnostics},surface:{displayDiagnostics:owner.diagnostics}};
+ const application=Function(...Object.keys(context),collection+';return {snapshot,reportSnapshot:typeof reportSnapshot==="function"?reportSnapshot:undefined};')(...Object.values(context));
+ const full=application.snapshot();
+ assert.deepEqual([full.redToyCar,full.autosave,full.intro],[false,{enabled:true},{windows:2}]);
+ assert.deepEqual(reads,{actors:1,autosave:1,intro:1});
+ const legacy=sampleBrowserErrorContext({snapshot:()=>full});
+ assert.deepEqual(sampleBrowserErrorContext(application),legacy);
+ manager.field14.fieldc.field32a='Garden';context.caseNullWatch.last={tick:8};
+ const next=sampleBrowserErrorContext(application,legacy);
+ assert.deepEqual([next.tick,next.scene,next.caseNull],[9,'Garden',{tick:8}]);
+ assert.deepEqual(reads,{actors:1,autosave:1,intro:1});
+ function expectCar(visible,registryReads){
+  const before=reads.actors;
+  assert.equal(application.snapshot().redToyCar,visible);
+  assert.equal(reads.actors-before,registryReads);
+ }
+ second.execution.field3b64=room;
+ expectCar(true,1);
+ first.execution.field3b64=room;
+ actors.pop();manager.actorCount=actors.length;
+ expectCar(true,1);
+ context.world.global66a820=otherRoom;
+ expectCar(false,1);
+ first.execution.field3b64=otherRoom;
+ expectCar(true,1);
+ context.world.global66a820=null;
+ expectCar(false,0);
+ context.world.global66a820=room;
+ actors.length=0;manager.actorCount=0;
+ expectCar(false,0);
 });
 function uploadFixture(fetch,configuration={enabled:true,maxBytes:65536},options={}){
  const button={hidden:false,disabled:false,addEventListener(type,fn){this[type]=fn;}},status={},timers=new Map();let next=0;

@@ -5,16 +5,27 @@
 // its pixels to the visible canvas it is bound to.
 const NO_DRAW=new Set(['measureText','getImageData','isPointInPath','isPointInStroke','getTransform','getLineDash','getContextAttributes','createLinearGradient','createRadialGradient','createConicGradient','createPattern','createImageData','save','restore','setTransform','resetTransform','translate','rotate','scale','transform','setLineDash','beginPath','closePath','moveTo','lineTo','rect','arc','arcTo','ellipse','bezierCurveTo','quadraticCurveTo','roundRect','clip']);
 import {REMOTE_ATTACH} from './browser-remote-objects.js';
-import {createBrowserFrameProducer} from './browser-frame-producer.js';
+import {createBrowserFrameProducer,carryBrowserFrameOverlays} from './browser-frame-producer.js';
+import {registerBrowserWorkerDisplayContext} from './browser-surface-platform.js';
 export const WORKER_CANVAS=Symbol('worker canvas');
 export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>{},sendRetire=()=>{}}){
- // send(canvas, bitmap, motion, frame, overlays): deliver a snapshot to the page element
+ // send(canvas, bitmap, motion, frame, overlays, expectsPoses): deliver a snapshot to the page element
  // of canvas; sendPoses(canvas, poses) delivers that frame's in-between poses, and sendPose(canvas, pose) one
  // pose that follows its frame's poses (a pet drawn here while the pose drawing worker draws the others).
- function snapshot(state,target,motion=null,frame=0,overlays=null){return createImageBitmap(state.offscreen).then(image=>send(target,image,motion,frame,overlays));}
  function wrap(mirror){
   const offscreen=new OffscreenCanvas(300,150),state={offscreen,attached:false,scheduled:false,context:null,canvas:null};
-  function dirty(){if(!state.attached||state.scheduled)return;state.scheduled=true;queueMicrotask(()=>{state.scheduled=false;void snapshot(state,canvas);});}
+  let sequence=0,delivered=0;
+  function dirty(){
+   if(!state.attached||state.scheduled)return;
+   state.scheduled=true;
+   queueMicrotask(()=>{
+    state.scheduled=false;const order=++sequence;
+    void createImageBitmap(offscreen).then(image=>{
+     if(order<delivered){image.close();return;}
+     const result=send(canvas,image,null,0,null,false);delivered=order;return result;
+    });
+   });
+  }
   function context(kind,options){
    if(kind!=='2d')throw TypeError('Worker canvases support only 2d contexts.');
    if(state.context)return state.context;
@@ -29,6 +40,7 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
     },
     set(target,k,value){return Reflect.set(target,k,value,target);},
    });
+   registerBrowserWorkerDisplayContext(state.context,native);
    return state.context;
   }
   // The proxy's target is a local object and every other trap forwards to the
@@ -59,15 +71,17 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
  function presenter(options={}){
   const pending=new WeakMap(),delivered=new WeakMap(),bound=new WeakMap();
   const producer=createBrowserFrameProducer({...options,canvasFor:backing=>backing[WORKER_CANVAS].offscreen,
-   snapshot(backing,visible,motion,frame,overlays,current){
+   snapshot(backing,visible,motion,frame,overlays,current,expectsPoses){
     // Carry unshown style changes before this frame's latest position/styles.
-    const previous=pending.get(backing),records=[...(previous?.records??[]).map(o=>({...o,dx:0,dy:0})),...(overlays??[])],token={records};pending.set(backing,token);
+    const records=carryBrowserFrameOverlays(pending.get(backing)?.records,overlays);
+    const token=records?{records}:null;
+    if(token)pending.set(backing,token);
     return createImageBitmap(backing[WORKER_CANVAS].offscreen).then(image=>{
      if(!current()||frame<(delivered.get(backing)??-1)){image.close();return;}
-     delivered.set(backing,frame);if(pending.get(backing)===token)pending.delete(backing);
-     send(visible,image,motion,frame,records.length?records:null);
+     delivered.set(backing,frame);if(token&&pending.get(backing)===token)pending.delete(backing);
+     send(visible,image,motion,frame,records,expectsPoses);
     });
-   },sendPoses,sendPose});
+   },sendPoses,sendPose,transferLocalPoses:true});
   return Object.freeze({...producer,bind(backing,visible){if(!backing?.[WORKER_CANVAS]||!visible?.[WORKER_CANVAS])throw TypeError('Worker presenter requires worker canvases.');producer.bind(backing,visible);bound.set(backing,visible);},unbind(backing){const visible=bound.get(backing);pending.delete(backing);delivered.delete(backing);bound.delete(backing);producer.unbind(backing);if(visible)sendRetire(visible);}});
  }
 

@@ -37,7 +37,17 @@ export async function readApplicationDurablePet(){const store=await openBrowserN
 // The pet file in the game's own file system: what its loader reads.
 export function readApplicationMountedPet(runtime){const bytes=runtime.owners.filesystem.fileBytes('C:\\Petz\\Adopted Petz\\Pouncer.pet');check(bytes,'mounted Pouncer file');return{tick:runtime.owners.world.getShlGlobals()?.field368??null,bytes:bytes.length,encoded:encode(bytes)};}
 // Observation only: the pet destructor's live save (57f770) through its world hook, running the same body.
-export function observeApplicationLivePetSaves(runtime){const {world}=runtime.owners,saves=[];check(world.saveNativePet57f770===undefined,'unused live-save hook');world.saveNativePet57f770=function(actor){const s=actor.execution;saves.push({tick:world.getShlGlobals().field368,id:s.field3694&65535,state:s.field3d04,departing:s.flag4b6c});return createNativeLivePetSave(world).save(actor);};return{snapshot:()=>saves.slice()};}
+export function observeApplicationLivePetSaves(runtime,expectedActor){
+ const {world,heap}=runtime.owners,saves=[];
+ const expected=expectedActor===undefined?null:heap.owner(expectedActor);
+ check(world.saveNativePet57f770===undefined,'unused live-save hook');
+ world.saveNativePet57f770=function(actor){
+  const s=actor.execution,row={tick:world.getShlGlobals().field368,id:s.field3694&65535,state:s.field3d04,departing:s.flag4b6c};
+  if(expected!==null)row.sameActor=heap.owner(actor)===expected;
+  saves.push(row);return createNativeLivePetSave(world).save(actor);
+ };
+ return{snapshot:()=>saves.slice()};
+}
 
 export async function inspectApplicationDurableHeads(){const store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(file=>({name:file.name,id:file.id,bytes:file.bytes.length,stat:file.stat}));}finally{store.close();}}
 

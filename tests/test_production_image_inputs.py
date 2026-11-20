@@ -50,6 +50,26 @@ class ImageInputsTests(unittest.TestCase):
         self.assertNotIn('docker push', workflow)
         self.assertFalse((ROOT / '.github/workflows/game-prepared-private.yml').exists())
 
+    def test_private_image_checks_the_retail_oddballz_bundle_in_both_chooser_modes(self):
+        workflow = (ROOT / '.github/workflows/game-container.yml').read_text()
+        checkout = re.search(r'sparse-checkout:\s*\|\n((?:[ ]{12}[^\n]*\n)+)', workflow)[1].split()
+        self.assertTrue({'assets-oddballz', 'oddballz'} <= set(checkout))
+        package = workflow.index('-m tools.oddballz_assets bundle --include-food')
+        export = workflow.index('--oddballz-bundle "$READY_WORK/oddballz"')
+        image = workflow.index('docker buildx build')
+        enabled = workflow.index('--mode enabled --browser')
+        disabled = workflow.index('--mode disabled')
+        publish = workflow.index('docker push')
+        self.assertLess(package, export)
+        compress = workflow.index('--kind oddballz --root "$READY_WORK/context/assets/oddballz/bundle"')
+        self.assertLess(export, compress)
+        self.assertLess(compress, image)
+        self.assertLess(image, enabled)
+        self.assertLess(enabled, disabled)
+        self.assertLess(disabled, publish)
+        self.assertIn('PETZ_GAME_CHOOSER=true', workflow[image:enabled])
+        self.assertNotIn('PETZ_GAME_CHOOSER=true', (ROOT / 'Dockerfile').read_text())
+
     def test_production_workflow_exports_and_checks_before_publishing(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text()
         self.assertIn('workflow_call:', workflow)
@@ -81,7 +101,7 @@ class ImageInputsTests(unittest.TestCase):
         # Published images carry brotli beside gzip for the bundle and the help packet; Node makes it. The voice
         # files a browser keeps are not in the image: the server offers them from its own folder (PETZ_VOICE_ENGINE_DIR).
         lines = [line for line in workflow[compress:build].splitlines() if '-m tools.prepare_http_compression' in line]
-        self.assertEqual([re.search(r'--kind (\S+)', line)[1] for line in lines], ['bundle', 'help'])
+        self.assertEqual([re.search(r'--kind (\S+)', line)[1] for line in lines], ['bundle', 'help', 'oddballz'])
         self.assertNotIn('assets/voice', workflow)
         self.assertTrue(all(line.rstrip().endswith('--brotli node') for line in lines), lines)
         self.assertLess(workflow.index('actions/setup-node'), compress)
@@ -90,6 +110,10 @@ class ImageInputsTests(unittest.TestCase):
             self.assertLess(check, push)
         self.assertLess(private, push)
         build_command = workflow[build:smoke]
+        self.assertIn('engine_commit=$(git rev-parse --verify HEAD^{commit})', workflow[:build])
+        self.assertIn('--build-arg "PETZ_BUILD_COMMIT=$engine_commit"', build_command)
+        self.assertIn('--label "org.opencontainers.image.revision=$engine_commit"', build_command)
+        self.assertIn('ARG PETZ_BUILD_COMMIT\nRUN npm run build:web', (ROOT / 'Dockerfile').read_text())
         self.assertRegex(build_command, r'--build-context\s+[\"\']?runtime_assets=')
         targets = re.findall(r'--target\s+(\S+)', build_command)
         self.assertTrue(all(target == 'default' for target in targets), targets)
@@ -121,7 +145,7 @@ class ImageInputsTests(unittest.TestCase):
         build = workflow.index('docker compose up --build')
         self.assertLess(export, compress)
         self.assertLess(compress, build)
-        self.assertEqual(re.findall(r'-m tools\.prepare_http_compression --kind (\S+)', workflow), ['bundle', 'help'])
+        self.assertEqual(re.findall(r'-m tools\.prepare_http_compression --kind (\S+)', workflow), ['bundle', 'help', 'oddballz'])
         self.assertNotIn('assets/voice', workflow)
         self.assertRegex(workflow, r'additional_contexts:\s*\n\s+runtime_assets:')
         self.assertNotRegex(workflow, r'target:\s*runtime\b')
@@ -145,7 +169,8 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('RUN node tools/http_brotli.mjs --root /build/web-release --out /build/web-brotli', docker)
         self.assertIn('--kind engine --root /build/web-release --out /build/web-compression --brotli /build/web-brotli', docker)
         check = docker.split('AS asset-brotli-check', 1)[1].split('\nFROM ', 1)[0]
-        self.assertEqual(check.count('--verify'), 2)
+        for source, sidecars in (('native-application', ''), ('help', '/help'), ('oddballz/bundle', '/oddballz')):
+            self.assertIn(f'--root /check/assets/{source} --out /check/http-compression{sidecars} --verify', check)
         self.assertNotIn('voice', docker)
         self.assertTrue((ROOT / 'petz' / 'voice_engine_files.py').is_file() and allowed('petz/voice_engine_files.py'))
         self.assertIn('PETZ_VOICE_ENGINE_DIR: /data/voice', (ROOT / 'compose.yaml').read_text())
@@ -171,6 +196,7 @@ class ImageInputsTests(unittest.TestCase):
                      # The picture keeper's worker and the JPEG XL codec files the compiler also takes (build_web_release.mjs).
                      'browser-picture-keep-worker.js': "import {value} from './shared.js';globalThis.pictureWorker=value;",
                      # The pose drawing worker, started by URL like the picture keeper's.
+                     'browser-mod-archive-worker.js': 'export const modWorker=true;',
                      'browser-ballz-pose-worker.js': "import {value} from './shared.js';globalThis.poseWorker=value;",
                      'vendor/jxl.LICENSE': 'codec licence', 'vendor/jxl-third-party.LICENSE': 'codec notices'}
             for name, text in files.items(): (web / name).write_text(text)

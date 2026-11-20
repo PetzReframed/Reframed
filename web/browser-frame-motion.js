@@ -18,6 +18,7 @@ import {nativeWasmKernels} from './native-wasm-kernels.js';
 // At the end of the interval the display is exactly the published frame N.
 // New actors, scene changes and jumps larger than MAX_STEP pixels snap.
 const MAX_STEP=48;
+const nativeBgrSubarray=Uint8Array.prototype.subarray;
 
 // PETZ_FPS: presented frames per second while the simulation stays at 20 Hz.
 // 20 shows each published frame as is; 40 adds one in-between frame (1/2) and 60
@@ -39,18 +40,57 @@ export function browserFramePhase(t,fps=60){
 export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}){
  // Inactive (20 presented frames per second) the capture does nothing.
  const frames=createNativeFilmstripFrames({}),anchors=new WeakMap(),blits=new Map(),surfaces=new Map(),layerOf=new WeakMap();let pending=null,active=true,taken=0;
+ let spare=null,storageEpoch=0;
  function bitmap(destination){
   const handle=surface.bitmapForSurface(destination),info=surface.describeBitmap(handle);
   return info.bitsPerPixel===24?{handle,info,pixels:surface.bitmapPixels(handle)}:null;
  }
  const row=(info,y)=>(info.topDown?y:info.height-1-y)*info.stride;
- function before(actor,destination,rect){
-  pending=null;if(!active)return;const target=bitmap(destination);if(!target)return;
+ // A full-width top-down clip without row padding is already in capture order.
+ // Delegated row readers and short bitmaps keep their original per-row semantics.
+ function packedBgr(info,pixels,left,top,width,height,destination){
+  if(left!==0||width!==info.width||height<=1||!info.topDown||info.stride!==width*3)return null;
+  if(!ArrayBuffer.isView(pixels)||Object.getPrototypeOf(pixels)!==Uint8Array.prototype||
+     Object.hasOwn(pixels,'subarray')||pixels.subarray!==nativeBgrSubarray||Object.hasOwn(pixels,'constructor')||
+     Object.hasOwn(pixels,'buffer')||Object.hasOwn(pixels,'length')||Object.hasOwn(Uint8Array,Symbol.species))return null;
+  const buffer=pixels.buffer;
+  if(!(buffer instanceof ArrayBuffer)||buffer.resizable)return null;
+  if(destination&&(!ArrayBuffer.isView(destination)||Object.getPrototypeOf(destination)!==Uint8Array.prototype||
+     Object.hasOwn(destination,'set')||Object.hasOwn(destination,'buffer')||destination.buffer===buffer))return null;
+  const start=top*info.stride,end=start+height*info.stride;
+  if(end>pixels.length)return null;
+  return start===0&&end===pixels.length?pixels:pixels.subarray(start,end);
+ }
+ function snapshot(info,pixels,left,top,right,bottom){
+  const width=right-left,rowBytes=width*3,size=rowBytes*(bottom-top);
+  // Only a finished stationary/unchanged draw can lend its complete snapshot.
+  // Take it out of the spare slot before copying, including for nested draws.
+  const loan=spare;spare=null;
+  const reused=loan?.length===size&&ArrayBuffer.isView(pixels)&&!Object.hasOwn(pixels,'subarray');
+  const copy=reused?loan:new Uint8Array(size);
+  const packed=packedBgr(info,pixels,left,top,width,bottom-top);
+  if(packed){copy.set(packed);return copy;}
+  for(let y=top;y<bottom;y++){
+   const at=row(info,y)+left*3,out=(y-top)*rowBytes,source=pixels.subarray(at,at+rowBytes);
+   copy.set(source,out);
+   if(reused&&source.length<rowBytes)copy.fill(0,out+source.length,out+rowBytes);
+  }
+  return copy;
+ }
+ function before(actor,destination,rect,scratch){
+  pending=null;if(!active)return;const epoch=storageEpoch,target=bitmap(destination);if(!target)return;
   const {info,pixels}=target,origin=surface.bitmapOriginForSurface(destination),left=Math.max(0,(rect.field0+origin.x)|0),top=Math.max(0,(rect.field4+origin.y)|0),right=Math.min(info.width,(rect.field8+origin.x)|0),bottom=Math.min(info.height,(rect.fieldc+origin.y)|0);
   if(left>=right||top>=bottom)return;
-  const width=right-left,copy=new Uint8Array(width*(bottom-top)*3);
-  for(let y=top;y<bottom;y++){const at=row(info,y)+left*3;copy.set(pixels.subarray(at,at+width*3),(y-top)*width*3);}
-  pending={actor,destination,handle:target.handle,left,top,right,bottom,copy};
+  const p={actor,destination,handle:target.handle,left,top,right,bottom,copy:null,epoch};
+  // The native clip loop only writes its RECT scratch before the first paint
+  // or delegated region call. A private, separate bitmap needs no pixel
+  // snapshot if the entire loop rejects this actor.
+  if(scratch && (!wasm||wasm===nativeWasmKernels) && Object.getPrototypeOf(pixels)===Uint8Array.prototype &&
+     !Object.hasOwn(pixels,'subarray') && pixels.buffer instanceof ArrayBuffer && pixels.buffer!==scratch.buffer){
+   pending=p;
+   return ()=>{if(pending===p&&!p.copy)p.copy=snapshot(info,pixels,left,top,right,bottom);};
+  }
+  p.copy=snapshot(info,pixels,left,top,right,bottom);pending=p;
  }
  function sprite(actor,destination,film,bounds,originalPaint=true){
   const p=pending;if(!active||!p||p.actor!==actor||p.destination!==destination||p.spriteInvalid)return;
@@ -67,92 +107,280 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
   const target=bitmap(destination);if(!target||target.handle!==p.handle)return;
   const {info,pixels}=target,width=p.right-p.left,height=p.bottom-p.top;
   let state=surfaces.get(p.handle);
-  if(!state||state.owner.length!==info.width*info.height){state={owner:new Uint16Array(info.width*info.height),layers:[],depth:0};surfaces.set(p.handle,state);}
+  if(!state||state.owner.length!==info.width*info.height){
+   const previous=state;
+   state={owner:new Uint16Array(info.width*info.height),layers:[],depth:0,dirtyStart:Infinity,dirtyEnd:0,dirtyStride:0,dirtyLeft:0,dirtyRight:0};
+   surfaces.set(p.handle,state);
+   if(previous)releasePixels(previous.layers);
+  }
   // Motion is determined from logical anchors, independently of changed pixels.
   const anchor=p.anchor??{kind:'bounds',x:(bounds.field0+bounds.field8)>>1,y:bounds.fieldc},previous=anchors.get(actor);
   const compatible=previous?.kind===anchor.kind,dx=compatible?previous.x-anchor.x:0,dy=compatible?previous.y-anchor.y:0;
   const moving=(dx!==0||dy!==0)&&Math.abs(dx)<=MAX_STEP&&Math.abs(dy)<=MAX_STEP;
-  const {owner}=state,z=++state.depth;let mask,any=false,color=null;
+  const {owner}=state,z=++state.depth;let mask,any=false,color=null,dirtyTop=p.top,dirtyBottom=p.bottom;
   // WASM: the rectangle's current rows, its previous copy and owner rows go to
   // scratch (16 slack bytes after each pixel block for the SIMD reads).
-  if(wasm?.ready){
+  if(p.copy&&wasm?.ready){
    const n=width*height,previous=n*3+16,maskAt=previous+n*3+16,ownerAt=(maskAt+n+1)>>1,{u8,u16}=wasm.reserve(ownerAt*2+n*2);
-   for(let y=0;y<height;y++){const at=row(info,p.top+y)+p.left*3,o=(p.top+y)*info.width+p.left;u8.set(pixels.subarray(at,at+width*3),y*width*3);u16.set(owner.subarray(o,o+width),ownerAt+y*width);}
+   const first=p.top*info.width+p.left,end=first+(height-1)*info.width+width;
+   // Side-by-side actors can span the same rows without sharing any depth.
+   // A resized bitmap may reinterpret these words with another row stride.
+   const separateColumns=state.dirtyStride===info.width&&p.right<=info.width&&p.bottom<=info.height&&
+    (p.right<=state.dirtyLeft||p.left>=state.dirtyRight);
+   const clean=end<=state.dirtyStart||first>=state.dirtyEnd||separateColumns,packed=height===1||width===info.width;
+   // Only clips overlapping earlier paints can have nonzero depth. The WASM
+   // scratch is shared, so initialize clean clips even when two sizes match.
+   if(clean)u16.fill(0,ownerAt,ownerAt+n);
+   else if(packed)u16.set(owner.subarray(first,end),ownerAt);
+   const packedPixels=packed&&packedBgr(info,pixels,p.left,p.top,width,height,u8);
+   if(packedPixels)u8.set(packedPixels,0);
+   else for(let y=0;y<height;y++){
+    const at=row(info,p.top+y)+p.left*3;
+    u8.set(pixels.subarray(at,at+width*3),y*width*3);
+    if(!clean&&!packed){const o=first+y*info.width;u16.set(owner.subarray(o,o+width),ownerAt+y*width);}
+   }
    u8.set(p.copy,previous);any=wasm.motionMask(0,previous,maskAt,ownerAt*2,n,z)!==0;
-   if(any){for(let y=0;y<height;y++)owner.set(u16.subarray(ownerAt+y*width,ownerAt+(y+1)*width),(p.top+y)*info.width+p.left);if(moving){mask=u8.slice(maskAt,maskAt+n);color=u8.slice(0,n*3);}}
-  }else{if(moving)mask=new Uint8Array(width*height);
+   if(any){
+    if(packed)owner.set(u16.subarray(ownerAt,ownerAt+n),first);
+    else for(let y=0;y<height;y++)owner.set(u16.subarray(ownerAt+y*width,ownerAt+(y+1)*width),first+y*info.width);
+    if(moving){mask=u8.slice(maskAt,maskAt+n);color=u8.slice(0,n*3);}
+   }
+  }else if(p.copy){
   for(let y=0;y<height;y++){
-   const at=row(info,p.top+y)+p.left*3,from=y*width*3;
+   const at=row(info,p.top+y)+p.left*3,from=y*width*3;let rowChanged=false;
    for(let x=0;x<width;x++){
     const s=at+x*3,c=from+x*3;
-    if(pixels[s]!==p.copy[c]||pixels[s+1]!==p.copy[c+1]||pixels[s+2]!==p.copy[c+2]){if(moving)mask[y*width+x]=1;owner[(p.top+y)*info.width+p.left+x]=z;any=true;}
+    if(pixels[s]!==p.copy[c]||pixels[s+1]!==p.copy[c+1]||pixels[s+2]!==p.copy[c+2]){
+     if(moving){
+      if(!mask)mask=new Uint8Array(width*height);
+      mask[y*width+x]=1;
+     }
+     owner[(p.top+y)*info.width+p.left+x]=z;rowChanged=true;
+    }
+   }
+   if(rowChanged){
+    if(!any)dirtyTop=p.top+y;
+    dirtyBottom=p.top+y+1;any=true;
    }
   }}
   // Anchors stay logical: the display blit cancels a changed bitmap origin.
   anchors.set(actor,anchor);
+  if(any){
+   if(!state.dirtyEnd){
+    state.dirtyStride=info.width;state.dirtyLeft=p.left;state.dirtyRight=p.right;
+   }else if(state.dirtyStride===info.width){
+    state.dirtyLeft=Math.min(state.dirtyLeft,p.left);state.dirtyRight=Math.max(state.dirtyRight,p.right);
+   }else state.dirtyStride=0; // The same allocation can be reinterpreted with a different width.
+   if(p.right>info.width||p.bottom>info.height)state.dirtyStride=0;
+   state.dirtyStart=Math.min(state.dirtyStart,dirtyTop*info.width+p.left);
+   state.dirtyEnd=Math.max(state.dirtyEnd,(dirtyBottom-1)*info.width+p.right);
+  }
   // Static paint remains in the owner map and still occludes moving actors.
-  if(!any||!moving){layerOf.delete(actor);return;}
-  if(!color){color=new Uint8Array(width*height*3);
-  for(let y=0;y<height;y++){const at=row(info,p.top+y)+p.left*3;color.set(pixels.subarray(at,at+width*3),y*width*3);}}
+  if(!any||!moving){
+   layerOf.delete(actor);
+   // Custom kernels may retain buffers passed to their scratch adapter.
+   if(p.copy&&active&&p.epoch===storageEpoch&&!pending&&(!wasm||wasm===nativeWasmKernels))spare=p.copy;
+   return;
+  }
+  if(!color){
+   color=new Uint8Array(width*height*3);
+   const packed=packedBgr(info,pixels,p.left,p.top,width,height);
+   if(packed)color.set(packed);
+   else for(let y=0;y<height;y++){
+    const at=row(info,p.top+y)+p.left*3;
+    color.set(pixels.subarray(at,at+width*3),y*width*3);
+   }
+  }
   const layer={z,left:p.left,top:p.top,width,height,mask,color,under:p.copy,dx,dy,moving,taken:0};
   state.layers.push(layer);layerOf.set(actor,layer);
  }
  // Records the back surface and offset each display shows (from its blits).
- function display(canvas,blit){if(blit)blits.set(canvas,{source:blit.source,dx:blit.x-blit.sourceX,dy:blit.y-blit.sourceY});}
+ let privateBlit=null;
+ function display(canvas,blit){
+  if(!blit)return;
+  const source=blit.source,dx=blit.x-blit.sourceX,dy=blit.y-blit.sourceY;
+  // At native rate a backing commonly repeats an identical blit without any
+  // pose planner borrowing its offset. Only that private record can be reused.
+  if(!active&&privateBlit&&privateBlit===blits.get(canvas)&&Object.is(privateBlit.source,source)&&Object.is(privateBlit.dx,dx)&&Object.is(privateBlit.dy,dy))return;
+  const record={source,dx,dy};blits.set(canvas,record);privateBlit=active?null:record;
+ }
+ // Actors retain only the scalar metadata needed by slide after these layers
+ // are consumed. Published layer records already own their pixel references.
+ function releasePixels(layers){for(const layer of layers)layer.mask=layer.color=layer.under=null;}
+ // A clip may change static or moving depth. Words outside all painted
+ // clips are already zero. For narrow paints avoid clearing the untouched
+ // screen-width gap between rows. Dense or mixed layouts keep one bulk fill.
+ function clearDepth(state){
+  if(!state.dirtyEnd)return;
+  const stride=state.dirtyStride,width=state.dirtyRight-state.dirtyLeft;
+  if(stride&&width*4<=stride&&stride-width>=64&&state.dirtyEnd-state.dirtyStart>stride){
+   const end=state.dirtyEnd;
+   for(let at=Math.floor(state.dirtyStart/stride)*stride+state.dirtyLeft;at<end;at+=stride)
+    state.owner.fill(0,at,at+width);
+  }else state.owner.fill(0,state.dirtyStart,state.dirtyEnd);
+  state.dirtyStart=Infinity;state.dirtyEnd=0;
+ }
+ // Successful native bitmap deletion retires only capture-owned references.
+ // Published patches already own their arrays and remain valid for presentation.
+ function retireBitmap(handle){
+  spare=null;privateBlit=null;storageEpoch++;
+  const state=surfaces.get(handle);if(state)releasePixels(state.layers);
+  surfaces.delete(handle);for(const [canvas,blit] of blits)if(blit.source===handle)blits.delete(canvas);
+  if(pending?.handle===handle)pending=null;
+ }
  // Motion for one display since the previous take, in display coordinates, and
  // the patch of the display it can affect. Returns null when nothing moves.
  // exclude: display rectangles of pets shown at in-between poses; layers that
  // overlap them do not slide.
- function take(canvas,exclude=[]){
+ function take(canvas,exclude=[],areaOf){
   const blit=blits.get(canvas),state=blit&&surfaces.get(blit.source);if(!state)return null;
-  const frame=state.layers,map=state.owner,handle=blit.source;state.layers=[];state.depth=0;taken++;
-  const near=l=>exclude.some(r=>l.left+blit.dx<r.x+r.width&&l.left+l.width+blit.dx>r.x&&l.top+blit.dy<r.y+r.height&&l.top+l.height+blit.dy>r.y);
-  for(const l of frame)if(l.moving&&near(l))l.moving=false;
-  const moving=frame.filter(l=>l.moving);if(!moving.length){map.fill(0);return null;}
-  const info=surface.describeBitmap(handle);
+  const frame=state.layers,map=state.owner,handle=blit.source;state.depth=0;taken++;
+  // Static paint can have depth owners even when it queued no sliding layers.
+  if(!frame.length){clearDepth(state);return null;}
+  state.layers=[];
+  const {dx,dy}=blit;
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
-  for(const l of moving){x0=Math.min(x0,l.left,l.left+l.dx);y0=Math.min(y0,l.top,l.top+l.dy);x1=Math.max(x1,l.left+l.width,l.left+l.width+l.dx);y1=Math.max(y1,l.top+l.height,l.top+l.height+l.dy);}
+  for(const l of frame){
+   if(!l.moving)continue;
+   const count=exclude.length;
+   if(count){
+    const left=l.left+dx,right=l.left+l.width+dx,top=l.top+dy,bottom=l.top+l.height+dy;
+    for(let i=0;i<count;i++){
+     if(!(i in exclude))continue;
+     const entry=exclude[i],r=areaOf?areaOf(entry):entry;
+     if(left<r.x+r.width&&right>r.x&&top<r.y+r.height&&bottom>r.y){
+      l.moving=false;break;
+     }
+    }
+    if(!l.moving)continue;
+   }
+   x0=Math.min(x0,l.left,l.left+l.dx);y0=Math.min(y0,l.top,l.top+l.dy);
+   x1=Math.max(x1,l.left+l.width,l.left+l.width+l.dx);y1=Math.max(y1,l.top+l.height,l.top+l.height+l.dy);
+  }
+  if(x0===Infinity){clearDepth(state);releasePixels(frame);return null;}
+  const info=surface.describeBitmap(handle);
   x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(info.width,x1);y1=Math.min(info.height,y1);
-  if(x0>=x1||y0>=y1){map.fill(0);return null;}
-  for(const l of moving)l.taken=taken;
-  const width=x1-x0,height=y1-y0,patchOwner=new Uint16Array(width*height);
-  for(let y=0;y<height;y++)patchOwner.set(map.subarray((y0+y)*info.width+x0,(y0+y)*info.width+x1),y*width);
-  map.fill(0);
-  // Only sliding layers need transport; the owner map retains static occluders.
-  const inside=frame.filter(l=>l.moving&&l.left<x1&&l.left+l.width>x0&&l.top<y1&&l.top+l.height>y0);
-  return {x:x0+blit.dx,y:y0+blit.dy,width,height,owner:patchOwner,layers:inside.map(l=>({...l,left:l.left-x0,top:l.top-y0}))};
+  if(x0>=x1||y0>=y1){clearDepth(state);releasePixels(frame);return null;}
+  const width=x1-x0,height=y1-y0,start=y0*info.width+x0;
+  let patchOwner;
+  if(height===1||width===info.width){
+   const end=start+width*height,first=Math.max(start,state.dirtyStart),last=Math.min(end,state.dirtyEnd);
+   // A room-wide sweep can include whole clean rows above or below the paints.
+   // Use one slice for tiny or mostly dense patches and preserve short-map bounds.
+   const cleanWords=(first-start)+(end-last);
+   if(height>1&&cleanWords>=64&&cleanWords*4>=end-start&&Number.isInteger(start)&&Number.isInteger(end)&&end<=map.length&&
+      first<last&&Number.isInteger(first)&&Number.isInteger(last)&&(first-start>=width||end-last>=width)){
+    patchOwner=new Uint16Array(end-start);
+    patchOwner.set(map.subarray(first,last),first-start);
+   }else patchOwner=map.slice(start,end);
+  }
+  else{
+   patchOwner=new Uint16Array(width*height);
+   // Motion sweeps beyond the current paints. Those cells already have the
+   // correct zero depth. Column bounds apply only in the recorded row layout.
+   const top=Math.max(y0,Math.floor(state.dirtyStart/info.width));
+   const bottom=Math.min(y1,Math.ceil(state.dirtyEnd/info.width));
+   const sameStride=state.dirtyStride===Object.getOwnPropertyDescriptor(info,'width')?.value;
+   const left=sameStride?Math.max(x0,state.dirtyLeft):x0;
+   const right=sameStride?Math.min(x1,state.dirtyRight):x1;
+   if(left<right)for(let y=top;y<bottom;y++){
+    const at=y*info.width+left;
+    patchOwner.set(map.subarray(at,at+right-left),(y-y0)*width+(left-x0));
+   }
+  }
+  clearDepth(state);
+  // The frame was detached from capture above. Reuse its list for transport.
+  // Actor slide records keep their anchors; the published records own the pixels.
+  let count=0;
+  for(let i=0;i<frame.length;i++){
+   const l=frame[i];
+   if(l.moving){
+    l.taken=taken;
+    if(l.left<x1&&l.left+l.width>x0&&l.top<y1&&l.top+l.height>y0)
+     frame[count++]={...l,left:l.left-x0,top:l.top-y0};
+   }
+   l.mask=l.color=l.under=null;
+  }
+  frame.length=count;
+  return{x:x0+dx,y:y0+dy,width,height,owner:patchOwner,layers:frame};
  }
  // Display offset (display - bitmap) and source bitmap of a display's blits.
- const offset=canvas=>blits.get(canvas)??null;
+ const offset=canvas=>{const record=blits.get(canvas)??null;if(record===privateBlit)privateBlit=null;return record;};
  // The slide of an actor's layer in the motion the last take returned, or null (it snaps or stays).
  const slide=actor=>{const l=layerOf.get(actor);return l&&l.taken===taken&&l.moving?{dx:l.dx,dy:l.dy}:null;};
- return {before,sprite,after,display,take,offset,slide,setActive(on){active=Boolean(on);if(!active){pending=null;for(const state of surfaces.values()){state.layers=[];state.depth=0;}}}};
+ return {before,get beforeClip(){return active?before:null;},sprite,after,display,retireBitmap,take,offset,slide,setActive(on){active=Boolean(on);if(!active){spare=null;storageEpoch++;pending=null;for(const state of surfaces.values()){clearDepth(state);releasePixels(state.layers);state.layers=[];state.depth=0;}}}};
+}
+
+function privateMotionPlane(plane,type){
+ return ArrayBuffer.isView(plane)&&Object.getPrototypeOf(plane)===type.prototype&&
+  !Object.hasOwn(plane,'buffer')&&plane.buffer instanceof ArrayBuffer&&!plane.buffer.resizable;
 }
 
 // Compositor state for one visible canvas. base: RGBA of the patch in frame N.
 export function composeBrowserFrameMotion(patch,base,t){
  const out=new Uint8ClampedArray(base),{width,height,owner,layers}=patch,progress=Math.min(1,Math.max(0,t));
  if(progress>=1)return out;
- const zMoving=new Set(layers.filter(l=>l.moving).map(l=>l.z));
+ let firstDepth,secondDepth,movingDepths,lastFront,lastFrontMoves;
  const put=(i,bgr,at)=>{out[i]=bgr[at+2];out[i+1]=bgr[at+1];out[i+2]=bgr[at];out[i+3]=255;};
+ // Capture publishes unique depths in increasing paint order. External patches
+ // can arrive unordered or with equal depths, where each sort must stay stable.
+ let inPaintOrder=true;
+ for(let i=1;i<layers.length;i++){
+  if(!(layers[i-1].z<layers[i].z)){inPaintOrder=false;break;}
+ }
  // Remove moving actors where they are still topmost, back to front.
- for(const l of [...layers].sort((a,b)=>b.z-a.z)){
+ const eraseOrder=inPaintOrder?layers:[...layers].sort((a,b)=>b.z-a.z);
+ for(let i=0;i<eraseOrder.length;i++){
+  const l=eraseOrder[inPaintOrder?eraseOrder.length-1-i:i];
   if(!l.moving)continue;
-  for(let y=0;y<l.height;y++)for(let x=0;x<l.width;x++){
-   if(!l.mask[y*l.width+x])continue;const px=l.left+x,py=l.top+y;
-   if(px<0||py<0||px>=width||py>=height||owner[py*width+px]!==l.z)continue;
-   put((py*width+px)*4,l.under,(y*l.width+x)*3);
+  // At this phase the ink can land on exactly its native pixels. Every
+  // erased pixel has owner === l.z, so its ink will pass the depth test.
+  // Shared or delegated planes keep both passes and their separate reads.
+  if(Math.round(l.dx*(1-progress))===0&&Math.round(l.dy*(1-progress))===0&&
+     privateMotionPlane(owner,Uint16Array)&&privateMotionPlane(l.mask,Uint8Array)&&privateMotionPlane(l.under,Uint8Array))continue;
+  const x0=Math.max(0,Math.ceil(-l.left)),x1=Math.min(l.width,width-l.left);
+  const y0=Math.max(0,Math.ceil(-l.top)),y1=Math.min(l.height,height-l.top);
+  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+   const src=y*l.width+x;if(!l.mask[src])continue;
+   const dest=(l.top+y)*width+(l.left+x);
+   if(owner[dest]===l.z)put(dest*4,l.under,src*3);
   }
  }
  // Draw them at their interpolated positions, front to back order preserved.
- for(const l of [...layers].sort((a,b)=>a.z-b.z)){
+ const paintOrder=inPaintOrder?layers:[...layers].sort((a,b)=>a.z-b.z);
+ for(let i=0;i<paintOrder.length;i++){
+  const l=paintOrder[i];
   if(!l.moving)continue;
-  const ox=Math.round(l.dx*(1-progress)),oy=Math.round(l.dy*(1-progress));
-  for(let y=0;y<l.height;y++)for(let x=0;x<l.width;x++){
-   if(!l.mask[y*l.width+x])continue;const px=l.left+x+ox,py=l.top+y+oy;
-   if(px<0||py<0||px>=width||py>=height)continue;
-   const front=owner[py*width+px];if(front>l.z&&!zMoving.has(front))continue;
-   put((py*width+px)*4,l.color,(y*l.width+x)*3);
+  const left=l.left+Math.round(l.dx*(1-progress)),top=l.top+Math.round(l.dy*(1-progress));
+  const x0=Math.max(0,Math.ceil(-left)),x1=Math.min(l.width,width-left);
+  const y0=Math.max(0,Math.ceil(-top)),y1=Math.min(l.height,height-top);
+  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+   const src=y*l.width+x;if(!l.mask[src])continue;
+   const dest=(top+y)*width+(left+x),front=owner[dest];
+   if(front>l.z){
+    if(layers.length===1)continue;
+    // An actor can slide over a higher depth only when that actor moved away.
+    if(front!==lastFront){
+     // The first occlusion snapshots the moving depths. The common pair
+     // needs two scalars; a larger group keeps constant-time Set lookup.
+     if(lastFront===undefined){
+      let count=0;
+      for(const other of layers)if(other.moving){
+       const z=other.z;
+       if(count===0)firstDepth=z;
+       else if(count===1)secondDepth=z;
+       else{
+        if(!movingDepths){movingDepths=new Set();movingDepths.add(firstDepth);movingDepths.add(secondDepth);}
+        movingDepths.add(z);
+       }
+       count++;
+      }
+     }
+     lastFront=front;lastFrontMoves=movingDepths?movingDepths.has(front):front===firstDepth||front===secondDepth;
+    }
+    if(!lastFrontMoves)continue;
+   }
+   put(dest*4,l.color,src*3);
   }
  }
  return out;
@@ -164,17 +392,99 @@ export function composeBrowserFrameMotion(patch,base,t){
 // underlay only where they are still visible, and its pose is drawn only over
 // its own or background pixels there (later actors stay in front). Pixel data
 // from the worker is BGR; base is RGBA of the poses' region.
+// Later native draws must be peeled away before comparing a covered pet's
+// snapshot. Disjoint pets need no list. Incomplete phases stay in the base.
+export function higherBrowserPoseErases(pets,index,t,draws,phasePoses){
+ const e=pets[index].erase;let higher=null;
+ // The GPU already selected its active pets in drawing order for this phase.
+ for(let j=(draws??pets).length-1;j>=0;j--){
+  const i=draws?draws[j][0]:j;
+  if(i<=index)break;
+  if(phasePoses&&!phasePoses[i])continue;
+  const other=pets[i],r=other.erase;
+  if(r.x>=e.x+e.width||r.y>=e.y+e.height||e.x>=r.x+r.width||e.y>=r.y+r.height)continue;
+  if(draws||phasePoses||other.poses.some(p=>Math.abs(p.t-t)<1e-9))(higher??=[]).push(i);
+ }
+ return higher;
+}
+
 export function composeBrowserFramePoses(data,t){
  const out=new Uint8ClampedArray(data.base);if(t>=1)return out;
  const index=(x,y)=>((y-data.y)*data.width+(x-data.x))*4;
- const same=(i,bgr,j)=>data.base[i]===bgr[j+2]&&data.base[i+1]===bgr[j+1]&&data.base[i+2]===bgr[j];
+ const same=(rgba,i,bgr,j)=>rgba[i]===bgr[j+2]&&rgba[i+1]===bgr[j+1]&&rgba[i+2]===bgr[j];
  const put=(i,bgr,j)=>{out[i]=bgr[j+2];out[i+1]=bgr[j+1];out[i+2]=bgr[j];out[i+3]=255;};
- const inside=(x,y)=>x>=data.x&&y>=data.y&&x<data.x+data.width&&y<data.y+data.height;
- for(const pet of data.pets){
-  const e=pet.erase,pose=pet.poses.find(p=>Math.abs(p.t-t)<1e-9);if(!pose)continue;
-  const visible=(x,y)=>{if(x<e.x||y<e.y||x>=e.x+e.width||y>=e.y+e.height)return true;const i=index(x,y),j=((y-e.y)*e.width+(x-e.x))*3;return same(i,e.native,j)||same(i,e.under,j);};
-  for(let y=e.y;y<e.y+e.height;y++)for(let x=e.x;x<e.x+e.width;x++){if(!inside(x,y))continue;const i=index(x,y),j=((y-e.y)*e.width+(x-e.x))*3;if(same(i,e.native,j))put(i,e.under,j);}
-  for(let y=pose.y;y<pose.y+pose.height;y++)for(let x=pose.x;x<pose.x+pose.width;x++){const k=(y-pose.y)*pose.width+(x-pose.x);if(!pose.mask[k]||!inside(x,y)||!visible(x,y))continue;put(index(x,y),pose.pixels,k*3);}
+ const right=data.x+data.width,bottom=data.y+data.height;
+ // Both passes and the occlusion check use the same phase from this publication.
+ const phasePoses=data.pets.length>1?new Array(data.pets.length):null;
+ let singlePose,frontmostPose=-1;
+ // Restore the native rectangles before any intermediate ink is laid down.
+ for(let n=data.pets.length-1;n>=0;n--){
+  const pet=data.pets[n];
+  const pose=pet.poses.find(p=>Math.abs(p.t-t)<1e-9);
+  if(phasePoses)phasePoses[n]=pose;else singlePose=pose;
+  if(!pose)continue;
+  if(frontmostPose===-1)frontmostPose=n;
+  const e=pet.erase;
+  const eraseLeft=Math.max(data.x,e.x),eraseTop=Math.max(data.y,e.y);
+  const eraseRight=Math.min(right,e.x+e.width),eraseBottom=Math.min(bottom,e.y+e.height);
+  if(eraseLeft>=eraseRight)continue;
+  // A native underlay contains byte values, so reading its RGB does not
+  // trigger conversions between output stores as a delegated array can.
+  let lastUnder,byteUnder=false;
+  for(let y=eraseTop;y<eraseBottom;y++){
+   let i=index(eraseLeft,y),j=((y-e.y)*e.width+eraseLeft-e.x)*3;
+   for(let x=eraseLeft;x<eraseRight;x++,i+=4,j+=3){
+    const ink=e.native,r=out[i];if(r!==ink[j+2])continue;
+    const g=out[i+1];if(g!==ink[j+1])continue;
+    const b=out[i+2];if(b!==ink[j])continue;
+    const under=e.under;
+    if(under!==lastUnder){lastUnder=under;byteUnder=privateMotionPlane(under,Uint8Array);}
+    if(!byteUnder){put(i,under,j);continue;}
+    const red=under[j+2],green=under[j+1],blue=under[j];
+    if(r===red&&g===green&&b===blue&&out[i+3]===255)continue;
+    out[i]=red;out[i+1]=green;out[i+2]=blue;out[i+3]=255;
+   }
+  }
+ }
+ for(let n=0;n<data.pets.length;n++){
+  const pet=data.pets[n];
+  const pose=phasePoses?phasePoses[n]:singlePose;if(!pose)continue;
+  const e=pet.erase;
+  // Only ink inside the native silhouette can need the higher pets' erase records.
+  let higher=n<frontmostPose?undefined:null;
+  const poseLeft=Math.max(data.x,pose.x),poseTop=Math.max(data.y,pose.y);
+  const poseRight=Math.min(right,pose.x+pose.width),poseBottom=Math.min(bottom,pose.y+pose.height);
+  if(poseLeft>=poseRight)continue;
+  for(let y=poseTop;y<poseBottom;y++){
+   let i=index(poseLeft,y),k=(y-pose.y)*pose.width+poseLeft-pose.x;
+   for(let x=poseLeft;x<poseRight;x++,i+=4,k++){
+    if(!pose.mask[k])continue;
+    const outside=x<e.x||y<e.y||x>=e.x+e.width||y>=e.y+e.height;
+    if(!outside){
+     if(higher===undefined)higher=higherBrowserPoseErases(data.pets,n,t,undefined,phasePoses);
+     const j=((y-e.y)*e.width+(x-e.x))*3;
+     if(!higher){
+      if(!same(data.base,i,e.native,j)&&!same(data.base,i,e.under,j))continue;
+     }else{
+      // Compare the colour visible immediately before the higher pets drew.
+      // The output already contains intermediate poses, so it cannot serve
+      // as the occlusion reference for this pass.
+      let r=data.base[i],g=data.base[i+1],b=data.base[i+2];
+      for(let nHigher=0;nHigher<higher.length;nHigher++){
+       const layer=data.pets[higher[nHigher]].erase,lx=x-layer.x,ly=y-layer.y;
+       if(lx<0||ly<0||lx>=layer.width||ly>=layer.height)continue;
+       const at=(ly*layer.width+lx)*3,ink=layer.native;
+       if(b===ink[at]&&g===ink[at+1]&&r===ink[at+2]){
+        const under=layer.under;b=under[at];g=under[at+1];r=under[at+2];
+       }
+      }
+      const ink=e.native,under=e.under;
+      if(!(b===ink[j]&&g===ink[j+1]&&r===ink[j+2])&&!(b===under[j]&&g===under[j+1]&&r===under[j+2]))continue;
+     }
+    }
+    put(i,pose.pixels,k*3);
+   }
+  }
  }
  return out;
 }

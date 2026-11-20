@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {createNativeWorldRendererSurfaces} from '../web/native-world-renderer-surfaces.js';
@@ -34,12 +35,79 @@ test('default rotated material matches independently decoded eyelid cuts across 
  }
  assert.equal(f.draws(),before);
 });
+test('rotated eyelid service is reused across surface entry paths and late overrides within its world',async()=>{
+ const url=new URL('../web/native-surface-circle.js',import.meta.url);
+ const source=readFileSync(url,'utf8').replace(/from '(\.\/[^']+)'/g,(_,path)=>`from '${new URL(path,url).href}'`)
+   .replace('import {createNativeRotatedCircle}', 'import {createNativeRotatedCircle as originalFactory}');
+ const counter=`
+   export const constructions=[];
+   function createNativeRotatedCircle(world){constructions.push(world);return originalFactory(world);}
+ `;
+ const module=await import('data:text/javascript;base64,'+Buffer.from(source+counter).toString('base64'));
+ const first=fixture(40,40),second=fixture(40,40);
+ const firstAPI=module.createNativeSurfaceCircle(first.world),secondAPI=module.createNativeSurfaceCircle(second.world);
+ second.world.global662cd8.fill(187);
+ function draw(f,api,angle){
+  f.s.field94.fill(0);
+  Object.assign(f.p,{field20:10,field24:10,field28:20,field2c:20,fieldc:0,field4:9,field1c:-4,field34:angle,field38:5});
+  assert.equal(api.draw(f.s,f.p),true);
+  const expected=new Uint8Array(f.s.field94.length),rows=eyelidExtentRows(10,{closure:50,angle});
+  const offset=f.world.global663388[248]*4,ink=f.world.global662cd8.subarray(offset,offset+3);
+  for(let y=0;y<rows.length;y++)for(let x=rows[y].start;x<rows[y].end;x++)expected.set(ink,((29-y)*40+10+x)*3);
+  assert.deepEqual(f.s.field94,expected);
+ }
+ assert.equal(module.constructions.length,0);
+ draw(first,firstAPI,32);
+ const originalBytes=first.heap.bytes;
+ first.heap.bytes=function(...args){return originalBytes.apply(this,args);};
+ try{draw(first,firstAPI,-32);}finally{first.heap.bytes=originalBytes;}
+ let overrides=0;
+ first.world.drawNativeRotatedCircle4651e0=()=>{
+  overrides++;
+  delete first.world.drawNativeRotatedCircle4651e0;
+  draw(first,firstAPI,64);
+  return 1;
+ };
+ first.p.field34=0;
+ assert.equal(firstAPI.draw(first.s,first.p),true);
+ assert.equal(overrides,1);
+ draw(second,secondAPI,32);
+ assert.equal(module.constructions.length,2);
+ assert.equal(module.constructions[0]===first.world,true);
+ assert.equal(module.constructions[1]===second.world,true);
+});
+
 test('empty cut still acquires pixels and second stride; live cut mutation and captured tables are honored',()=>{
  const f=fixture(20,20),api=createNativeRotatedCircle(f.world),table={address:123},calls=[];f.s.field0=table;Object.assign(f.p,{field20:2,field24:2,field28:10,field2c:10,field38:0,field34:0});
  f.world.invokeNativeRotatedCircleVirtual=(surface,captured,slot)=>{calls.push(slot);assert.equal(captured,table);return slot===4?surface.field94:surface.field1c;};
  assert.equal(api.draw(f.s,f.p),false);assert.deepEqual(calls,[16,4,16]);assert.ok(f.s.field94.every(x=>x===0));
  calls.length=0;f.world.invokeNativeRotatedCircleVirtual=(surface,captured,slot)=>{calls.push(slot);if(calls.length===3)f.p.field38=3;return slot===4?surface.field94:surface.field1c;};
  assert.equal(api.draw(f.s,f.p),true);assert.ok(f.s.field94.some(x=>x!==0));
+});
+test('rotated eyelids reuse live table views and follow a replacement colour map',()=>{
+ const f=fixture(40,40),api=createNativeSurfaceCircle(f.world);
+ const tableViews=createNativeHeapRecordViews(f.heap,f.s);
+ tableViews.pointers.add(0x2c);
+ const delta=f.heap.bytes(tableViews.record(0x2c,12).field0);
+ const map=f.world.global663388,replacement=Uint8Array.from(map);
+ const watched=[map,f.world.global663530,delta,replacement],counts=[0,0,0,0];
+ const original=globalThis.DataView;
+ globalThis.DataView=new Proxy(original,{construct(target,args){
+  const index=watched.findIndex(bytes=>bytes.buffer===args[0]&&bytes.byteOffset===args[1]&&bytes.length===args[2]);
+  if(index>=0)counts[index]++;
+  return Reflect.construct(target,args);
+ }});
+ try{
+  for(const [table,ink] of [[map,22],[map,37],[replacement,51]]){
+   table[248]=ink;f.world.global663388=table;f.s.field94.fill(0);
+   Object.assign(f.p,{field20:10,field24:10,field28:20,field2c:20,fieldc:0,field4:9,field1c:-4,field34:32,field38:5});
+   assert.equal(api.draw(f.s,f.p),true);
+   const expected=new Uint8Array(f.s.field94.length),rows=eyelidExtentRows(10,{closure:50,angle:32});
+   for(let y=0;y<rows.length;y++)for(let x=rows[y].start;x<rows[y].end;x++)expected.set(f.world.global662cd8.subarray(ink*4,ink*4+3),((29-y)*40+10+x)*3);
+   assert.deepEqual(f.s.field94,expected);
+  }
+ }finally{globalThis.DataView=original;}
+ assert.deepEqual(counts,[1,1,1,1],'colour map, widths, signed deltas and replacement map constructions');
 });
 test('near180 cut advances skipped signed row deltas and samples only its final rows without texture locks',()=>{
  const f=fixture(20,20);Object.assign(f.p,{field20:2,field24:2,field28:8,field2c:8,field38:3,field34:128,field10:f.alloc(4)});
@@ -48,6 +116,42 @@ test('near180 cut advances skipped signed row deltas and samples only its final 
  const expected=new Uint8Array(f.s.field94.length),c=f.world.global663388[2],base=(20-2-5)*20+2;
  for(const [offset,width] of [[61,4],[81,5]])for(let x=0;x<width;x++)expected.set(f.world.global662cd8.subarray(c*4,c*4+3),(base+offset+x)*3);
  assert.deepEqual(f.s.field94,expected);
+});
+
+test('rotated eyelid colour lookup follows shared slices, transient wrappers, transfer and changed extents',()=>{
+ const f=fixture(40,40),api=createNativeRotatedCircle(f.world);
+ Object.assign(f.p,{field20:10,field24:10,field28:20,field2c:20,fieldc:0,field4:9,field34:96,field38:5});
+ const cut=eyelidExtentRows(10,{closure:50,angle:32});
+ function paint(table,ink){
+  f.world.global663388=table;f.s.field94.fill(0);
+  assert.equal(api.draw(f.s,f.p),true);
+  const expected=new Uint8Array(f.s.field94.length);
+  for(let y=0;y<cut.length;y++)for(let x=cut[y].start;x<cut[y].end;x++)
+   expected.set(f.world.global662cd8.subarray(ink*4,ink*4+3),((29-y)*40+10+x)*3);
+  assert.deepEqual(f.s.field94,expected);
+ }
+ const shared=new Uint8Array(new SharedArrayBuffer(258));
+ const slice=shared.subarray(1,257);
+ shared[249]=21;paint(slice,21);
+ Atomics.store(shared,249,17);paint(slice,17);
+ shared[250]=31;paint(shared.subarray(2,258),31);
+ paint(shared.subarray(1,257),17);
+ const source=new Uint8Array(256);source[248]=9;paint(source,9);
+ const moved=structuredClone(source,{transfer:[source.buffer]});
+ assert.throws(()=>api.draw(f.s,f.p),TypeError);
+ paint(moved,9);
+ if(typeof ArrayBuffer.prototype.resize==='function'){
+  const buffer=new ArrayBuffer(256,{maxByteLength:320}),map=new Uint8Array(buffer);
+  map[248]=43;paint(map,43);buffer.resize(200);
+  assert.throws(()=>api.draw(f.s,f.p),RangeError);
+  buffer.resize(280);map[248]=55;paint(map,55);
+ }
+ if(typeof SharedArrayBuffer.prototype.grow==='function'){
+  const buffer=new SharedArrayBuffer(200,{maxByteLength:320}),map=new Uint8Array(buffer);
+  f.world.global663388=map;
+  assert.throws(()=>api.draw(f.s,f.p),RangeError);
+  buffer.grow(280);Atomics.store(map,248,63);paint(map,63);
+ }
 });
 test('rotated cut intersects displaced fuzzy spans in pixel coordinates for both angle signs',()=>{
  const f=fixture(20,20),api=createNativeRotatedCircle(f.world);Object.assign(f.p,{field20:3,field24:2,field28:9,field2c:8,field38:3,fieldc:3});

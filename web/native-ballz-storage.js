@@ -1,6 +1,7 @@
 import { createNativeHeapRecordViews, nativeActorRetainedView } from "./native-actor-storage.js";
 import { nativeRuntimeMemoryFor, nativeRuntimeAttachments, nativeRuntimeSpan } from "./native-runtime-memory.js";
 import { createNativeBallFrameStorage } from "./native-ball-frame-construction.js";
+import { registerNativeCartesianFrameStorage } from "./native-cartesian-pose-cache.js";
 import { createNativeCartesianRecordStorage } from "./native-cartesian-buffers.js";
 
 // Projections of453920/4542e0 storage only. Decorating the original allocation
@@ -103,6 +104,7 @@ export function nativeBallzFrameStorage(allocation) {
     get: () => memory.readPointer(allocation, 0x544),
     set: value => memory.writePointer(allocation, 0x544, value) });
   decorate(allocation, frame, Object.keys(frame));
+  registerNativeCartesianFrameStorage(allocation, nativeRuntimeSpan(allocation));
   frame.state.backing = frame.state.bytes; memory.bindView(frame.state, allocation);
   prepared.add(allocation); return allocation;
 }

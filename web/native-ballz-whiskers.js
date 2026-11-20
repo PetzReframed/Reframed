@@ -1,7 +1,7 @@
 import {nativeRuntimeMemoryFor,nativeByteDataView} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {nativeSignedRound as round} from './color-state.js';
-import {fillNativePaletteSpan} from './native-palette-spans.js';
+import {drawNativeBgrEdge,fillNativePaletteSpan} from './native-palette-spans.js';
 //458f00..458fc9,467e50..468006,467bf0..467e4e.
 export function createNativeBallzWhiskers(world){
  const fail=n=>{throw new Error(`Native Ballz whiskers requires ${n}.`);};
@@ -20,6 +20,22 @@ export function createNativeBallzWhiskers(world){
   const pixels=bytes(virtual(surface,4)),stride=virtual(surface,0x10),dx=(endX-x)|0,dy=(endY-y)|0,ax=(Math.abs(dx)*2)|0,ay=(Math.abs(dy)*2)|0,sx=dx>=0?1:-1,sy=dy>=0?1:-1;
   // The pixel loop makes no calls, so one palette acquisition serves the line.
   const palette=bytes(world.global662cd8===undefined?call('getNativeBitmapDibPalette'):world.global662cd8);
+  // Only sample the colour once when no pixel can change it. Prove the
+  // bounding rectangle fits before replacing the wrapped signed products;
+  // keep the original byte-at-a-time failure path for incomplete surfaces.
+  if(typeof color==='number'&&Number.isInteger(stride)&&stride>0&&stride<=0x7fffffff&&
+     x>=0&&endX>=0&&y>=0&&endY>=0&&Math.abs(dx)<=0x1fffffff&&Math.abs(dy)<=0x1fffffff&&
+     ArrayBuffer.isView(pixels)&&Object.getPrototypeOf(pixels)===Uint8Array.prototype&&
+     ArrayBuffer.isView(palette)&&Object.getPrototypeOf(palette)===Uint8Array.prototype&&
+     !Object.hasOwn(pixels,'length')&&!Object.hasOwn(pixels,'buffer')&&
+     !Object.hasOwn(palette,'length')&&!Object.hasOwn(palette,'buffer')&&
+     pixels.buffer instanceof ArrayBuffer&&palette.buffer instanceof ArrayBuffer&&pixels.buffer!==palette.buffer){
+   const last=Math.max(y,endY)*stride+Math.max(x,endX)*3,entry=(color&255)*4;
+   if(last<=0x7fffffff&&last+3<=pixels.length&&entry+3<=palette.length){
+    drawNativeBgrEdge(pixels,y*stride+x*3,sy*stride,sx*3,ax,ay,palette[entry],palette[entry+1],palette[entry+2]);
+    virtual(surface,8);return;
+   }
+  }
   const paint=()=>fillNativePaletteSpan(pixels,palette,(Math.imul(y,stride)+Math.imul(x,3))|0,1,color);
   if(ax>ay){let error=(ay-(ax>>1))|0;for(;;){paint();if(x===endX)break;if(error>=0){y=(y+sy)|0;error=(error-ax)|0;}x=(x+sx)|0;error=(error+ay)|0;}}
   else{let error=(ax-(ay>>1))|0;for(;;){paint();if(y===endY)break;if(error>=0){x=(x+sx)|0;error=(error-ay)|0;}y=(y+sy)|0;error=(error+ax)|0;}}

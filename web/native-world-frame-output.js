@@ -1,7 +1,7 @@
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
 import { createNativeSceneMembership } from './native-scene-membership.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
-import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { nativeRuntimeMemoryFor, readNativeRuntimePointerWord } from './native-runtime-memory.js';
 import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE } from './native-reference-link.js';
 
 // Collect4cf460 ->4c0c90 flags0/2; predicate4c9350 + virtual14=40d200.
@@ -32,8 +32,12 @@ export function createNativeWorldFrameOutput(world) {
   };
   const release = value => { if (!nil(value)) call('freeNativePetConstruction', value); };
   const pointers = value => nativeRuntimeMemoryFor(value)?.pointerWords(value) ?? value;
+  const checkedSlot = (array, index) => {
+    if (!Array.isArray(array) || index < 0 || index >= array.length) fail('reached vector slot'); return array[index];
+  };
   const at = (value, index) => {
-    const array = pointers(value); if (!Array.isArray(array) || index < 0 || index >= array.length) fail('reached vector slot'); return array[index];
+    const memory = nativeRuntimeMemoryFor(value);
+    return memory ? readNativeRuntimePointerWord(memory, memory.pointerWords, value, index, checkedSlot) : checkedSlot(value, index);
   };
   const set = (value, index, item) => {
     const array = pointers(value); if (!Array.isArray(array) || index < 0 || index >= array.length) fail('reached vector slot'); array[index] = item;

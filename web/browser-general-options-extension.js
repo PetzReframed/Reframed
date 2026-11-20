@@ -90,19 +90,22 @@ export const BROWSER_NEGLECT_PUT_AWAY_CONTROL='menu.options.general_options.negl
 export const BROWSER_NEGLECT_OFFLINE_CONTROL='menu.options.general_options.neglect_offline';
 export const BROWSER_NEGLECT_PUT_AWAY_KEY='petz-port.neglect-put-away';
 export const BROWSER_NEGLECT_OFFLINE_KEY='petz-port.neglect-offline';
-function neglectSetting(key,{storage=null,fallback=false}={}){
+export const BROWSER_BACKUP_REMINDERS_CONTROL='menu.options.general_options.backup_reminders';
+export const BROWSER_BACKUP_REMINDERS_KEY='petz-port.backup-reminders';
+export const createBrowserBackupReminderSetting=options=>booleanSetting(BROWSER_BACKUP_REMINDERS_KEY,{fallback:true,...options});
+function booleanSetting(key,{storage=null,fallback=false}={}){
  let enabled=fallback===true;try{const stored=storage?.getItem(key);if(stored==='true'||stored==='false')enabled=stored==='true';}catch{}
  const listeners=new Set();
  return Object.freeze({get enabled(){return enabled;},set(value){value=value===true;if(value===enabled)return;enabled=value;try{storage?.setItem(key,String(value));}catch{}for(const listener of listeners)listener(value);},subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);}});
 }
-export const createBrowserNeglectPutAwaySetting=options=>neglectSetting(BROWSER_NEGLECT_PUT_AWAY_KEY,options);
-export const createBrowserNeglectOfflineSetting=options=>neglectSetting(BROWSER_NEGLECT_OFFLINE_KEY,options);
+export const createBrowserNeglectPutAwaySetting=options=>booleanSetting(BROWSER_NEGLECT_PUT_AWAY_KEY,options);
+export const createBrowserNeglectOfflineSetting=options=>booleanSetting(BROWSER_NEGLECT_OFFLINE_KEY,options);
 // Cats hunt and eat mice (port addition, deliberate deviation; off by default from PETZ_CATS_EAT_MICE): on, a
 // hungry cat whose Liveliness is 90 or more may hunt a Mouse for food (native-cat-mouse-food.js). Kept per
 // browser under its own key; a change applies at once.
 export const BROWSER_CATS_EAT_MICE_CONTROL='menu.options.general_options.cats_eat_mice';
 export const BROWSER_CATS_EAT_MICE_KEY='petz-port.cats-eat-mice';
-export const createBrowserCatsEatMiceSetting=options=>neglectSetting(BROWSER_CATS_EAT_MICE_KEY,options);
+export const createBrowserCatsEatMiceSetting=options=>booleanSetting(BROWSER_CATS_EAT_MICE_KEY,options);
 // Use GPU drawing (port addition): the frame presenter composes in-between frames in WebGL2
 // (browser-frame-gpu.js) and falls back to its canvas path by itself. Kept per browser under its own key; a
 // change applies at once. Three stored states: no key (never chosen), 'true' and 'false'. chosen is that state
@@ -128,29 +131,35 @@ export function createBrowserGpuDrawingSetting({storage=null,detect=null}={}){
   subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},
  });
 }
-export function browserGeneralOptionsLayout(template){
+const roomBackgroundKey='menu.options.general_options.room_background_downloads';
+const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
+export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfiguration={}}={}){
+ const policy=createUiAvailability(uiConfiguration);
+ const extra=roomDownloads&&(!policy.hidden(roomBackgroundKey)||!policy.hidden(roomDownloadKey))?62:0;
  const hide=c=>({...c,style:(c.style&~0x10000000)>>>0});
  const positions=new Map([[0x527,[182,64,170,50]],[0x40b,[190,75,154,12]],[0x528,[182,118,170,67]],
   [0x4f8,[190,130,154,12]],[0x4f9,[190,143,154,12]],[0x4fa,[190,157,154,12]],[0x4fb,[190,170,154,12]],
   [0x3ff,[8,147,160,12]],[0x400,[8,160,160,12]],
-  [0x473,[8,191,28,13]],[1,[130,294,70,15]],[2,[206,294,70,15]],[9,[282,294,70,15]],
+  [0x473,[8,191,28,13]],[1,[130,294+extra,70,15]],[2,[206,294+extra,70,15]],[9,[282,294+extra,70,15]],
   [0x406,[4,34,170,39]]]);
  const groups=new Map([['Supply Case',[4,4,170,26]],['Help',[4,77,170,56]],['Startup',[4,137,170,39]],['Warnings and Confirmations',[4,180,170,27]],['Turn All Warnings && Confirmations On',[40,194,128,11]]]);
- return{...template,width:360,height:317,controls:template.controls.map(c=>{
+ return{...template,width:360,height:317+extra,controls:template.controls.map(c=>{
   if(c.id===BROWSER_GENERAL_OPTIONS_LOGO)return{...hide(c),y:343};
   if(BROWSER_GENERAL_OPTIONS_SOUND.includes(c.id)||[0x3f9,0x3fc,0x3fe,0x52f].includes(c.id)||BROWSER_GENERAL_OPTIONS_CAMERA.includes(c.id)||c.id===0xffff&&['Sound Effects','Camera Options'].includes(c.title))return hide(c);
   const at=positions.get(c.id)??(c.id===0xffff?groups.get(c.title):null);
   return at?{...c,x:at[0],y:at[1],width:at[2],height:at[3]}:c;
  })};
 }
-export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,weatherFast=null,neglectPutAway=null,neglectOffline=null,catsEatMice=null,petAutosave=null,language=null,i18n=createBrowserI18n()}={}){
+export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,backupReminders=null,weatherFast=null,neglectPutAway=null,neglectOffline=null,catsEatMice=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
  const policy=createUiAvailability(uiConfiguration);
  return function extension(doc,{units={x:n=>n,y:n=>n}}={}){
   const rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
   const fps=frameRate&&!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay=rateOverlay&&!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),gpu=gpuDrawing&&!policy.hidden(BROWSER_GPU_DRAWING_CONTROL),feedback=voiceFeedback&&!browserVoiceFeedbackHidden(policy),weather=weatherFast&&!policy.hidden(BROWSER_WEATHER_FAST_CONTROL),putAway=neglectPutAway&&!policy.hidden(BROWSER_NEGLECT_PUT_AWAY_CONTROL),offline=neglectOffline&&!policy.hidden(BROWSER_NEGLECT_OFFLINE_CONTROL),mice=catsEatMice&&!policy.hidden(BROWSER_CATS_EAT_MICE_CONTROL);
   const autosave=petAutosave&&!policy.hidden(BROWSER_PET_AUTOSAVE_CONTROL),autosaveInterval=petAutosave&&!policy.hidden(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL);
   const showLanguage=language&&!policy.hidden(BROWSER_LANGUAGE_CONTROL);
-  if(!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!weather&&!putAway&&!offline&&!mice&&!autosave&&!autosaveInterval)return null;
+  const reminders=backupReminders&&!policy.hidden(BROWSER_BACKUP_REMINDERS_CONTROL);
+  const roomBox=roomDownloads&&!policy.hidden(roomBackgroundKey),roomButton=roomDownloads&&!policy.hidden(roomDownloadKey);
+  if(!roomBox&&!roomButton&&!reminders&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!weather&&!putAway&&!offline&&!mice&&!autosave&&!autosaveInterval)return null;
   const node=doc.createElement('div'),controls=[],snapshots=[],unsubscribers=[];
   node.dataset.portGeneralOptions='true';node.dataset.nativeDialogClient='true';
   Object.assign(node.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'1'});
@@ -179,6 +188,10 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
   if(overlay)check(rateOverlay,BROWSER_FPS_OVERLAY_CONTROL,i18n.t('general.fpsOverlay'),'display',190,gpu?31:37);
   if(gpu)check(gpuDrawing,BROWSER_GPU_DRAWING_CONTROL,i18n.t('general.gpuDrawing'),'display',190,45,154,i18n.t('general.gpuDrawing.unavailable'),i18n.t('general.gpuDrawing.unavailableHelp'));
   if(feedback)check(voiceFeedback,BROWSER_VOICE_FEEDBACK_CONTROL,i18n.t('general.voiceFeedback'),'help',8,108,160);
+  if(reminders){
+   group('backups',i18n.t('general.backups.title'),4,264,170,26);
+   check(backupReminders,BROWSER_BACKUP_REMINDERS_CONTROL,i18n.t('general.backupReminders'),'backups',12,274,154);
+  }
   if(weather)check(weatherFast,BROWSER_WEATHER_FAST_CONTROL,i18n.t('general.fastWeather'),'weather',190,94);
   if(putAway)check(neglectPutAway,BROWSER_NEGLECT_PUT_AWAY_CONTROL,i18n.t('general.neglectPutAway'),'pets',190,mice?200:201);
   if(offline)check(neglectOffline,BROWSER_NEGLECT_OFFLINE_CONTROL,i18n.t('general.neglectOffline'),'pets',190,mice?213:219);
@@ -199,8 +212,47 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},frameRa
    if(select){const label=i18n.t('general.autosave.interval');select.className='nd-combo';select.setAttribute('aria-label',label);for(const seconds of BROWSER_PET_AUTOSAVE_INTERVALS){const option=doc.createElement('option');option.value=String(seconds);option.textContent=i18n.t(seconds<60?'general.autosave.seconds':'general.autosave.minutes',{count:seconds<60?seconds:seconds/60});select.appendChild(option);}select.addEventListener('change',()=>{const intervalSeconds=Number(select.value);if(petAutosave.snapshot().enabled&&policy.allowed(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL)&&BROWSER_PET_AUTOSAVE_INTERVALS.includes(intervalSeconds))petAutosave.update({intervalSeconds});update();});row(select,label,'autosave',190,269+down,154);}
    update();snapshots.push(()=>petAutosave.update(opening));if(petAutosave.subscribe)unsubscribers.push(petAutosave.subscribe(update));
   }
+  let finished=false,commitRoomPreference=null;
+  if(roomBox||roomButton){
+   group('roomDownloads',i18n.t('general.roomDownloads.title'),4,294,348,59);
+   const opening=roomDownloads.snapshot().enabled;
+   let edited=false,pending=false,failed=false;
+   const box=roomBox?doc.createElement('input'):null,button=roomButton?doc.createElement('button'):null;
+   const bytes=doc.createElement('span'),status=doc.createElement('span'),number=new Intl.NumberFormat(i18n.locale);
+   bytes.dataset.optionsRow='true';status.dataset.optionsRow='true';
+   place(bytes,12,324,332,13);place(status,12,338,332,14);node.appendChild(bytes);node.appendChild(status);
+   const blocked=s=>pending||s.downloading||s.complete||s.background==='unavailable'||s.background==='updated'||s.background==='stopped';
+   const update=()=>{
+    if(finished)return;
+    const s=roomDownloads.snapshot();
+    if(box)box.checked=s.enabled;
+    if(button)button.disabled=!policy.allowed(roomDownloadKey)||blocked(s);
+    bytes.textContent=i18n.t('general.roomDownloads.bytes',{loaded:number.format(s.loaded),total:number.format(s.total)});
+    const message=failed?'failed':s.background;
+    status.textContent=i18n.t('general.roomDownloads.'+message);
+   };
+   if(box){
+    const label=i18n.t('general.roomDownloads.background');box.type='checkbox';box.setAttribute('aria-label',label);box.disabled=!policy.allowed(roomBackgroundKey);
+    box.addEventListener('change',()=>{if(policy.allowed(roomBackgroundKey)&&roomDownloads.snapshot().enabled!==box.checked){edited=true;roomDownloads.setBackground(box.checked,{preview:true});}update();});
+    row(box,label,'roomDownloads',12,306,177);
+    snapshots.push(()=>{if(edited&&roomDownloads.snapshot().enabled!==opening)roomDownloads.setBackground(opening,{preview:true});});
+    commitRoomPreference=()=>{if(edited&&box.checked!==opening)roomDownloads.setBackground(box.checked);};
+   }
+   if(button){
+    button.type='button';button.dataset.optionsRow='true';button.textContent=i18n.t('general.roomDownloads.downloadAll');button.setAttribute('aria-label',button.textContent);
+    button.style.pointerEvents='auto';place(button,194,306,150,17);node.appendChild(button);controls.push(button);
+    const download=async()=>{
+     if(finished||!policy.allowed(roomDownloadKey)||blocked(roomDownloads.snapshot()))return;
+     pending=true;failed=false;update();
+     try{await roomDownloads.downloadAll();}catch{failed=true;}finally{pending=false;update();}
+    };
+    // The worker DOM bridge serializes the event listener's return value.
+    button.addEventListener('click',()=>{void download();});
+   }
+   update();unsubscribers.push(roomDownloads.subscribe(update));
+  }
   node.focusable=()=>controls.filter(c=>!c.disabled);
-  let finished=false;node.finish=(_result,error,{commandId=null}={})=>{if(finished)return;finished=true;for(const stop of unsubscribers)stop();if(commandId!==1||error)for(const restore of snapshots)restore();};
+  node.finish=(_result,error,{commandId=null}={})=>{if(finished)return;finished=true;for(const stop of unsubscribers)stop();if(commandId!==1||error){for(const restore of snapshots)restore();}else commitRoomPreference?.();};
   return node;
  };
 }

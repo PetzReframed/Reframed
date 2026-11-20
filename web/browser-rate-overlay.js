@@ -2,8 +2,8 @@
 // Options > General Settings and off by default. It is a page element over the
 // game area, never drawn into a native canvas, so game pixels and display
 // hashes are unchanged. Off, nothing is created and no timer runs. On, a timer
-// samples counters() ({frames, ticks}) twice a second and rewrites one text
-// node: FPS is the frame presenter's count of animation frames that showed a
+// samples counters() ({frames, ticks}) twice a second and updates one text
+// node when the displayed rates or note change. FPS is the frame presenter's count of animation frames that showed a
 // published frame or a new in-between phase, TPS the native update counter
 // (Shell +368), each as a rate over the last second of samples. counters() may
 // add note, a short text shown after the rates (the drawing backend while
@@ -30,7 +30,8 @@ export function createBrowserRateOverlay({container,counters,interval=500}){
  const rate=key=>{const a=samples[0],b=samples.at(-1);return b!==a&&Number.isFinite(a[key])&&Number.isFinite(b[key])?String(Math.max(0,Math.round((b[key]-a[key])*1000/(b.t-a.t)))):'–';};
  function sample(){
   const {frames=null,ticks=null,note=''}=counters()??{};samples.push({t:view.performance.now(),frames,ticks});if(samples.length>3)samples.shift();
-  text.nodeValue=`FPS ${rate('frames')}  TPS ${rate('ticks')}`+(note?`  ${note}`:'');
+  const label=`FPS ${rate('frames')}  TPS ${rate('ticks')}`+(note?`  ${note}`:'');
+  if(text.nodeValue!==label)text.nodeValue=label;
  }
  return Object.freeze({
   get shown(){return element!==null;},

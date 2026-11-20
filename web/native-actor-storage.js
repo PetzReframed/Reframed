@@ -241,9 +241,11 @@ Object.setPrototypeOf(fieldLinks.at(-1), fallback);
 // (not deleting) the class's own constructor keeps the prototype fast.
 for (const link of fieldLinks) link.constructor = Object;
 const plainLayouts = new Map(), layouts = new Map();
+const noFieldOffsets = Object.freeze([]), defaultRecordOptions = Object.freeze({});
 const integers = values => Array.isArray(values) && values.every(Number.isInteger);
 function layoutFor(length, bytes, words, unsigned) {
-  const plain = Array.isArray(bytes) && Array.isArray(words) && Array.isArray(unsigned) && !bytes.length && !words.length && !unsigned.length;
+  const plain = (bytes === noFieldOffsets && words === noFieldOffsets && unsigned === noFieldOffsets) ||
+    (Array.isArray(bytes) && Array.isArray(words) && Array.isArray(unsigned) && !bytes.length && !words.length && !unsigned.length);
   const shared = Number.isInteger(length) && length >= 0 && (plain || (integers(bytes) && integers(words) && integers(unsigned)));
   const id = shared && !plain ? `${length}|${bytes}|${words}|${unsigned}` : null;
   let layout = shared ? (plain ? plainLayouts.get(length) : layouts.get(id)) : undefined;
@@ -301,10 +303,10 @@ export function nativeActorHasFudgerAliases(owner, index, target) {
   return true;
 }
 
-export function createNativeHeapRecordViews(memory, allocation) {
+export function createNativeHeapRecordViews(memory, allocation, checkedBase = NativeRuntimeView.base(memory, allocation)) {
   // A heap base allocation shares its projection state; its checked lookup
   // fails exactly as the byte access below would.
-  let base = NativeRuntimeView.base(memory, allocation), heapBase = base, pureAccess = true;
+  let base = checkedBase, heapBase = base, pureAccess = true;
   if (!base) {
     const bases = pureBases.get(memory); base = bases?.get(allocation);
     if (!base) {
@@ -316,17 +318,23 @@ export function createNativeHeapRecordViews(memory, allocation) {
     pureAccess = base.pureAccess;
   }
   const { access, backing, data } = base, typed = typedTag.call(backing) !== undefined;
-  const pointers = new NativePointerSlots(), cache = new Map();
+  const pointers = new NativePointerSlots();
+  // A pet draw projects just its BallState (or its bounds) from this factory.
+  // Keep that first record directly and allocate a map only for other offsets.
+  let firstOffset, firstRecord, additional;
   // A fixed-length, DWORD-aligned heap base allocation keeps the bound its
   // pointer reads test; otherwise -1, and each read tests the live backing.
   const slotLimit = heapBase && heapBase.fixed && !(typedOffset.call(backing) & 3) ? typedLength.call(backing) : -1;
-  function record(offset, length, { bytes = [], words = [], unsigned = [], [FUDGER_ALIASES]: fudgerAliases = false } = {}) {
+  function record(offset, length, { bytes = noFieldOffsets, words = noFieldOffsets, unsigned = noFieldOffsets, [FUDGER_ALIASES]: fudgerAliases = false } = defaultRecordOptions, initialBase = null) {
     if (offset < 0 || length < 0 || offset + length > (typed ? typedLength.call(backing) : backing.length)) fail("allocated receiver backing");
-    if (cache.has(offset)) return cache.get(offset);
+    if (firstRecord !== undefined && (offset === firstOffset || (Number.isNaN(offset) && Number.isNaN(firstOffset)))) return firstRecord;
+    const existing = additional?.get(offset);
+    if (existing !== undefined) return existing;
     const layout = layoutFor(length, bytes, words, unsigned);
     const value = createRecord({ layout, kinds: layout.kinds, length: layout.length, offset, access, life: heapBase ? heapBase.life : null, data, backing, memory, pointers, pureAccess, base: heapBase, slotLimit }, typed ? typedSubarray.call(backing, offset, offset + length) : backing.subarray(offset, offset + length), fudgerAliases ? FudgerAliasRecord : NativeHeapRecord);
-    cache.set(offset, value);
-    if (heapBase && memory.bindView === heapBase.bindView) heapBase.attach(value); else memory.bindView(value, interiorOwners.get(allocation) ?? allocation);
+    if (firstRecord === undefined) { firstOffset = offset; firstRecord = value; }
+    else (additional ??= new Map()).set(offset, value);
+    if (heapBase && (heapBase === initialBase || memory.bindView === heapBase.bindView)) heapBase.attach(value); else memory.bindView(value, interiorOwners.get(allocation) ?? allocation);
     return value;
   }
   // Binding an embedded view must not overwrite the native bytes at its start.

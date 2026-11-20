@@ -182,6 +182,33 @@ test('a Case drawn smaller in the update that pressed its size button closes the
  }
 });
 
+test('Case search exposes its translated controls and keyboard works after an interrupted button press',()=>{
+ const nodes=[];
+ function element(type){
+  const node=Object.assign(new EventTarget(),{type,value:'',style:{},dataset:{},attributes:new Map(),children:[],
+   setAttribute(k,v){this.attributes.set(k,String(v));},appendChild(child){this.children.push(child);},focus(){}});
+  nodes.push(node);return node;
+ }
+ const host=element('host');host.ownerDocument={createElement:element};
+ const messages={'caseSearch.find':'Look in the Toy Case','caseSearch.clear':'Clear toy search'};
+ const search=createBrowserCaseSearch({},{client:()=>host,overlay(){},i18n:{t:key=>messages[key]}});
+ const actor={execution:{field3c60:1}};
+ search.input(actor,()=>{});
+ const button=nodes.find(n=>n.dataset.caseSearchButton),edit=nodes.find(n=>n.type==='text');
+ const field=nodes.find(n=>n.dataset.caseSearchField),clear=nodes.find(n=>n.dataset.caseSearchClear);
+ const fire=(node,event,detail=0)=>node.dispatchEvent(Object.assign(new Event(event),{detail}));
+ fire(button,'click');fire(button,'pointerdown');fire(edit,'blur');
+ assert.ok(field.hidden);fire(button,'pointercancel');fire(button,'click');
+ assert.equal(field.hidden,false,'keyboard activation should reopen the empty search');
+ assert.deepEqual([button,edit,clear].map(n=>n.attributes.get('aria-label')),[messages['caseSearch.find'],messages['caseSearch.find'],messages['caseSearch.clear']]);
+ assert.equal(button.attributes.get('aria-expanded'),'true');
+ fire(button,'pointerdown');fire(edit,'blur');fire(button,'click',1);
+ assert.equal(field.hidden,true,'a completed pointer click still closes an initially open search');
+ assert.equal(button.attributes.get('aria-expanded'),'false');
+ fire(button,'click');actor.execution.field3c60=0;search.input(actor,()=>{});
+ assert.equal(button.attributes.get('aria-expanded'),'false');
+});
+
 // The field sits just above the Case bounds (handle included), or below them near the top of the game area.
 test('the Case search field is placed above the Case, or below it at the top of the client',()=>{
  const element=()=>({style:{},dataset:{},hidden:false,setAttribute(){},appendChild(){},addEventListener(){},focus(){}});

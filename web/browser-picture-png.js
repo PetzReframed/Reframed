@@ -39,6 +39,19 @@ export function browserPictureRgbaBmp(width,height,rgba){
  for(let y=0;y<height;y++)for(let x=0,s=y*width*4,o=54+(height-1-y)*stride;x<width;x++,s+=4,o+=3){const a=rgba[s+3];out[o]=blend(rgba[s+2],a);out[o+1]=blend(rgba[s+1],a);out[o+2]=blend(rgba[s],a);}
  return out;
 }
+// The two synchronous PNG readers can inflate one complete ordinary IDAT
+// directly. Shared or delegated views still supply an independent snapshot.
+export function browserPngImageData(parts,total){
+ if(parts.length===1){
+  const p=parts[0];
+  if(ArrayBuffer.isView(p)&&Object.getPrototypeOf(p)===Uint8Array.prototype&&
+     !Object.hasOwn(p,'length')&&!Object.hasOwn(p,'buffer')&&!Object.hasOwn(p,'subarray')&&!Object.hasOwn(p,'constructor')&&
+     p.length===total&&p.buffer instanceof ArrayBuffer&&!p.buffer.resizable)return p;
+ }
+ const packed=new Uint8Array(total);let at=0;
+ for(const part of parts){packed.set(part,at);at+=part.length;}
+ return packed;
+}
 function inflate(packed,size){
  const out=new Uint8Array(size);let at=0;
  try{const stream=new Unzlib(piece=>{if(at+piece.length>size)refuse('corrupt');out.set(piece,at);at+=piece.length;});for(let i=0;i<packed.length;i+=16384)stream.push(packed.subarray(i,i+16384),i+16384>=packed.length);}catch{refuse('corrupt');}
@@ -67,7 +80,7 @@ export function browserPngToBmp(bytes){
  // its own: [width, height, first column, first row, column step, row step]. A pass without pixels has no data.
  const bits=channels*depth,line=w=>Math.ceil(w*bits/8),row=line(width),step=Math.max(1,bits/8);
  const passes=interlace?ADAM7.map(([x,y,dx,dy])=>[Math.ceil((width-x)/dx),Math.ceil((height-y)/dy),x,y,dx,dy]).filter(([w,h])=>w>0&&h>0):[[width,height,0,0,1,1]];
- const expected=passes.reduce((n,[w,h])=>n+h*(line(w)+1),0),packed=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));{let n=0;for(const p of parts){packed.set(p,n);n+=p.length;}}
+ const expected=passes.reduce((n,[w,h])=>n+h*(line(w)+1),0),packed=browserPngImageData(parts,parts.reduce((n,p)=>n+p.length,0));
  let raw=inflate(packed,expected);
  // Unfilter in place (None, Sub, Up, Average, Paeth), each row against the previous unfiltered row of its pass.
  let from=0;

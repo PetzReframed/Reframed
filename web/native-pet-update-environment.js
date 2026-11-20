@@ -72,21 +72,22 @@ export function createNativePetUpdateEnvironment(world) {
     if(getNativeBreedVtableEvidence(state(actor).field0)?.name==='Pig.dog')pigMiscEnvironment(actor);
   }
   function pigMiscEnvironment(actor){
-    const s=state(actor),table=()=>s.field0,links=createNativeReferenceLink(world);
-    const chance=n=>Number((randomSample(()=>call('nextRandom'))>>2)%100<n);
+    const s=state(actor);
     const now=Math.floor((call('timeGetTime')>>>0)/17)>>>0;
     if((s.field4c04>>>0)<now){
-      const value=(createNativePetLocomotionVirtuals(world).invoke(actor,table(),0x72c,actor,1)-1)|0;
-      if(value>60)createNativePetPeerRelationshipUpdate(world).child(actor,table(),0x730,actor,1,value);
+      const value=(createNativePetLocomotionVirtuals(world).invoke(actor,s.field0,0x72c,actor,1)-1)|0;
+      if(value>60)createNativePetPeerRelationshipUpdate(world).child(actor,s.field0,0x730,actor,1,value);
       const r=((randomSample(()=>call('nextRandom'))>>2)%6+5)|0; //rand2(5,10) 490bc0
       s.field4c04=(now+Math.imul(r,60))>>>0;
     }
     if((s.field3d04|0)!==9)return;
-    const trait=n=>createNativeTraitMapping(actor,world).value(n,actor),emotionValue=n=>createNativePetStateVirtuals(world).invoke(actor,table(),0x2e8,n);
+    const chance=n=>Number((randomSample(()=>call('nextRandom'))>>2)%100<n);
+    const trait=n=>createNativeTraitMapping(actor,world).value(n,actor),emotionValue=n=>createNativePetStateVirtuals(world).invoke(actor,s.field0,0x2e8,n);
     let kind=0;
     if(trait(2)>60&&emotionValue(4)<50&&chance(30))kind=4;
     else if(trait(3)<30&&emotionValue(6)<50&&chance(30))kind=6;
     if(!kind)return;
+    const links=createNativeReferenceLink(world);
     // Port frame includes two synthesized by-value references at +d8/+e8.
     // The latter ends at +f8; the original separate argument pushes are not
     // covered by its prologue SUB ESP,f4 alone.

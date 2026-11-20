@@ -32,6 +32,40 @@ async function fixture(name = 'Alley Cat.cat') {
   Object.assign(world, dispatch.hostServices);
   return { heap, world, actor, dispatch, shell, registry, draws: () => draws };
 }
+test('stock Pig goal and plan calls share late handlers across a suspended plan', original, async () => {
+  const {world,actor,dispatch}=await fixture('Pig.dog');
+  const second={execution:{field0:dispatch.vtable}};
+  const goals={field0:[{field0:{address:0x5be664}}]};
+  world.getNativeGoalRegistry=()=>goals;
+  const planDescriptor={field0:{address:0x123456}};
+  world.getNativePlanRegistry=()=>({field4:1,field0:[planDescriptor]});
+  const OriginalMap=Map;
+  let tables=0;
+  globalThis.Map=class extends OriginalMap {
+    constructor(entries){super(entries);if(this.has(0x5be2cc))tables++;}
+  };
+  try{
+    const plan={field4:0},nested={field34:3},first={field34:1};
+    world.executeNativePlanVirtualTask=function*(descriptor,owner,packet){
+      assert.equal(descriptor,planDescriptor);assert.equal(owner,actor);assert.equal(packet,plan);
+      yield 'waiting';
+      world.dispatchPettingGoal(second,0,nested);
+      packet.finished=true;
+    };
+    const pending=world.dispatchPettingPlanTask(actor,plan);
+    assert.deepEqual(pending.next(),{value:'waiting',done:false});
+    assert.equal(tables,0);
+    assert.equal(world.dispatchPettingGoalTask(actor,0,first).next().done,true);
+    assert.deepEqual(first,{field34:1,flag139:0});
+    goals.field0[0]={field0:{address:0x5be2cc}};
+    assert.equal(pending.next().done,true);
+    assert.deepEqual(nested,{field34:5,flag139:1});assert.equal(plan.finished,true);
+    world.executeNativePlanVirtualTask=(_descriptor,owner,packet)=>{packet.owner=owner;};
+    const another={field4:0};world.dispatchPettingPlan(second,another);assert.equal(another.owner,second);
+    assert.equal(tables,1);
+  }finally{globalThis.Map=OriginalMap;}
+});
+
 test('verified Alley root invokes actual new-info, concrete breed and120 native trick rows', original, async () => {
   const f = await fixture(), s = f.actor.execution, info = s.field4b64;
   f.world.setAdjValue(f.actor, 1, 1); info.flag5bbb2 = 1;

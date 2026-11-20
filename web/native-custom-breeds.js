@@ -11,7 +11,7 @@
 // A file that fails any check is left out and named in failed; whatever goes wrong, the game starts.
 // A stored palette file (name.bmp) is read too: a breed whose adult definition names it is drawn with it
 // (native-pet-palettes.js); a breed that names a palette the player has not added keeps the game's colours.
-import {CustomBreedError,buildBreedStartupPacket,customBreedClash,inspectCustomBreedFile} from './custom-breed-file.js';
+import {CustomBreedError,additiveBreedClash,prepareCustomBreedFile} from './custom-breed-file.js';
 import {admitNativeBreedChild} from './native-breed-startup-values.js';
 import {PetPaletteError,petPaletteName,readPetPaletteFile} from './native-pet-palettes.js';
 
@@ -24,15 +24,35 @@ export async function prepareNativeCustomBreeds({payload,files=[]}){
  }
  for(const file of files.filter(file=>!/\.bmp$/i.test(String(file?.fileName)))){
   try{
-   const description=inspectCustomBreedFile(file.fileName,file.bytes),clash=customBreedClash(description,entries.map(entry=>entry.description));
-   if(clash)throw new CustomBreedError(clash.code,clash.detail);
-   const packet=buildBreedStartupPacket({fileName:file.fileName,bytes:file.bytes,stockPackets:payload.breeds});
+   const {description,packet}=prepareCustomBreedFile({fileName:file.fileName,bytes:file.bytes,stockPackets:payload.breeds},entries.map(entry=>entry.description));
    admitNativeBreedChild(description.sha256,description.parentSha256);
    entries.push({description,packet,bytes:file.bytes,mounted:false,palette:description.palette===null?null:palettes.get(description.palette)??null});
   }catch(error){failed.push({fileName:String(file?.fileName??''),...reason(error)});}
  }
  const container=packet=>String(packet?.modules?.[0]?.container??'').toLowerCase();
  return Object.freeze({
+  // Called only after a verified pack's immutable filesystem entries have been provisionally placed.
+  // Bind every original factory before publishing any entry to the adoption catalog.
+  async addPack(pack,files,bind){
+   const pending=[],occupied=entries.map(entry=>entry.description);
+   for(const file of files){
+    const {description,packet}=prepareCustomBreedFile({fileName:file.fileName,bytes:file.bytes,stockPackets:payload.breeds});
+    const clash=additiveBreedClash(description,occupied);
+    if(clash)throw new CustomBreedError(clash.code,clash.detail);
+    occupied.push(description);
+    pending.push({pack,description,packet,bytes:file.bytes,mounted:true,palette:description.palette===null?null:palettes.get(description.palette)??null});
+   }
+   const bound=[],undo=[];
+   // Native startup runs before any actor or observer can acquire a staged library.
+   try{
+    for(const entry of pending){
+     admitNativeBreedChild(entry.description.sha256,entry.description.parentSha256);
+     bound.push(await bind(entry,action=>undo.push(action)));
+    }
+   }catch(error){for(const rollback of undo.reverse())rollback();throw error;}
+   entries.push(...pending);
+   return bound;
+  },
   // The player's file that takes this shipped breed's place, or null.
   replacement:stockPacket=>entries.find(entry=>entry.description.replaces!==null&&container(entry.packet)===container(stockPacket))??null,
   // The breeds the catalog did not have.
@@ -41,6 +61,6 @@ export async function prepareNativeCustomBreeds({payload,files=[]}){
   fail(entry,error){entry.mounted=false;if(!failed.some(row=>row.fileName===entry.description.fileName))failed.push({fileName:entry.description.fileName,...reason(error)});},
   mounted(entry){entry.mounted=true;},
   // paletteFound: the breed names a palette and the player's file of that name is in use.
-  snapshot:()=>({mounted:entries.filter(entry=>entry.mounted).map(entry=>({...entry.description,paletteFound:entry.palette!==null})),failed:failed.map(row=>({...row})),palettes:[...palettes.keys()]}),
+  snapshot:()=>({mounted:entries.filter(entry=>entry.mounted&&!entry.pack).map(entry=>({...entry.description,paletteFound:entry.palette!==null})),failed:failed.map(row=>({...row})),palettes:[...palettes.keys()]}),
  });
 }

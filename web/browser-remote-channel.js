@@ -22,13 +22,40 @@ export function createBrowserRemoteSharedWord(buffer){const control=new Int32Arr
 
 function slot(buffer){
  const control=new Int32Array(buffer,0,HEADER),bytes=new Uint8Array(buffer,HEADER*4,SLOT_BYTES),encoder=new TextEncoder(),decoder=new TextDecoder();
- function write(message,turn){
-  const text=JSON.stringify(message),encoded=encoder.encode(text);
-  if(encoded.length>SLOT_BYTES)throw RangeError('Remote call message exceeds the shared slot.');
-  bytes.set(encoded);Atomics.store(control,LENGTH,encoded.length);Atomics.store(control,TURN,turn);Atomics.notify(control,TURN);
+ // Probe this realm's encoder with no payload. Some engines accept ordinary
+ // destinations but reject a SharedArrayBuffer-backed view.
+ let direct=false;
+ if(typeof encoder.encodeInto==='function'){
+  try{direct=encoder.encodeInto('',bytes).written===0;}catch{/* retain the copying path */}
  }
- // TextDecoder cannot read shared memory directly.
- function read(){const length=Atomics.load(control,LENGTH);return JSON.parse(decoder.decode(bytes.slice(0,length)));}
+ function write(message,turn){
+  const text=JSON.stringify(message);
+  let length;
+  // Three UTF-8 bytes per UTF-16 code unit is an upper bound, including
+  // paired surrogates. A direct write here cannot run out of room.
+  if(direct&&typeof text==='string'&&text.length<=Math.floor(SLOT_BYTES/3)){
+   length=encoder.encodeInto(text,bytes).written;
+  }else{
+   const encoded=encoder.encode(text);
+   if(encoded.length>SLOT_BYTES)throw RangeError('Remote call message exceeds the shared slot.');
+   bytes.set(encoded);length=encoded.length;
+  }
+  Atomics.store(control,LENGTH,length);Atomics.store(control,TURN,turn);Atomics.notify(control,TURN);
+ }
+ // The sender waits for TURN before reusing these bytes. Nested calls and
+ // posted messages finish decoding before dispatch or acknowledgement.
+ let sharedDecode;
+ function read(){
+  const length=Atomics.load(control,LENGTH);
+  if(sharedDecode===undefined){
+   let text;
+   try{text=decoder.decode(bytes.subarray(0,length));sharedDecode=true;}
+   catch(error){if(!(error instanceof TypeError))throw error;sharedDecode=false;}
+   if(sharedDecode)return JSON.parse(text);
+  }
+  const input=sharedDecode?bytes.subarray(0,length):bytes.slice(0,length);
+  return JSON.parse(decoder.decode(input));
+ }
  return {control,write,read};
 }
 

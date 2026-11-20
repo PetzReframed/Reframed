@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {MessageChannel,receiveMessageOnPort} from 'node:worker_threads';
 import {mirrorBrowserAudioState} from '../web/browser-remote-audio.js';
 import {createBrowserFrameRateSetting} from '../web/browser-frame-rate-setting.js';
+import {createBrowserRuntimeFilesystem} from '../web/browser-runtime-filesystem.js';
 
 // Exercise the production page-side factory with inert transport/presenter
 // boundaries. No browser, actual Worker, native application or resource load.
 const source=readFileSync(new URL('../web/browser-native-application-host.js',import.meta.url),'utf8');
 const body=source.slice(source.indexOf('export async function createBrowserNativeApplicationWorker')).replace('export async function','async function').replace("new URL('./browser-native-application-worker.js',import.meta.url)","'worker.js'");
-function fixture({createError=null,workerError=null,bridgeError=null,disposeError=null,heldCommand=null,closeResults=[true]}={}){
+function fixture({createError=null,workerError=null,bridgeError=null,disposeError=null,heldCommand=null,closeResults=[true],slotPolicy,navigator}={}){
  let worker,receive,poseStops=0,bridgeDisposals=0,prevented=0,subscriptions=0;
  const messages=[],reported=[],setting=createBrowserFrameRateSetting(),frameRate={get fps(){return setting.fps;},set:setting.set,subscribe(listener){subscriptions++;const unsubscribe=setting.subscribe(listener);return()=>{subscriptions--;unsubscribe();};}};
  class Worker{
@@ -21,10 +23,72 @@ function fixture({createError=null,workerError=null,bridgeError=null,disposeErro
  }
  const bridge={buffer:{},roots:{},presenter:{setFrameRate(){},setGameSpeed(){}},endPoseWorker(){poseStops++;},dispose(){bridgeDisposals++;this.endPoseWorker();if(disposeError)throw disposeError;}};
  const connect=options=>{if(bridgeError)throw bridgeError;receive=options.onMessage;options.worker.onmessage=()=>{};return bridge;};
- const factory=new Function('browserNativeApplicationWorkerAvailable','connectBrowserPageWorker',body+';return createBrowserNativeApplicationWorker;')(()=>true,connect);
- const options={container:{ownerDocument:{defaultView:{Worker}}},optionStorage:{getItem(){}},audioContext:{},viewport:()=>({}),frameRate,onFailure:error=>reported.push(error)};
+ const factory=new Function('browserNativeApplicationWorkerAvailable','connectBrowserPageWorker','browserPictureKeepSlots',body+';return createBrowserNativeApplicationWorker;')(()=>true,connect,slotPolicy);
+ const options={container:{ownerDocument:{defaultView:{Worker,navigator}}},optionStorage:{getItem(){}},audioContext:{},viewport:()=>({}),frameRate,onFailure:error=>reported.push(error)};
  return{factory,options,frameRate,messages,reported,get receive(){return receive;},get worker(){return worker;},get poseStops(){return poseStops;},get bridgeDisposals(){return bridgeDisposals;},get prevented(){return prevented;},get subscriptions(){return subscriptions;}};
 }
+
+for(const [method,command] of [['pets','localFilesPets'],['playscene','localFilesPlayscene']])
+test('Local Files worker transfers only the downloaded '+method+' bytes and preserves the mounted file',async()=>{
+ const f=fixture({heldCommand:command}),app=await f.factory(f.options);
+ const path='C:/Game/example',expected=Uint8Array.of(0,255,127,128);
+ const fs=createBrowserRuntimeFilesystem({currentDirectory:'C:/Game',files:[{path,bytes:expected}]});
+ const source=readFileSync(new URL('../web/browser-native-application-worker.js',import.meta.url),'utf8');
+ const handler=source.slice(source.indexOf('const commands='),source.indexOf("self.addEventListener('error'"));
+ let bytes,transfer,backing;
+ const application={localFiles:{[method](action){
+  if(action!=='read')return {ok:false,missing:undefined,number:NaN};
+  bytes=backing?backing.subarray(1,5):fs.fileBytes(path);
+  return {ok:true,name:'example',bytes,missing:undefined,number:NaN};
+ }}};
+ const receive=new Function('application','post','const create=()=>{},bridge=null,self={},publishSnapshot=()=>{},failure=e=>({m:e.message});'+handler+';return self.onmessage;')(application,(message,list=[])=>{
+  transfer=list;f.receive(structuredClone(message,{transfer:list}));
+ });
+ async function request(action){
+  const pending=app.localFiles[method](action,{});
+  await receive({data:f.messages.at(-1)});
+  return pending;
+ }
+ try{
+  const result=await request('read');
+  assert.deepEqual(result,{ok:true,name:'example',bytes:expected,number:null});
+  assert.deepEqual(transfer,[bytes.buffer]);assert.equal(bytes.byteLength,0);
+  result.bytes.fill(99);assert.deepEqual(fs.fileBytes(path),expected);
+  backing=Uint8Array.of(91,...expected,92);
+  const part=await request('read');
+  assert.deepEqual(part.bytes,expected);assert.equal(part.bytes.buffer.byteLength,expected.length);
+  assert.deepEqual(backing,Uint8Array.of(91,...expected,92));assert.equal(transfer.length,1);
+  assert.deepEqual(await request('list'),{ok:false,number:null});assert.deepEqual(transfer,[]);
+ }finally{await app.close();}
+});
+
+test('Apple touch desktop UA shares the page picture codec limit with the game worker before asset startup',async()=>{
+ const {browserPictureKeepSlots}=await import('../web/browser-picture-keep.js');
+ const workerSource=readFileSync(new URL('../web/browser-native-application-worker.js',import.meta.url),'utf8');
+ // Stop after synchronous worker setup, before any native assets are loaded.
+ const prefix=workerSource.slice(workerSource.indexOf('async function create('),workerSource.indexOf(' bridge=connectBrowserWorkerPage('));
+ const workerNavigator={platform:'MacIntel',hardwareConcurrency:8,userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X) Safari/605.1'};
+ for(const [touch,expected] of [[0,2],[5,1]]){
+  const navigator={...workerNavigator,maxTouchPoints:touch};
+  assert.equal(browserPictureKeepSlots(navigator),expected);
+  const f=fixture({slotPolicy:browserPictureKeepSlots,navigator}),app=await f.factory(f.options);
+  const payload=f.messages.find(m=>m.name==='create').args[0];
+  const workerPolicy=await import('../web/browser-picture-codec-slots.js?worker='+touch);
+  assert.equal(workerPolicy.browserPictureKeepSlots(workerNavigator),2,'worker alone lacks touch points');
+  const receive=new Function('limitBrowserPictureCodecSlots',prefix+'};return create;')(workerPolicy.limitBrowserPictureCodecSlots);
+  await receive(payload);
+  assert.equal(workerPolicy.browserPictureKeepSlots(workerNavigator),expected);
+  await app.close();
+ }
+});
+
+test('worker startup carries the page Save-Data preference for room downloads',async()=>{
+ for(const connection of [undefined,{saveData:false},{saveData:true}]){
+  const f=fixture({navigator:{connection},slotPolicy:()=>1}),app=await f.factory(f.options);
+  try{assert.equal(f.messages.find(message=>message.name==='create').args[0].saveData,connection?.saveData===true);}
+  finally{await app.close();}
+ }
+});
 
 test('worker factory create rejection releases its owned worker and page subscription',async()=>{
  const f=fixture({createError:{m:'storage startup failed',n:'StartupFailure',s:'original startup stack',nativeCode:17}});
@@ -46,6 +110,65 @@ test('bridge construction failure terminates only the newly created worker',asyn
  await assert.rejects(f.factory(f.options),error=>error===reason);
  assert.equal(f.worker.terminations,1);assert.equal(f.subscriptions,0);assert.equal(f.poseStops,0);
  assert.deepEqual(f.messages,[]);assert.deepEqual(f.reported,[]);
+});
+
+test('tick polling reads the published worker update without sending a command',async()=>{
+ const f=fixture(),app=await f.factory(f.options),sent=f.messages.length;
+ assert.equal(app.currentTick(),null);
+ for(const tick of [0,0,129]){
+  f.receive({k:'snapshot',v:{state:'initialized',tick}});
+  assert.equal(app.currentTick(),tick);
+ }
+ f.receive({k:'snapshot',v:{state:'failed'}});assert.equal(app.currentTick(),null);
+ assert.equal(f.messages.length,sent);
+ await app.close();assert.equal(app.currentTick(),null);
+});
+test('healthy worker snapshots cross the message port once without JSON and preserve fault reporting',async t=>{
+ const f=fixture(),app=await f.factory(f.options);
+ const {port1,port2}=new MessageChannel();
+ t.after(async()=>{port1.close();port2.close();await app.close();});
+ const workerSource=readFileSync(new URL('../web/browser-native-application-worker.js',import.meta.url),'utf8');
+ const body=workerSource.slice(workerSource.indexOf('function publishSnapshot('),workerSource.indexOf('let failureReported='));
+ const calls={stringify:0,parse:0},countedJSON={
+  stringify(value){calls.stringify++;return JSON.stringify(value);},
+  parse(value){calls.parse++;return JSON.parse(value);}
+ };
+ let value={state:'initialized',tick:52,redToyCar:true,caseNull:{tick:20,scene:'Kitchen',stack:'g_Case cleared'},
+  autosave:{state:'saved',error:null,lastCompletedAt:72.25},messages:{faulted:false},loop:{fault:null,faulted:false}};
+ const publish=new Function('application','post','JSON',body+';return publishSnapshot;')(
+  {snapshot:()=>value},message=>port1.postMessage(message),countedJSON);
+ function receive(){
+  publish();
+  f.receive(receiveMessageOnPort(port2).message);
+  return app.snapshot();
+ }
+ const healthy=receive();
+ assert.deepEqual(healthy,value);
+ assert.notEqual(healthy,value);
+ assert.notEqual(healthy.autosave,value.autosave);
+ value.autosave.state='saving';
+ assert.equal(healthy.autosave.state,'saved');
+ assert.equal(app.currentTick(),52);assert.equal(app.redToyCarOut(),true);
+ assert.deepEqual(calls,{stringify:0,parse:0});
+ const fault=Object.assign(Error('native dispatch'),{nativeCode:17});
+ for(const overrides of [{state:'closing'},{state:'failed'},{loop:null},{messages:undefined},{loop:{faulted:false,fault}},{messages:{faulted:true}},{loop:{faulted:true,fault:null}}]){
+  value={...healthy,...overrides,optional:undefined,number:Infinity};
+  assert.deepEqual(receive(),JSON.parse(JSON.stringify(value)));
+ }
+ assert.deepEqual(calls,{stringify:7,parse:7});
+});
+test('touch car visibility uses the last published worker frame without requesting diagnostics',async()=>{
+ const f=fixture(),app=await f.factory(f.options),sent=f.messages.length;
+ assert.equal(app.redToyCarOut(),false);
+ f.receive({k:'snapshot',v:{state:'initialized',redToyCar:true}});
+ assert.equal(app.redToyCarOut(),true);assert.equal(app.redToyCarOut(),true);
+ f.receive({k:'snapshot',v:{state:'initialized',redToyCar:false}});
+ assert.equal(app.redToyCarOut(),false);
+ f.receive({k:'snapshot',v:{state:'closing',redToyCar:true}});
+ assert.equal(app.redToyCarOut(),false);
+ f.receive({k:'snapshot',v:{state:'initialized',redToyCar:true}});
+ assert.equal(f.messages.length,sent);
+ await app.close();assert.equal(app.redToyCarOut(),false);
 });
 
 test('cancelled Close keeps the worker live; confirmed Close releases it exactly once',async()=>{

@@ -42,7 +42,7 @@
 // Once one has come, stats() has poses: {joined (to a frame while it showed), dropped (their frame was over),
 // phases (in-between phases shown with at least one pose)}.
 import {composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from './browser-frame-motion.js';
-import {createBrowserFrameProducer} from './browser-frame-producer.js';
+import {createBrowserFrameProducer,carryBrowserFrameOverlays} from './browser-frame-producer.js';
 import {createBrowserFrameGpu} from './browser-frame-gpu.js';
 import {browserFramePhaseRate} from './browser-game-speed.js';
 import {browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowserBallzPoseLink} from './browser-ballz-pose-link.js';
@@ -50,19 +50,44 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
  if(typeof view?.requestAnimationFrame!=='function'||typeof view.cancelAnimationFrame!=='function')throw TypeError('Frame presenter requires requestAnimationFrame.');
  const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60,frames=0,selected=60,speed=1;
  let producer=null;const snapshots=new Map(),snapshotRecords=new Map();
- const poseCounts={joined:0,dropped:0,phases:0},counts={published:0,presented:0,skipped:0},intervals=[],shownAt=new Map(),marked=new Set(),waiters=[],overlays=[],overlaid=new WeakMap();
- let gpu=null,unsubscribeGpu=null,disposed=false,ownedPoseWorker=null,ownedPoseLink=null;
+ const poseCounts={joined:0,dropped:0,phases:0},counts={published:0,presented:0,skipped:0},intervals=[],shownAt=new Map(),marked=new Set(),waiters=[],overlaid=new WeakMap();
+ let overlays=[],spareOverlays=null;
+ const intervalLimit=4096;
+ let oldestInterval=0;
+ let gpu=null,unsubscribeGpu=null,disposed=false,paused=false,ownedPoseWorker=null,ownedPoseLink=null;
  // Pose headers that came before their frame, and poses that came before their header (by pet key).
  const early=new Map(),waiting=new Map();
  const poseKey=pose=>pose.key??pose.pet+':'+pose.sequence;
+ const placedPose=(pet,pose)=>({t:pose.t,x:pose.left+pet.dx,y:pose.top+pet.dy,width:pose.width,height:pose.height,pixels:pose.pixels,mask:pose.mask});
  // A new header with the pose added (the canvas and the GPU path compose a header they have not seen).
- function withPose(header,pose){
-  const key=poseKey(pose);
-  return {...header,pets:header.pets.map(pet=>pet.key===key?{...pet,poses:[...pet.poses,{t:pose.t,x:pose.left+pet.dx,y:pose.top+pet.dy,width:pose.width,height:pose.height,pixels:pose.pixels,mask:pose.mask}]}:pet)};
+ function withPose(header,key,pose){
+  let pets=null;
+  header.pets.forEach((pet,i)=>{
+   if(pet.key!==key)return;
+   pets??=header.pets.slice();
+   pets[i]={...pet,poses:[...pet.poses,placedPose(pet,pose)]};
+  });
+  return pets?{...header,pets}:null;
  }
  function withWaiting(header){
-  for(const pet of header.pets){const poses=pet.key===undefined?null:waiting.get(pet.key);if(poses){waiting.delete(pet.key);poseCounts.joined+=poses.length;for(const pose of poses)header=withPose(header,pose);}}
-  return header;
+  if(!waiting.size)return header;
+  let pets=null;
+  for(let i=0;i<header.pets.length;i++){
+   const pet=header.pets[i],poses=waiting.get(pet.key);
+   if(!poses)continue;
+   pets??=header.pets.slice();
+   const joined=[...pet.poses];
+   for(const pose of poses)joined.push(placedPose(pet,pose));
+   pets[i]={...pet,poses:joined};
+  }
+  if(!pets)return header;
+  // A key can appear at several placements. Consume its replies once all placements have them.
+  for(let i=0;i<pets.length;i++){
+   if(pets[i]===header.pets[i])continue;
+   const key=pets[i].key,poses=waiting.get(key);
+   if(poses){poseCounts.joined+=poses.length;waiting.delete(key);}
+  }
+  return {...header,pets};
  }
  function poseLink(){
   if(interpolation!=='pose'||!browserBallzPoseWorkerAllowed(view))return null;
@@ -77,22 +102,62 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
   if(on===(gpu!==null))return;
   if(!on){gpu.dispose();gpu=null;return;}
   // When it stops drawing by itself, the phases showing now are composed again, by the canvas path.
-  gpu=createBrowserFrameGpu(view,{onChange(){for(const m of motions.values())m.phase=null;if(motions.size)schedule();}});
+  gpu=createBrowserFrameGpu(view,{onChange(){for(const m of motions.values()){m.phase=null;m.poseBaseShown=null;m.gpuBase=null;}if(motions.size)schedule();}});
  }
+ function clearPublishedMarks(){marked.clear();}
  function published(key,unshown){
   if(marked.has(key))return;
-  if(!marked.size)queueMicrotask(()=>marked.clear());
+  if(!marked.size)queueMicrotask(clearPublishedMarks);
   marked.add(key);counts.published++;if(unshown)counts.skipped++;
  }
  function shown(key,time){
   counts.presented++;const last=shownAt.get(key);shownAt.set(key,time);
-  if(last!==undefined){if(intervals.length>=4096)intervals.shift();intervals.push(time-last);}
+  if(last===undefined)return;
+  if(intervals.length<intervalLimit)intervals.push(time-last);
+  else{
+   intervals[oldestInterval]=time-last;
+   oldestInterval=(oldestInterval+1)%intervalLimit;
+  }
+ }
+ function recentIntervals(){
+  if(!oldestInterval)return intervals.slice();
+  return intervals.slice(oldestInterval).concat(intervals.slice(0,oldestInterval));
  }
  function place(o,phase){
   const last=overlaid.get(o.element);if(last!==undefined&&o.seq<last)return;overlaid.set(o.element,o.seq);
   if(o.styles.length){for(const [element,key,value] of o.styles)element.style[key]=value;o.styles=[];}
   const s=o.element.style,left=`${o.x+Math.round((o.dx??0)*(1-phase))}px`,top=`${o.y+Math.round((o.dy??0)*(1-phase))}px`;
   if(s.left!==left)s.left=left;if(s.top!==top)s.top=top;if(o.element.hidden!==o.hidden)o.element.hidden=o.hidden;
+ }
+ function hasPoseAt(header,phase){return header.pets.some(pet=>pet.poses.some(p=>Math.abs(p.t-phase)<1e-9));}
+ function disjoint(a,b){
+  // Compare the actual destination pixels used by putImageData, including at the canvas edge.
+  const ax=Math.trunc(a.x),bx=Math.trunc(b.x),ay=Math.trunc(a.y),by=Math.trunc(b.y);
+  return ax+a.width<=bx||bx+b.width<=ax||ay+a.height<=by||by+b.height<=ay;
+ }
+ function integerBlit(rect){
+  return rect.x===(rect.x|0)&&rect.y===(rect.y|0)&&rect.width===(rect.width|0)&&rect.width>0&&rect.height===(rect.height|0)&&rect.height>0;
+ }
+ const watchedCanvases=new Set();
+ function restoredCanvas(event){
+  const m=motions.get(event.currentTarget);
+  if(m){m.gpuBase=null;m.poseBaseShown=null;m.phase=null;schedule();}
+ }
+ function watchCanvas(visible){
+  if(watchedCanvases.has(visible)||typeof visible.addEventListener!=='function'||typeof visible.removeEventListener!=='function')return;
+  visible.addEventListener('contextrestored',restoredCanvas);watchedCanvases.add(visible);
+ }
+ function waitingGpuHeader(header){
+  const pets=Object.getOwnPropertyDescriptor(header,'pets')?.value;
+  if(!Array.isArray(pets)||Object.getPrototypeOf(pets)!==Array.prototype||
+     Object.hasOwn(pets,'some')||Object.hasOwn(pets,'reduce'))return false;
+  for(let i=0;i<pets.length;i++){
+   const pet=Object.getOwnPropertyDescriptor(pets,i)?.value;
+   const poses=pet&&Object.getOwnPropertyDescriptor(pet,'poses')?.value;
+   if(!Array.isArray(poses)||poses.length||Object.getPrototypeOf(poses)!==Array.prototype||
+      Object.hasOwn(poses,'some')||Object.hasOwn(poses,'findIndex'))return false;
+  }
+  return ['x','y','width','height'].every(key=>Number.isInteger(Object.getOwnPropertyDescriptor(header,key)?.value));
  }
  function present(time){
   if(disposed)return;
@@ -102,106 +167,230 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
   for(const [visible,source] of submitted){draw(visible,source);source.close?.();shown(visible,time);}
   submitted.clear();
   for(const [visible,m] of motions){
-   const t=(time-m.arrival)/m.interval,phase=browserFramePhase(t,fps),context=visible.getContext('2d');
-   if(m.overlays&&phase!==m.phase)for(const o of m.overlays)place(o,phase);
-   if(phase!==m.phase||m.posesShown!==m.poses){
+   const t=(time-m.arrival)/m.interval,phase=browserFramePhase(t,fps);
+   const phaseChanged=phase!==m.phase;
+   if(m.overlays&&phaseChanged)for(const o of m.overlays)place(o,phase);
+   if(phaseChanged||m.posesShown!==m.poses){
+    // At the same phase only the old pose rectangle can have overwritten the toy.
+    // A CPU pose replaces its whole rectangle, including any toy pixels beneath it.
+    const oldPose=m.posesShown,nextPose=m.poses;
+    const repaintsOldPose=!gpu&&oldPose&&nextPose&&oldPose.x===nextPose.x&&oldPose.y===nextPose.y&&
+     oldPose.width===nextPose.width&&oldPose.height===nextPose.height;
+    const drawMotion=m.motion&&(phaseChanged||!oldPose||(!repaintsOldPose&&!disjoint(m.motion.patch,oldPose)));
     m.phase=phase;m.posesShown=m.poses;shownNew=true;
-    if(m.motion&&!gpu?.motion(context,m.motion,phase)){const {patch,base}=m.motion;context.putImageData(new view.ImageData(composeBrowserFrameMotion(patch,base,phase),patch.width,patch.height),patch.x,patch.y);}
-    if(m.poses&&phase<1&&m.poses.pets.some(pet=>pet.poses.some(p=>Math.abs(p.t-phase)<1e-9)))poseCounts.phases++;
-    if(m.poses&&!gpu?.poses(context,m.poses,phase)){const p=m.poses;context.putImageData(new view.ImageData(composeBrowserFramePoses(p,phase),p.width,p.height),p.x,p.y);}
+    const context=m.motion||m.poses?visible.getContext('2d'):null;
+    const inactiveGpu=gpu&&!gpu.ready?gpu:null;
+    if(drawMotion&&!gpu?.motion(context,m.motion,phase)){const {patch,base}=m.motion;context.putImageData(new view.ImageData(phase>=1&&base instanceof Uint8ClampedArray&&base.buffer instanceof ArrayBuffer?base:composeBrowserFrameMotion(patch,base,phase),patch.width,patch.height),patch.x,patch.y);}
+    const header=m.poses;
+    if(header){
+     const resident=m.poseBaseShown,residentBase=m.fallbackBase;
+     m.fallbackBase=null;
+     m.poseBaseShown=null;
+     const hasPose=phase<1&&hasPoseAt(header,phase);
+     if(hasPose)poseCounts.phases++;
+     const cpuOnly=!gpu;
+     // Only the presenter owns the visible frame. Direct GPU callers can
+     // supply a freshly cleared target on every call, even for the same header.
+     const previous=m.gpuBase;m.gpuBase=null;
+     if(previous?.header===header&&previous.gpu===gpu&&!hasPose&&m.poses===header&&!drawMotion&&previous.context===context&&
+        gpu?.retainsEmptyPose(header,m.posePublication)&&waitingGpuHeader(header)&&
+        previous.width===visible.width&&previous.height===visible.height&&
+        previous.x===header.x&&previous.y===header.y&&previous.w===header.width&&previous.h===header.height){
+      m.gpuBase=previous;
+     }else if(m.poses&&gpu?.poses(context,m.poses,phase,m.posePublication,m.ownedPosePlanes&&m.poses===m.posePublication)){
+      if(!hasPose&&m.poses===header&&gpu?.retainsEmptyPose(header,m.posePublication)&&waitingGpuHeader(header)){
+       watchCanvas(visible);
+       m.gpuBase={header,context,gpu,width:visible.width,height:visible.height,x:header.x,y:header.y,w:header.width,h:header.height};
+      }
+     }else if(m.poses){
+      const p=m.poses;
+      // The GPU attempt can deliver a pose. Recheck an unmatched header before borrowing its pixels.
+      const unchanged=phase>=1||(p===header&&!hasPose&&(cpuOnly||!hasPoseAt(p,phase)));
+      const base=unchanged?p.base:null;
+      const borrowed=base instanceof Uint8ClampedArray&&base.buffer instanceof ArrayBuffer;
+      // A resident base needs restoring only where this phase's toy blit
+      // overwrote it. A newly arrived pose still paints its own pixels.
+      // A consistently unavailable backend never touches the visible canvas.
+      // Still try it and recheck the phase above: reading the draw arguments
+      // can deliver a late pose, including on a backend without a context.
+      const fallback=borrowed&&inactiveGpu&&gpu===inactiveGpu&&!gpu.ready&&
+       Object.getPrototypeOf(base)===Uint8ClampedArray.prototype&&!Object.hasOwn(base,'buffer')&&
+       Object.getOwnPropertyDescriptor(p,'base')?.value===base&&
+       ['x','y','width','height'].every(key=>Number.isInteger(Object.getOwnPropertyDescriptor(p,key)?.value));
+      const keep=borrowed&&(cpuOnly||fallback)&&!base.buffer.resizable;
+      const sameResident=resident===p&&(!fallback||residentBase===base&&m.fallbackX===p.x&&m.fallbackY===p.y&&m.fallbackWidth===p.width&&m.fallbackHeight===p.height);
+      if(!keep||!sameResident||(drawMotion&&!disjoint(m.motion.patch,p))){
+       const pixels=borrowed?base:composeBrowserFramePoses(p,phase);
+       const image=new view.ImageData(pixels,p.width,p.height);
+       if(keep&&sameResident&&integerBlit(p)&&integerBlit(m.motion.patch)){
+        // The toy upload replaced its entire patch, including gaps between its sprites.
+        // putImageData takes the dirty rectangle relative to the source image.
+        const patch=m.motion.patch,x=Math.max(p.x,patch.x),y=Math.max(p.y,patch.y);
+        const right=Math.min(p.x+p.width,patch.x+patch.width),bottom=Math.min(p.y+p.height,patch.y+patch.height);
+        context.putImageData(image,p.x,p.y,x-p.x,y-p.y,right-x,bottom-y);
+       }else context.putImageData(image,p.x,p.y);
+      }
+      if(keep)m.poseBaseShown=p;
+      if(fallback){m.fallbackBase=base;m.fallbackX=p.x;m.fallbackY=p.y;m.fallbackWidth=p.width;m.fallbackHeight=p.height;}
+     }
+    }
    }
-   if(t>=1)motions.delete(visible);
+   // A native-rate bitmap with no further work is complete on its first paint.
+   if(t>=1||(fps===20&&m.bitmapOnly&&!m.poses))motions.delete(visible);
   }
-  for(const {record} of overlays.splice(0))place(record,1);
+  if(overlays.length===1)place(overlays.pop().record,1);
+  else if(overlays.length){
+   // Style setters can enqueue more controls or unbind a backing. They see
+   // the next queue while this frame finishes its original placements.
+   const batch=overlays;overlays=spareOverlays??[];spareOverlays=null;
+   try{for(const {record} of batch)place(record,1);}
+   finally{batch.length=0;if(!disposed)spareOverlays=batch;}
+  }
   if(shownNew)frames++;
   if(motions.size)schedule();
-  for(const fn of waiters.splice(0)){if(disposed)break;fn();}
+  if(waiters.length===1){
+   const fn=waiters.pop();if(!disposed)fn();
+  }else if(waiters.length){
+   for(const fn of waiters.splice(0)){if(disposed)break;fn();}
+  }
  }
  function draw(visible,source){
+  const current=motions.get(visible);if(current){current.poseBaseShown=null;current.gpuBase=null;}
   if(visible.width!==source.width)visible.width=source.width;
   if(visible.height!==source.height)visible.height=source.height;
   const context=visible.getContext('2d');context.globalCompositeOperation='copy';context.drawImage(source,0,0);context.globalCompositeOperation='source-over';
  }
  function schedule(){if(!disposed&&!frame)frame=view.requestAnimationFrame(present);}
- function submit(visible,source,motion,frame,records,countPublication){
+ function submit(visible,source,motion,frame,records,countPublication,expectsPoses){
    if(disposed){source.close?.();return;}
    const prior=submitted.get(visible);if(countPublication)published(visible,prior!==undefined);else if(prior!==undefined)counts.skipped++;if(prior&&prior!==source)prior.close?.();submitted.set(visible,source);
    const arrival=view.performance.now(),last=arrivals.get(visible);arrivals.set(visible,arrival);
    // The frame this one replaces passes its overlays on at their own frame's place (this frame shows
-   // that frame's end): styles not yet set and the last record, without its slide.
-   const before=motions.get(visible)?.overlays;if(before){const kept=before.filter((o,i)=>o.styles.length||i===before.length-1).map(o=>({...o,dx:0,dy:0}));records=records?kept.concat(records):kept;}
+   // that frame's end): styles not yet set and each control's last placement, without its slide.
+   const before=motions.get(visible)?.overlays;if(before)records=carryBrowserFrameOverlays(before,records);
    const header=early.get(visible);if(header)early.delete(visible);
-   motions.set(visible,{motion,poses:header?.frame===frame?withWaiting(header):null,posesShown:null,phase:null,frame,arrival,interval:Math.min(250,Math.max(16,last===undefined?50:arrival-last)),overlays:records});
+   const posePublication=header&&header.poses.frame===frame?header.poses:null;
+   const bitmapOnly=expectsPoses===false&&!motion&&!records?.length;
+   motions.set(visible,{bitmapOnly,motion,posePublication,ownedPosePlanes:Boolean(posePublication&&header.owned),poses:posePublication?withWaiting(posePublication):null,posesShown:null,phase:null,frame,arrival,interval:Math.min(250,Math.max(16,last===undefined?50:arrival-last)),overlays:records});
    schedule();
    }
  function queueDirectRecords(backing,records){for(const record of records)overlays.push({backing,record});}
- function takeDirectRecords(backing){
-  const records=[];for(let i=overlays.length-1;i>=0;i--)if(overlays[i].backing===backing)records.unshift(overlays.splice(i,1)[0].record);return records;
+ function takeDirectRecords(backing,keepTrailing=false){
+  let records=null,kept=0;
+  for(let i=0;i<overlays.length;i++){
+   const entry=overlays[i];
+   if(entry.backing===backing){
+    // Moving a contiguous suffix to the end would reproduce the same queue.
+    if(keepTrailing){
+     let last=overlays.length-1;
+     while(last>i&&overlays[last].backing===backing)last--;
+     if(last===i)return null;
+     keepTrailing=false;
+    }
+    if(!records)records=[];
+    records.push(entry.record);
+   }else{
+    if(kept!==i)overlays[kept]=entry;
+    kept++;
+   }
+  }
+  if(records)overlays.length=kept;
+  return records;
+ }
+ function joinSnapshotRecords(previous,records,settled){
+  if(!previous)return {records,settled};
+  if(!records)return {records:previous.records,settled:previous.settled};
+  const count=previous.settled;
+  return {records:previous.records.concat(records),settled:count===previous.records.length?count+settled:count};
  }
  function retainSnapshotRecords(backing){
-  const records=snapshots.get(backing)?.records;if(!records)return;
-  const previous=snapshotRecords.get(backing)??[];snapshotRecords.set(backing,previous.concat(records.map(o=>({...o,dx:0,dy:0}))));
- }
- function takeSnapshotRecords(backing,records=null){
-  const previous=snapshotRecords.get(backing);snapshotRecords.delete(backing);return previous?previous.concat(records??[]):records;
+  const token=snapshots.get(backing);if(!token?.records)return;
+  const previous=snapshotRecords.get(backing);
+  let {records,settled}=token;
+  // Only the prefix already copied on an earlier supersession is private.
+  // Freeze each new caller record at its native endpoint the first time it is carried.
+  if(settled===0)records=records.map(o=>({...o,dx:0,dy:0}));
+  else if(settled<records.length){
+   records=records.slice();
+   for(let i=settled;i<records.length;i++)records[i]={...records[i],dx:0,dy:0};
+  }
+  snapshotRecords.set(backing,joinSnapshotRecords(previous,records,records.length));
  }
  function production(){
   if(producer)return producer;
   producer=createBrowserFrameProducer({canvasFor:backing=>backing,interpolation,now:()=>view.performance.now(),publishOnBind:false,
-   snapshot(backing,visible,motion,id,records,current){
+   snapshot(backing,visible,motion,id,records,current,expectsPoses){
     if(disposed)return;
-    records=takeSnapshotRecords(backing,records);
+    const carried=snapshotRecords.get(backing);snapshotRecords.delete(backing);
+    const token=joinSnapshotRecords(carried,records,0);records=token.records;
     if(!producer.interpolating()){snapshots.delete(backing);pending.add(backing);if(records)queueDirectRecords(backing,records);schedule();return;}
-    const token={records};snapshots.set(backing,token);
+    snapshots.set(backing,token);
     return view.createImageBitmap(backing).then(image=>{
      if(!current()||snapshots.get(backing)!==token){image.close();return;}
-     snapshots.delete(backing);submit(visible,image,motion,id,records,false);
+     snapshots.delete(backing);submit(visible,image,motion,id,records,false,expectsPoses);
     }).finally(()=>{if(snapshots.get(backing)===token)snapshots.delete(backing);});
    },sendPoses:(visible,poses)=>api.submitPoses(visible,poses),sendPose:(_visible,pose)=>api.submitPose(pose),poseWorker:poseLink()});
-  producer.setFrameRate(selected);producer.setGameSpeed(speed);
+  producer.setPaused(paused);producer.setFrameRate(selected);producer.setGameSpeed(speed);
   for(const [backing,visible] of visibles)producer.bind(backing,visible);
   return producer;
  }
  function invalidate(backing,blit){
   if(disposed||!visibles.has(backing))return;
-  if(producer?.interpolating()){retainSnapshotRecords(backing);const direct=takeDirectRecords(backing);if(direct.length)snapshotRecords.set(backing,(snapshotRecords.get(backing)??[]).concat(direct));published(backing,pending.has(backing)||snapshots.has(backing));pending.delete(backing);snapshots.set(backing,null);producer.invalidate(backing,blit);return;}
-  retainSnapshotRecords(backing);const carried=takeSnapshotRecords(backing),direct=takeDirectRecords(backing);
+  if(producer?.interpolating()){retainSnapshotRecords(backing);const direct=takeDirectRecords(backing);if(direct)snapshotRecords.set(backing,joinSnapshotRecords(snapshotRecords.get(backing),direct,0));published(backing,pending.has(backing)||snapshots.has(backing));pending.delete(backing);snapshots.set(backing,null);producer.invalidate(backing,blit);return;}
+  retainSnapshotRecords(backing);const carried=snapshotRecords.get(backing)?.records,visible=visibles.get(backing);
+  // A closing bitmap can queue controls. Older snapshot and motion records
+  // must also be inserted before this backing's direct controls.
+  const keepTrailing=overlays.length>0&&!carried&&!submitted.has(visible)&&!motions.get(visible)?.overlays;
+  const direct=takeDirectRecords(backing,keepTrailing);snapshotRecords.delete(backing);
   published(backing,pending.has(backing)||snapshots.has(backing));snapshots.delete(backing);
-  const visible=visibles.get(backing),prior=submitted.get(visible);
+  const prior=submitted.get(visible);
   if(prior!==undefined){counts.skipped++;prior.close?.();submitted.delete(visible);}
-  const records=motions.get(visible)?.overlays;if(records)queueDirectRecords(backing,records);if(carried)queueDirectRecords(backing,carried);queueDirectRecords(backing,direct);motions.delete(visible);
+  const records=motions.get(visible)?.overlays;if(records)queueDirectRecords(backing,records);if(carried)queueDirectRecords(backing,carried);if(direct)queueDirectRecords(backing,direct);motions.delete(visible);
   pending.add(backing);schedule();
  }
  function retireVisible(visible){
+  if(watchedCanvases.delete(visible))visible.removeEventListener('contextrestored',restoredCanvas);
   if(visible){submitted.get(visible)?.close?.();submitted.delete(visible);motions.delete(visible);arrivals.delete(visible);shownAt.delete(visible);early.delete(visible);}
-  if(!pending.size&&!submitted.size&&!motions.size&&frame){view.cancelAnimationFrame(frame);frame=0;}
+  if(frame&&!pending.size&&!submitted.size&&!motions.size&&!overlays.length&&!waiters.length){view.cancelAnimationFrame(frame);frame=0;}
  }
  function dispose(){
   if(disposed)return;disposed=true;
   try{unsubscribeGpu?.();}finally{
    unsubscribeGpu=null;if(frame){view.cancelAnimationFrame(frame);frame=0;}
+   for(const canvas of watchedCanvases)canvas.removeEventListener('contextrestored',restoredCanvas);
+   watchedCanvases.clear();
    for(const backing of visibles.keys())producer?.unbind(backing);
    producer=null;ownedPoseLink?.fail();ownedPoseLink=null;
    ownedPoseWorker?.terminate();ownedPoseWorker=null;
    for(const source of new Set(submitted.values()))source.close?.();
    for(const collection of [visibles,pending,submitted,motions,arrivals,snapshots,snapshotRecords,shownAt,marked,early,waiting])collection.clear();
-   waiters.length=overlays.length=0;
+   waiters.length=overlays.length=0;spareOverlays=null;
    gpu?.dispose();gpu=null;
   }
  }
  const api=Object.freeze({
   dispose,retire:retireVisible,
+  setPaused(value){if(disposed)return;paused=Boolean(value);producer?.setPaused(paused);},
   bind(backing,visible){if(disposed)return;if(visibles.has(backing))throw Error('Frame presenter backing is already bound.');visibles.set(backing,visible);producer?.bind(backing,visible);invalidate(backing);},
   unbind(backing){const visible=visibles.get(backing);producer?.unbind(backing);snapshots.delete(backing);snapshotRecords.delete(backing);takeDirectRecords(backing);visibles.delete(backing);pending.delete(backing);shownAt.delete(backing);retireVisible(visible);},
   invalidate,
   motion(surface){if(!disposed)return production().motion(surface);},
   poses(owners){if(!disposed)return production().poses(owners);},
-  submit(visible,source,motion=null,frame=0,records=null){submit(visible,source,motion,frame,records,true);},
-  submitPoses(visible,poses){if(disposed)return;const m=motions.get(visible);if(m&&m.frame===poses.frame){m.poses=withWaiting(poses);schedule();}else if((!m||m.frame<poses.frame)&&poses.pets.some(pet=>pet.key!==undefined))early.set(visible,poses);},
+  submit(visible,source,motion=null,frame=0,records=null,expectsPoses){submit(visible,source,motion,frame,records,true,expectsPoses);},
+  // Only the worker message receiver owns the structured clone of the erase planes.
+  submitPoses(visible,poses,owned=false){if(disposed)return;const m=motions.get(visible);if(m&&m.frame===poses.frame){m.poseBaseShown=null;m.gpuBase=null;m.posePublication=poses;m.ownedPosePlanes=owned;m.poses=withWaiting(poses);schedule();}else if((!m||m.frame<poses.frame)&&poses.pets.some(pet=>pet.key!==undefined))early.set(visible,{poses,owned});},
   submitPose(pose){
    if(disposed)return;
    const key=poseKey(pose);
-   for(const m of motions.values())if(m.poses?.pets.some(pet=>pet.key===key)){m.poses=withPose(m.poses,pose);poseCounts.joined++;schedule();return;}
+   for(const m of motions.values()){
+    if(!m.poses)continue;
+    const joined=withPose(m.poses,key,pose);if(!joined)continue;
+    // A reply for another phase leaves the displayed pixels intact. A pending
+    // header or an earlier matching reply must still reach the compositor.
+    if(m.posesShown===m.poses&&m.phase!==null&&
+       (m.phase===1||!(Math.abs(pose.t-m.phase)<1e-9)))m.posesShown=joined;
+    m.poses=joined;poseCounts.joined++;schedule();return;
+   }
    // Its header has not come yet (or its frame is over): kept for the header, a few keys at most.
    const poses=waiting.get(key);if(poses)poses.push(pose);else{waiting.set(key,[pose]);if(waiting.size>32){const first=waiting.keys().next().value;poseCounts.dropped+=waiting.get(first).length;waiting.delete(first);}}
   },
@@ -209,12 +398,12 @@ export function createBrowserFramePresenter(view,{interpolation='pose',gpuDrawin
   // Options > Game Speed: updates arrive 2 or 3 times as often, so fewer phases fit between them.
   setGameSpeed(value){if(disposed)return;speed=value;fps=browserFramePhaseRate(selected,speed);producer?.setGameSpeed(value);},
   pending:()=>pending.size+submitted.size+motions.size+snapshots.size,
-  stats:()=>({...counts,intervals:intervals.slice(),...(poseCounts.joined+poseCounts.dropped?{poses:{...poseCounts}}:{})}),
+  stats:()=>({...counts,intervals:recentIntervals(),...(poseCounts.joined+poseCounts.dropped?{poses:{...poseCounts}}:{})}),
   frames:()=>frames,
   drawing:()=>gpu?.state()??null,
   unshown:()=>pending.size+submitted.size+snapshots.size>0,
   afterPresent(fn){if(disposed)return;waiters.push(fn);schedule();},
-  overlay(backing,record){if(disposed)return;if(producer?.interpolating()){producer.overlay(backing,record);return;}queueDirectRecords(backing,[record]);schedule();},
+  overlay(backing,record){if(disposed)return;if(producer?.interpolating()){producer.overlay(backing,record);return;}overlays.push({backing,record});schedule();},
  });
  if(gpuDrawing){useGpu(gpuDrawing.enabled===true);unsubscribeGpu=gpuDrawing.subscribe(value=>useGpu(value===true));}
  return api;

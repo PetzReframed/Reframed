@@ -5,7 +5,7 @@ import {createNativeCaseButtonFrames,NATIVE_CASE_BUTTON_NAMES} from '../web/nati
 import {NATIVE_ALPO_CONSTRUCTION_VTABLES} from '../web/native-alpo-construction.js';
 import {readFileSync} from 'node:fs';import {join} from 'node:path';
 import {createNativeActorStorage} from '../web/native-actor-storage.js';
-import {createNativeBreedStartupValues} from '../web/native-breed-startup-values.js';
+import {createNativeBreedStartupValues,NATIVE_BREED_STARTUP_EVIDENCE} from '../web/native-breed-startup-values.js';
 function setup(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0},actor=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc));actor.execution.field3c24={field148:{field88:10,field84:NATIVE_CASE_BUTTON_NAMES.map((name,i)=>({field10:name,field14:i}))}};return{heap,world,actor,api:createNativeCaseButtonFrames(world)};}
 test('actual Case storage and original frame names preserve full DWORD offset arithmetic',()=>{const f=setup(),s=f.actor.execution;for(let i=0;i<10;i++)s[`field${(0x3d3c+i*4).toString(16)}`]=65536;assert.equal(f.api.frame(f.actor,2),65538);assert.equal(f.api.frame(f.actor,5),65543);s.field3d98.fieldc={};assert.equal(f.api.frame(f.actor,0),65538);});
 test('species callback captures table but icon reloads live target info and offset',()=>{const f=setup(),s=f.actor.execution,table={address:123},first={execution:{field0:table}},second={execution:{field4b64:{flag5bbb0:0}}};s.field3d98.fieldc=first;f.world.invokeNativeCaseButtonTargetVirtual=(a,t,slot)=>{assert.equal(a,first);assert.equal(t,table);assert.equal(slot,20);s.field3d98.fieldc=second;s.field3d5c=100;return 256;};assert.equal(f.api.frame(f.actor,8),114);});
@@ -18,6 +18,26 @@ test('original negative reset indices retain SizeBB offset and NULL early return
 // Port addition (owner request): a pig's or bunny's Case name-tag icon is its own CaseIcon film
 // (F/M by +5bbb0, NormA plus the pressed offset); cats, dogs and empty slots keep 4e3fd0's skin frame.
 const film=()=>({field148:{field88:2,field84:[{field10:'NormA',field14:0},{field10:'PushA',field14:1}]}});
+test('Case redraw reuses verified breed evidence when a pig replaces a dog',{skip:!process.env.PETZ_GAME_DIR},async()=>{
+ const f=setup(),actors=[];
+ for(const name of ['Bulldog.dog','Pig.dog']){
+  const module=await createNativeBreedStartupValues({},readFileSync(join(process.env.PETZ_GAME_DIR,'Resource','Dogz',name)),f.world);
+  const pet=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4d00),'pet');
+  pet.execution.field0=module.vtable;pet.execution.field4b64={flag5bbb0:1};actors.push(pet);
+ }
+ const pigFilm=film();f.heap.writePointer(actors[1],0x4bf4,pigFilm);
+ const find=Array.prototype.find,frames=[];let scans=0;
+ Array.prototype.find=function(...args){if(this===NATIVE_BREED_STARTUP_EVIDENCE)scans++;return find.apply(this,args);};
+ try{
+  for(const pet of [actors[0],actors[1],actors[1],actors[0]]){
+   f.actor.execution.field3da8.fieldc=pet;
+   const icon=f.api.icon(f.actor,9);
+   frames.push(icon??f.api.frame(f.actor,9));
+  }
+ }finally{Array.prototype.find=find;}
+ assert.deepEqual(frames,[11,{film:pigFilm,frame:0},{film:pigFilm,frame:0},11]);
+ assert.equal(scans,0,'verified modules retain the evidence resolved at load');
+});
 test('pig and bunny name tags draw their own F/M CaseIcon film; cats and dogs keep the skin frame',{skip:!process.env.PETZ_GAME_DIR},async()=>{
  for(const [path,kind,base] of [['Catz/Bunny.cat','bunny',0x4bdc],['Dogz/Pig.dog','pig',0x4bf4],['Catz/Alley Cat.cat','cat',0],['Dogz/Bulldog.dog','dog',0]]){
   const f=setup(),s=f.actor.execution,module=await createNativeBreedStartupValues({},readFileSync(join(process.env.PETZ_GAME_DIR,'Resource',path)),f.world);

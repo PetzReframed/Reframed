@@ -1,4 +1,4 @@
-import { nativeRuntimeMemoryFor, nativeByteDataView, nativeRuntimeAttachments } from './native-runtime-memory.js';
+import { allocateNativeAutomaticBytes, nativeRuntimeMemoryFor, nativeByteDataView, nativeRuntimeAttachments } from './native-runtime-memory.js';
 
 // Complete47b240..47b61e, with rectangle/vector children47b620/47b6b0,
 // 47b740/47b960/47bac0 and4b9240/4efa00. Signed x86 arithmetic is intentional.
@@ -93,10 +93,17 @@ export function createNativeRegionAdd(world) {
   function add(target, source) {
     const memory = nativeRuntimeMemoryFor(target); if (!memory) fail('actual region receiver');
     if (typeof world.getNativeRegionAddStackBytes !== 'function') fail('getNativeRegionAddStackBytes');
-    const scratch = world.getNativeRegionAddStackBytes.call(world, 0x54);
-    if (scratch?.then) fail('synchronous getNativeRegionAddStackBytes');
-    if (!(scratch instanceof Uint8Array) || scratch.length !== 0x54) fail('actual84-byte scratch');
-    const stack = nativeRuntimeAttachments(scratch) !== null || !Object.isExtensible(scratch) ? memory.registerStackStorage(scratch) : null;
+    const provide = world.getNativeRegionAddStackBytes;
+    // The ordinary browser provider only creates fresh zeroed bytes. No
+    // instruction observes those bytes until a host error retains the frame.
+    const deferred = provide === allocateNativeAutomaticBytes ? Uint8Array : null;
+    let scratch, stack = null;
+    if (deferred === null) {
+      scratch = provide.call(world, 0x54);
+      if (scratch?.then) fail('synchronous getNativeRegionAddStackBytes');
+      if (!(scratch instanceof Uint8Array) || scratch.length !== 0x54) fail('actual84-byte scratch');
+      if (nativeRuntimeAttachments(scratch) !== null || !Object.isExtensible(scratch)) stack = memory.registerStackStorage(scratch);
+    }
     try {
       const r = { field0: source.field0 | 0, field4: 0, field8: source.field8 | 0, fieldc: 0 };
       r.field4 = source.field4 | 0; r.fieldc = source.fieldc | 0;
@@ -151,7 +158,7 @@ export function createNativeRegionAdd(world) {
       return source;
     } catch (error) {
       if (Number.isInteger(error?.nativeCode)) { if (stack !== null) memory.releaseStackStorage(stack); }
-      else if (stack === null) memory.registerStackStorage(scratch);
+      else if (stack === null) memory.registerStackStorage(deferred === null ? scratch : new deferred(0x54));
       throw error;
     }
   }

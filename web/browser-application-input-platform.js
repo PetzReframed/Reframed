@@ -12,7 +12,11 @@
 // data-view-zoom on the container: zoom, picture offset, then the window's left, top, width and height, all in
 // container pixels. A pointer inside that window is over the picture point shown there, which is what the
 // client's own mapping of the same pointer already reports.
-export function browserApplicationPoint(container,e){const rect=container.getBoundingClientRect(),sx=rect.width&&container.clientWidth?container.clientWidth/rect.width:1,sy=rect.height&&container.clientHeight?container.clientHeight/rect.height:1;let x=(e.clientX-rect.left)*sx,y=(e.clientY-rect.top)*sy;const view=container.getAttribute?.('data-view-zoom');
+export function browserApplicationPoint(container,e){
+ const rect=container.getBoundingClientRect();
+ const width=rect.width&&container.clientWidth,height=rect.height&&container.clientHeight;
+ const sx=width?width/rect.width:1,sy=height?height/rect.height:1;
+ let x=(e.clientX-rect.left)*sx,y=(e.clientY-rect.top)*sy;const view=container.getAttribute?.('data-view-zoom');
  if(view){const [z,ox,oy,l,t,w,h]=view.split(' ').map(Number);if(z>1&&x>=l&&y>=t&&x<=l+w&&y<=t+h){x=l+(x-l-ox)/z;y=t+(y-t-oy)/z;}}
  return{x:Math.trunc(x),y:Math.trunc(y),zoomed:!!view};}
 export function createBrowserApplicationInputPlatform({container,managedGameKeys=false}){
@@ -24,12 +28,16 @@ export function createBrowserApplicationInputPlatform({container,managedGameKeys
  const confine=(x,y)=>clip===null?{x,y}:{x:Math.min(Math.max(x,clip.left),clip.right-1),y:Math.min(Math.max(y,clip.top),clip.bottom-1)};
  const view=()=>cursor===null?null:confine(cursor.x+pull.x,cursor.y+pull.y);
  function report(){const v=view(),next=v!==null&&mouse&&!zoomed&&(v.x!==cursor.x||v.y!==cursor.y)?{x:v.x-cursor.x,y:v.y-cursor.y}:null;if(next?.x===drawn?.x&&next?.y===drawn?.y)return;drawn=next;watcher?.(next===null?null:{...next});}
- const pointer=e=>{const p=browserApplicationPoint(container,e);zoomed=p.zoomed;if(typeof e.pointerType==='string')mouse=e.pointerType==='mouse';
+ let capturedDrag=null;
+ const pointer=e=>{if(e.pointerType==='touch'&&capturedDrag?.())return;const p=browserApplicationPoint(container,e);zoomed=p.zoomed;if(typeof e.pointerType==='string')mouse=e.pointerType==='mouse';
   if(cursor!==null&&mouse&&(pull.x||pull.y)&&!down.has(1)&&!down.has(2)&&!down.has(4)){const length=Math.hypot(pull.x,pull.y),k=Math.max(0,length-Math.hypot(p.x-cursor.x,p.y-cursor.y)/2)/length;pull={x:Math.trunc(pull.x*k),y:Math.trunc(pull.y*k)};}
   cursor={x:p.x,y:p.y};report();};
- const contact=e=>{mouse=e.pointerType==='mouse';if(!mouse)pull={x:0,y:0};report();};
+ const contact=e=>{if(e.pointerType==='touch'&&capturedDrag?.())return;mouse=e.pointerType==='mouse';if(!mouse)pull={x:0,y:0};report();};
  const button=(button,active)=>{const id={0:1,1:4,2:2}[button];if(id===undefined)return;if(active){if(!down.has(id))pressed.add(id);down.add(id);}else down.delete(id);};
  const blur=()=>{down.clear();touchKeys.clear();gameKeys.clear();pointerEpoch++;pull={x:0,y:0};report();};
+ const visibilityChanged=()=>{if(document.hidden)blur();};
+ document.addEventListener('visibilitychange',visibilityChanged);
+ document.defaultView.addEventListener('pagehide',blur);
  document.addEventListener('keydown',keydown);document.addEventListener('keyup',keyup);document.addEventListener('pointermove',pointer);document.addEventListener('pointerdown',contact,true);document.defaultView.addEventListener('blur',blur);
  const live=()=>{if(disposed)throw Error('Application input platform is disposed.');};
  function getAsyncKeyState(id){live();if(!Number.isInteger(id)||id<0||id>255)throw Error('Application input requires a virtual key byte.');const result=(down.has(id)||touchKeys.has(id)||gameKeys.has(id)?0x8000:0)|(pressed.has(id)?1:0);pressed.delete(id);return(result<<16)>>16;}
@@ -70,6 +78,7 @@ export function createBrowserApplicationInputPlatform({container,managedGameKeys
   if(advance)state.sample=state.queue.length?state.queue.shift():{left:state.sample.left,right:state.sample.right,doubleLeft:0,doubleRight:0,point:null};
   return copyPointer(state.sample);
  }
- function dispose(){if(disposed)return;disposed=true;document.removeEventListener('keydown',keydown);document.removeEventListener('keyup',keyup);document.removeEventListener('pointermove',pointer);document.removeEventListener('pointerdown',contact,true);document.defaultView.removeEventListener('blur',blur);down.clear();touchKeys.clear();gameKeys.clear();pressed.clear();applicationPointers=new WeakMap();watcher=null;}
- return{setGameKey,setTouchArrow,recordApplicationPointer,sampleApplicationPointer,cancelApplicationPointer,cancelApplicationPointers,observePointer:pointer,observeButton:button,buttonDown:id=>{live();return down.has(id);},cursorPosition:view,pullDelta:()=>{const v=view();return v===null?{x:0,y:0}:{x:v.x-cursor.x,y:v.y-cursor.y};},cursorPull:()=>drawn===null?null:{...drawn},watchPull:fn=>{live();watcher=fn;},hostServices:{getAsyncKeyState,getCursorPos,setCursorPos,clipCursor},dispose};
+ function dispose(){if(disposed)return;disposed=true;document.removeEventListener('visibilitychange',visibilityChanged);document.removeEventListener('keydown',keydown);document.removeEventListener('keyup',keyup);document.removeEventListener('pointermove',pointer);document.removeEventListener('pointerdown',contact,true);document.defaultView.removeEventListener('blur',blur);document.defaultView.removeEventListener('pagehide',blur);down.clear();touchKeys.clear();gameKeys.clear();pressed.clear();applicationPointers=new WeakMap();watcher=null;}
+ function watchCapturedDrag(fn){capturedDrag=fn;return()=>{if(capturedDrag===fn)capturedDrag=null;};}
+ return{watchCapturedDrag,setGameKey,setTouchArrow,recordApplicationPointer,sampleApplicationPointer,cancelApplicationPointer,cancelApplicationPointers,observePointer:pointer,observeButton:button,buttonDown:id=>{live();return down.has(id);},cursorPosition:view,pullDelta:()=>{const v=view();return v===null?{x:0,y:0}:{x:v.x-cursor.x,y:v.y-cursor.y};},cursorPull:()=>drawn===null?null:{...drawn},watchPull:fn=>{live();watcher=fn;},hostServices:{getAsyncKeyState,getCursorPos,setCursorPos,clipCursor},dispose};
 }

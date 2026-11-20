@@ -63,8 +63,8 @@ export function isNativeBreedVtable(value) {
   return Boolean(value?.module && moduleTables.get(value.module)?.vtable === value);
 }
 export function getNativeBreedVtableEvidence(value) {
-  if (!isNativeBreedVtable(value)) return null;
-  return nativeBreedEvidenceForDigest(moduleTables.get(value.module).digest);
+  const binding = moduleTables.get(value?.module);
+  return binding && binding.vtable === value ? binding.evidence : null;
 }
 const fail = detail => { throw new Error(`Native breed startup requires ${detail}.`); };
 
@@ -78,7 +78,7 @@ export async function createNativeBreedStartupValues(moduleOwner, moduleBytes, w
   const prior = moduleTables.get(moduleOwner);
   if (prior && prior.digest !== digest) fail("unchanging module owner provenance");
   const vtable = prior?.vtable ?? Object.freeze({ module: moduleOwner, rva: evidence.vtableRva });
-  if (!prior) moduleTables.set(moduleOwner, { digest, vtable });
+  if (!prior) moduleTables.set(moduleOwner, { digest, vtable, evidence });
   const draw = () => randomSample(() => {
     if (typeof world?.nextRandom !== "function") fail("nextRandom");
     return world.nextRandom();

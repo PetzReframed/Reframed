@@ -63,6 +63,11 @@ export function createNativePlaysceneAreas(world){
  function refresh(){createNativeAreaDirectoryRefresh(world).enumerate(world.global66a360);createNativeGotoMenu(world).build(world.global658868);}
  return{use,taken,register,retire,refresh};
 }
+
+export function mountedPlaysceneReferences(world,rooms){
+ const areas=createNativePlaysceneAreas(world);
+ return rooms.filter(room=>areas.use(room.label)).map(room=>room.path);
+}
 const UPLOADS='C:\\Uploads',EDITOR_SOUNDS='C:\\Petz\\Resource\\Playscene Editor';
 // A packed DIB (header, colour table, pixels) as a BMP file.
 function bitmapFile(dib){
@@ -108,9 +113,10 @@ export function createNativePlaysceneFiles({world,filesystem,persistence,run,com
   const {file,refusal}=named(name);if(refusal)return refusal;
   let scene;try{scene=readEditorPlayscene(bytes);}catch(error){return refuse('playscene-damaged',error instanceof EditorPlaysceneError?error.reason:'unreadable');}
   return held(async()=>{
-   const old=persistence.find(file);
+   const path='C:\\Petz\\Resource\\Area\\'+file,old=persistence.find(file);
+   if(filesystem.isReadOnlyPlayscenePath?.(path))return refuse('scene-original',file);
    if(old){if(!replace)return refuse('exists',old.name);const why=areas.use(room(old));if(why)return refuse(why,old.name);}
-   else if(filesystem.fileExists('C:\\Petz\\Resource\\Area\\'+file)||areas.taken(base(file)))return refuse('scene-original',file);
+   else if(filesystem.fileExists(path)||areas.taken(base(file)))return refuse('scene-original',file);
    let head;try{head=await persistence.put(file,bytes,{replace:Boolean(old)});}catch(error){return stored(error);}
    if(old)areas.retire(room(old));
    const supplied=supply(bytes,scene);
@@ -122,23 +128,24 @@ export function createNativePlaysceneFiles({world,filesystem,persistence,run,com
   return held(async()=>{
    const old=persistence.find(name);if(!old)return refuse('missing');
    const why=areas.use(room(old));if(why)return refuse(why,old.name);
-   try{await persistence.remove(old.name);}catch(error){return stored(error);}
+   try{await persistence.remove(old.name,{returnFile:false});}catch(error){return stored(error);}
    areas.retire(room(old));areas.refresh();commit();
    return{ok:true,name:old.name};
   });
  }
- // The same bytes under another name: the new file is stored before the old one goes.
+ // The source content check and destination creation share a durable transaction.
  async function rename({name,to}={}){
   const {file,refusal}=named(to);if(refusal)return refusal;
   return held(async()=>{
    const old=persistence.find(name);if(!old)return refuse('missing');
    if(file===old.name)return{ok:true,name:file};
+   const path='C:\\Petz\\Resource\\Area\\'+file;
+   if(filesystem.isReadOnlyPlayscenePath?.(path))return refuse('scene-original',file);
    const same=file.toLowerCase()===old.name.toLowerCase();
    if(!same&&persistence.find(file))return refuse('exists',file);
-   if(!same&&(filesystem.fileExists('C:\\Petz\\Resource\\Area\\'+file)||areas.taken(base(file))))return refuse('scene-original',file);
+   if(!same&&(filesystem.fileExists(path)||areas.taken(base(file))))return refuse('scene-original',file);
    const why=areas.use(room(old));if(why)return refuse(why,old.name);
-   const bytes=filesystem.fileBytes(old.path);if(!bytes)return refuse('missing');
-   let head;try{head=await persistence.put(file,bytes,{replace:same});if(!same)await persistence.remove(old.name);}catch(error){return stored(error);}
+   let head;try{head=await persistence.rename(old.name,file);}catch(error){return stored(error);}
    areas.retire(room(old));areas.register(room(head));areas.refresh();commit();
    return{ok:true,name:head.name,id:head.id};
   });

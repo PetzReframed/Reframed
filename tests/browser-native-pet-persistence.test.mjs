@@ -1,8 +1,71 @@
-import {createBrowserRuntimeFilesystem} from '../web/browser-runtime-filesystem.js';
+import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../web/browser-runtime-filesystem.js';
 import {createBrowserDirectoryWatchPlatform} from '../web/browser-directory-watch-platform.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createBrowserNativePetPersistence} from '../web/browser-native-pet-persistence.js';
 const prior={key:'pouncer.pet',name:'Pouncer.pet',path:'C:\\Petz\\Adopted Petz\\Pouncer.pet',id:'old',stat:{ctime:10,mtime:20},bytes:Uint8Array.of(1)};
+test('startup mounts each surrendered pet buffer directly and keeps public reads independent',async()=>{
+ const filesystem=moveFilesystem(),bytes=Uint8Array.of(1,2,3);
+ const store={mountFiles:async()=>[{...prior,bytes,owned:true}],loadFiles:async()=>assert.fail('redundant detached read')};
+ await createBrowserNativePetPersistence({store,filesystem});
+ assert.ok(isRuntimeFilesystemSnapshot(bytes));
+ const publicCopy=filesystem.fileBytes(prior.path);publicCopy.fill(0);
+ assert.deepEqual(filesystem.fileBytes(prior.path),Uint8Array.of(1,2,3));
+});
+test('restored pet data can be released after mounting and later saves keep the original ID and creation time',async()=>{
+ const filesystem=moveFilesystem(),origin={...prior,stat:{...prior.stat},bytes:Uint8Array.of(4,5,6)};
+ const record=Proxy.revocable(origin,{}),requests=[];
+ const store={
+  loadFiles:async()=>[record.proxy],
+  async commit(request){
+   requests.push(request);
+   return {path:origin.path,id:'saved-'+requests.length,stat:request.stat};
+  }
+ };
+ const persistence=await createBrowserNativePetPersistence({store,filesystem,now:()=>99000});
+ record.revoke();
+ assert.equal(isRuntimeFilesystemSnapshot(origin.bytes),false);
+ origin.stat.ctime=777;origin.bytes.fill(0);
+ assert.deepEqual(filesystem.fileBytes(origin.path),Uint8Array.of(4,5,6));
+ function* write(byte){return yield {kind:'write',name:'Pouncer',relativePath:'\\Adopted Petz\\Pouncer.pet',bytes:Uint8Array.of(byte)};}
+ for(const byte of [7,8])assert.equal(await persistence.save(write(byte)),true);
+ assert.deepEqual(requests.map(({expectedId,stat})=>[expectedId,stat]),[['old',{ctime:10,mtime:99}],['saved-1',{ctime:10,mtime:99}]]);
+ assert.deepEqual(filesystem.fileBytes(origin.path),Uint8Array.of(8));
+});
+test('Windows-1252 pet names keep their save identity across a reload and native deletion',async()=>{
+ const stem='Œ€',name=stem+'.pet',relativePath='\\Adopted Petz\\'+name;
+ const nativePath='C:\\Petz\\Adopted Petz\\'+String.fromCharCode(0x8c,0x80)+'.pet';
+ let head=null;
+ const commits=[],removals=[];
+ const store={
+  loadFiles:async()=>head?[head]:[],
+  async commit(request){
+   commits.push(request);
+   if(request.expectedId!==(head?.id??null))throw Error('A newer copy exists');
+   head={...request,id:'save-'+commits.length,path:nativePath};
+   return head;
+  },
+  async remove(request){
+   removals.push(request);
+   if(request.expectedId!==head.id)throw Error('A newer copy exists');
+   head=null;
+   return true;
+  }
+ };
+ function* write(bytes){return yield {kind:'write',name:stem,relativePath,bytes};}
+ for(const [index,seconds] of [10,30].entries()){
+  const filesystem=moveFilesystem();
+  const session=await createBrowserNativePetPersistence({store,filesystem,now:()=>seconds*1000});
+  const bytes=Uint8Array.of(index+1);
+  assert.equal(await session.save(write(bytes)),true);
+  assert.deepEqual(commits[index],{name,bytes,stat:{ctime:10,mtime:seconds},expectedId:index?'save-1':null});
+  assert.deepEqual(filesystem.fileBytes(nativePath),bytes);
+  if(index===1){
+   assert.equal(await session.save(session.hostServices.deleteNativePetFileTask(nativePath)),1);
+   assert.deepEqual(removals,[{path:nativePath,expectedId:'save-2'}]);
+   assert.equal(filesystem.fileExists(nativePath),false);
+  }
+ }
+});
 test('Editor deletion waits for its explicit durable owner exactly once without pet filesystem mutations',async()=>{
  const p=await createBrowserNativePetPersistence({store:{loadFiles:async()=>[]},filesystem:{mountFile:()=>assert.fail('no pet mutation')}});let resolve,calls=0,resumed=false;
  const intent={kind:'editor-playscene-delete',name:'Café.env'},pending=p.save((function*(){const result=yield intent;resumed=true;return result;})(),{resolveEditorPlaysceneDelete:value=>{assert.equal(value,intent);calls++;return new Promise(done=>resolve=done);}});

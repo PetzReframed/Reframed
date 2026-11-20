@@ -65,7 +65,7 @@ export function createBrowserHelpViewer({container,load,portTopic=null,i18n=crea
  const icon=name=>{const i=el('img',{flex:'none',width:'16px',height:'16px'});i.alt='';i.src=blob('icon:'+name,`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" shape-rendering="crispEdges">${ICONS[name]}</svg>`,'image/svg+xml');return i;};
  const push=(label,style={})=>{const b=el('button',{height:'23px',...style},label);b.type='button';b.className='nd-push';return b;};
  let help=null,loading=null,root=null,topicWindow=null,topicsDialog=null,history=[],current=null,body=null,header=null,topicsPanel=null,buttons={},titleText=null,topicsTitle=null,original=null,portIndex=null;
- let lastTab='contents',wordList=null,findText='',optionsMenu=null;
+ let lastTab='contents',wordList=null,findText='',optionsMenu=null,requestId=0,failed=false;
  // A classic window: frame, caption with close button, then the given parts.
  function classicWindow(style,label,onClose){
   const w=el('div',{position:'absolute',display:'none',flexDirection:'column',boxSizing:'border-box',padding:'3px',pointerEvents:'auto',font:dialogFont.css,letterSpacing:dialogFont.spacing,lineHeight:'13px',...style});
@@ -112,15 +112,33 @@ export function createBrowserHelpViewer({container,load,portTopic=null,i18n=crea
  }
  const font=i=>help.fonts[i]??help.fonts[0];
  function textStyle(node,index){const f=font(index);Object.assign(node.style,{fontFamily:`"${f.face}", Arial, sans-serif`,fontSize:`${f.size*96/72}px`,fontWeight:f.bold?'bold':'normal',fontStyle:f.italic?'italic':'normal',textDecoration:[f.underline&&'underline',f.strike&&'line-through'].filter(Boolean).join(' ')||'none',color:f.color});}
- const bitmap=(b,i)=>blob('bitmap:'+i,b.bytes??Uint8Array.from(atob(b.data),c=>c.charCodeAt(0)),b.mime);
+ function bitmap(b,i){
+  const key='bitmap:'+i;
+  return urls.get(key)??blob(key,b.bytes??Uint8Array.from(atob(b.data),c=>c.charCodeAt(0)),b.mime);
+ }
  // A picture travels as a JPEG XL package ("jxl": tools/bundle_jxl.py help_pictures). Its BMP is rebuilt in memory,
  // checked by the SHA-256 the package names, when the help is first opened (browser-picture-keep.js); one that does
  // not rebuild is named on the console and the help says it cannot be loaded.
  async function rebuildPictures(value){
   const packed=(Array.isArray(value?.bitmaps)?value.bitmaps:[]).filter(b=>typeof b?.jxl==='string');if(!packed.length)return value;
   const {browserPictureKeeper}=await import('./browser-picture-keep.js'),keeper=browserPictureKeeper();
-  await Promise.all(packed.map(async b=>{try{b.bytes=await keeper.unpack(Uint8Array.from(atob(b.jxl),c=>c.charCodeAt(0)));}
-   catch(error){console.error(`Help picture ${b.name}: its JPEG XL package does not rebuild it.`,error);throw Error(`the help picture ${b.name} cannot be shown (${error?.reason??error?.message??error})`,{cause:error});}}));
+  const controller=new AbortController(),{signal}=controller;
+  let next=0;
+  async function decode(){
+   while(!signal.aborted&&next<packed.length){
+    const picture=packed[next++];
+    try{
+     const bytes=await keeper.unpack(Uint8Array.from(atob(picture.jxl),c=>c.charCodeAt(0)),{signal});
+     if(!signal.aborted)picture.bytes=bytes;
+    }catch(error){
+     if(signal.aborted)return;
+     controller.abort(error);
+     console.error(`Help picture ${picture.name}: its JPEG XL package does not rebuild it.`,error);
+     throw Error(`the help picture ${picture.name} cannot be shown (${error?.reason??error?.message??error})`,{cause:error});
+    }
+   }
+  }
+  await Promise.all(Array.from({length:Math.min(keeper.slots,packed.length)},decode));
   return value;
  }
  function runs(list,paragraph,parent){
@@ -278,21 +296,24 @@ export function createBrowserHelpViewer({container,load,portTopic=null,i18n=crea
   const row=actions(display);row.lastChild.replaceWith(Object.assign(push(t('helpViewer.cancel'),{width:'75px'}),{onclick:()=>showTopics('index')}));
   topicsPanel.append(el('div',{flex:'none',paddingBottom:'6px'},t('helpViewer.foundHint')),list,row);
  }
- function failure(message){if(!root)build();titleText.textContent=t('helpViewer.title');root.setAttribute('aria-label',t('helpViewer.title'));header.style.display='none';topicsDialog.style.display='none';topicWindow.style.display='flex';body.replaceChildren(el('p',{},message));for(const b of Object.values(buttons))b.disabled=true;}
- async function open(command){
-  help??=await (loading??=Promise.resolve(load()).then(rebuildPictures));
-  if(portTopic)await port();
+ function failure(message){failed=true;if(!root)build();root.dataset.helpOpen='true';titleText.textContent=t('helpViewer.title');root.setAttribute('aria-label',t('helpViewer.title'));header.style.display='none';topicsDialog.style.display='none';topicWindow.style.display='flex';body.replaceChildren(el('p',{},message));for(const b of Object.values(buttons))b.disabled=true;}
+ async function open(command,id){
+  help??=await (loading??=Promise.resolve(load()).then(rebuildPictures).catch(error=>{loading=null;throw error;}));
+  if(id!==requestId)return;
+  if(portTopic){await port(id);if(id!==requestId)return;}
   if(!root)build();
   for(const b of Object.values(buttons))b.disabled=false;
   titleText.textContent=help.title;
-  if(command===9&&root.dataset.helpOpen!=='true'){
+  if(command===9&&(failed||root.dataset.helpOpen!=='true')){
    history=[];current=null;topicWindow.style.display='none';optionsMenu.style.display='none';root.setAttribute('aria-label',help.title);delete root.dataset.helpTopic;showTopics(lastTab);
   }else if(command===3||!current){history=[];current=null;show(help.defaultTopic,null,false);}
-  root.dataset.helpOpen='true';showRoot();
+  failed=false;root.dataset.helpOpen='true';showRoot();
  }
- async function port(){
+ async function port(id){
   original??={contents:help.contents,keywords:help.keywords};portIndex??=help.topics.length;
-  const topic=await portTopic(help),keywords=[...original.keywords],at=keywords.findIndex(k=>k.text.localeCompare(topic.title,'en',{sensitivity:'base'})>0);
+  const topic=await portTopic(help);
+  if(id!==requestId)return;
+  const keywords=[...original.keywords],at=keywords.findIndex(k=>k.text.localeCompare(topic.title,'en',{sensitivity:'base'})>0);
   help.topics[portIndex]=topic;
   help.contents=[{level:1,text:t('helpViewer.reframedBook'),topic:null,anchor:null,context:null,open:true},{level:2,text:topic.title,topic:portIndex,anchor:null,context:null},
    {level:1,text:t('helpViewer.originalBook'),topic:null,anchor:null,context:null,open:true},...original.contents.map(row=>({...row,level:row.level+1}))];
@@ -309,14 +330,15 @@ export function createBrowserHelpViewer({container,load,portTopic=null,i18n=crea
   }
   root.style.zIndex=String(z);root.style.display='block';
  }
- function quit(){if(root){root.style.display='none';root.dataset.helpOpen='false';}}
+ function quit(){requestId++;if(root){root.style.display='none';root.dataset.helpOpen='false';}}
  // WinHelpA's request, as browser-windows-shell-platform.js delivers it.
  async function request({file,command}){
   if(command===2){quit();return;}
   const name=file.slice(file.lastIndexOf('\\')+1).toLowerCase();
-  if(name!==HELP_FILE){failure(t('helpViewer.missingFile',{file}));showRoot();return;}
-  if(root?.dataset.helpOpen==='true'&&command===9){showRoot();return;}
-  try{await open(command);}catch(error){loading=null;failure(t('helpViewer.loadError',{error:error.message}));showRoot();root.dataset.helpOpen='true';}
+  if(name!==HELP_FILE){requestId++;failure(t('helpViewer.missingFile',{file}));showRoot();return;}
+  if(root?.dataset.helpOpen==='true'&&!failed&&command===9){showRoot();return;}
+  const id=++requestId;
+  try{await open(command,id);}catch(error){if(id!==requestId)return;failure(t('helpViewer.loadError',{error:error.message}));showRoot();}
  }
  return{request,quit,diagnostics:()=>({open:root?.dataset.helpOpen==='true',topic:current?.topic??null,history:history.length})};
 }

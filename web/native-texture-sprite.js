@@ -1,7 +1,8 @@
 import {isNativeEditorDrawPortTable} from './native-editor-area-construction.js';
+import {readDiscardedSpritePalette} from './browser-palette-platform.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import { createNativeTextureDrawing } from "./native-texture-drawing.js";
-import { createNativeTextureSpritePixels } from "./native-texture-sprite-pixels.js";
+import { createNativeTextureSpritePixels, fixedSpriteDataView } from "./native-texture-sprite-pixels.js";
 
 // Sprite bounds434800/43a8f0, reached4358f5 and forwarding wrapper43a8d0.
 // field148 holds {field84: sprite[], field88: DWORD count}; each sprite has
@@ -62,11 +63,13 @@ export function createNativeTextureSprite(world, views) {
   function frameRectangle(sprite, output, frame) {
     const bytes = record(sprite).field18, offset = Math.imul(signed(frame), 24) >>> 0;
     if (!(bytes instanceof Uint8Array) || offset + 12 > bytes.length) fail("in-bounds sprite frame descriptor");
-    const view = new DataView(bytes.buffer, bytes.byteOffset + offset, bytes.length - offset);
-    const x = view.getInt16(0, true), y = view.getInt16(2, true);
+    const table = fixedSpriteDataView(bytes);
+    const view = table ?? new DataView(bytes.buffer, bytes.byteOffset + offset, bytes.length - offset);
+    const at = table ? offset : 0;
+    const x = view.getInt16(at, true), y = view.getInt16(at + 2, true);
     record(output).field0 = x; output.field4 = y;
-    output.field8 = (x + view.getUint16(10, true)) | 0;
-    output.fieldc = (y + view.getUint16(8, true)) | 0;
+    output.field8 = (x + view.getUint16(at + 10, true)) | 0;
+    output.fieldc = (y + view.getUint16(at + 8, true)) | 0;
     return output;
   }
   // rectangle's body, returning its selection for draw (435540, below).
@@ -101,7 +104,10 @@ export function createNativeTextureSprite(world, views) {
     const castSurface = world?.castNativeTextureSpriteSurface===undefined&&memory&&(table?.address===0x5aa34c||isNativeEditorDrawPortTable(table))
       ? surface : pointer(call("castNativeTextureSpriteSurface", surface, 0, 0x63e178, 0x63e198, 0));
     const alias=world.nativeTextureSpritePalette,palette=alias===undefined?world.global6626a8:alias;
-    call(world.getNativeTextureSpritePaletteEntries===undefined?"getPaletteEntries":"getNativeTextureSpritePaletteEntries", pointer(palette), 0, 256, new Uint8Array(1024));
+    const paletteRead=world.getNativeTextureSpritePaletteEntries===undefined?"getPaletteEntries":"getNativeTextureSpritePaletteEntries";
+    const handle=pointer(palette);
+    if(typeof world[paletteRead]!=="function")fail(paletteRead);
+    if(readDiscardedSpritePalette(world[paletteRead],world,handle)?.then)fail(`synchronous ${paletteRead}`);
     // The native tail reloads the owner and entry after BOTH reentrant calls,
     // but retains the previously selected index and relative frame.
     blit(entry(bitmap.field148, selected.index), selected.frame, castSurface, area, sourcePoint);

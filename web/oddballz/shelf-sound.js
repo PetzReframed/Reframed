@@ -1,0 +1,317 @@
+import {namedResource,oddballzEggSoundModule} from './bundle.js';
+import {createOddballzSoundOwner,createOddballzSoundSharedState} from './sound-queue.js';
+import {readOddballzSoundTable} from './sound-table.js';
+import {createOddballzWaveDevice} from './sound-wave.js';
+
+const cues=[[0x26,'EC_CLOS1'],[0x2b,'EC_OPEN1'],[0x2e,'EC_SUCK1']];
+const irisCues=[[0x28,'EC_IRSO1'],[0x27,'EC_IRSC1']];
+const shelfTabCues=[[41,'EC_MAX1'],[42,'EC_MIN1']];
+const slimeCues=[[111,'SF_PICK1'],[112,'SF_PICK2'],[113,'SF_PUT1'],[114,'SF_PUT2']];
+const ballCues=[[0,'BB_FDIN1'],[1,'BB_FDOT1'],[2,'BB_HIT1'],[3,'BB_MOVE2'],[4,'BB_ROLL4'],[5,'BB_THUD2']];
+const roboPogoCues=[[142,'WU_HOP1'],[143,'WU_HOP2'],[144,'WU_OFF1'],[145,'WU_ON1'],
+ [146,'WU_POKE1'],[147,'WU_SOFT2'],[148,'WU_WIND1']];
+const magnetCues=[[67,'MA_CRAK1'],[68,'MA_FDOT1'],[69,'MA_FDOT2'],[70,'MA_HIT3'],
+ [71,'MA_NUET1'],[72,'MA_ON1'],[73,'MA_PICK1'],[74,'MA_STUK1']];
+// 1158:3b9b calls the Magnet's own sound slot when the Cat changes size.
+const magnetSizeCues=[[84,'MUTATE17'],[85,'MUTATE18','base'],[86,'MUTATE3'],[89,'MUTATE7'],[87,'MUTATE5']];
+// 1108's dangling Grub selects IDs 147..150 in GR_SND, in this order.
+const grubCues=[['GR_FEAR1','retail'],['GR_FEAR3','base'],['GR_FEAR4','retail'],['GR_FEAR5','base']];
+// GRUB.scp action 21 selects GR_SND slots 169..177 in three variants.
+const grubJarCues=[['EY_IDLE1','base'],['EY_IDLE2','base'],['EY_IDLE3','base'],
+ ['EY_IDLE4','retail'],['EY_IDLE5','retail'],['EY_IDLE6','retail'],
+ ['GR_IDL10','base'],['GR_IDL11','base'],['GR_IDL12','base']];
+// EY_SND slots 169..175 for the same action on a loose eye. Slot 176 shares
+// the jar's EY_IDLE3 recording. Slot 177's EY_FEAR2 is absent from both libraries.
+const eyeCues=['GR_IDLE1','GR_IDLE2','GR_IDLE3','GR_IDLE4','GR_IDLE5','GR_IDLE6','GR_FEAR2'].map(stem=>[stem,'retail']);
+// The retail egg tables name these files at slots 13 and 24.
+const catWaves=[['catCamouflage','CAMOFLG1'],['catDrop','DY_DROP2']];
+// The hatch and singing slots use the active egg's PTZFILES directory.
+// Transform and swat cues reference SOUNDS even when the Wave is in the egg.
+function eggWaveFilename(code,stem){
+ if(stem.startsWith(code+'_'))return 'PTZFILES\\ODD\\'+code+'\\SOUNDS\\'+stem+'.WAV';
+ return 'SOUNDS\\'+stem+'.WAV';
+}
+// Start independent reads together. Report an earlier catalog error as soon
+// as its predecessors finish, even if a later transfer is still pending.
+async function addWavesInOrder(target,entries,read){
+ const pending=entries.map(async entry=>{
+  try{return {value:await read(entry)};}catch(error){return {error};}
+ });
+ for(const task of pending){
+  const result=await task;
+  if('error' in result)throw result.error;
+  const [name,wave]=result.value;
+  target.set(name,wave);
+ }
+}
+
+export async function loadOddballzShelfWaves(bundle){
+ const files=bundle.manifest.files;
+ if(!files)return null;
+ const foodGroups=[['GR',grubCues],['GR',grubJarCues],['EY',eyeCues]].filter(([,group])=>group.some(([stem])=>Object.hasOwn(files,'sounds/'+stem)));
+ // Earlier stageContents=1 exports carried the funnel and Grub groups only.
+ const shelfCues=[...cues];
+ for(const group of [irisCues,shelfTabCues]){
+  if(group.some(([,stem])=>Object.hasOwn(files,'sounds/'+stem)))shelfCues.push(...group);
+ }
+ if(Object.hasOwn(files,'sounds/EC_ROTA1'))shelfCues.push([44,'EC_ROTA1']);
+ if(Object.hasOwn(files,'sounds/CAMERA'))shelfCues.push([12,'CAMERA']);
+ if(!foodGroups.length&&!shelfCues.some(([,name])=>Object.hasOwn(files,'sounds/'+name)))return null;
+ const table=await namedResource(bundle,'common/default_sounds','TXT','ODDSND','text/ODDSND.txt');
+ const parsed=readOddballzSoundTable(table,'');
+ for(const [id,stem] of shelfCues){
+  if(parsed.names[id]?.toUpperCase()!==stem+'.WAV')throw Error('Unexpected Oddballz Shelf sound name at '+id+'.');
+ }
+ const bytes=new Map(await Promise.all(shelfCues.map(async([id,stem])=>[
+  parsed.names[id],await namedResource(bundle,'sounds/'+stem,'WAV',stem,'sounds/'+stem+'.wav','sounds/base')
+ ])));
+ const individualCues=[[36,'EC_BUTA1','base'],[123,'SS_BUTA1','base'],[37,'EC_BUTB1','base'],[124,'SS_BUTB1','base'],[49,'FE_SPRA1','retail'],[47,'EXPLODE1','base'],[65,'LS_OFF1','retail'],[66,'LS_ON1','retail'],[98,'PULL1','base'],[99,'PUT2','base'],
+  [95,'POP','retail'], // Lollipop +120 (1158:bcc3) uses the physical owner's ODDSND root.
+  [103,'RG_EMPT1','base'],[104,'RG_FIRE1','base'],[106,'RG_HIT1','base'],[295,'ZZ_XTR1','retail']].filter(([,stem])=>Object.hasOwn(files,'sounds/'+stem));
+ const atomicCues=[[76,'MO_FDOT1','base'],[77,'MO_HIGH1','base'],[78,'MO_LOW1','base'],[79,'MO_MDHT1','base'],[80,'MO_MED1','base']];
+ for(const [toy,toyCues] of [['Shelf toy',individualCues],['Slime Food',slimeCues],['BigMetalBall',ballCues],['Magnet',[...magnetCues,...magnetSizeCues]],['Atomic Ball',atomicCues],['Robo Pogo',roboPogoCues]]){
+  if(!toyCues.some(([,stem])=>Object.hasOwn(files,'sounds/'+stem)))continue;
+  for(let at=0;at<toyCues.length;at+=4){
+   const group=toyCues.slice(at,at+4);
+   await addWavesInOrder(bytes,group,async([id,stem,module='retail'])=>{
+    const name=parsed.names[id];
+    if(name?.toUpperCase()!==stem+'.WAV')throw Error('Unexpected '+toy+' sound name at '+id+'.');
+    const wave=await namedResource(bundle,'sounds/'+stem,'WAV',stem,'sounds/'+stem+'.wav','sounds/'+module);
+    return [name,wave];
+   });
+  }
+ }
+ for(const [folder,group] of foodGroups){
+  for(let at=0;at<group.length;at+=4){
+   const reads=await Promise.all(group.slice(at,at+4).map(async([stem,module])=>[
+    folder+'\\'+stem+'.WAV',await namedResource(bundle,'sounds/'+stem,'WAV',stem,'sounds/'+stem+'.wav','sounds/'+module)
+   ]));
+   for(const [name,data] of reads)bytes.set(name,data);
+  }
+ }
+ const sharedEyeVoice=bytes.get('GR\\EY_IDLE3.WAV');
+ if(sharedEyeVoice)bytes.set('EY\\EY_IDLE3.WAV',sharedEyeVoice);
+ else if(bytes.has('EY\\GR_IDLE1.WAV'))throw Error('Missing EY_IDLE3 for the original eye sound table.');
+ const resources={table,bytes};
+ if(Object.hasOwn(files,'sounds/DY_PICK1')||Object.hasOwn(files,'sounds/DY_PUT1')){
+  for(const [id,stem,edition='retail'] of [[24,'DY_DROP2'],[25,'DY_PICK1'],[26,'DY_PUT1'],[97,'POP2','base']]){
+   if(parsed.names[id]?.toUpperCase()!==stem+'.WAV')throw Error('Unexpected Flavorizer sound at '+id+'.');
+   bytes.set(parsed.names[id],await namedResource(bundle,'sounds/'+stem,'WAV',stem,'sounds/'+stem+'.wav','sounds/'+edition));
+  }
+ }
+ const songs=new Map();
+ if(Object.hasOwn(files,'sounds/JB_POP1')||Object.hasOwn(files,'sounds/JB_RSET1')||
+    Object.keys(files).some(key=>key.startsWith('songs/'))){
+  const popBoxCues=[[56,'JB_POP1'],[57,'JB_RSET1']];
+  // 1158:5ff4 stops the song through the physical owner's ODDSND slot 96.
+  if(Object.hasOwn(files,'sounds/POP1'))popBoxCues.push([96,'POP1']);
+  for(const [id,stem] of popBoxCues){
+   if(parsed.names[id]?.toUpperCase()!==stem+'.WAV')throw Error('Unexpected Pop Box sound name at '+id+'.');
+   bytes.set(parsed.names[id],await namedResource(bundle,'sounds/'+stem,'WAV',stem,'sounds/'+stem+'.wav','sounds/retail'));
+  }
+  await addWavesInOrder(songs,[1,2,3,4],async n=>{
+   const filename='JB_TUNE'+n+'.WAV',key='songs/'+filename,source=files[key]?.source;
+   if(source?.archive!=='ODDBALLZ.Z'||source.path!==key)throw Error('Missing installed Pop Box song '+key+'.');
+   return ['\\songs\\'+filename,await bundle.file(key)];
+  });
+  resources.popBoxSongs=songs;
+ }
+ resources.sharedCatWaves=new Map();
+ const pogoContact=bytes.get('WU_POKE1.WAV');
+ if(pogoContact)resources.sharedCatWaves.set('WU_POKE1',pogoContact);
+ for(const [,stem] of magnetSizeCues){
+  const wave=bytes.get(stem+'.WAV');if(wave)resources.sharedCatWaves.set(stem,wave);
+ }
+ const sharedCues=[['THUD1','base'],['GROW2','base'],['MUTATE11','base'],['STRETCH1','retail'],['STRETCH2','retail'],
+  ['POP','retail'],['POP1','retail'],['POP2','base'],['ZZ_XTR1','retail'],['ZZ_XTR2','retail'],['LO_TRIP1','retail'],
+  ['WHISTLE1','base'],['WHISTLE2','retail'],['PAW1','base'],['PAW2','base'],
+  ['SLIDE2','retail'],['SPLAT1','retail'],['BONK','retail'],['BONK8','retail'],
+  ['BOING','retail'],['MUTATE13','retail'],
+  ['EATG5','base'],['EATG6','base'],['EATG7','base'],['EATG8','base'],['EATS7','retail'],['EATS8','retail'],
+  ['SWAL2','base'],['SWAL3','retail'],['SWAL4','retail']].filter(([stem])=>Object.hasOwn(files,'sounds/'+stem));
+ for(let at=0;at<sharedCues.length;at+=4){
+  await addWavesInOrder(resources.sharedCatWaves,sharedCues.slice(at,at+4),async([stem,module])=>{
+   const wave=bytes.get(stem+'.WAV')??await namedResource(bundle,'sounds/'+stem,'WAV',stem,'sounds/'+stem+'.wav','sounds/'+module);
+   return [stem,wave];
+  });
+ }
+ // 1158:4f90..50da admits the growth recording on the Atomic Ball's
+ // ODDSND owner. These files also serve the active egg's separate root.
+ for(const stem of ['STRETCH2','STRETCH1','GROW2','MUTATE11']){
+  const wave=resources.sharedCatWaves.get(stem);
+  if(wave)bytes.set(stem+'.WAV',wave);
+ }
+ resources.eggWaves=new Map();
+ const eggModules=new Map();
+ const eggKeys=Object.keys(files).filter(key=>/^cat-waves\/[A-Z]{2}\/[A-Z0-9_]+$/.test(key));
+ for(let at=0;at<eggKeys.length;at+=3){
+  const rows=await Promise.all(eggKeys.slice(at,at+3).map(async key=>{
+   const [,code,stem]=key.split('/');
+   let odd=eggModules.get(code);
+   if(odd===undefined){
+    odd=oddballzEggSoundModule(bundle,code);
+    eggModules.set(code,odd);
+   }
+   const module=code==='WA'&&stem==='WA_ROAR1'?odd.slice(0,-3)+'odx':odd;
+   const wave=await namedResource(bundle,key,'WAV',stem,'sounds/'+stem+'.wav',module);
+   return [code,stem,wave];
+  }));
+  for(const [code,stem,wave] of rows){
+   if(!resources.eggWaves.has(code))resources.eggWaves.set(code,new Map());
+   resources.eggWaves.get(code).set(stem,wave);
+  }
+ }
+ if(catWaves.some(([,stem])=>Object.hasOwn(files,'sounds/'+stem))||Object.keys(files).some(key=>key.startsWith('cat-sounds/'))){
+  for(const [property,stem] of catWaves){
+   if(property==='catDrop'&&!Object.hasOwn(files,'sounds/'+stem))continue;
+   resources[property]=bytes.get(stem+'.WAV')??await namedResource(bundle,'sounds/'+stem,'WAV',stem,'sounds/'+stem+'.wav','sounds/retail');
+  }
+ }
+ return resources;
+}
+
+// Browser sound is optional. Construction and resume occur in an activating
+// event, and requests missed before activation never play later.
+export function createOddballzPlaypenWaveOutput(win){
+ const Audio=win?.AudioContext??win?.webkitAudioContext;
+ let context=null,device=null,pending=null,disposed=false;
+ const gestures=['pointerdown','pointerup','keydown'];
+ function activate(event){
+  if(disposed||!event.isTrusted||win.navigator?.userActivation?.isActive===false)return;
+  if(!win.navigator?.userActivation&&event.type==='pointerdown'&&event.pointerType!=='mouse')return;
+  try{
+   if(!context||context.state==='closed'){
+    context=new Audio();device=createOddballzWaveDevice(context,{cacheSmallPcm:true});pending=null;
+   }
+   if(context.state==='running'||pending)return;
+   const resume=Promise.resolve(context.resume());
+   pending=resume;
+   const settled=()=>{if(pending===resume)pending=null;};
+   resume.then(settled,settled);
+  }catch{/* Some browsers deny sound even in an active page. A later gesture can retry. */}
+ }
+ function dispose(){
+  if(disposed)return;
+  disposed=true;
+  if(typeof Audio==='function'){
+   for(const type of gestures)win.removeEventListener(type,activate,true);
+   win.removeEventListener('pagehide',hide);
+  }
+  const closing=context,output=device;
+  device=null;context=null;pending=null;
+  try{output?.playWave(null,0);}catch{/* A device already interrupted by the browser can no longer stop the source. */}
+  if(closing&&closing.state!=='closed'){
+   try{void closing.close().catch(()=>{});}catch{/* The stage can still finish closing. */}
+  }
+ }
+ function hide(event){
+  if(event.persisted)device?.playWave(null,0);
+  else dispose();
+ }
+ if(typeof Audio==='function'){
+  for(const type of gestures)win.addEventListener(type,activate,true);
+  win.addEventListener('pagehide',hide);
+ }
+ return {dispose,get running(){return !!device&&context.state==='running';},
+  playWave(bytes,flags){
+   if(bytes===null){return device?device.playWave(null,flags):1;}
+   return this.running?device.playWave(bytes,flags):0;
+  }};
+}
+
+// Verified in-memory files back the Wave branch's two synchronous opens and
+// three rotating locked allocations. Sound bytes stay owned by the bundle.
+function resourcePlatform(readFileBytes,output,readShell){
+ const opened=new Map(),allocations=new WeakMap();
+ return {
+  // DS:210a is zero in the playpen; mode 1 selects the screen saver.
+  readMode:()=>0,readShell,
+  openFile(path,mode,size){
+   const bytes=readFileBytes(path);if(!bytes)return -1;
+   let handle=0;while(opened.has(handle))handle++;
+   opened.set(handle,bytes);size.value=bytes.length;return handle;
+  },
+  closeFile(handle){if(!opened.delete(handle))throw Error('Invalid Shelf sound file handle.');},
+  readFile(handle,buffer,size){const bytes=opened.get(handle);if(bytes?.length!==size)throw Error('Invalid Shelf sound read.');buffer.set(bytes);},
+  allocateGlobal(flags,size){return {bytes:new Uint8Array(size),locked:false};},
+  lockGlobal(handle){handle.locked=true;allocations.set(handle.bytes,handle);return handle.bytes;},
+  globalHandle:pointer=>allocations.get(pointer),
+  unlockGlobal(handle){if(!handle.locked)throw Error('Shelf Wave allocation already unlocked.');handle.locked=false;},
+  freeGlobal(handle){if(handle.locked)throw Error('Shelf Wave allocation still locked.');allocations.delete(handle.bytes);handle.bytes=null;},
+  playWave:(bytes,flags)=>output.playWave(bytes,flags)
+ };
+}
+
+export function createOddballzShelfSound(resources,output,random,readTicks=()=>Math.floor(performance.now())>>>0){
+ const shared=createOddballzSoundSharedState();
+ // This host has the Wave device only. The browser activation state gates
+ // admission at +214 and the Wave path resolves files in its bundle.
+ shared.field0d92=1;
+ let shell;
+ function bindShell(target){
+  Object.defineProperty(target,'field214',{configurable:true,get:()=>Number(!!target.active&&output.running)});
+  target.field216??=0;target.field432??=1;target.field444??=1;target.field2da??=1;target.field2d8??=0;target.field982??=0;target.field54e??='';
+  shell=target;
+  return shell;
+ }
+ bindShell({active:true});
+ const files=new Map(),eggFiles=new Map(),platform=resourcePlatform(path=>eggFiles.get(path)??files.get(path),output,()=>shell);
+ const soundContext={shared,platform,readTicks,onOverflow(){throw Error('Sound queue full.');}};
+ const owner=createOddballzSoundOwner(shared,{...soundContext,random});
+ owner.setup(resources.table,'');
+ for(const [name,bytes] of resources.bytes)files.set(owner.root+name,bytes);
+ // Cat +1c8 uses the active egg table's "." root for the voluntary funnel jump.
+ for(const name of ['EC_OPEN1.WAV','EC_CLOS1.WAV']){
+  const bytes=resources.bytes.get(name);if(bytes)files.set('\\.\\SOUNDS\\'+name,bytes);
+ }
+ for(const [filename,bytes] of resources.popBoxSongs??[])files.set(filename,bytes);
+ // The selected Cat table supplies both the "." root and the SOUNDS filename.
+ for(const [property,stem] of catWaves)if(resources[property])files.set('\\.\\SOUNDS\\'+stem+'.WAV',resources[property]);
+ for(const [stem,bytes] of resources.sharedCatWaves??[])files.set('\\.\\SOUNDS\\'+stem+'.WAV',bytes);
+ const packet=new Uint8Array(272),view=new DataView(packet.buffer);
+ const trayVoices=new Set();
+ for(const [code,waves] of resources.eggWaves??[]){
+  if([...waves.keys()].some(stem=>stem.startsWith(code+'_LAFF')))trayVoices.add(code);
+ }
+ function direct(id){
+  const d=owner.requestDefaults;
+  return owner.admit({loop:d.field3a,pan:d.field3c,pitch:d.field40,volume:d.field44,id,filenameFlag:0},shell);
+ }
+ return {
+  soundContext,bindShell,hasTrayVoice:code=>trayVoices.has(code),
+  registerPopBoxTune(filename,bytes){files.set(filename,bytes);},
+  // MYLBPROC (11b8:0f60) stops Cat +23a9 before it copies that owner's
+  // request defaults and admits the selected filename. Earlier bundles
+  // without Cat sound tables can use the Shelf's loaded physical owner.
+  previewPopBoxTune(filename,actorSound=owner){
+   actorSound.stop();
+   const d=actorSound.requestDefaults;
+   return actorSound.admit({loop:d.field3a,pan:d.field3c,pitch:d.field40,volume:d.field44,
+    id:0,filename,filenameFlag:filename.charCodeAt(0)},shell);
+  },
+  selectEgg(code){
+   eggFiles.clear();
+   for(const [stem,bytes] of resources.eggWaves?.get(code)??[]){
+    eggFiles.set('\\.\\'+eggWaveFilename(code,stem),bytes);
+   }
+  },
+  irisOpen(){direct(0x28);},
+  stepPaintSelector(direction){direct(direction<0?36:123);},
+  irisClose(){direct(0x27);},
+  buttonClick(even){direct(even?124:37);},
+  camera(){if(resources.bytes.has('CAMERA.WAV'))direct(12);},
+  refuseEgg(){if(resources.bytes.has('MUTATE18.WAV'))direct(85);},
+  turnEggTray(){if(resources.bytes.has('EC_ROTA1.WAV'))direct(44);},
+  setShelfMinimized(minimized){
+   if(resources.bytes.has(minimized?'EC_MIN1.WAV':'EC_MAX1.WAV'))direct(minimized?42:41);
+  },
+  open(){direct(0x2b);},
+  close(){owner.stop();owner.clear();direct(0x26);},
+  busy(){
+   // 1150:2441/24a8 clear before +1cc prepares and enqueues the request.
+   owner.clear();const d=owner.requestDefaults;
+   view.setInt16(0,d.field3a,true);view.setInt32(2,d.field3c,true);view.setInt32(6,d.field40,true);
+   view.setInt32(10,d.field44,true);view.setInt16(14,0x2e,true);packet[16]=0;owner.enqueue(packet);
+  }
+ };
+}

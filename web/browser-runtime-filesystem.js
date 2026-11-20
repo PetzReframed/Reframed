@@ -1,5 +1,6 @@
 import {shareVerifiedEnvironmentResourceSnapshots,shareVerifiedPublishedResourceSnapshots} from './native-texture-resources.js';
 import {createBrowserReadonlyFilePlatform} from './browser-readonly-file-platform.js';
+import {playsceneLookupKeys} from './browser-playscene-file.js';
 import {createNativePetSaveInput} from './native-pet-save-input.js';
 // Ordered, explicitly mounted immutable namespace. FindFirst/Next preserve the
 // caller's recorded directory order; Windows does not promise lexical order.
@@ -60,14 +61,43 @@ export function createBrowserRuntimeFilesystem({files,directories=[],currentDire
  function notify(path,kind,action){const split=path.lastIndexOf('\\'),event=Object.freeze({path,parent:path.slice(0,split),kind,action});for(const listener of [...listeners])listener(event);}
  function createDirectory(path){const display=normalize(path),k=key(display);if(folders.has(k)||mounted.has(k)){lastError.value=183;return 0;}const parent=display.slice(0,display.lastIndexOf('\\'));if(!folders.has(key(parent))){lastError.value=3;return 0;}folder(display);notify(display,'directory','add');return 1;}
  // owned:true keeps the given bytes as the snapshot without a copy; load: see loaders above.
- function mountFile(file){const display=normalize(file.path),k=key(display),parent=display.slice(0,display.lastIndexOf('\\')),lazy=typeof file.load==='function'&&file.bytes==null&&Number.isSafeInteger(file.size)&&file.size>=0;if(!(lazy||file.bytes instanceof Uint8Array)||!folders.has(key(parent))||folders.has(k))fail('file bytes in an existing virtual directory');const previous=mounted.get(k),record={name:display.slice(display.lastIndexOf('\\')+1),attributes:file.attributes??0x80,size:lazy?file.size:file.bytes.length,bytes:lazy?null:file.owned===true?keepSnapshot(file.bytes):copySnapshot(file.bytes),stat:file.stat?{...file.stat}:null},rows=children.get(key(parent));mounted.set(k,record);if(previous)rows[rows.indexOf(previous)]=record;else rows.push(record);loaders.delete(k);if(lazy){deferred.add(k);loaders.set(k,{path:display,load:file.load});crt.removeFile(display);}else{deferred.delete(k);crt.mountFile({path:display,bytes:record.bytes},true);}notify(display,'file',previous?'modify':'add');}
- function removeFile(path){const display=normalize(path),k=key(display),record=mounted.get(k);if(!record){lastError.value=2;return 0;}const parent=display.slice(0,display.lastIndexOf('\\')),rows=children.get(key(parent));rows.splice(rows.indexOf(record),1);mounted.delete(k);if(loaders.delete(k))deferred.delete(k);crt.removeFile(display);notify(display,'file','remove');return 1;}
+ const readOnlyFiles=new Set();
+ const isReadOnlyFile=path=>readOnlyFiles.has(key(path));
+ function isReadOnlyPlayscenePath(path){
+  if(!readOnlyFiles.size)return false;
+  const full=key(path);
+  if(readOnlyFiles.has(full))return true;
+  const split=full.lastIndexOf('\\')+1,folder=full.slice(0,split);
+  if(!folder.endsWith('\\resource\\area\\')||!full.endsWith('.env'))return false;
+  const names=playsceneLookupKeys(full.slice(split));
+  for(const mounted of readOnlyFiles){
+   if(!mounted.startsWith(folder)||!mounted.endsWith('.env')||mounted.lastIndexOf('\\')+1!==split)continue;
+   if(playsceneLookupKeys(mounted.slice(split)).some(name=>names.includes(name)))return true;
+  }
+  return false;
+ }
+ function mountFile(file){
+  if(isReadOnlyFile(file.path))fail('a writable destination');
+  publishFile(file);
+ }
+ // Only the installer retains the rollback capability until the entire pack has mounted.
+ function mountReadOnlyFile(file){
+  const path=normalize(file.path),k=key(path);
+  if(mounted.has(k)||folders.has(k)||readOnlyFiles.has(k))fail('an unused read-only destination');
+  readOnlyFiles.add(k);
+  let active=true;
+  function rollback(){if(active){active=false;readOnlyFiles.delete(k);if(mounted.has(k))removeFile(path);}}
+  try{publishFile(file);}catch(error){rollback();throw error;}
+  return rollback;
+ }
+ function publishFile(file){const display=normalize(file.path),k=key(display),parent=display.slice(0,display.lastIndexOf('\\')),lazy=typeof file.load==='function'&&file.bytes==null&&Number.isSafeInteger(file.size)&&file.size>=0;if(!(lazy||file.bytes instanceof Uint8Array)||!folders.has(key(parent))||folders.has(k))fail('file bytes in an existing virtual directory');const previous=mounted.get(k),record={name:display.slice(display.lastIndexOf('\\')+1),attributes:file.attributes??0x80,size:lazy?file.size:file.bytes.length,bytes:lazy?null:file.owned===true?keepSnapshot(file.bytes):copySnapshot(file.bytes),stat:file.stat?{...file.stat}:null},rows=children.get(key(parent));mounted.set(k,record);if(previous)rows[rows.indexOf(previous)]=record;else rows.push(record);loaders.delete(k);if(lazy){deferred.add(k);loaders.set(k,{path:display,load:file.load});crt.removeFile(display);}else{deferred.delete(k);crt.mountFile({path:display,bytes:record.bytes},true);}notify(display,'file',previous?'modify':'add');}
+ function removeFile(path){const display=normalize(path),k=key(display),record=mounted.get(k);if(readOnlyFiles.has(k)){lastError.value=5;return 0;}if(!record){lastError.value=2;return 0;}const parent=display.slice(0,display.lastIndexOf('\\')),rows=children.get(key(parent));rows.splice(rows.indexOf(record),1);mounted.delete(k);if(loaders.delete(k))deferred.delete(k);crt.removeFile(display);notify(display,'file','remove');return 1;}
  // Reached _stat projection: only mode is observed by441770. Other stat
  // fields deliberately retain caller storage rather than invented timestamps.
  function statNativeFileMode(path,out){const k=key(path),record=mounted.get(k),directory=folders.has(k);if(!record&&!directory){lastError.value=2;return -1;}if(!(out instanceof Uint8Array)||out.length<8)fail('x86 stat mode output');new DataView(out.buffer,out.byteOffset,out.length).setUint16(6,directory?0x4000:0x8000,true);return 0;}
- function fileMoveError(source,target){const from=key(source),to=normalize(target);if(!mounted.has(from)){if(folders.has(from))fail('file-only MoveFileA');return 2;}if(mounted.has(key(to))||folders.has(key(to)))return 183;return folders.has(key(to.slice(0,to.lastIndexOf('\\'))))?0:3;}
+ function fileMoveError(source,target){const from=key(source),to=normalize(target);if(readOnlyFiles.has(from))return 5;if(!mounted.has(from)){if(folders.has(from))fail('file-only MoveFileA');return 2;}if(mounted.has(key(to))||folders.has(key(to)))return 183;return folders.has(key(to.slice(0,to.lastIndexOf('\\'))))?0:3;}
  function moveFile(source,target,committedStat){const lazy=lazyKey(source);if(lazy)loadLazy(lazy);const error=fileMoveError(source,target);if(error){lastError.value=error;return 0;}const from=normalize(source),to=normalize(target),a=key(from),b=key(to),record=mounted.get(a),parent=to.slice(0,to.lastIndexOf('\\'));const oldRows=children.get(key(from.slice(0,from.lastIndexOf('\\')))),next={...record,name:to.slice(to.lastIndexOf('\\')+1),stat:committedStat?{...committedStat}:record.stat};oldRows.splice(oldRows.indexOf(record),1);mounted.delete(a);crt.removeFile(from);mounted.set(b,next);children.get(key(parent)).push(next);crt.mountFile({path:to,bytes:next.bytes},true);notify(from,'file','remove');notify(to,'file','add');return 1;}
- Object.assign(hostServices,{getLastError:()=>lastError.value,setLastError:value=>{lastError.value=value>>>0;},statNativeFileMode,deleteFileA:removeFile,moveFileA:moveFile,createDirectoryA:(path,security)=>{if(security!==null&&security!==0)fail('NULL directory security');return createDirectory(path);}});
+ Object.assign(hostServices,{isReadOnlyFile,isReadOnlyPlayscenePath,getLastError:()=>lastError.value,setLastError:value=>{lastError.value=value>>>0;},statNativeFileMode,deleteFileA:removeFile,moveFileA:moveFile,createDirectoryA:(path,security)=>{if(security!==null&&security!==0)fail('NULL directory security');return createDirectory(path);}});
  // The namespace is one fixed drive, C: (3). _chdrive keeps the one current
  // directory; other drives fail; GetDriveTypeA(NULL) is DRIVE_FIXED (Import From's Auto Search, 4c516d).
  Object.assign(hostServices,{getdrive:()=>3,chdrive:drive=>drive===3?0:-1,getDriveTypeA:root=>{if(root!==null&&root!==0&&!/^c:\\$/i.test(text(root)))fail('the current-drive GetDriveTypeA(NULL) or C:\\');return 3;}});
@@ -86,9 +116,9 @@ export function createBrowserRuntimeFilesystem({files,directories=[],currentDire
  // or a directory/deferred path fails with ERROR_PATH_NOT_FOUND (3) or
  // ERROR_ACCESS_DENIED (5); fclose publishes the bytes and calls onOutputClose.
  const written=new WeakMap();
- function openOutput(name){const display=normalize(name),k=key(display),parent=display.slice(0,display.lastIndexOf('\\'));if(!folders.has(key(parent))){lastError.value=3;return null;}if(folders.has(k)||deferred.has(k)){lastError.value=5;return null;}const file={flagc:0};written.set(file,{path:display,chunks:[],closed:false});mountFile({path:display,bytes:new Uint8Array(0),stat:mounted.get(k)?.stat??null});return file;}
+ function openOutput(name){const display=normalize(name),k=key(display),parent=display.slice(0,display.lastIndexOf('\\'));if(!folders.has(key(parent))){lastError.value=3;return null;}if(folders.has(k)||deferred.has(k)||readOnlyFiles.has(k)){lastError.value=5;return null;}const file={flagc:0};written.set(file,{path:display,chunks:[],closed:false});mountFile({path:display,bytes:new Uint8Array(0),stat:mounted.get(k)?.stat??null});return file;}
  Object.assign(hostServices,{
-  constructNativeEditorFileOutput(path,mode,protection,virtual){if(mode!==0x82||protection!==openProtection||virtual!==1)fail('recovered binary ofstream ABI');const display=normalize(path),k=key(display),parent=display.slice(0,display.lastIndexOf('\\'));const wrapper=Object.create(null);const open=folders.has(key(parent))&&!folders.has(k)&&!deferred.has(k);Object.defineProperty(wrapper,'fileDescriptor',{value:open?nextDescriptor++:-1});outputs.set(wrapper,{path:display,chunks:[],closed:!open});if(open){const previous=mounted.get(k);mountFile({path:display,bytes:new Uint8Array(0),stat:previous?.stat??null});}return wrapper;},
+  constructNativeEditorFileOutput(path,mode,protection,virtual){if(mode!==0x82||protection!==openProtection||virtual!==1)fail('recovered binary ofstream ABI');const display=normalize(path),k=key(display),parent=display.slice(0,display.lastIndexOf('\\'));const wrapper=Object.create(null);const open=folders.has(key(parent))&&!folders.has(k)&&!deferred.has(k)&&!isReadOnlyPlayscenePath(display);Object.defineProperty(wrapper,'fileDescriptor',{value:open?nextDescriptor++:-1});outputs.set(wrapper,{path:display,chunks:[],closed:!open});if(open){const previous=mounted.get(k);mountFile({path:display,bytes:new Uint8Array(0),stat:previous?.stat??null});}return wrapper;},
   writeNativeEditorFileOutput(output,bytes,count){const state=outputs.get(output);if(!state||state.closed)fail('live owned output stream');if(!(bytes instanceof Uint8Array)||!Number.isInteger(count)||count<0||count>bytes.length)fail('bounded ostream write');state.chunks.push(bytes.slice(0,count));},
   closeNativeEditorFileOutput(output){const state=outputs.get(output);if(!state)fail('owned output stream');if(state.closed)return;state.closed=true;const size=state.chunks.reduce((n,c)=>n+c.length,0),data=new Uint8Array(size);let at=0;for(const c of state.chunks){data.set(c,at);at+=c.length;}mountFile({path:state.path,bytes:data,stat:mounted.get(key(state.path))?.stat??null});if(onOutputClose)onOutputClose({path:state.path,bytes:data});},
   destroyNativeEditorFileOutput(output){hostServices.closeNativeEditorFileOutput(output);outputs.delete(output);}
@@ -103,6 +133,20 @@ export function createBrowserRuntimeFilesystem({files,directories=[],currentDire
  hostServices.formatMessageA=formatMessageA;
  function supplyFile({path,bytes}){const k=key(path),record=mounted.get(k);if(!deferred.has(k)||!(bytes instanceof Uint8Array)||bytes.length!==record.size)fail('deferred file bytes of its listed size');record.bytes=copySnapshot(bytes);deferred.delete(k);crt.mountFile({path:normalize(path),bytes:record.bytes},true);}
  function subscribeDirectoryChanges(listener){if(typeof listener!=='function')fail('directory change listener');listeners.add(listener);return()=>listeners.delete(listener);}
- const filesystem={hostServices,fileBytes:path=>{const k=key(path);if(loaders.has(k))loadLazy(k);const record=mounted.get(k);if(record&&deferred.has(k))fail(`its deferred file ${path} to be loaded`);if(record&&guard!==null&&guard.head(k)!==null)guard.beyond(k,'fileBytes');return record?record.bytes.slice():null;},guardAssetFiles(value){if(value!==null&&(typeof value?.head!=='function'||typeof value.beyond!=='function'))fail('an asset guard with head and beyond');guard=value;},createDirectory,mountFile,removeFile,moveFile,fileMoveError,fileExists:path=>mounted.has(key(path)),setLastError:value=>{lastError.value=value>>>0;},supplyFile,subscribeDirectoryChanges,directoryExists:path=>folders.has(key(path)),normalizePath:normalize,lastError,getLastError:()=>lastError.value,diagnostics:()=>({...crt.diagnostics(),openInputs,activeSearches,currentDirectory:cwd})};
+ function readableBytes(path){
+  const k=key(path);
+  if(loaders.has(k))loadLazy(k);
+  const record=mounted.get(k);
+  if(record&&deferred.has(k))fail(`its deferred file ${path} to be loaded`);
+  if(record&&guard!==null&&guard.head(k)!==null)guard.beyond(k,'fileBytes');
+  return record?.bytes??null;
+ }
+ function fileMatches(path,expected){
+  const bytes=readableBytes(path);
+  if(!bytes||!(expected instanceof Uint8Array)||bytes.length!==expected.length)return false;
+  for(let i=0;i<bytes.length;i++)if(bytes[i]!==expected[i])return false;
+  return true;
+ }
+ const filesystem={hostServices,isReadOnlyPlayscenePath,fileBytes:path=>readableBytes(path)?.slice()??null,fileMatches,guardAssetFiles(value){if(value!==null&&(typeof value?.head!=='function'||typeof value.beyond!=='function'))fail('an asset guard with head and beyond');guard=value;},listFileNames:directory=>(children.get(key(directory))??[]).filter(row=>(row.attributes&16)===0).map(row=>row.name),createDirectory,mountFile,mountReadOnlyFile,removeFile,moveFile,fileMoveError,fileExists:path=>mounted.has(key(path)),setLastError:value=>{lastError.value=value>>>0;},supplyFile,subscribeDirectoryChanges,directoryExists:path=>folders.has(key(path)),normalizePath:normalize,lastError,getLastError:()=>lastError.value,diagnostics:()=>({...crt.diagnostics(),openInputs,activeSearches,currentDirectory:cwd})};
  filesystemSnapshots.set(filesystem,mounted);return filesystem;
 }

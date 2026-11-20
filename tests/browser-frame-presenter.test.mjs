@@ -47,6 +47,23 @@ test('frame accounting counts one frame per task, presented or skipped, and pres
  assert.deepEqual(presenter.stats(),{published:6,presented:4,skipped:2,intervals:[50,50]});
 });
 
+test('frame interval history wraps in chronological order and returns independent snapshots',()=>{
+ const {view,canvas,frames}=fixture(),presenter=createBrowserFramePresenter(view),backing=canvas(1,1);
+ presenter.bind(backing,canvas(1,1));frames.pop().callback(0);
+ let time=0;
+ const samples=Array.from({length:8197},(_,i)=>i+1);
+ for(const interval of samples){
+  time+=interval;
+  presenter.invalidate(backing);frames.pop().callback(time);
+  if(interval===4096||interval===8192||interval===8197){
+   const history=presenter.stats().intervals;
+   assert.deepEqual(history,samples.slice(interval-4096,interval));
+   history.fill(-1);
+  }
+ }
+ assert.deepEqual(presenter.stats().intervals,samples.slice(-4096));
+});
+
 test('frames() counts animation frames that show a published frame or a new in-between phase',()=>{
  const frames=[];let next=1,now=0;
  const view={performance:{now:()=>now},requestAnimationFrame:callback=>{frames.push({id:next,callback});return next++;},cancelAnimationFrame:id=>{const i=frames.findIndex(f=>f.id===id);if(i>=0)frames.splice(i,1);}};
@@ -62,7 +79,68 @@ test('frames() counts animation frames that show a published frame or a new in-b
  }
 });
 
+test('confirmed bitmap-only submissions need one animation callback at effective native rate',()=>{
+ for(const [fps,speed,expectedCallbacks,expectedPhases] of [[20,1,1,1],[60,3,1,1],[40,1,4,2],[60,1,4,3]]){
+  const {view,canvas,frames}=fixture();view.performance={now:()=>0};
+  const presenter=createBrowserFramePresenter(view),visible=canvas(4,4);
+  let closes=0,callbacks=0;
+  presenter.setFrameRate(fps);presenter.setGameSpeed(speed);
+  presenter.submit(visible,{width:4,height:4,close(){closes++;}},null,7,null,false);
+  for(const time of [0,17,34,51])for(const f of frames.splice(0)){callbacks++;f.callback(time);}
+  assert.deepEqual([visible.draws.length,closes,presenter.frames(),presenter.pending(),frames.length],[1,1,expectedPhases,0,0]);
+  assert.equal(callbacks,expectedCallbacks,`callbacks at ${fps} FPS and speed ${speed}`);
+ }
+});
+
+test('a native-rate motion patch or overlay keeps its presentation when no poses are planned',()=>{
+ for(const kind of ['motion','overlay']){
+  const {view,canvas,frames}=fixture();view.performance={now:()=>0};
+  view.ImageData=class{constructor(data){this.data=data;}};
+  const visible=canvas(4,4),context=visible.getContext('2d'),puts=[],element={style:{},hidden:true};
+  context.putImageData=(image,x,y)=>puts.push([image.data,x,y]);
+  const base=new Uint8ClampedArray([11,22,33,255]);
+  const motion=kind==='motion'?{patch:{x:1,y:2,width:1,height:1},base}:null;
+  const overlays=kind==='overlay'?[{seq:1,element,styles:[],x:3,y:2,hidden:false}]:null;
+  const presenter=createBrowserFramePresenter(view);presenter.setFrameRate(20);
+  presenter.submit(visible,{width:4,height:4},motion,7,overlays,false);
+  let callbacks=0;
+  for(const time of [0,17,34,51])for(const f of frames.splice(0)){callbacks++;f.callback(time);}
+  if(motion)assert.deepEqual(puts,[[base,1,2]]);
+  else assert.deepEqual([element.style,element.hidden],[{left:'3px',top:'2px'},false]);
+  assert.equal(visible.draws.length,1);assert.equal(callbacks,4);
+ }
+});
+
+test('expected and unspecified native-rate pose headers can arrive after the bitmap is presented',()=>{
+ for(const expectsPoses of [true,undefined]){
+  const {view,canvas,frames}=fixture();view.performance={now:()=>0};
+  view.ImageData=class{constructor(data){this.data=data;}};
+  const visible=canvas(4,4),context=visible.getContext('2d'),puts=[];
+  context.putImageData=(image,x,y)=>puts.push([image.data,x,y]);
+  const presenter=createBrowserFramePresenter(view);presenter.setFrameRate(20);
+  const base=new Uint8ClampedArray([9,17,33,255]);
+  presenter.submit(visible,{width:4,height:4},null,9,null,expectsPoses);
+  frames.shift().callback(0);
+  presenter.submitPoses(visible,{frame:9,x:2,y:1,width:1,height:1,base,pets:[]});
+  for(const time of [17,34,51])for(const f of frames.splice(0))f.callback(time);
+  assert.deepEqual(puts,[[base,2,1]]);assert.equal(visible.draws.length,1);
+  assert.equal(presenter.pending(),0);assert.equal(frames.length,0);
+ }
+});
+
 // Overlays (the Case search, browser-case-search.js): placed in the animation frame that shows their frame.
+test('overlay-only presentation acquires the canvas context once for the bitmap across four animation frames',()=>{
+ const {view,canvas,frames}=fixture();view.performance={now:()=>1000};
+ const presenter=createBrowserFramePresenter(view),visible=canvas(4,4),element={style:{}};
+ const context=visible.getContext('2d');let reads=0;
+ visible.getContext=kind=>{assert.equal(kind,'2d');reads++;return context;};
+ presenter.submit(visible,{width:4,height:4},null,1,[{seq:1,element,styles:[],x:10,y:3,dx:-6,dy:0,hidden:false}]);
+ const left=[];
+ for(const time of [1000,1017,1034,1051]){frames.shift().callback(time);left.push(element.style.left);}
+ assert.deepEqual(left,['6px','8px','10px','10px']);
+ assert.equal(visible.draws.length,1);assert.equal(reads,1);
+});
+
 test('an overlay record is shown at the next animation frame, with the frame drawn then',()=>{
  const {view,canvas,frames,run}=fixture(),presenter=createBrowserFramePresenter(view),backing=canvas(4,4),visible=canvas(4,4),element={style:{},hidden:true},field={style:{}};
  presenter.bind(backing,visible);run();
@@ -91,6 +169,29 @@ test('a submitted frame moves its overlays with its in-between phases and passes
  // A frame without a record of its own (the Case was not drawn again) shows the last record at rest, not sliding.
  now=3000;presenter.submit(visible,{close(){}},null,4,[{seq:4,element,x:60,y:20,hidden:false,dx:-9,dy:0,styles:[]}]);run(3000);assert.equal(element.style.left,'54px');
  now=3010;presenter.submit(visible,{close(){}},null,5,null);run(3010);assert.equal(element.style.left,'60px','the next frame shows the end of the slide');
+});
+
+for(const fps of [40,60])test(`two moving Case controls stay aligned and remain visible across replacement at ${fps} FPS`,()=>{
+ const {view,canvas,frames}=fixture();let now=1000;view.performance={now:()=>now};
+ const presenter=createBrowserFramePresenter(view),visible=canvas(40,40);
+ const search={style:{},hidden:true},camera={style:{},hidden:true};presenter.setFrameRate(fps);
+ const positions=()=>[search.style.left,search.style.top,camera.style.left,camera.style.top];
+ const paint=time=>frames.shift().callback(time);
+ const record=(element,x,y)=>({element,seq:1,styles:[],x,y,dx:-12,dy:6,hidden:false});
+ const submit=(frame,records)=>presenter.submit(visible,{width:40,height:40,close(){}},null,frame,records);
+ submit(1,[record(search,18,20),record(camera,20,21)]);
+ paint(now);
+ assert.deepEqual(positions(),fps===40?['12px','23px','14px','24px']:['10px','24px','12px','25px']);
+ assert.deepEqual([search.hidden,camera.hidden],[false,false]);
+ if(fps===60){paint(now+17);assert.deepEqual(positions(),['14px','22px','16px','23px']);}
+ // Neither actor has published its final coordinates yet. The next native bitmap
+ // has no overlay changes, so both controls must immediately settle and remain.
+ now+=30;submit(2,null);paint(now);
+ assert.deepEqual(positions(),['18px','20px','20px','21px']);
+ now+=30;submit(3,[{...record(camera,21,22),seq:2,dx:0,dy:0,hidden:true}]);paint(now);
+ assert.deepEqual(positions(),['18px','20px','21px','22px']);
+ assert.deepEqual([search.hidden,camera.hidden],[false,true]);
+ presenter.dispose();
 });
 
 test('dispose releases queued presentation and GPU ownership once, without closing borrowed canvases',()=>{

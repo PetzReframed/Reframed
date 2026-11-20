@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {createNativeBallzIris} from '../web/native-ballz-iris.js';
+import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint} from '../web/texture-orientation.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeBallzIrisStackBytes:n=>new Uint8Array(n).fill(0xa5)},alloc=n=>world.allocateNativePetConstruction(n),view=(p,n,ptrs=[])=>{const v=createNativeHeapRecordViews(heap,p);for(const o of ptrs)v.pointers.add(o);return v.record(0,n);},data=p=>{const b=heap.bytes(p);return new DataView(b.buffer,b.byteOffset,b.length);};
  const model=alloc(0x20000),ballz=view(alloc(0x200),0x200,[0x184]),state=alloc(0x100),frame=view(alloc(0x548),0x548,[0x544]),parent=view(alloc(64),64),points=alloc(40);
@@ -18,6 +19,64 @@ test('closed iris reuses actual pen and reloads parent rectangle and model after
  const f=fixture();f.data(f.state).setInt32(0x70,50,true);const original=f.world.drawNativeSurfaceCircle467500;f.world.drawNativeSurfaceCircle467500=(s,p)=>{original(s,p);if(f.calls.length===1){f.parent.field20=13;f.data(f.model).setInt32(0x35c0,44,true);}};f.draw();assert.equal(f.calls.length,2);assert.equal(f.calls[0].pen,f.calls[1].pen);assert.equal(f.calls[1].mode,-4);assert.equal(f.calls[1].color,44);assert.equal(f.calls[1].parent,null);assert.deepEqual(f.calls[1].rect,[13,20,30,40]);assert.equal(f.calls[1].closure,10);assert.equal(f.calls[1].angle,0);
 });
 test('host renderer failure retains reached local pen and scratch ownership',()=>{const f=fixture();f.world.drawNativeSurfaceCircle467500=()=>{throw Error('renderer');};assert.throws(f.draw,/renderer/);assert.deepEqual(f.heap.stackDiagnostics(),{frames:1,bytes:0xac});});
+
+test('rotated eyelid basis publishes its signed angle without allocating mapped vectors',()=>{
+ const f=fixture();f.data(f.state).setInt32(0x70,50,true);f.data(f.state).setInt32(0x48,32,true);
+ const map=Array.prototype.map;let mappedVectors=0;
+ Array.prototype.map=function(...args){
+  if(this.length===3&&typeof this[0]==='number'&&typeof this[1]==='number'&&typeof this[2]==='number')mappedVectors++;
+  return Reflect.apply(map,this,args);
+ };
+ try{f.draw();}finally{Array.prototype.map=map;}
+ assert.deepEqual(f.calls.map(call=>[call.mode,call.rect,call.angle,call.closure]),[
+  [-1,[18,28,22,32],0,0],[-4,[10,20,30,40],-32,10],
+ ]);
+ assert.equal(mappedVectors,0);
+});
+
+test('four half-closed level eyes compute only the angles used by their eyelid geometry',()=>{
+ const eyes=Array.from({length:4},()=>fixture());
+ for(const f of eyes){
+  f.data(f.state).setInt32(0x70,50,true);
+  f.data(f.state).setInt32(0x48,32,true);
+ }
+ const atan2=Math.atan2;
+ let angles=0;
+ Math.atan2=function(y,x){angles++;return atan2(y,x);};
+ try{for(const f of eyes)f.draw();}finally{Math.atan2=atan2;}
+ for(const f of eyes)assert.deepEqual(f.calls.map(p=>[p.mode,p.rect,p.angle,p.closure]),[
+  [-1,[18,28,22,32],0,0],[-4,[10,20,30,40],-32,10],
+ ]);
+ // Tilt, up orientation and slant correction. The across orientation enters
+ // the interpolated or steep tilt branches, outside this geometry.
+ assert.equal(angles,12);
+});
+
+test('asymmetric eye frames average independent projections with head rotation on one eye',()=>{
+ const f=fixture(),state=f.data(f.state),points=f.data(f.points);
+ const left=[3,-2,31],right=[-2,4,-8],head=[4,-1,13],actor={yaw:5,pitch:17,roll:2,tilt:-3};
+ f.data(f.model).setInt32(0x74,8,true); // Left eye uses head category 8; right remains category 0.
+ for(let axis=0;axis<3;axis++){
+  points.setInt8(6+axis,left[axis]);points.setInt8(16+axis,right[axis]);
+  state.setInt32(0x54+4*axis,head[axis],true);
+ }
+ for(const [offset,value] of [[0x40,actor.yaw],[0x48,actor.pitch],[0x44,actor.roll],[0x4c,actor.tilt],[0x70,50],[0x64,-40]]){
+  state.setInt32(offset,value,true);
+ }
+ // Project the up axis with the separate, array-returning reference functions.
+ const a=rotateNativeActorPoint(rotateHeadPoint(rotateNativeAddedOffset([0,256,0],left),head),actor);
+ const b=rotateNativeActorPoint(rotateNativeAddedOffset([0,256,0],right),actor);
+ const up=a.map((value,axis)=>Math.trunc((value+b[axis])/2));
+ const angle=(x,y)=>{const n=Math.atan2(x,y)*128/Math.PI;return n<0?-Math.round(-n):Math.round(n);};
+ const tilt=angle(up[2],Math.round(Math.hypot(up[0],up[1])))*4;
+ assert.ok(Math.abs(tilt)<=64);
+ const expected=20-angle(up[0],up[1]); // Left slant +20 at half closure.
+ assert.notEqual(expected,20-angle(a[0],a[1]));
+ assert.notEqual(expected,20-angle(b[0],b[1]));
+ f.draw();assert.equal(f.calls.length,2);assert.equal(f.calls[1].angle,expected);
+ const closure=50+Math.trunc(50*tilt/256);
+ assert.equal(f.calls[1].closure,Math.trunc(20*closure/100));
+});
 
 
 test('eyelid row count is captured pixel height, not percent or a callback-mutated rectangle',()=>{

@@ -215,6 +215,12 @@ def prepare(root, out, kind, brotli=None, cache=None):
         raise ValueError('Raw input and compression output must be separate directory trees')
     if kind == 'bundle':
         inventory, manifest_hash = bundle_inventory(root)
+    elif kind == 'oddballz':
+        from petz.runtime_assets import oddballz_file_records
+        manifest = checked_path(root, 'manifest.json')
+        manifest_hash = file_digest(manifest)
+        inventory = oddballz_file_records(root)
+        inventory['manifest.json'] = (manifest.stat().st_size, manifest_hash)
     elif kind == 'engine':
         inventory = engine_inventory(root)
         manifest_hash = None
@@ -224,7 +230,7 @@ def prepare(root, out, kind, brotli=None, cache=None):
     elif kind == 'voice':
         inventory, manifest_hash = voice_inventory(root), None
     else:
-        raise ValueError('Compression kind must be engine, bundle, help or voice')
+        raise ValueError('Compression kind must be engine, bundle, oddballz, help or voice')
     out.mkdir(parents=True, exist_ok=True)
     caches = [(directory, earlier(directory)) for directory in ([out] if cache is None else [out, Path(cache).resolve()])]
     entries, observed = [], {}
@@ -267,7 +273,7 @@ def prepare(root, out, kind, brotli=None, cache=None):
             raise ValueError(f'Input changed during compression: {relative}')
     if kind == 'engine' and engine_inventory(root) != inventory:
         raise ValueError('Engine inventory changed during compression')
-    if kind == 'bundle' and file_digest(checked_path(root, 'manifest.json')) != manifest_hash:
+    if manifest_hash is not None and file_digest(checked_path(root, 'manifest.json')) != manifest_hash:
         raise ValueError('Application manifest changed during compression')
     result = {'format': FORMAT, 'kind': kind, 'entries': entries}
     if manifest_hash is not None:
@@ -278,7 +284,7 @@ def prepare(root, out, kind, brotli=None, cache=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--kind', choices=('engine', 'bundle', 'help', 'voice'), required=True)
+    parser.add_argument('--kind', choices=('engine', 'bundle', 'oddballz', 'help', 'voice'), required=True)
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--brotli', default='auto', help='node, none, a directory prepared by tools/http_brotli.mjs, or auto (Node when installed)')

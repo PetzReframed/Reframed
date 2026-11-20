@@ -139,7 +139,7 @@ test('Postcards\' Browse For Picture offers JPEG XL and answers a .jxl as <name>
  assert.equal(input.accept,'.bmp,.png,.jxl,image/bmp,image/png,image/jxl');assert.equal(find(f,'label').textContent,'BMP, PNG or JPEG XL picture (*.bmp;*.png;*.jxl) ');
  for(const [name,bytes,key] of [['notes.jxl',new TextEncoder().encode('not a picture'),'picturePicker.unreadable'],['photo.bmp',clear.jxl,'picturePicker.unreadable'],['cut.jxl',clear.jxl.subarray(0,clear.jxl.length>>1),'picturePicker.unreadable'],['huge.jxl',header({width:3000,height:3000}),'picturePicker.dimensionsLimit'],['anim.jxl',header({animated:true}),'picturePicker.animated']]){
   input.files=[new File([bytes],name)];input.fire('change');await until(()=>status.textContent===i18n.t(key),name);assert.equal(open.disabled,true,name);}
- input.files=[new File([clear.jxl],'window.jxl',{lastModified:42})];input.fire('change');await until(()=>!open.disabled,'read');assert.equal(status.textContent,'window.bmp');open.fire('click');
- assert.deepEqual(await answer,{name:'window.bmp',bytes:browserPngToBmp(png(4,2,clear.rgba)),mtime:42});
+ input.files=[new File([clear.jxl],'window–view.jxl',{lastModified:42})];input.fire('change');await until(()=>!open.disabled,'read');assert.equal(status.textContent,'window–view.bmp');open.fire('click');
+ assert.deepEqual(await answer,{name:'window\x96view.bmp',bytes:browserPngToBmp(png(4,2,clear.rgba)),mtime:42});
  const plain=createBrowserOpenFilePicker(f).open({kind:'open-file',filter:'Pets\0*.pet\0\0'});assert.equal(find(f,'input').accept,'.pet','only Postcards\' pictures');find(f,'dialog').fire('cancel');assert.equal(await plain,null);
 });

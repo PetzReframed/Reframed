@@ -1,9 +1,38 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createModPackStore,openModPackBackend,MOD_STORE_LIMITS,modPackSummary} from '../web/browser-mod-store.js';
 import {ModPackError} from '../web/browser-mod-content-types.js';
+import {browserModErrorMessage} from '../web/browser-mods-panel.js';
+import {createBrowserI18n} from '../web/browser-i18n.js';
 import {idbModel} from './mod-music-idb-model.mjs';
-import {buildPack,skinBmp,tone,ENGINE} from './mod-pack-fixture.mjs';
+import {buildPack,buildArchive,skinBmp,tone,ENGINE} from './mod-pack-fixture.mjs';
+import {encodeBrowserModBackupLock,decodeBrowserModBackupLock,MOD_BACKUP_LOCK_MAX_BYTES} from '../web/browser-mod-backup-lock.js';
 const code=expected=>error=>{assert(error instanceof ModPackError,String(error?.stack??error));assert.equal(error.code,expected,error.message);return true;};
+test('store-owned archive admission checks the Restore key, cancellation and revision before committing',async()=>{
+ const db=idbModel(),backend=await openModPackBackend({indexedDB:db.indexedDB}),store=createModPackStore(backend);
+ const secondTab=await openModPackBackend({indexedDB:db.indexedDB});
+ const pack=await buildPack(),archive=await buildArchive(pack),intent={engineVersion:ENGINE,expectedManifestSha256:pack.manifestSha256};
+ const commit={expectedRevision:0,expectedKey:pack.key,origin:{source:'local',packageBytes:archive.bytes.length,packageSha256:archive.sha256}};
+ try{
+  await assert.rejects(store.stageArchive(archive.file(),intent,{...commit,expectedKey:'wrong.pack@1.0.0'}),code('package-identity'));
+  for(const event of ['abort','revision']){
+   let began,resume;
+   const reading=new Promise(resolve=>{began=resolve;}),held=new Promise(resolve=>{resume=resolve;});
+   class SlowFile extends File{async arrayBuffer(){began();await held;return super.arrayBuffer();}}
+   const controller=new AbortController();
+   const attempt=store.stageArchive(new SlowFile([archive.bytes],'chosen.petzmod'),intent,{...commit,signal:controller.signal});
+   await reading;
+   if(event==='abort')controller.abort();else await secondTab.publishSelection([],0);
+   resume();await assert.rejects(attempt,code(event==='abort'?'cancelled':'revision-conflict'));
+   assert.equal((await store.overview()).count,0);
+  }
+  await store.stageArchive(archive.file(),intent,{...commit,expectedRevision:1});
+  const row=db.rows.get('pack:'+pack.key);
+  assert.equal(row.origin.packageSha256,archive.sha256);
+  const bytes=new Map(row.files).get('assets/skins/blue.bmp');bytes[bytes.length-20]^=1;
+  await assert.rejects(store.select([pack.key],{expectedRevision:2,currentEngineVersion:ENGINE}),code('file-hash'));
+  assert.deepEqual((await store.overview()).entries,[]);
+ }finally{secondTab.close();store.close();}
+});
 const LOCAL={source:'local',packageSha256:'1'.repeat(64),packageBytes:1000},CATALOG={source:'catalog',packageSha256:'2'.repeat(64),packageBytes:2000,catalog:'https://mods.example/catalog/v1/index.json',catalogRevision:'3'.repeat(64)};
 const enc=new TextEncoder(),notice=enc.encode('Authored; MIT.');
 async function fixture(options){const model=idbModel(),backend=await openModPackBackend({indexedDB:model.indexedDB}),store=createModPackStore(backend,options);return{model,backend,store};}
@@ -11,6 +40,44 @@ const skin=(id,extra={})=>buildPack({id,files:{'assets/skins/a.bmp':skinBmp(),'n
 const dep=(id,version='1.0.0',optional=false)=>({id,version,optional});
 async function stage(store,pack,origin=LOCAL){const {revision}=await store.overview();return store.stage(pack.input(),{expectedRevision:revision,origin});}
 const revision=async store=>(await store.overview()).revision;
+
+test('portable backup lock round-trips exact installed archives, resolved dependencies, and an explicit empty selection',async()=>{
+ const {store}=await fixture();
+ assert.equal(encodeBrowserModBackupLock((await store.overview()).lock??undefined),undefined);
+ assert.equal(decodeBrowserModBackupLock(undefined),undefined);
+ const lib=await skin('z.library'),app=await skin('a.app',{dependencies:[dep('z.library'),dep('absent.extra','2.0.0',true)]});
+ const libArchive=await buildArchive(lib),appArchive=await buildArchive(app);
+ await stage(store,lib,{...CATALOG,packageSha256:libArchive.sha256,packageBytes:libArchive.bytes.length});
+ await stage(store,app,{...LOCAL,packageSha256:appArchive.sha256,packageBytes:appArchive.bytes.length});
+ await store.select([app.key,lib.key],{expectedRevision:2,currentEngineVersion:ENGINE});
+ const lock=(await store.overview()).lock,bytes=encodeBrowserModBackupLock(lock),decoded=decodeBrowserModBackupLock(bytes);
+ assert.deepEqual(decoded,lock);assert.deepEqual(decoded.order,[lib.key,app.key]);
+ assert.deepEqual(decoded.packs[0].dependencies,[lib.key]);assert.equal(decoded.packs[0].packageSha256,appArchive.sha256);
+ assert.equal(decoded.packs[1].manifestSha256,lib.manifestSha256);assert.equal(decoded.packs[1].catalogRevision,CATALOG.catalogRevision);
+ assert.deepEqual(encodeBrowserModBackupLock({...lock,packs:[...lock.packs].reverse()}),bytes);
+ await store.select([],{expectedRevision:3,currentEngineVersion:ENGINE});
+ const empty=decodeBrowserModBackupLock(encodeBrowserModBackupLock((await store.overview()).lock));
+ assert.deepEqual(empty.order,[]);assert.deepEqual(empty.packs,[]);assert.equal(empty.engineVersion,ENGINE);
+ store.close();
+});
+
+test('portable backup lock rejects ambiguous identities, wrong mount order, hostile JSON and oversized input',()=>{
+ const row=(id,dependencies=[])=>({id,version:'1.0.0',key:id+'@1.0.0',manifestSha256:'4'.repeat(64),...LOCAL,dependencies});
+ const lib=row('z.library'),app=row('a.app',[lib.key]);
+ const lock={lockVersion:1,assetApi:1,engineVersion:ENGINE,overrides:[],order:[lib.key,app.key],packs:[app,lib]};
+ for(const change of [
+  l=>{l.lockVersion=2;},l=>{l.assetApi=2;},l=>{l.order.reverse();},l=>{l.overrides.push('asset');},
+  l=>{l.packs[1].key=app.key;},l=>{l.packs[0].packageSha256='F'.repeat(64);},l=>{l.packs[0].packageBytes=Number.MAX_SAFE_INTEGER;},
+  l=>{l.packs[0].dependencies.push(lib.key);},l=>{l.packs[1].dependencies.push(app.key);},l=>{l.packs[0].dependencies=['missing.pack@1.0.0'];},
+  l=>{l.packs[0].catalog=CATALOG.catalog;},l=>{Object.assign(l.packs[0],CATALOG,{catalog:'https://name:secret@example.org/index.json'});},
+  l=>{l.packs[0].packageBytes=-1;},l=>{l.packs[1]=row('a.app');},l=>{l.packs=Array(33).fill(lib);l.order=l.packs.map(p=>p.key);}
+ ]){
+  const bad=structuredClone(lock);change(bad);assert.throws(()=>decodeBrowserModBackupLock(enc.encode(JSON.stringify(bad))));
+ }
+ const duplicate=JSON.stringify(lock).replace('"assetApi":1','"assetApi":1,"asset\\u0041pi":1');
+ for(const bad of [new Uint8Array(),new Uint8Array(MOD_BACKUP_LOCK_MAX_BYTES+1),enc.encode(duplicate),enc.encode('null'),Uint8Array.of(0xff)])
+  assert.throws(()=>decodeBrowserModBackupLock(bad));
+});
 
 test('an empty store has no selection and nothing to mount',async()=>{
  const{store}=await fixture(),o=await store.overview();
@@ -38,6 +105,22 @@ test('quota: bytes and pack count are refused before anything is written',async(
  await assert.rejects(stage(store,pack),code('store-quota'));assert.equal(model.rows.size,0);
  assert.throws(()=>createModPackStore({}, {maxBytes:MOD_STORE_LIMITS.installedBytes+1}),code('limits'));
  const full=await fixture();full.model.rows.set('meta',{revision:0,bytes:0,count:MOD_STORE_LIMITS.packs});await assert.rejects(stage(full.store,pack),code('store-quota'));
+});
+test('physical quota on opening the Mods database reaches the player with its stable code',async()=>{
+ const quota=new DOMException('Insufficient disk space','QuotaExceededError');
+ const indexedDB={open(){const request={error:quota};queueMicrotask(()=>request.onerror());return request;}};
+ await assert.rejects(openModPackBackend({indexedDB}),error=>{
+  code('browser-quota')(error);assert.equal(error.cause,quota);
+  const message=browserModErrorMessage(error,createBrowserI18n().t);
+  assert.match(message,/no room left for mods/i);assert.match(message,/browser-quota/);return true;
+ });
+});
+test('physical quota during pack installation rolls back all staged rows and allows a retry',async()=>{
+ const {model,store}=await fixture(),one=await skin('one.skin'),two=await skin('two.skin');
+ await stage(store,one);const before=structuredClone([...model.rows]);
+ model.abortNextPut('meta',new DOMException('Insufficient disk space','QuotaExceededError'));
+ await assert.rejects(stage(store,two),code('browser-quota'));assert.deepEqual([...model.rows],before);
+ await stage(store,two);assert.equal((await store.overview()).revision,2);store.close();
 });
 test('a write that fails after its puts succeeded leaves the previous state (transaction rollback)',async()=>{
  const{store,model}=await fixture(),one=await skin('one.skin'),two=await skin('two.skin');await stage(store,one);const before=structuredClone([...model.rows]);

@@ -23,6 +23,7 @@
 // and bounds, and the page shows them with the frame that has that drawing.
 // Deployment key case.search: PETZ_UI_HIDDEN or PETZ_UI_DISABLED
 // (owner choice, 2026-11-01: a disabled search is not shown either) leaves no button.
+import {createBrowserI18n} from './browser-i18n.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createUiAvailability} from './ui-availability.js';
@@ -108,22 +109,24 @@ const ROW=23,BUTTON=20,GAP=2,BLUE='#0b609e',EDGE='1px solid #58c2f3';
 const glyph=rows=>{const white=[],shade=[];rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==='X'){white.push(`${x}px ${y}px #fff`);shade.push(`${x+1}px ${y+1}px #0d2f3f`);}});return white.concat(shade).join(',');};
 const MAGNIFIER=glyph(['..XXXX......','.XXXXXX.....','XXX..XXX....','XX....XX....','XX....XX....','XXX..XXX....','.XXXXXXX....','..XXXXXXX...','.......XXX..','........XXX.','.........XXX']);
 const CLEAR=glyph(['XX...XX','XXX.XXX','.XXXXX.','..XXX..','.XXXXX.','XXX.XXX','XX...XX']);
-export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay}){
+export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay,i18n}){
  const policy=createUiAvailability(uiConfiguration);if(!policy.allowed('case.search'))return null;
  let root=null,button=null,field=null,edit=null,host=null,shown=false,pressedShown=null,width=-1,fieldTop=null,seq=0,x=0,y=0;
  const flat={position:'absolute',boxSizing:'border-box',margin:'0',background:BLUE,borderTop:EDGE,borderLeft:EDGE,borderRight:'0',borderBottom:'0',borderRadius:'0',outline:'none',pointerEvents:'auto'};
  const icon=(doc,shadow,left,top)=>{const i=doc.createElement('span');Object.assign(i.style,{position:'absolute',left:`${left}px`,top:`${top}px`,width:'1px',height:'1px',pointerEvents:'none',boxShadow:shadow});return i;};
- function close(focusGame){shown=false;field.hidden=true;edit.value='';search.setText('');if(focusGame)host.focus({preventScroll:true});}
+ function setShown(open){shown=open;field.hidden=!open;button.setAttribute('aria-expanded',String(open));}
+ function close(focusGame){setShown(false);edit.value='';search.setText('');if(focusGame)host.focus({preventScroll:true});}
  function build(){
   host=client();if(!host)return false;const doc=host.ownerDocument;
+  const labels=i18n??createBrowserI18n(),findLabel=labels.t('caseSearch.find');
   root=doc.createElement('div');root.dataset.caseSearch='true';root.setAttribute('role','search');
   Object.assign(root.style,{position:'absolute',zIndex:'0',width:'0',height:'0',pointerEvents:'none'});
-  button=doc.createElement('button');button.type='button';button.dataset.caseSearchButton='true';button.setAttribute('aria-label','Find a toy in the Case');
+  button=doc.createElement('button');button.type='button';button.dataset.caseSearchButton='true';button.setAttribute('aria-label',findLabel);
   Object.assign(button.style,flat,{top:'0',width:`${BUTTON}px`,height:`${ROW}px`,padding:'0'});policy.apply(button,'case.search');button.appendChild(icon(doc,MAGNIFIER,3,5));
   field=doc.createElement('div');field.dataset.caseSearchField='true';Object.assign(field.style,{position:'absolute',left:'0',top:'0',height:`${ROW}px`,pointerEvents:'none'});
-  edit=doc.createElement('input');edit.type='text';edit.spellcheck=false;edit.autocomplete='off';edit.setAttribute('aria-label','Find a toy in the Case');
+  edit=doc.createElement('input');edit.type='text';edit.spellcheck=false;edit.autocomplete='off';edit.setAttribute('aria-label',findLabel);
   Object.assign(edit.style,flat,{left:'0',top:'0',width:'100%',height:'100%',padding:'0 18px 0 19px',color:'#fff',caretColor:'#fff',font:'700 12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif'});
-  const clear=doc.createElement('button');clear.type='button';clear.dataset.caseSearchClear='true';clear.setAttribute('aria-label','Clear the search');
+  const clear=doc.createElement('button');clear.type='button';clear.dataset.caseSearchClear='true';clear.setAttribute('aria-label',labels.t('caseSearch.clear'));
   Object.assign(clear.style,{position:'absolute',right:'0',top:'0',width:'17px',height:'100%',margin:'0',padding:'0',border:'0',outline:'none',background:'transparent',pointerEvents:'auto'});clear.appendChild(icon(doc,CLEAR,4,7));
   edit.addEventListener('input',()=>search.setText(edit.value));
   edit.addEventListener('keydown',e=>{if(e.key!=='Escape')return;e.preventDefault();e.stopPropagation();close(true);});
@@ -131,16 +134,22 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   clear.addEventListener('click',()=>close(true));
   // Whether the field showed when the button was pressed (an empty field hides on the blur the press causes).
   button.addEventListener('pointerdown',()=>{pressedShown=shown;});
-  button.addEventListener('click',()=>{const was=pressedShown??shown;pressedShown=null;if(was){close(true);return;}shown=true;field.hidden=false;edit.focus({preventScroll:true});});
+  button.addEventListener('pointercancel',()=>{pressedShown=null;});
+  button.addEventListener('click',event=>{
+   const was=event.detail===0?shown:(pressedShown??shown);
+   pressedShown=null;
+   if(was){close(true);return;}
+   setShown(true);edit.focus({preventScroll:true});
+  });
   field.appendChild(edit);field.appendChild(icon(doc,MAGNIFIER,4,6));field.appendChild(clear);root.appendChild(field);root.appendChild(button);
-  field.hidden=true;root.hidden=true;host.appendChild(root);return true;
+  setShown(false);root.hidden=true;host.appendChild(root);return true;
  }
  // The shade: the game picture's brightness level (43e770) on the button and the field (browserSurfaceShade below).
  let applied='',placedActor=null,hiddenNow=true;const filterFor=browserSurfaceShade(()=>root,'case');
  function shadeStyles(){const f=filterFor(search.level());if(f===applied)return[];applied=f;return[[button,'filter',f],[field,'filter',f]];}
  const search=createNativeCaseSearch(world,{
   show(){if(!root)build();},
-  hide(){if(!root)return;shown=false;field.hidden=true;edit.value='';hiddenNow=true;placedActor=null;overlay({seq:++seq,element:root,x,y,hidden:true,actor:null,styles:[]});},
+  hide(){if(!root)return;pressedShown=null;setShown(false);edit.value='';hiddenNow=true;placedActor=null;overlay({seq:++seq,element:root,x,y,hidden:true,actor:null,styles:[]});},
   // Shown with the frame whose picture has that level, in step with the game's darkening.
   shade(){if(!root)return;const styles=shadeStyles();if(styles.length)overlay({seq:++seq,element:root,x,y,hidden:hiddenNow,actor:placedActor,styles});},
   // The grid (+3de8..+3df0): the field spans the shelves from 2 pixels left of it to 3 pixels left

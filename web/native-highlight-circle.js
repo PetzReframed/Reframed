@@ -5,6 +5,7 @@ import {createNativeSurfaceCircle} from './native-surface-circle.js';
 //467360..4674fe: eight palette layers using an automatic, untextured XColor.
 //The nested dispatcher may mutate its rectangle; reloads follow those calls.
 export function createNativeHighlightCircle(world){
+ let surfaceCircle;
  const fail=n=>{throw new Error(`Native highlight circle requires ${n}.`);};
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const r=world[name](...args);if(r?.then)fail(`synchronous ${name}`);return r;};
  const divide=(n,magic,shift)=>{const high=Number((BigInt(n|0)*BigInt(magic|0))>>32n),value=high>>shift;return (value+(value>>>31))|0;};
@@ -18,7 +19,7 @@ export function createNativeHighlightCircle(world){
    const sourceMemory=nativeRuntimeMemoryFor(pen);if(!sourceMemory)fail('actual shared pen');const bytes=sourceMemory.bytes(pen),source=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
    for(const offset of [32,36,40,44])local[`field${offset.toString(16)}`]=source.getInt32(offset,true);
    [27,20,19,17,14,12,10].forEach((value,index)=>data.setInt32(4+index*4,value,true));
-   const drawLayer=()=>world.drawNativeSurfaceCircle467500===undefined?createNativeSurfaceCircle(world).draw(surface,local):call('drawNativeSurfaceCircle467500',surface,local);
+   const drawLayer=()=>world.drawNativeSurfaceCircle467500===undefined?(surfaceCircle??=createNativeSurfaceCircle(world)).draw(surface,local):call('drawNativeSurfaceCircle467500',surface,local);
    drawLayer();
    let left=local.field20,top=local.field24,right=local.field28,bottom=local.field2c;
    let amount=divide((right-left)|0,0x99999999,2);left=(left+amount)|0;top=(top+amount)|0;right=(right+amount)|0;bottom=(bottom+amount)|0;

@@ -24,6 +24,14 @@
     {
       "type": "fix",
       "message": "Returning a basket that holds a Salon sponge or towel, or the Beach hermit crab, to the Case no longer causes later room actions to crash."
+    },
+    {
+      "type": "fix",
+      "message": "In-between animation frames restore the correct background around moving pets."
+    },
+    {
+      "type": "fix",
+      "message": "On iPhone, the game can finish starting even if the browser cannot load a custom cursor image."
     }
   ]
 }

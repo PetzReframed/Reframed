@@ -19,20 +19,92 @@ import { nativeStackStorage } from '../web/native-stack-storage.js';
 import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
 import { NATIVE_BREED_CONSTRUCTION_EVIDENCE } from '../web/native-breed-construction-evidence.js';
 const original = { skip: !process.env.PETZ_GAME_DIR };
-async function fixture(name = 'Alley Cat.cat', allocateBytes = size => new Uint8Array(size).fill(0xa5), owner = {}) {
+async function fixture(name = 'Alley Cat.cat', allocateBytes = size => new Uint8Array(size).fill(0xa5), owner = {}, build=createNativeBreedConstruction) {
   const memory = createNativeRuntimeMemory({ allocateBytes });
   const world = { ...memory.hostServices, nextUnixTime: () => 123, nextRandom: () => 0,
     getNativeNullSprite: () => null,
     resolveReferenceLinkHead: (actor, offset) => actor.execution[`field${offset.toString(16)}`] };
   const bytes = readFileSync(join(process.env.PETZ_GAME_DIR, 'Resource', name.endsWith('.cat') ? 'Catz' : 'Dogz', name));
-  const factory = await createNativeBreedConstruction(owner, bytes, memory, world);
+  const factory = await build(owner, bytes, memory, world);
   Object.assign(world, factory.hostServices);
   return { memory, world, factory, bytes, owner };
 }
+async function countedBreedConstruction(){
+  const file=new URL('../web/native-breed-construction.js',import.meta.url);
+  const source=readFileSync(file,'utf8').replace(/from (['"])(\.\/[^'"]+)\1/g,(_,quote,path)=>`from '${new URL(path,file).href}'`);
+  const observed=source.replace('import { createNativeWorldUpdate }','import { createNativeWorldUpdate as realWorldUpdate }');
+  assert.notEqual(observed,source);
+  const wrapper='\nexport let constructed=0;function createNativeWorldUpdate(...args){constructed++;return realWorldUpdate(...args);}';
+  return import('data:text/javascript;base64,'+Buffer.from(observed+wrapper).toString('base64'));
+}
+test('Pig Host phase eight constructs one world traversal controller and keeps its frame across suspension',original,async()=>{
+  const counted=await countedBreedConstruction();
+  const f=await fixture('Pig.dog',undefined,{},counted.createNativeBreedConstruction);
+  const actor=f.factory.construct(),host=actor.execution.field3430,intent={kind:'pause'},fault=Object.assign(Error('native unwind'),{nativeCode:42});
+  f.world.getNativePetUpdateStackBytes=(owner,n)=>{assert.equal(owner,actor);return new Uint8Array(n);};
+  f.world.runAlpoUpdateTask=function*(owner){assert.equal(owner,actor);yield intent;throw fault;};
+  const before=counted.constructed,task=f.world.dispatchWorldSpriteUpdateTask(actor,host,8,host.field0);
+  assert.deepEqual(task.next(),{done:false,value:intent});assert.equal(f.memory.stackDiagnostics().frames,1);
+  assert.throws(()=>task.next(),error=>error===fault);assert.equal(f.memory.stackDiagnostics().frames,0);
+  assert.equal(counted.constructed-before,1);
+});
+test('two suspended Pig Hosts reuse their breed traversal while a second world owns its own',original,async()=>{
+  const counted=await countedBreedConstruction();
+  const nursery=await fixture('Pig.dog',undefined,{},counted.createNativeBreedConstruction);
+  const other=await fixture('Pig.dog',undefined,{},counted.createNativeBreedConstruction);
+  const fault=Object.assign(Error('native unwind'),{nativeCode:42}),events=[];
+  function begin(f,label){
+    const actor=f.factory.construct(),host=actor.execution.field3430;
+    f.world.getNativePetUpdateStackBytes=(owner,n)=>{assert.equal(owner,actor);return new Uint8Array(n);};
+    f.world.runAlpoUpdateTask=function*(owner){
+      assert.equal(owner,actor);assert.equal(this,f.world);yield label;
+      events.push(label);throw fault;
+    };
+    const task=f.world.dispatchWorldSpriteUpdateTask(actor,host,8,host.field0);
+    assert.deepEqual(task.next(),{value:label,done:false});
+    return task;
+  }
+  const before=counted.constructed;
+  const parent=begin(nursery,'parent'),child=begin(nursery,'child'),visitor=begin(other,'visitor');
+  assert.deepEqual([nursery.memory.stackDiagnostics().frames,other.memory.stackDiagnostics().frames],[2,1]);
+  for(const task of [child,visitor,parent])assert.throws(()=>task.next(),error=>error===fault);
+  assert.deepEqual(events,['child','visitor','parent']);
+  assert.deepEqual([nursery.memory.stackDiagnostics().frames,other.memory.stackDiagnostics().frames],[0,0]);
+  assert.equal(counted.constructed-before,2);
+});
 function load(mode = 0) {
   const bytes = new Uint8Array(0x430).fill(0x6b), data = new DataView(bytes.buffer);
   data.setInt16(0, 1234, true); data.setUint32(0x308, mode, true); return bytes;
 }
+test('stock Pig and Bunny keep one pet draw service through two clips and native retirement',original,async()=>{
+  const file=new URL('../web/native-world-frame-actor-drawing.js',import.meta.url);
+  const source=readFileSync(file,'utf8').replace(/from (['"])(\.\/[^'"]+)\1/g,(_,q,path)=>`from '${new URL(path,file).href}'`);
+  const observed=source.replace('import { createNativePetDrawing }','import { createNativePetDrawing as realPetDrawing }');
+  assert.notEqual(observed,source);
+  const wrapper='\nexport let constructed=0;function createNativePetDrawing(world){constructed++;return realPetDrawing(world);}';
+  const counted=await import('data:text/javascript;base64,'+Buffer.from(observed+wrapper).toString('base64'));
+  const before=counted.constructed;
+  for(const breed of ['Pig.dog','Bunny.cat']){
+    const f=await fixture(breed),actor=f.factory.construct(),s=actor.execution,destination={},seen=[];
+    const rows=f.world.allocateNativePetConstruction(32),rect=new DataView(rows.buffer,rows.byteOffset,32);
+    [2,2,5,8,5,2,8,8].forEach((v,i)=>rect.setInt32(i*4,v,true));
+    const region={field0:rows,field4:2,field2c:null};
+    Object.assign(s,{field140:2,field144:2,field148:8,field14c:8,field138:0,flag13c:0,flag4918:1,field31b8:91,field31bc:20});
+    f.world.getNativeFrameActorDrawingStackBytes=n=>new Uint8Array(n);
+    f.world.drawNativeBallz459140=(owner,ballz,out,bounds,state)=>{
+      assert.equal(owner,actor);assert.equal(out,destination);assert.equal(ballz,s.field3080);
+      seen.push([bounds.field0,bounds.field4,bounds.field8,bounds.fieldc,state.field4]);
+    };
+    const api=counted.createNativeWorldFrameActorDrawing(f.world);
+    api.draw(null,actor,destination,region);
+    assert.deepEqual(seen,[[2,2,8,8,20],[2,2,8,8,20]],breed);
+    assert.deepEqual([s.field3084,s.field3088,s.field31bc,s.flag2d49],[91,20,21,1],breed);
+    const override=[];f.world.invokeNativeFramePublicationVirtual=(owner,table,slot)=>{assert.equal(owner,actor);override.push(slot);};
+    api.draw(null,actor,destination,region);assert.deepEqual(override,[0x74,0x74,0x50]);
+    assert.equal(f.memory.stackDiagnostics().frames,0);
+  }
+  assert.equal(counted.constructed-before,2);
+});
 test('all32 real factory actors have module-owned secondary tables and displaced virtual heads', original, async () => {
   for (const row of NATIVE_BREED_CONSTRUCTION_EVIDENCE) {
     const f = await fixture(row.name), info = load(), libraries = {};

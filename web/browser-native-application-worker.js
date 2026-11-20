@@ -4,6 +4,7 @@ import {createBrowserPhotoFormatSettings} from './browser-photo-format-settings.
 // window, option storage, the viewport) are synchronous remote proxies; the page
 // presents canvases and forwards events. See browser-native-application-host.js.
 import {connectBrowserWorkerPage} from './browser-worker-bridge.js';
+import {limitBrowserPictureCodecSlots} from './browser-picture-codec-slots.js';
 import {createBrowserBallzPoseLink} from './browser-ballz-pose-link.js';
 import {openBrowserNativePetStorage} from './browser-native-pet-storage.js';
 import {withNativeApplicationAssets} from './native-asset-store.js';
@@ -11,7 +12,7 @@ import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserLanguageSettings} from './browser-language-settings.js';
 import {createBrowserPetAutosaveSettings} from './browser-pet-autosave-settings.js';
 import {createBrowserRateOverlaySetting} from './browser-rate-overlay.js';
-import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting} from './browser-general-options-extension.js';
+import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,createBrowserWeatherFastSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting} from './browser-general-options-extension.js';
 
 let bridge=null,application=null,snapshotTimer=0,frameRate=null;
 const closeRequests=new Map();let nextCloseRequest=1;
@@ -21,7 +22,13 @@ const post=(message,transfer=[])=>self.postMessage(message,transfer);
 // (browser-native-application-host.js).
 const poseLink=createBrowserBallzPoseLink({request:()=>post({k:'poseWorker'})});
 const failure=error=>({m:String(error?.message??error),n:error?.name??'Error',s:String(error?.stack??''),...(Number.isInteger(error?.nativeCode)?{nativeCode:error.nativeCode}:{})});
-function publishSnapshot(){if(application)post({k:'snapshot',v:JSON.parse(JSON.stringify(application.snapshot()))});}
+function publishSnapshot(){
+ if(!application)return;
+ const value=application.snapshot();
+ // Healthy runtime diagnostics contain plain data. postMessage copies them to the page.
+ const healthy=value.state==='initialized'&&value.loop?.fault===null&&value.loop.faulted===false&&value.messages?.faulted===false;
+ post({k:'snapshot',v:healthy?value:JSON.parse(JSON.stringify(value))});
+}
 let failureReported=false;
 function reportRuntimeFailure(error){
  if(failureReported)return;failureReported=true;
@@ -38,7 +45,8 @@ function fatalRuntimeFailure(error){
 }
 
 
-async function create({buffer,roots,locale='en',photoFormat:photoPreference='png',photoOptions:photoStored=null,petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,gpuDrawing:gpu=null,voiceFeedback:feedback=true,weatherFast:fast=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false,catsEatMice:mice=false}){
+async function create({pictureSlots,buffer,roots,locale='en',saveData,photoFormat:photoPreference='png',photoOptions:photoStored=null,petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,gpuDrawing:gpu=null,voiceFeedback:feedback=true,backupReminders:reminders=true,weatherFast:fast=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false,catsEatMice:mice=false}){
+ if(pictureSlots!==undefined)limitBrowserPictureCodecSlots(pictureSlots);
  bridge=connectBrowserWorkerPage({buffer,roots,post});
  const {container,optionStorage,audioContext,viewport}=bridge;
  // General Options' Presentation FPS changes the frame rate here; the page persists it and presents with it.
@@ -49,6 +57,7 @@ async function create({buffer,roots,locale='en',photoFormat:photoPreference='png
  // never chosen) and its presenter applies it.
  const gpuDrawing=createBrowserGpuDrawingSetting({detect:()=>gpu?.available===true,storage:{getItem:()=>typeof gpu?.chosen==='boolean'?String(gpu.chosen):null,setItem:(_key,value)=>post({k:'gpuDrawing',v:value==='true'}),removeItem:()=>post({k:'gpuDrawing',v:null})}});
  // Its voice command feedback switch (port setting, on by default): the page persists it and shows the feedback.
+ const backupReminders=createBrowserBackupReminderSetting({fallback:reminders});backupReminders.subscribe(v=>post({k:'backupReminders',v}));
  const voiceFeedback=createBrowserVoiceFeedbackSetting({storage:{getItem:()=>String(feedback!==false),setItem(){}}});voiceFeedback.subscribe(value=>post({k:'voiceFeedback',v:value}));
  // Its fast weather switch (port setting, on by default): the page persists it; the game here applies it.
  const weatherFast=createBrowserWeatherFastSetting({storage:{getItem:()=>String(fast!==false),setItem(){}}});weatherFast.subscribe(value=>post({k:'weatherFast',v:value}));
@@ -64,7 +73,7 @@ async function create({buffer,roots,locale='en',photoFormat:photoPreference='png
  application=await withNativeApplicationAssets({delivery:uiConfiguration?.assetDelivery,onProgress:progress=>post({k:'progress',v:progress}),onStatus:status=>post({k:'assetStatus',v:{state:status.state,room:status.room,percent:status.percent}})},async loading=>{
  const [{createBrowserNativeApplication},{payload,assets},petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([import('./browser-native-application.js'),loading,openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),import('./browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
  post({k:'progress',v:{stage:'prepare'}});
- return createBrowserNativeApplication({language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,weatherFast,pigsBunnies,neglectOffline,neglectPutAway,catsEatMice,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
+ return createBrowserNativeApplication({saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,weatherFast,pigsBunnies,neglectOffline,neglectPutAway,catsEatMice,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
   viewport:()=>viewport(),
   onFailure:reportRuntimeFailure,
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},
@@ -133,11 +142,8 @@ const commands={
  // Its Skinz folder's check box (the Case's skin): Select Skinz's own command, answered with the ticked skin.
  localFilesSkin:request=>application.localFiles.skin(request),
  localFilesSwitch:request=>application.localFiles.switch(request),
- // Its Playscenes folder: the stored playscenes are changed by the game (native-playscene-files.js). A file to add
- // arrives as bytes; an answer crosses as JSON, so a read playscene's bytes go back as base64 text.
- localFilesPlayscene:async(action,request)=>{const answer=await application.localFiles.playscene(action,request);if(!(answer?.bytes instanceof Uint8Array))return answer;let text='';for(let i=0;i<answer.bytes.length;i+=0x8000)text+=String.fromCharCode.apply(null,answer.bytes.subarray(i,i+0x8000));return{...answer,bytes:btoa(text)};},
- // Its Petz folder (browser-local-files-pets.js): files to import arrive as bytes; a read pet file goes back as base64 text.
- localFilesPets:async(action,request)=>{const answer=await application.localFiles.pets(action,request);if(!(answer?.bytes instanceof Uint8Array))return answer;let text='';for(let i=0;i<answer.bytes.length;i+=0x8000)text+=String.fromCharCode.apply(null,answer.bytes.subarray(i,i+0x8000));return{...answer,bytes:btoa(text)};},
+ localFilesPlayscene:(action,request)=>application.localFiles.playscene(action,request),
+ localFilesPets:(action,request)=>application.localFiles.pets(action,request),
  // Voice commands (port addition, off by default): one word per update, see native-voice-recognition.js.
  voiceEnable:value=>application.voiceOptions.enable(value),
  voiceDisable:()=>application.voiceOptions.disable(),
@@ -153,7 +159,16 @@ self.onmessage=async({data})=>{
  if(data.k==='pictureResult'||data.k==='openFileResult'||data.k==='rehomeConfirmResult'){const pending=pictureRequests.get(data.i);if(!pending)return;pictureRequests.delete(data.i);if(data.e)pending.reject(Object.assign(Error(data.e.m),{name:data.e.n}));else pending.resolve(data.v);return;}
  if(data.w!==undefined){bridge.dispatch(data);return;}
  if(data.k!=='command')return;
- try{const value=await commands[data.name](...data.args);bridge?.flush();publishSnapshot();post({k:'result',i:data.i,v:value===undefined?null:JSON.parse(JSON.stringify(value))});}
+ try{
+  const value=await commands[data.name](...data.args);bridge?.flush();publishSnapshot();
+  if((data.name==='localFilesPlayscene'||data.name==='localFilesPets')&&data.args[0]==='read'&&value?.ok===true&&value.bytes instanceof Uint8Array){
+   // Both file readers return a private fileBytes() snapshot. If a provider
+   // returns a window or shared storage, give the page only that byte range.
+   const {bytes,...metadata}=value,buffer=bytes.buffer;
+   const file=buffer instanceof ArrayBuffer&&!buffer.resizable&&bytes.byteOffset===0&&bytes.byteLength===buffer.byteLength?bytes:new Uint8Array(bytes);
+   post({k:'result',i:data.i,v:{...JSON.parse(JSON.stringify(metadata)),bytes:file}},[file.buffer]);
+  }else post({k:'result',i:data.i,v:value===undefined?null:JSON.parse(JSON.stringify(value))});
+ }
  catch(error){bridge?.flush();publishSnapshot();post({k:'result',i:data.i,e:failure(error)});}
 };
 self.addEventListener('error',event=>fatalRuntimeFailure(event.error??event.message));

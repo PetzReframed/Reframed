@@ -23,6 +23,50 @@ test('invalid restore and cancelled native Close reopen the modal; pending resto
  input.files=[{name:'valid.zip'}];input.fire('change');use.fire('click');await settle();pending.shift().resolve(false);await settle();assert.equal(dialog.open,true);assert.equal(use.disabled,false);use.fire('click');await settle();pending.shift().resolve(true);await settle();assert.equal(f.dialog(),undefined);assert.equal(files.length,3);
 });
 
+function startModRestore(restore){
+ const f=fixture(null,restore);f.api.open('restore');
+ const zip={name:'save.zip'},zipInput=f.find('input')[0],use=f.find('button').find(b=>b.textContent==='transfer.restoreReload');
+ zipInput.files=[zip];zipInput.fire('change');use.fire('click');
+ return{...f,zip,zipInput,use,modDialog:()=>f.find('dialog').find(d=>d.dataset.playerTransfer==='mods'),
+  button:key=>f.find('button').find(b=>b.textContent===key)};
+}
+test('restore mod package picker returns the selected key and original file, retaining the ZIP through a mismatch',async()=>{
+ const requests=[],keys=['demo.first@1.0.0','demo.second@1.0.0'];
+ const f=startModRestore(async(zip,{requestModFile})=>{
+  assert.equal(zip,f.zip);
+  requests.push(await requestModFile({message:'Choose a missing pack.',keys}));
+  requests.push(await requestModFile({message:'Package digest mismatch.',keys:[keys[1]]}));
+  return true;
+ });
+ await settle();
+ assert.equal(f.dialog().open,false);assert.equal(f.modDialog().open,true);
+ const select=f.find('select')[0],input=f.find('input')[1],verify=f.button('transfer.verifyModFiles');
+ assert.equal(f.doc.activeElement,select);assert.deepEqual(select.children.map(o=>[o.textContent,o.value]),keys.map(k=>[k,k]));
+ assert.equal(input.accept,'.petzmod');assert.equal(verify.disabled,true);
+ input.files=[{name:'unused.petzmod'}];input.fire('change');select.value=keys[1];select.fire('change');
+ assert.equal(verify.disabled,true,'changing the locked pack requires selecting its file again');
+ const wrong={name:'renamed.petzmod'};input.files=[wrong];input.fire('change');verify.fire('click');await settle();
+ assert.deepEqual(requests,[{key:keys[1],file:wrong}]);
+ assert.equal(f.zipInput.files[0],f.zip);assert.equal(f.modDialog().open,true);
+ assert.ok(f.modDialog().querySelectorAll('p').some(p=>p.textContent==='Package digest mismatch.'));
+ const right={name:'also-renamed.petzmod'},retry=f.find('input')[1];
+ assert.equal(f.doc.activeElement,retry);assert.equal(f.button('transfer.verifyModFiles').disabled,true);
+ retry.files=[right];retry.fire('change');f.button('transfer.verifyModFiles').fire('click');await settle();
+ assert.deepEqual(requests[1],{key:keys[1],file:right});assert.equal(f.dialog(),undefined);assert.equal(f.doc.activeElement,f.prior);
+});
+test('restore mod package picker supports files-only, Cancel and Escape without losing the selected ZIP',async()=>{
+ for(const choice of ['transfer.filesOnly','transfer.cancel','Escape']){
+  const answers=[],f=startModRestore(async(zip,{requestModFile})=>{
+   const answer=await requestModFile({message:'A pack is missing.',keys:['demo.local@2.0.0']});
+   answers.push(answer);return Boolean(answer?.filesOnly);
+  });
+  await settle();if(choice==='Escape')f.modDialog().fire('cancel');else f.button(choice).fire('click');
+  await settle();assert.equal(f.modDialog(),undefined);
+  if(choice==='transfer.filesOnly'){assert.deepEqual(answers,[{filesOnly:true}]);assert.equal(f.dialog(),undefined);}
+  else{assert.deepEqual(answers,[null]);assert.equal(f.dialog().open,true);assert.equal(f.zipInput.files[0],f.zip);assert.equal(f.doc.activeElement,f.use);}
+ }
+});
+
 test('transfer style is installed once per document across late backup and reopened restore',async()=>{
  let finish;const f=fixture(()=>new Promise(resolve=>finish=resolve),async()=>false);
  f.api.open('backup');await settle();const sheets=[...f.doc.adoptedStyleSheets];assert.equal(sheets.length,2);

@@ -34,6 +34,23 @@ test('stopped, the overlay creates nothing and runs no timer; started, it shows 
  overlay.start();assert.equal(f.container.children[0].children[0].nodeValue,'FPS –  TPS –','a restart forgets old samples');overlay.stop();
 });
 
+test('stable frame rates only update the visible text when a rate or drawing note changes',()=>{
+ const f=dom(),writes=[];
+ let frames=0,ticks=0,note='';
+ f.doc.createTextNode=initial=>{
+  let value=initial;
+  return {get nodeValue(){return value;},set nodeValue(next){value=next;writes.push(next);}};
+ };
+ const overlay=createBrowserRateOverlay({container:f.container,counters:()=>({frames,ticks,note})});
+ const advance=()=>{frames+=30;ticks+=10;f.advance(500);};
+ overlay.start();advance();advance();advance();
+ note='WebGL';advance();advance();
+ assert.deepEqual(writes,['FPS –  TPS –','FPS 60  TPS 20','FPS 60  TPS 20  WebGL']);
+ overlay.stop();overlay.start();
+ assert.equal(writes.at(-1),'FPS –  TPS –  WebGL');
+ overlay.stop();
+});
+
 test('an unknown counter shows a dash',()=>{
  const f=dom();let ticks=null;const overlay=createBrowserRateOverlay({container:f.container,counters:()=>({frames:0,ticks})});overlay.start();ticks=null;f.advance(500);
  assert.equal(f.container.children[0].children[0].nodeValue,'FPS 0  TPS –');overlay.stop();

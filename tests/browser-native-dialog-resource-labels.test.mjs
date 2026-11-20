@@ -105,7 +105,7 @@ test('real General layout override retains visible authored matches without show
 const rows=[[1319,'Weather Effects'],[1320,'Day-Night Effects'],[1272,'Compressed Time'],[1273,'Real Time'],[1274,'Always Night'],[1275,'Off']];
 const resolver=mainModule=>createBrowserNativeResourceLabels({mainModule,i18n:{t:key=>key.startsWith('native.main.dialog.128.control.')&&rows.some(([id])=>key.endsWith('.'+id))?'Translated '+key.split('.').at(-1):'label'}});
 const label=node=>node.children.find(c=>['nd-label','nd-text'].includes(c.className))??node;
-const read=(f,id)=>{const b=new Uint8Array(128),n=f.api.hostServices.getDlgItemTextA(f.hwnd,id,b,b.length);return new TextDecoder().decode(b.subarray(0,n));};
+const read=(f,id,size=128)=>{const b=new Uint8Array(size),n=f.api.hostServices.getDlgItemTextA(f.hwnd,id,b,b.length);return new TextDecoder().decode(b.subarray(0,n));};
 for(const asyncCommand of [false,true])test(`original INIT labels display-only with asyncCommand=${asyncCommand}`,()=>{
  const f=fixture({asyncCommand,resourceLabelFactory:resolver,initialize(api,h){for(const[id,text]of rows)api.hostServices.setDlgItemTextA(h,id,text);api.hostServices.checkDlgButton(h,1273,1);return 0;}});
  for(const[id,text]of rows){assert.equal(label(f.node(id)).textContent,'Translated '+id);assert.equal(read(f,id),text);}
@@ -190,6 +190,42 @@ function namingFixture(messages={},options={}){
 }
 const namingMessages={'native.main.dialog.163.control.1':'Accept <literal>','native.main.dialog.163.control.2':'Discard && return','native.main.dialog.163.label.petName':'Companion <name>:','native.main.dialog.163.label.ownerName':'Keeper && name:'};
 const namingStatics=f=>{const walk=n=>[n,...n.children.flatMap(walk)];return walk(f.dialog).filter(n=>n.dataset.nativeControlId==='4294967295');};
+test('native edits disregard hidden labels, headings and captions from another row',()=>{
+ const controls=namingControls.map(row=>[...row]);
+ controls[0][3]&=~0x10000000;
+ controls[2][3]=(controls[2][3]&~31)|1;
+ const f=namingFixture({}, {resourceData:namingTemplateBytes(controls)});
+ assert.equal(f.node(1102).getAttribute('aria-labelledby'),null);
+ assert.equal(f.node(1103).getAttribute('aria-labelledby'),null);
+ f.api.hostServices.destroyWindow(f.hwnd);
+ const moved=namingFixture({}, {resourceData:namingTemplateBytes(namingControls,[[24,40,48,9],[76,60,70,14],[25,85,47,9],[76,82,70,14],[16,108,50,14],[100,108,50,14],[5,32,161,19],[9,11,153,11]])});
+ assert.equal(moved.node(1102).getAttribute('aria-labelledby'),null);
+ assert.ok(moved.node(1103).getAttribute('aria-labelledby'));
+ moved.api.hostServices.destroyWindow(moved.hwnd);
+});
+test('only native dialogs with a system menu expose their localized close button',()=>{
+ const resourceData=templateBytes(),view=new DataView(resourceData.buffer);
+ view.setUint32(0,view.getUint32(0,true)|0x80000,true);
+ const f=fixture({resourceData,i18n:createBrowserI18n({messages:{'dialog.closeWindow':'Dismiss window'}})});
+ const findClose=n=>n.className==='nd-close'?n:n.children.map(findClose).find(Boolean);
+ assert.equal(findClose(f.dialog).getAttribute('aria-label'),'Dismiss window');
+ const plain=fixture();assert.equal(findClose(plain.dialog),undefined);
+ for(const item of [f,plain])item.api.hostServices.destroyWindow(item.hwnd);
+});
+test('native name edits refer to their visible translated captions in adoption and Rename',()=>{
+ const adoption=namingFixture(namingMessages),rename=renamePledgeFixture(160,renameMessages);
+ const seen=new Set();
+ for(const f of [adoption,rename]){
+  const labels=namingStatics(f).slice(-2);
+  for(const [index,id] of [1102,1103].entries()){
+   const ref=f.node(id).getAttribute('aria-labelledby');
+   assert.ok(ref);assert.equal(labels[index].getAttribute('id'),ref);
+   assert.ok(!seen.has(ref));seen.add(ref);
+  }
+  assert.deepEqual(f.data,f.before);
+ }
+ for(const f of [adoption,rename])f.api.hostServices.destroyWindow(f.hwnd);
+});
 test('Adoption naming labels preserve native input text, resource bytes and command IDs',async()=>{
  const plain=namingFixture();assert.deepEqual(namingStatics(plain).map(n=>n.textContent),['Petz Name:','Your Name:']);assert.equal(plain.node(1).textContent,'OK');assert.equal(plain.node(2).textContent,'Cancel');plain.api.hostServices.destroyWindow(plain.hwnd);
  const f=namingFixture(namingMessages,{initialize(api,h){for(const[id,text]of[[1102,'Milo <pet>'],[1103,'Keeper {literal}'],[1104,'Now that you have decided to adopt this Tabby...'],[1108,'Name Your male Tabby']])api.hostServices.setDlgItemTextA(h,id,text);}});
@@ -361,7 +397,32 @@ test('Spay fixed labels preserve both original resources, formatted pet text and
  }
 });
 
-test('Spay native INIT and later setters win; gender-dependent confirmation buttons stay native',()=>{
+test('confirmation uses the matching spay or neuter captions and preserves its default refusal',async()=>{
+ const copy={
+  'native.main.dialog.185.control.1.neuter':'Confirm <neuter>',
+  'native.main.dialog.185.control.2.neuter':'Decline <neuter>',
+  'native.main.dialog.185.control.1.spay':'Confirm <spay>',
+  'native.main.dialog.185.control.2.spay':'Decline <spay>',
+ };
+ for(const variant of ['neuter','spay']){
+  const captions=variant==='spay'?['Spay',"Don't Spay"]:['Neuter',"Don't Neuter"];
+  const f=spayFixture(185,copy,{initialize(api,h){
+   if(variant==='spay')captions.forEach((text,i)=>api.hostServices.setDlgItemTextA(h,i+1,text));
+  }});
+  for(const id of [1,2]){
+   assert.equal(f.node(id).textContent,copy[`native.main.dialog.185.control.${id}.${variant}`]);
+   assert.equal(read(f,id),captions[id-1]);
+  }
+  f.dialog.focus();f.dialog.fire('keydown',{key:'Enter'});await Promise.resolve();
+  f.dialog.fire('keydown',{key:'Escape'});await Promise.resolve();
+  f.node(1).fire('click');await Promise.resolve();assert.deepEqual(f.commands,[2,2,1]);
+  f.api.hostServices.setDlgItemTextA(f.hwnd,2,captions[1]);
+  assert.equal(f.node(2).textContent,captions[1]);
+  assert.deepEqual(f.data,f.before);f.api.hostServices.destroyWindow(f.hwnd);
+ }
+});
+
+test('Spay native INIT and later setters keep native text when custom captions are absent',()=>{
  const first=spayFixture(184,spayMessages,{initialize(api,h){api.hostServices.setDlgItemTextA(h,1,'Yes');api.hostServices.setDlgItemTextA(h,2,'Keep Milo <pet>');}});
  assert.equal(first.node(1).textContent,'Yes');assert.equal(first.node(2).textContent,'Keep Milo <pet>');assert.equal(read(first,2),'Keep Milo <pet>');first.api.hostServices.setWindowTextA(first.hwnd,'Spay/Neuter Petz');assert.equal(first.dialog.getAttribute('aria-label'),'Spay/Neuter Petz');assert.deepEqual(first.data,first.before);first.api.hostServices.destroyWindow(first.hwnd);
  const second=spayFixture(185,spayMessages,{initialize(api,h){api.hostServices.setDlgItemTextA(h,1,'Spay');api.hostServices.setDlgItemTextA(h,2,"Don't Spay");api.hostServices.setDlgItemTextA(h,1192,'Are you ABSOLUTELY SURE you want to spay Suki <pet>?');}});
@@ -369,15 +430,15 @@ test('Spay native INIT and later setters win; gender-dependent confirmation butt
  second.api.hostServices.setDlgItemTextA(second.hwnd,0xffffffff,'THIS CANNOT BE UNDONE!');assert.equal(second.node(0xffffffff).textContent,'THIS CANNOT BE UNDONE!');second.api.hostServices.setWindowTextA(second.hwnd,'Spay/Neuter Petz Confirmation');assert.equal(second.dialog.getAttribute('aria-label'),'Spay/Neuter Petz Confirmation');assert.deepEqual(second.data,second.before);second.api.hostServices.destroyWindow(second.hwnd);
 });
 
-test('Spay labels reject cross-procedure tuples, native picture and formatted or gender-dependent controls',()=>{
+test('Spay labels reject cross-procedure tuples, native picture and mismatched confirmation text',()=>{
  const mainModule={},resolve=createBrowserNativeResourceLabels({mainModule,i18n:{t:key=>spayMessages[key]??'Other label'}});
  for(const id of[184,185]){
   const t=spayTemplates[id],base={module:mainModule,resourceType:5,id,entry:t.entry,part:id===184?'control':'authoredControl',controlId:id===184?1:0xffffffff,controlClass:id===184?128:130,controlStyle:id===184?0x50010001:0x50020001,original:id===184?'Yes':'THIS CANNOT BE UNDONE!'};
   assert.equal(resolve(base),spayMessages[`native.main.dialog.${id}.${id===184?'control.1':'label.warning'}`]);
   for(const change of[{module:{}},{resourceType:4},{id:id===184?185:184},{entry:{...t.entry}},{entry:spayTemplates[id===184?185:184].entry},{controlId:65535},{controlClass:id===184?130:128},{controlStyle:0x50010000},{original:'Custom text'},{part:'initializedControl'},{part:id===184?'authoredControl':'control'}])assert.equal(resolve({...base,...change}),null);
   assert.equal(resolve({...base,part:'title',original:t.title}),spayMessages[`native.main.dialog.${id}.title`]);assert.equal(resolve({...base,part:'title',original:'Suki title'}),null);
-  for(const[controlId,original,controlClass,controlStyle]of t.controls){if(id===184&&controlId<=2||id===185&&controlId===0xffffffff)continue;assert.equal(resolve({...base,part:controlClass===128?'control':'authoredControl',controlId,original,controlClass,controlStyle}),null);}
-  if(id===185)for(const[controlId,nativeText]of[[1,'Spay'],[2,"Don't Spay"]])assert.equal(resolve({...base,part:'initializedControl',controlId,controlClass:128,controlStyle:t.controls[controlId-1][3],original:t.controls[controlId-1][1],nativeText}),null);
+  for(const[controlId,original,controlClass,controlStyle]of t.controls){if(controlId<=2||id===185&&controlId===0xffffffff)continue;assert.equal(resolve({...base,part:controlClass===128?'control':'authoredControl',controlId,original,controlClass,controlStyle}),null);}
+  if(id===185)for(const[controlId,nativeText]of[[2,'Spay'],[1,"Don't Spay"],[1,'Milo'],[2,'Not now']])assert.equal(resolve({...base,part:'initializedControl',controlId,controlClass:128,controlStyle:t.controls[controlId-1][3],original:t.controls[controlId-1][1],nativeText}),null);
  }
 });
 
@@ -398,9 +459,43 @@ test('Import fixed title and OK preserve the original template, native formatted
  const initialized=importFixture(importMessages,{initialize(api,h){api.hostServices.setDlgItemTextA(h,1,'OK');api.hostServices.setWindowTextA(h,'Native import title');}});assert.equal(initialized.node(1).textContent,'OK');assert.equal(initialized.dialog.getAttribute('aria-label'),'Native import title');initialized.api.hostServices.destroyWindow(initialized.hwnd);
 });
 
-test('Import label scope rejects other procedures, gender radios and formatted message tuples',()=>{
+const fileImportControls=[
+ importControls[0],
+ [1131,'Petz 5 has found a %s named "%s" on your computer.  Would you like to import %s? If yes, please select the gender of your new %s and click the OK button.',130,0x50020000],
+ ...importControls.slice(2,4),[2,'Cancel',128,0x50010000],[9,'Help',128,0x50010000],...importControls.slice(4),
+];
+const fileImportTemplateBytes=()=>namingTemplateBytes(fileImportControls,[[33,123,50,14],[7,15,254,32],[7,68,254,16],[7,89,254,29],[110,123,50,14],[183,124,50,14],[48,50,50,10],[109,50,50,10],[170,50,50,10]],[0,0,268,147],{title:'Import Petz',style:0x80c008c0,exStyle:0});
+
+test('both native import dialogs localize their gender choices while preserving native readback',async()=>{
+ assert.equal(createHash('sha256').update(fileImportTemplateBytes()).digest('hex'),'b07c894f06752a97831c5b8675787122f53ed2c346c71fd5cea2ec9ceb8cfdfe');
+ for(const [id,resourceData] of [[167,importTemplateBytes()],[171,fileImportTemplateBytes()]]){
+  const controls=id===167?importControls:fileImportControls;
+  const messages=Object.fromEntries(controls.filter(row=>row[2]===128).map(([key,text])=>[`native.main.dialog.${id}.control.${key}`,`Translated <${text}>`]));
+  messages[`native.main.dialog.${id}.title`]='Translated title';
+  const f=fixture({resourceData,resourceId:id,entry:NATIVE_IMPORT_CONFIRM_DIALOG,resourceLabelFactory:mainModule=>createBrowserNativeResourceLabels({mainModule,i18n:createBrowserI18n({messages})})});
+  assert.equal(f.dialog.getAttribute('aria-label'),'Translated title');
+  for(const [key,text,kind] of controls){
+   if(kind===128)assert.equal(label(f.node(key)).textContent,`Translated <${text}>`);
+   assert.equal(read(f,key,text.length+1),text);
+  }
+  f.node(1208).fire('click');await Promise.resolve();
+  assert.equal(f.api.hostServices.isDlgButtonChecked(f.hwnd,1208),1);
+  assert.deepEqual(f.commands,[1208]);
+  f.api.hostServices.setDlgItemTextA(f.hwnd,1208,'Native replacement');
+  assert.equal(label(f.node(1208)).textContent,'Native replacement');
+  assert.deepEqual(f.data,f.before);f.api.hostServices.destroyWindow(f.hwnd);
+ }
+});
+
+test('Import label scope rejects other procedures and formatted message tuples',()=>{
  const mainModule={},resolve=createBrowserNativeResourceLabels({mainModule,i18n:{t:key=>importMessages[key]??'Other label'}}),base={module:mainModule,resourceType:5,id:167,entry:NATIVE_IMPORT_CONFIRM_DIALOG,part:'control',controlId:1,controlClass:128,controlStyle:0x50010001,original:'OK'};
- assert.equal(resolve(base),importMessages['native.main.dialog.167.control.1']);for(const change of[{module:{}},{resourceType:4},{id:171},{entry:{...NATIVE_IMPORT_CONFIRM_DIALOG}},{entry:NATIVE_PETZ_PROFILE_DIALOG},{controlId:2},{controlClass:130},{controlStyle:0x50010000},{original:'Import Milo'},{part:'authoredControl'},{part:'initializedControl'}])assert.equal(resolve({...base,...change}),null);
+ assert.equal(resolve(base),importMessages['native.main.dialog.167.control.1']);for(const change of[{module:{}},{resourceType:4},{id:172},{entry:{...NATIVE_IMPORT_CONFIRM_DIALOG}},{entry:NATIVE_PETZ_PROFILE_DIALOG},{controlId:2},{controlClass:130},{controlStyle:0x50010000},{original:'Import Milo'},{part:'authoredControl'},{part:'initializedControl'}])assert.equal(resolve({...base,...change}),null);
  assert.equal(resolve({...base,part:'title',original:'Import Petz from Petz II'}),importMessages['native.main.dialog.167.title']);assert.equal(resolve({...base,part:'title',original:'Milo title'}),null);
- for(const[controlId,original,controlClass,controlStyle]of importControls.slice(1))for(const part of['control','authoredControl','initializedControl'])assert.equal(resolve({...base,controlId,original,controlClass,controlStyle,part}),null);
+ for(const id of [167,171]){
+  const radio={...base,id,part:'authoredControl',controlId:1206,controlStyle:0x50000009,original:'Male'};
+  for(const change of [{controlId:1207},{controlClass:130},{controlStyle:0x50000003},{original:'Milo'},{part:'control'},{part:'initializedControl'},{entry:NATIVE_PETZ_PROFILE_DIALOG}]){
+   assert.equal(resolve({...radio,...change}),null);
+  }
+ }
+ for(const[controlId,original,controlClass,controlStyle]of importControls.slice(1,4))for(const part of['control','authoredControl','initializedControl'])assert.equal(resolve({...base,controlId,original,controlClass,controlStyle,part}),null);
 });

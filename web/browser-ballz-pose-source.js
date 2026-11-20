@@ -32,14 +32,17 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
   if(!p||p.ballz!==ballz||p.gone){
    if(p)byId.delete(p.id);
    // added and named grow for the pet's life; sent counts what the replica has been given of each.
-   p={id:nextPet++,actor,ballz,nodes:new Map(),order:[],byNode:new Map(),nextNode:1,added:[],named:[],sent:[0,0],tokens:new Set(),pending:new Map(),waiting:new Set(),layout:null,globals:new Set(),sequence:0,verify:true,from:0,seen:0,gone:false,fetched:false};
+   // While this pet is registered, overlapping jobs may use different texture ranges.
+   p={id:nextPet++,actor,ballz,nodes:new WeakMap(),order:[],textures:[],textureCopies:new WeakMap(),byNode:new Map(),nextNode:1,added:[],named:[],sent:[0,0],tokens:new Set(),pending:new WeakMap(),waiting:new Set(),layout:null,globals:new Set(),sequence:0,verify:true,from:0,seen:0,gone:false,fetched:false};
    pets.set(actor,p);byId.set(p.id,p);
   }
   return p;
  }
  function nodeFor(p,raw,kind){
   let n=p.nodes.get(raw);
-  if(!n){n={id:p.nextNode++,raw,kind,low:raw.length,high:0};p.nodes.set(raw,n);p.byNode.set(n.id,n);if(kind!=='block'&&kind!=='bits'){p.order.push(n);p.layout=null;}p.added.push({id:n.id,kind,length:raw.length});p.verify=true;}
+  // Destination bits are never read or copied here: only their identity and
+  // length name the replica's scratch bitmap. Other nodes keep their live bytes.
+  if(!n){n={id:p.nextNode++,raw:kind==='bits'?undefined:raw,kind,low:raw.length,high:0};p.nodes.set(raw,n);p.byNode.set(n.id,n);if(kind!=='block'&&kind!=='bits'){p.order.push(n);p.layout=null;}if(kind==='textureData')p.textures.push(raw);p.added.push({id:n.id,kind,length:raw.length});p.verify=true;}
   return n;
  }
  // The part of an allocation the replica has values for: only that part is copied at each capture (a pet's LnZ is
@@ -57,7 +60,7 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
  // One pointer word of the game's heap for the replica. soft: named ahead of the draw, so a word that is not an
  // allocation of at most SMALL bytes, a table or a known block is left for the draw to ask for. Returns the
  // allocation named, or null.
- function name(p,token,destination,soft=false){
+ function name(p,token,destination,soft=false,batch){
   if(p.tokens.has(token)||(soft&&p.waiting.has(token)))return null;
   const refuse=()=>{if(!soft){p.tokens.add(token);p.named.push({token,refused:true});}return null;};
   let value;try{value=heap.resolvePointer(token);}catch{return refuse();}
@@ -65,7 +68,10 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
   if(value===null||(typeof value!=='object'&&typeof value!=='function'))return refuse();
   let owner=null;try{owner=heap.owner(value);}catch{}
   if(owner){
-   if(owner===bitsOf(destination)){const bytes=heap.bytes(value);p.tokens.add(token);p.named.push({token,node:nodeFor(p,owner,'bits').id,offset:bytes.byteOffset-owner.byteOffset,length:bytes.length});return null;}
+   // The synchronous scan borrows the destination's pixel owner only for
+   // this batch. A failed lookup is retried on the next live pointer.
+   const bits=batch?(batch.bits??=bitsOf(destination)):bitsOf(destination);
+   if(owner===bits){const bytes=heap.bytes(value);p.tokens.add(token);p.named.push({token,node:nodeFor(p,owner,'bits').id,offset:bytes.byteOffset-owner.byteOffset,length:bytes.length});return null;}
    if(soft&&owner.length>SMALL&&value!==p.lnz)return null;
    const place=locate(p,value,null);if(!place)return refuse();
    // What the drawing code reads through a value's own accessors is rebuilt by the replica: an XMemory, the pet's
@@ -81,22 +87,43 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
   p.pending.set(value,token);p.waiting.add(token);if(!soft)p.named.push({token,refused:true,retry:true});
   return null;
  }
- // Names, ahead of the draw, the pointer words of raw between two offsets (and a table at +0); returns the
- // allocations newly named.
- function follow(p,raw,destination,from,to){
-  const out=[];
-  for(let o=from;o+4<=to&&o+4<=raw.length;o+=4){const word=(raw[o]|raw[o+1]<<8|raw[o+2]<<16|raw[o+3]<<24)>>>0;if(word>=0x80000000||(o===0&&word!==0)){const owner=name(p,word,destination,true);if(owner)out.push(owner);}}
-  return out;
+ // A pointer word (or a table at +0) returns its newly named owner directly.
+ function followAt(p,raw,destination,o,batch){
+  if(o+4>raw.length)return null;
+  const word=(raw[o]|raw[o+1]<<8|raw[o+2]<<16|raw[o+3]<<24)>>>0;
+  return word>=0x80000000||(o===0&&word!==0)?name(p,word,destination,true,batch):null;
+ }
+ // Name siblings in pointer order before visiting their links. A settled
+ // texture usually has no new variants, so there is no list to allocate.
+ function follow(p,raw,destination,from,to,batch){
+  let owners;
+  for(let o=from;o+4<=to&&o+4<=raw.length;o+=4){
+   const owner=followAt(p,raw,destination,o,batch);
+   if(owner)(owners??=[]).push(owner);
+  }
+  return owners;
  }
  // A texture's data (+134), the data's own XMemory handle (+14c) and its ten variants' XMemory (+154) with theirs (+18).
- function textureData(p,data,destination){follow(p,data,destination,0x14c,0x150);for(const memory of follow(p,data,destination,0x154,0x17c))follow(p,memory,destination,0x18,0x1c);}
+ function textureData(p,data,destination,batch){
+  followAt(p,data,destination,0x14c,batch);
+  const variants=follow(p,data,destination,0x154,0x17c,batch);
+  if(variants)for(const memory of variants)followAt(p,memory,destination,0x18,batch);
+ }
  // What every pet's draw reads, named when the pet is first captured so its replica is whole after a few
  // questions: the LnZ (+184), the texture array (+10dc) with every texture, the destination's tables, the globals.
  function prefetch(p,ballz,destination){
   let z,d,range;try{z=heap.owner(ballz);d=heap.owner(destination);range=heap.bytes(destination);}catch{return;}
-  follow(p,z,destination,0x184,0x188);
-  for(const array of follow(p,z,destination,0x10dc,0x10e0))for(const texture of follow(p,array,destination,0,array.length)){follow(p,texture,destination,0,4);for(const data of follow(p,texture,destination,0x134,0x138))textureData(p,data,destination);}
-  const start=range.byteOffset-d.byteOffset;follow(p,d,destination,start,start+range.length);
+  const batch={bits:null};
+  followAt(p,z,destination,0x184,batch);
+  const array=followAt(p,z,destination,0x10dc,batch);
+  const textures=array&&follow(p,array,destination,0,array.length,batch);
+  if(textures)for(const texture of textures){
+   followAt(p,texture,destination,0,batch);
+   const data=followAt(p,texture,destination,0x134,batch);
+   if(data)textureData(p,data,destination,batch);
+  }
+  const start=range.byteOffset-d.byteOffset,end=start+range.length;
+  for(let o=start;o+4<=end;o+=4)followAt(p,d,destination,o,batch);
   for(const key of GLOBALS)p.globals.add(key);
  }
  // After the pet's native draw, before its job leaves: the variants the draw built or locked for the first time
@@ -104,11 +131,15 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
  // left them, and what was named since the capture goes with this job, with its bytes.
  function settle(part){
   const p=byId.get(part.pet);if(!p)return;
-  const data=p.order.filter(n=>n.kind==='textureData');
-  for(const n of data)textureData(p,n.raw,p.destination);
+  // Naming variants can append nodes; newly found texture data waits for the next settle.
+  for(let i=0,end=p.textures.length;i<end;i++)textureData(p,p.textures[i],p.destination);
   // Blocks first locked since the last job, for every pet that waits for them.
   if(fresh.length){for(const other of byId.values())for(const handle of fresh){const token=other.pending.get(handle);if(token!==undefined){other.waiting.delete(token);name(other,token,other.destination,true);}}fresh=[];}
-  const bytes=new Uint8Array(part.buffer),layout=part.layout;for(let i=0;i<layout.length;i+=4){const n=p.byNode.get(layout[i]);if(n.kind==='textureData')bytes.set(n.raw.subarray(layout[i+2],layout[i+2]+layout[i+3]),layout[i+1]);}
+  const copies=p.textureCopies.get(part.layout);
+  if(copies){
+   const bytes=new Uint8Array(part.buffer);
+   for(const copy of copies)bytes.set(copy.view,copy.at);
+  }
   const [added,named]=part.learned.upTo;if(p.added.length===added&&p.named.length===named)return;
   part.learned={added:[...part.learned.added,...p.added.slice(added).map(item=>item.kind==='bits'?item:{...item,bytes:p.byNode.get(item.id).raw.slice()})],named:[...part.learned.named,...p.named.slice(named)],upTo:[p.added.length,p.named.length]};
   part.verify=true;
@@ -118,7 +149,8 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
  // the poses of that job are not used.
  function answer(id,need,destination){
   const p=byId.get(id);if(!p)return null;
-  for(const token of need.tokens??[])name(p,token,destination??p.destination);
+  const batch=need.tokens?.length>1?{bits:null}:undefined;
+  for(const token of need.tokens??[])name(p,token,destination??p.destination,false,batch);
   const globals={};
   for(const global of need.globals??[]){if(!p.globals.has(global)){p.globals.add(global);p.verify=true;}globals[global]=globalValue(p,global);}
   const news=learned(p,true);p.sent=news.upTo;return {...news,globals};
@@ -126,7 +158,13 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
  // What the replica has not been given yet. A block's bytes always go with it (it is copied once); other copies'
  // bytes go with an answer, and with a job they are in the job's buffer.
  function learned(p,withBytes){
-  const added=p.added.slice(p.sent[0]).map(item=>item.kind==='block'||(withBytes&&item.kind!=='bits')?{...item,bytes:p.byNode.get(item.id).raw.slice()}:item);
+  const added=p.added.slice(p.sent[0]);
+  for(let i=0;i<added.length;i++){
+   const item=added[i];
+   if(item.kind==='block'||(withBytes&&item.kind!=='bits')){
+    added[i]={...item,bytes:p.byNode.get(item.id).raw.slice()};
+   }
+  }
   return {added,named:p.named.slice(p.sent[1]),upTo:[p.added.length,p.named.length]};
  }
  // The job of this capture reached the worker. from: the first job that compares everything learned so far; the
@@ -137,16 +175,26 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
  const petId=(actor,ballz)=>{const p=pets.get(actor);return p&&p.ballz===ballz&&!p.gone?p.id:undefined;};
  // The pet is learned from nothing, under a new number, at its next capture (its replica drew a pose that was not
  // the native one). Returns the pet's actor, or undefined for a pet not known here.
- function reset(id){const p=byId.get(id);if(!p)return undefined;p.gone=true;byId.delete(id);return p.actor;}
+ // Reset and expiry release the actor index too: stats(actor) is null for a forgotten source.
+ function reset(id){const p=byId.get(id);if(!p)return undefined;p.gone=true;byId.delete(id);if(pets.get(p.actor)===p)pets.delete(p.actor);return p.actor;}
  // Pets that have not been captured for EXPIRY ms: forgotten here, and the caller tells the worker.
  function expired(){
   if(++sweep&63)return [];
-  const out=[],limit=performance.now()-EXPIRY;for(const [id,p] of byId)if(p.seen<limit){p.gone=true;byId.delete(id);out.push(id);}
+  const out=[],limit=performance.now()-EXPIRY;for(const [id,p] of byId)if(p.seen<limit){p.gone=true;byId.delete(id);if(pets.get(p.actor)===p)pets.delete(p.actor);out.push(id);}
   return out;
  }
  // A job's buffer the worker has finished with is used for a later job.
  function recycle(buffer){if(buffer instanceof ArrayBuffer&&buffer.byteLength&&pool.length<16)pool.push(buffer);}
- function room(total){for(let i=0;i<pool.length;i++)if(pool[i].byteLength>=total&&pool[i].byteLength<=total*2)return pool.splice(i,1)[0];return new ArrayBuffer(total);}
+ function room(total){
+  for(let i=0;i<pool.length;i++){
+   const buffer=pool[i];
+   if(buffer.byteLength<total||buffer.byteLength>total*2)continue;
+   // Retain first-fit order for later captures, without a splice result array.
+   for(let j=i+1;j<pool.length;j++)pool[j-1]=pool[j];
+   pool.pop();return buffer;
+  }
+  return new ArrayBuffer(total);
+ }
  function globalValue(p,key){
   const value=world[key];
   if(value===undefined||value===null||typeof value==='number'||typeof value==='boolean')return value;
@@ -167,8 +215,16 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
   const globals={};for(const key of p.globals)globals[key]=globalValue(p,key);
   // layout: (copy, place in the buffer, first byte copied, length) for every copy, made again when one grows.
   if(!p.layout){
-   const layout=new Int32Array(p.order.length*4),views=[];let at=0,i=0;
-   for(const n of p.order){const length=Math.max(0,n.high-n.low);layout[i++]=n.id;layout[i++]=at;layout[i++]=n.low;layout[i++]=length;views.push(n.raw.subarray(n.low,n.low+length));at+=length;}
+   const layout=new Int32Array(p.order.length*4),views=[],copies=[];let at=0,i=0;
+   for(const n of p.order){
+    const length=Math.max(0,n.high-n.low);
+    layout[i++]=n.id;layout[i++]=at;layout[i++]=n.low;layout[i++]=length;
+    const view=n.low===0&&length===n.raw.length?n.raw:n.raw.subarray(n.low,n.low+length);
+    views.push(view);
+    if(n.kind==='textureData')copies.push({view,at});
+    at+=length;
+   }
+   if(copies.length)p.textureCopies.set(layout,copies);
    p.layout=layout;p.views=views;p.total=at;
   }
   const total=p.total,layout=p.layout,views=p.views,buffer=room(total),bytes=new Uint8Array(buffer);
@@ -177,5 +233,5 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
   const news=learned(p,false);
   return {pet:p.id,sequence:++p.sequence,...roots,bitmap,globals,buffer,layout,learned:news,verify:p.verify||p.from>0||p.sequence%VERIFY===0};
  }
- return {capture,settle,sent,verified,answer,recordLocks,petId,reset,expired,recycle,stats:actor=>{const p=pets.get(actor);return p?{id:p.id,copies:p.nodes.size,bytes:p.total??0,names:p.named.length}:null;}};
+ return {capture,settle,sent,verified,answer,recordLocks,petId,reset,expired,recycle,stats:actor=>{const p=pets.get(actor);return p?{id:p.id,copies:p.byNode.size,bytes:p.total??0,names:p.named.length}:null;}};
 }

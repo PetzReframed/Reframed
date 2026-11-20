@@ -1,0 +1,558 @@
+"""Opt-in food export: real packaging logic, tiny in-memory inputs, no original assets."""
+from contextlib import ExitStack, redirect_stdout
+from hashlib import sha256
+import json
+import io
+from pathlib import Path
+import struct
+import unittest
+from unittest.mock import patch
+
+from tools.oddballz_assets.bundle import bundle
+from tools.oddballz_assets.__main__ import main
+from tools.oddballz_assets.tree import TreeError
+from tools.assets.kinds.state_names import encode
+from oddballz.win16 import dialog_bytes, strings_bytes
+
+
+class FoodBundleTests(unittest.TestCase):
+    def fixture(self, *, transforms=False):
+        tree, out = Path('food-fixture-tree'), Path('food-fixture-output')
+        contents, modules, written = {}, {}, {}
+
+        # A 1×1 monochrome Windows cursor with a black pixel and an opaque mask.
+        bitmap = (struct.pack('<IiiHHIIiiII', 40, 1, 2, 1, 1, 0, 0, 0, 0, 2, 0)
+                  + bytes.fromhex('00000000 ffffff00 00000000 00000000'))
+        contents[tree / 'program/cursors/1000.cur'] = (
+            struct.pack('<HHH', 0, 2, 1) + struct.pack('<BBBBHHII', 1, 1, 2, 0, 0, 0, len(bitmap), 22) + bitmap)
+
+        def add(folder, file, data, kind, name, original=None, **extra):
+            raw = data if original is None else original
+            row = dict(file=file, type=kind, name=name, size=len(raw), padded=(len(raw)+511)//512*512,
+                       sha256=sha256(raw).hexdigest(), **extra)
+            modules.setdefault(folder, []).append(row)
+            contents[tree / folder / file] = data
+            return row
+
+        index = {'files': [], 'creatures': [dict(code='WA', name='Walret', egg='eggs/WA', origin='retail', tray=1, slot=1)]}
+        index['modules'] = [{'tree': 'eggs/WA/odd', 'install': 'EGGZ/WA/WA.ODD'}]
+        for n in range(1, 5):
+            path = f'songs/JB_TUNE{n}.WAV'
+            data = f'installed song {n}'.encode()
+            contents[tree / path] = data
+            index['files'].append(dict(tree=path, install=path, source=dict(archive='ODDBALLZ.Z', path=path),
+                                       size=len(data), sha256=sha256(data).hexdigest()))
+        for stem in ('JB_POP1', 'JB_RSET1'):
+            add('sounds/retail', f'sounds/{stem}.wav', stem.encode(), 'WAV', stem)
+        add('common/base', 'text/PAL.out', b'palette', 'TXT', 'PAL')
+        add('common/base', 'lnz/MASTER.lnz', b'master', 'LNZ', 'MASTER')
+        add('common/base', 'animations/ODD.bhd', bytes(1430), 'BHD', 'ODD')
+        add('common/base', 'filmstrips/RBUL.flh', b'bullet table', 'FLH', 'RBUL')
+        add('common/base', 'filmstrips/RBUL.jxl', b'bullet pixels', 'FLM', 'RBUL',
+            picture={'size': 13, 'sha256': sha256(b'bullet pixels').hexdigest()})
+        add('common/base', 'filmstrips/QURK.flh', b'quark table', 'FLH', 'QURK')
+        add('common/base', 'filmstrips/QURK.jxl', b'quark pixels', 'FLM', 'QURK',
+            picture={'size': 12, 'sha256': sha256(b'quark pixels').hexdigest()})
+        add('eggs/WA/odd', 'filmstrips/WA.flh', b'table', 'FLH', 'WA')
+        add('eggs/WA/odd', 'filmstrips/WA.jxl', b'sheet', 'FLM', 'WA', picture={'size': 5, 'sha256': sha256(b'sheet').hexdigest()})
+        add('eggs/WA/odd', 'lnz/WA.lnz', b'[Texture List]\n\\art\\textures\\HAIR10.bmp 1\n\n', 'LNZ', 'WA')
+        add('eggs/WA/odd', 'scripts/WA.scp', b'script', 'SCP', 'WA')
+        add('eggs/WA/odd', 'text/WA.stb', b'[ODDBALLZ]\r\nstring0=Walret\r\n', 'STB', 'WA')
+        sound_rows = (b'Sounds root path=.\r\n'+b'one\r\n'*13+b'SOUNDS\\CAMOFLG1.WAV\r\n'+b'one\r\n'*10+b'SOUNDS\\DY_DROP2.WAV\r\n'
+            + b'one\r\n'*151 + b'PTZFILES\\ODD\\WA\\SOUNDS\\WA_EGGG1.WAV\r\n'*2
+            + b'one\r\n'*2 + b'PTZFILES\\ODD\\WA\\SOUNDS\\WA_EGOT1.WAV\r\n'*2
+            + b'one\r\n'*32 + b'PTZFILES\\ODD\\WA\\SOUNDS\\WA_LAFF1.WAV\r\n'*6
+            + b'one\r\n'*24 + b'PTZFILES\\ODD\\WA\\SOUNDS\\WA_ROAR1.WAV\r\n'*2 + b'one\r\n'*8 + b'PTZFILES\\ODD\\WA\\SOUNDS\\WA_SING1.WAV\r\n'*9).splitlines()
+        sound_rows.extend([b'one'] * (277 - len(sound_rows)))
+        sound_rows[169:173] = [b'PTZFILES\\ODD\\WA\\SOUNDS\\WA_EATG4.WAV'] * 4
+        sound_rows[276] = b'PTZFILES\\ODD\\WA\\SOUNDS\\WA_SWAL1.WAV'
+        add('eggs/WA/odd', 'text/WA_SND.txt', b'\r\n'.join(sound_rows)+b'\r\n', 'TXT', 'WA_SND')
+        for module, stems in [('sounds/base', ('EATG5','EATG6','EATG7','EATG8','SWAL2')),
+                              ('sounds/retail', ('EATS7','EATS8','SWAL3','SWAL4')),
+                              ('eggs/WA/odd', ('WA_EATG4','WA_SWAL1'))]:
+            for stem in stems:
+                add(module, f'sounds/{stem}.wav', stem.encode(), 'WAV', stem)
+        add('sounds/retail', 'sounds/CAMOFLG1.wav', b'camouflage', 'WAV', 'CAMOFLG1')
+        add('sounds/retail', 'sounds/DY_DROP2.wav', b'drop', 'WAV', 'DY_DROP2')
+        add('eggs/WA/odx', 'sounds/WA_ROAR1.wav', b'walret roar', 'WAV', 'WA_ROAR1')
+        add('eggs/WA/odd', 'sounds/COW.wav', b'walret cow', 'WAV', 'COW')
+        add('eggs/WA/odd', 'sounds/WA_EGOT1.wav', b'walret hatch', 'WAV', 'WA_EGOT1')
+        add('eggs/WA/odd', 'sounds/WA_EGGG1.wav', b'walret pickup', 'WAV', 'WA_EGGG1')
+        add('eggs/WA/odd', 'sounds/WA_LAFF1.wav', b'walret tray', 'WAV', 'WA_LAFF1')
+        add('eggs/WA/odd', 'sounds/WA_SING1.wav', b'walret note', 'WAV', 'WA_SING1')
+        for stem, edition in [('THUD1', 'base'), ('STRETCH1', 'retail'), ('STRETCH2', 'retail'), ('GROW2', 'base'), ('MUTATE11', 'base'),
+                              ('POP', 'retail'), ('POP1', 'retail'), ('POP2', 'base'), ('ZZ_XTR1', 'retail'), ('ZZ_XTR2', 'retail'), ('LO_TRIP1', 'retail'),
+                              ('WHISTLE1', 'base'), ('WHISTLE2', 'retail'), ('PAW1', 'base'), ('PAW2', 'base'),
+                              ('SLIDE2', 'retail'), ('SPLAT1', 'retail'), ('BONK', 'retail'), ('BONK8', 'retail'),
+                              ('BOING', 'retail'), ('MUTATE13', 'retail')]:
+            add('sounds/' + edition, f'sounds/{stem}.wav', stem.encode(), 'WAV', stem)
+        for edition, names in [('base', ('EY_IDLE1', 'EY_IDLE2', 'EY_IDLE3', 'GR_IDL10', 'GR_IDL11', 'GR_IDL12')),
+                               ('retail', ('EY_IDLE4', 'EY_IDLE5', 'EY_IDLE6', 'GR_IDLE1', 'GR_IDLE2',
+                                           'GR_IDLE3', 'GR_IDLE4', 'GR_IDLE5', 'GR_IDLE6', 'GR_FEAR2'))]:
+            for name in names:
+                add('sounds/' + edition, f'sounds/{name}.wav', name.encode(), 'WAV', name)
+        add('sounds/retail', 'sounds/FE_SPRA1.wav', b'fire', 'WAV', 'FE_SPRA1')
+        for stem in ('DY_PICK1', 'DY_PUT1', 'SF_PICK1', 'SF_PICK2', 'SF_PUT1', 'SF_PUT2',
+                     'BB_FDIN1', 'BB_FDOT1', 'BB_HIT1', 'BB_MOVE2', 'BB_ROLL4', 'BB_THUD2',
+                     'MA_CRAK1', 'MA_FDOT1', 'MA_FDOT2', 'MA_HIT3', 'MA_NUET1', 'MA_ON1', 'MA_PICK1', 'MA_STUK1',
+                     'MUTATE17', 'MUTATE3', 'MUTATE7', 'MUTATE5',
+                     'WU_HOP1', 'WU_HOP2', 'WU_OFF1', 'WU_ON1', 'WU_POKE1', 'WU_SOFT2', 'WU_WIND1'):
+            add('sounds/retail', f'sounds/{stem}.wav', stem.encode(), 'WAV', stem)
+        add('sounds/base', 'sounds/EXPLODE1.wav', b'impact', 'WAV', 'EXPLODE1')
+        for name in ('LS_OFF1', 'LS_ON1'):
+            add('sounds/retail', f'sounds/{name}.wav', name.encode(), 'WAV', name)
+        for stem in ('EC_BUTA1', 'SS_BUTA1', 'EC_BUTB1', 'SS_BUTB1', 'PULL1', 'PUT2', 'RG_EMPT1', 'RG_FIRE1', 'RG_HIT1', 'MUTATE18',
+                     'MO_FDOT1', 'MO_HIGH1', 'MO_LOW1', 'MO_MDHT1', 'MO_MED1'):
+            add('sounds/base', 'sounds/' + stem + '.wav', b'shelf', 'WAV', stem)
+        for stem in ['HAIR10', 'ANT4', 'PURP']:
+            raw = stem.encode()
+            index['files'].append({'tree': f'textures/{stem}.jxl', 'install': f'art/textures/{stem}.BMP', 'picture': {'size': len(raw), 'sha256': sha256(raw).hexdigest()}})
+            contents[tree / f'textures/{stem}.jxl'] = raw
+        header = bytearray(3838)
+        for offset, value in [(0,3830),(2,14),(4,11),(6,1),(8,2),(1428,2),(1430,1),(1432,2)]:
+            struct.pack_into('<H', header, offset, value)
+        add('common/base', 'animations/GRUB.bhd', bytes(header), 'BHD', 'GRUB')
+        for stem in ('LOLP', 'SNOW'):
+            add('common/retail', f'animations/{stem}.bhd', bytes(header), 'BHD', stem)
+            add('common/retail', f'lnz/{stem}.lnz', b'lollipop model', 'LNZ', stem)
+            add('common/retail', f'scripts/{stem}.scp', b'lollipop script', 'SCP', stem)
+            for n in range(2):
+                add('common/retail', f'animations/{stem}{n}.bdt', bytes([n]), 'BDT', f'{stem}{n}')
+        for n, raw in enumerate([b'first animation', b'second']):
+            add('common/base', f'animations/GRUB{n}.bdt', raw, 'BDT', f'GRUB{n}')
+        add('common/base', 'scripts/GRUB.scp', b'grub script', 'SCP', 'GRUB')
+        for name in ['GRUB1','GRUB2','GRUB3','EYE']:
+            stem = 'ANT4' if name == 'EYE' else 'HAIR10'
+            sound = 'ey_snd' if name == 'EYE' else 'gr_snd'
+            raw = f'[Texture List]\n\\art\\textures\\{stem}.bmp 1\n\n[Sounds]\n\\ptzfiles\\grub\\{sound}.txt\n'.encode()
+            add('common/base', f'lnz/{name}.lnz', raw, 'LNZ', name)
+        for name in ['GR_SND','EY_SND']:
+            add('common/base', f'text/{name}.txt', name.encode()+b'\r\n', 'TXT', name)
+        add('common/base', 'text/ODDSND.txt', b'Sounds root path=Sounds\r\none\r\n\r\n', 'TXT', 'ODDSND')
+        for stem in ('EC_OPEN1', 'EC_CLOS1', 'EC_SUCK1', 'EC_IRSO1', 'EC_IRSC1', 'EC_MAX1', 'EC_MIN1', 'EC_ROTA1', 'CAMERA'):
+            add('sounds/base', f'sounds/{stem}.wav', stem.encode(), 'WAV', stem)
+        for n in (1, 3, 4, 5):
+            stem = f'GR_FEAR{n}'
+            add('sounds/retail' if n in (1, 4) else 'sounds/base', f'sounds/{stem}.wav', stem.encode(), 'WAV', stem)
+        states = {'names': [f'state{i}' for i in range(13)]}
+        add('program', 'state names/2000.json', json.dumps(states).encode(), 'STBL', 2000, original=encode(states))
+        behavior = {'names': ['€', *[f'behavior{i}' for i in range(1, 7)]]}
+        add('program', 'state names/4000.json', json.dumps(behavior).encode(), 'STBL', 4000, original=encode(behavior))
+        if transforms:
+            for number in (2000, 56):
+                dib = f'original DIB {number}'.encode()
+                bmp = b'BM' + bytes(12) + dib
+                add('program', f'bitmaps/{number}.jxl', bmp, 2, number, original=dib,
+                    picture={'size': len(bmp), 'sha256': sha256(bmp).hexdigest()})
+            for folder, stem, kinds in [('common/base', 'ODDBALLZ', ('INF','DEF')),
+                                        ('common/base', 'HOW2CLCT', ('INF','DEF')),
+                                        ('eggs/WA/odd', 'WA', ('TAG','INF','DEF')),
+                                        ('common/base', 'JE', ('TAG','INF'))]:
+                for kind in kinds:
+                    data = {'WA': b'Walret\r\n1 1\r\n', 'JE': b'Jester\r\n1 5\r\n'}[stem] if kind == 'TAG' else (stem+kind).encode()
+                    add(folder, f'text/{stem}.{kind.lower()}', data, kind, stem)
+            add('common/base', 'lnz/JE.lnz', b'[Default Linez File]\r\n\\ptzfiles\\odd\\master.lnz\r\n\r\n'
+                b'[Texture List]\r\n\\art\\textures\\HAIR10.bmp 1\r\n\\art\\textures\\BLUPURP.bmp 1\r\n\r\n', 'LNZ', 'JE')
+            add('common/base', 'bitmaps/BLUPURP.jxl', b'blue', 'BMP', 'BLUPURP',
+                picture={'size': 4, 'sha256': sha256(b'blue').hexdigest()})
+            names = {str(i): rf'\ptzfiles\odd\FORM{i}.lnz' for i in range(9200, 9251)}
+            names.update({'9200': r'\ptzfiles\odd\turkey.lnz', '9201': r'\ptzfiles\odd\pig.lnz',
+                          '9210': r'\ptzfiles\odd\frog.lnz', '9224': r'\ptzfiles\odd\kangaroo.lnz', '9227': r'\ptzfiles\odd\cow.lnz'})
+            for n in range(9, 15):
+                names[str(9228 + n)] = rf'\ptzfiles\odd\future{n}.lnz'
+            names.update({'1400': 'Oddballz was Created by', '1401': '    ', '1410': '     André Burgoyne'})
+            names.update({'9300': 'Transformer', '9312': 'Flavorizer', '9401': 'Help', '9418': 'Funnel'})
+            for block in [*range(88,96),441,442,444,445,447,582,583,588,589,*range(564, 571), *range(576, 580)]:
+                data = strings_bytes([names.get(str((block-1)*16+i), '') for i in range(16)])
+                add('program', 'strings.json', json.dumps(names).encode(), 6, block, original=data)['kind'] = 'strings'
+            for folder, name, raw in [('eggs/WA/odd','COW',b'odd cow'),('eggs/WA/odx','COW',b'[Texture List]\n\\art\\textures\\HAIR10.bmp 1\n\n'),
+                                      ('common/retail','PIG',b'retail pig'),('eggs/OTHER/odd','TURKEY',b'other turkey')]:
+                add(folder, f'lnz/{name}.lnz', raw, 'LNZ', name)
+            add('common/base', 'bitmaps/HAIR10.jxl', b'bitmap', 'BMP', 'HAIR10',
+                picture={'size': 6, 'sha256': sha256(b'bitmap').hexdigest()})
+        contents[tree / 'index.json'] = json.dumps(index).encode()
+        for folder, entries in modules.items():
+            contents[tree / folder / 'module.json'] = json.dumps({'entries': entries}).encode()
+        return tree, out, contents, written, modules
+
+    def export(self, fixture, *, cli_args=None, hatchable=('WA',), **options):
+        tree, out, contents, written, _ = fixture
+
+        def write(path, data, **_kwargs):
+            self.assertEqual(path.parent, out)
+            written[path] = contents[path] = data.encode() if isinstance(data, str) else data
+            return len(data)
+
+        with ExitStack() as stack:
+            for name, fn in {'is_file': lambda p:p in contents, 'read_bytes':lambda p:contents[p],
+                'read_text':lambda p,**kw:contents[p].decode(kw.get('encoding','utf-8')),
+                'write_bytes':write,'write_text':write,'mkdir':lambda p,**kw:None,
+                'glob':lambda p,pattern:(f for f in contents if f.parent == p and f.match(pattern) and p != out)}.items():
+                stack.enter_context(patch.object(Path,name,fn))
+            for name, value in [('FILMSTRIPS',()),('HATCHABLE',hatchable)]:
+                stack.enter_context(patch('tools.oddballz_assets.bundle.'+name,value))
+            stack.enter_context(patch('tools.oddballz_assets.bundle.palettes',return_value={}))
+            stack.enter_context(patch('tools.oddballz_assets.bundle.expand',side_effect=lambda r,t:r))
+            stack.enter_context(patch('tools.oddballz_assets.bundle.package',side_effect=lambda r,d:b'packed:'+d))
+            if cli_args is not None:
+                with patch('sys.argv',['oddballz_assets','bundle','--tree',str(tree),'--out',str(out),*cli_args]), redirect_stdout(io.StringIO()):
+                    self.assertEqual(main(),0)
+                return json.loads(written[out/'manifest.json'])
+            return bundle(tree,out,**options)
+
+    def test_retail_hatching_recognizes_the_installed_starter_walret_without_its_retail_companion(self):
+        fixture = self.fixture()
+        tree, _, contents, _, modules = fixture
+        def record(destination, path, resource_type, name, data, original=None, **extra):
+            raw = data if original is None else original
+            row = dict(file=path, type=resource_type, name=name, size=len(raw), padded=(len(raw)+511)//512*512,
+                       sha256=sha256(raw).hexdigest(), **extra)
+            modules.setdefault(destination, []).append(row)
+            contents[tree / destination / 'module.json'] = json.dumps({'entries': modules[destination]}).encode()
+            contents[tree / destination / path] = data
+        record('eggs/WA/odd', 'text/WA.sdb', 'SDB', 'WA', b'starter rows')
+        record('eggs/WA/odx', 'text/WA.rdb', 'RDB', 'WA', b'retail rows')
+        dialog = dict(caption='Demo Egg Only', x=0, y=0, width=80, height=32,
+                      style='0x00000000', menu='', **{'class': ''}, controls=[])
+        record('program', 'dialogs/618 Demo Egg Only.json', 5, 618, json.dumps(dialog).encode(),
+               dialog_bytes(dialog), kind='dialogs')
+        full = self.export(fixture, include_food=True)
+        self.assertNotIn('demoEggOnly', full['eggs'][0])
+        del contents[tree / 'eggs/WA/odx/module.json']
+        limited = self.export(fixture, include_food=True)
+        self.assertIs(limited['eggs'][0]['demoEggOnly'], True)
+        self.assertEqual(set(limited['hatchable'][0]['brainTables']), {'SDB'})
+        self.assertEqual(limited['files']['program/dialogs/618']['source']['name'], 618)
+        self.assertNotIn('cat-waves/WA/WA_ROAR1', limited['files'])
+        index = json.loads(contents[tree / 'index.json'])
+        index['modules'].append({'tree': 'eggs/WA/odx', 'install': 'EGGZ/WA/WA.ODX'})
+        contents[tree / 'index.json'] = json.dumps(index).encode()
+        with self.assertRaisesRegex(TreeError, 'Missing indexed egg module'):
+            self.export(fixture, include_food=True)
+
+    def test_bundle_command_can_prepare_food_owner_resources(self):
+        ordinary = self.export(self.fixture(),cli_args=[])
+        self.assertNotIn('foods',ordinary)
+        self.assertNotIn('stageContents',ordinary)
+        prepared = self.export(self.fixture(),cli_args=['--include-food'])
+        self.assertEqual(prepared['cursors'], [1000])
+        self.assertGreater(prepared['files']['cursors']['parts'][0]['size'], 0)
+        self.assertEqual([row['type'] for row in prepared['foods']],[9,10,11,12,13])
+        self.assertEqual(prepared['stageContents'],1)
+        self.assertEqual(prepared,self.export(self.fixture(),include_food=True))
+
+    def test_help_exports_the_authenticated_disk_file_only_for_the_prepared_playpen(self):
+        path = 'help/ODDZHELP.HLP'
+        fixture = self.fixture(transforms=True)
+        tree, out, contents, written, _ = fixture
+        data = b'private test help bytes'
+        index = json.loads(contents[tree / 'index.json'])
+        index['files'].append(dict(tree=path, install='ODDZHELP.HLP', source={'disk':'ODDZHELP.HLP'},
+                                   size=len(data), sha256=sha256(data).hexdigest()))
+        contents[tree / 'index.json'] = json.dumps(index).encode()
+        contents[tree / path] = data
+        self.assertNotIn(path, self.export(fixture)['files'])
+        row = self.export(fixture, include_food=True)['files'][path]
+        self.assertEqual(row['source'], {'disk':'ODDZHELP.HLP'})
+        self.assertEqual(written[out / row['file']], data)
+        contents[tree / path] = data[::-1]
+        with self.assertRaisesRegex(TreeError, 'original Oddballz Help file bytes'):
+            self.export(fixture, include_food=True)
+
+    def test_popup_help_exports_the_shared_egg_block_and_three_program_blocks_only_for_the_prepared_playpen(self):
+        fixture = self.fixture(transforms=True)
+        self.assertFalse(any(k.startswith('popup/') for k in self.export(fixture)['files']))
+        files = self.export(fixture, include_food=True)['files']
+        for block in (582, 583, 588, 589):
+            group = 'egg-info' if block == 582 else 'popup'
+            row = files[f'{group}/strings/{block}']
+            entry, = (e for e in fixture[4]['program'] if e['type'] == 6 and e['name'] == block)
+            self.assertEqual(row['source'], dict(module='program', type=6, name=block, path='strings.json'))
+            self.assertEqual(row['resource'], {'size': entry['size'], 'sha256': entry['sha256']})
+        self.assertNotIn('popup/strings/582', files)
+
+    def test_about_exports_original_program_string_blocks_only_for_the_prepared_playpen(self):
+        fixture = self.fixture(transforms=True)
+        self.assertFalse(any(k.startswith('about/') for k in self.export(fixture)['files']))
+        files = self.export(fixture, include_food=True)['files']
+        for block in range(88, 96):
+            row = files[f'about/strings/{block}']
+            self.assertEqual(row['source'], dict(module='program', type=6, name=block, path='strings.json'))
+            entry, = (e for e in fixture[4]['program'] if e['type'] == 6 and e['name'] == block)
+            self.assertEqual(row['resource'], {'sha256': entry['sha256'], 'size': entry['size']})
+
+    def test_downloadable_egg_installation_rejects_unavailable_or_unsupported_eggs(self):
+        fixture = self.fixture()
+        with self.assertRaisesRegex(TreeError, 'requires --include-food'):
+            self.export(fixture, install_egg='GZ')
+        with self.assertRaisesRegex(TreeError, 'no downloadable GZ'):
+            self.export(fixture, include_food=True, install_egg='GZ')
+        with self.assertRaisesRegex(TreeError, 'Unsupported downloadable'):
+            self.export(fixture, include_food=True, install_egg=['GZ', 'XX'])
+
+    def test_egg_info_uses_retail_modules_and_uncollected_base_tags_only_on_request(self):
+        f = self.fixture(transforms=True)
+        self.assertNotIn('eggInfo', self.export(f))
+        result = self.export(f, include_food=True)
+        self.assertEqual(result['eggInfo'], 1)
+        for number in (2000, 56):
+            row = result['files'][f'egg-info/art/{number}']
+            dib = f'original DIB {number}'.encode()
+            self.assertEqual(row['source'], dict(module='program', type=2, name=number,
+                             path=f'bitmaps/{number}.jxl', size=len(dib), sha256=sha256(dib).hexdigest()))
+            self.assertEqual(f[3][f[1] / row['file']], b'packed:BM' + bytes(12) + dib)
+        for key, module, kind, name in [
+            ('entries/WA/tag','eggs/WA/odd','TAG','WA'), ('entries/WA/inf','eggs/WA/odd','INF','WA'),
+            ('entries/WA/def','eggs/WA/odd','DEF','WA'), ('entries/JE/tag','common/base','TAG','JE'),
+            ('entries/JE/inf','common/base','INF','JE'), ('common/HOW2CLCT/def','common/base','DEF','HOW2CLCT'),
+            ('common/ODDBALLZ/inf','common/base','INF','ODDBALLZ')]:
+            row = result['files']['egg-info/'+key]
+            self.assertEqual(row['source'],dict(module=module,type=kind,name=name,path=f'text/{name}.{kind.lower()}'))
+            self.assertEqual(row['resource'],dict(size=row['size'],sha256=row['sha256']))
+        self.assertNotIn('egg-info/entries/JE/def',result['files'])
+        for block in [441,442,444,445,447,582]:
+            self.assertEqual(result['files'][f'egg-info/strings/{block}']['source']['name'],block)
+
+    def test_advertised_egg_info_portrait_preserves_common_model_and_texture_identity(self):
+        tree, out, contents, written, modules = fixture = self.fixture(transforms=True)
+        result = self.export(fixture, include_food=True)
+        prefix = 'egg-info/portraits/common/'
+        files = result['files']
+        self.assertEqual({k[len(prefix):] for k in files if k.startswith(prefix)},
+                         {'JE/lnz', 'textures/HAIR10', 'textures/BLUPURP'})
+        page = files[prefix + 'JE/lnz']
+        path = 'lnz/JE.lnz'
+        data = contents[tree / 'common/base' / path]
+        entry, = (r for r in modules['common/base'] if r['file'] == path)
+        self.assertEqual(page['source'], dict(module='common/base', type='LNZ', name='JE', path=path))
+        self.assertEqual(page['resource'], dict(size=len(data), sha256=sha256(data).hexdigest()))
+        self.assertEqual(written[out / page['file']], data.ljust(entry['padded'], b'\0'))
+        for stem in ('HAIR10', 'BLUPURP'):
+            bitmap = files[prefix + 'textures/' + stem]
+            path = f'bitmaps/{stem}.jxl'
+            self.assertEqual(bitmap['source'], dict(module='common/base', type='BMP', name=stem, path=path))
+            self.assertEqual(written[out / bitmap['file']], b'packed:' + contents[tree / 'common/base' / path])
+        self.assertNotIn('JE', {egg['code'] for egg in result['eggs']})
+
+    def test_opt_in_food_catalog_preserves_sources_padding_parts_and_state_encoding(self):
+        f = self.fixture(); tree,out,contents,written,modules = f
+        m = self.export(f,include_food=True)
+        self.assertEqual(m['paintPatterns'], ['ANT4', 'HAIR10', 'PURP'])
+        self.assertIn('textures/PURP.bmp', m['files'])
+        self.assertEqual([(r['type'],r['model'],r['sound']) for r in m['foods']],
+                         [(9,'GRUB1','GR_SND'),(10,'GRUB2','GR_SND'),(11,'GRUB3','GR_SND'),(12,'EYE','EY_SND'),(13,'EYE','EY_SND')])
+        files = m['files']; self.assertEqual(len([k for k in files if k.startswith('food/')]),11)
+        self.assertEqual(written[out / files['filmstrips/RBUL.flh']['file']], b'bullet table')
+        bullet = files['filmstrips/RBUL.flm']
+        self.assertEqual(bullet['frames'], dict(size=13, sha256=sha256(b'bullet pixels').hexdigest()))
+        self.assertEqual(written[out / bullet['file']], b'packed:bullet pixels')
+        self.assertEqual(written[out / files['filmstrips/QURK.flh']['file']], b'quark table')
+        quark = files['filmstrips/QURK.flm']
+        self.assertEqual(quark['frames'], dict(size=12, sha256=sha256(b'quark pixels').hexdigest()))
+        self.assertEqual(written[out / quark['file']], b'packed:quark pixels')
+        for n in range(1, 5):
+            path = f'songs/JB_TUNE{n}.WAV'
+            self.assertEqual(files[path]['source'], dict(archive='ODDBALLZ.Z', path=path))
+            self.assertEqual(written[out / files[path]['file']], contents[tree / path])
+        for n in (1, 3, 4, 5):
+            stem = f'GR_FEAR{n}'
+            row = files[f'sounds/{stem}']
+            self.assertEqual(row['source'], dict(module='sounds/retail' if n in (1, 4) else 'sounds/base',
+                                                 path=f'sounds/{stem}.wav', type='WAV', name=stem))
+            self.assertEqual(written[out/row['file']], stem.encode())
+        self.assertEqual({k for k in files if k.startswith('textures/')},
+                         {'textures/ANT4.bmp', 'textures/HAIR10.bmp', 'textures/PURP.bmp'})
+        for key,folder,path in [('food/lnz/EYE','common/base','lnz/EYE.lnz'),('food/states','program','state names/2000.json'),
+                               ('food/behavior_states','program','state names/4000.json')]:
+            entry = next(r for r in modules[folder] if r['file']==path)
+            raw = contents[tree/folder/path]
+            if entry['type']=='STBL': raw=encode(json.loads(raw))
+            row=files[key];self.assertEqual(written[out/row['file']],raw+bytes(entry['padded']-len(raw)))
+            self.assertEqual(row['resource'],{'size':entry['size'],'sha256':entry['sha256']})
+            self.assertEqual(row['source'],{'module':folder,'type':entry['type'],'name':entry['name'],'path':path})
+        parts=files['food/animations']['parts']
+        self.assertEqual([p['source']['name'] for p in parts],['GRUB0','GRUB1'])
+        self.assertEqual(written[out/files['food/animations']['file']],b'first animationsecond')
+
+    def test_stage_contents_exports_shelf_cover_waves_only_with_food(self):
+        fixture = self.fixture()
+        tree, out, contents, written, _ = fixture
+        ordinary = self.export(fixture)
+        modern = self.export(fixture, include_food=True)
+        for name in ('EC_IRSO1', 'EC_IRSC1', 'EC_MAX1', 'EC_MIN1', 'EC_ROTA1', 'CAMERA'):
+            key = f'sounds/{name}'
+            self.assertNotIn(key, ordinary['files'])
+            row = modern['files'][key]
+            path = key + '.wav'
+            raw = contents[tree / 'sounds/base' / path]
+            self.assertEqual(row['source'], dict(module='sounds/base', type='WAV', name=name, path=path))
+            self.assertEqual(row['resource'], dict(size=len(raw), sha256=sha256(raw).hexdigest()))
+            self.assertEqual(written[out / row['file']], raw)
+
+    def test_stage_contents_exports_grub_jar_action_21_waves(self):
+        fixture = self.fixture()
+        _, out, _, written, _ = fixture
+        ordinary = self.export(fixture)['files']
+        modern = self.export(fixture, include_food=True)['files']
+        for stem in ['EY_IDLE1', 'EY_IDLE2', 'EY_IDLE3', 'EY_IDLE4', 'EY_IDLE5', 'EY_IDLE6',
+                     'GR_IDL10', 'GR_IDL11', 'GR_IDL12']:
+            key = 'sounds/' + stem
+            self.assertNotIn(key, ordinary)
+            row = modern[key]
+            module = 'sounds/retail' if stem in ('EY_IDLE4', 'EY_IDLE5', 'EY_IDLE6') else 'sounds/base'
+            self.assertEqual(row['source'], dict(module=module, name=stem, type='WAV', path=key + '.wav'))
+            raw = stem.encode()
+            self.assertEqual(row['resource'], dict(size=len(raw), sha256=sha256(raw).hexdigest()))
+            self.assertEqual(written[out / row['file']], raw)
+
+    def test_stage_contents_exports_existing_eye_action_21_waves(self):
+        fixture = self.fixture()
+        _, out, _, written, _ = fixture
+        files = self.export(fixture, include_food=True)['files']
+        for stem in ['GR_IDLE1', 'GR_IDLE2', 'GR_IDLE3', 'GR_IDLE4', 'GR_IDLE5', 'GR_IDLE6', 'GR_FEAR2', 'EY_IDLE3']:
+            row = files['sounds/' + stem]
+            module = 'sounds/base' if stem == 'EY_IDLE3' else 'sounds/retail'
+            self.assertEqual(row['source'], dict(module=module, name=stem, type='WAV', path='sounds/' + stem + '.wav'))
+            self.assertEqual(written[out / row['file']], stem.encode())
+        self.assertNotIn('sounds/EY_FEAR2', files)
+
+    def test_default_export_does_not_request_food_resources(self):
+        f=self.fixture();m=self.export(f)
+        self.assertNotIn('foods',m);self.assertFalse(any(k.startswith('food/') for k in m['files']))
+        self.assertFalse(any(k.startswith(('filmstrips/RBUL.', 'filmstrips/QURK.', 'sounds/MO_')) for k in m['files']))
+        self.assertFalse(any(k.startswith('sounds/GR_FEAR') for k in m['files']))
+
+    def test_only_the_modern_stage_exports_the_eggs_original_tip_table(self):
+        fixture = self.fixture()
+        tree, out, contents, written, _ = fixture
+        self.assertNotIn('egg-tips/WA', self.export(fixture)['files'])
+        row = self.export(fixture, include_food=True)['files']['egg-tips/WA']
+        path = 'text/WA.stb'
+        self.assertEqual(row['source'], dict(module='eggs/WA/odd', type='STB', name='WA', path=path))
+        self.assertEqual(written[out / row['file']], contents[tree / 'eggs/WA/odd' / path])
+        contents[tree / 'eggs/WA/odd' / path] += b'!'
+        with self.assertRaises(TreeError):
+            self.export(fixture, include_food=True)
+
+    def test_modern_cat_sound_uses_each_hatchable_egg_table_and_shared_waves(self):
+        fixture = self.fixture()
+        ordinary = self.export(fixture)['files']
+        modern = self.export(fixture, include_food=True)['files']
+        for key, module, path, kind, name in (
+                ('cat-sounds/WA', 'eggs/WA/odd', 'text/WA_SND.txt', 'TXT', 'WA_SND'),
+                ('sounds/CAMOFLG1', 'sounds/retail', 'sounds/CAMOFLG1.wav', 'WAV', 'CAMOFLG1'),
+                ('sounds/DY_DROP2', 'sounds/retail', 'sounds/DY_DROP2.wav', 'WAV', 'DY_DROP2'),
+                ('sounds/LO_TRIP1', 'sounds/retail', 'sounds/LO_TRIP1.wav', 'WAV', 'LO_TRIP1'),
+                ('sounds/WHISTLE1', 'sounds/base', 'sounds/WHISTLE1.wav', 'WAV', 'WHISTLE1'),
+                ('sounds/PAW1', 'sounds/base', 'sounds/PAW1.wav', 'WAV', 'PAW1'),
+                ('sounds/PAW2', 'sounds/base', 'sounds/PAW2.wav', 'WAV', 'PAW2'),
+                *((f'sounds/{stem}', 'sounds/retail', f'sounds/{stem}.wav', 'WAV', stem)
+                  for stem in ('SLIDE2', 'SPLAT1', 'BONK', 'BONK8', 'BOING', 'MUTATE13')),
+                ('sounds/WHISTLE2', 'sounds/retail', 'sounds/WHISTLE2.wav', 'WAV', 'WHISTLE2'),
+                ('cat-waves/WA/COW', 'eggs/WA/odd', 'sounds/COW.wav', 'WAV', 'COW'),
+                *((f'cat-waves/WA/{stem}', 'eggs/WA/odd', f'sounds/{stem}.wav', 'WAV', stem)
+                  for stem in ('WA_EATG4', 'WA_SWAL1')),
+                *((f'sounds/{stem}', 'sounds/'+edition, f'sounds/{stem}.wav', 'WAV', stem)
+                  for edition, stems in [('base', ('EATG5','EATG6','EATG7','EATG8','SWAL2')),
+                                         ('retail', ('EATS7','EATS8','SWAL3','SWAL4'))] for stem in stems),
+                ('cat-waves/WA/WA_EGOT1', 'eggs/WA/odd', 'sounds/WA_EGOT1.wav', 'WAV', 'WA_EGOT1'),
+                ('cat-waves/WA/WA_EGGG1', 'eggs/WA/odd', 'sounds/WA_EGGG1.wav', 'WAV', 'WA_EGGG1'),
+                ('cat-waves/WA/WA_LAFF1', 'eggs/WA/odd', 'sounds/WA_LAFF1.wav', 'WAV', 'WA_LAFF1'),
+                ('cat-waves/WA/WA_SING1', 'eggs/WA/odd', 'sounds/WA_SING1.wav', 'WAV', 'WA_SING1'),
+                ('sounds/THUD1', 'sounds/base', 'sounds/THUD1.wav', 'WAV', 'THUD1'),
+                ('sounds/GROW2', 'sounds/base', 'sounds/GROW2.wav', 'WAV', 'GROW2'),
+                ('sounds/MUTATE11', 'sounds/base', 'sounds/MUTATE11.wav', 'WAV', 'MUTATE11'),
+                ('sounds/POP', 'sounds/retail', 'sounds/POP.wav', 'WAV', 'POP'),
+                ('sounds/POP1', 'sounds/retail', 'sounds/POP1.wav', 'WAV', 'POP1'),
+                ('sounds/POP2', 'sounds/base', 'sounds/POP2.wav', 'WAV', 'POP2'),
+                ('sounds/ZZ_XTR1', 'sounds/retail', 'sounds/ZZ_XTR1.wav', 'WAV', 'ZZ_XTR1'),
+                ('sounds/ZZ_XTR2', 'sounds/retail', 'sounds/ZZ_XTR2.wav', 'WAV', 'ZZ_XTR2'),
+                ('sounds/STRETCH1', 'sounds/retail', 'sounds/STRETCH1.wav', 'WAV', 'STRETCH1'),
+                ('sounds/STRETCH2', 'sounds/retail', 'sounds/STRETCH2.wav', 'WAV', 'STRETCH2'),
+                ('sounds/FE_SPRA1', 'sounds/retail', 'sounds/FE_SPRA1.wav', 'WAV', 'FE_SPRA1'),
+                ('sounds/LS_OFF1', 'sounds/retail', 'sounds/LS_OFF1.wav', 'WAV', 'LS_OFF1'),
+                ('sounds/LS_ON1', 'sounds/retail', 'sounds/LS_ON1.wav', 'WAV', 'LS_ON1'),
+                *((f'sounds/{stem}', 'sounds/retail', f'sounds/{stem}.wav', 'WAV', stem)
+                  for stem in ('DY_PICK1', 'DY_PUT1', 'SF_PICK1', 'SF_PICK2', 'SF_PUT1', 'SF_PUT2',
+                               'BB_FDIN1', 'BB_FDOT1', 'BB_HIT1', 'BB_MOVE2', 'BB_ROLL4', 'BB_THUD2',
+                               'MA_CRAK1', 'MA_FDOT1', 'MA_FDOT2', 'MA_HIT3', 'MA_NUET1', 'MA_ON1', 'MA_PICK1', 'MA_STUK1',
+                               'MUTATE17', 'MUTATE3', 'MUTATE7', 'MUTATE5',
+                               'WU_HOP1', 'WU_HOP2', 'WU_OFF1', 'WU_ON1', 'WU_POKE1', 'WU_SOFT2', 'WU_WIND1')),
+                ('sounds/MUTATE18', 'sounds/base', 'sounds/MUTATE18.wav', 'WAV', 'MUTATE18'),
+                ('sounds/EXPLODE1', 'sounds/base', 'sounds/EXPLODE1.wav', 'WAV', 'EXPLODE1'),
+                ('sounds/PULL1', 'sounds/base', 'sounds/PULL1.wav', 'WAV', 'PULL1'),
+                ('sounds/RG_EMPT1', 'sounds/base', 'sounds/RG_EMPT1.wav', 'WAV', 'RG_EMPT1'),
+                ('sounds/RG_FIRE1', 'sounds/base', 'sounds/RG_FIRE1.wav', 'WAV', 'RG_FIRE1'),
+                ('sounds/RG_HIT1', 'sounds/base', 'sounds/RG_HIT1.wav', 'WAV', 'RG_HIT1'),
+                ('sounds/PUT2', 'sounds/base', 'sounds/PUT2.wav', 'WAV', 'PUT2')):
+            self.assertNotIn(key, ordinary)
+            self.assertEqual(modern[key]['source'], dict(module=module, path=path, type=kind, name=name))
+            tree, out, contents, written, _ = fixture
+            self.assertEqual(written[out / modern[key]['file']], contents[tree / module / path])
+
+    def test_transform_catalog_authenticates_names_and_uses_current_egg_then_common_resources(self):
+        f = self.fixture(transforms=True)
+        ordinary = self.export(f)['files']
+        modern = self.export(f, include_food=True)['files']
+        self.assertFalse(any(key.startswith('transforms/') for key in ordinary))
+        for key, folder in [('names/576','program'), ('names/579','program'), ('WA/odx/COW','eggs/WA/odx'),
+                            ('retail/PIG','common/retail'), ('textures/base/HAIR10','common/base')]:
+            self.assertEqual(modern['transforms/' + key]['source']['module'], folder)
+        self.assertNotIn('transforms/WA/odd/COW', modern)
+        self.assertFalse(any(k.endswith('/TURKEY') for k in modern))
+        tree, _, contents, _, _ = f
+        values = json.loads(contents[tree / 'program/strings.json'])
+        values['9227'] = values['9200']
+        contents[tree / 'program/strings.json'] = json.dumps(values).encode()
+        with self.assertRaisesRegex(TreeError, 'RT_STRING'):
+            self.export(f, include_food=True)
+
+    def test_food_default_sound_exports_exact_original_record_and_padding(self):
+        f=self.fixture();tree,out,contents,written,modules=f
+        row=self.export(f)['files']['common/default_sounds']
+        with_food=self.export(f,include_food=True)
+        self.assertEqual(with_food['files']['common/default_sounds'],row)
+        self.assertNotIn('food/default_sounds',with_food['files'])
+        entry=next(r for r in modules['common/base'] if r['name']=='ODDSND')
+        raw=contents[tree/'common/base/text/ODDSND.txt']
+        self.assertEqual(row['source'],{'module':'common/base','type':'TXT','name':'ODDSND','path':'text/ODDSND.txt'})
+        self.assertEqual(row['resource'],{'size':len(raw),'sha256':sha256(raw).hexdigest()})
+        self.assertEqual(written[out/row['file']],raw+bytes(entry['padded']-len(raw)))
+        self.assertEqual(row['size'],512)
+
+    def test_food_default_sound_rejects_missing_identity_and_changed_bytes_before_writes(self):
+        for change in ['missing','type','name','bytes']:
+            with self.subTest(change=change):
+                f=self.fixture();tree,out,contents,written,modules=f
+                rows=modules['common/base'];entry=next(r for r in rows if r['name']=='ODDSND')
+                if change=='missing':rows.remove(entry)
+                elif change=='type':entry['type']='LNZ'
+                elif change=='name':entry['name']='GR_SND'
+                else:contents[tree/'common/base/text/ODDSND.txt']+=b'changed'
+                contents[tree/'common/base/module.json']=json.dumps({'entries':rows}).encode()
+                with self.assertRaises(TreeError):self.export(f,include_food=True)
+                self.assertEqual(written,{})
+
+    def test_food_export_refuses_changed_input_hash_before_writing(self):
+        f=self.fixture();tree,out,contents,written,_=f
+        contents[tree/'common/base/lnz/EYE.lnz']+=b'changed'
+        with self.assertRaisesRegex(TreeError,'not the file'):self.export(f,include_food=True)
+        self.assertEqual(written,{})
+
+    def test_food_export_refuses_wrong_resource_identity_and_state_json_changes(self):
+        for change in ['type','state','behavior','behavior-identity','behavior-missing']:
+            f=self.fixture();tree,out,contents,written,modules=f
+            if change=='type':
+                next(r for r in modules['common/base'] if r['file']=='scripts/GRUB.scp')['type']='TXT'
+                contents[tree/'common/base/module.json']=json.dumps({'entries':modules['common/base']}).encode()
+            elif change.startswith('behavior-'):
+                entries=modules['program']
+                entry=next(r for r in entries if r['name']==4000)
+                if change=='behavior-identity': entry['name']=2000
+                else: entries.remove(entry)
+                contents[tree/'program/module.json']=json.dumps({'entries':entries}).encode()
+            else:
+                number=4000 if change=='behavior' else 2000
+                contents[tree/f'program/state names/{number}.json']=b'{"names":["changed"]}'
+            with self.assertRaises(TreeError):self.export(f,include_food=True)
+            self.assertEqual(written,{})

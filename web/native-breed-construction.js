@@ -71,6 +71,9 @@ export async function createNativeBreedConstruction(moduleOwner, moduleBytes, me
   const dispatch = await createNativeBreedStartupDispatch(moduleOwner, moduleBytes, world);
   const initialization = await createNativeBreedInitialization(moduleOwner, moduleBytes, world);
   const evidence = NATIVE_BREED_CONSTRUCTION_EVIDENCE.find(row => row.name === dispatch.evidence.name);
+  // Only the shell-independent traversal functions live with this factory.
+  // Each Host invocation owns its generator, actor and automatic storage.
+  let hostTraversal;
   let tables = identities.get(moduleOwner);
   if (!tables) {
     const table = rva => Object.freeze({ module: moduleOwner, rva });
@@ -166,9 +169,9 @@ export async function createNativeBreedConstruction(moduleOwner, moduleBytes, me
       // Those EXE bodies adjust ECX=owner+3430 themselves. The recovered JS
       // bodies take owner and retain the real base4c0b50/4c0bc0/4c0c20 walk.
       // updateScenePhase is shell-independent; no extra shell getter is called.
-      const base = createNativeWorldUpdate(null, world).updateScenePhase;
-      if (slot === 8) return yield* createNativePetUpdate(actor, world, createNativeWorldUpdate(null,world).updateScenePhaseTask).runUpdateTask();
-      const phases = createNativePetUpdatePhases(actor, world, base);
+      const base = hostTraversal ??= createNativeWorldUpdate(null, world);
+      if (slot === 8) return yield* createNativePetUpdate(actor, world, base.updateScenePhaseTask).runUpdateTask();
+      const phases = createNativePetUpdatePhases(actor, world, base.updateScenePhase);
       return slot === 0 ? phases.runInputPhase() : phases.runHistoryPhase();
     },
     initializeNativeBreedNormal: initialization.initNormal,

@@ -68,13 +68,23 @@ function headAngles(words, data) {
 }
 function fixedHead(raw, angles, capturedCount) {
   const { data, base, activity, areas, pivot } = raw, at = pivot * 10, { yaw, pitch, roll } = angles;
+  // Each point rotates around the same neck. Even when the neck itself is
+  // a head ball its relative vector is zero, so it cannot move the pivot.
+  // Keep live pivot loads and stores for shared or externally observed rows.
+  const buffer = data.buffer;
+  const privateRecords = buffer instanceof ArrayBuffer && !buffer.resizable && buffer.byteLength > 0 &&
+    ArrayBuffer.isView(areas) && ArrayBuffer.isView(activity);
+  if (privateRecords && !yaw && !pitch && !roll) return;
   const cy = COS[yaw + 128], sy = SIN[yaw + 128], cp = COS[pitch + 128], sp = SIN[pitch + 128];
   const cr = COS[roll + 128], sr = SIN[roll + 128];
+  let px, py, pz;
   for (let ball = 0; ball < capturedCount; ball++) {
     if (!NATIVE_HEAD_FLAGS[areas[ball]]) continue;
     if (ball >= base && activity[ball - base] <= 0) continue;
     const from = ball * 10;
-    const px = data.getInt16(at, true), py = data.getInt16(at + 2, true), pz = data.getInt16(at + 4, true);
+    if (!privateRecords || px === undefined) {
+      px = data.getInt16(at, true); py = data.getInt16(at + 2, true); pz = data.getInt16(at + 4, true);
+    }
     let x = (data.getInt16(from, true) - px) | 0, y = (data.getInt16(from + 2, true) - py) | 0;
     let z = (data.getInt16(from + 4, true) - pz) | 0, t;
     // DoHeadRotation uses XY, YZ, XZ, unlike the raw animation rotation order.

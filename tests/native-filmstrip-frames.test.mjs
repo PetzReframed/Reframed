@@ -17,6 +17,43 @@ function fixture() {
   const strip = { fieldc: 1, field148: shared, field114: { field98: 9, field90: 8 } };
   return { memory, shared, strip, api: createNativeFilmstripFrames({}) };
 }
+test('warm XSprite animation rectangles reuse frame table views while reading live native geometry',()=>{
+ const f=fixture(),one=f.shared.field84[0].field18,two=f.shared.field84[1].field18;
+ const edit=new DataView(one.buffer,one.byteOffset,one.byteLength),out={};
+ f.api.rectangle(f.strip,out,0);f.api.rectangle(f.strip,out,3);
+ const Original=globalThis.DataView,seen=[];
+ try{
+  globalThis.DataView=new Proxy(Original,{construct(target,args){
+   if(args[0]===one.buffer||args[0]===two.buffer)seen.push(args[0]);
+   return Reflect.construct(target,args);
+  }});
+  for(let pass=0;pass<6;pass++){
+   const index=pass%3;
+   edit.setInt16(index*24,-200-pass,true);
+   f.api.rectangle(f.strip,out,index);
+   assert.deepEqual(out,{field0:-200-pass,field4:-30,field8:39800-pass,fieldc:49970});
+   f.api.namedRectangle(f.strip,out,'DoorA');
+   assert.deepEqual(out,{field0:40,field4:50,field8:100,fieldc:120});
+  }
+ }finally{globalThis.DataView=Original;}
+ f.memory.hostServices.freeNativePetConstruction(one);
+ assert.throws(()=>f.api.rectangle(f.strip,out,0),/freed/);
+ assert.equal(seen.length,0);
+});
+test('XSprite frame rows are fully read before RECT setters and truncated rows leave the output alone',()=>{
+ const f=fixture(),sprite=f.shared.field84[0],raw=sprite.field18;
+ const edit=new DataView(raw.buffer,raw.byteOffset,raw.byteLength),writes=[];
+ const output=new Proxy({}, {set(target,key,value){
+  if(key==='field0')edit.setUint16(8,7,true);
+  writes.push([key,value]);
+  return Reflect.set(target,key,value);
+ }});
+ f.api.rectangle(f.strip,output,0);
+ assert.deepEqual(writes,[['field0',-12],['field4',-30],['field8',39988],['fieldc',49970]]);
+ writes.length=0;sprite.field18=new Uint8Array(11);
+ assert.throws(()=>f.api.rectangle(f.strip,output,0),RangeError);
+ assert.deepEqual(writes,[]);
+});
 test('name lookup is ASCII case-insensitive, returns signed WORD, and reloads after comparator callbacks', () => {
   const f = fixture();
   assert.equal(f.api.find(f.strip, 'sizea'), 0); assert.equal(f.api.find(f.strip, 'DoorA'), 3);

@@ -14,8 +14,8 @@ const drawer=createBrowserBallzPoseDrawer({toGame:(message,transfer=[])=>game.po
 function fromGame(event){try{drawer.receive(event.data);}catch(error){game.postMessage({k:'failed',reason:String(error?.stack??error)});}}
 self.onmessage=event=>{
  const data=event.data;
- if(data?.k==='port'){game=data.port;game.onmessage=fromGame;game.postMessage({k:'ready'});}
+ if(data?.k==='port'){game=data.port;game.onmessage=fromGame;game.postMessage({k:'ready',endpointReuse:true});}
  else if(data?.k==='stats')self.postMessage({k:'stats',i:data.i,v:drawer.stats()});
  else fromGame(event);
 };
-self.postMessage({k:'ready'});
+self.postMessage({k:'ready',endpointReuse:true});

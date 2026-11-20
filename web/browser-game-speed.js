@@ -18,8 +18,8 @@
 // Options pause, owned by the Application (browser-debug-options.js).
 export const BROWSER_GAME_SPEEDS=Object.freeze([1,2,3]);
 export const BROWSER_GAME_SPEED_MENU=Object.freeze({parent:'menu.options',text:'Game Speed',items:Object.freeze([
- Object.freeze({id:61300,text:'Pause',speed:0}),Object.freeze({id:61301,text:'Normal',speed:1}),
- Object.freeze({id:61302,text:'2x',speed:2}),Object.freeze({id:61303,text:'3x',speed:3})])});
+ Object.freeze({id:61300,text:'Pause',speed:0,message:'menu.speed.pause'}),Object.freeze({id:61301,text:'Normal',speed:1,message:'menu.speed.normal'}),
+ Object.freeze({id:61302,text:'2x',speed:2,message:'menu.speed.double'}),Object.freeze({id:61303,text:'3x',speed:3,message:'menu.speed.triple'})])});
 export function createBrowserGameSpeed({now}){
  if(typeof now!=='function')throw TypeError('Game speed requires a monotonic clock.');
  let rate=1,realAt=0,gameAt=0,frozen=null,holds=0;const listeners=new Set();

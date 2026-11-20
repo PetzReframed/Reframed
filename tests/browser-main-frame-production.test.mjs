@@ -73,9 +73,48 @@ for(const nextRate of [60,20])test(`an overwritten snapshot carries Case-like st
  if(nextRate===60){f.snapshots[1].resolve();await flush();}
  f.snapshots[0].resolve();await flush();f.run(0);assert.deepEqual(element.style,{width:'5px',left:'12px',top:'8px'});assert.equal(element.hidden,false);f.presenter.unbind(f.backing);
 });
+test('superseded main-thread bitmaps reuse settled Case controls until their frame is displayed',async()=>{
+ const f=fixture(),elements=[{style:{}},{style:{}}],records=[];let copies=0;
+ f.presenter.bind(f.backing,f.visible);
+ for(const [i,element] of elements.entries()){
+  const record={seq:1,element,x:i+3,y:i+8,hidden:false,actor:null,styles:[[element,'width','5px']]};
+  records.push(record);
+  f.presenter.overlay(f.backing,record);
+ }
+ await flush();
+ const map=Array.prototype.map;
+ for(let i=0;i<3;i++){
+  f.backing.value=i+1;
+  Array.prototype.map=function(...args){
+   if(this.length===2&&this[0]?.element===elements[0]&&this[1]?.element===elements[1])copies+=this.length;
+   return map.apply(this,args);
+  };
+  try{f.presenter.invalidate(f.backing);}finally{Array.prototype.map=map;}
+  if(i===0)records[0].x=90;
+  await flush();
+ }
+ for(const i of [2,0,3,1]){f.snapshots[i].resolve();await flush();}
+ f.run(0);
+ assert.deepEqual(f.draws,[3]);
+ assert.deepEqual(elements.map(e=>e.style),[{width:'5px',left:'3px',top:'8px'},{width:'5px',left:'4px',top:'9px'}]);
+ assert.ok(f.snapshots.every(s=>s.image.closed));assert.equal(copies,2);
+ f.presenter.unbind(f.backing);
+});
 test('discarded snapshot styles precede a newer position-only overlay record',async()=>{
  const f=fixture(),element={style:{},hidden:true};f.presenter.bind(f.backing,f.visible);f.presenter.overlay(f.backing,{seq:1,element,x:12,y:8,hidden:false,actor:null,styles:[[element,'width','5px']]});await flush();
  f.presenter.invalidate(f.backing);f.presenter.overlay(f.backing,{seq:2,element,x:30,y:20,hidden:false,actor:null,styles:[]});await flush();f.snapshots[1].resolve();await flush();f.snapshots[0].resolve();await flush();f.run(0);assert.deepEqual(element.style,{width:'5px',left:'30px',top:'20px'});f.presenter.unbind(f.backing);
+});
+test('new Case controls retain caller ownership until their own bitmap is superseded',async()=>{
+ const f=fixture(),old={style:{}},next={style:{}};
+ const first={seq:1,element:old,x:4,y:5,hidden:false,actor:null,styles:[]};
+ const second={seq:2,element:next,x:10,y:11,hidden:false,actor:null,styles:[]};
+ f.presenter.bind(f.backing,f.visible);f.presenter.overlay(f.backing,first);await flush();
+ f.presenter.invalidate(f.backing);first.x=99;f.presenter.overlay(f.backing,second);await flush();
+ second.x=12;f.presenter.invalidate(f.backing);second.x=100;await flush();
+ f.snapshots[2].resolve();await flush();f.run(0);
+ assert.deepEqual([old.style.left,next.style.left],['4px','12px']);
+ for(const s of f.snapshots.slice(0,2))s.resolve();await flush();
+ assert.ok(f.snapshots.every(s=>s.image.closed));f.presenter.unbind(f.backing);
 });
 test('unbinding discards retained snapshot overlay styles instead of leaking them into a new binding',async()=>{
  const f=fixture(),element={style:{},hidden:true};f.presenter.bind(f.backing,f.visible);f.presenter.overlay(f.backing,{seq:1,element,x:12,y:8,hidden:false,actor:null,styles:[[element,'width','5px']]});await flush();

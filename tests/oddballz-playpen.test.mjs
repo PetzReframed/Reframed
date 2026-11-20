@@ -12,7 +12,8 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {ODDBALLZ_SYSTEM_COLOURS,readOddballzPalette,oddballzColourKey,oddballzColourLookup,readOddballzFrameTable,oddballzSheetFrames,readOddballzFilmstrip,readOddballzBitmapFrame} from '../web/oddballz/art.js';
 import {ODDBALLZ_MIN_STAGE,ODDBALLZ_ZOOM_STAGE,ODDBALLZ_SHELF_STRIP,ODDBALLZ_SHELF_TOYS,oddballzStageLayout,createOddballzSurface,drawOddballzFrame,oddballzPattern,drawOddballzBackground,oddballzShelfPlace,oddballzShelfKeptInside,drawOddballzShelf,drawOddballzPlaypen,createOddballzPlaypen,oddballzSurfaceRgba} from '../web/oddballz/playpen.js';
-import {ODDBALLZ_BUNDLE_FORMAT,ODDBALLZ_BUNDLE_ROUTE,checkOddballzManifest,openOddballzBundle,loadOddballzPlaypen} from '../web/oddballz/bundle.js';
+import {ODDBALLZ_BUNDLE_FORMAT,ODDBALLZ_BUNDLE_ROUTE,checkOddballzManifest,openOddballzBundle,namedResource,loadOddballzPlaypen,loadOddballzCursors} from '../web/oddballz/bundle.js';
+import {openStockOddballzPictures} from './oddballz-stock-pictures-fixture.mjs';
 import {createBrowserPictureKeeper} from '../web/browser-picture-keep.js';
 
 const root=fileURLToPath(new URL('..',import.meta.url)),sha=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -74,6 +75,19 @@ function sheetOf(blocks,flm,filler=253){
  return bmp;
 }
 
+test('full-width filmstrip bands copy in one span while narrow rows omit sheet padding',()=>{
+ const {flh,flm}=filmstripBytes(),sheet=sheetOf([[8,3],[4,2]],flm);
+ const spans=[];
+ sheet.subarray=function(start,end){
+  spans.push(end-start);
+  return Uint8Array.prototype.subarray.call(this,start,end);
+ };
+ const restored=oddballzSheetFrames(readOddballzFrameTable(flh),sheet);
+ sheet.fill(0);
+ assert.deepEqual(restored,flm);
+ assert.deepEqual(spans,[4,4,24]);
+});
+
 test('a filmstrip: its frame table, its FLM cut back out of the sheet, frames by name',()=>{
  const {flh,flm}=filmstripBytes(),table=readOddballzFrameTable(flh);
  assert.deepEqual(table.map(f=>[f.name,f.left,f.top,f.right,f.bottom,f.width,f.height,f.stride,f.flags,f.offset]),[['OneA',10,20,15,23,5,3,8,6,0],['',0,0,2,2,2,2,4,0,24],['TwoA',30,40,35,43,5,3,8,2,0]]);
@@ -82,6 +96,9 @@ test('a filmstrip: its frame table, its FLM cut back out of the sheet, frames by
  const strip=readOddballzFilmstrip(flh,flm);
  assert.equal(strip.named('TwoA').index,2);assert.equal(strip.named('OneA').pixels.length,24);assert.equal(strip.frames[2].pixels.byteOffset,strip.frames[0].pixels.byteOffset,'frames may share their rows');
  assert.throws(()=>strip.named('Nope'),/no frame Nope/);
+ const duplicate=flh.slice();duplicate.set(ascii('OneA'),12+2*40+16);
+ const repeated=readOddballzFilmstrip(duplicate,flm);
+ assert.equal(repeated.named('OneA'),repeated.frames[0]);assert.equal(repeated.named(''),repeated.frames[1]);
  // Refused: another version, a table of another length, a sheet of another size or depth, frames outside the FLM.
  const other=flh.slice();other[0]=102;assert.throws(()=>readOddballzFrameTable(other),/version 101/);
  assert.throws(()=>readOddballzFrameTable(flh.subarray(0,flh.length-1)),/another length/);
@@ -89,6 +106,15 @@ test('a filmstrip: its frame table, its FLM cut back out of the sheet, frames by
  const deep=sheet.slice();deep[28]=24;assert.throws(()=>oddballzSheetFrames(table,deep),/not the uncompressed 8-bit bitmap/);
  assert.throws(()=>oddballzSheetFrames(table,sheet.subarray(0,sheet.length-1)),/cut short/);
  assert.throws(()=>readOddballzFilmstrip(flh,flm.subarray(0,20)),/outside its pixels/);
+});
+
+test('stock Shelf and Walret sheet bands restore the original filmstrip hashes',{skip:!fs.existsSync(path.join(root,'assets-oddballz/index.json'))&&'requires the Oddballz asset tree'},async()=>{
+ const pictures=await openStockOddballzPictures();
+ // filmstrip() compares the reconstructed FLM with its original module digest.
+ for(const [module,name] of [['common/base','SHLF'],['eggs/WALRET/odd','WA']]){
+  const strip=pictures.filmstrip(module,name);
+  assert.ok(strip.frames.some(frame=>frame.width&&frame.height));
+ }
 });
 
 // An 8-bit bitmap file: rows top-down here, written bottom-up; table gives each index's colour as [red, green, blue].
@@ -127,9 +153,40 @@ test('a bitmap background: an index is kept only where the bitmap\'s colour is t
 });
 function canonOf(colours,index){return colours.index(index);}
 
+test('stock PLAIN background resolves repeated palette indices once',{skip:!fs.existsSync(path.join(root,'assets-oddballz/index.json'))&&'requires the Oddballz asset tree'},async()=>{
+ const pictures=await openStockOddballzPictures(),bmp=pictures.bitmap('art/playpenz/PLAIN.BMP');
+ const rgb=readOddballzPalette(fs.readFileSync(path.join(root,'assets-oddballz/common/base/text/PAL.out')));
+ const colours=oddballzColourLookup(rgb),view=new DataView(bmp.buffer,bmp.byteOffset,bmp.byteLength);
+ const indices=bmp.subarray(view.getUint32(10,true),view.getUint32(10,true)+1024);
+ const expected=Uint8Array.from(indices,index=>{
+  const at=54+index*4;
+  return colours.lookup[oddballzColourKey(bmp[at+2],bmp[at+1],bmp[at])];
+ });
+ let lookups=0;
+ const frame=readOddballzBitmapFrame(bmp,rgb,{index:colours.index,get lookup(){lookups++;return colours.lookup;}});
+ assert.deepEqual([frame.width,frame.height,frame.stride],[32,32,32]);
+ assert.deepEqual(frame.pixels,expected);
+ assert.equal(lookups,new Set(indices).size);
+});
+
 // A frame from rows written top-down.
 const frameOf=(rows,left=0,top=0)=>{const width=rows[0].length,height=rows.length,stride=width+3&~3,pixels=new Uint8Array(stride*height).fill(77);rows.forEach((row,y)=>pixels.set(row,(height-1-y)*stride));return{left,top,right:left+width,bottom:top+height,width,height,stride,pixels};};
 const grid=surface=>Array.from({length:surface.height},(_,y)=>[...surface.pixels.subarray(y*surface.width,(y+1)*surface.width)]);
+
+test('filmstrip frames outside either horizontal edge skip bottom-up row setup',()=>{
+ const surface=createOddballzSurface(16,40);
+ let rowAddressReads=0;
+ const frame={width:8,height:40,get stride(){rowAddressReads++;return 8;},pixels:new Uint8Array(320).fill(5)};
+ drawOddballzFrame(surface,frame,-8,0);
+ drawOddballzFrame(surface,frame,16,0);
+ assert.equal(rowAddressReads,0);
+ assert.ok(surface.pixels.every(index=>index===0));
+ drawOddballzFrame(surface,frame,-7,0);
+ for(let y=0;y<40;y++){
+  assert.equal(surface.pixels[y*16],5);
+  assert.equal(surface.pixels[y*16+1],0);
+ }
+});
 
 test('drawing a frame: top left at the place, rows the right way up, clipped, the transparent index skipped',()=>{
  const surface=createOddballzSurface(5,4);surface.pixels.fill(9);
@@ -150,6 +207,14 @@ test('the background: a pattern of whole tiles a little over 256 pixels each way
  const surface=createOddballzSurface(600,530);drawOddballzBackground(surface,tile);
  for(let y=0;y<surface.height;y++)for(let x=0;x<surface.width;x++)if(surface.pixels[y*surface.width+x]!==1+(y%5)*3+x%3)assert.fail(`pixel ${x},${y}`);
  assert.throws(()=>drawOddballzBackground(surface,{width:0,height:0,stride:0,pixels:new Uint8Array(0)}),/no pixels/);
+ // A tile's padded bottom-up rows can also be larger than the destination.
+ const padded={width:3,height:2,stride:4,pixels:[4,5,6,250,1,2,3,251]};
+ const cropped=createOddballzSurface(2,5);
+ drawOddballzBackground(cropped,padded);
+ assert.deepEqual([...cropped.pixels],[1,2,4,5,1,2,4,5,1,2]);
+ const short=createOddballzSurface(5,1);
+ drawOddballzBackground(short,padded);
+ assert.deepEqual([...short.pixels],[1,2,3,1,2]);
 });
 
 test('the stage: the page\'s space at one stage pixel per CSS pixel, a whole-number zoom only on a very large page, never under 375 by 300',()=>{
@@ -200,6 +265,18 @@ test('after a new size the shelf stays where it is and only its top strip is kep
  playpen.resize({width:375,height:300});assert.deepEqual(playpen.shelf,{x:37,y:270,width:338,height:277});
 });
 
+test('stage replay captures the supplied opening date once and keeps reading the same civil clock',()=>{
+ const scene={shelf:tinyShelf()},stage={width:375,height:300};
+ let now=new Date(2026,10,18,23,59,59);
+ const playpen=createOddballzPlaypen(scene,stage,{readLocalTime:()=>now});
+ assert.deepEqual(playpen.world.shell.openingDate,[18,11,126]);
+ now=new Date(2026,10,19,0,0,1);
+ assert.deepEqual(playpen.world.shell.openingDate,[18,11,126]);
+ assert.equal(playpen.world.readLocalTime(),now);
+ const reopened=createOddballzPlaypen(scene,stage,{readLocalTime:()=>now});
+ assert.deepEqual(reopened.world.shell.openingDate,[19,11,126]);
+});
+
 // A small stand-in for SHLF: every frame the draw names, each one pixel of its own index at its own place, so the
 // stage shows what was drawn where and, where two frames meet, which came last.
 function tinyShelf(extra={}){
@@ -241,14 +318,191 @@ function memoryBundle(items,{eggs=[],playpens=[]}={}){
   const bytes=served.get(name);return bytes?{ok:true,status:200,arrayBuffer:async()=>bytes.slice().buffer}:{ok:false,status:404};};
  return{manifest,fetch,asked,served};
 }
+test('original resource verification shares a whole-file digest and checks padded or replaced input independently',async t=>{
+ const bytes=Uint8Array.of(1,2,3),padded=Uint8Array.of(1,2,3,0);
+ const made=memoryBundle({whole:{bytes},padded:{bytes:padded}});
+ for(const [key,row] of Object.entries(made.manifest.files)){
+  row.resource={size:bytes.length,sha256:sha(bytes)};
+  row.source={type:'TXT',name:'TEXT',path:'text/TEXT.txt',module:'common/base'};
+ }
+ const bundle=await openOddballzBundle({fetch:url=>url.endsWith('manifest.json')?made.fetch(url):new Response(made.served.get(url.split('/').pop()))});
+ const read=(key,from=bundle)=>namedResource(from,key,'TXT','TEXT','text/TEXT.txt');
+ const subtle=globalThis.crypto.subtle,digest=subtle.digest.bind(subtle),hashed=[];
+ t.mock.method(subtle,'digest',(algorithm,buffer)=>{hashed.push(buffer.byteLength);return digest(algorithm,buffer);});
+ assert.deepEqual(await read('whole'),bytes);
+ assert.deepEqual(hashed.splice(0),[3]);
+ assert.deepEqual(await read('padded'),bytes);
+ assert.deepEqual(hashed.splice(0),[4,3]);
+ const changed={...bundle,file:async()=>Uint8Array.of(1,2,4)};
+ await assert.rejects(read('whole',changed),/not the resource/);
+ assert.deepEqual(hashed.splice(0),[3]);
+ bundle.manifest.files.whole.resource.sha256='0'.repeat(64);
+ await assert.rejects(read('whole'),/not the resource/);
+ assert.deepEqual(hashed,[3]);
+});
+
+test('a resource provider retaining a mutable body cannot reuse an earlier hash for changed bytes',async t=>{
+ const body=Uint8Array.of(9,8,7);
+ const made=memoryBundle({script:{bytes:body}});
+ Object.assign(made.manifest.files.script,{
+  resource:{size:3,sha256:sha(body)},source:{type:'TXT',name:'SCRIPT',path:'text/script.txt',module:'common/base'}
+ });
+ const bundle=await openOddballzBundle({fetch:url=>url.endsWith('manifest.json')?made.fetch(url):
+  {ok:true,arrayBuffer:async()=>body.buffer}});
+ const subtle=globalThis.crypto.subtle,digest=subtle.digest.bind(subtle);
+ let changed=false;
+ t.mock.method(subtle,'digest',(algorithm,bytes)=>{
+  const pending=digest(algorithm,bytes);
+  if(!changed){body[0]++;changed=true;}
+  return pending;
+ });
+ await assert.rejects(namedResource(bundle,'script','TXT','SCRIPT','text/script.txt'),/not the resource/);
+});
+
+test('the hand cursor catalogue keeps distinct IDs and checks a bounded batch before gameplay',async t=>{
+ const ids=[1000,1001,1003,1008,1057,1061,1285],frames=ids.map((_,i)=>Uint8Array.of(i,i+1,i+2));
+ frames[3]=frames[1].slice(); // distinct resource IDs may display the same hand
+ const made=memoryBundle({cursors:{bytes:Uint8Array.from(frames.flatMap(bytes=>[...bytes]))}});
+ made.manifest.cursors=ids;
+ made.manifest.files.cursors.parts=frames.map(bytes=>({size:bytes.length,sha256:sha(bytes)}));
+ const subtle=globalThis.crypto.subtle,digest=subtle.digest.bind(subtle);
+ let active=0,peak=0;
+ t.mock.method(subtle,'digest',async(algorithm,bytes)=>{
+  if(bytes.length!==3)return digest(algorithm,bytes);
+  active++;peak=Math.max(peak,active);
+  try{await new Promise(resolve=>setImmediate(resolve));return await digest(algorithm,bytes);}
+  finally{active--;}
+ });
+ const bundle=await openOddballzBundle({fetch:made.fetch}),cursors=await loadOddballzCursors(bundle);
+ assert.deepEqual([...cursors.keys()],ids);
+ for(const [i,id] of ids.entries())assert.deepEqual(cursors.get(id),frames[i]);
+ assert.ok(peak>1&&peak<=4,'simultaneous per-cursor checks: '+peak);
+ bundle.manifest.files.cursors.parts[5].sha256='0'.repeat(64);
+ await assert.rejects(loadOddballzCursors(bundle),/cursor 1061/);
+ const legacy=memoryBundle({});legacy.manifest.cursors=ids;
+ assert.equal((await loadOddballzCursors(await openOddballzBundle({fetch:legacy.fetch}))).size,0);
+ for(const list of [ids.slice(1),[...ids,1299],[1000,...ids.slice(0,-1)]]){
+  assert.throws(()=>checkOddballzManifest({...made.manifest,cursors:list}),/manifest is not valid/);
+ }
+});
+
+test('overlapping bundle consumers share a read and receive independent checked bytes',async()=>{
+ const encoded=ascii('encoded'),original=ascii('original');
+ const made=memoryBundle({'filmstrips/F.flm':{bytes:encoded,picture:{size:original.length,sha256:sha(original)}}});
+ let decodes=0,damaged=false;
+ const bundle=await openOddballzBundle({fetch:made.fetch,unpack:async()=>{
+  decodes++;const result=Buffer.from(original);if(damaged)result[0]^=1;return result;
+ }});
+ const key='filmstrips/F.flm',reads=()=>made.asked.filter(([url])=>url.endsWith('.bin')).length;
+ const first=bundle.file(key).then(bytes=>{bytes.fill(0);return bytes;});
+ const [changed,second,third]=await Promise.all([first,bundle.file(key),bundle.file(key)]);
+ assert.deepEqual(second,original);assert.deepEqual(third,original);
+ assert.notEqual(changed.buffer,second.buffer);assert.notEqual(second.buffer,third.buffer);
+ assert.equal(reads(),1);assert.equal(decodes,1);
+ damaged=true;
+ const failed=await Promise.allSettled([bundle.file(key),bundle.file(key)]);
+ for(const result of failed){assert.equal(result.status,'rejected');assert.match(result.reason.message,/rebuilt/);}
+ damaged=false;assert.deepEqual([...await bundle.file(key)],[...original]);
+ assert.equal(reads(),3);assert.equal(decodes,3);
+});
+test('picture downloads wait for verification slots and release them after a failed rebuild',async()=>{
+ const items={};
+ for(let i=0;i<12;i++){
+  const bytes=Uint8Array.of(i+1);
+  items['image'+i]={bytes,picture:{size:1,sha256:sha(bytes)}};
+ }
+ items.alias=items.image11;
+ const made=memoryBundle(items);
+ let release,ready,entered=0,failFirst=true;
+ const gate=new Promise(resolve=>{release=resolve;}),started=new Promise(resolve=>{ready=resolve;});
+ const bundle=await openOddballzBundle({fetch:made.fetch,unpack:async bytes=>{
+  if(++entered===6)ready();
+  await gate;
+  if(bytes[0]===1&&failFirst){failFirst=false;throw Error('invalid picture');}
+  return bytes;
+ }});
+ const all=Promise.allSettled(Object.keys(items).map(name=>bundle.file(name)));
+ await started;
+ const initiallyRequested=made.asked.length-1;
+ release();
+ const results=await all;
+ assert.equal(initiallyRequested,6);
+ assert.match(results[0].reason.message,/invalid picture/);
+ assert.deepEqual(results.slice(1).map(row=>row.value[0]),[2,3,4,5,6,7,8,9,10,11,12,12]);
+ assert.notEqual(results[11].value.buffer,results[12].value.buffer);
+ assert.equal(made.asked.length-1,12);
+ assert.deepEqual(await bundle.file('image0'),Uint8Array.of(1));
+});
+
+test('a stopped playpen drops queued bundle reads and cancels active picture rebuilds',async()=>{
+ const items={};
+ for(let i=0;i<8;i++){
+  const bytes=Uint8Array.of(i);
+  items['pic'+i]={bytes,picture:{size:1,sha256:sha(bytes)}};
+ }
+ const made=memoryBundle(items),owner=new AbortController(),reason=Error('playpen stopped');
+ let entered=0,start,finish;
+ const started=new Promise(resolve=>{start=resolve;}),hold=new Promise(resolve=>{finish=resolve;});
+ const requests=[],rebuilds=[];
+ const bundle=await openOddballzBundle({signal:owner.signal,fetch:(url,options)=>{
+  requests.push(options?.signal);return made.fetch(url,options);
+ },unpack:async(bytes,options)=>{
+  rebuilds.push(options?.signal);if(++entered===6)start();await hold;return bytes;
+ }});
+ const reads=Object.keys(items).map(key=>bundle.file(key)),results=Promise.allSettled(reads);
+ await started;owner.abort(reason);
+ try{
+  const queued=await Promise.allSettled(reads.slice(6));
+  assert.ok(queued.every(r=>r.status==='rejected'&&r.reason===reason));
+ }finally{finish();}
+ const settled=await results;
+ assert.equal(requests.length,7,'only the manifest and six admitted files were fetched');
+ assert.equal(rebuilds.length,6);
+ assert.ok([...requests,...rebuilds].every(signal=>signal===owner.signal));
+ assert.ok(settled.every(r=>r.status==='rejected'&&r.reason===reason));
+ await assert.rejects(bundle.file('pic0'),error=>error===reason);
+ assert.equal(requests.length,7);
+});
+
+test('concurrent aliases of a playpen resource share the transfer and preserve each caller’s bytes and validation',async()=>{
+ const bytes=ascii('same stored bytes'),picture=ascii('restored image'),descriptor={size:picture.length,sha256:sha(picture)};
+ const made=memoryBundle({first:{bytes},second:{bytes},image:{bytes,picture:descriptor},
+  'image-copy':{bytes,picture:descriptor},damaged:{bytes,picture:{...descriptor,sha256:'0'.repeat(64)}},short:{bytes}});
+ made.manifest.files.short.size--;
+ let decodes=0;
+ const bundle=await openOddballzBundle({fetch:made.fetch,unpack:async()=>{decodes++;return picture.slice();}});
+ const same=async(a,b,expected)=>{
+  const before=made.asked.length;
+  const first=bundle.file(a).then(result=>{result.fill(0);return result;});
+  const [mutated,copy]=await Promise.all([first,bundle.file(b)]);
+  assert.deepEqual(copy,expected);assert.notEqual(copy.buffer,mutated.buffer);
+  assert.equal(made.asked.length-before,1);
+ };
+ await same('first','second',bytes);await same('image','image-copy',picture);assert.equal(decodes,1);
+ const results=await Promise.allSettled(['first','image','damaged','short'].map(name=>bundle.file(name)));
+ assert.deepEqual(results[0].value,bytes);assert.deepEqual(results[1].value,picture);
+ assert.match(results[2].reason.message,/damaged \(rebuilt\)/);assert.match(results[3].reason.message,/short/);
+});
 test('the bundle: every file is checked against its manifest row, a picture is rebuilt and checked, frames are cut and checked',async()=>{
  const {flh,flm}=filmstripBytes(),sheet=sheetOf([[8,3],[4,2]],flm),packed=ascii('PACKED:sheet'),record=bytes=>({size:bytes.length,sha256:sha(bytes)});
  const made=memoryBundle({'palette':{bytes:paletteText(varied)},'filmstrips/T.flh':{bytes:flh},'filmstrips/T.flm':{bytes:packed,picture:record(sheet),frames:record(flm)}});
  const unpack=async bytes=>{assert.deepEqual(bytes,packed);return sheet;};
  const bundle=await openOddballzBundle({fetch:made.fetch,unpack});
- assert.deepEqual(made.asked[0],['/api/oddballz/bundle/manifest.json','no-store']);
+ assert.deepEqual(made.asked[0],['/api/oddballz/bundle/manifest.json','no-cache']);
  assert.deepEqual(await bundle.file('palette'),paletteText(varied));
- const strip=await bundle.filmstrip('filmstrips/T');assert.deepEqual(strip.frames.map(f=>f.name),['OneA','','TwoA']);assert.deepEqual(strip.frames[1].pixels.subarray(0,2),Uint8Array.of(23,24));
+ // Each complete FLH parse starts with its version DWORD. Count this table
+ // without counting header reads on the packed bitmap.
+ const read=DataView.prototype.getUint32;let parses=0,strip;
+ try{
+  DataView.prototype.getUint32=function(...args){
+   const value=read.apply(this,args);
+   if(this.byteLength===flh.length&&args[0]===0&&value===101)parses++;
+   return value;
+  };
+  strip=await bundle.filmstrip('filmstrips/T');
+ }finally{DataView.prototype.getUint32=read;}
+ assert.deepEqual(strip.frames.map(f=>f.name),['OneA','','TwoA']);assert.deepEqual(strip.frames[1].pixels.subarray(0,2),Uint8Array.of(23,24));
+ assert.equal(strip.named('TwoA'),strip.frames[2]);assert.equal(parses,1,'one FLH parse per verified filmstrip');
  await assert.rejects(bundle.file('nothing'),/has no nothing/);
  // A file that is not its row's bytes, a rebuilt picture that is not the recorded bitmap, frames that are not the tree's.
  const swapped=memoryBundle({'palette':{bytes:paletteText(varied)}});swapped.served.set(swapped.manifest.files.palette.file,ascii('other'));
@@ -259,6 +513,19 @@ test('the bundle: every file is checked against its manifest row, a picture is r
  // A server without the bundle: the error says so; another failure does not.
  await assert.rejects(openOddballzBundle({fetch:async()=>({ok:false,status:404})}),error=>error.missing===true);
  await assert.rejects(openOddballzBundle({fetch:async()=>({ok:false,status:500})}),error=>error.missing===undefined&&/Cannot load/.test(error.message));
+});
+
+test('opening a modern bundle accepts authored hyphenated resource groups and fetches only digest URLs',async()=>{
+ const names=['egg-info/strings/441','egg-info/entries/WA/tag','cat-sounds/WA','cat-waves/GZ/GZ_EGOT1','egg-tips/HK'];
+ const items=Object.fromEntries(names.map((name,i)=>[name,{bytes:Uint8Array.of(i+1)}]));
+ const made=memoryBundle(items),bundle=await openOddballzBundle({fetch:made.fetch});
+ for(const name of names)assert.deepEqual(await bundle.file(name),items[name].bytes);
+ assert.deepEqual(made.asked.map(([url])=>url),['manifest.json',...names.map(name=>made.manifest.files[name].file)].map(file=>ODDBALLZ_BUNDLE_ROUTE+file));
+ for(const key of ['egg-info/../WA','egg-info//WA','egg-info/.WA','egg-info/%2fWA','egg-info/WA?file','egg-info/WA\\tag','cat-/WA']){
+  const bad=memoryBundle({[key]:{bytes:Uint8Array.of(1)}});
+  await assert.rejects(openOddballzBundle({fetch:bad.fetch}),/manifest is not valid/);
+  assert.equal(bad.asked.length,1);
+ }
 });
 
 test('a manifest is checked before anything is fetched from it',()=>{
@@ -280,9 +547,12 @@ function treeBundle(){
  if(cached)return cached;
  const out=fs.mkdtempSync(path.join(os.tmpdir(),'oddballz-bundle-')),run=spawnSync(python,['-m','tools.oddballz_assets','bundle','--out',out],{cwd:root,encoding:'utf8',env:{...process.env,PYTHONPATH:root}});
  assert.equal(run.status,0,run.stdout+run.stderr);
+ return cached=readTreeBundle(out);
+}
+function readTreeBundle(out){
  const keeper=createBrowserPictureKeeper({Worker:null}),asked=[];
  const fetch=async url=>{const name=url.slice(ODDBALLZ_BUNDLE_ROUTE.length);asked.push(name);assert.match(name,/^(?:manifest\.json|[a-f0-9]{64}\.bin)$/);const bytes=fs.readFileSync(path.join(out,name));return{ok:true,status:200,json:async()=>JSON.parse(bytes.toString('utf8')),arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};};
- return cached={out,asked,keeper,open:()=>openOddballzBundle({fetch,unpack:packed=>keeper.unpack(packed)})};
+ return {out,asked,keeper,open:()=>openOddballzBundle({fetch,unpack:packed=>keeper.unpack(packed)})};
 }
 test.after(()=>{if(cached){cached.keeper.close?.();fs.rmSync(cached.out,{recursive:true,force:true});}});
 const record=name=>{const [folder,file]=name;return JSON.parse(fs.readFileSync(path.join(tree,folder,'module.json'),'utf8')).entries.find(entry=>entry.file===file);};
@@ -311,9 +581,9 @@ test('the tree\'s bundle: the palette the game reads, and its transparent indice
 
 test('the tree\'s bundle: filmstrips rebuild to the FLM bytes the tree records, from JPEG XL alone',{skip:reason},async()=>{
  const made=treeBundle(),bundle=await made.open(),{manifest}=bundle;
- assert.equal(manifest.format,'oddballz-bundle-v1');assert.equal(Object.keys(manifest.files).length,81);
+ assert.equal(manifest.format,'oddballz-bundle-v1');assert.equal(Object.keys(manifest.files).length,139);
  // Milestone 6: the open funnel's filmstrip, the creatures that can hatch (their LNZ, scripts and textures), the cursors.
- assert.deepEqual(manifest.hatchable.map(h=>[h.code,h.name,h.textures.join(' ')]),[['QP','Quadrapus','BLUPURP'],['AN','Zott','TERRY_CL ANT6 ANT7 ANT4'],['WA','Walret','HAIR10'],['AE','Modvark','TERRY_CL ELFANT10 LEOPARD'],['LP','Lips','HAIR10 TERRY_CL BLUPURP']]);
+ assert.deepEqual(manifest.hatchable.map(h=>[h.code,h.name,h.textures.join(' ')]),[['HK','Honker','PLUSH HAIR10'],['QP','Quadrapus','BLUPURP'],['AN','Zott','TERRY_CL ANT6 ANT7 ANT4'],['WA','Walret','HAIR10'],['DI','Dynaroo','SUEDE10 POLKA12 POLKA15 PURP'],['AE','Modvark','TERRY_CL ELFANT10 LEOPARD'],['LP','Lips','HAIR10 TERRY_CL BLUPURP']]);
  for(const h of manifest.hatchable)assert.deepEqual([manifest.files[`creatures/${h.code}/lnz`].size%512,manifest.files[`creatures/${h.code}/scripts`].resource.size],[0,manifest.files[`creatures/${h.code}/scripts`].size],h.code);
  assert.equal(manifest.files['creatures/WA/lnz'].sha256,manifest.files['creature/lnz'].sha256);
  assert.deepEqual([manifest.cursors.length,manifest.cursors[0],manifest.cursors.at(-1),manifest.files.cursors.parts.length,manifest.files.cursors.size],[70,1000,1285,70,70*326]);
@@ -334,8 +604,13 @@ test('the tree\'s bundle: filmstrips rebuild to the FLM bytes the tree records, 
   assert.equal(bytes.subarray(0,4).toString('latin1')==='PZJX',Boolean(row.picture),name);assert.notEqual(bytes.subarray(0,2).toString('latin1'),'BM',name);
  }
  assert.deepEqual(fs.readdirSync(made.out).sort(),[...new Set(Object.values(manifest.files).map(row=>row.file)),'manifest.json'].sort());
- // SHLF and PLAY: the frames' rows are the bytes of the original FLM resources (the tree's records of their size and SHA-256).
- for(const [name,folder,stem,count] of [['filmstrips/SHLF','common/base','SHLF',84],['filmstrips/PLAY','common/base','PLAY',2],['filmstrips/FUNL','common/base','FUNL',1],['eggs/HK','eggs/HONKER/odd','HK',30]]){
+ // Reconstructed frame bytes must match the original FLM records in the asset tree.
+ for(const [name,folder,stem,count] of [
+  ['filmstrips/SHLF','common/base','SHLF',84],['filmstrips/PLAY','common/base','PLAY',2],['filmstrips/FUNL','common/base','FUNL',1],
+  ['filmstrips/RGUN','common/base','RGUN',17],['filmstrips/VIEW','common/base','VIEW',11],['filmstrips/MOLE','common/base','MOLE',33],
+  ['filmstrips/BALL','common/retail','BALL',54],
+  ['eggs/HK','eggs/HONKER/odd','HK',30]
+ ]){
   const strip=await bundle.filmstrip(name),tableRecord=record([folder,`filmstrips/${stem}.flh`]),flmRecord=record([folder,`filmstrips/${stem}.jxl`]);
   assert.equal(strip.frames.length,count);assert.equal(flmRecord.type,'FLM');
   assert.deepEqual(manifest.files[name+'.flm'].frames,{size:flmRecord.size,sha256:flmRecord.sha256});assert.equal(manifest.files[name+'.flh'].sha256,tableRecord.sha256);
@@ -350,8 +625,8 @@ test('the tree\'s bundle: filmstrips rebuild to the FLM bytes the tree records, 
  assert.deepEqual(['ShlfA','ShlfB','ShlfC','Shlf_FnlA','EggA','EggL_Shadow','ViewA'].map(name=>{const f=shelf.named(name);return[f.left,f.top,f.width,f.height];}),[[29,24,338,277],[171,24,196,277],[174,24,193,94],[46,24,118,14],[46,110,28,37],[137,201,29,40],[210,236,53,23]]);
 });
 
-test('the tree\'s bundle: the first start\'s background is the Logo tile, exactly, and every bitmap background reads as the program reads it',{skip:reason},async()=>{
- const bundle=await treeBundle().open(),scene=await loadOddballzPlaypen(bundle),{rgb,colours,tile}=scene;
+test('the tree\'s bundle: the optional Logo background reproduces its original tile, and every bitmap background reads as the program reads it',{skip:reason},async()=>{
+ const bundle=await treeBundle().open(),scene=await loadOddballzPlaypen(bundle,{background:'Logo'}),{rgb,colours,tile}=scene;
  assert.equal(scene.background,'Logo');assert.deepEqual([tile.name,tile.width,tile.height,tile.left,tile.top],['default',128,128,0,0]);
  // The tile has no pixel of either transparent index, so whether its copies are keyed cannot change the picture.
  const used=new Set();for(let y=0;y<128;y++)for(let x=0;x<128;x++)used.add(tile.pixels[y*tile.stride+x]);assert.equal(used.has(225)||used.has(172),false);
@@ -375,7 +650,7 @@ test('the tree\'s bundle: the first start\'s background is the Logo tile, exactl
  // 19 keep every index; where a bitmap's own colour table differs from the palette its pixels are redrawn through the
  // look-up: four in part, PLAIN wholly.
  assert.deepEqual(Object.entries(sizes).filter(([,[,,changed]])=>changed).map(([name,[w,h,changed]])=>`${name} ${changed}/${w*h}`),['AGAR 545/16384','ODDBALL5 41/4096','OIC 1928/16384','PLAIN 1024/1024','PLANET_Z 560/16384']);
- const chosen=await loadOddballzPlaypen(bundle,{background:'ODD_MOON'});assert.equal(chosen.background,'ODD_MOON');assert.equal((await loadOddballzPlaypen(bundle,{background:'NOPE'})).background,'Logo');
+ const chosen=await loadOddballzPlaypen(bundle,{background:'ODD_MOON'});assert.equal(chosen.background,'ODD_MOON');assert.equal((await loadOddballzPlaypen(bundle,{background:'NOPE'})).background,'PLAIN');
 });
 
 // A stage built here the other way round: for each pixel, the last thing the shelf's draw puts there that is not the
@@ -396,7 +671,7 @@ function composed(scene,background,{width=640,height=480,place={x:282,y:163}}={}
 const samePixels=(surface,expected,what)=>{assert.equal(surface.pixels.length,expected.length,what);for(let i=0;i<expected.length;i++)if(surface.pixels[i]!==expected[i])assert.fail(`${what}: stage pixel ${i%surface.width},${Math.trunc(i/surface.width)}`);};
 
 test('the tree\'s bundle: the playpen of a first start, pixel for pixel in the order the original draws',{skip:reason},async()=>{
- const bundle=await treeBundle().open(),scene=await loadOddballzPlaypen(bundle),{surface,shelf}=drawOddballzPlaypen({...scene,stage:{width:640,height:480}}),strip=scene.shelf,tile=scene.tile;
+ const bundle=await treeBundle().open(),scene=await loadOddballzPlaypen(bundle,{background:'Logo'}),{surface,shelf}=drawOddballzPlaypen({...scene,stage:{width:640,height:480}}),strip=scene.shelf,tile=scene.tile;
  assert.deepEqual([surface.width,surface.height],[640,480]);assert.deepEqual(shelf,{x:282,y:163,width:338,height:277});
  const expected=composed(scene,(x,y)=>tile.pixels[(127-y%128)*tile.stride+x%128]);
  assert.deepEqual(expected.eggs,['Honker A','Quadrapus B','Zott D','Walret G','Dynaroo H','Modvark I','Lips J']);
@@ -411,7 +686,7 @@ test('the tree\'s bundle: the playpen of a first start, pixel for pixel in the o
 });
 
 test('the tree\'s bundle: the playpen at the sizes a page gives it, and after the window changes size',{skip:reason},async()=>{
- const bundle=await treeBundle().open(),scene=await loadOddballzPlaypen(bundle),tile=scene.tile,logo=(x,y)=>tile.pixels[(127-y%128)*tile.stride+x%128];
+ const bundle=await treeBundle().open(),scene=await loadOddballzPlaypen(bundle,{background:'Logo'}),tile=scene.tile,logo=(x,y)=>tile.pixels[(127-y%128)*tile.stride+x%128];
  // A desktop window, the smallest stage, a phone upright and sideways: the background fills the stage from its corner
  // and the shelf sits 20 from the right and 40 from the bottom (at the top when the stage is too low for that).
  for(const [width,height,x,y] of [[1280,756,922,439],[375,300,17,0],[390,788,32,471],[844,334,486,17]]){
@@ -434,7 +709,7 @@ test('the tree\'s bundle: a chosen bitmap background under the shelf, pixel for 
  const pins={ODD_MOON:['141762b3ea904a6eee529675982686bfdaae84475bdca2f3e482644caca900d7','256935842ece6b17e048e0a79ec053c11d28ba960a416df4885f145c255abd8e',0],OIC:['7173e2181496e167c557139c78f4dc96b3f07f971a128719caaeadf753b2b8c1',null,1928],PLAIN:['52040709d177d702f1d27d00b2310814744488e105d421db411fd8b64a10fa58',null,1024]};
  const bundle=await treeBundle().open();
  for(const [name,[stage,canvas,remapped]] of Object.entries(pins)){
-  const scene=await loadOddballzPlaypen(bundle,{background:name}),{surface}=drawOddballzPlaypen({...scene,stage:{width:640,height:480}}),{rgb,colours}=scene;
+  const scene=await loadOddballzPlaypen(bundle,name==='PLAIN'?{}:{background:name}),{surface}=drawOddballzPlaypen({...scene,stage:{width:640,height:480}}),{rgb,colours}=scene;
   assert.equal(scene.background,name);
   // Stage pixel (x, y) is the original file's pixel (x mod width, y mod height), rows bottom-up and not padded, kept
   // when it is not 0 or 255 and the file's colour for it is the palette's, else the look-up's entry for that colour.
@@ -450,14 +725,21 @@ test('the tree\'s bundle: a chosen bitmap background under the shelf, pixel for 
 });
 
 // ---- Milestone 6: the playpen of a first start, as the program starts (world.js): no creature out. ----
-test('the tree\'s bundle: a first start shows the eggs in their crate and no creature, at every size and after resizes',{skip:reason},async()=>{
+// An existing bundle can exercise startup without regenerating its assets.
+const firstStartBundle=process.env.ODDBALLZ_TEST_FIRST_START_BUNDLE;
+test('the tree\'s bundle: a first start shows the eggs in their crate and no creature, at every size and after resizes',{skip:firstStartBundle?false:reason},async t=>{
  const {loadOddballzHatching}=await import('../web/oddballz/bundle.js');
- const bundle=await treeBundle().open(),scene=await loadOddballzPlaypen(bundle);Object.assign(scene,await loadOddballzHatching(bundle,scene));
+ const fixture=firstStartBundle?readTreeBundle(firstStartBundle):treeBundle();
+ if(firstStartBundle)t.after(()=>fixture.keeper.close?.());
+ const bundle=await fixture.open(),scene=await loadOddballzPlaypen(bundle,{background:'Logo'});Object.assign(scene,await loadOddballzHatching(bundle,scene));
  const tile=scene.tile,logo=(x,y)=>tile.pixels[(127-y%128)*tile.stride+x%128];
- assert.deepEqual([...scene.creatures.keys()],['QP','AN','WA','AE','LP']);assert.equal(scene.standFrame,scene.header.animations[1].first);
+ assert.deepEqual([...scene.creatures.keys()],firstStartBundle?bundle.manifest.hatchable.map(h=>h.code):['HK','QP','AN','WA','DI','AE','LP']);assert.equal(scene.standFrame,scene.header.animations[1].first);
  // The creature is in its egg (hidden), the egg in the shelf: the stage is the milestone 3 composition, pixel for pixel.
  const desktop=createOddballzPlaypen(scene,{width:1280,height:757});
- assert.deepEqual([desktop.creature,desktop.being,desktop.world.cat.gs.state,desktop.world.cat.sm.state,desktop.world.egg.holder,desktop.cursor],[null,null,0x1c,0x54,'shelf',1000]);
+ assert.equal(desktop.creature,null,'the creature is hidden before hatching');
+ assert.ok(desktop.being,'common animation resources initialize the hidden body');
+ assert.ok(desktop.world.egg.holder===desktop.world.shelf,'the shelf owns the unhatched egg');
+ assert.deepEqual([desktop.world.cat.gs.state,desktop.world.cat.sm.state,desktop.cursor],[0x1c,0x54,1000]);
  for(const [width,height] of [[1280,757],[900,557],[1500,907],[420,300]]){
   if(width!==1280)desktop.resize({width,height});
   const {surface,shelf}=desktop.draw();samePixels(surface,composed(scene,logo,{width,height,place:shelf}).pixels,`${width}x${height}`);

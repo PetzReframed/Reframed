@@ -37,6 +37,15 @@ test('zero-length normalized paint direction retains original x87 indefinite DWO
  assert.deepEqual(point,{field0:-2147483648,field4:-2147483648,field8:-2147483648});
 });
 
+test('resizing a paint ball preserves the sign and order of all three authored offsets',()=>{
+ const {d,paint,api}=fixture(),point={};
+ d.setFloat64(0,-2,true);d.setFloat64(8,3,true);d.setFloat64(16,-6,true);
+ api.prepare(paint,15,point);
+ assert.deepEqual(point,{field0:-2,field4:3,field8:-6});
+ api.prepare(paint,28,point);
+ assert.deepEqual(point,{field0:-4,field4:6,field8:-12});
+});
+
 test('fixed-colour Bunny paint retains texture75 and mapped119 with distinct shades; out-of-band185 disables it',()=>{
  const f=fixture(),model=f.alloc(0x2000),ballz=f.view(f.alloc(0xb000),0xb000,[0x184]),state=f.alloc(0x80),frame={field544:f.alloc(10)},parent=f.view(f.alloc(64),64,[0x30]),textures=f.alloc(12),texture=f.alloc(0x144);
  Object.assign(ballz,{field184:model,field150:1});Object.assign(parent,{field20:0,field24:0,field28:11,field2c:11});

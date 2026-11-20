@@ -31,11 +31,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from petz.server import handler_for, PetzHTTPServer
-from tests.native_application_context import native, application_worker
-from tests.check_browser_native_goto import AREA, travel
-from tools.assets.source import game_file
+from tests.native_application_context import application_worker
+
+
+def native(page, source, arg=None):
+    worker = application_worker(page)
+    if worker:
+        return worker.evaluate(f"arg=>({source})(self.nativeApplicationRuntime,null,self,arg)", arg)
+    return page.evaluate(f"arg=>({source})(entryModule.applicationSession.runtime,null,window,arg)", arg)
+
+
+AREA = "R=>{const b=R.owners.world.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)));}"
 
 WORLD = 'R.owners.world'
 MODULES = ('/native-custom-breeds.js', '/custom-breed-file.js', '/native-breed-code-evidence.js', '/native-pet-palettes.js')
@@ -59,10 +65,10 @@ COUNT = """async({before,picture,rect,colours,magentas,warm})=>{const load=async
  const old=a.x.getImageData(left,top,width,height).data,now=b.x.getImageData(left,top,width,height).data,key=v=>v[0]<<16|v[1]<<8|v[2],ramps=new Set(colours.map(key)),others=new Set(magentas.map(key)),warms=new Set(warm.map(key));
  let changed=0,ramp=0,magenta=0,warmed=0;for(let i=0;i<now.length;i+=4){if(old[i]===now[i]&&old[i+1]===now[i+1]&&old[i+2]===now[i+2])continue;changed++;const value=now[i]<<16|now[i+1]<<8|now[i+2];if(ramps.has(value))ramp++;else if(others.has(value))magenta++;else if(warms.has(value))warmed++;}
  return{pixels:width*height,changed,ramp,magenta,warm:warmed};}"""
-# The slot pet's projected rectangle (Pet +328) in page coordinates, and from the game palette the ramp 140..149
+# The offered pet's live draw RECT (+140, returned by +28) in page coordinates, and from the game palette the ramp 140..149
 # (blue) and the ramps 40..69 (tan, brown and orange, which a Calico has and the fixture palette turns grey) as RGB.
-RECT = f"""async(R,C,G,i)=>{{const {{createNativePetSocialAwareness}}=await import('/native-pet-social-awareness.js'),{{world,windows}}=R.owners,p=world.global66aacc.execution['field'+(0x3cf0+i*16).toString(16)],q=createNativePetSocialAwareness(world).invoke(p,p.execution.field0,0x328,{{}},p),c=windows.clientElement(world.getShlGlobals().field540),r=c.getBoundingClientRect(),x=v=>r.left+v*r.width/c.clientWidth,y=v=>r.top+v*r.height/c.clientHeight,palette=world.getNativeBitmapDibPalette(),bytes=palette instanceof Uint8Array?palette:palette.backing;
- return{{rect:{{left:x(q.field0),top:y(q.field4),right:x(q.field8),bottom:y(q.field0c??q.fieldc)}},colours:Array.from({{length:10}},(_,k)=>[bytes[(140+k)*4+2],bytes[(140+k)*4+1],bytes[(140+k)*4]]),warm:Array.from({{length:30}},(_,k)=>[bytes[(40+k)*4+2],bytes[(40+k)*4+1],bytes[(40+k)*4]])}};}}"""
+RECT = f"""(R,C,G,i)=>{{const {{world,windows}}=R.owners,p=world.global66aacc.execution['field'+(0x3cf0+i*16).toString(16)],q=p.execution,c=windows.clientElement(world.getShlGlobals().field540),r=c.getBoundingClientRect(),x=v=>r.left+v*r.width/c.clientWidth,y=v=>r.top+v*r.height/c.clientHeight,palette=world.getNativeBitmapDibPalette(),bytes=palette instanceof Uint8Array?palette:palette.backing;
+ return{{rect:{{left:x(q.field140),top:y(q.field144),right:x(q.field148),bottom:y(q.field14c)}},colours:Array.from({{length:10}},(_,k)=>[bytes[(140+k)*4+2],bytes[(140+k)*4+1],bytes[(140+k)*4]]),warm:Array.from({{length:30}},(_,k)=>[bytes[(40+k)*4+2],bytes[(40+k)*4+1],bytes[(40+k)*4]])}};}}"""
 SLOTS = f"""R=>{{const {{world,heap}}=R.owners,s=world.global66aacc.execution,text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));return[s.field3cf0,s.field3d00].map(p=>p?{{breed:text(heap.bytes(p,0x3694+0x330,256)),id:new DataView(heap.bytes(p,0x3692,2).slice().buffer).getInt16(0,true),path:text(heap.bytes(p,0x3694+0x202,260))}}:null);}}"""
 PETS = f"""R=>{{const {{world:w,heap}}=R.owners,c=w.global66ab54?.execution,text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),pet=p=>p?{{name:text(heap.bytes(p,0x3694+2,256)),breed:text(heap.bytes(p,0x3694+0x102,256)),path:text(heap.bytes(p,0x3694+0x202,260)),id:new DataView(heap.bytes(p,0x3692,2).slice().buffer).getInt16(0,true)}}:null;
  return{{area:text(Uint8Array.from(w.global66a820.field32a)),rows:w.global66aa04,caseSlots:c?[pet(c.field3d98.fieldc),pet(c.field3da8.fieldc)]:null}};}}"""
@@ -76,6 +82,7 @@ NODE = str(ROOT / '.venv/Lib/site-packages/playwright/driver/node.exe')
 def build(out, name, number, palette=None):
     """A Calico with every ball blue, under the given breed name and ID (the shipped ones for a replacement);
     palette: the palette its adult definition names."""
+    from tools.assets.source import game_file
     parent = out / 'stock' / 'Calico.cat'  # the stock breed as the asset tree makes it; the fixture reads a file
     parent.parent.mkdir(exist_ok=True)
     parent.write_bytes(game_file('Resource/Catz/Calico.cat').read_bytes())
@@ -113,7 +120,11 @@ class Game:
         page.on('pageerror', lambda e: self.errors.append(getattr(e, 'stack', None) or str(e)))
         page.on('console', lambda m: self.console.append(m.text) if m.type == 'error' else None)
         page.goto(self.origin + ('/?runtime=main' if self.runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        return self.ready(answer)
+
+    def ready(self, answer=False):
+        page = self.page
+        page.evaluate("async()=>{window.entryModule=await import(document.querySelector('script[type=module][src]').src);}")
         until = time.monotonic() + 240
         while True:
             assert time.monotonic() < until, 'The game did not start'
@@ -191,6 +202,7 @@ class Game:
         of the game palette's warm colours (until one has more than 300), the look where the pet is most in view:
         a pet beside it, or the edge of the room, can hide most of it at one look."""
         if native(self.page, AREA) != 'Adoption Center':  # a profile with a pet starts in the Family Room
+            from tests.check_browser_native_goto import travel
             travel(self.page, self.poll, lambda: self.state()['tick'], 'global66ab54', 0x3ca4, 'Adoption Center')
         self.page.mouse.move(5, 5); self.ticks(5)
         before = base64.b64encode(self.page.screenshot()).decode()
@@ -211,7 +223,7 @@ class Game:
             if (best['ramp'] + best['magenta'] if coloured else best['warm']) > (1000 if coloured else 300): break
         return slot, rows, best
 
-    def adopt(self, breed):
+    def adopt(self, breed, pet_name=PET):
         self.press(2)
         adopted, deadline = None, time.monotonic() + 120
         while time.monotonic() < deadline:
@@ -225,14 +237,14 @@ class Game:
                 identity = dialog.last.get_attribute('data-native-dialog-id')
                 heading = self.page.locator('[role=dialog] [data-native-control-id="1108"]').last.text_content() if identity == '163' else ''
                 if identity == '163' and adopted is None and heading.endswith(' ' + breed):
-                    for control, value in (('1102', PET), ('1103', OWNER)):
+                    for control, value in (('1102', pet_name), ('1103', OWNER)):
                         field = self.page.locator(f'[role=dialog] [data-native-control-id="{control}"]').last
                         field.click(); self.page.keyboard.press('Control+A'); self.page.keyboard.press('Delete'); self.page.keyboard.type(value)
                     self.page.locator('[role=dialog] [data-native-control-id="1"]').last.click()
                     self.page.locator('[role=dialog][data-native-dialog-id="164"]').wait_for(timeout=30000)
                     pledge = self.page.evaluate("()=>[...document.querySelectorAll('[role=dialog][data-native-dialog-id=\"164\"] [data-native-control-id]')].map(e=>e.textContent)")
                     self.page.locator('[role=dialog][data-native-dialog-id="164"] [data-native-control-id="1"]').click()
-                    adopted = {'heading': heading, 'pledge': [line for line in pledge if PET in line]}
+                    adopted = {'heading': heading, 'pledge': [line for line in pledge if pet_name in line]}
                 elif identity == '163':
                     self.page.locator('[role=dialog] [data-native-control-id="2"]').last.click()
             self.page.wait_for_timeout(100)
@@ -394,6 +406,8 @@ def run(browser, origin, runtime, out, last):
 
 
 def main():
+    from petz.import_assets import load_project_assets
+    from petz.server import handler_for, PetzHTTPServer
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['main', 'worker'], default='worker')
     parser.add_argument('--out', required=True)

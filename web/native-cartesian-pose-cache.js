@@ -56,6 +56,20 @@ const pointer = value => {
   return value;
 };
 const executionStates = new WeakSet();
+const heapFrames = new WeakMap();
+const typedPrototype = Object.getPrototypeOf(Uint32Array.prototype);
+const arrayBufferOf = Object.getOwnPropertyDescriptor(typedPrototype, 'buffer').get;
+const arrayLength = Object.getOwnPropertyDescriptor(typedPrototype, 'length').get;
+
+// nativeBallzFrameStorage installs a lifetime-checked getter over the private
+// frame projection. Its ordinary heap and that exact getter permit a single
+// destination lookup during a callback-free MOVSD.
+export function registerNativeCartesianFrameStorage(frame, span) {
+  if (span?.bytes === frame) heapFrames.set(frame, {
+    getter: Object.getOwnPropertyDescriptor(frame, 'state').get,
+    memory: span.memory, bytes: span.memory.bytes, life: span.life,
+  });
+}
 
 // Every state and frame field is an own enumerable accessor over the DWORDs
 // the object was made with (kept under WORDS). The accessor pairs are shared
@@ -84,12 +98,17 @@ function fields(target, words, descriptors) {
 }
 
 const plainStates = new WeakSet();
-export function createNativeCartesianPoseState(words) {
+function poseStorage(words) {
   if (!(words instanceof Uint32Array) || words.length !== 77) fail("77 explicit state DWORDs");
-  const state = { words, bytes: new Uint8Array(words.buffer, words.byteOffset, words.byteLength) };
-  fields(state, words, STATE_FIELDS);
+  return { words, bytes: new Uint8Array(words.buffer, words.byteOffset, words.byteLength) };
+}
+function exposePoseFields(state) {
+  fields(state, state.words, STATE_FIELDS);
   plainStates.add(state);
   return state;
+}
+export function createNativeCartesianPoseState(words) {
+  return exposePoseFields(poseStorage(words));
 }
 // The DWORDs behind a state made by createNativeCartesianPoseState. Its field
 // accessors are own and non-configurable, so reading a field from it, or from
@@ -185,7 +204,34 @@ export function createNativeCartesianPoseCache(actor, world) {
   return { get: (nodeKey, state) => getCartesianPose(actor, world, nodeKey, state) };
 }
 
-function getCartesianPose(actor, world, nodeKey, state) {
+function copyPrivatePose(frame, input) {
+  const owner = heapFrames.get(frame);
+  if (!owner || owner.life.freed || Object.getOwnPropertyDescriptor(owner.memory, 'bytes')?.value !== owner.bytes ||
+      Object.getOwnPropertyDescriptor(frame, 'state')?.get !== owner.getter ||
+      !ArrayBuffer.isView(input) || Object.getPrototypeOf(input) !== Uint32Array.prototype) return false;
+  const state = frame.state;
+  if (!plainStates.has(state)) return false;
+  const destination = Object.getOwnPropertyDescriptor(state, 'words')?.value;
+  if (destination !== state[WORDS] || !ArrayBuffer.isView(destination) ||
+      Object.getPrototypeOf(destination) !== Uint32Array.prototype ||
+      arrayLength.call(destination) !== 77 || arrayLength.call(input) !== 77) return false;
+  const src = arrayBufferOf.call(input), dst = arrayBufferOf.call(destination);
+  if (!(src instanceof ArrayBuffer) || !(dst instanceof ArrayBuffer) || src === dst) return false;
+  Uint32Array.prototype.set.call(destination, input);
+  return true;
+}
+
+// 459140 supplies a new adapter over its live BallState. Validate both views
+// before looking up the renderer hook. Only the hook or a cache miss receives
+// that adapter; a hit writes four DWORDs directly into the same storage.
+export function getNativeCartesianDrawingFrame(actor, world, nodeKey, words, callDrawing) {
+  const state = poseStorage(words);
+  if (world.getNativeBallzDrawingCartesian !== undefined)
+    return callDrawing('getNativeBallzDrawingCartesian', actor, nodeKey, exposePoseFields(state));
+  return getCartesianPose(actor, world, nodeKey, state, true);
+}
+
+function getCartesianPose(actor, world, nodeKey, state, drawingInput = false) {
   const node = object(call(actor, world, "getRawFrameNode", nodeKey), "a live receiver");
   const count = (signed(node.field150, "field150") + signed(node.field10c0, "field10c0")) | 0;
   const input = stateWords(state);
@@ -198,20 +244,31 @@ function getCartesianPose(actor, world, nodeKey, state) {
     if (word !== 57) continue;
     node.field7b28 = index;
     const hit = slot(node, index);
-    state.field104 = hit.bounds[0];
-    state.field108 = hit.bounds[1];
-    state.field10c = hit.bounds[3];
-    state.field110 = hit.bounds[4];
+    if (drawingInput) {
+      input[0x104 / 4] = hit.bounds[0];
+      input[0x108 / 4] = hit.bounds[1];
+      input[0x10c / 4] = hit.bounds[3];
+      input[0x110 / 4] = hit.bounds[4];
+    } else {
+      state.field104 = hit.bounds[0];
+      state.field108 = hit.bounds[1];
+      state.field10c = hit.bounds[3];
+      state.field110 = hit.bounds[4];
+    }
     return slot(node, index);
   }
 
+  if (drawingInput) exposePoseFields(state);
   node.field7b2c = (signed(node.field7b2c, "field7b2c") + 1) | 0;
   if (node.field7b2c >= 4) node.field7b2c = 0;
   node.field7b28 = node.field7b2c;
   const frame = slot(node, node.field7b2c);
   const retained = frame.fieldf4;
-  // Forward MOVSD, deliberately not TypedArray.set's overlap-safe copy.
-  for (let word = 0; word < 77; word++) frame.state.words[word] = input[word];
+  // Forward MOVSD for overlapping storage, shared memory and observable
+  // projections. A private disjoint pair has the same 308 result bytes.
+  if (!copyPrivatePose(frame, input)) {
+    for (let word = 0; word < 77; word++) frame.state.words[word] = input[word];
+  }
   frame.fieldf4 = retained;
   const source = pointer(state.fielde4);
   call(actor, world, "copyCartesianPoseRetainedState", pointer(retained), source);

@@ -14,6 +14,9 @@ sys.path.insert(0, str(ROOT))
 from petz.changelog import ChangelogError, ROOT as CHANGELOG_ROOT, read_changelog
 
 PREFIX = 'web/content/changelog/'
+# Oddballz is still in development; player notes wait until it is fully done.
+# Keep this limited to its own trees so shared chooser/UI changes remain gated.
+UNRELEASED_PREFIXES = ('web/oddballz/', 'assets-oddballz/')
 
 
 def git(*arguments, root=ROOT):
@@ -23,7 +26,7 @@ def git(*arguments, root=ROOT):
 def check_changes(paths, message, note_paths=None):
     """Player code/assets need a dated note, or an explicit internal-only commit explanation."""
     player = [p for p in paths if p.startswith(('web/', 'assets/', 'assets-oddballz/'))
-              and not p.startswith(PREFIX) and p != 'web/content/changelog.json']
+              and not p.startswith((PREFIX, *UNRELEASED_PREFIXES)) and p != 'web/content/changelog.json']
     notes = [p for p in (paths if note_paths is None else note_paths) if p.startswith(PREFIX) and p.endswith('.json')]
     internal = re.search(r'^Changelog:\s*none\s*[-—:]\s*\S.{9,}$', message, re.M | re.I)
     if player and not notes and not internal:

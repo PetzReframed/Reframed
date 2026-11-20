@@ -95,16 +95,38 @@ test('without background the photo is the sprites alone on palette colour 0xf5, 
  assert.deepEqual(dib(f,handle),want);
  assert.deepEqual([g.buffer.fieldc,g.buffer.field10],[128,128]); //origin restored to 668e20
 });
-test('with background the photo is the screen rectangle (440750) clamped to the client, read from the display',()=>{
- const f=fixture(),g=graphics(f),width=64,height=48,rgba=new Uint8ClampedArray(width*height*4);
+for(const native of [false,true])test('with background the photo is the screen rectangle (440750) clamped to the client, read from the display'+(native?' using one bounded native canvas read':''),t=>{
+ const width=64,height=48,rgba=new Uint8ClampedArray(width*height*4),reads=[];
  for(let y=0;y<height;y++)for(let x=0;x<width;x++)rgba.set([x*3,y*5,(x+y)&255,255],(y*width+x)*4);
- const canvas={width,height},context={canvas,createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4),width:w,height:h}),putImageData:()=>{},getImageData:(x,y,w,h)=>{assert.deepEqual([x,y,w,h],[0,0,width,height]);return{data:rgba.slice(),width,height};}};
+ class CanvasFixture{
+  constructor(){this.canvas={width,height};}
+  createImageData(w,h){return{data:new Uint8ClampedArray(w*h*4),width:w,height:h};}
+  putImageData(){}
+  getImageData(x,y,w,h){
+   reads.push([x,y,w,h]);
+   const image=this.createImageData(w,h);
+   for(let row=0;row<h;row++){
+    const start=((y+row)*width+x)*4;
+    image.data.set(rgba.subarray(start,start+w*4),row*w*4);
+   }
+   return image;
+  }
+ }
+ if(native){
+  const original=Object.getOwnPropertyDescriptor(globalThis,'CanvasRenderingContext2D');
+  Object.defineProperty(globalThis,'CanvasRenderingContext2D',{configurable:true,value:CanvasFixture});
+  t.after(()=>{if(original)Object.defineProperty(globalThis,'CanvasRenderingContext2D',original);else delete globalThis.CanvasRenderingContext2D;});
+ }
+ const context=native?new CanvasFixture():{canvas:{width,height},createImageData:CanvasFixture.prototype.createImageData,
+  putImageData:CanvasFixture.prototype.putImageData,getImageData(x,y,w,h){reads.push([x,y,w,h]);return{data:rgba.slice(),width,height};}};
+ const f=fixture(),g=graphics(f);
  const hwnd={hwnd:'main'};f.shell.field540=hwnd;g.platform.bindWindow(hwnd,context);g.platform.setDesktopWindow(hwnd);
  const screens=createNativeWorldRendererSurfaces(f.world),screen=screens.constructSurface(f.world.allocateNativePetConstruction(0xac));screen.flag4=1;screen.field8=24;screen.field14=width;screen.field18=height;f.world.global663500=screen;
  f.shell.field288=0;f.shell.field28c=0;f.shell.field290=width;f.shell.field294=height;
  Object.assign(f.world,{clientToScreen:(h,p)=>{assert.equal(h,hwnd);return true;},getClientRect:(h,r)=>{r.field0=0;r.field4=0;r.field8=width;r.fieldc=height;return true;}});
  const area=f.record(16);area.field0=50;area.field4=-4;area.field8=72;area.fieldc=10; //clamped to 50,0..64,10
  const handle=createNativePhotoDialog(f.world).capture(g.renderer,vector(f,[]),area,1);
+ assert.deepEqual(reads,[native?[50,0,14,10]:[0,0,width,height]]);
  assert.deepEqual(dib(f,handle),expected(14,10,(x,y)=>{const p=((y)*width+x+50)*4;return[rgba[p+2],rgba[p+1],rgba[p]];}));
  assert.deepEqual([screen.field14,screen.field18],[width,height]);
 });

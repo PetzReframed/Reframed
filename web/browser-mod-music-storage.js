@@ -118,7 +118,22 @@ export {contract as checkModManifestSchema,path as modPortablePath,parseManifest
 export async function openMusicPackBackend({indexedDB=globalThis.indexedDB,name='petz-mods.music-candidate.v1',profile=MUSIC_PROFILE}={}){
  const db=await new Promise((resolve,reject)=>{const q=indexedDB.open(name,2);let failed=false;q.onupgradeneeded=event=>{if(failed)q.transaction.abort();else if(event.oldVersion===0)q.result.createObjectStore('records');};q.onerror=()=>reject(q.error);q.onblocked=()=>{failed=true;reject(Error('Music store blocked'));};q.onsuccess=()=>{if(failed)q.result.close();else resolve(q.result);};});
  let closed=false;const active=new Set();const close=()=>{closed=true;for(const tx of active)try{tx.abort();}catch{}db.close();};db.onversionchange=close;
- function tx(mode,work){if(closed)return Promise.reject(Error('Music store closed'));return new Promise((resolve,reject)=>{const t=db.transaction('records',mode);active.add(t);let result,fault;const abort=e=>{fault=e;try{t.abort();}catch{}};const observe=(q,f)=>{q.onsuccess=()=>{try{f(q.result);}catch(e){abort(e);}};};t.oncomplete=()=>{active.delete(t);resolve(result);};t.onabort=()=>{active.delete(t);reject(fault??t.error??new DOMException('Music store aborted','AbortError'));};t.onerror=()=>{};try{work(t.objectStore('records'),observe,x=>{result=x;});}catch(e){abort(e);}});}
+ function tx(mode,work,signal){
+  if(closed)return Promise.reject(Error('Music store closed'));
+  if(signal?.aborted)return Promise.reject(signal.reason);
+  return new Promise((resolve,reject)=>{
+   const t=db.transaction('records',mode);active.add(t);let result,fault;
+   const abort=e=>{fault=e;try{t.abort();}catch{}};
+   const cancel=()=>abort(signal.reason);
+   const finish=()=>{active.delete(t);signal?.removeEventListener('abort',cancel);};
+   const observe=(q,f)=>{q.onsuccess=()=>{try{f(q.result);}catch(e){abort(e);}};};
+   t.oncomplete=()=>{finish();resolve(result);};
+   t.onabort=()=>{finish();reject(fault??t.error??new DOMException('Music store aborted','AbortError'));};
+   t.onerror=()=>{};
+   signal?.addEventListener('abort',cancel,{once:true});
+   try{work(t.objectStore('records'),observe,x=>{result=x;});}catch(e){abort(e);}
+  });
+ }
  const initial=()=>({revision:0,bytes:0,count:0});
  function metaValue(m){const value=m??initial();if(!['revision','bytes','count'].every(k=>Number.isSafeInteger(value[k])&&value[k]>=0)||value.bytes>profile.installedBytes||value.count>profile.packs)fail('stored quota metadata');return value;}
  const checkSelection=a=>selectionOf(a,profile.selected),selectionKeys=keys=>keysOf(keys,profile.selected),retainedFor=(active,value)=>retainedOf(active,value,profile.packs),{summaryOf,checkSummary,checkSummaryBudget}=profile;
@@ -142,11 +157,16 @@ export async function openMusicPackBackend({indexedDB=globalThis.indexedDB,name=
     many(s,observe,keys.map(k=>'pack:'+k),records=>done({meta,active,summaries,records}));
    });
   })),
-  publishSelection:(entries,expected,lock)=>tx('readwrite',(s,observe,done)=>many(s,observe,['meta','active','retained'],([m,a,r])=>{
-   const meta=metaValue(m);revision(meta,expected);const prior=checkSelection(a??emptySelection()),oldRetained=retainedFor(prior,r),keys=selectionKeys(entries.map(x=>x.key));if(prior.generation===Number.MAX_SAFE_INTEGER)fail('selection generation limit');
-   const next=checkSelection({generation:prior.generation+1,entries:entries.map(x=>({...x})),...(lock===undefined?{}:{lock})});
+  publishSelection:(entries,expected,lock,signal)=>tx('readwrite',(s,observe,done)=>many(s,observe,['meta','active','retained'],([m,a,r])=>{
+   const meta=metaValue(m);revision(meta,expected);const prior=checkSelection(a??emptySelection()),oldRetained=retainedFor(prior,r),keys=selectionKeys(entries.map(x=>x.key));
    many(s,observe,keys.map(k=>'summary:'+k),raw=>{const summaries=raw.map((v,i)=>checkSummary(v,keys[i]));checkSummaryBudget(summaries);for(const summary of summaries)if(entries.find(x=>x.key===summary.key)?.manifestSha256!==summary.manifestSha256)fail('selection identity changed');
+    // Two open Installed panels can confirm the same enabled set. Preserve the last distinct set for rollback.
+    if(lock!==undefined&&JSON.stringify(lock)===JSON.stringify(prior.lock)&&JSON.stringify(entries)===JSON.stringify(prior.entries)){
+     done({revision:meta.revision,...prior});return;
+    }
+    if(prior.generation===Number.MAX_SAFE_INTEGER)fail('selection generation limit');
+    const next=checkSelection({generation:prior.generation+1,entries:entries.map(x=>({...x})),...(lock===undefined?{}:{lock})});
     const retained=checkRetained([...new Set([...oldRetained,...keys])],profile.packs);s.put(prior,'previous-active');s.put(next,'active');s.put(retained,'retained');s.put({...meta,revision:meta.revision+1},'meta');done({revision:meta.revision+1,...next});
    });
-  }))};
+  }),signal)};
 }

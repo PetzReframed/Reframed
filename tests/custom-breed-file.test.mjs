@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
-import {existsSync,readFileSync} from 'node:fs';
+import {closeSync,existsSync,openSync,readFileSync,readSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {CUSTOM_BREED_LIMITS,CustomBreedError,customBreedSha256,readBreedModule,matchBreedParent,matchBreedProgram,inspectCustomBreedFile,customBreedClash,buildBreedStartupPacket} from '../web/custom-breed-file.js';
 import {NATIVE_BREED_CODE_EVIDENCE,NATIVE_PETZ4_BREED_CODE_EVIDENCE} from '../web/native-breed-code-evidence.js';
 import {createNativeStartupResourcesFromPayload} from '../web/native-texture-resources.js';
 import {makeHexedBreed,recolourBallz,breedResource,breedLnzText} from './custom-breed-fixture.mjs';
 import {prepareNativeCustomBreeds} from '../web/native-custom-breeds.js';
+import {prepareCustomBreedFile} from '../web/custom-breed-file.js';
 import {createNativeBreedStartupDispatch} from '../web/native-breed-dispatch.js';
 import {createNativeBreedModulePlatform} from '../web/native-breed-module-platform.js';
 import {getNativeBreedVtableEvidence,isNativeBreedChildDigest,nativeBreedEvidenceForDigest,admitNativeBreedChild} from '../web/native-breed-startup-values.js';
@@ -98,6 +99,338 @@ test('a hexed breed is accepted with its own identity and resources, edited in p
   assert.deepEqual(packet.lnz,{entry:'CA.lnz',entries:['CA.lnz']});
   assert.match(String.fromCharCode(...packet.modules[0].resources.find(r=>r.type==='LNZ'&&r.name==='CA').encoded),/\[Ballz Info\]\r\n85,/);
   assert.deepEqual(packet.modules.map(keys),original.modules.map(keys));
+ }
+});
+
+function lightCalico(context,withFactoryRows=false){
+ const prepared=`${root}/build/assets/native-application`,resource=`${process.env.PETZ_GAME_DIR??root+'/build/assets/source'}/Resource`;
+ if(!existsSync(`${prepared}/manifest.json`)||!existsSync(`${resource}/Catz/Calico.cat`)){context.skip('Prepared application and original Calico required');return;}
+ const manifest=JSON.parse(readFileSync(`${prepared}/manifest.json`,'utf8'));
+ const metadata=manifest.entries.find(row=>row.key==='breeds');
+ const parentPacket=JSON.parse(readFileSync(`${prepared}/${metadata.file}`,'utf8')).find(row=>row.modules[0].container==='Catz/Calico.cat');
+ // Packet construction reads only shared LNZ contents. All other shared rows are carried as metadata.
+ for(const module of parentPacket.modules.slice(1)){
+  if(withFactoryRows)module.resources=module.resources.filter(row=>row.type==='LNZ'||row.name==='CAT'&&['BHD','SCP'].includes(row.type));
+  for(const row of module.resources.filter(row=>withFactoryRows||row.type==='LNZ')){
+  const fd=openSync(`${resource}/${module.container}`,'r');
+  try{
+   row.encoded=new Uint8Array(row.size);
+   assert.equal(readSync(fd,row.encoded,0,row.size,row.offset),row.size);
+   assert.equal(hash(row.encoded),row.sha256);
+  }finally{closeSync(fd);}
+  }
+ }
+ const calico=new Uint8Array(readFileSync(`${resource}/Catz/Calico.cat`));
+ assert.equal(hash(calico),parentPacket.modules[0].sha256);
+ return {calico,parentPacket};
+}
+test('private adoption fixture retains the stock Poodle program and adds the original-format Dexdog identity',context=>{
+ const source=`${process.env.PETZ_GAME_DIR??root+'/build/assets/source'}/Resource/Dogz/Poodle.dog`;
+ if(!existsSync(source)){context.skip('Original Poodle.dog required');return;}
+ const parent=new Uint8Array(readFileSync(source));
+ const original=NATIVE_BREED_CODE_EVIDENCE.find(row=>row.name==='Poodle.dog');
+ assert.equal(hash(parent),original.sha256);assert.equal(original.id,1016);
+ const bytes=makeHexedBreed(parent,{parentName:'Poodle',name:'Dexdog',id:21002});
+ const info=inspectCustomBreedFile('Dexdog.dog',bytes);
+ assert.deepEqual([info.parent,info.species,info.listedName,info.id,info.container,info.replaces],
+  ['Poodle.dog','dog','Dexdog',21002,'Dogz/Dexdog.dog',null]);
+});
+
+test('checked breed preparation preserves the original packet and rechecks changed bytes and identity clashes',context=>{
+ const fixture=lightCalico(context);if(!fixture)return;
+ const {calico,parentPacket}=fixture;
+ const renamed=name=>makeHexedBreed(calico,{parentName:'Calico',name,id:21001});
+ const bytes=renamed('Hexcat'),fileName='Hexcat.cat',options={fileName,bytes,stockPackets:[parentPacket]};
+ const {description,packet}=prepareCustomBreedFile(options);
+ assert.deepEqual(description,inspectCustomBreedFile(fileName,bytes));
+ assert.deepEqual(packet,buildBreedStartupPacket(options));
+ assert.equal(description.sha256,hash(bytes));assert.equal(description.id,21001);
+ assert.deepEqual(packet.breedModule.encoded,bytes);
+ const other=inspectCustomBreedFile('Hexdog.cat',renamed('Hexdog'));
+ refusal(()=>prepareCustomBreedFile({...options,stockPackets:null},[other]),'id-clash');
+ const code=readBreedModule(bytes).sections.find(s=>s.name==='.text');
+ bytes[code.offset]^=1;
+ refusal(()=>prepareCustomBreedFile(options),'code');
+ assert.equal(hash(packet.breedModule.encoded),description.sha256);
+});
+
+test('independent breed packs mount original names immutably and retain local and peer identities',async context=>{
+ const fixture=lightCalico(context);if(!fixture)return;
+ const {calico,parentPacket}=fixture;
+ const breed=(name,id)=>({fileName:name+'.cat',bytes:makeHexedBreed(calico,{parentName:'Calico',name,id})});
+ const local=breed('Hexcat',21001),peer=breed('Hexdog',21002);
+ const owner=await prepareNativeCustomBreeds({payload:{breeds:[parentPacket]},files:[local]});
+ const {mountModPacks}=await import('../web/browser-mod-runtime.js');
+ const {createBrowserRuntimeFilesystem}=await import('../web/browser-runtime-filesystem.js');
+ const folder='C:\\Petz\\Resource\\Catz',fs=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz',folder],currentDirectory:'C:\\Petz'});
+ const pack=(key,files)=>({key:key+'@1.0.0',manifest:{name:{en:key},dependencies:[]},
+  content:files.map(({fileName})=>({type:'breeds',path:'assets/breeds/'+fileName,target:key+':'+fileName.split('.')[0].toLowerCase()})),
+  files:files.map(({fileName,bytes})=>['assets/breeds/'+fileName,bytes])});
+ const replacement={fileName:'Calico.cat',bytes:makeHexedBreed(calico,{parentName:'Calico',lnz:{CA:text=>recolourBallz(text,85)}})};
+ const bound=[];
+ const packs=[pack('local.clash',[local]),pack('stock.clash',[replacement]),pack('first.pack',[peer]),
+  pack('duplicate.pack',[peer]),pack('id.clash',[breed('Newcat',21003),breed('Kitten',21002)])];
+ const result=await mountModPacks(packs,fs,{bindBreeds:async(key,files)=>{
+  await owner.addPack(key,files,entry=>{bound.push([entry.pack,entry.description.id]);return entry;});
+ }});
+ assert.deepEqual(result.mounted.map(row=>row.key),['first.pack@1.0.0']);
+ assert.deepEqual(result.failed.map(row=>row.key),['local.clash@1.0.0','stock.clash@1.0.0','duplicate.pack@1.0.0','id.clash@1.0.0']);
+ assert.deepEqual(bound,[['first.pack@1.0.0',21002]]);
+ assert.deepEqual(owner.added().map(entry=>entry.description.fileName),['Hexcat.cat','Hexdog.cat']);
+ owner.mounted(owner.added()[0]);
+ assert.deepEqual(owner.snapshot().mounted.map(row=>row.fileName),['Hexcat.cat']);
+ assert.deepEqual(result.breeds,[{pack:'first.pack@1.0.0',label:'hexdog',path:folder+'\\Hexdog.cat'}]);
+ assert.equal(hash(fs.fileBytes(result.breeds[0].path)),hash(peer.bytes));
+ assert.equal(fs.hostServices.fopen(result.breeds[0].path,'wb'),null);
+ for(const filename of ['Calico.cat','Hexcat.cat','Newcat.cat','Kitten.cat'])assert.equal(fs.fileExists(folder+'\\'+filename),false);
+});
+
+test('damaged local breed inventory signals pack startup while retaining readable local files',async()=>{
+ const {loadBrowserLocalBreedFiles}=await import('../web/browser-local-files-store.js');
+ const bytes=new Uint8Array([1]),files=[{folder:'catz',name:'Hexcat.cat',bytes}];
+ for(const [folder,expected] of [['palettes',false],['dogz',true],['catz',true]]){
+  let damaged=false,closed=false;
+  const open=async()=>({loadFiles:async()=>({files,damaged:[{folder,name:'damaged'}]}),close(){closed=true;}});
+  const rows=await loadBrowserLocalBreedFiles({open,onDamagedBreeds:()=>{damaged=true;}});
+  assert.deepEqual(rows,[{fileName:'Hexcat.cat',bytes}]);assert.equal(damaged,expected);assert.equal(closed,true);
+ }
+});
+
+test('additive breed selection sees verified local identities and retail adoption names before mounting',async context=>{
+ const fixture=lightCalico(context);if(!fixture)return;
+ const {memoryIndexedDB}=await import('./local-files-idb-model.mjs');
+ const {openBrowserLocalFilesStore,readBrowserLocalBreedInventory}=await import('../web/browser-local-files-store.js');
+ const {additiveBreedClash}=await import('../web/custom-breed-file.js');
+ const model=memoryIndexedDB(),options={indexedDB:model.indexedDB};
+ assert.deepEqual(await readBrowserLocalBreedInventory(options),[]);
+ const bytes=makeHexedBreed(fixture.calico,{parentName:'Calico',name:'Hexcat',id:21001});
+ const local=await openBrowserLocalFilesStore(options);
+ try{await local.put({folder:'catz',name:'Hexcat.cat',bytes,stat:{ctime:1,mtime:1}});}finally{local.close();}
+ const occupied=await readBrowserLocalBreedInventory(options);
+ assert.deepEqual(occupied,[{fileName:'Hexcat.cat',id:21001,listedName:'Hexcat'}]);
+ const peer=inspectCustomBreedFile('Hexdog.cat',makeHexedBreed(fixture.calico,{parentName:'Calico',name:'Hexdog',id:21002}));
+ assert.equal(additiveBreedClash(peer,occupied),null);
+ for(const [overlap,code,detail]of [[{fileName:'HEXCAT.CAT'},'name-clash','Hexcat.cat'],[{id:21001},'id-clash','Hexcat.cat'],
+  [{listedName:'heXCat'},'name-clash','Hexcat.cat'],[{listedName:'cAliCo'},'name-clash','Calico.cat']]){
+  assert.deepEqual(additiveBreedClash({...peer,...overlap},occupied),{code,detail});
+ }
+ const stored=model.data.bytes;
+ stored.set('catz\\hexcat.cat',new Blob([new Uint8Array([0])]));
+ await assert.rejects(readBrowserLocalBreedInventory(options),error=>error.code==='stored');
+});
+
+test('a failed Local Files migration keeps the original breed database for a retry',async context=>{
+ const fixture=lightCalico(context);if(!fixture)return;
+ const {memoryIndexedDB}=await import('./local-files-idb-model.mjs');
+ const {openBrowserCustomBreedStore}=await import('../web/browser-custom-breed-store.js');
+ const {migrateBrowserCustomBreedFiles,openBrowserLocalFilesStore}=await import('../web/browser-local-files-store.js');
+ const old=memoryIndexedDB(),local=memoryIndexedDB(),indexedDB=old.indexedDB,deleted=[];
+ indexedDB.deleteDatabase=name=>{deleted.push(name);const request={};queueMicrotask(()=>request.onsuccess());return request;};
+ const original=await openBrowserCustomBreedStore({indexedDB});
+ const bytes=makeHexedBreed(fixture.calico,{parentName:'Calico',name:'Hexcat',id:21004});
+ try{await original.put({fileName:'Hexcat.cat',bytes});}finally{original.close();}
+ let blocked=true;
+ async function open(){
+  const store=await openBrowserLocalFilesStore({indexedDB:local.indexedDB});
+  if(!blocked)return store;
+  return {...store,async put(){throw Object.assign(Error('Selected pack owns Hexcat'),{code:'breed:id-clash'});}};
+ }
+ const first=await migrateBrowserCustomBreedFiles({indexedDB,open});
+ assert.deepEqual(first,{moved:0,left:[{name:'Hexcat.cat',code:'breed:id-clash'}]});
+ assert.deepEqual(deleted,[]);
+ blocked=false;
+ const existing=await open(),other=makeHexedBreed(fixture.calico,{parentName:'Calico',name:'Hexcat',id:21005});
+ try{
+  await existing.put({folder:'catz',name:'Hexcat.cat',bytes:other,stat:{mtime:1,ctime:1}});
+  assert.deepEqual(await migrateBrowserCustomBreedFiles({indexedDB,open}),{moved:0,left:[{name:'Hexcat.cat',code:'exists'}]});
+  assert.deepEqual(deleted,[]);
+  assert.deepEqual((await existing.read('catz\\hexcat.cat')).bytes,other);
+  await existing.put({folder:'catz',name:'Hexcat.cat',bytes,replace:true,stat:{mtime:1,ctime:1}});
+ }finally{existing.close();}
+ assert.deepEqual(await migrateBrowserCustomBreedFiles({indexedDB,open}),{moved:0,left:[]});
+ assert.deepEqual(deleted,['petz-custom-breeds.v1']);
+ const destination=await open();
+ try{assert.deepEqual((await destination.read('catz\\hexcat.cat')).bytes,bytes);}finally{destination.close();}
+});
+
+test('an opted-in local breed archive reopens at its native path after the installer closes and intake is disabled',async context=>{
+ const fixture=lightCalico(context);if(!fixture)return;
+ const {idbModel}=await import('./mod-music-idb-model.mjs');
+ const {createBrowserModService}=await import('../web/browser-mod-service.js');
+ const {startBrowserModRuntime}=await import('../web/browser-mod-runtime.js');
+ const {createBrowserRuntimeFilesystem}=await import('../web/browser-runtime-filesystem.js');
+ const {buildPack,buildArchive,png,tone,ENGINE}=await import('./mod-pack-fixture.mjs');
+ const {lockManager}=await import('./mod-service-fixture.mjs');
+ const indexedDB=idbModel().indexedDB,locks=lockManager();
+ const id='demo.hexcat',path='assets/breeds/Hexcat.cat',target=id+':adopt';
+ const bytes=makeHexedBreed(fixture.calico,{parentName:'Calico',name:'Hexcat',id:21004});
+ const picture=png();
+ const pack=await buildPack({id,files:{[path]:bytes,'preview.png':picture,'notices/LICENSE.txt':new TextEncoder().encode('Fixture data.')},rows:{[path]:{type:'breeds',target}},edit:m=>{m.preview='preview.png';}});
+ const file=(await buildArchive(pack)).file();
+ const config={enabled:true,localImport:true,engineVersion:ENGINE};
+ const saved=new Set(),installer=allowBreedPacks=>createBrowserModService({config:{...config,allowBreedPacks},indexedDB,locks,breedInventory:async()=>[],withPetBreedPaths:action=>action(saved)});
+ const disabled=await installer(false);
+ try{await assert.rejects(disabled.importLocal(file),error=>error.code==='unsupported-type');}finally{disabled.close();}
+ const enabled=await installer(true);
+ try{assert.equal((await enabled.importLocal(file)).enabled,true);}finally{enabled.close();}
+ const folder='C:\\Petz\\Resource\\Catz',fs=createBrowserRuntimeFilesystem({files:[],directories:[folder],currentDirectory:'C:\\Petz'});
+ let port;
+ class Channel{constructor(){port=this;}postMessage(){}close(){}}
+ const start=allowBreedPacks=>startBrowserModRuntime({filesystem:fs,configuration:{mods:{...config,allowBreedPacks},modsSession:'boot'},indexedDB,locks,Channel,bindBreeds:async(key,files)=>{
+  assert.equal(key,pack.key);assert.deepEqual(files.map(f=>f.fileName),['Hexcat.cat']);assert.deepEqual(files[0].bytes,bytes);
+ }});
+ try{
+  const report=await start(false);assert.deepEqual(report.failed,[]);assert.equal(report.breeds[0].path,folder+'\\Hexcat.cat');
+  assert.deepEqual(fs.fileBytes(report.breeds[0].path),bytes);
+ }finally{port?.onmessage({data:{session:'boot',type:'release'}});}
+ const reopened=await installer(false);
+ try{
+  const selected=await reopened.backupSelection();
+  const plan=await reopened.planBackupSelection(selected);
+  assert.equal(plan.ready,true);assert.equal(plan.changed,false);
+  assert.equal((await reopened.applyBackupSelection(selected,{expectedRevision:plan.revision})).changed,false);
+  saved.add('c:\\petz\\resource\\catz\\hexcat.cat');
+  // Restore the earlier selection after enabling an unrelated song. The
+  // original breed stays selected throughout; no intake permission is needed.
+  const song=await buildPack({id:'demo.melody',files:{'assets/music/melody.wav':tone(.02),'notices/LICENSE.txt':new TextEncoder().encode('Fixture.')}});
+  assert.equal((await reopened.importLocal((await buildArchive(song)).file())).enabled,true);
+  const both=await reopened.backupSelection();
+  const previous=await reopened.planBackupSelection(selected);
+  assert.deepEqual(previous.removed,[song.key]);assert.equal(previous.ready,true);
+  assert.deepEqual((await reopened.applyBackupSelection(selected,{expectedRevision:previous.revision})).keys,[pack.key]);
+  const addSong=await reopened.planBackupSelection(both);
+  assert.equal(addSong.ready,true);assert.deepEqual(addSong.removed,[]);
+  assert.deepEqual((await reopened.applyBackupSelection(both,{expectedRevision:addSong.revision})).keys,both.order);
+  await reopened.disable(song.key);
+  await assert.rejects(reopened.disable(pack.key),error=>error.code==='saved-breed-in-use');
+  await assert.rejects(reopened.importLocal(file),error=>error.code==='unsupported-type');
+  const {memoryIndexedDB}=await import('./local-files-idb-model.mjs');
+  const {openBrowserLocalFilesStore}=await import('../web/browser-local-files-store.js');
+  const {readSelectedModBreedInventory}=await import('../web/browser-mod-store.js');
+  const local=await openBrowserLocalFilesStore({indexedDB:memoryIndexedDB().indexedDB,
+   configuration:{mods:{...config,allowBreedPacks:false}},locks,selectedBreedInventory:()=>readSelectedModBreedInventory(indexedDB)});
+  try{await assert.rejects(local.put({folder:'catz',name:'Hexcat.cat',bytes,stat:{mtime:1,ctime:1}}),error=>error.code==='breed:name-clash');}
+  finally{local.close();}
+  saved.clear();await reopened.disable(pack.key);assert.deepEqual((await reopened.state()).active,[]);
+  assert.deepEqual(await reopened.preview(pack.key),picture);
+  const refused=await reopened.planBackupSelection(both);
+  assert.equal(refused.ready,false);assert.deepEqual(refused.issues,[{key:pack.key,code:'unsupported-type'}]);
+  await assert.rejects(reopened.applyBackupSelection(both,{expectedRevision:refused.revision}),error=>error.code==='unsupported-type');
+  assert.deepEqual((await reopened.state()).active,[]);
+  await assert.rejects(reopened.enable(pack.key),error=>error.code==='unsupported-type');
+ }finally{reopened.close();}
+});
+
+test('breed pack store rechecks late Local Files ownership, selected peers and the publishing revision',async context=>{
+ const fixture=lightCalico(context);if(!fixture)return;
+ const {idbModel}=await import('./mod-music-idb-model.mjs');
+ const {memoryIndexedDB}=await import('./local-files-idb-model.mjs');
+ const {openBrowserLocalFilesStore,readBrowserLocalBreedInventory}=await import('../web/browser-local-files-store.js');
+ const {createModPackStore,openModPackBackend,readSelectedModBreedInventory}=await import('../web/browser-mod-store.js');
+ const {buildPack,buildArchive,ENGINE}=await import('./mod-pack-fixture.mjs');
+ const {lockManager}=await import('./mod-service-fixture.mjs');
+ const localOptions={indexedDB:memoryIndexedDB().indexedDB},modIDB=idbModel().indexedDB;
+ const backend=await openModPackBackend({indexedDB:modIDB}),locks=lockManager();
+ const local=await openBrowserLocalFilesStore({...localOptions,allowBreedPacks:true,locks,selectedBreedInventory:()=>{
+  assert.equal(locks.held.get('petz-mods.breed-owners.v1')?.mode,'exclusive');
+  return readSelectedModBreedInventory(modIDB);
+ }});
+ const store=createModPackStore(backend,{allowBreedPacks:true,locks,breedInventory:()=>readBrowserLocalBreedInventory(localOptions)});
+ const bytes=name=>makeHexedBreed(fixture.calico,{parentName:'Calico',name,id:21001});
+ async function stage(id,name,expectedRevision){
+  const path='assets/breeds/'+name.toLowerCase()+'.cat';
+  const pack=await buildPack({id,files:{[path]:bytes(name),'notices/LICENSE.txt':new TextEncoder().encode('Fixture data.')},
+   rows:{[path]:{type:'breeds',target:id+':offer'}}});
+  const archive=await buildArchive(pack);
+  await store.stage(pack.input(),{expectedRevision,origin:{source:'local',packageBytes:archive.bytes.length,packageSha256:archive.sha256}});
+  return pack.key;
+ }
+ const reason=code=>error=>error.code===code;
+ try{
+  const first=await stage('demo.one','Hexcat',0),second=await stage('demo.two','Hexdog',1);
+  const options={currentEngineVersion:ENGINE,expectedRevision:2};
+  await assert.rejects(createModPackStore(backend,{allowBreedPacks:true}).inspectSelection([first],options),reason('breed-inventory'));
+  await assert.rejects(store.inspectSelection([first,second],options),reason('path-collision'));
+  const lock=await store.inspectSelection([first],options);assert.deepEqual(lock.order,[first]);
+  await local.put({folder:'catz',name:'Hexdog.cat',bytes:bytes('Hexdog'),stat:{ctime:1,mtime:1}});
+  await assert.rejects(store.select([first],options),reason('path-collision'));
+  assert.deepEqual((await store.overview()).entries,[]);
+  await local.remove('catz\\hexdog.cat');
+  await store.select([second],options);
+  await assert.rejects(store.select([first],options),reason('revision-conflict'));
+  assert.deepEqual((await store.overview()).entries.map(row=>row.key),[second]);
+  const blocked={folder:'catz',name:'Hexcat.cat',bytes:bytes('Hexcat'),stat:{ctime:2,mtime:2}};
+  await assert.rejects(local.put(blocked),reason('breed:id-clash'));
+  const restored={...blocked,key:'catz\\hexcat.cat',size:blocked.bytes.length,id:hash(blocked.bytes)};
+  await assert.rejects(local.restoreFiles([restored]),reason('breed:id-clash'));
+  assert.deepEqual(await local.list(),[]);
+  const {restoreBrowserPlayerBackup,exportBrowserPlayerBackup}=await import('../web/browser-player-backup.js');
+  const source=await openBrowserLocalFilesStore({indexedDB:memoryIndexedDB().indexedDB});
+  const writes=[];
+  const empty={loadFiles:async()=>[],restoreFiles:async entries=>{writes.push(entries);return{imported:entries.length};}};
+  const player={pets:empty,photos:empty,playscenes:empty};
+  let legacy,locked;
+  try{
+   await source.put(blocked);
+   legacy=(await exportBrowserPlayerBackup({...player,localFiles:source})).file;
+   locked=(await exportBrowserPlayerBackup({...player,localFiles:source,loadModLock:()=>lock})).file;
+  }finally{source.close();}
+  const noClose=()=>assert.fail('a known owner collision must be reported before native Close');
+  await assert.rejects(restoreBrowserPlayerBackup({...player,file:legacy,localFiles:local,beforeRestore:noClose}),reason('breed:id-clash'));
+  await assert.rejects(restoreBrowserPlayerBackup({...player,file:locked,localFiles:local,beforeRestore:noClose,
+   prepareMods:async(_lock,_savedPets,incomingLocalBreeds)=>{
+    const opts={...options,expectedRevision:3,incomingLocalBreeds};
+    // Candidate one has the same physical filename. The current selection two
+    // has a different filename with the same embedded native ID.
+    for(const key of [first,second])await assert.rejects(store.inspectSelection([key],opts),reason('path-collision'));
+    await assert.rejects(store.select([first],opts),reason('path-collision'));
+    return{filesOnly:true};
+   }}),reason('breed:id-clash'));
+  assert.deepEqual(writes,[]);
+  assert.deepEqual((await store.overview()).entries.map(row=>row.key),[second]);
+  await store.select([],{...options,expectedRevision:3});
+  // A different tab can change selection during native Close. Recheck before
+  // restoring pets/photos even when the archive carries no Mods section.
+  await assert.rejects(restoreBrowserPlayerBackup({...player,file:legacy,localFiles:local,beforeRestore:async()=>{
+   await store.select([second],{...options,expectedRevision:4});return true;
+  }}),reason('breed:id-clash'));
+  assert.deepEqual(writes,[]);assert.deepEqual(await local.list(),[]);
+  await store.select([],{...options,expectedRevision:5});
+  assert.equal((await local.restoreFiles([restored])).imported,1);
+  assert.deepEqual(await local.incomingBreedInventory([restored]),[]);
+ }finally{local.close();backend.close();}
+});
+
+test('failed second native breed binding releases both identities for a same-name pack with different bytes',async context=>{
+ const fixture=lightCalico(context,true);if(!fixture)return;
+ const {calico,parentPacket}=fixture;
+ const {createNativeRuntimeMemory}=await import('../web/native-runtime-memory.js');
+ const {createNativeSharedWorldRouting}=await import('../web/native-shared-world-routing.js');
+ const registry=createNativeResourceModuleRegistry(),memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const routing=createNativeSharedWorldRouting({...memory.hostServices},memory,{moduleRegistry:registry});
+ const owner=await prepareNativeCustomBreeds({payload:{breeds:[parentPacket]}});
+ const breed=(name,id)=>({fileName:name+'.cat',bytes:makeHexedBreed(calico,{parentName:'Calico',name,id})});
+ const registered=[];
+ async function bind(entry,onRollback){
+  const provider=await createNativeStartupResourcesFromPayload({payload:entry.packet,breedId:entry.packet.breedId,moduleRegistry:registry,onRollback});
+  if(entry.pack==='bad'&&registered.length===1){
+   // The provider is already interned here. Exercise the original factory's own digest check.
+   return routing.registerStartupProvider({...provider,breedModuleBytes:new Uint8Array(1)},onRollback);
+  }
+  const bound=await routing.registerStartupProvider(provider,onRollback);
+  registered.push(bound);
+  return bound;
+ }
+ await assert.rejects(owner.addPack('bad',[breed('Hexcat',21001),breed('Hexdog',21002)],bind),/verified shipped breed module/);
+ assert.equal(registered.length,1);
+ const stale=registered[0].provider.modules[0];
+ assert.throws(()=>registry.hostServices.findResource(stale,'CA','LNZ'),/foreign module/);
+ assert.deepEqual(owner.added(),[]);
+ const good=await owner.addPack('good',[breed('Hexcat',21003),breed('Hexdog',21004)],bind);
+ assert.deepEqual(owner.added().map(entry=>entry.description.id),[21003,21004]);
+ for(const {provider,factory} of good){
+  assert.equal(factory.tables.root.module,provider.modules[0]);
+  assert.ok(registry.hostServices.findResource(provider.modules[0],'CA','LNZ'));
  }
 });
 

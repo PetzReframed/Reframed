@@ -3,13 +3,131 @@ import assert from 'node:assert/strict';
 import {createHash,webcrypto} from 'node:crypto';
 import {loadNativeApplicationPayload,loadNativeApplicationScene,takeNativeApplicationBytes,nativeApplicationBytesProof,openNativeApplicationBundle,spendNativeApplicationPacket,nativeApplicationPacketSpent} from '../web/native-application-loader.js';
 import {createFixedNativeResourceProvider} from '../web/native-fixed-resources.js';
+import {readFileSync} from 'node:fs';
 const keys=['breeds','case','family','adoption','nursery','enchantedBox','commands','familyToys','adoptionToys','sounds','application','media','files','gotoIcons','intro','editor','suitcase','mouse','icon','ui','splash','palette','fonts','cursor','clothes'];
+test('prepared UI retires unique byte rows at payload release and isolates cross-packet aliases',async()=>{
+ const inputs=[Uint8Array.of(0,0,0,0,128,0,1,0,65,0,0,0),Uint8Array.of(128,0,65,0,7,0,0,0),Uint8Array.of(66,77,1)];
+ const manifest=inputs.map((bytes,i)=>({kind:['4','9','2'][i],name:['120','125','507'][i],offset:0,size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')}));
+ const file=new URL('../web/native-application-ui-resources.js',import.meta.url);
+ const source=readFileSync(file,'utf8')
+  .replace(/Object\.freeze\(\[[\s\S]*?\]\.map\(Object\.freeze\)\)/,JSON.stringify(manifest))
+  .replace(/from '(\.\/[^']+)'/g,(_,name)=>`from '${new URL(name,file).href}'`);
+ const {createNativeApplicationUiResources:create}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+ for(const owned of [false,true]){
+  const f=setupV2(Object.fromEntries(inputs.map((b,i)=>['row'+i+'.bin',Buffer.from(b)])));
+  const rows=manifest.map((r,i)=>({...r,language:'1033',path:r.name,encoded:{$nativeBytes:['row'+i+'.bin',0,r.size,1]}}));
+  f.replace(f.entries.find(e=>e.key==='ui'),{format:'petz-native-application-ui-v1',source:'Petz 5.exe',sourceSha256:'908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab',resources:rows});
+  f.replace(f.entries[0],{sha256:rows[2].sha256,encoded:rows[2].encoded});
+  const payload=await loadNativeApplicationPayload(f.options),ui=payload.ui,original=ui.resources.map(r=>r.encoded),module={};
+  assert.equal(original[2],payload.breeds.encoded);
+  let retire;const options={payload:ui,module,payloadOwned:owned,onOwnedPacketReady:owned?fn=>{retire=fn;}:null};
+  const supplied=ui.resources;
+  if(!owned){
+   const preparing=create(options);
+   supplied[2]={...supplied[1]};
+   await assert.rejects(preparing,/unique resource graph/);
+   supplied[2]={...manifest[2],language:'1033',path:manifest[2].name,encoded:original[2]};
+  }
+  const shuffled=[supplied[2],supplied[0],supplied[1]];
+  ui.resources=shuffled;
+  const reordered=await create(options);
+  for(let i=0;i<3;i++)assert.deepEqual(reordered.resourceBytes(module,manifest[i].kind,manifest[i].name),inputs[i]);
+  retire=undefined;
+  ui.resources=[{...supplied[0],size:999},supplied[1],supplied[1]];
+  await assert.rejects(create(options),/metadata/,'the earlier bad row is reported before the later duplicate');
+  ui.resources[0]=supplied[0];
+  await assert.rejects(create(options),/unique resource graph/);
+  assert.equal(retire,undefined);
+  ui.resources=supplied;
+  ui.resources[2].size++;
+  await assert.rejects(create(options),/metadata/);assert.equal(retire,undefined);
+  ui.resources[2].size--;await create(options); // A later subsystem can still fail before retirement.
+  for(const [i,row] of ui.resources.entries())assert.equal(row.encoded,original[i]);
+  const slice=Uint8Array.prototype.slice;let copies=0,provider;
+  if(!owned)Object.defineProperty(original[0],'buffer',{configurable:true,get(){throw Error('borrowed UI bytes inspected for handoff');}});
+  Uint8Array.prototype.slice=function(...args){if(original.includes(this))copies++;return slice.apply(this,args);};
+  let visits=0;
+  ui.resources=new Proxy(supplied,{get(rows,key,receiver){
+   if(typeof key==='string'&&/^[0-9]+$/.test(key))visits++;
+   return Reflect.get(rows,key,receiver);
+  }});
+  try{provider=await create(options);}finally{ui.resources=supplied;Uint8Array.prototype.slice=slice;if(!owned)delete original[0].buffer;}
+  assert.equal(visits,owned?6:9,'owned authored rows use one identity pass and one verification pass');
+  assert.equal(copies,owned?1:3);retire?.();
+  for(let i=0;i<3;i++)assert.equal(ui.resources[i].encoded,owned&&i<2?null:original[i]);
+  payload.breeds.encoded.fill(0);if(!owned)original[0].fill(0);
+  assert.deepEqual(provider.resourceBytes(module,2,507),inputs[2]);
+  provider.resourceBytes(module,4,120).fill(0);
+  assert.deepEqual(provider.resourceBytes(module,4,120),inputs[0]);
+ }
+});
+test('prepared splash hands off private art at retirement and keeps native lock writes separate',async()=>{
+ const names=['501','502','503','174','petzsplash.txt','catzsplash.txt','dogzsplash.txt'];
+ const art=names.map((_,i)=>Uint8Array.of(66,77,i)),digest=b=>createHash('sha256').update(b).digest('hex');
+ const manifest=names.map((name,i)=>({kind:i<3?'2':i===3?'5':'file',name,offset:0,size:3,sha256:digest(art[i]),path:i<4?name:'Resource/'+name}));
+ const file=new URL('../web/native-application-splash-resources.js',import.meta.url);
+ const source=readFileSync(file,'utf8').replace(/Object\.freeze\(\[[^\n]+?\]\.map\(Object\.freeze\)\)/,JSON.stringify(manifest))
+  .replace(/from '(\.\/[^']+)'/g,(_,name)=>`from '${new URL(name,file).href}'`);
+ const {createNativeApplicationSplashResources:create}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+ for(const owned of [false,true]){
+  const f=setupV2(Object.fromEntries(art.map((b,i)=>['splash'+i+'.bin',Buffer.from(b)])));
+  const rows=manifest.map((r,i)=>({...r,language:r.kind==='file'?'':'1033',encoded:{$nativeBytes:['splash'+i+'.bin',0,3,1]}}));
+  f.replace(f.entries.find(e=>e.key==='splash'),{format:'petz-native-application-splash-v1',source:'Petz 5.exe',sourceSha256:'908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab',resources:rows});
+  f.replace(f.entries[0],{sha256:rows[1].sha256,encoded:rows[1].encoded});
+  const payload=await loadNativeApplicationPayload(f.options),packet=payload.splash,original=packet.resources.map(r=>r.encoded),module={};
+  let retire;const options={payload:packet,module,memory:{registerStaticStorage:bytes=>bytes},onOwnedPacketReady:owned?fn=>{retire=fn;}:null};
+  original[6][0]^=1;await assert.rejects(create(options),/digest/);assert.equal(retire,undefined);original[6][0]^=1;
+  const slice=Uint8Array.prototype.slice;let copies=0,provider;
+  Uint8Array.prototype.slice=function(...args){if(original.includes(this))copies++;return slice.apply(this,args);};
+  try{provider=await create(options);}finally{Uint8Array.prototype.slice=slice;}
+  assert.equal(copies,owned?1:7);
+  for(const [i,row] of packet.resources.entries())assert.equal(row.encoded,original[i]);
+  retire?.();
+  for(const [i,row] of packet.resources.entries())assert.equal(row.encoded,owned&&i!==1?null:original[i]);
+  payload.breeds.encoded.fill(0);assert.deepEqual(provider.resourceBytes(module,'2','502'),art[1]);
+  const h=provider.hostServices,lease=h.loadResource(module,h.findResource(module,501,2));
+  h.lockResource(lease).fill(0);h.freeResource(lease);
+  assert.deepEqual(provider.resourceBytes(module,'2','501'),art[0]);
+  provider.resourceBytes(module,'file',names[4]).fill(0);
+  assert.deepEqual(provider.resourceBytes(module,'file',names[4]),art[4]);
+ }
+});
 function setup(){
  const bodies=new Map(),entries=keys.map(key=>{const body=Buffer.from(JSON.stringify({key})),sha256=createHash('sha256').update(body).digest('hex'),file=sha256+'.json';bodies.set('/bundle/'+file,body);return{key,file,sha256,size:body.length};}),manifest={format:'petz-native-application-v1',entries},requests=[];
  const stringBody=Buffer.from('{}'),stringHash=createHash('sha256').update(stringBody).digest('hex');manifest.strings={file:stringHash+'.json',sha256:stringHash,size:stringBody.length};bodies.set('/bundle/'+manifest.strings.file,stringBody);
  const options={manifestUrl:'/bundle/manifest.json',cryptoImpl:webcrypto,fetchImpl:async(url,{signal})=>{requests.push(url);if(url.endsWith('/manifest.json'))return{ok:true,json:async()=>manifest};const body=bodies.get(url.replace(/\?nostore$/,''));return{ok:true,arrayBuffer:async()=>body.buffer.slice(body.byteOffset,body.byteOffset+body.byteLength)};}};
  return{bodies,entries,manifest,requests,options};
 }
+test('a damaged startup packet cancels the other in-flight packet reads',async()=>{
+ const f=setup(),started=Promise.withResolvers(),release=Promise.withResolvers(),owner=new AbortController();
+ const pending=new Map(),progress=[],fetch=f.options.fetchImpl;
+ f.options.signal=owner.signal;f.options.cacheStorage=null;f.options.onProgress=event=>progress.push(event);
+ const paths=f.entries.map(entry=>'/bundle/'+entry.file);
+ f.options.fetchImpl=async(url,options)=>{
+  if(!paths.includes(url))return fetch(url,options);
+  pending.set(url,options.signal);
+  if(pending.size===4)started.resolve();
+  await started.promise;
+  if(url===paths[0])return {ok:true,arrayBuffer:async()=>new ArrayBuffer(0)};
+  // Even a backend that finishes late must not cause another read or decode.
+  await release.promise;
+  return fetch(url,options);
+ };
+ try{
+  await assert.rejects(openNativeApplicationBundle(f.options),error=>{
+   assert.match(error.message,/size mismatch: breeds/);
+   for(const [url,signal] of pending)if(url!==paths[0])assert.equal(signal.reason,error);
+   return true;
+  });
+  assert.equal(owner.signal.aborted,false);
+  const atFailure=progress.length;
+  release.resolve();await turn();
+  assert.equal(pending.size,4);assert.equal(progress.length,atFailure);
+  f.options.fetchImpl=fetch;
+  const retry=await loadNativeApplicationPayload(f.options);
+  assert.deepEqual(retry.breeds,{key:'breeds'});
+ }finally{owner.abort();release.resolve();}
+});
 test('all checked packets are available locally when loading completes',async()=>{
  const f=setup(),controller=new AbortController();f.options.signal=controller.signal;const fetch=f.options.fetchImpl;
  f.options.fetchImpl=(url,options)=>{assert.ok(options.signal instanceof AbortSignal);assert.equal(options.signal.aborted,false);return fetch(url,options);};
@@ -217,6 +335,113 @@ function packetCacheFixture(){
  const cache={async keys(){return [...rows.keys()].map(url=>({url}));},async match(url){const bytes=rows.get(url);return bytes===undefined?undefined:new Response(bytes,{headers:marks.get(url)});},async put(url,response){writes.push(url);marks.set(url,[...response.headers]);rows.set(url,await response.arrayBuffer());},async delete(request){const url=typeof request==='string'?request:request.url;deleted.push(url);return rows.delete(url);}};
  return{rows,marks,deleted,writes,removed,cache,storage:{async open(name){assert.equal(name,'petz-native-application-packets-v2');return cache;},async delete(name){removed.push(name);return true;}}};
 }
+test('cancelling on a warm packet progress update ends status immediately',async()=>{
+ const f=setup(),cache=packetCacheFixture(),owner=new AbortController(),late=[];
+ f.options.cacheStorage=cache.storage;
+ await loadNativeApplicationPayload(f.options);
+ f.options.signal=owner.signal;
+ f.options.onProgress=event=>{
+  if(owner.signal.aborted){late.push(event.stage);return;}
+  if(event.file==='strings'&&event.stage==='download'&&event.bytes.loaded>0)owner.abort(Error('closed during warm load'));
+ };
+ await assert.rejects(openNativeApplicationBundle(f.options),error=>error===owner.signal.reason);
+ assert.deepEqual(late,[]);
+});
+function largeCacheWriteFixture(kind){
+ const packet=Buffer.alloc(321*1024+3);
+ for(let i=0;i<packet.length;i++)packet[i]=(i*37+(i>>>12))&255;
+ const data=kind==='form'?Buffer.from([7]):packet;
+ const f=setupV2({'Area/Room.env':data}),part=f.manifest.bytes.files[0];
+ if(kind==='form'){
+  packet.fill(0,0,32);packet.set([0x50,0x5a,0x4a,0x46,1]);
+  for(const [offset,value] of [[8,1],[12,1],[20,1],[28,packet.length-32]])packet.writeUInt32LE(value,offset);
+  packet[32]=7;
+  const sha256=createHash('sha256').update(packet).digest('hex');delete part.file;
+  part.jxl={file:sha256+'.bin',sha256,size:packet.length};f.bodies.set('/bundle/'+part.jxl.file,packet);
+  f.options.pictureKeeper={slots:1,unpack:async bytes=>Uint8Array.of(bytes[0])};
+ }
+ f.replace(f.entries[0],{encoded:{$nativeBytes:[part.name,0,data.length]}});
+ return {f,part,data,packet,file:(part.jxl??part).file};
+}
+for(const kind of ['plain','form'])test(`large cold cache writes stream verified ${kind} bytes and reload exactly`,async t=>{
+ const {f,part,data,packet,file}=largeCacheWriteFixture(kind),c=packetCacheFixture(),put=c.cache.put;
+ t.mock.method(globalThis,'fetch',f.options.fetchImpl);
+ delete f.options.fetchImpl;delete f.options.cryptoImpl;f.options.cacheStorage=c.storage;
+ const chunks=[];
+ c.cache.put=async(url,response)=>{
+  if(!url.endsWith(file))return put(url,response);
+  const reader=response.body.getReader(),stored=new Uint8Array(packet.length);let at=0;
+  for(;;){await turn();const {done,value}=await reader.read();if(done)break;chunks.push(value.byteLength);stored.set(value,at);at+=value.length;}
+  assert.deepEqual(stored,new Uint8Array(packet));
+  c.rows.set(url,stored.buffer);c.marks.set(url,[...response.headers]);
+ };
+ let bundle=await openNativeApplicationBundle(f.options);await bundle.loadModules([part.name]);
+ assert.deepEqual(bundle.payload().breeds.encoded,new Uint8Array(data));
+ assert.ok(chunks.length>1&&chunks.every(size=>size>0&&size<=64*1024),`chunk sizes ${chunks}`);
+ f.requests.length=0;bundle=await openNativeApplicationBundle(f.options);await bundle.loadModules([part.name]);
+ assert.deepEqual(bundle.payload().breeds.encoded,new Uint8Array(data));
+ assert.deepEqual(f.requests,['/bundle/manifest.json']);
+});
+test('large cold cache writes retry an incompatible stream backend with a verified snapshot',async t=>{
+ const {f,part,packet,file}=largeCacheWriteFixture('plain'),c=packetCacheFixture(),put=c.cache.put;
+ t.mock.method(globalThis,'fetch',f.options.fetchImpl);delete f.options.fetchImpl;delete f.options.cryptoImpl;
+ f.options.cacheStorage=c.storage;let attempts=0;
+ c.cache.put=(url,response)=>{
+  if(url.endsWith(file)&&++attempts===1)throw new TypeError('stream body unavailable');
+  return put(url,response);
+ };
+ const bundle=await openNativeApplicationBundle(f.options);await bundle.loadModules([part.name]);
+ assert.equal(attempts,2);
+ assert.deepEqual(new Uint8Array([...c.rows].find(([url])=>url.endsWith(file))[1]),new Uint8Array(packet));
+});
+for(const mode of ['throws','coerces'])test(`large cold cache writes probe stream Response construction only once when it ${mode}`,async t=>{
+ const first=Buffer.alloc(256*1024,41),second=Buffer.alloc(256*1024,99);
+ const f=setupV2({'Area/First.env':first,'Area/Second.env':second}),parts=f.manifest.bytes.files,c=packetCacheFixture();
+ f.replace(f.entries[0],{encoded:parts.map(part=>({$nativeBytes:[part.name,0,part.size]}))});
+ t.mock.method(globalThis,'fetch',f.options.fetchImpl);delete f.options.fetchImpl;delete f.options.cryptoImpl;
+ f.options.cacheStorage=c.storage;
+ const OriginalResponse=globalThis.Response;let attempts=0;
+ t.mock.method(globalThis,'Response',function(body,options){
+  if(body instanceof ReadableStream){
+   attempts++;if(mode==='throws')throw new TypeError('Stream bodies unsupported');
+   return new OriginalResponse(String(body),options);
+  }
+  return new OriginalResponse(body,options);
+ });
+ const bundle=await openNativeApplicationBundle(f.options);
+ for(const part of parts)await bundle.loadModules([part.name]);
+ assert.equal(attempts,1);
+ for(const [i,part] of parts.entries()){
+  const stored=[...c.rows].find(([url])=>url.endsWith(part.file));
+  assert.deepEqual(new Uint8Array(stored[1]),new Uint8Array(i===0?first:second));
+ }
+});
+for(const interruption of ['timeout','abort'])test(`a late large cache write cannot read beyond its delivered chunk after ${interruption}`,async t=>{
+ const {f,part,packet,file}=largeCacheWriteFixture('plain'),c=packetCacheFixture(),put=c.cache.put,clock=transportClock();
+ t.mock.method(globalThis,'fetch',f.options.fetchImpl);delete f.options.fetchImpl;delete f.options.cryptoImpl;
+ const controller=new AbortController();
+ Object.assign(f.options,{cacheStorage:c.storage,clock,signal:controller.signal});
+ let notify,release,reader,first;const started=new Promise(resolve=>notify=resolve),delay=new Promise(resolve=>release=resolve);
+ c.cache.put=async(url,response)=>{
+  if(!url.endsWith(file))return put(url,response);
+  reader=response.body.getReader();first=(await reader.read()).value;notify();await delay;
+ };
+ const bundle=await openNativeApplicationBundle(f.options),pending=bundle.loadModules([part.name]);
+ try{
+  await Promise.race([started,pending.then(()=>assert.fail('packet cache was not reached'))]);
+  if(interruption==='timeout'){
+   clock.expire();await pending;
+   const live=bundle.payload().breeds.encoded;
+   assert.deepEqual(live,new Uint8Array(packet));live.fill(0);structuredClone(live.buffer,{transfer:[live.buffer]});
+  }else{
+   const reason=new Error('closed during streamed cache write'),failure=assert.rejects(pending,error=>error===reason);
+   controller.abort(reason);await failure;assert.equal(bundle.present(part.name),false);
+  }
+  assert.deepEqual(first,new Uint8Array(packet.subarray(0,64*1024)));
+  await assert.rejects(reader.read(),()=>true);
+  assert.equal([...c.rows.keys()].some(url=>url.endsWith(file)),false);
+ }finally{release();}
+});
 test('verified packet cache survives reload without packet network requests and never stores manifest',async()=>{
  const f=setup(),c=packetCacheFixture();f.options.cacheStorage=c.storage;
  await loadNativeApplicationPayload(f.options);assert.equal(c.rows.size,26);assert.ok([...c.rows.keys()].every(url=>!url.endsWith('manifest.json')));
@@ -314,6 +539,72 @@ test('the byte table is cut part by part: the packets are read first and the tab
  const order=f.requests.map(url=>url.slice('/bundle/'.length)),at=name=>order.indexOf(name);
  assert.ok(f.entries.every(entry=>at(entry.file)<at(parts[0].file)),'every packet is requested before the first table part');assert.ok(at(parts[0].file)<at(parts[1].file)&&at(parts[1].file)<at(parts[2].file));
 });
+function splitTableFixture(...buffers){
+ const f=setup();
+ function file(body,extension){
+  const sha256=createHash('sha256').update(body).digest('hex'),file=sha256+extension;
+  f.bodies.set('/bundle/'+file,body);
+  return {file,size:body.length,sha256};
+ }
+ const parts=buffers.map(body=>file(body,'.bin'));
+ f.manifest.bytes={size:buffers.reduce((sum,body)=>sum+body.length,0),parts};
+ const replace=(entry,value)=>Object.assign(entry,file(Buffer.from(JSON.stringify(value)),'.json'));
+ return {...f,parts,replace};
+}
+test('joining a v1 table load from its first progress notification uses the same transfer',async()=>{
+ const f=splitTableFixture(Buffer.from([1,2]),Buffer.from([3,4]),Buffer.from([5,6]));
+ f.replace(f.entries[0],{all:{$nativeBytes:[0,6]},last:{$nativeBytes:[5,1]}});
+ f.replace(f.entries[1],{alias:{$nativeBytes:[0,6]}});
+ let bundle,joined,requested=false;
+ f.options.onProgress=event=>{
+  if(!requested&&event.stage==='download'&&event.file==='bytes'){
+   requested=true;joined=bundle.loadModules();
+  }
+ };
+ bundle=await openNativeApplicationBundle(f.options);
+ const first=bundle.loadModules();
+ await first;await joined;
+ assert.equal(joined,first);
+ for(const part of f.parts)assert.equal(f.requests.filter(url=>url.endsWith(part.file)).length,1);
+ const data=bundle.payload();
+ assert.equal(data.case.alias,data.breeds.all);
+ assert.deepEqual(data.breeds.all,Uint8Array.of(1,2,3,4,5,6));
+ assert.deepEqual(data.breeds.last,Uint8Array.of(6));
+});
+test('a split v1 resource becomes accessible only after its final verified part and can resume after a failed part',async()=>{
+ const tail=Buffer.from([40,50,60]),f=splitTableFixture(Buffer.from([10,20,30]),tail),{parts}=f;
+ const ref=(offset,size)=>({$nativeBytes:[offset,size]});
+ f.replace(f.entries[0],{first:ref(0,1),span:ref(1,4),drop:ref(2,4)});
+ f.replace(f.entries[1],{alias:ref(1,4)});
+ const tailUrl='/bundle/'+parts[1].file,started=Promise.withResolvers(),resume=Promise.withResolvers(),fetch=f.options.fetchImpl;
+ f.options.cacheStorage=null;
+ f.options.fetchImpl=async(url,options)=>{
+  if(url===tailUrl){started.resolve();await resume.promise;}
+  return fetch(url,options);
+ };
+ const bundle=await openNativeApplicationBundle(f.options),payload=bundle.payload({partial:true});
+ f.bodies.set(tailUrl,Buffer.from([99,50,60]));
+ const load=bundle.loadModules(),failed=assert.rejects(load,/checksum mismatch/);
+ try{
+  await Promise.race([started.promise,load]);
+  assert.equal(bundle.present(),false);
+  const first=bundle.attach(payload.breeds);
+  assert.deepEqual(first.first,Uint8Array.of(10));
+  assert.deepEqual(first.span,ref(1,4));
+  assert.throws(()=>bundle.payload(),/not loaded/);
+  first.drop=bundle.discard(first.drop);
+ }finally{resume.resolve();await failed;}
+ assert.deepEqual(bundle.attach(payload.case).alias,ref(1,4));
+ f.bodies.set(tailUrl,tail);
+ await Promise.all([bundle.loadModules(),bundle.loadModules()]);
+ assert.equal(bundle.present(),true);
+ const restored=bundle.payload();
+ assert.equal(restored.breeds.span,restored.case.alias);
+ assert.deepEqual(restored.breeds.span,Uint8Array.of(20,30,40,50));
+ assert.equal(restored.breeds.drop,null);
+ assert.equal(f.requests.filter(url=>url==='/bundle/'+parts[0].file).length,1);
+ assert.equal(f.requests.filter(url=>url===tailUrl).length,2);
+});
 test('a transported array the payload names once can be taken without a copy; a shared one, text and foreign arrays cannot',async()=>{
  const f=setup(),table=Buffer.from([9,8,7,6,5,4,3]),hash=createHash('sha256').update(table).digest('hex');
  f.manifest.bytes={file:hash+'.bin',sha256:hash,size:table.length};f.bodies.set('/bundle/'+hash+'.bin',table);
@@ -334,6 +625,99 @@ function setupV2(files){
  f.replace=(entry,value)=>{const body=Buffer.from(JSON.stringify(value)),sha256=createHash('sha256').update(body).digest('hex');Object.assign(entry,{sha256,file:sha256+'.json',size:body.length});f.bodies.set('/bundle/'+entry.file,body);};
  return f;
 }
+test('startup hands off the verified Case skin only from a spent single-owner suitcase',async t=>{
+ const bytes=Buffer.from([66,77,1,2,3]),sha=createHash('sha256').update(bytes).digest('hex');
+ const url=new URL('../web/native-case-resources.js',import.meta.url);
+ const source=readFileSync(url,'utf8').replace(/^import .* as inventory.*$/m,'const inventory=[];')
+  .replace(/from '(\.\/[^']+)'/g,(_,file)=>`from '${new URL(file,url).href}'`)
+  .replace(/const size=1440056,sha256='[0-9a-f]+';/,`const size=5,sha256='${sha}';`);
+ const {createNativeCaseResourcesFromPayload:create}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+ let watched=null,copies=0;
+ const clone=structuredClone;
+ t.mock.method(globalThis,'structuredClone',(value,...args)=>{
+  if(watched&&value?.files?.[0]?.encoded===watched)copies++;
+  return clone(value,...args);
+ });
+ for(const mode of ['borrowed','aliased','spent']){
+  const f=setupV2({'@suitcase':bytes}),row={path:'Skinz/Default.bmp',size:5,sha256:sha,encoded:{$nativeBytes:['@suitcase',0,5,1]}};
+  f.replace(f.entries.find(entry=>entry.key==='suitcase'),{version:1,scope:'case-startup-resources',modules:[],files:[row]});
+  if(mode==='aliased')f.replace(f.entries[0],row);
+  const payload=await loadNativeApplicationPayload(f.options),suitcase=payload.suitcase,file=suitcase.files[0];
+  if(mode!=='borrowed')spendNativeApplicationPacket(suitcase);
+  watched=file.encoded;
+  if(mode==='aliased')assert.equal(watched,payload.breeds.encoded);
+  watched[0]^=1;
+  await assert.rejects(create({payload:suitcase}),/exact original Default.bmp/);
+  assert.equal(file.encoded,watched,'failed validation leaves the skin available for retry');
+  watched[0]^=1;copies=0;
+  const provider=await create({payload:suitcase});
+  assert.equal(copies,mode==='spent'?0:1,mode);
+  assert.equal(file.encoded,mode==='spent'?null:watched);
+  if(mode!=='spent')watched.fill(0);
+  provider.getFileBytes(file.path).fill(0);
+  assert.deepEqual(provider.getFileBytes(file.path),Uint8Array.from(bytes));
+ }
+});
+test('dense packet rows restore their verified bytes without enumerating index strings',async t=>{
+ const body=Buffer.from([21,34]),hash=createHash('sha256').update(body).digest('hex'),f=setupV2({resource:body});
+ const rows=Array.from({length:128},(_,index)=>({rowIndex:index,sha256:hash,encoded:{$nativeBytes:['resource',0,2,1]}}));
+ f.replace(f.entries[0],{rows});
+ const originalKeys=Object.keys;
+ let enumeratedIndices=0;
+ t.mock.method(Object,'keys',value=>{
+  const result=originalKeys(value);
+  if(Array.isArray(value)&&value[0]?.rowIndex===0)enumeratedIndices+=result.length;
+  return result;
+ });
+ const bundle=await openNativeApplicationBundle(f.options);
+ const partial=bundle.payload({partial:true}).breeds.rows;
+ assert.deepEqual(partial.at(-1).encoded,{$nativeBytes:['resource',0,2,1]});
+ await bundle.loadModules(['resource']);
+ const restored=bundle.payload().breeds.rows;
+ assert.equal(restored,partial);
+ assert.deepEqual(restored.map(row=>row.rowIndex),rows.map(row=>row.rowIndex));
+ assert.deepEqual(restored[0].encoded,Uint8Array.from(body));
+ assert.ok(restored.every(row=>row.encoded===restored[0].encoded));
+ assert.equal(nativeApplicationBytesProof(restored[0].encoded),hash);
+ assert.equal(enumeratedIndices,0);
+});
+test('a deferred room packet failure stops its paired transfer and preserves the caller',async()=>{
+ for(const failure of ['packet length','data length','wrong scene']){
+  const f=setupV2({room:Buffer.from([30,31,32])}),owner=new AbortController();
+  const failData=failure==='data length',wrongScene=failure==='wrong scene';
+  f.replace(f.entries[0],{packets:{[wrongScene?'beach':'wildWest']:{}},files:[]});
+  const scene={key:'wildWest',base:'/bundle/',packet:f.entries[0],bytes:f.manifest.bytes.files[0]};
+  const fetch=f.options.fetchImpl,started=Promise.withResolvers(),release=Promise.withResolvers();
+  const transfers=new Map(),bad=failData?scene.bytes.file:scene.packet.file;
+  f.options.signal=owner.signal;f.options.cacheStorage=null;
+  f.options.onProgress=event=>{if(wrongScene&&event.file===scene.key&&event.completed)setImmediate(release.resolve);};
+  f.options.fetchImpl=async(url,options)=>{
+   const name=url.slice(scene.base.length);transfers.set(name,options.signal);
+   if(transfers.size===2)started.resolve();
+   await started.promise;
+   if(name===bad)return wrongScene?fetch(url,options):{ok:true,arrayBuffer:async()=>new ArrayBuffer(0)};
+   await release.promise;return fetch(url,options);
+  };
+  try{
+   await assert.rejects(loadNativeApplicationScene(scene,f.options),error=>{
+    assert.match(error.message,wrongScene?/Invalid native application scene packet/:/size mismatch: wildWest/);
+    assert.equal(transfers.get(failData?scene.packet.file:scene.bytes.file).reason,error);
+    return true;
+   });
+   assert.equal(owner.signal.aborted,false);
+  }finally{owner.abort();release.resolve();}
+ }
+});
+test('a deferred room restores shared byte ranges inside nested row arrays',async()=>{
+ const source=Buffer.from([30,31,32]),f=setupV2({room:source});
+ const marker=()=>({$nativeBytes:[1,2]});
+ f.replace(f.entries[0],{packets:{wildWest:{rows:[[marker(),null],[marker()]]}},files:[]});
+ const scene={key:'wildWest',base:'/bundle/',packet:f.entries[0],bytes:f.manifest.bytes.files[0]};
+ const {packets}=await loadNativeApplicationScene(scene,f.options);
+ const [first,second]=packets.wildWest.rows;
+ assert.deepEqual(first,[Uint8Array.of(31,32),null]);
+ assert.equal(first[0],second[0]);
+});
 test('a v2 bundle restores each reference from its named byte file, the whole file without a copy',async()=>{
  const room=Buffer.from(Array.from({length:600},(_,i)=>i%251)),toy=Buffer.from(Array.from({length:300},(_,i)=>(i*7)%253)),f=setupV2({'Area/Room.env':room,'Toyz/Ball.toy':toy});
  const hash=createHash('sha256').update(room.subarray(100,300)).digest('hex');
@@ -351,6 +735,58 @@ test('a v2 bundle restores each reference from its named byte file, the whole fi
  assert.ok(events.every(event=>event.bytes.total===total&&event.files.count===28));assert.equal(last.bytes.loaded,total);assert.equal(events.filter(event=>event.stage==='verify'&&event.file==='bytes'&&event.completed).length,2);
  for(let i=1;i<events.length;i++)assert.ok(events[i].bytes.loaded>=events[i-1].bytes.loaded&&events[i].files.done>=events[i-1].files.done);
 });
+test('byte-range lookup releases each record once its last packet reference is attached or discarded',async t=>{
+ const f=setupV2({first:Buffer.from([20,21,22]),later:Buffer.from([30,31])});
+ const ref=(name,offset)=>({$nativeBytes:[name,offset,1]});
+ f.replace(f.entries[0],{used:ref('first',0),discarded:ref('first',1),shared:ref('first',2)});
+ f.replace(f.entries[1],{alias:ref('first',2),future:ref('later',0)});
+ const set=Map.prototype.set;
+ let ranges;
+ t.mock.method(Map.prototype,'set',function(key,record){
+  if(key==='0:1:first'&&record?.restored===0)ranges=this;
+  return set.call(this,key,record);
+ });
+ const bundle=await openNativeApplicationBundle(f.options),payload=bundle.payload({partial:true});
+ assert.equal(ranges.size,4);
+ payload.breeds.discarded=bundle.discard(payload.breeds.discarded);
+ assert.equal(ranges.size,3);
+ await bundle.loadModules(['first']);
+ bundle.attach(payload.breeds);
+ assert.deepEqual([...payload.breeds.used],[20]);
+ assert.deepEqual([...ranges.keys()].sort(),['0:1:later','2:1:first']);
+ bundle.attach(payload.case);
+ assert.equal(payload.breeds.shared,payload.case.alias);
+ assert.equal(ranges.size,1);
+ await bundle.loadModules(['later']);bundle.attach(payload.case);
+ assert.deepEqual([...payload.case.future],[30]);assert.equal(ranges.size,0);
+ assert.equal(bundle.payload().breeds.discarded,null);
+});
+
+test('repeated checked ranges need no second set of string keys for byte-file cuts',async()=>{
+ const name='Toyz/Repeated.toy',source=Buffer.alloc(32,7),f=setupV2({[name]:source});
+ const digest=createHash('sha256').update(source.subarray(0,1)).digest('hex');
+ const rows=Array.from(source,(_,offset)=>({sha256:digest,encoded:{$nativeBytes:[name,offset,1,1]}}));
+ f.replace(f.entries[0],rows);
+ const add=Set.prototype.add,prefix='#'+digest+':1@';let offsetKeys=0,bundle;
+ try{
+  Set.prototype.add=function(key){
+   if(typeof key==='string'&&key.startsWith(prefix))offsetKeys++;
+   return add.call(this,key);
+  };
+  bundle=await openNativeApplicationBundle(f.options);
+ }finally{Set.prototype.add=add;}
+ const payload=bundle.payload({partial:true});
+ bundle.discard(payload.breeds[0]);
+ await bundle.loadModules([name]);
+ bundle.attach(payload.breeds);
+ assert.equal(payload.breeds[0].encoded,null);
+ const saved=payload.breeds[1].encoded;
+ assert.deepEqual(saved,Uint8Array.of(7));
+ assert.equal(saved.buffer.byteLength,1);
+ assert.ok(payload.breeds.slice(1).every(row=>row.encoded===saved));
+ assert.equal(offsetKeys,0);
+});
+
 test('a v2 bundle rejects invalid byte files and references before or without partial payloads',async()=>{
  const body=Buffer.from([1,2,3,4,5,6,7,8]);
  for(const change of[b=>b.size++,b=>b.files=[],b=>b.files[0].file='x.bin',b=>delete b.files[0].name,b=>b.files[0].name='',b=>b.files.push({...b.files[0]}),b=>delete b.files]){
@@ -456,6 +892,31 @@ test('a byte file that failed can be asked for again; a v1 bundle loads as one t
  const g=setup(),table=Buffer.from([9,8,7,6,5]),hash=createHash('sha256').update(table).digest('hex');g.manifest.bytes={file:hash+'.bin',sha256:hash,size:5};g.bodies.set('/bundle/'+hash+'.bin',table);
  const old=await openNativeApplicationBundle(g.options);assert.equal(old.present('anything'),false);assert.deepEqual(old.files,[]);await old.loadModules(['ignored']);assert.equal(old.present('anything'),true);assert.deepEqual(Object.keys(old.payload()).sort(),keys.slice().sort());
 });
+test('resident room resources release their transfer records and retain the cache receipt',async()=>{
+ const room='Area/Room.env';
+ for(const stored of [true,false]){
+  const f=setupV2({[room]:Buffer.alloc(31,5)});
+  f.options.cacheStorage=stored?packetCacheFixture().storage:null;
+  const bundle=await openNativeApplicationBundle(f.options);
+  const set=Map.prototype.set;
+  let inFlight,records=0;
+  Map.prototype.set=function(key,value){
+   if(key===room&&value?.promise instanceof Promise){inFlight=this;records++;}
+   return set.call(this,key,value);
+  };
+  try{
+   await Promise.all([bundle.loadModules([room]),bundle.loadModules([room])]);
+   assert.equal(bundle.present(room),true);
+   const requests=f.requests.length;
+   assert.equal(await bundle.prefetch([room,room],{confirmStorage:true}),stored);
+   await bundle.loadModules([room]);
+   assert.equal(f.requests.length,requests);
+   assert.equal(records,1,'concurrent callers share the transfer');
+   assert.equal(inFlight.has(room),false,'resident resource still owns a settled transfer record');
+  }finally{Map.prototype.set=set;}
+ }
+});
+
 test('an open bundle prefetches byte files without cutting them, and forgets references it is told to discard',async()=>{
  const room=Buffer.from(Array.from({length:500},(_,i)=>i%199)),toy=Buffer.from(Array.from({length:400},(_,i)=>(i*11)%197)),f=setupV2({'Area/Room.env':room,'Toyz/Ball.toy':toy});
  f.replace(f.entries[0],{rows:[{encoded:{$nativeBytes:['Area/Room.env',10,50]}},{encoded:{$nativeBytes:['Toyz/Ball.toy',0,400]}}]});
@@ -491,6 +952,93 @@ test('a named load reports its own totals beside the bundle totals',async()=>{
  assert.ok(all.length>before&&all.slice(before).every(event=>event.files.count===28&&event.bytes.total===all[0].bytes.total),'the bundle totals still count every file');
  const count=own.length;await bundle.loadModules(['Area/Room.env']);assert.equal(own.length,count,'a finished load is told nothing more');
 });
+test('an invalid room resource request leaves earlier files out of the next room download',async()=>{
+ const room='Area/Unused.env',toy='Toyz/Ball.toy';
+ const f=setupV2({[room]:Buffer.alloc(40,1),[toy]:Buffer.alloc(30,2)});
+ const bundle=await openNativeApplicationBundle(f.options);
+ const unused='/bundle/'+f.manifest.bytes.files[0].file;
+ assert.throws(()=>bundle.loadModules([room,'Area/Missing.env']),/Unknown native application byte file/);
+ await bundle.loadModules([toy]);
+ assert.equal(bundle.present(toy),true);
+ assert.equal(f.requests.filter(url=>url.split('?')[0]===unused).length,0);
+ await bundle.loadModules([room]);
+ assert.equal(bundle.present(room),true);
+ assert.equal(f.requests.filter(url=>url.split('?')[0]===unused).length,1);
+});
+
+test('an invalid room request leaves an ongoing prefetch available for later admission',async()=>{
+ const name='Area/Room.env',f=setupV2({[name]:Buffer.alloc(64,5)});
+ f.replace(f.entries[0],{encoded:{$nativeBytes:[name,0,64]}});
+ const url='/bundle/'+f.manifest.bytes.files[0].file,fetch=f.options.fetchImpl;
+ let began,resume;
+ const started=new Promise(resolve=>{began=resolve;}),proceed=new Promise(resolve=>{resume=resolve;});
+ f.options.fetchImpl=async(path,options)=>{
+  if(path.split('?')[0]===url){began();await proceed;}
+  return fetch(path,options);
+ };
+ const bundle=await openNativeApplicationBundle(f.options),prefetch=bundle.prefetch([name]);
+ try{
+  await started;
+  assert.throws(()=>bundle.loadModules([name,'Area/Missing.env']),/Unknown native application byte file/);
+ }finally{resume();await prefetch;}
+ assert.equal(bundle.present(name),false);
+ await bundle.loadModules([name]);
+ assert.equal(bundle.present(name),true);
+ assert.deepEqual(bundle.payload().breeds.encoded,new Uint8Array(64).fill(5));
+});
+
+test('named load keeps progress for a one-pass list of room resources',async()=>{
+ const f=setupV2({'Area/Room.env':Buffer.alloc(30,1),'Toyz/Ball.toy':Buffer.alloc(40,2)});
+ const bundle=await openNativeApplicationBundle(f.options),events=[];
+ const names=new Set(['Toyz/Ball.toy','Area/Room.env']).values();
+ await bundle.loadModules(names,{onProgress:event=>events.push(event)});
+ assert.deepEqual(events.at(-1),{stage:'verify',file:'bytes',files:{done:2,count:2},bytes:{loaded:70,total:70}});
+ assert.ok(events.every(e=>e.bytes.total===70&&e.files.count===2));
+});
+
+test('named load progress avoids allocating a filtered file list for every update',async()=>{
+ const f=setupV2({'Area/Room.env':Buffer.alloc(30,1),'Toyz/Ball.toy':Buffer.alloc(40,2)});
+ const bundle=await openNativeApplicationBundle(f.options),events=[];
+ const filter=Array.prototype.filter;
+ let allocated=0;
+ Array.prototype.filter=function(...args){
+  if(this.length===2&&this[0]?.name==='Area/Room.env'&&this[1]?.name==='Toyz/Ball.toy')allocated++;
+  return filter.apply(this,args);
+ };
+ try{
+  await bundle.loadModules(['Area/Room.env','Toyz/Ball.toy'],{onProgress:event=>events.push(event)});
+ }finally{Array.prototype.filter=filter;}
+ assert.deepEqual(events.at(-1).bytes,{loaded:70,total:70});
+ assert.ok(events.some(e=>e.bytes.loaded>0&&e.bytes.loaded<70));
+ assert.equal(allocated,0,'temporary file lists allocated while observing two streamed resources');
+});
+
+test('named progress reads a resident file once when following a room download',async()=>{
+ const ready='Toyz/Resident.toy',room='Area/Visiting.env',outside='Toyz/Other.toy';
+ const f=setupV2({[ready]:Buffer.alloc(7,1),[room]:Buffer.alloc(13,2),[outside]:Buffer.alloc(19,3)});
+ const bundle=await openNativeApplicationBundle(f.options);
+ await bundle.loadModules([ready]);
+ const events=[],others=[],has=Set.prototype.has;
+ let residentChecks=0;
+ Set.prototype.has=function(entry){
+  if(entry?.name===ready)residentChecks++;
+  return has.call(this,entry);
+ };
+ try{
+  await Promise.all([
+   bundle.loadModules([ready,room,room],{onProgress:event=>events.push(event)}),
+   bundle.loadModules([outside],{onProgress:event=>others.push(event)})
+  ]);
+ }finally{Set.prototype.has=has;}
+ assert.ok(events.some(event=>event.files.done===1&&event.bytes.loaded===7));
+ assert.ok(events.every(event=>event.files.count===3&&event.bytes.total===33));
+ assert.deepEqual(events.at(-1).files,{done:3,count:3});
+ assert.equal(events.at(-1).bytes.loaded,33);
+ assert.ok(others.every(event=>event.files.count===1&&event.bytes.total===19));
+ assert.deepEqual(others.at(-1).bytes,{loaded:19,total:19});
+ assert.ok(residentChecks<=1,'completion lookups for an unchanged resident file: '+residentChecks);
+});
+
 test('a reader of a spent packet takes the arrays referred to once and copies the rest',async()=>{
  const body=Buffer.from(Array.from({length:900},(_,i)=>(i*5)%251)),piece=body.subarray(100,500),other=body.subarray(500,700),hash=createHash('sha256').update(piece).digest('hex'),otherHash=createHash('sha256').update(other).digest('hex'),module={container:'Area/Room.env',size:900,sha256:createHash('sha256').update(body).digest('hex')};
  const rows=[{type:'BMP',name:'ROOM',language:'1033',offset:100,size:400,sha256:hash},{type:'WAV',name:'SHARED',language:'1033',offset:500,size:200,sha256:otherHash}],provider=createFixedNativeResourceProvider({inventory:[{...module,resources:rows}],scope:'test-scope',label:'Test resources',endpoint:'/unused'});
@@ -505,6 +1053,59 @@ test('a reader of a spent packet takes the arrays referred to once and copies th
  // A taken array is still checked: a row whose bytes are not the inventory's is refused.
  const wrong=createFixedNativeResourceProvider({inventory:[{...module,resources:[{...rows[0],sha256:otherHash},rows[1]]}],scope:'test-scope',label:'Test resources',endpoint:'/unused'}),bad=await load();
  bad.breeds.modules[0].resources[0].sha256=otherHash;spendNativeApplicationPacket(bad.breeds);await assert.rejects(wrong.fromPayload({payload:bad.breeds}),/resource SHA-256 mismatch/);
+});
+
+test('application sound preparation transfers only singly owned nested resources and preserves borrowed packets',async()=>{
+ const {prepareNativeApplicationSounds}=await import('../web/native-sound-resources.js');
+ const data=Buffer.from([11,22,33]),digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+ const row=(name,offset)=>({type:'WAV',name,language:'1033',size:1,offset,sha256:digest(data.subarray(offset,offset+1))});
+ const shared=row('SHARED',1),privateRow=row('PRIVATE',0),last=row('LAST',2);
+ const kinds={common:[privateRow,shared],dog:[shared,last]};
+ const moduleFor=kind=>({container:kind+'.dll',size:data.length,sha256:digest(data)});
+ for(const owned of [false,true]){
+  const f=setupV2({'sounds.bin':data}),children={};
+  for(const [kind,rows] of Object.entries(kinds)){
+   children[kind]={version:1,scope:kind,modules:[{...moduleFor(kind),resources:rows.map(r=>({...r,encoded:{$nativeBytes:['sounds.bin',r.offset,1,1]}}))}]};
+  }
+  f.replace(f.entries.find(e=>e.key==='sounds'),children);
+  f.replace(f.entries[0],{sha256:shared.sha256,encoded:{$nativeBytes:['sounds.bin',1,1,1]}});
+  const payload=await loadNativeApplicationPayload(f.options),sounds=payload.sounds;
+  const common=sounds.common.modules[0].resources,dog=sounds.dog.modules[0].resources;
+  const originals=[common[0].encoded,dog[1].encoded],alias=payload.breeds.encoded;
+  assert.equal(common[1].encoded,alias);assert.equal(dog[0].encoded,alias);
+  let clonedBytes=0;
+  const order=[],read=async({kind,payload:packet,moduleRegistry})=>{
+   order.push(kind);
+   const inventory=[{...moduleFor(kind),resources:kinds[kind]}];
+   const provider=createFixedNativeResourceProvider({inventory,scope:kind,label:'Tiny sounds',endpoint:'/unused'});
+   const clone=globalThis.structuredClone;
+   globalThis.structuredClone=(value,...args)=>{
+    if(value===packet)for(const row of value.modules[0].resources)clonedBytes+=row.encoded?.byteLength??0;
+    return clone(value,...args);
+   };
+   try{return await provider.fromPayload({payload:packet,moduleRegistry});}finally{globalThis.structuredClone=clone;}
+  };
+  const libraries=await prepareNativeApplicationSounds(payload,owned,undefined,read);
+  assert.deepEqual(order,['common','dog']);assert.deepEqual(libraries.map(l=>l.diagnostics().sourceBytes),[2,2]);
+  assert.equal(clonedBytes,owned?2:4,'only cross-packet aliases need isolation in owned startup');
+  assert.equal(payload.sounds,owned?null:sounds);
+  assert.equal(common[0].encoded,owned?null:originals[0]);assert.equal(dog[1].encoded,owned?null:originals[1]);
+  assert.equal(common[1].encoded,alias);assert.equal(dog[0].encoded,alias);assert.deepEqual([...alias],[22]);
+ }
+});
+
+test('application sound preparation leaves unread siblings intact on reader failure',async()=>{
+ const {prepareNativeApplicationSounds}=await import('../web/native-sound-resources.js');
+ const failure=Error('sound verification failed');
+ for(const owned of [false,true]){
+  const first={},failed={},last={},children={common:first,dog:failed,cat:last},payload={sounds:children},order=[];
+  await assert.rejects(prepareNativeApplicationSounds(payload,owned,undefined,async({kind,payload:packet})=>{
+   order.push(kind);assert.equal(nativeApplicationPacketSpent(packet),owned);if(kind==='dog')throw failure;
+  }),error=>error===failure);
+  assert.deepEqual(order,['common','dog']);assert.equal(payload.sounds,children);
+  assert.equal(children.common,owned?null:first);assert.equal(children.dog,failed);assert.equal(children.cat,last);
+  assert.equal(nativeApplicationPacketSpent(last),false);
+ }
 });
 
 
@@ -535,6 +1136,44 @@ function heldFormFixture(){
  Object.assign(f.options,{cacheStorage:null,signal:controller.signal,clock,pictureKeeper:{slots:1,unpack:async bytes=>{unpacked++;return Uint8Array.of(bytes[0]);}}});
  return Object.assign(f,{part,form,data,controller,clock,listeners,unpacked:()=>unpacked});
 }
+test('cache repair discards mismarked packets and picture forms without reading their bodies',async()=>{
+ const f=heldFormFixture(),c=packetCacheFixture();f.options.cacheStorage=c.storage;
+ const rejected=[f.entries[0],f.part.jxl].map(row=>'http://localhost/bundle/'+row.file);
+ for(const url of rejected)c.rows.set(url,new Uint8Array(4096));
+ const match=c.cache.match,reads=[];
+ c.cache.match=async url=>{
+  const response=await match(url);
+  if(response&&rejected.includes(url)&&!response.headers.has('X-Petz-Verified-Sha256')){
+   const read=response.arrayBuffer.bind(response);
+   response.arrayBuffer=()=>{reads.push(url);return read();};
+  }
+  return response;
+ };
+ const bundle=await openNativeApplicationBundle(f.options);
+ await bundle.loadModules([f.part.name]);
+ assert.deepEqual(bundle.payload().breeds.encoded,Uint8Array.of(7));
+ for(const url of rejected){
+  assert.ok(c.deleted.includes(url));
+  assert.equal(f.requests.filter(request=>request.includes(url.split('/').pop())).length,1);
+ }
+ assert.deepEqual(reads,[]);
+});
+test('a full packet cache still serves hits and stops copying packets and JPEG XL forms for rejected writes',async()=>{
+ const f=heldFormFixture(),cache=packetCacheFixture(),entry=f.entries[1],url='http://localhost/bundle/'+entry.file;
+ f.options.cacheStorage=cache.storage;
+ await cache.cache.put(url,new Response(f.bodies.get('/bundle/'+entry.file),{headers:{'X-Petz-Verified-Sha256':entry.sha256}}));
+ const put=cache.cache.put;let attempts=0;
+ cache.cache.put=async()=>{attempts++;throw new DOMException('full','QuotaExceededError');};
+ const bundle=await openNativeApplicationBundle(f.options);
+ await bundle.prefetch([f.part.name],{hold:true});await bundle.loadModules([f.part.name]);
+ assert.deepEqual(bundle.payload().breeds.encoded,Uint8Array.of(7));
+ assert.equal(f.requests.some(request=>request.includes(entry.file)),false,'verified entries stay readable');
+ assert.equal(f.requests.filter(request=>request.includes(f.part.jxl.file)).length,1,'the held photo form is consumed once');
+ assert.equal(attempts,1,'quota is already known before the remaining requests');
+ cache.cache.put=put;
+ await loadNativeApplicationPayload(f.options);
+ assert.ok(cache.rows.has('http://localhost/bundle/'+f.part.jxl.file),'a fresh startup can cache again');
+});
 async function observeHeldForm(f,work){
  const set=Map.prototype.set,maps=new Set();
  // Observe only this manifest row's form ownership; every Map write delegates unchanged.
@@ -560,16 +1199,56 @@ for(const phase of ['count','finish'])test(`held form ownership: synchronous ${p
   for(const held of maps)assert.equal(held.size,0);assert.equal(bundle.present(f.part.name),false);assert.equal(f.unpacked(),0);assert.equal(f.clock.pending.size,0);
  });
 });
-test('held form ownership: a late cache write cannot reinsert bytes after cancellation',async()=>{
- const f=heldFormFixture(),c=packetCacheFixture(),put=c.cache.put,reason=Error('closed during cache write');let release;
- c.cache.put=(url,response)=>url.endsWith(f.part.jxl.file)?new Promise(resolve=>release=resolve):put(url,response);f.options.cacheStorage=c.storage;
- await observeHeldForm(f,async maps=>{
+test('held form ownership: a late cache write cannot reinsert bytes after cancellation',{timeout:10000},async t=>{
+ const f=heldFormFixture(),c=packetCacheFixture(),put=c.cache.put,reason=Error('closed during cache write');let release,entered;
+ const started=new Promise(resolve=>entered=resolve),stop=()=>f.controller.abort(reason);
+ // Hash completion is independent of event-loop turn count, especially on a busy CI host.
+ // Delay only this form's real digest beyond the former twenty-turn polling window.
+ f.options.cryptoImpl={subtle:{digest:async(algorithm,bytes)=>{if(bytes.byteLength===f.form.length)for(let i=0;i<40;i++)await turn();return webcrypto.subtle.digest(algorithm,bytes);}}};
+ c.cache.put=(url,response)=>url.endsWith(f.part.jxl.file)?new Promise(resolve=>{release=resolve;entered();}):put(url,response);f.options.cacheStorage=c.storage;
+ t.signal.addEventListener('abort',stop,{once:true});
+ try{await observeHeldForm(f,async maps=>{
   const bundle=await openNativeApplicationBundle(f.options),pending=bundle.prefetch([f.part.name],{hold:true}),failure=assert.rejects(pending,error=>error===reason);
   try{
-   for(let i=0;i<20&&!release;i++)await turn();assert.equal(typeof release,'function','bounded fixture reaches the form cache write');
+   await Promise.race([started,pending.then(()=>assert.fail('prefetch completed without reaching the form cache write'))]);
+   assert.equal(typeof release,'function','cache write supplies its completion gate');
    f.controller.abort(reason);await failure;release();await turn();assert.equal(maps.size,0);assert.equal(f.clock.pending.size,0);assert.equal(bundle.present(f.part.name),false);
   }finally{f.controller.abort(reason);release?.();await failure;}
- });
+ });}finally{t.signal.removeEventListener('abort',stop);}
+});
+for(const foreground of [false,true])test('held form ownership: joining a pending rejected write '+(foreground?'honors foreground promotion':'holds the verified form'),{timeout:10000},async()=>{
+ const f=heldFormFixture(),c=packetCacheFixture(),put=c.cache.put;
+ const started=Promise.withResolvers(),write=Promise.withResolvers();
+ c.cache.put=(url,response)=>{
+  if(!url.endsWith(f.part.jxl.file))return put(url,response);
+  started.resolve();return write.promise;
+ };
+ f.options.cacheStorage=c.storage;
+ const bundle=await openNativeApplicationBundle(f.options),names=[f.part.name];
+ const first=bundle.prefetch(names,{confirmStorage:true});
+ await Promise.race([started.promise,first.then(()=>assert.fail('form never reached cache write'))]);
+ const joined=bundle.prefetch(names,{hold:true,confirmStorage:true});
+ const load=foreground?bundle.loadModules(names):null;
+ write.reject(new DOMException('cache full','QuotaExceededError'));
+ assert.deepEqual(await Promise.all([first,joined]),[false,false]);
+ assert.equal(bundle.present(f.part.name),foreground);
+ assert.equal(f.unpacked(),foreground?1:0);
+ await (load??bundle.loadModules(names));
+ assert.deepEqual(bundle.payload().breeds.encoded,new Uint8Array(f.data));
+ assert.equal(f.requests.filter(url=>url.includes(f.part.jxl.file)).length,1);
+ assert.equal(f.unpacked(),1);
+});
+test('held form ownership: a completed retained prefetch does not change later cache-miss policy',async()=>{
+ const f=heldFormFixture(),c=packetCacheFixture();f.options.cacheStorage=c.storage;
+ const bundle=await openNativeApplicationBundle(f.options),names=[f.part.name];
+ assert.equal(await bundle.prefetch(names,{hold:true,confirmStorage:true}),true);
+ const url='http://localhost/bundle/'+f.part.jxl.file;
+ assert.ok(await c.cache.delete(url));
+ c.cache.put=async()=>{throw new DOMException('cache full','QuotaExceededError');};
+ assert.equal(await bundle.prefetch(names,{confirmStorage:true}),false);
+ await bundle.loadModules(names);
+ assert.equal(f.requests.filter(request=>request.includes(f.part.jxl.file)).length,3);
+ assert.deepEqual(bundle.payload().breeds.encoded,new Uint8Array(f.data));
 });
 test('held form ownership: consuming the form preserves exact bytes and removes its abort listener',async()=>{
  const f=heldFormFixture();

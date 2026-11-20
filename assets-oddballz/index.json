@@ -237,6 +237,7 @@
     {"path": "program/icons/100.ico", "module": "program", "kind": "icons", "size": 766, "sha256": "fe3fd5b2d6ac31eb321b8778b3daf20d436fce8b31bbb6e01954597e2d51e33f", "resources": [[3, 1, 0], [14, 100, 0]], "sameAs": "program/icons/1.ico"},
     {"path": "program/menus/1000.json", "module": "program", "kind": "menus", "size": 2071, "sha256": "169d1edca47c117df27d96d5371c240fa4d1d6bd4f66bd8e1dbbdaecca29c8bd", "resources": [[4, 1000, 0]]},
     {"path": "program/names/1.json", "module": "program", "kind": "names", "size": 208, "sha256": "3fa660498ec65937bb54710b9464b87ab5be1bc70158fd2ee22c1b90935a9943", "resources": [[15, 1, 0]]},
+    {"path": "program/native/brain-defaults.bin", "module": "program", "kind": "native", "size": 5276, "sha256": "c478ea3cc1a91116fc3a98960bad52bf4e08b4302b9e643f48ac0592e9f0d4ec"},
     {"path": "program/palettes/10016.json", "module": "program", "kind": "palettes", "size": 206, "sha256": "de2ed372a5efe5eca3bf1fb08ba09025607a9c5b86fb1b8d4af6298a209cff47", "resources": [["PALT", 10016, 0]]},
     {"path": "program/palettes/10256.json", "module": "program", "kind": "palettes", "size": 2966, "sha256": "2fe63e77348df5b46669048c29a764555e738a0df1a59a4442b4230a3875fa7b", "resources": [["PALT", 10256, 0]]},
     {"path": "program/state names/1000.json", "module": "program", "kind": "state names", "size": 2984, "sha256": "0dd86a1d5dac9794c7ec0025ecea52887c7eb505716b4891ca449a511dd80f49", "resources": [["STBL", 1000, 0]]},

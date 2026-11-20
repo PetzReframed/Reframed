@@ -1,10 +1,10 @@
 // Oddballz ballz animations and the pose of one frame, as the original program computes it (ODDBALLZ.WAD,
 // XPLAT\XBALLZ.CPP, segment 1030; addresses are Ghidra selector:offset). A creature is balls: a frame of a BDT gives
 // each ball a position (x, y, z); the pose scales and turns them and gives each ball its radius on the stage.
-// Not ported yet: the creature's shape changes that the program applies to each animation when it loads it
-// (1030:427a -> +0xb0, 1028:0000: Leg, Body and Face Extension, Head, Feet and Ear sizes, Move Up / Foward /
-// Sideways, Project Ball, key balls), and the per-frame shape changes the scripts switch on. Layered animations
-// (+0x98): blendOddballzFrames.
+// Animation-load and per-frame shape changes are in shape.js; layered animations (+0x98): blendOddballzFrames.
+import {shapeOddballzPose} from './shape.js';
+import {ODDBALLZ_RAMPS,x87Int,x87Double,x87Div,x87Store,x87Mul,x87Chop} from './raster.js';
+import {remapOddballzSpeckles} from './lnz.js';
 export const ODDBALLZ_BALLZ_VERSION=11,ODDBALLZ_MAX_BALLS=350;
 const fail=message=>{throw Error(message);};
 // BHD (as oddballz/ballz.py reads it): 3,830 bytes of header, then one 32-bit offset per frame into its animation's
@@ -66,17 +66,201 @@ const s16=v=>(v<<16)>>16,s32=v=>v|0,mul=(a,b)=>s32(Math.imul(a,b));
 // LNZ was just given to the ballz (1030:296c sets this+0x21ed), so the first animation shaped also scales the sizes
 // (shape.js).
 export function createOddballzBallz(header,model){
- const balls=header.balls,rows=model.added,sizes=new Int16Array(ODDBALLZ_MAX_BALLS),groups=new Int16Array(256).fill(-1),offsets=new Int16Array(3*Math.max(1,rows.length));
+ const ballz={sizes:new Int16Array(ODDBALLZ_MAX_BALLS),groups:new Int16Array(256),groupMask:Uint32Array.of(model.groupCount>0?1:0,0),tilt:-7,
+  materialTextures:Array(ODDBALLZ_MAX_BALLS).fill(null),textureFlags:new Int16Array(ODDBALLZ_MAX_BALLS).fill(1),textureOverride:null,
+  paintFlags:new Int16Array(ODDBALLZ_MAX_BALLS),field0df8:0,field0dfa:0,field14ea:1,field14ec:1,materialsReady:false};
+ initializeBallzModel(ballz,header,model);return ballz;
+}
+function initializeBallzModel(ballz,header,model){
+ const balls=header.balls,rows=model.added,{sizes,groups}=ballz,offsets=new Int16Array(3*Math.max(1,rows.length));
+ groups.fill(-1);
  sizes.set(header.sizes);groups[0]=100;
  const limbs=model.limbs.map(list=>Uint8Array.from(list));
  rows.forEach((row,j)=>{
   if(balls+j>=ODDBALLZ_MAX_BALLS)fail('The LNZ adds too many balls.');
+  // 1030:2154 publishes every row's drawing material, including hidden groups.
+  model.colours[balls+j]=row.colour;model.outlines[balls+j]=row.outline;model.speckles[balls+j]=row.speckle;
+  model.fuzz[balls+j]=row.fuzz;model.extraFuzz[balls+j]=row.extraFuzz;model.outlineTypes[balls+j]=row.outlineType;model.textures[balls+j]=row.texture;
   if(row.area>=0&&row.area<limbs.length)limbs[row.area][balls+j]=1;
-  if(row.group===0){offsets.set([row.x,row.y,row.z],3*j);sizes[balls+j]=row.size;}else if(row.group>0&&row.group<256)groups[row.group]=0;else fail(`Added ball ${j} has the group ${row.group}.`);
+  model.coloursBackup[balls+j]=model.colours[balls+j];
+  if(row.group===0){offsets.set([row.x,row.y,row.z],3*j);sizes[balls+j]=row.size;}else if(row.group>0&&row.group<256){groups[row.group]=0;sizes[balls+j]=0;}else fail(`Added ball ${j} has the group ${row.group}.`);
  });
  const shown=new Int16Array(Math.max(1,rows.length));rows.forEach((row,j)=>{shown[j]=groups[row.group];});
  let last=0;shown.forEach((value,j)=>{if(value>0&&last<j)last=j;});
- return{balls,sizes,groups,offsets,limbs,shown,added:last+1,tilt:-7,fresh:true};
+ Object.assign(ballz,{balls,offsets,limbs,shown,added:last+1,fresh:true});
+}
+//296c/2154 retain the Ballz owner and shading history. Model-derived sizes,
+//materials and groups are rebuilt, then forced group0 compares the new mask
+//with the retained mask before deciding whether the next draw needs sorting.
+export function reloadOddballzBallz(ballz,header,model,drawState){
+ ballz.field0df8=0;
+ initializeBallzModel(ballz,header,model);
+ for(let i=0;i<ODDBALLZ_MAX_BALLS;i++)drawState.order[i]=i;
+ setOddballzAddedGroup(ballz,model,drawState,0,100,true);
+}
+//1030:1dd2: retire each old texture, capture its flag, then install/load a
+//new owner. Include hidden added rows, retaining slots beyond the new count.
+//The bundle already decoded the shared128x64 image: wrappers borrow those
+//immutable bytes, as native10a0:10ca shares filename-cache image storage.
+//A resolver Error is an adapter failure: clean the current wrapper and
+//propagate it. This does not emulate/swallow the original XTexture* catch.
+export function realizeOddballzMaterials(ballz,model,scene){
+ ballz.materialsReady=true;ballz.textureOverride=null;
+ const slots=ballz.materialTextures;
+ for(let i=0;i<ballz.balls+model.added.length;i++){
+  const old=slots[i];if(old!==null){old.pixels=null;slots[i]=null;}
+  let n=model.textures[i];
+  if(n>=0)ballz.textureFlags[i]=(model.textureList[n]??fail(`No texture-list entry ${n}.`)).flag;
+  n=model.textures[i];if(n<0)continue;
+  const owner={name:model.textureList[n].name,pixels:null};slots[i]=owner;
+  try{
+   if(typeof scene?.textures!=='function')fail(`Texture ${n} requires decoded image inputs.`);
+   const pixels=scene.textures(n);
+   if(!(pixels instanceof Uint8Array)||pixels.length!==128*64)fail(`Texture ${n} requires decoded128x64 pixels.`);
+   owner.pixels=pixels;
+  }catch(error){owner.pixels=null;slots[i]=null;throw error;}
+ }
+ //Only after the entire material loop, and only for the base balls.
+ for(let i=0;i<ballz.balls;i++){
+  if(model.areas[i]<-1)model.areas[i]=0;
+  if(model.areas[i]>255)model.areas[i]=255;
+ }
+}
+//1030:7756 (+88): restore painted base/group0 colours and eyelid, remap
+//speckles, then rebuild materials. Geometry, groups and pose caches survive.
+export function resetOddballzPaint(ballz,model,scene){
+ ballz.field0df8=0;ballz.paintFlags.fill(0);
+ model.colours.set(model.coloursBackup.subarray(0,ballz.balls));
+ for(let j=0;j<model.added.length;j++)if(model.added[j].group===0)model.colours[ballz.balls+j]=model.coloursBackup[ballz.balls+j];
+ // The hidden startup Cat already owns Ballz, before the first LNZ parse
+ // writes +2549. A menu reset copies that still-unwritten value too.
+ if(model.valid!==0&&!Number.isInteger(model.eyelidColourBackup))fail('Paint reset requires the parsed eyelid colour backup.');
+ model.eyelidColour=model.eyelidColourBackup;
+ remapOddballzSpeckles(model);realizeOddballzMaterials(ballz,model,scene);
+}
+
+// 1030:63d7 and 6772 use identical row membership for the unnumbered
+// colour rows. The following texture rows explicitly carry their ball ID.
+export function* paintableBalls(ballz,model){
+ for(let i=0;i<ballz.balls;i++)yield i;
+ for(let j=0;j<model.added.length;j++)if(model.added[j].group===0)yield ballz.balls+j;
+}
+
+// Ballz +78, 1030:6ee7. Paint preserves the ball's existing shade. A
+// texture previously installed with flag zero gives way to the LNZ texture.
+export function paintOddballzBall(being,i,selector,w){
+ const {model,ballz}=being,{eyes,irises,keyBalls}=model;
+ if(eyes.includes(i)||irises.includes(i)||i===keyBalls.nose||i===keyBalls.nostril1||i===keyBalls.nostril2)return;
+ const {count,first,length,textureLast}=ODDBALLZ_RAMPS;
+ ballz.field0df8=0;ballz.paintFlags[i]=1;
+ if(selector>=count){
+  ballz.materialTextures[i]=null;
+  const pattern=w?.scene?.paintPatterns?.[selector-count];
+  if(!pattern?.name||!(pattern.pixels instanceof Uint8Array)||pattern.pixels.length!==8192)
+   fail('Patterned body paint requires the original shell texture table.');
+  ballz.materialTextures[i]={name:pattern.name,pixels:pattern.pixels};
+  ballz.textureFlags[i]=w.shell.shift?-32768:0;
+  return;
+ }
+ if(ballz.textureFlags[i]===0&&ballz.materialTextures[i]){
+  ballz.materialTextures[i]=null;ballz.textureFlags[i]=1;
+  const n=model.textures[i];
+  if(n>=0){
+   const pixels=being.scene.textures(n);
+   if(!(pixels instanceof Uint8Array)||pixels.length!==8192)fail('Body paint requires the original LNZ texture pixels.');
+   ballz.materialTextures[i]={name:model.textureList[n].name,pixels};
+  }
+ }
+ const old=model.colours[i],shade=old>=first&&old<=textureLast?(old-first)%length:2;
+ const colour=s16(first+length*selector+shade);
+ model.colours[i]=colour;
+ if(i===keyBalls.head)model.eyelidColour=colour;
+}
+
+// Ballz +7c, 1030:7536. The paint area includes all base balls and the
+// permanent added balls. Group visibility and draw ordering do not filter it.
+export function paintOddballzBodyArea(being,ball,selector,w){
+ const {model,ballz}=being,area=model.areas[ball];
+ if(area===-1)return;
+ for(const i of paintableBalls(ballz,model))if(model.areas[i]===area)paintOddballzBall(being,i,selector,w);
+ remapOddballzSpeckles(model);
+}
+
+// Ballz +8 in retail. A null result leaves the existing model's .sav
+// untouched. Its filename comes from the current LNZ, before the switch.
+export function saveOddballzPaint(ballz,model){
+ ballz.field0dfa=1;
+ const text=snapshotOddballzPaint(ballz,model);
+ if(text!==null)ballz.field0df8=1;
+ return text;
+}
+// A continuing browser session may checkpoint these rows without performing
+// the native save/restore state transition on the live Ballz owner.
+export function snapshotOddballzPaint(ballz,model){
+ if(ballz.field0df8)return null;
+ const rows=[String(model.eyelidColour),''],materials=[];
+ for(const i of paintableBalls(ballz,model)){
+  rows.push(model.colours[i]+' '+ballz.paintFlags[i]);
+  const material=ballz.materialTextures[i];
+  if(material)materials.push(i+' '+material.name+' '+ballz.textureFlags[i]);
+ }
+ return [...rows,'',...materials,'',''].join('\r\n');
+}
+
+// Ballz +0c. The playpen supplies its own saved text. Model colours
+// and paint flags are explicit even on balls without a texture.
+export function restoreOddballzPaint(ballz,text,model,scene){
+ ballz.field0dfa=0;
+ if(text==null)return;
+ const words=text.trim().split(/\s+/);let p=0;
+ model.eyelidColour=s16(Number(words[p++]));
+ for(const i of paintableBalls(ballz,model)){
+  if(p+2>words.length)fail('The Oddballz paint file has incomplete colour rows.');
+  model.colours[i]=s16(Number(words[p++]));ballz.paintFlags[i]=s16(Number(words[p++]));
+ }
+ while(p<words.length){
+  const i=Number(words[p++]),name=words[p++],flag=Number(words[p++]);
+  if(!Number.isInteger(i)||i<0||i>=ODDBALLZ_MAX_BALLS||!name||!Number.isInteger(flag))fail('Invalid Oddballz paint texture row.');
+  ballz.textureFlags[i]=s16(flag);
+  const old=ballz.materialTextures[i];if(old)old.pixels=null;
+  ballz.materialTextures[i]=null;
+  const path=name.toLowerCase(),pattern=scene?.paintPatterns?.find(entry=>entry.name.toLowerCase()===path);
+  let pixels=pattern?.pixels;
+  if(!pattern){
+   const index=model.textureList.findIndex(entry=>entry.name.toLowerCase()===path);
+   if(index<0)fail('The Oddballz paint texture is unavailable: '+name);
+   pixels=scene.textures(index);
+  }
+  if(!(pixels instanceof Uint8Array)||pixels.length!==8192)fail('The Oddballz paint texture requires decoded 128x64 pixels: '+name);
+  ballz.materialTextures[i]={name,pixels};
+ }
+ remapOddballzSpeckles(model);ballz.field0df8=1;
+}
+// 1030:2ac7 (virtual +28): percentage is stored as a signed visibility WORD, but the scaling factor zero-extends
+// it before /100.0 and stores a double; each signed source field is then multiplied in extended precision and cut.
+// Only a changed positive-group mask requests a full sort, repairing the existing order's active prefix first.
+// This setter does not invalidate the original four-pose cache. Its group masks are sorting state, not cache keys.
+export function setOddballzAddedGroup(ballz,model,drawState,group,percentage,force=false){
+ group=s16(group);percentage=s16(percentage);
+ if(group<0||group>=256)fail(`Added-ball group ${group} is outside the native group table.`);
+ if(ballz.groups[group]===-1||ballz.groups[group]===percentage&&!force)return;
+ ballz.groups[group]=percentage;
+ const factor=x87Double(x87Store(x87Div(x87Int(percentage&0xffff),x87Int(100)))),scale=value=>s16(x87Chop(x87Mul(x87Int(s16(value)),factor)));
+ let last=0;
+ for(let j=0;j<model.added.length;j++){
+  const row=model.added[j];
+  if(row.group===group){ballz.sizes[ballz.balls+j]=scale(row.size);ballz.offsets[3*j]=scale(row.x);ballz.offsets[3*j+1]=scale(row.y);ballz.offsets[3*j+2]=scale(row.z);}
+  ballz.shown[j]=ballz.groups[row.group];if(ballz.shown[j]>0&&last<j)last=j;
+ }
+ ballz.added=last+1;
+ let low=0,high=0;
+ for(let i=0;i<model.groupCount;i++)if(ballz.groups[i]>0){if(i<32)low|=1<<i;else high|=1<<(i-32);}
+ low>>>=0;high>>>=0;
+ if(ballz.groupMask[0]!==low||ballz.groupMask[1]!==high){
+  const total=ballz.balls+ballz.added,end=ballz.balls+model.added.length,order=drawState.order;drawState.full=true;
+  for(let i=0;i<total;i++)if(order[i]>=total)for(let j=total;j<end;j++)if(order[j]<total){const old=order[i];order[i]=order[j];order[j]=old;break;}
+ }
+ ballz.groupMask[0]=low;ballz.groupMask[1]=high;
 }
 // A layered animation on a frame, 1030:4b02 (the ballz's +0x98, called by the pose for each layer of the BallState
 // whose first frame and frame are both set and differ): the base frame's header, and each ball's position plus (frame -
@@ -98,13 +282,15 @@ export function blendOddballzFrames(base,first,frame,balls,model){
 //  model  the LNZ's (lnz.js readOddballzLnzModel): sizeDiffs, omitted, limbs, keyBalls, eyes, added;
 //  state  the creature's BallState (its sprite +0xc79, zero but for the scales the creature sets, 10c0:0fcf):
 //         scale (master, long word 7), axes {x, y, z} (long words 1, 3, 5), ballScale (long word 0x15), pan (9),
-//         tilt (10), roll (11), head [w17, w18, w19], margin (0x28), eyeGrowth [w0x1c, w0x1d], areaGrowth (10 words at 0x30).
+//         tilt (10), roll (11), shape (nine words 0xc..0x14), head [w17, w18, w19], margin (0x28),
+//         eyeGrowth [w0x1c, w0x1d], areaGrowth (10 words at 0x30).
 // Answers positions (x, y, z for every ball, 16-bit), radii, the bounds (left, top, right, bottom) and the depth range.
 export function poseOddballzFrame(frame,ballz,model,state){
  const total=ballz.balls+ballz.added,{balls}=ballz;
  if(ballz.added<1||total>ODDBALLZ_MAX_BALLS)fail('The ballz has an invalid number of added balls.');
  const p=new Int16Array(3*ODDBALLZ_MAX_BALLS),radii=new Int16Array(ODDBALLZ_MAX_BALLS),shown=i=>i<balls||ballz.shown[i-balls]>0;
  p.set(frame.positions.subarray(0,3*balls));
+ shapeOddballzPose(p,radii,ballz,model,state.shape);
  // Added balls: where their base ball is, plus their offset; a base that is an added ball of a group that is not
  // shown is passed over for its own base (the added-ball loop of 1030:4e80). One below 1 goes far away (0x5000).
  for(let j=0;j<ballz.added;j++){
@@ -139,7 +325,19 @@ export function poseOddballzFrame(frame,ballz,model,state){
  let lean=ballz.tilt;
  if(lean!==0){
   let a=pan;const butt=model.keyBalls.butt;
-  if(butt!==neck){if(butt<0||neck<0)fail('The LNZ names a butt or a neck ball without the other.');const dx=s16(frame.positions[3*butt]-frame.positions[3*neck]),dz=s16(frame.positions[3*butt+2]-frame.positions[3*neck+2]);if(dx||dz)a=s32(a+oddballzAngleOf(dx,dz));}
+  if(butt!==neck){
+   // 1030:5a57..5ab2 addresses raw WORDs at frame+14+6*ball.
+   // For the food models' butt -1, X and Z lie in the 14-byte header.
+   const coordinate=(ball,axis)=>{
+    const i=3*ball+axis;
+    if(i>=0)return frame.positions[i];
+    const headerWord=7+i;
+    if(headerWord<0)fail('The key ball addresses bytes before its frame.');
+    return headerWord===6?frame.word:frame.bounds[headerWord];
+   };
+   const dx=s16(coordinate(butt,0)-coordinate(neck,0)),dz=s16(coordinate(butt,2)-coordinate(neck,2));
+   if(dx||dz)a=s32(a+oddballzAngleOf(dx,dz));
+  }
   a=oddballzWrapAngle(s16(a));
   lean=s16(lean-Math.trunc(Math.abs(a>0?64-a:a+64)/10));
   checkAngle(lean,'lean');

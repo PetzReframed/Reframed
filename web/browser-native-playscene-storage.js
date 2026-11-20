@@ -1,3 +1,4 @@
+import {canEncodeStorageName,nativeStorageName as nativeName,browserStorageName} from './browser-storage-filename.js';
 import {nativeUnixTime} from './browser-system-time.js';
 import {NATIVE_RUNTIME_AREA_SIGNATURE} from './native-runtime-area-file-filter.js';
 // Browser-saved Editor playscenes (C:\Petz\Resource\Area\<name>.env), kept
@@ -13,17 +14,22 @@ export const BROWSER_PLAYSCENE_DIRECTORY='C:\\Petz\\Resource\\Area';
 export const BROWSER_PLAYSCENE_MAX_BYTES=64*1024*1024;
 export const BROWSER_PLAYSCENE_BACKUP_FORMAT='petz-playscenes',BROWSER_PLAYSCENE_BACKUP_VERSION=1;
 const STORE='files',PREFIX='Resource\\Area\\';
-const ansi=new Map(Array.from({length:256},(_,n)=>[new TextDecoder('windows-1252').decode(Uint8Array.of(n)),n]));
-const nativeName=name=>Array.from(name,c=>String.fromCharCode(ansi.get(c))).join('');
 const hash=id=>typeof id==='string'&&/^[0-9a-f]{64}$/.test(id);
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-function filename(name){if(typeof name!=='string'||name.length>240||!/^.+\.env$/i.test(name)||/[\x00-\x1f\\/:*?"<>|]/.test(name)||[...name].some(c=>!ansi.has(c)))throw Error('Playscene storage requires a bounded ANSI .env filename.');return name.toLowerCase();}
+function filename(name){if(typeof name!=='string'||name.length>240||!/^.+\.env$/i.test(name)||/[\x00-\x1f\\/:*?"<>|]/.test(name)||!canEncodeStorageName(name))throw Error('Playscene storage requires a bounded ANSI .env filename.');return name.toLowerCase();}
 function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))throw Error('Playscene storage requires explicit signed32-bit file times.');return{mtime:stat.mtime,ctime:stat.ctime};}
 // UserAreaFindFiles::Accept 4bb290 lists a file as a playscene only when it
 // begins with 0x05000000 and the Playscene Editor signature string.
 function playscene(bytes){const sig=NATIVE_RUNTIME_AREA_SIGNATURE;if(!(bytes instanceof Uint8Array)||bytes.length<8+sig.length||bytes.length>BROWSER_PLAYSCENE_MAX_BYTES)throw Error('Playscene storage requires a saved Editor playscene of at most 64 MiB.');const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);if(d.getUint32(0,true)!==0x05000000||d.getInt32(4,true)!==sig.length||[...sig].some((c,i)=>bytes[8+i]!==c.charCodeAt(0)))throw Error('Playscene storage requires a saved Editor playscene.');}
 function record(row){if(!row||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||filename(row.name)!==row.key||!hash(row.id))throw Error('Invalid playscene storage record.');return{ordinal:row.ordinal,key:row.key,name:row.name,id:row.id,stat:timestamps(row.stat),path:BROWSER_PLAYSCENE_DIRECTORY+'\\'+nativeName(row.name)};}
-async function verified(row){const entry=record(row);playscene(row.bytes);if(await digest(row.bytes)!==entry.id)throw Error('Stored playscene checksum mismatch.');return{...entry,bytes:row.bytes.slice()};}
+async function verified(row,forMount=false){
+ const entry=record(row),bytes=row.bytes;playscene(bytes);
+ if(await digest(bytes)!==entry.id)throw Error('Stored playscene checksum mismatch.');
+ if(!forMount)return {...entry,bytes:new Uint8Array(bytes)};
+ // IndexedDB deserializes a private copy. Compact older subviews before retaining them for the session.
+ const full=bytes.buffer instanceof ArrayBuffer&&bytes.byteLength===bytes.buffer.byteLength;
+ return {...entry,bytes:full?bytes:new Uint8Array(bytes),owned:true};
+}
 const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
 // A backup names each file by its game-relative path; only one Resource\Area
 // component is accepted, so no entry can leave the playscene folder.
@@ -74,8 +80,15 @@ export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_
  });}
  function close(){if(closed)return;closed=true;for(const tx of active){try{tx.abort();}catch(e){if(e.name!=='InvalidStateError')throw e;}}db.close();}
  db.onversionchange=close;
+ // Names only: room collision preflight must not load the players' pictures and sounds.
+ function listNames(){return transaction('readonly',(store,done,observe)=>{
+  const names=[];observe(store.index('key').openKeyCursor(),function next(cursor){
+   if(!cursor){done(names);return;}names.push(cursor.key);cursor.continue();
+  });
+ });}
  const rows=()=>transaction('readonly',(store,done,observe)=>observe(store.getAll(),done));
- async function loadFiles({budget=null}={}){if(budget){const records=await transaction('readonly',(store,done,observe)=>{const out=[];observe(store.openCursor(),function next(cursor){if(!cursor){done(out);return;}budget.count();budget.reserve(cursor.value.bytes?.byteLength);out.push(cursor.value);cursor.continue();});});const files=[];for(const row of records)files.push(await verified(row));return files;}return Promise.all((await rows()).map(verified));}
+ async function loadFiles({budget=null}={}){if(budget){const records=await transaction('readonly',(store,done,observe)=>{const out=[];observe(store.openCursor(),function next(cursor){if(!cursor){done(out);return;}budget.count();budget.reserve(cursor.value.bytes?.byteLength);out.push(cursor.value);cursor.continue();});});const files=[];for(const row of records)files.push(await verified(row));return files;}return Promise.all((await rows()).map(row=>verified(row)));}
+ async function mountFiles(){return Promise.all((await rows()).map(row=>verified(row,true)));}
  async function commit({name,bytes,stat,expectedId}){
   if(closed)throw Error('Playscene storage is closed.');
   const key=filename(name),times=timestamps(stat);if(expectedId!==null&&!hash(expectedId))throw Error('Playscene commit requires its expected prior content ID.');playscene(bytes);
@@ -91,6 +104,19 @@ export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_
   return transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),previous=>{
    const old=previous===undefined?null:record(previous);if(!old||old.id!==expectedId)throw Error('Playscene removal conflicts with a newer or missing browser copy.');
    observe(store.delete(old.ordinal),()=>done(old));
+  }));
+ }
+ async function rename({name,to,expectedId,stat}){
+  const source=filename(name),key=filename(to),times=timestamps(stat);
+  if(!hash(expectedId))throw Error('Playscene rename requires its expected prior content ID.');
+  return transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(source),previous=>{
+   if(!previous||record(previous).id!==expectedId||previous.name!==name)throw Error('Playscene rename conflicts with a newer or missing browser copy.');
+   const next={...previous,name:to,key,stat:times};
+   if(source===key){observe(store.put(next),()=>done(record(next)));return;}
+   // The unique filename index rejects a destination created by another tab.
+   // Both requests roll back together if either fails.
+   delete next.ordinal;
+   observe(store.add(next),ordinal=>observe(store.delete(previous.ordinal),()=>done(record({...next,ordinal}))));
   }));
  }
  async function exportBackup(){
@@ -120,7 +146,7 @@ export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_
    next();
   });
  }
- return{loadFiles,commit,remove,exportBackup,restoreBackup,restoreFiles,close};
+ return{loadFiles,mountFiles,listNames,commit,remove,rename,exportBackup,restoreBackup,restoreFiles,close};
 }
 // Startup restore and the Editor's ofstream close. Stored playscenes enter the
 // virtual Resource\Area folder before native startup, after the shipped
@@ -130,10 +156,10 @@ export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_
 // close order and settled() resolves once they have completed.
 export async function createBrowserNativePlayscenePersistence({store,filesystem,now=Date.now,onFailure=null}){
  const heads=new Map();
- for(const file of await store.loadFiles()){if(filesystem.fileExists(file.path))continue;if(!filesystem.directoryExists(BROWSER_PLAYSCENE_DIRECTORY)&&!filesystem.createDirectory(BROWSER_PLAYSCENE_DIRECTORY))throw Error('Playscene restore requires its folder.');filesystem.mountFile(file);heads.set(file.key,file);}
+ for(const file of await (store.mountFiles?store.mountFiles():store.loadFiles())){if(filesystem.fileExists(file.path))continue;if(!filesystem.directoryExists(BROWSER_PLAYSCENE_DIRECTORY)&&!filesystem.createDirectory(BROWSER_PLAYSCENE_DIRECTORY))throw Error('Playscene restore requires its folder.');filesystem.mountFile(file);heads.set(file.key,file);}
  const pattern=/^C:\\Petz\\Resource\\Area\\([^\\]+\.env)$/i;let queue=Promise.resolve(),failure=null;
  function closed({path,bytes}){const match=pattern.exec(path);if(!match)return;
-  const name=new TextDecoder('windows-1252').decode(Uint8Array.from(match[1],c=>c.charCodeAt(0))),key=name.toLowerCase(),seconds=nativeUnixTime(now());
+  const name=browserStorageName(match[1]),key=name.toLowerCase(),seconds=nativeUnixTime(now());
   queue=queue.then(async()=>{if(failure)return;const prior=heads.get(key);heads.set(key,await store.commit({name,bytes,stat:{ctime:prior?.stat.ctime??seconds,mtime:seconds},expectedId:prior?.id??null}));})
    .catch(error=>{failure=error;if(typeof onFailure==='function')onFailure(error);});
  }
@@ -148,33 +174,52 @@ export async function createBrowserNativePlayscenePersistence({store,filesystem,
  const list=()=>[...heads.values()].filter(head=>filesystem.fileExists(head.path)).map(shown);
  function find(name){try{const head=heads.get(filename(name));return head&&filesystem.fileExists(head.path)?shown(head):null;}catch{return null;}}
  function put(name,bytes,{replace=false}={}){
-  let key;try{key=filename(name);}catch(error){return Promise.reject(error);}
+  let key,content;try{key=filename(name);playscene(bytes);content=new Uint8Array(bytes);}catch(error){return Promise.reject(error);}
   const operation=queue.then(async()=>{
    if(failure)throw failure;
    const prior=heads.get(key)??null,path=BROWSER_PLAYSCENE_DIRECTORY+'\\'+nativeName(name);
    if(prior?!replace:filesystem.fileExists(path))throw Error('A playscene or a file of the game already has that name.');
-   const seconds=nativeUnixTime(now()),head=await store.commit({name,bytes,stat:{ctime:prior?.stat.ctime??seconds,mtime:seconds},expectedId:prior?.id??null});
+   const seconds=nativeUnixTime(now()),head=await store.commit({name,bytes:content,stat:{ctime:prior?.stat.ctime??seconds,mtime:seconds},expectedId:prior?.id??null});
    if(prior&&prior.path!==head.path)filesystem.removeFile(prior.path);
-   filesystem.mountFile({path:head.path,bytes,stat:head.stat});heads.set(key,head);return shown(head);
+   filesystem.mountFile({path:head.path,bytes:content,stat:head.stat});heads.set(key,head);return shown(head);
   });
   queue=operation.catch(()=>{});
   return operation;
  }
- function remove(name){
+ function remove(name,{returnFile=true}={}){
   let key;try{key=filename(name);}catch(error){return Promise.reject(error);}
   const operation=queue.then(async()=>{
    if(failure)throw failure;
    const prior=heads.get(key);if(!prior)throw Error('Only an owned browser-saved playscene can be deleted.');
    if(!filesystem.fileExists(prior.path))throw Error('The saved playscene is no longer mounted.');
+   let removed=returnFile?prior:undefined;
+   if(returnFile&&prior.owned===true){const {owned,bytes,...entry}=prior;removed={...entry,bytes:new Uint8Array(bytes)};}
    await store.remove({name:prior.name,expectedId:prior.id});
    if(filesystem.removeFile(prior.path)!==1)throw Error('The deleted playscene could not be removed from the running game.');
-   heads.delete(key);return prior;
+   heads.delete(key);return removed;
   });
   // Keep the queue usable after a rejected delete; the caller receives the
   // original rejection and no mounted state is removed before durable success.
   queue=operation.catch(()=>{}); // The explicit Delete caller presents recoverable errors.
   return operation;
  }
+ function rename(name,to){
+  const source=filename(name),key=filename(to);
+  const operation=queue.then(async()=>{
+   if(failure)throw failure;
+   const prior=heads.get(source),bytes=prior&&filesystem.fileBytes(prior.path);
+   if(!bytes)throw Error('The saved playscene is no longer mounted.');
+   if(source!==key&&(heads.has(key)||filesystem.fileExists(BROWSER_PLAYSCENE_DIRECTORY+'\\'+nativeName(to))))throw Error('A playscene or a file of the game already has that name.');
+   const seconds=nativeUnixTime(now()),stat={ctime:source===key?prior.stat.ctime:seconds,mtime:seconds};
+   const head=await store.rename({name:prior.name,to,expectedId:prior.id,stat});
+   filesystem.removeFile(prior.path);
+   filesystem.mountFile({path:head.path,bytes,stat:head.stat});
+   if(source!==key)heads.delete(source);
+   heads.set(key,head);return shown(head);
+  });
+  queue=operation.catch(()=>{});
+  return operation;
+ }
  async function settled(){await queue;if(failure)throw failure;}
- return{closed,owns,remove,settled,list,find,put};
+ return{closed,owns,remove,settled,list,find,put,rename};
 }

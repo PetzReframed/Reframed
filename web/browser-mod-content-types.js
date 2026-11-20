@@ -3,6 +3,7 @@
 // Every other type of the manifest schema is unsupported: a pack that lists one is refused whole, with a
 // stable code. Nothing here executes pack data; each check reads headers and sizes only.
 import {validateModMusicPcm16} from './browser-mod-music-profile.js';
+import {EDITOR_PLAYSCENE_LIMITS,EditorPlaysceneError,editorPlaysceneFileName,readEditorPlayscene} from './browser-playscene-file.js';
 const MiB=1024*1024;
 // Stable codes (shown to the player and written to the copyable report) with one English detail word at most.
 export class ModPackError extends Error{constructor(code,detail=''){super('Mod pack: '+code+(detail?' ('+detail+')':''));this.name='ModPackError';this.code=code;this.detail=String(detail);}}
@@ -21,6 +22,14 @@ function skin(b){
 function music(b){
  let pcm;try{pcm=validateModMusicPcm16(b);}catch(error){reject('invalid-music',error?.code??'wave');}
  return{decodedBytes:pcm.decodedBytes,durationSeconds:pcm.durationSeconds,channels:pcm.channels,sampleRate:pcm.sampleRate};
+}
+export function modPlaysceneFileName(label,target){
+ try{return editorPlaysceneFileName(label+'.env');}
+ catch(error){if(error instanceof EditorPlaysceneError)reject('target-namespace',target);throw error;}
+}
+function playscene(b){
+ try{return {decodedBytes:readEditorPlayscene(b).decodedBytes};}
+ catch(error){if(error instanceof EditorPlaysceneError)reject('invalid-playscene',error.reason);throw error;}
 }
 // A preview is a small PNG shown through an <img>: signature, IHDR first, bounded dimensions, a bounded walk
 // of the chunk list ending in IEND. Animated PNG (acTL) is refused; the browser's decoder reads the pixels.
@@ -51,6 +60,7 @@ function notice(b){
 }
 // extensions: the only filename endings a file of the type may have. perPack: how many a pack may list.
 export const MOD_FILE_TYPES=Object.freeze({
+ playscenes:Object.freeze({content:true,extensions:Object.freeze(['.env']),maxBytes:EDITOR_PLAYSCENE_LIMITS.fileBytes,check:playscene}),
  music:Object.freeze({content:true,extensions:Object.freeze(['.wav']),maxBytes:64*MiB,perPack:8,check:music}),
  skins:Object.freeze({content:true,extensions:Object.freeze(['.bmp']),maxBytes:MOD_SKIN_BYTES+1024,perPack:16,check:skin}),
  preview:Object.freeze({content:false,extensions:Object.freeze(['.png']),maxBytes:MOD_PREVIEW_LIMITS.bytes,perPack:1,check:preview}),

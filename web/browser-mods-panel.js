@@ -14,11 +14,12 @@ import {createBrowserI18n} from './browser-i18n.js';
 export const BROWSER_MOD_CATEGORIES=Object.freeze(['breeds','toyz','playscenes','skins','music','clothes','textures','sounds','hosts','translations','themes','other']);
 // Which sentence explains a stable code. The code itself is always shown beside it.
 const MESSAGES=Object.freeze({hash:['archive-hash','manifest-hash','file-hash','catalog-mismatch','catalog-changed'],
+ roomName:['path-collision'],roomInventory:['room-inventory'],breedInventory:['breed-inventory'],savedBreed:['saved-breed-in-use'],
  unsupported:['unsupported-type','unsupported-capability','unsupported-override','unsupported-behavior','engine-mismatch','not-installable','yanked','incomplete-record'],
- large:['too-large','download-size','archive-size','file-size','expanded-size','decoded-size','file-count','type-count','manifest-size'],quota:['store-quota','browser-quota'],network:['network','http-status','timeout','origin-not-allowed'],rate:['rate-limited'],
+ large:['too-large','download-size','archive-size','file-size','expanded-size','decoded-size','file-count','type-count','manifest-size'],quota:['store-quota','browser-quota'],network:['network','http-status','timeout','origin-not-allowed'],archiveTimeout:['archive-timeout'],rate:['rate-limited'],
  catalog:['catalog-index','catalog-record','catalog-source','unknown-project','unknown-release'],conflict:['conflict','version-conflict'],dependency:['missing-dependency','dependency-unavailable','dependency-cycle','dependency-depth','dependency-failed','missing-pack'],required:['required-by'],inUse:['in-use'],running:['in-use-running','retained'],enabled:['enabled'],
  changed:['revision-conflict'],cancelled:['cancelled'],installed:['already-installed'],importOff:['local-import-disabled'],store:['store','store-unavailable','stored-summary','busy','no-previous'],
- invalid:['archive','manifest-json','manifest-schema','duplicate-path','unsafe-path','file-extension','type-not-in-categories','target-namespace','duplicate-target','metadata-target','missing-file','no-content','notice-not-listed','preview-not-listed','declared-size','nested-archive','lfs-pointer','invalid-skin','invalid-music','invalid-preview','invalid-notice']});
+ invalid:['archive','manifest-json','manifest-schema','duplicate-path','unsafe-path','file-extension','type-not-in-categories','target-namespace','duplicate-target','metadata-target','missing-file','no-content','notice-not-listed','preview-not-listed','declared-size','nested-archive','lfs-pointer','invalid-skin','invalid-music','invalid-breed','invalid-playscene','invalid-preview','invalid-notice']});
 export function browserModErrorMessage(error,t){
  const code=typeof error?.code==='string'?error.code:'unexpected',kind=Object.keys(MESSAGES).find(key=>MESSAGES[key].includes(code))??'other',detail=String(error?.detail??'').slice(0,120);
  return detail?t('mods.error.detail',{message:t('mods.error.'+kind),code,detail}):t('mods.error',{message:t('mods.error.'+kind),code});
@@ -27,13 +28,15 @@ export function browserModErrorMessage(error,t){
 // (browser-mod-boot.js). references(): saved paths that may name pack files. restart(): save, close, start again.
 export function createBrowserModsPanel({container,service,boot,references=()=>[],restart=null,report=null,i18n=createBrowserI18n(),onError=()=>{}}={}){
  if(!container?.ownerDocument||!service||!boot)throw TypeError('Mods panel requires a DOM container, the installer and the start record.');
- const {t}=i18n,doc=container.ownerDocument,view=doc.defaultView;let active=null;
+ const {t}=i18n,doc=container.ownerDocument,view=doc.defaultView;let active=null,openRequest=0;
  const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const megabytes=n=>(Math.max(0,n)/1048576).toFixed(1);
- function close(){const p=active;if(!p)return true;active=null;p.abort?.abort();p.unsubscribe();if(p.previewUrl)view.URL.revokeObjectURL(p.previewUrl);p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();return true;}
+ function close(){openRequest++;const p=active;if(!p)return true;active=null;p.abort?.abort();p.unsubscribe();if(p.previewUrl)view.URL.revokeObjectURL(p.previewUrl);p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();return true;}
  async function open(){
   close();
-  const mods=await service,previous=doc.activeElement,overlay=node('div'),{dialog,body}=classicPortPanel(doc,t('mods.title'),close,t('dialog.closeWindow'));
+  const request=openRequest,mods=await service;
+  if(request!==openRequest)return;
+  const previous=doc.activeElement,overlay=node('div'),{dialog,body}=classicPortPanel(doc,t('mods.title'),close,t('dialog.closeWindow'));
   overlay.dataset.browserOptions='mods';dialog.style.width='560px';
   Object.assign(overlay.style,{position:'absolute',inset:`${BROWSER_GAME_TOP}px 0 0`,zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
   dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',t('mods.title'));dialog.tabIndex=-1;
@@ -47,7 +50,7 @@ export function createBrowserModsPanel({container,service,boot,references=()=>[]
   const tabs=node('div'),TABS=['browse','installed','updates'];tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label',t('mods.tabs'));Object.assign(tabs.style,{display:'flex',gap:'2px',marginBottom:'6px'});
   const tabButtons=Object.fromEntries(TABS.map(name=>{const b=classicPushButton(doc,t('mods.tab.'+name));b.setAttribute('role','tab');b.dataset.modsTab=name;b.addEventListener('click',()=>show(name));b.addEventListener('keydown',e=>{const step=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!step)return;e.preventDefault();const next=TABS[(TABS.indexOf(name)+step+TABS.length)%TABS.length];show(next);tabButtons[next].focus();});tabs.append(b);return[name,b];}));
   const banner=node('div'),bannerText=node('span');banner.dataset.modsBanner='true';banner.setAttribute('role','status');Object.assign(banner.style,{display:'none',flexWrap:'wrap',alignItems:'center',gap:'6px',margin:'0 0 6px',padding:'4px 6px',background:'#ffffe1',border:'1px solid #000'});
-  const restartButton=button(t('mods.action.restart'),()=>restart(),()=>typeof restart==='function'),rollbackButton=button(t('mods.action.rollback'),()=>change('rollback',null,()=>mods.rollback(),()=>{boot.retry();return t('mods.done.rollback');}),()=>p.state?.previous!=null),retryButton=button(t('mods.action.retry'),async()=>{boot.retry();message(t('mods.done.retry'));render();});
+  const restartButton=button(t('mods.action.restart'),()=>restart(),()=>typeof restart==='function'),rollbackButton=button(t('mods.action.rollback'),()=>change('rollback',null,async()=>mods.rollback({references:await references()}),()=>{boot.retry();return t('mods.done.rollback');}),()=>p.state?.previous!=null),retryButton=button(t('mods.action.retry'),async()=>{boot.retry();message(t('mods.done.retry'));render();});
   banner.append(bannerText,restartButton,rollbackButton,retryButton);
   // Filters of the Browse view.
   const search=node('input'),category=node('select'),refresh=button(t('mods.refresh'),()=>loadCatalog(true));search.type='search';search.className='nd-edit nd-sunken';search.setAttribute('aria-label',t('mods.search'));search.placeholder=t('mods.search');search.maxLength=80;Object.assign(search.style,{flex:'1 1 120px',height:'21px',minWidth:'0'});
@@ -87,10 +90,13 @@ export function createBrowserModsPanel({container,service,boot,references=()=>[]
   }
   const change=(action,key,work,done)=>run(action,key,work,done);
   async function loadState(){const state=await mods.state();if(!alive())return;p.state=state;boot.setActive(state.generation,state.active.length);}
+  let catalogRequest=0;
   async function loadCatalog(refreshed=false){
    if(!alive()||!p.state?.catalog){p.catalog={configured:false,projects:[]};render();return;}
+   const request=++catalogRequest;
    note.textContent=t('mods.browse.loading');
-   try{const catalog=await mods.browse({refresh:refreshed});if(!alive())return;p.catalog=catalog;p.details=null;clearError();}catch(reason){if(!alive())return;p.catalog={configured:true,projects:[],failed:true};fail(reason,{action:'browse'});}
+   try{const catalog=await mods.browse({refresh:refreshed});if(!alive()||request!==catalogRequest)return;p.catalog=catalog;p.details=null;clearError();}
+   catch(reason){if(!alive()||request!==catalogRequest)return;p.catalog={configured:true,projects:[],failed:true};p.details=null;fail(reason,{action:'browse'});}
    render();
   }
   async function checkUpdates(){await run('updates',null,()=>mods.checkUpdates({signal:p.abort.signal}),result=>{p.updates=result;});}
@@ -101,22 +107,43 @@ export function createBrowserModsPanel({container,service,boot,references=()=>[]
    return mounted?'pending':pack.missing.length?'missing':'downloaded';
   }
   const pending=()=>{if(!p.state)return false;const started=new Set([...(boot.report?.mounted??[]),...(boot.report?.failed??[])].map(x=>x.key)),now=new Set(p.state.active);return started.size!==now.size||[...now].some(key=>!started.has(key));};
-  function show(name){p.view=name;p.plan=null;render();if(name==='browse'&&!p.catalog)void loadCatalog();}
+  function show(name){
+   if(p.view==='installed'&&name!=='installed'){p.details=null;setPreview(null);}
+   if(p.view==='browse'&&name!=='browse'){catalogRequest++;if(p.details?.loading)p.details=null;}
+   p.view=name;p.plan=null;p.engineRecovery=null;render();if(name==='browse'&&!p.catalog)void loadCatalog();
+  }
   function option(key,label,selected,choose){const b=node('button',label);b.type='button';b.setAttribute('role','option');b.setAttribute('aria-selected',String(selected));b.dataset.modsRow=key;b.tabIndex=selected?0:-1;Object.assign(b.style,{flex:'none',font:'inherit',letterSpacing:'inherit',textAlign:'left',border:'0',borderRadius:'0',margin:'0',padding:'1px 3px',minHeight:'15px',background:selected?'#0a246a':'#fff',color:selected?'#fff':'#000',cursor:'default',whiteSpace:'pre-wrap',overflowWrap:'anywhere'});b.addEventListener('click',()=>{if(alive())choose();});return b;}
   function fact(text){const line=node('div',text);facts.append(line);return line;}
   function setPreview(bytes,name){if(p.previewUrl){view.URL.revokeObjectURL(p.previewUrl);p.previewUrl=null;}if(!bytes){preview.hidden=true;preview.removeAttribute('src');return;}p.previewUrl=view.URL.createObjectURL(new view.Blob([bytes],{type:'image/png'}));preview.src=p.previewUrl;preview.alt=t('mods.details.preview',{name});preview.hidden=false;}
   const names=keys=>i18n.list(keys);
-  function contents(rows){const counts={};for(const c of rows)counts[c.type]=(counts[c.type]??0)+1;return i18n.list(Object.entries(counts).map(([type,count])=>type==='music'||type==='skins'?t('mods.content.'+type,{count}):count+' '+type));}
+  function contents(rows){const counts={};for(const c of rows)counts[c.type]=(counts[c.type]??0)+1;return i18n.list(Object.entries(counts).map(([type,count])=>type==='music'||type==='skins'||type==='playscenes'||type==='breeds'?t('mods.content.'+type,{count}):count+' '+type));}
   function renderInstalledDetails(pack){
    fact(pack.name).style.fontWeight='700';fact(t('mods.details.version',{version:pack.version}));fact(t('mods.details.state',{state:t('mods.state.'+stateOf(pack))}));fact(t('mods.details.by',{authors:names(pack.authors)}));fact(t('mods.details.license',{license:pack.license}));fact(t('mods.details.categories',{categories:names(pack.categories.map(c=>t('mods.category.'+c)))}));fact(t('mods.details.contents',{contents:contents(pack.content)}));
    if(pack.dependencies.length)fact(t('mods.details.dependencies',{packs:names(pack.dependencies.map(d=>d.id+'@'+d.version))}));if(pack.conflicts.length)fact(t('mods.details.conflicts',{packs:names(pack.conflicts)}));
    fact(t('mods.details.size',{size:megabytes(pack.storedBytes)}));fact(t(pack.source==='catalog'?'mods.details.catalog':'mods.details.local'));fact(pack.description);
    const started=boot.report?.failed?.find(f=>f.key===pack.key);if(started)fact(t('mods.error',{message:t('mods.state.failed'),code:started.code})).style.color='#a00000';
-   if(pack.enabled)actions.append(button(t('mods.action.disable'),()=>change('disable',pack.key,async()=>mods.disable(pack.key,{references:await references()}),()=>t('mods.done.disabled',{pack:pack.key}))));
+   const recovery=p.state.engineRecovery;
+   if(recovery&&(recovery.incompatible.includes(pack.key)||recovery.dependents.includes(pack.key))){
+    if(!p.engineRecovery)actions.append(button(t('mods.action.reviewIncompatible'),()=>{p.engineRecovery=recovery;render();}));
+    else{
+     const approved=p.engineRecovery;
+     fact(t('mods.plan.incompatible',{packs:names(approved.incompatible)}));
+     if(approved.dependents.length)fact(t('mods.plan.requiredBy',{packs:names(approved.dependents)}));
+     actions.append(button(t('mods.action.disableListed'),()=>change('disable',pack.key,async()=>{
+      p.engineRecovery=null;
+      return mods.disableIncompatible(approved,{references:await references(),signal:p.abort.signal});
+     },()=>t('mods.done.disabledListed'))),button(t('mods.action.cancel'),()=>{p.engineRecovery=null;render();}));
+    }
+   }
+   else if(pack.enabled)actions.append(button(t('mods.action.disable'),()=>change('disable',pack.key,async()=>mods.disable(pack.key,{references:await references()}),()=>t('mods.done.disabled',{pack:pack.key}))));
    else{actions.append(button(t('mods.action.enable'),()=>change('enable',pack.key,async()=>mods.enable(pack.key,{references:await references()}),()=>t('mods.done.enabled',{pack:pack.key})),()=>pack.missing.length===0));
     actions.append(button(t('mods.action.remove'),()=>change('remove',pack.key,async()=>mods.remove(pack.key,{references:await references()}),()=>{p.selected.installed=null;return t('mods.done.removed',{pack:pack.key});})));}
-   if(pack.preview&&p.details?.key!==pack.key){p.details={key:pack.key};void Promise.resolve(mods.preview(pack.key)).then(bytes=>{if(alive()&&p.view==='installed'&&p.selected.installed===pack.key)setPreview(bytes,pack.name);},()=>{});}
-   else if(!pack.preview)setPreview(null);
+   if(pack.preview&&p.details?.key!==pack.key){
+    setPreview(null);
+    const request=p.details={key:pack.key};
+    void Promise.resolve(mods.preview(pack.key)).then(bytes=>{if(alive()&&p.details===request)setPreview(bytes,pack.name);},()=>{});
+   }
+   else if(!pack.preview){p.details=null;setPreview(null);}
   }
   function install(id,version){
    const key=id+'@'+version;
@@ -125,7 +152,17 @@ export function createBrowserModsPanel({container,service,boot,references=()=>[]
   async function plan(id,version){await run('plan',id+'@'+version,async()=>{progress(t('mods.plan.planning'));return mods.plan(id,version,{signal:p.abort.signal});},result=>{p.plan=result;});}
   function renderCatalogDetails(id){
    const d=p.details;
-   if(d?.id!==id){facts.append(node('div',t('mods.details.loading')));setPreview(null);if(d?.loading!==id){p.details={loading:id};void Promise.resolve(mods.details(id)).then(value=>{if(alive()&&p.selected.browse===id){p.details={...value,version:value.releases[0]?.version??null};render();}},reason=>{if(alive()&&p.selected.browse===id){p.details=null;p.selected.browse=null;fail(reason,{action:'details',key:id});render();}});}return;}
+   if(d?.id!==id){
+    facts.append(node('div',t('mods.details.loading')));setPreview(null);
+    if(d?.loading!==id){
+     const request=p.details={loading:id};
+     const current=()=>alive()&&p.details===request&&p.selected.browse===id;
+     void Promise.resolve(mods.details(id)).then(value=>{
+      if(current()){p.details={...value,version:value.releases[0]?.version??null};render();}
+     },reason=>{if(current()){p.details=null;p.selected.browse=null;fail(reason,{action:'details',key:id});render();}});
+    }
+    return;
+   }
    const release=d.releases.find(r=>r.version===d.version)??null;setPreview(null);
    fact(d.name).style.fontWeight='700';fact(t('mods.details.by',{authors:names(d.authors)}));fact(t('mods.details.license',{license:d.license}));fact(t('mods.details.categories',{categories:names(d.categories.map(c=>t('mods.category.'+c)))}));
    if(d.releases.length>1){const pick=node('select'),label=node('label',t('mods.details.versionLabel')+' ');pick.className='nd-combo';for(const r of d.releases){const o=node('option',r.version);o.value=r.version;pick.append(o);}pick.value=d.version;pick.addEventListener('change',()=>{d.version=pick.value;p.plan=null;render();});controls.push({element:pick,allowed:()=>true});label.append(pick);facts.append(label);}
@@ -165,9 +202,9 @@ export function createBrowserModsPanel({container,service,boot,references=()=>[]
     }
    }else if(p.view==='installed'){
     const packs=p.state?.packs??[];
-    for(const pack of packs)list.append(option(pack.key,t('mods.row',{name:pack.name+' '+pack.version,state:t('mods.state.'+stateOf(pack))}),p.selected.installed===pack.key,()=>{p.selected.installed=pack.key;p.details=null;render();}));
+    for(const pack of packs)list.append(option(pack.key,t('mods.row',{name:pack.name+' '+pack.version,state:t('mods.state.'+stateOf(pack))}),p.selected.installed===pack.key,()=>{p.selected.installed=pack.key;p.details=null;p.engineRecovery=null;render();}));
     if(!packs.length)note.textContent=t('mods.installed.empty');
-    const chosen=packs.find(x=>x.key===p.selected.installed);if(chosen)renderInstalledDetails(chosen);else{facts.append(node('div',t('mods.details.none')));setPreview(null);}
+    const chosen=packs.find(x=>x.key===p.selected.installed);if(chosen)renderInstalledDetails(chosen);else{p.details=null;facts.append(node('div',t('mods.details.none')));setPreview(null);}
    }else{
     setPreview(null);const u=p.updates;
     if(!p.state?.catalog)note.textContent=t('mods.updates.unconfigured');

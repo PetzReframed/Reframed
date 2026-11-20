@@ -4,6 +4,7 @@ import base64
 import binascii
 from hashlib import sha256
 import json
+import re
 from pathlib import Path
 
 from petz.assets import AssetError
@@ -212,6 +213,28 @@ def read_reference(root, manifest, reference):
     return data
 
 
+def reserved_room_translations(rows):
+    """Lowercase pack room names that Shell 47b130 rewrites before Oberon's exact Area lookup."""
+    for row in rows:
+        if not isinstance(row, dict) or str(row.get('path', '')).lower() != (RESOURCE_ROOT + 'translationkit.txt').lower():
+            continue
+        data = canonical_bytes(row['encoded'])
+        if data is None:
+            raise AssetError('Invalid TranslationKit bytes for playscene name lookup.')
+        # Shell opens in CRT text mode and 47af10 stops at a NUL/FF. The first matching display key wins.
+        data = re.split(br'[\x00\x1a\xff]', data, maxsplit=1)[0].replace(b'\r\n', b'\n')
+        first = {}
+        for line in data.split(b'\n'):
+            native, tab, display = line.partition(b'\t')
+            if not tab:
+                break
+            key = display.lower()
+            if re.fullmatch(br'[a-z0-9][a-z0-9_-]{0,48}', key):
+                first.setdefault(key, native)
+        return sorted(key.decode('ascii') for key, native in first.items() if native != key)
+    return None
+
+
 def export_application_bundle(payload, destination, plan=None, pictures=None):
     """Publish immutable packets first, then atomically replace the manifest.
 
@@ -324,6 +347,9 @@ def export_application_bundle(payload, destination, plan=None, pictures=None):
         if entry['key'] in refers:
             entry['refers'] = sorted(refers[entry['key']])
     manifest = {'format': FORMAT, 'strings': publish(strings), 'entries': entries}
+    reserved = reserved_room_translations(payload.get('files', []))
+    if reserved is not None:
+        manifest['reservedRoomTranslations'] = reserved
     if files:
         found = {}
         if pictures:

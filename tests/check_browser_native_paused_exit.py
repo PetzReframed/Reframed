@@ -33,15 +33,18 @@ def child(a):
    if value:return value
    s.page.wait_for_timeout(50)
  try:
-  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'fps':20})
+  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'fps':40,'frameInterpolation':'pose'})
   class Handler(base):
    def log_message(self,*args):pass
   server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
   with sync_playwright() as pw:
    try:
     browser=pw.chromium.launch(channel='msedge',headless=True);s=Session(browser,f'http://127.0.0.1:{server.server_port}',a.runtime,[],print);assert bool(application_worker(s.page))==(a.runtime=='worker')
+    def sampling():return native(s.page,'R=>R.owners.world.nativeBallzPoseFrames.stats().idleSampling')
+    before=sampling();assert before is True,'running game has no pose budget sampler';e['rows']['samplingBeforePause']=before
     menu(s.page,'^Debug Options');panel=s.page.locator('[data-browser-options=debug]');panel.get_by_role('button',name='Pause',exact=True).click();panel.get_by_role('button',name='Close',exact=True).click()
     wait(lambda:native(s.page,'R=>{const s=R.debugOptions.status();return s.paused&&!s.busy;}'),'public pause')
+    paused=sampling();assert paused is False,'pose budget sampler still runs after public Pause';e['rows']['samplingAfterPause']=paused
     first=native(s.page,IDENTITY,True);s.page.wait_for_timeout(300);stable=native(s.page,IDENTITY,False);assert stable['tick']==first['tick'] and stable['paused']['paused'] and stable['sameRuntime'] and stable['sameArea'];e['rows']['paused']=[first,stable];save('paused-stable')
     dialog=s.page.get_by_role('alertdialog')
     def confirmation():
@@ -52,6 +55,7 @@ def child(a):
     s.page.keyboard.press('Escape');assert dialog.is_visible(),'Original Yes/No Escape contract changed';dialog.get_by_role('button',name='No',exact=True).click()
     wait(lambda:page_state()['phase']=='playing' and not dialog.count(),'No returns to game')
     after=native(s.page,IDENTITY,False);s.page.wait_for_timeout(300);after2=native(s.page,IDENTITY,False)
+    cancelled=sampling();assert cancelled is False,'cancelled Exit restarted a paused sampler';e['rows']['samplingAfterNo']=cancelled
     assert after['tick']==stable['tick']==after2['tick'] and all(row['sameRuntime'] and row['sameArea'] and row['paused']['paused'] and row['stack']['frames']==0 for row in [after,after2]);e['rows']['afterNo']=[after,after2];save('cancel-preserved-paused-game')
     request_close(s.page);wait(confirmation,'second Exit confirmation');dialog.get_by_role('button',name='Yes',exact=True).click()
     def closed():

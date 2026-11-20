@@ -40,7 +40,12 @@ export async function createNativeWasmKernels({simd=true}={}){
   if(!views||views.u8.buffer!==memory.buffer){const b=memory.buffer;views={u8:new Uint8Array(b,base),clamped:new Uint8ClampedArray(b,base),u16:new Uint16Array(b,base)};}
   return views;
  }
- return {ready:true,simd,reserve,
+ // Inspect the current memory before reserve(), which can detach borrowed views.
+ function aliasedCapacity(input,output){
+  const buffer=memory.buffer;
+  return input===buffer||output===buffer?buffer.byteLength-base:null;
+ }
+ return {ready:true,simd,reserve,aliasedCapacity,
   bgrToRgba:(src,dst,n)=>k.bgrToRgba(base+src,base+dst,n),
   motionMask:(current,previous,mask,owner,n,z)=>k.motionMask(base+current,base+previous,base+mask,base+owner,n,z)};
 }

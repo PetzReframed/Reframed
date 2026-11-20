@@ -65,6 +65,11 @@ class ExtractError(ValueError):
     """The disk does not convert to a tree that rebuilds it."""
 
 
+#Only this verified retail WAD has the recovered1120 default-table layout.
+#Other program versions remain resource-only, without guessed native data.
+_BRAIN_WAD_SHA256 = '2f189e93ef49aafb9b03448cac9c067cb13686652ec998037397890dc5b79f1c'
+
+
 def digest(data: bytes) -> str:
     return sha256(data).hexdigest()
 
@@ -238,6 +243,17 @@ def extract(disk_dir: Path, out: Path = TREE_ROOT, log=print, esp_dir: Path | No
             entry.picture = records.get(entry.file)
         doc = {"format": MODULE_FORMAT, "install": item.path, "source": source, "rebuild": rebuild,
                "size": len(item.data), "sha256": digest(item.data), "ne": None}
+        if tree == 'program' and item.path == 'ODDBALLZ.WAD' and doc['sha256'] == _BRAIN_WAD_SHA256:
+            segment = module.segments[59] if len(module.segments) >= 60 else None
+            start, size, path = ne_module.BRAIN_OFFSET, ne_module.BRAIN_SIZE, ne_module.BRAIN_FILE
+            if segment is None or not segment.is_data or not segment.offset or segment.size < start + size:
+                raise ExtractError('The recognized native brain data segment is missing or truncated.')
+            offset = segment.offset + start
+            payload = module.data[offset:offset + size]
+            files[path] = payload; groups[path] = 'native'
+            doc['nativeData'] = {'brain': {'file': path, 'size': size, 'sha256': digest(payload),
+                'source': {'segment': 60, 'selector': 0x11d8, 'offset': start, 'fileOffset': offset},
+                'tables': ne_module.BRAIN_TABLES}}
         if rebuild == "module":
             doc["ne"], parts = ne_module.split(module)
             padded = [(entry.rva, entry.data + entry.tail) for entry in module.entries]

@@ -2,6 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {zlibSync} from '../web/vendor/fflate.js';
 import {browserPngToBmp,browserPictureKind,BROWSER_PICTURE_PNG_MAX_BYTES} from '../web/browser-picture-png.js';
 import {encodePhotoPng} from '../web/browser-photo-encoding.js';
+import {browserPictureGalleryPngPixels} from '../web/browser-picture-gallery.js';
 const crcTable=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0;});
 function chunk(type,data=[]){data=Uint8Array.from(data);const out=new Uint8Array(data.length+12),v=new DataView(out.buffer);v.setUint32(0,data.length);for(let i=0;i<4;i++)out[4+i]=type.charCodeAt(i);out.set(data,8);let crc=0xffffffff;for(let i=4;i<out.length-4;i++)crc=crcTable[(crc^out[i])&255]^(crc>>>8);v.setUint32(out.length-4,(crc^0xffffffff)>>>0);return out;}
 const ihdr=(w,h,depth,color,interlace=0)=>{const b=new Uint8Array(13),v=new DataView(b.buffer);v.setUint32(0,w);v.setUint32(4,h);b[8]=depth;b[9]=color;b[12]=interlace;return chunk('IHDR',b);};
@@ -10,6 +11,31 @@ const png=(...chunks)=>{const parts=[Uint8Array.of(137,80,78,71,13,10,26,10),...
 function filtered(rows,bpp,filters){const out=[];rows.forEach((r,y)=>{const f=filters[y%filters.length],prev=y?rows[y-1]:new Uint8Array(r.length);out.push(f);for(let i=0;i<r.length;i++){const a=i>=bpp?r[i-bpp]:0,b=prev[i],c=i>=bpp?prev[i-bpp]:0,q=a+b-c,pa=Math.abs(q-a),pb=Math.abs(q-b),pc=Math.abs(q-c),pred=[0,a,b,(a+b)>>1,pa<=pb&&pa<=pc?a:pb<=pc?b:c][f];out.push((r[i]-pred)&255);}});return Uint8Array.from(out);}
 const image=(w,h,depth,color,rows,bpp,filters=[0],extra=[])=>png(ihdr(w,h,depth,color),...extra,chunk('IDAT',zlibSync(filtered(rows.map(r=>Uint8Array.from(r)),bpp,filters))),chunk('IEND'));
 const pixels=bmp=>{const v=new DataView(bmp.buffer,bmp.byteOffset),w=v.getInt32(18,true),h=v.getInt32(22,true),stride=(w*3+3)&~3,rows=[];for(let y=h-1;y>=0;y--){const row=[];for(let x=0;x<w;x++){const p=54+y*stride+x*3;row.push([bmp[p+2],bmp[p+1],bmp[p]]);}rows.push(row);}return rows;};
+
+test('the gallery and picture picker borrow one private IDAT and copy split or shared chunks',()=>{
+ const w=3,h=2,rgba=Uint8Array.of(0,1,2,0,10,20,30,128,9,8,7,255,31,42,53,255,64,75,86,128,255,254,253,0);
+ const stream=zlibSync(filtered([rgba.subarray(0,12),rgba.subarray(12)],4,[0]));
+ const expectedBmp=[[ [255,255,255],[132,137,142],[9,8,7] ],[ [31,42,53],[159,165,170],[255,255,255] ]];
+ for(const kind of ['single','split','shared','delegated']){
+  const chunks=kind==='split'?[stream.subarray(0,7),stream.subarray(7)]:[stream];
+  const file=png(ihdr(w,h,8,6),...chunks.map(p=>chunk('IDAT',p)),chunk('IEND'));
+  const buffer=kind==='shared'?new SharedArrayBuffer(file.length+8):new ArrayBuffer(file.length+8);
+  const input=new Uint8Array(buffer,4,file.length);input.set(file);
+  if(kind==='delegated')Object.defineProperty(input,'subarray',{value(start,end){
+   const part=Uint8Array.prototype.subarray.call(this,start,end);
+   if(start===41)Object.defineProperty(part,'subarray',{value(){throw Error('delegated IDAT view reached inflater');}});
+   return part;
+  }});
+  const original=Uint8Array.prototype.set;let copied=0,bmp,shown;
+  try{
+   Uint8Array.prototype.set=function(source,offset){if(source.buffer===buffer&&this.length===stream.length)copied+=source.length;return original.call(this,source,offset);};
+   bmp=browserPngToBmp(input);shown=browserPictureGalleryPngPixels(input);
+  }finally{Uint8Array.prototype.set=original;}
+  assert.deepEqual(input,file);input.fill(0);
+  assert.deepEqual(pixels(bmp),expectedBmp);assert.deepEqual(shown,{width:w,height:h,rgba});
+  assert.equal(copied,kind==='single'?0:2*stream.length,kind);
+ }
+});
 
 test('a 3 by 2 RGB PNG becomes the exact 24-bit bottom-up BMP the game writes for a photo',()=>{
  const bmp=browserPngToBmp(image(3,2,8,2,[[1,2,3,4,5,6,7,8,9],[10,11,12,13,14,15,16,17,18]],3,[0,1]));

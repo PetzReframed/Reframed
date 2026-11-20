@@ -29,17 +29,14 @@ import {BROWSER_PICTURE_PNG_FORMAT,loadBrowserPictureJxl,browserPictureJxlPack,b
 //   pictures...), and rejects with the reader's Error.reason for a file it does not take.
 // - photo makes a JPEG XL photo's file (browserPictureJxlPhotoTurns: a photo taken in the JPEG XL format is kept as
 //   its own .jxl file, not as a package), with its thumbnail and whether it has transparent pixels.
-export const BROWSER_PICTURE_KEEP_LOCK='petz-picture-codec',BROWSER_PICTURE_KEEP_SLOTS=2,BROWSER_PICTURE_KEEP_QUIET_MS=20000,BROWSER_PICTURE_KEEP_WARM_BYTES=48*1024*1024;
+import {browserPictureKeepSlots} from './browser-picture-codec-slots.js';
+export {BROWSER_PICTURE_KEEP_SLOTS,browserPictureKeepSlots} from './browser-picture-codec-slots.js';
+export const BROWSER_PICTURE_KEEP_LOCK='petz-picture-codec',BROWSER_PICTURE_KEEP_QUIET_MS=20000,BROWSER_PICTURE_KEEP_WARM_BYTES=48*1024*1024;
 const IDLE_MS=5000,RETRY_MS=1000;
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 const turn=()=>new Promise(resolve=>setTimeout(resolve,0));
 const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 const unavailable=cause=>Object.assign(Error('The picture codec is unavailable.'+(cause?' '+String(cause?.message??cause):'')),{unavailable:true});
-// One codec at a time on a phone or a small computer, BROWSER_PICTURE_KEEP_SLOTS elsewhere.
-export function browserPictureKeepSlots(navigator){
- const mobile=navigator?.userAgentData?.mobile===true||/Mobi|Android|iPhone|iPad|iPod/.test(String(navigator?.userAgent??'')),cores=Number(navigator?.hardwareConcurrency)||1,memory=Number(navigator?.deviceMemory)||8;
- return mobile||cores<=4||memory<=4?1:BROWSER_PICTURE_KEEP_SLOTS;
-}
 export function packBrowserPictureNow(bytes){
  try{const parts=browserPictureJxlPack(bytes);if(!parts)return null;const packed=writeBrowserPictureJxlPackage(parts);return same(browserPictureJxlUnpack(readBrowserPictureJxlPackage(packed)),bytes)?packed:null;}
  catch(error){if(error?.reason)return null;throw error;}
@@ -182,6 +179,51 @@ export function createBrowserPictureConversion({keeper,pending,read,write,stoppe
 }
 let shared=null;
 export const browserPictureKeeper=()=>shared??=createBrowserPictureKeeper();
+// Pack missing backup files outside IndexedDB. Recheck every unprepared name
+// inside the same transaction that will publish the files. Another tab can
+// remove or replace a previously stored picture while the codec is running.
+export async function restoreBrowserPictureFiles(entries,transaction,record,prepare){
+ const prepared=new Map();
+ for(;;){
+  const missing=[];
+  const result=await transaction('readwrite',(store,done,observe)=>{
+   const index=store.index('key'),skipped=[];
+   let probe=0,write=0,imported=0,duplicates=0,kept=0;
+   function checkNames(){
+    while(probe<entries.length&&prepared.has(entries[probe].key))probe++;
+    if(probe===entries.length){
+     if(missing.length)done();else merge();
+     return;
+    }
+    const entry=entries[probe++];
+    observe(index.getKey(entry.key),ordinal=>{
+     if(ordinal===undefined)missing.push(entry);
+     checkNames();
+    });
+   }
+   function merge(){
+    if(write===entries.length){
+     done({imported,duplicates,kept,total:entries.length,...(skipped.length?{skipped}:{})});
+     return;
+    }
+    const entry=entries[write++];
+    observe(index.get(entry.key),previous=>{
+     if(previous!==undefined){
+      if(record(previous).id===entry.id)duplicates++;else kept++;
+     }else{
+      const row=prepared.get(entry.key);
+      if(row){store.put(row);imported++;}else skipped.push(entry.name);
+     }
+     merge();
+    });
+   }
+   checkNames();
+  });
+  if(!missing.length)return result;
+  for(const entry of missing)prepared.set(entry.key,await prepare(entry));
+ }
+}
+
 // Packed pictures as files of the game's filesystem (browser-runtime-filesystem.js mountFile's load): listed with the
 // bitmap's size, rebuilt when the game first opens them. file() answers the record to mount; warm() then rebuilds
 // them ahead in the keeper's worker, in the order they were given, while no more than budget bytes of rebuilt
@@ -193,8 +235,8 @@ export function createBrowserPictureFiles({keeper=browserPictureKeeper(),budget=
   const entry={path,size,packed};waiting.push(entry);
   return{path,size,...(stat?{stat}:{}),load(){
    const ahead=ready.get(entry);if(ahead){ready.delete(entry);held-=size;}
-   const from=entry.packed;entry.packed=null;if(ahead)return ahead;
-   try{const bytes=keeper.unpackNow(from);check?.(bytes);return bytes;}catch(error){failed(path,error);return null;}
+   const from=entry.packed;entry.packed=null;
+   try{const bytes=ahead??keeper.unpackNow(from);check?.(bytes);return bytes;}catch(error){failed(path,error);return null;}
   }};
  }
  async function warm(){

@@ -21,9 +21,9 @@ import {gpuFixtureFrames,gpuFixtureBytes} from './browser-frame-gpu-fixture.js';
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
 
 // The LAYER and POSE fragment shaders, one pixel at a time, over the draw lists.
-function drawnMotion({patch,base},phase){
+function drawnMotion({patch,base},phase,commands=browserFrameGpuMotionDraws(patch,phase)){
  const {width,height,owner,layers}=patch,out=new Uint8ClampedArray(base),moving=new Set(layers.filter(l=>l.moving).map(l=>l.z)),top=Math.max(0,...moving);
- for(const [i,draw,x,y] of browserFrameGpuMotionDraws(patch,phase)){
+ for(const [i,draw,x,y] of commands){
   const l=layers[i],from=draw?l.color:l.under;
   for(let py=Math.max(0,y);py<Math.min(height,y+l.height);py++)for(let px=Math.max(0,x);px<Math.min(width,x+l.width);px++){
    const k=(py-y)*l.width+px-x,front=owner[py*width+px];
@@ -34,19 +34,51 @@ function drawnMotion({patch,base},phase){
  return out;
 }
 function drawnPoses(data,phase){
- const {width,height,base}=data,out=new Uint8ClampedArray(base);
- const equal=(i,bgr,j)=>base[i]===bgr[j+2]&&base[i+1]===bgr[j+1]&&base[i+2]===bgr[j];
+ const {width,height,base}=data,out=new Uint8ClampedArray(base),visible=[];
+ const equal=(i,bgr,j)=>out[i]===bgr[j+2]&&out[i+1]===bgr[j+1]&&out[i+2]===bgr[j];
  const quad=(x,y,w,h,pixel)=>{for(let py=Math.max(0,y);py<Math.min(height,y+h);py++)for(let px=Math.max(0,x);px<Math.min(width,x+w);px++)pixel(px,py,(py-y)*w+px-x,(py*width+px)*4);};
- for(const [i,k] of browserFrameGpuPoseDraws(data,phase)){
+ const draws=browserFrameGpuPoseDraws(data,phase);
+ // Peel the actual visible pixels from front to rear. Record whether ink from
+ // this actor could be seen at each point before removing its native pixels.
+ for(let n=draws.length-1;n>=0;n--){
+  const [i]=draws[n];
+  const e=data.pets[i].erase,ex=e.x-data.x,ey=e.y-data.y;
+  const allowed=visible[i]=new Uint8Array(e.width*e.height);
+  quad(ex,ey,e.width,e.height,(px,py,j,at)=>{
+   const native=equal(at,e.native,j*3);
+   allowed[j]=native||equal(at,e.under,j*3);
+   if(native)out.set([e.under[j*3+2],e.under[j*3+1],e.under[j*3],255],at);
+  });
+ }
+ for(const [i,k] of draws){
   const {erase:e,poses}=data.pets[i],p=poses[k],ex=e.x-data.x,ey=e.y-data.y;
-  quad(ex,ey,e.width,e.height,(px,py,j,at)=>{if(equal(at,e.native,j*3))out.set([e.under[j*3+2],e.under[j*3+1],e.under[j*3],255],at);});
   quad(p.x-data.x,p.y-data.y,p.width,p.height,(px,py,j,at)=>{
    if(!p.mask[j])return;const x=px-ex,y=py-ey;
-   if(x>=0&&y>=0&&x<e.width&&y<e.height&&!equal(at,e.native,(y*e.width+x)*3)&&!equal(at,e.under,(y*e.width+x)*3))return;
+   if(x>=0&&y>=0&&x<e.width&&y<e.height&&!visible[i][y*e.width+x])return;
    out.set([p.pixels[j*3+2],p.pixels[j*3+1],p.pixels[j*3],255],at);});
  }
  return out;
 }
+
+test('GPU pose reference reveals rear ink at its native pixel when the front pet moves away',()=>{
+ const bgr=v=>Uint8Array.of(v,v,v),rgba=values=>Uint8ClampedArray.from(values.flatMap(v=>[v,v,v,255]));
+ const pet=(under,ink,x,phaseInk)=>({erase:{x:1,y:0,width:1,height:1,native:bgr(ink),under:bgr(under)},
+  poses:[{x,y:0,width:1,height:1,t:1/2,pixels:bgr(phaseInk),mask:Uint8Array.of(1)}]});
+ const rear=pet(10,40,1,45),front=pet(40,80,2,85);
+ const frame={x:0,y:0,width:3,height:1,base:rgba([10,80,10]),pets:[rear,front]};
+ assert.deepEqual(drawnPoses(frame,1/2),rgba([10,45,85]));
+ assert.deepEqual(drawnPoses({...frame,base:rgba([10,99,10])},1/2),rgba([10,99,85]));
+ assert.deepEqual(drawnPoses({...frame,pets:[rear,{...front,poses:[]}]},1/2),frame.base);
+});
+
+test('GPU startup sample exposes rear ink and restores the neighbouring background at its checked phase',()=>{
+ const {poses}=browserFrameGpuSample(),start=(30*poses.width+40)*4;
+ const rgba=(...values)=>values.flatMap(v=>[v,v,v,255]);
+ assert.deepEqual([...poses.base.subarray(start,start+8)],rgba(80,80),'the front native pet covers both rear pixels');
+ const expected=rgba(45,10,85);
+ assert.deepEqual([...drawnPoses(poses,1/3).subarray(start,start+12)],expected,'GPU reference at x=40..42, y=30');
+ assert.deepEqual([...composeBrowserFramePoses(poses,1/3).subarray(start,start+12)],expected,'CPU compositor at the same checked phase');
+});
 
 test('shelves place rectangles left to right in rows within the limit',()=>{
  assert.deepEqual(browserFrameGpuShelves([],8),{at:[],width:0,height:0});
@@ -75,6 +107,26 @@ test('the draw lists are the canvas compositions: every generated frame and the 
  assert.ok(gpuFixtureBytes(frames[0])>0);
 });
 
+test('GPU motion traverses native paint order without sorting on each intermediate frame',()=>{
+ const {motion}=browserFrameGpuSample();
+ // The native capture appends visible layers in increasing z. Exercise the
+ // same art in that order, and a separate equal-depth legacy packet below.
+ const layers=[...motion.patch.layers].sort((a,b)=>a.z-b.z);
+ const patch={...motion.patch,layers},sort=Array.prototype.sort;
+ let sorts=0;
+ Array.prototype.sort=function(...args){
+  if(this.length&&layers.includes(this[0]?.[0]))sorts++;
+  return sort.apply(this,args);
+ };
+ try{
+  for(const phase of [1/3,2/3,1]){
+   assert.deepEqual(drawnMotion({...motion,patch},phase),composeBrowserFrameMotion(patch,motion.base,phase));
+  }
+ }finally{Array.prototype.sort=sort;}
+ assert.equal(sorts,0);
+ const pair=layers.filter(l=>l.moving).slice(0,2).map(l=>({...l,z:1}));
+ assert.deepEqual(browserFrameGpuMotionDraws({layers:pair},0.5).map(d=>d.slice(0,2)),[[0,0],[1,0],[0,1],[1,1]]);
+});
 // A WebGL2 context that records calls. readPixels and the 2D canvases' getImageData answer from state.
 function fakeView(state={}){
  Object.assign(state,{gl:state.gl,error:0,lost:false,canvases:[],calls:[],readbacks:[],images:[],...state});
@@ -85,12 +137,16 @@ function fakeView(state={}){
   if(/^[A-Z][A-Z0-9_]*$/.test(key))return key==='NO_ERROR'?0:constant(key);
   if(key==='getParameter')return p=>p===constant('MAX_VIEWPORT_DIMS')?[4096,4096]:p===constant('RENDERER')?state.renderer??'Test renderer':4096;
   if(key==='getExtension')return name=>name==='WEBGL_lose_context'?{loseContext(){state.lost=true;}}:null;
-  if(key==='getProgramParameter')return (_,p)=>p===constant('LINK_STATUS')?state.link!==false:0;
+  if(key==='getProgramParameter')return (_,p)=>p===constant('LINK_STATUS')?state.link!==false:p===constant('ACTIVE_UNIFORMS')?(state.uniformNames?.length??0):0;
+  if(key==='getActiveUniform')return (_,i)=>({name:state.uniformNames[i]});
+  if(key==='getUniformLocation')return (_,name)=>name;
   if(key==='getError')return ()=>state.error;
   if(key==='isContextLost')return ()=>state.lost;
   if(key==='readPixels')return (x,y,w,h,f,t,out)=>{state.calls.push('readPixels');const pixels=state.readbacks.length?state.readbacks.shift():state.render?.(w,h);if(pixels)out.set(pixels);};
   if(['createProgram','createShader','createTexture'].includes(key))return ()=>({});
-  return (...args)=>{state.calls.push(key);if(state.throwing===key)throw Error('injected '+key);state.arguments?.push([key,...args]);};
+  return (...args)=>{state.calls.push(key);if(state.throwing===key)throw Error('injected '+key);
+   if(state.arguments)state.arguments.push(key==='uniform4iv'?[key,args[0],Array.from(args[1])]:[key,...args]);
+  };
  }});
  const createElement=()=>{
   const listeners={},canvas={width:300,height:150,listeners,addEventListener:(type,fn)=>{listeners[type]=fn;},removeEventListener:(type,fn)=>{if(listeners[type]===fn)delete listeners[type];},
@@ -109,6 +165,23 @@ function startup(state){
 const visible=()=>{const calls=[];return {calls,context:{clearRect:(...a)=>calls.push(['clearRect',...a]),drawImage:(...a)=>calls.push(['drawImage',...a]),putImageData:(image,x,y)=>calls.push(['putImageData',image,x,y])}};};
 const frame=gpuFixtureFrames(5,12,320,240).find(f=>f.motion?.patch.layers.filter(l=>l.moving).length>1&&f.poses?.pets.some(p=>p.poses.length));
 
+test('WebGL compositor grows only the drawing-buffer dimension required by a publication',()=>{
+ const state=startup({}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0}),canvas=state.canvases[0],v=visible(),resizes=[];
+ try{
+  for(const key of ['width','height']){
+   let value=canvas[key];
+   Object.defineProperty(canvas,key,{get:()=>value,set(next){resizes.push([key,next]);value=next;}});
+  }
+  for(const axis of ['width','height']){
+   const width=canvas.width+(axis==='width'?1:0),height=canvas.height+(axis==='height'?1:0);
+   const motion={base:new Uint8ClampedArray(width*height*4),patch:{...frame.motion.patch,x:4,y:7,width,height,owner:new Uint16Array(width*height)}};
+   resizes.length=0;assert.equal(gpu.motion(v.context,motion,1),true);
+   assert.deepEqual(resizes,[[axis,Math.ceil((axis==='width'?width:height)/64)*64]]);
+   assert.deepEqual(v.calls.at(-1),['drawImage',canvas,0,canvas.height-height,width,height,4,7,width,height]);
+  }
+ }finally{gpu.dispose();}
+});
+
 test('start-up composes the sample, compares it twice and reports the GPU backend with clean counters',()=>{
  const state=startup({}),gpu=createBrowserFrameGpu(fakeView(state));
  assert.deepEqual(gpu.state(),{backend:'gpu',reason:null,renderer:'Test renderer',software:false,motion:0,poses:0,fallbacks:0,checked:0,draws:0,uploads:0,uploadBytes:0,copiedPixels:0});
@@ -124,7 +197,8 @@ test('a frame is uploaded once and each phase is drawn and copied over the same 
  state.calls.length=0;assert.equal(gpu.motion(v.context,frame.motion,1/3),true);
  assert.deepEqual(v.calls,[['clearRect',patch.x,patch.y,patch.width,patch.height],['drawImage',canvas,0,canvas.height-patch.height,patch.width,patch.height,patch.x,patch.y,patch.width,patch.height]]);
  assert.ok(canvas.width>=patch.width&&canvas.height>=patch.height);
- const bytes=patch.width*patch.height*6+256+patch.layers.reduce((n,l)=>n+l.width*l.height*7,0);
+ const depthBytes=1+Math.max(...patch.layers.filter(l=>l.moving).map(l=>l.z));
+ const bytes=patch.width*patch.height*6+depthBytes+patch.layers.reduce((n,l)=>n+l.width*l.height*7,0);
  assert.deepEqual(gpu.state(),{...gpu.state(),motion:1,poses:0,checked:0,draws:1+2*moving,uploads:3+3*patch.layers.length,uploadBytes:bytes,copiedPixels:patch.width*patch.height});
  assert.equal(state.calls.filter(c=>c==='readPixels').length,0,'no comparison beyond the configured number');
  assert.equal(gpu.motion(v.context,frame.motion,2/3),true);assert.equal(gpu.motion(v.context,frame.motion,1),true);
@@ -135,6 +209,188 @@ test('a frame is uploaded once and each phase is drawn and copied over the same 
  assert.equal(after.uploadBytes-before.uploadBytes,data.width*data.height*4+data.pets.reduce((n,pet)=>n+pet.erase.width*pet.erase.height*6+pet.poses.reduce((m,p)=>m+p.width*p.height*4,0),0));
  // Another frame replaces the uploaded one.
  const other=gpuFixtureFrames(9,3,320,240).find(f=>f.motion);assert.equal(gpu.motion(v.context,other.motion,1),true);assert.ok(gpu.state().uploads>after.uploads);
+});
+
+test('GPU motion writes the mode once per erase and ink pass for four moving actors',()=>{
+ const state=startup({arguments:[],uniformNames:['uDraw','uZ','uRect']});
+ const gpu=createBrowserFrameGpu(fakeView(state),{checks:0}),context=visible().context;
+ const layers=[0,1,2,3].map(i=>({left:i,top:0,width:1,height:1,z:i+1,moving:true,dx:2,dy:0,mask:Uint8Array.of(1),
+  color:new Uint8Array(3).fill(20+i),under:new Uint8Array(3).fill(10)}));
+ const rgba=values=>Uint8ClampedArray.from(values.flatMap(v=>[v,v,v,255]));
+ for(const order of [layers,[layers[2],layers[0],layers[3],layers[1]]]){
+  const base=rgba([20,21,22,23,10]),patch={x:0,y:0,width:5,height:1,owner:Uint16Array.of(1,2,3,4,0),layers:order};
+  const motion={patch,base};
+  for(const t of [1/3,2/3,1]){
+   state.arguments.length=0;assert.ok(gpu.motion(context,motion,t));
+   let mode,z,rect;const writes=[],draws=[];
+   for(const [name,key,...args] of state.arguments){
+    if(name==='uniform1i'&&key==='uDraw'){mode=args[0];writes.push(mode);}
+    if(name==='uniform1ui'&&key==='uZ')z=args[0];
+    if(name==='uniform4i'&&key==='uRect')rect=args;
+    if(name==='drawArrays')draws.push([mode,z,rect]);
+   }
+   const expected=t===1?[]:[...[3,2,1,0].map(i=>[0,i+1,[i,0,1,1]]),...[0,1,2,3].map(i=>[1,i+1,[i+1,0,1,1]])];
+   assert.deepEqual(draws.slice(1),expected);
+   const pixels=t===1?base:rgba([10,20,21,22,23]);
+   assert.deepEqual(drawnMotion(motion,t),pixels);assert.deepEqual(composeBrowserFrameMotion(patch,base,t),pixels);
+   assert.deepEqual(writes,t===1?[]:[0,1]);
+  }
+ }
+ gpu.dispose();
+});
+
+test('GPU motion skips underlay quads fully covered by the same phase ink',()=>{
+ const state=startup({arguments:[],uniformNames:['uDraw','uZ','uRect']});
+ const gpu=createBrowserFrameGpu(fakeView(state),{checks:0}),context=visible().context;
+ const rgba=values=>Uint8ClampedArray.from(values.flatMap(v=>[v,v,v,255]));
+ const layers=[1,-1,3].map((dx,i)=>({z:i+1,left:i,top:0,width:1,height:1,dx,dy:0,moving:true,
+  mask:Uint8Array.of(1),color:new Uint8Array(3).fill(20+i),under:new Uint8Array(3).fill(10)}));
+ const patch={x:0,y:0,width:4,height:1,owner:Uint16Array.of(1,2,3,0),layers},motion={patch,base:rgba([20,21,22,10])};
+ try{
+  const draws=(t,packet=motion)=>{
+   state.arguments.length=0;assert.ok(gpu.motion(context,packet,t));
+   let mode,z,rect;const result=[];
+   for(const [op,key,...args] of state.arguments){
+    if(op==='uniform1i'&&key==='uDraw')mode=args[0];
+    if(op==='uniform1ui'&&key==='uZ')z=args[0];
+    if(op==='uniform4i'&&key==='uRect')rect=args;
+    if(op==='drawArrays')result.push([mode,z,rect]);
+   }
+   return result.slice(1);
+  };
+  assert.equal(draws(1/3).length,6);
+  assert.deepEqual(drawnMotion(motion,2/3),rgba([20,21,10,22]));
+  assert.deepEqual(composeBrowserFrameMotion(patch,motion.base,2/3),rgba([20,21,10,22]));
+  assert.deepEqual(draws(2/3),[[0,3,[2,0,1,1]],[1,1,[0,0,1,1]],[1,2,[1,0,1,1]],[1,3,[3,0,1,1]]]);
+  // A custom width can vary between shader passes. It must still be read
+  // once at each draw and neither of those draws can be discarded.
+  let reads=0;Object.defineProperty(layers[0],'width',{get(){return ++reads===1?2:1;}});
+  const custom=draws(2/3);
+  assert.equal(reads,2);assert.deepEqual(custom.filter(d=>d[1]===1),[[0,1,[0,0,2,1]],[1,1,[0,0,1,1]]]);
+  const overlap={base:rgba([20,21,10,10]),patch:{...patch,owner:Uint16Array.of(1,2,0,0),layers:[
+   {...layers[0],left:0,width:3,mask:Uint8Array.of(1,1,0),color:new Uint8Array(9).fill(20),under:new Uint8Array(9).fill(10)},
+   {...layers[1],left:1,dx:3,under:new Uint8Array(3).fill(20)}]}};
+  const actual=draws(2/3,overlap).map(([mode,z,[x,y]])=>[z-1,mode,x,y]);
+  assert.deepEqual(actual,[[1,0,1,0],[0,1,0,0],[1,1,2,0]]);
+  assert.deepEqual(drawnMotion(overlap,2/3,actual),rgba([20,20,21,10]));
+  assert.deepEqual(drawnMotion(overlap,2/3,actual),composeBrowserFrameMotion(overlap.patch,overlap.base,2/3));
+ }finally{gpu.dispose();}
+});
+test('endpoint-only motion replaces the previous base and defers its own layer planes until interpolation',()=>{
+ const state=startup({arguments:[]}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0}),ctx=visible().context;
+ const first=frame.motion,second={base:first.base.slice(),patch:{...first.patch,owner:first.patch.owner.slice(),
+  layers:first.patch.layers.map(l=>({...l,color:l.color.slice(),under:l.under.slice(),mask:l.mask.slice()}))}};
+ second.base[0]^=255;
+ function uploads(motion,phase){
+  state.arguments.length=0;assert.equal(gpu.motion(ctx,motion,phase),true);
+  return state.arguments.filter(a=>a[0]==='texSubImage2D').map(a=>a.at(-1).buffer);
+ }
+ assert.ok(uploads(first,1/3).includes(first.patch.owner.buffer));
+ assert.deepEqual(uploads(second,1),[second.base.buffer]);
+ assert.deepEqual(uploads(second,1),[]);
+ const deferred=uploads(second,2/3),layers=second.patch.layers;
+ assert.equal(deferred.length,2+3*layers.length);
+ assert.equal(deferred[0],second.patch.owner.buffer);
+ assert.deepEqual(deferred.slice(2),[...layers.flatMap(l=>[l.color.buffer,l.under.buffer]),...layers.map(l=>l.mask.buffer)]);
+ assert.deepEqual(uploads(second,1/3),[]);
+ assert.deepEqual(uploads(first,1),[first.base.buffer]);
+ const restored=uploads(second,1/3);
+ assert.equal(restored.length,3+3*layers.length);assert.equal(restored[0],second.base.buffer);
+ gpu.dispose();
+});
+
+test('GPU restores both native pet rectangles before issuing either intermediate draw',()=>{
+ const state=startup({arguments:[],uniformNames:['uPeelCount']}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0});
+ const pets=[0,2].map(x=>({erase:{x,y:0,width:1,height:1,native:Uint8Array.of(40,40,40),under:Uint8Array.of(10,10,10)},
+  poses:[{x:1,y:0,width:1,height:1,t:1/2,pixels:Uint8Array.of(40,40,40),mask:Uint8Array.of(1)}]}));
+ state.arguments.length=0;
+ assert.equal(gpu.poses(visible().context,{x:0,y:0,width:3,height:1,base:new Uint8ClampedArray(12),pets},1/2),true);
+ const rectangles=[];let rect;
+ for(const [name,,...args] of state.arguments){
+  if(name==='uniform4i')rect=args;
+  if(name==='drawArrays')rectangles.push(rect);
+ }
+ assert.deepEqual(rectangles,[[0,0,3,1],[2,0,1,1],[0,0,1,1],[1,0,1,1],[1,0,1,1]]);
+ assert.ok(!state.arguments.some(([name])=>name==='uniform4iv'),'disjoint native rectangles need no peel array uploads');
+ assert.deepEqual(state.arguments.filter(([name,location])=>name==='uniform1i'&&location==='uPeelCount').map(call=>call[2]),[0],
+  'the same zero count covers both pets in both passes');
+});
+
+test('nested GPU pet erasures replay higher native rectangles from front to rear',()=>{
+ const uniformNames=['uRect','uDraw','uPeelCount','uPeelRect[0]','uPeelAt[0]'];
+ const state=startup({arguments:[],uniformNames}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0});
+ const x=5,y=3;
+ const pets=[[1,3],[1,2],[2,1]].map(([left,width],i)=>({
+  erase:{x:x+left,y,width,height:1,native:new Uint8Array(width*3).fill(20+i),under:new Uint8Array(width*3).fill(10+i)},
+  poses:[{x:x+2,y,width:1,height:1,t:1/2,pixels:new Uint8Array(3).fill(30+i),mask:Uint8Array.of(1)}]
+ }));
+ state.arguments.length=0;
+ assert.equal(gpu.poses(visible().context,{x,y,width:4,height:1,base:new Uint8ClampedArray(16),pets},1/2),true);
+ const uniforms=new Map(),operations=[];
+ for(const [name,location,...args] of state.arguments){
+  if(name==='uniform1i')uniforms.set(location,args[0]);
+  if(name==='uniform4i')uniforms.set(location,args);
+  if(name==='uniform4iv')uniforms.set(location,args[0]);
+  if(name==='drawArrays'){
+   const count=uniforms.get('uPeelCount')??0;
+   operations.push([uniforms.get('uDraw'),uniforms.get('uRect'),count,
+    (uniforms.get('uPeelRect[0]')??[]).slice(0,4*count),(uniforms.get('uPeelAt[0]')??[]).slice(0,4*count)]);
+  }
+ }
+ const front=[2,0,1,1],middle=[1,0,2,1],rear=[1,0,3,1],ink=[2,0,1,1];
+ // The erase pairs occupy 6, 4 and 2 texels before the single-pixel poses.
+ // Check which source bytes the uniforms address, including both planes.
+ const uploads=state.arguments.filter(a=>a[0]==='texSubImage2D');
+ function eraseSlots(pet){
+  return [pet.erase.native,pet.erase.under].flatMap(bytes=>{
+   const upload=uploads.find(a=>a.at(-1).buffer===bytes.buffer);
+   assert.ok(upload);return upload.slice(3,5);
+  });
+ }
+ const frontAt=eraseSlots(pets[2]),middleAt=eraseSlots(pets[1]);
+ assert.deepEqual([eraseSlots(pets[0]),middleAt,frontAt],[[0,0,3,0],[6,0,8,0],[10,0,11,0]]);
+ assert.deepEqual(state.arguments.filter(([name,location])=>name==='uniform1i'&&location==='uPeelCount').map(call=>call[2]),[0,1,2,1,0]);
+ for(const [location,one,two] of [['uPeelRect[0]',front,[...front,...middle]],['uPeelAt[0]',frontAt,[...frontAt,...middleAt]]]){
+  assert.deepEqual(state.arguments.filter(([name,id])=>name==='uniform4iv'&&id===location).map(call=>call[2]),[one,two,one],
+   'the rear pet reuses its erase uniforms for the first ink draw');
+ }
+ assert.deepEqual(operations.slice(1),[
+  [0,front,0,[],[]],[0,middle,1,front,frontAt],[0,rear,2,[...front,...middle],[...frontAt,...middleAt]],
+  [1,ink,2,[...front,...middle],[...frontAt,...middleAt]],[1,ink,1,front,frontAt],[1,ink,0,[],[]]
+ ]);
+});
+
+test('overlapping GPU pets resolve each phase once including an inactive pet',()=>{
+ const state=startup({arguments:[],uniformNames:['uPeelCount']}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0});
+ const scans=[0,0,0,0],pets=scans.map((_,index)=>({
+  erase:{x:0,y:0,width:1,height:1,native:Uint8Array.of(index,0,0),under:Uint8Array.of(0,0,0)},
+  poses:[{x:0,y:0,width:1,height:1,get t(){scans[index]++;return index===2?2/3:1/3;},
+   pixels:Uint8Array.of(index,0,0),mask:Uint8Array.of(1)}]
+ }));
+ try{
+  state.arguments.length=0;
+  assert.equal(gpu.poses(visible().context,{x:0,y:0,width:1,height:1,base:new Uint8ClampedArray(4),pets},1/3),true);
+  assert.deepEqual(scans,[1,1,1,1]);
+  const counts=state.arguments.filter(([name,location])=>name==='uniform1i'&&location==='uPeelCount');
+  assert.deepEqual(counts.map(call=>call[2]),[0,1,2,1,0]);
+ }finally{gpu.dispose();}
+});
+
+test('nine higher pet erasures fall back for one phase and eight still draw on the GPU',()=>{
+ const state=startup({}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0}),v=visible();
+ const rgb=v=>Uint8Array.of(v,v,v);
+ const pets=Array.from({length:10},(_,i)=>{
+  const pose={x:0,y:0,width:1,height:1,pixels:rgb(41+i),mask:Uint8Array.of(1)};
+  return {erase:{x:0,y:0,width:1,height:1,native:rgb(11+i),under:rgb(10+i)},
+   poses:(i===9?[1/3]:[1/3,2/3]).map(t=>({...pose,t}))};
+ });
+ const frame={x:0,y:0,width:1,height:1,base:Uint8ClampedArray.of(20,20,20,255),pets};
+ assert.equal(gpu.poses(v.context,frame,1/3),false);
+ assert.equal(gpu.state().backend,'gpu');assert.equal(gpu.state().fallbacks,1);
+ assert.deepEqual(v.calls,[],'a rejected phase never copies a partial result to the visible canvas');
+ assert.equal(gpu.poses(v.context,frame,2/3),true);
+ assert.equal(gpu.state().backend,'gpu');assert.equal(gpu.state().fallbacks,1);assert.equal(gpu.state().poses,1);
+ assert.equal(v.calls.filter(([name])=>name==='drawImage').length,1);
 });
 
 test('the first compositions are compared with the canvas path; a difference stops GPU drawing for good',()=>{
@@ -187,17 +443,329 @@ test('a lost context steps aside until it is restored; frames beyond the limits 
  assert.deepEqual(limits.canvases[0].listeners,{},'no listener is left on the context canvas');
 });
 
+function latePoseHeader(){
+ const pet=(key,x,ink)=>({key,dx:0,dy:0,erase:{x,y:0,width:1,height:1,
+  native:Uint8Array.of(ink,ink,ink),under:Uint8Array.of(ink-1,ink-1,ink-1)},poses:[]});
+ return {x:0,y:0,width:2,height:1,base:Uint8ClampedArray.of(20,20,20,255,40,40,40,255),pets:[pet('rear',0,20),pet('front',1,40)]};
+}
+const latePose=(x,ink)=>({x,y:0,width:1,height:1,t:1/3,pixels:Uint8Array.of(ink,ink,ink),mask:Uint8Array.of(1)});
+
+test('waiting two-pet GPU publications admit the atlas without allocating unused texture coordinates',()=>{
+ const state=startup({arguments:[]}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0}),context=visible().context;
+ let coordinates=0;
+ try{
+  for(const ink of [44,55,66]){
+   const header=latePoseHeader();header.base[0]=ink;
+   state.arguments.length=0;
+   const push=Array.prototype.push;
+   try{
+    Array.prototype.push=function(...items){
+     // Each unit-wide erase plane occupies one slot at (0..3, 0).
+     const slot=items[0];
+     if(items.length===1&&Array.isArray(slot)&&slot.length===2&&Number.isInteger(slot[0])&&slot[1]===0)coordinates++;
+     return Reflect.apply(push,this,items);
+    };
+    assert.equal(gpu.poses(context,header,1/3,header,true),true);
+   }finally{Array.prototype.push=push;}
+   assert.deepEqual(state.arguments.filter(a=>a[0]==='texSubImage2D').map(a=>a.at(-1).buffer),[header.base.buffer]);
+   assert.equal(state.arguments.filter(a=>a[0]==='drawArrays').length,1);
+  }
+  assert.equal(coordinates,0);
+ }finally{gpu.dispose();}
+});
+
+test('GPU worker headers superseded without any poses upload only their native base',()=>{
+ const state=startup({arguments:[]}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0}),context=visible().context;
+ try{
+  const header=latePoseHeader();
+  for(const ink of [90,120]){
+   const publication={...header,base:header.base.slice()};publication.base[0]=ink;
+   state.arguments.length=0;
+   for(const phase of [1/3,2/3,1]){
+    assert.deepEqual(composeBrowserFramePoses(publication,phase),publication.base);
+    assert.equal(gpu.poses(context,publication,phase,publication,true),true);
+   }
+   const calls=state.arguments.filter(a=>a[0]==='texSubImage2D');
+   assert.deepEqual(calls.map(a=>[...a.at(-1)]),[[...publication.base]]);
+   assert.equal(state.arguments.filter(a=>a[0]==='drawArrays').length,3,'one base quad each phase');
+   if(ink===120){
+    const pose=latePose(1,41);publication.pets[1].poses.push(pose);
+    state.arguments.length=0;
+    assert.equal(gpu.poses(context,publication,1/3,publication),true);
+    const transfers=state.arguments.filter(a=>a[0]==='texSubImage2D').map(a=>a.at(-1).buffer);
+    assert.equal(transfers.length,6);assert.ok(transfers.includes(pose.pixels.buffer)&&transfers.includes(pose.mask.buffer));
+    assert.equal(state.arguments.filter(a=>a[0]==='drawArrays').length,3,'base, erase and new pose');
+   }
+  }
+ }finally{gpu.dispose();}
+});
+
+for(const firstPhase of [1/3,1])test('borrowed GPU pet planes retain their first upload across mutation at phase '+firstPhase,()=>{
+ const state=startup({arguments:[]}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0}),context=visible().context;
+ try{
+  const header=latePoseHeader(),front=header.pets[1],ordinary=front.erase.native;
+  state.arguments.length=0;assert.equal(gpu.poses(context,header,firstPhase,header),true);
+  const uploads=()=>state.arguments.filter(a=>a[0]==='texSubImage2D').map(a=>a.at(-1));
+  assert.ok(uploads().includes(ordinary),'borrowed ordinary bytes must reach GL on first presentation');
+  assert.deepEqual([...ordinary],[40,40,40]);
+  ordinary.fill(99);
+  const pose=latePose(1,41),joined={...header,pets:[header.pets[0],{...front,poses:[pose]}]};
+  state.arguments.length=0;assert.equal(gpu.poses(context,joined,1/3,header),true);
+  assert.deepEqual(uploads(),[pose.pixels,pose.mask],'the late pose uses the originally uploaded erase colour');
+ }finally{gpu.dispose();}
+});
+
+test('GPU empty headers upload shared erase bytes before another owner can change them',()=>{
+ const state=startup({arguments:[]}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0}),context=visible().context;
+ try{
+  const header=latePoseHeader(),front=header.pets[1],shared=new Uint8Array(new SharedArrayBuffer(3));
+  shared.set(front.erase.native);front.erase.native=shared;
+  state.arguments.length=0;assert.equal(gpu.poses(context,header,1/3,header,true),true);
+  const first=state.arguments.filter(a=>a[0]==='texSubImage2D').map(a=>a.at(-1));
+  assert.ok(first.includes(shared));assert.deepEqual([...shared],[40,40,40]);
+  shared.fill(99);
+  const pose=latePose(1,41),joined={...header,pets:[header.pets[0],{...front,poses:[pose]}]};
+  state.arguments.length=0;assert.equal(gpu.poses(context,joined,1/3,header),true);
+  const later=state.arguments.filter(a=>a[0]==='texSubImage2D').map(a=>a.at(-1));
+  assert.deepEqual(later,[pose.pixels,pose.mask],'resident erase slot still contains the first upload');
+ }finally{gpu.dispose();}
+});
+
+test('an overdue GPU pet publication uploads just the native pixels until a pose is drawn',()=>{
+ const state=startup({arguments:[]}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0}),context=visible().context;
+ const data=latePoseHeader();
+ data.pets.forEach((pet,i)=>pet.poses.push(latePose(i,21+i*20)));
+ const owner={},next={};
+ function uploads(phase,publication){
+  state.arguments.length=0;assert.equal(gpu.poses(context,data,phase,publication,true),true);
+  return state.arguments.filter(a=>a[0]==='texSubImage2D').map(a=>a.at(-1).buffer);
+ }
+ const [rear,front]=data.pets;
+ const planes=[rear.erase.native,rear.erase.under,rear.poses[0].pixels,front.erase.native,front.erase.under,front.poses[0].pixels,rear.poses[0].mask,front.poses[0].mask].map(p=>p.buffer);
+ assert.deepEqual(uploads(1/3,owner),[data.base.buffer,...planes]);
+ data.base[0]=77;
+ assert.deepEqual(drawnPoses(data,1),data.base);
+ assert.deepEqual(uploads(1,next),[data.base.buffer],'new publication with recycled buffers reached its native endpoint first');
+ assert.deepEqual(uploads(1,next),[]);
+ assert.deepEqual(uploads(1/3,next),planes,'all eight newly published pet planes must still be uploaded');
+ assert.deepEqual(uploads(1/3,next),[]);
+ gpu.dispose();
+});
+
+test('incremental GPU replies reupload moved atlas slots and reset for a recycled native publication',()=>{
+ const state=startup({arguments:[]}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0}),context=visible().context;
+ const publication=latePoseHeader(),[rear,front]=publication.pets,r=latePose(0,21),f=latePose(1,41);
+ const frontOnly={...publication,pets:[rear,{...front,poses:[f]}]};
+ const both={...publication,pets:[{...rear,poses:[r]},frontOnly.pets[1]]};
+ function draw(data,owner){
+  state.arguments.length=0;assert.equal(gpu.poses(context,data,1/3,owner,true),true);
+  return state.arguments.filter(a=>a[0]==='texSubImage2D').map(a=>({x:a[3],y:a[4],buffer:a.at(-1).buffer}));
+ }
+ const expectSlots=(uploads,slots)=>{
+  assert.equal(uploads.length,slots.length);
+  for(const [bytes,x] of slots)assert.ok(uploads.some(u=>u.buffer===bytes.buffer&&u.x===x&&u.y===0),'expected plane at atlas x='+x);
+ };
+ expectSlots(draw(publication,publication),[[publication.base,0]]);
+ expectSlots(draw(frontOnly,publication),[[rear.erase.native,0],[rear.erase.under,1],[front.erase.native,2],[front.erase.under,3],[f.pixels,4],[f.mask,0]]);
+ const moved=[[r.pixels,4],[r.mask,0],[f.pixels,5],[f.mask,1]];
+ expectSlots(draw(both,publication),moved);
+ // A new native frame can overwrite every borrowed byte plane in place.
+ const next={...publication,frame:2};
+ publication.base[0]=90;rear.erase.native[0]=90;
+ expectSlots(draw({...both,frame:2},next),[[publication.base,0],[rear.erase.native,0],[rear.erase.under,1],[front.erase.native,2],[front.erase.under,3],...moved]);
+ gpu.dispose();
+});
+
+test('growing a pose atlas restores unchanged planes after the texture allocation clears them',()=>{
+ const state=startup({arguments:[]}),gpu=createBrowserFrameGpu(fakeView(state),{checks:0}),context=visible().context;
+ const header=latePoseHeader(),[rear,front]=header.pets,first=latePose(1,41);
+ const before={...header,pets:[rear,{...front,poses:[first]}]};
+ assert.equal(gpu.poses(context,before,1/3,header),true);
+ const large={...first,t:2/3,width:2048,pixels:new Uint8Array(2048*3),mask:new Uint8Array(2048)};
+ const next={...header,pets:[rear,{...front,poses:[first,large]}]};
+ state.arguments.length=0;assert.equal(gpu.poses(context,next,2/3,header),true);
+ assert.equal(state.arguments.filter(a=>a[0]==='texImage2D').length,2,'the RGB and mask textures both grew');
+ const uploaded=state.arguments.filter(a=>a[0]==='texSubImage2D').map(a=>a.at(-1).buffer);
+ assert.deepEqual(uploaded,[rear.erase.native,rear.erase.under,front.erase.native,front.erase.under,first.pixels,large.pixels,first.mask,large.mask].map(view=>view.buffer));
+ gpu.dispose();
+});
+
 // The presenter with the option: what reaches the visible canvas.
 function presenting(state,setting){
  const frames=[];let next=1,now=1000;const view={...fakeView(state),performance:{now:()=>now},ImageData:class{constructor(data,width,height){Object.assign(this,{data,width,height});}},
   requestAnimationFrame:callback=>{frames.push({id:next,callback});return next++;},cancelAnimationFrame:id=>{const i=frames.findIndex(f=>f.id===id);if(i>=0)frames.splice(i,1);}};
  const presenter=createBrowserFramePresenter(view,setting===undefined?undefined:{gpuDrawing:setting}),calls=[],context={globalCompositeOperation:'source-over',clearRect:(...a)=>calls.push(['clearRect',...a]),drawImage:(source,...a)=>calls.push(['drawImage',source,...a]),putImageData:(image,x,y)=>calls.push(['putImageData',image.data,x,y])};
  const canvas={width:320,height:240,getContext:()=>context},bitmap={width:320,height:240,close(){}};
- return {presenter,calls,canvas,bitmap,run:time=>{for(const f of frames.splice(0))f.callback(time);},submit(id,motion,poses){now+=1000;presenter.submit(canvas,bitmap,motion,id);if(poses)presenter.submitPoses(canvas,{...poses,frame:id});return now;}};
+ return {presenter,calls,canvas,bitmap,run:time=>{for(const f of frames.splice(0))f.callback(time);},submit(id,motion,poses){now+=1000;presenter.submit(canvas,bitmap,motion,id);if(poses)presenter.submitPoses(canvas,{...poses,frame:id},true);return now;}};
 }
 const setting=enabled=>{const listeners=new Set();return {enabled,subscribe:f=>{listeners.add(f);return()=>listeners.delete(f);},set(value){this.enabled=value;for(const f of listeners)f(value);}};};
 const memory=(entries=[])=>{const values=new Map(entries);return {values,getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};};
 const phases=(p,start)=>{const seen=[];for(const offset of [0,17,34,51]){p.calls.length=0;p.run(start+offset);seen.push(p.calls.filter(c=>c[0]!=='drawImage'||c[1]!==p.bitmap).map(c=>c[0]));}return seen;};
+
+test('a waiting worker pose stays on the visible canvas through steady GPU phases',()=>{
+ const state=startup({}),p=presenting(state,setting(true)),header=latePoseHeader();
+ const listeners=new Map();
+ p.canvas.addEventListener=(type,listener)=>listeners.set(type,listener);
+ p.canvas.removeEventListener=(type,listener)=>{assert.equal(listeners.get(type),listener);listeners.delete(type);};
+ try{
+  p.presenter.setFrameRate(60);
+  state.render=(w,h)=>flipped(header.base,w,h);
+  // Every new publication has to paint its own base, including all initial comparisons.
+  for(let id=1;id<=32;id++)p.run(p.submit(id,null,header));
+  const start=p.submit(33,null,header);
+  p.run(start);
+  const before=p.presenter.drawing();
+  assert.equal(before.backend,'gpu');
+  // This fixture submits at 1 s intervals, which the presenter caps at 250 ms.
+  const presented=p.presenter.frames();
+  p.calls.length=0;p.run(start+84);p.run(start+168);
+  assert.equal(p.presenter.frames()-presented,2,'visited both later phases');
+  const after=p.presenter.drawing();
+  assert.deepEqual([after.draws-before.draws,after.copiedPixels-before.copiedPixels,p.calls],[0,0,[]]);
+  const next=p.submit(34,null,header);p.run(next);
+  assert.equal(p.presenter.drawing().copiedPixels-after.copiedPixels,2,'a new native publication replaces the visible base');
+  p.canvas.width++;
+  p.run(next+84);
+  assert.equal(p.presenter.drawing().copiedPixels-after.copiedPixels,4,'a resized destination must be repainted');
+  const late={...latePose(1,41),t:2/3};
+  p.presenter.submitPose({key:'front',...late,left:1,top:0});p.run(next+85);
+  assert.equal(p.presenter.drawing().copiedPixels-after.copiedPixels,6,'a matching reply repaints the waiting rectangle');
+  const motion={patch:{x:0,y:0,width:2,height:1,owner:new Uint16Array(2),layers:[]},base:header.base};
+  const toy=p.submit(35,motion,header);p.run(toy);
+  const copied=p.presenter.drawing().copiedPixels;
+  p.run(toy+84);
+  assert.equal(p.presenter.drawing().copiedPixels-copied,4,'both the toy and the waiting pet repaint their two overlapping pixels');
+  const clean=p.submit(36,null,header);p.run(clean);
+  const beforeRestore=p.presenter.drawing().copiedPixels;
+  listeners.get('contextrestored')({currentTarget:p.canvas});
+  p.run(clean+1);
+  assert.equal(p.presenter.drawing().copiedPixels-beforeRestore,2,'the restored 2D target is blank even at the same size and phase');
+  p.presenter.retire(p.canvas);assert.equal(listeners.size,0);
+ }finally{p.presenter.dispose();}
+});
+
+test('a restored GPU repaints a waiting pose retained while its context was lost',()=>{
+ const state=startup({}),p=presenting(state,setting(true)),header=latePoseHeader(),canvas=state.canvases[0];
+ try{
+  p.presenter.setFrameRate(60);
+  state.lost=true;canvas.listeners.webglcontextlost({preventDefault(){}});
+  const start=p.submit(1,null,header);p.calls.length=0;p.run(start);p.run(start+17);
+  assert.equal(p.calls.filter(([op])=>op==='putImageData').length,1);
+  state.lost=false;startup(state);canvas.listeners.webglcontextrestored();
+  state.render=(w,h)=>flipped(composeBrowserFramePoses(header,2/3),w,h);
+  p.calls.length=0;p.run(start+18);
+  assert.deepEqual(p.calls.map(([op])=>op),['clearRect','drawImage']);
+  assert.equal(p.calls[1][1],canvas);
+ }finally{p.presenter.dispose();}
+});
+
+test('overlapping toy damage is repaired during GPU loss and the restored context repaints both layers',()=>{
+ const state=startup({}),p=presenting(state,setting(true)),glCanvas=state.canvases[0];
+ const header={...latePoseHeader(),x:1};
+ const motion={base:Uint8ClampedArray.of(0,0,0,255,90,20,10,255),patch:{x:0,y:0,width:2,height:1,
+  owner:Uint16Array.of(0,1),layers:[{z:1,left:1,top:0,width:1,height:1,dx:-1,dy:0,moving:true,
+   mask:Uint8Array.of(1),color:Uint8Array.of(10,20,90),under:Uint8Array.of(0,0,0)}]}};
+ const screen=new Uint8ClampedArray(12),writes=[];
+ p.canvas.getContext().putImageData=(image,x,y,...dirty)=>{
+  const [left,top,width,height]=dirty.length?dirty:[0,0,image.width,image.height];
+  assert.deepEqual([y,top,height],[0,0,1]);writes.push([x,left,width]);
+  screen.set(image.data.subarray(left*4,(left+width)*4),(x+left)*4);
+ };
+ const lost=()=>{state.lost=true;glCanvas.listeners.webglcontextlost({preventDefault(){}});};
+ const assertScreen=t=>{
+  const expected=new Uint8ClampedArray(12);
+  expected.set(composeBrowserFrameMotion(motion.patch,motion.base,t));expected.set(header.base,4);
+  assert.deepEqual(screen,expected);
+ };
+ try{
+  p.presenter.setFrameRate(60);lost();
+  const start=p.submit(1,motion,header);p.run(start);
+  assert.deepEqual(writes,[[0,0,2],[1,0,2]]);assertScreen(1/3);
+  writes.length=0;lost();p.run(start+1);assert.deepEqual(writes,[]);
+  p.run(start+17);assert.deepEqual(writes,[[0,0,2],[1,0,1]]);assertScreen(2/3);
+  state.lost=false;startup(state);glCanvas.listeners.webglcontextrestored();
+  let read=0;
+  state.render=(w,h)=>flipped(read++===0?composeBrowserFrameMotion(motion.patch,motion.base,2/3):header.base,w,h);
+  p.calls.length=0;p.run(start+18);
+  assert.deepEqual(p.calls.map(c=>c[0]),['clearRect','drawImage','clearRect','drawImage']);
+  assert.deepEqual([p.calls[0].slice(1),p.calls[2].slice(1)],[[0,0,2,1],[1,0,2,1]]);
+  writes.length=0;lost();p.run(start+19);
+  assert.deepEqual(writes,[[0,0,2],[1,0,2]]);assertScreen(2/3);
+ }finally{p.presenter.dispose();}
+});
+
+test('public submitPose routes late worker replies to the same GPU publication',()=>{
+ const state=startup({arguments:[]}),p=presenting(state,setting(true)),header=latePoseHeader(),pose=latePose(1,41);
+ const joined={...header,pets:[header.pets[0],{...header.pets[1],poses:[pose]}]};
+ p.presenter.setFrameRate(60);
+ try{
+  state.render=(w,h)=>flipped(composeBrowserFramePoses(header,1/3),w,h);
+  const start=p.submit(1,null,header);p.run(start);
+  assert.equal(p.presenter.drawing().poses,1);
+  state.arguments.length=0;state.render=(w,h)=>flipped(composeBrowserFramePoses(joined,1/3),w,h);
+  p.presenter.submitPose({key:'front',...pose,left:1,top:0});p.run(start+1);
+  assert.equal(p.presenter.drawing().poses,2);
+  const uploads=state.arguments.filter(a=>a[0]==='texSubImage2D').map(a=>a.at(-1).buffer);
+  const required=header.pets.flatMap(p=>[p.erase.native.buffer,p.erase.under.buffer]).concat(pose.pixels.buffer,pose.mask.buffer);
+  assert.equal(uploads.length,required.length);for(const buffer of required)assert.ok(uploads.includes(buffer));
+ }finally{p.presenter.dispose();}
+});
+
+test('a rear pet pose reply preserves the uploaded erase planes of the front pet',()=>{
+ const state=startup({arguments:[]}),p=presenting(state,setting(true)),header=latePoseHeader();
+ const rear=latePose(0,21),front=latePose(1,41),[a,b]=header.pets;
+ try{
+  p.presenter.setFrameRate(60);
+  state.render=(w,h)=>flipped(composeBrowserFramePoses(header,1/3),w,h);
+  const start=p.submit(1,null,header);p.run(start);
+  const first={...header,pets:[a,{...b,poses:[front]}]};
+  state.render=(w,h)=>flipped(composeBrowserFramePoses(first,1/3),w,h);
+  p.presenter.submitPose({key:b.key,...front,left:1,top:0});p.run(start+1);
+  const both={...first,pets:[{...a,poses:[rear]},first.pets[1]]};
+  state.arguments.length=0;state.render=(w,h)=>flipped(composeBrowserFramePoses(both,1/3),w,h);
+  p.presenter.submitPose({key:a.key,...rear,left:0,top:0});p.run(start+2);
+  assert.equal(p.presenter.drawing().poses,3);
+  const uploads=state.arguments.filter(a=>a[0]==='texSubImage2D').map(a=>a.at(-1).buffer);
+  assert.ok(uploads.includes(rear.pixels.buffer)&&uploads.includes(rear.mask.buffer));
+  assert.equal(uploads.filter(buf=>buf===b.erase.native.buffer||buf===b.erase.under.buffer).length,0);
+ }finally{p.presenter.dispose();}
+});
+
+test('two pets arriving in worker phase order keep all four erase planes resident',()=>{
+ const state=startup({arguments:[]}),p=presenting(state,setting(true)),header=latePoseHeader();
+ const [rear,front]=header.pets,placed=[[],[]],eraseBuffers=new Set(header.pets.flatMap(pet=>[pet.erase.native.buffer,pet.erase.under.buffer]));
+ try{
+  p.presenter.setFrameRate(60);
+  state.render=(w,h)=>flipped(composeBrowserFramePoses(header,1/3),w,h);
+  const start=p.submit(1,null,header);p.run(start);
+  for(const [pet,index,t,time] of [[rear,0,1/3,1],[front,1,1/3,2],[rear,0,2/3,18],[front,1,2/3,19]]){
+   const pose={...latePose(index,30+time),t};placed[index].push(pose);
+   const expected={...header,pets:header.pets.map((pet,i)=>({...pet,poses:placed[i]}))};
+   state.render=(w,h)=>flipped(composeBrowserFramePoses(expected,t),w,h);
+   state.arguments.length=0;p.presenter.submitPose({key:pet.key,...pose,left:index,top:0});p.run(start+time);
+   const uploads=state.arguments.filter(a=>a[0]==='texSubImage2D').map(a=>a.at(-1).buffer);
+   assert.ok(uploads.includes(pose.pixels.buffer)&&uploads.includes(pose.mask.buffer));
+   assert.equal(uploads.filter(buf=>eraseBuffers.has(buf)).length,time===1?eraseBuffers.size:0);
+  }
+  assert.equal(p.presenter.drawing().poses,5);
+ }finally{p.presenter.dispose();}
+});
+
+test('a late first presentation uploads only the motion base when the native frame is already due',()=>{
+ const state=startup({}),p=presenting(state,setting(true)),{patch,base}=frame.motion;
+ try{
+  p.presenter.setFrameRate(60);
+  const before=p.presenter.drawing(),start=p.submit(1,frame.motion,null);
+  state.render=(w,h)=>flipped(base,w,h);
+  p.run(start+60);
+  const after=p.presenter.drawing();
+  assert.equal(after.motion-before.motion,1);
+  assert.equal(after.draws-before.draws,1,'only the base quad draws at the native endpoint');
+  assert.deepEqual(composeBrowserFrameMotion(patch,base,1),base);
+  assert.equal(after.uploads-before.uploads,1);
+  assert.equal(after.uploadBytes-before.uploadBytes,base.byteLength);
+ }finally{p.presenter.dispose();}
+});
 
 test('the presenter draws exactly as before while the option is off, absent or unable to draw',()=>{
  const {patch,base}=frame.motion,poses={...frame.poses,frame:1};

@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createNativeRuntimeMemory,nativeRuntimeSpan} from '../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {createNativeHeapRecordViews,nativeHeapRecordHasDirectFields} from '../web/native-actor-storage.js';
+import {copyNativeTextureBytes} from '../web/native-texture-images.js';
 import {createNativeTextureSpritePixels} from '../web/native-texture-sprite-pixels.js';
+import {createNativeTextureSprite} from '../web/native-texture-sprite.js';
 
 // Differential gate for native-texture-sprite-pixels-kernel.js: each seeded
 // case draws one sprite frame twice, on twin heaps. One heap is ordinary, so
@@ -98,7 +101,8 @@ function finalByteScene(mode,short,checked,paletteLength=8,repeat=1,alias=false,
  d.setUint16(8,1,true);d.setUint16(10,width,true);d.setUint32(12,lead,true);d.setUint32(20,mode,true);
  const raw=alloc(0x20),records=createNativeHeapRecordViews(memory,raw);records.pointers.add(8);records.pointers.add(0x18);
  const sprite=records.record(0,0x20);sprite.field8=source;sprite.field18=rawDescriptors;sprite.field1c=1;
- const destination=sourceOverlap?encoded.subarray(0,destinationLength):new Uint8Array(destinationLength).fill(9),palette=new Uint8Array(paletteLength);palette.set([12,24,36,0].slice(0,paletteLength-4),4);
+ const destination=sourceOverlap?encoded.subarray(0,destinationLength):new Uint8Array(mutation==='shared-destination'?new SharedArrayBuffer(destinationLength):destinationLength).fill(9);
+ const palette=new Uint8Array(mutation==='shared-palette'?new SharedArrayBuffer(paletteLength):paletteLength);palette.set([12,24,36,0].slice(0,paletteLength-4),4);
  if(alias)for(let i=0;i<destination.length;i++)destination[i]=i%251;
  const events=[],views={lock(){events.push('lock');return destination;},stride:()=>stride,
   origin:(_s,out)=>Object.assign(out,{field0:0,field4:0}),rectangle:(_s,out)=>Object.assign(out,{field0:0,field4:0,field8:width+1,fieldc:2}),
@@ -106,10 +110,62 @@ function finalByteScene(mode,short,checked,paletteLength=8,repeat=1,alias=false,
    if(mutation==='zero-width')d.setUint16(10,0,true);
    if(mutation==='null-source')sprite.field8=null;
    return alias?destination.subarray(stride-5):palette;},unlock(){events.push('unlock');}};
- const draw=()=>createNativeTextureSpritePixels(world,views).blit(sprite,0,{}, {field0:0,field4:0},null);
+ const draw=(frame=0)=>createNativeTextureSpritePixels(world,views).blit(sprite,frame,{}, {field0:0,field4:0},null);
  assert.equal(nativeRuntimeSpan(sprite)===null,checked);
- return {draw,destination,events,memory,stride};
+ return {draw,destination,events,memory,stride,sprite,views};
 }
+
+test('long repeated sprite colors resolve one palette pixel per run with checked raster parity',()=>{
+ const text=readFileSync(new URL('../web/native-texture-sprite-pixels-kernel.js',import.meta.url),'utf8');
+ const entry='const writeIndex=index=>{';assert.equal(text.split(entry).length,2);
+ let resolutions=0;
+ const kernel=new Function('nativeRuntimeSpan','nativeHeapRecordHasDirectFields','copyNativeTextureBytes','count',
+  text.replace(/^import .*;\r?$/gm,'').replace('export function','function')
+   .replace(entry,entry+'count();')+'\nreturn runNativeTextureSpriteKernel;'
+ )(nativeRuntimeSpan,nativeHeapRecordHasDirectFields,copyNativeTextureBytes,()=>resolutions++);
+ for(const [short,alias,mutation,want] of [
+  [false,false,null,130],[true,false,null,129+128],[false,true,null,130*128],
+  [false,false,'shared-palette',130*128],[false,false,'shared-destination',130*128],
+ ]){
+  resolutions=0;
+  const f=finalByteScene(4,short,false,1024,128,alias,mutation),checked=finalByteScene(4,short,true,1024,128,alias,mutation);
+  const src=f.sprite.field8,table=f.sprite.field18,d=new DataView(table.buffer,table.byteOffset,table.byteLength);
+  const run=()=>kernel(f.views,f.sprite,table,d,src,f.destination,4,f.stride,src.length,f.stride,4);
+  if(short){assert.throws(run,/in-bounds/);assert.throws(checked.draw,/in-bounds/);}
+  else{assert.equal(run(),true);assert.equal(checked.draw(),true);}
+  assert.deepEqual(f.destination,checked.destination);
+  assert.deepEqual(f.events,['palette']);assert.equal(resolutions,want);
+ }
+});
+
+test('animated sprite bounds and paint reuse live descriptor and encoded byte views across frame selections',()=>{
+ const f=finalByteScene(4,false,false),sprite=f.sprite,api=createNativeTextureSprite({});
+ const original=sprite.field8,alloc=f.memory.hostServices.allocateNativePetConstruction;
+ const descriptors=alloc(48),encoded=alloc(original.length*2);
+ encoded.set(original);encoded.set(original,original.length);
+ for(let i=original.length+5;i<encoded.length;i+=2)encoded[i]=0;
+ sprite.field8=encoded;
+ descriptors.set(sprite.field18);descriptors.set(sprite.field18,24);sprite.field18=descriptors;sprite.field1c=2;
+ const fields=new DataView(descriptors.buffer,descriptors.byteOffset,48);fields.setUint32(24+12,original.length,true);
+ const NativeView=globalThis.DataView,constructions=[];
+ const bytesBefore=encoded.slice();
+ try{
+  globalThis.DataView=new Proxy(NativeView,{construct(target,args){
+   if(args[0]===descriptors.buffer||args[0]===encoded.buffer)constructions.push(args[0]);
+   return Reflect.construct(target,args);
+  }});
+  for(const frame of [0,1,0,1]){
+   const x=7+frame;fields.setInt16(24*frame,x,true);
+   assert.deepEqual(api.frameRectangle(sprite,{},frame),{field0:x,field4:0,field8:x+130,fieldc:1});
+   f.destination.fill(9);assert.equal(f.draw(frame),true);
+   const expected=new Uint8Array(f.destination.length).fill(9);
+   for(let i=0;i<130;i++)expected.set(frame?[0,0,0]:[12,24,36],f.stride+i*3);
+   assert.deepEqual(f.destination,expected);
+  }
+ }finally{globalThis.DataView=NativeView;}
+ assert.deepEqual(encoded,bytesBefore);
+ assert.ok(constructions.length<=2,`four frames constructed ${constructions.length} views over the same two backings`);
+});
 
 test('the texture sprite kernel fails at the exact final destination byte with the checked store prefix',()=>{
  for(const mode of[1,3,4])for(const short of[false,true]){

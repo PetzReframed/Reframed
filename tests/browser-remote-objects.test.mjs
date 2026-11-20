@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserRemoteWorkerObjects,createBrowserRemotePageObjects} from '../web/browser-remote-objects.js';
+import {createBrowserApplicationInputPlatform} from '../web/browser-application-input-platform.js';
 
 // The two halves joined in one thread: worker calls reach the page handler
 // directly; page calls into worker functions are nested while serving.
@@ -46,6 +47,21 @@ test('page invocations outside a worker call are posted; cancelable events wait'
   fn(new Event('keydown',{cancelable:true}));assert.equal(awaited.length,1,'cancelable events wait for the listener');
   fn(new Event('pointermove',{cancelable:true}));fn(new Event('ended'));assert.equal(awaited.length,1,'pointer movement and non-cancelable events do not wait');
  }
+});
+
+test('worker raw input receives queued pagehide from the page Window and removes its listener on disposal',()=>{
+ const {remote,worker,posted,awaited}=pair({serving:false});
+ const view=new EventTarget(),doc=Object.assign(new EventTarget(),{defaultView:view});
+ const container=remote({ownerDocument:doc,getBoundingClientRect:()=>({left:0,top:0})});
+ const input=createBrowserApplicationInputPlatform({container}),get=input.hostServices.getAsyncKeyState;
+ doc.dispatchEvent(Object.assign(new Event('keydown',{cancelable:true}),{key:'Control',keyCode:17}));
+ assert.equal(posted.length,1);worker.invoke(posted.shift());assert.equal(get(17),-32767);
+ const waits=awaited.length;
+ view.dispatchEvent(new Event('pagehide'));
+ assert.equal(awaited.length,waits);assert.equal(posted.length,1);
+ assert.equal(get(17),-32768,'the page can finish dispatch while the worker callback is still queued');
+ worker.invoke(posted.shift());assert.equal(get(17),0);
+ input.dispose();view.dispatchEvent(new Event('pagehide'));assert.equal(posted.length,0);
 });
 
 test('camera dialog shortcuts cancel on the page before a worker timeout without stealing other keys',()=>{

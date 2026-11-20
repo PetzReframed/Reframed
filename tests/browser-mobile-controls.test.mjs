@@ -56,6 +56,41 @@ test('Lift lasts for one touch gesture in the game, then is released',()=>{
  lift.dispatchEvent(new Event('click'));down(canvas,12);fire(doc,'pointercancel',{pointerType:'touch',pointerId:12,viewGesture:true});assert.equal(api.mode,'lift');up(12);assert.equal(api.mode,'lift');down(canvas,13);up(13);assert.equal(api.mode,'interact');
  api.dispose();lift.dispatchEvent(new Event('click'));
 });
+test('pagehide clears the touch driving pad and active Lift before a cached page returns',()=>{
+ const view=new EventTarget(),f=dom(view),keys=[];
+ const api=createBrowserMobileControls({...f,onArrow:(code,on)=>keys.push([code,on])});
+ const [lift,toggle,pad]=f.controls.children[0].children,up=pad.children[0];
+ const game=f.doc.createElement();f.container.appendChild(game);
+ try{
+  api.setArrows(true);toggle.dispatchEvent(new Event('click'));
+  fire(up,'pointerdown',{button:0,pointerId:1});
+  lift.dispatchEvent(new Event('click'));fire(f.doc,'pointerdown',{target:game,pointerType:'touch',pointerId:7});
+  view.dispatchEvent(new Event('pagehide'));
+  assert.equal(api.mode,'interact');assert.deepEqual(keys,[[38,true],[38,false]]);
+  f.doc.hidden=true;fire(f.doc,'visibilitychange');
+  f.doc.hidden=false;view.dispatchEvent(new Event('pageshow'));
+  fire(up,'pointerdown',{button:0,pointerId:1});fire(up,'pointerup',{pointerId:1});
+  assert.deepEqual(keys,[[38,true],[38,false],[38,true],[38,false]]);
+ }finally{api.dispose();}
+});
+test('backgrounding a phone releases held car arrows and consumes an active Lift without a window blur',()=>{
+ const f=dom(new EventTarget()),keys=[];
+ const api=createBrowserMobileControls({...f,onArrow:(code,on)=>keys.push([code,on])});
+ const [lift,toggle,pad]=f.controls.children[0].children,up=pad.children[0];
+ const game=f.doc.createElement();f.container.appendChild(game);
+ api.setArrows(true);toggle.dispatchEvent(new Event('click'));
+ fire(up,'pointerdown',{button:0,pointerId:9});
+ lift.dispatchEvent(new Event('click'));fire(f.doc,'pointerdown',{target:game,pointerType:'touch',pointerId:10});
+ f.doc.hidden=false;fire(f.doc,'visibilitychange');
+ assert.equal(api.mode,'lift');assert.deepEqual(keys,[[38,true]]);
+ f.doc.hidden=true;fire(f.doc,'visibilitychange');
+ assert.equal(api.mode,'interact');assert.equal(up.attrs.get('aria-pressed'),'false');
+ fire(up,'lostpointercapture',{pointerId:9});fire(f.doc,'pointercancel',{pointerId:10});
+ f.doc.hidden=false;fire(f.doc,'visibilitychange');
+ fire(up,'pointerdown',{button:0,pointerId:9});fire(up,'pointerup',{pointerId:9});
+ assert.deepEqual(keys,[[38,true],[38,false],[38,true],[38,false]]);
+ api.dispose();
+});
 test('setVisible forces the bar shown or hidden whatever the device reports, and null returns to the device rule',()=>{
  let changes=0;const mouseOnly=dom({navigator:{maxTouchPoints:0},matchMedia:()=>({matches:false,addEventListener(){},removeEventListener(){}})}),held=[],api=createBrowserMobileControls({...mouseOnly,onChange:()=>changes++,onArrow:(code,on)=>held.push([code,on])}),group=mouseOnly.controls.children[0];
  assert.equal(api.visible,false);assert.equal(api.capable,false);const before=changes;

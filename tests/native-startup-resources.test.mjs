@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {createNativeStartupResourcesFromPayload, createNativeLnzResourcesFromPayload,
   createNativeResourceModuleRegistry, loadNativeStartupResources} from '../web/native-texture-resources.js';
 import {createNativeBreedStartupDispatch} from '../web/native-breed-dispatch.js';
+import {nativeLnzInventory} from '../web/native-resource-inspection.js';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const breedId = `cat-${hash('test.cat').slice(0,16)}`;
@@ -30,14 +31,34 @@ function thumbnail() {
   bytes.set([4,5,6,0,1,2,3,0],1078);
   return bytes;
 }
-function fixture() {
-  const breed = modulePacket('Catz/Test.cat', [['LNZ','TEST','[Ballz Info]\n0\n'],['SCP','TEST','overlay'],['TXT','TESTSND','sound list\r\n'],['SPR','CASEICON','original sprite'],['WAV','TESTVOICE','RIFF original voice'],['BMP','TEST_THUMBNAIL',thumbnail()],['6','63','original string block'],['10','1003','original descriptor']]);
+function fixture(lnz='[Ballz Info]\n0\n') {
+  const breed = modulePacket('Catz/Test.cat', [['LNZ','TEST',lnz],['SCP','TEST','overlay'],['TXT','TESTSND','sound list\r\n'],['SPR','CASEICON','original sprite'],['WAV','TESTVOICE','RIFF original voice'],['BMP','TEST_THUMBNAIL',thumbnail()],['6','63','original string block'],['10','1003','original descriptor']]);
   return {version:1,scope:'breed-startup-resources',breedId,species:'cat',textures:[],lnz:{entry:'TEST.lnz',entries:['TEST.lnz']},
     breedModule:{encoded:breed.bytes.toString('base64')},modules:[breed.module,
       modulePacket('Catz 5 Rez.dll',[['BHD','CAT','directory'],['BDT','CAT0','original frame bytes'],['SCP','CAT','script'],['BMP','LOGO',thumbnail()]]).module,
       modulePacket('Petz 5 Rez.dll',[['TXT','SOUNDS_GLOBAL','common sounds']]).module]};
 }
 const create = (payload, options={}) => createNativeStartupResourcesFromPayload({payload,breedId,...options});
+
+test('breed startup inventories CRLF definitions without a whole normalized copy or line array',async()=>{
+ const text='; bounded startup definition\r\n\t[Ballz\r Info]\r\n'+'0, 0, 0\r\n'.repeat(64)+'; final line', normalized=text.replaceAll('\r','');
+ const payload=fixture(text),split=String.prototype.split,replace=String.prototype.replaceAll;
+ let fullSplits=0,fullRewrites=0,provider;
+ try{
+  String.prototype.split=function(separator,...rest){if(separator==='\n'&&(String(this)===normalized||String(this)===text))fullSplits++;return split.call(this,separator,...rest);};
+  String.prototype.replaceAll=function(from,to){if(from==='\r'&&to===''&&String(this)===text)fullRewrites++;return replace.call(this,from,to);};
+  provider=await create(payload);
+ }finally{String.prototype.split=split;String.prototype.replaceAll=replace;}
+ assert.equal(hash(provider.breedModuleBytes),payload.modules[0].sha256);
+ const parse=value=>nativeLnzInventory(new TextEncoder().encode(value));
+ assert.deepEqual([...parse('[Little\r one]\r\n\tkit\rten.LNZ ; child\r\n\r\n').references],[['[Little one]','KITTEN']]);
+ for(const blank of ['\r','\r\r','\r\n','\n'])assert.deepEqual(parse(blank),{adult:false,references:new Map()});
+ assert.deepEqual([...parse('[Little one]\n\r\r\nunused.lnz').references],[],'a CR-only line ends the active dependency section');
+ assert.deepEqual([...parse('[Little one]\r\nkit.lnz\r').references],[['[Little one]','KIT']]);
+ assert.throws(()=>parse('[broken\r\n\0'),/bounded ASCII/,'invalid bytes anywhere precede line errors');
+ assert.throws(()=>parse('[broken'),/unterminated/);
+ assert.deepEqual({fullSplits,fullRewrites},{fullSplits:0,fullRewrites:0});
+});
 
 test('startup resources share canonical LnZ owners and balance original-byte resource leases', async()=>{
   const payload=fixture(), moduleRegistry=createNativeResourceModuleRegistry();

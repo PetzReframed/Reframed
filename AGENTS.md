@@ -40,6 +40,9 @@ When editing existing code:
 - Don't "improve" adjacent code, comments, or formatting.
 - Don't refactor things that aren't broken.
 - Match existing style, even if you'd do it differently.
+- Before creating a file, check whether its path already exists. An Add File
+  patch can replace an existing untracked file; use unique test names and
+  coordinate shared-file ownership before editing another agent's work.
 - If you notice unrelated dead code, mention it - don't delete it.
 
 When your changes create orphans:
@@ -115,6 +118,9 @@ For multi-step tasks, state a brief plan:
   or an automation that rewrites notes or pushes release commits.
 - Changelogs describe visible gameplay or interface changes. Keep CI, Docker,
   server logging, tests and internal refactoring in technical documentation.
+- Do not add Oddballz player changelog entries until Oddballz is fully done.
+  Its isolated `web/oddballz/` and `assets-oddballz/` development paths are exempt
+  from the note requirement; Petz and shared chooser/UI changes remain gated.
 - Run `python -m tools.check_changelog`. CI requires dated notes for changed
   gameplay/UI or assets. For internal-only changes to those paths, use a
   descriptive commit trailer `Changelog: none - <reason>` rather than adding

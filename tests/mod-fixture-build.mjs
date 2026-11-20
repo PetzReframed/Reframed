@@ -7,6 +7,25 @@ import {buildPack,buildArchive,buildCatalog,skinBmp,tone,png} from './mod-pack-f
 import {modContentPath} from '../web/browser-mod-runtime.js';
 const out=path.resolve(process.argv[2]??'');if(!process.argv[2])throw Error('Usage: node tests/mod-fixture-build.mjs <new folder>');
 const enc=new TextEncoder(),notice=enc.encode('Authored synthetic test data for Petz 5 Reframed checks. MIT.');
+const write=async(name,bytes)=>{const file=path.join(out,name);await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file,bytes,{flag:'wx'});};
+await fs.mkdir(out,{recursive:false});
+// Run the Editor's downloaded room through the same local pack format as any other importer.
+if(process.argv[3]==='--editor-room'){
+ const path='assets/playscenes/fixturegallery.env';
+ const pack=await buildPack({id:'test.editor-room',name:'Gallery Room',
+  files:{[path]:new Uint8Array(await fs.readFile(process.argv[4])),'notices/ROOM.txt':enc.encode('Private browser test. The embedded Editor sounds are from the local Petz installation.')},
+  edit:manifest=>{manifest.license='LicenseRef-PrivateTest';}});
+ await write('gallery.petzmod',(await buildArchive(pack)).bytes);
+ process.exit(0);
+}
+// Tiny authored music archives for the isolated build-upgrade panel check.
+const earlier='git-'+'4'.repeat(40);
+for(const [id,engine,requires] of [['prior.one',earlier],['prior.two',earlier],['needs.prior','*','prior.one'],['still.compatible','*']]){
+ const pack=await buildPack({id,engine,files:{'assets/music/t.wav':tone(.05),'notices/LICENSE.txt':notice},
+  dependencies:requires?[{id:requires,version:'1.0.0',optional:false}]:[]});
+ await write('upgrade/'+id+'.petzmod',(await buildArchive(pack)).bytes);
+}
+if(process.argv[3]==='--engine-recovery-only')process.exit(0);
 const packs={
  night:await buildPack({id:'overnight.night-skin',name:'Night Case',description:'A dark Case skin made for the Mods check.',files:{'assets/skins/night.bmp':skinBmp([20,30,90]),'preview.png':png(48,36,[20,30,90]),'notices/LICENSE.txt':notice}}),
  night2:await buildPack({id:'overnight.night-skin',version:'1.1.0',name:'Night Case',description:'A darker Case skin made for the Mods check.',files:{'assets/skins/night.bmp':skinBmp([10,10,40]),'preview.png':png(48,36,[10,10,40]),'notices/LICENSE.txt':notice}}),
@@ -19,8 +38,6 @@ const packs={
 const catalog=await buildCatalog([{pack:packs.night},{pack:packs.night2},{pack:packs.chime},{pack:packs.day},{pack:packs.toy,installable:false},{pack:packs.broken}]);
 // The broken release: the bytes served differ from the hash its record gives.
 const record=JSON.parse(new TextDecoder().decode(catalog.get('projects/overnight.broken.json'))),served=catalog.get(record.releases[0].package).slice();served[served.length-300]^=1;catalog.set(record.releases[0].package,served);
-const write=async(name,bytes)=>{const file=path.join(out,name);await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file,bytes,{flag:'wx'});};
-await fs.mkdir(out,{recursive:false});
 for(const [name,bytes]of catalog)await write('catalog/v1/'+name,bytes);
 await write('local/friend.local-skin-1.0.0.petzmod',(await buildArchive(packs.friend)).bytes);
 // Hostile local packages: a path that leaves the pack, and a skin whose bytes are not the picture its manifest hashes.

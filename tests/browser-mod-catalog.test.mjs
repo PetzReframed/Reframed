@@ -56,6 +56,85 @@ test('offline or failing catalog: bounded retries, then the last good index mark
  const other=memoryCache();await other.write({...cache.peek(),source:'https://mods.example/other/index.json'});const strict=await fixture({cache:other});strict.host.offline(true);await assert.rejects(strict.catalog.index(),code('network'));
  const tampered=memoryCache(),copy=structuredClone(cache.peek());copy.bytes[10]^=1;await tampered.write(copy);const guarded=await fixture({cache:tampered});guarded.host.offline(true);await assert.rejects(guarded.catalog.index(),code('network'));
 });
+test('an offline refresh retains the open catalog and viewed details when browser cache storage fails',async()=>{
+ const cache={async read(){throw Error('storage unavailable');},async write(){throw Error('storage unavailable');}};
+ const {catalog,host}=await fixture({cache});
+ const first=await catalog.index(),record=await catalog.project('author.two');
+ host.offline(true);
+ const offline=await catalog.index({refresh:true});
+ assert.deepEqual(offline,{...first,stale:true,error:'network'});
+ assert.deepEqual(await catalog.project('author.two'),record);
+ host.offline(false);
+ const online=await catalog.index({refresh:true});
+ assert.equal(online.stale,false);
+ assert.equal(online.error,null);
+ assert.equal(online.revision,first.revision);
+});
+
+test('an offline catalog adopts newer cached releases and does not roll back to an older index',async()=>{
+ const {catalog,host,cache}=await fixture();
+ const first=await catalog.index();
+ await catalog.project('author.two');
+ const original=structuredClone(cache.peek());
+ const revised=JSON.parse(new TextDecoder().decode(original.bytes));
+ revised.projects.find(project=>project.id==='author.two').name.en='Updated collection';
+ const bytes=canonical(revised),revision=await sha256(bytes);
+ await cache.write({...original,bytes,revision,fetchedAt:first.fetchedAt+1});
+ host.offline(true);
+ assert.equal((await catalog.index({refresh:true})).revision,revision);
+ await assert.rejects(catalog.project('author.two'),code('network'));
+ await cache.write(original);
+ assert.equal((await catalog.index({refresh:true})).revision,revision);
+});
+
+for(const status of [200,404])test('late catalog HTTP '+status+' preserves the newer refresh and its offline copy',async()=>{
+ const {catalog,host,files,cache}=await fixture();
+ const before=await catalog.index(),oldBytes=files.get('index.json');
+ const started=Promise.withResolvers(),response=Promise.withResolvers();
+ host.fail('index.json',()=>{started.resolve();return response.promise;});
+ const old=catalog.index({refresh:true});await started.promise;
+ host.fail('index.json',null);
+ rewrite(files,'index.json',index=>{index.projects.pop();});
+ const fresh=await catalog.index({refresh:true});
+ assert.notEqual(fresh.revision,before.revision);
+ response.resolve(new Response(status===200?oldBytes:null,{status}));
+ await old;
+ assert.deepEqual(await catalog.index(),fresh);
+ assert.equal(cache.peek().revision,fresh.revision);
+});
+
+test('the first verified catalog is kept when a newer cold refresh fails',async()=>{
+ const {catalog,host,files,cache}=await fixture();
+ const started=Promise.withResolvers(),response=Promise.withResolvers();
+ host.fail('index.json',()=>{started.resolve();return response.promise;});
+ const first=catalog.index();await started.promise;
+ host.fail('index.json',()=>new Response(null,{status:404}));
+ await assert.rejects(catalog.index({refresh:true}),code('http-status'));
+ response.resolve(new Response(files.get('index.json')));
+ const verified=await first;
+ assert.equal(cache.peek()?.revision,verified.revision);
+ host.offline(true);
+ assert.deepEqual(await catalog.index({refresh:true}),{...verified,stale:true,error:'network'});
+});
+
+test('a project request already in flight cannot cache old releases after Refresh',async()=>{
+ const {catalog,host,files}=await fixture();
+ await catalog.index();
+ const path='projects/author.two.json',oldBytes=files.get(path);
+ const started=Promise.withResolvers(),response=Promise.withResolvers();
+ host.fail(path,()=>{started.resolve();return response.promise;});
+ const old=catalog.project('author.two');
+ await started.promise;
+ rewrite(files,path,record=>{record.releases=record.releases.filter(row=>row.version==='1.0.0');});
+ await catalog.index({refresh:true});
+ host.fail(path,null);
+ const fresh=await catalog.project('author.two');
+ response.resolve(new Response(oldBytes));
+ assert.equal((await old).releases.length,2);
+ assert.deepEqual(fresh.releases.map(row=>row.version),['1.0.0']);
+ assert.deepEqual(await catalog.project('author.two'),fresh);
+});
+
 test('rate limits are reported, not retried',async()=>{
  const{catalog,host,delays}=await fixture({cache:null});host.fail('index.json',()=>new Response(null,{status:429}));await assert.rejects(catalog.index(),code('rate-limited'));
  host.fail('index.json',()=>new Response(null,{status:403,headers:{'x-ratelimit-remaining':'0'}}));await assert.rejects(catalog.index({refresh:true}),code('rate-limited'));assert.deepEqual(delays,[]);assert.equal(host.log.length,2);
@@ -87,9 +166,47 @@ test('package download: exact declared size, relative path or approved https add
  // An interrupted body is retried, then reported.
  let tries=0;host.fail(release.package,()=>{tries++;return new Response(new ReadableStream({pull(controller){controller.error(Error('reset'));}}),{status:200});});await assert.rejects(catalog.download(release),code('network'));assert.equal(tries,3);assert(one);
 });
+test('a rejected package request stops its pending response body before a retry',async()=>{
+ const {host,catalog}=await fixture({cache:null});
+ const attempts=[];
+ host.fail('later.petzmod',({signal})=>{
+  if(attempts.length)assert.equal(attempts.at(-1).aborted,true,'previous transfer still active');
+  attempts.push(signal);
+  return new Response('temporarily unavailable',{status:503});
+ });
+ await assert.rejects(catalog.download({package:'later.petzmod',bytes:64}),code('http-status'));
+ assert.equal(attempts.length,3);
+ assert.ok(attempts.every(signal=>signal.aborted));
+});
+
+test('package streaming takes ownership of each chunk before reading the next',async()=>{
+ const source=modCatalogSource('https://mods.example/catalog/index.json',['https://mods.example'],PAGE);
+ const original=Uint8Array.from({length:35},(_,i)=>i+1);
+ const scratch=new Uint8Array(10);
+ let offset=0;
+ const reader={async read(){
+  scratch.fill(0);
+  if(offset===original.length)return{done:true};
+  const count=Math.min(6,original.length-offset);
+  scratch.set(original.subarray(offset,offset+count),2);
+  offset+=count;
+  return{done:false,value:scratch.subarray(2,2+count)};
+ }};
+ const catalog=createModCatalog({source,fetch:async()=>({ok:true,body:{getReader:()=>reader}})});
+ const progress=[];
+ for(const size of [0,-5,1.25,NaN,256*1024*1024]){
+  await assert.rejects(catalog.download({package:'test.petzmod',bytes:size},{maxBytes:Infinity}),code('download-size'));
+ }
+ assert.equal(offset,0);
+ const bytes=await catalog.download({package:'test.petzmod',bytes:original.length},{onProgress:n=>progress.push(n)});
+ assert.deepEqual(bytes,original);
+ assert.deepEqual(progress,[6,12,18,24,30,35]);
+});
+
 test('what this build can install, with the reason when it cannot',async()=>{
  const pack=await buildPack(),archive=await buildArchive(pack),row=await releaseRow(pack,archive),can=(r,options={})=>modReleaseSupport(r,{engineVersion:ENGINE,...options});
  assert.deepEqual(can(row),{installable:true,reason:null});
+ assert.equal(can({...row,installable:true,validation:'structure-only'}).reason,'not-installable');
  assert.equal(can({...row,installable:false}).reason,'not-installable');assert.equal(can({...row,yanked:true}).reason,'yanked');
  const bare={...row};delete bare.dependencies;assert.equal(can(bare).reason,'incomplete-record');
  assert.equal(can({...row,types:['toyz']}).reason,'unsupported-type');assert.equal(can(row,{catalogTypes:['music']}).reason,'unsupported-type');

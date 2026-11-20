@@ -5,9 +5,9 @@ import {createNativeBallzPaint} from './native-ballz-paint.js';
 import {createNativeBallzPen} from './native-ballz-pen.js';
 import {createNativeSurfaceCircle} from './native-surface-circle.js';
 import {createNativeBallzLineDrawing} from './native-ballz-line-drawing.js';
-import {nativeRuntimeMemoryFor,nativeByteDataView,nativeRuntimeByteDataView} from './native-runtime-memory.js';
+import {NativeRuntimeView,nativeRuntimeMemoryFor,nativeByteDataView,nativeRuntimeByteDataView} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
-import {createNativeCartesianPoseCache,createNativeCartesianPoseState} from './native-cartesian-pose-cache.js';
+import {getNativeCartesianDrawingFrame} from './native-cartesian-pose-cache.js';
 import {createNativeHeapFrameGeometry} from './native-heap-frame-geometry.js';
 import {createNativeBallzDrawOrder} from './native-ballz-draw-order.js';
 import {createNativeWorldRendererSurfaces} from './native-world-renderer-surfaces.js';
@@ -31,12 +31,15 @@ export function createNativeBallzDrawing(world){
  const ptr=(p,o)=>nativeRuntimeMemoryFor(p).readPointer(p,o);
  const set=(p,o,v)=>data(p).setInt32(o,v,true);
  let frameActors;
- const resource=(state,index)=>{
-  const retained=ptr(state,0xe4);if(index>=i(retained,4))return null;
+ const resourceRow=(retained,index)=>{
   const rows=ptr(retained,0),heap=nativeRuntimeMemoryFor(rows),owner=heap.owner(rows);
   // A native array pointer can resolve to its first reference's narrow view.
   // Index from that address within the allocation, preserving interior offsets.
   return heap.readPointer(owner,heap.bytes(rows).byteOffset-owner.byteOffset+index*16+12);
+ };
+ const resource=(state,index)=>{
+  const retained=ptr(state,0xe4);
+  return index>=i(retained,4)?null:resourceRow(retained,index);
  };
  //XSprite::DrawStacked 48d230 is +70 of every AlpoSprite class in Petz 5.exe and the Resource modules
  //(a held toy, garment, caught Mouse or carried pet): +74(this+140, this+140, port, flags) through the
@@ -68,20 +71,31 @@ export function createNativeBallzDrawing(world){
   const memory=nativeRuntimeMemoryFor(ballz);if(!memory)fail('actual Ballz receiver');
   const raw=call('getNativeBallzDrawingStackBytes',0x294);
   if(!(raw instanceof Uint8Array)||raw.length!==0x294)fail('explicit 0x294 stack bytes');
-  const stack=memory.registerStackStorage(raw),views=createNativeHeapRecordViews(memory,stack);
+  const stack=memory.registerStackStorage(raw),base=NativeRuntimeView.base(memory,stack),views=createNativeHeapRecordViews(memory,stack,base);
   try{
   // Offsets below exclude the four pushed registers (native esp+10).
-  const pen=views.record(0x40,0x40,{bytes:[0x18]}),rect=views.record(0x60,16),point=views.record(0x2c,8),offset=views.record(0x1c,8),tempRect=views.record(0x84,16);
+  // Observable binders can retain or mutate every alias before the pen is initialized.
+  // A deferred projection uses the binder in force here, even if Cartesian lookup replaces it.
+  const deferred=base?.fixed&&Object.getOwnPropertyDescriptor(memory,'bindView')?.value===base.bindView&&
+   Object.getPrototypeOf(raw)===Uint8Array.prototype&&!Object.hasOwn(raw,'constructor')&&!Object.hasOwn(Uint8Array,Symbol.species);
+  const pen=views.record(0x40,0x40,{bytes:[0x18]});
+  let rect,point,offset,tempRect;
+  if(!deferred){
+   rect=views.record(0x60,16);point=views.record(0x2c,8);offset=views.record(0x1c,8);tempRect=views.record(0x84,16);
+  }
   pen.field0=i(ballz.field184,0x3224);pen.field4=244;pen.field8=244;
   pen.fieldc=0;pen.field10=0;pen.field14=0;pen.flag18=0;
   const total=(ballz.field150+ballz.field10c0)|0;
-  pen.field1c=-1;for(let o=0x20;o<=0x3c;o+=4)pen['field'+o.toString(16)]=0;
-  const stateBytes=bytes(state),pose=createNativeCartesianPoseState(new Uint32Array(stateBytes.buffer,stateBytes.byteOffset,77));
-  const frame=world.getNativeBallzDrawingCartesian===undefined?createNativeCartesianPoseCache(actor,scoped).get(ballz,pose):call('getNativeBallzDrawingCartesian',actor,ballz,pose);
+  pen.field1c=-1;
+  pen.field20=0;pen.field24=0;pen.field28=0;pen.field2c=0;
+  pen.field30=0;pen.field34=0;pen.field38=0;pen.field3c=0;
+  const stateBytes=bytes(state),words=new Uint32Array(stateBytes.buffer,stateBytes.byteOffset,77);
+  const frame=getNativeCartesianDrawingFrame(actor,scoped,ballz,words,call);
   if(bounds.field0>=bounds.field8||bounds.field4>=bounds.fieldc){memory.releaseStackStorage(stack);return;}
   world.nativeBallzPoseFrames?.observe(actor,ballz,frame,bounds,state,destination); // presentation-only, read-only
   let temporary=null,effect=false,headStarted=false,headCount=0;
   if(b(state,0xe8)){
+   tempRect??=views.record(0x84,16,undefined,base);
    tempRect.field0=0;tempRect.field4=bounds.field4;
    tempRect.field8=(bounds.field8-bounds.field0)|0;const bottom=bounds.fieldc,top=tempRect.field4;tempRect.field4=0;tempRect.fieldc=(bottom-top)|0;
    const allocation=allocate(0xac);
@@ -91,13 +105,14 @@ export function createNativeBallzDrawing(world){
    invokeNativeFramePublicationVirtual(world,temporary,table,0x20,x,y);
    createNativeSurfaceBlit(world).blit(destination,temporary,bounds,bounds,0);
   }
+  point??=views.record(0x2c,8,undefined,base);offset??=views.record(0x1c,8,undefined,base);
   offset.field0=(bounds.field0-w(frame,0))|0;offset.field4=(bounds.field4-w(frame,2))|0;
   const lineFlags=views.record(0x94,512);raw.fill(0,0x94,0x294);
   const drawn=bytes(ballz).subarray(0x9014);if(total<0||total>drawn.length)fail('bounded native drawn flags');drawn.fill(0,0,total);
   if(b(ballz,0x78e8)){sort.sort(ballz,frame,0);data(ballz).setUint8(0x78e8,0);}else sort.sort(ballz,frame,4);
   // The same loop over per-draw storage views when the Ballz is canonical.
   const kernel=createNativeBallzDrawKernel(world,memory,ballz,frame,destination,stack);
-  if(kernel)effect=drawNativeBallzKernelLoop(kernel,{actor,destination,state,frame,total,drawn,stack,views,pen,point,offset,lineFlags,call,invoke,resource,
+  if(kernel)effect=drawNativeBallzKernelLoop(kernel,{actor,destination,state,frame,total,drawn,stack,views,pen,point,offset,lineFlags,call,invoke,resource,resourceRow,
    paint:index=>{if(world.drawNativeBallzPaint458b70===undefined)createNativeBallzPaint(world).draw(actor,ballz,destination,index,pen,state,frame);else call('drawNativeBallzPaint458b70',actor,ballz,destination,index,pen,state,frame);},
    effectDraw:()=>{if(world.drawNativeBallzEffect459040===undefined)restoreClip(state,bounds,temporary,destination);else call('drawNativeBallzEffect459040',actor,ballz,state,bounds,temporary,destination);}});
   else for(let position=0;position<total;position++){
@@ -107,7 +122,7 @@ export function createNativeBallzDrawing(world){
     if(!headStarted){headStarted=true;const r=ptr(ptr(state,0xe4),0x18);if(!nil(r))invoke(actor,r,0x70,destination,1);}
     if(headCount===i(ballz.field184,0x70)){const r=ptr(ptr(state,0xe4),0x18);if(!nil(r))invoke(actor,r,0x70,destination,2);}
    }
-   const base=ballz.field150;if(index>=base&&ballz.field9cc[index-base]<=0)continue;
+   const baseBallCount=ballz.field150;if(index>=baseBallCount&&ballz.field9cc[index-baseBallCount]<=0)continue;
    model=ballz.field184;const iris=index===i(model,0x8a0)||index===i(model,0x8a4);
    if(index===i(model,0x8a8)||index===i(model,0x8ac))continue;
    if(b(model,0x35cc+index)){const r=resource(state,index);if(!nil(r))invoke(actor,r,0x70,destination,0);continue;}
@@ -116,6 +131,7 @@ export function createNativeBallzDrawing(world){
     effect=true;if(world.drawNativeBallzEffect459040===undefined)restoreClip(state,bounds,temporary,destination);else call('drawNativeBallzEffect459040',actor,ballz,state,bounds,temporary,destination);
    }
    const points=frame.field544;point.field0=(offset.field0+w(points,index*10))|0;point.field4=(offset.field4+w(points,index*10+2))|0;
+   rect??=views.record(0x60,16,undefined,base);
    rect.field0=(point.field0-radius)|0;rect.field4=(point.field4-radius)|0;rect.field8=(point.field0+radius)|0;rect.fieldc=(point.field4+radius)|0;
    if(i(ballz.field184,0x87d4+index*40)>0)call('drawNativeBallzLines458e30',actor,ballz,destination,state,frame,lineFlags,index,offset);
    const expansion=i(state,0x78);if(expansion&&iris){rect.field0=(rect.field0-expansion)|0;rect.field4=(rect.field4-expansion)|0;rect.field8=(rect.field8+expansion)|0;rect.fieldc=(rect.fieldc+expansion)|0;}

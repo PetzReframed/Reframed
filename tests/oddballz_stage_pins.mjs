@@ -1,5 +1,5 @@
 // The Oddballz stages a browser check expects (tests/check_browser_oddballz_playpen.py, check_browser_game_chooser.py):
-// node tests/oddballz_stage_pins.mjs <bundle folder> '<runs as JSON>'. A run is {sizes: [[width, height], ...],
+// node tests/oddballz_stage_pins.mjs <bundle folder> '<runs as JSON>'. A run is {civilTime: an ISO UTC instant, startupSeed: the playpen's initial 16-bit seed, sizes: [[width, height], ...],
 // background, inputs: [[after, what, x, y], ...], looks: [[size index, update], ...]}: the playpen is made at the
 // first size and drawn (update 0); then, update after update, each input whose "after" is the update count reached is
 // given to the pointer (input.js: what is move (x, y in stage pixels), leftDown, leftUp, rightDown, rightUp,
@@ -14,25 +14,44 @@ import {createHash} from 'node:crypto';
 import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,ODDBALLZ_BUNDLE_ROUTE} from '../web/oddballz/bundle.js';
 import {createOddballzPlaypen,oddballzSurfaceRgba} from '../web/oddballz/playpen.js';
 import {createBrowserPictureKeeper} from '../web/browser-picture-keep.js';
+import {expectedWalretPixels} from './oddballz-walret-hatch-reference.mjs';
+import {ODDBALLZ_UPDATE_MS} from '../web/oddballz/creature.js';
+import {trayOneTextPlatform} from './oddballz-stage-pin-text.mjs';
 
 const [folder,text]=process.argv.slice(2),runs=JSON.parse(text);
+// Match the Playwright context's local date getters, even on a non-UTC host.
+process.env.TZ='UTC';
 const keeper=createBrowserPictureKeeper({Worker:null});
 const fetch=async url=>{const name=url.slice(ODDBALLZ_BUNDLE_ROUTE.length);if(!/^(?:manifest\.json|[a-f0-9]{64}\.bin)$/.test(name))return{ok:false,status:404};const bytes=fs.readFileSync(path.join(folder,name));
  return{ok:true,status:200,json:async()=>JSON.parse(bytes.toString('utf8')),arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};};
 const ACTIONS=new Set(['leftDown','leftUp','rightDown','rightUp','leftDoubleClick','rightDoubleClick']);
 try{
  const bundle=await openOddballzBundle({fetch,unpack:packed=>keeper.unpack(packed)}),out=[];
- for(const {sizes,background=null,inputs=[],looks=[[0,0]]} of runs){
-  const scene=await loadOddballzPlaypen(bundle,{background});Object.assign(scene,await loadOddballzHatching(bundle,scene)??{});
-  const [width,height]=sizes[0],playpen=createOddballzPlaypen(scene,{width,height}),steps=[];playpen.draw();
+ for(const {sizes,civilTime,startupSeed,background=null,inputs=[],looks=[[0,0]],walretReferenceAt=[],trayOneGlyph} of runs){
+  let time=Date.parse(civilTime);
+  if(!Number.isFinite(time)||!civilTime.endsWith('Z'))throw Error('A stage replay needs an explicit UTC civil time');
+  if(!Number.isInteger(startupSeed)||startupSeed<0||startupSeed>0xffff)throw Error('A stage replay needs its original startup seed');
+  const scene=await loadOddballzPlaypen(bundle,{background});Object.assign(scene,await loadOddballzHatching(bundle,scene,startupSeed)??{randomState:startupSeed});
+  if(trayOneGlyph!==undefined)scene.textPlatform=trayOneTextPlatform(trayOneGlyph);
+  const [width,height]=sizes[0],playpen=createOddballzPlaypen(scene,{width,height},{readLocalTime:()=>new Date(time)}),steps=[];playpen.draw();
   const give=n=>{for(const [after,what,x,y] of inputs)if(after===n){if(what==='move')playpen.pointer.moveTo(x,y);else if(ACTIONS.has(what))playpen.pointer[what]();else throw Error(`No pointer input ${what}.`);}};
   for(const [size,updates] of looks){
    if(updates<playpen.updates)throw Error(`A look asks for update ${updates} after update ${playpen.updates}.`);
-   while(playpen.updates<updates){give(playpen.updates);playpen.update();playpen.draw();}
+   while(playpen.updates<updates){give(playpen.updates);time+=ODDBALLZ_UPDATE_MS;playpen.update();playpen.draw();}
    const [w,h]=sizes[size];if(playpen.stage.width!==w||playpen.stage.height!==h)playpen.resize({width:w,height:h});
+   let reference=null;
+   if(walretReferenceAt.includes(updates)){
+    const {cat,egg,crate,funnel,list}=playpen.world;
+    const rgba=expectedWalretPixels(scene,cat.shown?playpen.being:null,playpen.stage,playpen.shelf,{
+     walretHome:!crate.out.some(slot=>slot.tray===1&&slot.slot===6),
+     looseEgg:egg.shown?{frame:egg.player.current,left:egg.rect.left,top:egg.rect.top}:null,
+     funnel:funnel.shown?funnel.rect:null,eggInFront:list.indexOf(egg)>list.indexOf(cat),
+    });
+    reference=createHash('sha256').update(rgba).digest('hex');
+   }
    const {surface,shelf}=playpen.draw(),c=playpen.creature,world=playpen.world;
    steps.push({stage:[surface.width,surface.height],shelf:[shelf.x,shelf.y],creature:c&&[c.left,c.top,c.right,c.bottom],frame:c?playpen.being.state[0]:null,updates:playpen.updates,
-    egg:world.crate.out.length?world.egg.code:null,states:[world.cat.gs.state,world.cat.sm.state],cursor:playpen.cursor,sha256:createHash('sha256').update(oddballzSurfaceRgba(surface,scene.rgb)).digest('hex')});
+    egg:world.crate.out.length?world.egg.code:null,states:[world.cat.gs.state,world.cat.sm.state],cursor:playpen.cursor,sha256:createHash('sha256').update(oddballzSurfaceRgba(surface,scene.rgb)).digest('hex'),...(reference?{reference}:{})});
   }
   out.push({background:scene.background,steps});
  }

@@ -127,6 +127,7 @@ export function createNativeEditorSave(world){
    if(area.fielddd4===20&&renamed)call('setDlgItemTextA',h.readPointer(area,0xf60),0x4f5,name.field0);
    cursor(-0x63,0);
    strings.constructString(path,shell().field38);pathLive=true;for(const s of[ansi('\\Resource\\Area\\'),name.field0,ansi('.env')])text.appendText(path,s);
+   if((world.isReadOnlyPlayscenePath??world.isReadOnlyFile)?.call(world,bytes(path.field0))){cursor(0,0);yield* resolveNativeTaskResultTask(smart(null,0x1f4a,0x1f4b,0x2030,path.field0));release();return 0;}
    const file=call('constructNativePetSaveFileInput',bytes(path.field0),0xa1,call('getNativePetSaveFileOpenProtection'),1);
    if(file.fileDescriptor!==-1){
     const record=b.subarray(0x12c,0x164),slots=[0x12c,0x134,0x138,0x13c].map(o=>v.record(o,4));let headerMemory=null,live=0,answer=null,failed=false;

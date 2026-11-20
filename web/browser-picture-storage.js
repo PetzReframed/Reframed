@@ -118,24 +118,27 @@ export async function openBrowserPictureStorage({name=BROWSER_PICTURE_DATABASE,i
  // with its bytes, a package as a file that is rebuilt when the game opens it, and ahead of that in the background
  // (createBrowserPictureFiles). The pictures still kept as BMP are packed afterwards (convert).
  async function mountFiles(){
-  const rows=(await transaction('readonly',store=>store.getAll())).sort((a,b)=>b.time-a.time),lazy=createBrowserPictureFiles({keeper}),files=[];let packed=false;
+  const rows=(await transaction('readonly',store=>store.getAll())).sort((a,b)=>b.time-a.time),lazy=createBrowserPictureFiles({keeper}),files=[],legacy=[];let packed=false;
   for(const row of rows){await checked(row);const path=pathOf(row.id),stat={ctime:row.time,mtime:row.time};
+   if(waits(row,false))legacy.push(row.id+':picture');
+   if(waits(row.upload,true))legacy.push(row.id+':upload');
    if(row.bytes)files.push({path,bytes:row.bytes,stat,owned:true});else{packed=true;files.push(lazy.file({path,size:row.size,stat,packed:row.jxl,check:validateBrowserPicture}));}}
   // Without the decoder the game starts all the same: a packed picture stays listed and opens as a missing file,
   // reported as a picture that does not unpack (createBrowserPictureFiles).
   if(packed){try{await keeper.ready();void lazy.warm();}catch(error){console.warn('Stored pictures kept as JPEG XL cannot be opened: the picture decoder did not load.',error);}}
-  keeper.later(()=>convert());return files;
+  if(legacy.length)keeper.later(()=>convert(legacy.sort())); // Match the store’s key order for background conversions.
+  return files;
  }
  // The pictures (and kept uploads) a start finds still stored as BMP are packed in the background, and a package
  // stored without a thumbnail given one (createBrowserPictureConversion): convert() all of them, convert(tokens) those
  // ('<id>:picture', '<id>:upload'). The BMP goes only once its package has been rebuilt exactly; a file the packer
  // cannot describe is said on the console and stays.
  const part=(row,token)=>token.endsWith(':upload')?row?.upload:row,upload=token=>token.endsWith(':upload');
- const waits=(value,token)=>value?.bytes instanceof Uint8Array||!upload(token)&&value?.jxl instanceof Uint8Array&&!(value.thumb instanceof Uint8Array);
+ const waits=(value,isUpload)=>value?.bytes instanceof Uint8Array||!isUpload&&value?.jxl instanceof Uint8Array&&!(value.thumb instanceof Uint8Array);
  const convert=createBrowserPictureConversion({keeper,stopped:()=>closed,thumb:token=>upload(token)?0:BROWSER_PICTURE_JXL_THUMB,
   pending:async()=>(await list()).flatMap(id=>[id+':picture',id+':upload']),
-  read:async token=>{const value=part(await transaction('readonly',store=>store.get(token.slice(0,64))),token);return!waits(value,token)?null:value.bytes?{id:value.id,bytes:value.bytes}:{id:value.id,jxl:value.jxl,sum:value.sum};},
-  write:(token,value,form)=>transaction('readwrite',store=>store.get(token.slice(0,64)),(now,store)=>{const target=part(now,token);if(!waits(target,token)||target.id!==value.id||value.jxl&&target.sum!==value.sum)return;
+  read:async token=>{const value=part(await transaction('readonly',store=>store.get(token.slice(0,64))),token);return!waits(value,upload(token))?null:value.bytes?{id:value.id,bytes:value.bytes}:{id:value.id,jxl:value.jxl,sum:value.sum};},
+  write:(token,value,form)=>transaction('readwrite',store=>store.get(token.slice(0,64)),(now,store)=>{const target=part(now,token);if(!waits(target,upload(token))||target.id!==value.id||value.jxl&&target.sum!==value.sum)return;
    const {bytes:_bytes,plain:_plain,...rest}=target,next=form.jxl?{...rest,...form}:{...target,thumb:form.thumb};store.put(upload(token)?{...now,upload:next}:next);})});
  // For the player backup. list answers the stored IDs. backupEntry answers one stored picture, checked as loadFiles
  // checks it, with its CRC-32 and as the Blob that becomes its ZIP member, so that the pictures are read one at a time;
@@ -151,7 +154,12 @@ export async function openBrowserPictureStorage({name=BROWSER_PICTURE_DATABASE,i
    const bytes=new Uint8Array(await entry.blob.arrayBuffer());pickerPicture(bytes);if(await digest(bytes)!==entry.id)throw Error('Frame pictures backup checksum mismatch.');
    const row={id:entry.id,time:entry.time,...await form(bytes)}; //packed before it is written, as a picture the player chooses
    if(entry.upload){const given=new Uint8Array(await entry.upload.blob.arrayBuffer());if(!uploadBytes(given)||await digest(given)!==entry.upload.id)throw Error('Frame pictures backup checksum mismatch.');const kept=await packed({id:entry.upload.id,size:given.length,name:browserPictureUploadName(entry.upload.name),bytes:given});if(kept)row.upload=kept;}
-   await transaction('readwrite',store=>store.put(row));imported++;}
+   const added=await transaction('readwrite',store=>store.getKey(entry.id),(existing,store)=>{
+    if(existing!==undefined)return false;
+    store.put(row);return true;
+   });
+   if(added)imported++;
+  }
   return{imported,duplicates:entries.length-imported,kept:0,total:entries.length};}
  // The Picture Gallery (browser-picture-gallery.js). catalog(): every picture without its package, one row read at a
  // time: {id, time, size, width, height, name (the chosen file's, when it is kept), label, favorite, thumb, packed,

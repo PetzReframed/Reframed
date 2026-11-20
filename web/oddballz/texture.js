@@ -9,6 +9,16 @@ const fail=message=>{throw Error(message);};
 // 10a0:10ca: whatever size the ball's setup asks for, the texture is 128 by 64 (its rectangle 0, 0, 128, 64; rows of
 // 128 bytes).
 export const ODDBALLZ_TEXTURE=Object.freeze({width:128,height:64});
+
+// Shell +414 owns an XTexture loaded by 11a0:026a. Setup 10a0:10ca
+// fixes its picture at 128 by 64 even for the shell's 128/128 arguments.
+// With the original mode WORD still -1, +4 (10a0:0c1c) locks the raw
+// top-down picture. Filmstrip +6c consumes it row by row, without shading.
+export function createOddballzPaintPreview(pixels){
+ const {width,height}=ODDBALLZ_TEXTURE;
+ if(!(pixels instanceof Uint8Array)||pixels.length!==width*height)fail('A paint preview requires 128 by 64 indexed texture pixels.');
+ return {width,height,stride:width,pixels};
+}
 // 10a0:15b1: the bitmap is read as the program reads a filmstrip's bitmap (Filmstrip virtual +0x20, 1048:23b4; art.js
 // readOddballzBitmapFrame, transparent index 250) and its frame laid over the 128 by 64 picture from the frame's corner
 // in steps of its size, skipping the transparent index. Only a frame that covers the picture exactly, with no

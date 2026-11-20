@@ -228,6 +228,25 @@ test('PNG photos: the writer\'s file is rebuilt byte for byte, its IDAT chunks a
  for(const patch of[{head:p.recipe.head.slice(0,-2)},{head:p.recipe.head.replace(/^89/,'88')},{idat:[1]},{idat:[0,5]},{extra:1},{bits:24},{width:18}])reason(()=>browserPictureJxlUnpack({recipe:{...p.recipe,...patch},jxl:p.jxl}),'recipe');
  reason(()=>browserPictureJxlUnpack({recipe:{...p.recipe,idat:[5,6]},jxl:p.jxl}),'checksum');reason(()=>browserPictureJxlUnpack({recipe:{...p.recipe,size:p.recipe.size+1},jxl:p.jxl}),'checksum');
 });
+test('gallery PNG rebuild writes the compressed bytes directly into the returned file',async()=>{
+ await loadBrowserPictureJxl({encoder:true});
+ const width=11,height=7,row=width*3+1,raw=Uint8Array.from({length:row*height},(_,i)=>i%row?i*71&255:0);
+ const stream=zlibSync(raw);
+ for(const split of [[stream.length],[5,stream.length-5]]){
+  const png=pngOf(width,height,raw,{stream,split}),packed=browserPictureJxlPack(png);
+  let intermediateBytes=0,rebuilt;const set=Uint8Array.prototype.set;
+  try{
+   Uint8Array.prototype.set=function(source,offset){
+    if(offset===8&&this.length===source.length+12&&this[4]===73&&this[5]===68&&this[6]===65&&this[7]===84)intermediateBytes+=source.length;
+    return set.call(this,source,offset);
+   };
+   rebuilt=browserPictureJxlUnpack(packed);
+  }finally{Uint8Array.prototype.set=set;}
+  assert.deepEqual(rebuilt,png);assert.equal(intermediateBytes,0);
+  rebuilt.fill(0);
+  assert.deepEqual(browserPictureJxlUnpack(packed),png,'the downloaded bytes are independently owned');
+ }
+});
 test('the vendored deflate still gives the photo writer\'s PNG bytes (PNG photos are rebuilt with it; a refresh of fflate must keep them)',()=>{
  assert.equal(createHash('sha256').update(encodePhotoPng(photoDib(64,48,(x,y)=>[x*4,y*5,(x*y)&255]))).digest('hex'),'87459cfb15de358637f39f4ee3e34185218835597a761ff940766f279440a983');
 });

@@ -12,7 +12,13 @@
  function node(tag,text,style){var e=doc.createElement(tag);if(text!==undefined)e.textContent=text;if(style)Object.keys(style).forEach(function(k){e.style[k]=style[k];});return e;}
  var session=attempt(function(){return window.sessionStorage;})||null;
  function memoryNote(){return attempt(function(){var v=JSON.parse(session.getItem(MEMORY)||'null');return v&&typeof v.mb==='number'&&typeof v.state==='string'?v:null;})||null;}
- function memoryText(note){return !note?'':note.state==='running'?T('diagnostics.memoryKilled','Memory test: the page was ended by the browser after {mb} MB.',{mb:note.mb}):note.state==='refused'?T('diagnostics.memoryRefused','Memory test: the browser refused more memory at {mb} MB.',{mb:note.mb}):T('diagnostics.memoryDone','Memory test: {mb} MB held without the page being ended.',{mb:note.mb});}
+ var memoryRunning=false;
+ function memoryText(note){
+  if(!note)return '';
+  if(note.state==='running'&&memoryRunning)return T('diagnostics.memoryRunning','Memory test: {mb} MB held…',{mb:note.mb});
+  if(note.state==='running')return T('diagnostics.memoryKilled','Memory test: the page was ended by the browser after {mb} MB.',{mb:note.mb});
+  return note.state==='refused'?T('diagnostics.memoryRefused','Memory test: the browser refused more memory at {mb} MB.',{mb:note.mb}):T('diagnostics.memoryDone','Memory test: {mb} MB held without the page being ended.',{mb:note.mb});
+ }
  var facts={syntax:'not checked',storage:'not reported',kind:'unknown',webgl:'not checked',audio:'not checked'},earlier=memoryNote(),start=api.startRecord(session).previous;
  // One 1 x 1 WebGL2 context, asked for as the game asks (refused where WebGL would run in software), released at once.
  facts.webgl=attempt(function(){
@@ -66,19 +72,20 @@
   });
   main.appendChild(table);
   var memory=node('p'),run=node('button',T('diagnostics.memoryTest','Test how much memory this tab may use'),{font:'inherit',minHeight:'44px',padding:'8px 16px'}),progress=node('p',memoryText(earlier),{fontWeight:'bold'});
-  run.type='button';run.id='diagnostics-memory';progress.id='diagnostics-memory-result';progress.setAttribute('role','status');memory.appendChild(run);main.appendChild(memory);
+  run.type='button';run.id='diagnostics-memory';run.disabled=memoryRunning;progress.id='diagnostics-memory-result';progress.setAttribute('role','status');memory.appendChild(run);main.appendChild(memory);
   main.appendChild(node('p',T('diagnostics.memoryWarning','The test fills memory in 64 MB steps up to 2048 MB. On a phone the browser may end and reload this page when its limit is reached: the page then shows how far the test got. Close other tabs first.'),{color:'#aaa',fontSize:'14px'}));main.appendChild(progress);
   run.addEventListener('click',function(){
-   run.disabled=true;var held=[],mb=0;
+   if(memoryRunning)return;
+   memoryRunning=true;run.disabled=true;var held=[],mb=0;
    var note=function(state){earlier={mb:mb,state:state};attempt(function(){session.setItem(MEMORY,JSON.stringify(earlier));});};
-   var finish=function(state){note(state);held.length=0;progress.textContent=memoryText(earlier);area.value=reportText(api.probe(window));run.disabled=false;};
+   var finish=function(state){note(state);held.length=0;memoryRunning=false;render();};
    var step=function(){
     if(mb>=LIMIT){finish('done');return;}
     var block=attempt(function(){var bytes=new Uint8Array(STEP*1048576);for(var i=0;i<bytes.length;i+=4096)bytes[i]=1;return bytes;}); //every page is written, so it counts
     if(!block){finish('refused');return;}
-    held.push(block);mb+=STEP;note('running');progress.textContent=T('diagnostics.memoryRunning','Memory test: {mb} MB held…',{mb:mb});window.setTimeout(step,150);
+    held.push(block);mb+=STEP;note('running');doc.getElementById('diagnostics-memory-result').textContent=memoryText(earlier);window.setTimeout(step,150);
    };
-   step();
+   note('running');step();
   });
  }
  // The checks that take a moment fill in the report as they answer; the page is drawn at once and again after each.

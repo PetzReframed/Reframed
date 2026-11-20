@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,webcrypto} from 'node:crypto';
-import {NATIVE_ASSET_DELIVERY,NATIVE_ASSET_BACKGROUND_KEY,createNativeAssetBackgroundSetting,createNativeAssetPlan,createNativeAssetStore,indexNativeAssetReferences,nativeAssetHeadRow,loadNativeApplicationAssets,withNativeApplicationAssets,takeNativeAssetHeads,deferNativeAssetRows} from '../web/native-asset-store.js';
+import {NATIVE_ASSET_DELIVERY,NATIVE_ASSET_BACKGROUND_KEY,createNativeAssetBackgroundSetting,createNativeRoomDownloads,createNativeAssetPlan,createNativeAssetStore,indexNativeAssetReferences,nativeAssetHeadRow,loadNativeApplicationAssets,withNativeApplicationAssets,takeNativeAssetHeads,deferNativeAssetRows} from '../web/native-asset-store.js';
 import {openNativeApplicationBundle,takeNativeApplicationBytes} from '../web/native-application-loader.js';
 
 const files=['Toyz','Area/Family Room.env','Area/Kitchen.env','Area/Arabia.env','Area/Editor.env','Area/Wild West.env','Petz 5 Rez.dll#core','Petz 5 Rez.dll#miniGames','Petz 5 Rez.dll#scarabCrunch','Petz 5 Rez.dll#wildWest','Catz/Tabby.cat','@files'].map(name=>({name}));
@@ -99,7 +99,10 @@ function fakeBundle({fail=0}={}){
 }
 const roomsPayload=()=>{const p=payload();for(const key of ['kitchen','scarabCrunch','miniGames'])p[key].modules[0].resources.forEach((r,i)=>Object.assign(r,{language:'1033',offset:i*300,size:300,sha256:'a'+i}));
  p.files.push({path:HEADS+'Area>Kitchen.env|SRF|KITCHEN',encoded:ref('@files',10,300)},{path:HEADS+'Area>Kitchen.env|BMP|ICON_KITCHEN',encoded:ref('@files',400,300)},{path:HEADS+'Area>Kitchen.env|FILE|HEAD',encoded:btoa('MZ'+'h'.repeat(62))});return p;};
-const clockOf=()=>({setTimeout:(callback)=>{queueMicrotask(callback);return 1;},clearTimeout(){},performance:{now:()=>0}});
+const clockOf=()=>({
+ setTimeout(callback,delay){if(delay===60000)return setTimeout(callback,delay);queueMicrotask(callback);},
+ clearTimeout(timer){clearTimeout(timer);},performance:{now:()=>0},
+});
 
 test('head copies leave payload.files and are found by row',()=>{
  const p=roomsPayload(),heads=takeNativeAssetHeads(p);
@@ -115,6 +118,10 @@ test('rooms: rows of a room that is not loaded are deferred with their head copi
  const broken=structuredClone(p);broken.breeds[0].modules[0].resources[0].encoded=ref('Toyz',0,10);
  assert.throws(()=>deferNativeAssetRows(broken,heads,plan),/cannot defer a reference into Toyz/);assert.deepEqual(broken.kitchen.modules[0].resources[0].encoded,ref('Area/Kitchen.env'));
  const pending=deferNativeAssetRows(p,heads,plan);
+ const kitchenModules=pending.get('Area/Kitchen.env').map(item=>item.module);
+ assert.equal(new Set(kitchenModules).size,1,'all deferred rows of the Kitchen share one module descriptor');
+ assert.ok(Object.isFrozen(kitchenModules[0]));
+ assert.notEqual(pending.get('Petz 5 Rez.dll#miniGames')[0].module,pending.get('Petz 5 Rez.dll#scarabCrunch')[0].module);
  assert.deepEqual([...pending.keys()].sort(),['Area/Kitchen.env','Petz 5 Rez.dll#miniGames','Petz 5 Rez.dll#scarabCrunch']);
  const rows=p.kitchen.modules[0].resources;
  assert.equal(rows[0].encoded,null);assert.ok(rows[1].encoded instanceof Uint8Array&&rows[1].encoded===heads.get('area/kitchen.env|SRF|KITCHEN').encoded);assert.ok(rows[2].encoded instanceof Uint8Array);assert.equal(rows[3].encoded,'AAAA');
@@ -239,9 +246,9 @@ function bundleFixture({withHeads=true,forms=[],unproven=false,sharedReferences=
  const asked=name=>{const part=byteFiles.find(row=>row.name===name);return requests.filter(url=>url.replace(/\?nostore$/,'')==='/bundle/'+(part.jxl??part).file).length;};
  return{options:{manifestUrl:'/bundle/manifest.json',cryptoImpl:webcrypto,fetchImpl,cacheStorage:null},requests,asked,family,kitchen,songs,surface,byteFiles};
 }
-function cacheFixture(){
+function cacheFixture({beforePut}={}){
  const rows=new Map(),marks=new Map();
- const cache={async keys(){return [...rows.keys()].map(url=>({url}));},async match(url){const bytes=rows.get(url);return bytes===undefined?undefined:new Response(bytes,{headers:marks.get(url)});},async put(url,response){marks.set(url,[...response.headers]);rows.set(url,await response.arrayBuffer());},async delete(request){return rows.delete(typeof request==='string'?request:request.url);}};
+ const cache={async keys(){return [...rows.keys()].map(url=>({url}));},async match(url){const bytes=rows.get(url);return bytes===undefined?undefined:new Response(bytes,{headers:marks.get(url)});},async put(url,response){if(beforePut)await beforePut(url);marks.set(url,[...response.headers]);rows.set(url,await response.arrayBuffer());},async delete(request){return rows.delete(typeof request==='string'?request:request.url);}};
  return{rows,storage:{async open(name){assert.equal(name,'petz-native-application-packets-v2');return cache;},async delete(){return true;}}};
 }
 
@@ -487,6 +494,26 @@ test('rooms: a bundle without head copies is loaded whole, as all',async()=>{
  assert.equal(assets,null);assert.equal(f.asked('Area/Kitchen.env'),1);assert.ok(payload.kitchen.modules[0].resources[0].encoded instanceof Uint8Array);assert.equal(payload.files.length,3);
 });
 
+test('room delivery excludes only deferred forms from startup file and byte counts',async()=>{
+ const modes={};
+ for(const delivery of ['all','rooms']){
+  const f=bundleFixture({forms:['Area/Family Room.env','Area/Kitchen.env']});
+  let progress;
+  const {assets}=await loadNativeApplicationAssets({...f.options,delivery,
+   pictureKeeper:{slots:1,unpack:async packed=>Uint8Array.from(packed)},
+   onProgress:event=>{if(event.bytes)progress=event;}});
+  try{
+   assert.equal(f.asked('Area/Family Room.env'),1);
+   assert.equal(f.asked('Area/Kitchen.env'),delivery==='all'?1:0);
+   assert.equal(progress.files.done,progress.files.count);
+   assert.equal(progress.bytes.loaded,progress.bytes.total);
+   modes[delivery]=progress;
+  }finally{assets.dispose();}
+ }
+ assert.equal(modes.all.files.count-modes.rooms.files.count,1);
+ assert.equal(modes.all.bytes.total-modes.rooms.bytes.total,900);
+});
+
 test('all, with JPEG XL forms: every file travels at the start; a room\'s form is rebuilt only at its gate, from memory without a cache',async()=>{
  const f=bundleFixture({forms:['Area/Family Room.env','Area/Kitchen.env']}),unpacked=[],keeper={slots:1,unpack:async packed=>{unpacked.push(packed.length);return Uint8Array.from(packed);}};
  const progress=[],{payload,assets}=await loadNativeApplicationAssets({delivery:'all',...f.options,pictureKeeper:keeper,onProgress:event=>progress.push(event)});
@@ -523,6 +550,44 @@ test('rooms: the background fetch puts a room\'s file in the loader\'s cache, ve
  assert.equal(await assets.resolve(assets.sceneGate({name:'Kitchen'},false)),true);assert.equal(f.asked('Area/Kitchen.env'),1,'the gate read the cached file');
 });
 
+for(const format of ['raw','JPEG XL'])for(const concurrent of [false,true])
+ test(`rooms: quota during ${format} background prefetch with a ${concurrent?'concurrent':'later'} foreground gate`,async()=>{
+  const name='Area/Kitchen.env',f=bundleFixture({forms:format==='JPEG XL'?[name]:[]});
+  const part=f.byteFiles.find(row=>row.name===name),file=(part.jxl??part).file;
+  let notifyWrite,releaseWrite;
+  const writing=new Promise(resolve=>{notifyWrite=resolve;}),release=new Promise(resolve=>{releaseWrite=resolve;});
+  const cache=cacheFixture({async beforePut(url){
+   if(!url.endsWith(file))return;
+   notifyWrite();await release;throw new DOMException('storage is full','QuotaExceededError');
+  }});
+  const {assets}=await loadNativeApplicationAssets({delivery:'rooms',...f.options,cacheStorage:cache.storage,
+   pictureKeeper:{slots:1,unpack:async packed=>Uint8Array.from(packed)}});
+  const r=runtime(null),registered=[];
+  assets.bindRuntime({registry:'registry',register:(_registry,entries)=>registered.push(...entries),filesystem:r.filesystem,world:r.world,sceneName:scene=>scene.name});
+  const visit=()=>assets.resolve(assets.sceneGate({name:'Kitchen'},false));
+  try{
+   const queue=assets.startBackground({delay:0});
+   await writing;
+   assert.deepEqual(f.requests.filter(url=>url.includes(file)),['/bundle/'+file+'?nostore']);
+   const foreground=concurrent?visit():null;
+   releaseWrite();await queue;
+   if(!concurrent){
+    const state=assets.snapshot();
+    assert.deepEqual([state.background,state.complete,state.downloading],['unavailable',false,false]);
+    await assets.downloadAll();
+    assert.equal(f.asked(name),1,'a known-full packet cache does not trigger another background request');
+   }
+   assert.equal(await (foreground??visit()),true);
+   assert.ok(!assets.diagnostics().onDevice.includes(name));
+   assert.ok(![...cache.rows.keys()].some(url=>url.endsWith(file)));
+   assert.ok(assets.diagnostics().ledger.includes(name));
+   assert.deepEqual(registered[0].resources[0].bytes,new Uint8Array(f.kitchen.subarray(0,300)));
+   assert.equal(f.asked(name),concurrent?1:2,'an active cut shares the transfer; a later gate must fetch again');
+   await assets.downloadAll();
+   assert.equal(assets.snapshot().background,'complete','all rooms are now available in the running session');
+  }finally{releaseWrite();assets.dispose();}
+ });
+
 test('shadow: the runtime filesystem\'s guard reports opens and reads past a room file\'s head; a head read is silent',()=>{
  const s=store(),r=runtime(null);let installed=null;r.filesystem.guardAssetFiles=guard=>{installed=guard;};r.bind(s);s.beforeInitialize();
  assert.equal(r.filesystem.hostServices.fopen('C:\\Petz\\Resource\\Area\\Kitchen.env','rb'),'file');assert.equal(s.diagnostics().violations.length,0,'the filesystem reports; its fopen is not wrapped');
@@ -535,7 +600,7 @@ test('shadow: the runtime filesystem\'s guard reports opens and reads past a roo
 });
 
 // ---- rooms: gate status, the background queue, what is on the device ---------------------------------------------------
-function queueStore({bundle=fakeBundle(),cached=[],forms=[],cacheFails=false,events}={}){
+function queueStore({bundle=fakeBundle(),cached=[],forms=[],cacheFails=false,events,clock=clockOf()}={}){
  const plan=createNativeAssetPlan({files,refers}),p=roomsPayload(),heads=takeNativeAssetHeads(p),index=indexNativeAssetReferences(p);
  const start=[...plan.start,'Area/Family Room.env'];for(const name of start)bundle.loaded.add(name);bundle.attach(p);for(const row of heads.values())bundle.attach(row);
  const pending=deferNativeAssetRows(p,heads,plan),status=[],prefetched=[];
@@ -543,16 +608,21 @@ function queueStore({bundle=fakeBundle(),cached=[],forms=[],cacheFails=false,eve
  const marks=new Map(cached.map(name=>['http://localhost/api/native-application/'+bundle.files.find(part=>part.name===name).file,'f'.repeat(64)]));
  for(const name of forms){const form=bundle.files.find(part=>part.name===name).jxl;marks.set('http://localhost/api/native-application/'+form.file,form.sha256);} //kept as its JPEG XL form
  const cacheStorage={async open(){if(cacheFails)throw Error('no cache');return{async match(url){return marks.has(url)?new Response('',{headers:{'X-Petz-Verified-Sha256':marks.get(url)}}):undefined;}};}};
- const store=createNativeAssetStore({mode:'rooms',plan,index,heads,bundle,pending,present:start,clock:clockOf(),cacheStorage,...(events?{events}:{}),onStatus:event=>status.push(event)});
+ const store=createNativeAssetStore({mode:'rooms',plan,index,heads,bundle,pending,present:start,clock,cacheStorage,...(events?{events}:{}),onStatus:event=>status.push(event)});
  const r=runtime(null);store.bindRuntime({registry:'registry',observe(){},register(){},filesystem:r.filesystem,world:r.world,sceneName:scene=>scene.name});
- return{store,bundle,status,prefetched,cacheStorage};
+ return{store,bundle,status,prefetched,cacheStorage,plan};
 }
 const gone=()=>Object.assign(Error('Cannot load native application resources (404).'),{status:404,retryable:false});
 const settle=()=>new Promise(resolve=>setTimeout(resolve,5));
 
 test('rooms: a gate reports its percent while the files travel, and that the game was updated when the server no longer has one',async()=>{
  const bundle=fakeBundle();let failures=1;
- bundle.loadModules=async(names,{onProgress}={})=>{if(failures-->0)throw gone();onProgress({stage:'download',files:{done:0,count:1},bytes:{loaded:250,total:1000}});onProgress({stage:'download',files:{done:1,count:1},bytes:{loaded:1000,total:1000}});for(const name of names)bundle.loaded.add(name);};
+ bundle.loadModules=async(names,{onProgress})=>{
+  if(failures-->0)throw gone();
+  for(const loaded of [0,3,250,251,252,259,1000])onProgress({stage:'download',bytes:{loaded,total:1000}});
+  onProgress({stage:'verify',completed:true,bytes:{loaded:1000,total:1000}});
+  for(const name of names)bundle.loaded.add(name);
+ };
  const {store,status}=queueStore({bundle});
  assert.equal(await store.resolve(store.sceneGate({name:'Kitchen'},false)),true);
  assert.deepEqual(status.map(event=>[event.state,event.room,event.percent]),[['loading','Kitchen',0],['updated','Kitchen',undefined],['loading','Kitchen',0],['loading','Kitchen',25],['loading','Kitchen',100],['ready','Kitchen',undefined]]);
@@ -577,6 +647,65 @@ test('rooms: the background queue fetches the other rooms into the cache, the ro
  assert.ok(told>=6);stop();assert.deepEqual(store.diagnostics().onDevice.length,7);assert.equal(bundle.present('Area/Kitchen.env'),false,'nothing was loaded into memory');
  // a gate still loads and registers; the room then counts as loaded
  assert.equal(await store.resolve(store.sceneGate({name:'Kitchen'},false)),true);assert.equal(store.resident('Area/Kitchen.env'),true);
+});
+
+test('rooms: the background queue reuses ordinary room order and honors a new request during transfer',async()=>{
+ const {store,bundle,plan}=queueStore({cached:['Area/Arabia.env']});
+ let traversals=0;
+ plan.rooms.values=function(){traversals++;return Map.prototype.values.call(this);};
+ const order=[];
+ bundle.prefetch=async ([file])=>{
+  order.push(file);
+  if(order.length===1)store.sceneRequested({name:'Wild West'},false);
+  if(file==='Petz 5 Rez.dll#wildWest')throw gone();
+ };
+ await store.startBackground({delay:0});
+ await store.downloadAll();
+ assert.deepEqual(order,['Area/Kitchen.env','Area/Wild West.env','Petz 5 Rez.dll#wildWest','Petz 5 Rez.dll#miniGames','Petz 5 Rez.dll#scarabCrunch','Area/Editor.env']);
+ assert.equal(store.snapshot().background,'updated');
+ assert.equal(traversals,0);
+});
+
+test('rooms: the background queue visits the ordinary download order once across retries and pauses',async()=>{
+ const {store,bundle,plan}=queueStore({cached:['Area/Arabia.env']});
+ const ordinary=[...plan.deferred],attempts=[],visits=[];
+ const visit=function*(){
+  for(const file of ordinary){visits.push(file);yield file;}
+ };
+ plan.deferred[Symbol.iterator]=visit;
+ plan.deferred.values=visit;
+ bundle.prefetch=async ([file])=>{
+  attempts.push(file);
+  if(attempts.length===1)throw Error('offline');
+  if(attempts.length===2)store.setBackground(false);
+ };
+ try{
+  await store.startBackground({delay:0});
+  assert.deepEqual(attempts,['Area/Kitchen.env','Area/Kitchen.env']);
+  store.sceneRequested({name:'Wild West'},false);
+  await store.downloadAll();
+  assert.deepEqual(attempts.slice(2),['Area/Wild West.env','Petz 5 Rez.dll#wildWest','Petz 5 Rez.dll#miniGames','Petz 5 Rez.dll#scarabCrunch','Area/Editor.env']);
+  assert.equal(store.snapshot().complete,true);
+  assert.deepEqual(visits,ordinary);
+ }finally{store.dispose();}
+});
+
+test('rooms: returning to a resident room clears the previous room download priority',async()=>{
+ const {store,bundle}=queueStore();
+ const order=[];
+ bundle.prefetch=async ([file])=>{
+  order.push(file);
+  if(order.length===1)store.sceneRequested({name:'Family Room'},false);
+ };
+ try{
+  store.sceneRequested({name:'Wild West'},false);
+  await store.startBackground({delay:0});
+  assert.deepEqual(order,[
+   'Area/Wild West.env','Area/Kitchen.env','Area/Arabia.env','Petz 5 Rez.dll#scarabCrunch',
+   'Petz 5 Rez.dll#miniGames','Petz 5 Rez.dll#wildWest','Area/Editor.env',
+  ]);
+  assert.equal(store.snapshot().complete,true);
+ }finally{store.dispose();}
 });
 
 test('rooms: the queue starts no transfer while a gate waits, tries a failed one again, and leaves out a file the server no longer has',async()=>{
@@ -606,10 +735,110 @@ test('rooms: the switch stops the queue after the file on its way; Download ever
  const early=queueStore();early.store.setBackground(true);await settle();assert.deepEqual(early.prefetched,[],'nothing before the game has started');
 });
 
+test('rooms: disabled startup reports off, an unavailable cache or complete from actual availability',async()=>{
+ for(const availability of ['missing','cache error','full cache','all present']){
+  const cached=availability==='all present'?[...createNativeAssetPlan({files,refers}).deferred]:[];
+  const {store,bundle,prefetched}=queueStore({cached,cacheFails:availability==='cache error'});
+  if(availability==='full cache')bundle.canCache=()=>false;
+  store.setBackground(false);
+  await store.startBackground({delay:0});
+  const initial=store.snapshot();
+  if(availability==='missing')assert.equal(initial.background,'off');
+  await settle();
+  const state=store.snapshot();
+  assert.equal(state.background,availability==='all present'?'complete':availability==='missing'?'off':'unavailable',availability);
+  assert.equal(state.complete,availability==='all present');assert.equal(state.downloading,false);
+  assert.deepEqual(prefetched,[]);store.dispose();
+ }
+});
+
+test('rooms: disabling during the startup delay cancels discovery until a deliberate download',async()=>{
+ const timers=new Map(),clock={setTimeout:(fn,ms)=>{timers.set(fn,ms);return fn;},clearTimeout:fn=>timers.delete(fn)};
+ const {store,cacheStorage,prefetched}=queueStore({clock}),open=cacheStorage.open;
+ let opens=0;cacheStorage.open=(...args)=>{opens++;return open(...args);};
+ try{
+  const delayed=store.startBackground({delay:5000});assert.deepEqual([...timers.values()],[5000]);
+  store.setBackground(false);
+  assert.equal(timers.size,0);await delayed;assert.equal(opens,0);assert.deepEqual(prefetched,[]);
+  const forced=store.downloadAll(),active=store.snapshot();
+  assert.deepEqual([active.enabled,active.forced,active.downloading,active.background],[false,true,true,'loading']);
+  await forced;assert.equal(opens,1);assert.ok(prefetched.length>0);
+  assert.equal(store.snapshot().background,'complete');assert.equal(store.snapshot().enabled,false);
+ }finally{store.dispose();}
+});
+
 test('rooms: without a working cache nothing is fetched ahead; a closed store fetches nothing',async()=>{
  const a=queueStore({cacheFails:true});await a.store.startBackground({delay:0});assert.deepEqual([a.prefetched,a.store.snapshot().background],[[],'unavailable']);
  const b=queueStore();b.store.dispose();await b.store.startBackground({delay:0});await b.store.downloadAll();assert.deepEqual(b.prefetched,[]);
  const c=queueStore(),late=c.store.startBackground({delay:5000});c.store.dispose();await late;assert.deepEqual(c.prefetched,[]);
+});
+
+test('rooms: a player can retry a timed-out cache check without reloading the game',async()=>{
+ const timers=new Map(),clock={setTimeout(fn,ms){timers.set(fn,ms);return fn;},clearTimeout(fn){timers.delete(fn);}};
+ const {store,bundle,cacheStorage,prefetched}=queueStore({clock,cached:['Area/Arabia.env']});
+ const open=cacheStorage.open;
+ let attempts=0,sizeReads=0,lateOpen;
+ bundle.sizes=async()=>{sizeReads++;return null;};
+ cacheStorage.open=(...args)=>++attempts===1?new Promise(resolve=>{lateOpen=resolve;}):open(...args);
+ try{
+  store.setBackground(false);
+  const first=store.downloadAll();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(attempts,1);
+  assert.deepEqual([...timers.values()],[60000]);
+  for(const expire of [...timers.keys()])expire();
+  await first;
+  assert.deepEqual(prefetched,[]);
+  assert.equal(store.snapshot().background,'cacheTimeout');
+  for(let i=0;i<3;i++)store.snapshot();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(attempts,1,'displaying status does not retry a failed probe');
+  const retry=store.downloadAll();
+  await Promise.all([retry,store.downloadAll()]);
+  assert.equal(attempts,2,'one explicit retry shares a single cache probe');
+  assert.equal(sizeReads,1,'cache discovery retries do not refetch transfer sizes');
+  assert.equal(store.snapshot().complete,true);
+  assert.equal(store.snapshot().enabled,false);
+  assert.equal(prefetched.length,6);
+  assert.ok(!prefetched.includes('Area/Arabia.env'),'files verified on a previous visit stay available');
+  let lateMatches=0;
+  lateOpen({match(){lateMatches++;}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(attempts,2);assert.equal(lateMatches,0);
+ }finally{store.dispose();}
+});
+
+test('rooms: turning background downloads back on retries an interrupted cache match and keeps earlier matches',async()=>{
+ const timers=new Map(),clock={setTimeout(fn,ms){timers.set(fn,ms);return fn;},clearTimeout(fn){timers.delete(fn);}};
+ const {store,cacheStorage,prefetched}=queueStore({clock});
+ const matches=[];
+ let matchesStarted=0,rejectLate,opens=0;
+ cacheStorage.open=async()=>{
+  opens++;
+  return {async match(url){
+   matches.push(url);
+   if(++matchesStarted===2)return new Promise((_,reject)=>{rejectLate=reject;});
+   return new Response('',{headers:{'X-Petz-Verified-Sha256':'f'.repeat(64)}});
+  }};
+ };
+ try{
+  const initial=store.startBackground({delay:0});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(matches.length,2);
+  for(const expire of [...timers.keys()])expire();
+  await initial;
+  assert.equal(store.diagnostics().onDevice.length,1);
+  store.setBackground(false);store.setBackground(true);
+  await store.startBackground({delay:0});
+  assert.equal(opens,2);
+  assert.equal(matches.filter(url=>url===matches[0]).length,1);
+  assert.equal(matches.filter(url=>url===matches[1]).length,2);
+  assert.deepEqual(prefetched,[]);
+  assert.equal(store.snapshot().complete,true);
+  rejectLate(Error('old cache request ended'));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(store.snapshot().background,'complete');
+ }finally{store.dispose();}
 });
 
 test('rooms: closing during cache discovery prevents later background downloads',async()=>{
@@ -621,6 +850,46 @@ test('rooms: closing during cache discovery prevents later background downloads'
  assert.deepEqual(prefetched,[],'late cache discovery must not start downloads after close');
  assert.equal(store.snapshot().background,'stopped');assert.equal(store.snapshot().downloading,false);
 });
+
+for(const phase of ['open','match'])for(const ending of ['close','timeout']){
+ test(`rooms: pending background cache ${phase} settles on ${ending} before a late cache answer`,async()=>{
+  for(const rejectLate of [false,true]){
+   const timers=new Map(),clock={setTimeout(fn,delay){timers.set(fn,delay);return fn;},clearTimeout(fn){timers.delete(fn);}};
+   const {store,cacheStorage,prefetched}=queueStore({clock});
+   let began,release,reject,matches=0,notices=0,settled=false;
+   const started=new Promise(resolve=>{began=resolve;});
+   const stalled=()=>{began();return new Promise((done,fail)=>{release=done;reject=fail;});};
+   const cache={match(){matches++;return stalled();}};
+   cacheStorage.open=phase==='open'?stalled:async()=>cache;
+   store.subscribe(()=>notices++);
+   const queue=store.downloadAll().then(()=>{settled=true;});
+   await started;
+   try{
+    if(ending==='close')store.dispose();
+    else{
+     assert.deepEqual([...timers.values()],[60000]);
+     for(const callback of [...timers.keys()])callback();
+    }
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(settled,true,'queue settles independently of browser cache completion');
+    assert.equal(timers.size,0);
+    const {background,downloading,forced}=store.snapshot();
+    assert.deepEqual([background,downloading,forced],[ending==='close'?'stopped':'cacheTimeout',false,false]);
+    if(ending==='timeout'){
+     assert.equal(await store.resolve(store.sceneGate({name:'Kitchen'},false)),true);
+     assert.equal(store.resident('Area/Kitchen.env'),true);
+    }
+    const before=notices;
+    if(rejectLate)reject(Error('late cache error'));
+    else release(phase==='open'?cache:new Response('',{headers:{'X-Petz-Verified-Sha256':'f'.repeat(64)}}));
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(matches,phase==='open'?0:1);
+    assert.deepEqual(prefetched,[]);assert.deepEqual(store.diagnostics().onDevice,[]);
+    assert.equal(notices,before);
+   }finally{store.dispose();reject(Error('fixture closed'));await queue;}
+  }
+ });
+}
 
 test('rooms: closing during a prefetch prevents the next background file and late publication',async()=>{
  const bundle=fakeBundle(),prefetched=[];let began,release;
@@ -659,6 +928,42 @@ test('rooms: late transfer sizes do not update or notify a closed store',async()
  assert.equal(store.snapshot().total,12000);assert.equal(notices,before);
 });
 
+test('rooms: switching background off releases the queue while a foreground room gate still holds',async()=>{
+ const bundle=fakeBundle();let release;
+ bundle.loadModules=names=>new Promise(resolve=>{release=()=>{for(const name of names)bundle.loaded.add(name);resolve();};});
+ const {store,prefetched}=queueStore({bundle});
+ const gate=store.resolve(store.sceneGate({name:'Kitchen'},false)),work=store.startBackground({delay:0});
+ try{
+  await settle();assert.equal(store.snapshot().background,'paused');
+  store.setBackground(false);await settle();
+  assert.deepEqual([store.snapshot().background,store.snapshot().downloading],['off',false]);
+  assert.equal(store.resident('Area/Kitchen.env'),false);assert.deepEqual(prefetched,[]);
+  release();assert.equal(await gate,true);await work;
+  assert.equal(store.resident('Area/Kitchen.env'),true);assert.deepEqual(prefetched,[]);
+ }finally{release();await Promise.allSettled([gate,work]);store.dispose();}
+});
+
+for(const when of ['during backoff','before failure','during forced backoff'])test(`rooms: switching background off ${when} releases only optional retry waits`,async()=>{
+ const bundle=fakeBundle(),events=new EventTarget(),timers=new Map(),attempts=[];
+ const clock={setTimeout:(fn,ms)=>{timers.set(fn,ms);return fn;},clearTimeout:fn=>timers.delete(fn)};
+ let rejectTransfer,arrived;
+ const started=new Promise(resolve=>{arrived=resolve;});
+ bundle.prefetch=async([file])=>{attempts.push(file);if(attempts.length===1){arrived();await new Promise((_resolve,reject)=>{rejectTransfer=reject;});}};
+ const {store}=queueStore({bundle,events,clock}),forced=when==='during forced backoff';
+ const work=forced?store.downloadAll():store.startBackground({delay:0});
+ try{
+  await started;
+  if(when==='before failure')store.setBackground(false);
+  rejectTransfer(Error('connection lost'));await settle();
+  if(when!=='before failure'){assert.deepEqual([...timers.values()],[5000]);store.setBackground(false);}
+  await settle();assert.deepEqual([...timers.values()],forced?[5000]:[]);
+  if(!forced)assert.deepEqual([store.snapshot().background,store.snapshot().downloading],['off',false]);
+  events.dispatchEvent(new Event('online'));await work;
+  assert.equal(attempts.filter(file=>file===attempts[0]).length,forced?2:1);
+  assert.equal(store.snapshot().complete,forced);
+ }finally{store.dispose();await work;}
+});
+
 test('rooms: a wait ends at once when the browser is online again',async()=>{
  const events=new EventTarget(),bundle=fakeBundle({fail:1});
  const plan=createNativeAssetPlan({files,refers}),p=roomsPayload(),heads=takeNativeAssetHeads(p),index=indexNativeAssetReferences(p),start=[...plan.start,'Area/Family Room.env'];
@@ -671,10 +976,53 @@ test('rooms: a wait ends at once when the browser is online again',async()=>{
  events.dispatchEvent(new Event('online'));assert.equal(await waiting,true);assert.deepEqual(status,['loading','waiting','loading','ready']);
 });
 
+test('rooms: reading unchanged download progress reuses the file totals',async()=>{
+ const bundle=fakeBundle();
+ const {store}=queueStore({bundle,cached:['Area/Arabia.env']});
+ let sizeReads=0;
+ for(const part of bundle.files){
+  const size=part.size;
+  Object.defineProperty(part,'size',{get(){sizeReads++;return size;}});
+ }
+ const initial=store.snapshot();
+ assert.deepEqual([initial.loaded,initial.total],[5000,12000]);
+ await settle();
+ const cached=store.snapshot();
+ assert.deepEqual([cached.loaded,cached.total],[6000,12000]);
+ sizeReads=0;
+ store.setBackground(false);
+ for(let i=0;i<4;i++)assert.deepEqual(store.snapshot(),{...cached,enabled:false,background:'off'});
+ assert.equal(sizeReads,0,'queue controls and repeated reads need no additional manifest scan');
+ await store.resolve(store.sceneGate({name:'Kitchen'},false));
+ const arrived=store.snapshot();assert.ok(arrived.loaded>cached.loaded);
+ assert.equal(arrived.total,cached.total);
+ store.dispose();
+});
+
 test('rooms: sizes are the ones on the wire when the server tells them',async()=>{
  const bundle=fakeBundle();bundle.sizes=async()=>({coding:'br',files:Object.fromEntries(bundle.files.map(part=>[part.file,100]))});
  const {store}=queueStore({bundle});assert.equal(store.snapshot().total,12000);await settle();
  assert.deepEqual([store.snapshot().loaded,store.snapshot().total],[500,1200]);
+});
+
+test('room download controls preview and cancel on the live store, commit the preference and observe a one-time download',async()=>{
+ for(const unavailable of [null,{mode:'shadow'},{mode:'all'}])assert.equal(createNativeRoomDownloads(unavailable),null);
+ const rows=new Map(),storage={getItem:key=>rows.get(key)??null,setItem:(key,value)=>rows.set(key,value)};
+ const {store,prefetched}=queueStore(),controls=createNativeRoomDownloads(store,{storage,saveData:true});
+ assert.equal(controls.snapshot().enabled,false);
+ const seen=[],unsubscribe=controls.subscribe(()=>seen.push(controls.snapshot()));
+ controls.setBackground(true,{preview:true});assert.equal(seen.at(-1).enabled,true);
+ controls.setBackground(false,{preview:true});assert.equal(seen.at(-1).enabled,false);
+ assert.equal(rows.has(NATIVE_ASSET_BACKGROUND_KEY),false,'Cancel preserves the inherited connection preference');
+ await store.startBackground({delay:0});assert.deepEqual(prefetched,[]);
+ await controls.downloadAll();assert.ok(prefetched.length>0);assert.equal(seen.at(-1).complete,true);
+ assert.equal(seen.at(-1).enabled,false);assert.equal(rows.size,0);
+ unsubscribe();const count=seen.length;
+ controls.setBackground(true,{preview:true});controls.setBackground(true);
+ assert.equal(seen.length,count);assert.equal(rows.get(NATIVE_ASSET_BACKGROUND_KEY),'true');
+ const next=queueStore().store;
+ assert.equal(createNativeRoomDownloads(next,{storage,saveData:true,fallback:false}).snapshot().enabled,true);
+ next.dispose();store.dispose();
 });
 
 test('the background switch is on unless the deployment or a Save-Data connection says no; the player\'s choice is kept and wins',()=>{

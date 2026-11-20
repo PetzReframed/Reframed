@@ -1,4 +1,5 @@
 import {createBrowserI18n} from '../web/browser-i18n.js';
+import {createBrowserBackupReminderSetting,BROWSER_BACKUP_REMINDERS_CONTROL} from '../web/browser-general-options-extension.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserGeneralOptionsExtension,createBrowserVoiceFeedbackSetting,browserGeneralOptionsLayout,BROWSER_FPS_OVERLAY_CONTROL,BROWSER_VOICE_FEEDBACK_CONTROL,BROWSER_VOICE_FEEDBACK_KEY} from '../web/browser-general-options-extension.js';
@@ -7,6 +8,62 @@ const doc={createElement:tag=>({tag,style:{},dataset:{},attributes:{},children:[
  setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},appendChild(c){this.children.push(c);return c;},addEventListener(k,f){this.listeners[k]=f;},fire(k){this.listeners[k]();}})};
 const all=node=>node.children.flatMap(c=>[c,...all(c)]);
 const find=(node,label)=>all(node).find(c=>c.getAttribute?.('aria-label')===label);
+const roomBackgroundKey='menu.options.general_options.room_background_downloads';
+const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
+function roomDialog(uiConfiguration={}){
+ const state={enabled:false,complete:false,downloading:false,loaded:12000,total:18000,background:'idle'},listeners=new Set(),writes=[];
+ let attempts=0,done;
+ const refresh=()=>{for(const tell of listeners)tell();};
+ const roomDownloads={snapshot:()=>({...state}),subscribe(tell){listeners.add(tell);return()=>listeners.delete(tell);},
+  setBackground(value,{preview=false}={}){writes.push([value,preview]);state.enabled=value;refresh();},
+  downloadAll(){attempts++;return new Promise(resolve=>{done=resolve;});}};
+ const node=createBrowserGeneralOptionsExtension({roomDownloads,uiConfiguration})(doc);
+ return{node,state,writes,refresh,listeners,roomDownloads,get attempts(){return attempts;},done:()=>done(),
+  box:node&&find(node,'Download rooms in the background'),button:node&&find(node,'Download remaining rooms')};
+}
+test('room downloads preview the preference, restore edits on Cancel and respect deployment policy',()=>{
+ const f=roomDialog();assert.equal(f.box.checked,false);f.box.checked=true;f.box.fire('change');
+ assert.deepEqual(f.writes,[[true,true]]);f.node.finish(0,null,{commandId:2});assert.deepEqual(f.writes,[[true,true],[false,true]]);assert.equal(f.listeners.size,0);
+ const ok=roomDialog();ok.box.checked=true;ok.box.fire('change');ok.node.finish(0,null,{commandId:1});assert.deepEqual(ok.writes,[[true,true],[true,false]]);
+ const locked=roomDialog({disabled:[roomBackgroundKey,roomDownloadKey]});
+ assert.ok(locked.box.disabled&&locked.button.disabled);locked.box.checked=true;locked.box.fire('change');locked.button.fire('click');locked.node.finish(0,null,{commandId:2});
+ assert.deepEqual(locked.writes,[]);assert.equal(locked.attempts,0);
+ const hidden={hidden:[roomBackgroundKey,roomDownloadKey]};assert.equal(roomDialog(hidden).node,null);
+ const template={controls:[{id:1},{id:2},{id:9}]},original=browserGeneralOptionsLayout(template);
+ assert.deepEqual(browserGeneralOptionsLayout(template,{roomDownloads:f.roomDownloads,uiConfiguration:hidden}),original);
+ const expanded=browserGeneralOptionsLayout(template,{roomDownloads:f.roomDownloads});
+ assert.ok(expanded.height>original.height);
+ for(const button of expanded.controls)assert.ok(button.y>=354&&button.y+button.height<=expanded.height);
+});
+test('room downloads report session bytes, block repeated or unavailable transfers and follow live progress',async()=>{
+ const f=roomDialog(),text=()=>all(f.node).map(c=>c.textContent).join(' ');
+ assert.match(text(),/12,000 of 18,000 bytes available this session/);
+ assert.equal(f.button.listeners.click(),undefined,'the worker DOM bridge receives a synchronous event result');
+ f.button.fire('click');assert.equal(f.attempts,1);assert.equal(f.button.disabled,true);
+ f.state.downloading=true;f.state.background='loading';f.refresh();assert.match(text(),/Downloading rooms/);
+ f.done();await new Promise(resolve=>setImmediate(resolve));assert.equal(f.button.disabled,true);
+ f.state.downloading=false;f.state.background='unavailable';f.refresh();f.button.fire('click');
+ assert.equal(f.attempts,1);assert.match(text(),/cache.*unavailable.*enter rooms/i);
+ f.state.complete=true;f.state.loaded=f.state.total;f.state.background='complete';f.refresh();f.button.fire('click');
+ assert.equal(f.attempts,1);assert.match(text(),/18,000 of 18,000 bytes available this session/);
+ f.state.complete=false;f.state.background='cacheTimeout';f.refresh();assert.equal(f.button.disabled,false);
+ assert.match(text(),/try again/i);f.button.fire('click');assert.equal(f.attempts,2);f.done();
+});
+test('Backup reminders preview immediately, Cancel restores the opening choice and OK persists it',()=>{
+ const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+ const backupReminders=createBrowserBackupReminderSetting({storage});
+ const open=(uiConfiguration={})=>createBrowserGeneralOptionsExtension({backupReminders,uiConfiguration})(doc);
+ assert.equal(backupReminders.enabled,true);
+ for(const commandId of [2,1]){
+  const dialog=open(),box=find(dialog,'Backup reminders');
+  assert.equal(box.checked,true);box.checked=false;box.fire('change');
+  assert.equal(backupReminders.enabled,false);dialog.finish(0,null,{commandId});
+  assert.equal(createBrowserBackupReminderSetting({storage}).enabled,commandId===2);
+ }
+ assert.equal(open({hidden:[BROWSER_BACKUP_REMINDERS_CONTROL]}),null);
+ const box=find(open({disabled:[BROWSER_BACKUP_REMINDERS_CONTROL]}),'Backup reminders');
+ assert.equal(box.disabled,true);box.checked=true;box.fire('change');assert.equal(backupReminders.enabled,false);
+});
 function fixture(uiConfiguration={},{fps=20,overlay=false,withOverlay=true,feedback=true,withFeedback=false}={}){
  const calls=[],frameRate={fps,set:n=>{calls.push(['fps',n]);frameRate.fps=n;}},rateOverlay={enabled:overlay,set:v=>{calls.push(['overlay',v]);rateOverlay.enabled=v;}},voiceFeedback={enabled:feedback,set:v=>{calls.push(['feedback',v]);voiceFeedback.enabled=v;}};
  const node=createBrowserGeneralOptionsExtension({uiConfiguration,frameRate,rateOverlay:withOverlay?rateOverlay:null,voiceFeedback:withFeedback?voiceFeedback:null})(doc);

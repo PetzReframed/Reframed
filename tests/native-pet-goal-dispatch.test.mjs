@@ -21,6 +21,31 @@ function fixture() {
  return {events,reference,owner,goals,plans,rect,world,api:createNativePetGoalDispatch(world)};
 }
 
+test('ordinary pet goal dispatch builds late handlers only on demand',()=>{
+ const f=fixture(),OriginalMap=Map,counts=[0,0];
+ f.goals.field0[83]={field0:{address:0x5be858}};
+ globalThis.Map=class extends OriginalMap{
+  constructor(entries){super(entries);if(this.has(0x5be2cc))counts[0]++;if(this.has(0x5be614))counts[1]++;}
+ };
+ try{
+  // The stock breed adapter creates a fresh dispatcher for each call.
+  for(let i=0;i<4;i++){
+   const token={field34:0};
+   createNativePetGoalDispatch(f.world).dispatchGoal(f.owner,83,token);
+   assert.deepEqual([token.flag139,token.flag138,token.field44],[1,1,78]);
+  }
+  assert.deepEqual(counts,[0,0]);
+  const api=createNativePetGoalDispatch(f.world);
+  // A new registry entry on the same dispatcher still selects the live goal.
+  for(const [table,flag] of [[0x5be664,0],[0x5be2e0,1],[0x5be664,0]]){
+   f.goals.field0[83]={field0:{address:table}};
+   const token={field34:1};api.dispatchGoal(f.owner,83,token);
+   assert.deepEqual(token,{field34:1,flag139:flag});
+  }
+  assert.deepEqual(counts,[1,0]);
+ }finally{globalThis.Map=OriginalMap;}
+});
+
 test('Goal37 drops before publishing action404 and preserves the failure prefix',()=>{const f=fixture();f.goals.field0[37]={field0:{address:0x5be4c0}};for(const state of[-1,0,1,2,3,4,5]){f.events.length=0;const token={field34:state};f.api.dispatchGoal(f.owner,37,token);assert.equal(token.flag139,1);assert.equal(token.field34,state===3||state===4?5:state);assert.deepEqual(f.events,state===0?[['owner',0x3a0,-1,666]]:[]);if(state===0)assert.deepEqual([token.flag138,token.field44,token.field68,token.field6c,token.field70],[1,53,404,0,0]);}const token={field34:0,field44:91};f.world.callNativePetGoalOwnerVirtual=()=>{assert.equal(token.flag139,1);assert.equal(token.field44,91);throw Error('drop');};assert.throws(()=>f.api.dispatchGoal(f.owner,37,token),/drop/);assert.equal(token.field44,91);assert.equal(token.flag138,undefined);});
 
 test('Goal5 selects retained ledge Plan5 and retries at most three times with live manager reloads',()=>{const f=fixture();f.goals.field0[5]={field0:{address:0x5be3e4}};const ref={fieldc:null};ref.field4=ref;ref.field8=ref;const token={field34:0,field14:null,field28:19,field40:{field18:ref}};f.api.dispatchGoal(f.owner,5,token);assert.deepEqual([token.flag139,token.flag138,token.field44,token.field68,token.field6c],[0,1,5,19,1]);for(const [phase,iteration,done]of[[3,0,true],[2,2,false],[2,3,true]]){const current={field78:phase,field34:4},t={field34:4,field134:iteration};let reads=0,updates=0;f.world.callNativePetManagerVirtual=(_m,slot)=>{if(slot===0xc){reads++;return current;}assert.equal(slot,0x14);assert.equal(current.field34,0);updates++;};f.api.dispatchGoal(f.owner,5,t);assert.equal(t.field34,done?5:4);assert.equal(t.field134,phase===3?iteration:iteration+1);assert.equal(reads,done?1:2);assert.equal(updates,done?0:1);}});

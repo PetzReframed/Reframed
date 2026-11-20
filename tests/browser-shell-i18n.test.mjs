@@ -84,14 +84,14 @@ test('failed page offers identical Copy/Download report and uploads only after m
 
 
 test('preload File menu omits Save Petz and Local Files while keeping localized backup and restore',()=>{
- const f=page(),i18n=createBrowserI18n({messages:{'action.save':'Keep Petz','action.backup':'Archive','action.restore':'Recover'}}),session=mountNativeApplicationPage(f.root,{i18n});
+ const f=page(),i18n=createBrowserI18n({messages:{'action.save':'Keep Petz','action.backup':'Archive','action.restore':'Recover','menu.file.title':'My files','picturePicker.gallery':'My photos'}}),session=mountNativeApplicationPage(f.root,{i18n});
  assert.ok(!f.elements.some(e=>e.dataset.uiControl==='toolbar.save_pets'));
- f.elements.find(e=>e.dataset.uiControl==='menu.file').events.click();f.flush();
+ const header=f.elements.find(e=>e.dataset.uiControl==='menu.file');assert.equal(header.textContent,'My files');header.events.click();f.flush();
  for(const key of ['menu.file.save_petz','menu.file.local_files'])assert.equal(f.elements.some(e=>e.dataset.uiControl===key),false,key);
  assert.equal(f.elements.some(e=>e.dataset.portCommand==='save'),false);
  const backup=f.elements.find(e=>e.dataset.portCommand==='backup'),restore=f.elements.find(e=>e.dataset.portCommand==='restore');
  assert.equal(backup.textContent,'Archive...');assert.equal(backup.dataset.uiCommand,'61400');assert.equal(backup.disabled,false);
  assert.equal(restore.textContent,'Recover...');assert.equal(restore.dataset.uiCommand,'61401');
- assert.ok(f.elements.some(e=>e.dataset.uiControl==='menu.file.picture_gallery'));
+ assert.equal(f.elements.find(e=>e.dataset.uiControl==='menu.file.picture_gallery').textContent,'My photos');
  assert.equal(session.snapshot().phase,'idle');assert.deepEqual([...f.saved],[['user.setting','keep']]);
 });

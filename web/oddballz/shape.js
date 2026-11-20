@@ -85,6 +85,26 @@ function extendFace(q,amount){
 }
 // A ball moved toward or away from an anchor ball to percent of its distance (6331, 6554, 6725, 3ae8).
 const project=(q,anchor,ball,percent)=>{const a=q.get(anchor),b=q.get(ball);q.set(ball,b.map((c,axis)=>percentOf(c-a[axis],percent)+a[axis]));};
+// Per-frame BallState words 0xc..0x14, called by 1030:4e80 after copying the frame and clearing radii, before
+// added-ball placement. 1028:1f47/03f9/245a share the body/leg/face arithmetic above. Unlike loaded-animation
+// shaping, 282c adds a radius offset (not a size multiplier); 297b/2a93 only project ears/feet. No cached frame,
+// persistent ball size or fresh flag changes. The head's FILD/FMUL(8.0)/__ftol is exact for every signed word.
+export function shapeOddballzPose(positions,radii,ballz,model,shape){
+ if(!shape)return;
+ const body=s16(shape[0]),front=s16(shape[1]),hind=s16(shape[2]),face=s16(shape[3]),head=s16(shape[4]),balance=s16(shape[5]),ears=s16(shape[6]),feet=s16(shape[7]),feetBalance=s16(shape[8]);
+ if(!(body||front||hind||face||head||balance||ears||feet||feetBalance))return;
+ const q=points({positions},ballz.balls);
+ if(body)extendBody(q,body);
+ if(front||hind)extendLegs(q,front,hind);
+ if(face)extendFace(q,face);
+ if(head||balance){
+  const eighth=Math.trunc(head/8),offset=s16(eighth+balance),percent=s16(s16(eighth-balance)*8+100);
+  for(let i=0;i<ballz.balls;i++)if(model.limbs[8][i])radii[i]=s16(radii[i]+offset);
+  for(let i=0;i<ballz.balls;i++)if(model.limbs[8][i])project(q,HEAD,i,percent);
+ }
+ if(ears)for(const [anchor,ball] of ODDBALLZ_SHAPE_BALLS.ears)project(q,anchor,ball,s16(ears+100));
+ if(feet||feetBalance){const percent=s16(feet-feetBalance+100);for(const [anchor,ball] of ODDBALLZ_SHAPE_BALLS.feet)project(q,anchor,ball,percent);}
+}
 // 1028:30f4, 345c, 36f6: the frame's "down" (from the belly to the middle of the middles of the soles and of the hands)
 // and "forward" (from the nose to the head) lines; sideways is (fy*dz + fz*dy, fx*dz + fz*dx, fx*dy + fy*dx), each
 // product and sum 16-bit (all added: not a cross product). Each row's ball moves along its line by -amount.

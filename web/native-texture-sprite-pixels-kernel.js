@@ -22,12 +22,18 @@ import {copyNativeTextureBytes} from './native-texture-images.js';
 // Returns false, before doing anything, when the kernel cannot run.
 const fail=name=>{throw new Error(`Native texture sprite pixels requires ${name}.`);};
 const ACCESS='in-bounds encoded or pixel access',KERNEL_LENGTH=256;
+const repeatBytes=Function.prototype.call.bind(Uint8Array.prototype.copyWithin);
+function privateRunBytes(bytes){
+ return ArrayBuffer.isView(bytes)&&Object.getPrototypeOf(bytes)===Uint8Array.prototype&&
+  !Object.hasOwn(bytes,'length')&&!Object.hasOwn(bytes,'buffer')&&
+  bytes.buffer instanceof ArrayBuffer&&!bytes.buffer.resizable;
+}
 function steady(sprite,destination){
  if(!nativeHeapRecordHasDirectFields(sprite,['field8']))return false;
  const span=nativeRuntimeSpan(sprite);
  return span!==null&&span.bytes.buffer!==destination.buffer;
 }
-export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor,source,destination,sourceOffset,destinationOffset,length,stride,mode){
+export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor,source,destination,sourceOffset,destinationOffset,length,stride,mode,descriptorAt=0){
  // Short frames take the checked loop: validation costs more than it saves there.
  if(length<KERNEL_LENGTH||!(destination instanceof Uint8Array)||destination.buffer===descriptors.buffer||!steady(sprite,destination))return false;
  const base=source.byteOffset,mask=mode===3?63:127,full=mode===3?64:128;
@@ -67,7 +73,7 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
    const live=sprite.field8;
    if(live===undefined||typeof live==='boolean')fail('explicit pointer or null');
    if(!(live instanceof Uint8Array)||live.buffer!==source.buffer)fail('comparable live encoded allocation');
-   end=live.byteOffset+descriptor.getUint32(12,true)+length;
+   end=live.byteOffset+descriptor.getUint32(descriptorAt+12,true)+length;
   }
   if(!(base+sourceOffset<end))break;
   if(++runs>1048576)fail('bounded encoded run traversal');
@@ -97,7 +103,20 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
   }else if(control&128){
    const index=read();
    if(index===253)destinationOffset=(destinationOffset+Math.imul(count,3))|0;
-   else for(let i=0;i<count;i++)writeIndex(index);
+   else{
+    writeIndex(index);
+    const end=destinationOffset+(count-1)*3;
+    if(count>=32&&privateRunBytes(entries)&&privateRunBytes(destination)&&
+       entries.buffer!==destination.buffer&&destinationOffset>=3&&end<=0x7fffffff&&end<=destination.length){
+     // The first checked BGR triple is already in place. Expand only inside
+     // this complete run; truncated destinations retain the checked prefix.
+     const start=destinationOffset-3;
+     while(destinationOffset<end){
+      const n=Math.min(destinationOffset-start,end-destinationOffset);
+      repeatBytes(destination,destinationOffset,start,start+n);destinationOffset+=n;
+     }
+    }else for(let i=1;i<count;i++)writeIndex(index);
+   }
   }else{
    for(let i=0;i<count;i++){
     const index=read();
@@ -106,7 +125,7 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
    }
   }
   column=(column+count)>>>0;
-  if(width===null)width=descriptor.getUint16(10,true);
+  if(width===null)width=descriptor.getUint16(descriptorAt+10,true);
   if(column>=width){
    if(width===0)fail('nonzero run row divisor');
    column%=width;

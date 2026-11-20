@@ -152,7 +152,9 @@ test('sounds are recorded, not played, with the original\'s random numbers: a pl
  const p=pair(oddballzLibrary({states:3,start:1,actions:[{start:2,end:2,scripts:[[V('soundPlay2'),5,-1,V('soundQueue3'),-1,-1,-1,V('soundQueue2'),8,9,V('soundPlay1'),...R(1,3),V('soundSetVolume1'),50,V('soundStop0'),V('lookAtRandomPt0'),10]]}]}),11);
  p.play(0,0);
  const r=createOddballzRandom(p.random.state);p.step();
- const pick1=[5][r.next()%1];r.next();const pick2=[8,9][r.next()%2],rand2=r.next()%3+1;r.next();r.next();const x=r.next()%640,y=r.next()%480;
+ const pick1=[5][r.next()%1];r.next();const pick2=[8,9][r.next()%2],rand2=r.next()%3+1;r.next();r.next();
+ r.next(); //soundStop:1018:1f02 writes a new shared audio epoch before lookAtRandomPt.
+ const x=r.next()%640,y=r.next()%480;
  assert.deepEqual(p.trace.filter(e=>e[0]==='sound'||e[0]==='verb'),[['sound','soundPlay2',pick1],['sound','soundQueue3',-1],['sound','soundQueue2',pick2],['sound','soundPlay1',rand2],['sound','soundSetVolume1',50],['sound','soundStop0'],['verb','lookAtRandomPt0',x,y]]);
  assert.equal(p.random.state,r.state);assert.deepEqual(p.trace,p.rtrace);
  // The look-at verbs set the BallState's look mode (word 0x2f: 1; lookAtUser0 2) and eye widening (0x20: 0).

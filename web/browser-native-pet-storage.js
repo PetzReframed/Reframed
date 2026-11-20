@@ -1,3 +1,4 @@
+import {canEncodeStorageName,nativeStorageName as nativeName,browserStorageName} from './browser-storage-filename.js';
 import {openBrowserFileLibrary} from './browser-file-library.js';
 import {inspectPetAppearance} from './pet-save.js';
 // Immutable, SHA-verified native PET bytes live in the existing file library.
@@ -6,14 +7,12 @@ import {inspectPetAppearance} from './pet-save.js';
 // A separate IndexedDB transaction publishes the current filename only after
 // that blob is committed. Failed/conflicting writes never replace its prior head.
 const STORE='heads',ROOT='C:\\Petz\\',DIRECTORIES=['Adopted Petz','RunAway Petz','Invalid Petz II Petz','Petz Missing Breedz','Returned Petz']; //Returned Petz: the Petz Profile's Return (40def0)
-const ansi=new Map(Array.from({length:256},(_,n)=>[new TextDecoder('windows-1252').decode(Uint8Array.of(n)),n]));
-const nativeName=name=>Array.from(name,c=>String.fromCharCode(ansi.get(c))).join('');
 const hash=id=>typeof id==='string'&&/^[0-9a-f]{64}$/.test(id);
-function filename(name){if(typeof name!=='string'||name.length>240||!/^.+\.pet$/i.test(name)||/[\x00-\x1f\\/:*?"<>|]/.test(name)||name.endsWith(' ')||[...name].some(c=>!ansi.has(c))||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])\./i.test(name))throw Error('Native pet storage requires a bounded ANSI .pet filename.');return name.toLowerCase();}
+function filename(name){if(typeof name!=='string'||name.length>240||!/^.+\.pet$/i.test(name)||/[\x00-\x1f\\/:*?"<>|]/.test(name)||name.endsWith(' ')||!canEncodeStorageName(name)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])\./i.test(name))throw Error('Native pet storage requires a bounded ANSI .pet filename.');return name.toLowerCase();}
 function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))throw Error('Native pet storage requires explicit signed32-bit file times.');return{mtime:stat.mtime,ctime:stat.ctime};}
 const moveError=(message,win32Error)=>Object.assign(Error(message),{win32Error});
 const headKey=(directory,name)=>directory==='Adopted Petz'?filename(name):directory.toLowerCase()+'/'+filename(name);
-function location(path){if(typeof path!=='string'||!path.toLowerCase().startsWith(ROOT.toLowerCase()))throw Error('Native pet move requires its bounded storage path.');const parts=path.slice(ROOT.length).split('\\'),directory=DIRECTORIES.find(d=>d.toLowerCase()===parts[0]?.toLowerCase());if(parts.length!==2||!directory||[...parts[1]].some(c=>c.charCodeAt(0)>255))throw Error('Native pet move requires its bounded storage path.');const name=new TextDecoder('windows-1252').decode(Uint8Array.from(parts[1],c=>c.charCodeAt(0)));return{directory,name,key:headKey(directory,name)};}
+function location(path){if(typeof path!=='string'||!path.toLowerCase().startsWith(ROOT.toLowerCase()))throw Error('Native pet move requires its bounded storage path.');const parts=path.slice(ROOT.length).split('\\'),directory=DIRECTORIES.find(d=>d.toLowerCase()===parts[0]?.toLowerCase());if(parts.length!==2||!directory||[...parts[1]].some(c=>c.charCodeAt(0)>255))throw Error('Native pet move requires its bounded storage path.');const name=browserStorageName(parts[1]);return{directory,name,key:headKey(directory,name)};}
 function record(row){const directory=row?.directory??'Adopted Petz';if(!row||!DIRECTORIES.includes(directory)||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||headKey(directory,row.name)!==row.key||!hash(row.id))throw Error('Invalid native pet storage head.');return{ordinal:row.ordinal,key:row.key,directory,name:row.name,id:row.id,stat:timestamps(row.stat),path:ROOT+directory+'\\'+nativeName(row.name)};}
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
@@ -54,7 +53,57 @@ export async function openBrowserNativePetStorage({library,name='petz-native.pet
  });}
  function close(){if(closed)return;closed=true;for(const tx of active){try{tx.abort();}catch(e){if(e.name!=='InvalidStateError')throw e;}}db.close();if(owned)library.close();}
  db.onversionchange=close;
- async function loadFiles({budget=null}={}){if(budget){const rows=await transaction('readonly',(store,done,observe)=>{const out=[];observe(store.openCursor(),function next(cursor){if(!cursor){done(out);return;}budget.count();out.push(cursor.value);cursor.continue();});});const files=[];for(const row of rows){const entry=record(row),file=await library.getFile(entry.id,{budget});files.push({...entry,bytes:new Uint8Array(await file.arrayBuffer())});}return files;}const rows=await transaction('readonly',(store,done,observe)=>observe(store.getAll(),done));return Promise.all(rows.map(async row=>{const entry=record(row),file=await library.getFile(entry.id);return{...entry,bytes:new Uint8Array(await file.arrayBuffer())};}));}
+ async function readBytes(id,budget){
+  if(owned)return library.getFileBytes(id,budget?{budget}:undefined);
+  const file=budget?await library.getFile(id,{budget}):await library.getFile(id);
+  return new Uint8Array(await file.arrayBuffer());
+ }
+ async function loadFiles({budget=null}={},mount=false){
+  async function load(row){
+   const entry=record(row),bytes=await readBytes(entry.id,budget);
+   return mount?{...entry,bytes,owned:true}:{...entry,bytes};
+  }
+  if(budget){
+   const rows=await transaction('readonly',(store,done,observe)=>{
+    const out=[];
+    observe(store.openCursor(),function next(cursor){
+     if(!cursor){done(out);return;}
+     budget.count();out.push(cursor.value);cursor.continue();
+    });
+   });
+   const files=[];for(const row of rows)files.push(await load(row));
+   return files;
+  }
+  const rows=await transaction('readonly',(store,done,observe)=>observe(store.getAll(),done));
+  // Read and verify at most two pets at once. Keep the shared storage lock
+  // through both reads on failure, before another tab can collect their blobs.
+  const files=new Array(rows.length);
+  let next=0,firstFailure;
+  async function readNext(){
+   while(next<rows.length){
+    const index=next++;
+    try{files[index]=await load(rows[index]);}
+    catch(reason){firstFailure??={reason};next=rows.length;}
+   }
+  }
+  await Promise.all([readNext(),readNext()]);
+  if(firstFailure)throw firstFailure.reason;
+  return files;
+ }
+ // Hold the shared head lock through the caller's selection change. Reading one
+ // verified blob at a time avoids retaining the whole pet library in memory.
+ async function withBreedPaths(action){
+  const {readSavedPetBreedPaths}=await import('./browser-rehoming-pet-file.js');
+  const rows=await transaction('readonly',(store,done,observe)=>observe(store.getAll(),done));
+  const paths=new Set(),seen=new Set();
+  for(const row of rows){
+   const {id}=record(row);
+   if(seen.has(id))continue;
+   seen.add(id);
+   for(const path of readSavedPetBreedPaths(await readBytes(id)))paths.add(path);
+  }
+  return action(paths);
+ }
  async function commit({name,bytes,stat,expectedId}){
   if(closed)throw Error('Native pet storage is closed.');
   const key=filename(name),times=timestamps(stat);if(expectedId!==null&&!hash(expectedId))throw Error('Native pet commit requires its expected prior content ID.');if(!(bytes instanceof Uint8Array))throw Error('Native pet commit requires exact serialized bytes.');
@@ -98,5 +147,7 @@ export async function openBrowserNativePetStorage({library,name='petz-native.pet
   const run=async()=>{if(closed)throw Error('Native pet storage is closed.');const result=await action(...args);if(maintenance)await collect();return result;};
   return coordinated?locks.request(browserNativePetStorageLockName(name),{mode},run):run();
  };}
- return{loadFiles:boundary('shared',loadFiles),commit:boundary('exclusive',commit,true),remove:boundary('exclusive',remove,true),move:boundary('exclusive',move,true),restoreFiles:boundary('exclusive',restoreFiles,true),close,diagnostics:()=>({version:db.version,coordinated,owned,maintenanceError})};
+ return{loadFiles:boundary('shared',options=>loadFiles(options)),
+  ...(owned?{mountFiles:boundary('shared',options=>loadFiles(options,true))}:{}),
+  withBreedPaths:boundary('shared',withBreedPaths),commit:boundary('exclusive',commit,true),remove:boundary('exclusive',remove,true),move:boundary('exclusive',move,true),restoreFiles:boundary('exclusive',restoreFiles,true),close,diagnostics:()=>({version:db.version,coordinated,owned,maintenanceError})};
 }

@@ -25,7 +25,7 @@ from deploy.web_releases import WebReleases
 from petz.import_assets import load_project_assets
 from petz.runtime_assets import load_runtime_assets
 from petz.crash_reports import load_crash_report_config, warn_crash_report_storage
-from petz.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE
+from petz.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
 from petz.server import PetzHTTPServer, STATIC, WEB_ROOT, handler_for
 from petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 
@@ -199,7 +199,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
         def send_file(self, path, content_type):
             route = urlsplit(self.path).path
             # A bundle file or a kept voice file: served from the startup check of its representations.
-            packet = re.fullmatch(r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', route) or route.startswith(KEPT_ROUTES)
+            packet = re.fullmatch(r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', route) or ODDBALLZ_BUNDLE.fullmatch(route) or route.startswith(KEPT_ROUTES)
             eligible = (route == '/' or (route in STATIC and route.endswith(('.js', '.css', '.wasm')))
                         or (releases is not None and releases.resolve(route) is not None) or packet)
             if route == REVALIDATED[0]:
@@ -464,6 +464,9 @@ def main():
             compression.append(CompressionIndex(args.assets_dir / 'native-application', args.asset_compression_dir, 'bundle'))
             if (args.asset_compression_dir / 'help' / 'http-compression.json').is_file():
                 compression.append(CompressionIndex(args.assets_dir / 'help', args.asset_compression_dir / 'help', 'help'))
+            oddballz_sidecars = args.asset_compression_dir / 'oddballz'
+            if oddballz_sidecars.exists() and load_game_chooser():
+                compression.append(CompressionIndex(args.assets_dir / 'oddballz/bundle', oddballz_sidecars, 'oddballz'))
         voice_dir = load_voice_engine_dir() or (None if prepared is not None else args.assets_dir / 'voice')
         voice_index = voice_compression(voice_dir)
         if voice_index is not None:

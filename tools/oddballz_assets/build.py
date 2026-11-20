@@ -69,11 +69,20 @@ def resources(tree: Path, folder: str, doc: dict) -> list:
     return padded
 
 
-def module_bytes(tree: Path, row: dict) -> tuple[bytes | None, list]:
+def module_bytes(tree: Path, row: dict, *, indexed_assets: list | None = None) -> tuple[bytes | None, list]:
     """(the module rebuilt, or None for a program whose code the tree does not keep; its padded resources)."""
+    #Direct calls read the real index too; omitting context cannot bypass the
+    #packet declaration check. rebuild supplies its already-read asset list.
+    if indexed_assets is None:
+        indexed_assets = read_index(tree).get('assets', [])
     doc = json.loads((tree / row["tree"] / "module.json").read_text(encoding="utf-8"))
     if (doc.get("format"), doc["install"], doc["sha256"]) != (MODULE_FORMAT, row["install"], row["sha256"]):
         raise BuildError(f"{row['tree']}: module.json and index.json disagree")
+    try:
+        ne_module.brain_packet(doc, row, lambda path: (tree / row['tree'] / path).read_bytes(),
+                               indexed_assets if row['tree'] == 'program' else [])
+    except ne_module.ModuleError as error:
+        raise BuildError(str(error)) from error
     padded = resources(tree, row["tree"], doc)
     if doc["ne"] is None:
         return None, padded
@@ -99,7 +108,7 @@ def rebuild(tree: Path = TREE_ROOT):
     try:
         pictures.warm(tree, index)
         for row in index["modules"]:
-            data, padded = module_bytes(tree, row)
+            data, padded = module_bytes(tree, row, indexed_assets=index.get('assets', []))
             if (data is None) != (row["rebuild"] == "resources"):
                 raise BuildError(f"{row['tree']}: module.json and index.json disagree about what is kept")
             yield row, data, padded

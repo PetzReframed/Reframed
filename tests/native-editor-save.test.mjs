@@ -196,6 +196,34 @@ test('non-final empty name asks with dialog209, and repeated invalid names reope
  createNativeMenuStrings(f.world).assignText(f.slot(0xdbc),ansi('Garden? Day'));step=task.next(1);assert.equal(step.value.id,302);
  step=task.next(2);assert.equal(step.done,true);assert.equal(step.value,0);assert.equal(text(f.heap.bytes(f.heap.readPointer(f.area,0xdbc))),'');assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });
+test('Editor Save refuses a pack playscene before overwrite confirmation or serialization and allows a new player name',()=>{
+ const f=fixture(),area='C:\\Petz\\Resource\\Area\\',pack=Uint8Array.of(17,29),strings=createNativeMenuStrings(f.world);
+ f.fs.mountReadOnlyFile({path:area+'garden.env',bytes:pack});strings.assignText(f.slot(0xdbc),ansi('Garden'));
+ const refused=drive(f.api.saveTask(f.area),[1]);assert.equal(refused.result,0);assert.equal(refused.intents.length,1);
+ assert.deepEqual(f.fs.fileBytes(area+'garden.env'),pack);assert.equal(f.events.some(([name])=>name==='custom'||name==='goto'),false);
+ strings.assignText(f.slot(0xdbc),ansi('My Garden'));
+ assert.equal(drive(f.api.saveTask(f.area),[1]).result,1);assert.ok(f.fs.fileExists(area+'My Garden.env'));
+ assert.deepEqual(f.fs.fileBytes(area+'garden.env'),pack);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+test('Editor Save keeps both Go To names of a mounted pack room available to the pack',()=>{
+ for(const [mounted,name] of [['garden.env','GardenTrn'],['gardenTrn.env','Garden'],['garden.env','GardenTrn.extra']]){
+  const f=fixture(),dir='C:\\Petz\\Resource\\Area\\',pack=Uint8Array.of(17,29);
+  const unmount=f.fs.mountReadOnlyFile({path:dir+mounted,bytes:pack});
+  createNativeMenuStrings(f.world).assignText(f.slot(0xdbc),ansi(name));
+  const writer=f.fs.hostServices.constructNativeEditorFileOutput(ansi(dir+name+'.env'),0x82,0x1a4,1);
+  assert.equal(writer.fileDescriptor,-1);
+  f.fs.hostServices.destroyNativeEditorFileOutput(writer);
+  const save=()=>drive(f.api.saveTask(f.area),[1]).result;
+  assert.equal(save(),0,'a protected alias cannot be registered by Save');
+  assert.equal(f.fs.fileExists(dir+name+'.env'),false);
+  assert.deepEqual(f.fs.fileBytes(dir+mounted),pack);
+  assert.equal(f.events.some(([event])=>event==='custom'||event==='goto'),false);
+  unmount();
+  assert.equal(save(),1,'after removing the pack the player can use the name');
+  assert.ok(f.fs.fileExists(dir+name+'.env'));
+  assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ }
+});
 test('Cancel from the empty-name dialog209 returns without saving',()=>{
  const f=fixture(),task=f.api.saveTask(f.area);assert.equal(task.next().value.id,209);assert.deepEqual(task.next(2),{value:0,done:true});assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });

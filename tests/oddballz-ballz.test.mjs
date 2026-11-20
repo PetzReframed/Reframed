@@ -74,6 +74,9 @@ test('sscanf: %d reads a signed 16-bit number after white space, %s a run of oth
  assert.deepEqual(oddballzScan('45,244','%d%s%d'),{values:[45,',244'],count:2},'a comma that touches the next number takes it along');
  assert.deepEqual(oddballzScan('\r','%d'),{values:[],count:-1});assert.deepEqual(oddballzScan('x1','%d'),{values:[],count:0});
  assert.deepEqual(oddballzScan('+7 70000','%d%d'),{values:[7,4464],count:2});
+ assert.deepEqual(oddballzScan('15 -,+4','%d%d%s'),{values:[15],count:1},'a sign requires a digit before the next conversion');
+ assert.deepEqual(oddballzScan('\v-32769\f+32768','%d%d'),{values:[32767,-32768],count:2});
+ assert.deepEqual(oddballzScan('9007199254740993 000000000000000003','%d%d'),{values:[0,3],count:2},'long decimal tokens retain the original numeric conversion before WORD wrapping');
 });
 
 test('the LNZ model: the default file first, then the creature\'s own; each section read as its reader in 1058:1513 reads it',()=>{
@@ -94,6 +97,24 @@ test('the LNZ model: the default file first, then the creature\'s own; each sect
 });
 
 // ---- Version 11 animations. ----
+test('food pose with butt -1 reads X and Z from the decoded frame header before ball zero',()=>{
+ const {bhd,bdt}=animation(),header=readOddballzBallzHeader(bhd);
+ const model=emptyOddballzLnzModel(),ballz=createOddballzBallz(header,model);
+ const state={scale:256,ballScale:256},at=header.offsets[0],bytes=new DataView(bdt.buffer);
+ model.keyBalls.neck=0;
+ const poses=[];
+ for(const [x,z] of [[110,30],[10,130]]){
+  bytes.setInt16(at+8,x,true);bytes.setInt16(at+12,z,true);
+  // Give the reference pose a normal ball at the same raw X/Z.
+  bytes.setInt16(at+20,x,true);bytes.setInt16(at+24,z,true);
+  const frame=readOddballzBallzFrames(bdt,header,0)[0];
+  model.keyBalls.butt=1;const reference=poseOddballzFrame(frame,ballz,model,state);
+  model.keyBalls.butt=-1;const pose=poseOddballzFrame(frame,ballz,model,state);
+  assert.deepEqual(pose,reference);poses.push(pose.positions.slice(0,3));
+ }
+ assert.notDeepEqual(poses[0],poses[1]);
+});
+
 // A BHD and one BDT of two frames for three balls, made here.
 function animation(){
  const balls=3,frames=[{bounds:[1,2,3,4,5,6],word:1,positions:[10,-20,30,40,50,-60,7,8,9],changes:[[2,5]]},{bounds:[0,0,0,0,0,0],word:2,positions:[1,2,3,4,5,6,7,8,9],changes:[]}];

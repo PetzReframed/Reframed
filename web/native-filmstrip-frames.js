@@ -1,4 +1,4 @@
-import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { nativeByteDataView, nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeTextureBitmapStorage } from './native-texture-bitmap.js';
 
 // Filmstrip435010,435080,4391e0,434fe0,4354d0; XSprite43a8f0.
@@ -83,13 +83,21 @@ export function createNativeFilmstripFrames(world) {
     const valid = next !== count || (index >>> 0) < ((sprite.field14 + sprite.field1c) >>> 0);
     return { sprite, valid, relative: (index - sprite.field14) | 0 };
   }
-  function frame(sprite, index) {
+  function frame(sprite, index, output) {
     const pointer = sprite.field18, heap = nativeRuntimeMemoryFor(pointer);
     const bytes = heap ? heap.bytes(pointer) : pointer;
     if (!(bytes instanceof Uint8Array)) fail('live XSprite frame bytes');
-    const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.length), at = Math.imul(index, 24);
+    const ordinary = heap && Object.getPrototypeOf(bytes) === Uint8Array.prototype &&
+      !Object.hasOwn(bytes, 'buffer') && !Object.hasOwn(bytes, 'byteOffset') &&
+      !Object.hasOwn(bytes, 'byteLength') && !Object.hasOwn(bytes, 'length') &&
+      bytes.buffer instanceof ArrayBuffer && !bytes.buffer.resizable;
+    const data = ordinary ? nativeByteDataView(bytes) : new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+    const at = Math.imul(index, 24);
     const x = data.getInt16(at, true), y = data.getInt16(at + 2, true);
-    return [x, y, (x + data.getUint16(at + 10, true)) | 0, (y + data.getUint16(at + 8, true)) | 0];
+    // Capture both dimensions before a RECT setter can modify the frame table.
+    const right = (x + data.getUint16(at + 10, true)) | 0, bottom = (y + data.getUint16(at + 8, true)) | 0;
+    output.field0 = x; output.field4 = y; output.field8 = right; output.fieldc = bottom;
+    return output;
   }
   function write(output, fields) {
     output.field0 = fields[0]; output.field4 = fields[1]; output.field8 = fields[2]; output.fieldc = fields[3];
@@ -110,7 +118,7 @@ export function createNativeFilmstripFrames(world) {
       return write(output, [0, 4, 8, 12].map(i => data.getInt32(offset + i, true)));
     }
     const chosen = selected(s.field148, Math.max(word(index), 0));
-    return write(output, chosen.valid ? frame(chosen.sprite, chosen.relative) : [0, 0, 0, 0]);
+    return chosen.valid ? frame(chosen.sprite, chosen.relative, output) : write(output, [0, 0, 0, 0]);
   }
   const rectangle = (value, output, index) => rectangleWithIndex(value, output, index, false);
   const namedRectangle = (value, output, name) => rectangleWithIndex(value, output, findDword(value, name), true);

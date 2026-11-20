@@ -20,8 +20,18 @@ import { createNativeHeapRecordViews } from '../web/native-actor-storage.js';
 import { NATIVE_TEXTURE_VTABLE } from '../web/native-texture-images.js';
 
 const web = new URL('../web/', import.meta.url).href;
-async function kernelOf(url) {
-  const source = readFileSync(new URL(url, import.meta.url), 'utf8').replace(/from '(?:\.\.\/web\/|\.\/)([^']+)'/g, (_, f) => `from '${web}${f}'`);
+async function kernelOf(url, countFills = false) {
+  let source = readFileSync(new URL(url, import.meta.url), 'utf8').replace(/from '(?:\.\.\/web\/|\.\/)([^']+)'/g, (_, f) => `from '${web}${f}'`);
+  if (countFills) {
+    source = source.replace('import {fillNativePaletteSpan,', 'import {fillNativePaletteSpan as actualFill,');
+    source += `\nexport const fills = [], fillIndices = [];
+      function fillNativePaletteSpan(pixels, colors, at, count, index) {
+        fills.push([at, count]);
+        fillIndices.push(index);
+        actualFill(pixels, colors, at, count, index);
+      }\n`;
+  }
+  if (source.includes('function frameSpan(')) source += '\nexport {frameSpan,frameRelease,frameError};\n';
   return import('data:text/javascript;base64,' + Buffer.from(source + '\nexport {line,surface,raster,prepareTexture};\n').toString('base64'));
 }
 const OLD = await kernelOf('./native-ballz-draw-kernel-seventeenth-reference.js'), NEW = await kernelOf('../web/native-ballz-draw-kernel.js');
@@ -104,6 +114,290 @@ function snapshot(sc) {
   return JSON.stringify([sc.draws(), sc.stacks.map(s => fnv(s) + frame(s)), sc.allocations.map(fnv),
     read(() => [sc.world.global66348c, sc.world.global663490, sc.world.global665620])]);
 }
+test('fuzzed scanlines reuse each separate displacement and preserve overlapping edge writes', () => {
+  function edges(kernel, alias) {
+    const sc = scene(1, { replace: false }), rows = sc.alloc(32);
+    const offsets = alias ? rows : sc.alloc(16), polygon = sc.alloc(0x34);
+    sc.world.global663488 = rows;
+    sc.world.global66348c = sc.world.global663490 = 4;
+    sc.heap.writePointer(sc.world.global6634a0, 12, offsets);
+    sc.d(sc.world.global6634a0, 16, 4);
+    [2,0,5,0,5,3,2,3].forEach((word, n) => sc.d(polygon, n*4, word));
+    sc.d(polygon, 0x2c, 4); sc.d(polygon, 0x30, 1);
+    [-3,1,0,2].forEach((word, n) => sc.d(offsets, n*4, word));
+    let reads = 0, fuzzing = false;
+    const trace = [], get = DataView.prototype.getInt32, set = DataView.prototype.setInt32;
+    DataView.prototype.getInt32 = function(...args) {
+      // The polygon's +30 fuzz test follows the scan conversion. When rows
+      // and offsets alias, earlier edge visits also read this same buffer.
+      if (this.buffer === polygon.buffer && this.byteOffset + args[0] === polygon.byteOffset + 0x30) fuzzing = true;
+      if (fuzzing && this.buffer === offsets.buffer) {
+        reads++;
+        trace.push(['read', this.byteOffset + args[0] - offsets.byteOffset]);
+      }
+      return get.apply(this, args);
+    };
+    DataView.prototype.setInt32 = function(...args) {
+      if (fuzzing && this.buffer === rows.buffer) trace.push(['write', this.byteOffset + args[0] - rows.byteOffset, args[1]]);
+      return set.apply(this, args);
+    };
+    try { kernel.raster(sc.K, nativeRuntimeSpan(polygon), 0); }
+    finally { DataView.prototype.getInt32 = get; DataView.prototype.setInt32 = set; }
+    if (kernel === NEW) assert.equal(sc.K.scan, null, 'existing scan and fuzz rows need no allocation service');
+    const result = new DataView(rows.buffer, rows.byteOffset, rows.byteLength);
+    return { reads, trace, pairs: Array.from({length:8}, (_, i) => result.getInt32(i*4, true)) };
+  }
+  const before = edges(OLD, false), after = edges(NEW, false);
+  assert.deepEqual(after.pairs, [-1,2,3,6,2,5,4,7]);
+  assert.deepEqual(after.pairs, before.pairs);
+  assert.equal(before.reads, 8);
+  assert.equal(after.reads, 4);
+  const overlap = edges(NEW, true);
+  assert.deepEqual(overlap.pairs, [4,9,7,10,4,7,7,10]);
+  assert.equal(overlap.reads, 16, 'each row rereads the offset after writing its low edge');
+  assert.deepEqual(overlap, edges(OLD, true));
+});
+
+test('growing line rows and their fuzz offsets reuses one scanline service', () => {
+  function draw(kernel) {
+    const sc = scene(1, { replace: false });
+    const polygon = sc.alloc(0x34);
+    [2,0,5,0,5,3,2,3].forEach((value,i) => sc.d(polygon,i*4,value));
+    sc.d(polygon,0x2c,4);
+    // First grow the scan vector, then enable fuzz with the scan vector in place.
+    sc.d(polygon,0x30,0);
+    kernel.raster(sc.K,nativeRuntimeSpan(polygon),0);
+    const service = sc.K.scan;
+    assert.ok(service);
+    sc.d(polygon,0x30,1);
+    kernel.raster(sc.K,nativeRuntimeSpan(polygon),0);
+    assert.equal(sc.K.scan,service);
+    const rows = sc.world.global663488;
+    return [Array.from(rows.subarray(0,32)),snapshot(sc),sc.draws(),sc.log];
+  }
+  assert.deepEqual(draw(NEW),draw(OLD));
+});
+
+test('canonical Ballz line frames share their initial lifetime marker and still release or escape independently', () => {
+  const sc = scene(1, { replace: false });
+  const pen = new Uint8Array(0x40), polygon = new Uint8Array(0x94);
+  const outer = NEW.frameSpan(sc.K, pen), inner = NEW.frameSpan(sc.K, polygon);
+  const liveMarkers = new Set([outer.life, inner.life]);
+  outer.data.setInt32(8, 244, true);
+  inner.data.setInt32(0x34, 17, true);
+  NEW.frameRelease(sc.K, inner, polygon);
+  assert.equal(inner.life.freed, true);
+  assert.equal(outer.life.freed, false);
+  NEW.frameError(sc.K, outer, pen, new RangeError('draw fault'), false);
+  assert.equal(new DataView(sc.heap.bytes(pen).buffer).getInt32(8, true), 244);
+  assert.equal(new DataView(polygon.buffer).getInt32(0x34, true), 17);
+  NEW.frameRelease(sc.K, outer, pen);
+  assert.equal(outer.life.freed, true);
+  assert.throws(() => sc.heap.bytes(polygon), error => GONE.has(error.message));
+  assert.throws(() => sc.heap.bytes(pen), error => GONE.has(error.message));
+  assert.equal(liveMarkers.size, 1, 'the nested line and polygon frames need no separate live-marker allocations');
+});
+
+test('a line clamped to one corner releases its frame before surface dispatch', () => {
+  function draw(kernel) {
+    const sc = scene(1, { replace: false });
+    const raw = new Uint8Array(0x40);
+    sc.heap.registerStackStorage(raw);
+    sc.pen(null, raw);
+    // Distinct endpoints left and above the clip collapse to the same corner.
+    for (const [offset, value] of [[0,0],[0xc,0],[0x1c,-300],[0x20,-300],[0x24,-250],[0x28,-250],[0x2c,1],[0x30,1]]) {
+      sc.d(raw, 4 + offset, value);
+    }
+    kernel.surface(sc.K, sc.destination, raw, nativeRuntimeSpan(raw));
+    assert.equal(sc.stacks.length, 1, 'the line used one automatic polygon frame');
+    assert.throws(() => sc.heap.bytes(sc.stacks[0]), error => GONE.has(error.message));
+    assert.ok(!sc.log.some(entry => entry.startsWith('invokeNativeSurfaceLineVirtual(')), 'no surface virtual call');
+    if (kernel === NEW) assert.equal(sc.K.scan, null, 'a clipped line needs no scanline service');
+    return [sc.log, snapshot(sc)];
+  }
+  assert.deepEqual(draw(NEW), draw(OLD));
+});
+
+test('uniform solid line rows and horizontal outline edges use one fill and preserve edge order and partial writes', async () => {
+  const counted = await kernelOf('../web/native-ballz-draw-kernel.js', true);
+  function draw(kernel, variant) {
+    const sc = scene(1, { replace: false });
+    const destination = sc.alloc(0xac);
+    const palette = variant === 'outline shared palette' ? sc.heap.registerStackStorage(new Uint8Array(new SharedArrayBuffer(1024))) : sc.alloc(1024);
+    const outlined = variant.startsWith('outline');
+    const outlineFault = variant.startsWith('outline short');
+    const edgePixels = outlineFault ? sc.alloc(variant.endsWith('reverse') ? 70 : 58).fill(0) : null;
+    const pixels = variant === 'outline shared pixels' ? sc.heap.registerStackStorage(new Uint8Array(new SharedArrayBuffer(192))) :
+      variant === 'alias' || variant === 'outline alias' ? palette : sc.alloc(variant === 'short' ? 58 : 192);
+    Object.defineProperty(sc.world, 'global662cd8', { configurable: true, value: palette });
+    sc.world.global663388[14] = 14;
+    sc.world.global663388[15] = 15;
+    palette.set([81, 92, 103], 14 * 4);
+    palette.set([51, 62, 73], 15 * 4);
+    sc.heap.writePointer(destination, 0, outlineFault ? OTHER : SURFACE);
+    if (outlineFault) {
+      let locks = 0;
+      sc.world.invokeNativeSurfaceLineVirtual = (receiver, table, slot) => {
+        sc.log.push(`destination slot ${slot}`);
+        if (slot === 4) return ++locks === 1 ? pixels : edgePixels;
+        if (slot === 0x10) return 48;
+        assert.fail(`unexpected slot ${slot}`);
+      };
+    }
+    sc.heap.writePointer(destination, 0x94, pixels);
+    for (const [offset, value] of [[0xc,0],[0x10,0],[0x14,16],[0x18,4],[0x1c,48]]) sc.d(destination, offset, value);
+    const raw = new Uint8Array(0x40);
+    const privatePen = kernel !== OLD && variant === 'solid';
+    if (!privatePen) sc.heap.registerStackStorage(raw);
+    // The coordinator supplies the token resolver to its private line and polygon frames.
+    sc.K.Z = nativeRuntimeSpan(destination);
+    const pen = privatePen ? kernel.frameSpan(sc.K, raw) : nativeRuntimeSpan(raw);
+    // A horizontal, six-pixel row from (2,2) through (7,2).
+    const reverse = variant.endsWith('reverse');
+    for (const [offset, value] of [[4,14],[8,-1],[0x1c,reverse ? 7 : 2],[0x20,2],[0x24,reverse ? 2 : 7],[0x28,2],[0x2c,1],[0x30,1],[0x34,variant === 'mixed' || outlined ? 15 : -1],[0x38,outlined ? 1 : 0]]) {
+      sc.d(raw, 4 + offset, value);
+    }
+    if (kernel.fills) kernel.fills.length = 0;
+    const render = () => kernel.surface(sc.K, destination, raw, pen);
+    if (variant === 'short' || outlineFault) assert.throws(render, RangeError);
+    else render();
+    if (outlineFault) {
+      assert.deepEqual(Array.from(edgePixels.slice(reverse ? 69 : 54)), reverse ? [81] : [81,92,103,81]);
+      assert.deepEqual(sc.log.filter(entry => entry.startsWith('destination slot')), [16,4,16,4,16].map(slot => `destination slot ${slot}`));
+    }
+    if (privatePen) {
+      assert.equal(sc.stacks.length, 1);
+      assert.throws(() => sc.heap.bytes(sc.stacks[0]), error => GONE.has(error.message));
+      assert.equal(pen.life.freed, false, 'drawing and releasing the polygon keeps its enclosing line live');
+      kernel.frameRelease(sc.K, pen, raw);
+      assert.equal(pen.life.freed, true);
+    }
+    return { pixels: Array.from(pixels), log: sc.log, state: snapshot(sc) };
+  }
+  for (const variant of ['solid', 'mixed', 'alias', 'short', 'outline alias', 'outline shared pixels', 'outline shared palette', 'outline', 'outline reverse', 'outline short', 'outline short reverse']) {
+    const actual = draw(counted, variant);
+    assert.deepEqual(actual, draw(OLD, variant), variant);
+    const singles = [[54,1],[57,1],[60,1],[63,1],[66,1],[69,1]];
+    let spans = variant === 'solid' ? [[54,6]] : variant === 'short' ? [[54,1],[57,4]] : [[54,1],[57,4],[69,1]];
+    if (['outline alias','outline shared pixels','outline shared palette'].includes(variant)) spans = [[54,6],...singles,...singles];
+    if (variant === 'outline short') spans = [[54,6],[54,1],[57,1]];
+    if (variant === 'outline short reverse') spans = [[54,6],[69,1]];
+    if (variant === 'outline' || variant === 'outline reverse') {
+      assert.deepEqual(actual.pixels.slice(54,72), Array(6).fill([51,62,73]).flat());
+      spans = [[54,6],[54,6],[54,6]];
+    }
+    assert.deepEqual(counted.fills, spans, variant);
+    if (variant === 'short') assert.deepEqual(actual.pixels.slice(54), [81,92,103,81]);
+    if (variant === 'mixed') assert.deepEqual(actual.pixels.slice(69,72), [51,62,73]);
+  }
+});
+
+async function checkOutlinePath(path,vertical=false,reversePath=[...path].reverse()){
+  const counted = await kernelOf('../web/native-ballz-draw-kernel.js', true);
+  for (const reverse of [false, true]) {
+    const visited=reverse?reversePath:path;
+    const [x0,y0]=visited[0], [x1,y1]=visited.at(-1);
+    function draw(kernel,storage='ordinary') {
+      const sc = scene(1, {replace:false}), destination=sc.alloc(0xac);
+      const stride=28;
+      const palette=storage==='shared'?sc.heap.registerStackStorage(new Uint8Array(new SharedArrayBuffer(1024))):
+        sc.alloc(storage==='short palette'?61:1024);
+      const pixels=(storage==='alias'?palette:storage==='shared pixels'?
+        sc.heap.registerStackStorage(new Uint8Array(new SharedArrayBuffer(stride*8))):sc.alloc(stride*8)).fill(211);
+      Object.defineProperty(sc.world,'global662cd8',{configurable:true,value:palette});
+      for (const color of [14,15]) sc.world.global663388[color]=color;
+      palette.set([81,92,103],14*4);palette.set(storage==='short palette'?[51]:[51,62,73],15*4);
+      const edgePixels=storage==='short pixels'?sc.alloc(y0*stride+x0*3+1).fill(211):null;
+      sc.heap.writePointer(destination,0,edgePixels?OTHER:SURFACE);sc.heap.writePointer(destination,0x94,pixels);
+      if(edgePixels){
+        let locks=0;
+        sc.world.invokeNativeSurfaceLineVirtual=(_receiver,_table,slot)=>{
+          sc.log.push('destination slot '+slot);
+          if(slot===4)return ++locks===1?pixels:edgePixels;
+          if(slot===0x10)return stride;
+          assert.fail('unexpected slot '+slot);
+        };
+      }
+      for (const [offset,value] of [[0xc,0],[0x10,0],[0x14,8],[0x18,8],[0x1c,stride]]) sc.d(destination,offset,value);
+      const raw=new Uint8Array(0x40);
+      sc.heap.registerStackStorage(raw);sc.K.Z=nativeRuntimeSpan(destination);
+      for (const [offset,value] of [[4,14],[8,-1],[0x1c,x0],[0x20,7-y0],[0x24,x1],[0x28,7-y1],[0x2c,1],[0x30,1],[0x34,15],[0x38,1]]) sc.d(raw,4+offset,value);
+      if(kernel.fillIndices)kernel.fillIndices.length=0;
+      const render=()=>kernel.surface(sc.K,destination,raw,nativeRuntimeSpan(raw));
+      if(storage==='short palette'||edgePixels)assert.throws(render,RangeError);else render();
+      return {pixels,edgePixels,log:sc.log};
+    }
+    const actual=draw(counted);assert.deepEqual(actual,draw(OLD));
+    const expected=new Uint8Array(28*8).fill(211);
+    for(const [x,y] of visited){
+      expected.set([51,62,73],y*28+x*3);
+      assert.deepEqual([...actual.pixels.subarray(y*28+x*3,y*28+x*3+3)],[51,62,73]);
+    }
+    if(vertical)assert.deepEqual(actual.pixels,expected);
+    // The second outline alone uses index 15. Each scalar fill fetches B,G,R again.
+    assert.equal(counted.fillIndices.filter(index=>index===15).length,0,'direct edge samples one BGR triplet without per-pixel fills');
+    const short=draw(counted,'short pixels');
+    assert.deepEqual(short,draw(OLD,'short pixels'));
+    assert.equal(short.edgePixels.at(-1),81,'left outline publishes blue before the missing green byte');
+    for(const storage of ['alias','shared','shared pixels','short palette']){
+      const fallback=draw(counted,storage);
+      assert.deepEqual(fallback,draw(OLD,storage),storage);
+      assert.equal(counted.fillIndices.filter(index=>index===15).length,storage==='short palette'?1:path.length,storage);
+      if(storage==='short palette'){
+        const first=y0*28+x0*3;
+        assert.deepEqual(Array.from(fallback.pixels.slice(first,first+3)),[51,92,103]);
+      }
+    }
+  }
+}
+test('vertical outline edges paint both directions without fetching their palette entry per pixel', ()=>
+  checkOutlinePath([[3,6],[3,5],[3,4],[3,3],[3,2],[3,1]],true));
+
+test('sloped outline edges sample one private palette entry across shallow and steep native rows',async()=>{
+  await checkOutlinePath([[1,6],[2,6],[3,5],[4,5],[5,4],[6,4]]);
+  await checkOutlinePath([[1,1],[1,2],[2,3],[2,4],[3,5],[3,6]]);
+  // A half-step tie takes the minor step in traversal order.
+  await checkOutlinePath([[1,2],[2,3],[3,3],[4,4],[5,4]],false,[[5,4],[4,3],[3,3],[2,2],[1,2]]);
+});
+
+test('clipped fuzzy sloped outlines retain native pixels and random draws across unusual strides',async()=>{
+  const counted=await kernelOf('../web/native-ballz-draw-kernel.js',true);
+  function draw(kernel,stride,reverse){
+    const sc=scene(1,{replace:false}),dst=sc.alloc(0xac),pixels=sc.alloc(448).fill(201);
+    const colors=sc.alloc(1024);
+    Object.defineProperty(sc.world,'global662cd8',{value:colors,configurable:true});
+    for(const color of [14,15])sc.world.global663388[color]=color;
+    colors.set([11,22,33],14*4);colors.set([41,52,63],15*4);
+    sc.heap.writePointer(dst,0,SURFACE);sc.heap.writePointer(dst,0x94,pixels);
+    for(const [offset,value] of [[0xc,0],[0x10,0],[0x14,11],[0x18,11],[0x1c,stride]])sc.d(dst,offset,value);
+    sc.K.Z=nativeRuntimeSpan(dst);
+    const raw=new Uint8Array(0x40);
+    sc.heap.registerStackStorage(raw);
+    // Both X endpoints are outside the clip. The positive fuzz changes the
+    // native row spans before the two sloped edges are painted.
+    for(const [offset,value] of [[4,14],[8,-1],[0xc,2],[0x1c,reverse?13:-2],[0x20,reverse?8:2],
+      [0x24,reverse?-2:13],[0x28,reverse?2:8],[0x2c,1],[0x30,1],[0x34,15],[0x38,1]])sc.d(raw,4+offset,value);
+    kernel.fillIndices?.splice(0);
+    const counts=[];
+    for(let pass=0;pass<2;pass++){
+      const before=sc.draws();
+      kernel.surface(sc.K,dst,raw,nativeRuntimeSpan(raw));
+      counts.push(sc.draws()-before);
+    }
+    return {pixels:[...pixels],counts,log:sc.log};
+  }
+  // Padding, overlapping rows, and a degenerate zero pitch supplied by the
+  // native surface. Zero pitch stays on the checked per-pixel path.
+  for(const stride of [37,13,0])for(const reverse of [false,true]){
+    const actual=draw(counted,stride,reverse);
+    assert.deepEqual(actual,draw(OLD,stride,reverse));
+    assert.ok(actual.counts[0]>0);
+    assert.equal(actual.counts[1],0);
+    assert.ok(actual.pixels.some((v,i)=>v===41&&actual.pixels[i+1]===52&&actual.pixels[i+2]===63));
+    assert.equal(counted.fillIndices.includes(15),stride===0);
+  }
+});
+
 function runSurface(kernel, seed) {
   const sc = scene(seed, { replace: seed % 7 === 0 });
   const raw = new Uint8Array(0x40).fill(sc.int(0, 255)); sc.stacks.push(raw); sc.heap.registerStackStorage(raw); sc.pen(null, raw);

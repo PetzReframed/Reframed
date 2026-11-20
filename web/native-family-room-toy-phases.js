@@ -74,6 +74,15 @@ import {createNativeSpriteBask} from './native-sprite-bask.js';
 import {createNativeSpriteShel,nativeSpriteShelSparkles,nativeSpriteShelRolls} from './native-sprite-shel.js';
 import {createNativeToyNightLight,isNativeNightLightTable,isNativeNightLightHostTable} from './native-toy-night-light.js';
 
+// The simple clock constructs a phase dispatcher for each draw. Its two
+// hands share the same stateless native raster in each world.
+const clockRasters=new WeakMap();
+function clockRaster(world){
+ let raster=clockRasters.get(world);
+ if(raster===undefined){raster=createNativeBallzWhiskers(world).raster;clockRasters.set(world,raster);}
+ return raster;
+}
+
 // Canonical module Host tables select native bodies independently of live root changes.
 export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Family Room toy phases require ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Family Room toy phases require synchronous ${name}.`);return r;};
@@ -241,7 +250,7 @@ export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
    const pi=()=>world.global669920===undefined?3.141592653589793:world.global669920,quarter=()=>world.global669910===undefined?1.5707963267948966:world.global669910;
    let angle=quarter()-((read(4)*pi())*2)*(1/60);end.field0=(cx+round((Math.cos(angle)*radius)*3))|0;
    angle=quarter()-((read(4)*pi())*2)*(1/60);end.field4=(cy-round((Math.sin(angle)*radius)*3))|0;
-   const line=()=>use('drawNativeClockHand',(d,a,b,c)=>createNativeBallzWhiskers(world).raster(d,a,b,c),destination,center,end,244);line();
+   const line=()=>world.drawNativeClockHand===undefined?clockRaster(world)(destination,center,end,244):call('drawNativeClockHand',destination,center,end,244);line();
    angle=quarter()-(((read(4)*(1/60)+read(8))*pi())*2)*(1/12);end.field0=(center.field0+round((Math.cos(angle)*radius)*2))|0;
    angle=quarter()-(((read(4)*(1/60)+read(8))*pi())*2)*(1/12);end.field4=(center.field4-round((Math.sin(angle)*radius)*2))|0;line();heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}

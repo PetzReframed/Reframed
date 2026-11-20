@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativeTextureSprite } from "../web/native-texture-sprite.js";
 import { createNativeTextureDrawing } from "../web/native-texture-drawing.js";
+import {createBrowserPalettePlatform, installBrowserPalettePlatform, WINDOWS_SYSTEM_COLORS} from "../web/browser-palette-platform.js";
 
 const rect = (field0, field4, field8, fieldc) => ({ field0, field4, field8, fieldc });
 function sprite(start, frames) {
@@ -55,6 +56,20 @@ test("43a8f0 reads signed origins, unsigned dimensions and packed 24-byte frame 
   assert.deepEqual(out, rect(-32768,32767,32767,98302));
 });
 
+test("sprite bounds retain delegated descriptor offsets and live RECT setter effects", () => {
+  const api=createNativeTextureSprite({}),source=sprite(0,[[1,2,3,4],[10,20,30,40]]);
+  const bytes=source.field18,data=new DataView(bytes.buffer);
+  let offset=0,reads=0;
+  Object.defineProperty(bytes,'byteOffset',{get(){reads++;return offset;}});
+  Object.defineProperty(bytes,'length',{value:24});
+  const output={set field0(value){this.x=value;data.setUint16(offset+10,12,true);}};
+  for(offset of [0,24]){
+    api.frameRectangle(source,output,0);
+    assert.deepEqual([output.x,output.field4,output.field8,output.fieldc],offset===0?[1,2,13,6]:[10,20,22,60]);
+  }
+  assert.equal(reads,2);
+});
+
 test("434800 clamps signed-short frame to zero and selects the preceding sprite", () => {
   const api = createNativeTextureSprite({});
   const a = sprite(0, [[1,2,3,4], [5,6,7,8]]), b = sprite(2, [[-1,-2,9,10]]);
@@ -89,6 +104,33 @@ test("initial435540 sprite path clips dimensions, not descriptor origins, then i
     ["blit", f.first, 0, f.castSurface, rect(0,0,2,1), { field0: 1, field4: 1 }]]);
   assert.deepEqual(requested, rect(-1,-1,9,9));
   assert.equal(f.bitmap.field148.field0, 7);
+});
+
+test("435540 draws browser filmstrip sprites without copying discarded logical palette entries", () => {
+  const f=fixture(),lastError={value:87};
+  const palette=createBrowserPalettePlatform({surface:{hostServices:{getDeviceCaps:()=>32}},systemColors:WINDOWS_SYSTEM_COLORS,lastError});
+  delete f.world.getNativeTextureSpritePaletteEntries;
+  installBrowserPalettePlatform(f.world,palette);
+  const log=new Uint8Array(4+1024);
+  log.set([0,3,0,1]);log.fill(77,4);
+  const handle=f.world.nativeTextureSpritePalette=palette.createPalette(log);
+  const draw=()=>f.api.draw(f.bitmap,0,f.surface,rect(-1,-1,9,9),rect(0,0,2,1),123);
+  const original=Uint8Array.prototype.set;
+  let copied=0;
+  try {
+    Uint8Array.prototype.set=function(src,...rest){if(this.length===1024&&src.length===1024)copied+=src.length;return original.call(this,src,...rest);};
+    draw();draw();
+    assert.equal(lastError.value,87);
+    palette.deletePalette(handle);draw();
+    assert.equal(lastError.value,6);
+  } finally { Uint8Array.prototype.set=original; }
+  assert.deepEqual(f.events.filter(Array.isArray),Array(3).fill(["blit",f.first,0,f.castSurface,rect(0,0,2,1),{field0:1,field4:1}]));
+  assert.equal(copied,0);
+  const retained=[];
+  f.world.getPaletteEntries=(...args)=>{retained.push(args[3]);return 0;};
+  draw();draw();
+  assert.equal(retained.length,2);assert.notEqual(retained[0],retained[1]);
+  assert.ok(retained.every(out=>out.length===1024));
 });
 
 test("sprite frame outside the final range or disjoint clip never calls destination services", () => {

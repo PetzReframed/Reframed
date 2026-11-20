@@ -5,13 +5,30 @@ import {createBrowserPictureKeeper,packBrowserPictureNow,browserPictureKeptForm}
 import {openBrowserPictureStorage} from '../web/browser-picture-storage.js';
 import {openBrowserNativePhotoStorage,createBrowserNativePhotoPersistence,browserPhotoBackupEntries,BROWSER_PHOTO_DIRECTORY} from '../web/browser-native-photo-storage.js';
 import {createBrowserRuntimeFilesystem} from '../web/browser-runtime-filesystem.js';
-import {createBrowserPictureGallery,browserPictureGalleryName,browserPictureFrameReferences,browserPictureGalleryBmp,browserPictureGalleryPngPixels,browserPictureGalleryView,browserPictureGalleryLabel,browserPictureGalleryTitle,browserPictureGalleryRooms,browserPictureGalleryCounts,browserPictureGalleryDeletion,BROWSER_PICTURE_GALLERY_SORTS,BROWSER_PICTURE_GALLERY_FORMATS} from '../web/browser-picture-gallery.js';
+import {createBrowserPictureGallery,browserPictureGalleryName,browserPictureFrameReferences,browserPictureGalleryBmp,browserPictureGalleryPngPixels,browserPictureGalleryView,browserPictureGalleryLabel,browserPictureGalleryTitle,browserPictureGalleryRooms,browserPictureGalleryRoomCounts,browserPictureGalleryCounts,browserPictureGalleryDeletion,BROWSER_PICTURE_GALLERY_SORTS,BROWSER_PICTURE_GALLERY_FORMATS} from '../web/browser-picture-gallery.js';
 import {browserPngToBmp} from '../web/browser-picture-png.js';
 import {encodePhotoPng,encodePhotoGif} from '../web/browser-photo-encoding.js';
 import {createBrowserApplicationMenuPlatform,BROWSER_PICTURE_GALLERY_COMMAND,browserPictureGalleryKeys,BROWSER_LOCAL_FILES_COMMAND} from '../web/browser-application-menu-platform.js';
 // The Picture Gallery's data (browser-picture-gallery.js) over the real frame picture and photo stores on a small
 // in-memory IndexedDB, a keeper that packs on the calling thread, and the File menu's row. The window, the game's side
 // and real IndexedDB are tests/check_browser_picture_gallery.py's. Every picture is made here.
+test('transparent gallery JPEG XL downloads encode the decoded rows without temporary BMP, RGB or mask buffers',async()=>{
+ const width=37,height=17,count=width*height,rgba=new Uint8ClampedArray(count*4+16).subarray(8,-8);
+ for(let i=0;i<count;i++)rgba.set([i%256,(i*17)%256,(i*53)%256,[0,1,127,255][i%4]],i*4);
+ const copy=rgba.slice(),clear=Uint8Array.from({length:count},(_,i)=>Number(rgba[i*4+3]===0));
+ const expected=encodePhotoPng(browserPictureGalleryBmp(width,height,rgba).subarray(14),{width,height,clear});
+ const item={kind:'photo',key:'petz0.jxl',name:'petz0.jxl',id:'owned',alpha:true};
+ const gallery=createBrowserPictureGallery({stores:{photos:{read:async()=>({id:'owned',bytes:Uint8Array.of(0xff,0x0a)})}},
+  keeper:{pixels:async()=>({width,height,rgba})}});
+ const sizes=new Set([count,count*3,54+Math.ceil(width*3/4)*4*height]),allocated=[],Bytes=Uint8Array;
+ let download;
+ try{
+  globalThis.Uint8Array=new Proxy(Bytes,{construct(target,args){if(sizes.has(args[0]))allocated.push(args[0]);return Reflect.construct(target,args);}});
+  download=await gallery.download(item,'png');
+ }finally{globalThis.Uint8Array=Bytes;}
+ assert.equal(download.extension,'png');assert.deepEqual(download.bytes,expected);assert.deepEqual(rgba,copy);
+ assert.deepEqual(allocated,[]);
+});
 function memoryIndexedDB(){
  const stores=new Map();let made=false;
  const order=(a,b)=>typeof a==='number'&&typeof b==='number'?a-b:String(a)<String(b)?-1:String(a)>String(b)?1:0,clone=v=>v instanceof Blob?v:structuredClone(v);
@@ -24,7 +41,8 @@ function memoryIndexedDB(){
     objectStore(name){const s=draft.get(name),keys=()=>[...s.rows.keys()].sort(order);
      return{getAll:()=>ask(()=>keys().map(k=>clone(s.rows.get(k)))),getAllKeys:()=>ask(keys),get:k=>ask(()=>clone(s.rows.get(k))),getKey:k=>ask(()=>s.rows.has(k)?k:undefined),delete:k=>ask(()=>{s.rows.delete(k);}),
       put:(value,key)=>ask(()=>{const row=clone(value);let k=key??(s.keyPath?row[s.keyPath]:undefined);if(k===undefined&&s.autoIncrement){k=s.next++;row[s.keyPath]=k;}s.rows.set(k,row);return k;}),
-      index:field=>({get:k=>ask(()=>clone([...s.rows.values()].find(row=>row[field]===k)))}),
+      index:field=>({get:k=>ask(()=>clone([...s.rows.values()].find(row=>row[field]===k))),
+       getKey:k=>ask(()=>[...s.rows].find(([,row])=>row[field]===k)?.[0])}),
       openCursor(){const list=keys(),request={};let at=0;const emit=()=>{queue.push(()=>{request.result=at<list.length?{value:clone(s.rows.get(list[at])),continue(){at++;emit();}}:null;request.onsuccess?.();});run();};emit();return request;}};}};
    run();return tx;}};
  return{store:name=>stores.get(name).rows,rows:name=>[...(stores.get(name)?.rows.values()??[])],indexedDB:{open(){const request={};queueMicrotask(()=>{request.result=db;if(!made)request.onupgradeneeded?.();request.onsuccess?.();});return request;}}};
@@ -51,6 +69,20 @@ test('download names contain only the export extension, with numbered collisions
  assert.equal(browserPictureGalleryName({kind:'frame',id:other},taken),'picture-'+other.slice(0,13)+'.bmp','two pictures sharing 12 digits take one more');
  assert.equal(browserPictureGalleryName({kind:'photo',name:'petz3.bmp'},taken),'petz3 (4).bmp');
  const bmp=browserPictureGalleryBmp(2,1,Uint8Array.of(255,0,0,255,0,0,255,255));assert.deepEqual([...bmp.subarray(54,62)],[0,0,255,255,0,0,0,0]);
+});
+
+test('multiword gallery search and name sorting read each eligible photo title once',()=>{
+ let reads=0;
+ const photo=(key,label,time)=>({kind:'photo',key,time,get label(){reads++;return label;}});
+ const items=[photo('a','Rover Portrait 10.png',7),photo('b','Rover Portrait 2.jxl',4),
+  photo('c','ROVER portrait 2.bmp',6),photo('d','Rover sleeping',1),
+  {kind:'frame',get label(){assert.fail('a filtered-out item must not be read');}}];
+ const names=browserPictureGalleryView(items,{show:'photos',search:'rover portrait',sort:'name'});
+ assert.deepEqual(names.map(row=>row.key),['c','b','a'],'numeric name order with newest first on ties');
+ assert.equal(reads,4);
+ reads=0;
+ browserPictureGalleryView(items,{show:'photos',sort:'newest'});
+ assert.equal(reads,0,'no title needed in an unfiltered date sort');
 });
 
 test('favorite pictures and photos resist stale deletion requests, and bulk selection excludes favorites',async()=>{
@@ -195,6 +227,12 @@ test('names: a typed name is one bounded line; a picture is shown and downloaded
  assert.equal(browserPictureGalleryName({...frame,label:'...'},taken),'picture.bmp');assert.equal(browserPictureGalleryName({...frame,label:'Garden'},taken,'jxl'),'Garden.jxl');assert.equal(browserPictureGalleryName(frame,taken,'jxl'),'picture-'+frame.id.slice(0,12)+'.jxl');
  assert.deepEqual([BROWSER_PICTURE_GALLERY_SORTS,BROWSER_PICTURE_GALLERY_FORMATS],[['newest','oldest','name','bytes','pixels'],['jxl','png','bmp','gif']]);
 });
+test('room totals in the gallery read each picture room once',()=>{
+ let reads=0;
+ const items=['Kitchen','Family Room','Kitchen',null,'',17,'__proto__'].map(room=>({get room(){reads++;return room;}}));
+ assert.deepEqual(browserPictureGalleryRoomCounts(items),[['Family Room',1],['Kitchen',2],['__proto__',1]]);
+ assert.equal(reads,items.length);
+});
 test('what a window shows: Show by kind, favorites or room, a search of the shown names, and five orders',()=>{
  const item=(kind,key,time,more={})=>({kind,key,id:key,name:kind==='photo'?key:null,label:null,favorite:false,room:null,time,size:100,width:10,height:10,...more});
  const items=[item('photo','petz1.png',50,{room:'Family Room',size:900}),item('photo','petz10.png',40,{room:'Kitchen',favorite:true,width:100}),item('photo','petz2.png',30,{label:'Zebra crossing',room:'Family Room'}),item('frame','aa',60,{name:'holiday 2.bmp',favorite:true,size:5000,width:640,height:480}),item('frame','bb',20,{}),item('frame','cc',20,{label:'apple pie'})];
@@ -264,6 +302,26 @@ test('a JPEG XL photo file from the photo writer\'s PNG: lossless with its alpha
  const wide=encodePhotoPng(bmp24(1025,1024,1).subarray(14));assert.ok(1025*1024>BROWSER_PICTURE_JXL_BAND);assert.equal((await browserPictureJxlPhotoTurns(wide)).reason,'dimensions');
  const broken=made.jxl.slice(0,12);await assert.rejects(browserPictureJxlPhotoTurns(broken),e=>typeof e.reason==='string');
  assert.equal((await keeper.photo(png,{thumb:8})).alpha,true);assert.ok(same((await keeper.photo(png)).file,made.jxl),'the keeper runs the same job');assert.equal((await keeper.photo(Uint8Array.of(1,2,3))).reason,'corrupt');
+});
+test('finishing a camera photo checks its current bytes without copying the mounted picture',async t=>{
+ const path=BROWSER_PHOTO_DIRECTORY+'\\petz0.jxl';
+ const fs=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz',BROWSER_PHOTO_DIRECTORY],currentDirectory:'C:\\Petz'});
+ const encoded=Uint8Array.of(0xff,0x0a,5);
+ const store={loadFiles:async()=>[],commit:async({stat})=>({id:'photo',stat,file:encoded})};
+ const live=await createBrowserNativePhotoPersistence({store,filesystem:fs});
+ const read=fs.fileBytes;
+ const copies=t.mock.method(fs,'fileBytes',read);
+ const original=Uint8Array.of(1,2,3,4);
+ for(const change of ['same','different','deleted']){
+  fs.mountFile({path,bytes:original});
+  const stored=live.closed({path,bytes:original});
+  if(change==='different')fs.mountFile({path,bytes:Uint8Array.of(1,2,3,5)});
+  if(change==='deleted')fs.removeFile(path);
+  assert.deepEqual(await stored,encoded);
+  const expected=change==='same'?encoded:change==='different'?Uint8Array.of(1,2,3,5):null;
+  assert.deepEqual(read(path),expected);
+ }
+ assert.equal(copies.mock.callCount(),0);
 });
 test('a photo taken as JPEG XL is kept as its own .jxl file: the game writes the photo writer\'s PNG for the moment, the store makes the file and the game\'s folder gets it; listed, shown, downloaded, backed up and restored from it',async()=>{
  await loadBrowserPictureJxl({encoder:true});const f=await fixture(),gallery=createBrowserPictureGallery({stores:{pictures:f.pictures,photos:f.photos},keeper});

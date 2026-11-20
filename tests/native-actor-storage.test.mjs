@@ -8,6 +8,63 @@ import { createNativeSpriteConstruction } from "../web/native-sprite-constructio
 import { createNativeFudgerControls } from "../web/native-fudger-controls.js";
 import { createNativePetConstruction } from "../web/native-pet-construction.js";
 
+test('four Ballz draw stacks project plain native fields without classifying fresh empty type lists',()=>{
+ const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const owners=Array.from({length:4},()=>memory.hostServices.allocateNativePetConstruction(0x294));
+ const arrays=new Set(),check=Array.isArray;
+ for(const [i,owner] of owners.entries()){
+  const views=createNativeHeapRecordViews(memory,owner);
+  const pen=views.record(0x40,0x40,{bytes:[0x18]});
+  pen.flag18=0x81;
+  try{
+   Array.isArray=function(value){const array=check(value);if(array&&value.length===0)arrays.add(value);return array;};
+   for(const [offset,size] of [[0x60,16],[0x2c,8],[0x1c,8],[0x84,16]]){
+    const rect=views.record(offset,size);rect.field0=-(i+offset);
+    assert.equal(new DataView(owner.buffer,owner.byteOffset).getInt32(offset,true),-(i+offset));
+   }
+  }finally{Array.isArray=check;}
+  assert.equal(owner[0x58],0x81);
+ }
+ assert.equal(arrays.size,0);
+});
+
+test('record projection preserves first and overflow identities during native binding',()=>{
+ const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const raw=memory.hostServices.allocateNativePetConstruction(32),bind=memory.bindView;
+ let views;
+ const seen=[];
+ memory.bindView=(record,allocation)=>{
+  const offset=record.backing.byteOffset-raw.byteOffset;
+  assert.equal(views.record(offset,4),record);
+  seen.push(offset);
+  if(offset===0)views.record(8,4);
+  return bind(record,allocation);
+ };
+ views=createNativeHeapRecordViews(memory,raw);
+ const first=views.record(0,8),second=views.record(8,4),third=views.record(16,4);
+ assert.equal(views.record(-0,4),first);
+ assert.equal(views.record(8,8),second);assert.equal(views.record(16,4),third);
+ assert.throws(()=>views.record(0,33),/allocated receiver backing/);
+ assert.deepEqual(seen,[0,8,16]);
+});
+
+test('failed record binding retains its projected bytes and respects native lifetime',()=>{
+ for(const offset of [0,8]){
+  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+  const raw=memory.hostServices.allocateNativePetConstruction(32);
+  const views=createNativeHeapRecordViews(memory,raw);
+  if(offset)views.record(0,4);
+  let failed;
+  memory.bindView=record=>{failed=record;throw Error('bind failure');};
+  assert.throws(()=>views.record(offset,4),/bind failure/);
+  assert.equal(views.record(offset,4),failed);
+  failed.field0=0x12345678;
+  assert.deepEqual([...raw.subarray(offset,offset+4)],[0x78,0x56,0x34,0x12]);
+  memory.hostServices.freeNativePetConstruction(raw);
+  assert.throws(()=>failed.field0,/freed/);
+ }
+});
+
 function fixture(kind, size) {
   const allocations = [];
   const memory = createNativeRuntimeMemory({ allocateBytes(size) {

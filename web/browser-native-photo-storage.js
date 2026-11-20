@@ -1,6 +1,7 @@
+import {canEncodeStorageName,nativeStorageName as nativeName,browserStorageName} from './browser-storage-filename.js';
 import {validateEncodedPhoto} from './browser-photo-encoding.js';
 import {nativeUnixTime} from './browser-system-time.js';
-import {browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptSize,browserPictureKeptForm,browserPictureKeptInfo,createBrowserPictureFiles,createBrowserPictureConversion} from './browser-picture-keep.js';
+import {browserPictureKeeper,browserPictureKeptCheck,browserPictureKeptSize,browserPictureKeptForm,browserPictureKeptInfo,createBrowserPictureFiles,createBrowserPictureConversion,restoreBrowserPictureFiles} from './browser-picture-keep.js';
 import {BROWSER_PICTURE_JXL_THUMB,browserPictureJxlFile,browserPictureJxlFileInfo} from './browser-picture-jxl.js';
 // Browser-saved Petz Photo files (C:\Petz\PetzPix\<name>.bmp: the photo and
 // postcard saves, 417920/WriteDIB 43cd10), kept apart from the native pet
@@ -28,11 +29,9 @@ export const BROWSER_PHOTO_DATABASE='petz-native.photos.v1';
 export const BROWSER_PHOTO_DIRECTORY='C:\\Petz\\PetzPix';
 export const BROWSER_PHOTO_MAX_BYTES=64*1024*1024;
 const STORE='files',PREFIX='PetzPix\\';
-const ansi=new Map(Array.from({length:256},(_,n)=>[new TextDecoder('windows-1252').decode(Uint8Array.of(n)),n]));
-const nativeName=name=>Array.from(name,c=>String.fromCharCode(ansi.get(c))).join('');
 const hash=id=>typeof id==='string'&&/^[0-9a-f]{64}$/.test(id);
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-function filename(name){if(typeof name!=='string'||name.length>240||!/^.+\.(?:bmp|gif|png|jxl)$/i.test(name)||/[\x00-\x1f\\/:*?"<>|]/.test(name)||[...name].some(c=>!ansi.has(c)))throw Error('Photo storage requires a bounded ANSI BMP, GIF, PNG or JPEG XL filename.');return name.toLowerCase();}
+function filename(name){if(typeof name!=='string'||name.length>240||!/^.+\.(?:bmp|gif|png|jxl)$/i.test(name)||/[\x00-\x1f\\/:*?"<>|]/.test(name)||!canEncodeStorageName(name))throw Error('Photo storage requires a bounded ANSI BMP, GIF, PNG or JPEG XL filename.');return name.toLowerCase();}
 const jpegxl=name=>/\.jxl$/i.test(String(name));
 function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))throw Error('Photo storage requires explicit signed32-bit file times.');return{mtime:stat.mtime,ctime:stat.ctime};}
 // WriteDIB 43cd10 writes "BM", a size field of the whole file, then the DIB. A .jxl photo is a JPEG XL file whose header
@@ -62,20 +61,22 @@ export async function browserPhotoBackupEntries(list,files){
  return entries;
 }
 // keeper: the codec service that packs and unpacks (browser-picture-keep.js).
-export async function openBrowserNativePhotoStorage({name=BROWSER_PHOTO_DATABASE,indexedDB=globalThis.indexedDB,keeper=browserPictureKeeper()}={}){
+export async function openBrowserNativePhotoStorage({name=BROWSER_PHOTO_DATABASE,indexedDB=globalThis.indexedDB,keeper=browserPictureKeeper(),archiveImports=false}={}){
  if(!indexedDB||typeof name!=='string'||!name)throw Error('Photo storage requires IndexedDB and a database name.');
- const db=await new Promise((resolve,reject)=>{const request=indexedDB.open(name,1);let failed=false;
+ const db=await new Promise((resolve,reject)=>{const request=indexedDB.open(name,archiveImports?2:1);let failed=false;
   const fail=e=>{failed=true;reject(e);};request.onblocked=()=>fail(Error('Photo storage is blocked by another tab.'));request.onerror=()=>fail(request.error);
-  request.onupgradeneeded=()=>{if(failed){request.transaction.abort();return;}request.result.createObjectStore(STORE,{keyPath:'ordinal',autoIncrement:true}).createIndex('key','key',{unique:true});};
+  request.onupgradeneeded=event=>{if(failed){request.transaction.abort();return;}
+   if(!event?.oldVersion)request.result.createObjectStore(STORE,{keyPath:'ordinal',autoIncrement:true}).createIndex('key','key',{unique:true});
+   if(archiveImports)request.result.createObjectStore('imports',{keyPath:'source'});};
   request.onsuccess=()=>{if(failed)request.result.close();else resolve(request.result);};
  });
  let closed=false;const active=new Set();
- function transaction(mode,work){if(closed)return Promise.reject(Error('Photo storage is closed.'));return new Promise((resolve,reject)=>{
-  let tx;try{tx=db.transaction(STORE,mode);}catch(e){reject(e);return;}active.add(tx);let result,failure;
+ function transaction(mode,work,scope=STORE){if(closed)return Promise.reject(Error('Photo storage is closed.'));return new Promise((resolve,reject)=>{
+  let tx;try{tx=db.transaction(scope,mode);}catch(e){reject(e);return;}active.add(tx);let result,failure;
   const abort=e=>{failure=e;try{tx.abort();}catch(cause){if(cause.name!=='InvalidStateError')throw cause;}};
   const observe=(request,fn)=>{request.onsuccess=()=>{try{fn(request.result);}catch(e){abort(e);}};};
   tx.oncomplete=()=>{active.delete(tx);resolve(result);};tx.onabort=()=>{active.delete(tx);reject(failure??tx.error??Error('Photo storage transaction aborted.'));};tx.onerror=()=>{};
-  try{work(tx.objectStore(STORE),v=>{result=v;},observe);}catch(e){abort(e);}
+  try{work(tx.objectStore(Array.isArray(scope)?scope[0]:scope),v=>{result=v;},observe,tx);}catch(e){abort(e);}
  });}
  function close(){if(closed)return;closed=true;for(const tx of active){try{tx.abort();}catch(e){if(e.name!=='InvalidStateError')throw e;}}db.close();}
  db.onversionchange=close;
@@ -84,9 +85,13 @@ export async function openBrowserNativePhotoStorage({name=BROWSER_PHOTO_DATABASE
  // game opens it (createBrowserPictureFiles; the game itself only looks for the names). The photos still kept as BMP
  // are packed afterwards.
  async function mountFiles(){
-  const rows=await transaction('readonly',(store,done,observe)=>observe(store.getAll(),done)),lazy=createBrowserPictureFiles({keeper}),files=[];let packed=false;
-  for(const row of rows){const entry=await rested(row);if(row.bytes)files.push({...entry,bytes:row.bytes,owned:true});else{packed=true;files.push({...entry,...lazy.file({path:entry.path,size:row.size,stat:entry.stat,packed:row.jxl,check:bytes=>photo(bytes,row.name)})});}}
-  if(packed)void keeper.ready().catch(()=>{});keeper.later(()=>convert());return files;
+  const rows=await transaction('readonly',(store,done,observe)=>observe(store.getAll(),done)),lazy=createBrowserPictureFiles({keeper}),files=[],legacy=[];let packed=false;
+  for(const row of rows){const entry=await rested(row);
+   if(waits(row))legacy.push(row.ordinal);
+   if(row.bytes)files.push({...entry,bytes:row.bytes,owned:true});else{packed=true;files.push({...entry,...lazy.file({path:entry.path,size:row.size,stat:entry.stat,packed:row.jxl,check:bytes=>photo(bytes,row.name)})});}}
+  if(packed)void keeper.ready().catch(()=>{});
+  if(legacy.length)keeper.later(()=>convert(legacy));
+  return files;
  }
  // convert() packs every photo a start finds still kept as bytes, and gives a package stored without a thumbnail one;
  // convert([ordinal, ...]) those (createBrowserPictureConversion). The bytes go only once their package has been
@@ -102,28 +107,48 @@ export async function openBrowserNativePhotoStorage({name=BROWSER_PHOTO_DATABASE
   const made=await keeper.pack(bytes,{thumb:BROWSER_PICTURE_JXL_THUMB});if(made===undefined)throw unavailable();if(made.reason)throw Error('Photo storage cannot keep '+name+' as JPEG XL ('+made.reason+').');return{...await browserPictureKeptForm(made.packed),...(made.thumb?{thumb:made.thumb}:{})};
  }
  const commit=file=>write(file);
+ // Select the first unused name in the same transaction as the insert. Two
+ // browser tabs can encode independently without racing for the same number.
+ function commitNumbered({prefix,limit,source=null,preferred=0,...file}){
+  if(typeof prefix!=='string'||!/^[a-z][a-z0-9_-]{0,79}$/i.test(prefix)||!Number.isSafeInteger(limit)||limit<0||limit>32767||!Number.isSafeInteger(preferred)||preferred<0)throw RangeError('Invalid numbered photo range.');
+  if(source!==null&&(!archiveImports||typeof source!=='string'||!source))throw Error('Invalid photo archive source.');
+  return limit?write({...file,name:prefix+'0.jxl',expectedId:null},{prefix,limit,source,preferred}):Promise.resolve(null);
+ }
+ const hasImported=source=>transaction('readonly',(store,done,observe)=>observe(store.getKey(source),key=>done(key!==undefined)),'imports');
  // A .jxl photo's bytes are its JPEG XL file or, from the game, the photo writer's PNG of it: then the record answered
  // also holds file, the JPEG XL file stored in its place.
- async function write({name,bytes,stat,expectedId,room=null}){
+ async function write({name,bytes,stat,expectedId,room=null},numbered=null){
   if(closed)throw Error('Photo storage is closed.');
   const key=filename(name),times=timestamps(stat),momentary=jpegxl(name)&&!browserPictureJxlFile(bytes);if(expectedId!==null&&!hash(expectedId))throw Error('Photo commit requires its expected prior content ID.');if(momentary)validateEncodedPhoto(bytes,'png');else photo(bytes,name);
   const owned=bytes.slice(),kept=await form(owned,name),id=await digest(kept.bytes??owned);
-  return transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),previous=>{
-   const old=previous===undefined?null:record(previous);if((old?.id??null)!==expectedId)throw Error('Photo save conflicts with a newer browser copy.');
-   const next={key,name,id,stat:times,...kept};if(old)next.ordinal=old.ordinal;if(typeof room==='string'&&room&&room.length<=64)next.room=room;
-   observe(store.put(next),ordinal=>done({...record({...next,ordinal}),...(momentary?{file:kept.bytes}:{})}));
-  }));
+  const source=numbered?.source;
+  return transaction('readwrite',(store,done,observe,tx)=>{
+   function save(name,key,previous){
+    const old=previous===undefined?null:record(previous);if((old?.id??null)!==expectedId)throw Error('Photo save conflicts with a newer browser copy.');
+    const next={key,name,id,stat:times,...kept};if(old)next.ordinal=old.ordinal;if(typeof room==='string'&&room&&room.length<=64)next.room=room;
+    if(source)tx.objectStore('imports').put({source});
+    observe(store.put(next),ordinal=>done({...record({...next,ordinal}),...(momentary||numbered?{file:kept.bytes}:{})}));
+   }
+   const index=store.index('key');
+   if(!numbered){observe(index.get(key),previous=>save(name,key,previous));return;}
+   function probe(n,prefer=false){
+    if(n===numbered.limit){done(null);return;}
+    const candidate=numbered.prefix+n+'.jxl',key=filename(candidate);
+    observe(index.getKey(key),ordinal=>{if(ordinal===undefined)save(candidate,key,undefined);else probe(prefer?0:n+1);});
+   }
+   if(source)observe(tx.objectStore('imports').getKey(source),existing=>{
+    if(existing!==undefined){done({imported:true});return;}
+    probe(numbered.preferred<numbered.limit?numbered.preferred:0,numbered.preferred>0&&numbered.preferred<numbered.limit);
+   });else probe(0);
+  },source?[STORE,'imports']:STORE);
  }
  // Player-backup restore of checked entries: every name not stored yet is packed, then all are added in one
  // transaction; a stored name is kept, whatever its content. A photo the packer cannot describe exactly (one another
  // program wrote) is left out and named in skipped.
- async function restoreFiles(entries){
-  const stored=new Set(await transaction('readonly',(store,done,observe)=>observe(store.getAll(),rows=>done(rows.map(row=>row.key))))),forms=new Map(),skipped=[];
-  for(const entry of entries)if(!stored.has(entry.key)){try{forms.set(entry.key,await form(entry.bytes,entry.name));}catch(error){if(error?.unavailable)throw error;skipped.push(entry.name);console.warn(error?.message??error);}}
-  return transaction('readwrite',(store,done,observe)=>{let index=0,imported=0,duplicates=0,kept=0;
-   const next=()=>{if(index===entries.length){done({imported,duplicates,kept,total:entries.length,...(skipped.length?{skipped}:{})});return;}const entry=entries[index++];
-    observe(store.index('key').get(entry.key),previous=>{if(previous===undefined){if(forms.has(entry.key)){store.put({key:entry.key,name:entry.name,id:entry.id,stat:entry.stat,...forms.get(entry.key)});imported++;}}else if(record(previous).id===entry.id)duplicates++;else kept++;next();});};
-   next();
+ function restoreFiles(entries){
+  return restoreBrowserPictureFiles(entries,transaction,record,async({key,name,id,stat,bytes})=>{
+   try{return {key,name,id,stat,...await form(bytes,name)};}
+   catch(error){if(error?.unavailable)throw error;console.warn(error?.message??error);return null;}
   });
  }
  // The Picture Gallery (browser-picture-gallery.js). catalog(): every photo without its package, one row read at a time:
@@ -142,7 +167,7 @@ export async function openBrowserNativePhotoStorage({name=BROWSER_PHOTO_DATABASE
  const annotate=({key,expectedId,label,favorite})=>transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),row=>{if(row===undefined||row.id!==expectedId){done(false);return;}
   const next={...row};if(label!==undefined){if(typeof label==='string'&&label)next.label=label.slice(0,80);else delete next.label;}if(favorite!==undefined){if(favorite===true)next.fav=true;else delete next.fav;}
   observe(store.put(next),()=>done(true));}));
- return{loadFiles,mountFiles,convert,commit,restoreFiles,catalog,read,remove,annotate,close};
+ return{loadFiles,mountFiles,convert,commit,commitNumbered,hasImported,restoreFiles,catalog,read,remove,annotate,close};
 }
 // Startup restore and the photo file close. Stored photos enter the virtual
 // PetzPix folder before native startup. CRT fclose of a "wb" file in that
@@ -157,11 +182,16 @@ export async function createBrowserNativePhotoPersistence({store,filesystem,now=
  // A .jxl photo the game wrote as the photo writer's PNG: once its JPEG XL file is stored (file), that file takes the
  // PNG's place in the game's folder, only while the game's file is still the one closed.
  // closed() answers the file as it was stored (that JPEG XL file, else the bytes closed), or null when it was not.
- const same=(a,b)=>a instanceof Uint8Array&&a.length===b.length&&a.every((x,i)=>x===b[i]);
+ function stillCurrent(path,expected){
+  if(filesystem.fileMatches)return filesystem.fileMatches(path,expected);
+  if(!filesystem.fileExists(path))return false;
+  const bytes=filesystem.fileBytes?.(path);
+  return bytes instanceof Uint8Array&&bytes.length===expected.length&&bytes.every((value,index)=>value===expected[index]);
+ }
  function closed({path,bytes}){const match=pattern.exec(path);if(!match)return null;
-  const name=new TextDecoder('windows-1252').decode(Uint8Array.from(match[1],c=>c.charCodeAt(0))),key=name.toLowerCase(),seconds=nativeUnixTime(now());let where=null,stored=null;try{where=typeof room==='function'?room():null;}catch{}
+  const name=browserStorageName(match[1]),key=name.toLowerCase(),seconds=nativeUnixTime(now());let where=null,stored=null;try{where=typeof room==='function'?room():null;}catch{}
   queue=queue.then(async()=>{if(failure)return;const prior=heads.get(key),{file,...head}=await store.commit({name,bytes,stat:{ctime:prior?.stat.ctime??seconds,mtime:seconds},expectedId:prior?.id??null,...(typeof where==='string'&&where?{room:where}:{})});heads.set(key,head);stored=file instanceof Uint8Array?file:bytes.slice();
-   if(file instanceof Uint8Array&&filesystem.fileExists(path)&&same(filesystem.fileBytes?.(path),bytes))filesystem.mountFile({path,bytes:file,stat:head.stat,owned:true});})
+   if(file instanceof Uint8Array&&stillCurrent(path,bytes))filesystem.mountFile({path,bytes:file,stat:head.stat,owned:true});})
    .catch(error=>{failure=error;if(typeof onFailure==='function')onFailure(error);});
   return queue.then(()=>stored);
  }
@@ -170,4 +200,14 @@ export async function createBrowserNativePhotoPersistence({store,filesystem,now=
  // save a new photo under that name (its free-name search reuses the number, as in the original).
  function forget(key){const head=heads.get(key);if(!head)return false;heads.delete(key);if(filesystem.fileExists(head.path))filesystem.removeFile(head.path);return true;}
  return{closed,settled,forget};
+}
+
+export function createBrowserPhotoOutputClose({closed,onFileDownload,keeping}){
+ return file=>{
+  const kept=closed(file);
+  if(!/^c:\\petz\\petzpix\\[^\\]+$/i.test(file.path)||typeof onFileDownload!=='function'||keeping())return;
+  const name=file.path.slice(file.path.lastIndexOf('\\')+1);
+  const output=/\.jxl$/i.test(name)&&kept?kept:file.bytes.slice();
+  Promise.resolve(output).then(bytes=>{if(bytes)return onFileDownload({name,bytes});}).catch(error=>console.error(error));
+ };
 }

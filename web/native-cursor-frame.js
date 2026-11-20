@@ -63,13 +63,15 @@ export function createNativeCursorFrame(actor, world) {
 
 const ORIGINAL_SHA256 = "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab";
 
-// Preload/decode before entering the synchronous native tick. No asynchronous
-// image substitution, invented animation, or generated cursor silhouette.
+// Load PNGs before the synchronous native tick. DOM load events work on
+// WebKit even when Image.decode() rejects a displayable image.
 export async function loadOriginalCursorFrames({
   manifestUrl = "/api/ui/cursor",
   imageUrl = frame => `/api/ui/cursor/${frame}`,
   fetchImpl = globalThis.fetch,
   ImageClass = globalThis.Image,
+  view = globalThis,
+  timeoutMs = 5000,
 } = {}) {
   const response = await fetchImpl(manifestUrl);
   if (!response.ok) throw new Error(`Original cursor manifest HTTP ${response.status}`);
@@ -88,27 +90,51 @@ export async function loadOriginalCursorFrames({
         frame.hotspotY < 0 || frame.hotspotY >= 32) {
       throw new Error("Invalid or unsupported original cursor frame/hotspot/inversion");
     }
-    resources.set(frame.groupId, null);
+    resources.set(frame.groupId, Object.freeze({ ...frame, image: null, url: null }));
   }
-  await Promise.all(manifest.frames.map(async frame => {
-    const image = new ImageClass();
-    image.src = imageUrl(frame.frame);
-    try {
-      await image.decode();
-    } catch (cause) {
-      throw new Error(`Original cursor frame ${frame.frame} could not be decoded`, { cause });
+  if (view.matchMedia?.("(any-pointer: coarse)")?.matches && !view.matchMedia("(any-pointer: fine)")?.matches) return resources;
+  const pending = new Set();
+  let next = 0;
+  function stop() {
+    next = manifest.frames.length;
+    for (const finish of pending) finish(false);
+  }
+  const deadline = setTimeout(stop, timeoutMs);
+  async function loadFrames() {
+    while (next < manifest.frames.length) {
+      const frame = manifest.frames[next++], url = imageUrl(frame.frame);
+      let image;
+      try { image = new ImageClass(); } catch { continue; }
+      const loaded = await new Promise(resolve => {
+        const events = "onload" in image;
+        const finish = ok => {
+          if (!pending.delete(finish)) return;
+          if (events) image.onload = image.onerror = null;
+          resolve(ok);
+        };
+        const ready = () => finish(true), failed = () => finish(false);
+        pending.add(finish);
+        try {
+          if (events) { image.onload = ready; image.onerror = failed; }
+          image.src = url;
+          if (image.complete && image.naturalWidth > 0) ready();
+          else if (!events) Promise.resolve(image.decode()).then(ready, failed);
+        } catch { failed(); }
+      });
+      if (!loaded && !(image.complete && image.naturalWidth === frame.width && image.naturalHeight === frame.height)) continue;
+      if (image.naturalWidth !== frame.width || image.naturalHeight !== frame.height) {
+        throw new Error(`Original cursor frame ${frame.frame} has incorrect image dimensions`);
+      }
+      if (image.complete) resources.set(frame.groupId, Object.freeze({ ...frame, image, url: image.src }));
     }
-    if (image.naturalWidth !== frame.width || image.naturalHeight !== frame.height) {
-      throw new Error(`Original cursor frame ${frame.frame} has incorrect image dimensions`);
-    }
-    resources.set(frame.groupId, Object.freeze({ ...frame, image, url: image.src }));
-  }));
+  }
+  try { await Promise.all(Array.from({ length: 4 }, loadFrames)); }
+  finally { clearTimeout(deadline); stop(); }
   return resources;
 }
 
-// CSS delivers decoded original images; IDC_ARROW uses the browser system arrow.
-// "auto" is mandatory CSS syntax, not a substitute resource: decode is required
-// before use, and dimensions are within Edge's native custom-cursor limits.
+// CSS delivers original images with their hotspots. When a group has no
+// displayable image, its native handle displays the system arrow.
 // The cursor goes on the main window's client element (clientElement(main), the
 // HWND at main +540): SetClassLong(GCL_HCURSOR) makes it the class cursor that
 // DefWindowProc's WM_SETCURSOR shows on every move over the client area, so CSS
@@ -129,11 +155,11 @@ export function createBrowserCursorFrameHost({ clientElement, resources, getMain
   let shown = null, image = null, imageUrl = null, drawn = false;
   const apply = (main, resource) => {
     const system = resource===arrow||resource===wait;
-    if (!system && (!resource || resources.get(resource.groupId) !== resource || !resource.image?.complete ||
-        resource.image.naturalWidth !== 32 || resource.image.naturalHeight !== 32)) {
+    if (!system && (!resource || resources.get(resource.groupId) !== resource || (resource.image !== null &&
+        (!resource.image?.complete || resource.image.naturalWidth !== 32 || resource.image.naturalHeight !== 32)))) {
       throw new Error("Original cursor resource is missing or not decoded");
     }
-    shown = { main, resource }; show();
+    shown = { main, resource: resource.image === null ? arrow : resource }; show();
   };
   function show() {
     const { main, resource } = shown, element = clientElement(main);
@@ -153,8 +179,13 @@ export function createBrowserCursorFrameHost({ clientElement, resources, getMain
     }
     if (drawn) { image.hidden = true; drawn = false; }
     if(system){element.style.cursor=resource.cursor;if(element.style.cursor!==resource.cursor)throw new Error('Browser rejected system cursor');return;}
-    element.style.cursor = `url(${JSON.stringify(resource.url)}) ${resource.hotspotX} ${resource.hotspotY}, auto`;
-    if (!element.style.cursor.startsWith("url(")) throw new Error("Browser rejected the original cursor image");
+    // CSS can silently ignore an unsupported URL declaration, leaving the
+    // previous valid cursor in place. Give that case a visible system cursor.
+    element.style.cursor = "default";
+    try {
+      element.style.cursor = `url(${JSON.stringify(resource.url)}) ${resource.hotspotX} ${resource.hotspotY}, auto`;
+      if (!element.style.cursor.startsWith("url(")) element.style.cursor = "default";
+    } catch { element.style.cursor = "default"; }
   }
   pull?.watchPull(() => { if (shown) show(); });
   return {

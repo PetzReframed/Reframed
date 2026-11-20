@@ -93,6 +93,126 @@ function compare(name,cases,setup,action){
   assert.deepEqual(states[0],states[1],`${name} case ${n}`);
  }
 }
+test('a plain grey circle fills its wide BGR rows in bulk with native pixel parity',()=>{
+ const counts=[],results=pair().map(f=>{
+  Object.assign(f.pen,{field0:0,field4:42,field8:42,fieldc:0,field10:null,field1c:-1,
+   field20:12,field24:12,field28:37,field2c:37,field3c:null});
+  f.world.global663388[42]=42;f.world.global662cd8.set([117,117,117,0],42*4);
+  const buffer=f.s.field94.buffer,fill=Uint8Array.prototype.fill,widths=[];
+  Uint8Array.prototype.fill=function(value,start,end){
+   if(this.buffer===buffer&&value===117)widths.push(end-start);
+   return fill.call(this,value,start,end);
+  };
+  try{return f.run(()=>f.circle.draw(f.s,f.pen));}finally{Uint8Array.prototype.fill=fill;counts.push(widths);}
+ });
+ assert.deepEqual(results[0],results[1]);assert.equal(results[0].outcome.value,true);
+ assert.ok(counts[0].length>=16&&counts[0].reduce((a,b)=>a+b,0)>900,'expected wide circle rows to use contiguous byte fills');
+ assert.deepEqual(counts[1],[]);
+});
+
+test('a solid coloured circle writes four BGR pixels with three packed stores',()=>{
+ const stores=[],results=pair().map(f=>{
+  Object.assign(f.pen,{field0:0,field4:42,field8:42,fieldc:0,field10:null,field1c:-1,
+   field20:12,field24:12,field28:37,field2c:37,field3c:null});
+  f.world.global663388[42]=42;
+  f.world.global662cd8.set([11,53,177,0],42*4);
+  const buffer=f.s.field94.buffer,write=DataView.prototype.setUint32;
+  let count=0;
+  DataView.prototype.setUint32=function(offset,value,littleEndian){
+   if(this.buffer===buffer)count++;
+   return write.call(this,offset,value,littleEndian);
+  };
+  try{return f.run(()=>f.circle.draw(f.s,f.pen));}
+  finally{DataView.prototype.setUint32=write;stores.push(count);}
+ });
+ assert.deepEqual(results[0],results[1]);
+ assert.equal(results[0].outcome.value,true);
+ assert.ok(stores[0]>=225,'expected packed stores for at least 300 coloured pixels');
+ assert.equal(stores[0]%3,0);
+ assert.equal(stores[1],0);
+});
+
+test('wide grey spans retain shared and aliased stores and the first out-of-range fault',()=>{
+ const palette=Uint8Array.of(117,117,117,0),shared=new Uint8Array(new SharedArrayBuffer(30));
+ const alias=new Uint8Array(30);alias.set(palette);
+ const clipped=new Uint8Array(28),buffers=new Set([shared.buffer,alias.buffer,clipped.buffer]);
+ const fill=Uint8Array.prototype.fill;let bulk=0;
+ Uint8Array.prototype.fill=function(...args){if(buffers.has(this.buffer))bulk++;return fill.apply(this,args);};
+ try{
+  fillNativePaletteSpan(shared,palette,3,9,0);
+  fillNativePaletteSpan(alias,alias,3,9,0);
+  assert.throws(()=>fillNativePaletteSpan(clipped,palette,3,9,0),RangeError);
+ }finally{Uint8Array.prototype.fill=fill;}
+ assert.deepEqual([...shared],[0,0,0,...Array(27).fill(117)]);
+ assert.ok(alias.every(v=>v===117));
+ assert.deepEqual([...clipped],[0,0,0,...Array(25).fill(117)]);
+ assert.equal(bulk,0);
+});
+
+test('solid coloured spans respect unaligned subview starts and every BGR tail',()=>{
+ const palette=Uint8Array.of(243,37,129,0);
+ for(let at=0;at<4;at++)for(let count=8;count<12;count++){
+  const storage=new Uint8Array(42).fill(73),expected=storage.slice();
+  const pixels=storage.subarray(2,40);
+  for(let i=0;i<count*3;i++)expected[2+at+i]=palette[i%3];
+  fillNativePaletteSpan(pixels,palette,at,count,0);
+  assert.deepEqual(storage,expected,`view offset ${at}, length ${count}`);
+ }
+});
+
+test('solid coloured spans preserve shared, overlapping and truncated byte writes',()=>{
+ const palette=Uint8Array.of(11,53,177,0),alias=new Uint8Array(32);
+ const shared=new Uint8Array(new SharedArrayBuffer(32)),short=new Uint8Array(31);
+ const buffers=new Set([alias.buffer,shared.buffer,short.buffer]);
+ const write=DataView.prototype.setUint32;
+ let packed=0;
+ DataView.prototype.setUint32=function(...args){
+  if(buffers.has(this.buffer))packed++;
+  return write.apply(this,args);
+ };
+ alias.set(palette);
+ try{
+  fillNativePaletteSpan(shared,palette,2,10,0);
+  fillNativePaletteSpan(alias,alias,1,10,0);
+  assert.throws(()=>fillNativePaletteSpan(short,palette,2,10,0),RangeError);
+ }finally{DataView.prototype.setUint32=write;}
+ const expected=Uint8Array.from({length:32},(_,i)=>i<2?0:palette[(i-2)%3]);
+ assert.deepEqual(shared,expected);
+ assert.deepEqual(short,expected.subarray(0,31));
+ assert.deepEqual(alias,Uint8Array.from({length:32},(_,i)=>i<31?11:0));
+ assert.equal(packed,0);
+});
+
+test('solid coloured spans reuse each destination view and sample the current palette',()=>{
+ const storage=new Uint8Array(66).fill(61),expected=storage.slice();
+ const views=[storage.subarray(1,34),storage.subarray(32,65)];
+ const palette=Uint8Array.of(31,47,231,0),seen=new Set();
+ const write=DataView.prototype.setUint32;
+ DataView.prototype.setUint32=function(...args){
+  if(this.buffer===storage.buffer)seen.add(this);
+  return write.apply(this,args);
+ };
+ try{
+  for(const index of [0,1,0]){
+   palette[1]++;
+   fillNativePaletteSpan(views[index],palette,2,9,0);
+   for(let i=0;i<27;i++)expected[views[index].byteOffset+2+i]=palette[i%3];
+   assert.deepEqual(storage,expected);
+  }
+ }finally{DataView.prototype.setUint32=write;}
+ assert.equal(seen.size,2);
+});
+
+test('resized coloured destinations retain byte writes past their original end',
+ {skip:typeof ArrayBuffer.prototype.resize!=='function'},()=>{
+ const buffer=new ArrayBuffer(24,{maxByteLength:48}),pixels=new Uint8Array(buffer);
+ const palette=Uint8Array.of(15,38,199,0);
+ fillNativePaletteSpan(pixels,palette,0,8,0);
+ buffer.resize(48);
+ fillNativePaletteSpan(pixels,palette,24,8,0);
+ assert.deepEqual(pixels,Uint8Array.from({length:48},(_,i)=>palette[i%3]));
+});
+
 test('surface circles match the previous rasterizers for every material, fuzz and clip',()=>{
  compare('surface circle',800,(random,f)=>circlePen(random,f),f=>f.circle.draw(f.s,f.pen));
 });

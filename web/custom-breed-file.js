@@ -18,7 +18,7 @@
 //   its bytes; the rows of the two shared Rez modules come from the shipped packets the game already holds.
 //   tests/custom-breed-file.test.mjs proves the result equal to the server's packet for all 32 shipped files.
 import {NATIVE_BREED_CODE_EVIDENCE,NATIVE_PETZ4_BREED_CODE_EVIDENCE} from './native-breed-code-evidence.js';
-import {nativeLnzInventory,validateNativeResourceBitmap} from './native-texture-resources.js';
+import {nativeLnzInventory,validateNativeResourceBitmap} from './native-resource-inspection.js';
 
 export const CUSTOM_BREED_LIMITS=Object.freeze({fileBytes:4*1024*1024,resourceBytes:4*1024*1024,packetBytes:16*1024*1024,resources:768,sections:16,entries:4096,name:96});
 // code: why the file is refused (a window shows the sentence of ui-en.json customBreeds.refused.<code>); detail: the name or number the sentence carries.
@@ -186,7 +186,10 @@ function analyse(fileName,bytes,policy=false){
 
 // What a player's breed file is, or a CustomBreedError saying why it cannot be used. Changes nothing.
 export function inspectCustomBreedFile(fileName,bytes){
- const found=analyse(fileName,bytes,true),{stem,species,parent,own,strings}=found,sha256=customBreedSha256(bytes);
+ return describeBreed(fileName,bytes,analyse(fileName,bytes,true));
+}
+function describeBreed(fileName,bytes,found){
+ const {stem,species,parent,own,strings}=found,sha256=customBreedSha256(bytes);
  if(sha256===parent.sha256)refuse('unchanged',parent.name);
  const breedName=strings.get(1001)??'',petName=strings.get(1000)??'',listedName=strings.get(1004)??breedName;
  for(const text of [breedName,petName,listedName])if(!/^[\x20-\x7e]{1,96}$/.test(text))refuse('identity','names');
@@ -219,10 +222,36 @@ export function customBreedClash(description,others){
  return null;
 }
 
+// Local Files may replace its own file. An independent pack must own every adoption identity it offers.
+export function additiveBreedClash(description,others){
+ const file=description.fileName.toLowerCase(),listed=description.listedName.toLowerCase();
+ // STRINGTABLE/63, slots 1004 (listed name) and 1001 (fallback), in all 32 retail modules:
+ // each displayed name matches its filename stem. The IDs are 10:1003 +68.
+ for(const stock of NATIVE_BREED_CODE_EVIDENCE){
+  const name=stock.name.toLowerCase();
+  if(name===file||name.slice(0,-4)===listed)return{code:'name-clash',detail:stock.name};
+  if(stock.id===description.id)return{code:'id-clash',detail:stock.name};
+ }
+ const same=others.find(other=>other.fileName.toLowerCase()===file);
+ return same?{code:'name-clash',detail:same.fileName}:customBreedClash(description,others);
+}
+
 // The startup packet for a breed file. stockPackets: the shipped breeds' packets (the game's payload.breeds).
 // No policy here: the shipped files themselves build their own packets through it (the test of this builder).
 export function buildBreedStartupPacket({fileName,bytes,stockPackets}){
- const {species,module,parent,own}=analyse(fileName,bytes),folder=species==='cat'?'Catz':'Dogz',containers=[`${folder}/${fileName}`,`${folder} 5 Rez.dll`,'Petz 5 Rez.dll'];
+ return startupPacket(fileName,bytes,stockPackets,analyse(fileName,bytes));
+}
+
+// Analyse this input on each admission. The checked resource offsets and digest stay within this synchronous call.
+export function prepareCustomBreedFile({fileName,bytes,stockPackets},others=[]){
+ const found=analyse(fileName,bytes,true),description=describeBreed(fileName,bytes,found);
+ const clash=customBreedClash(description,others);
+ if(clash)refuse(clash.code,clash.detail);
+ return {description,packet:startupPacket(fileName,bytes,stockPackets,found,description.sha256)};
+}
+
+function startupPacket(fileName,bytes,stockPackets,{species,module,parent,own},sha256){
+ const folder=species==='cat'?'Catz':'Dogz',containers=[`${folder}/${fileName}`,`${folder} 5 Rez.dll`,'Petz 5 Rez.dll'];
  if(!Array.isArray(stockPackets))refuse('game','packets');
  const parentPacket=stockPackets.find(packet=>packet?.modules?.[0]?.sha256===parent.sha256);if(!parentPacket)refuse('game',parent.name);
  // The shared modules' rows the game holds, by identity, from every shipped breed's packet.
@@ -267,6 +296,6 @@ export function buildBreedStartupPacket({fileName,bytes,stockPackets}){
  if(count>CUSTOM_BREED_LIMITS.resources)refuse('too-many',String(count));
  if(total>CUSTOM_BREED_LIMITS.packetBytes)refuse('too-large',String(total));
  return{version:1,scope:'breed-startup-resources',breedId:`${species}-${customBreedSha256(Uint8Array.from(fileName.toLowerCase(),c=>c.charCodeAt(0))).slice(0,16)}`,species,textures,
-  modules:[{container:containers[0],size:bytes.length,sha256:customBreedSha256(bytes),resources:rows[0]},{...heads[1],resources:rows[1]},{...heads[2],resources:rows[2]}],
+  modules:[{container:containers[0],size:bytes.length,sha256:sha256??customBreedSha256(bytes),resources:rows[0]},{...heads[1],resources:rows[1]},{...heads[2],resources:rows[2]}],
   lnz:{entry:adults.length===1?adults[0]+'.lnz':null,entries:adults.map(name=>name+'.lnz')},breedModule:{encoded:bytes.slice()}};
 }

@@ -3,11 +3,31 @@
 // (bundle.js, playpen.js, world.js) over the whole space the page gives it: the eggs in their crate, one taken out
 // with the pointer, hatching, its creature moving as its scripts move it (milestones 5 and 6), the hand as the cursor.
 import {createBrowserI18n} from '../browser-i18n.js';
-import {openOddballzStorage,ODDBALLZ_STORAGE_FORMAT} from './storage.js';
-import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,loadOddballzCursors} from './bundle.js';
-import {createOddballzPlaypen,oddballzStageLayout,oddballzSurfaceRgba} from './playpen.js';
+import {presentBrowserMenubar,presentBrowserMenuItem,presentBrowserMenuPanel,bindBrowserMenuDismissal} from '../browser-menubar.js';
+import {openOddballzEggPackStorage,openOddballzStorage,ODDBALLZ_STORAGE_FORMAT} from './storage.js';
+import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,loadOddballzCursors,loadOddballzFood,loadOddballzShelfResources,loadOddballzTextTips,loadOddballzPopupStrings,loadOddballzEggTipTables,loadOddballzBrainDefaults,hasOddballzEggInfo,loadOddballzEggInfo,hasOddballzAbout,loadOddballzAbout} from './bundle.js';
+import {bindOddballzEggProfileImport,guardPendingEggWrite} from './egg-profile-page.js';
+import {bindOddballzEggInfo,bindOddballzEggName} from './egg-info-page.js';
+import {hasOddballzHelp,loadOddballzHelp,hasOddballzOrder,loadOddballzOrder,hasOddballzStartupScreens,loadOddballzStartupScreens} from './bundle.js';
+import {bindOddballzBackgroundOptions,restoreOddballzBackground} from './background-options.js';
+import {enableLegacyShelfButton,refreshOddballzShelfFlavor,refreshOddballzShelfLollipop} from './shelf-contents.js';
+import {resetOddballzPaint} from './ballz.js';
+import {createOddballzPlaypen,createOddballzSurface,oddballzStageLayout,oddballzPackedPalette} from './playpen.js';
+import {oddballzStartupSeed} from './raster.js';
 import {ODDBALLZ_UPDATE_MS} from './creature.js';
-export async function mountOddballzShell(doc,{t=createBrowserI18n().t,fetch=globalThis.fetch,indexedDB=globalThis.indexedDB}={}){
+import {oddballzOnCrate} from './egg.js';
+import {ODDBALLZ_CURSOR_RESOURCE} from './cursor.js';
+import {loadOddballzShelfWaves,createOddballzPlaypenWaveOutput,createOddballzShelfSound} from './shelf-sound.js';
+import {bindOddballzCameraNotice,bindOddballzPhotoPreview} from './photo-page.js';
+import {hasOddballzPhotoResources} from './camera.js';
+import {bindOddballzPhotoLibrary} from './photo-library.js';
+import {createOddballzTextCanvas} from './text-tips-canvas.js';
+function showProfileFailure(doc,t,key,error){
+ const status=doc.getElementById('oddballz-storage');
+ if(status){status.textContent=t(key);status.setAttribute('role','alert');}
+ if(error&&error.name!=='NotSupportedError'&&error.name!=='SecurityError')globalThis.console?.error(error);
+}
+export async function mountOddballzShell(doc,{t=createBrowserI18n().t,fetch=globalThis.fetch,indexedDB}={}){
  for(const element of doc.querySelectorAll('[data-i18n]'))element.textContent=t(element.dataset.i18n);
  const status=doc.getElementById('oddballz-status');
  try{
@@ -15,14 +35,17 @@ export async function mountOddballzShell(doc,{t=createBrowserI18n().t,fetch=glob
   const state=await response.json();
   if(state?.format!=='oddballz-status-v1'||!Number.isInteger(state.milestone)||!Number.isInteger(state.milestones)||typeof state.name!=='string')throw Error('Invalid Oddballz status.');
   doc.getElementById('oddballz-milestone').textContent=t('oddballz.milestone',{number:state.milestone,total:state.milestones,name:state.name});
-  const storage=await openOddballzStorage({indexedDB});
-  try{
-   await storage.writeVersion({milestone:state.milestone});
-   const record=await storage.readVersion();
-   if(record?.format!==ODDBALLZ_STORAGE_FORMAT||record.milestone!==state.milestone)throw Error('Oddballz storage did not keep its version record.');
-  }finally{storage.close();}
-  doc.getElementById('oddballz-storage').textContent=t('oddballz.storageReady');
   status.textContent=t('oddballz.building');
+  try{
+   const storage=await openOddballzStorage({indexedDB});
+   try{
+    await storage.writeVersion({milestone:state.milestone});
+    const record=await storage.readVersion();
+    if(record?.format!==ODDBALLZ_STORAGE_FORMAT||record.milestone!==state.milestone)throw Error('Oddballz storage did not keep its version record.');
+   }finally{storage.close();}
+   const storageStatus=doc.getElementById('oddballz-storage');
+   if(!storageStatus.textContent)storageStatus.textContent=t('oddballz.storageReady');
+  }catch(error){showProfileFailure(doc,t,'oddballz.profilesUnavailable',error);}
  }catch(error){
   status.textContent=t('oddballz.error');status.setAttribute('role','alert');
   globalThis.console?.error(error);
@@ -33,7 +56,7 @@ export async function mountOddballzShell(doc,{t=createBrowserI18n().t,fetch=glob
 // zoom on a very large page, at least 375 by 300); the canvas holds the stage's pixels and is shown at the layout's
 // size, whole pixels kept sharp, in the middle of the box on whole pixels of the window. When the box changes size the stage takes the new size as the original's window did
 // (createOddballzPlaypen: the shelf stays where it is and only its top strip is kept inside). ?background=<NAME> shows
-// one of the playpen backgrounds instead of the first start's "Logo". A server without the bundle leaves the canvas
+// one of the playpen backgrounds instead of the plain grey default. A server without the bundle leaves the canvas
 // hidden and says the art is not there. The canvas's data-stage, data-zoom and data-shelf name what is drawn,
 // data-updates how many updates the playpen has had, data-creature where the creature's rectangle is once one is out and
 // data-frame its frame, data-egg the code of the egg out, data-states the creature's global state and state, data-cursor
@@ -48,75 +71,1581 @@ export const ODDBALLZ_UPDATES_A_FRAME=2;
 // original's; the second press of a double click is a double click and not a press (CS_DBLCLKS), as is every second
 // press of a run (Windows starts a new double click with the third). Its place is read on the whole window, as
 // GetCursorPos reads the screen. Touch (port's mapping): one finger is the left button where it touches, a second
-// finger while the first is down makes it the right button (the place stays the first finger's), and a second tap within
-// ODDBALLZ_DOUBLE_TAP_MS is a double click. A window that is not the active one reads no button.
+// finger while the first is down makes it the right button (the place stays the first finger's). Two nearby taps
+// within ODDBALLZ_DOUBLE_TAP_MS make a double click. Tapping twice with the second finger while the first
+// stays on the target supplies the right double click. Distances use the Petz phone adapter's CSS-pixel tolerances.
 export const ODDBALLZ_DOUBLE_TAP_MS=500;
-// A cursor resource as the page's cursor: the .cur file itself, at the hotspot it records.
-function cursorStyle(bytes,URL){const hx=bytes[10]|bytes[11]<<8,hy=bytes[12]|bytes[13]<<8;return`url("${URL.createObjectURL(new Blob([bytes],{type:'image/x-icon'}))}") ${hx} ${hy}, default`;}
-export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=globalThis.fetch,search=globalThis.location?.search??'',open=openOddballzBundle,ImageData=globalThis.ImageData,ResizeObserver=globalThis.ResizeObserver,
- requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),win=globalThis.window??null,URL=globalThis.URL}={}){
- const canvas=doc.getElementById('oddballz-playpen'),note=doc.getElementById('oddballz-playpen-note'),box=doc.getElementById('oddballz-stage');
- try{
-  const bundle=await open({fetch}),scene=await loadOddballzPlaypen(bundle,{background:new URLSearchParams(search).get('background')});
-  Object.assign(scene,await loadOddballzHatching(bundle,scene)??{});
-  const cursors=await loadOddballzCursors(bundle),styles=new Map();
-  let playpen=null,drawn='';
-  const paint=({surface,shelf})=>{
-   if(canvas.width!==surface.width||canvas.height!==surface.height){canvas.width=surface.width;canvas.height=surface.height;}
-   canvas.getContext('2d').putImageData(new ImageData(oddballzSurfaceRgba(surface,scene.rgb),surface.width,surface.height),0,0);
-   canvas.dataset.stage=`${surface.width}x${surface.height}`;canvas.dataset.shelf=`${shelf.x},${shelf.y}`;canvas.dataset.updates=String(playpen.updates);
-   const c=playpen.creature,w=playpen.world;canvas.dataset.creature=c?[c.left,c.top,c.right,c.bottom].join(','):'';canvas.dataset.frame=c?String(playpen.being.state[0]):'';
-   canvas.dataset.egg=w.crate.out.length?`${w.egg.code}`:'';canvas.dataset.states=`${w.cat.gs.state},${w.cat.sm.state}`;
-   const id=playpen.cursor;if(id!==null&&canvas.dataset.cursor!==String(id)){canvas.dataset.cursor=String(id);
-    if(cursors.has(id)&&URL?.createObjectURL){if(!styles.has(id))styles.set(id,cursorStyle(cursors.get(id),URL));canvas.style.cursor=styles.get(id);}}
-  };
+const TAP_SLOP=10,TAP_REPEAT=24;
+export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMove,eggInfoDialog,generalDialog,eggNameDialog,signal}){
   // The page's pointer, in stage pixels (the canvas's CSS box spans the stage).
-  const at=(x,y)=>{const r=canvas.getBoundingClientRect(),w=playpen.world.stage;return[Math.floor((x-r.left)*w.width/(r.width||1)),Math.floor((y-r.top)*w.height/(r.height||1))];};
+  const at=(clientX,clientY)=>{
+   const r=canvas.getBoundingClientRect(),w=playpen.world.stage;
+   const width=r.width||1,height=r.height||1;
+   return {clientX,clientY,x:Math.floor((clientX-r.left)*w.width/width),y:Math.floor((clientY-r.top)*w.height/height),
+    left:r.left,top:r.top,pixelWidth:width/w.width,pixelHeight:height/w.height};
+  };
+  const p=playpen.pointer;let mouse=null,screenMouse=null,touchPoint=null;
+  // Menus and modeless dialogs can cover an interactive part of the stage.
+  const overControl=target=>Boolean(target?.closest?.('dialog[open], details[name="oddballz-main-menu"]'));
+  const modals=[eggInfoDialog,generalDialog,eggNameDialog,doc?.getElementById?.('egg-import-dialog'),doc?.getElementById?.('egg-install-dialog'),doc?.getElementById?.('oddballz-about-dialog'),doc?.getElementById?.('oddballz-order-dialog'),doc?.getElementById?.('oddballz-startup-dialog'),doc?.getElementById?.('oddballz-cleanup-dialog'),doc?.getElementById?.('oddballz-photos'),doc?.getElementById?.('toy-tunes-dialog')].filter(Boolean);
+  const cameraNotice=doc?.getElementById?.('odd-camera-notice');
+  if(cameraNotice)modals.push(cameraNotice);
+  const demoEgg=doc?.getElementById?.('demo-egg-dialog');
+  if(demoEgg)modals.push(demoEgg);
+  const isOpen=dialog=>dialog.open;
+  const modalOpen=()=>modals.some(isOpen);
+  const touchOverlays=['odd-file-menu','odd-options-menu','oddballz-help-menu','oddballz-help-dialog',
+   'odd-photo-dialog','oddballz-toy-dialog'].map(id=>doc?.getElementById?.(id)).filter(Boolean);
+  // The browser can move or scale the playpen underneath a stationary hand.
+  // Recheck at layout changes and button messages, without creating button edges.
+  const sampleLayout=()=>{
+   const point=touchPoint??mouse;
+   if(!point||modalOpen())return;
+   const next=at(point.clientX,point.clientY);
+   if(point.left===next.left&&point.top===next.top&&point.pixelWidth===next.pixelWidth&&point.pixelHeight===next.pixelHeight)return;
+   let {x,y}=next;
+   if(point===mouse&&(p.x!==point.x||p.y!==point.y)){
+    // A swat warped the native hand. Preserve its displayed hotspot across layout
+    // changes until the browser reports a physical mouse movement.
+    const clientX=point.left+Math.floor(p.x*point.pixelWidth);
+    const clientY=point.top+Math.floor(p.y*point.pixelHeight);
+    x=Math.floor((clientX-next.left)/next.pixelWidth);y=Math.floor((clientY-next.top)/next.pixelHeight);
+   }
+   if(point===mouse)mouse=next;else touchPoint=next;
+   p.moveTo(x,y);canvas.dataset.pointer=`${x},${y}`;onPhysicalMove?.();
+  };
+  // WM_MOVE has no page event. Compare the browser window's reported desktop
+  // origin at mouse events and timer samples. Resize, scroll and touch alone
+  // provide no evidence that the desktop window moved.
+  const sampleWindowMove=(refresh=true)=>{
+   if(!screenMouse||modalOpen())return;
+   const sx=win?.screenX,sy=win?.screenY;
+   if(!Number.isFinite(sx)||!Number.isFinite(sy)){screenMouse=null;return;}
+   const dx=sx-screenMouse.sx,dy=sy-screenMouse.sy;
+   if(!dx&&!dy)return;
+   p.windowMoved=true;
+   if(!refresh)return; // the mouse event supplies its new client point
+   screenMouse.sx=sx;screenMouse.sy=sy;
+   screenMouse.clientX-=dx;screenMouse.clientY-=dy;
+   const point=at(screenMouse.clientX,screenMouse.clientY),{x,y}=point;
+   p.moveTo(x,y);canvas.dataset.pointer=`${x},${y}`;
+   if(mouse)mouse=point;
+   onPhysicalMove?.();
+  };
+  const removers=signal?[]:null;
+  const on=(target,type,listener,capture=false)=>{
+   if(!target?.addEventListener)return;
+   target.addEventListener(type,listener,capture);
+   if(removers&&target.removeEventListener)removers.push(()=>target.removeEventListener(type,listener,capture));
+  };
   const listen=()=>{
-   const p=playpen.pointer,move=e=>{const [x,y]=at(e.clientX,e.clientY);p.moveTo(x,y);canvas.dataset.pointer=`${p.x},${p.y}`;};
-   canvas.addEventListener('mousedown',e=>{move(e);const second=e.detail>1&&e.detail%2===0;if(e.button===0)second?p.leftDoubleClick():p.leftDown();else if(e.button===2)second?p.rightDoubleClick():p.rightDown();e.preventDefault();});
-   (win??doc).addEventListener('mouseup',e=>{move(e);if(e.button===0)p.leftUp();else if(e.button===2)p.rightUp();});
-   (win??doc).addEventListener('mousemove',move);
-   canvas.addEventListener('contextmenu',e=>e.preventDefault());
-   const touches=new Map();let lastTap=-Infinity;
-   canvas.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;e.preventDefault();canvas.setPointerCapture?.(e.pointerId);touches.set(e.pointerId,e.timeStamp);
-    if(touches.size===1){move(e);if(e.timeStamp-lastTap<ODDBALLZ_DOUBLE_TAP_MS){p.leftDoubleClick();lastTap=-Infinity;}else{p.leftDown();lastTap=e.timeStamp;}}
-    else if(touches.size===2){p.leftUp();p.rightDown();}});
-   canvas.addEventListener('pointermove',e=>{if(e.pointerType==='touch'&&touches.keys().next().value===e.pointerId)move(e);});
-   const lift=e=>{if(e.pointerType!=='touch'||!touches.has(e.pointerId))return;const first=touches.keys().next().value===e.pointerId;touches.delete(e.pointerId);
-    if(first){move(e);p.leftUp();p.rightUp();touches.clear();}else if(touches.size===1)p.rightUp();};
-   canvas.addEventListener('pointerup',lift);canvas.addEventListener('pointercancel',lift);
-   win?.addEventListener('blur',()=>{p.active=false;});win?.addEventListener('focus',()=>{p.active=true;});
+   const touches=new Map();let lastTap=null,touchDouble=false,rightTap=null,coveredAnchor=null;
+   const move=(e,point=at(e.clientX,e.clientY))=>{p.shift=!!e.shiftKey;p.moveTo(point.x,point.y);canvas.dataset.pointer=`${p.x},${p.y}`;
+    if(e.pointerType==='touch'){touchPoint=point;mouse=null;}else{
+     mouse=point;touchPoint=null;rightTap=null;p.unsampledTouchPress=false;p.touchRightTap=null;
+     // The finger may have lifted a held egg since the last native sample.
+     // Release at that point before delivering the new mouse position or press.
+     p.mouseAfterTouchLift??=p.touchReleasePoint;p.touchReleasePoint=null;
+    }
+    if(mouse)sampleWindowMove(false);
+    screenMouse=mouse&&Number.isFinite(win?.screenX)&&Number.isFinite(win?.screenY)?
+     {clientX:e.clientX,clientY:e.clientY,sx:win.screenX,sy:win.screenY}:null;
+    onPhysicalMove?.();};
+   const buttonPoint=e=>{p.shift=!!e.shiftKey;if(!mouse||e.clientX!==mouse.clientX||e.clientY!==mouse.clientY)move(e);else sampleLayout();};
+   let mouseButtons=0,suspendedButtons=0;
+   const reconcileMouseButtons=e=>{
+    if(!mouseButtons||!Number.isInteger(e.buttons))return;
+    // Any hardware mouse report can be the first evidence of a release
+    // outside the window, including a different button's up over a dialog.
+    if((mouseButtons&1)&&!(e.buttons&1))p.leftUp();
+    if((mouseButtons&2)&&!(e.buttons&2))p.rightUp();
+    mouseButtons&=e.buttons;suspendedButtons&=e.buttons;
+    if(!suspendedButtons||!p.active||modalOpen()||overControl(e.target))return;
+    if(suspendedButtons&1)p.leftDown();
+    if(suspendedButtons&2)p.rightDown();
+    suspendedButtons=0;
+   };
+   on(canvas,'mousedown',e=>{
+    if(touches.size||e.sourceCapabilities?.firesTouchEvents){e.preventDefault();return;}
+    buttonPoint(e);
+    // A physical click interrupts the two consecutive contacts needed for a touch double-tap.
+    if(e.button===0||e.button===2){lastTap=null;rightTap=null;}
+    suspendedButtons&=~(e.button===0?1:e.button===2?2:0);
+    reconcileMouseButtons(e);
+    const second=e.detail>1&&e.detail%2===0;
+    if(e.button===0){
+     if(second){touchDouble=false;p.leftDoubleClick();}
+     else{mouseButtons|=1;p.leftDown();}
+    }else if(e.button===2){
+     // A physical right press has its own native latch and target. The
+     // previous left button can release in that same sample.
+     p.mouseAfterTouchLift=null;
+     if(second){touchDouble=false;p.rightDoubleClick();}
+     else{mouseButtons|=2;p.rightDown();}
+    }
+    e.preventDefault();
+   });
+   on(win??doc,'mouseup',e=>{
+    if(touches.size||e.sourceCapabilities?.firesTouchEvents)return;
+    const bit=e.button===0?1:e.button===2?2:0;
+    reconcileMouseButtons(e);
+    // The native button-up releases the captured press. A dialog can open
+    // between those messages and owns the coordinates of a release over it.
+    if(modalOpen()||overControl(e.target)){if(!(mouseButtons&bit))return;}
+    else buttonPoint(e);
+    mouseButtons&=~bit;suspendedButtons&=~bit;
+    if(e.button===0)p.leftUp();else if(e.button===2)p.rightUp();
+   });
+   on(win??doc,'mousemove',e=>{
+    if(touches.size||e.sourceCapabilities?.firesTouchEvents)return;
+    reconcileMouseButtons(e);
+    if(!modalOpen()&&!overControl(e.target))move(e);
+   });
+   on(canvas,'contextmenu',e=>e.preventDefault());
+   const tapDistance=e=>Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y);
+   // Pointer capture keeps e.target on the canvas even over a visible control.
+   // Keep ownership so the button still releases at its last playpen point.
+   function overTouchControl(e,point=at(e.clientX,e.clientY)){
+    if(modalOpen())return true;
+    const {width,height}=playpen.world.stage;
+    if(point.x>=0&&point.x<width&&point.y>=0&&point.y<height&&!touchOverlays.some(isOpen))return false;
+    return overControl(doc?.elementFromPoint?.(e.clientX,e.clientY));
+   }
+   function checkRightTapMovement(e){
+    if(!rightTap)return;
+    const origin=e.pointerId===rightTap.finger?rightTap:rightTap.anchor;
+    if(Math.hypot(e.clientX-origin.clientX,e.clientY-origin.clientY)>TAP_SLOP||
+       (e.pointerId===rightTap.finger&&overTouchControl(e)))rightTap=null;
+   }
+   const moveTouch=e=>{
+    const point=at(e.clientX,e.clientY);
+    if(overTouchControl(e,point)){coveredAnchor=point;lastTap=null;rightTap=null;return;}
+    coveredAnchor=null;
+    if(lastTap&&tapDistance(e)>TAP_SLOP)lastTap=null;
+    move(e,point);
+   };
+   const trayPress=()=>{
+    const {crate,place,shelf,held}=playpen.world;
+    // The first sample decides pickup or refusal at the slot the player touched.
+    return crate&&shelf&&!held&&oddballzOnCrate(crate,place,p.x,p.y,shelf)?touchPoint:null;
+   };
+   on(canvas,'pointerdown',e=>{
+    if(e.pointerType!=='touch'||modalOpen())return;
+    e.preventDefault();
+    // Mouse and fingers share the game's single hand. Keep its first live drag.
+    if(mouseButtons&~suspendedButtons)return;
+    mouseButtons=0;suspendedButtons=0;
+    // The first finger positions the hand and the second holds its right button.
+    if(touches.size>=2){rightTap=null;return;}
+    if(touches.size===1){
+     // The secondary finger acts at the first finger's physical location.
+     // Its last published stage point can be behind an open menu or article.
+     const anchor=coveredAnchor??touchPoint,point=at(anchor.clientX,anchor.clientY);
+     if(overTouchControl(anchor,point)){lastTap=null;rightTap=null;return;}
+     if(coveredAnchor){move(e,point);coveredAnchor=null;}
+    }
+    canvas.setPointerCapture?.(e.pointerId);touches.set(e.pointerId,e.timeStamp);
+    if(touches.size===1){
+     // preventDefault suppresses the compatibility mousedown that focuses the
+     // stage for a mouse. Give an accepted first touch the same keyboard target.
+     canvas.focus?.({preventScroll:true});
+     coveredAnchor=null;
+     if(touchDouble)p.rightDouble=0;
+     move(e);
+     const elapsed=lastTap?e.timeStamp-lastTap.time:Infinity;
+     if(elapsed>=0&&elapsed<ODDBALLZ_DOUBLE_TAP_MS&&tapDistance(e)<=TAP_REPEAT){touchDouble=true;p.leftDoubleClick();lastTap=null;}
+     else{p.leftDown(true,trayPress());lastTap={time:e.timeStamp,x:e.clientX,y:e.clientY};}
+    }else{
+     lastTap=null;p.leftDouble=0;p.leftUp();
+     const elapsed=rightTap?e.timeStamp-rightTap.time:Infinity;
+     if(elapsed>=0&&elapsed<ODDBALLZ_DOUBLE_TAP_MS&&Math.hypot(e.clientX-rightTap.clientX,e.clientY-rightTap.clientY)<=TAP_REPEAT){
+      rightTap=null;touchDouble=true;p.rightDoubleClick();
+     }else{
+      rightTap=touchPoint&&{time:e.timeStamp,clientX:e.clientX,clientY:e.clientY,finger:e.pointerId,anchor:touchPoint};
+      p.rightDown(!!playpen.world.held);
+     }
+    }
+   });
+   on(canvas,'pointermove',e=>{
+    if(e.pointerType!=='touch'||!touches.has(e.pointerId))return;
+    checkRightTapMovement(e);
+    if(touches.keys().next().value===e.pointerId)moveTouch(e);
+   });
+   const release=id=>{if(canvas.hasPointerCapture?.(id))canvas.releasePointerCapture?.(id);};
+   // Forget ownership before release: releasing a capture can dispatch lostpointercapture immediately.
+   const clearTouches=(completeTap=false,completedRight=null)=>{const ids=[...touches.keys()];touches.clear();touchPoint=null;p.leftUp(completeTap);p.rightUp(completedRight);for(const id of ids)release(id);};
+   const lift=e=>{if(e.pointerType!=='touch'||!touches.has(e.pointerId))return;const first=touches.keys().next().value===e.pointerId,cancelled=e.type!=='pointerup';
+    if(cancelled){p.cancelTouch();lastTap=null;rightTap=null;p.leftDouble=0;p.rightDouble=0;}
+    else checkRightTapMovement(e);
+    if(first){
+     rightTap=null;
+     if(!cancelled){
+      moveTouch(e);
+      if(p.right&&playpen.world.held)p.touchRightLift??=touchPoint;
+      if(touches.size===1&&p.left)p.touchReleasePoint??=touchPoint;
+     }
+     clearTouches(!cancelled&&lastTap!==null&&e.timeStamp-lastTap.time<ODDBALLZ_DOUBLE_TAP_MS,!cancelled&&touches.size===1?p.touchRightTap:null);
+    }
+    else{
+     touches.delete(e.pointerId);
+     if(touches.size===1){
+      if(!cancelled){
+       sampleLayout();
+       if(p.right&&playpen.world.held)p.touchRightLift??=touchPoint;
+      }
+      const quickTap=!cancelled&&rightTap?.finger===e.pointerId&&e.timeStamp-rightTap.time<ODDBALLZ_DOUBLE_TAP_MS;
+      p.rightUp(quickTap?touchPoint:null);
+     }
+     release(e.pointerId);
+    }};
+   on(canvas,'pointerup',lift);on(canvas,'pointercancel',lift);on(canvas,'lostpointercapture',lift);
+   const forgetMouse=()=>{mouse=null;onPhysicalMove?.();};
+   if(onPhysicalMove)on(canvas,'mouseleave',e=>{if(touches.size)return;if(!modalOpen()&&!overControl(e.relatedTarget))move(e);forgetMouse();});
+   const cancelTouchGesture=()=>{
+    if(touches.size||p.touchReleasePoint)p.cancelTouch();
+    lastTap=null;rightTap=null;p.unsampledTouchPress=false;p.touchRightTap=null;
+    if(touches.size||touchDouble){p.leftDouble=0;p.rightDouble=0;}
+    touchDouble=false;
+    if(touches.size)clearTouches();
+   };
+   // A secondary lift can return the creature while the first finger is
+   // still captured. Give the modal its touch before accepting any further coordinates.
+   for(const dialog of modals)on(dialog,'focusin',()=>{
+    mouseButtons&=~suspendedButtons;suspendedButtons=0;cancelTouchGesture();
+   });
+   const cancelPageGesture=()=>{
+    cancelTouchGesture();
+    // Keyboard focus can return before any mouse report. Resume a stage-owned
+    // button only after the browser confirms it is still physically down.
+    suspendedButtons=mouseButtons;p.leftUp();p.rightUp();
+    p.leftDouble=0;p.rightDouble=0;p.shift=false;
+    screenMouse=null;forgetMouse();
+   };
+   on(win,'pagehide',()=>{p.active=false;cancelPageGesture();mouseButtons=0;suspendedButtons=0;});
+   const syncActive=()=>{p.active=doc?.visibilityState!=='hidden'&&(doc?.hasFocus?.()??true);};
+   on(doc,'visibilitychange',()=>{
+    syncActive();
+    if(doc.visibilityState==='hidden')cancelPageGesture();
+   });
+   syncActive();
+   on(win,'pageshow',e=>{if(e.persisted)syncActive();});
+   for(const type of ['keydown','keyup'])on(win,type,e=>{p.shift=!!e.shiftKey;});
+   on(win,'blur',()=>{p.active=false;cancelPageGesture();});on(win,'focus',()=>{p.active=doc?.visibilityState!=='hidden';});
+   signal?.addEventListener('abort',()=>{
+    for(const remove of removers)remove();
+    removers.length=0;
+    mouse=null;screenMouse=null;touchPoint=null;p.active=false;
+    cancelTouchGesture();p.leftUp();p.rightUp();p.leftDouble=0;p.rightDouble=0;p.shift=false;
+   },{once:true});
+  };
+  if(!signal?.aborted)listen();
+  if(!signal?.aborted)on(win,'scroll',sampleLayout,true);
+  const displaced=()=>!!mouse&&p.active&&(p.x!==mouse.x||p.y!==mouse.y)&&mouse.x>=0&&mouse.y>=0&&mouse.x<playpen.world.stage.width&&mouse.y<playpen.world.stage.height;
+  displaced.sampleWindowMove=sampleWindowMove;displaced.sampleLayout=sampleLayout;return displaced;
+}
+// Keep only the fields of an unfinished save that a later write does not replace.
+// New egg registration writes slider row 137 in each of its named slots.
+function remainingCreatureProfile(previous,next,replacesVisitDate=false){
+ function replacesRow(tray,slot,id){
+  return (tray===next.tray&&slot===next.slot&&
+   ((replacesVisitDate&&id>=55&&id<=57)||next.values?.some(([key])=>key===id)))||
+   (id===137&&next.newEggSlots?.some(egg=>egg.tray===tray&&egg.slot===slot));
+ }
+ const {tray,slot}=previous;
+ const values=previous.values?.filter(([id])=>!replacesRow(tray,slot,id));
+ const newEggSlots=previous.newEggSlots?.filter(egg=>!replacesRow(egg.tray,egg.slot,137));
+ const brain=previous.brain!=null&&(next.brain==null||previous.code!==next.code);
+ const paint=previous.paint!=null&&(next.paint==null||previous.paintStem!==next.paintStem);
+ if(!values?.length&&!newEggSlots?.length&&!brain&&!paint)return null;
+ return {tray,slot,values,newEggSlots,...(brain&&{code:previous.code,brain:previous.brain}),
+  ...(paint&&{paintStem:previous.paintStem,paint:previous.paint})};
+}
+export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,openStorage=openOddballzStorage,onFailure,checkpoint}){
+ let storage,retired=false,suspended=false,resumes=0;
+ const unfinished=new Set();
+ function retire(){
+  retired=true;unfinished.clear();storage?.close();storage=null;
+  win?.removeEventListener?.('pagehide',hide);
+  win?.removeEventListener?.('pageshow',resume);
+  doc?.removeEventListener?.('visibilitychange',visibilityChanged);
+ }
+ function suspend(){
+  if(retired||!scene.writeCreatureProfile||!storage)return;
+  try{
+   if(!suspended){checkpoint({continuing:true});suspended=true;}
+   retryFailed();
+  }
+  catch(error){onFailure('oddballz.profileSaveFailed',error);}
+ }
+ function resume(){
+  if(!suspended||retired)return;
+  suspended=false;resumes++;
+  retryFailed();
+ }
+ function visibilityChanged(){
+  if(doc.visibilityState==='hidden')suspend();else resume();
+ }
+ function hide(event){
+  if(event.persisted===true){suspend();return;}
+  if(event.persisted!==false||retired)return;
+  try{if(storage&&scene.writeCreatureProfile){checkpoint();retryFailed();}}
+  catch(error){onFailure('oddballz.profileSaveFailed',error);}
+  finally{retire();}
+ }
+ win?.addEventListener?.('pagehide',hide);
+ win?.addEventListener?.('pageshow',resume);
+ doc?.addEventListener?.('visibilitychange',visibilityChanged);
+ async function submit(entry){
+  entry.startedAtResume=resumes;
+  entry.failed=false;
+  try{await storage.writeCreatureProfile(entry.delta);unfinished.delete(entry);}
+  catch(error){
+   entry.failed=true;onFailure('oddballz.profileSaveFailed',error);
+   // The failed transaction may be delivered after pageshow. Give that
+   // resume its retry, using only fields still owned by this write.
+   return retryAfterResume(entry);
+  }
+ }
+ function retryAfterResume(entry){
+  if(entry.startedAtResume!==resumes&&!suspended&&entry.failed&&!entry.imports&&unfinished.has(entry))return submit(entry);
+ }
+ function retryFailed(){
+  // Begin transactions before pagehide closes the IndexedDB connection.
+  for(const entry of unfinished)if(entry.failed&&!entry.imports)submit(entry);
+ }
+ try{
+  const connection=await openStorage({onVersionChange(){
+   // IndexedDB has closed this connection for an upgrade or deletion.
+   storage=null;retire();onFailure('oddballz.profilesUnavailable');
+  }});
+  if(retired){connection.close();return retire;}
+  storage=connection;
+  const profiles=await storage.readCreatureProfiles();
+  if(retired)return retire;
+  scene.creatureProfiles=profiles;
+  if(storage.rememberCreatureDefaults)scene.rememberCreatureDefaults=defaults=>{
+   if(!retired)storage.rememberCreatureDefaults(defaults);
+  };
+  const unreadableExclusions=[];
+  if(scene.popBoxTunes&&profiles.popBoxFiles){
+   const waves=new Map();
+   let firstError;
+   for(const [filename,blob] of profiles.popBoxFiles){
+    try{waves.set(filename,new Uint8Array(await blob.arrayBuffer()));}
+    catch(error){
+     firstError??=error;
+     const key=filename.toUpperCase();
+     if(profiles.excludedPopBoxTunes?.includes(key))unreadableExclusions.push(key);
+    }
+    if(retired)return retire;
+   }
+   scene.customPopBoxWaves=waves;
+   if(firstError)onFailure('oddballz.popBoxFilesUnavailable',firstError);
+  }
+  scene.addPopBoxSong=(filename,file,stockCount)=>{
+   if(retired)throw Error('Saving songs is unavailable in this browser.');
+   return storage.addPopBoxSong(filename,file,stockCount);
+  };
+  scene.writePopBoxSelection=(names,changes)=>{
+   if(retired)throw Error('Saving songs is unavailable in this browser.');
+   // Keep the saved selections for songs the player cannot edit this session.
+   return storage.writePopBoxSelection([...names,...unreadableExclusions],changes);
+  };
+  // The profile map also holds uncommitted edits displayed by this playpen.
+  let savedBackground=profiles.toyOptions?.get(46);
+  scene.writeToyOptions=async(changes,retryOrGuard=false)=>{
+   if(retired)return false;
+   try{
+    const guard=retryOrGuard===true?{key:46,expected:savedBackground}:retryOrGuard||undefined;
+    const previous=await storage.writeToyOptions(changes,guard);
+    if(changes.has(46)){
+     savedBackground=guard?.key===46&&previous?.value!==guard.expected?previous?.value:changes.get(46);
+    }
+    return true;
+   }
+   catch(error){onFailure('oddballz.profileSaveFailed',error);return false;}
+  };
+  scene.canWriteEggInfo=()=>!retired;
+  scene.writeEggInfo=async delta=>{
+   if(retired)throw Error('Saving Egg Info is unavailable in this browser.');
+   return storage.writeEggInfo(delta);
+  };
+  scene.importEggProfile=async({tray,slot,values,name})=>{
+   if(retired)throw Error('Importing an egg profile is unavailable in this browser.');
+   const delta={tray,slot,values:[...new Map(values)],name};
+   // Start older retries before opening the import transaction. A checkpoint
+   // during import must not queue those old rows behind the imported values.
+   retryFailed();
+   const older=[...unfinished];
+   for(const entry of older)entry.imports=(entry.imports??0)+1;
+   try{
+    const receipt=await storage.importEggProfile(delta);
+    const prefix=tray+'/'+slot;
+    for(const entry of older)if(unfinished.has(entry)){
+     entry.delta=remainingCreatureProfile(entry.delta,delta,Boolean(receipt?.visitDate));
+     if(!entry.delta)unfinished.delete(entry);
+    }
+    for(const [id,value] of delta.values)profiles.integers.set(prefix+'/'+id,value);
+    if(receipt?.visitDate){
+     // Match the date checked inside the transaction, including absent words.
+     for(const id of [55,56,57])profiles.integers.delete(prefix+'/'+id);
+     for(const [id,value] of receipt.visitDate)profiles.integers.set(prefix+'/'+id,value);
+    }
+    if(name!==undefined)(profiles.eggNames??=new Map()).set(prefix,name);
+   }finally{
+    for(const entry of older){
+     entry.imports--;
+     // A pageshow during import may have been unable to retry this write.
+     // A successful import has already removed its rows from the pending delta.
+     retryAfterResume(entry);
+    }
+   }
+  };
+  scene.writeCreatureProfile=async delta=>{
+   if(retired)return;
+   for(const entry of unfinished){
+    entry.delta=remainingCreatureProfile(entry.delta,delta);
+    if(!entry.delta)unfinished.delete(entry);
+   }
+   const entry={delta,failed:false};
+   unfinished.add(entry);
+   return submit(entry);
+  };
+ }catch(error){
+  if(!retired)onFailure('oddballz.profilesUnavailable',error);
+  retire();
+ }
+ return retire;
+}
+// A cursor resource as the page's cursor: the .cur file itself, at the hotspot it records.
+function createStageCursor(bytes,URL){
+ const hx=bytes[10]|bytes[11]<<8,hy=bytes[12]|bytes[13]<<8;
+ const url=URL.createObjectURL(new Blob([bytes],{type:'image/x-icon'}));
+ return {url,style:`url("${url}") ${hx} ${hy}, default`};
+}
+// A browser cannot warp its system pointer. During a mouse swat, apply the stock
+// 32x32 monochrome CUR's AND/XOR planes to the pixels under the displaced hand.
+export function createOddballzDisplacedHand(canvas,ImageData){
+ let tile,base,left,top,hostCursor,overlay;
+ function clear(restore=true){
+  if(!base)return;
+  if(overlay&&!overlay.hidden)overlay.hidden=true;
+  else if(restore&&tile)canvas.getContext('2d').putImageData(base,0,0,left,top,tile.width,tile.height);
+  canvas.style.cursor=hostCursor;base=null;
+ }
+ function draw(image,bytes,p,style){
+  if(bytes?.length!==326||bytes[6]!==32||bytes[7]!==32||bytes[36]!==1){clear();return;}
+  const box=canvas.getBoundingClientRect(),sx=box.width/image.width,sy=box.height/image.height;
+  if(!sx||!sy){clear();return;}
+  // A system cursor keeps its CSS-pixel size when the playpen zooms. Use
+  // a hand-sized overlay at non-unit scales so single-pixel strokes survive.
+  const scaled=sx!==1||sy!==1;
+  const originX=Math.floor(p.x*sx)-bytes[10],originY=Math.floor(p.y*sy)-bytes[12];
+  left=Math.max(0,originX);top=Math.max(0,originY);
+  const width=Math.min(Math.floor(box.width),originX+32)-left,height=Math.min(Math.floor(box.height),originY+32)-top;
+  hostCursor=style;base=image;canvas.style.cursor='none';canvas.dataset.pointer=`${p.x},${p.y}`;
+  if(overlay&&(!scaled||width<=0||height<=0))overlay.hidden=true;
+  if(width<=0||height<=0){tile=null;return;}
+  if(tile?.width!==width||tile.height!==height)tile=new ImageData(new Uint8ClampedArray(width*height*4),width,height);
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+   const u=left+x-originX,v=top+y-originY,byte=70+(31-v)*4+(u>>3),bit=128>>(u&7);
+   const andMask=bytes[byte+128]&bit?255:0,xorMask=bytes[byte]&bit?255:0;
+   const stageX=Math.floor((left+x+.5)/sx),stageY=Math.floor((top+y+.5)/sy);
+   const src=(stageY*image.width+stageX)*4,dst=(y*width+x)*4;
+   for(let channel=0;channel<3;channel++)tile.data[dst+channel]=(image.data[src+channel]&andMask)^xorMask;
+   tile.data[dst+3]=255;
+  }
+  if(scaled){
+   if(!overlay){
+    overlay=canvas.ownerDocument.createElement('canvas');overlay.setAttribute('aria-hidden','true');
+    overlay.style.pointerEvents='none';canvas.after(overlay);
+   }
+   if(overlay.width!==width)overlay.width=width;
+   if(overlay.height!==height)overlay.height=height;
+   overlay.style.left=((parseFloat(canvas.style.left)||0)+left)+'px';
+   overlay.style.top=((parseFloat(canvas.style.top)||0)+top)+'px';
+   overlay.getContext('2d').putImageData(tile,0,0);overlay.hidden=false;
+  }else canvas.getContext('2d').putImageData(tile,left,top);
+ }
+ return {draw,clear};
+}
+// Retail IDOK is the default button even when focus is on a checkbox or slider.
+function submitOptionOnEnter(event,form){
+ if(event.key!=='Enter'||event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.shiftKey||event.metaKey)return;
+ event.preventDefault();
+ if(!event.repeat)form.requestSubmit();
+}
+
+// Program dialog 10065 keeps its own song selection until OK.
+function bindPopBoxTunes(doc,world,t){
+ const get=id=>doc.getElementById('toy-tunes-'+id);
+ const dialog=get('dialog'),list=get('list'),file=get('file'),add=get('add'),ok=get('ok'),error=get('error');
+ const choose=doc.getElementById('toy-choose-tunes'),cancel=get('cancel');let selection=null;
+ const form=dialog.querySelector('form');
+ function selected(){return [...list.querySelectorAll('input:checked')].map(input=>input.value);}
+ function lockSelection(locked){
+  get('all').disabled=get('clear').disabled=locked;
+  for(const input of list.querySelectorAll('input'))input.disabled=locked;
+ }
+ function populate(chosen){
+  list.replaceChildren();
+  for(const {filename} of selection.songs){
+   const row=doc.createElement('label'),input=doc.createElement('input');
+   input.type='checkbox';input.value=filename;input.checked=chosen.has(filename);
+   input.addEventListener('keydown',event=>{
+    if(!dialog.open||ok.disabled)return;
+    const key=event.key;
+    if(key!=='ArrowUp'&&key!=='ArrowDown'&&key!=='Home'&&key!=='End'){submitOptionOnEnter(event,form);return;}
+    if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+    // Dialog 10065's song list has a movable caret. Keep the browser's
+    // checkbox selection and its native Space activation independent of focus.
+    const rows=Array.from(list.querySelectorAll('input')).filter(song=>!song.disabled);
+    const index=rows.indexOf(input);
+    if(index<0)return;
+    event.preventDefault();
+    if(key==='Home')rows[0].focus();
+    else if(key==='End')rows[rows.length-1].focus();
+    else rows[index+(key==='ArrowDown'?1:-1)]?.focus();
+   });
+   row.append(input,filename.split(/[\\/]/).pop());
+   row.addEventListener('dblclick',()=>{if(!input.disabled)selection?.preview(filename);});
+   list.append(row);
+  }
+ }
+ function close(){selection=null;dialog.close();choose.focus();}
+ choose.addEventListener('click',()=>{
+  if(selection)return;
+  selection=world.openPopBoxTuneSelection();
+  populate(new Set(selection.songs.filter(song=>song.selected).map(song=>song.filename)));
+  lockSelection(false);
+  error.textContent='';ok.disabled=cancel.disabled=false;add.disabled=typeof selection.addSong!=='function';add.hidden=add.disabled;
+  dialog.showModal();
+ });
+ for(const [id,checked] of [['all',true],['clear',false]])get(id).addEventListener('click',()=>{
+  for(const input of list.querySelectorAll('input'))input.checked=checked;
+ });
+ cancel.addEventListener('click',()=>{if(!cancel.disabled)close();});
+ dialog.addEventListener('cancel',event=>{event.preventDefault();if(!cancel.disabled)close();});
+ add.addEventListener('click',()=>file.click());
+ file.addEventListener('change',async()=>{
+  const song=file.files[0],current=selection;file.value='';
+  if(!song||!current||add.disabled)return;
+  // 11b8:184f completes the file copy and list update before another dialog command.
+  cancel.disabled=add.disabled=ok.disabled=true;lockSelection(true);error.textContent='';
+  try{
+   const filename=await current.addSong(song);
+   if(current===selection)populate(new Set([...selected(),filename]));
+  }catch(e){if(current===selection)error.textContent=e.message;}
+  finally{if(current===selection){cancel.disabled=add.disabled=ok.disabled=false;lockSelection(false);}}
+ });
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();const current=selection;if(!current||ok.disabled)return;
+  const filenames=selected();if(!filenames.length&&!doc.defaultView.confirm(t('oddballz.toys.noTunes')))return;
+  ok.disabled=add.disabled=cancel.disabled=true;lockSelection(true);error.textContent='';
+  try{await current.accept(filenames);if(current===selection)close();}
+  catch(e){if(current===selection){error.textContent=e.message;ok.disabled=cancel.disabled=false;add.disabled=add.hidden;lockSelection(false);}}
+ });
+ return ()=>selection!==null;
+}
+
+export function bindOddballzHelp(doc,t,loadBook,retail=true){
+  const get=id=>doc.getElementById('oddballz-help-'+id);
+  const menu=get('topics'),dialog=get('dialog'),status=get('status'),select=get('topic'),article=get('article'),close=get('close');
+  const popup=get('popup'),popupTitle=get('popup-title'),popupText=get('popup-text'),popupClose=get('popup-close');
+  if(!menu||!dialog||!select||!article||!close||!status||!popup||!popupTitle||!popupText||!popupClose)return null;
+  let book=null,opening=0,popupTrigger=null,popupOrigin=null;
+  function dismissPopup(restoreFocus){
+    if(!popupTrigger)return;
+    const trigger=popupTrigger,origin=popupOrigin;popupTrigger=popupOrigin=null;popup.hidden=true;popupText.textContent='';
+    trigger.setAttribute('aria-expanded','false');
+    if(restoreFocus)origin.focus();
+  }
+  function openPopup(trigger,topic){
+    const same=popupTrigger===trigger,origin=popupTrigger&&popup.contains(trigger)?popupOrigin:trigger;
+    dismissPopup(false);
+    if(same)return;
+    popupTrigger=trigger;popupOrigin=origin;
+    popupTitle.textContent=topic.title;
+    if(topic.pictures?.length||topic.links?.length)popupText.replaceChildren(...topicNodes(topic));
+    else popupText.textContent=topic.paragraphs.join('\n\n');
+    trigger.setAttribute('aria-expanded','true');
+    popup.hidden=false;popupText.scrollTop=0;popupTitle.focus();
+  }
+  popupClose.addEventListener('click',()=>dismissPopup(true));
+  doc.addEventListener?.('pointerdown',event=>{
+    if(popupTrigger&&event.target!==popupTrigger&&!popup.contains(event.target))dismissPopup(false);
+  },true);
+  function linkControl(link){
+    const index=book.findIndex(page=>page.title===link.target);
+    if(index<0)return null;
+    if(link.kind==='popup'){
+      const button=doc.createElement('button');
+      button.type='button';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls',popup.id);button.setAttribute('aria-expanded','false');
+      button.addEventListener('click',()=>openPopup(button,book[index]));
+      return button;
+    }
+    const anchor=doc.createElement('a');
+    anchor.href='#oddballz-help-article';
+    anchor.addEventListener('click',event=>{event.preventDefault();select.selectedIndex=index;render();article.focus();});
+    return anchor;
+  }
+  function pictureNode(topic,picture){
+    const {bitmap,align}=picture,holder=doc.createElement('span'),canvas=doc.createElement('canvas');
+    holder.className='odd-help-picture';holder.dataset.align=align;
+    canvas.width=bitmap.width;canvas.height=bitmap.height;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',topic.title);
+    const Image=doc.defaultView?.ImageData??globalThis.ImageData;
+    canvas.getContext('2d').putImageData(new Image(bitmap.rgba(),bitmap.width,bitmap.height),0,0);
+    holder.append(canvas);
+    for(const spot of bitmap.hotspots??[]){
+      const control=linkControl(spot);if(!control)continue;
+      control.className='odd-help-hotspot';control.setAttribute('aria-label',spot.target);control.title=spot.target;
+      control.style.left=100*spot.x/bitmap.width+'%';control.style.top=100*spot.y/bitmap.height+'%';
+      control.style.width=100*spot.width/bitmap.width+'%';control.style.height=100*spot.height/bitmap.height+'%';
+      holder.append(control);
+    }
+    return holder;
+  }
+  function topicNodes(topic){
+    const nodes=[];
+    for(const [i,text] of topic.paragraphs.entries()){
+      if(i)nodes.push('\n\n');
+      const links=(topic.links??[]).filter(link=>link.paragraph===i);
+      const pictures=(topic.pictures??[]).filter(picture=>picture.paragraph===i).sort((a,b)=>a.offset-b.offset);
+      function addText(start,end){
+        let at=start;
+        for(const link of links){
+          const left=Math.max(link.start,start),right=Math.min(link.end,end);
+          if(left>=right)continue;
+          const control=linkControl(link);if(!control)continue;
+          if(at<left)nodes.push(text.slice(at,left));
+          control.textContent=text.slice(left,right);nodes.push(control);at=right;
+        }
+        if(at<end)nodes.push(text.slice(at,end));
+      }
+      let offset=0;
+      for(const picture of pictures){
+        addText(offset,picture.offset);nodes.push(pictureNode(topic,picture));offset=picture.offset;
+      }
+      addText(offset,text.length);
+    }
+    return nodes;
+  }
+  function render(){
+    dismissPopup(false);
+    article.replaceChildren(...topicNodes(book[select.selectedIndex]));
+    article.scrollTop=0;
+  }
+  select.addEventListener('change',render);
+  let helpTrigger=menu,loadingTicket=0;
+  async function show(trigger,modal=false){
+    if(dialog.open){
+      if(trigger===helpTrigger&&loadingTicket===opening)return;
+      if(trigger===menu){
+        if(book){select.selectedIndex=0;render();select.focus();return;}
+        if(loadingTicket===opening)return;
+        // A previous read failed. Command 108 can retry in the same reader.
+      }else dialog.close();
+    }
+    helpTrigger=trigger;
+    const ticket=++opening;
+    // USER.WINHELP opens a separate window. The underlying playpen keeps ticking.
+    if(!dialog.open){if(modal)dialog.showModal();else dialog.show();}
+    close.focus();
+    if(!book){
+      loadingTicket=ticket;
+      status.textContent=t('oddballz.help.loading');
+      try{
+        const topics=await loadBook();
+        if(!dialog.open||opening!==ticket)return;
+        select.replaceChildren(...topics.map(({title})=>{
+          const option=doc.createElement('option');option.textContent=title;return option;
+        }));
+        book=topics;select.disabled=false;status.textContent='';
+      }catch{
+        if(dialog.open&&opening===ticket)status.textContent=t('oddballz.help.failed');
+        return;
+      }finally{if(loadingTicket===ticket)loadingTicket=0;}
+    }
+    select.selectedIndex=0;render();
+    // The modeless reader can finish loading after the player focuses the stage or a different window.
+    if(doc.activeElement===close)select.focus();
+  }
+  menu.addEventListener('click',()=>show(menu));
+  const startupHelp=doc.getElementById('oddballz-startup-help');
+  startupHelp?.addEventListener('click',()=>show(startupHelp,true));
+  // Retail command 10 opens HELP_CONTENTS (Select Tunes: 11b8:1a6c).
+  // Keep the manual above its invoking window, including the first-return Name prompt.
+  if(retail)for(const [id,modal] of [['odd-photo-help',false],['toy-help',false],['toy-tunes-help',true],['odd-general-help',true],['egg-name-help',true],['egg-info-help',true],['demo-egg-help',true]]){
+    const trigger=doc.getElementById(id);
+    if(trigger){trigger.hidden=false;trigger.addEventListener('click',()=>show(trigger,modal));}
+  }
+  close.addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&!event.defaultPrevented){
+      event.preventDefault();if(popupTrigger)dismissPopup(true);else dialog.close();
+    }
+  });
+  dialog.addEventListener('cancel',event=>{event.preventDefault();if(popupTrigger)dismissPopup(true);else dialog.close();});
+  dialog.addEventListener('close',()=>{if(!dialog.open){dismissPopup(false);article.replaceChildren();opening++;focusMenuControl(helpTrigger);}});
+  menu.hidden=false;get('menu').hidden=false;
+  return dialog;
+}
+
+export function bindOddballzAbout(doc,t,loadCredits){
+  const node=id=>doc.getElementById('oddballz-about'+id);
+  const credits=node('-credits');
+  if(!credits)return null;
+  credits.setAttribute?.('aria-label',t('oddballz.about.credits'));
+  return bindRetailTextDialog(doc,t,node,'about',loadCredits,lines=>{credits.textContent=lines.join('\n');credits.scrollTop=0;});
+}
+
+export function bindOddballzOrder(doc,t,loadOrder){
+ const node=id=>doc.getElementById('oddballz-order'+id);
+ return bindRetailTextDialog(doc,t,node,'order',loadOrder,data=>{
+  node('-title').textContent=data.caption;node('-ok').textContent=data.ok;
+  node('-text').replaceChildren(...data.paragraphs.map(text=>{const p=doc.createElement('p');p.textContent=text;return p;}));
+ });
+}
+
+// Command 101 → 11b8:1dea mode 2. The dialog procedure returns a control ID
+// to the page loop; command 2005 instead opens one nested dialog (11b8:2365).
+export function bindOddballzStartupScreens(doc,t,loadBook,policy,urls=globalThis.URL){
+ const node=id=>doc.getElementById('oddballz-startup'+id);
+ const menu=node(''),dialog=node('-dialog'),title=node('-title'),body=node('-body'),status=node('-status');
+ if(!menu||!dialog)return;
+ policy.apply(menu,'menu.help.startup_screens');
+ if(menu.hidden)return;
+ doc.getElementById('oddballz-help-menu').hidden=false;
+ if(menu.disabled)return;
+ const next=node('-next'),prev=node('-prev'),done=node('-done'),help=node('-help'),order=node('-order');
+ const buttons=[next,prev,done,help,order],menuOrder='menu.help.how_to_order',introOrder='intro.how_to_order';
+ const allowOrder=policy.allowed(menuOrder)&&policy.allowed(introOrder);
+ let book=null,index=0,nested=false,ticket=0,busy=false,failed=false,images=[];
+ const clear=()=>{body.replaceChildren();delete body.dataset.page;for(const url of images)urls.revokeObjectURL(url);images=[];};
+ async function showPage(focus=null){
+  const current=++ticket;busy=true;failed=false;clear();
+  title.textContent=t('oddballz.startup.title');status.textContent=t('oddballz.startup.loading');
+  for(const b of buttons)b.hidden=b!==done;
+  done.textContent=t('oddballz.startup.done');done.focus();
+  try{
+   const loaded=book??await loadBook();
+   if(current!==ticket||!dialog.open)return;
+   book=loaded;
+   const id=nested?2005:book.pages[index],{template,pictures}=await book.page(id);
+   if(current!==ticket||!dialog.open)return;
+   title.textContent=template.caption;status.textContent='';body.dataset.page=id;
+   const groups=new Map();
+   function group(name){
+    if(!groups.has(name)){const div=doc.createElement('div');div.className='startup-'+name;groups.set(name,div);body.append(div);}
+    return groups.get(name);
+   }
+   const art=template.controls.find(c=>pictures.has(c.id));
+   const statics=template.controls.filter(c=>c.class==='Static'&&c.text).sort((a,b)=>a.y-b.y||a.x-b.x);
+   for(const c of statics){
+    let region='full';
+    if(id===2001&&c.y<art.y+art.height)region=pictures.has(c.id)?'left':'right';
+    if(id===2003)region=pictures.has(c.id)?'middle':c.x<art.x?'left':'right';
+    if(id===2004&&c.y>=art.y)region=c.x<template.width/2?'left':'right';
+    if(pictures.has(c.id)){
+     const img=doc.createElement('img'),url=urls.createObjectURL(new Blob([pictures.get(c.id)],{type:'image/bmp'}));
+     images.push(url);img.src=url;img.alt=id===2004?(region==='left'?'Dogz':'Catz'):template.caption;
+     group(region).append(img);
+    }else{const p=doc.createElement('p');p.textContent=c.text;group(region).append(p);}
+   }
+   const actions=new Map(template.controls.filter(c=>c.class==='Button').map(c=>[c.id,c.text]));
+   for(const [b,n] of [[next,10020],[prev,10011],[done,actions.has(1)?1:10021],[help,10],[order,2005]]){
+    b.hidden=!actions.has(n);b.disabled=false;
+    if(!b.hidden)b.textContent=n===10021&&actions.get(n)===book.exit?book.done:actions.get(n);
+   }
+   if(!next.hidden)policy.apply(next,'intro.next');
+   if(!order.hidden){order.hidden=policy.hidden(menuOrder)||policy.hidden(introOrder);order.disabled=!allowOrder;}
+   help.hidden=help.hidden||doc.getElementById('oddballz-help-topics').hidden;
+   busy=false;dialog.scrollTop=0;
+   (focus&&!focus.hidden&&!focus.disabled?focus:!next.hidden&&!next.disabled?next:done).focus();
+  }catch{
+   if(current===ticket&&dialog.open){busy=false;failed=true;status.textContent=t('oddballz.startup.failed');}
+  }
+ }
+ function advance(){
+  if(busy||failed||!book||!policy.allowed('intro.next')||index+1>=book.pages.length||book.pages[index+1]===2005&&!allowOrder){
+   dialog.close();return;
+  }
+  index++;void showPage();
+ }
+ menu.addEventListener('click',()=>{if(dialog.open||menu.hidden||menu.disabled)return;index=0;nested=false;dialog.showModal();void showPage();});
+ next.addEventListener('click',()=>{if(!busy&&!next.hidden&&!next.disabled)advance();});
+ prev.addEventListener('click',()=>{if(!busy&&!prev.hidden&&index>0){index--;void showPage();}});
+ done.addEventListener('click',()=>{if(nested){nested=false;void showPage(order);}else dialog.close();});
+ order.addEventListener('click',()=>{if(!busy&&!order.hidden&&allowOrder){nested=true;void showPage();}});
+ dialog.addEventListener('keydown',event=>{
+  if(event.repeat&&['Enter',' ','Escape'].includes(event.key))event.preventDefault();
+ });
+ dialog.addEventListener('cancel',event=>{event.preventDefault();if(nested){nested=false;void showPage(order);}else advance();});
+ dialog.addEventListener('close',()=>{if(!dialog.open){ticket++;clear();focusMenuControl(menu);}});
+ return dialog;
+}
+
+export async function prepareOddballzOrder(doc,bundle,t,fetch){
+ const control=doc.getElementById('oddballz-order');
+ if(!control||!hasOddballzOrder(bundle))return null;
+ // Keep only this optional command hidden while the deployment policy is pending.
+ const {loadUiConfiguration,createUiAvailability}=await import('../ui-availability.js');
+ const policy=createUiAvailability(await loadUiConfiguration(fetch));
+ if(hasOddballzStartupScreens(bundle))bindOddballzStartupScreens(doc,t,()=>loadOddballzStartupScreens(bundle),policy);
+ const key='menu.help.how_to_order';
+ policy.apply(control,key);
+ if(control.hidden)return null;
+ if(control.disabled){doc.getElementById('oddballz-help-menu').hidden=false;return null;}
+ return bindOddballzOrder(doc,t,()=>loadOddballzOrder(bundle));
+}
+
+function bindRetailTextDialog(doc,t,node,kind,load,display){
+  const menu=node(''),dialog=node('-dialog'),ok=node('-ok'),status=node('-status');
+  if(!menu||!dialog||!ok||!status)return null;
+  doc.getElementById('oddballz-help-menu').hidden=false;
+  menu.hidden=false;
+  let content=null,opening=0;
+  menu.addEventListener('click',async()=>{
+    if(dialog.open)return;
+    const current=++opening;
+    status.textContent=content===null?t('oddballz.'+kind+'.loading'):'';
+    dialog.showModal();ok.focus();
+    if(content!==null){display(content);return;}
+    try{
+      const data=await load();
+      if(!dialog.open||current!==opening)return;
+      display(data);content=data;status.textContent='';
+    }catch{
+      if(dialog.open&&current===opening)status.textContent=t('oddballz.'+kind+'.failed');
+    }
+  });
+  ok.addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('cancel',event=>{event.preventDefault();dialog.close();});
+  dialog.addEventListener('close',()=>{if(!dialog.open){opening++;focusMenuControl(menu);}});
+  return dialog;
+}
+
+function focusMenuControl(control){
+ const parent=control.closest?.('details[name="oddballz-main-menu"]');
+ (parent&&!parent.open?parent.querySelector('summary'):control).focus();
+}
+
+function bindPlaypenMenu(doc,menu,mnemonic,main,restore=null,pending=false){
+ if(!menu)return;
+ const available=Object.values(main).some(item=>item&&!item.hidden);
+ if(!available&&!pending)return;
+ const get=id=>doc.getElementById(id);
+ const colors={e:'everything',o:'oddball',g:'grubz',f:'tube',l:'lollipop'};
+ const summary=menu.querySelector('summary'),subSummary=restore?.querySelector('summary');
+ const bar=doc.getElementById('oddballz-menubar');
+ if(bar){
+  presentBrowserMenubar(bar);
+  for(const item of menu.querySelectorAll('summary,button'))presentBrowserMenuItem(item);
+  for(const heading of menu.querySelectorAll('summary'))heading.setAttribute('aria-haspopup','menu');
+  for(const panel of menu.querySelectorAll('details > div'))presentBrowserMenuPanel(panel);
+ }
+ const dismiss=()=>{if(restore)restore.open=false;menu.open=false;};
+ menu.hidden=!available;
+ menu.addEventListener('toggle',()=>{if(restore&&!menu.open)restore.open=false;});
+ menu.addEventListener('focusout',event=>{if(event.relatedTarget&&!menu.contains(event.relatedTarget))dismiss();});
+ menu.addEventListener('click',event=>{
+  if(event.target.closest('button')){dismiss();summary.focus();}
+ },true);
+ bindBrowserMenuDismissal(doc,{isOpen:()=>menu.open,contains:target=>menu.contains(target),dismiss:event=>{
+  dismiss();
+  const stage=get('oddballz-playpen');
+  if(event?.type==='pointerdown'&&stage&&event.target===stage){
+   // The dismissing press belongs to the open menu, including its mouse compatibility event.
+   event.preventDefault();event.stopPropagation();stage.focus({preventScroll:true});
+  }
+ }});
+ doc.addEventListener('keydown',event=>{
+  const focus=doc.activeElement,key=event.key.toLowerCase();
+  if(menu.hidden||event.defaultPrevented||event.isComposing||event.ctrlKey||event.metaKey||
+     focus?.closest?.('dialog,input,select,textarea,[contenteditable]')||doc.querySelector('dialog:modal'))return;
+  if(event.altKey&&key===mnemonic){
+   event.preventDefault();if(event.repeat)return;
+   if(restore)restore.open=false;menu.open=true;summary.focus();return;
+  }
+  if(event.altKey||!menu.open||!menu.contains(focus))return;
+  if(event.shiftKey&&key.startsWith('arrow'))return;
+  if(key==='arrowleft'&&restore?.open){
+   event.preventDefault();restore.open=false;subSummary.focus();return;
+  }
+  const enterSubmenu=key==='arrowright'&&restore&&!restore.open&&focus===subSummary;
+  if(enterSubmenu||key==='arrowdown'||key==='arrowup'){
+   const items=enterSubmenu||restore?.open?Object.values(colors).map(id=>get('odd-restore-'+id)):Object.values(main);
+   const choices=items.filter(item=>item&&!item.hidden&&!item.disabled).map(item=>item===restore?subSummary:item);
+   if(!choices.length)return;
+   event.preventDefault();
+   if(enterSubmenu){restore.open=true;choices[0].focus();return;}
+   const current=choices.indexOf(focus);
+   const next=key==='arrowup'?(current<0?choices.length-1:current-1):current+1;
+   choices[(next+choices.length)%choices.length].focus();return;
+  }
+  if(key==='arrowleft'||key==='arrowright'){
+   const menus=Array.from(doc.querySelectorAll('details[name="oddballz-main-menu"]')).filter(candidate=>!candidate.hidden);
+   if(menus.length<2)return;
+   const step=key==='arrowright'?1:-1;
+   const next=menus[(menus.indexOf(menu)+step+menus.length)%menus.length];
+   event.preventDefault();dismiss();next.open=true;
+   const first=next.querySelector(':scope > div > button:not([hidden]):enabled, :scope > div > details:not([hidden]) > summary');
+   (first??next.querySelector('summary')).focus();return;
+  }
+  if(key==='escape'){
+   event.preventDefault();if(event.repeat)return;
+   if(restore?.open){restore.open=false;subSummary.focus();}else{dismiss();summary.focus();}
+   return;
+  }
+  const item=restore?.open?(Object.hasOwn(colors,key)?get('odd-restore-'+colors[key]):null):(Object.hasOwn(main,key)?main[key]:null);
+  if(!item||item.hidden||item.disabled)return;
+  event.preventDefault();if(event.repeat)return;
+  if(item===restore){restore.open=true;subSummary.focus();}else item.click();
+ });
+}
+
+export function bindOddballzEggPackInstall(doc,installEggPack,t,downloads){
+ const trigger=doc.getElementById('odd-file-install'),get=id=>doc.getElementById('egg-install-'+id);
+ const dialog=get('dialog');
+ if(!trigger||!dialog||typeof installEggPack!=='function'||!downloads?.length)return;
+ const files=get('files'),status=get('status'),ok=get('ok'),close=get('close');
+ const remaining=new Set(downloads.map(egg=>egg.name));
+ let busy=false;
+ trigger.hidden=false;
+ trigger.addEventListener('click',()=>{
+  if(dialog.open||busy||!remaining.size)return;
+  files.value='';status.textContent='';ok.disabled=true;
+  dialog.showModal();files.focus();
+ });
+ files.addEventListener('change',()=>{if(!busy){status.textContent='';ok.disabled=!files.files.length;}});
+ dialog.querySelector('form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(!dialog.open||busy||ok.disabled)return;
+  const selection=Array.from(files.files);
+  if(!selection.some(file=>file.name==='pack.json')){status.textContent=t('oddballz.install.missing');files.focus();return;}
+  busy=true;files.disabled=ok.disabled=close.disabled=true;
+  status.textContent=t('oddballz.install.working');
+  const release=guardPendingEggWrite(doc.defaultView);
+  try{
+   const name=await installEggPack(selection);
+   remaining.delete(name);
+   if(!remaining.size)trigger.hidden=true;
+   files.value='';status.textContent=t('oddballz.install.done');
+  }catch(error){
+   ok.disabled=false;status.textContent=t('oddballz.install.failed',{reason:error?.message??String(error)});
+  }finally{
+   release();busy=false;files.disabled=!remaining.size;close.disabled=false;
+   (ok.disabled?close:ok).focus();
+  }
+ });
+ dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+ close.addEventListener('click',()=>{if(!busy)dialog.close();});
+ dialog.addEventListener('close',()=>{
+  if(!dialog.open)focusMenuControl(trigger.hidden?doc.getElementById('odd-file-menu').querySelector('summary'):trigger);
+ });
+ return dialog;
+}
+
+// MENU 1000 command 109 at 11b0:3c5d posts WM_CLOSE, as does Shelf Quit.
+export function bindOddballzFileMenu(doc){
+ const menu=doc.getElementById('odd-file-menu'),exit=doc.getElementById('odd-file-exit');
+ const back=doc.getElementById('oddballz-back');
+ if(!menu||!exit||typeof back?.click!=='function')return;
+ exit.addEventListener('click',()=>back.click());
+ bindPlaypenMenu(doc,menu,'f',{p:doc.getElementById('oddballz-photos-open'),i:doc.getElementById('odd-file-import'),e:doc.getElementById('odd-file-install'),x:exit});
+}
+
+export function bindOddballzOptionsMenu(doc){
+ const get=id=>doc.getElementById(id),restore=get('odd-restore-colors');
+ bindPlaypenMenu(doc,get('odd-options-menu'),'o',{g:get('oddballz-general'),t:get('oddballz-toys'),c:get('oddballz-cleanup'),r:restore},restore);
+}
+
+export function bindOddballzHelpMenu(doc,pendingOrder=false){
+ const get=id=>doc.getElementById(id);
+ // MENU 1000: &Help... (108), How To &Order (100), &Get Oddballz Info (102), &About (107).
+ bindPlaypenMenu(doc,get('oddballz-help-menu'),'h',{h:get('oddballz-help-topics'),o:get('oddballz-order'),s:get('oddballz-startup'),g:get('oddballz-get-info'),a:get('oddballz-about')},null,pendingOrder);
+}
+
+export function bindOddballzCleanup(doc,world,redraw){
+ const control=doc.getElementById('oddballz-cleanup'),dialog=doc.getElementById('oddballz-cleanup-dialog');
+ if(!control||!dialog||!world.cleanupPlaypen)return;
+ const cancel=doc.getElementById('oddballz-cleanup-cancel');
+ function close(){
+  if(!dialog.open)return;
+  dialog.close();focusMenuControl(control);
+ }
+ control.addEventListener('click',()=>{
+  if(dialog.open)return;
+  dialog.showModal();cancel.focus();
+ });
+ cancel.addEventListener('click',close);
+ dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
+ doc.getElementById('oddballz-cleanup-yes').addEventListener('click',()=>{
+  if(!dialog.open)return;
+  close();world.cleanupPlaypen();redraw();
+ });
+ control.hidden=false;
+ return dialog;
+}
+
+export function bindOddballzRestoreColors(doc,world,redraw){
+ const menu=doc.getElementById('odd-restore-colors');
+ if(!menu||!world.retail)return;
+ const foodControls=world.shelf.player&&world.slimeFood&&world.lollipop;
+ if(!foodControls&&!world.cat?.being)return;
+ menu.hidden=false;
+ // 11b0:3b2a..3bbf dispatches commands 5–8 synchronously. The stage
+ // skips the normal game tick for each command (11a0:4bd7).
+ function oddball(){
+  const body=world.cat.being;
+  if(body)resetOddballzPaint(body.ballz,body.model,body.scene);
+ }
+ function grubz(){
+  for(const [type,flavor] of [[9,7],[10,5],[11,11]]){
+   const owner=world.resolveSprite(type);
+   if(owner){owner.field7f71=flavor;resetOddballzPaint(owner.ballz,owner.model,owner.scene);}
+  }
+ }
+ function tube(){world.shelf.field8267=10;refreshOddballzShelfFlavor(world);}
+ function locopop(){world.shelf.field8269=7;refreshOddballzShelfLollipop(world);}
+ function everything(){oddball();tube();grubz();locopop();locopop();}
+ for(const [id,restore] of [['everything',everything],['oddball',oddball],['grubz',grubz],['tube',tube],['lollipop',locopop]]){
+  const button=doc.getElementById('odd-restore-'+id);
+  // The creature's +88 paint reset is available before the food tools are installed.
+  button.hidden=id!=='oddball'&&!foodControls;
+  if(button.hidden)continue;
+  button.addEventListener('click',()=>{
+   restore();menu.open=false;focusMenuControl(menu.querySelector('summary'));redraw();
+  });
+ }
+ menu.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&menu.open){
+   event.preventDefault();if(event.repeat)return;
+   menu.open=false;menu.querySelector('summary').focus();
+  }
+ });
+ doc.addEventListener('pointerdown',event=>{if(menu.open&&!menu.contains(event.target))menu.open=false;});
+}
+
+// Dialog 613 publishes checkbox values on OK. Retail control 14 reads
+// shell+43a at 11b8:685b and saves it to profile row 0x30 at 6b65.
+export function bindOddballzGeneralOptions(doc,world,redraw){
+ const button=doc.getElementById('oddballz-general'),dialog=doc.getElementById('odd-general-dialog');
+ const hasCamera=world.retail&&world.scene.cameraAvailable;
+ if(!button||!dialog)return;
+ const background=world.retail&&world.scene.stageContents&&world.scene.backgroundNames?.length>1&&bindOddballzBackgroundOptions(doc,dialog,world.scene,redraw);
+ const sound=world.shelfSound&&doc.getElementById('odd-general-sound');
+ const popup=world.shelfPopup&&doc.getElementById('odd-general-popup');
+ if(!world.textTips&&!world.foodOwners&&!hasCamera&&!background&&!sound&&!popup)return;
+ if(popup)doc.getElementById('odd-general-popup-row').hidden=false;
+ if(sound)doc.getElementById('odd-general-sound-row').hidden=false;
+ const photo=hasCamera&&doc.getElementById('odd-general-photo');
+ if(photo)doc.getElementById('odd-general-photo-row').hidden=false;
+ const tips=world.textTips&&doc.getElementById('odd-general-tips');
+ if(!tips)doc.getElementById('odd-general-tips-row').hidden=true;
+ const grub=world.foodOwners&&doc.getElementById('odd-general-grub');
+ if(grub)doc.getElementById('odd-general-grub-row').hidden=false;
+ const feed=world.retail&&world.slimeFood&&doc.getElementById('odd-general-feed');
+ if(feed)doc.getElementById('odd-general-feed-row').hidden=false;
+ const checkboxes=[[feed,'field43a',0x30],[popup,'field440',0x3a],[tips,'field442',0x60],
+  [sound,'field432',0x2b],[grub,'field436',0x2f],[photo,'field42c',0x28]].filter(([input])=>input);
+ const opening=new Map(),pending=new Map();
+ button.hidden=false;
+ button.addEventListener('click',()=>{
+  if(dialog.open)return;
+  for(const [input,field,id] of checkboxes){
+   input.checked=Boolean(world.shell[field]);opening.set(id,input.checked);
+  }
+  dialog.showModal();if(background)background.open();(grub||feed||popup||tips||sound||photo||background.control).focus();
+ });
+ doc.getElementById('odd-general-cancel').addEventListener('click',()=>dialog.close());
+ const form=dialog.querySelector('form');
+ // The original dialog uses Alt plus its underlined letter. Browser
+ // accesskey modifiers vary, so handle that exact chord while the form owns it.
+ form.addEventListener('keydown',event=>{
+  if(dialog.open&&event.key==='Enter'&&[grub,feed,popup,tips,sound,photo,background?.control].includes(event.target)){
+   submitOptionOnEnter(event,form);return;
+  }
+  if(!dialog.open||event.defaultPrevented||event.isComposing||!event.altKey||event.shiftKey||event.ctrlKey||event.metaKey)return;
+  const key=event.key.toLowerCase(),control=[grub,feed,popup,tips,sound,photo].find(input=>input&&input.accessKey===key);
+  if(!control||control.disabled)return;
+  event.preventDefault();
+  if(!event.repeat){control.focus();control.click();}
+ });
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const changes=new Map();
+  let retryBackground=false;
+  if(background){
+   if(!background.accept(changes))return;
+   const last=pending.get(46);
+   if(last?.failed&&!changes.has(46)){
+    retryBackground=true;changes.set(46,last.changes.get(46));
+   }
+  }
+  for(const [input,field,id] of checkboxes){
+   const enabled=Number(input.checked);
+   if(opening.get(id)===input.checked){
+    // An unchanged dialog can retry its own failed edit. A later change made
+    // through the Photo dialog owns the shared Auto Save row instead.
+    const last=pending.get(id);
+    if(last?.failed&&last.changes.get(id)===world.shell[field])changes.set(id,world.shell[field]);
+    continue;
+   }
+   if(input===photo&&enabled!==world.shell.field42c&&doc.getElementById('odd-photo-dialog')?.open){
+    doc.getElementById('odd-photo-auto').checked=photo.checked;
+   }
+   world.shell[field]=enabled;changes.set(id,enabled);
+  }
+  dialog.close();
+  if(!changes.size)return;
+  const submission={changes,failed:false};
+  for(const id of changes.keys())pending.set(id,submission);
+  for(const [id,value] of changes)world.scene.creatureProfiles?.toyOptions?.set(id,value);
+  try{submission.failed=(await world.scene.writeToyOptions?.(changes,retryBackground))===false;}
+  catch{submission.failed=true;}
+  if(!submission.failed)for(const id of changes.keys())if(pending.get(id)===submission)pending.delete(id);
+ });
+ return dialog;
+}
+
+// Program dialog 606. show() leaves the playpen interactive while values are previewed.
+export function bindOddballzToyOptions(doc,world,t=createBrowserI18n().t){
+ const button=doc.getElementById('oddballz-toys');
+ if(!button||!world.openToyOptions)return;
+ const popBox=world.jack&&world.openPopBoxTuneSelection;
+ const owners=[['transformer',world.rayBullet],['seismo',world.bigMetalBall],['gravitron',world.magnet],['atomic',world.atomicBall&&world.quark],['popbox',popBox],['robo-pogo',world.roboPogo]];
+ if(!owners.some(([,owner])=>owner))return;
+ const dialog=doc.getElementById('oddballz-toy-dialog'),form=dialog.querySelector('form'),controls=[];
+ let session=null;
+ const tunesOpen=popBox?bindPopBoxTunes(doc,world,t):()=>false;
+ for(const [name,owner] of owners){
+  const group=doc.getElementById('toy-'+name);
+  group.hidden=!owner;group.disabled=!owner;
+  if(owner)controls.push(...group.querySelectorAll('[data-option]'));
+ }
+ function refresh(){
+  for(const input of controls){
+   const value=session.read(Number(input.dataset.option));
+   if(input.type==='checkbox')input.checked=Boolean(value);
+   else if(input.value!==String(value))input.value=String(value);
+  }
+ }
+ function close(accept){
+  if(!session)return;
+  if(accept)session.accept();else session.cancel();
+  session=null;dialog.close();button.setAttribute('aria-expanded','false');focusMenuControl(button);
+ }
+ for(const input of controls){
+  const id=Number(input.dataset.option);
+  // Dialog 606's IDOK is the default button. HTML sliders and checkboxes
+  // have their own key handling but don't submit the form on Return.
+  if(input.type==='range'||input.type==='checkbox')input.addEventListener('keydown',event=>{
+   if(event.key==='Enter'&&session&&!tunesOpen()&&!doc.querySelector?.('dialog:modal'))submitOptionOnEnter(event,form);
+  });
+  const preview=()=>{
+   if(!session)return;
+   const value=input.type==='checkbox'?Number(input.checked):input.type==='select-one'?Number(input.value):input.valueAsNumber;
+   if(!Number.isInteger(value))return;
+   session.preview(id,value);refresh();
+  };
+  if(input.type==='select-one'){input.addEventListener('change',preview);continue;}
+  input.addEventListener('input',()=>{if(input.validity.valid)preview();});
+  input.addEventListener('change',()=>{
+   if(!session)return;
+   if(!input.validity.valid){preview();refresh();}
+  });
+ }
+ doc.getElementById('toy-defaults').addEventListener('click',()=>{session.defaults();refresh();});
+ doc.getElementById('toy-cancel').addEventListener('click',()=>close(false));
+ form.addEventListener('submit',event=>{event.preventDefault();close(true);});
+ dialog.addEventListener('cancel',event=>{event.preventDefault();close(false);});
+ // Dialog 606 controls 2000, 2005 and 10071. The modeless dialog
+ // receives these keys only from its own focused controls.
+ dialog.addEventListener('keydown',event=>{
+  if(!session||event.defaultPrevented||event.isComposing||!event.altKey||event.ctrlKey||event.metaKey||
+     event.shiftKey||tunesOpen()||doc.querySelector?.('dialog:modal'))return;
+  const key=event.key.toLowerCase();
+  const control=key==='c'&&popBox?doc.getElementById('toy-choose-tunes'):
+   key==='m'||key==='o'?controls.find(input=>input.dataset.option===(key==='m'?'100':'105')):null;
+  if(!control||control.disabled)return;
+  event.preventDefault();
+  if(!event.repeat){control.focus();control.click();}
+ });
+ dialog.addEventListener('keydown',event=>{
+  if(session&&!tunesOpen()&&event.key==='Escape'&&!event.defaultPrevented){
+   // A later modal dialog owns Escape while this modeless preview stays live.
+   if(doc.querySelector?.('dialog:modal'))return;
+   event.preventDefault();close(false);
+  }
+ });
+ function open(){
+  if(!session){session=world.openToyOptions();refresh();dialog.show();button.setAttribute('aria-expanded','true');}
+  if(!tunesOpen()&&!dialog.contains?.(doc.activeElement))controls[0].focus();
+ }
+ button.addEventListener('click',open);
+ button.hidden=false;
+ return ()=>{
+  // 11b0:286e consumes +4 before dispatch. 11b8:0508 reuses an open dialog.
+  if(world.shell.field4!==2)return;
+  world.shell.field4=0;
+  open();
+ };
+}
+
+// 11b0:286e dispatches camera command 7. The empty-incubator branch of
+// 11b8:55fa displays string 7009 before either shutter or image capture.
+export function bindOddballzCameraCommand(world,win,t,takePhoto){
+ if(!win)return;
+ world.scene.cameraAvailable=!!takePhoto;
+ if(takePhoto)enableLegacyShelfButton(world,4);
+ world.scene.showEmptyCamera=()=>world.scene.showCameraNotice?.(t('oddballz.cameraEmpty'));
+ return ()=>{
+  if(world.shell.field4!==7)return;
+  world.shell.field4=0;
+  if(world.crate.out.length)takePhoto?.();else world.scene.showEmptyCamera();
+ };
+}
+
+// WM_KEYDOWN 11b0:30f0 latches VK_SPACE. WM_TIMER 3919 consumes it
+// once, before the stage update, unless photo dialog 614 is already open.
+export function bindOddballzCameraKey(doc,canvas,world,takePhoto){
+ if(!takePhoto)return;
+ const preview=doc.getElementById('odd-photo-dialog');
+ let pending=false;
+ const cancel=()=>{pending=false;};
+ // A modal takes keyboard focus synchronously. It may close again while
+ // gameplay updates are paused, before the consumer can observe it.
+ doc.addEventListener('focusin',()=>{if(pending&&doc.querySelector(':modal'))cancel();});
+ doc.addEventListener('visibilitychange',()=>{if(doc.visibilityState==='hidden')cancel();});
+ doc.defaultView?.addEventListener('blur',cancel);
+ doc.defaultView?.addEventListener('pagehide',cancel);
+ canvas.addEventListener('mousedown',()=>canvas.focus({preventScroll:true}));
+ doc.addEventListener('keydown',event=>{
+  if(event.defaultPrevented||event.isComposing||event.altKey||event.metaKey||event.key!==' ')return;
+  if((event.target!==canvas&&event.target!==doc.body)||doc.querySelector(':modal'))return;
+  event.preventDefault();pending=true;
+ });
+ return ()=>{
+  if(!pending)return;
+  pending=false;
+  if(preview?.open||doc.querySelector(':modal'))return;
+  // The native capture already sends one event and shutter. Only the
+  // keyboard caller repeats them after the capture, in this order.
+  takePhoto();
+  if(world.crate.out.length){world.event(9);world.shelfSound?.camera();}
+ };
+}
+
+// 11b0:2c30 clears the shell command in the dispatcher and opens the retail Help index.
+export function bindOddballzShelfHelp(world,openIndex){
+ if(!openIndex||!world.retail)return;
+ world.scene.helpAvailable=true;
+ return ()=>{
+  if(world.shell.field4!==6)return;
+  world.shell.field4=0;openIndex();
+ };
+}
+
+// 11b0 shell command 19 opens the program's dialog 618.
+export async function bindOddballzDemoEgg(doc,world,bundle){
+ if(!world.retail||!world.crate.eggs.some(row=>row.demoEggOnly))return;
+ const dialog=doc.getElementById('demo-egg-dialog'),key='program/dialogs/618',source=bundle.manifest.files[key]?.source;
+ if(!dialog||source?.module!=='program'||source.type!==5||source.name!==618||source.size!==503||
+    source.sha256!=='9180d572bd252beef15f046a7f4cd2e96f51ff68e6c91147bf5ab35a2c4bd412')throw Error('Missing original Demo Egg Only dialog.');
+ const template=JSON.parse(new TextDecoder().decode(await bundle.file(key)));
+ const control=id=>template.controls.find(row=>row.id===id).text;
+ doc.getElementById('demo-egg-title').textContent=template.caption;
+ doc.getElementById('demo-egg-message').replaceChildren(...control(65535).trim().split(/\n\s*\n/).map(text=>{
+  const p=doc.createElement('p');p.textContent=text.trim();return p;
+ }));
+ const ok=doc.getElementById('demo-egg-ok');ok.textContent=control(1);
+ doc.getElementById('demo-egg-help').textContent=control(10);
+ ok.addEventListener('click',()=>dialog.close());
+ return ()=>{
+  if(world.shell.field4===19){world.shell.field4=0;dialog.showModal();ok.focus();}
+  return dialog.open;
+ };
+}
+
+// Shelf command 13 posts WM_CLOSE. The existing Games link leaves the playpen
+// through its normal page lifecycle, also when the browser keeps it in history.
+export function bindOddballzQuitCommand(world,link){
+ if(typeof link?.click!=='function')return;
+ world.scene.quitAvailable=true;
+ if(world.retail)enableLegacyShelfButton(world,5);
+ return ()=>{
+  if(world.shell.field4!==13)return false;
+  world.shell.field4=0;link.click();return true;
+ };
+}
+
+// 1150:2a1b / 2e4b set the original window caption. Editing Get Info
+// refreshes it from the first occupied out-slot (1118:25c1).
+export function bindOddballzPlaypenTitle(doc,world,t=createBrowserI18n().t){
+ world.refreshPlaypenTitle=()=>{
+  const out=world.crate.out[0];
+  const egg=out&&world.crate.eggs.find(row=>row.tray===out.tray&&row.slot===out.slot+1);
+  if(!egg){doc.title=t('oddballz.windowTitle.empty');return;}
+  const name=world.scene.creatureProfiles?.eggNames?.get(out.tray+'/'+out.slot);
+  doc.title=t(name?'oddballz.windowTitle.named':'oddballz.windowTitle.unnamed',{name,breed:egg.name});
+ };
+ world.refreshPlaypenTitle();
+}
+
+export function oddballzBundleNotice(scene,t){
+ const messages=[];
+ if(!scene.stageContents)messages.push(t('oddballz.bundle.noShelfContents'));
+ const closed=scene.eggs.filter(egg=>!scene.creatures?.has(egg.code));
+ if(closed.length)messages.push(t('oddballz.bundle.closedEggs',{names:closed.map(egg=>egg.name).join(', ')}));
+ return messages.join(' ');
+}
+
+export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=globalThis.fetch,search=globalThis.location?.search??'',open=openOddballzBundle,ImageData=globalThis.ImageData,ResizeObserver=globalThis.ResizeObserver,
+ requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),win=globalThis.window??null,URL=globalThis.URL,openStorage=openOddballzStorage}={}){
+ const canvas=doc.getElementById('oddballz-playpen'),note=doc.getElementById('oddballz-playpen-note'),box=doc.getElementById('oddballz-stage');
+ const bundleStatus=doc.getElementById('oddballz-bundle-status'),recovery=doc.getElementById('oddballz-retail-recovery');
+ const params=new URLSearchParams(search),retailOnly=params.get('eggs')==='retail';
+ const lifetime=new AbortController();
+ let releaseProfiles,resizeObserver,waveOutput,stopped=false,loadingInstalledEggs=false;
+ if(recovery){recovery.hidden=true;recovery.removeAttribute?.('href');}
+ function stop(error,duringPlay=false){
+  if(stopped)return;
+  stopped=true;
+  lifetime.abort();
+  resizeObserver?.disconnect?.();
+  waveOutput?.dispose();
+  releaseProfiles?.();
+  canvas.hidden=true;note.hidden=false;
+  if(bundleStatus){bundleStatus.hidden=true;bundleStatus.textContent='';}
+  if(duringPlay){
+   note.textContent=t('oddballz.playpenStopped',{reason:String(error?.message??error)});
+  }else{
+   note.textContent=t(error?.missing?'oddballz.artMissing':'oddballz.playpenError');
+   if(recovery&&!retailOnly&&(loadingInstalledEggs||error?.installedEggPack)){
+    params.set('eggs','retail');
+    recovery.href='?'+params.toString()+(win?.location?.hash??'');recovery.hidden=false;
+    note.append?.(' ',recovery);
+   }
+  }
+  if(duringPlay||!error?.missing){note.setAttribute('role','alert');globalThis.console?.error(error);}
+ }
+ function whilePlaying(callback){
+  return value=>{
+   if(stopped)return;
+   try{callback(value);}catch(error){stop(error,true);}
+  };
+ }
+ try{
+  const requestedBackground=params.get('background');
+  const bundle=await open({fetch,signal:lifetime.signal,openEggStorage:retailOnly?undefined:openOddballzEggPackStorage});
+  loadingInstalledEggs=Boolean(bundle.hasInstalledEggPacks);
+  const scene=await loadOddballzPlaypen(bundle,{background:requestedBackground});
+  scene.eggInfoAvailable=hasOddballzEggInfo(bundle)&&Boolean(doc.getElementById('egg-info-dialog'));
+  if(bundle.manifest.brain!==undefined)scene.brainDefaults=await loadOddballzBrainDefaults(bundle);
+  const startupSeed=oddballzStartupSeed();
+  Object.assign(scene,await loadOddballzHatching(bundle,scene,startupSeed)??{randomState:startupSeed});
+  canvas.dataset.startupSeed=String(startupSeed);
+  const touchOnly=win?.matchMedia?.('(any-pointer: coarse)')?.matches&&!win.matchMedia('(any-pointer: fine)')?.matches;
+  const deferCursors=touchOnly&&bundle.manifest.files?.cursors;
+  const [initialCursors,waves]=await Promise.all([deferCursors?new Map():loadOddballzCursors(bundle),loadOddballzShelfWaves(bundle)]);
+  let cursors=initialCursors;
+  const styles=new Map();
+  if(waves){
+   if(waves.popBoxSongs)scene.popBoxTunes=Array.from(waves.popBoxSongs.keys());
+   scene.createShelfSound=random=>{
+    waveOutput=createOddballzPlaypenWaveOutput(win);
+    return createOddballzShelfSound(waves,waveOutput,random);
+   };
+  }
+  if(Object.hasOwn(bundle.manifest,'stageContents')){
+   if(bundle.manifest.stageContents!==1||!waves)throw Error('Unsupported or incomplete Oddballz playpen contents.');
+   const [shelf,food,tipStrings,eggTipTables,popupStrings]=await Promise.all([loadOddballzShelfResources(bundle,scene),loadOddballzFood(bundle,scene),loadOddballzTextTips(bundle),loadOddballzEggTipTables(bundle),loadOddballzPopupStrings(bundle)]);
+   if(!tipStrings||!shelf.lollipop)throw Error('The Oddballz playpen contents lack hints or Lollipop resources.');
+   scene.stageContents={shelf,food,tipStrings,popupStrings};
+   scene.eggTipTables=eggTipTables;
+  }
+  if(scene.stageContents){
+   scene.textPlatform=createOddballzTextCanvas(doc,scene);
+   scene.measureTextHeight=scene.textPlatform.measureTextHeight;
+  }
+  loadingInstalledEggs=false;
+  const palette=oddballzPackedPalette(scene.rgb);
+  let playpen=null,drawn='',image=null,imageWords=null,indexedSurface=null,mouseDisplaced;
+  const hand=createOddballzDisplacedHand(canvas,ImageData);
+  lifetime.signal.addEventListener('abort',()=>{
+   hand.clear(false);
+   canvas.style.cursor='';
+   for(const {url} of styles.values())URL?.revokeObjectURL?.(url);
+   styles.clear();
+  },{once:true});
+  if(scene.creatures)releaseProfiles=await bindOddballzCreatureProfiles(scene,{win,doc,openStorage,
+   onFailure:(key,error)=>showProfileFailure(doc,t,key,error),checkpoint:options=>{
+    playpen?.world.checkpointActiveCreature(options);playpen?.world.checkpointEggTray();playpen?.world.checkpointShelfPosition();
+   }});
+  await restoreOddballzBackground(scene,requestedBackground,(background,error)=>{
+   const notice=doc.getElementById('oddballz-background-status');
+   if(notice){notice.textContent=t('oddballz.backgroundUnavailable',{background});notice.hidden=false;}
+   globalThis.console?.warn('Oddballz could not load the saved background.',error);
+  });
+  const stageData=canvas.dataset;
+  function publishStageValue(key,value){
+   if(stageData[key]!==value)stageData[key]=value;
+  }
+  function displayCursor(id){
+   canvas.dataset.cursor=String(id);
+   // 1038:0fbf maps the native cursor -99 to the Windows wait cursor.
+   if(id===ODDBALLZ_CURSOR_RESOURCE-99)canvas.style.cursor='wait';
+   else if(cursors.has(id)&&URL?.createObjectURL){
+    if(!styles.has(id))styles.set(id,createStageCursor(cursors.get(id),URL));
+    canvas.style.cursor=styles.get(id).style;
+   }else canvas.style.cursor='';
+  }
+  const paint=({surface,shelf})=>{
+   const {width,height,pixels}=surface;
+   const resized=canvas.width!==width||canvas.height!==height;
+   const fresh=resized||!image||image.width!==width||image.height!==height;
+   // At native scale the displaced hand paints directly over the previous stage pixels.
+   hand.clear(!fresh);
+   if(resized){canvas.width=width;canvas.height=height;}
+   if(fresh){
+    image=new ImageData(new Uint8ClampedArray(pixels.length*4),width,height);
+    imageWords=new Uint32Array(image.data.buffer,image.data.byteOffset,pixels.length);
+    for(let i=0;i<pixels.length;i++)imageWords[i]=palette[pixels[i]];
+    canvas.getContext('2d').putImageData(image,0,0);
+   }else{
+    let left=width,right=0,top=height,bottom=0;
+    for(let y=0;y<height;y++){
+     const row=y*width,end=row+width;
+     let first=row,last=end;
+     while(first<end&&imageWords[first]===palette[pixels[first]])first++;
+     if(first===end)continue;
+     while(last>first+1&&imageWords[last-1]===palette[pixels[last-1]])last--;
+     for(let i=first;i<last;i++)imageWords[i]=palette[pixels[i]];
+     left=Math.min(left,first-row);right=Math.max(right,last-row);
+     top=Math.min(top,y);bottom=y+1;
+    }
+    if(top<height)canvas.getContext('2d').putImageData(image,0,0,left,top,right-left,bottom-top);
+   }
+   const c=playpen.creature,w=playpen.world;
+   publishStageValue('stage',`${width}x${height}`);
+   publishStageValue('shelf',`${shelf.x},${shelf.y}`);
+   publishStageValue('updates',String(playpen.updates));
+   publishStageValue('creature',c?`${c.left},${c.top},${c.right},${c.bottom}`:'');
+   publishStageValue('frame',c?String(playpen.being.state[0]):'');
+   publishStageValue('egg',w.crate.out.length?w.egg.code:'');
+   publishStageValue('states',`${w.cat.gs.state},${w.cat.sm.state}`);
+   const id=playpen.cursor,displaced=mouseDisplaced?.()&&cursors.has(id);
+   if(id!==null&&canvas.dataset.cursor!==String(id))displayCursor(id);
+   if(displaced&&styles.has(id))hand.draw(image,cursors.get(id),playpen.pointer,styles.get(id).style);
   };
   const show=()=>{
    // The whole CSS pixels of the window that lie inside the box (its edges may fall between pixels).
    const r=box.getBoundingClientRect(),left=Math.ceil(r.left),top=Math.ceil(r.top),width=Math.max(0,Math.floor(r.right)-left),height=Math.max(0,Math.floor(r.bottom)-top);
    const layout=oddballzStageLayout(width,height),{stage}=layout,size=`${stage.width}x${stage.height}`;
-   if(!playpen)playpen=createOddballzPlaypen(scene,stage);else if(size!==drawn)playpen.resize(stage);
-   if(size!==drawn){paint(playpen.draw());drawn=size;}
+   if(!playpen){
+    playpen=createOddballzPlaypen(scene,stage,{retainTrace:false});
+    const buttons=playpen.world.shelf.staticButtons?.entries;
+    if(buttons?.[10]||buttons?.[11])playpen.world.scene.textPlatform=createOddballzTextCanvas(doc,scene);
+   }else if(size!==drawn)playpen.resize(stage);
    canvas.dataset.zoom=String(layout.zoom);
    canvas.style.width=layout.css.width+'px';canvas.style.height=layout.css.height+'px';
    canvas.style.left=(left-r.left+Math.floor((width-layout.css.width)/2))+'px';canvas.style.top=(top-r.top+Math.floor((height-layout.css.height)/2))+'px';
+   mouseDisplaced?.sampleLayout();
+   if(size!==drawn){
+    indexedSurface=createOddballzSurface(stage.width,stage.height);
+    paint(playpen.draw(indexedSurface));drawn=size;
+   }
   };
-  show();listen();
-  canvas.setAttribute('aria-label',t(scene.creatures?'oddballz.playpenEggs':'oddballz.playpen'));canvas.dataset.background=scene.background;canvas.hidden=false;note.textContent='';
-  if(ResizeObserver)new ResizeObserver(show).observe(box);
+  show();
+  bindOddballzPlaypenTitle(doc,playpen.world,t);
+  let album;
+  const getAlbum=()=>album??=import('./photo-gallery-data.js')
+   .then(({createOddballzPhotoGallery})=>createOddballzPhotoGallery({indexedDB:win.indexedDB}))
+   .catch(error=>{album=undefined;throw error;});
+  const refreshPhotos=bindOddballzPhotoLibrary(doc,win,t,getAlbum);
+  const cameraReady=hasOddballzPhotoResources(scene);
+  const hasManual=hasOddballzHelp(bundle);
+  const cameraNotice=doc.getElementById('odd-camera-notice');
+  playpen.world.scene.showCameraNotice=bindOddballzCameraNotice(doc,win);
+  const takePhoto=cameraReady?bindOddballzPhotoPreview(doc,win,playpen.world,t,refreshPhotos,{hasManual,gallery:{save:async(...args)=>(await getAlbum()).save(...args)}}):null;
+  const dispatchCamera=bindOddballzCameraCommand(playpen.world,win,t,takePhoto);
+  const dispatchCameraKey=bindOddballzCameraKey(doc,canvas,playpen.world,takePhoto);
+  const dispatchQuit=bindOddballzQuitCommand(playpen.world,doc.getElementById('oddballz-back'));
+  const dispatchDemoEgg=scene.eggs.some(row=>row.demoEggOnly)&&playpen.world.retail
+   ?await bindOddballzDemoEgg(doc,playpen.world,bundle):null;
+  if(stopped)return;
+  const dispatchToyOptions=bindOddballzToyOptions(doc,playpen.world,t);
+  bindOddballzRestoreColors(doc,playpen.world,()=>paint(playpen.draw(indexedSurface)));
+  const aboutDialog=hasOddballzAbout(bundle)?bindOddballzAbout(doc,t,()=>loadOddballzAbout(bundle)):null;
+  const startupDialog=doc.getElementById('oddballz-startup-dialog');
+  let orderDialog=null;
+  const pendingOrder=hasOddballzOrder(bundle)&&Boolean(doc.getElementById('oddballz-order'));
+  if(pendingOrder)prepareOddballzOrder(doc,bundle,t,fetch).then(dialog=>{orderDialog=dialog;})
+   .catch(error=>console.warn('Oddballz ordering information is unavailable:',error));
+  const help=hasManual&&bindOddballzHelp(doc,t,()=>loadOddballzHelp(bundle),playpen.world.retail);
+  const dispatchHelp=bindOddballzShelfHelp(playpen.world,help&&(()=>doc.getElementById('oddballz-help-topics').click()));
+  const cleanupDialog=bindOddballzCleanup(doc,playpen.world,()=>paint(playpen.draw(indexedSurface)));
+  const generalDialog=bindOddballzGeneralOptions(doc,playpen.world,()=>{
+   canvas.dataset.background=playpen.world.scene.background;
+   paint(playpen.draw(indexedSurface));
+  });
+  let eggInfoData;
+  const dispatchEggInfo=bindOddballzEggInfo(doc,playpen.world,t,()=>{
+   eggInfoData??=loadOddballzEggInfo(bundle).catch(error=>{eggInfoData=undefined;throw error;});
+   return eggInfoData;
+  });
+  const dispatchEggName=bindOddballzEggName(doc,playpen.world,t,dispatchEggInfo);
+  const importDialog=bindOddballzEggProfileImport(doc,playpen.world,t);
+  const installDialog=bindOddballzEggPackInstall(doc,scene.stageContents&&bundle.installEggPack?.bind(bundle),t,bundle.manifest.downloads);
+  bindOddballzFileMenu(doc);
+  bindOddballzOptionsMenu(doc);
+  bindOddballzHelpMenu(doc,pendingOrder);
+  mouseDisplaced=bindOddballzPlaypenPointer({canvas,playpen,doc,win,signal:lifetime.signal,onPhysicalMove:hand.clear,eggInfoDialog:doc.getElementById('egg-info-dialog'),generalDialog,eggNameDialog:doc.getElementById('egg-name-dialog')});
+  canvas.setAttribute('aria-label',t(scene.creatures?'oddballz.playpenEggs':'oddballz.playpen'));canvas.dataset.background=scene.background;canvas.hidden=false;note.hidden=true;note.textContent='';
+  if(bundleStatus){
+   bundleStatus.textContent=oddballzBundleNotice(scene,t);bundleStatus.hidden=!bundleStatus.textContent;
+  }
+  if(deferCursors){
+   let loading=false;
+   const loadOnHover=async event=>{
+    if(stopped||loading||(event.pointerType!=='mouse'&&event.pointerType!=='pen'))return;
+    loading=true;
+    try{
+     const loaded=await loadOddballzCursors(bundle);
+     if(stopped)return;
+     cursors=loaded;
+     if(playpen.cursor!==null)displayCursor(playpen.cursor);
+     canvas.removeEventListener('pointerover',loadOnHover);
+    }catch(error){if(!stopped)console.warn('Oddballz hand artwork could not be loaded.',error);}
+    finally{loading=false;}
+   };
+   canvas.addEventListener('pointerover',loadOnHover,{signal:lifetime.signal});
+  }
+  if(ResizeObserver){resizeObserver=new ResizeObserver(whilePlaying(show));resizeObserver.observe(box);}
   if(scene.creatures&&requestFrame){
    let last=null,owed=0;
-   const tick=time=>{
+   const tick=whilePlaying(time=>{
+    if(cameraNotice?.open||importDialog?.open||installDialog?.open||aboutDialog?.open||orderDialog?.open||startupDialog?.open||cleanupDialog?.open||generalDialog?.open||dispatchDemoEgg?.()||dispatchEggName()||dispatchEggInfo()){owed=0;last=time;requestFrame(tick);return;}
     if(last!==null){
      owed+=time-last;let latest=null;
-     for(let n=0;owed>=ODDBALLZ_UPDATE_MS&&n<ODDBALLZ_UPDATES_A_FRAME;n++){owed-=ODDBALLZ_UPDATE_MS;playpen.update();latest=playpen.draw();}
+     for(let n=0;owed>=ODDBALLZ_UPDATE_MS&&n<ODDBALLZ_UPDATES_A_FRAME;n++){
+      owed-=ODDBALLZ_UPDATE_MS;dispatchCameraKey?.();mouseDisplaced.sampleWindowMove();playpen.update();
+      latest=playpen.draw(indexedSurface);dispatchToyOptions?.();
+      dispatchCamera?.();if(cameraNotice?.open){owed=0;break;}dispatchHelp?.();
+      if(dispatchQuit?.()){owed=0;break;}
+      if(dispatchDemoEgg?.()||dispatchEggName()||dispatchEggInfo()){owed=0;break;}
+     }
      if(owed>=ODDBALLZ_UPDATE_MS)owed%=ODDBALLZ_UPDATE_MS;
      if(latest)paint(latest);
     }
     last=time;requestFrame(tick);
-   };
+   });
    requestFrame(tick);
   }
- }catch(error){
-  canvas.hidden=true;note.textContent=t(error?.missing?'oddballz.artMissing':'oddballz.playpenError');
-  if(!error?.missing){note.setAttribute('role','alert');globalThis.console?.error(error);}
- }
+ }catch(error){stop(error);}
 }
-if(globalThis.document){await mountOddballzShell(document);await mountOddballzPlaypen(document);}
+export async function mountOddballzPage(doc,options){
+ await Promise.all([mountOddballzShell(doc,options),mountOddballzPlaypen(doc,options)]);
+}
+if(globalThis.document)await mountOddballzPage(document);

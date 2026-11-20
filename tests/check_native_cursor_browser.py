@@ -1,4 +1,4 @@
-"""Isolated Edge verification using installed resources; no user tab or original code execution."""
+"""Isolated cursor checks for desktop Edge and touch-only phone profiles."""
 
 import argparse
 from hashlib import sha256
@@ -10,11 +10,96 @@ from playwright.sync_api import sync_playwright
 if not __package__: import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/browser_launch_guard.py)
 
 from petz.assets import AssetStore
-from petz.cursor import CURSOR_FRAME_IDS, CursorAssets
+from petz.cursor import CURSOR_FRAME_IDS, ORIGINAL_SHA256, CursorAssets
 from petz.import_assets import load_project_assets
 
 ROOT = Path(__file__).parents[1]
 ORIGIN = "http://127.0.0.1:49317"
+
+
+def check_phone(engine, *, packet_cache=False):
+    manifest = {
+        "format": "petz-native-cursor-v1", "sourceSha256": ORIGINAL_SHA256,
+        "frames": [{"frame": frame, "groupId": 1000 + frame, "width": 32, "height": 32,
+                    "hotspotX": 7, "hotspotY": 11, "inversionPixels": 0} for frame in CURSOR_FRAME_IDS],
+    }
+    with sync_playwright() as playwright:
+        browser = (playwright.webkit.launch(timeout=10000) if engine == "webkit"
+                   else playwright.chromium.launch(channel="msedge", timeout=10000))
+        try:
+            phone = {k: v for k, v in playwright.devices["iPhone 13"].items() if k != "default_browser_type"}
+            profiles = [("iPhone 13", phone)]
+            if engine == "webkit":
+                profiles.append(("desktop", {}))
+            for name, options in profiles:
+                context = browser.new_context(**options)
+                try:
+                    page = check_cursor_profile(context, name, manifest)
+                    if packet_cache and name == "iPhone 13":
+                        from tests.browser_packet_cache_probe import check_packet_cache
+                        check_packet_cache(page, ORIGIN)
+                finally:
+                    context.close()
+                print(f"PASS {name} cursor delivery ({engine})")
+        finally:
+            browser.close()
+
+
+def check_cursor_profile(context, name, manifest):
+    page = context.new_page()
+    page.route(f"{ORIGIN}/**", lambda route: route.fulfill(
+        content_type="text/javascript", path=ROOT / "web" / "native-cursor-frame.js")
+        if urlsplit(route.request.url).path == "/native-cursor-frame.js" else
+        route.fulfill(content_type="text/html", body="<main></main>"))
+    page.goto(ORIGIN, timeout=10000)
+    result = page.evaluate("""async ({manifest, desktop}) => {
+              const {loadOriginalCursorFrames,createBrowserCursorFrameHost,createNativeCursorFrame} =
+                await import('/native-cursor-frame.js');
+              const fine = matchMedia('(any-pointer: fine)').matches;
+              const coarse = matchMedia('(any-pointer: coarse)').matches;
+              let sample = null;
+              if (desktop) {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 32;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#2468ac';
+                ctx.fillRect(7,11,1,1);
+                sample = URL.createObjectURL(await new Promise(resolve => canvas.toBlob(resolve,'image/png')));
+              }
+              let requested = 0;
+              const resources = await loadOriginalCursorFrames({view:document.defaultView,
+                fetchImpl:async()=>({ok:true,json:async()=>manifest}),
+                imageUrl:()=>{requested++;return sample;}});
+              const element = document.querySelector("main");
+              const main = {field274:0,flag28:1,flag29:0,flag2b:0,
+                field2ac:{left:0,top:0,right:32,bottom:32},field2f8:1,field2fc:1};
+              const manager = {field4:0,field120:-1};
+              const host = createBrowserCursorFrameHost({resources,clientElement:()=>element,getMainWindow:()=>main});
+              const native = createNativeCursorFrame({},host);
+              for (const {frame} of manifest.frames) native.applyPettingCursorFrame(manager,frame);
+              const cursor = getComputedStyle(element).cursor;
+              let pixel = null, size = null;
+              if (main.field53c.image) {
+                const image = main.field53c.image;
+                size = [image.naturalWidth,image.naturalHeight];
+                const ctx = document.createElement('canvas').getContext('2d');
+                ctx.drawImage(image,0,0);
+                pixel = Array.from(ctx.getImageData(7,11,1,1).data);
+              }
+              if (sample) URL.revokeObjectURL(sample);
+              return {requested,count:resources.size,frame:manager.field120,group:main.field53c.groupId,
+                fine,coarse,cursor,sample,size,pixel};
+            }""", {"manifest": manifest, "desktop": name == "desktop"})
+    last = CURSOR_FRAME_IDS[-1]
+    assert (result["count"], result["frame"], result["group"]) == (len(CURSOR_FRAME_IDS), last, 1000 + last), result
+    if name == "desktop":
+        assert result["fine"] and result["requested"] == len(CURSOR_FRAME_IDS), result
+        assert result["size"] == [32, 32] and result["pixel"] == [36, 104, 172, 255], result
+        assert result["sample"] in result["cursor"] and result["cursor"].endswith(" 7 11, auto"), result
+    else:
+        assert result["coarse"] and not result["fine"] and result["requested"] == 0, result
+        assert result["cursor"] == "default" and result["pixel"] is None, result
+    return page
 
 
 def main():
@@ -22,8 +107,14 @@ def main():
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--game-dir", type=Path)
     source.add_argument("--assets-dir", type=Path)
+    source.add_argument("--iphone", choices=("webkit", "edge"), help="Check touch-only startup on an isolated page")
     parser.add_argument("--base-url", help="Use the real local server instead of isolated response fixtures")
+    parser.add_argument("--packet-cache", action="store_true", help="Check cold/warm packet storage on the same WebKit phone page")
     args = parser.parse_args()
+    if args.packet_cache and args.iphone != "webkit":
+        parser.error("--packet-cache requires --iphone webkit")
+    if args.iphone:
+        return check_phone(args.iphone, packet_cache=args.packet_cache)
     origin = args.base_url.rstrip("/") if args.base_url else ORIGIN
     assets = CursorAssets(load_project_assets(args.assets_dir) if args.assets_dir else AssetStore(args.game_dir))
     manifest = assets.manifest()
@@ -155,13 +246,15 @@ def main():
                 ["ordinals", 1, 40], ["ordinals", 2, 41]]
             assert {f"/api/ui/cursor/{frame}" for frame in CURSOR_FRAME_IDS} <= set(requests)
             page.route(f"{origin}/api/ui/cursor/0?retry", lambda route: route.fulfill(status=404, body="missing"))
-            failure = page.evaluate("""async () => {
-              const {loadOriginalCursorFrames}=await import('/native-cursor-frame.js');
-              try {await loadOriginalCursorFrames({imageUrl:f=>`/api/ui/cursor/${f}?retry`});}
-              catch(error) {return error.message;}
+            fallback = page.evaluate("""async () => {
+              const {loadOriginalCursorFrames,createBrowserCursorFrameHost}=await import('/native-cursor-frame.js');
+              const resources=await loadOriginalCursorFrames({imageUrl:f=>`/api/ui/cursor/${f}?retry`});
+              const element=document.querySelector('#world'),main={};
+              const host=createBrowserCursorFrameHost({resources,clientElement:()=>element,getMainWindow:()=>main});
+              host.setCursorWindowClass(null,main,host.loadOriginalCursorResource(null,1000));
+              return [resources.size,resources.get(1000).image===null,element.style.cursor];
             }""")
-            # Use a distinct path to bypass the decoded-image cache.
-            assert failure and "could not be decoded" in failure
+            assert fallback == [98, True, "default"]
             print("PASS 98 original Edge cursor images/hotspots/pixel hashes; native world tick/pause/reset delivery; explicit platform/resource failures")
         finally:
             context.close()

@@ -4,14 +4,14 @@ import {readFileSync} from 'node:fs';
 import {createBrowserNativeSaveBoundary} from '../web/browser-native-save-boundary.js';
 
 // Local Files after its Reload game (native-application-page.js reopenLocalFiles): the window opens again once the
-// game is ready, which the page reads in both runtimes from two things: the snapshot's tick has moved since the start
+// game is ready, which the page reads in both runtimes from two things: the game tick has moved since the start
 // (an update has run) and the game area is not inert (the save boundary makes it inert while a task of the game's
 // runs, as a start's first update is). The page's own code is run here over a frame queue and a clock of the test's.
 const source=readFileSync(new URL('../web/native-application-page.js',import.meta.url),'utf8');
 const begin=source.indexOf(' const LOCAL_FILES_REOPEN_WAIT_MS='),end=source.indexOf(' function openLocalFiles(place=null){',begin);
 function fixture({tick=0}={}){
  const frames=[],opened=[],state={tick,now:5000,modules:0},workspace={inert:false};
- const view={requestAnimationFrame:fn=>frames.push(fn)},application={snapshot:()=>state.tick===null?{state:'prepared'}:{state:'initialized',tick:state.tick}};
+ const view={requestAnimationFrame:fn=>frames.push(fn)},application={currentTick:()=>state.tick,snapshot(){assert.fail('Local Files polled full runtime diagnostics');}};
  const page=Function('view','workspace','application','openLocalFiles','localFilesModule','Date',`let phase='playing';${source.slice(begin,end)};return{reopen:reopenLocalFiles,phase:value=>{phase=value;},wait:LOCAL_FILES_REOPEN_WAIT_MS};`)(view,workspace,application,place=>opened.push(place),()=>{state.modules++;return Promise.reject(Error('offline'));},{now:()=>state.now});
  // One animation frame: the watch runs once, and has asked for at most one more.
  const frame=()=>{assert.equal(frames.length,1,'the watch waits for one frame');frames.shift()();};
@@ -45,6 +45,39 @@ test('the game area the save boundary makes inert for a task is the one the wait
  assert.equal(f.workspace.inert,true);f.state.tick=1;for(let i=0;i<10;i++)f.frame();assert.deepEqual(f.opened,[],'while the task runs');
  finish();await task;assert.equal(f.workspace.inert,false);f.frame();assert.equal(f.opened.length,1,'on the first frame after it');
 });
+test('room progress and the first-update notice poll only the runtime tick',()=>{
+ const get=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+ const timers=[],frames=[],shown=[],app={tick:null,currentTick(){return this.tick;},snapshot(){assert.fail('a frame poll collected diagnostics');}};
+ const view={setTimeout:fn=>timers.push(fn),requestAnimationFrame:fn=>frames.push(fn)};
+ const progress=Function('application','view','showProgress','hideProgress','t',
+  `let phase='playing';${get(' let building=',' function awaitFirstUpdate(')};return awaitUpdate;`
+ )(app,view,label=>shown.push(label),()=>shown.push('hidden'),s=>s);
+ const notice={hidden:false},visits=[];
+ const started=Function('application','view','startRecord','interrupted','savedData',
+  `const phase='playing';${get(' function startReached(',' // On the main thread,')};return startReached;`
+ )(app,view,{finish:()=>visits.push('finish')},notice,{begin:()=>visits.push('begin')});
+ started(null);timers.shift()();app.tick=0;timers.shift()();assert.deepEqual(visits,[]);
+ progress('Family Room',0);frames.shift()();assert.equal(frames.length,1);
+ app.tick=1;frames.shift()();timers.shift()();
+ assert.deepEqual(shown,['progress.buildScene','hidden']);assert.deepEqual(visits,['finish','begin']);
+ assert.equal(notice.hidden,true);assert.equal(frames.length+timers.length,0);
+});
+for(const destination of ['playing','closed','failed','stopped'])test(`first update after early Close handles ${destination} without a second startup timer`,()=>{
+ const begin=source.indexOf(' function startReached('),end=source.indexOf(' // On the main thread,',begin);
+ assert.ok(begin>=0&&end>begin);
+ const timers=[],visits=[],interrupted={hidden:false};let tickReads=0,tick=10;
+ const run=Function('view','application','startRecord','interrupted','savedData',
+  `let phase='playing';${source.slice(begin,end)};startReached(10);return state=>phase=state;`
+ )({setTimeout(fn,ms){assert.equal(ms,250);assert.equal(timers.length,0);timers.push(fn);}},
+  {currentTick(){tickReads++;return tick;}},{finish:()=>visits.push('finish')},interrupted,{begin:()=>visits.push('begin')});
+ const poll=()=>{assert.equal(timers.length,1);timers.shift()();};
+ run('closing');tick=12;poll();poll();poll();
+ assert.equal(tickReads,1);assert.deepEqual(visits,[]);assert.equal(interrupted.hidden,false);
+ run(destination);poll();
+ assert.deepEqual(visits,destination==='playing'?['finish','begin']:[]);
+ assert.equal(tickReads,destination==='playing'?2:1);
+ assert.equal(interrupted.hidden,destination==='playing');assert.equal(timers.length,0);
+});
 test('a start that never gets ready still opens the window, thirty seconds after it began',()=>{
  const f=fixture();assert.equal(f.wait,30000);f.reopen({});f.workspace.inert=true;
  f.state.now+=29999;f.frame();assert.deepEqual(f.opened,[],'not before the bound');
@@ -56,7 +89,7 @@ test('a game that failed or closed before it was ready gets no window, and the w
   assert.deepEqual(f.opened,[],phase);assert.equal(f.frames.length,0,phase);
  }
 });
-test('a snapshot without a tick yet gives no start value: the first tick seen is the start, the next one the update',()=>{
+test('the first available tick sets the baseline and the next update opens Local Files',()=>{
  const f=fixture({tick:null});f.reopen({});f.frame();f.frame();assert.deepEqual(f.opened,[]);
  f.state.tick=0;f.frame();assert.deepEqual(f.opened,[],'the first tick the page sees');
  f.state.tick=1;f.frame();assert.equal(f.opened.length,1);

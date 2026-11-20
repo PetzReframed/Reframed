@@ -36,6 +36,11 @@ class RuntimeConfigTests(unittest.TestCase):
  def test_player_backup_toolbar_controls(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=toolbar.back_up\nPETZ_UI_DISABLED=toolbar.restore')['hidden'],['toolbar.back_up'])
   self.assertEqual(self.load('PETZ_UI_DISABLED=toolbar.restore')['disabled'],['toolbar.restore'])
+ def test_room_download_controls_in_deployment_settings(self):
+  background='menu.options.general_options.room_background_downloads'
+  remaining='menu.options.general_options.download_remaining_rooms'
+  config=self.load(f'PETZ_UI_HIDDEN={background}\nPETZ_UI_DISABLED={remaining}\nPETZ_ASSET_DELIVERY=rooms')
+  self.assertEqual((config['hidden'],config['disabled'],config['assetDelivery']),([background],[remaining],'rooms'))
  def test_photo_format_control_and_its_earlier_general_options_name(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=photo.format\nPETZ_UI_DISABLED=photo')['hidden'],['photo.format'])
   self.assertEqual(self.load('PETZ_UI_DISABLED=photo')['disabled'],['photo'])

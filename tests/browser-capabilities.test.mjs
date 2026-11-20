@@ -8,6 +8,39 @@ import '../web/browser-capabilities.js';
 import {createBrowserErrorReport} from '../web/browser-error-report.js';
 const api=globalThis.petzBrowserCapabilities;
 const bootstrapSource=readFileSync(new URL('../web/browser-capabilities.js',import.meta.url),'utf8');
+test('a diagnostics refresh keeps one active memory test and reports its final result in the visible controls',()=>{
+ const nodes=new Map(),steps=[],storage=new Map();
+ function element(){
+  const e={style:{},children:[],listeners:{},appendChild(child){this.children.push(child);},
+   removeChild(child){this.children.splice(this.children.indexOf(child),1);},
+   addEventListener(name,fn){this.listeners[name]=fn;},setAttribute(){},get firstChild(){return this.children[0];},
+   set id(value){nodes.set(value,this);}};
+  return e;
+ }
+ const head=element(),doc={head,body:element(),createElement:element,getElementById:id=>nodes.get(id)};
+ nodes.set('diagnostics',element());
+ const view=fullView();view.document=doc;view.petzBrowserCapabilities=api;
+ view.sessionStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)};
+ view.setTimeout=(fn,delay)=>{if(delay===150)steps.push(fn);};view.addEventListener=()=>{};
+ let allocations=0;
+ function MemoryBlock(size){
+  assert.equal(size,64*1048576);
+  if(++allocations===3)throw new RangeError('simulated tab limit');
+  this.length=1;
+ }
+ runInNewContext(readFileSync(new URL('../web/diagnostics.js',import.meta.url),'utf8'),
+  {window:view,document:doc,navigator:view.navigator,Uint8Array:MemoryBlock});
+ const button=()=>nodes.get('diagnostics-memory'),report=()=>nodes.get('diagnostics-report').value;
+ const first=button();first.listeners.click();assert.equal(allocations,1);
+ view.petzSyntaxProbe=true;head.firstChild.onload();
+ assert.notEqual(button(),first);assert.equal(button().disabled,true);
+ assert.match(report(),/64 MB held/);assert.doesNotMatch(report(),/ended by the browser/);
+ button().listeners.click();assert.equal(steps.length,1);assert.equal(allocations,1);
+ steps.shift()();assert.match(nodes.get('diagnostics-memory-result').textContent,/128 MB held/);
+ steps.shift()();assert.equal(button().disabled,false);
+ assert.match(report(),/refused more memory at 128 MB/);
+ assert.deepEqual(JSON.parse(storage.get('petz-port.memory-test')),{mb:128,state:'refused'});
+});
 function bootstrap(entryPath='/app.js'){
  const status={role:'status',textContent:'Loading Petz 5 Reframed…',getAttribute(k){return this[k];},setAttribute(k,v){this[k]=v;},appendChild(){}},entry={tagName:'SCRIPT',src:'https://game.test'+entryPath};
  let mounted=false;const listeners={},view=fullView();view.document={...view.document,getElementById:id=>id==='game-entry'?entry:id==='bootstrap-status'&&!mounted?status:null,createElement:()=>({set href(value){this.url=new URL(value,'https://game.test');},get href(){return this.url.href;},get protocol(){return this.url.protocol;},get host(){return this.url.host;},get pathname(){return this.url.pathname;}})};

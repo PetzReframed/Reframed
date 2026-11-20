@@ -18,6 +18,10 @@ HASH_FILE = re.compile(r'[a-f0-9]{64}\.(?:json|bin)')
 MAX_FILE = 256 * 1024 * 1024
 MAX_TOTAL = 4 * 1024 * 1024 * 1024
 BUNNY_NOTICE = 'notices/bunny-sounds-LICENSE.md'
+ODDBALLZ_PREFIX = 'oddballz/bundle/'
+ODDBALLZ_MANIFEST = ODDBALLZ_PREFIX + 'manifest.json'
+ODDBALLZ_FILE_LIMIT = 2048
+ODDBALLZ_MANIFEST_LIMIT = 4 * 1024 * 1024
 
 
 def is_link(path):
@@ -59,9 +63,7 @@ def digest_file(path):
     return checksum.hexdigest()
 
 
-def read_json(path, maximum=1024*1024):
-    if path.stat().st_size > maximum:
-        raise ValueError('Runtime JSON exceeds limit')
+def parse_json_bytes(raw):
     def pairs(rows):
         result = {}
         for key, value in rows:
@@ -69,11 +71,34 @@ def read_json(path, maximum=1024*1024):
                 raise ValueError('Duplicate runtime JSON key')
             result[key] = value
         return result
-    return json.loads(path.read_text(encoding='utf8'), object_pairs_hook=pairs,
+    return json.loads(raw.decode('utf8'), object_pairs_hook=pairs,
                       parse_constant=lambda value: (_ for _ in ()).throw(ValueError('Invalid JSON constant')))
 
 
-def native_inventory(root):
+def read_json_bytes(path, maximum):
+    size = path.stat().st_size
+    if size > maximum:
+        raise ValueError('Runtime JSON exceeds limit')
+    with path.open('rb') as stream:
+        raw = stream.read(size + 1)
+    if len(raw) != size:
+        raise ValueError('Runtime JSON changed size during read')
+    return raw
+
+
+def read_json(path, maximum=1024*1024):
+    return parse_json_bytes(read_json_bytes(path, maximum))
+
+
+def verify_payload(root, name, size, digest, verified):
+    if verified is not None:
+        # Startup has checked each descriptor row against the bytes on disk.
+        return verified.get(name) == (size, digest)
+    target = checked_path(root, name)
+    return target.is_file() and target.stat().st_size == size and digest_file(target) == digest
+
+
+def native_inventory(root, verified=None):
     """Return only files referenced by the native manifest, including deferred scenes."""
     manifest_path = checked_path(root, 'native-application/manifest.json')
     manifest = read_json(manifest_path)
@@ -114,11 +139,44 @@ def native_inventory(root):
         if not isinstance(name, str) or not HASH_FILE.fullmatch(name) or digest != name.split('.')[0] or type(size) is not int or not 0 < size <= MAX_FILE:
             raise ValueError('Invalid native file descriptor')
         key = 'native-application/'+name
-        target = checked_path(root, key)
-        if not target.is_file() or target.stat().st_size != size or digest_file(target) != digest:
+        if not verify_payload(root, key, size, digest, verified):
             raise ValueError('Native payload integrity mismatch: '+name)
         names.add(key)
     return names
+
+
+def oddballz_file_records(bundle):
+    """Physical blob names, sizes and hashes. Nested resource/part hashes describe decoded data."""
+    return oddballz_manifest_records(read_json(checked_path(bundle, 'manifest.json'), ODDBALLZ_MANIFEST_LIMIT))
+
+
+def oddballz_manifest_records(manifest):
+    if (not isinstance(manifest, dict) or manifest.get('format') != 'oddballz-bundle-v1'
+            or not isinstance(manifest.get('eggs'), list) or not isinstance(manifest.get('playpens'), list)
+            or not isinstance(manifest.get('files'), dict) or not manifest['files']):
+        raise ValueError('Invalid Oddballz bundle manifest')
+    blobs = {}
+    for key, row in manifest['files'].items():
+        if not re.fullmatch(r'[A-Za-z0-9_]+(?:[/.-][A-Za-z0-9_]+)*', key) or not isinstance(row, dict):
+            raise ValueError('Invalid Oddballz bundle file row')
+        name, size, digest = row.get('file'), row.get('size'), row.get('sha256')
+        if (not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{64}', digest)
+                or name != digest + '.bin' or type(size) is not int or not 0 < size <= 16 * 1024 * 1024):
+            raise ValueError('Invalid Oddballz payload descriptor')
+        if name in blobs and blobs[name] != (size, digest):
+            raise ValueError('Conflicting Oddballz payload descriptor: ' + name)
+        blobs[name] = (size, digest)
+    if len(blobs) + 1 > ODDBALLZ_FILE_LIMIT:
+        raise ValueError('Invalid Oddballz file count')
+    return blobs
+
+
+def oddballz_inventory(bundle, verified=None):
+    blobs = oddballz_file_records(bundle)
+    for name, (size, digest) in blobs.items():
+        if not verify_payload(bundle, name, size, digest, verified):
+            raise ValueError('Oddballz payload integrity mismatch: ' + name)
+    return {'manifest.json', *blobs}
 
 
 def native_notices(root):
@@ -165,6 +223,7 @@ class RuntimeAssets:
     root: Path
     manifest: dict
     voice_vocabulary: list
+    oddballz_bundle_root: Path | None = None
 
     @property
     def application_bundle_root(self): return self.root / 'native-application'
@@ -176,25 +235,35 @@ class RuntimeAssets:
 
 def load_runtime_assets(root):
     root = Path(root).absolute()
-    manifest = read_json(checked_path(root, DESCRIPTOR))
+    manifest = read_json(checked_path(root, DESCRIPTOR), 2 * 1024 * 1024)
     if not isinstance(manifest, dict) or set(manifest) != {'format', 'files', 'voice'} or manifest['format'] != FORMAT:
         raise ValueError('Invalid prepared runtime descriptor')
     rows = manifest['files']
-    if not isinstance(rows, list) or not 1 <= len(rows) <= 2048:
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 2048 + ODDBALLZ_FILE_LIMIT:
         raise ValueError('Invalid prepared runtime file list')
-    names, total = set(), 0
+    verified, total = {}, 0
     for row in rows:
         if not isinstance(row, dict) or set(row) != {'path', 'size', 'sha256'}:
             raise ValueError('Invalid runtime file row')
         name, size, digest = row['path'], row['size'], row['sha256']
         target = checked_path(root, name)
-        if name in names or type(size) is not int or not 0 < size <= MAX_FILE or not isinstance(digest, str) or not re.fullmatch('[a-f0-9]{64}', digest):
+        if name in verified or type(size) is not int or not 0 < size <= MAX_FILE or not isinstance(digest, str) or not re.fullmatch('[a-f0-9]{64}', digest):
             raise ValueError('Invalid runtime file metadata')
-        names.add(name); total += size
+        total += size
         if total > MAX_TOTAL or not target.is_file() or target.stat().st_size != size or digest_file(target) != digest:
             raise ValueError('Runtime payload integrity mismatch: '+name)
+        verified[name] = (size, digest)
+    names = set(verified)
     voices, voice = voice_inventory(root)
-    expected = native_inventory(root) | native_notices(root) | voices | {HELP, VOCABULARY}
+    expected = native_inventory(root, verified) | native_notices(root) | voices | {HELP, VOCABULARY}
+    if len(expected) > 2048:
+        raise ValueError('Invalid prepared runtime file list')
+    oddballz = None
+    if ODDBALLZ_MANIFEST in names:
+        oddballz = checked_path(root, ODDBALLZ_MANIFEST).parent
+        odd_rows = {name[len(ODDBALLZ_PREFIX):]: metadata for name, metadata in verified.items()
+                    if name.startswith(ODDBALLZ_PREFIX)}
+        expected.update(ODDBALLZ_PREFIX + name for name in oddballz_inventory(oddballz, odd_rows))
     if names != expected or manifest['voice'] != voice:
         raise ValueError('Runtime inventory is not the exact served inventory')
     actual = set()
@@ -204,10 +273,10 @@ def load_runtime_assets(root):
     if actual != names | {DESCRIPTOR}:
         raise ValueError('Runtime tree contains unlisted files')
     vocabulary = validate_vocabulary(read_json(checked_path(root, VOCABULARY), 3*1024*1024))
-    return RuntimeAssets(root, manifest, vocabulary)
+    return RuntimeAssets(root, manifest, vocabulary, oddballz)
 
 
-def export_runtime_assets(imported_root, destination):
+def export_runtime_assets(imported_root, destination, oddballz_bundle=None):
     """Copies exactly the files the runtime serves from an asset directory a build made (python -m tools.assets
     build), which needs neither the asset tree nor the game's files: the bundle, the help, the voice vocabulary and the
     bunny sounds' notice, each as its build record (build.json) lists it (the approval/integrity boundary; offline
@@ -224,10 +293,17 @@ def export_runtime_assets(imported_root, destination):
             raise ValueError('Not the file its build recorded (python -m tools.assets build): '+name)
     validate_vocabulary(read_json(checked_path(imported_root, VOCABULARY), 3*1024*1024))
     voices, voice = voice_inventory(imported_root); names |= voices
+    sources = {name: checked_path(imported_root, name) for name in names}
+    if oddballz_bundle is not None:
+        bundle = Path(oddballz_bundle).absolute()
+        if destination.resolve().is_relative_to(bundle.resolve()):
+            raise ValueError('Export destination must be outside the Oddballz bundle')
+        for filename in oddballz_inventory(bundle):
+            sources[ODDBALLZ_PREFIX + filename] = checked_path(bundle, filename)
     destination.mkdir(parents=True, exist_ok=False)
     rows = []
-    for name in sorted(names):
-        source, target = checked_path(imported_root, name), checked_path(destination, name)
+    for name, source in sorted(sources.items()):
+        target = checked_path(destination, name)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
         rows.append({'path': name, 'size': target.stat().st_size, 'sha256': digest_file(target)})
@@ -240,6 +316,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--assets-dir', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--oddballz-bundle', type=Path, help='Also export this prepared Oddballz bundle')
     args = parser.parse_args()
-    assets = export_runtime_assets(args.assets_dir, args.out)
+    assets = export_runtime_assets(args.assets_dir, args.out, oddballz_bundle=args.oddballz_bundle)
     print(json.dumps({'format': FORMAT, 'files': len(assets.manifest['files']), 'bytes': sum(r['size'] for r in assets.manifest['files']), 'voice': assets.manifest['voice']}))

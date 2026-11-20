@@ -37,7 +37,7 @@
 import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
 import {BROWSER_GAME_TOP} from './browser-game-area.js';
 import {createBrowserI18n} from './browser-i18n.js';
-import {browserPictureGalleryView,browserPictureGalleryTitle,browserPictureGalleryRooms,browserPictureGalleryCounts,browserPictureGalleryDeletion,BROWSER_PICTURE_GALLERY_SORTS,BROWSER_PICTURE_GALLERY_FORMATS} from './browser-picture-gallery.js';
+import {browserPictureGalleryView,browserPictureGalleryTitle,browserPictureGalleryRoomCounts,browserPictureGalleryCounts,browserPictureGalleryDeletion,BROWSER_PICTURE_GALLERY_SORTS,BROWSER_PICTURE_GALLERY_FORMATS} from './browser-picture-gallery.js';
 export const BROWSER_PICTURE_GALLERY_SORT_KEY='petz-port.gallery-sort',BROWSER_PICTURE_GALLERY_FORMAT_KEY='petz-port.gallery-download',BROWSER_PICTURE_GALLERY_DETAILS_KEY='petz-port.gallery-details';
 const CELL=128,GAP=6,PHONE=1055,OVERSCAN=2,SLIDE_MS=4000,ADD_LIMIT=100,DOUBLE_MS=500,ZOOM_MAX=16,STYLED=new WeakSet(),G='[data-browser-options=picture-gallery]';
 function style(doc){
@@ -149,15 +149,16 @@ ${G} [data-gallery-controls]{display:grid;grid-template-columns:repeat(3,82px);a
 // form for its thumbnail (the page's image decoder); add(file): stores a BMP, PNG or JPEG XL file of the player's as a frame
 // picture (rejects with the picker's reason for a file it does not take); preferences: {get(key), set(key, value)}
 // for the kept choices (sort, download form, details); notify(text): the page's status line.
-export function createBrowserPictureGalleryPanel({container,gallery,game=()=>null,running=()=>false,references=()=>[],remove=null,download=()=>false,normalize=null,decode=null,add=null,preferences=null,notify=()=>{},i18n=createBrowserI18n(),onError=()=>{}}={}){
+export function createBrowserPictureGalleryPanel({container,gallery,game=()=>null,running=()=>false,references=()=>[],remove=null,download=()=>false,normalize=null,decode=null,add=null,preferences=null,notify=()=>{},i18n=createBrowserI18n(),onError=()=>{},onClose=()=>{},photoAlbum=false}={}){
  if(!container?.ownerDocument)throw TypeError('Picture Gallery requires a DOM container.');
  const {t}=i18n,doc=container.ownerDocument,view=doc.defaultView;let active=null,serial=0;
+ const downloadFormats=photoAlbum?BROWSER_PICTURE_GALLERY_FORMATS.filter(value=>value!=='bmp'):BROWSER_PICTURE_GALLERY_FORMATS;
  const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const size=n=>n<1048576?t('pictureGallery.size.kb',{size:Math.max(1,Math.round(n/1024))}):t('pictureGallery.size.mb',{size:(n/1048576).toFixed(1)});
  const when=seconds=>{try{return new Date(seconds*1000).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});}catch{return'';}};
  const kept=(key,allowed,fallback)=>{let value=null;try{value=preferences?.get(key)??null;}catch{}return allowed.includes(value)?value:fallback;},keep=(key,value)=>{try{preferences?.set(key,value);}catch{}};
  const phone=()=>view.matchMedia?.(`(max-width:${PHONE}px)`).matches===true;
- function close(answer=null){const p=active;if(!p)return true;active=null;p.stop();p.unwatch?.();p.resize?.disconnect();p.listening.abort();p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();p.done?.(answer);return true;}
+ function close(answer=null){const p=active;if(!p)return true;active=null;p.stop();p.unwatch?.();p.resize?.disconnect();p.listening.abort();p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();p.done?.(answer);onClose();return true;}
  function paint(canvas,picture){canvas.width=picture.width;canvas.height=picture.height;canvas.getContext('2d').putImageData(new view.ImageData(new Uint8ClampedArray(picture.rgba.buffer,picture.rgba.byteOffset,picture.rgba.length),picture.width,picture.height),0,0);}
  // choose: the window as Select a Picture's picker (answers the picture's BMP, or null).
  async function open({choose=false}={}){
@@ -165,9 +166,9 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
   overlay.dataset.browserOptions='picture-gallery';if(choose)overlay.dataset.portOwned='true'; /*Select a Picture's own window: above that box and taking the input (browser-port-window-stacking.js)*/
   Object.assign(dialog.style,{width:'1000px',height:'720px'});dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',t('pictureGallery.title'));dialog.tabIndex=-1;
   Object.assign(body.style,{display:'flex',flexDirection:'column'});
-  Object.assign(overlay.style,{position:'absolute',inset:`${BROWSER_GAME_TOP}px 0 0`,zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
+  Object.assign(overlay.style,{position:'absolute',inset:photoAlbum?'0':`${BROWSER_GAME_TOP}px 0 0`,zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
   for(const type of ['pointerdown','pointerup','pointermove','click','wheel','keyup'])overlay.addEventListener(type,e=>e.stopPropagation());
-  const p={overlay,dialog,previous,choose,items:[],shown:[],refs:[],frames:[],show:'all',search:'',sort:kept(BROWSER_PICTURE_GALLERY_SORT_KEY,BROWSER_PICTURE_GALLERY_SORTS,'newest'),format:kept(BROWSER_PICTURE_GALLERY_FORMAT_KEY,BROWSER_PICTURE_GALLERY_FORMATS,BROWSER_PICTURE_GALLERY_FORMATS[0]),details:kept(BROWSER_PICTURE_GALLERY_DETAILS_KEY,['on','off'],phone()?'off':'on')==='on',
+  const p={overlay,dialog,previous,choose,items:[],shown:[],refs:[],frames:[],show:'all',search:'',sort:kept(BROWSER_PICTURE_GALLERY_SORT_KEY,BROWSER_PICTURE_GALLERY_SORTS,'newest'),format:kept(BROWSER_PICTURE_GALLERY_FORMAT_KEY,downloadFormats,downloadFormats[0]),details:kept(BROWSER_PICTURE_GALLERY_DETAILS_KEY,['on','off'],phone()?'off':'on')==='on',
    at:0,anchor:0,selected:new Set(),viewing:false,zoom:null,playing:false,timer:0,done:null,busy:false,question:null,stale:false,stop:()=>{},unwatch:null,resize:null,listening:new AbortController()};active=p;
   const alive=()=>active===p,prefix='gallery'+(++serial)+'-',id=item=>item.kind+':'+item.key,title=item=>browserPictureGalleryTitle(item,t('pictureGallery.framePicture')),current=()=>p.shown[p.at]??null;
   const top=node('div'),tools=node('div'),bar=node('div'),main=node('div'),grid=node('div'),rows=node('div'),side=node('aside'),viewer=node('div'),head=node('p'),big=node('div'),controls=node('div'),lines=[node('p'),node('p')],bottom=node('div'),count=node('span');
@@ -180,9 +181,10 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
   const button=(label,action)=>{const b=classicPushButton(doc,label);b.addEventListener('click',()=>{if(!b.disabled&&alive()&&!p.busy)void run(action);});return b;};
   async function run(action){p.busy=true;try{await action();}catch(error){if(error?.name!=='AbortError'){onError(error);say(t('pictureGallery.failed',{message:String(error?.message??error)}));}}finally{p.busy=false;void refresh();}}
   // A listed picture was changed or deleted in another tab: once the action that found it has said so, the list is read again.
-  p.unwatch=gallery.watch?.(()=>{p.stale=true;if(!p.busy)void refresh();});
+  p.changed=()=>{p.stale=true;if(!p.busy)return refresh();};
+  p.unwatch=gallery.watch?.(p.changed);
   async function refresh(){
-   if(!p.stale||!alive())return;p.stale=false;const was=p.viewing?current():null;try{await reload();}catch(error){onError(error);return;}
+   if(!p.stale||!alive())return;p.stale=false;const was=p.viewing?current():null;try{if(!await reload())return;}catch(error){onError(error);return;}
    if(alive()&&was&&!p.shown.some(item=>id(item)===id(was)&&item.id===was.id)){back();say(t('pictureGallery.deleteRefused.gone'));}
   }
   // ---- the toolbar
@@ -190,15 +192,15 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
   const search=node('input');search.type='search';search.dataset.gallerySearch='';search.placeholder=t('pictureGallery.search');search.setAttribute('aria-label',t('pictureGallery.search'));search.maxLength=80;
   search.addEventListener('input',()=>{p.search=search.value;apply();});
   const pick=(key,options,get,set)=>{const s=node('select');s.className='nd-combo';s.setAttribute('aria-label',t(key));s.fill=()=>{s.replaceChildren(...options().map(([value,text])=>{const o=node('option',text);o.value=value;return o;}));s.value=get();};s.addEventListener('change',()=>{set(s.value);s.value=get();});return s;};
-  const showBox=pick('pictureGallery.show',()=>{const n=browserPictureGalleryCounts(p.items);return[['all',t('pictureGallery.show.all',{count:n.all})],['photos',t('pictureGallery.show.photos',{count:n.photos})],['frames',t('pictureGallery.show.frames',{count:n.frames})],['favorites',t('pictureGallery.show.favorites',{count:n.favorites})],
-    ...browserPictureGalleryRooms(p.items).map(room=>['room:'+room,t('pictureGallery.show.room',{room,count:p.items.filter(i=>i.room===room).length})])];},()=>p.show,value=>{p.show=value;apply();});
+  const showBox=pick('pictureGallery.show',()=>{const n=browserPictureGalleryCounts(p.items);return[['all',t('pictureGallery.show.all',{count:n.all})],['photos',t('pictureGallery.show.photos',{count:n.photos})],...(photoAlbum?[]:[['frames',t('pictureGallery.show.frames',{count:n.frames})]]),['favorites',t('pictureGallery.show.favorites',{count:n.favorites})],
+    ...browserPictureGalleryRoomCounts(p.items).map(([room,count])=>['room:'+room,t('pictureGallery.show.room',{room,count})])];},()=>p.show,value=>{p.show=value;apply();});
   const sortBox=pick('pictureGallery.sort',()=>BROWSER_PICTURE_GALLERY_SORTS.map(value=>[value,t('pictureGallery.sort.'+value)]),()=>p.sort,value=>{if(BROWSER_PICTURE_GALLERY_SORTS.includes(value)){p.sort=value;keep(BROWSER_PICTURE_GALLERY_SORT_KEY,value);apply();}});
   // Download as: every format in view, one chosen (a radio group: arrows move the choice); kept for the next time.
-  const formats=node('div'),formatButtons=BROWSER_PICTURE_GALLERY_FORMATS.map(value=>{const b=node('button'),box=node('span'),text=node('span',t('pictureGallery.format.'+value));b.type='button';b.className='nd-check nd-radio';b.setAttribute('role','radio');b.dataset.galleryFormat=value;box.className='nd-box';text.className='nd-text';b.append(box,text);b.addEventListener('click',()=>setFormat(value));return b;});
+  const formats=node('div'),formatButtons=downloadFormats.map(value=>{const b=node('button'),box=node('span'),text=node('span',t('pictureGallery.format.'+value));b.type='button';b.className='nd-check nd-radio';b.setAttribute('role','radio');b.dataset.galleryFormat=value;box.className='nd-box';text.className='nd-text';b.append(box,text);b.addEventListener('click',()=>setFormat(value));return b;});
   formats.dataset.galleryFormats='';formats.setAttribute('role','radiogroup');formats.setAttribute('aria-label',t('pictureGallery.format'));const radios=node('div');radios.dataset.galleryRadios='';radios.append(...formatButtons);formats.append(node('span',t('pictureGallery.format')),radios);
   const drawFormats=()=>{for(const b of formatButtons){const on=b.dataset.galleryFormat===p.format;b.setAttribute('aria-checked',String(on));b.tabIndex=on?0:-1;}};
-  function setFormat(value){if(!BROWSER_PICTURE_GALLERY_FORMATS.includes(value))return;p.format=value;keep(BROWSER_PICTURE_GALLERY_FORMAT_KEY,value);drawFormats();}
-  formats.addEventListener('keydown',event=>{const move={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[event.key];if(!move)return;event.preventDefault();event.stopPropagation();const n=BROWSER_PICTURE_GALLERY_FORMATS.length,next=(BROWSER_PICTURE_GALLERY_FORMATS.indexOf(p.format)+move+n)%n;setFormat(BROWSER_PICTURE_GALLERY_FORMATS[next]);formatButtons[next].focus();});
+  function setFormat(value){if(!downloadFormats.includes(value))return;p.format=value;keep(BROWSER_PICTURE_GALLERY_FORMAT_KEY,value);drawFormats();}
+  formats.addEventListener('keydown',event=>{const move={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[event.key];if(!move)return;event.preventDefault();event.stopPropagation();const n=downloadFormats.length,next=(downloadFormats.indexOf(p.format)+move+n)%n;setFormat(downloadFormats[next]);formatButtons[next].focus();});
   const input=node('input');input.type='file';input.multiple=true;input.accept='.bmp,.png,.jxl,image/bmp,image/png,image/jxl';input.hidden=true;input.dataset.galleryAdd='';input.addEventListener('change',()=>{const files=[...input.files??[]];input.value='';if(files.length&&alive()&&!p.busy)void run(()=>addFiles(files));});
   const addButton=button(t('pictureGallery.add'),async()=>{input.click();}),showButton=button(t('pictureGallery.slideshow'),async()=>{if(p.shown.length){await show(p.at);play(true);}}),detailsButton=button(t('pictureGallery.details'),async()=>{setDetails(!p.details);});
   addButton.dataset.galleryAddButton='';showButton.dataset.gallerySlideshow='';detailsButton.dataset.galleryDetails='';
@@ -240,7 +242,7 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
    const first=Math.max(0,Math.floor(grid.scrollTop/layout.row)-OVERSCAN),last=Math.min(total-1,Math.ceil((grid.scrollTop+grid.clientHeight)/layout.row)+OVERSCAN);
    for(const [r,row] of made)if(r<first||r>last){row.remove();made.delete(r);}
    for(let r=first;r<=last;r++)if(!made.has(r)){const row=makeRow(r);made.set(r,row);rows.append(row);}
-   const empty=rows.querySelector('[data-gallery-empty]');if(p.shown.length)empty?.remove();else if(!empty){const none=node('p',t(p.items.length?'pictureGallery.emptyTab':'pictureGallery.empty'));none.dataset.galleryEmpty='';rows.append(none);}
+   const empty=rows.querySelector('[data-gallery-empty]');if(p.shown.length)empty?.remove();else if(!empty){const none=node('p',t(p.items.length?'pictureGallery.emptyTab':photoAlbum?'oddballz.photosEmpty':'pictureGallery.empty'));none.dataset.galleryEmpty='';rows.append(none);}
    mark();pump();
   }
   function makeRow(r){
@@ -267,7 +269,9 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
     let at=wanted.length-1;while(at>=0&&!cellOf(wanted[at]))at--;if(at<0)return;
     const key=wanted.splice(at,1)[0],entry=thumbs.get(key);if(!entry)continue;flying++;
     (async()=>{try{const picture=await gallery.thumbnail(entry.item)??(decode?await decode(await gallery.file(entry.item),160):null);if(!picture)throw Error('no thumbnail');entry.picture=picture;}catch{entry.failed=true;}
-     flying--;if(!alive())return;const cell=cellOf(key);if(cell)entry.picture?fill(cell.firstChild,entry.picture):cell.firstChild.replaceChildren(node('span',t('pictureGallery.cannotShow')));
+     flying--;if(!alive())return;
+     if(thumbs.get(key)!==entry){pump();return;}
+     const cell=cellOf(key);if(cell)entry.picture?fill(cell.firstChild,entry.picture):cell.firstChild.replaceChildren(node('span',t('pictureGallery.cannotShow')));
      const limit=phone()?200:600;if(thumbs.size>limit)for(const [old,value] of thumbs){if(thumbs.size<=limit)break;if(value.picture&&!cellOf(old))thumbs.delete(old);}
      pump();})();
    }
@@ -294,14 +298,28 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
   function apply(){
    const was=current(),key=was?id(was):null;p.shown=browserPictureGalleryView(p.items,{show:p.show,search:p.search,sort:p.sort,fallback:t('pictureGallery.framePicture')});
    const at=key?p.shown.findIndex(item=>id(item)===key):-1;p.at=at>=0?at:Math.min(p.at,Math.max(0,p.shown.length-1));p.anchor=p.at;
-   if(p.show.startsWith('room:')&&!p.items.some(item=>item.room===p.show.slice(5))){p.show='all';p.shown=browserPictureGalleryView(p.items,{show:p.show,search:p.search,sort:p.sort,fallback:t('pictureGallery.framePicture')});}
    const present=new Set(p.shown.map(id));p.selected=new Set([...p.selected].filter(k=>present.has(k)));
-   for(const [k,entry] of thumbs){const now=p.items.find(item=>id(item)===k);if(!now||now.id!==entry.item.id)thumbs.delete(k);else entry.item=now;}
-   showBox.fill();draw(true);describe();
+   draw(true);describe();
   }
   async function refs(){try{const owner=game();return owner&&running()?await owner.references():references();}catch{return[];}}
   async function roomFrames(){try{const owner=game();return owner&&running()?await owner.frames():[];}catch{return[];}}
-  async function reload(){const [items,used,frames]=await Promise.all([gallery.items(),refs(),roomFrames()]);if(!alive())return;p.items=items;p.refs=used;p.frames=frames;apply();if(p.viewing&&current())void show(p.at,true);}
+  let revision=0;
+  async function reload(){
+   const mine=++revision,[items,used,frames]=await Promise.all([gallery.items(),refs(),roomFrames()]);
+   if(!alive()||mine!==revision)return false;
+   if(p.selected.size||thumbs.size){
+    const currentItems=new Map(items.map(item=>[id(item),item]));
+    if(p.selected.size)for(const item of p.items)if(currentItems.get(id(item))?.id!==item.id)p.selected.delete(id(item));
+    for(const [key,entry] of thumbs){
+     const now=currentItems.get(key);
+     if(now&&now.id===entry.item.id)entry.item=now;
+     else thumbs.delete(key);
+    }
+    for(let i=wanted.length-1;i>=0;i--)if(!thumbs.has(wanted[i]))wanted.splice(i,1);
+   }
+   if(p.show.startsWith('room:')&&!items.some(item=>item.room===p.show.slice(5)))p.show='all';
+   p.items=items;p.refs=used;p.frames=frames;showBox.fill();apply();if(p.viewing&&current())void show(p.at,true);return true;
+  }
   grid.addEventListener('scroll',()=>{if(alive())draw();},{passive:true});
   // A click (or tap) selects the picture; a second one on it within DOUBLE_MS opens it. Its corner box, or Ctrl with the
   // click, adds it to or takes it from the selection; Shift takes the range from the last one clicked.
@@ -321,11 +339,11 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
    const here=p.frames.filter(f=>f.picture===item.id).map(f=>f.name),elsewhere=p.refs.filter(r=>r.id===item.id&&!r.here).length+Math.max(0,p.refs.filter(r=>r.id===item.id&&r.here).length-here.length);
    fact('kind',t('pictureGallery.kind.'+item.kind)+(item.alpha?', '+t('pictureGallery.transparent'):''));if(item.kind==='photo'&&item.label)fact('file',item.name);if(item.kind==='frame'&&item.label&&item.name)fact('file',item.name);
    fact('format',item.format==='jxl'?t('pictureGallery.format.jxl'):item.format?.toUpperCase());fact('pixels',t('pictureGallery.pixels',{width:item.width??'?',height:item.height??'?'}));fact('bytes',size(item.size));fact(item.kind==='photo'?'saved':'added',when(item.time));
-   if(item.kind==='photo')fact('room',item.room??t('pictureGallery.noRoom'));
+   if(item.kind==='photo'&&!photoAlbum)fact('room',item.room??t('pictureGallery.noRoom'));
    if(item.kind==='frame')fact('frames',[here.length?t('pictureGallery.framesHere',{names:here.join(', ')}):'',elsewhere?t('pictureGallery.framesElsewhere',{count:elsewhere}):''].filter(Boolean).join('; ')||t('pictureGallery.noFrames'));
    const starred=button(t(item.favorite?'pictureGallery.unfavorite':'pictureGallery.favorite'),()=>favorite([item]));starred.setAttribute('aria-pressed',String(item.favorite===true));
    const deleteOne=button(t('pictureGallery.delete'),()=>ask([item]));deleteOne.disabled=Boolean(item.favorite);deleteOne.title=item.favorite?t('pictureGallery.deleteRefused.favorite'):'';
-   acts.append(...(p.viewing?[]:[button(t('pictureGallery.open'),()=>show(p.at))]),...(choose?[button(t('pictureGallery.use'),()=>use(item))]:[button(t('pictureGallery.rename'),()=>rename(item)),starred,button(t('pictureGallery.put'),()=>put(item)),button(t('pictureGallery.download'),()=>downloadMany([item])),deleteOne]));
+   acts.append(...(p.viewing?[]:[button(t('pictureGallery.open'),()=>show(p.at))]),...(choose?[button(t('pictureGallery.use'),()=>use(item))]:[button(t('pictureGallery.rename'),()=>rename(item)),starred,...(photoAlbum?[]:[button(t('pictureGallery.put'),()=>put(item))]),button(t('pictureGallery.download'),()=>downloadMany([item])),deleteOne]));
    const name=node('h3',title(item));name.dataset.galleryName='';side.replaceChildren(name,facts,acts);
   }
   // ---- the viewer
@@ -467,9 +485,9 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
   main.append(grid,viewer,side);const closer=classicPushButton(doc,t('pictureGallery.close'));closer.addEventListener('click',()=>close());bottom.append(texts,closer);
   body.append(top,main,bottom);placeBar();overlay.append(dialog);container.append(overlay);alignSide();sortBox.fill();drawFormats();showBox.fill();detailsButton.setAttribute('aria-pressed',String(p.details));
   say(t('pictureGallery.reading'));
-  try{await reload();say(running()?'':t('pictureGallery.notRunningLine'));}catch(error){onError(error);say(t('pictureGallery.failed',{message:String(error?.message??error)}));}
+  try{await reload();say(photoAlbum||running()?'':t('pictureGallery.notRunningLine'));}catch(error){onError(error);say(t('pictureGallery.failed',{message:String(error?.message??error)}));}
   if(alive())grid.focus({preventScroll:true}); //on a phone the toolbar stays in view
   return choose?new Promise(resolve=>{p.done=resolve;}):null;
  }
- return{open,close:()=>close(),choose:()=>open({choose:true})};
+ return{open,close:()=>close(),choose:()=>open({choose:true}),refresh:()=>active?.changed?.()};
 }

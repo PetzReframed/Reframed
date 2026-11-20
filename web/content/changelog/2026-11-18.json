@@ -1,0 +1,37 @@
+{
+  "summary": "Backup reminders, browser diagnostics and iPad picture handling",
+  "changes": [
+    {
+      "type": "add",
+      "message": "Help > Licence lists installed mods and lets you read each pack's credits and notices."
+    },
+    {
+      "type": "fix",
+      "message": "At 40 or 60 FPS, a late pet animation no longer redraws a frame that is already on screen or counts it twice in the FPS display."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed a case where part of a moving object could disappear after switching back to 40 or 60 FPS."
+    },
+    {
+      "type": "add",
+      "message": "An hourly in-game reminder points to File > Back Up... so you can export your pets and rooms. You can turn it off in General Options."
+    },
+    {
+      "type": "fix",
+      "message": "The browser diagnostics memory test now keeps showing its progress when other checks finish. Its button stays disabled until the current test ends."
+    },
+    {
+      "type": "fix",
+      "message": "At 40 or 60 FPS, pets crossing in front of each other keep their drawing order. When they move apart, the room shows through without a leftover pet silhouette."
+    },
+    {
+      "type": "fix",
+      "message": "On iPads using desktop browsing mode, the game now processes one picture at a time to limit memory use."
+    },
+    {
+      "type": "fix",
+      "message": "On touchscreens, lifting your finger at the end of a drag no longer turns the next tap into a double tap in Interact or Lift mode."
+    }
+  ]
+}

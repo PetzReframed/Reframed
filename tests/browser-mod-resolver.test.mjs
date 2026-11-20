@@ -33,6 +33,15 @@ test('missing packs and dependencies, cycles, depth and selection size',()=>{
  assert.throws(()=>resolveModInstall('w.root@1.0.0',[],wide),code('selection-size'));
  assert.throws(()=>checkModSelection(['a.app@1.0.0','a.app@1.0.0'],all),code('selection-size'));
 });
+test('a shared dependency keeps its full chain length during install and restore',()=>{
+ const base='a.base@1.0.0',tools='b.tools@1.0.0',scene='z.scene@1.0.0';
+ const all=catalog([[base],[tools,[base]],[scene,[base,tools]]]);
+ const limits={depth:1,packs:4};
+ assert.deepEqual(checkModSelection([base,tools],all,limits),[base,tools]);
+ assert.throws(()=>checkModSelection([base,tools,scene],all,limits),code('dependency-depth'));
+ assert.throws(()=>resolveModInstall(scene,[base],all,limits),code('dependency-depth'));
+ assert.deepEqual(resolveModInstall(scene,[base],all,{...limits,depth:2}).order,[base,tools,scene]);
+});
 test('declared conflicts are refused in both directions, with either pack already active',()=>{
  const all=catalog([['a.app@1.0.0',[],['b.app']],['b.app@1.0.0'],['c.app@1.0.0',['a.app@1.0.0']]]);
  assert.throws(()=>resolveModInstall('a.app@1.0.0',['b.app@1.0.0'],all),code('conflict'));

@@ -55,13 +55,13 @@ test('reserve grows the scratch and returns views over the new buffer',async()=>
 
 // The display StretchBlt on a 24-bit DIB in both row orders, clipped and
 // partial rectangles: every path publishes the same ImageData.
-function displayFrames(wasm,width,height,blits,seed){
- const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),api=createBrowserSurfacePlatform(memory,{wasm}),h=api.hostServices;
+function displayFrames(wasm,width,height,blits,seed,{allocateBytes=n=>new Uint8Array(n),canvasHeight=40,imageBytes=n=>new Uint8ClampedArray(n)}={}){
+ const memory=createNativeRuntimeMemory({allocateBytes}),api=createBrowserSurfacePlatform(memory,{wasm}),h=api.hostServices;
  const info=memory.hostServices.allocateNativePetConstruction(1064);info.fill(0);const d=new DataView(info.buffer,info.byteOffset,info.length);d.setUint32(0,40,true);d.setUint16(12,1,true);
  d.setInt32(4,width,true);d.setInt32(8,height,true);d.setUint16(14,24,true);
  const output=memory.hostServices.allocateNativePetConstruction(4),bitmap=h.createDIBSection(null,info,0,output,null,0);
  const pixels=api.bitmapPixels(bitmap),next=random(seed);for(let i=0;i<pixels.length;i++)pixels[i]=next();
- const frames=[],ctx={canvas:{width:50,height:40},createImageData:(w,hh)=>({width:w,height:hh,data:new Uint8ClampedArray(w*hh*4)}),putImageData:(image,x,y)=>frames.push({x,y,width:image.width,height:image.height,data:[...image.data]})};
+ const frames=[],ctx={canvas:{width:50,height:canvasHeight},createImageData:(w,hh)=>({width:w,height:hh,data:imageBytes(w*hh*4)}),putImageData:(image,x,y)=>frames.push({x,y,width:image.width,height:image.height,data:[...image.data]})};
  const hwnd={};api.bindWindow(hwnd,ctx);const dc=h.getDC(hwnd),source=api.createMemoryContext();h.selectObject(source,bitmap);
  for(const [x,y,w,hh,sx,sy] of blits)assert.equal(h.bitBlt(dc,x,y,w,hh,source,sx,sy,0xcc0020),true);
  return frames;
@@ -71,6 +71,63 @@ test('display StretchBlt publishes identical RGBA through the SIMD, scalar and J
  for(const height of [23,-23]){
   const [first,...rest]=paths.map(([,wasm])=>displayFrames(wasm,37,height,blits,height+100));
   assert.equal(first.length,blits.length);assert.ok(calls.bgrToRgba>0);for(const frames of rest)assert.deepEqual(frames,first,`height ${height}`);
+ }
+});
+
+test('native display uploads only clipped BGR rows for narrow dirty rectangles',()=>{
+ for(const height of [40,-40])for(const kernel of [simd,scalar]){
+  const uploads=[];
+  const observed={...kernel,reserve(size){
+   const scratch=kernel.reserve(size);
+   return {...scratch,u8:{buffer:scratch.u8.buffer,set(bytes,at){uploads.push(bytes.length);scratch.u8.set(bytes,at);}}};
+  }};
+  const blits=[[0,0,32,32,317,2]];
+  for(const sourceWidth of [640,641]){
+   assert.deepEqual(displayFrames(observed,sourceWidth,height,blits,73),displayFrames(null,sourceWidth,height,blits,73));
+   assert.equal(uploads.reduce((sum,length)=>sum+length,0),32*32*3);
+   uploads.length=0;
+  }
+  const full=[[0,0,48,32,0,1]];
+  assert.deepEqual(displayFrames(observed,48,height,full,19),displayFrames(null,48,height,full,19));
+  assert.deepEqual(uploads,[48*32*3]);
+ }
+});
+
+test('packed dirty rectangles convert across row boundaries in one WASM call',()=>{
+ for(const kernel of [simd,scalar])for(const height of [-32,32]){
+  const conversions=[],observed={...kernel,bgrToRgba(input,output,pixels){
+   conversions.push(pixels);return kernel.bgrToRgba(input,output,pixels);
+  }};
+  // A clipped, odd-width rectangle straddles the SIMD group boundary on
+  // every row. Both source orientations finish in top-down scratch order.
+  const blits=[[-2,1,13,17,5,3]];
+  assert.deepEqual(displayFrames(observed,641,height,blits,77),displayFrames(null,641,height,blits,77));
+  assert.deepEqual(conversions,[11*17]);
+ }
+});
+
+test('sparse display reserves clipped scratch and avoids an unnecessary WASM page growth',async()=>{
+ const k=await createNativeWasmKernels(),initial=k.reserve(0).u8,reserved=[];
+ const observed={...k,reserve(size){reserved.push(size);return k.reserve(size);}};
+ const height=Math.ceil(initial.length/1920)+2,blits=[[0,0,11,height,0,0]],options={canvasHeight:height};
+ const expected=displayFrames(null,640,-height,blits,90,options);
+ assert.deepEqual(displayFrames(observed,640,-height,blits,90,options),expected);
+ assert.deepEqual(reserved.filter(n=>n>0),[((33*height+19)&~3)+44*height]);
+ assert.ok(initial.byteLength>0,'the original WASM view remains attached');
+});
+
+test('WASM display keeps aliased DIB and output views live at its grow boundary',async()=>{
+ for(const mode of ['fits','source','output','both']){
+  const k=await createNativeWasmKernels(),scratch=k.reserve(0).u8,width=96;
+  const height=mode==='fits'?12:Math.floor(scratch.length/(3*width)),size=3*width*height;
+  const blits=[[0,0,17,height,4,0]],calls=[];
+  const observed={...k,bgrToRgba(...args){calls.push(args);return k.bgrToRgba(...args);}};
+  const options={canvasHeight:height,allocateBytes:n=>n===size&&mode!=='output'?scratch.subarray(0,n):new Uint8Array(n),
+   imageBytes:n=>mode==='output'||mode==='both'?new Uint8ClampedArray(scratch.buffer,scratch.byteOffset,n):new Uint8ClampedArray(n)};
+  const expected=displayFrames(null,width,height,blits,47,{canvasHeight:height});
+  assert.deepEqual(displayFrames(observed,width,height,blits,47,options),expected,mode);
+  assert.ok(scratch.byteLength>0,mode);
+  if(mode==='fits')assert.equal(calls.length,height,'retain the overlapping whole-span copy and row conversion when it fits');
  }
 });
 
@@ -91,6 +148,38 @@ function motionTakes(wasm,origin={x:0,y:0},topDown=false){
  }
  return takes;
 }
+test('WASM motion capture imports only painted depth for disjoint and full-width clips',()=>{
+ const width=6,height=5,handle={},canvas={},pixels=new Uint8Array(width*height*3);
+ const surface={bitmapForSurface:()=>handle,bitmapOriginForSurface:()=>({x:0,y:0}),bitmapPixels:()=>pixels,
+  describeBitmap:()=>({width,height,bitsPerPixel:24,stride:width*3,topDown:true})};
+ let scratch;
+ const wasm={...simd,reserve(bytes){const views=simd.reserve(bytes);scratch=views.u16.buffer;return views;}};
+ const capture=createBrowserFrameMotionCapture({surface,wasm});
+ const actors=[{},{},{},{}],rects=[[0,0,6,2],[0,0,6,2],[1,3,4,5],[2,3,5,5]];
+ capture.display(canvas,{source:handle,x:0,y:0,sourceX:0,sourceY:0});
+ function paint(moving){
+  for(let i=0;i<actors.length;i++){
+   const [l,t,r,b]=rects[i],rect={field0:l,field4:t,field8:r,fieldc:b};
+   capture.before(actors[i],{},rect);
+   if(moving)pixels[(t*width+l+(i===1?1:0))*3]=42;
+   capture.after(actors[i],{},rect,{...rect,field0:l+Number(moving),field8:r+Number(moving)});
+  }
+  return capture.take(canvas);
+ }
+ paint(false);
+ const set=Uint16Array.prototype.set;let reads=0,writes=0;
+ Uint16Array.prototype.set=function(source,offset){
+  if(this.buffer===scratch)reads++;
+  if(source.buffer===scratch)writes++;
+  return set.call(this,source,offset);
+ };
+ let patch;try{patch=paint(true);}finally{Uint16Array.prototype.set=set;}
+ const expected=new Uint16Array(width*height);
+ expected[0]=1;expected[1]=2;expected[3*width+1]=3;expected[3*width+2]=4;
+ assert.deepEqual(patch.owner,expected);
+ assert.deepEqual({reads,writes},{reads:3,writes:6});
+});
+
 test('frame-motion capture takes identical patches through the SIMD, scalar and JS paths',()=>{
  const [first,...rest]=paths.map(([,wasm])=>motionTakes(wasm));
  assert.ok(first.some(Boolean),'the scene has motion');assert.ok(calls.motionMask>0);for(const takes of rest)assert.deepEqual(takes,first);

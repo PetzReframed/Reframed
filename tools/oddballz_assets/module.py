@@ -10,6 +10,7 @@ part and each resource back at its recorded offset, which must cover the file ex
 from __future__ import annotations
 
 from hashlib import sha256
+import re
 
 from oddballz.ne import Module
 from tools.assets.kinds import Entry
@@ -18,6 +19,62 @@ from tools.oddballz_assets.kinds import true_sizes
 
 class ModuleError(ValueError):
     """A module whose resources and parts do not tile the file."""
+
+
+#1120:0063 copies these adjacent initialized data tables. They are data,
+#not NE resources or reconstructed code; the importer gates their version.
+BRAIN_TABLES = {'events': {'offset': 0, 'rows': 198, 'stride': 20},
+                'responses': {'offset': 3960, 'rows': 179, 'stride': 4},
+                'groups': {'offset': 4676, 'rows': 25, 'stride': 24}}
+BRAIN_FILE, BRAIN_OFFSET, BRAIN_SIZE = 'native/brain-defaults.bin', 0x2d56, 5276
+
+
+def brain_packet(doc: dict, original: dict | None, read_bytes, indexed_assets: list) -> tuple[dict, bytes] | None:
+    """Validate the one supported native-data packet before build/export use.
+
+    Old resource-only trees have no nativeData. Declared packets bind to the
+    module's original index identity and fixed NE table ranges, not a fallback.
+    """
+    fail = lambda: ModuleError('The native brain packet or its original module source is not valid.')
+    if not isinstance(indexed_assets, list):
+        raise fail()
+    indexed = [row for row in indexed_assets if isinstance(row, dict) and
+               (row.get('path') == 'program/' + BRAIN_FILE or row.get('module') == 'program' and row.get('kind') == 'native')]
+    if 'nativeData' not in doc:
+        if indexed:
+            raise ModuleError('The indexed native brain packet has no module metadata.')
+        return None
+    native = doc['nativeData']
+    if not isinstance(native, dict) or set(native) != {'brain'} or not isinstance(original, dict):
+        raise fail()
+    row = native['brain']
+    if not isinstance(row, dict) or not isinstance(row.get('source'), dict):
+        raise fail()
+    if len(indexed) != 1 or any(indexed[0].get(key) != value for key, value in {
+            'path': 'program/' + BRAIN_FILE, 'module': 'program', 'kind': 'native',
+            'size': row.get('size'), 'sha256': row.get('sha256')}.items()):
+        raise ModuleError('The native brain packet and index asset declaration disagree.')
+    source = row['source']
+    if original.get('tree') != 'program' or original.get('install') != 'ODDBALLZ.WAD' \
+            or doc.get('install') != original['install'] or doc.get('size') != original.get('size') \
+            or doc.get('sha256') != original.get('sha256') \
+            or not isinstance(doc.get('size'), int) or doc['size'] <= 0 \
+            or not isinstance(doc.get('sha256'), str) or not re.fullmatch('[a-f0-9]{64}', doc['sha256']):
+        raise fail()
+    if row.get('file') != BRAIN_FILE or row.get('size') != BRAIN_SIZE or row.get('tables') != BRAIN_TABLES \
+            or not isinstance(row.get('sha256'), str) or not re.fullmatch('[a-f0-9]{64}', row['sha256']) \
+            or set(source) != {'segment', 'selector', 'offset', 'fileOffset'} \
+            or source['segment'] != 60 or source['selector'] != 0x11d8 or source['offset'] != BRAIN_OFFSET \
+            or not isinstance(source['fileOffset'], int) or source['fileOffset'] <= BRAIN_OFFSET \
+            or (source['fileOffset'] - BRAIN_OFFSET) % 512 or source['fileOffset'] + BRAIN_SIZE > doc['size']:
+        raise fail()
+    try:
+        data = read_bytes(BRAIN_FILE)
+    except OSError as error:
+        raise ModuleError('The native brain packet is missing.') from error
+    if len(data) != BRAIN_SIZE or sha256(data).hexdigest() != row['sha256']:
+        raise ModuleError('The native brain packet differs from its recorded bytes.')
+    return row, data
 
 
 def read(tree: str, install: str, data: bytes):

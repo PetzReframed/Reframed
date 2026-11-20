@@ -24,6 +24,9 @@ One browser profile is carried through every stage:
 
 Run once per runtime:
   .venv\\Scripts\\python.exe -X utf8 tests/check_browser_mods.py --runtime worker --out local/mods-overnight/check-worker
+
+The exact-engine recovery dialog needs only the checkout, Node and Playwright Chromium:
+  python -m tests.check_browser_mods --engine-recovery-only --browser chromium --out local/mods-upgrade
 """
 import argparse
 import json
@@ -32,24 +35,14 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
 from petz.mods import ModsConfig
 from petz.server import handler_for, PetzHTTPServer
-from tests.check_browser_native_salon_towel import activated_start as start
-from tests.check_browser_native_goto import AREA, travel
-from tests.check_browser_native_scene_soak import Session
-from tests.check_browser_native_garden import CASE_ROW, centre
-from tests.check_browser_native_flower_seeds import NAV
-from tests.check_browser_native_music_box_tracks import STATE as BOX
-from tests.check_browser_native_import_skin import STATE as SKIN
-from tests.check_browser_native_family_mode_upgrade import close_game
-from tests.native_application_context import native, application_worker
 
 SONGS = r"""R=>{const w=R.owners.world,out=new Uint8Array(320),names=[],h=w.findFirstFileA('C:\\Petz\\Resource\\Songz\\*.wav',out);if(h===-1)return names;do{names.push(String.fromCharCode(...out.subarray(44,44+out.subarray(44,304).indexOf(0))));}while(w.findNextFileA(h,out));w.findClose(h);return names.sort();}"""
 SKINS = r"""R=>{const w=R.owners.world,out=new Uint8Array(320),names=[],h=w.findFirstFileA('C:\\Petz\\Skinz\\*.bmp',out);if(h===-1)return names;do{names.push(String.fromCharCode(...out.subarray(44,44+out.subarray(44,304).indexOf(0))));}while(w.findNextFileA(h,out));w.findClose(h);return names.sort();}"""
@@ -69,6 +62,27 @@ return found;}"""
 LAYOUT = r"""()=>{const o=document.querySelector('[data-browser-options=mods]');if(!o)return null;const d=o.querySelector('[role=dialog]'),r=e=>{const b=e.getBoundingClientRect();return{left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};},shown=e=>e.offsetParent!==null&&!e.hidden;
 return{viewport:[innerWidth,innerHeight],dialog:r(d),close:r(d.querySelector('.nd-close')),buttons:[...d.querySelectorAll('button')].filter(shown).filter(b=>!b.classList.contains('nd-close')).map(b=>({text:b.textContent.slice(0,30),...r(b)})),fields:[...d.querySelectorAll('select,input[type=search]')].filter(shown).map(e=>({tag:e.tagName,...r(e)})),
 active:document.activeElement?.closest?.('[data-browser-options=mods]')?(document.activeElement.textContent||document.activeElement.getAttribute('aria-label')||document.activeElement.tagName):'outside',overflowX:d.scrollWidth>d.clientWidth+1};}"""
+
+
+@contextmanager
+def archive_workers(page, count):
+    """Observe package decoding and termination through the real browser's worker events."""
+    started, closed = set(), set()
+
+    def observe(worker):
+        if worker.url.endswith('/browser-mod-archive-worker.js'):
+            started.add(worker)
+            worker.once('close', lambda _: closed.add(worker))
+
+    page.on('worker', observe)
+    try:
+        yield
+        deadline = time.monotonic() + 5
+        while len(closed) < count and time.monotonic() < deadline:
+            page.wait_for_timeout(25)
+        assert len(started) == count and closed == started, (count, len(started), len(closed))
+    finally:
+        page.remove_listener('worker', observe)
 
 
 class CatalogHost:
@@ -110,7 +124,237 @@ class CatalogHost:
         self.server.server_close()
 
 
-def run(browser, origin, runtime, out, fixtures, host, served):
+def engine_upgrade_controls(browser, origin, fixtures):
+    """Use two service lifetimes, real IndexedDB and the shipped Installed tab on an isolated page."""
+    ids = ['prior.one', 'prior.two', 'needs.prior', 'still.compatible']
+    keys = [value + '@1.0.0' for value in ids]
+    labels = json.loads((ROOT / 'web/content/ui-en.json').read_text(encoding='utf-8'))
+    context = browser.new_context()
+    try:
+        page = context.new_page()
+        page.route(origin + '/__mods_upgrade', lambda route: route.fulfill(
+            content_type='text/html', body='<main style="height:100vh"></main>'))
+        def package(route):
+            value = route.request.url.rsplit('/', 1)[-1]
+            assert value in ids
+            route.fulfill(path=str(fixtures / 'upgrade' / (value + '.petzmod')), content_type='application/octet-stream')
+        page.route(origin + '/__mods_upgrade/*', package)
+        page.goto(origin + '/__mods_upgrade')
+        page.evaluate("""async ids=>{
+          const {createBrowserModService}=await import('/browser-mod-service.js');
+          const {createBrowserModBoot}=await import('/browser-mod-boot.js');
+          const old=await createBrowserModService({config:{engineVersion:'git-'+'4'.repeat(40),localImport:true}});
+          const boot=createBrowserModBoot({storage:localStorage,configuration:{mods:{enabled:true}}});
+          try{
+            for(const id of ids){
+              const response=await fetch('/__mods_upgrade/'+id);
+              if(!response.ok)throw Error('Missing recovery fixture '+id);
+              await old.importLocal(new File([await response.blob()],id+'.petzmod'));
+            }
+            const state=await old.state();boot.setActive(state.generation,state.active.length);
+            if(!boot.begin().modsActive)throw Error('Previous selection did not begin');
+          }finally{old.close();boot.release();}
+        }""", ids)
+        page.reload()
+        page.evaluate("""async()=>{
+          const {createBrowserModService}=await import('/browser-mod-service.js');
+          const {createBrowserModsPanel}=await import('/browser-mods-panel.js');
+          const {createBrowserModBoot}=await import('/browser-mod-boot.js');
+          const boot=createBrowserModBoot({storage:localStorage,configuration:{mods:{enabled:true}}});
+          if(boot.begin().modsActive||!boot.safeMode)throw Error('Expected safe mode after interrupted start');
+          const service=await createBrowserModService({config:{}});
+          await createBrowserModsPanel({container:document.querySelector('main'),service,boot,references:()=>boot.references()}).open();
+        }""")
+        panel = page.locator('[data-browser-options=mods]')
+        panel.locator(f'[data-mods-row="{keys[0]}"]').click()
+        button = lambda key: panel.get_by_role('button', name=labels[key], exact=True)
+        before = page.evaluate(STORE)
+        assert sorted(before['active']) == sorted(keys)
+        button('mods.action.reviewIncompatible').click()
+        # Check the plan itself; all installed names are also visible in the list above it.
+        details = panel.locator('[data-mods-details]')
+        incompatible = details.get_by_text(labels['mods.plan.incompatible'].split('{packs}')[0], exact=False).inner_text()
+        assert all(key in incompatible for key in keys[:2]) and all(key not in incompatible for key in keys[2:])
+        assert details.get_by_text(labels['mods.plan.requiredBy'].replace('{packs}', keys[2]), exact=True).is_visible()
+        button('mods.action.cancel').click()
+        assert not button('mods.action.disableListed').is_visible() and page.evaluate(STORE) == before
+        button('mods.action.reviewIncompatible').click()
+        button('mods.action.disableListed').click()
+        panel.get_by_text(labels['mods.done.disabledListed'], exact=True).wait_for(state='visible')
+        after = page.evaluate(STORE)
+        assert after['active'] == [keys[3]] and sorted(after['packs']) == sorted(keys)
+        assert after['generation'] == before['generation'] + 1
+        return {'disabled': keys[:3], 'survivor': keys[3], 'generation': after['generation']}
+    finally:
+        context.close()
+
+
+def missing_skin_restore(browser, origin, runtime, backup, source_skin, fixtures):
+    from tests.check_browser_native_salon_towel import activated_start as start
+    from tests.check_browser_native_import_skin import STATE as SKIN
+    from tests.native_application_context import native
+    from tests.check_browser_file_transfer_menu import file_panel
+    from tests.check_browser_player_backup import STORES, PHOTO, archive
+    labels = json.loads((ROOT / 'web/content/ui-en.json').read_text(encoding='utf-8'))
+    _, members = archive(backup)
+    lock = json.loads(members['Mods/lock.json'])
+    keys = lock['order']
+    assert keys == ['overnight.chime-tracks@1.0.0', 'overnight.day-bundle@1.0.0']
+    target = browser.new_context(viewport={'width': 1200, 'height': 900})
+    try:
+        page, errors, poll, _ = start(target, origin, runtime)
+        before = page.evaluate(STORES)
+        assert before['photos'] == [] and page.evaluate(STORE)['active'] == []
+        original_skin = native(page, SKIN)
+        assert original_skin['frames'] and original_skin['frameCount'] > 0
+        marker = 'petz-port.missing-skin-acceptance'
+        page.evaluate('k=>localStorage.setItem(k,"destination")', marker)
+        document = page.evaluate('performance.timeOrigin')
+        confirms, decisions = [], []
+
+        def respond(dialog):
+            confirms.append((dialog.type, dialog.message))
+            if decisions and decisions.pop(0):
+                dialog.accept()
+            else:
+                dialog.dismiss()
+
+        page.on('dialog', respond)
+        panel = file_panel(page, 'restore')
+        panel.locator('input[type=file]').set_input_files({'name': 'case-backup.zip', 'mimeType': 'application/zip', 'buffer': backup})
+        restore = panel.get_by_role('button', name='Restore and reload', exact=True)
+        picker = page.get_by_role('dialog', name=labels['transfer.modFilesTitle'], exact=True)
+        def expect_picker(expected):
+            picker.wait_for(state='visible', timeout=90000)
+            options = picker.get_by_label(labels['transfer.modPackLabel']).locator('option').all_text_contents()
+            assert sorted(options) == sorted(expected), options
+            assert labels['transfer.modFilesHint'] in picker.inner_text()
+        def supply(key, file):
+            picker.get_by_label(labels['transfer.modPackLabel']).select_option(key)
+            picker.get_by_label(labels['transfer.modFilesLabel']).set_input_files(file)
+            picker.get_by_role('button', name=labels['transfer.verifyModFiles'], exact=True).click()
+        def check_missing(pair):
+            assert len(pair) == 2 and pair[0] == ('confirm', labels['restore.settingsConfirm']), pair
+            kind, message = pair[1]
+            prefix, suffix = labels['restore.missingMods'].split('{packs}')
+            assert kind == 'confirm' and message.startswith(prefix) and message.endswith(suffix), pair
+            lines = message[len(prefix):len(message)-len(suffix) if suffix else None].splitlines()
+            summary = labels['restore.modIssue.missing']['other'].replace('{count}', str(len(keys)))
+            assert lines[0] == summary and sorted(lines[1:]) == sorted(keys), lines
+        can_supply = page.evaluate("async()=>(await (await fetch('/api/runtime-config')).json()).mods.localImport")
+        decisions.extend([True] if can_supply else [True, False])
+        restore.click()
+        if can_supply:
+            expect_picker(keys)
+            picker.get_by_role('button', name=labels['transfer.cancel'], exact=True).click()
+        panel.wait_for(state='visible', timeout=60000)
+        if can_supply:
+            assert confirms == [('confirm', labels['restore.settingsConfirm'])]
+        else:
+            check_missing(confirms)
+        assert not decisions
+        assert page.evaluate('performance.timeOrigin') == document
+        assert page.evaluate('entryModule.applicationSession.snapshot().phase') == 'playing'
+        assert page.evaluate(STORES) == before
+        assert page.evaluate('k=>localStorage.getItem(k)', marker) == 'destination'
+
+        confirms.clear()
+        decisions.extend([True] if can_supply else [True, True])
+        restore.click()
+        if can_supply:
+            expect_picker(keys)
+            picker.get_by_role('button', name=labels['transfer.filesOnly'], exact=True).click()
+        yes = page.get_by_role('alertdialog').get_by_role('button', name='Yes', exact=True)
+        yes.wait_for(state='visible', timeout=90000)
+        if can_supply:
+            assert confirms == [('confirm', labels['restore.settingsConfirm'])]
+        else:
+            check_missing(confirms)
+        assert not decisions
+        with page.expect_navigation(wait_until='domcontentloaded', timeout=240000):
+            yes.click()
+        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
+        assert page.evaluate('performance.timeOrigin') != document
+        assert page.evaluate('k=>localStorage.getItem(k)', marker) == 'destination'
+        photos = page.evaluate(STORES)['photos']
+        assert any(row['name'] == 'petz0.bmp' and bytes(row['bytes']) == PHOTO for row in photos)
+        restored_skin = native(page, SKIN)
+        for field in ['path', 'frames', 'frameCount', 'sample']:
+            assert restored_skin[field] == original_skin[field], field
+        assert page.evaluate(STORE)['active'] == [] and not errors, errors
+        outcomes = {'declineKeptGame': True, 'filesOnlyKeptSettings': True, 'restoredPhotoBytes': len(PHOTO)}
+        if not can_supply:
+            return {**outcomes, 'supplyDisabled': True}
+        archives = {row['key']: fixtures / 'catalog' / 'v1' / 'packages' / (row['packageSha256']+'.petzmod') for row in lock['packs']}
+        staged_before = page.evaluate(STORE)
+        assert staged_before['packs'] == [] and staged_before['active'] == []
+        panel = file_panel(page, 'restore')
+        panel.locator('input[type=file]').set_input_files({'name': 'case-backup.zip', 'mimeType': 'application/zip', 'buffer': backup})
+        confirms.clear()
+        decisions.extend([True, True])
+        panel.get_by_role('button', name='Restore and reload', exact=True).click()
+        expect_picker(keys)
+        # Keep the length, ID label and filename. Only the original archive digest differs.
+        wrong = bytearray(archives[keys[1]].read_bytes())
+        wrong[-1] ^= 1
+        supply(keys[1], {'name': archives[keys[1]].name, 'mimeType': 'application/octet-stream', 'buffer': bytes(wrong)})
+        expect_picker(keys)
+        assert labels['transfer.modFileFailed'].split('{message}')[0] in picker.inner_text()
+        assert page.evaluate(STORE) == staged_before
+        # Supply the dependent first. Its correct bytes are staged, but the
+        # selection must remain empty until the required Chime pack is supplied.
+        with archive_workers(page, 1):
+            supply(keys[1], str(archives[keys[1]]))
+            expect_picker(keys[:1])
+        partial = page.evaluate(STORE)
+        assert partial['packs'] == [keys[1]] and partial['active'] == [] and partial['generation'] == staged_before['generation']
+        supply(keys[0], str(archives[keys[0]]))
+        yes = page.get_by_role('alertdialog').get_by_role('button', name='Yes', exact=True)
+        yes.wait_for(state='visible', timeout=90000)
+        expected = [('confirm', labels['restore.settingsConfirm']), ('confirm', labels['restore.selectMods'].replace('{packs}', '\n'.join(keys)))]
+        assert confirms == expected and not decisions, confirms
+        installed = page.evaluate(STORE)
+        assert sorted(installed['packs']) == sorted(keys) and installed['active'] == [] and installed['generation'] == staged_before['generation']
+        # Native No cancels shutdown: the user-approved stage survives while
+        # the saved settings and active selection remain the destination's.
+        current_document = page.evaluate('performance.timeOrigin')
+        page.get_by_role('alertdialog').get_by_role('button', name='No', exact=True).click()
+        panel.wait_for(state='visible', timeout=90000)
+        assert page.evaluate('entryModule.applicationSession.snapshot().phase') == 'playing'
+        assert page.evaluate('performance.timeOrigin') == current_document and page.evaluate(STORE) == installed
+        assert page.evaluate('k=>localStorage.getItem(k)', marker) == 'destination'
+        confirms.clear()
+        decisions.extend([True, True])
+        panel.get_by_role('button', name='Restore and reload', exact=True).click()
+        yes.wait_for(state='visible', timeout=90000)
+        assert confirms == expected and not decisions
+        assert not picker.is_visible()
+        with page.expect_navigation(wait_until='domcontentloaded', timeout=240000):
+            yes.click()
+        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
+        selected = page.evaluate(STORE)
+        assert selected['lock']['order'] == keys and sorted(selected['active']) == sorted(keys), selected
+        found_skin = native(page, SKIN)
+        for field in ['path','frames','frameCount','sample']:
+            assert found_skin[field] == source_skin[field], field
+        assert page.evaluate('k=>localStorage.getItem(k)', marker) is None and not errors, errors
+        return {**outcomes, 'rejectedWrongArchive': True, 'nativeCancelKeptStaged': True, 'suppliedAndEnabled': keys}
+    finally:
+        target.close()
+
+
+def run(browser, origin, runtime, out, fixtures, host, served, restore_skin_only=False):
+    from tests.check_browser_native_salon_towel import activated_start as start
+    from tests.check_browser_native_goto import AREA, travel
+    from tests.check_browser_native_scene_soak import Session
+    from tests.check_browser_native_garden import CASE_ROW, centre
+    from tests.check_browser_native_flower_seeds import NAV
+    from tests.check_browser_native_music_box_tracks import STATE as BOX
+    from tests.check_browser_native_import_skin import STATE as SKIN
+    from tests.check_browser_native_family_mode_upgrade import close_game
+    from tests.native_application_context import native, application_worker
     packs = json.loads((fixtures / 'fixtures.json').read_text(encoding='utf-8'))['packs']
     context = browser.new_context(viewport={'width': 1200, 'height': 900}, has_touch=True, service_workers='block')
     result = {'runtime': runtime, 'status': 'running', 'stages': []}
@@ -122,6 +366,7 @@ def run(browser, origin, runtime, out, fixtures, host, served):
 
     page = None
     try:
+        save('engine-upgrade', **engine_upgrade_controls(browser, origin, fixtures))
         page, errors, poll, tick = start(context, origin, runtime)
         assert ('worker' if application_worker(page) else 'main') == runtime
         session = Session.__new__(Session)
@@ -189,6 +434,11 @@ def run(browser, origin, runtime, out, fixtures, host, served):
             page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
             poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
             wait(10)
+
+        def start_after_interruption(generation):
+            """Reproduce a prior start that exited before it reached the first game updates."""
+            page.evaluate("g=>localStorage.setItem('petz-mods.boot',JSON.stringify({generation:g,state:'starting'}))", generation)
+            restart_game(click=False)
 
         def game_notice():
             return page.evaluate("()=>{const s=document.querySelector('[data-game-status]');return s&&!s.hidden?s.textContent:'';}")
@@ -293,14 +543,16 @@ def run(browser, origin, runtime, out, fixtures, host, served):
         # Hostile local packages.
         tab('Installed')
         for name, code in [('traversal.petzmod', 'code archive'), ('swapped.petzmod', 'file-hash')]:
-            panel.locator('input[type=file]').set_input_files(str(fixtures / 'local' / name))
-            page.wait_for_function("c=>document.querySelector('[data-browser-options=mods] [data-mods-error]').textContent.includes(c)", arg=code, timeout=30000)
+            with archive_workers(page, 1):
+                panel.locator('input[type=file]').set_input_files(str(fixtures / 'local' / name))
+                page.wait_for_function("c=>document.querySelector('[data-browser-options=mods] [data-mods-error]').textContent.includes(c)", arg=code, timeout=30000)
             settle()
         assert store()['count'] == 0 and rows() == []
         save('window-and-refusals', listed=listed, report=report)
 
         # 2. Install with a dependency; update; remove unused versions.
-        plan = install('Day Bundle')
+        with archive_workers(page, 2):
+            plan = install('Day Bundle')
         assert 'Chime Tracks' in plan and 'Day Bundle' in plan and re.search(r'downloads 1\.[0-9] MB', plan), plan
         assert 'is installed and enabled' in status(), status()
         state = store()
@@ -441,6 +693,23 @@ def run(browser, origin, runtime, out, fixtures, host, served):
         again = skin()
         assert again['path'] == path('day') and again['frames'] == chosen['frames'], again['path']
         assert file_name('chime') in native(page, SONGS)
+        from tests.check_browser_player_backup import PHOTO, STORE_PHOTO, back_up, archive
+        page.evaluate(STORE_PHOTO, list(PHOTO))
+        _, saved_backup = back_up(page)
+        _, members = archive(saved_backup)
+        assert members['Photos/petz0.bmp'] == PHOTO
+        entries = dict(json.loads(members['Settings/storage.json'])['entries'])
+        checkpoint = json.loads(entries['petz-native.application.v1:world-checkpoint.v1'])
+        registry = 'petz-native.application.v1:80000002:SOFTWARE\\STUDIOMYTHOS\\PETZ 5\\4.00.00'
+        values = json.loads(dict(checkpoint['entries'])[registry])['values']
+        saved_path = bytes(next(row['bytes'] for row in values if row['name'] == 'CASE SKINNAME')).split(b'\0')[0]
+        assert saved_path.decode('ascii').lower() == again['path'].lower()
+        if restore_skin_only:
+            page.close()
+            save('missing-skin-restore', **missing_skin_restore(browser, origin, runtime, saved_backup, again, fixtures))
+            result['status'] = 'passed'
+            save('accepted')
+            return
         open_mods()
         tab('Installed')
         choose('Day Bundle')
@@ -474,8 +743,22 @@ def run(browser, origin, runtime, out, fixtures, host, served):
         assert 'in-use' in error(), ('the saved options name the first skin until the game closes', error())
         page.keyboard.press('Escape')
         close_game(page, poll)
+        saved_skin = path('friend')
+        assert any(row[2] == saved_skin for row in page.evaluate(SAVED))
+        before_recovery = store()
+        start_after_interruption(before_recovery['generation'])
+        open_mods()
+        assert button('Return to Previous Set').is_visible(), banner()
+        button('Return to Previous Set').click()
+        settle()
+        assert 'in-use' in error() and store() == before_recovery, (error(), store())
+        assert button('Try Again').is_visible() and 'did not finish' in banner(), banner()
+        button('Try Again').click()
+        settle()
+        # Reload the retried selection without saving the temporary unmodded game's options over it.
         restart_game(click=False)
-        assert skin()['path'] == path('friend')
+        assert skin()['path'] == saved_skin
+        save('rollback-protects-saved-skin', generation=before_recovery['generation'], skinPath=saved_skin)
         open_mods()
         tab('Installed')
         choose('Day Bundle')
@@ -547,9 +830,7 @@ def run(browser, origin, runtime, out, fixtures, host, served):
         assert store()['active'] == [key['chime']], store()
         page.keyboard.press('Escape')
         close_game(page, poll)
-        # As if the next start had never reached a running game.
-        page.evaluate("g=>localStorage.setItem('petz-mods.boot',JSON.stringify({generation:g,state:'starting'}))", generation)
-        restart_game(click=False)
+        start_after_interruption(generation)
         unfinished = game_notice()
         assert 'last start with them did not finish' in unfinished, unfinished
         assert native(page, SONGS) == baseline['songs'] and sorted(native(page, SKINS)) == sorted(baseline['skins'] + ['plain-skin.bmp']) and not native(page, LABELS)
@@ -591,6 +872,15 @@ def run(browser, origin, runtime, out, fixtures, host, served):
 
         # 7. The catalog host is gone.
         host.down = True
+        page.get_by_role('menubar').get_by_role('menuitem', name='Help', exact=True).click()
+        page.get_by_role('menuitem', name='Licence...', exact=True).click()
+        licence = page.locator('[data-licence=true]')
+        licence.get_by_label('Installed mod credits').select_option(key['chime'])
+        licence.get_by_text('By Test author', exact=True).wait_for()
+        licence.get_by_label('Notice', exact=True).select_option(label='notices/LICENSE.txt')
+        licence.get_by_text('Authored synthetic test data for Petz 5 Reframed checks. MIT.', exact=True).wait_for()
+        licence.get_by_role('button', name='OK', exact=True).click()
+        licence.wait_for(state='detached')
         open_mods()
         tab('Installed')
         assert rows()[0] == 'Chime Tracks 1.0.0 — Enabled', rows()
@@ -629,6 +919,8 @@ def run(browser, origin, runtime, out, fixtures, host, served):
         save('phone', layout=phone)
         close_game(page, poll)
         assert not errors, errors
+        page.close()
+        save('missing-skin-restore', **missing_skin_restore(browser, origin, runtime, saved_backup, again, fixtures))
         result['status'] = 'passed'
         save('accepted')
     except BaseException as failure:
@@ -644,19 +936,40 @@ def run(browser, origin, runtime, out, fixtures, host, served):
         context.close()
 
 
+def verify_room_disable_error(message, room):
+    if not message.endswith(f'(code in-use: {room})'):
+        raise AssertionError(('expected the Mods panel to name the room in use', room, message))
+
+
+def checker_store(recovery_only):
+    if recovery_only:
+        from tests.test_server import TestStore
+        return TestStore()
+    from petz.import_assets import load_project_assets
+    return load_project_assets()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--runtime', choices=['main', 'worker'], default='worker')
+    parser.add_argument('--browser', choices=['chromium', 'msedge'], default='msedge',
+                        help='Use Playwright’s bundled Chromium or the installed Microsoft Edge (default).')
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--restore-skin-only', action='store_true', help='Finish after the first saved pack skin and its two Restore choices in a fresh browser context.')
+    parser.add_argument('--engine-recovery-only', action='store_true', help='Exercise the installed-pack upgrade review, cancellation and confirmation without launching gameplay.')
     args = parser.parse_args()
     out = (ROOT / args.out).resolve()
     out.mkdir(parents=True, exist_ok=False)
     fixtures = out / 'fixtures'
-    subprocess.run(['node', str(ROOT / 'tests' / 'mod-fixture-build.mjs'), str(fixtures)], check=True, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    host = CatalogHost(fixtures)
+    fixture_command = ['node', str(ROOT / 'tests' / 'mod-fixture-build.mjs'), str(fixtures)]
+    if args.engine_recovery_only:
+        fixture_command.append('--engine-recovery-only')
+    subprocess.run(fixture_command, check=True, cwd=ROOT, stdout=subprocess.DEVNULL)
+    host = None if args.engine_recovery_only else CatalogHost(fixtures)
     served = []
-    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True},
-                       mods_config=ModsConfig(enabled=True, catalog_url=host.origin + '/catalog/v1/index.json', allowed_origins=(host.origin,), local_import=True))
+    mods = ModsConfig(enabled=True, local_import=True) if host is None else ModsConfig(
+        enabled=True, catalog_url=host.origin + '/catalog/v1/index.json', allowed_origins=(host.origin,), local_import=True)
+    base = handler_for(checker_store(args.engine_recovery_only), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True}, mods_config=mods)
 
     class Handler(base):
         def log_message(self, *args):
@@ -669,16 +982,24 @@ def main():
     server = PetzHTTPServer(('127.0.0.1', 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
+        from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
-            browser = p.chromium.launch(channel='msedge', headless=True, args=['--disable-gpu'])
+            channel = {'channel': 'msedge'} if args.browser == 'msedge' else {}
+            browser = p.chromium.launch(**channel, headless=True, args=['--disable-gpu'])
             try:
-                run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, out, fixtures, host, served)
+                origin = f'http://127.0.0.1:{server.server_port}'
+                if args.engine_recovery_only:
+                    evidence = engine_upgrade_controls(browser, origin, fixtures)
+                    (out / 'evidence.json').write_text(json.dumps(evidence, indent=2), encoding='utf-8')
+                else:
+                    run(browser, origin, args.runtime, out, fixtures, host, served, args.restore_skin_only)
             finally:
                 browser.close()
     finally:
         server.shutdown()
         server.server_close()
-        host.close()
+        if host is not None:
+            host.close()
 
 
 if __name__ == '__main__':

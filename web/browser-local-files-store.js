@@ -27,6 +27,9 @@ const hash=id=>typeof id==='string'&&/^[0-9a-f]{64}$/.test(id);
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 const reject=(code,detail)=>{throw new LocalFileError(code,detail);};
 const asBytes=async value=>value instanceof Blob?new Uint8Array(await value.arrayBuffer()):value,asBlob=value=>value instanceof Blob?value:new Blob([value]);
+// Restore can revisit the same archive after confirmation. Cache only the
+// checked native identity of its immutable Blob. Directory presence stays live.
+const checkedBackupBreeds=new WeakMap();
 export const localFileKey=(folder,name)=>folder+'\\'+String(name).toLowerCase();
 // A breed or palette file is checked by the breed loader's own modules, fetched before the first such check.
 const toolsFor=async folders=>{if(folders.some(localFolderNeedsBreedTools))await loadLocalBreedTools();},folderOf=key=>String(key).slice(0,Math.max(0,String(key).indexOf('\\')));
@@ -69,17 +72,23 @@ export async function browserLocalFileBackupEntries(list,read,limits=LOCAL_FILE_
   const size=bytes?bytes.length:found.blob.size;if(size!==entry.size)throw Error('Local files backup size mismatch.');
   if(bytes){if(await digest(bytes)!==entry.id)throw Error('Local files backup checksum mismatch.');}
   else{const {crc32Update,createSha256,readBlobInPieces}=await import('./browser-file-backup.js'),sha=createSha256();let crc=0;await readBlobInPieces(found.blob,piece=>{sha.update(piece);crc=crc32Update(crc,piece);});if(crc!==found.crc)throw Error('Invalid file library backup: ZIP CRC mismatch.');if(sha.hex()!==entry.id)throw Error('Local files backup checksum mismatch.');}
-  try{if(bytes)checkStoredLocalFile(folder.id,name,bytes);else try{checkLocalFileHead(folder.id,name,new Uint8Array(await found.blob.slice(0,LOCAL_FILE_HEAD_BYTES).arrayBuffer()),size);}catch{checkLocalFile(folder.id,name,new Uint8Array(await found.blob.arrayBuffer()));}}
+  let checked;
+  try{if(bytes)checked=checkStoredLocalFile(folder.id,name,bytes);else try{checkLocalFileHead(folder.id,name,new Uint8Array(await found.blob.slice(0,LOCAL_FILE_HEAD_BYTES).arrayBuffer()),size);}catch{checkLocalFile(folder.id,name,new Uint8Array(await found.blob.arrayBuffer()));}}
   catch(error){if(folder.prepared){skipped.push({folder:folder.id,name,id:entry.id,member});continue;} /*a breed or palette file the game cannot use is left out by name; the rest is restored*/throw Error('Local files backup holds a file the game cannot use: '+name+' ('+(error?.code??'unreadable')+').');}
   if((total+=size)>limits.totalBytes)throw Error(`Its local files take ${(listed/1048576).toFixed(1)} MB together, and this game keeps at most ${limits.totalBytes/1048576} MB of them.`);
   let stat;try{stat=timestamps(entry);}catch{throw Error('Local files backup has malformed file times.');}
-  entries.push({key,folder:folder.id,name,id:entry.id,size,blob:found.blob??new Blob([bytes]),stat,member});
+  const blob=found.blob??new Blob([bytes]);
+  if((folder.id==='catz'||folder.id==='dogz')&&(!found.blob||!found.bytes)){
+   const {fileName,listedName,id}=checked.info;
+   checkedBackupBreeds.set(blob,{folder:folder.id,name,info:Object.freeze({fileName,listedName,id})});
+  }
+  entries.push({key,folder:folder.id,name,id:entry.id,size,blob,stat,member});
  }
  return Object.assign(entries,{skipped});
 }
 // configuration: the page's deployment settings, whose Local Files total and number of files set limits (localFileLimits).
 // keeper: the codec service that packs and unpacks skins (browser-picture-keep.js).
-export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATABASE,indexedDB=globalThis.indexedDB,configuration=null,limits=localFileLimits(configuration),keeper=browserPictureKeeper()}={}){
+export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATABASE,indexedDB=globalThis.indexedDB,configuration=null,limits=localFileLimits(configuration),keeper=browserPictureKeeper(),allowBreedPacks=configuration?.mods?.enabled===true&&configuration.mods.allowBreedPacks===true,locks=globalThis.navigator?.locks,selectedBreedInventory=null}={}){
  if(!indexedDB||typeof name!=='string'||!name)reject('store','unavailable');
  const db=await new Promise((resolve,fail)=>{const request=indexedDB.open(name,1);let failed=false;
   const stop=e=>{failed=true;fail(e);};request.onblocked=()=>stop(new LocalFileError('store','blocked'));request.onerror=()=>stop(request.error);
@@ -102,9 +111,12 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
  const list=()=>transaction('readonly',(files,_bytes,done,observe)=>observe(files.getAll(),rows=>done(rows.map(record).sort(order))));
  // A stored value (a Blob, or bytes stored before) as checked bytes, with the Blob a backup can take as it is.
  // A packed skin's package must name this record's file and unpack to it.
- async function verified(row,value){const entry=record(row);let bytes=await asBytes(value);
+ async function verified(row,value,breedIdentityOnly=false){const entry=record(row);let bytes=await asBytes(value);
   if(entry.packed){try{const info=browserPictureKeptInfo(bytes);if(info.sha256!==entry.id||info.size!==entry.size)throw Error('record');bytes=await keeper.unpack(bytes);}catch{reject('stored','checksum');}}
-  if(!(bytes instanceof Uint8Array)||bytes.length!==entry.size||await digest(bytes)!==entry.id)reject('stored','checksum');checkStoredLocalFile(entry.folder,entry.name,bytes);return{...entry,bytes,blob:!entry.packed&&value instanceof Blob?value:null};}
+  if(!(bytes instanceof Uint8Array)||bytes.length!==entry.size||await digest(bytes)!==entry.id)reject('stored','checksum');
+  const found=checkStoredLocalFile(entry.folder,entry.name,bytes);
+  if(breedIdentityOnly){const {fileName,id,listedName}=found.info;return{fileName,id,listedName};}
+  return{...entry,bytes,blob:!entry.packed&&value instanceof Blob?value:null};}
  // What a packed skin's package says of its BMP, read from the start of its Blob without the picture.
  async function packedInfo(blob){const start=new Uint8Array(await blob.slice(0,12).arrayBuffer());if(start.length<12)reject('stored','checksum');const length=new DataView(start.buffer).getUint32(8,true);if(length>1048576)reject('stored','checksum');try{return browserPictureKeptInfo(new Uint8Array(await blob.slice(0,12+length).arrayBuffer()));}catch{reject('stored','checksum');}}
  // One file with its bytes; null when the name is not stored.
@@ -120,6 +132,13 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
   const pairs=await stored(folders,null),files=[],damaged=[];await toolsFor(pairs.map(([row])=>row?.folder));
   for(const [row,data]of pairs){try{files.push(await verified(row,data));}catch(error){damaged.push(damage(row,error));}}
   return{files:files.sort(order),damaged};
+ }
+ async function breedInventory(){
+  const pairs=await stored(['catz','dogz'],null);
+  await toolsFor(pairs.map(([row])=>row.folder));
+  const identities=[];
+  for(const [row,bytes]of pairs)identities.push(await verified(row,bytes,true));
+  return identities;
  }
  // A game start that reads a file only when the game opens it (browser-local-files-runtime.js): these files' records,
  // each with its bytes as a Blob nothing has read, checked by their size and their first bytes (checkLocalFileHead:
@@ -185,13 +204,31 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
  // bytes as a Blob (a slice of the backup file), which the browser copies into the store without this page reading it;
  // a picture (a skin, a palette) is read and packed first.
  async function restoreFiles(entries){
-  const have=new Set((await list()).map(row=>row.key)),packed=new Map();
-  for(const entry of entries)if(!have.has(entry.key)&&pictured(entry.folder))packed.set(entry.key,await packedBlob(await asBytes(entry.blob??entry.bytes)));
-  return transaction('readwrite',(files,data,done,observe)=>observe(files.getAll(),rows=>{
-   const have=new Map(rows.map(row=>[row.key,row])),adding=entries.filter(entry=>!have.has(entry.key));bounded(rows,adding);
-   let duplicates=0,kept=0;for(const entry of entries){const old=have.get(entry.key);if(!old){const value=packed.get(entry.key);if(pictured(entry.folder)&&!value)reject('store','picture');files.put({key:entry.key,folder:entry.folder,name:entry.name,id:entry.id,size:entry.size,stat:entry.stat,...(value?{packed:true}:{})});data.put(value??asBlob(entry.blob??entry.bytes),entry.key);}else if(old.id===entry.id)duplicates++;else kept++;}
-   done({imported:adding.length,duplicates,kept,total:entries.length});
-  }));
+  const packed=new Map();
+  for(;;){
+   const missing=[];
+   const result=await transaction('readwrite',(files,data,done,observe)=>observe(files.getAll(),rows=>{
+    const have=new Map();
+    for(const row of rows)have.set(row.key,record(row));
+    const adding=entries.filter(entry=>!have.has(entry.key));
+    for(const entry of adding)if(pictured(entry.folder)&&!packed.has(entry.key))missing.push(entry);
+    // A codec operation yields to other tabs. Publish nothing until every
+    // picture missing in this transaction has its package ready.
+    if(missing.length)return;
+    bounded(rows,adding);
+    let duplicates=0,kept=0;
+    for(const entry of entries){
+     const old=have.get(entry.key);
+     if(old){if(old.id===entry.id)duplicates++;else kept++;continue;}
+     const value=packed.get(entry.key);
+     files.put({key:entry.key,folder:entry.folder,name:entry.name,id:entry.id,size:entry.size,stat:entry.stat,...(value?{packed:true}:{})});
+     data.put(value??asBlob(entry.blob??entry.bytes),entry.key);
+    }
+    done({imported:adding.length,duplicates,kept,total:entries.length});
+   }));
+   if(!missing.length)return result;
+   for(const entry of missing)packed.set(entry.key,await packedBlob(await asBytes(entry.blob??entry.bytes)));
+  }
  }
  // convert() packs every skin and palette a start finds still kept as its BMP, convert([key, ...]) those
  // (createBrowserPictureConversion): the record and the bytes change in one transaction, only while the record is still
@@ -201,27 +238,104 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
   pending:()=>transaction('readonly',(files,_bytes,done,observe)=>observe(files.getAll(),rows=>done(rows.filter(waits).map(row=>row.key)))),
   read:async key=>{const pair=await transaction('readonly',(files,bytes,done,observe)=>observe(files.get(key),row=>{if(!waits(row)){done(null);return;}observe(bytes.get(key),data=>done([row,data]));}));if(!pair)return null;const bytes=await asBytes(pair[1]);return bytes instanceof Uint8Array?{id:pair[0].id,bytes}:null;},
   write:(key,value,form)=>transaction('readwrite',(files,data,done,observe)=>observe(files.get(key),now=>{if(!waits(now)||now.id!==value.id||!form.jxl)return;const {plain:_plain,...rest}=now;files.put({...rest,packed:true});data.put(new Blob([form.jxl]),key);}))});
- return{list,records,read,loadFiles,handles,backupEntry,put,rename,remove,fits,restoreFiles,convert,close,limits};
+ const breedFolder=folder=>folder==='catz'||folder==='dogz';
+ // A previously selected pack still supplies saved pets when new imports are disabled.
+ const protectBreedOwners=allowBreedPacks||configuration?.mods?.enabled===true;
+ async function incomingBreedInventory(entries){
+  const have=new Set((await list()).map(row=>row.key));
+  const incoming=[];
+  await loadLocalBreedTools();
+  for(const entry of entries)if(breedFolder(entry.folder)&&!have.has(entry.key)){
+   const checked=checkedBackupBreeds.get(entry.blob);
+   if(checked?.name===entry.name&&checked.folder===entry.folder)incoming.push(checked.info);
+   else incoming.push(checkLocalFile(entry.folder,entry.name,await asBytes(entry.blob??entry.bytes)).info);
+  }
+  return incoming;
+ }
+ async function protectOwnership(work){
+  const {withModBreedOwnership,readSelectedModBreedInventory}=await import('./browser-mod-store.js');
+  if(typeof locks?.request!=='function')reject('store','Breed ownership lock unavailable');
+  return withModBreedOwnership(locks,async()=>{
+   let selected;
+   try{selected=await (selectedBreedInventory??readSelectedModBreedInventory)(indexedDB);}
+   catch{reject('store','Selected breed inventory unavailable');}
+   const tools=await loadLocalBreedTools();
+   function check(info){
+    const same=selected.find(other=>other.fileName.toLowerCase()===info.fileName.toLowerCase());
+    if(same)reject('breed:name-clash',same.fileName);
+    const clash=tools.clash(info,selected);
+    if(clash)reject('breed:'+clash.code,clash.detail);
+   }
+   return work(check);
+  });
+ }
+ const guardedPut=entry=>{
+  if(!protectBreedOwners||!breedFolder(entry.folder))return put(entry);
+  const owned={...entry,bytes:entry.bytes.slice()};
+  return protectOwnership(check=>{check(checkLocalFile(owned.folder,owned.name,owned.bytes).info);return put(owned);});
+ };
+ const preflightBreedRestore=entries=>protectOwnership(async check=>{
+  for(const info of await incomingBreedInventory(entries))check(info);
+ });
+ const guardedRestore=entries=>{
+  if(!protectBreedOwners||!entries.some(entry=>breedFolder(entry.folder)))return restoreFiles(entries);
+  const snapshot=entries.map(entry=>breedFolder(entry.folder)?{...entry,blob:asBlob(entry.blob??entry.bytes)}:entry);
+  return protectOwnership(async check=>{
+   for(const info of await incomingBreedInventory(snapshot))check(info);
+   return restoreFiles(snapshot);
+  });
+ };
+ // A case-only rename preserves the embedded native identity. Serialize it and
+ // removals with Restore so its skipped existing rows stay present until commit.
+ async function withBreedKey(key,work){
+  if(!protectBreedOwners||!breedFolder(folderOf(key)))return work();
+  const {withModBreedOwnership}=await import('./browser-mod-store.js');
+  return withModBreedOwnership(locks,work);
+ }
+ return{list,records,read,loadFiles,breedInventory,handles,backupEntry,put:guardedPut,
+  ...(protectBreedOwners?{incomingBreedInventory,preflightBreedRestore}:{}),
+  rename:entry=>withBreedKey(entry.key,()=>rename(entry)),remove:key=>withBreedKey(key,()=>remove(key)),
+  fits,restoreFiles:guardedRestore,convert,close,limits};
+}
+export async function readBrowserLocalBreedInventory({indexedDB=globalThis.indexedDB}={}){
+ const store=await openBrowserLocalFilesStore({indexedDB});
+ try{return await store.breedInventory();}finally{store.close();}
 }
 // The breed and palette files a starting game hands to its breed loader: [{fileName, bytes}], each verified against
 // its content ID and checked again. A palette that is switched off is left out (its breeds keep the game's colours);
 // a breed's box switches off only the offer (native-content-switch.js), so every breed file is handed over.
-export async function loadBrowserLocalBreedFiles({open=()=>openBrowserLocalFilesStore(),off=null}={}){
+export async function loadBrowserLocalBreedFiles({open=()=>openBrowserLocalFilesStore(),off=null,onDamagedBreeds=null}={}){
  const unticked=localFilesOff(off),folders=LOCAL_FILE_FOLDERS.filter(f=>f.prepared).map(f=>f.id);let store=null;
- try{store=await open();const {files}=await store.loadFiles({folders});return files.filter(f=>!(localFileFolder(f.folder).switch===true&&unticked.has(localFileOffKey(f.folder,f.name)))).map(f=>({fileName:f.name,bytes:f.bytes}));}
+ try{store=await open();const {files,damaged=[]}=await store.loadFiles({folders});
+  if(damaged.some(row=>row.folder==='catz'||row.folder==='dogz'))onDamagedBreeds?.();
+  return files.filter(f=>!(localFileFolder(f.folder).switch===true&&unticked.has(localFileOffKey(f.folder,f.name)))).map(f=>({fileName:f.name,bytes:f.bytes}));}
  finally{try{store?.close();}catch{}}
 }
 // The breed files' first store (browser-custom-breed-store.js, IndexedDB petz-custom-breeds.v1), from before they were
-// kept here: its files are checked and moved into this store once, a name this store already has is kept, and that
-// database is deleted. Answers {moved, left:[{name, code}]}; a browser that never had that database is not touched.
-export async function migrateBrowserCustomBreedFiles({indexedDB=globalThis.indexedDB,open=()=>openBrowserLocalFilesStore({indexedDB}),time=Math.trunc(Date.now()/1000)}={}){
+// kept here: retire the old database once every source file exists intact in Local Files. Conflicting names and
+// failed writes remain available for a later attempt. Answers {moved, left:[{name, code}]}.
+export async function migrateBrowserCustomBreedFiles({indexedDB=globalThis.indexedDB,configuration=null,open=()=>openBrowserLocalFilesStore({indexedDB,configuration}),time=Math.trunc(Date.now()/1000)}={}){
  const OLD='petz-custom-breeds.v1',listed=typeof indexedDB?.databases==='function'?await indexedDB.databases():null;if(listed&&!listed.some(row=>row.name===OLD))return{moved:0,left:[]};
  const old=await import('./browser-custom-breed-store.js'),left=[];let from=null,to=null,moved=0;
  try{
   from=await old.openBrowserCustomBreedStore({indexedDB});const files=await from.loadFiles();
-  if(files.length){await loadLocalBreedTools();to=await open();
-   for(const file of files){try{const found=identifyLocalFile(file.fileName,file.bytes);await to.put({folder:found.folder,name:found.name,bytes:found.bytes,stat:{mtime:time,ctime:time}});moved++;}catch(error){if(error?.code!=='exists')left.push({name:String(file.fileName),code:String(error?.code??'store')});}}}
+  if(files.length){await loadLocalBreedTools();to=await open();}
+  for(const file of files){
+   let found;
+   try{
+    found=identifyLocalFile(file.fileName,file.bytes);
+    await to.put({folder:found.folder,name:found.name,bytes:found.bytes,stat:{mtime:time,ctime:time}});
+    moved++;
+   }catch(error){
+    if(found&&error?.code==='exists'){
+     const existing=await to.read(localFileKey(found.folder,found.name));
+     if(existing&&existing.id===await digest(found.bytes))continue;
+    }
+    left.push({name:String(file.fileName),code:String(error?.code??'store')});
+   }
+  }
  }finally{try{from?.close();}catch{}try{to?.close();}catch{}}
+ if(left.length)return{moved,left};
  await new Promise(resolve=>{const request=indexedDB.deleteDatabase(OLD);request.onsuccess=request.onerror=request.onblocked=()=>resolve();});
  return{moved,left};
 }

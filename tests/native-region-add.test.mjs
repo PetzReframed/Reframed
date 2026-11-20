@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
+import { allocateNativeAutomaticBytes, createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
 import { createNativeHeapRecordViews } from '../web/native-actor-storage.js';
 import { createNativeRegionAdd } from '../web/native-region-add.js';
 
@@ -62,6 +62,41 @@ test('overlap forces recursive union; touching edges retain separate regions wit
   const f = fixture(); f.add([0, 0, 10, 10]); f.add([5, 5, 15, 15]);
   assert.deepEqual(f.rows(), [[0, 0, 15, 15]]); assert.equal(f.reads(), 4);
   f.add([15, 0, 20, 15]); assert.deepEqual(f.rows(), [[0, 0, 15, 15], [15, 0, 20, 15]]);
+});
+test('ordinary publication regions merge without allocating unread automatic bytes', () => {
+  for (const custom of [false, true]) {
+    const f = fixture(), provided = [];
+    f.world.getNativeRegionAddStackBytes = custom ? function(size) {
+      assert.equal(this, f.world);
+      provided.push(f.memory.stackDiagnostics().frames);
+      return allocateNativeAutomaticBytes(size);
+    } : allocateNativeAutomaticBytes;
+    const Bytes = Uint8Array;
+    let automatic = 0;
+    globalThis.Uint8Array = new Proxy(Bytes, { construct(target, args) {
+      if (args.length === 1 && args[0] === 0x54) automatic++;
+      return Reflect.construct(target, args);
+    } });
+    try {
+      f.add([0, 0, 10, 10]); f.add([5, 5, 15, 15]);
+    } finally { globalThis.Uint8Array = Bytes; }
+    assert.deepEqual(f.rows(), [[0, 0, 15, 15]]);
+    assert.equal(f.reads(), 4);
+    assert.equal(f.memory.stackDiagnostics().frames, 0);
+    assert.deepEqual(provided, custom ? [0, 0, 0] : []);
+    assert.equal(automatic, custom ? 3 : 0);
+  }
+});
+test('ordinary publication region retains its 84-byte frame only for a host exception', () => {
+  for (const native of [false, true]) {
+    const f = fixture(0), rect = f.rect([0, 0, 10, 10]), error = new Error('region allocator');
+    if (native) error.nativeCode = 6;
+    f.world.getNativeRegionAddStackBytes = allocateNativeAutomaticBytes;
+    f.world.allocateNativePetConstruction = () => { assert.equal(f.memory.stackDiagnostics().frames, 0); throw error; };
+    assert.throws(() => f.api.add(f.target, rect), caught => caught === error);
+    const {frames,bytes} = f.memory.stackDiagnostics();
+    assert.deepEqual([frames, bytes], native ? [0, 0] : [1, 84]);
+  }
 });
 test('two live shell area reads gate independent candidates, and wrapped rectangle areas remain signed', () => {
   const f = fixture(); f.add([0, 0, 10, 10]); let calls = 0;

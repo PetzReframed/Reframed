@@ -1,16 +1,17 @@
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 import subprocess
 import unittest
 import zipfile
-from tools.build_game_artifact import allowed, package, committed_files
+from tools.build_game_artifact import allowed, package, committed_files, MOD_VALIDATOR_FILES
 
 class GameBuildArtifactTests(unittest.TestCase):
     def files(self):
-        return {name: b'fixture' for name in ['petz/server.py', 'petz/changelog.py', 'web/native-application-page.js',
+        return {name: b'fixture' for name in [*MOD_VALIDATOR_FILES, 'petz/server.py', 'petz/changelog.py', 'web/native-application-page.js',
                 'web/native-wasm-kernels.wasm', 'web/native-wasm-kernels-scalar.wasm',
                 'web/content/ui-en.json', 'web/content/changelog/2026-11-16.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
                 'web/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm', 'web/vendor/jxl_enc.wasm',
@@ -39,10 +40,112 @@ class GameBuildArtifactTests(unittest.TestCase):
             self.assertEqual(a['artifacts'][0]['sha256'], hashlib.sha256(data).hexdigest())
             self.assertEqual(a['artifacts'][0]['bytes'], len(data))
             self.assertEqual(a['supportedAssetTypes'], [])
+            self.assertFalse((first/'game-breed-validator-contract.json').exists())
             with zipfile.ZipFile(io.BytesIO(data)) as z:
                 self.assertEqual(set(z.namelist()), set(self.files())|{'engine-files.json'})
                 for row in json.loads(z.read('engine-files.json'))['files']:
                     self.assertEqual(hashlib.sha256(z.read(row['path'])).hexdigest(), row['sha256'])
+
+    def test_extracted_validator_uses_real_adapters_and_the_artifact_engine_identity(self):
+        root = Path(__file__).resolve().parents[1]
+        files = self.files() | {name: (root/name).read_bytes() for name in MOD_VALIDATOR_FILES | {'package.json'}}
+        commit = '2' * 40
+        with tempfile.TemporaryDirectory() as tmp:
+            out, extracted, sample = Path(tmp)/'artifact', Path(tmp)/'engine', Path(tmp)/'sample.petzmod'
+            old = package(files, commit, out)
+            contract = json.loads((out/'game-validator-contract.json').read_text())
+            self.assertEqual(contract['artifact'], old['artifacts'][0])
+            self.assertEqual(contract['engineVersion'], 'git-'+commit)
+            with zipfile.ZipFile(out/contract['artifact']['path']) as archive:
+                archive.extractall(extracted)
+            generate = """
+                import {writeFile} from 'node:fs/promises';
+                import {buildPack,buildArchive,skinBmp,tone} from './tests/mod-pack-fixture.mjs';
+                import {fullEditorPlayscene} from './tests/playscene-fixture.mjs';
+                const [file,engine,kind]=process.argv.slice(1),room='assets/playscenes/garden.env';
+                const pack=await buildPack({engine,files:{'assets/music/rain.wav':tone(.02),'assets/skins/day.bmp':skinBmp(),
+                  [room]:kind==='bad'?Uint8Array.of(1,2,3):fullEditorPlayscene({name:'garden'}),'notices/LICENSE.txt':new TextEncoder().encode('MIT')},
+                  rows:{[room]:{type:'playscenes'}},edit:m=>{m.notices=['notices/LICENSE.txt'];}});
+                const archive=await buildArchive(pack);await writeFile(file,archive.bytes);
+                console.log(pack.manifestSha256);
+            """
+            for engine, kind, error in [('git-'+commit, 'ok', None), ('git-'+commit, 'bad', 'invalid-playscene'),
+                                        ('git-'+'3'*40, 'ok', 'engine-mismatch')]:
+                manifest_hash = subprocess.check_output(['node', '--input-type=module', '-e', generate, str(sample), engine, kind], cwd=root, text=True).strip()
+                check = subprocess.run(['node', str(extracted/contract['entrypoint']), str(sample)], cwd=tmp, capture_output=True, text=True)
+                self.assertEqual(check.returncode, 1 if error else 0, check.stderr+check.stdout)
+                result = json.loads(check.stdout)
+                if error:
+                    self.assertEqual(result, {'resultVersion': 1, 'valid': False, 'code': error})
+                else:
+                    self.assertEqual(result, {'resultVersion': 1, 'valid': True, 'id': 'author.pack', 'version': '1.0.0',
+                        'engineVersion': engine, 'assetTypes': contract['validatedAssetTypes'], 'manifestSha256': manifest_hash,
+                        'archiveSha256': hashlib.sha256(sample.read_bytes()).hexdigest(), 'archiveBytes': sample.stat().st_size})
+
+    def test_minimal_validator_artifact_can_inspect_breed_bytes_without_game_assets(self):
+        root = Path(__file__).resolve().parents[1]
+        files = self.files() | {name: (root/name).read_bytes() for name in MOD_VALIDATOR_FILES | {'package.json'}}
+        with tempfile.TemporaryDirectory() as tmp:
+            out, extracted = Path(tmp)/'artifact', Path(tmp)/'engine'
+            package(files, '2'*40, out)
+            contract = json.loads((out/'game-validator-contract.json').read_text())
+            self.assertNotIn('breeds', contract['validatedAssetTypes'])
+            with zipfile.ZipFile(out/contract['artifact']['path']) as archive:
+                archive.extractall(extracted)
+            subprocess.run(['node', '--input-type=module', '-e', """
+                import assert from 'node:assert/strict';
+                import {inspectCustomBreedFile, CustomBreedError} from './web/custom-breed-file.js';
+                assert.throws(() => inspectCustomBreedFile('Sample.cat', new Uint8Array(512)),
+                    e => e instanceof CustomBreedError && e.code === 'module');
+            """], cwd=extracted, check=True)
+
+    def test_opt_in_validator_binds_real_poodle_identity_to_package_and_member(self):
+        from tests.check_browser_packed_breed import DOG, package as breed_package
+        root = Path(__file__).resolve().parents[1]
+        original = Path(os.environ.get('PETZ_GAME_DIR', root/'build/assets/source'))/'Resource/Dogz/Poodle.dog'
+        if not original.is_file():
+            self.skipTest('Requires original Poodle.dog')
+        sha = lambda data: hashlib.sha256(data).hexdigest()
+        self.assertEqual(sha(original.read_bytes()), DOG.source_sha)
+        files = self.files() | {name: (root/name).read_bytes() for name in MOD_VALIDATOR_FILES | {'package.json'}}
+        with tempfile.TemporaryDirectory() as tmp:
+            temp = Path(tmp)
+            out, extracted, candidate = temp/'artifact', temp/'engine', temp/'dog.petzmod'
+            original_contract = package(files, '3'*40, out, with_breed_validator=True)
+            v1 = json.loads((out/'game-validator-contract.json').read_bytes())
+            v2 = json.loads((out/'game-breed-validator-contract.json').read_bytes())
+            self.assertEqual(v1['validatedAssetTypes'], ['music', 'playscenes', 'skins'])
+            self.assertEqual(v2['validatedAssetTypes'], ['breeds', 'music', 'playscenes', 'skins'])
+            self.assertEqual(v2['artifact'], original_contract['artifacts'][0])
+            self.assertEqual((v2['validatorContractVersion'], v2['output'], v2['arguments']), (2, 'json-result-v2', ['--allow-breeds']))
+            with zipfile.ZipFile(out/v2['artifact']['path']) as archive:
+                archive.extractall(extracted)
+            subprocess.run(['node', root/'tests/custom-breed-fixture.mjs', original, temp/DOG.file,
+                            DOG.name, str(DOG.number)], check=True, timeout=30)
+            breed = (temp/DOG.file).read_bytes()
+            raw = breed_package(breed, DOG)
+            candidate.write_bytes(raw)
+            def validate(args, status):
+                r = subprocess.run(['node', extracted/v2['entrypoint'], *args, candidate], cwd=extracted,
+                                   text=True, capture_output=True, timeout=30)
+                self.assertEqual(r.returncode, status, r.stderr+r.stdout)
+                return json.loads(r.stdout)
+            self.assertEqual(validate([], 1), {'resultVersion': 1, 'valid': False, 'code': 'unsupported-type'})
+            member = 'assets/breeds/Dexdog.dog'
+            with zipfile.ZipFile(candidate) as archive:
+                manifest_hash = sha(archive.read('manifest.json'))
+            self.assertEqual(validate(v2['arguments'], 0), {
+                'resultVersion': 2, 'valid': True, 'id': DOG.pack_id, 'version': '1.0.0',
+                'engineVersion': 'git-'+'3'*40, 'assetTypes': ['breeds'], 'archiveBytes': len(raw),
+                'archiveSha256': sha(raw), 'manifestSha256': manifest_hash,
+                'breedIdentities': [{'path': member, 'sha256': sha(breed), 'id': 21002, 'listedName': 'Dexdog',
+                                    'fileName': 'Dexdog.dog', 'species': 'dog'}]})
+            # Keep the ZIP and CRC valid but invalidate the declared member digest.
+            with zipfile.ZipFile(io.BytesIO(raw)) as source, zipfile.ZipFile(candidate, 'w') as damaged:
+                for name in source.namelist():
+                    data = source.read(name)
+                    damaged.writestr(name, data[:-1]+bytes([data[-1]^1]) if name==member else data)
+            self.assertEqual(validate(v2['arguments'], 1), {'resultVersion': 2, 'valid': False, 'code': 'file-hash'})
 
     def test_bad_source_or_missing_required_code_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

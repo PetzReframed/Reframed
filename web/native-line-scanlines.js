@@ -7,12 +7,28 @@ import {spanInt,spanSetInt} from './native-draw-spans.js';
 // Polygon corner fields: x at +0,+8,+10,+18 and y at +4,+c,+14,+1c.
 const CORNER_X=['field0','field8','field10','field18'],CORNER_Y=['field4','fieldc','field14','field1c'];
 const CX=[0,8,0x10,0x18],CY=[4,0xc,0x14,0x1c];
+// The first endpoint has already updated this row. Every intervening
+// integer x lies between the endpoints and cannot change its final extrema.
+// Retain individual visits on shared storage or delegated row access.
+function privateHorizontalRow(rows){
+ if(Object.getPrototypeOf(rows)!==DataView.prototype||Object.hasOwn(rows,'getInt32')||
+    Object.hasOwn(rows,'setInt32')||Object.hasOwn(rows,'buffer'))return false;
+ const buffer=rows.buffer;
+ return buffer instanceof ArrayBuffer&&!buffer.resizable;
+}
 export function createNativeLineScanlines(world){
  const fail=n=>{throw new Error(`Native line scanlines require ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const bytes=p=>{const m=nativeRuntimeMemoryFor(p);if(!m)fail('actual shared storage');return m.bytes(p);};
  const data=p=>nativeRuntimeByteDataView(p)??nativeByteDataView(bytes(p));
  const global=n=>{if(world[n]===undefined)fail(n);return world[n];};
+ // Both raster entry points share these accessors. Each access still resolves
+ // the current world field, including after allocation or a nested draw.
+ const scanVector={
+  get field0(){return global('global663488');},set field0(value){world.global663488=value;},
+  get field4(){return global('global66348c');},set field4(value){world.global66348c=value;},
+  get field8(){return global('global663490');},set field8(value){world.global663490=value;},
+ };
  const nil=p=>p===null||p===0;
  function allocate(n){const p=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(p)){bytes(p).fill(0);return p;}const s=call('getRawMemoryErrorState');s.parameter=String(n|0);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native scanline allocation failure'),{nativeCode:s.code});}
  const free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
@@ -45,7 +61,7 @@ export function createNativeLineScanlines(world){
   return right-left>0||bottom-top>0;
  }
  function raster(p){
-  const v={};for(const [field,name]of [['field0','global663488'],['field4','global66348c'],['field8','global663490']])Object.defineProperty(v,field,{get:()=>global(name),set:x=>{world[name]=x;}});
+  const v=scanVector;
   if(v.field4<p.field2c){const wanted=Math.max(p.field2c,v.field4*2|0);reserve(v,wanted,8);if(wanted>v.field4)bytes(v.field0).fill(0,v.field4*8,wanted*8);v.field4=wanted;}
   // These scan loops make no calls or vector writes, so the live vector cannot
   // move or be freed inside one loop: each reuses its first acquired view.
@@ -54,6 +70,7 @@ export function createNativeLineScanlines(world){
   world.global665620=p.field2c;
   const edges=once(()=>v.field0),visit=(x,y)=>{const d=edges();if(x<d.getInt32(y*8,true))d.setInt32(y*8,x,true);if(x>d.getInt32(y*8+4,true))d.setInt32(y*8+4,x,true);};
   for(let j=3;j>=0;j--){const other=j>0?j-1:3;let x=p[CORNER_X[j]],y=p[CORNER_Y[j]];const tx=p[CORNER_X[other]],ty=p[CORNER_Y[other]],dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;visit(x,y);
+   if(y===ty&&dx>2&&x===(x|0)&&tx===(tx|0)&&y===(y|0)&&privateHorizontalRow(edges())){visit(tx,y);continue;}
    if(dx>dy){let error=dy-dx/2;while(x!==tx){if(error>=0){y+=sy;error-=dx;}x+=sx;error+=dy;visit(x,y);}}
    else{let error=dx-dy/2;while(y!==ty){if(error>=0){x+=sx;error-=dy;}y+=sy;error+=dx;visit(x,y);}}
   }
@@ -77,13 +94,14 @@ export function createNativeLineScanlines(world){
  }
  function rasterAt(span,base){
   const get=o=>spanInt(span,base+o);
-  const v={};for(const [field,name]of [['field0','global663488'],['field4','global66348c'],['field8','global663490']])Object.defineProperty(v,field,{get:()=>global(name),set:x=>{world[name]=x;}});
+  const v=scanVector;
   if(v.field4<get(0x2c)){const wanted=Math.max(get(0x2c),v.field4*2|0);reserve(v,wanted,8);if(wanted>v.field4)bytes(v.field0).fill(0,v.field4*8,wanted*8);v.field4=wanted;}
   const once=read=>{let view=null;return ()=>view??=data(read());},cleared=once(()=>v.field0);
   for(let y=get(0x2c)-1;y>=0;y--){cleared().setInt32(y*8,32767,true);cleared().setInt32(y*8+4,-32768,true);}
   world.global665620=get(0x2c);
   const edges=once(()=>v.field0),visit=(x,y)=>{const d=edges();if(x<d.getInt32(y*8,true))d.setInt32(y*8,x,true);if(x>d.getInt32(y*8+4,true))d.setInt32(y*8+4,x,true);};
   for(let j=3;j>=0;j--){const other=j>0?j-1:3;let x=get(CX[j]),y=get(CY[j]);const tx=get(CX[other]),ty=get(CY[other]),dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;visit(x,y);
+   if(y===ty&&dx>2&&privateHorizontalRow(edges())){visit(tx,y);continue;}
    if(dx>dy){let error=dy-dx/2;while(x!==tx){if(error>=0){y+=sy;error-=dx;}x+=sx;error+=dy;visit(x,y);}}
    else{let error=dx-dy/2;while(y!==ty){if(error>=0){x+=sx;error-=dy;}y+=sy;error+=dx;visit(x,y);}}
   }

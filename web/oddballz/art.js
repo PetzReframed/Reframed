@@ -25,6 +25,11 @@ export function readOddballzPalette(bytes){
 // for entry i's colour. index (1040:0043) turns an index as the shared code names it into the index drawn: 255 is
 // 244 (black), 0 is 245 (white), 8 is 7, 9 is 248, then canon.
 const CLAIMED=[0,1,2,3,4,5,6,7,8,9,238,239,240,241,242,243,244,245,246,247];
+// 1030:9c8b rounds the capture RECT's right edge before filling the working DIB.
+export function createOddballzBallzCaptureSurface(width,height,background){
+ width=Math.ceil(width/4)*4;
+ return {width,height,pixels:new Uint8Array(width*height).fill(background)};
+}
 export const oddballzColourKey=(red,green,blue)=>(blue&0xf0)<<4|green&0xf0|(red&0xf0)>>4;
 export function oddballzColourLookup(rgb){
  const lookup=new Uint8Array(4096),key=i=>oddballzColourKey(rgb[i*3],rgb[i*3+1],rgb[i*3+2]);
@@ -64,18 +69,38 @@ export function oddballzSheetFrames(table,bmp){
  if(bmp.length<54||bmp[0]!==0x42||bmp[1]!==0x4d||view.getUint32(14,true)!==40||view.getInt32(18,true)!==width||view.getInt32(22,true)!==height||view.getUint16(28,true)!==8||view.getUint32(30,true)!==0)refuse('The sheet is not the uncompressed 8-bit bitmap its frame table needs.');
  const data=view.getUint32(10,true);if(bmp.length<data+width*height)refuse('The sheet is cut short.');
  // The sheet's rows run bottom-up, so the last band comes first in the file; inside a band the rows are the FLM's.
- const out=new Uint8Array(size);let row=0;
- for(const frame of [...order].reverse()){
-  for(let line=0;line<frame.height;line++)out.set(bmp.subarray(data+(row+line)*width,data+(row+line)*width+frame.stride),frame.offset+line*frame.stride);
-  row+=frame.height;
+ const out=new Uint8Array(size);
+ let source=data;
+ for(let i=order.length-1;i>=0;i--){
+  const frame=order[i],end=source+frame.height*width;
+  if(frame.stride===width){
+   out.set(bmp.subarray(source,end),frame.offset);
+  }else{
+   let target=frame.offset;
+   for(let line=source;line<end;line+=width){
+    out.set(bmp.subarray(line,line+frame.stride),target);
+    target+=frame.stride;
+   }
+  }
+  source=end;
  }
  return out;
 }
 // A filmstrip: its frames with their pixels (views into the FLM), by number and by sequence name.
 export function readOddballzFilmstrip(flh,flm){
- const frames=readOddballzFrameTable(flh).map(frame=>{if(frame.offset+frame.stride*frame.height>flm.length)refuse(`Filmstrip frame ${frame.index} lies outside its pixels.`);return{...frame,pixels:flm.subarray(frame.offset,frame.offset+frame.stride*frame.height)};});
- // Filmstrip virtual +0x94 (1048:0c99): the first frame with the name.
- return{frames,named:name=>frames.find(frame=>frame.name===name)??refuse(`The filmstrip has no frame ${name}.`)};
+ return filmstripFromTable(readOddballzFrameTable(flh),flm);
+}
+export async function readOddballzSheetFilmstrip(flh,sheet,verifyFrames){
+ const table=readOddballzFrameTable(flh),flm=oddballzSheetFrames(table,sheet);
+ await verifyFrames(flm);
+ return filmstripFromTable(table,flm);
+}
+function filmstripFromTable(table,flm){
+ const frames=table.map(frame=>{if(frame.offset+frame.stride*frame.height>flm.length)refuse(`Filmstrip frame ${frame.index} lies outside its pixels.`);return{...frame,pixels:flm.subarray(frame.offset,frame.offset+frame.stride*frame.height)};});
+ // The original +0x94 (1048:0c99) returns the first match, including the first unnamed frame.
+ const firstByName=new Map();
+ for(const frame of frames)if(!firstByName.has(frame.name))firstByName.set(frame.name,frame.index);
+ return{frames,named:name=>frames[firstByName.get(name)]??refuse(`The filmstrip has no frame ${name}.`)};
 }
 // A playpen background from its bitmap file, as the one-frame filmstrip the program makes of it (XPLAT\XFLMSTRP.CPP
 // 1048:23b4 with 1048:3075). 8-bit bitmaps only. A pixel keeps its index when it is not 0 or 255 and the bitmap's own
@@ -89,9 +114,21 @@ export function readOddballzBitmapFrame(bmp,rgb,colours,transparent=250){
  if(view.getUint16(26,true)!==1||view.getUint16(28,true)!==8||view.getUint32(30,true)!==0)refuse('A playpen background must be an uncompressed 8-bit bitmap.');
  if(width<1||height<1||width>4096||height>4096||data<table||bmp.length<data+stride*height)refuse('The playpen background bitmap is damaged.');
  const clear=colours.index(transparent),mapped=new Uint8Array(stride*height);
- for(let i=0;i<mapped.length;i++){
-  const p=bmp[data+i],at=table+p*4,blue=bmp[at],green=bmp[at+1],red=bmp[at+2];
-  mapped[i]=i%stride>=width?clear:p!==0&&p!==255&&red===rgb[p*3]&&green===rgb[p*3+1]&&blue===rgb[p*3+2]?p:colours.lookup[oddballzColourKey(red,green,blue)];
+ const remap=new Int16Array(256).fill(-1);
+ if(width!==stride)mapped.fill(clear);
+ for(let row=0;row<mapped.length;row+=stride){
+  const end=row+width;
+  for(let i=row;i<end;i++){
+   const index=bmp[data+i];
+   let colour=remap[index];
+   if(colour===-1){
+    const at=table+index*4,blue=bmp[at],green=bmp[at+1],red=bmp[at+2];
+    const keep=index!==0&&index!==255&&red===rgb[index*3]&&green===rgb[index*3+1]&&blue===rgb[index*3+2];
+    colour=keep?index:colours.lookup[oddballzColourKey(red,green,blue)];
+    remap[index]=colour;
+   }
+   mapped[i]=colour;
+  }
  }
  let lead=0;while(lead<mapped.length&&mapped[lead]===clear)lead++;
  if(lead===mapped.length)return{left:0,top:0,right:0,bottom:0,width:0,height:0,stride:0,pixels:new Uint8Array(0)};

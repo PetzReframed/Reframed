@@ -1,0 +1,92 @@
+name: Mods upgrade browser check
+on:
+  workflow_dispatch:
+    inputs:
+      pack_room:
+        description: Check an installed Editor room in both game runtimes
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - '.github/workflows/mods-upgrade.yml'
+      - 'web/browser-mod*.js'
+      - 'web/browser-file-backup.js'
+      - 'web/content/ui-en.json'
+      - 'petz/server.py'
+      - 'tests/check_browser_mods.py'
+      - 'tests/check_browser_local_files_playscenes.py'
+      - 'tests/test_mods_config.py'
+      - 'tests/mod-fixture-build.mjs'
+      - 'tests/mod-pack-fixture.mjs'
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout: |
+            deploy
+            petz
+            tests
+            tools
+            web
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Install Chromium
+        run: |
+          python -m pip install 'playwright==1.63.0' 'pefile==2024.8.26'
+          python -m playwright install --with-deps chromium
+      - name: Check the room-in-use refusal
+        run: python -m unittest tests.test_mods_config.ModsConfigTests.test_room_disable_requires_the_specific_room_in_use
+      - name: Check recovery after a game update
+        run: python -m tests.check_browser_mods --engine-recovery-only --browser chromium --out "$RUNNER_TEMP/mods-upgrade"
+  pack-room:
+    if: github.event_name == 'workflow_dispatch' && inputs.pack_room && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            assets
+            deploy
+            petz
+            tests
+            tools
+            wasm
+            web
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Prepare the game and Chromium
+        run: |
+          python -m pip install 'playwright==1.63.0' 'pefile==2024.8.26'
+          npm ci --ignore-scripts
+          python -m tools.assets build --out build/assets
+          python -m playwright install --with-deps chromium
+      - name: Visit, restore and unmount an Editor room
+        run: |
+          for runtime in worker main; do
+            python -u -m tests.check_browser_local_files_playscenes --pack-room --browser chromium --runtime "$runtime" --out "$RUNNER_TEMP/pack-room-$runtime"
+          done
+      - name: Keep acceptance results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pack-room-results
+          path: ${{ runner.temp }}/pack-room-*/evidence.json
+          if-no-files-found: ignore
+          retention-days: 7

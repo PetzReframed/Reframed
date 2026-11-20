@@ -77,6 +77,6 @@ if(process.argv[1]&&import.meta.url.endsWith(process.argv[1].replaceAll('\\','/'
 }else if(process.argv[1]&&import.meta.url.endsWith(process.argv[1].replaceAll('\\','/').split('/').pop())&&process.argv.length>=6){
  // <parent file> <out file> <name> <id> [ball colour] [palette name]
  const [,,parentPath,outPath,name,id,colour,palette]=process.argv,parentName=parentPath.replaceAll('\\','/').split('/').pop().replace(/\.(cat|dog)$/i,''),parent=new Uint8Array(readFileSync(parentPath));
- const main=readBreedModule(parent).resources.filter(r=>r.type==='LNZ').find(r=>/\[Ballz Info\]/.test(String.fromCharCode(...parent.subarray(r.offset,r.offset+r.size))));
+ const main=colour===undefined?null:readBreedModule(parent).resources.filter(r=>r.type==='LNZ').find(r=>/\[Ballz Info\]/.test(String.fromCharCode(...parent.subarray(r.offset,r.offset+r.size))));
  writeFileSync(outPath,makeHexedBreed(parent,{parentName,name,id:Number(id),lnz:colour===undefined?{}:{[main.name]:text=>recolourBallz(text,Number(colour))+(palette?'\r\n[Palette]\r\n'+palette+'\r\n':'')}}));
 }

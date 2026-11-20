@@ -1,4 +1,19 @@
 import {BROWSER_SAVE_NOW,browserSaveNowKeys,BROWSER_BACK_UP_NOW,browserBackUpNowKeys} from './browser-application-menu-platform.js';
+// The page samples this clock while playing. Defer a due reminder while another
+// notice is visible, and show only one when a suspended tab comes back.
+export function createBackupReminderClock(now=()=>performance.now()){
+ const hour=60*60*1000;
+ let due=null;
+ function restart(){due=now()+hour;}
+ function sample(canShow){
+  const time=now();
+  if(due===null)due=time+hour;
+  if(time<due||!canShow())return false;
+  due=time+hour;
+  return true;
+ }
+ return {restart,sample};
+}
 // The menu bar's two file icons (port additions, owner request) are the last items of the main window's menu bar (the
 // menu platform makes them: attachMenu's main), a pair at its right end at every width: the download icon, then 6 pixels
 // to its right the save icon, at the bar's end. In phone mode, where the bar keeps its 22 pixels and has no room for

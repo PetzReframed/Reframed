@@ -188,3 +188,71 @@ test("resource loader fails explicit HTTP and provenance errors", async () => {
     fetchImpl: async () => ({ ok: true, json: async () => ({ frames: [] }) }),
   }), /manifest\/source/);
 });
+
+function cursorAssets(ImageClass, options={}) {
+  const manifest = {
+    format: "petz-native-cursor-v1",
+    sourceSha256: "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab",
+    frames: Array.from({length:98}, (_, frame) => ({
+      frame, groupId:1000+frame, width:32, height:32, hotspotX:7, hotspotY:11, inversionPixels:0
+    }))
+  };
+  return loadOriginalCursorFrames({ImageClass, fetchImpl:async()=>({ok:true,json:async()=>manifest}), ...options});
+}
+
+test("touch-only iPhone startup retains native cursor handles without requesting any cursor pictures", async () => {
+  let requests=0;
+  const view={matchMedia:query=>({matches:query==="(any-pointer: coarse)"})};
+  const resources=await cursorAssets(undefined,{view,imageUrl:()=>{requests++;return "/unused";}});
+  assert.equal(requests,0);assert.equal(resources.size,98);
+  const client={style:{cursor:""}},main={};
+  const host=createBrowserCursorFrameHost({resources,clientElement:()=>client,getMainWindow:()=>main});
+  const hand=host.loadOriginalCursorResource(null,1000);
+  host.setCursorWindowClass(null,main,hand);
+  assert.equal(client.style.cursor,"default");assert.equal(hand.groupId,1000);
+});
+
+test("a rejected first cursor PNG falls back while later frames retain their original hotspots",async()=>{
+  class BrowserImage {
+    onload=null;onerror=null;complete=false;naturalWidth=0;naturalHeight=0;
+    set src(url){this.url=url;queueMicrotask(()=>{
+      this.complete=true;
+      if(url.endsWith("/0")){this.onerror?.();return;}
+      this.naturalWidth=this.naturalHeight=32;this.onload?.();
+    });}
+    get src(){return this.url;}
+    decode(){return Promise.reject(new Error("Image decode unavailable"));}
+  }
+  const view={matchMedia:()=>({matches:true})}; // touch plus a mouse
+  const resources=await cursorAssets(BrowserImage,{view});
+  const element={style:{cursor:""}},main={};
+  const host=createBrowserCursorFrameHost({resources,clientElement:()=>element,getMainWindow:()=>main});
+  host.setCursorWindowClass(null,main,resources.get(1000));assert.equal(element.style.cursor,"default");
+  host.setCursorWindowClass(null,main,resources.get(1001));assert.match(element.style.cursor,/\/1"\) 7 11, auto$/);
+});
+
+test("a silent image loader has one deadline and releases its listeners",async()=>{
+  const pending=[];
+  class SilentImage {
+    onload=null;onerror=null;complete=false;naturalWidth=0;naturalHeight=0;
+    constructor(){pending.push(this);}
+  }
+  const resources=await cursorAssets(SilentImage,{timeoutMs:10});
+  assert.equal(resources.size,98);
+  assert.ok(pending.length>0&&pending.length<98);
+  assert.ok(pending.every(image=>image.onload===null&&image.onerror===null));
+  assert.ok([...resources.values()].every(resource=>resource.image===null));
+});
+
+test("a client that ignores CSS cursor URLs clears the previous hand and accepts the next supported frame",()=>{
+  let value="",ignore=false;
+  const style={get cursor(){return value;},set cursor(next){if(!ignore||!next.startsWith("url("))value=next;}};
+  const image={complete:true,naturalWidth:32,naturalHeight:32};
+  const first={groupId:1000,image,url:"blob:first",hotspotX:3,hotspotY:4};
+  const second={...first,groupId:1001,url:"blob:second"};
+  const main={},resources=new Map([[1000,first],[1001,second]]);
+  const host=createBrowserCursorFrameHost({clientElement:()=>({style}),resources,getMainWindow:()=>main});
+  host.setCursorWindowClass(null,main,first);assert.match(value,/blob:first/);
+  ignore=true;host.setCursorWindowClass(null,main,second);assert.equal(value,"default");
+  ignore=false;host.setCursorWindowClass(null,main,second);assert.match(value,/blob:second/);
+});

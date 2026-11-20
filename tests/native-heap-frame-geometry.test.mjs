@@ -5,7 +5,7 @@ import { createNativeHeapRecordViews } from '../web/native-actor-storage.js';
 import { nativeBallzFrameStorage, nativeBallzRetainedStorage, prepareNativeBallzStorage } from '../web/native-ballz-storage.js';
 import { createNativeBallFrameConstruction } from '../web/native-ball-frame-construction.js';
 import { createNativeRawFrameStorage } from '../web/native-raw-frame-storage.js';
-import { createNativeCartesianPoseState } from '../web/native-cartesian-pose-cache.js';
+import { createNativeCartesianPoseCache, createNativeCartesianPoseState, getNativeCartesianDrawingFrame } from '../web/native-cartesian-pose-cache.js';
 import { createNativeHeapFrameGeometry } from '../web/native-heap-frame-geometry.js';
 import { createNativeRetainedVector } from '../web/native-retained-vector.js';
 
@@ -55,6 +55,89 @@ test('cold failure retains copied cache validity and acquired raw lease', () => 
   assert.throws(() => f.world.getFrameGeometryPose(f.actor, f.node, 0x31b8), /body areas/);
   assert.deepEqual(f.events, [['acquire', 0]]);
   assert.equal(f.node.field10cc[f.node.field7b28].field130, 1);
+});
+
+test('cold Cartesian draw exposes one complete live state to geometry and bounds before release',()=>{
+ const f=fixture(),seen=[];
+ for(const name of ['computeCartesianPoseGeometry','computeCartesianPoseBounds']){
+  const original=f.world[name];
+  f.world[name]=function(actor,node,state,...rest){
+   assert.equal(Object.getOwnPropertyNames(state).filter(key=>key.startsWith('field')).length,77);
+   assert.equal(state.words,f.state.words);
+   seen.push(state);
+   return original.call(this,actor,node,state,...rest);
+  };
+ }
+ const frame=getNativeCartesianDrawingFrame(f.actor,f.world,f.node,f.state.words,assert.fail);
+ assert.deepEqual(f.events,[['acquire',0],['release',0,0]]);
+ assert.equal(seen.length,2);
+ assert.equal(seen[0],seen[1]);
+ assert.equal(f.state.field108,10);
+ assert.equal(frame,f.node.field10cc[f.node.field7b28]);
+});
+
+test('heap cold Cartesian pose transfers 77 private DWORDs once and matches checked frame bytes',()=>{
+ function draw(observed){
+  const f=fixture(),frame=f.node.field10cc[1],destination=frame.state.words;
+  if(observed){
+   const state=Object.getOwnPropertyDescriptor(frame,'state');
+   Object.defineProperty(frame,'state',{...state,get(){return state.get.call(this);}});
+  }
+  const bulk=[],set=Uint32Array.prototype.set;
+  try{
+   Uint32Array.prototype.set=function(source,...args){
+    if(this===destination)bulk.push(source.byteLength);
+    return set.call(this,source,...args);
+   };
+   f.world.getFrameGeometryPose(f.actor,f.node,0x31b8);
+   f.world.getFrameGeometryPose(f.actor,f.node,0x31b8);
+  }finally{Uint32Array.prototype.set=set;}
+  return {bulk,frame:[...f.memory.bytes(frame)],input:[...f.state.bytes],events:f.events,
+   point:[...frame.field544.points[0]],rotation:[...frame.field544.rotations[0]]};
+ }
+ const {bulk,...canonical}=draw(false),{bulk:checkedBulk,...checked}=draw(true);
+ assert.deepEqual(canonical,checked);
+ assert.deepEqual(canonical.point,[10,20,30]);assert.equal(canonical.events.length,2);
+ assert.deepEqual(checkedBulk,[]);assert.deepEqual(bulk,[308]);
+});
+
+test('Cartesian pose miss preserves forward overlap and shared destination stores',()=>{
+ for(const shared of [false,true]){
+  const f=fixture(),frame=f.node.field10cc[1],input=f.state.words;
+  for(let i=0;i<input.length;i++)input[i]=i+1;
+  const destination=shared?new Uint32Array(new SharedArrayBuffer(308)):
+   new Uint32Array(input.buffer,input.byteOffset+4,77);
+  frame.state=createNativeCartesianPoseState(destination);
+  const retained=frame.fieldf4,cache=createNativeCartesianPoseCache(f.actor,f.world);
+  f.world.copyCartesianPoseRetainedState=(actor,dst,src)=>{
+   assert.equal(actor,f.actor);assert.equal(dst,retained);assert.equal(src,shared?58:1);
+   throw Error('after MOVSD');
+  };
+  const set=Uint32Array.prototype.set;let bulk=0;
+  try{
+   Uint32Array.prototype.set=function(...args){if(this===destination)bulk++;return set.apply(this,args);};
+   assert.throws(()=>cache.get(f.node,f.state),/after MOVSD/);
+  }finally{Uint32Array.prototype.set=set;}
+  assert.equal(bulk,0);
+  assert.deepEqual([...destination],Array.from({length:77},(_,i)=>shared?i+1:1));
+ }
+});
+
+test('Cartesian pose miss preserves the completed DWORD prefix when its heap frame is freed',()=>{
+ const f=fixture(),frame=f.node.field10cc[1],words=frame.state.words;
+ const untouched=[...words.subarray(3,5)];
+ f.state.words.set([11,22,33,44,55]);
+ const retained=Object.getOwnPropertyDescriptor(frame,'fieldf4'),bytes=f.memory.bytes;
+ let copying=false,reads=0;
+ Object.defineProperty(frame,'fieldf4',{...retained,get(){
+  const result=retained.get.call(this);copying=true;return result;
+ }});
+ f.memory.bytes=function(value,...rest){
+  if(copying&&value===frame&&++reads===4)f.world.freeNativePetConstruction(frame);
+  return bytes.call(this,value,...rest);
+ };
+ assert.throws(()=>f.world.getFrameGeometryPose(f.actor,f.node,0x31b8),/freed/);
+ assert.deepEqual([...words.subarray(0,5)],[11,22,33,...untouched]);assert.equal(reads,4);
 });
 
 test('alignment reads actual DWORD headings and releases sentinel acquisition before reread', () => {

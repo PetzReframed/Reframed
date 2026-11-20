@@ -9,7 +9,18 @@ export function createNativeRotatedCircle(world){
  const fail=n=>{throw new Error(`Native rotated circle requires ${n}.`);};
  const call=(n,...args)=>{if(typeof world[n]!=='function')fail(n);const r=world[n].call(world,...args);if(r?.then)fail(`synchronous ${n}`);return r;};
  const bytes=p=>{const b=nativeRuntimeMemoryFor(p)?.bytes(p)??p;if(!(b instanceof Uint8Array))fail('byte storage');return b;};
- const data=p=>{const b=bytes(p);return new DataView(b.buffer,b.byteOffset,b.length);};
+ const tableViews=new WeakMap();
+ function data(p){
+  const b=bytes(p),buffer=b.buffer,offset=b.byteOffset,length=b.length;
+  // Keep the table lookup and its lifetime check live. Only the private
+  // read view is reusable; variable-length storage takes a fresh extent.
+  if(!length||buffer.resizable||buffer.growable)return new DataView(buffer,offset,length);
+  let view=tableViews.get(b);
+  if(!view||view.buffer!==buffer||view.byteOffset!==offset||view.byteLength!==length){
+   view=new DataView(buffer,offset,length);tableViews.set(b,view);
+  }
+  return view;
+ }
  const record=(p,n,pointers=[])=>{const h=nativeRuntimeMemoryFor(p);if(!h)fail('shared storage');const owner=h.owner(p),offset=h.bytes(p).byteOffset-owner.byteOffset;return nativePlainHeapRecord(h,owner,offset,n,pointers);};
  const global=(n,service)=>world[n]===undefined?call(service):world[n];
  const virtual=(p,slot)=>{const s=record(p,0xa0,[0,0x94]),table=s.field0;if(table?.address===0x5aa34c)return slot===0x10?s.field1c:s.field94;return call('invokeNativeRotatedCircleVirtual',p,table,slot);};

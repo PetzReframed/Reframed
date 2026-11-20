@@ -1,3 +1,4 @@
+import {stageNativeApplicationByteRows} from './native-application-loader.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 // Original startup menu120, accelerators125 and UI bitmap507. All resources
 // retain their exact bytes; menu instances own separate mutable item graphs.
@@ -107,12 +108,36 @@ export const NATIVE_APPLICATION_UI_INVENTORY=Object.freeze([
  {kind:'5',name:'302',offset:8326208,size:424,sha256:'911e06564465a5780112c3d163f029b2339d16d8b6963d16ac746c6504dad69d'}
 ].map(Object.freeze));
 const UI_FORMAT_COUNTS=Object.freeze({'petz-native-application-ui-v1':3,'petz-native-application-ui-v2':4,'petz-native-application-ui-v3':8,'petz-native-application-ui-v4':9,'petz-native-application-ui-v5':11,'petz-native-application-ui-v6':13,'petz-native-application-ui-v7':14,'petz-native-application-ui-v8':16,'petz-native-application-ui-v9':18,'petz-native-application-ui-v10':40,'petz-native-application-ui-v11':41,'petz-native-application-ui-v12':49,'petz-native-application-ui-v13':51,'petz-native-application-ui-v14':56,'petz-native-application-ui-v15':57,'petz-native-application-ui-v16':63,'petz-native-application-ui-v17':66,'petz-native-application-ui-v18':71,'petz-native-application-ui-v19':73,'petz-native-application-ui-v20':74,'petz-native-application-ui-v21':75,'petz-native-application-ui-v22':76,'petz-native-application-ui-v23':77,'petz-native-application-ui-v24':78,'petz-native-application-ui-v25':80});
-export async function createNativeApplicationUiResources({payload,module,memory=null}){
+export async function createNativeApplicationUiResources({payload,module,memory=null,onOwnedPacketReady=null,payloadOwned=false}){
  const fail=detail=>{throw Error(`Native application UI requires ${detail}.`);};
  if(!module||!UI_FORMAT_COUNTS[payload?.format]||payload.source!=='Petz 5.exe'||payload.sourceSha256!=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'||payload.resources?.length!==UI_FORMAT_COUNTS[payload.format])fail('verified original resources and application module');
- const resources=new Map();
+ const resources=new Map(),staged=stageNativeApplicationByteRows(onOwnedPacketReady);
 // A row's encoded is the bundle's bytes (a Uint8Array from a byte file, petz/native_application_bundle.py BYTE_KEYS) or canonical base64 text.
- for(const expected of NATIVE_APPLICATION_UI_INVENTORY.slice(0,UI_FORMAT_COUNTS[payload.format])){const matches=payload.resources.filter(r=>r.kind===expected.kind&&r.name===expected.name);if(matches.length!==1)fail('unique resource graph');const row=matches[0];for(const key of Object.keys(expected))if(row[key]!==expected[key])fail('pinned resource metadata');const sent=row.encoded instanceof Uint8Array;if(row.language!=='1033'||row.path!==row.name||!sent&&(typeof row.encoded!=='string'||row.encoded.length!==Math.ceil(row.size/3)*4))fail('canonical resource encoding');const text=sent?null:atob(row.encoded),bytes=sent?row.encoded.slice():Uint8Array.from(text,c=>c.charCodeAt(0));if(!sent&&btoa(text)!==row.encoded||bytes.length!==row.size)fail('complete resource bytes');const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');if(hash!==row.sha256)fail('pinned resource digest');resources.set(`${row.kind}/${row.name}`,bytes);}
+ const inventory=NATIVE_APPLICATION_UI_INVENTORY.slice(0,UI_FORMAT_COUNTS[payload.format]);
+ // The builder emits the pinned, unique identities in inventory order.
+ // Only an exclusively owned packet can retain that proof across digests.
+ const ordered=payloadOwned===true&&inventory.every((expected,i)=>{
+  const row=payload.resources[i];
+  return row?.kind===expected.kind&&row.name===expected.name;
+ });
+ for(let i=0;i<inventory.length;i++){
+  const expected=inventory[i];let row;
+  if(ordered)row=payload.resources[i];
+  else{
+   const matches=payload.resources.filter(r=>r.kind===expected.kind&&r.name===expected.name);
+   if(matches.length!==1)fail('unique resource graph');
+   row=matches[0];
+  }
+  for(const key of Object.keys(expected))if(row[key]!==expected[key])fail('pinned resource metadata');
+  const sent=row.encoded instanceof Uint8Array;
+  if(row.language!=='1033'||row.path!==row.name||!sent&&(typeof row.encoded!=='string'||row.encoded.length!==Math.ceil(row.size/3)*4))fail('canonical resource encoding');
+  const raw=sent?row.encoded:null;
+  const text=sent?null:atob(row.encoded),bytes=sent?(staged?staged.snapshot(row,raw):raw.slice()):Uint8Array.from(text,c=>c.charCodeAt(0));
+  if(!sent&&btoa(text)!==row.encoded||bytes.length!==row.size)fail('complete resource bytes');
+  const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');
+  if(hash!==row.sha256)fail('pinned resource digest');
+  resources.set(`${row.kind}/${row.name}`,bytes);
+ }
  function parseMenu(menuBytes){const d=new DataView(menuBytes.buffer,menuBytes.byteOffset,menuBytes.length);let position=4;
   const word=()=>{if(position+2>menuBytes.length)fail('complete menu template');const n=d.getUint16(position,true);position+=2;return n;};
   if(d.getUint16(0,true)!==0||d.getUint16(2,true)!==0)fail('standard menu template');
@@ -167,6 +192,7 @@ export async function createNativeApplicationUiResources({payload,module,memory=
  for(const row of dialogRows){const handle=Object.freeze({});handles.set(`${row.kind}/${row.name}`,handle);handleKeys.set(handle,`${row.kind}/${row.name}`);}
  const key=h=>handleKeys.get(h)??fail('owned UI resource');
  const resourceSource=Object.freeze({resources:dialogRows,hostServices:{findResource(m,id,type){owner(m);return handles.get(`${type}/${id}`)??null;},sizeofResource(m,h){owner(m);return resources.get(key(h)).length;},loadResource(m,h){owner(m);const lease=Object.freeze({});leases.set(lease,key(h));return lease;},lockResource(lease){const k=leases.get(lease);if(!k)fail('live UI resource lease');if(!memory)fail('shared UI resource memory');if(!locked.has(k))locked.set(k,memory.registerStaticStorage(resources.get(k).slice()));return locked.get(k);},freeResource(lease){if(!leases.delete(lease))fail('live UI resource lease');return true;}}});
+ staged?.validated();
  return{module,resourceSource,hostServices:{loadMenuA,getSubMenu,destroyMenu,modifyMenuA,enableMenuItem,checkMenuItem,loadAcceleratorsA,createMenu,createPopupMenu:createMenu,getMenuItemInfoA,setMenuItemInfoA,insertMenuItemA,removeMenu,getMenuItemID,getMenuItemCount},bindOwnerDrawMenuText,menuItems,menuItemResource,acceleratorEntries,resourceBytes,diagnostics:()=>({menus:menus.size})};
 }
 export async function loadNativeApplicationUiResources({module,fetchImpl=globalThis.fetch,signal}={}){const response=await fetchImpl('/api/native-application-ui-sources',{signal});if(!response.ok)throw Error('Native application UI request failed.');return createNativeApplicationUiResources({module,payload:await response.json()});}

@@ -11,6 +11,12 @@ import zipfile
 
 REPOSITORY = 'PetzReframed/Petz5Reframed'
 WEB_SUFFIXES = {'.js', '.css', '.html', '.json', '.wasm', '.md', '.LICENSE'}
+MOD_VALIDATOR = 'tools/validate_mod_package.mjs'
+MOD_VALIDATOR_FILES = {MOD_VALIDATOR, 'web/browser-mod-pack.js', 'web/browser-mod-manifest-schema.js',
+                       'web/browser-mod-music-storage.js', 'web/browser-mod-music-profile.js',
+                       'web/browser-mod-content-types.js', 'web/browser-mod-engine.js',
+                       'web/browser-file-backup.js', 'web/browser-playscene-file.js', 'web/vendor/fflate.js',
+                       'web/custom-breed-file.js', 'web/native-breed-code-evidence.js', 'web/native-resource-inspection.js'}
 
 def allowed(name):
     p = PurePosixPath(name)
@@ -25,14 +31,14 @@ def allowed(name):
             or (len(p.parts) == 4 and p.parts[:3] == ('web', 'content', 'images') and p.suffix == '.jxl')
             or (p.parts[0] == 'petz' and p.suffix == '.py')
             or name == 'wasm/native-wasm-kernels.ts'
-            or name in {'tools/build_release.py', 'tools/build_web_release.mjs', 'tools/prepare_http_compression.py', 'tools/http_brotli.mjs',
+            or name in {MOD_VALIDATOR, 'tools/build_release.py', 'tools/build_web_release.mjs', 'tools/prepare_http_compression.py', 'tools/http_brotli.mjs',
                         'tools/verify-native-wasm.cjs', 'tools/vendor-fflate.cjs',
                         'package.json', 'package-lock.json', 'LICENSE',
                         'README.md', 'Dockerfile', 'compose.yaml',
                         'deploy/server.py', 'deploy/healthcheck.py', 'deploy/compression.py',
                         'deploy/web_releases.py', 'deploy/smoke.py'})
 
-def package(files, commit, out):
+def package(files, commit, out, *, with_breed_validator=False):
     if not re.fullmatch(r'[0-9a-f]{40}', commit):
         raise ValueError('Expected full source commit SHA')
     selected = {name: data for name, data in files.items() if allowed(name)}
@@ -46,6 +52,7 @@ def package(files, commit, out):
                 # the JPEG XL codec and the picture worker the release build copies and builds (tools/build_web_release.mjs)
                 'web/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm', 'web/vendor/jxl_enc.wasm',
                 'web/vendor/jxl.LICENSE', 'web/vendor/jxl-third-party.LICENSE'}
+    required.update(MOD_VALIDATOR_FILES)
     if not required <= selected.keys():
         raise ValueError('Incomplete engine source tree: ' + ', '.join(sorted(required-selected.keys())))
     if not any(re.fullmatch(r'web/content/changelog/\d{4}-\d{2}-\d{2}\.json', name) for name in selected):
@@ -69,6 +76,19 @@ def package(files, commit, out):
     out.mkdir(parents=True, exist_ok=False)
     (out/'petz5reframed-engine.zip').write_bytes(data)
     (out/'game-build-contract.json').write_text(json.dumps(contract, sort_keys=True, indent=2)+'\n', encoding='utf8', newline='\n')
+    # Opt-in interface: the existing catalog consumer pins the exact older contract and its single archive.
+    validator = {'validatorContractVersion': 1, 'repository': REPOSITORY, 'sourceCommit': commit,
+                 'engineVersion': 'git-'+commit, 'assetApi': 1, 'validatedAssetTypes': ['music', 'playscenes', 'skins'],
+                 'artifact': contract['artifacts'][0], 'entrypoint': MOD_VALIDATOR, 'minimumNodeVersion': '22.13.0',
+                 'input': 'one-package-path', 'output': 'json-result-v1', 'originalAssetsRequired': False}
+    (out/'game-validator-contract.json').write_text(json.dumps(validator, sort_keys=True, indent=2)+'\n', encoding='utf8', newline='\n')
+    if with_breed_validator:
+        breed_validator = {**validator, 'validatorContractVersion': 2,
+                           'validatedAssetTypes': ['breeds', *validator['validatedAssetTypes']],
+                           'arguments': ['--allow-breeds'], 'output': 'json-result-v2',
+                           'breedIdentityFields': ['path', 'sha256', 'id', 'listedName', 'fileName', 'species']}
+        (out/'game-breed-validator-contract.json').write_text(
+            json.dumps(breed_validator, sort_keys=True, indent=2)+'\n', encoding='utf8', newline='\n')
     return contract
 
 def committed_files(root, commit):
@@ -106,9 +126,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--with-breed-validator', action='store_true',
+                        help='Also emit the opt-in offline validator contract with verified native breed identities')
     args = parser.parse_args()
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=args.root, text=True).strip()
-    print(json.dumps(package(committed_files(args.root, commit), commit, args.out), indent=2))
+    print(json.dumps(package(committed_files(args.root, commit), commit, args.out,
+                             with_breed_validator=args.with_breed_validator), indent=2))
 
 if __name__ == '__main__':
     main()

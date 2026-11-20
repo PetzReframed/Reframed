@@ -3,7 +3,7 @@ import {unzipSync} from '../web/vendor/fflate.js';
 import {encodeBackupArchive} from '../web/browser-file-backup.js';
 import {loadBrowserPictureJxl,browserPictureJxlPixels,BROWSER_PICTURE_JXL_THUMB} from '../web/browser-picture-jxl.js';
 import {createBrowserPictureKeeper,createBrowserPictureFiles,createBrowserPictureConversion,browserPictureKeepSlots,packBrowserPictureNow,packBrowserPictureTurns,unpackBrowserPictureNow,browserPictureKeptInfo,browserPictureKeptForm,browserPictureKeptCheck,browserPictureKeptBytes,browserPictureKeptSize,BROWSER_PICTURE_KEEP_SLOTS} from '../web/browser-picture-keep.js';
-import {openBrowserPictureStorage,browserPictureBackupEntries,browserPictureBackupPath,browserPictureBackupMember,browserPictureUploadMember,browserPictureUploadName,BROWSER_PICTURE_ROOT} from '../web/browser-picture-storage.js';
+import {openBrowserPictureStorage,validateBrowserPicture,browserPictureBackupEntries,browserPictureBackupPath,browserPictureBackupMember,browserPictureUploadMember,browserPictureUploadName,BROWSER_PICTURE_ROOT} from '../web/browser-picture-storage.js';
 import {openBrowserNativePhotoStorage,createBrowserNativePhotoPersistence,BROWSER_PHOTO_DIRECTORY} from '../web/browser-native-photo-storage.js';
 import {openBrowserNativeUploadStorage,createBrowserNativeUploadPersistence} from '../web/browser-native-upload-storage.js';
 import {openBrowserLocalFilesStore,localFileKey} from '../web/browser-local-files-store.js';
@@ -17,7 +17,7 @@ import {skinBmp,wav} from './local-files-fixture.mjs';
 // the real modules over a small in-memory model of IndexedDB, with a keeper that packs on the calling thread (no
 // worker, as a browser without module workers: a browser packs in a worker; real IndexedDB, the worker and the game
 // reading a rebuilt picture are covered by the browser checks named in testing.md). Every picture is made here.
-function memoryIndexedDB(){
+function memoryIndexedDB({onGetAll=()=>{}}={}){
  const stores=new Map();let made=false;
  const order=(a,b)=>typeof a==='number'&&typeof b==='number'?a-b:String(a)<String(b)?-1:String(a)>String(b)?1:0,clone=v=>v instanceof Blob?v:structuredClone(v);
  const db={createObjectStore(name,{keyPath=null,autoIncrement=false}={}){made=true;stores.set(name,{keyPath,autoIncrement,next:1,rows:new Map()});return{createIndex(){}};},close(){},
@@ -27,9 +27,10 @@ function memoryIndexedDB(){
    const ask=work=>{const request={};queue.push(()=>{request.result=work();request.onsuccess?.();});run();return request;};
    const tx={error:null,abort(){if(done)throw Object.assign(Error('finished'),{name:'InvalidStateError'});done=true;queueMicrotask(()=>tx.onabort?.());},
     objectStore(name){const s=draft.get(name),keys=()=>[...s.rows.keys()].sort(order);
-     return{getAll:()=>ask(()=>keys().map(k=>clone(s.rows.get(k)))),getAllKeys:()=>ask(keys),get:k=>ask(()=>clone(s.rows.get(k))),getKey:k=>ask(()=>s.rows.has(k)?k:undefined),delete:k=>ask(()=>{s.rows.delete(k);}),
+     return{getAll:()=>ask(()=>{onGetAll();return keys().map(k=>clone(s.rows.get(k)));}),getAllKeys:()=>ask(keys),get:k=>ask(()=>clone(s.rows.get(k))),getKey:k=>ask(()=>s.rows.has(k)?k:undefined),delete:k=>ask(()=>{s.rows.delete(k);}),
       put:(value,key)=>ask(()=>{const row=clone(value);let k=key??(s.keyPath?row[s.keyPath]:undefined);if(k===undefined&&s.autoIncrement){k=s.next++;row[s.keyPath]=k;}s.rows.set(k,row);return k;}),
-      index:field=>({get:k=>ask(()=>clone([...s.rows.values()].find(row=>row[field]===k)))}),
+      index:field=>({get:k=>ask(()=>clone([...s.rows.values()].find(row=>row[field]===k))),
+       getKey:k=>ask(()=>[...s.rows].find(([,row])=>row[field]===k)?.[0])}),
       openCursor(){const list=keys(),request={};let at=0;const emit=()=>{queue.push(()=>{request.result=at<list.length?{value:clone(s.rows.get(list[at])),continue(){at++;emit();}}:null;request.onsuccess?.();});run();};emit();return request;}};}};
    run();return tx;}};
  return{rows:name=>[...(stores.get(name)?.rows.values()??[])],store:name=>stores.get(name).rows,indexedDB:{open(){const request={};queueMicrotask(()=>{request.result=db;if(!made)request.onupgradeneeded?.();request.onsuccess?.();});return request;}}};
@@ -46,6 +47,103 @@ function bmp8(width,height){const stride=(width+3)&~3,b=new Uint8Array(54+1024+s
 // The same 8-bit bitmap coded with run lengths (BI_RLE8): a file the packer cannot describe exactly.
 const rle8=()=>{const b=bmp8(8,2),d=new DataView(b.buffer);d.setUint32(30,1,true);return b;};
 const inline=()=>createBrowserPictureKeeper({Worker:null,quiet:0});
+
+test('frame picture restore keeps a favorite and its label when another tab saves that picture during restore',async t=>{
+ await loadBrowserPictureJxl({encoder:true});
+ const model=memoryIndexedDB(),keeper=inline();
+ const options={name:'race',indexedDB:model.indexedDB,keeper};
+ const store=await openBrowserPictureStorage(options),peer=await openBrowserPictureStorage(options);
+ t.after(()=>{peer.close();store.close();keeper.close();});
+ const bytes=bmp24(8,8,1),id=await sha(bytes),blob=new Blob([bytes]);
+ const read=blob.arrayBuffer.bind(blob);
+ t.mock.method(blob,'arrayBuffer',async()=>{
+  await (await peer.commit(bytes)).stored;
+  await peer.annotate({id,label:'Keep me',favorite:true});
+  return read();
+ });
+ const counts=await store.restoreFiles([{id,size:bytes.length,time:123,blob}]);
+ assert.deepEqual(counts,{imported:0,duplicates:1,kept:0,total:1});
+ const [saved]=await store.catalog();
+ assert.deepEqual([saved.id,saved.favorite,saved.label],[id,true,'Keep me']);
+ await assert.rejects(store.remove(id),error=>error.code==='favorite');
+});
+
+for(const kind of ['photos','uploads'])test(kind+' backup restore leaves the batch untouched if the codec fails partway',async t=>{
+ await loadBrowserPictureJxl({encoder:true});
+ const db=memoryIndexedDB(),keeper=inline(),uploads=kind==='uploads';
+ const open=uploads?openBrowserNativeUploadStorage:openBrowserNativePhotoStorage;
+ const store=await open({name:'race',indexedDB:db.indexedDB,keeper});
+ t.after(()=>{store.close();keeper.close();});
+ const entries=[];
+ for(let i=0;i<2;i++){
+  const name='image'+i+'.bmp',bytes=bmp24(8,8,i);
+  entries.push({key:(uploads?'Uploads\\':'')+name,name,bytes,id:await sha(bytes),
+   stat:{mtime:1,ctime:1},...(uploads?{folder:'Uploads'}:{})});
+ }
+ const pack=keeper.pack.bind(keeper);
+ let calls=0;
+ const interrupted=t.mock.method(keeper,'pack',(...args)=>++calls===2?undefined:pack(...args));
+ await assert.rejects(store.restoreFiles(entries),error=>error.unavailable===true);
+ assert.deepEqual(db.rows('files'),[]);
+ interrupted.mock.restore();
+ assert.deepEqual(await store.restoreFiles(entries),{imported:2,duplicates:0,kept:0,total:2});
+});
+
+for(const kind of ['photos','uploads'])test(kind+' backup restore keeps a conflicting filename added while packing',async t=>{
+ await loadBrowserPictureJxl({encoder:true});
+ const db=memoryIndexedDB(),keeper=inline(),uploads=kind==='uploads';
+ const open=uploads?openBrowserNativeUploadStorage:openBrowserNativePhotoStorage;
+ const store=await open({name:'race',indexedDB:db.indexedDB,keeper});
+ t.after(()=>{store.close();keeper.close();});
+ const name='new.bmp',key=(uploads?'Uploads\\':'')+name,stat={mtime:1,ctime:1};
+ const original=bmp24(8,8,1),changed=bmp24(8,8,3);
+ const entry={name,key,stat,id:await sha(original),bytes:original,...(uploads?{folder:'Uploads'}:{})};
+ const pack=keeper.pack.bind(keeper);
+ let inserted=false;
+ t.mock.method(keeper,'pack',async(...args)=>{
+  if(!inserted){
+   inserted=true;
+   await store.commit({...entry,bytes:changed,expectedId:null});
+  }
+  return pack(...args);
+ });
+ assert.deepEqual(await store.restoreFiles([entry]),{imported:0,duplicates:0,kept:1,total:1});
+ assert.deepEqual((await store.loadFiles())[0].bytes,changed);
+});
+
+for(const kind of ['photos','uploads'])test(kind+' backup restore accounts for a filename deleted while packing another picture',async t=>{
+ await loadBrowserPictureJxl({encoder:true});
+ let scans=0;
+ const db=memoryIndexedDB({onGetAll:()=>scans++}),keeper=inline();
+ const uploads=kind==='uploads',open=uploads?openBrowserNativeUploadStorage:openBrowserNativePhotoStorage;
+ const store=await open({name:'race',indexedDB:db.indexedDB,keeper});
+ t.after(()=>{store.close();keeper.close();});
+ const A=bmp24(8,8,1),B=bmp24(9,6,2),stat={mtime:1,ctime:1};
+ const entry=async(name,bytes)=>({name,bytes,stat,id:await sha(bytes),
+  key:(uploads?'Uploads\\':'')+name, ...(uploads?{folder:'Uploads'}:{})});
+ const old=await entry('old.bmp',A),other=await entry('other.bmp',B);
+ await store.commit({...old,expectedId:null});
+ await store.commit({...other,expectedId:null});
+ const stores={pets:none,playscenes:none,photos:none,[kind]:store};
+ const {file}=await exportBrowserPlayerBackup(stores);
+ assert.equal(await store.remove({...other,expectedId:other.id}),true);
+ scans=0;
+ const originalPack=keeper.pack.bind(keeper);
+ let packs=0;
+ t.mock.method(keeper,'pack',async(...args)=>{
+  if(++packs===1){
+   assert.equal(await store.remove({...old,expectedId:old.id}),true);
+  }
+  return originalPack(...args);
+ });
+ const restored=await restoreBrowserPlayerBackup({...stores,file});
+ assert.deepEqual(restored[kind],{imported:2,duplicates:0,kept:0,total:2});
+ assert.equal(scans,0,'a restore should look up only the archive filenames');
+ const files=await store.loadFiles();
+ assert.deepEqual(files.map(row=>[row.name,row.bytes]),[[old.name,A],[other.name,B]]);
+ assert.equal(packs,2);
+});
+
 const plain={format:BROWSER_PLAYER_BACKUP_FORMAT,version:BROWSER_PLAYER_BACKUP_VERSION,pets:[],playscenes:[],photos:[]};
 const none={async loadFiles(){return[];},async restoreFiles(entries){return{imported:entries.length,duplicates:0,kept:0,total:entries.length};}},others=()=>({pets:none,playscenes:none,photos:none});
 const members=async file=>unzipSync(new Uint8Array(await file.arrayBuffer())),manifestOf=zip=>JSON.parse(new TextDecoder().decode(zip['backup.json']));
@@ -189,6 +287,7 @@ test('frame pictures: packed before they are written, with a thumbnail; read bac
 });
 
 test('frame pictures: rows stored before this form are packed after a start, given thumbnails, and a pass that is interrupted or overtaken leaves the picture intact',async()=>{
+ await loadBrowserPictureJxl({encoder:true});
  const A=bmp24(64,48,4),B=bmp24(32,32,5),idA=await sha(A),idB=await sha(B),model=memoryIndexedDB();
  // A browser that stored pictures before: {id, bytes, time}, a plain one, and a package without a thumbnail.
  const legacy=await openBrowserPictureStorage({name:'t',indexedDB:model.indexedDB,keeper:inline()});legacy.close();
@@ -249,6 +348,26 @@ test('without the picture decoder a start goes on: a packed frame picture or upl
  assert.ok(frames.store('pictures').get(idA).jxl&&uploads.rows('files')[0].jxl,'nothing stored changed');
 });
 
+test('rebuilt ahead: warmed and cold frame pictures enforce the same normalized BMP check',async()=>{
+ await loadBrowserPictureJxl({encoder:true});
+ const padded=bmp24(3,2),normal=bmp24(4,2),bad=await browserPictureKeptForm(packBrowserPictureNow(padded));
+ assert.equal(await browserPictureKeptCheck(bad,await sha(padded)),true);
+ assert.equal(normal.length,bad.size);
+ let warmReads=0,coldReads=0;
+ const errors=[],files=createBrowserPictureFiles({budget:bad.size,failed:(path,error)=>errors.push([path,error.message]),
+  keeper:{async unpack(bytes){warmReads++;return unpackBrowserPictureNow(bytes);},
+   unpackNow(bytes){coldReads++;return unpackBrowserPictureNow(bytes);}}});
+ const file=(path,packed)=>files.file({path,size:bad.size,packed,check:validateBrowserPicture});
+ const warm=file('warm.bmp',bad.jxl),cold=file('cold.bmp',bad.jxl);
+ await files.warm();
+ assert.equal(warm.load(),null);assert.equal(cold.load(),null);
+ assert.deepEqual(errors.map(([path])=>path),['warm.bmp','cold.bmp']);
+ assert.match(errors[0][1],/normalized BMP/);assert.equal(errors[1][1],errors[0][1]);
+ const next=file('next.bmp',packBrowserPictureNow(normal));
+ await files.warm();assert.deepEqual(next.load(),normal);
+ assert.deepEqual([warmReads,coldReads],[2,1]);
+});
+
 test('rebuilt ahead: warm() unpacks in the keeper within its budget, and the game\'s open takes those bytes without unpacking again',async()=>{
  await loadBrowserPictureJxl({encoder:true});const real=inline(),A=bmp24(64,48,1),B=bmp24(64,48,2),C=bmp24(64,48,3);let now=0,ahead=0;
  const keeper={...real,unpack:async packed=>{ahead++;return real.unpack(packed);},unpackNow:packed=>{now++;return real.unpackNow(packed);}};
@@ -307,6 +426,36 @@ test('photos: BMP, PNG and GIF photos are packed before they are written, with t
  model.rows('files')[0].jxl[40]^=1;await assert.rejects(store.loadFiles(),/Stored photo checksum mismatch\./);await assert.rejects(store.mountFiles(),/Stored photo checksum mismatch\./);
 });
 
+for(const kind of ['photo','upload','frame'])test('startup converts mounted legacy '+kind+' pictures without rereading the entire library',async t=>{
+ let scans=0;const later=[],model=memoryIndexedDB({onGetAll:()=>scans++}),codec=inline();
+ const options={name:'migrate',indexedDB:model.indexedDB,keeper:{...codec,later:job=>later.push(job)}};
+ const store=await ({photo:openBrowserNativePhotoStorage,upload:openBrowserNativeUploadStorage,frame:openBrowserPictureStorage}[kind])(options);
+ t.after(()=>{store.close();codec.close();});
+ const bytes=bmp24(8,8,3),id=await sha(bytes),stat={ctime:1,mtime:1};
+ const records=model.store(kind==='frame'?'pictures':'files');
+ const key=kind==='frame'?id:1;
+ if(kind==='frame')records.set(key,{id,time:1,bytes,upload:{id,size:bytes.length,name:'Original.bmp',bytes}});
+ else{
+  const file=kind==='photo'?{name:'petz0.bmp',key:'petz0.bmp'}:{name:'Old.bmp',folder:'Uploads',key:'Uploads\\old.bmp'};
+  records.set(key,{...file,id,ordinal:1,stat,bytes});
+ }
+ assert.equal((await store.mountFiles()).length,1);assert.equal(later.length,1);
+ await later.shift()();
+ const converted=model.store(kind==='frame'?'pictures':'files').get(key);
+ assert.ok(converted.jxl,'the mounted legacy picture was converted');
+ if(kind==='frame')assert.ok(converted.upload.jxl,'the original upload was converted too');
+ assert.equal(scans,1,'mount already found the entries to convert');
+ assert.equal((await store.mountFiles()).length,1);
+ assert.equal(later.length,0,'a fully converted library schedules no extra read');
+ if(kind!=='upload'){
+  delete model.store(kind==='frame'?'pictures':'files').get(key).thumb;
+  await store.mountFiles();assert.equal(later.length,1);
+  await later.shift()();
+  assert.ok(model.store(kind==='frame'?'pictures':'files').get(key).thumb,'a packed file still gets a missing thumbnail');
+  assert.equal(scans,3);
+ }
+});
+
 test('photos stored before this form, BMP, PNG and GIF, are packed after a start and given thumbnails; the old bytes go only once the package rebuilds them',async()=>{
  const keeper=inline(),model=memoryIndexedDB(),stat={ctime:10,mtime:11},photo=bmp24(64,48,3),png=encodePhotoPng(bmp24(16,12,1).subarray(14)),gif=encodePhotoGif(bmp24(20,10,2).subarray(14));
  (await openBrowserNativePhotoStorage({name:'t',indexedDB:model.indexedDB,keeper})).close();
@@ -341,6 +490,37 @@ test('uploads: a bitmap in C:\\Uploads is packed before it is written and return
  const old=memoryIndexedDB();(await openBrowserNativeUploadStorage({name:'o',indexedDB:old.indexedDB,keeper})).close();old.store('files').set(1,{ordinal:1,key:'Uploads\\old.bmp',folder:'Uploads',name:'Old.bmp',id:await sha(picture),bytes:picture,stat,plain:true});
  const after=await openBrowserNativeUploadStorage({name:'o',indexedDB:old.indexedDB,keeper});await after.convert();noOldForms(old.rows('files'));assert.ok(same((await after.loadFiles())[0].bytes,picture));
  old.rows('files')[0].jxl[30]^=1;await assert.rejects(after.loadFiles(),/Stored upload checksum mismatch\./);
+});
+
+for(const change of ['delete','replace','codec failure'])test('Local Files restore rechecks skins changed in another tab during packing: '+change,async()=>{
+ const model=memoryIndexedDB(),options={name:'t',indexedDB:model.indexedDB},codec=inline(),stat={ctime:1,mtime:2};
+ let entered,release;
+ const waiting=new Promise(resolve=>{entered=resolve;}),gate=new Promise(resolve=>{release=resolve;});
+ let packs=0;
+ const keeper={...codec,async pack(bytes){
+  if(++packs===1){entered();await gate;}
+  if(change==='codec failure'&&packs===2)throw Error('second skin codec failed');
+  return codec.pack(bytes);
+ }};
+ const tab=await openBrowserLocalFilesStore({...options,keeper:codec}),restore=await openBrowserLocalFilesStore({...options,keeper});
+ try{
+  const skin=async(name,color)=>{const bytes=skinBmp(color);return{folder:'skinz',name,key:localFileKey('skinz',name),stat,size:bytes.length,id:await sha(bytes),bytes};};
+  const a=await skin('A.bmp',[240,16,32]),b=await skin('B.bmp',[32,64,200]);
+  await tab.put(a);
+  const work=restore.restoreFiles([a,b]);await waiting;
+  assert.deepEqual((await tab.list()).map(row=>row.key),[a.key]);
+  await tab.remove(a.key);
+  let replacement;
+  if(change==='replace'){replacement=await skin('A.bmp',[7,23,95]);await tab.put(replacement);}
+  release();
+  if(change==='codec failure'){
+   await assert.rejects(work,/second skin codec failed/);assert.deepEqual(await tab.list(),[]);
+  }else{
+   assert.deepEqual(await work,{imported:replacement?1:2,duplicates:0,kept:replacement?1:0,total:2});
+   for(const entry of [replacement??a,b]){const row=await tab.read(entry.key);assert.equal(row.id,entry.id);assert.ok(same(row.bytes,entry.bytes));}
+  }
+  assert.equal(packs,replacement?1:2);
+ }finally{release();tab.close();restore.close();}
 });
 
 test('Local Files: a Case skin is packed before it is written; the window, the game on either runtime, a download and a backup get the BMP',async()=>{

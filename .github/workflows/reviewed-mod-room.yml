@@ -1,0 +1,67 @@
+name: Check reviewed mod room across pinned checkouts
+on:
+  workflow_dispatch:
+    inputs:
+      mods_commit:
+        description: Reviewed full commit from PetzReframed/Petz5Reframed-Mods main
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  reviewed-room:
+    if: github.repository == 'PetzReframed/Petz5Reframed' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Check the requested Mods commit
+        env:
+          MODS_COMMIT: ${{ inputs.mods_commit }}
+        run: '[[ "$MODS_COMMIT" =~ ^[0-9a-f]{40}$ ]]'
+      - name: Verify the Mods commit belongs to main
+        env:
+          MODS_COMMIT: ${{ inputs.mods_commit }}
+          GH_TOKEN: ${{ secrets.MODS_CONTENTS_READ_TOKEN || github.token }}
+        run: |
+          base=$(gh api "repos/PetzReframed/Petz5Reframed-Mods/compare/${MODS_COMMIT}...main?per_page=1" --jq '.merge_base_commit.sha')
+          test "$base" = "$MODS_COMMIT"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: game
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            web
+            tools
+            tests
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: PetzReframed/Petz5Reframed-Mods
+          path: mods
+          ref: ${{ inputs.mods_commit }}
+          persist-credentials: false
+          token: ${{ secrets.MODS_CONTENTS_READ_TOKEN || github.token }}
+          sparse-checkout: |
+            tooling
+            schemas
+      - name: Check the exact reviewed Mods revision
+        working-directory: mods
+        env:
+          MODS_COMMIT: ${{ inputs.mods_commit }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$MODS_COMMIT"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Validate, install and reopen the synthetic room
+        working-directory: game
+        env:
+          MODS_COMMIT: ${{ inputs.mods_commit }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python -B tests/check_reviewed_room_feed.py --mods ../mods --engine-commit "$GITHUB_SHA"
+          printf 'Reviewed room acceptance passed with game `%s` and Mods `%s`.\n' "$GITHUB_SHA" "$MODS_COMMIT" >> "$GITHUB_STEP_SUMMARY"

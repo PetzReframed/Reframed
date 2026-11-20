@@ -162,7 +162,7 @@ export async function decodeFileBackup(file) {
 export async function decodeBackupArchive(file, manifestName, pattern, options = {}) {
   if (options===null || typeof options!=="object" || Array.isArray(options)) invalid("decoder options object required.");
   const maxima = {...FILE_BACKUP_LIMITS, memberBytes:64 * 1024 * 1024};
-  const allowed = new Set(['archiveBytes','fileBytes','manifestBytes','files','nameBytes','memberBytes','methods','caseFoldPaths','includeManifestBytes','expectedSha256']);
+  const allowed = new Set(['archiveBytes','fileBytes','manifestBytes','files','nameBytes','memberBytes','methods','caseFoldPaths','includeManifestBytes','expectedSha256','includeArchiveSha256']);
   for (const key of Object.keys(options)) if (!allowed.has(key)) invalid('unknown decoder option.');
   const expectedSha256=options.expectedSha256;
   if (Object.hasOwn(options,'expectedSha256') && (typeof expectedSha256!=='string'||!/^[a-f0-9]{64}$/.test(expectedSha256))) invalid('expected archive SHA-256 required.');
@@ -173,7 +173,8 @@ export async function decodeBackupArchive(file, manifestName, pattern, options =
     if (!Number.isSafeInteger(value)||value<=0||value>maxima[key]) invalid('decoder limits may only tighten defaults.');
     limits[key]=value;
   }
-  for (const key of ['caseFoldPaths','includeManifestBytes']) if (Object.hasOwn(options,key)&&typeof options[key]!=='boolean') invalid('boolean decoder policy required.');
+  for (const key of ['caseFoldPaths','includeManifestBytes','includeArchiveSha256']) if (Object.hasOwn(options,key)&&typeof options[key]!=='boolean') invalid('boolean decoder policy required.');
+  const includeArchiveSha256=options.includeArchiveSha256===true;
   const suppliedMethods=Object.hasOwn(options,"methods")?options.methods:[0,8];
   const methods=Array.isArray(suppliedMethods)?[...suppliedMethods]:suppliedMethods;
   if (!Array.isArray(methods)||!methods.length||methods.some(m=>m!==0&&m!==8)) invalid('unsupported decoder method policy.');
@@ -183,9 +184,10 @@ export async function decodeBackupArchive(file, manifestName, pattern, options =
   if (file.size < 22 || file.size > limits.archiveBytes) invalid("archive size limit exceeded or truncated ZIP.");
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes.length !== file.size) invalid("archive byte length does not match the File.");
-  if (expectedSha256!==undefined) {
-    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
-    if(digest!==expectedSha256) invalid('archive SHA-256 mismatch.');
+  let digest;
+  if (expectedSha256!==undefined||includeArchiveSha256) {
+    digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+    if(expectedSha256!==undefined&&digest!==expectedSha256) invalid('archive SHA-256 mismatch.');
   }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const u16 = offset => view.getUint16(offset, true);
@@ -284,7 +286,7 @@ export async function decodeBackupArchive(file, manifestName, pattern, options =
   catch (cause) { invalid(`manifest could not be read (${cause.message}).`); }
   const members = new Map();
   for (const [path, entry] of entries) if (path !== manifestName) members.set(path, extract(entry));
-  return { manifest, manifestBytes, members };
+  return { manifest, manifestBytes, members, ...(includeArchiveSha256?{archiveSha256:digest}:{}) };
 }
 
 // Player backups (browser-player-backup.js) may hold more than one array should: a gigabyte of a player's own files.

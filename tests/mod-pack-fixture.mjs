@@ -26,11 +26,11 @@ export function png(width=16,height=16,[r,g,b]=[200,80,40]){
  const raw=new Uint8Array(height*(1+width*3));for(let y=0;y<height;y++)for(let x=0;x<width;x++){const at=y*(1+width*3)+1+x*3;raw[at]=r;raw[at+1]=g;raw[at+2]=b;}
  const parts=[Uint8Array.of(0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a),chunk('IHDR',head),chunk('IDAT',new Uint8Array(deflateSync(raw))),chunk('IEND',new Uint8Array(0))],out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let at=0;for(const p of parts){out.set(p,at);at+=p.length;}return out;
 }
-const TYPE_OF=path=>path.endsWith('.wav')?'music':path.endsWith('.bmp')?'skins':path.endsWith('.png')?'preview':'notice';
+const TYPE_OF=path=>path.endsWith('.env')?'playscenes':path.endsWith('.wav')?'music':path.endsWith('.bmp')?'skins':path.endsWith('.png')?'preview':'notice';
 // files: {path: bytes}. Types and targets follow the endings unless rows gives them. edit(manifest) runs last.
 export async function buildPack({id='author.pack',version='1.0.0',name='Synthetic pack',description='Authored synthetic test pack.',files=null,dependencies=[],conflicts=[],engine='*',categories=null,rows={},edit=null,engineVersion=ENGINE}={}){
  const members=new Map(Object.entries(files??{'assets/skins/blue.bmp':skinBmp(),'notices/LICENSE.txt':enc.encode('Authored synthetic test data; MIT.')}));
- const manifest={manifestVersion:1,id,version,name:{en:name},description:{en:description},authors:[{name:'Test author'}],license:'MIT',notices:[...members.keys()].filter(p=>TYPE_OF(p)==='notice'),compatibility:{engine,assetApi:1,capabilities:[]},categories:[],dependencies,conflicts,overrides:[],files:[]};
+ const manifest={manifestVersion:1,id,version,name:{en:name},description:{en:description},authors:[{name:'Test author'}],license:'MIT',notices:[...members.keys()].filter(p=>(rows[p]?.type??TYPE_OF(p))==='notice'),compatibility:{engine,assetApi:1,capabilities:[]},categories:[],dependencies,conflicts,overrides:[],files:[]};
  for(const [path,bytes]of members){const type=rows[path]?.type??TYPE_OF(path),content=type!=='preview'&&type!=='notice';manifest.files.push({path,bytes:bytes.length,sha256:await sha256(bytes),type,...(content?{target:rows[path]?.target??id+':'+path.slice(path.lastIndexOf('/')+1).replace(/\.[^.]+$/,'')}:{})});if(type==='preview')manifest.preview=path;}
  manifest.categories=categories??[...new Set(manifest.files.map(r=>r.type).filter(t=>t!=='preview'&&t!=='notice'))].sort();
  if(edit)edit(manifest,members);

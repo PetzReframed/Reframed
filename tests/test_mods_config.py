@@ -3,6 +3,7 @@ import json
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -13,6 +14,21 @@ from tests.test_server import TestStore
 
 
 class ModsConfigTests(unittest.TestCase):
+    def test_room_disable_requires_the_specific_room_in_use(self):
+        from tests.check_browser_mods import verify_room_disable_error
+        verify_room_disable_error('Game is using this mod. (code in-use: fixturegallery)', 'fixturegallery')
+        for message in ['Busy. (code in-use-running: test.editor-room@1.0.0)',
+                        'Game is using this mod. (code in-use: otherroom)']:
+            with self.subTest(message=message), self.assertRaises(AssertionError):
+                verify_room_disable_error(message, 'fixturegallery')
+
+    def test_engine_recovery_checker_opens_without_original_game_assets(self):
+        with patch('petz.import_assets.load_project_assets', side_effect=AssertionError('unexpected retail asset load')):
+            from tests.check_browser_mods import checker_store
+            store = checker_store(True)
+        self.assertIsInstance(store, TestStore)
+        self.assertEqual(store.catalog(), {'breeds': [], 'scenes': []})
+
     def load(self, text='', env=None):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / '.env'
@@ -24,16 +40,17 @@ class ModsConfigTests(unittest.TestCase):
         self.assertEqual(config, ModsConfig())
         self.assertFalse(config.enabled)
         self.assertFalse(config.local_import)
+        self.assertFalse(config.allow_breed_packs)
         self.assertEqual((config.catalog_url, config.allowed_origins, config.connect_sources()), (None, (), ()))
         self.assertEqual((config.max_download_bytes, config.max_expanded_bytes, config.max_files), (64 * 1024 * 1024, 64 * 1024 * 1024, 64))
 
     def test_catalog_on_an_approved_origin_or_the_games_own_path(self):
         config = self.load('PETZ_MODS_ENABLED=true\nPETZ_MODS_CATALOG_URL=https://mods.example/catalog/v1/index.json\n'
-                           'PETZ_MODS_ALLOWED_ORIGINS=https://mods.example, https://objects.example:8443 ,https://mods.example\nPETZ_MODS_ALLOW_LOCAL_IMPORT=true')
+                           'PETZ_MODS_ALLOWED_ORIGINS=https://mods.example, https://objects.example:8443 ,https://mods.example\nPETZ_MODS_ALLOW_LOCAL_IMPORT=true\nPETZ_MODS_BREEDS_ENABLED=true')
         self.assertEqual(config.allowed_origins, ('https://mods.example', 'https://objects.example:8443'))
         self.assertEqual(config.connect_sources(), config.allowed_origins)
         self.assertEqual(config.public(), {'enabled': True, 'catalogUrl': 'https://mods.example/catalog/v1/index.json',
-            'allowedOrigins': ['https://mods.example', 'https://objects.example:8443'], 'localImport': True,
+            'allowedOrigins': ['https://mods.example', 'https://objects.example:8443'], 'localImport': True, 'allowBreedPacks': True,
             'maxDownloadBytes': 64 * 1024 * 1024, 'maxExpandedBytes': 64 * 1024 * 1024, 'maxFiles': 64})
         own = self.load('PETZ_MODS_ENABLED=true\nPETZ_MODS_CATALOG_URL=/mods/catalog/v1/index.json')
         self.assertEqual((own.catalog_url, own.allowed_origins), ('/mods/catalog/v1/index.json', ()))
@@ -43,7 +60,7 @@ class ModsConfigTests(unittest.TestCase):
         self.assertEqual(local.connect_sources(), ())
 
     def test_invalid_settings_stop_the_server_at_startup(self):
-        for text in ['PETZ_MODS_ENABLED=yes', 'PETZ_MODS_ALLOW_LOCAL_IMPORT=1',
+        for text in ['PETZ_MODS_ENABLED=yes', 'PETZ_MODS_ALLOW_LOCAL_IMPORT=1', 'PETZ_MODS_BREEDS_ENABLED=yes',
                      'PETZ_MODS_ALLOWED_ORIGINS=http://mods.example', 'PETZ_MODS_ALLOWED_ORIGINS=https://mods.example/', 'PETZ_MODS_ALLOWED_ORIGINS=*',
                      'PETZ_MODS_ALLOWED_ORIGINS=https://mods.example/path', "PETZ_MODS_ALLOWED_ORIGINS=https://a.example;script-src", 'PETZ_MODS_ALLOWED_ORIGINS=https://mods.example:99999',
                      'PETZ_MODS_ALLOWED_ORIGINS=' + ','.join(f'https://h{i}.example' for i in range(17)),

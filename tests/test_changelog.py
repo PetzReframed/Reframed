@@ -124,7 +124,7 @@ class ChangelogTests(unittest.TestCase):
             self.assertEqual(check_changelog.main(['--directory', str(self.directory)]), 1)
 
     def test_player_changes_require_a_note_but_internal_changes_do_not(self):
-        for path in ['web/native-toy.js', 'web/content/ui-en.json', 'assets/toy.json', 'assets-oddballz/egg.json']:
+        for path in ['web/native-toy.js', 'web/content/ui-en.json', 'assets/toy.json']:
             with self.subTest(path=path), self.assertRaises(changelog.ChangelogError):
                 check_changelog.check_changes([path], 'Fix behavior')
             check_changelog.check_changes([path, 'web/content/changelog/2026-11-16.json'], 'Fix behavior')
@@ -135,6 +135,24 @@ class ChangelogTests(unittest.TestCase):
                 check_changelog.check_changes(['web/a.js'], message)
         with self.assertRaises(changelog.ChangelogError):
             check_changelog.check_changes(['web/a.js', 'web/content/changelog/2026-11-16.json'], 'Delete a file', [])
+
+    def test_oddballz_only_development_does_not_require_player_notes(self):
+        paths = ['web/oddballz/app.js', 'web/oddballz/content/status.json',
+                 'web/oddballz/icons/icon-32.png', 'assets-oddballz/eggs/egg.json']
+        for path in paths:
+            with self.subTest(path=path):
+                check_changelog.check_changes([path], 'Continue Oddballz development')
+        check_changelog.check_changes(paths, 'Continue Oddballz development', [])
+
+    def test_oddballz_exemption_does_not_cover_shared_or_similarly_named_paths(self):
+        oddballz = ['web/oddballz/app.js', 'assets-oddballz/eggs/egg.json']
+        for path in ['web/games/chooser.js', 'web/games/chooser.css', 'web/content/ui-en.json',
+                     'web/native-toy.js', 'assets/toy.json', 'web/oddballz-tools.js',
+                     'web/oddballz', 'assets/oddballz/egg.json']:
+            with self.subTest(path=path), self.assertRaises(changelog.ChangelogError):
+                check_changelog.check_changes([*oddballz, path], 'Mixed player changes')
+        check_changelog.check_changes([*oddballz, 'web/games/chooser.js'], 'Mixed player changes',
+                                      ['web/content/changelog/2026-11-17.json'])
 
     def test_push_and_pr_events_check_the_actual_changed_commits(self):
         self.write('2026-11-16.json', day())

@@ -19,8 +19,9 @@ export function x87Round(n,bits=64,inexact=false){
  const negative=n<0n,a=negative?-n:n;if(!a)return 0n;const shift=BigInt(a.toString(2).length-bits);if(shift<=0n)return n;
  let q=a>>shift;const rest=a-(q<<shift),half=1n<<(shift-1n);if(rest>half||rest===half&&(inexact||q&1n))q++;return negative?-(q<<shift):q<<shift;
 }
+const doubleBits=new DataView(new ArrayBuffer(8));
 export function x87Double(x){
- const view=new DataView(new ArrayBuffer(8));view.setFloat64(0,x);const hi=view.getUint32(0),lo=view.getUint32(4),exp=(hi>>>20)&0x7ff;if(!exp)return 0n;
+ doubleBits.setFloat64(0,x);const hi=doubleBits.getUint32(0),lo=doubleBits.getUint32(4),exp=(hi>>>20)&0x7ff;if(!exp)return 0n;
  const m=(BigInt(hi&0xfffff)<<32n|BigInt(lo))|1n<<52n,shift=BigInt(exp-1075)+K,v=shift>=0n?m<<shift:m>>-shift;return hi>>>31?-v:v;
 }
 export const x87Int=n=>BigInt(n)<<K;
@@ -38,8 +39,11 @@ export function createOddballzRandom(seed=1){
  let state=seed>>>0;
  return{next(){state=(Math.imul(state,0x015a4e35)+1)>>>0;return(state>>>16)&0x7fff;},get state(){return state;}};
 }
-// The original seeds rand() from the clock at start-up (11a0:052e: srand(timeGetTime() / 17)), so the fuzz jitter it
-// drew differed from one run to the next. The port's choice of a run: this seed, the tables made first.
+// 1020:001d divides the millisecond DWORD by 17. Startup passes its low word to srand (11a0:052e).
+export function oddballzStartupSeed(milliseconds=performance.now()){
+ return Math.trunc((milliseconds>>>0)/17)&0xffff;
+}
+// Reference renders use a repeatable run when no playpen clock is supplied.
 export const ODDBALLZ_FUZZ_SEED=1;
 // 1040:0e76: for each circle size D = 1..127 and its rows i = 1..D, the span's width trunc(sqrt(D^2 - (D - 2i)^2)) and,
 // for each fuzz level k = 0..7, the step from one row's start to the next: S - (w/2 - wBefore/2) + (J - JBefore),
@@ -110,7 +114,7 @@ export const ODDBALLZ_NOSE_COLOURS=Object.freeze([27,20,19,17,14,12,10]);
 // across about the same middle; no diameter beyond the rectangle's height; a ball 128 or more across is not drawn.
 // Outline type -3 (the nose and nostrils): a black type -1 disc, then the seven discs of ODDBALLZ_NOSE_COLOURS, each
 // rectangle moved up-left by a tenth (then a twelfth) of its width and shrunk by a fifth (then a sixth) of it a side.
-// Type -2 (1040:15d0) is not ported. Mode (model +0x240f, [Circle Render Mode]) 1 and 2 draw with Windows (1010:30b1) and
+// Type -2 (1040:15d0) uses diameter as the eyelid's height and angle in 256ths of a turn. Mode (model +0x240f, [Circle Render Mode]) 1 and 2 draw with Windows (1010:30b1) and
 // are not ported.
 export function drawOddballzBall(surface,tables,ball,index){
  const b={...ball};
@@ -138,8 +142,30 @@ export function drawOddballzBall(surface,tables,ball,index){
   }
   return;
  }
- if(type===-2)fail('Outline type -2 (1040:15d0) is not ported.');
+ if(type===-2){eyelid(surface,tables,b,index(b.colour)&255);return;}
  circle(surface,tables,b,type===0?0:type===-1?-1:1,index(b.colour),index(b.edge),b.texture);
+}
+// 1040:15d0, top-down surface: flat lids consume the first height-1 spans;
+// inverted lids consume the bottom spans. Other angles cut each circular span
+// against a sloping boundary, with a double store after every row. Native CRT
+// sin/cos/tan are represented by Math here, as in ballz.js's angle helpers;
+// their extended precision is not claimed bit-identical for every angle.
+function eyelid(surface,tables,b,colour){
+ const D=b.right-b.left-1,height=b.diameter,diameter=Math.min(b.bottom-b.top,D),base=Math.trunc(s16((D-1)*D)/2),starts=tables.starts[b.fuzz];
+ const wrap=a=>{while(a<-128)a+=256;while(a>128)a-=256;return a;},angle=wrap(s16(b.angle??0));
+ const put=(row,start,count)=>{const y=b.top+row;if(y<0||y>=surface.height)return;for(let n=0;n<count;n++){const x=b.left+start+n;if(x>=0&&x<surface.width)surface.pixels[y*surface.width+x]=colour;}};
+ if(angle>=-2&&angle<=2){for(let row=0;row<height-1;row++)put(row,starts[base+row],tables.widths[base+row]);return;}
+ if(angle>=126||angle<=-126){for(let row=Math.max(0,diameter-height+1);row<diameter;row++)put(row,starts[base+row],tables.widths[base+row]);return;}
+ const radians=x87Store(x87Div(x87Mul(x87Int(wrap(s16(angle+64))),x87Double(6.28318530717959)),x87Int(256))),slope=-Math.tan(radians),width=b.right-b.left,offset=height-Math.trunc(diameter/2);
+ const first=x87Round(x87Int(Math.trunc(width/2))+x87Mul(x87Int(offset),x87Double(Math.cos(radians))));
+ const second=x87Round(x87Int(Math.trunc(-diameter/2))-x87Mul(x87Int(offset),x87Double(Math.sin(radians))));
+ let cut=x87Store(x87Round(first+x87Mul(second,x87Double(slope))));
+ for(let row=0;row<diameter-1;row++){
+  const start=starts[base+row],count=tables.widths[base+row];
+  if(angle>0){if(cut<=width){if(cut<0)put(row,start,count);else{const x=Math.trunc(cut);if(x<=start)put(row,start,count);else if(count-(x-start)>=0)put(row,x,count-(x-start));}}}
+  else if(cut>=0){if(cut>width)put(row,start,count);else{const countToCut=Math.trunc(cut)-start;if(countToCut>0)put(row,start,Math.min(count,countToCut));}}
+  cut=x87Store(x87Round(x87Double(slope)+x87Double(cut)));
+ }
 }
 // 1040:3a80 with 1040:3368, a line of [Linez]: line = {x1, y1, x2, y2, r1, r2 (half widths at each end), colour, left,
 // right (edge colours; -1 the line's own, or none when textured), texture (as for a ball) or null, mode}. Half widths
@@ -158,14 +184,15 @@ export function drawOddballzLine(surface,line,index){
  const r1=Math.max(2,line.r1),r2=Math.max(2,line.r2),{x1,y1,x2,y2}=line;
  const dy=s16(-(y1-y2)),dx=s16(x1-x2),len=x87Store(x87Sqrt(x87Int(dy*dy+dx*dx)));
  if(len===0)return;
- const along=(r,d)=>s16(x87Chop(x87Div(x87Int(s16(r*d)),x87Double(len))));
+ const lengthDivisor=x87Double(len);
+ const along=(r,d)=>s16(x87Chop(x87Div(x87Int(s16(r*d)),lengthDivisor)));
  const a1=along(r1,dy),b1=along(r1,dx),a2=along(r2,dy),b2=along(r2,dx);
  const P=[[s16(x1+a1),s16(y1+b1)],[s16(x1-a1),s16(y1-b1)],[s16(x2-a2),s16(y2-b2)],[s16(x2+a2),s16(y2+b2)]],X=i=>P[i][0],Y=i=>P[i][1];
  const idx=[0,1,2,3];
  for(let pass=0;pass<4;pass++)for(let k=0;k<3;k++)if(Y(idx[k+1])<Y(idx[k])){const t=idx[k];idx[k]=idx[k+1];idx[k+1]=t;}
  let last=3;
  for(let i=0;i<2;i++)if(X(idx[i])===X(idx[i+1])&&Y(idx[i])===Y(idx[i+1])){last=2;for(let k=i+1;k<3;k++)idx[k]=idx[k+1];break;}
- const minX=Math.min(...P.map(p=>p[0])),{width,height,pixels}=surface,put=(x,y,c)=>{if(x>=0&&y>=0&&x<width&&y<height)pixels[y*width+x]=c;};
+ const minX=Math.min(X(0),X(1),X(2),X(3)),{width,height,pixels}=surface,put=(x,y,c)=>{if(x>=0&&y>=0&&x<width&&y<height)pixels[y*width+x]=c;};
  const tex=line.texture,colour=index(line.colour)&255;
  let leftColour=index(line.left<0?line.colour:line.left)&255,rightColour=index(line.right<0?line.colour:line.right)&255;
  let texRow=0,texLeft=0;

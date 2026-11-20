@@ -351,20 +351,22 @@ export function createNativeRawFrameComposition(actor, world) {
     const raw = rawDifference(node, from, to);
     if (raw) {
       const { balls, source, target, output } = raw;
+      const cos = COS[angle + 128], sin = SIN[angle + 128];
       for (let ball = 0; ball < balls; ball++) {
         const at = 14 + ball * 10;
-        const second = [target.getInt16(at, true), target.getInt16(at + 2, true), target.getInt16(at + 4, true)];
-        const first = [source.getInt16(at, true), source.getInt16(at + 2, true), source.getInt16(at + 4, true)];
+        let x = target.getInt16(at, true), y = target.getInt16(at + 2, true), z = target.getInt16(at + 4, true);
+        const firstX = source.getInt16(at, true), firstY = source.getInt16(at + 2, true), firstZ = source.getInt16(at + 4, true);
         if (angle !== 0) {
-          const [cos, sin] = nativeAngleTrig(angle), [x, , z] = second;
-          second[2] = short((Math.imul(cos, z) - Math.imul(sin, x)) >> 8);
-          second[0] = short((Math.imul(sin, z) + Math.imul(cos, x)) >> 8);
+          const rotatedZ = short((Math.imul(cos, z) - Math.imul(sin, x)) >> 8);
+          x = short((Math.imul(sin, z) + Math.imul(cos, x)) >> 8);
+          z = rotatedZ;
         }
-        for (let axis = 0; axis < 3; axis++) {
-          const sum = (Math.imul((second[axis] + offsets[axis]) | 0, otherWeight) +
-            Math.imul(first[axis], weight)) | 0;
-          output.setInt16(at + axis * 2, short(Math.trunc(sum / 100)), true);
-        }
+        const sumX = (Math.imul((x + xOffset) | 0, otherWeight) + Math.imul(firstX, weight)) | 0;
+        output.setInt16(at, short(Math.trunc(sumX / 100)), true);
+        const sumY = (Math.imul((y + yOffset) | 0, otherWeight) + Math.imul(firstY, weight)) | 0;
+        output.setInt16(at + 2, short(Math.trunc(sumY / 100)), true);
+        const sumZ = (Math.imul((z + zOffset) | 0, otherWeight) + Math.imul(firstZ, weight)) | 0;
+        output.setInt16(at + 4, short(Math.trunc(sumZ / 100)), true);
       }
     } else for (let ball = 0; ball < count(node); ball++) {
       const second = capturedPoint(to, ball), first = capturedPoint(from, ball);

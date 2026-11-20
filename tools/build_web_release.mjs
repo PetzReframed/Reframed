@@ -11,7 +11,7 @@ const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const ENTRIES={app:'app.js',worker:'browser-native-application-worker.js',voiceWorker:'browser-voice-recognizer-worker.js',voiceWorklet:'browser-voice-capture-worklet.js',style:'style.css'};
 const COPIES=['native-wasm-kernels.wasm','native-wasm-kernels-scalar.wasm','style.css'];
 // Workers a module starts by URL (new URL('./name.js',import.meta.url)): built as entries of their own, not manifest entries.
-const WORKERS=['browser-picture-keep-worker.js','browser-ballz-pose-worker.js'];
+const WORKERS=['browser-picture-keep-worker.js','browser-ballz-pose-worker.js','browser-mod-archive-worker.js'];
 // The JPEG XL codec (browser-picture-jxl.js looks for it in vendor/ beside itself): a release is one flat folder, so the
 // two WebAssembly files and the notices are copied beside the chunks and the module's paths are rewritten to match.
 const JXL=['jxl_dec.wasm','jxl_enc.wasm','jxl.LICENSE','jxl-third-party.LICENSE'];
@@ -58,7 +58,8 @@ export function auditOutput(outputs){
  }
 }
 
-export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=path.join(ROOT,'build','web-production')}={}){
+export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=path.join(ROOT,'build','web-production'),engineCommit=''}={}){
+ if(typeof engineCommit!=='string'||(engineCommit!==''&&!/^[0-9a-f]{40}$/.test(engineCommit)))throw Error('Invalid engine commit: expected a full Git SHA');
  webRoot=path.resolve(webRoot);outRoot=path.resolve(outRoot);
  if(outRoot===webRoot||outRoot.startsWith(webRoot+path.sep))throw Error('Output must be outside canonical web source');
  const sourceFiles=await walkFiles(webRoot),pins={};
@@ -70,6 +71,10 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
   build.onResolve({filter:/vendor\/fflate\.js$/},()=>({path:'./fflate.js',external:true}));
   build.onLoad({filter:/\.js$/},async args=>{
    let contents=await fs.readFile(args.path,'utf8');const name=posix(path.relative(webRoot,args.path));
+   if(name==='browser-mod-engine.js'&&engineCommit){
+    contents=once(contents,'MOD_ENGINE_VERSION = MOD_ENGINE_UNKNOWN','MOD_ENGINE_VERSION = '+JSON.stringify('git-'+engineCommit),name);
+    transformed.push(name);
+   }
    if(name==='browser-crash-attachments.js'){
     const modules=['browser-native-pet-storage.js','browser-native-playscene-storage.js','browser-native-photo-storage.js','browser-native-upload-storage.js'];
     contents='const releaseStorageImports={'+modules.map(m=>JSON.stringify('./'+m)+':()=>import('+JSON.stringify('./'+m)+')').join(',')+'};\n'+once(contents,'import(module)','releaseStorageImports[module]()',name);transformed.push(name);
@@ -135,6 +140,7 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
 }
 
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const options={};for(let i=2;i<process.argv.length;i++){const flag=process.argv[i];if(!['--out','--web-root'].includes(flag)||!process.argv[i+1])throw Error('Usage: node tools/build_web_release.mjs [--out DIRECTORY] [--web-root DIRECTORY]');options[flag==='--out'?'outRoot':'webRoot']=process.argv[++i];}
+ const options={engineCommit:process.env.PETZ_BUILD_COMMIT??''};
+ for(let i=2;i<process.argv.length;i++){const flag=process.argv[i];if(!['--out','--web-root'].includes(flag)||!process.argv[i+1])throw Error('Usage: node tools/build_web_release.mjs [--out DIRECTORY] [--web-root DIRECTORY]');options[flag==='--out'?'outRoot':'webRoot']=process.argv[++i];}
  console.log(JSON.stringify(await buildWebRelease(options)));
 }

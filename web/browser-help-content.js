@@ -175,7 +175,7 @@ export function createBrowserAboutBox(doc,source,open=url=>doc.defaultView.open(
  if(!standalone)box.append(group('Petz 5 Original',{position:'absolute',left:'3px',right:'3px',top:'calc(100% - 2px)',height:'193px',pointerEvents:'none'}));
  // The Licence window (standalone): its one group box fills the window above OK, and only the list scrolls.
  if(standalone){const fill={display:'flex',flexDirection:'column',flex:'1 1 0',minHeight:'0'};Object.assign(box.style,fill);Object.assign(ours.style,fill);Object.assign(list.style,{flex:'1 1 0',minHeight:'0',height:'auto'});box.dataset.portAbout='licence';}
- return {node:box,focusable:links};
+ return {node:box,list,focusable:links};
 }
 
 // Help > Licence... (port addition): a separate port-owned page in the About window's look; the original About
@@ -187,11 +187,49 @@ export function createBrowserAboutBox(doc,source,open=url=>doc.defaultView.open(
 // pixels tall, below the menu bar's 22-pixel row (the overlay's top padding), which it leaves uncovered.
 // The page's Content-Security-Policy blocks <style> elements, so these rules are a constructed sheet.
 const LICENCE_STYLE='[data-licence] .nd-window .nd-push{width:78px;height:28px}@media(max-width:1055.98px){[data-licence] [data-port-about-list]{font-size:14px;line-height:20px}[data-licence] .nd-window .nd-push{height:44px;font-size:14px}[data-licence]{padding-top:30px!important}}';
+async function appendModCredits(doc,list,links,t,installedMods,dialog,alive){
+ const node=(tag,text)=>{const el=doc.createElement(tag);el.textContent=text;return el;};
+ const failure=parent=>{const row=node('div',t('licence.modUnavailable'));row.setAttribute('role','alert');parent.append(row);};
+ let service,packs;
+ try{service=await installedMods();if(!alive())return;({packs}=await service.state());}
+ catch{if(alive())failure(list);return;}
+ if(!alive()||!packs.length)return;
+ const heading=node('div',t('licence.installedMods'));heading.style.fontWeight='bold';heading.style.marginTop='5px';
+ const picker=doc.createElement('select');picker.setAttribute('aria-label',heading.textContent);picker.style.maxWidth='100%';
+ const option=(select,value,label)=>{const row=node('option',label);row.value=value;select.append(row);};
+ option(picker,'',t('licence.selectMod'));
+ for(const pack of packs)option(picker,pack.key,pack.name+' ('+pack.key+')');
+ list.append(heading,picker);links.push(picker);
+ let selection=0,details,noticePicker;
+ picker.addEventListener('change',async()=>{
+  const request=++selection;
+  dialog.pendingCredits?.abort();
+  if(noticePicker){links.splice(links.indexOf(noticePicker),1);noticePicker=null;}
+  details?.remove();if(!picker.value)return;
+  details=node('div',t('licence.loading'));list.append(details);
+  const current=()=>alive()&&selection===request;
+  let credits;
+  const read=new AbortController();dialog.pendingCredits=read;
+  try{credits=await service.credits(picker.value,{signal:read.signal});}
+  catch{if(current()){details.textContent='';failure(details);}return;}
+  finally{if(dialog.pendingCredits===read)dialog.pendingCredits=null;}
+  if(!current())return;
+  details.textContent='';
+  details.append(node('div',t('mods.details.by',{authors:credits.authors.join(', ')})),node('div',t('mods.details.license',{license:credits.license})));
+  if(!credits.notices.length)return;
+  noticePicker=doc.createElement('select');noticePicker.setAttribute('aria-label',t('licence.notice'));noticePicker.style.maxWidth='100%';
+  option(noticePicker,'',t('licence.selectNotice'));
+  for(const [index,notice] of credits.notices.entries())option(noticePicker,String(index),notice.path);
+  const text=node('div','');text.style.whiteSpace='pre-wrap';
+  noticePicker.addEventListener('change',()=>{if(current())text.textContent=noticePicker.value===''?'':credits.notices[Number(noticePicker.value)].text;});
+  details.append(noticePicker,text);links.push(noticePicker);
+ });
+}
 const licenceStyled=new WeakSet();
 function installLicenceStyle(doc){if(licenceStyled.has(doc))return;const sheet=new doc.defaultView.CSSStyleSheet();sheet.replaceSync(LICENCE_STYLE);doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];licenceStyled.add(doc);}
-export function createBrowserLicenceDialog({container,i18n=createBrowserI18n(),fetch:fetchImpl=(...args)=>container.ownerDocument.defaultView.fetch(...args)}={}){
+export function createBrowserLicenceDialog({container,installedMods=null,i18n=createBrowserI18n(),fetch:fetchImpl=(...args)=>container.ownerDocument.defaultView.fetch(...args)}={}){
  const doc=container.ownerDocument,t=i18n.t;let active=null,revision=0;
- function close(){revision++;if(!active)return;const {overlay,previous}=active;active=null;overlay.remove();if(previous?.isConnected)previous.focus();}
+ function close(){revision++;if(!active)return;const {overlay,previous,pendingCredits}=active;active=null;pendingCredits?.abort();overlay.remove();if(previous?.isConnected)previous.focus();}
  async function open(page='licence.md'){
   if(!PAGE.test(page))throw TypeError('Licence page must be a lowercase Markdown basename.');
   close();const current=revision,previous=doc.activeElement,overlay=doc.createElement('div'),{dialog,body}=classicPortPanel(doc,t('licence.title'),close,t('dialog.closeWindow'));installLicenceStyle(doc);
@@ -204,13 +242,14 @@ export function createBrowserLicenceDialog({container,i18n=createBrowserI18n(),f
   done.addEventListener('click',close);footer.appendChild(done);body.appendChild(content);body.appendChild(footer);
   let links=[];
   for(const type of ['pointerdown','pointerup','pointermove','click','dblclick','contextmenu','wheel','keyup'])overlay.addEventListener(type,event=>event.stopPropagation());
-  overlay.addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='Escape'){event.preventDefault();close();}else if(event.key==='Tab'){event.preventDefault();const targets=[...links,done],index=targets.indexOf(doc.activeElement),next=index<0?(event.shiftKey?targets.length-1:0):(index+(event.shiftKey?-1:1)+targets.length)%targets.length;targets[next].focus();}});
+  overlay.addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='Escape'){event.preventDefault();close();}else if(event.key==='Tab'){event.preventDefault();const targets=[...links.filter(link=>link.isConnected),done],index=targets.indexOf(doc.activeElement),next=index<0?(event.shiftKey?targets.length-1:0):(index+(event.shiftKey?-1:1)+targets.length)%targets.length;targets[next].focus();}});
   overlay.appendChild(dialog);container.appendChild(overlay);active={overlay,previous};done.focus();
   let source;try{source=await loadBrowserHelpPage(page,fetchImpl);}catch(error){source=error;}
   if(current!==revision||active?.overlay!==overlay)return false;
   const title=typeof source==='string'?(frontMatter(source).title||t('licence.title')):t('licence.title');
   const rendered=createBrowserAboutBox(doc,source,undefined,{standalone:true,title});links=rendered.focusable;loading.remove();content.appendChild(rendered.node);
-  return true;
+  if(installedMods)await appendModCredits(doc,rendered.list,links,t,installedMods,active,()=>revision===current);
+  return revision===current;
  }
  return Object.freeze({open,close,dispose:close});
 }

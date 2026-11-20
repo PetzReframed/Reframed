@@ -17,6 +17,55 @@ import {nativeWasmKernels} from './native-wasm-kernels.js';
 //https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-selectobject
 //https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-stretchblt
 const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
+const workerDisplayContexts=new WeakSet();
+const workerReadbacks=new WeakMap();
+// Worker context wrappers forward these operations to the OffscreenCanvas.
+// putImageData copies the supplied bytes before returning.
+export function registerBrowserWorkerDisplayContext(wrapper,native){
+ const prototype=globalThis.OffscreenCanvasRenderingContext2D?.prototype;
+ if(!prototype||Object.getPrototypeOf(native)!==prototype||
+    native.createImageData!==prototype.createImageData||native.putImageData!==prototype.putImageData)return;
+ // Resolve the wrapper's cached forwarding methods while the native methods match.
+ if(typeof wrapper.createImageData!=='function'||typeof wrapper.putImageData!=='function')return;
+ workerDisplayContexts.add(wrapper);
+ if(typeof native.getImageData==='function'&&native.getImageData===prototype.getImageData)
+  workerReadbacks.set(wrapper,{native,read:native.getImageData,forward:wrapper.getImageData});
+}
+function nativeDisplayReadback(context){
+ const registered=workerReadbacks.get(context);
+ if(registered)return registered.native.getImageData===registered.read&&context.getImageData===registered.forward;
+ const prototype=Object.getPrototypeOf(context);
+ return (prototype===globalThis.CanvasRenderingContext2D?.prototype||prototype===globalThis.OffscreenCanvasRenderingContext2D?.prototype)&&
+  !Object.hasOwn(context,'getImageData')&&typeof prototype?.getImageData==='function'&&context.getImageData===prototype.getImageData;
+}
+function takeDisplayImage(display,width,height){
+ const image=display.upload?.image;
+ if(image){
+  display.upload.image=null; // Either DC can reenter this display during conversion or upload.
+  if(image.width===width&&image.height===height)return image;
+ }
+ return display.context.createImageData(width,height);
+}
+function putDisplayImage(display,image,x,y){
+ display.context.putImageData(image,x,y);
+ if(display.upload)display.upload.image=image;
+}
+const dibSet=Uint8Array.prototype.set,dibSubarray=Uint8Array.prototype.subarray,dibCopyWithin=Uint8Array.prototype.copyWithin,dibFill=Uint8Array.prototype.fill;
+const dibEvery=Uint8Array.prototype.every;
+function matchingIndexedPalettes(source,destination){
+ if(source.bitsPerPixel!==8||destination.bitsPerPixel!==8)return false;
+ const a=source.palette,b=destination.palette;
+ if(a.length!==b.length)return false;
+ // A normal self-blit preserves indices, even for duplicate palette colours.
+ // Shared storage and delegated comparisons keep the original live scan.
+ if(source===destination&&a===b&&ArrayBuffer.isView(a)&&Object.getPrototypeOf(a)===Uint8Array.prototype&&
+    !Object.hasOwn(a,'buffer')&&a.buffer instanceof ArrayBuffer&&!a.buffer.resizable&&a.buffer.byteLength>0&&
+    !Object.hasOwn(a,'every')){
+  const every=a.every;if(every===dibEvery)return true;
+  return Reflect.apply(every,a,[(value,i)=>i%4===3||value===b[i]]);
+ }
+ return a.every((value,i)=>i%4===3||value===b[i]);
+}
 // True when a copy's equal-format rows may be read in place: the destination
 // is the display (null) or bytes of another ordinary ArrayBuffer, and each
 // source row (rowLength bytes from sourceX on rows firstY..lastY) lies inside
@@ -27,12 +76,21 @@ function directRows(source,sourcePixels,destinationPixels,sourceX,firstY,lastY,c
  const first=(source.topDown?firstY:source.height-1-firstY)*source.stride+sourceX*channels,last=(source.topDown?lastY:source.height-1-lastY)*source.stride+sourceX*channels;
  return first>=0&&first+rowLength<=sourcePixels.length&&last>=0&&last+rowLength<=sourcePixels.length;
 }
+function packedBlitView(view){
+ return ArrayBuffer.isView(view)&&Object.getPrototypeOf(view)===Uint8Array.prototype&&
+  !Object.hasOwn(view,'set')&&!Object.hasOwn(view,'subarray')&&!Object.hasOwn(view,'constructor')&&
+  !Object.hasOwn(view,'length')&&!Object.hasOwn(view,'buffer')&&!view.buffer.resizable;
+}
+function independentDibCopy(source,out){
+ return packedBlitView(source)&&packedBlitView(out)&&source.buffer instanceof ArrayBuffer&&out.buffer instanceof ArrayBuffer&&
+  source.buffer!==out.buffer&&source.subarray===dibSubarray&&out.set===dibSet&&!Object.hasOwn(Uint8Array,Symbol.species);
+}
 export class UnsupportedBrowserSurfaceError extends Error {
  constructor(message){super(`Browser surface adapter does not support ${message}.`);this.name='UnsupportedBrowserSurfaceError';}
 }
 // wasm: the pixel kernels, used once ready (null or not ready runs the JS
 // loops; both give the same bytes).
-export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024,onDisplayWrite=()=>{},lastError={value:0},screenWindow=()=>null,wasm=nativeWasmKernels}={}){
+export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024,onDisplayWrite=()=>{},onBitmapDelete=()=>{},lastError={value:0},screenWindow=()=>null,wasm=nativeWasmKernels}={}){
  if(!memory?.hostServices||!Number.isSafeInteger(maxPixelBytes)||maxPixelBytes<1)throw new TypeError('Browser surface adapter requires native memory and a positive byte limit.');
  const bitmaps=new WeakMap(),contexts=new WeakMap(),brushes=new WeakMap(),selectedBitmaps=new WeakMap(),windows=new Map();let ownedBytes=0,ownedBitmaps=0,desktopDC=null;
  const stockBitmap=Object.freeze({kind:'browser-stock-bitmap'}),stockBrush=Object.freeze({kind:'browser-stock-brush'}),stockPen=Object.freeze({kind:'browser-stock-pen'}),nullPen=Object.freeze({kind:'browser-null-pen'});
@@ -50,7 +108,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   if(nil(hwnd)||windows.has(hwnd))throw new Error('Browser display requires a distinct non-NULL window.');
   const context=typeof canvasOrContext?.getContext==='function'?canvasOrContext.getContext('2d'):canvasOrContext;
   if(typeof context?.createImageData!=='function'||typeof context?.putImageData!=='function'||!context.canvas)throw new TypeError('Browser display requires a Canvas2D context with a canvas.');
-  const dc=createDisplayContext(),display={hwnd,context,leases:0};displaySize(display);
+  const dc=createDisplayContext(),display={hwnd,context,leases:0,upload:workerDisplayContexts.has(context)?{image:null}:null};displaySize(display);
   contexts.get(dc).display=display;windows.set(hwnd,dc);return dc;
  }
  function displaySize(display){
@@ -68,7 +126,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   const window=nil(hwnd)?null:contexts.get(windows.get(hwnd))?.display;
   if(!nil(hwnd)&&!window)throw new Error('Browser desktop requires a bound window.');
   if(desktopDC)contexts.delete(desktopDC);desktopDC=null;
-  if(window){desktopDC=createDisplayContext();contexts.get(desktopDC).display={hwnd:null,context:window.context,leases:0,sourceWindow:hwnd};}
+  if(window){desktopDC=createDisplayContext();contexts.get(desktopDC).display={hwnd:null,context:window.context,leases:0,sourceWindow:hwnd,upload:window.upload};}
  }
  function getDC(hwnd){const dc=nil(hwnd)?desktopDC:windows.get(hwnd);if(!dc)return invalid();contexts.get(dc).display.leases++;return dc;}
  function releaseDC(hwnd,dc){const display=contexts.get(dc)?.display;if(!display||display.hwnd!==(nil(hwnd)?null:hwnd)||display.leases<=0)return 0;display.leases--;if(!display.leases){const state=contexts.get(dc);if(state.origin||state.at||state.pen!==stockPen){pens.get(state.pen)?.selected.delete(dc);state.origin=null;state.at=null;state.pen=stockPen;}}return 1;}
@@ -147,6 +205,18 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   }
   const handle=createCompatibleBitmap(dc,width,height);if(handle===null)return null;
   const target=bitmap(handle),output=bytes(target.pixels);
+  if(bits===24&&independentDibCopy(source,output)&&source.length>=stride*height){
+   // Source padding belongs to its DIB. Leave the DDB's padding at its allocator value.
+   if(sourceHeight>0&&stride===width*3&&target.stride===stride&&output.length>=stride*height){
+    output.set(source.subarray(0,stride*height),0);
+    return handle;
+   }
+   for(let row=0;row<height;row++){
+    const input=(sourceHeight<0?row:height-1-row)*stride;
+    output.set(source.subarray(input,input+width*3),(height-1-row)*target.stride);
+   }
+   return handle;
+  }
   for(let row=0;row<height;row++)for(let col=0;col<width;col++){
    const input=(sourceHeight<0?row:height-1-row)*stride+col*(bits/8),destination=(height-1-row)*target.stride+col*3;
    if(bits===8){const color=40+source[input]*4;output[destination]=format[color];output[destination+1]=format[color+1];output[destination+2]=format[color+2];}
@@ -161,7 +231,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   if(brush){if(brush.stock)return true;if(brush.deleted||brush.selected.size)return false;brush.deleted=true;return true;}
   const b=handle&&typeof handle==='object'?bitmaps.get(handle):null;
   if(!b||b.deleted||selectedBitmaps.has(handle))return false;
-  memory.hostServices.freeNativePetConstruction(b.pixels);b.deleted=true;ownedBytes-=b.stride*b.height;ownedBitmaps--;return true;
+  memory.hostServices.freeNativePetConstruction(b.pixels);b.deleted=true;b.description=null;ownedBytes-=b.stride*b.height;ownedBitmaps--;onBitmapDelete(handle);return true;
  }
  function selectObject(dc,handle){
   const pen=handle&&typeof handle==='object'?pens.get(handle):null;
@@ -233,8 +303,15 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
    if(index<0)unsupported('brush color absent from the bitmap palette');
   }
   const pixels=bytes(b.pixels),x0=Math.max(0,left),y0=Math.max(0,top),x1=Math.min(b.width,right-1),y1=Math.min(b.height,bottom-1);
+  const channels=b.bitsPerPixel/8,rowBytes=(x1-x0)*channels;
+  const repeat=rowBytes>=32&&y1-y0>1&&packedBlitView(pixels)&&pixels.buffer instanceof ArrayBuffer&&
+   !Object.hasOwn(pixels,'copyWithin')&&pixels.copyWithin===dibCopyWithin&&pixels.length>=b.stride*b.height;
+  // A solid brush gives every clipped row the same bytes. Reuse the first
+  // painted row on private DIBs, leaving padding and adjacent pixels alone.
+  const first=(b.topDown?y0:b.height-1-y0)*b.stride+x0*channels;
   for(let y=y0;y<y1;y++){
-   let offset=(b.topDown?y:b.height-1-y)*b.stride+x0*(b.bitsPerPixel/8);
+   let offset=(b.topDown?y:b.height-1-y)*b.stride+x0*channels;
+   if(repeat&&y!==y0){dibCopyWithin.call(pixels,offset,first,first+rowBytes);continue;}
    for(let x=x0;x<x1;x++){
     if(b.bitsPerPixel===8)pixels[offset++]=index;
     else{pixels[offset++]=blue;pixels[offset++]=green;pixels[offset++]=red;}
@@ -246,8 +323,35 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
  // GetDC(NULL)): the Canvas backing's current pixels, read back as a top-down
  // 24-bit image. For the desktop DC (the workspace) the windows screenWindow(hwnd)
  // places ({x,y}: their client's screen origin) are laid over it in binding order.
- function readDisplay(display){
-  const {width,height}=displaySize(display),pixels=new Uint8Array(width*height*3);
+ function readDisplay(display,crop){
+  const size=displaySize(display);
+  if(crop&&(crop.x<0||crop.y<0||crop.x+crop.width>size.width||crop.y+crop.height>size.height||!nativeDisplayReadback(display.context)))crop=null;
+  if(crop&&display.hwnd===null)for(const dc of windows.values()){
+   if(!nativeDisplayReadback(contexts.get(dc).display.context)){crop=null;break;}
+  }
+  const {width,height}=crop??size,pixels=new Uint8Array(width*height*3);
+  function cropWindow(context,left,top){
+   // Window positioning can bind a new context or replace its read method.
+   if(typeof context.getImageData!=='function')unsupported('display copies without Canvas readback');
+   const native=nativeDisplayReadback(context),{width:w,height:h}=context.canvas;
+   const x=Math.max(0,crop.x-left),y=Math.max(0,crop.y-top);
+   const endX=Math.min(w,crop.x+width-left),endY=Math.min(h,crop.y+height-top);
+   if(x>=endX||y>=endY){
+    // Even a disjoint window must surface a tainted or zero-size read in binding order.
+    context.getImageData(0,0,native?Math.min(1,w):w,native?Math.min(1,h):h);return;
+   }
+   const rw=endX-x,rh=endY-y,rgba=(native?context.getImageData(x,y,rw,rh):context.getImageData(0,0,w,h)).data;
+   for(let j=0;j<rh;j++){
+    let i=(native?j*rw:(j+y)*w+x)*4;
+    let o=((y+j+top-crop.y)*width+x+left-crop.x)*3;
+    for(let n=0;n<rw;n++,i+=4){pixels[o++]=rgba[i+2];pixels[o++]=rgba[i+1];pixels[o++]=rgba[i];}
+   }
+  }
+  if(crop){
+   cropWindow(display.context,0,0);
+   if(display.hwnd===null)for(const [hwnd,dc] of windows){const at=screenWindow(hwnd),other=contexts.get(dc)?.display;if(at&&other&&other!==display)cropWindow(other.context,at.x|0,at.y|0);}
+   return{width,height,bitsPerPixel:24,stride:width*3,topDown:true,palette:null,readback:pixels,cropped:true};
+  }
   const paste=(context,left,top)=>{if(typeof context.getImageData!=='function')unsupported('display copies without Canvas readback');const {width:w,height:h}=context.canvas,rgba=context.getImageData(0,0,w,h).data;
    for(let y=Math.max(0,-top);y<h&&y+top<height;y++)for(let x=Math.max(0,-left),i=(y*w+x)*4;x<w&&x+left<width;x++,i+=4){const o=((y+top)*width+x+left)*3;pixels[o]=rgba[i+2];pixels[o+1]=rgba[i+1];pixels[o+2]=rgba[i];}};
   paste(display.context,0,0);
@@ -260,7 +364,13 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   if(![x,y,width,height,sourceX,sourceY,sourceWidth,sourceHeight].every(Number.isInteger))throw new TypeError('Bitmap copy requires integer coordinates.');
   const scaled=width!==sourceWidth||height!==sourceHeight;
   if(width<0||height<0||scaled&&(clipSource||width===0||height===0||sourceWidth<=0||sourceHeight<=0))unsupported('scaled or mirrored bitmap copies');
-  let source=contexts.get(sourceDC)?.display?readDisplay(displayFor(sourceDC)):bitmap(drawingContext(sourceDC).bitmap);const display=contexts.get(destinationDC)?.display?displayFor(destinationDC):null;
+  let source;
+  if(contexts.get(sourceDC)?.display){
+   const crop=!scaled&&width>0&&height>0&&bitmaps.get(contexts.get(destinationDC)?.bitmap)?.bitsPerPixel===24;
+   source=readDisplay(displayFor(sourceDC),crop?{x:sourceX,y:sourceY,width,height}:null);
+   if(source.cropped){sourceX=0;sourceY=0;}
+  }else source=bitmap(drawingContext(sourceDC).bitmap);
+  const display=contexts.get(destinationDC)?.display?displayFor(destinationDC):null;
   // A shrinking or stretching copy (PaintDIBToDlgItemHANDLE 41a390 mode 1/2, the
   // Petz Photo preview) samples the nearest source pixel, as COLORONCOLOR does; the
   // DC's default BLACKONWHITE combining of dropped pixels is not modeled.
@@ -282,8 +392,23 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   // beyond the available source; checked against actual Windows GDI DIBs.
   const startX=Math.max(0,-x,clipSource?-sourceX:0),startY=Math.max(0,-y,clipSource?-sourceY:0),endX=Math.min(width,destination.width-x,clipSource?source.width-sourceX:width),endY=Math.min(height,destination.height-y,clipSource?source.height-sourceY:height);
   if(startX>=endX||startY>=endY)return true;
-  const sourcePixels=source.readback??bytes(source.pixels),destinationPixels=display?null:bytes(destination.pixels),samePalette=source.bitsPerPixel===8&&destination.bitsPerPixel===8&&source.palette.length===destination.palette.length&&source.palette.every((v,i)=>i%4===3||v===destination.palette[i]);
+  const sourcePixels=source.readback??bytes(source.pixels),destinationPixels=display?null:bytes(destination.pixels),samePalette=matchingIndexedPalettes(source,destination);
   const channels=destination.bitsPerPixel/8,rowLength=(endX-startX)*channels;
+  if(source===destination&&sourcePixels===destinationPixels&&(samePalette||source.bitsPerPixel===24)&&
+     packedBlitView(sourcePixels)&&sourcePixels.buffer instanceof ArrayBuffer&&
+     !Object.hasOwn(Uint8Array,Symbol.species)&&sourcePixels.set===dibSet&&sourcePixels.subarray===dibSubarray&&
+     !Object.hasOwn(sourcePixels,'copyWithin')&&sourcePixels.copyWithin===dibCopyWithin&&
+     sourcePixels.length>=source.height*source.stride){
+   // Within one DIB, move logical rows away from the source before they can
+   // overwrite the next read. copyWithin handles horizontal overlap per row.
+   const descending=y>sourceY,step=descending?-1:1,stop=descending?startY-1:endY;
+   const delta=(destination.topDown?y-sourceY:sourceY-y)*source.stride+(x-sourceX)*channels;
+   for(let row=descending?endY-1:startY;row!==stop;row+=step){
+    const sy=sourceY+row,from=(source.topDown?sy:source.height-1-sy)*source.stride+(sourceX+startX)*channels;
+    dibCopyWithin.call(sourcePixels,from+delta,from,from+rowLength);
+   }
+   return true;
+  }
   //Equal formats read whole source rows. When every row lies inside the
   //source bytes and the destination is the display or another (unshared)
   //buffer, nothing this call writes can change the source, so the rows are
@@ -291,19 +416,87 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   if((samePalette||(source.bitsPerPixel===24&&channels===3))&&directRows(source,sourcePixels,destinationPixels,sourceX+startX,sourceY+startY,sourceY+endY-1,channels,rowLength)){
    const rowAt=row=>{const sy=sourceY+row;return (source.topDown?sy:source.height-1-sy)*source.stride+(sourceX+startX)*channels;};
    if(display){
-    const image=display.context.createImageData(endX-startX,endY-startY),rgba=image.data;
+    const image=takeDisplayImage(display,endX-startX,endY-startY),rgba=image.data;
     if(!(rgba instanceof Uint8ClampedArray)||rgba.length!==(endX-startX)*(endY-startY)*4)throw new TypeError('Canvas did not create matching ImageData.');
-    let output=0;
-    // WASM: the rows' byte range is copied to scratch once, converted row by
-    // row, and the RGBA copied out (16 slack bytes for the SIMD reads).
-    if(wasm?.ready){const first=rowAt(startY),last=rowAt(endY-1),low=Math.min(first,last),span=Math.max(first,last)+rowLength-low,width=endX-startX,at=(span+19)&~3,{u8,clamped}=wasm.reserve(at+rgba.length);
-     u8.set(sourcePixels.subarray(low,low+span));for(let row=startY,out=at;row<endY;row++,out+=width*4)wasm.bgrToRgba(rowAt(row)-low,out,width);rgba.set(clamped.subarray(at,at+rgba.length));}
-    else if(littleEndian&&rgba.byteOffset%4===0){const words=new Uint32Array(rgba.buffer,rgba.byteOffset,rgba.length>>2);for(let row=startY;row<endY;row++)for(let input=rowAt(row),end=input+rowLength;input<end;input+=3,output++)words[output]=(0xff000000|sourcePixels[input]<<16|sourcePixels[input+1]<<8|sourcePixels[input+2])>>>0;}
-    else for(let row=startY;row<endY;row++)for(let input=rowAt(row),end=input+rowLength;input<end;input+=3,output+=4){rgba[output]=sourcePixels[input+2];rgba[output+1]=sourcePixels[input+1];rgba[output+2]=sourcePixels[input];rgba[output+3]=255;}
-    display.context.putImageData(image,x+startX,y+startY);onDisplayWrite(display.context.canvas,{source:drawingContext(sourceDC).bitmap,x:x+startX,y:y+startY,sourceX:sourceX+startX,sourceY:sourceY+startY,width:endX-startX,height:endY-startY});
-   }else for(let row=startY;row<endY;row++){
-    const dy=y+row,offset=(destination.topDown?dy:destination.height-1-dy)*destination.stride+(x+startX)*channels,input=rowAt(row);
-    destinationPixels.set(sourcePixels.subarray(input,input+rowLength),offset);
+    let inputBytes=sourcePixels,bias=0,converted=false;
+    // Keep a single upload for wide rows. A narrow dirty rectangle can span
+    // most of the bitmap in memory, even though only its clipped rows draw.
+    if(wasm?.ready){
+     const first=rowAt(startY),last=rowAt(endY-1),low=Math.min(first,last),span=Math.abs(first-last)+rowLength,width=endX-startX;
+     let capacity;
+     if(wasm.aliasedCapacity)capacity=wasm.aliasedCapacity(sourcePixels.buffer,rgba.buffer);
+     else{
+      const current=wasm.reserve(0).u8;
+      capacity=current.buffer===sourcePixels.buffer||current.buffer===rgba.buffer?current.byteLength:null;
+     }
+     const packedBytes=rowLength*(endY-startY),pack=capacity===null&&span>=2*packedBytes&&span-packedBytes>=1024&&
+      !sourcePixels.buffer.resizable&&Object.getPrototypeOf(sourcePixels)===Uint8Array.prototype&&!Object.hasOwn(sourcePixels,'subarray');
+     const at=((pack?packedBytes:span)+19)&~3,size=at+rgba.length;
+     if(capacity!==null&&size>capacity){
+      // Growing would detach the live DIB or ImageData. If they also alias
+      // each other, snapshot before the first RGBA write.
+      if(sourcePixels.buffer===rgba.buffer){inputBytes=new Uint8Array(sourcePixels.subarray(low,low+span));bias=low;}
+     }else{
+      const {u8,clamped}=wasm.reserve(size);
+      if(pack){
+       for(let row=startY,input=0;row<endY;row++,input+=rowLength){
+        const from=rowAt(row);u8.set(sourcePixels.subarray(from,from+rowLength),input);
+       }
+       wasm.bgrToRgba(0,at,width*(endY-startY));
+      }else{
+       u8.set(sourcePixels.subarray(low,low+span));
+       for(let row=startY,out=at;row<endY;row++,out+=width*4)wasm.bgrToRgba(rowAt(row)-low,out,width);
+      }
+      rgba.set(clamped.subarray(at,at+rgba.length));converted=true;
+     }
+    }
+    if(!converted){
+     let output=0;
+     if(littleEndian&&rgba.byteOffset%4===0){const words=new Uint32Array(rgba.buffer,rgba.byteOffset,rgba.length>>2);for(let row=startY;row<endY;row++)for(let input=rowAt(row)-bias,end=input+rowLength;input<end;input+=3,output++)words[output]=(0xff000000|inputBytes[input]<<16|inputBytes[input+1]<<8|inputBytes[input+2])>>>0;}
+     else for(let row=startY;row<endY;row++)for(let input=rowAt(row)-bias,end=input+rowLength;input<end;input+=3,output+=4){rgba[output]=inputBytes[input+2];rgba[output+1]=inputBytes[input+1];rgba[output+2]=inputBytes[input];rgba[output+3]=255;}
+    }
+    putDisplayImage(display,image,x+startX,y+startY);onDisplayWrite(display.context.canvas,{source:drawingContext(sourceDC).bitmap,x:x+startX,y:y+startY,sourceX:sourceX+startX,sourceY:sourceY+startY,width:endX-startX,height:endY-startY});
+   }else{
+    // Matching packed pitches and orientation make the entire clipped band
+    // contiguous, including when the first logical row is highest in memory.
+    if(endY-startY>1&&source.stride===rowLength&&destination.stride===rowLength&&
+       source.topDown===destination.topDown&&packedBlitView(sourcePixels)&&packedBlitView(destinationPixels)){
+     const first=source.topDown?startY:endY-1,from=rowAt(first);
+     const dy=y+first,to=(destination.topDown?dy:destination.height-1-dy)*destination.stride+(x+startX)*channels;
+     const length=(endY-startY)*rowLength;
+     if(to>=0&&to+length<=destinationPixels.length){
+      destinationPixels.set(sourcePixels.subarray(from,from+length),to);
+      return true;
+     }
+    }
+    for(let row=startY;row<endY;row++){
+     const dy=y+row,offset=(destination.topDown?dy:destination.height-1-dy)*destination.stride+(x+startX)*channels,input=rowAt(row);
+     destinationPixels.set(sourcePixels.subarray(input,input+rowLength),offset);
+    }
+   }
+   return true;
+  }
+  // Native Surface::Blit can copy the indexed primary into a 24-bit memory
+  // bitmap. A full RGBQUAD table covers every possible input byte. With private,
+  // disjoint storage and ordinary writes, a later row cannot fail or observe
+  // the previous write, so expand directly into the final BGR scanlines.
+  if(source.bitsPerPixel===8&&!display&&channels===3&&source.palette.length===1024&&
+     packedBlitView(sourcePixels)&&packedBlitView(source.palette)&&packedBlitView(destinationPixels)&&
+     sourcePixels.buffer instanceof ArrayBuffer&&source.palette.buffer instanceof ArrayBuffer&&
+     destinationPixels.buffer instanceof ArrayBuffer&&destinationPixels.buffer!==sourcePixels.buffer&&
+     destinationPixels.buffer!==source.palette.buffer&&destinationPixels.set===dibSet&&
+     sourcePixels.length>=source.height*source.stride&&destinationPixels.length>=destination.height*destination.stride){
+   const palette=source.palette;
+   for(let row=startY;row<endY;row++){
+    const sy=sourceY+row,dy=y+row;
+    let input=(source.topDown?sy:source.height-1-sy)*source.stride+sourceX+startX;
+    let output=(destination.topDown?dy:destination.height-1-dy)*destination.stride+(x+startX)*3;
+    for(const end=input+endX-startX;input<end;input++){
+     const color=sourcePixels[input]*4;
+     destinationPixels[output++]=palette[color];
+     destinationPixels[output++]=palette[color+1];
+     destinationPixels[output++]=palette[color+2];
+    }
    }
    return true;
   }
@@ -329,12 +522,12 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
    }
   }
   if(display){
-   const image=display.context.createImageData(endX-startX,endY-startY),rgba=image.data;
+   const image=takeDisplayImage(display,endX-startX,endY-startY),rgba=image.data;
    if(!(rgba instanceof Uint8ClampedArray)||rgba.length!==(endX-startX)*(endY-startY)*4)throw new TypeError('Canvas did not create matching ImageData.');
    // One opaque RGBA word per BGR pixel on little-endian hosts (the same bytes).
    if(littleEndian&&rgba.byteOffset%4===0){const words=new Uint32Array(rgba.buffer,rgba.byteOffset,rgba.length>>2);for(let input=0,output=0;input<copy.length;input+=3,output++)words[output]=(0xff000000|copy[input]<<16|copy[input+1]<<8|copy[input+2])>>>0;}
    else for(let input=0,output=0;input<copy.length;input+=3,output+=4){rgba[output]=copy[input+2];rgba[output+1]=copy[input+1];rgba[output+2]=copy[input];rgba[output+3]=255;}
-   display.context.putImageData(image,x+startX,y+startY);onDisplayWrite(display.context.canvas,{source:drawingContext(sourceDC).bitmap,x:x+startX,y:y+startY,sourceX:sourceX+startX,sourceY:sourceY+startY,width:endX-startX,height:endY-startY});
+   putDisplayImage(display,image,x+startX,y+startY);onDisplayWrite(display.context.canvas,{source:drawingContext(sourceDC).bitmap,x:x+startX,y:y+startY,sourceX:sourceX+startX,sourceY:sourceY+startY,width:endX-startX,height:endY-startY});
   }else for(let row=startY;row<endY;row++){
     const dy=y+row,offset=(destination.topDown?dy:destination.height-1-dy)*destination.stride+(x+startX)*channels;
     destinationPixels.set(copy.subarray((row-startY)*rowLength,(row-startY+1)*rowLength),offset);
@@ -361,9 +554,16 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   if(nil(output))return 1;
   const lines=Math.min(count,Math.max(0,b.height-start)),out=bytes(output),source=bytes(b.pixels);
   if(out.length<stride*lines)return 0;
+  const copyRow=lines>0&&b.bitsPerPixel===24&&independentDibCopy(source,out)&&source.length>=b.stride*b.height&&!Object.hasOwn(out,'fill')&&out.fill===dibFill;
+  if(copyRow&&stride===width*3&&b.stride===stride&&b.topDown===(height<0)){
+   const first=(b.topDown?b.height-start-lines:start)*stride;
+   out.set(source.subarray(first,first+lines*stride),0);
+   return lines;
+  }
   for(let row=0;row<lines;row++){
    const logical=height<0?b.height-start-lines+row:b.height-1-start-row,sourceRow=b.topDown?logical:b.height-1-logical;
-   for(let x=0;x<width;x++){
+   if(copyRow){const from=sourceRow*b.stride;out.set(source.subarray(from,from+width*3),row*stride);}
+   else for(let x=0;x<width;x++){
     const from=sourceRow*b.stride+(b.bitsPerPixel===1?(x>>3):x*(b.bitsPerPixel===8?1:3)),to=row*stride+x*3;
     if(b.bitsPerPixel===24)out.set(source.subarray(from,from+3),to);
     else{const index=(b.bitsPerPixel===1?(source[from]>>(7-(x&7)))&1:source[from])*4;if(index+2>=b.palette.length)throw new RangeError('GetDIBits references an undefined palette entry.');out.set(b.palette.subarray(index,index+3),to);}
@@ -380,7 +580,13 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   const b=bitmap(drawingContext(dc).bitmap);if(b.bitsPerPixel!==24)unsupported('font rasterization on indexed surfaces');const pixels=bytes(b.pixels),offset=(x,y)=>(b.topDown?y:b.height-1-y)*b.stride+x*3;
   return {width:b.width,height:b.height,read(x,y){const p=offset(x,y);return [pixels[p+2],pixels[p+1],pixels[p]];},write(x,y,rgb){const p=offset(x,y);pixels[p]=rgb[2];pixels[p+1]=rgb[1];pixels[p+2]=rgb[0];},raw:{bytes:pixels,at:offset,r:2,g:1,b:0,alpha:false},commit(){}};
  }
- function describeBitmap(handle){const b=bitmap(handle);return Object.freeze({width:b.width,height:b.height,bitsPerPixel:b.bitsPerPixel,stride:b.stride,topDown:b.topDown,kind:b.kind,paletteEntries:(b.palette?.length??0)/4});}
+ function describeBitmap(handle){
+  const b=bitmap(handle);
+  // Palette updates replace entries in place. Geometry, format and entry count
+  // stay fixed from allocation until deletion, including across actor paints.
+  return b.description??=Object.freeze({width:b.width,height:b.height,bitsPerPixel:b.bitsPerPixel,stride:b.stride,
+   topDown:b.topDown,kind:b.kind,paletteEntries:(b.palette?.length??0)/4});
+ }
  function bitmapPixels(handle){return bytes(bitmap(handle).pixels);}
  // Presentation readback (browser popup menus draw the original menu bitmaps):
  // top-down RGBA of a 1-, 8- or 24-bit owned bitmap, without a device context.

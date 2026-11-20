@@ -7,6 +7,8 @@
 // allocation, the pose state and any error message must match.
 import test from "node:test";
 import assert from "node:assert/strict";
+import {existsSync,readFileSync} from 'node:fs';
+import {decodeRawFrameDirectory} from '../web/raw-frame-directory.js';
 import { createNativeRuntimeMemory } from "../web/native-runtime-memory.js";
 import { prepareNativeBallzStorage, nativeBallzFrameStorage, nativeBallzCartesianStorage,
   nativeBallzAccessorsIntact } from "../web/native-ballz-storage.js";
@@ -17,6 +19,7 @@ import { createNativeRawFrameStorage, nativeRawFrameStorageData } from "../web/n
 import { createNativeInitialFrameSizing } from "../web/native-initial-frame-sizing.js";
 import { createNativeFrameBounds } from "../web/native-frame-bounds.js";
 import { createNativeFramePose } from "../web/native-frame-pose.js";
+import {updateNativeLnzBallGroups} from '../web/native-lnz-ball-groups.js';
 import { createNativeRawFrameComposition } from "../web/native-raw-frame-composition.js";
 
 function random(seed) {
@@ -34,7 +37,8 @@ const int = (next, low, high) => low + Math.floor(next() * (high - low + 1));
 function fixture(seed, options = {}) {
   const next = random(seed), allocations = [];
   const memory = createNativeRuntimeMemory({ allocateBytes(size) {
-    const raw = new Uint8Array(size); for (let i = 0; i < size; i++) raw[i] = int(next, 0, 255);
+    const raw = new Uint8Array(size===options.sharedCartesianBytes?new SharedArrayBuffer(size):size);
+    for (let i = 0; i < size; i++) raw[i] = int(next, 0, 255);
     allocations.push(raw); return raw;
   } });
   const allocate = memory.hostServices.allocateNativePetConstruction;
@@ -97,7 +101,89 @@ function compare(seed, options, run, mutate = () => {}) {
 const world = f => ({ getRawFrameNode: () => f.node });
 const sizing = f => createNativeInitialFrameSizing({}, world(f)).apply("node", f.state, f.frame, f.count);
 const bounds = f => createNativeFrameBounds({}, world(f)).apply("node", f.state, f.frame, f.count);
+
+test('native Pig walk bounds validate complete Cartesian capacity without a second ball traversal',async t=>{
+  const asset=path=>new URL('../assets/'+path,import.meta.url);
+  const header=asset('species/dogz/animations/DOG.bhd'),breed=asset('breeds/pigz/Pig/lnz/PG.lnz');
+  if(![header,breed].every(existsSync)){t.skip('requires the original Dog animation and Pig definition');return;}
+  const directory=decodeRawFrameDirectory(readFileSync(header)),group=directory.groupEnds.findIndex(end=>end>3397);
+  assert.ok(group>=0&&directory.groupEnds[group]>3405);assert.equal(directory.ballCount,67);
+  const frameFile=asset(`species/dogz/animations/DOG${group}.bdt`);
+  if(!existsSync(frameFile)){t.skip('requires original Dog walking frame data');return;}
+  const data=readFileSync(frameFile),lnz=readFileSync(breed,'latin1');
+  const section=name=>lnz.split('['+name+']')[1].split(/\r?\n\[/)[0].split(/\r?\n/).filter(line=>/^\s*-?\d/.test(line));
+  const omissions=section('Omissions').map(line=>parseInt(line,10));
+  const balls=section('Ballz Info');
+  const module=new URL('../web/native-frame-bounds.js',import.meta.url);
+  const source=readFileSync(module,'utf8').replace(/from "(\.\/[^"\n]+)"/g,(_,name)=>`from "${new URL(name,module)}"`)
+    .replace('ball < count; ball++) {','ball < count; ball++) { visits.validation++;')
+    .replace('ball < capturedCount; ball++) {','ball < capturedCount; ball++) { visits.bounds++;');
+  const observed=await import('data:text/javascript;base64,'+Buffer.from('export const visits={validation:0,bounds:0};\n'+source).toString('base64'));
+  const fast=fixture(17,{base:67,added:0,capacity:67}),slow=fixture(17,{base:67,added:0,capacity:67});
+  checked(slow);
+  for(const f of [fast,slow]){
+    f.lnz.field35cc.fill(0);for(const i of omissions)if(i<67)f.lnz.field35cc[i]=1;
+    for(let i=0;i<67;i++)f.frame.field144[i]=Math.trunc((directory.sizes[i]+Number(balls[i].trim().split(/[\s,]+/)[5]))/2);
+  }
+  const api=observed.createNativeFrameBounds({},world(fast));
+  for(const offset of directory.frameOffsets.slice(3397,3406)){
+    const records=data.subarray(offset+14,offset+14+670);assert.equal(records.length,670);
+    fast.cartesian.bytes.set(records);slow.cartesian.bytes.set(records);
+    api.apply('node',fast.state,fast.frame,67);bounds(slow);
+    assert.deepEqual(fast.state.words,slow.state.words);assert.deepEqual([...fast.frame],[...slow.frame]);
+  }
+  assert.deepEqual(observed.visits,{validation:0,bounds:9*67});
+});
 const pose = f => createNativeFramePose({}, world(f)).apply("node", f.state, f.frame, f.frames[0], f.count);
+test('shared Cartesian head rotations keep live neck reads and neutral writes',()=>{
+ const f=fixture(17,{base:4,added:0,capacity:4,sharedCartesianBytes:40,pivot:1,areas:[8,0,8,0]});
+ const buffer=f.cartesian.bytes.buffer;assert.ok(buffer instanceof SharedArrayBuffer);
+ const read=DataView.prototype.getInt16,write=DataView.prototype.setInt16;
+ for(const yaw of [0,32]){
+  f.state.field54=yaw;f.state.field58=0;f.state.field5c=0;
+  const reads=[],writes=[];
+  try{
+   DataView.prototype.getInt16=function(at,...rest){if(this.buffer===buffer)reads.push(at);return read.call(this,at,...rest);};
+   DataView.prototype.setInt16=function(at,...rest){if(this.buffer===buffer)writes.push(at);return write.call(this,at,...rest);};
+   createNativeFramePose({},world(f)).apply('node',f.state,f.frame,f.frames[0],4,f.state.words);
+  }finally{DataView.prototype.getInt16=read;DataView.prototype.setInt16=write;}
+  assert.deepEqual(reads,[10,12,14,0,2,4,10,12,14,20,22,24]);
+  assert.deepEqual(writes,[0,2,4,20,22,24]);
+ }
+});
+test('Pig walking head rotations skip neutral Cartesian writes and read the private neck pivot once per turned pose',t=>{
+ const asset=path=>new URL('../assets/'+path,import.meta.url);
+ const master=asset('species/dogz/lnz/DOGMASTER.lnz'),header=asset('species/dogz/animations/DOG.bhd');
+ if(![master,header].every(existsSync)){t.skip('requires the original Dog anatomy and walking clip used by Pig');return;}
+ const directory=decodeRawFrameDirectory(readFileSync(header)),group=directory.groupEnds.findIndex(end=>end>3397);
+ const frames=asset('species/dogz/animations/DOG'+group+'.bdt');
+ if(!existsSync(frames)){t.skip('requires the original Dog walking clip used by Pig');return;}
+ const pivot=Number(readFileSync(master,'latin1').match(/^\s*(\d+)\s+neck\b/im)[1]);
+ const count=directory.ballCount;assert.equal(count,67);assert.equal(pivot,54);
+ const anatomy={field18:2,field8:count,fieldc:0,field74:new Int32Array(count),field10014:new Int32Array(48)};
+ updateNativeLnzBallGroups(anatomy);assert.ok(anatomy.field70>20);
+ const fast=fixture(5,{base:count,added:0,pivot}),slow=fixture(5,{base:count,added:0,pivot});checked(slow);
+ const data=readFileSync(frames);
+ for(const [step,angle] of [0,16].entries()){
+  const start=directory.frameOffsets[3397+step]+14,records=data.subarray(start,start+count*10);
+  for(const f of [fast,slow]){
+   f.lnz.field74.set(anatomy.field74);f.cartesian.bytes.set(records);
+   f.state.field54=angle;f.state.field58=-angle;f.state.field5c=angle;
+  }
+  const run=f=>createNativeFramePose({},world(f)).apply('node',f.state,f.frame,f.frames[0],count,f.state.words);
+  run(slow);
+  const buffer=fast.cartesian.bytes.buffer,read=DataView.prototype.getInt16,write=DataView.prototype.setInt16;
+  let reads=0,writes=0;
+  try{
+   DataView.prototype.getInt16=function(...args){if(this.buffer===buffer)reads++;return read.apply(this,args);};
+   DataView.prototype.setInt16=function(...args){if(this.buffer===buffer)writes++;return write.apply(this,args);};
+   run(fast);
+  }finally{DataView.prototype.getInt16=read;DataView.prototype.setInt16=write;}
+  assert.deepEqual(fast.cartesian.bytes,slow.cartesian.bytes);
+  if(angle)assert.notDeepEqual(Buffer.from(fast.cartesian.bytes.subarray(0,count*10)),records);
+  assert.deepEqual([reads,writes],angle?[3+anatomy.field70*3,anatomy.field70*3]:[0,0]);
+ }
+});
 // Blend frames 1 and 2 at the given weight; alignment supplies the angle.
 function blend(weight, angle) {
   return f => {
@@ -162,6 +248,29 @@ test("checked failures and partial writes are identical", () => {
     const result = compare(17, {}, run, f => f.memory.hostServices.freeNativePetConstruction(f.node));
     assert.match(result.error, /freed/);
   }
+});
+
+test('partial Cartesian bounds allow omitted trailing balls and fault at the first visible missing record',()=>{
+  for(const lastVisible of [false,true]){
+    const actual=compare(19,{base:6,added:0,capacity:4},bounds,f=>{
+      f.lnz.field35cc.fill(0,0,4);f.lnz.field35cc[4]=1;f.lnz.field35cc[5]=lastVisible?0:1;
+    });
+    if(lastVisible)assert.match(actual.error,/points\[5\]/);
+    else assert.equal(actual.error,null);
+  }
+});
+
+for(const field of ['record buffer','backing resizable'])test(`frame bounds do not consult a shadow ${field} getter`,()=>{
+  const reads=[];
+  const actual=compare(21,{base:6,added:0,capacity:6},bounds,f=>{
+    const data=nativeCartesianRecordData(f.cartesian.points),buffer=data.buffer;
+    const onView=field==='record buffer';
+    Object.defineProperty(onView?data:buffer,onView?'buffer':'resizable',{configurable:true,get(){
+      reads.push(field);f.lnz.field35cc[0]=1;return onView?buffer:false;
+    }});
+    f.lnz.field35cc[0]=0;
+  });
+  assert.equal(actual.error,null);assert.deepEqual(reads,[]);
 });
 
 test("aliased scratch and raw frames take the checked composition code", () => {

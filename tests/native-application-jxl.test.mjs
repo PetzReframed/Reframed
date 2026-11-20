@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,webcrypto} from 'node:crypto';
+import {getEventListeners} from 'node:events';
 import {loadBrowserPictureJxl,browserPictureJxlPack,writeBrowserPictureJxlPackage} from '../web/browser-picture-jxl.js';
 import {createBrowserPictureKeeper} from '../web/browser-picture-keep.js';
 import {readNativeApplicationJxl,rebuildNativeApplicationJxl} from '../web/native-application-jxl.js';
@@ -187,6 +188,100 @@ function controlledKeeper(slots=1){
  const calls=[],waiters=[];
  return{slots,calls,waitForCall(index){return calls[index]?Promise.resolve(calls[index]):new Promise(resolve=>{waiters[index]=resolve;});},unpack(bytes,options){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});calls.push({value:bytes[0],signal:options?.signal,resolve:()=>resolve(Uint8Array.of(bytes[0])),reject});waiters[calls.length-1]?.(calls.at(-1));return promise;},async drain(){for(let i=0;i<10;i++){for(const call of calls)call.resolve();await turn();}}};
 }
+
+test('picture startup schedules only the available decoder slots for a many-picture file',async()=>{
+ const {data,form}=controlledForm(48);
+ for(const slots of [1,2]){
+  let peak=0,started=0;
+  const keeper={slots,async unpack(bytes,{signal}){
+   started++;
+   peak=Math.max(peak,getEventListeners(signal,'abort').length);
+   await turn();
+   return Uint8Array.of(bytes[0]);
+  }};
+  assert.deepEqual(await rebuildNativeApplicationJxl(form,data.length,keeper),data);
+  assert.equal(started,48);
+  assert.equal(peak,slots,'queued packages should occupy no cancellation listeners until a decoder slot is available');
+ }
+});
+
+test('a small file gets the next free decoder while a many-picture file is rebuilding',async()=>{
+ const large=controlledForm(8),small=controlledForm(1),keeper=controlledKeeper();
+ const first=rebuildNativeApplicationJxl(large.form,large.data.length,keeper);
+ await keeper.waitForCall(0);
+ const second=rebuildNativeApplicationJxl(small.form,small.data.length,keeper);
+ try{
+  keeper.calls[0].resolve();
+  const next=await keeper.waitForCall(1);
+  assert.notEqual(next.signal,keeper.calls[0].signal,'the pending small file owns the second decode');
+  next.resolve();
+  assert.deepEqual(await second,small.data);
+ }finally{
+  await keeper.drain();
+  await Promise.all([first,second]);
+ }
+ assert.deepEqual(await first,large.data);
+});
+
+test('picture-only files reserve their expanded buffer only when a decoded picture is ready',async()=>{
+ const size=65536,data=new Uint8Array(size).fill(7),pkg=new Uint8Array(12).fill(7);
+ const form=writeForm(data,[{offset:0,length:size,package:pkg}]);
+ const decoding=Promise.withResolvers(),started=Promise.withResolvers(),cancel=new AbortController();
+ const keeper={slots:1,unpack(){started.resolve();return decoding.promise;}};
+ const Bytes=Uint8Array;let outputs=0;
+ globalThis.Uint8Array=new Proxy(Bytes,{construct(type,args){
+  if(args[0]===size)outputs++;
+  return Reflect.construct(type,args);
+ }});
+ const first=rebuildNativeApplicationJxl(form,size,keeper);
+ const waiting=rebuildNativeApplicationJxl(form,size,keeper,{signal:cancel.signal});
+ const cancelled=assert.rejects(waiting,{name:'AbortError'});
+ try{
+  await started.promise;
+  cancel.abort();await cancelled;
+  assert.equal(outputs,0,'waiting and cancelled jobs have no expanded destination');
+  decoding.resolve(data);
+  const result=await first;
+  assert.equal(outputs,1);assert.deepEqual(result,data);
+  result[0]=1;assert.equal(data[0],7,'the returned file owns its bytes');
+ }finally{
+  cancel.abort();decoding.resolve(data);
+  await Promise.allSettled([first,waiting,cancelled]);globalThis.Uint8Array=Bytes;
+ }
+});
+
+test('single-use picture packages do not build individual placement lists',async t=>{
+ const data=Uint8Array.of(3,8,8,5,9),a=new Uint8Array(12).fill(3),b=new Uint8Array(12).fill(8),
+  c=new Uint8Array(12).fill(5),d=new Uint8Array(12).fill(9);
+ const pictures=[a,b,b,c,d],form=writeForm(data,pictures.map((picture,offset)=>({offset,length:1,package:picture})));
+ const original=Array.prototype.push,seen=new WeakSet(),placementLists=[];
+ t.after(()=>{Array.prototype.push=original;});
+ Array.prototype.push=function(...items){
+  const value=items[0];
+  if(items.length===1&&value&&typeof value==='object'&&Object.hasOwn(value,'offset')&&Object.hasOwn(value,'package')){
+   if(seen.has(value)&&this.length===0)placementLists.push(value.package);
+   seen.add(value);
+  }
+  return original.apply(this,items);
+ };
+ const decoded=[];
+ const rebuilt=await rebuildNativeApplicationJxl(form,data.length,{slots:1,unpack:async bytes=>{
+  decoded.push(bytes[0]);return Uint8Array.of(bytes[0]);
+ }});
+ assert.deepEqual(rebuilt,data);assert.deepEqual(decoded,[3,8,5,9]);
+ assert.deepEqual(placementLists,[1],'only the package used twice needs more placement storage');
+});
+
+test('literal gaps are snapshotted before progress callbacks while shared pictures keep independent placements',async()=>{
+ const data=Uint8Array.of(1,7,2,9,9,7,3),a=new Uint8Array(12).fill(7),b=new Uint8Array(12).fill(9);
+ const form=writeForm(data,[{offset:1,length:1,package:a},{offset:3,length:2,package:b},{offset:5,length:1,package:a}]);
+ const {rest,packages}=readNativeApplicationJxl(form,data.length);
+ const reads=[];
+ const result=await rebuildNativeApplicationJxl(form,data.length,{
+  slots:1,unpack:async input=>{reads.push(input[0]);return input[0]===7?Uint8Array.of(7):Uint8Array.of(9,9);}
+ },{onProgress:({done})=>{if(!done)form.fill(0,rest,packages[0].start);}});
+ assert.deepEqual(result,data);assert.deepEqual(reads,[7,9]);
+});
 
 test('rebuild progress counts completed packages, not places or starts',async()=>{
  const {data,form}=controlledForm(),keeper=controlledKeeper(2),progress=[];
