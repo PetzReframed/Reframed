@@ -13,7 +13,7 @@ class PickUpPlanEvidence(unittest.TestCase):
  def test_all32_inherit_reset_and_plan_dependencies(self):
   import pefile
   root=Path(os.environ['PETZ_GAME_DIR']);p=pefile.PE(str(root/'Petz 5.exe'));exports={x.ordinal:x.address+0x400000 for x in p.DIRECTORY_ENTRY_EXPORT.symbols}
-  rows=[json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}',(Path(__file__).parents[2]/'web/native-breed-startup-values.js').read_text())];self.assertEqual(len(rows),32)
+  rows=[json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}',(Path(__file__).parents[2]/'web/petz/native-breed-startup-values.js').read_text())];self.assertEqual(len(rows),32)
   for row in rows:
    module=pefile.PE(str(root/'Resource'/('Catz' if row['name'].endswith('.cat') else 'Dogz')/row['name']));imports={x.address:x for d in module.DIRECTORY_ENTRY_IMPORT for x in d.imports}
    for slot,target in [(0x64c,0x4f3bc0),(0x654,0x4f3cb0),(0x6d0,0x4f4c10),(0x6e8,0x4f50f0),(0x6b0,0x4f48b0),(0x8d8,0x57d700),(0x744,0x4f5ba0),(0x748,0x4f5c40),(0x6b8,0x4f4990),(0x310,0x57e4c0),(0x350,0x4b5910)]:

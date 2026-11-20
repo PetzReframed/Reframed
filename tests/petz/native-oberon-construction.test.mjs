@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeOberonStorage, bindNativeOberonGlobals, createNativeOberonConstruction, nativeOberonSceneReferences } from '../../web/native-oberon-construction.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeOberonStorage, bindNativeOberonGlobals, createNativeOberonConstruction, nativeOberonSceneReferences } from '../../web/petz/native-oberon-construction.js';
 
 function fixture() {
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });

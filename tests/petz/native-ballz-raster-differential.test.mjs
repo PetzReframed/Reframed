@@ -1,21 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createNativeScreenSurface} from '../../web/native-screen-surface.js';
-import {createNativeLineScanlines} from '../../web/native-line-scanlines.js';
-import {createNativeSurfaceCircle} from '../../web/native-surface-circle.js';
-import {createNativeFilledCircle} from '../../web/native-filled-circle.js';
-import {createNativeThinCircle} from '../../web/native-thin-circle.js';
-import {createNativeThickCircle} from '../../web/native-thick-circle.js';
-import {createNativeClippedCircle} from '../../web/native-clipped-circle.js';
-import {createNativeRotatedCircle} from '../../web/native-rotated-circle.js';
-import {createNativeCircleTexture} from '../../web/native-circle-texture.js';
-import {createNativeSurfaceLine} from '../../web/native-surface-line.js';
-import {createNativeBallzWhiskers} from '../../web/native-ballz-whiskers.js';
-import {fillNativePaletteSpan,copyNativeTextureSpan} from '../../web/native-palette-spans.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createNativeScreenSurface} from '../../web/petz/native-screen-surface.js';
+import {createNativeLineScanlines} from '../../web/petz/native-line-scanlines.js';
+import {createNativeSurfaceCircle} from '../../web/petz/native-surface-circle.js';
+import {createNativeFilledCircle} from '../../web/petz/native-filled-circle.js';
+import {createNativeThinCircle} from '../../web/petz/native-thin-circle.js';
+import {createNativeThickCircle} from '../../web/petz/native-thick-circle.js';
+import {createNativeClippedCircle} from '../../web/petz/native-clipped-circle.js';
+import {createNativeRotatedCircle} from '../../web/petz/native-rotated-circle.js';
+import {createNativeCircleTexture} from '../../web/petz/native-circle-texture.js';
+import {createNativeSurfaceLine} from '../../web/petz/native-surface-line.js';
+import {createNativeBallzWhiskers} from '../../web/petz/native-ballz-whiskers.js';
+import {fillNativePaletteSpan,copyNativeTextureSpan} from '../../web/petz/native-palette-spans.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 import * as reference from './native-raster-reference-fixture.mjs';
 
 // The typed-array rasterizers must equal the previous per-channel DataView

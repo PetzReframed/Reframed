@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';import {spawnSync} from 'node:child_process';import {fileURLToPath,pathToFileURL} from 'node:url';
 import {gunzipSync} from 'node:zlib';
-import {createBrowserVoiceMatcher,parseVoiceDictionary} from '../../web/browser-voice-matcher.js';
-import {voskWordSymbols,createVoskLexicon,voskNameSpellings,voskGrammar} from '../../web/browser-voice-vosk.js';
-import {buildNativeVoiceDictionary,nativeVoiceVocabularySummary} from '../../web/native-voice-vocabulary.js';
+import {createBrowserVoiceMatcher,parseVoiceDictionary} from '../../web/petz/browser-voice-matcher.js';
+import {voskWordSymbols,createVoskLexicon,voskNameSpellings,voskGrammar} from '../../web/petz/browser-voice-vosk.js';
+import {buildNativeVoiceDictionary,nativeVoiceVocabularySummary} from '../../web/petz/native-voice-vocabulary.js';
 // The closed-vocabulary engine: grammar building without the model, then the
 // generated fixtures (tests/petz/fixtures/voice) through the capture worklet, the
 // pinned Vosk engine and model (python -m tools.petz.fetch_voice_engine) and the
@@ -46,7 +46,7 @@ const installedDictionary=()=>existsSync(dictionaryPath)?parseVoiceDictionary(gu
 function wav(name){const b=readFileSync(`${fixtures}/${name}`);assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.readUInt32LE(24),16000);const n=b.readUInt32LE(40)/2,out=new Float32Array(n);for(let i=0;i<n;i++)out[i]=b.readInt16LE(44+i*2)/32768;return out;}
 async function worklet(){
  let Processor=null;globalThis.sampleRate=16000;globalThis.AudioWorkletProcessor=class{constructor(){this.port={postMessage:m=>this.sent.push(m),onmessage:null};this.sent=[];}};globalThis.registerProcessor=(_name,cls)=>{Processor=cls;};
- await import(pathToFileURL(`${root}/web/browser-voice-capture-worklet.js`).href+'?'+Math.random());
+ await import(pathToFileURL(`${root}/web/petz/browser-voice-capture-worklet.js`).href+'?'+Math.random());
  return samples=>{const p=new Processor();p.sent=[];for(let i=0;i<samples.length;i+=128)p.process([[samples.subarray(i,i+128)]]);p.finish();return p.sent.filter(m=>m.type==='segment').map(m=>m.audio);};
 }
 function vocabulary(){

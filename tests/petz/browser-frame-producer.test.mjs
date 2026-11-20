@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserFrameProducer} from '../../web/browser-frame-producer.js';
+import {createBrowserFrameProducer} from '../../web/petz/browser-frame-producer.js';
 
 // One turn of the producer: a publication runs as a microtask and sets a 0 ms timer for the poses it draws afterwards.
 // Timers of one delay run in the order they were set, so a 0 ms timer set after the publication's microtask ends after

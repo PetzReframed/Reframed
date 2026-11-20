@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetState69} from '../../web/native-pet-state69.js';
+import {createNativePetState69} from '../../web/petz/native-pet-state69.js';
 
 // State69 4fa960 (mount): entry/exit order, the attach on counter1, the +318
 // snapshot on counter2, the +3d8 return-within-15 end and completion phases.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserCheatOptions,runBrowserCheatOperation,BROWSER_CHEAT_CONTROLS,browserCheatControlKey} from '../../web/browser-cheat-options.js';
+import {createBrowserCheatOptions,runBrowserCheatOperation,BROWSER_CHEAT_CONTROLS,browserCheatControlKey} from '../../web/petz/browser-cheat-options.js';
 function fixture(){
  const calls=[],state={state:'initialized',phase:2},rows=[{id:'pet-1',name:'Mittens'}],gates={allowed:true,busy:false};
  const inventory={snapshot:()=>({toys:{available:8,total:110}}),apply:r=>{calls.push(['inventory',r]);return 'Toys unlocked.';}},pets={snapshot:()=>rows,apply:r=>{calls.push(['pet',r]);return 'Pet updated.';}};

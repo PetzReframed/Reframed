@@ -4,16 +4,16 @@ import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {closeSync,existsSync,openSync,readFileSync,readSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {CUSTOM_BREED_LIMITS,CustomBreedError,customBreedSha256,readBreedModule,matchBreedParent,matchBreedProgram,inspectCustomBreedFile,customBreedClash,buildBreedStartupPacket} from '../../web/custom-breed-file.js';
-import {NATIVE_BREED_CODE_EVIDENCE,NATIVE_PETZ4_BREED_CODE_EVIDENCE} from '../../web/native-breed-code-evidence.js';
-import {createNativeStartupResourcesFromPayload} from '../../web/native-texture-resources.js';
+import {CUSTOM_BREED_LIMITS,CustomBreedError,customBreedSha256,readBreedModule,matchBreedParent,matchBreedProgram,inspectCustomBreedFile,customBreedClash,buildBreedStartupPacket} from '../../web/petz/custom-breed-file.js';
+import {NATIVE_BREED_CODE_EVIDENCE,NATIVE_PETZ4_BREED_CODE_EVIDENCE} from '../../web/petz/native-breed-code-evidence.js';
+import {createNativeStartupResourcesFromPayload} from '../../web/petz/native-texture-resources.js';
 import {makeHexedBreed,recolourBallz,breedResource,breedLnzText} from './custom-breed-fixture.mjs';
-import {prepareNativeCustomBreeds} from '../../web/native-custom-breeds.js';
-import {prepareCustomBreedFile} from '../../web/custom-breed-file.js';
-import {createNativeBreedStartupDispatch} from '../../web/native-breed-dispatch.js';
-import {createNativeBreedModulePlatform} from '../../web/native-breed-module-platform.js';
-import {getNativeBreedVtableEvidence,isNativeBreedChildDigest,nativeBreedEvidenceForDigest,admitNativeBreedChild} from '../../web/native-breed-startup-values.js';
-import {createNativeResourceModuleRegistry} from '../../web/native-texture-resources.js';
+import {prepareNativeCustomBreeds} from '../../web/petz/native-custom-breeds.js';
+import {prepareCustomBreedFile} from '../../web/petz/custom-breed-file.js';
+import {createNativeBreedStartupDispatch} from '../../web/petz/native-breed-dispatch.js';
+import {createNativeBreedModulePlatform} from '../../web/petz/native-breed-module-platform.js';
+import {getNativeBreedVtableEvidence,isNativeBreedChildDigest,nativeBreedEvidenceForDigest,admitNativeBreedChild} from '../../web/petz/native-breed-startup-values.js';
+import {createNativeResourceModuleRegistry} from '../../web/petz/native-texture-resources.js';
 import {gameFiles} from './game-files.mjs';
 
 const root=fileURLToPath(new URL('../..',import.meta.url)),hash=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -160,8 +160,8 @@ test('independent breed packs mount original names immutably and retain local an
  const breed=(name,id)=>({fileName:name+'.cat',bytes:makeHexedBreed(calico,{parentName:'Calico',name,id})});
  const local=breed('Hexcat',21001),peer=breed('Hexdog',21002);
  const owner=await prepareNativeCustomBreeds({payload:{breeds:[parentPacket]},files:[local]});
- const {mountModPacks}=await import('../../web/browser-mod-runtime.js');
- const {createBrowserRuntimeFilesystem}=await import('../../web/browser-runtime-filesystem.js');
+ const {mountModPacks}=await import('../../web/petz/browser-mod-runtime.js');
+ const {createBrowserRuntimeFilesystem}=await import('../../web/petz/browser-runtime-filesystem.js');
  const folder='C:\\Petz\\Resource\\Catz',fs=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz',folder],currentDirectory:'C:\\Petz'});
  const pack=(key,files)=>({key:key+'@1.0.0',manifest:{name:{en:key},dependencies:[]},
   content:files.map(({fileName})=>({type:'breeds',path:'assets/breeds/'+fileName,target:key+':'+fileName.split('.')[0].toLowerCase()})),
@@ -186,7 +186,7 @@ test('independent breed packs mount original names immutably and retain local an
 });
 
 test('damaged local breed inventory signals pack startup while retaining readable local files',async()=>{
- const {loadBrowserLocalBreedFiles}=await import('../../web/browser-local-files-store.js');
+ const {loadBrowserLocalBreedFiles}=await import('../../web/petz/browser-local-files-store.js');
  const bytes=new Uint8Array([1]),files=[{folder:'catz',name:'Hexcat.cat',bytes}];
  for(const [folder,expected] of [['palettes',false],['dogz',true],['catz',true]]){
   let damaged=false,closed=false;
@@ -199,8 +199,8 @@ test('damaged local breed inventory signals pack startup while retaining readabl
 test('additive breed selection sees verified local identities and retail adoption names before mounting',async context=>{
  const fixture=lightCalico(context);if(!fixture)return;
  const {memoryIndexedDB}=await import('./local-files-idb-model.mjs');
- const {openBrowserLocalFilesStore,readBrowserLocalBreedInventory}=await import('../../web/browser-local-files-store.js');
- const {additiveBreedClash}=await import('../../web/custom-breed-file.js');
+ const {openBrowserLocalFilesStore,readBrowserLocalBreedInventory}=await import('../../web/petz/browser-local-files-store.js');
+ const {additiveBreedClash}=await import('../../web/petz/custom-breed-file.js');
  const model=memoryIndexedDB(),options={indexedDB:model.indexedDB};
  assert.deepEqual(await readBrowserLocalBreedInventory(options),[]);
  const bytes=makeHexedBreed(fixture.calico,{parentName:'Calico',name:'Hexcat',id:21001});
@@ -222,8 +222,8 @@ test('additive breed selection sees verified local identities and retail adoptio
 test('a failed Local Files migration keeps the original breed database for a retry',async context=>{
  const fixture=lightCalico(context);if(!fixture)return;
  const {memoryIndexedDB}=await import('./local-files-idb-model.mjs');
- const {openBrowserCustomBreedStore}=await import('../../web/browser-custom-breed-store.js');
- const {migrateBrowserCustomBreedFiles,openBrowserLocalFilesStore}=await import('../../web/browser-local-files-store.js');
+ const {openBrowserCustomBreedStore}=await import('../../web/petz/browser-custom-breed-store.js');
+ const {migrateBrowserCustomBreedFiles,openBrowserLocalFilesStore}=await import('../../web/petz/browser-local-files-store.js');
  const old=memoryIndexedDB(),local=memoryIndexedDB(),indexedDB=old.indexedDB,deleted=[];
  indexedDB.deleteDatabase=name=>{deleted.push(name);const request={};queueMicrotask(()=>request.onsuccess());return request;};
  const original=await openBrowserCustomBreedStore({indexedDB});
@@ -256,9 +256,9 @@ test('a failed Local Files migration keeps the original breed database for a ret
 test('an opted-in local breed archive reopens at its native path after the installer closes and intake is disabled',async context=>{
  const fixture=lightCalico(context);if(!fixture)return;
  const {idbModel}=await import('../shared/mod-music-idb-model.mjs');
- const {createBrowserModService}=await import('../../web/browser-mod-service.js');
- const {startBrowserModRuntime}=await import('../../web/browser-mod-runtime.js');
- const {createBrowserRuntimeFilesystem}=await import('../../web/browser-runtime-filesystem.js');
+ const {createBrowserModService}=await import('../../web/petz/browser-mod-service.js');
+ const {startBrowserModRuntime}=await import('../../web/petz/browser-mod-runtime.js');
+ const {createBrowserRuntimeFilesystem}=await import('../../web/petz/browser-runtime-filesystem.js');
  const {buildPack,buildArchive,png,tone,ENGINE}=await import('./mod-pack-fixture.mjs');
  const {lockManager}=await import('./mod-service-fixture.mjs');
  const indexedDB=idbModel().indexedDB,locks=lockManager();
@@ -305,8 +305,8 @@ test('an opted-in local breed archive reopens at its native path after the insta
   await assert.rejects(reopened.disable(pack.key),error=>error.code==='saved-breed-in-use');
   await assert.rejects(reopened.importLocal(file),error=>error.code==='unsupported-type');
   const {memoryIndexedDB}=await import('./local-files-idb-model.mjs');
-  const {openBrowserLocalFilesStore}=await import('../../web/browser-local-files-store.js');
-  const {readSelectedModBreedInventory}=await import('../../web/browser-mod-store.js');
+  const {openBrowserLocalFilesStore}=await import('../../web/petz/browser-local-files-store.js');
+  const {readSelectedModBreedInventory}=await import('../../web/petz/browser-mod-store.js');
   const local=await openBrowserLocalFilesStore({indexedDB:memoryIndexedDB().indexedDB,
    configuration:{mods:{...config,allowBreedPacks:false}},locks,selectedBreedInventory:()=>readSelectedModBreedInventory(indexedDB)});
   try{await assert.rejects(local.put({folder:'catz',name:'Hexcat.cat',bytes,stat:{mtime:1,ctime:1}}),error=>error.code==='breed:name-clash');}
@@ -325,8 +325,8 @@ test('breed pack store rechecks late Local Files ownership, selected peers and t
  const fixture=lightCalico(context);if(!fixture)return;
  const {idbModel}=await import('../shared/mod-music-idb-model.mjs');
  const {memoryIndexedDB}=await import('./local-files-idb-model.mjs');
- const {openBrowserLocalFilesStore,readBrowserLocalBreedInventory}=await import('../../web/browser-local-files-store.js');
- const {createModPackStore,openModPackBackend,readSelectedModBreedInventory}=await import('../../web/browser-mod-store.js');
+ const {openBrowserLocalFilesStore,readBrowserLocalBreedInventory}=await import('../../web/petz/browser-local-files-store.js');
+ const {createModPackStore,openModPackBackend,readSelectedModBreedInventory}=await import('../../web/petz/browser-mod-store.js');
  const {buildPack,buildArchive,ENGINE}=await import('./mod-pack-fixture.mjs');
  const {lockManager}=await import('./mod-service-fixture.mjs');
  const localOptions={indexedDB:memoryIndexedDB().indexedDB},modIDB=idbModel().indexedDB;
@@ -364,7 +364,7 @@ test('breed pack store rechecks late Local Files ownership, selected peers and t
   const restored={...blocked,key:'catz\\hexcat.cat',size:blocked.bytes.length,id:hash(blocked.bytes)};
   await assert.rejects(local.restoreFiles([restored]),reason('breed:id-clash'));
   assert.deepEqual(await local.list(),[]);
-  const {restoreBrowserPlayerBackup,exportBrowserPlayerBackup}=await import('../../web/browser-player-backup.js');
+  const {restoreBrowserPlayerBackup,exportBrowserPlayerBackup}=await import('../../web/petz/browser-player-backup.js');
   const source=await openBrowserLocalFilesStore({indexedDB:memoryIndexedDB().indexedDB});
   const writes=[];
   const empty={loadFiles:async()=>[],restoreFiles:async entries=>{writes.push(entries);return{imported:entries.length};}};
@@ -404,8 +404,8 @@ test('breed pack store rechecks late Local Files ownership, selected peers and t
 test('failed second native breed binding releases both identities for a same-name pack with different bytes',async context=>{
  const fixture=lightCalico(context,true);if(!fixture)return;
  const {calico,parentPacket}=fixture;
- const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
- const {createNativeSharedWorldRouting}=await import('../../web/native-shared-world-routing.js');
+ const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+ const {createNativeSharedWorldRouting}=await import('../../web/petz/native-shared-world-routing.js');
  const registry=createNativeResourceModuleRegistry(),memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  const routing=createNativeSharedWorldRouting({...memory.hostServices},memory,{moduleRegistry:registry});
  const owner=await prepareNativeCustomBreeds({payload:{breeds:[parentPacket]}});

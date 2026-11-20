@@ -65,13 +65,13 @@ def reference_palette(colors=WINDOWS_SYSTEM_COLORS):
 
 STATE = r"""async R=>{const{world:w,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect();
  return{tick:sh.field368,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight}};}"""
-MAKE = r"""async(R,C,G,names)=>{const {createNativeDownloadLoading}=await import('/native-download-loading.js'),{createNativeToyUpdateVirtuals}=await import('/native-toy-update-virtuals.js'),{createNativeSceneMembership}=await import('/native-scene-membership.js'),{createNativeLightFrameHost}=await import('/native-light-frame-host.js');
+MAKE = r"""async(R,C,G,names)=>{const {createNativeDownloadLoading}=await import('/petz/native-download-loading.js'),{createNativeToyUpdateVirtuals}=await import('/petz/native-toy-update-virtuals.js'),{createNativeSceneMembership}=await import('/petz/native-scene-membership.js'),{createNativeLightFrameHost}=await import('/petz/native-light-frame-host.js');
  const{world:w,heap:h}=R.owners;for(const [name,x,y] of names){const toy=createNativeDownloadLoading(w,h).load(2,'\\Resource\\Toyz\\'+name,0);if(!toy)throw Error('no '+name);
   createNativeToyUpdateVirtuals(w)(toy,toy.execution.field0,0x2d8,1,0);createNativeSceneMembership(w).addToCurrent(w.global66a810,toy,-1);
   createNativeLightFrameHost(w).invoke(toy,toy.execution.field0,0x40,{},x,y);} //SetHoldPoint 4a82b0, as the Pump's attach places a new balloon
  return names.length;}"""
 CAPTURE = r"""async(R,C,G,names)=>{
- const {createNativeTextureSpritePixels}=await import('/native-texture-sprite-pixels.js');
+ const {createNativeTextureSpritePixels}=await import('/petz/native-texture-sprite-pixels.js');
  const w=R.owners.world,m=R.owners.manager,out=[];
  for(const a of m.actors.slice(0,m.actorCount)){
   const s=a?.execution,container=s?.field0?.module?.container;if(!names.includes(container))continue;

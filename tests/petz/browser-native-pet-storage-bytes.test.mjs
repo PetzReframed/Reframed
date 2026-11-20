@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 import {createHash} from 'node:crypto';
-import {openBrowserFileLibrary} from '../../web/browser-file-library.js';
-import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../../web/browser-runtime-filesystem.js';
-import {createBrowserNativePetPersistence} from '../../web/browser-native-pet-persistence.js';
-import {openBrowserNativePetStorage} from '../../web/browser-native-pet-storage.js';
-import {decodeFileBackup} from '../../web/browser-file-backup.js';
+import {openBrowserFileLibrary} from '../../web/petz/browser-file-library.js';
+import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../../web/petz/browser-runtime-filesystem.js';
+import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
+import {openBrowserNativePetStorage} from '../../web/petz/browser-native-pet-storage.js';
+import {decodeFileBackup} from '../../web/shared/browser-file-backup.js';
 
 // Reuse the browser suite's validated synthetic pet. Its three root imports
 // correspond to web/ on the server.
@@ -24,7 +24,7 @@ test('loading the four browser file stores does not construct a decoder per file
   constructor(label,...options){super(label,...options);if(label==='windows-1252')count++;}
  });
  for(const store of ['pet','photo','playscene','upload']){
-  await import('../../web/browser-native-'+store+'-storage.js?filename-startup');
+  await import('../../web/'+(store==='photo'?'shared':'petz')+'/browser-native-'+store+'-storage.js?filename-startup');
  }
  assert.ok(count<=1,'Windows-1252 decoders created when loading file stores: '+count);
 });
@@ -35,7 +35,7 @@ test('ASCII paths initialize no decoder and extended storage names share one dec
   constructor(...args){super(...args);count++;}
   decode(...args){decoded++;return super.decode(...args);}
  });
- const {canEncodeStorageName,nativeStorageName,browserStorageName}=await import('../../web/browser-storage-filename.js?lazy');
+ const {canEncodeStorageName,nativeStorageName,browserStorageName}=await import('../../web/shared/browser-storage-filename.js?lazy');
  assert.ok(canEncodeStorageName('Mimi.pet'));
  assert.equal(nativeStorageName('Room.env'),'Room.env');
  assert.equal(browserStorageName('Photo.jxl'),'Photo.jxl');
@@ -47,7 +47,7 @@ test('ASCII paths initialize no decoder and extended storage names share one dec
 });
 
 test('storage filenames preserve every byte of the existing browser encoding and reject best-fit names',async()=>{
- const {canEncodeStorageName,nativeStorageName,browserStorageName}=await import('../../web/browser-storage-filename.js');
+ const {canEncodeStorageName,nativeStorageName,browserStorageName}=await import('../../web/shared/browser-storage-filename.js');
  const decoder=new TextDecoder('windows-1252');
  const previous=new Map();
  for(let byte=0;byte<256;byte++)previous.set(decoder.decode(Uint8Array.of(byte)),byte);

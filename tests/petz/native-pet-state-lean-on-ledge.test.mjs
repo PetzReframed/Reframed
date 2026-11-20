@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetStateLeanOnLedge} from '../../web/native-pet-state-lean-on-ledge.js';
-import {createNativePetStateDispatch} from '../../web/native-pet-state-dispatch.js';
+import {createNativePetStateLeanOnLedge} from '../../web/petz/native-pet-state-lean-on-ledge.js';
+import {createNativePetStateDispatch} from '../../web/petz/native-pet-state-dispatch.js';
 
 // State29 StateLeanOnLedge 4fdaa0: entry, the cue2 mouth grab, the first
 // completed script's ball3 box test against the target rectangle, and the
@@ -54,10 +54,10 @@ test('state dispatch routes descriptor 5bdfec to State29',()=>{
 });
 
 // Actual State29 dispatch and canonical allocated Boxes; no hook for target+274.
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeEnchantedBoxConstruction} from '../../web/native-enchanted-box-construction.js';
-import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as boxInventory} from '../../web/native-enchanted-box-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeEnchantedBoxConstruction} from '../../web/petz/native-enchanted-box-construction.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as boxInventory} from '../../web/petz/native-enchanted-box-resource-inventory.js';
 function realBoxLedge(name){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution,calls=[];
  const world={...heap.hostServices,getNativeEnchantedBoxConstructionStackBytes:(_a,n)=>new Uint8Array(n)};

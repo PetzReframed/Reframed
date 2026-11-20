@@ -7,10 +7,10 @@
 // failures, object identities, property shapes, diagnostics and bytes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as NEW_MEMORY from '../../web/native-runtime-memory.js';
-import * as NEW_STORAGE from '../../web/native-actor-storage.js';
-import * as NEW_XMEMORY from '../../web/native-memory-storage.js';
-import * as NEW_STACK from '../../web/native-stack-storage.js';
+import * as NEW_MEMORY from '../../web/shared/native-runtime-memory.js';
+import * as NEW_STORAGE from '../../web/petz/native-actor-storage.js';
+import * as NEW_XMEMORY from '../../web/petz/native-memory-storage.js';
+import * as NEW_STACK from '../../web/petz/native-stack-storage.js';
 import * as OLD_MEMORY from './native-runtime-memory-record-reference.js';
 import * as OLD_STORAGE from './native-actor-storage-record-reference.js';
 import * as OLD_XMEMORY from './native-memory-storage-record-reference.js';

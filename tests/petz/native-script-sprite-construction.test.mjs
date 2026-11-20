@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import {
   createNativeScriptSpriteConstruction, NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES as T,
   NATIVE_SCRIPT_SPRITE_VBTABLE,
-} from "../../web/native-script-sprite-construction.js";
+} from "../../web/petz/native-script-sprite-construction.js";
 import {
   createNativeAlpoConstruction, NATIVE_ALPO_VBTABLE, NATIVE_ALPO_UPDATE_VBTABLE,
-} from "../../web/native-alpo-construction.js";
-import { createNativeFudgerControls } from "../../web/native-fudger-controls.js";
-import { createNativeFudgerSetup } from "../../web/native-fudger-setup.js";
-import { createNativeFrameReference } from "../../web/native-frame-reference.js";
-import { NATIVE_REFERENCE_LINK_VTABLE } from "../../web/native-reference-link.js";
+} from "../../web/petz/native-alpo-construction.js";
+import { createNativeFudgerControls } from "../../web/petz/native-fudger-controls.js";
+import { createNativeFudgerSetup } from "../../web/petz/native-fudger-setup.js";
+import { createNativeFrameReference } from "../../web/petz/native-frame-reference.js";
+import { NATIVE_REFERENCE_LINK_VTABLE } from "../../web/petz/native-reference-link.js";
 
 function fixture() {
   const actor = { execution: {}, fudgers: {}, stackReset: {} };

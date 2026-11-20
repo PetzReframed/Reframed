@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createOriginalPrairieDogFixture} from './native-mini-game-prairie-dog-original-fixture.mjs';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
 test('concrete Prairie Dog318 runs full common initialization and38 child films then nativeGopherleave with balanced wholeowner deletion',{skip:!process.env.PETZ_GAME_DIR},context=>{const f=createOriginalPrairieDogFixture(),actor=f.createGame(),s=actor.execution;assert.equal(s.field0.address,0x5c80d0);assert.equal(s.field3692,209);assert.equal(s.field3694,1000);assert.equal(s.field4270,53+11);assert.equal(s.field3c6c,0);assert.equal(s.flag3c69,1);assert.equal(f.audio.loads,1);const gopher=s.field4280,film=gopher.execution.field3c24,group=createNativeFilmstripFrames(f.world).find(film,'PDLeaveanim');assert.equal(film.field114.words[0],group);assert.ok(s.field4278);assert.ok(s.field4314);assert.equal(f.heap.stackDiagnostics().frames,0);f.cleanup(actor);context.diagnostic(JSON.stringify({concreteGame:'MG_PrarieDog',children:38,commonSmoke:1,prizeNames:53+11,initialGroup:'PDLeaveanim',admissionAndAudioDeviceIsolated:true}));});
 
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {createNativeAreaUpdate} from '../../web/native-area-update.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {createNativeAreaUpdate} from '../../web/petz/native-area-update.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
 test('default controller factory and Area update gates advance original Prairie Dog opening after child film updates',{skip:!process.env.PETZ_GAME_DIR},context=>{
  const f=createOriginalPrairieDogFixture();delete f.world.constructNativeMiniGame5909a0;delete f.world.invokeNativeMiniGameInitializeVirtual;
  const game=f.createGame(),s=game.execution,raw=f.world.allocateNativePetConstruction(0xaf4);f.heap.bytes(raw).fill(0);const area=createNativeAreaStorage(f.heap,raw);area.field9d4=f.controller;area.flag9d8=1;

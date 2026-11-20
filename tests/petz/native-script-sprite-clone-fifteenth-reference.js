@@ -1,13 +1,13 @@
-// Reference copy of web/native-script-sprite-clone.js before the fifteenth speed pass; native-script-sprite-clone-fifteenth-fast.test.mjs compares the current module with it.
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage, createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeScriptSpriteConstruction, NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES as T} from '../../web/native-script-sprite-construction.js';
-import {createNativeAlpoDestruction} from '../../web/native-alpo-destruction.js';
-import {createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE, NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
-import {copyNativeBallStateRaw} from '../../web/native-frame-reference.js';
-import {createNativeRetainedVector, nativeBallStateCapacity} from '../../web/native-retained-vector.js';
-import {nativeStackStorage} from '../../web/native-stack-storage.js';
-import {saveNativeStackState, restoreNativeStackState} from '../../web/native-stack-state.js';
+// Reference copy of web/petz/native-script-sprite-clone.js before the fifteenth speed pass; native-script-sprite-clone-fifteenth-fast.test.mjs compares the current module with it.
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage, createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeScriptSpriteConstruction, NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES as T} from '../../web/petz/native-script-sprite-construction.js';
+import {createNativeAlpoDestruction} from '../../web/petz/native-alpo-destruction.js';
+import {createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE, NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
+import {copyNativeBallStateRaw} from '../../web/petz/native-frame-reference.js';
+import {createNativeRetainedVector, nativeBallStateCapacity} from '../../web/petz/native-retained-vector.js';
+import {nativeStackStorage} from '../../web/petz/native-stack-storage.js';
+import {saveNativeStackState, restoreNativeStackState} from '../../web/petz/native-stack-state.js';
 
 // ScriptSprite Clone47c550, Restore47c5d0, assignment47c5e0 and deleting
 // destructor47c000. XSprite assignment48ce20 owns four history vectors.

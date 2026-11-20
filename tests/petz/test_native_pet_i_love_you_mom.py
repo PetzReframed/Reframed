@@ -77,7 +77,7 @@ class NativePetILoveYouMomEvidenceTests(unittest.TestCase):
     def test_shipped_breed_tables_inherit_i_love_you_mom(self):
         import pefile
         exports = self.exports()
-        source = (ROOT / "web/native-breed-startup-values.js").read_text(encoding="utf-8")
+        source = (ROOT / "web/petz/native-breed-startup-values.js").read_text(encoding="utf-8")
         import json, re
         rows = json.loads(re.search(r"NATIVE_BREED_STARTUP_EVIDENCE = Object\.freeze\((\[.*?\])\.map", source, re.S).group(1))
         for row in rows:

@@ -1,4 +1,4 @@
-import { createNativeRawEarsFeet } from "/native-raw-ears-feet.js";
+import { createNativeRawEarsFeet } from "/petz/native-raw-ears-feet.js";
 
 export default async function runNativeRawEarsFeetTests(test, equal) {
   const check = (condition, message = "assertion") => equal(Boolean(condition), true, message);

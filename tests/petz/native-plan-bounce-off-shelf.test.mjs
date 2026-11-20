@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePlanBounceOffShelf} from '../../web/native-plan-bounce-off-shelf.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
+import {createNativePlanBounceOffShelf} from '../../web/petz/native-plan-bounce-off-shelf.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
 
 // Plan8 bounceOffShelf5543d0..554a52 with hooked owner, manager and sprite virtuals.
 function fixture({phase=56,status=1,owner={},randoms=[],goalId=46,rect={field0:100,field4:100,field8:300,fieldc:200}}={}){
@@ -79,7 +79,7 @@ test('phase64 notifies the goal target with the null sprite, then +54; other pla
 // A real Gold Hoop resting in the Case is a ball root: its own SetVelocity4a89e0 and SetUsed4a88f0 answer
 // the bounce (the Case keeps its own router); before, only Family Room toys did and the hoop reached the unknown hook.
 test('phase60 during Goal46 bounces a starter or ball toy held by the Case through its own toy bodies',async()=>{
- const {createNativeAdoptionBallConstruction}=await import('../../web/native-adoption-ball-construction.js'),{NATIVE_TOY_RESOURCE_INVENTORY}=await import('../../web/native-toy-resource-inventory.js'),{constructNativeSpriteReference}=await import('../../web/native-reference-link.js');
+ const {createNativeAdoptionBallConstruction}=await import('../../web/petz/native-adoption-ball-construction.js'),{NATIVE_TOY_RESOURCE_INVENTORY}=await import('../../web/petz/native-toy-resource-inventory.js'),{constructNativeSpriteReference}=await import('../../web/petz/native-reference-link.js');
  const foley=[],f=fixture({phase:60,randoms:[0,0,0,4*10,4*5,4*1,4*3,4*2,4*0]}),host={name:'case host'},module=NATIVE_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Gold Hoop.toy');
  const hoop=createNativeAdoptionBallConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3c74),'hoop',module);hoop.execution.field3b64=host;
  const actorHead={};actorHead.field4=actorHead;actorHead.field8=actorHead;f.actor.field130={field4:0};

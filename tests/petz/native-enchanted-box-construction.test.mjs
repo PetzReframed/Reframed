@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeEnchantedBoxConstruction,nativeEnchantedBoxTables,isNativeEnchantedBoxTable,isNativeEnchantedBoxHostTable,isNativeEnchantedBoxBannerTable,allocateNativeEnchantedBox} from '../../web/native-enchanted-box-construction.js';
-import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/native-enchanted-box-resource-inventory.js';
-import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeEnchantedBoxConstruction,nativeEnchantedBoxTables,isNativeEnchantedBoxTable,isNativeEnchantedBoxHostTable,isNativeEnchantedBoxBannerTable,allocateNativeEnchantedBox} from '../../web/petz/native-enchanted-box-construction.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-enchanted-box-resource-inventory.js';
+import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeEnchantedBoxConstructionStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},raw=world.allocateNativePetConstruction(0x3cfc);return{heap,world,raw,api:createNativeEnchantedBoxConstruction(world)};}
 test('Enchanted Box owns real ToySprite storage, relocated head, song vector and canonical module tables',()=>{
  const {heap,world,raw,api}=fixture(),allocations=[],allocate=world.allocateNativePetConstruction;world.allocateNativePetConstruction=n=>{allocations.push(n);return allocate(n);};const actor=api.construct(raw,inventory[0]),s=actor.execution,t=nativeEnchantedBoxTables(inventory[0]);

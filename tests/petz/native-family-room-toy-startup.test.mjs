@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadNativeFamilyRoomToyPacket} from './native-family-room-toy-packet.js';
 import {runAlley} from './native-lnz-heap.test.mjs';
-import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/native-family-room-toy-resources.js';
-import {createNativeFamilyRoomToyModulePlatform} from '../../web/native-starter-toy-module-platform.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {createNativeDownloadRegistry} from '../../web/native-download-registry.js';
-import {createNativeDownloadLoading} from '../../web/native-download-loading.js';
-import {createBorrowedNativeResourceLibrary} from '../../web/native-resource-library.js';
-import {createNativeAdoptionStarterToyInitialization} from '../../web/native-adoption-starter-toy-initialization.js';
+import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/petz/native-family-room-toy-resources.js';
+import {createNativeFamilyRoomToyModulePlatform} from '../../web/petz/native-starter-toy-module-platform.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {createNativeDownloadRegistry} from '../../web/petz/native-download-registry.js';
+import {createNativeDownloadLoading} from '../../web/petz/native-download-loading.js';
+import {createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
+import {createNativeAdoptionStarterToyInitialization} from '../../web/petz/native-adoption-starter-toy-initialization.js';
 
 test('original Family Room Pillow pair, Post and Brush complete descriptor loading and full InitToy',context=>runAlley(context,true,true,async({world,heap,provider,libraries,shell})=>{
  const toys=await createNativeFamilyRoomToyResourcesFromPayload({payload:loadNativeFamilyRoomToyPacket(),moduleRegistry:provider.moduleRegistry});

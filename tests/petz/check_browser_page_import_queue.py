@@ -24,7 +24,7 @@ OTHER_PET = str(fixture_pet_path('Jeep'))
 # Two File objects into the hidden pet input, one change event each, in one task.
 PICK = """(files)=>{const input=document.querySelector('input[type=file][accept=".pet"]');
  for(const [name,bytes] of files){const t=new DataTransfer();t.items.add(new File([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))],name));input.files=t.files;input.dispatchEvent(new Event('change'));}return true;}"""
-STORED = """async names=>{const storage=await (await import('/browser-native-pet-storage.js')).openBrowserNativePetStorage();
+STORED = """async names=>{const storage=await (await import('/petz/browser-native-pet-storage.js')).openBrowserNativePetStorage();
  try{return (await storage.loadFiles()).filter(f=>names.includes(f.name)).map(f=>[f.name,f.bytes.length]).sort();}finally{storage.close();}}"""
 
 
@@ -38,7 +38,7 @@ def run(browser, origin, runtime):
         page.on('worker', lambda wk: wk.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and not m.text.startswith('Failed to load resource:') else None)
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         status = page.locator('[data-game-status][role=status]')  # the game's status box (createBrowserGameStatus), inside the game viewport
 
         def pick(stage, files, message):

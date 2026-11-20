@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePetFoodProp} from '../../web/native-pet-food-prop.js';
+import {createNativePetFoodProp} from '../../web/petz/native-pet-food-prop.js';
 
 // Pet +834 FindAFoodProp (5718d0): area search for adjective 12 == 100, then the
 // Case (only when +350 says it is on this shelf), then 12 >= 50 in the area and the Case.

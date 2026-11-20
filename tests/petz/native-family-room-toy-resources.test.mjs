@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadNativeFamilyRoomToyPacket} from './native-family-room-toy-packet.js';
-import {createNativeFamilyRoomToyResourcesFromPayload as create} from '../../web/native-family-room-toy-resources.js';
-import {createFixedNativeResourceProvider} from '../../web/native-fixed-resources.js';
-import {NATIVE_FAMILY_ROOM_TOY_COMMON_RESOURCE_INVENTORY as common} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeResourceModuleRegistry} from '../../web/native-texture-resources.js';
+import {createNativeFamilyRoomToyResourcesFromPayload as create} from '../../web/petz/native-family-room-toy-resources.js';
+import {createFixedNativeResourceProvider} from '../../web/petz/native-fixed-resources.js';
+import {NATIVE_FAMILY_ROOM_TOY_COMMON_RESOURCE_INVENTORY as common} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeResourceModuleRegistry} from '../../web/petz/native-texture-resources.js';
 const payload=loadNativeFamilyRoomToyPacket();
 test('Family Room toys original bytes share canonical module and leases across repeated provider loads',async()=>{
  const moduleRegistry=createNativeResourceModuleRegistry(),first=await create({payload,moduleRegistry});

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeLnzStorage } from '../../web/native-lnz-storage.js';
-import { nativeLnzFurAllocationView } from '../../web/native-lnz-fur-storage.js';
-import { createNativeGenomePhenotypes, initializeNativeGenomePhenotypeTables, NATIVE_GENOME_PALETTE_CANDIDATES } from '../../web/native-genome-phenotypes.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeLnzStorage } from '../../web/petz/native-lnz-storage.js';
+import { nativeLnzFurAllocationView } from '../../web/petz/native-lnz-fur-storage.js';
+import { createNativeGenomePhenotypes, initializeNativeGenomePhenotypeTables, NATIVE_GENOME_PALETTE_CANDIDATES } from '../../web/petz/native-genome-phenotypes.js';
 function fixture() {
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)});
   const palette=new Uint8Array(1024); for(let i=0;i<256;i++) palette.set([i,i,i,255],i*4);

@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeLnzConstruction, NATIVE_LNZ_VTABLES } from "../../web/native-lnz-construction.js";
-import { constructNativePetzInfo } from "../../web/native-petz-info-construction.js";
-import { createNativeCartesianPoseState } from "../../web/native-cartesian-pose-cache.js";
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeLnzStorage } from '../../web/native-lnz-storage.js';
-import { createNativeResourceLibrary, createBorrowedNativeResourceLibrary } from '../../web/native-resource-library.js';
+import { createNativeLnzConstruction, NATIVE_LNZ_VTABLES } from "../../web/petz/native-lnz-construction.js";
+import { constructNativePetzInfo } from "../../web/petz/native-petz-info-construction.js";
+import { createNativeCartesianPoseState } from "../../web/petz/native-cartesian-pose-cache.js";
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeLnzStorage } from '../../web/petz/native-lnz-storage.js';
+import { createNativeResourceLibrary, createBorrowedNativeResourceLibrary } from '../../web/petz/native-resource-library.js';
 
 function fixture(overrides = {}) {
   let token = 0xf0000000;

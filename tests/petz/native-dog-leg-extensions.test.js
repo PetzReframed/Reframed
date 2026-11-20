@@ -1,5 +1,5 @@
-import { createNativeDogLegExtensions } from "/native-dog-leg-extensions.js";
-import { decodeRawBallFrame } from "/raw-frame-data.js";
+import { createNativeDogLegExtensions } from "/petz/native-dog-leg-extensions.js";
+import { decodeRawBallFrame } from "/petz/raw-frame-data.js";
 
 export default async function runNativeDogLegExtensionsTests(test, equal, assert) {
   const check = (value, message = "assertion") => {

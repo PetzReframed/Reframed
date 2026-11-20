@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {nativeEnchantedBoxTables} from '../../web/native-enchanted-box-construction.js';
-import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY} from '../../web/native-enchanted-box-resource-inventory.js';
+import {nativeEnchantedBoxTables} from '../../web/petz/native-enchanted-box-construction.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY} from '../../web/petz/native-enchanted-box-resource-inventory.js';
 let serial=0;const api=()=>import('./native-nursery-window-persistence.mjs?case='+serial++);
 function fixture(){const module=NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY.find(x=>x.container==='Toyz/Enchanted Box.toy'),area={field9:new TextEncoder().encode('Nursery\0')},s={field0:nativeEnchantedBoxTables({...module}).root,field399c:0,field3694:125,field140:10,field144:20,field148:30,field14c:40,field3b64:area};for(let i=0;i<37;i++)s['field'+(0x3ac4+i*4).toString(16)]=i;const actor={execution:s},world={global66a820:area,getShlGlobals:()=>({field368:4})},heap={token:()=>17},manager={actors:[actor],actorCount:1};return{actor,area,world,heap,manager,R:{owners:{world}}};}
 test('commit captures exact row and stored generation once; later live movement cannot mutate it',async()=>{const m=await api(),f=fixture();m.armCheckpoint(f.R);let calls=0;m.observeCheckpoint(f.world,f.heap,f.manager,()=>{calls++;return 'generation1';});const row=m.readCommitted();assert.equal(calls,1);assert.deepEqual(row.row.rect,[10,20,30,40]);f.actor.execution.field140=99;assert.deepEqual(m.readCommitted().row.rect,[10,20,30,40]);row.row.properties[0]=99;assert.equal(m.readCommitted().row.properties[0],0);assert.equal(m.readCommitted().stored,'generation1');});

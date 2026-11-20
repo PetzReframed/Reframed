@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeApplicationStorage} from '../../web/native-application-construction.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {createNativeApplicationMessages} from '../../web/native-application-messages.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeApplicationStorage} from '../../web/petz/native-application-construction.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {createNativeApplicationMessages} from '../../web/petz/native-application-messages.js';
 
 // PetzApp::DoWndProc 403590 case 5 (WM_SIZE): SetShlRect 479140 with the client
 // size, XSoundPauseAll 48c830(wParam==SIZE_MINIMIZED), then, when not minimized,

@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeBreedStartupValues} from '../../web/native-breed-startup-values.js';
-import {createNativePetUpdateEnvironment} from '../../web/native-pet-update-environment.js';
-import {createNativeEmotionManager,createNativePetEmotions} from '../../web/native-pet-emotions.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeBreedStartupValues} from '../../web/petz/native-breed-startup-values.js';
+import {createNativePetUpdateEnvironment} from '../../web/petz/native-pet-update-environment.js';
+import {createNativeEmotionManager,createNativePetEmotions} from '../../web/petz/native-pet-emotions.js';
 
 const original={skip:!process.env.PETZ_GAME_DIR};
 async function fixture(kind,cursor=false,sample=0){
@@ -28,7 +28,7 @@ function ring(head){const rows=[];for(let p=head.field4;p!==head;p=p.field4){ass
 test('Pig environment builds reference operations only for an admitted emotion',original,async()=>{
  // Count the real constructor at this module's import boundary, leaving its
  // reference operations, native Pig vtable, timer and RNG untouched.
- const module=new URL('../../web/native-pet-update-environment.js',import.meta.url);
+ const module=new URL('../../web/petz/native-pet-update-environment.js',import.meta.url);
  const links=JSON.stringify(new URL('./native-reference-link.js',module).href);
  const url=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
  const observed=url(`import {createNativeReferenceLink as make} from ${links};

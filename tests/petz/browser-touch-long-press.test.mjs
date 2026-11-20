@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserApplicationClientInput} from '../../web/browser-application-client-input.js';
-import {createBrowserApplicationInputPlatform} from '../../web/browser-application-input-platform.js';
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createBrowserApplicationClientInput} from '../../web/petz/browser-application-client-input.js';
+import {createBrowserApplicationInputPlatform} from '../../web/petz/browser-application-input-platform.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 // Port addition: a left touch held still for half a second becomes the right button where the game answers that the
 // right button lifts a pet there and the left press started nothing (longPress, browser-touch-long-press.js). The
 // left press reaches the game at once, as before; at the switch the right press is posted first and then the left

@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory}from'../../web/native-runtime-memory.js';
-import {createNativeArabiaConstruction,nativeArabiaTables,NATIVE_ARABIA_MODULE_SHA256,isNativeArabiaAreaTable}from'../../web/native-arabia-construction.js';
-import {createNativeArabiaInitialization}from'../../web/native-arabia-initialization.js';
-import {createNativeArabiaLifecycle,NATIVE_ARABIA_THEMED_TOYS,NATIVE_ARABIA_HOST_ARGUMENTS}from'../../web/native-arabia-lifecycle.js';
-import {createNativeHostCharacter}from'../../web/native-host-character.js';
-import {isNativeSceneAreaTable,nativeSceneOfAreaTable,nativeSceneExtendsWorldTop}from'../../web/native-scene-area-tables.js';
-import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides}from'../../web/native-scene-area-virtuals.js';
-import {isNativeModuleReleasingReferenceTable}from'../../web/native-reference-link.js';
-import {runNativeSynchronousTask}from'../../web/native-runtime-continuation.js';
+import {createNativeRuntimeMemory}from'../../web/shared/native-runtime-memory.js';
+import {createNativeArabiaConstruction,nativeArabiaTables,NATIVE_ARABIA_MODULE_SHA256,isNativeArabiaAreaTable}from'../../web/petz/native-arabia-construction.js';
+import {createNativeArabiaInitialization}from'../../web/petz/native-arabia-initialization.js';
+import {createNativeArabiaLifecycle,NATIVE_ARABIA_THEMED_TOYS,NATIVE_ARABIA_HOST_ARGUMENTS}from'../../web/petz/native-arabia-lifecycle.js';
+import {createNativeHostCharacter}from'../../web/petz/native-host-character.js';
+import {isNativeSceneAreaTable,nativeSceneOfAreaTable,nativeSceneExtendsWorldTop}from'../../web/petz/native-scene-area-tables.js';
+import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides}from'../../web/petz/native-scene-area-virtuals.js';
+import {isNativeModuleReleasingReferenceTable}from'../../web/petz/native-reference-link.js';
+import {runNativeSynchronousTask}from'../../web/petz/native-runtime-continuation.js';
 // Arabia.env Area_Arabia: constructor 10001110, GetSprite 10002240, RealInitArea
 // 10001870, SetAdjRegion 100017d0, RunUpdate 10001680 (street sounds 100013f0),
 // InitTempAlpo 10001aa0, KillTempAlpo 10001c30, MakeHostCharacter 10001cf0.

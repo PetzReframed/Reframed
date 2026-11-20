@@ -13,7 +13,7 @@ FIXTURE=Path(__file__).with_name('browser-mobile-paint-popup-fixture.mjs')
 def child(a):
  original=a.game_dir/'Petz 5.exe';raw=PeFile(original).get('BMP','PALETTE');palette=list(raw[54:1078]);assert len(palette)==1024
  data=json.dumps({'ui':native_application_ui_sources(AssetStore(a.game_dir)),'palette':palette}).encode();expected=[[[palette[(color*10+10+shade)*4+2],palette[(color*10+10+shade)*4+1],palette[(color*10+10+shade)*4]]for shade in range(10)]for color in range(14)]
- served=(ROOT/'web/browser-native-popup-look.js').read_bytes()
+ served=(ROOT/'web/petz/browser-native-popup-look.js').read_bytes()
  paths=[*ROOT.joinpath('web').rglob('*.js'),FIXTURE,Path(__file__),original];pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in paths};proof={'before':pins()};result={'status':'running','scope':__doc__,'paletteSha256':hashlib.sha256(bytes(palette)).hexdigest(),'expectedColors':expected,'views':[]}
  (a.out/'served-popup-look.js').write_bytes(served)
  (a.out/'checker.py').write_bytes(Path(__file__).read_bytes());(a.out/'fixture.mjs').write_bytes(FIXTURE.read_bytes())
@@ -22,7 +22,7 @@ def child(a):
   extensions_map={**SimpleHTTPRequestHandler.extensions_map,'.mjs':'text/javascript','.js':'text/javascript'}
   def log_message(self,*args):pass
   def do_GET(self):
-   if self.path in ['/paint-source.json','/web/browser-native-popup-look.js']:
+   if self.path in ['/paint-source.json','/web/petz/browser-native-popup-look.js']:
     body=data if self.path=='/paint-source.json'else served;self.send_response(200);self.send_header('Content-Type','application/json'if self.path=='/paint-source.json'else'text/javascript');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body);return
    super().do_GET()
  server=ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=str(ROOT)));threading.Thread(target=server.serve_forever,daemon=True).start()

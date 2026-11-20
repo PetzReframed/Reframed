@@ -8,7 +8,7 @@ The kind converters never see any of this: they write and read .bmp bytes as bef
 what the kinds write (rename, store); the build, verify and accept read it back (bitmaps, plain), every rebuilt bitmap
 checked against the SHA-256 its recipe records.
 
-Decoding is the game's own: web/browser-picture-jxl.js with the vendored decoder, run by Node through
+Decoding is the game's own: web/shared/browser-picture-jxl.js with the vendored decoder, run by Node through
 tools/petz/picture_jxl.mjs, so the build needs Node.js and nothing else. Encoding uses libjxl's cjxl, and reading a .jxl
 that a paint program saved uses its djxl; both are development tools that are not part of the repository: their
 folder comes from PETZ_JXL_TOOLS (python -m tools.petz.assets ... --jxl-tools DIR sets it). cjxl's stream is checked
@@ -38,7 +38,7 @@ VENDORED = "PETZ_JXL_ENCODER"  # tests only: "vendored" packs with the codec the
 # that the same bitmap always makes the same stream.
 ENCODER = ("-d", "0", "-e", "7", "--faster_decoding=2", "--num_threads=0")
 BRIDGE = Path(__file__).resolve().parents[1] / "picture_jxl.mjs"
-# The bounds of web/browser-picture-jxl.js for the project's own tree: no bound on a side.
+# The bounds of web/shared/browser-picture-jxl.js for the project's own tree: no bound on a side.
 LIMIT_BYTES, LIMIT_PIXELS = 16 * 1024 * 1024, 4194304
 ORDER = ("sha256", "size", "width", "height", "bits", "head", "palette", "pad", "tail", "defaults", "indices", "fixes")
 
@@ -222,7 +222,7 @@ def rebuild(recipe: dict, width: int, height: int, rgb: bytes) -> bytes:
 # --- recipes in the tree's records ------------------------------------------------------------------------------------
 
 def compact(recipe: dict, table: dict) -> dict:
-    """A recipe of web/browser-picture-jxl.js as the tree's records keep it: without the format (index.json names it
+    """A recipe of web/shared/browser-picture-jxl.js as the tree's records keep it: without the format (index.json names it
     once) and, for a palette bitmap, with the colour table (everything after the info header) moved to table under a
     key the recipe names ("palette")."""
     made = {key: value for key, value in recipe.items() if key != "format"}

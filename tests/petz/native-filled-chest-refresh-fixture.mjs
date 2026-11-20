@@ -1,4 +1,4 @@
-import {isNativeSouthSeasAreaTable} from '/native-south-seas-construction.js';
+import {isNativeSouthSeasAreaTable} from '/petz/native-south-seas-construction.js';
 import * as base from '/__chest/base.mjs';
 const epoch=crypto.randomUUID(),text=b=>String.fromCharCode(...b).split('\0')[0];
 const rows=[],stack=[];let error=null,overflow=false,armed=false,committed=null,armedRuntime=null;
@@ -12,7 +12,7 @@ export function observe(world,kind,receiver,body){
  try{const value=body();safe(()=>{if(row){row.complete=true;row.endIndex=rows.length;row.children=children(worldHeap(receiver),receiver).map(a=>actorRow(worldHeap(receiver),a));if(kind==='initTemp'){row.theme=receiver.fieldc90.fieldc?actorRow(worldHeap(receiver),receiver.fieldc90.fieldc):null;row.shipToken=receiver.fieldc8c?worldHeap(receiver).token(receiver.fieldc8c):0;}}});return value;}
  finally{stack.pop();}
 }
-import {nativeRuntimeMemoryFor as worldHeap} from '/native-runtime-memory.js';
+import {nativeRuntimeMemoryFor as worldHeap} from '/shared/native-runtime-memory.js';
 export const setup=base.setup,geometry=base.geometry,installTheme=base.installTheme,clearTheme=base.clearTheme;
 export function state(R){return{...base.setup(R),error,overflow,epoch,rows:structuredClone(rows)};}
 export function arm(R){const s=base.setup(R),ch=s.toys.filter(t=>t.kind==='chest'&&t.inArea);if(ch.length!==1)throw Error('Exact direct Chest required');const chest=ch[0],ball=s.toys.find(t=>t.parentToken===chest.hostToken&&t.module==='Toyz/Jingle Ball.toy');if(!ball||chest.children!==1||chest.held||chest.state!==0)throw Error('Closed released filled Chest required');armedRuntime=R;armed=true;return state(R);}

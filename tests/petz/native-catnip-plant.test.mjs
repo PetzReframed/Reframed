@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeCatnipPlant} from '../../web/native-catnip-plant.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeCatnipPlant} from '../../web/petz/native-catnip-plant.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),frames=[],events=[],world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2c:0,flag2d:1,field30:1}),getNativeShellGlobalStorage:()=>({global668a84:{flag10:0}}),nextRandom:()=>0,getNativeCatnipPlantStackBytes:(_a,n)=>{const bytes=new Uint8Array(n).fill(0xa5);frames.push(bytes);return bytes;}};

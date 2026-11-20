@@ -35,7 +35,7 @@ ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local/hermit-crab-case'
 SHELLS = ['Green Shell', 'Purple Shell', 'Red Shell', 'White Shell']
 CRAB = 'Hermit Crab'
-STATE = r"""async R=>{const{nativeLoadInfoRows}=await import('/native-breed-load-info.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0;
+STATE = r"""async R=>{const{nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0;
  const c=w.global66ab54,s=c.execution,text=x=>String.fromCharCode(...x).split('\0')[0],all=m.actors.slice(0,m.actorCount).filter(Boolean);
  const toy=a=>{const t=a.execution;return{token:tok(a),module:t.field0?.module?.container??null,rect:[t.field140,t.field144,t.field148,t.field14c],inArea:tok(t.field3b64)===tok(w.global66a820),inCase:tok(t.field3b64)===tok(s.field3430),held:tok(t.field3c38)===tok(w.global66a338)};};
  return{tick:sh.field368,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},
@@ -43,12 +43,12 @@ STATE = r"""async R=>{const{nativeLoadInfoRows}=await import('/native-breed-load
   beachCrab:(()=>{try{return w.global66a820.fieldca4?tok(w.global66a820.fieldca4):0;}catch(e){if(/freed/.test(e.message))return'freed';return null;}})(), //null outside the Beach
   toys:all.filter(a=>/Toyz\/(Green|Purple|Red|White) Shell\.toy|Toyz\/Hermit Crab\.toy/.test(a.execution.field0?.module?.container??'')).map(toy)};}"""
 # The visible Case cells with their row names, the row strip's frame count and blank timer.
-CELLS = r"""async R=>{const{nativeLoadInfoRows}=await import('/native-breed-load-info.js');const{world:w,heap:h}=R.owners,s=w.global66ab54.execution,text=x=>String.fromCharCode(...x).split('\0')[0],out=[];
+CELLS = r"""async R=>{const{nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js');const{world:w,heap:h}=R.owners,s=w.global66ab54.execution,text=x=>String.fromCharCode(...x).split('\0')[0],out=[];
  for(let i=0;i<s.field3e10;i++){const index=s.field3dfc*s.field3de4+i;if(index>=s.field3dcc)break;const d=new DataView(h.bytes(s.field3e0c,i*16,16).buffer,h.bytes(s.field3e0c,i*16,16).byteOffset,16),image=h.readPointer(s.field3dd4,index*4);
   out.push({name:text(nativeLoadInfoRows(s.field3dc8)[index].field202).split('\\').pop(),cell:[0,4,8,12].map(o=>d.getInt32(o,true)),frames:image?image.fieldc:0,timer:new DataView(h.bytes(s.field3e24,i*4,4).buffer,h.bytes(s.field3e24,i*4,4).byteOffset,4).getInt32(0,true)});}
  return out;}"""
 # Stand-in for a save made before the fix: the crab's catalog row appended to the Case list.
-OLD_ROW = r"""async R=>{const{nativeLoadInfoRows}=await import('/native-breed-load-info.js'),{createNativeCaseHostAdd}=await import('/native-case-host-add.js'),{createNativeActorStorage}=await import('/native-actor-storage.js');
+OLD_ROW = r"""async R=>{const{nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js'),{createNativeCaseHostAdd}=await import('/petz/native-case-host-add.js'),{createNativeActorStorage}=await import('/petz/native-actor-storage.js');
  const{world:w,heap:h}=R.owners,v=w.global66ab54,actor=createNativeActorStorage(h,h.owner(v),'alpo'),rows=nativeLoadInfoRows(w.global66a348),text=x=>String.fromCharCode(...x).split('\0')[0].toLowerCase();
  for(let i=0;i<(w.global66a34c|0);i++){const r=rows[i];if(r.field308===0&&text(r.field202).endsWith('\\hermit crab.toy')){createNativeCaseHostAdd(w).addLoadInfo(actor,r);return true;}}return false;}"""
 # Drawn pixels of a Case cell: the shelf background is made of horizontal bands, so within each
@@ -224,7 +224,7 @@ def run(browser, origin, runtime):
 
         # Reload: the Case list persists; the shells still draw and come out; the crab row still works.
         wait(20)
-        page.reload(); page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.reload(); page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}", timeout=600)
         rows3 = state()['case']['rows']
         assert all(n + '.toy' in rows3 for n in SHELLS) and CRAB + '.toy' in rows3, rows3

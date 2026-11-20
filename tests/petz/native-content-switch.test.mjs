@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeContentSwitch,nativeContentSwitchKey} from '../../web/native-content-switch.js';
-import {createUiAvailability,menuControlKey} from '../../web/ui-availability.js';
-import {createBrowserGotoSceneListPolicy} from '../../web/browser-goto-scene-list-policy.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createBrowserLocalFilesRuntime,listLocalFilesFolder} from '../../web/browser-local-files-runtime.js';
-import {LOCAL_FILE_FOLDERS,localFilesOff} from '../../web/browser-local-files-types.js';
+import {createNativeContentSwitch,nativeContentSwitchKey} from '../../web/petz/native-content-switch.js';
+import {createUiAvailability,menuControlKey} from '../../web/shared/ui-availability.js';
+import {createBrowserGotoSceneListPolicy} from '../../web/petz/browser-goto-scene-list-policy.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createBrowserLocalFilesRuntime,listLocalFilesFolder} from '../../web/petz/browser-local-files-runtime.js';
+import {LOCAL_FILE_FOLDERS,localFilesOff} from '../../web/petz/browser-local-files-types.js';
 // Local Files' check boxes that switch off an offer: the game's side without a game (the real places are checked in
 // tests/petz/check_browser_local_files_switches.py). A catalog is an array of rows with the LoadInfo fields the rules read.
 const ansi=(text,size=260)=>{const b=new Uint8Array(size);for(let i=0;i<text.length;i++)b[i]=text.charCodeAt(i);return b;};

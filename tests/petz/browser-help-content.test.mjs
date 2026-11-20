@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {validateBrowserHelpMenu,loadBrowserHelpMenu,loadBrowserHelpPage,browserHelpPortTopic,createBrowserAboutBox,browserAboutTitle,BROWSER_ABOUT_TITLE} from '../../web/browser-help-content.js';
+import {validateBrowserHelpMenu,loadBrowserHelpMenu,loadBrowserHelpPage,browserHelpPortTopic,createBrowserAboutBox,browserAboutTitle,BROWSER_ABOUT_TITLE} from '../../web/petz/browser-help-content.js';
 const item={key:'help',label:'Help...',command:20020,nativeCommand:20020,page:'help.md'};
 const config=items=>({version:1,items});
 // The shipped version 1 menu before the pages joined the original windows.

@@ -1,6 +1,6 @@
-import { loadNativePaletteResources } from "/native-palette-resources.js";
-import { createNativePaletteState, installNativePaletteServices, NATIVE_PALETTE_SOURCE } from "/native-palette-state.js";
-import { createNativeBitmapPaletteTables } from "/native-texture-codec.js";
+import { loadNativePaletteResources } from "/petz/native-palette-resources.js";
+import { createNativePaletteState, installNativePaletteServices, NATIVE_PALETTE_SOURCE } from "/petz/native-palette-state.js";
+import { createNativeBitmapPaletteTables } from "/petz/native-texture-codec.js";
 
 export default async function runNativePaletteBrowserTests(test, equal, assert) {
   await test("original executable palette sources initialize shared native palette state with explicit test platform", async () => {

@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGoalIdleWithPet} from '../../web/native-goal-idle-with-pet.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativeGoalIdleWithPet} from '../../web/petz/native-goal-idle-with-pet.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};return{heap,actor,world,api:createNativeGoalIdleWithPet(world)};}
 test('all five inclusive random outcomes publish continuing before sampling and capture actor table afterwards',()=>{for(const[index,first]of[311,313,321,323,339].entries()){const f=fixture(),token={},replacement={address:0x5b7e28};let samples=0;f.world.nextRandom=()=>{assert.equal(token.flag139,1);samples++;f.actor.execution.field0=replacement;return index*4+3;};f.world.invokeNativeIdleWithPetVirtual=(a,t,slot,...args)=>{assert.equal(a,f.actor);assert.equal(t,replacement);assert.equal(slot,0x804);assert.deepEqual(args,[token,first,first+1,20]);};f.api.execute(f.actor,token);assert.equal(samples,1);assert.equal(f.heap.stackDiagnostics().frames,0);}});
 test('default804 consumes RNG on inactive and finishing statuses without touching action payload',()=>{for(const status of[-1,1,2,3,4,5]){const f=fixture(),token={field34:status,field3c:1,field68:88,field6c:99};let draws=0;f.world.nextRandom=()=>{draws++;return 32767;};f.api.execute(f.actor,token);assert.equal(draws,1);assert.equal(token.field34,[3,4].includes(status)?5:status);assert.deepEqual([token.field68,token.field6c],[88,99]);}});

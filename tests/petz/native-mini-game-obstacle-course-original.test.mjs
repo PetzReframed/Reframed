@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createOriginalObstacleCourseFixture,BRIDGE,SLALOM,TABLE,HOOP} from './native-mini-game-obstacle-course-original-fixture.mjs';
-import {NATIVE_OBSTACLE_COURSE_CHILD_TABLES as C} from '../../web/native-mini-game-obstacle-course-children.js';
+import {NATIVE_OBSTACLE_COURSE_CHILD_TABLES as C} from '../../web/petz/native-mini-game-obstacle-course-children.js';
 // Game/film integration with the original art. A press on a button sprite (or the selector's
 // corner) is the player's input; the pet's position, ledge and action stand for what the pet does.
 // The game's states, the obstacles' tests, sounds, prize and statistics are never assigned.
@@ -83,7 +83,7 @@ test('obstacle rules: the bridge needs a pet in the Area, the table restarts whe
 // A toy dropped in the AsianTemple while the course runs asks every scene sprite both; the game sprite's
 // own dispatch did not answer them, so the drop stopped the game (soak 2026-11-02).
 test('the running course answers a dropped toy\'s +1bc and +1a4 with the AlpoSprite bodies',{skip:!process.env.PETZ_GAME_DIR},async()=>{
- const {createNativeObstacleCourse}=await import('../../web/native-mini-game-obstacle-course.js'),{createNativeToyUpdateVirtuals}=await import('../../web/native-toy-update-virtuals.js');
+ const {createNativeObstacleCourse}=await import('../../web/petz/native-mini-game-obstacle-course.js'),{createNativeToyUpdateVirtuals}=await import('../../web/petz/native-toy-update-virtuals.js');
  const f=createOriginalObstacleCourseFixture(4),game=awake(f),s=game.execution,dropped=s.field4284,api=createNativeObstacleCourse(f.world),toy=createNativeToyUpdateVirtuals(f.world);
  // The fixture's course has no host (+3b64): GetIsInside then calls through the null host as the original
  // does; in the AsianTemple its host is the Area and the answer is false.

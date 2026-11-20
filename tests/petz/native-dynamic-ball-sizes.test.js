@@ -1,4 +1,4 @@
-import { createNativeDynamicBallSizes } from "/native-dynamic-ball-sizes.js";
+import { createNativeDynamicBallSizes } from "/petz/native-dynamic-ball-sizes.js";
 
 export default async function runNativeDynamicBallSizesTests(test, equal) {
   const check = (value, message = "assertion") => equal(Boolean(value), true, message);

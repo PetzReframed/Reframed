@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativePetLnzClothing } from "../../web/native-pet-lnz-clothing.js";
+import { createNativePetLnzClothing } from "../../web/petz/native-pet-lnz-clothing.js";
 import { createNativeLnzClothingConstruction, nativeLnzClothingAllocationView,
-  nativeLnzClothingAllocationOwner } from "../../web/native-lnz-clothing-construction.js";
+  nativeLnzClothingAllocationOwner } from "../../web/petz/native-lnz-clothing-construction.js";
 
 function fixture() {
   const actor = {}, events = [], live = new Set();

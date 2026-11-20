@@ -1,5 +1,5 @@
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
-import { nativeRuntimeMemoryFor } from '../../web/native-runtime-memory.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import { nativeRuntimeMemoryFor } from '../../web/shared/native-runtime-memory.js';
 
 // XSprite43a7d0 constructor,43a830 destructor and43b040 binary loader.
 // field0 is scalar metadata; the object has no vtable. Frames are copied as

@@ -1,6 +1,6 @@
 // Keyboard of the browser popups: the Windows menu loop for TrackPopupMenu and the
 // original 407cc0 window procedure 408510 (keyboard hook 408bb0) for the custom popup.
-import test from 'node:test';import assert from 'node:assert/strict';import {createBrowserNativePopupPlatform} from '../../web/browser-native-popup-platform.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {createBrowserNativePopupPlatform} from '../../web/petz/browser-native-popup-platform.js';
 
 class Element{
  constructor(tag){this.tag=tag;this.children=[];this.style={};this.dataset={};this.events={};this.scrollTop=0;}

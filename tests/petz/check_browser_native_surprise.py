@@ -15,7 +15,7 @@ from tests.petz.check_browser_native_garden import CASE_ROW,centre
 from tests.petz.prepare_native_surprise_candidate import served
 from tests.petz.check_browser_native_flower_seeds import NAV
 ROOT=Path(__file__).parents[2]
-STATE=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0;
+STATE=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0;
  const all=[];const visit=list=>{for(const a of list){if(!a||all.includes(a))continue;if(a.execution?.field0?.module?.container==='Toyz/Surprise.toy')all.push(a);const host=a.execution?.field3430;if(host?.field114>0)visit(h.pointerWords(host.field110).slice(0,host.field114).map(p=>p));}};
  visit(m.actors.slice(0,m.actorCount));
  return{tick:sh.field368,roster:w.global66aa04,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},area:tok(w.global66a820),
@@ -89,7 +89,7 @@ def run(browser,origin,runtime):
   page.screenshot(path=str(ROOT/f'local/surprise-{runtime}-use.png'))
   before={k:one(k)for k in('surprise','surpriselid','bubblemaker')}
   print(json.dumps({'stage':'surprise-before-refresh','runtime':runtime,'before':before}),flush=True)
-  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
+  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
   family()
   restored={k:one(k)for k in('surprise','surpriselid','bubblemaker')}
   for k,r in restored.items():

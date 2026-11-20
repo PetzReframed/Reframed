@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';import {createNativePlanCatNap} from '../../web/native-plan-cat-nap.js';import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';import {createNativePlanCatNap} from '../../web/petz/native-plan-cat-nap.js';import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 // Plan13 catNap 555c40..556127. plan+8 is a real sprite reference whose +c is plan+14.
 function fixture(phase){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution,events=[],heads=new Map();

@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createBrowserFrameProducer} from '../../web/browser-frame-producer.js';
-import {createBrowserBallzPoseDrawer} from '../../web/browser-ballz-pose-drawer.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createBrowserFrameProducer} from '../../web/petz/browser-frame-producer.js';
+import {createBrowserBallzPoseDrawer} from '../../web/petz/browser-ballz-pose-drawer.js';
 
 // Gate for the pose drawing worker (browser-ballz-pose-worker.js), with the worker's work run in this thread: the
 // producer's capture, the jobs, the worker's questions and the game's answers cross as structured clones, as

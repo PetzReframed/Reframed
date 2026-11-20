@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePetState20} from '../../web/native-pet-state20.js';
-import {createNativePetState26} from '../../web/native-pet-state26.js';
-import {translateNativePoint490880} from '../../web/native-pet-locomotion-case.js';
+import {createNativePetState20} from '../../web/petz/native-pet-state20.js';
+import {createNativePetState26} from '../../web/petz/native-pet-state26.js';
+import {translateNativePoint490880} from '../../web/petz/native-pet-locomotion-case.js';
 
 // Hooked owners for State20 4fc7c0..4fc9c5 and State26 4fd1d0..4fd2d5.
 const manager={field0:{address:0x5bf1ec},field14:[{}]};

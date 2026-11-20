@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSpriteHole,NATIVE_HOLE_TABLES} from '../../web/native-sprite-hole.js';
-import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_DOWNLOAD_AREA_TABLES} from '../../web/native-download-area-construction.js';
-import {createNativeGoalTargetTypes} from '../../web/native-goal-target-types.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSpriteHole,NATIVE_HOLE_TABLES} from '../../web/petz/native-sprite-hole.js';
+import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_DOWNLOAD_AREA_TABLES} from '../../web/petz/native-download-area-construction.js';
+import {createNativeGoalTargetTypes} from '../../web/petz/native-goal-target-types.js';
 
 // Sprite_Hole49b8d0..49c236 and DownloadArea +128/+100 (4b06d0/4b0740).
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},api=createNativeSpriteHole(world);
@@ -74,7 +74,7 @@ test('+1ac recentres enumerated children and dirties their rectangles and region
  assert.deepEqual(seen,[['clear',0],['point',20,10],[0x48,0],[0x44,0]]);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 test('destruction restores ToySprite tables before the Alpo base, retires the +3c80 head and frees the allocation',async()=>{
- const {NATIVE_TOY_BASE_TABLES}=await import('../../web/native-family-room-toy-construction.js'),{constructNativeSpriteReference,createNativeReferenceLink}=await import('../../web/native-reference-link.js');
+ const {NATIVE_TOY_BASE_TABLES}=await import('../../web/petz/native-family-room-toy-construction.js'),{constructNativeSpriteReference,createNativeReferenceLink}=await import('../../web/petz/native-reference-link.js');
  const f=fixture(),hole=f.make(),s=hole.execution,seen=[],ref=constructNativeSpriteReference({});ref.fieldc=hole;createNativeReferenceLink(f.world).link(ref,s.field3c80);
  f.world.destroyNativeFamilyToyAlpo=a=>seen.push([a===hole,a.execution.field0===NATIVE_TOY_BASE_TABLES[0]]);
  f.api.destroy(hole,1);assert.deepEqual(seen,[[true,true]]);assert.equal(ref.fieldc,null);assert.throws(()=>f.heap.bytes(hole),/freed/);
@@ -93,14 +93,14 @@ test('49ba90 initializes LoadInfo, the HoleA filmstrip, depth frame, rectangle, 
  assert.deepEqual([s.field3c78,s.field3b6c,s.flag3b78,film.field112,film.field114.words[0]],[20,-40000,1,0,8]);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 test('Plan 21 Area +100 reaches MakeHoleHere on DownloadArea-derived areas and stays null on the base Area/Crib',async()=>{
- const {createNativePlanDig}=await import('../../web/native-plan-dig.js'),f=fixture(),area=f.heap.hostServices.allocateNativePetConstruction(16),calls=[];area.field0=NATIVE_DOWNLOAD_AREA_TABLES.root;
+ const {createNativePlanDig}=await import('../../web/petz/native-plan-dig.js'),f=fixture(),area=f.heap.hostServices.allocateNativePetConstruction(16),calls=[];area.field0=NATIVE_DOWNLOAD_AREA_TABLES.root;
  f.world.invokeNativeHoleAreaVirtual=(a,t,slot,point)=>{calls.push([a===area,slot,point.field0]);return 5;};f.world.invokeUnknownNativeDigPlanAreaVirtual=()=>assert.fail('unrecovered Area +100');
  const dig=createNativePlanDig(f.world);assert.equal(dig.areaVirtual(area,area.field0,0x100,{field0:9,field4:8}),null);assert.deepEqual(calls,[[true,0xb4,9]]);
  for(const address of[0x5b590c,0x5b7c54])assert.equal(dig.areaVirtual({field0:{address}},{address},0x100,{field0:0,field4:0}),null);assert.equal(calls.length,1);
 });
 // A pet digs in a custom playscene: the Editor Area's own +128 (Area_Editor::GetHoleTypeName 1000e480) names the hole by
 // the hole kind the author chose for the point (the scene's +c88 here), not by the surface map.
-test('the Editor Area names a hole by the hole kind of the point: S1, D1, G1, and none for kind 0',async()=>{const {nativeEditorAreaTables}=await import('../../web/native-editor-area-construction.js');
+test('the Editor Area names a hole by the hole kind of the point: S1, D1, G1, and none for kind 0',async()=>{const {nativeEditorAreaTables}=await import('../../web/petz/native-editor-area-construction.js');
  const f=fixture(),area=f.world.allocateNativePetConstruction(0x102c);f.heap.bytes(area).fill(0);area.field0=nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}).root;
  const kind=n=>new DataView(f.heap.bytes(area).buffer,f.heap.bytes(area).byteOffset).setInt32(0xc88,n,true);
  for(const [value,name] of [[1,'S1'],[2,'D1'],[3,'G1']]){kind(value);const out=new Uint8Array(4).fill(0x55);assert.equal(f.api.surfaceName(area,{field0:1,field4:2},out),1);assert.equal(Buffer.from(out.subarray(0,3)).toString('latin1'),name+'\0');}
@@ -109,7 +109,7 @@ test('the Editor Area names a hole by the hole kind of the point: S1, D1, G1, an
  assert.equal(f.api.makeHoleHere(area,{field0:40,field4:50}).execution.field0,NATIVE_HOLE_TABLES.root);assert.deepEqual(events,['D1\0',true]);kind(0);assert.equal(f.api.makeHoleHere(area,{field0:40,field4:50}),null);
 });
 test('Plan 21 Area +100 reaches MakeHoleHere in a custom playscene: the Editor Area keeps DownloadArea::MakeHoleHere 4b0740',async()=>{
- const {createNativePlanDig}=await import('../../web/native-plan-dig.js'),{nativeEditorAreaTables}=await import('../../web/native-editor-area-construction.js'),f=fixture(),area=f.world.allocateNativePetConstruction(0x102c);f.heap.bytes(area).fill(0);
+ const {createNativePlanDig}=await import('../../web/petz/native-plan-dig.js'),{nativeEditorAreaTables}=await import('../../web/petz/native-editor-area-construction.js'),f=fixture(),area=f.world.allocateNativePetConstruction(0x102c);f.heap.bytes(area).fill(0);
  area.field0=nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}).root;f.world.invokeUnknownNativeDigPlanAreaVirtual=()=>assert.fail('unrecovered Area +100');
  assert.equal(createNativePlanDig(f.world).areaVirtual(area,area.field0,0x100,{field0:9,field4:8}),null); // hole kind 0: no hole here
 });

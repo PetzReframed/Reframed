@@ -1,4 +1,4 @@
-// Frozen copy of web/native-stack-storage.js before the record-layer pass (2026-11-02), for tests/petz/native-record-layer-fast.test.mjs.
+// Frozen copy of web/petz/native-stack-storage.js before the record-layer pass (2026-11-02), for tests/petz/native-record-layer-fast.test.mjs.
 import { nativeRuntimeMemoryFor, nativeRuntimeSpan, nativeRuntimeAttachments } from "./native-runtime-memory-record-reference.js";
 
 // Explicit Stack48d4d0 storage, never selected by the platform allocator.

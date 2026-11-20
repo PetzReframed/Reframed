@@ -1,16 +1,16 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {NATIVE_KITCHEN_MODULE_SHA256} from '../../web/native-kitchen-construction.js';
-import {createNativeKitchenCabinet} from '../../web/native-kitchen-cabinet.js';
-import {initializeNativeFilmstripCache,createNativeFilmstripLoading} from '../../web/native-filmstrip-loading.js';
-import {createNativeTextureDrawing} from '../../web/native-texture-drawing.js';
-import {createNativeAlpoDrawPoint} from '../../web/native-alpo-draw-point.js';
-import {NATIVE_KITCHEN_RESOURCE_INVENTORY} from '../../web/native-kitchen-resource-inventory.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {nativeFamilyRoomToyTables} from '../../web/native-family-room-toy-construction.js';
-import {createNativeFamilyRoomPictureFrame} from '../../web/native-family-room-picture-frame.js';
-import {createNativePictureFrameBitmap} from '../../web/native-picture-frame-bitmap.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_KITCHEN_MODULE_SHA256} from '../../web/petz/native-kitchen-construction.js';
+import {createNativeKitchenCabinet} from '../../web/petz/native-kitchen-cabinet.js';
+import {initializeNativeFilmstripCache,createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeTextureDrawing} from '../../web/petz/native-texture-drawing.js';
+import {createNativeAlpoDrawPoint} from '../../web/petz/native-alpo-draw-point.js';
+import {NATIVE_KITCHEN_RESOURCE_INVENTORY} from '../../web/petz/native-kitchen-resource-inventory.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeFamilyRoomPictureFrame} from '../../web/petz/native-family-room-picture-frame.js';
+import {createNativePictureFrameBitmap} from '../../web/petz/native-picture-frame-bitmap.js';
 import {gameFile} from './game-files.mjs';
 // Original-game fix (bug-fixes.md): Sprite_Cabn::Draw 4e05b0 paints the open
 // cabinet's DoorA frame (interior and open door in one picture), then each

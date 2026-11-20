@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeEnchantedBoxConstruction} from '../../web/native-enchanted-box-construction.js';
-import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/native-enchanted-box-resource-inventory.js';
-import {createNativePetState57} from '../../web/native-pet-state57.js';
-import {createNativePetStateDispatch} from '../../web/native-pet-state-dispatch.js';
-import {nativePetEventRow,createNativePetEventInsertion} from '../../web/native-pet-event-insertion.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeEnchantedBoxConstruction} from '../../web/petz/native-enchanted-box-construction.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-enchanted-box-resource-inventory.js';
+import {createNativePetState57} from '../../web/petz/native-pet-state57.js';
+import {createNativePetStateDispatch} from '../../web/petz/native-pet-state-dispatch.js';
+import {nativePetEventRow,createNativePetEventInsertion} from '../../web/petz/native-pet-event-insertion.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 function fixture(name){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeEnchantedBoxConstructionStackBytes:(_a,n)=>new Uint8Array(n)},calls=[];
  const pet=()=>{const p=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');p.execution.field0={address:0x5b88c0};p.field130={field4:0};p.kind='pet';p.id=3000;p.guidHex='01'.repeat(16);return p;},actor=pet(),peer=pet(),s=actor.execution;

@@ -3,11 +3,11 @@ import {writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';import {createHash} from 'node:crypto';
 import {runNativeStartupFixture} from './native-startup-fixture.js';
-import {constructNativeWorldRenderer} from '../../web/native-world-renderer-construction.js';
-import {createNativePetDestruction} from '../../web/native-pet-destruction.js';
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
+import {constructNativeWorldRenderer} from '../../web/petz/native-world-renderer-construction.js';
+import {createNativePetDestruction} from '../../web/petz/native-pet-destruction.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
 
 for(const mode of ['inactive',true])test(`original Alley pet completes full scalar teardown with balanced owners (${mode===true?'active':'inactive'} shell)`,async context=>{
  const root=fileURLToPath(new URL('../..',import.meta.url)),python=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;

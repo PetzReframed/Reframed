@@ -24,7 +24,7 @@ from tests.petz.check_browser_native_scene_soak import Session, PAIRS, Fault
 from tests.petz.check_browser_native_options import menu
 
 # The Hart: in the current Area, its counter, button rectangle and press state; the pets' states.
-HART = """async R=>{const {isNativeBreedVtable}=await import('/native-breed-startup-values.js'),{castNativeStartupArea}=await import('/native-pet-startup-world-references.js');
+HART = """async R=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js'),{castNativeStartupArea}=await import('/petz/native-pet-startup-world-references.js');
  const {world,heap,manager}=R.owners,h=world.global66ac48,area=world.global66a820;if(!h)return null;const s=h.execution,host=s.field3b64,b=heap.bytes(h,0x3c7c,4);
  const pets=manager.actors.slice(0,manager.actorCount).filter(a=>{try{return a&&isNativeBreedVtable(a.execution.field0);}catch{return false;}}).map(a=>({id:a.execution.field3694&65535,state:a.execution.field3d04,pregnant:!!a.execution.field4b64?.field5bb90}));
  const scene=host?castNativeStartupArea(host,world):null,name=scene?String.fromCharCode(...scene.field32a.subarray(0,scene.field32a.indexOf(0))):null;

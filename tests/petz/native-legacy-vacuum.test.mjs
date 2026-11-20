@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeLegacyVacuum,NATIVE_LEGACY_VACUUM as D} from '../../web/native-legacy-vacuum.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeLegacyVacuum,NATIVE_LEGACY_VACUUM as D} from '../../web/petz/native-legacy-vacuum.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),scratch=[],calls=[],groups=[],world={...h.hostServices,getNativeLegacyVacuumStackBytes:(_a,n)=>{const b=new Uint8Array(n).fill(0xa5);scratch.push(b);return b;},nextRandom:()=>4,global66a810:{field4:{fieldc:{}}}},a=createNativeActorStorage(h,world.allocateNativePetConstruction(D.size),'alpo'),s=a.execution;let held={};s.field0={module:D};s.field3c24={field114:{field90:0,field98:0},field10:new TextEncoder().encode('GrabbedA\0')};const dispatch=(actor,t,slot,...args)=>{calls.push({actor,t,slot,args});if(world.dispatch)return world.dispatch(actor,t,slot,...args);if(slot===0x21c)return held;if(slot===0x20||slot===0x1c)return 1;if(slot===0x18c)return actor.adjective??31;if(slot===0x28)return actor===a?{field0:0,field4:0,field8:30,fieldc:30}:actor.rect;if(slot===0x34){Object.assign(args[0],{field0:999,field4:999});return actor.point;}};world.selectNativeLegacyVacuumGroup=(film,name)=>groups.push({film,name});world.resetNativeLegacyVacuumFilm=(film,n)=>calls.push({reset:film,n});world.invokeNativeLegacyVacuumChildVirtual=dispatch;const api=createNativeLegacyVacuum(world,dispatch);api.beforePublish(a);api.tail(a);return{h,world,a,s,api,calls,scratch,groups,setHeld:x=>held=x};}
 function rows(f,items){f.world.enumerateNativeLegacyVacuumScene=(_scene,out)=>{f.world.freeNativePetConstruction(out.field0);out.field0=f.world.allocateNativePetConstruction(Math.max(1,items.length*4));out.field4=out.field8=items.length;items.forEach((a,i)=>f.h.writePointer(out.field0,i*4,a));};}
 const child=(adjective=31,x=20,y=20)=>({execution:{field0:{}},adjective,point:{field0:x,field4:y},rect:{field0:0,field4:0,field8:30,fieldc:30}});

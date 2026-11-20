@@ -15,7 +15,7 @@ from tests.petz.check_browser_native_goto import SNAPSHOT
 import time
 
 STATE=r"""async(R,C,G,remember)=>{const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean),tok=p=>p?h.token(p):0,text=p=>String.fromCharCode(...p).split('\0')[0];
- const{isNativeSalonAreaTable}=await import('/native-salon-construction.js');
+ const{isNativeSalonAreaTable}=await import('/petz/native-salon-construction.js');
  const canonical=isNativeSalonAreaTable(a.field0),basket=all.find(p=>p.execution.field0?.module?.container==='Toyz/Wicker Basket.toy');
  if(remember){if(!canonical)throw Error('Salon required');G.containedTheme={area:a,theme:a.fieldc6c,ship:a.fieldc70};}
  const row=p=>{if(!p)return null;try{const s=p.execution;return{token:tok(p),id:s.field3694&65535,module:s.field0?.module?.container,selector:s.field399c,properties:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+4*i).toString(16)]),rect:[s.field140,s.field144,s.field148,s.field14c],grab:[s.field3bb0,s.field3bb4,s.field3bb8,s.field3bbc],host:tok(s.field3b64),ownHost:tok(s.field3430),hostName:text(s.field3430.field9),held:s.field3c38===w.global66a338,baskable:!!s.flag365c,grabbable:!!s.flag3667,saveable:!!s.flag366a,registered:all.includes(p),band:p===basket?[s.field3c68,s.field3c6c,s.field3c70,s.field3c74]:null};}catch(e){if(!/has not been freed/.test(e.message))throw e;return{freed:true};}};
@@ -118,7 +118,7 @@ def run(browser,origin,runtime,out,sources):
             page.wait_for_timeout(100)
         assert len(live['children'])==2 and live['theme']['token']==sponge['token']
         save('checkpoint',state=live,parent=parent,child=child,capture=captures[-1]);(out/'checkpoint.json').write_text(stored,encoding='utf-8')
-        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         go('Salon');restored=state(True);save('restored',state=restored)
         assert restored['stack']=={'frames':0,'bytes':0}
@@ -159,7 +159,7 @@ def run(browser,origin,runtime,out,sources):
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['worker','main'],default='worker');parser.add_argument('--evidence-prefix',required=True);args=parser.parse_args()
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
-    sources={'native-host-saved-objects.js':loader_source(),'browser-native-application.js':observe_checkpoint_source((ROOT/'web/browser-native-application.js').read_text(encoding='utf-8')).encode('utf-8')}
+    sources={'native-host-saved-objects.js':loader_source(),'browser-native-application.js':observe_checkpoint_source((ROOT/'web/petz/browser-native-application.js').read_text(encoding='utf-8')).encode('utf-8')}
     helpers=['check_browser_native_south_seas_contained_theme.py','check_browser_native_family_mode_upgrade.py','check_browser_native_room_daynight.py','check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_cleanup.py','check_browser_native_held_toy_position.py','check_browser_native_garden.py','check_browser_native_flower_seeds.py','native_application_context.py','native_checkpoint_options.py']
     paths=list((ROOT/'web').rglob('*.js'))+[Path(__file__)]+[ROOT/'tests'/n for n in helpers]
     original=Path('D:/Others/Petz 5');paths += [original/'Petz 5.exe'] if (original/'Petz 5.exe').exists() else []

@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeSnowSceneActCold} from '../../web/native-snow-scene-act-cold.js';
-import {nativeSnowSceneBehaviorTables,createNativeSnowSceneBehaviorRegistration} from '../../web/native-snow-scene-behavior-registration.js';
-import {NATIVE_SNOW_SCENE_MODULE_SHA256} from '../../web/native-snow-scene-construction.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {createNativeSnowSceneActCold} from '../../web/petz/native-snow-scene-act-cold.js';
+import {nativeSnowSceneBehaviorTables,createNativeSnowSceneBehaviorRegistration} from '../../web/petz/native-snow-scene-behavior-registration.js';
+import {NATIVE_SNOW_SCENE_MODULE_SHA256} from '../../web/petz/native-snow-scene-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},module={container:'Area/Snow Scene.env',sha256:NATIVE_SNOW_SCENE_MODULE_SHA256};
@@ -68,9 +68,9 @@ test('cold filter retains automatic storage across early gates and captures impo
  const early=fixture(),error={nativeCode:6};early.world.invokeNativeGoalCandidateOwnerVirtual=()=>{assert.equal(early.heap.stackDiagnostics().frames,1);throw error;};assert.throws(()=>early.filter(),e=>e===error);assert.equal(early.heap.stackDiagnostics().frames,0);
 });
 
-import {createNativeGoalCandidateFilters} from '../../web/native-goal-candidate-filters.js';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
-import {initializeNativeBehaviorRegistryStorage,getNativeGoalRegistry,releaseNativeBehaviorRegistries} from '../../web/native-behavior-registry.js';
+import {createNativeGoalCandidateFilters} from '../../web/petz/native-goal-candidate-filters.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
+import {initializeNativeBehaviorRegistryStorage,getNativeGoalRegistry,releaseNativeBehaviorRegistries} from '../../web/petz/native-behavior-registry.js';
 test('registered cold descriptor flags reach actual candidate filter and goal execution dispatch',()=>{
  const f=fixture(),filters=createNativeGoalCandidateFilters(f.world);
  initializeNativeBehaviorRegistryStorage(f.world);f.world.getNativeSnowSceneBehaviorStackBytes=n=>new Uint8Array(n);
@@ -86,8 +86,8 @@ test('registered cold descriptor flags reach actual candidate filter and goal ex
  assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
-import {createNativeLnzClothingStorage,createNativeLnzClothingArrayStorage,createNativeLnzClothingConstruction} from '../../web/native-lnz-clothing-construction.js';
-import {nativeGenomeValues} from '../../web/native-genome-startup.js';
+import {createNativeLnzClothingStorage,createNativeLnzClothingArrayStorage,createNativeLnzClothingConstruction} from '../../web/petz/native-lnz-clothing-construction.js';
+import {nativeGenomeValues} from '../../web/petz/native-genome-startup.js';
 test('cold filter reads real flat/added clothing bindings and compares actual attitude14 without mutating it',()=>{
  for(const kind of['flat','added','empty']){
   const f=fixture(),clothes=createNativeLnzClothingStorage(new Uint8Array(0x218)),k=createNativeLnzClothingConstruction(f.world);f.s.field4b64.field462c=clothes;delete f.world.getNativeSnowActColdWornBallz;
@@ -105,20 +105,20 @@ test('cold filter reads real flat/added clothing bindings and compares actual at
 // hook the pet's own slot must reach the trait mapping: the gift and chase filters'
 // slot chains do not route +410, so ActCold stopped the game (soak 2026-11-02).
 test('cold execution maps trait 14 through the pet itself when no candidate hook is installed',async()=>{
- const {createNativeTraitMapping}=await import('../../web/native-trait-mapping.js');
+ const {createNativeTraitMapping}=await import('../../web/petz/native-trait-mapping.js');
  const f=fixture(),token={field34:0};delete f.world.invokeNativeGoalCandidateOwnerVirtual;f.s.field3d44={field14:f.actor};f.s.field4b64.field5bb84=null;
  const mapped=createNativeTraitMapping(f.actor,f.world).map(14,1,50);assert.ok(mapped>=1&&mapped<=50,mapped);
  f.api.executeGoal(f.descriptor,f.actor,token);assert.deepEqual(token,{field34:0,flag138:1,field44:53,field68:459,field6c:0,field70:0});
  assert.equal(f.rows[0].field4,50-Math.trunc(100/mapped));assert.equal(f.rows[3].field4,Math.min(100,50+Math.trunc(100/mapped)));
 });
 
-import {createNativeSnowSceneConstruction} from '../../web/native-snow-scene-construction.js';
-import {createNativeSnowSceneLifecycle} from '../../web/native-snow-scene-lifecycle.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetEventDispatch} from '../../web/native-pet-event-dispatch.js';
-import {nativePetEventRow} from '../../web/native-pet-event-insertion.js';
-import {nativeGoalRequestRow} from '../../web/native-goal-manager-candidates.js';
-import {createNativeGoalManagerRequest} from '../../web/native-goal-manager-request.js';
+import {createNativeSnowSceneConstruction} from '../../web/petz/native-snow-scene-construction.js';
+import {createNativeSnowSceneLifecycle} from '../../web/petz/native-snow-scene-lifecycle.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetEventDispatch} from '../../web/petz/native-pet-event-dispatch.js';
+import {nativePetEventRow} from '../../web/petz/native-pet-event-insertion.js';
+import {nativeGoalRequestRow} from '../../web/petz/native-goal-manager-candidates.js';
+import {createNativeGoalManagerRequest} from '../../web/petz/native-goal-manager-request.js';
 
 test('controlled Snow update queues original event13 and reaches the actual ActCold candidate with owned empty references',()=>{
  for(const trigger of[false,true]){

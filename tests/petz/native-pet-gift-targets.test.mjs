@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetGiftTargets} from '../../web/native-pet-gift-targets.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePetGiftTargets} from '../../web/petz/native-pet-gift-targets.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};const read=p=>{const words=x=>new Int32Array(heap.bytes(x).buffer,heap.bytes(x).byteOffset,p.field14);return Array.from(words(p.field10),(a,i)=>[a,words(p.field1c)[i],words(p.field28)[i]]);};return{heap,world,actor,read,api:createNativePetGiftTargets(world)};}
 const balanced=f=>{assert.equal(f.heap.diagnostics().heapAllocations,1);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});};
 test('850 and854 always run both source predicates, then choose first on low-byte chance',()=>{for(const slot of[0x850,0x854])for(const chance of[0,0x100,0x101]){const f=fixture(),a={},b={},queries=[];f.world.invokeNativeGoalCandidateOwnerVirtual=(actor,table,s,...args)=>{if(s===0x2b8){assert.deepEqual(args,[50]);assert.equal(queries.length,2);assert.equal(f.heap.diagnostics().heapAllocations,7);return chance;}assert.equal(s,0x83c);queries.push([f.read(args[0]),args[1]]);return queries.length===1?a:b;};assert.equal(f.api.select(f.actor,slot),(chance&255)?a:b);assert.deepEqual(queries,slot===0x850?[[[[2,0,18]],1],[[[2,0,7]],1]]:[[[[31,1,1]],0],[[[29,1,1]],0]]);balanced(f);}});

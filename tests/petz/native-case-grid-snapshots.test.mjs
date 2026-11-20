@@ -3,10 +3,10 @@
 // Original complete-module SHA256: bfa62824a7b98071de649c5e918ed524513d7ff2eb34416d191a14481c0c3839
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeCaseConnectedGrid as candidate} from '../../web/native-case-drawing.js';
-import {createNativeTextureDrawing} from '../../web/native-texture-drawing.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeCaseConnectedGrid as candidate} from '../../web/petz/native-case-drawing.js';
+import {createNativeTextureDrawing} from '../../web/petz/native-texture-drawing.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 function baseline(world){
  const textures=createNativeTextureDrawing(world);
  function paint(destination,clip,cells,fill,edge){

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createNativeRuntimeMemory,nativeRuntimeSpan} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews,nativeHeapRecordHasDirectFields} from '../../web/native-actor-storage.js';
-import {copyNativeTextureBytes} from '../../web/native-texture-images.js';
-import {createNativeTextureSpritePixels} from '../../web/native-texture-sprite-pixels.js';
-import {createNativeTextureSprite} from '../../web/native-texture-sprite.js';
+import {createNativeRuntimeMemory,nativeRuntimeSpan} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews,nativeHeapRecordHasDirectFields} from '../../web/petz/native-actor-storage.js';
+import {copyNativeTextureBytes} from '../../web/petz/native-texture-images.js';
+import {createNativeTextureSpritePixels} from '../../web/petz/native-texture-sprite-pixels.js';
+import {createNativeTextureSprite} from '../../web/petz/native-texture-sprite.js';
 
 // Differential gate for native-texture-sprite-pixels-kernel.js: each seeded
 // case draws one sprite frame twice, on twin heaps. One heap is ordinary, so
@@ -116,7 +116,7 @@ function finalByteScene(mode,short,checked,paletteLength=8,repeat=1,alias=false,
 }
 
 test('long repeated sprite colors resolve one palette pixel per run with checked raster parity',()=>{
- const text=readFileSync(new URL('../../web/native-texture-sprite-pixels-kernel.js',import.meta.url),'utf8');
+ const text=readFileSync(new URL('../../web/petz/native-texture-sprite-pixels-kernel.js',import.meta.url),'utf8');
  const entry='const writeIndex=index=>{';assert.equal(text.split(entry).length,2);
  let resolutions=0;
  const kernel=new Function('nativeRuntimeSpan','nativeHeapRecordHasDirectFields','copyNativeTextureBytes','count',

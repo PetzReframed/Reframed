@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserNativeErrorDialog} from '../../web/browser-native-error-dialog.js';
+import {createBrowserNativeErrorDialog} from '../../web/petz/browser-native-error-dialog.js';
 function dom(){
  const doc={activeElement:null,adoptedStyleSheets:[],addEventListener(){},timers:[],defaultView:{navigator:{clipboard:{writeText:async()=>{}}},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};
  doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,checked:false,tabIndex:0,value:'',textContent:'',parentElement:null,

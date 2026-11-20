@@ -33,7 +33,7 @@ class NativePaletteStateTests(unittest.TestCase):
         }
 
     def test_complete_bounded_routine_hashes(self):
-        source = (Path(__file__).parents[2] / "web" / "native-palette-state.js").read_text()
+        source = (Path(__file__).parents[2] / "web" / "petz" / "native-palette-state.js").read_text()
         ranges = re.findall(r'\[(0x[0-9a-f]+), (0x[0-9a-f]+), "([0-9a-f]{64})"\]', source)
         self.assertEqual(len(ranges), 4)
         for first, last, digest in ranges:

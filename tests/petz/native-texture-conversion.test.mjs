@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeTextureCodec } from "../../web/native-texture-codec.js";
-import { createNativeTextureConversion } from "../../web/native-texture-conversion.js";
+import { createNativeTextureCodec } from "../../web/petz/native-texture-codec.js";
+import { createNativeTextureConversion } from "../../web/petz/native-texture-conversion.js";
 
 function bmp(width, height, bits, rows) {
   const stride = (width * bits / 8 + 3) & ~3, start = bits === 8 ? 1078 : 54;

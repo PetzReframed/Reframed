@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {browserFrameGpuMotionDraws as draws} from '../../web/browser-frame-gpu.js';
+import {browserFrameGpuMotionDraws as draws} from '../../web/petz/browser-frame-gpu.js';
 
 // Retained pre-change algorithm, including the independent sort inputs.
 function reference(patch,phase){
@@ -15,7 +15,7 @@ function reference(patch,phase){
 const layer=(z,moving=true)=>({z,moving,left:3,top:-2,dx:-3,dy:5});
 
 function observePrivateStorage(patch,phase){
- const source=readFileSync(new URL('../../web/browser-frame-gpu.js',import.meta.url),'utf8');
+ const source=readFileSync(new URL('../../web/petz/browser-frame-gpu.js',import.meta.url),'utf8');
  const start=source.indexOf('export function browserFrameGpuMotionDraws('),end=source.indexOf('// The pets a poses phase draws:',start);
  assert.ok(start>=0&&end>start);
  const declaration='const moving=patch.layers.map((l,i)=>[l,i]).filter(([l])=>l.moving);';

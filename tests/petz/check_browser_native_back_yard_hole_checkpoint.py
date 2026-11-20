@@ -79,7 +79,7 @@ def run(browser,origin,out,proof):
             assert result['updates']<=3000 and result['seconds']<180,result
             result['beforeRefresh']=capture;result['saved']=accept_capture(capture,out,'before-refresh');save()
             s.page.reload(wait_until='domcontentloaded');s.limited=False
-            s.page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+            s.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
             result['reloadIntro']=start_reloaded_session(s)
             assert application_worker(s.page)
             if s.state()['area']!='Back Yard':s.go('Back Yard')
@@ -120,7 +120,7 @@ def main():
     def hashes():
         files=[p for base in (ROOT/'web',ROOT/'build/resources/petz/native-application') for p in base.rglob('*') if p.is_file()]+list((ROOT/'build/resources/petz').glob('*fonts*.json'))+list((ROOT/'tests').glob('*.py'))+list((ROOT/'petz').glob('*.py'))+[FIXTURE_PETS/'Chip.pet']
         return{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
-    app=checkpoint_observer((ROOT/'web/browser-native-application.js').read_text()).encode();host=load_observer((ROOT/'web/native-host-saved-objects.js').read_text()).encode()
+    app=checkpoint_observer((ROOT/'web/petz/browser-native-application.js').read_text()).encode();host=load_observer((ROOT/'web/petz/native-host-saved-objects.js').read_text()).encode()
     proof={'before':hashes(),'checkpointRequests':0,'loadRequests':0,'servedCheckpointSha256':hashlib.sha256(app).hexdigest(),'servedLoadSha256':hashlib.sha256(host).hexdigest()}
     (out/'provenance.json').write_text(json.dumps(proof,indent=2))
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False})
@@ -128,8 +128,8 @@ def main():
         def log_message(self,*a):pass
         def do_GET(self):
             path=self.path.split('?')[0]
-            if path=='/browser-native-application.js':proof['checkpointRequests']+=1;self.send_data(200,app,'text/javascript; charset=utf-8');return
-            if path=='/native-host-saved-objects.js':proof['loadRequests']+=1;self.send_data(200,host,'text/javascript; charset=utf-8');return
+            if path=='/petz/browser-native-application.js':proof['checkpointRequests']+=1;self.send_data(200,app,'text/javascript; charset=utf-8');return
+            if path=='/petz/native-host-saved-objects.js':proof['loadRequests']+=1;self.send_data(200,host,'text/javascript; charset=utf-8');return
             super().do_GET()
     server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
     try:

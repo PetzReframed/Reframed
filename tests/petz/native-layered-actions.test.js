@@ -1,6 +1,6 @@
-import { createNativeLayeredActions } from "/native-layered-actions.js";
-import { createNativeScriptQueue } from "/native-script-queue.js";
-import { createNativeSecondaryPlayback } from "/native-secondary-playback.js";
+import { createNativeLayeredActions } from "/petz/native-layered-actions.js";
+import { createNativeScriptQueue } from "/petz/native-script-queue.js";
+import { createNativeSecondaryPlayback } from "/petz/native-secondary-playback.js";
 
 export default async function(test, equal, assert) {
   const END = 0x40000063, REF = 0x4000003e, RANGE = 0x40000033, RAND = 0x4000002f;

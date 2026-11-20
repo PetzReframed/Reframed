@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeApplicationMenuCommand} from '../../web/native-application-menu-command.js';
-import {claimNativeTaskContinuation} from '../../web/native-runtime-continuation.js';
-import {NATIVE_PETZ_PROFILE_DIALOG} from '../../web/native-petz-profile.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeApplicationMenuCommand} from '../../web/petz/native-application-menu-command.js';
+import {claimNativeTaskContinuation} from '../../web/petz/native-runtime-continuation.js';
+import {NATIVE_PETZ_PROFILE_DIALOG} from '../../web/petz/native-petz-profile.js';
 
 function fixture(count=1000,modal=0){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={field518:{resources:true},field540:'main',field550:modal},lifecycle={field34:7},queued=[];

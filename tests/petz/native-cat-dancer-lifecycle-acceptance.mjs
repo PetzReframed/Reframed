@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {createNativeCaseCleanup} from '../../web/native-case-cleanup.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeHostToyInitialization} from '../../web/native-host-toy-initialization.js';
-import {createNativeAreaLookup} from '../../web/native-area-lookup.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
+import {createNativeCaseCleanup} from '../../web/petz/native-case-cleanup.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeHostToyInitialization} from '../../web/petz/native-host-toy-initialization.js';
+import {createNativeAreaLookup} from '../../web/petz/native-area-lookup.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
 
 // Distinct lifecycle coverage for the unresolved detached Pom-Pom report.
 // Neither case detaches the child or changes native ownership/retirement flags.

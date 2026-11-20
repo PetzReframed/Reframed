@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserSoundOutput,createBrowserSoundOptions,createBrowserBackgroundMute,BROWSER_SOUND_CHANNELS,BROWSER_BACKGROUND_MUTE_KEY,BROWSER_BACKGROUND_MUTE_CONTROL} from '../../web/browser-sound-options.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createNativeOptionWriting} from '../../web/native-option-writing.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
-import {createBrowserRemoteAudioContext} from '../../web/browser-remote-audio.js';
+import {createBrowserSoundOutput,createBrowserSoundOptions,createBrowserBackgroundMute,BROWSER_SOUND_CHANNELS,BROWSER_BACKGROUND_MUTE_KEY,BROWSER_BACKGROUND_MUTE_CONTROL} from '../../web/petz/browser-sound-options.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createNativeOptionWriting} from '../../web/petz/native-option-writing.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
+import {createBrowserRemoteAudioContext} from '../../web/petz/browser-remote-audio.js';
 import {setupAudio} from './browser-audio-fixture.mjs';
 
 const categoryDefaults=Object.fromEntries(BROWSER_SOUND_CHANNELS.map(({key})=>[key,100]));

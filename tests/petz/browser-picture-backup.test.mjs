@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {zipSync,unzipSync} from '../../web/vendor/fflate.js';
-import {encodeBackupArchive} from '../../web/browser-file-backup.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
-import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,browserRestoreNotice,BROWSER_PLAYER_BACKUP_FORMAT,BROWSER_PLAYER_BACKUP_VERSION} from '../../web/browser-player-backup.js';
-import {openBrowserPictureStorage,browserPictureBackupEntries,browserPictureBackupPath,browserPictureBackupMember,BROWSER_PICTURE_BACKUP_VERSION,BROWSER_PICTURE_BACKUP_LIMITS,BROWSER_PICTURE_ROOT} from '../../web/browser-picture-storage.js';
-import {createBrowserPictureKeeper,unpackBrowserPictureNow} from '../../web/browser-picture-keep.js';
+import {encodeBackupArchive} from '../../web/shared/browser-file-backup.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,browserRestoreNotice,BROWSER_PLAYER_BACKUP_FORMAT,BROWSER_PLAYER_BACKUP_VERSION} from '../../web/petz/browser-player-backup.js';
+import {openBrowserPictureStorage,browserPictureBackupEntries,browserPictureBackupPath,browserPictureBackupMember,BROWSER_PICTURE_BACKUP_VERSION,BROWSER_PICTURE_BACKUP_LIMITS,BROWSER_PICTURE_ROOT} from '../../web/petz/browser-picture-storage.js';
+import {createBrowserPictureKeeper,unpackBrowserPictureNow} from '../../web/shared/browser-picture-keep.js';
 // The player backup's frame pictures section: the pictures a player put into picture frames (browser-picture-storage.js),
 // each Frame Pictures/<SHA-256>.bmp, listed in backup.json's framePictures. The picture store here is the real module
 // over a small in-memory model of its one IndexedDB object store; real IndexedDB, the File menu and the game showing a

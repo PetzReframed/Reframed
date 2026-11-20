@@ -1,21 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {gameFile} from '../game-files.mjs';
-const {createNativeRuntimeMemory}=await import('../../../web/native-runtime-memory.js');
-const {createNativeOberonStorage}=await import('../../../web/native-oberon-construction.js');
-const {nativeFamilyRoomToyTables}=await import('../../../web/native-family-room-toy-construction.js');
-const {createNativeFamilyRoomToyConstruction}=await import('../../../web/native-family-room-toy-construction.js');
-const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../../web/native-family-room-toy-resource-inventory.js');
-const {createNativeXmasDecoration}=await import('../../../web/native-xmas-decoration.js');
-const {createNativeToyUpdateVirtuals}=await import('../../../web/native-toy-update-virtuals.js');
-const {createNativeXmasTree}=await import('../../../web/native-xmas-tree.js');
-const {createNativeSharedWorldRouting}=await import('../../../web/native-shared-world-routing.js');
-const {createBrowserWorldCheckpoint}=await import('../../../web/browser-world-checkpoint.js');
-const {createBrowserOptionCheckpoint}=await import('../../../web/browser-option-checkpoint.js');
-const {createBrowserOptionFilePlatform}=await import('../../../web/browser-option-file-platform.js');
-const {createBrowserOptionPlatform}=await import('../../../web/browser-option-platform.js');
-const {createNativeOptionStorage}=await import('../../../web/native-option-storage.js');
-const {createNativeApplicationSplashCrt}=await import('../../../web/native-application-splash-crt.js');
+const {createNativeRuntimeMemory}=await import('../../../web/shared/native-runtime-memory.js');
+const {createNativeOberonStorage}=await import('../../../web/petz/native-oberon-construction.js');
+const {nativeFamilyRoomToyTables}=await import('../../../web/petz/native-family-room-toy-construction.js');
+const {createNativeFamilyRoomToyConstruction}=await import('../../../web/petz/native-family-room-toy-construction.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../../web/petz/native-family-room-toy-resource-inventory.js');
+const {createNativeXmasDecoration}=await import('../../../web/petz/native-xmas-decoration.js');
+const {createNativeToyUpdateVirtuals}=await import('../../../web/petz/native-toy-update-virtuals.js');
+const {createNativeXmasTree}=await import('../../../web/petz/native-xmas-tree.js');
+const {createNativeSharedWorldRouting}=await import('../../../web/petz/native-shared-world-routing.js');
+const {createBrowserWorldCheckpoint}=await import('../../../web/petz/browser-world-checkpoint.js');
+const {createBrowserOptionCheckpoint}=await import('../../../web/petz/browser-option-checkpoint.js');
+const {createBrowserOptionFilePlatform}=await import('../../../web/petz/browser-option-file-platform.js');
+const {createBrowserOptionPlatform}=await import('../../../web/petz/browser-option-platform.js');
+const {createNativeOptionStorage}=await import('../../../web/petz/native-option-storage.js');
+const {createNativeApplicationSplashCrt}=await import('../../../web/petz/native-application-splash-crt.js');
 const ansi=s=>new TextEncoder().encode(s+'\0');
 export function fixture(){
  const saved=new Map(),durable={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,String(v)),removeItem:k=>saved.delete(k)},journal=createBrowserOptionCheckpoint({storage:durable,namespace:'xmas'}),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),platform=createBrowserOptionPlatform({storage:journal.storage,namespace:'xmas'}),shell={flag2c:1,flag2d:0,field30:1,field38:'C:\\Petz',flag2da:0,flag2d0:0};
@@ -33,16 +33,16 @@ export function fixture(){
 }
 
 
-const {createNativeKitchenCabinet}=await import('../../../web/native-kitchen-cabinet.js');
-const {NATIVE_KITCHEN_MODULE_SHA256}=await import('../../../web/native-kitchen-construction.js');
-const {createNativeAlpoDestruction}=await import('../../../web/native-alpo-destruction.js');
-const {createNativeFamilyRoomToyDestruction}=await import('../../../web/native-family-room-toy-destruction.js');
-const {nativePersistentRetirement}=await import('../../../web/native-persistent-retirement.js');
+const {createNativeKitchenCabinet}=await import('../../../web/petz/native-kitchen-cabinet.js');
+const {NATIVE_KITCHEN_MODULE_SHA256}=await import('../../../web/petz/native-kitchen-construction.js');
+const {createNativeAlpoDestruction}=await import('../../../web/petz/native-alpo-destruction.js');
+const {createNativeFamilyRoomToyDestruction}=await import('../../../web/petz/native-family-room-toy-destruction.js');
+const {nativePersistentRetirement}=await import('../../../web/petz/native-persistent-retirement.js');
 const {writeFileSync,readFileSync}=await import('node:fs');
-const {initializeNativeFilmstripCache,createNativeFilmstripLoading}=await import('../../../web/native-filmstrip-loading.js');
-const {createNativeAreaConstruction}=await import('../../../web/native-area-construction.js');
-const {createNativeSceneMembership}=await import('../../../web/native-scene-membership.js');
-const {createNativeActorRemoval}=await import('../../../web/native-actor-removal.js');
+const {initializeNativeFilmstripCache,createNativeFilmstripLoading}=await import('../../../web/petz/native-filmstrip-loading.js');
+const {createNativeAreaConstruction}=await import('../../../web/petz/native-area-construction.js');
+const {createNativeSceneMembership}=await import('../../../web/petz/native-scene-membership.js');
+const {createNativeActorRemoval}=await import('../../../web/petz/native-actor-removal.js');
 
 export function prepareCabinet(f){
  const {world:w,heap:h,actor:a,s}=f,events=[],queue=[];const manager=w.global66a810;manager.field4c=w.global66a85c;manager.field50=w.global66a860;Object.defineProperties(w,{global66a85c:{get:()=>manager.field4c,set:v=>manager.field4c=v,configurable:true},global66a860:{get:()=>manager.field50,set:v=>manager.field50=v,configurable:true}});
@@ -62,9 +62,9 @@ export function prepareCabinet(f){
  return {cab,host,crib,events,queue,membership};
 }
 
-const {createNativeHostObjectSaving}=await import('../../../web/native-host-object-saving.js');
-const {createNativeHostSavedObjects}=await import('../../../web/native-host-saved-objects.js');
-const {readBlob,treeHostKey}=await import('../../../web/native-tree-host-options.js');
+const {createNativeHostObjectSaving}=await import('../../../web/petz/native-host-object-saving.js');
+const {createNativeHostSavedObjects}=await import('../../../web/petz/native-host-saved-objects.js');
+const {readBlob,treeHostKey}=await import('../../../web/petz/native-tree-host-options.js');
 export function savedHost(f,host){const name=String.fromCharCode(...host.field9).split('\0')[0],n=f.read(`Host ${name}'s ListSize`),raw=new Uint8Array((n??0)*692);if(n)assert.ok(createNativeOptionStorage(f.world).read(f.world.global6658d0,`Host ${name}'s AlpoInfo`,raw,raw.length,3,0));return{name,count:n??0,raw,payload:readBlob(f.world,treeHostKey(name))};}
 export function saveHost(f,host,persist=1){createNativeHostObjectSaving(f.world).save(host,persist);return savedHost(f,host);}
 export function checkpoint(f){if(!f.reuseCheckpoint){f.reuseCheckpoint=createBrowserWorldCheckpoint(f.world,{reuse:true});}return f.journal.transaction(()=>{const r=f.reuseCheckpoint.capture({unchangedStorage:true});assert.equal(r.captured,true);f.journal.commit();f.reuseCheckpoint.accept();return r;});}

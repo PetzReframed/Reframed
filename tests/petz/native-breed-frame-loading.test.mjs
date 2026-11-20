@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeBallzInitialization } from '../../web/native-ballz-initialization.js';
-import { createNativeRawFrameHost } from '../../web/native-raw-frame-groups.js';
-import { createNativeBreedFrameLoading } from '../../web/native-breed-frame-loading.js';
-import { createNativeResourceLibrary, NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE } from '../../web/native-resource-library.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeBallzInitialization } from '../../web/petz/native-ballz-initialization.js';
+import { createNativeRawFrameHost } from '../../web/petz/native-raw-frame-groups.js';
+import { createNativeBreedFrameLoading } from '../../web/petz/native-breed-frame-loading.js';
+import { createNativeResourceLibrary, NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE } from '../../web/petz/native-resource-library.js';
 
 // The repository root, so the Python helper and its petz package resolve from any working directory.
 const root = fileURLToPath(new URL('../..', import.meta.url));

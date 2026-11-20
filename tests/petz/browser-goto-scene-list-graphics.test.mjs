@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserFontPlatform,installBrowserFontPlatform} from '../../web/browser-font-platform.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createBrowserFontPlatform,installBrowserFontPlatform} from '../../web/petz/browser-font-platform.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 // Deliberately tiny converted-font fixture isolates alignment from font metrics.
 // Coverage transfer is exact for its two supplied levels; no browser font fallback.
 function fixture(gui=false,dialog=false){const transfer=new Uint8Array(2*65536);for(let fg=0;fg<256;fg++)for(let bg=0;bg<256;bg++){transfer[fg*256+bg]=bg;transfer[65536+fg*256+bg]=fg;}

@@ -40,7 +40,7 @@ ORDER=[1,0,2,3]  # slalom, bridge, table, hoop
 INSTALL="""async(R,C,G)=>{
  const{world:w,heap:h,manager:m}=R.owners,area=w.global66a820,old=w.dispatchWorldSpriteUpdateTask;
  const o=G.obstacleObservation={history:[],games:[],owned:[],last:null,pet:[]};
- G.storage=await import('/native-actor-storage.js');
+ G.storage=await import('/petz/native-actor-storage.js');
  const pets=()=>m.actors.slice(0,m.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004);
  const rect=s=>[s.field140,s.field144,s.field148,s.field14c];
  const stats=s=>{const b=h.bytes(s.field4b64,0x5bc44,8),d=new DataView(b.buffer,b.byteOffset,8);return{wins:d.getInt32(0,true),played:d.getInt32(4,true)};};

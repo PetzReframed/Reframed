@@ -1,18 +1,18 @@
-import { createNativeGenomeStartup, nativeGenomeValues } from '../../web/native-genome-startup.js';
-import { nativePetzInfoTraits } from "../../web/native-petz-info-storage.js";
+import { createNativeGenomeStartup, nativeGenomeValues } from '../../web/petz/native-genome-startup.js';
+import { nativePetzInfoTraits } from "../../web/petz/native-petz-info-storage.js";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createNativeBreedStartupDispatch, NATIVE_BREED_STARTUP_SLOTS } from '../../web/native-breed-dispatch.js';
-import { createNativeActorStorage } from '../../web/native-actor-storage.js';
-import { createNativePetConstruction } from '../../web/native-pet-construction.js';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativePetTrickSelection } from '../../web/native-pet-trick-selection.js';
-import { createNativePetUtilitySprites } from '../../web/native-pet-utility-sprites.js';
-import { createNativeAdoptionStarterToyConstruction } from '../../web/native-adoption-starter-toy-construction.js';
-import { createNativeAdoptionBallConstruction } from '../../web/native-adoption-ball-construction.js';
-import { NATIVE_TOY_RESOURCE_INVENTORY } from '../../web/native-toy-resource-inventory.js';
+import { createNativeBreedStartupDispatch, NATIVE_BREED_STARTUP_SLOTS } from '../../web/petz/native-breed-dispatch.js';
+import { createNativeActorStorage } from '../../web/petz/native-actor-storage.js';
+import { createNativePetConstruction } from '../../web/petz/native-pet-construction.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativePetTrickSelection } from '../../web/petz/native-pet-trick-selection.js';
+import { createNativePetUtilitySprites } from '../../web/petz/native-pet-utility-sprites.js';
+import { createNativeAdoptionStarterToyConstruction } from '../../web/petz/native-adoption-starter-toy-construction.js';
+import { createNativeAdoptionBallConstruction } from '../../web/petz/native-adoption-ball-construction.js';
+import { NATIVE_TOY_RESOURCE_INVENTORY } from '../../web/petz/native-toy-resource-inventory.js';
 const original = { skip: !process.env.PETZ_GAME_DIR };
 async function fixture(name = 'Alley Cat.cat') {
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
@@ -191,8 +191,8 @@ test('actual Tabby root captures imported970 across a chance callback changing t
   for(const half of [genome.field0,genome.fieldc])assert.equal(nativeGenomeValues(f.heap.pointerWords(half)[1].field4)[16].field4,0);
 });
 
-import {createNativeNurseryPropConstruction,nativeNurseryPropTables} from '../../web/native-nursery-prop-construction.js';
-import {NATIVE_NURSERY_MODULE_SHA256} from '../../web/native-nursery-construction.js';
+import {createNativeNurseryPropConstruction,nativeNurseryPropTables} from '../../web/petz/native-nursery-prop-construction.js';
+import {NATIVE_NURSERY_MODULE_SHA256} from '../../web/petz/native-nursery-construction.js';
 test('installed breed services admit constructor-owned Nursery props as shared class209', original, async()=>{
  const f=await fixture(),module={container:'Area/Nursery.env',sha256:NATIVE_NURSERY_MODULE_SHA256};
  for(const kind of ['window','mobile']){

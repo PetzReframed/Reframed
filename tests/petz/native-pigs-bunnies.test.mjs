@@ -1,4 +1,4 @@
-// Adoptable pigs and bunnies (port switches, one per animal; web/native-pigs-bunnies.js).
+// Adoptable pigs and bunnies (port switches, one per animal; web/petz/native-pigs-bunnies.js).
 // With an animal off every change point keeps the original path for it; with it on
 // Pig.pig is scanned as a dog breed file (Bunny.bunny as a cat one), Pick a Pet lists
 // it and adoption leaves it able to breed. Both off, pig only, bunny only, both on.
@@ -6,15 +6,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {constructNativeAdoptionSprite} from '../../web/native-adoption-sprite-construction.js';
-import {createNativeAdoptionPetMenu} from '../../web/native-adoption-pet-menu.js';
-import {createNativeRuntimeInitialization} from '../../web/native-runtime-initialization.js';
-import {createNativeBreedStartupValues} from '../../web/native-breed-startup-values.js';
-import {createNativeGenomeStartup,nativeGenomeValues} from '../../web/native-genome-startup.js';
-import {nativePigsBunniesFilePath,nativePigBunnyBreed,nativeSamePigBunnyBreed,nativePigsBunniesValue,nativePigsBunniesSkip,nativePigsBunniesRoster} from '../../web/native-pigs-bunnies.js';
-import {createBrowserPigsBunniesSetting,createBrowserGeneralOptionsExtension,BROWSER_PIGS_BUNNIES_KEY,BROWSER_PIGS_BUNNIES_KEYS} from '../../web/browser-general-options-extension.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {constructNativeAdoptionSprite} from '../../web/petz/native-adoption-sprite-construction.js';
+import {createNativeAdoptionPetMenu} from '../../web/petz/native-adoption-pet-menu.js';
+import {createNativeRuntimeInitialization} from '../../web/petz/native-runtime-initialization.js';
+import {createNativeBreedStartupValues} from '../../web/petz/native-breed-startup-values.js';
+import {createNativeGenomeStartup,nativeGenomeValues} from '../../web/petz/native-genome-startup.js';
+import {nativePigsBunniesFilePath,nativePigBunnyBreed,nativeSamePigBunnyBreed,nativePigsBunniesValue,nativePigsBunniesSkip,nativePigsBunniesRoster} from '../../web/petz/native-pigs-bunnies.js';
+import {createBrowserPigsBunniesSetting,createBrowserGeneralOptionsExtension,BROWSER_PIGS_BUNNIES_KEY,BROWSER_PIGS_BUNNIES_KEYS} from '../../web/petz/browser-general-options-extension.js';
 const PIG={pig:true,bunny:false},BUNNY={pig:false,bunny:true};
 
 const source=name=>readFileSync(new URL(`../../web/${name}`,import.meta.url),'utf8');

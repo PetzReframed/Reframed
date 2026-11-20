@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {NATIVE_ROOM_HOSTS} from '../../web/native-room-hosts.js';
-import {createBrowserHostSettings} from '../../web/browser-host-options.js';
-import {createNativeHostCharacter} from '../../web/native-host-character.js';
-import {createNativeRoomHostList,markNativeRoomHostKind,nativeRoomHosts,nativeRoomHostsParked,nativeRoomHostBannersWaiting} from '../../web/native-room-host-list.js';
-import {reconcileNativeRoomHost} from '../../web/native-room-host-reconciliation.js';
-import {createNativeArabiaLifecycle,NATIVE_ARABIA_HOST_ARGUMENTS} from '../../web/native-arabia-lifecycle.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeArabiaConstruction,NATIVE_ARABIA_MODULE_SHA256} from '../../web/native-arabia-construction.js';
-import {nativePhotoPetOrder} from '../../web/native-photo-dialog.js';
+import {NATIVE_ROOM_HOSTS} from '../../web/petz/native-room-hosts.js';
+import {createBrowserHostSettings} from '../../web/petz/browser-host-options.js';
+import {createNativeHostCharacter} from '../../web/petz/native-host-character.js';
+import {createNativeRoomHostList,markNativeRoomHostKind,nativeRoomHosts,nativeRoomHostsParked,nativeRoomHostBannersWaiting} from '../../web/petz/native-room-host-list.js';
+import {reconcileNativeRoomHost} from '../../web/petz/native-room-host-reconciliation.js';
+import {createNativeArabiaLifecycle,NATIVE_ARABIA_HOST_ARGUMENTS} from '../../web/petz/native-arabia-lifecycle.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeArabiaConstruction,NATIVE_ARABIA_MODULE_SHA256} from '../../web/petz/native-arabia-construction.js';
+import {nativePhotoPetOrder} from '../../web/petz/native-photo-dialog.js';
 // Most hosts at once (native-room-host-list.js): 1 is the original, unchanged; 2 lets a room's dog-slot and cat-slot
 // hosts visit together. The room's own pointer keeps the newest host, the hosts it let go stay in the pet roster, and
 // room exit, Hosts Options No hosts, CreateHostCharacter, the arrival banner and photo dialog 135 handle every host.
@@ -71,7 +71,7 @@ test('every room hands CreateHostCharacter the breed and LnZ name the Hosts fold
  // A box is kept by its host's LnZ name: a name that differed between a room's own arguments and the list would make the box do nothing.
  const files={arabia:'native-arabia-lifecycle.js',snowScene:'native-snow-scene-lifecycle.js',circus:'native-circus-host.js',southSeas:'native-south-seas-lifecycle.js',wildWest:'native-wild-west-host.js',backYard:'native-back-yard-lifecycle.js'},rooms=NATIVE_ROOM_HOSTS.filter(room=>room.original.length);
  assert.deepEqual(rooms.map(room=>room.key).sort(),Object.keys(files).sort());
- for(const room of rooms){const source=readFileSync(new URL('../../web/'+files[room.key],import.meta.url),'utf8');assert.deepEqual(room.original.map(host=>host.species),['dog','cat']);
+ for(const room of rooms){const source=readFileSync(new URL('../../web/petz/'+files[room.key],import.meta.url),'utf8');assert.deepEqual(room.original.map(host=>host.species),['dog','cat']);
   for(const host of room.original)assert.ok(source.includes('0x'+host.breedId.toString(16)+",'"+host.lnz+"'"),room.key+' '+host.lnz);}
 });
 test('the room test: at 1 exactly "no host in the pointer"; above 1 fewer hosts than the most, the pointer letting its host go',()=>{

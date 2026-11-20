@@ -47,7 +47,7 @@ STATE=r"""async R=>{
  }
  const rect=[s.field140,s.field144,s.field148,s.field14c];return{tick:w.getShlGlobals().field368,path:text(h.bytes(a,0x3e48,260)),film:h.token(f),size:s.field3c60,rect,center:[Math.trunc((rect[0]+rect[2])/2),Math.trunc((rect[1]+rect[3])/2)],frames,sample,frameCount:rows.reduce((n,r)=>n+r.field1c,0),modal:w.getShlGlobals().field550,stack:h.stackDiagnostics()};
 }"""
-STORED=r"""async()=>{const{openBrowserNativeUploadStorage}=await import('/browser-native-upload-storage.js'),s=await openBrowserNativeUploadStorage();try{return(await s.loadFiles()).map(f=>({path:f.path,size:f.bytes.length}));}finally{s.close();}}"""
+STORED=r"""async()=>{const{openBrowserNativeUploadStorage}=await import('/petz/browser-native-upload-storage.js'),s=await openBrowserNativeUploadStorage();try{return(await s.loadFiles()).map(f=>({path:f.path,size:f.bytes.length}));}finally{s.close();}}"""
 
 
 def fixture_bmps():
@@ -82,7 +82,7 @@ def original_warning():
         pe.close()
 
 
-LOCAL=r"""async()=>{const m=await import('/browser-local-files-store.js'),s=await m.openBrowserLocalFilesStore();try{return(await s.list()).map(r=>({path:'C:\\Petz\\Skinz\\'+r.name,folder:r.folder,size:r.size}));}finally{s.close();}}"""
+LOCAL=r"""async()=>{const m=await import('/petz/browser-local-files-store.js'),s=await m.openBrowserLocalFilesStore();try{return(await s.list()).map(r=>({path:'C:\\Petz\\Skinz\\'+r.name,folder:r.folder,size:r.size}));}finally{s.close();}}"""
 
 
 def run(browser,origin,runtime,out,fallback=False):
@@ -186,7 +186,7 @@ def run(browser,origin,runtime,out,fallback=False):
         (out/'checkpoint.json').write_text(checkpoint,encoding='utf-8')
         path=checkpoint_option(checkpoint,'Case SkinName')
         assert path is not None and path.split(b'\0',1)[0].decode('latin1')==selected['path']
-        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         if native(page,AREA)=='Adoption Center':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
         wait(5);restored=state();save('restored-after-close',state=restored)

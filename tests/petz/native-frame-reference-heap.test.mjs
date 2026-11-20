@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews,createNativeActorStorage,tryCopyNativeHeapRecordDwords} from '../../web/native-actor-storage.js';
-import {copyNativeBallStateRaw,clearNativeBallStateRaw,createNativeFrameReference} from '../../web/native-frame-reference.js';
-import {createNativeScriptSpriteConstruction} from '../../web/native-script-sprite-construction.js';
-import {createNativeScriptAttachmentCore} from '../../web/native-script-attachment-core.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews,createNativeActorStorage,tryCopyNativeHeapRecordDwords} from '../../web/petz/native-actor-storage.js';
+import {copyNativeBallStateRaw,clearNativeBallStateRaw,createNativeFrameReference} from '../../web/petz/native-frame-reference.js';
+import {createNativeScriptSpriteConstruction} from '../../web/petz/native-script-sprite-construction.js';
+import {createNativeScriptAttachmentCore} from '../../web/petz/native-script-attachment-core.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(count){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),allocate=heap.hostServices.allocateNativePetConstruction;
  const row=()=>{const raw=allocate(Math.max(1,count*16)),views=createNativeHeapRecordViews(heap,raw);for(const n of [0,4,8,12])views.pointers.add(n);return {raw,ref:count?constructNativeSpriteReference(views.record(0,16)):null};};
@@ -179,7 +179,7 @@ test('replaced DataView reads retain interleaved scalar writes and failure prefi
 });
 
 test('actual frame copy/clear ignores freed resource outside live retained count',async()=>{
- const {createNativeMouseSpriteConstruction}=await import('../../web/native-mouse-sprite-construction.js');const {nativeReferenceRow,constructNativeSpriteReference,createNativeReferenceLink}=await import('../../web/native-reference-link.js');
+ const {createNativeMouseSpriteConstruction}=await import('../../web/petz/native-mouse-sprite-construction.js');const {nativeReferenceRow,constructNativeSpriteReference,createNativeReferenceLink}=await import('../../web/petz/native-reference-link.js');
  const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),w={...h.hostServices,getNativeRegionAddStackBytes:n=>new Uint8Array(n)};w.resolveReferenceLinkHead=(a,o)=>(a.execution??a)['field'+o.toString(16)];const make=()=>createNativeMouseSpriteConstruction(w).construct(w.allocateNativePetConstruction(0x3dd4)),actor=make(),toy=make();
  const source=actor.execution.field329c,destination=actor.execution.field3168;
  for(const list of [source,destination]){w.freeNativePetConstruction(list.field0);list.field0=w.allocateNativePetConstruction(64);list.field4=0;list.field8=4;}

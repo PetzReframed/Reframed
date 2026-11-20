@@ -1,6 +1,6 @@
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import test from 'node:test';import assert from 'node:assert/strict';import {createNativePetAdultSound} from '../../web/native-pet-adult-sound.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {createNativePetAdultSound} from '../../web/petz/native-pet-adult-sound.js';
 function fixture(age,kind=0,catGame=1){const trait={field0:{address:0x5a95bc},field4:age},actor={execution:{field0:{address:0x5b88c0},field4b64:{field9b0:{field0:Array.from({length:9},(_,i)=>i===8?trait:null)}}}},calls=[],world={getShell:()=>({field30:catGame}),invokeNativeAdultSoundVirtual:(a,t,slot,...args)=>{calls.push([t,slot,...args]);return slot===0x18c?kind:0;}};return{actor,trait,calls,world,api:createNativePetAdultSound(world)};}
 test('strict age edges skip RNG only outside interval, and exact endpoint still calls chance',()=>{for(const [age,expected,probabilities]of [[11,0,[]],[12,0,[0,50]],[30,0,[100,50]],[31,1,[]]]){const f=fixture(age);assert.equal(f.api.test(f.actor),expected);assert.deepEqual(f.calls.filter(c=>c[1]===0x2b8).map(c=>c[2]),probabilities);}});
 test('dog thresholds and truncating probability use captured age despite live callbacks',()=>{const f=fixture(35,1,0);f.world.invokeNativeAdultSoundVirtual=(a,t,slot,...args)=>{if(slot===0x18c){f.trait.field4=100;return 1;}assert.equal(args[0],41);return 257;};assert.equal(f.api.test(f.actor),1);});

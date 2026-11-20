@@ -12,11 +12,11 @@ import zipfile
 REPOSITORY = 'PetzReframed/Petz5Reframed'
 WEB_SUFFIXES = {'.js', '.css', '.html', '.json', '.wasm', '.md', '.LICENSE'}
 MOD_VALIDATOR = 'tools/petz/validate_mod_package.mjs'
-MOD_VALIDATOR_FILES = {MOD_VALIDATOR, 'web/browser-mod-pack.js', 'web/browser-mod-manifest-schema.js',
-                       'web/browser-mod-music-storage.js', 'web/browser-mod-music-profile.js',
-                       'web/browser-mod-content-types.js', 'web/browser-mod-engine.js',
-                       'web/browser-file-backup.js', 'web/browser-playscene-file.js', 'web/vendor/fflate.js',
-                       'web/custom-breed-file.js', 'web/native-breed-code-evidence.js', 'web/native-resource-inspection.js'}
+MOD_VALIDATOR_FILES = {MOD_VALIDATOR, 'web/petz/browser-mod-pack.js', 'web/petz/browser-mod-manifest-schema.js',
+                       'web/petz/browser-mod-music-storage.js', 'web/petz/browser-mod-music-profile.js',
+                       'web/petz/browser-mod-content-types.js', 'web/petz/browser-mod-engine.js',
+                       'web/shared/browser-file-backup.js', 'web/petz/browser-playscene-file.js', 'web/vendor/fflate.js',
+                       'web/petz/custom-breed-file.js', 'web/petz/native-breed-code-evidence.js', 'web/petz/native-resource-inspection.js'}
 
 def allowed(name):
     p = PurePosixPath(name)
@@ -46,11 +46,11 @@ def package(files, commit, out, *, with_breed_validator=False):
                 'deploy/compression.py', 'deploy/web_releases.py',
                 'tools/shared/build_web_release.mjs', 'tools/shared/prepare_http_compression.py', 'tools/shared/http_brotli.mjs',
                 'tools/petz/verify-native-wasm.cjs', 'package.json', 'package-lock.json',
-                'web/native-application-page.js',
-                'web/native-wasm-kernels.wasm', 'web/native-wasm-kernels-scalar.wasm',
+                'web/petz/native-application-page.js',
+                'web/petz/native-wasm-kernels.wasm', 'web/petz/native-wasm-kernels-scalar.wasm',
                 'web/content/ui-en.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
                 # the JPEG XL codec and the picture worker the release build copies and builds (tools/shared/build_web_release.mjs)
-                'web/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm', 'web/vendor/jxl_enc.wasm',
+                'web/shared/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm', 'web/vendor/jxl_enc.wasm',
                 'web/vendor/jxl.LICENSE', 'web/vendor/jxl-third-party.LICENSE'}
     required.update(MOD_VALIDATOR_FILES)
     if not required <= selected.keys():

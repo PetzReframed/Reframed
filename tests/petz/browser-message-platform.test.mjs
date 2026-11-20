@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeShellTimer} from '../../web/native-shell-timer.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeShellTimer} from '../../web/petz/native-shell-timer.js';
 
 function fixture(options={}){
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),jobs=new Map(),received=[];let time=0,next=0,point={x:-23,y:47};

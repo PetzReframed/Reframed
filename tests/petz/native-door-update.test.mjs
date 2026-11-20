@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionDoor,NATIVE_DOOR_TABLES} from '../../web/native-adoption-door.js';
-import {createNativeDoorUpdate} from '../../web/native-door-update.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionDoor,NATIVE_DOOR_TABLES} from '../../web/petz/native-adoption-door.js';
+import {createNativeDoorUpdate} from '../../web/petz/native-door-update.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeAdoptionDoor(world).construct(world.allocateNativePetConstruction(0x3ca4)),s=actor.execution,events=[];
  world.getCursorSprite=()=>({});world.getNativeDoorUpdateStackBytes=(_actor,size)=>new Uint8Array(size).fill(0xa5);world.global663238={};
@@ -42,7 +42,7 @@ test('Door auto-close reloads Filmstrip and resets live lock index after sound a
 test('Door native sound exception unwinds scratch after prior frame changes; host failure preserves prefix',()=>{
  for(const native of [true,false]){const f=fixture();f.s.field3c88=1;f.s.field3c90=4;f.world.getShlGlobals=()=>({flag3f2:1});const error=Object.assign(Error('rng'),native?{nativeCode:7}:{});f.world.nextRandom=()=>{throw error;};assert.throws(()=>f.api.run(f.actor),value=>value===error);assert.equal(f.s.field3c88,2);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);}
 });
-import {NativeSoundNameError} from '../../web/native-sound-names.js';
+import {NativeSoundNameError} from '../../web/petz/native-sound-names.js';
 test('Door animation captures opening flag before old index and parent gate captures its reloaded Host',()=>{
  const f=fixture(),foreign={},first={field10c:0},second={field10c:3},third={field10c:0},reads=[];let afterIdle=false,afterDirty=false,hostReads=0;
  f.s.field0=foreign;f.s.field3c88=2;f.s.field3c90=4;f.world.getShlGlobals=()=>({flag3f2:1});

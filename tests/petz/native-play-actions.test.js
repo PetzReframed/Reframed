@@ -1,4 +1,4 @@
-import { createNativePlayActions } from "/native-play-actions.js";
+import { createNativePlayActions } from "/petz/native-play-actions.js";
 
 export default async function nativePlayActionsTests(test, equal, assert) {
   const target = () => ({ kind: "object", id: 5 });

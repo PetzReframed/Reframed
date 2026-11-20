@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeHostInitialization } from "../../web/native-host-initialization.js";
+import { createNativeHostInitialization } from "../../web/petz/native-host-initialization.js";
 
 const bytes = text => Uint8Array.from([...text].map(c => c.charCodeAt(0)).concat(0));
 const text = backing => String.fromCharCode(...backing.subarray(0, backing.indexOf(0)));

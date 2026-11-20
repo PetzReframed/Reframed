@@ -1,18 +1,18 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
-import {createBrowserCheatPets} from '../../web/browser-cheat-pets.js';
-import {createBrowserUuidPlatform} from '../../web/browser-uuid-platform.js';
-import {createNativePetMating} from '../../web/native-pet-mating.js';
-import {createNativePetGoalTargetInfo} from '../../web/native-pet-goal-target-info.js';
-import {createNativePetLifecycle} from '../../web/native-pet-lifecycle.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {createNativePetSaveSynchronization} from '../../web/native-pet-save-synchronization.js';
-import {createNativePetSaveFraming} from '../../web/native-pet-save-framing.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
+import {createBrowserCheatPets} from '../../web/petz/browser-cheat-pets.js';
+import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
+import {createNativePetMating} from '../../web/petz/native-pet-mating.js';
+import {createNativePetGoalTargetInfo} from '../../web/petz/native-pet-goal-target-info.js';
+import {createNativePetLifecycle} from '../../web/petz/native-pet-lifecycle.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {createNativePetSaveSynchronization} from '../../web/petz/native-pet-save-synchronization.js';
+import {createNativePetSaveFraming} from '../../web/petz/native-pet-save-framing.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
 
 // The saved test male and female cats, launched one day after their session
 // (both adults). One world conceives through PetSprite::Mate 57f1b0 as

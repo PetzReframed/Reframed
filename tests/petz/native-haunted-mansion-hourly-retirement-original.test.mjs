@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
 import {installOriginalScene} from './native-scene-travel-fixture.js';
-import {createNativeHauntedMansionLifecycle,NATIVE_HAUNTED_MANSION_HOURLY_TOYS} from '../../web/native-haunted-mansion-lifecycle.js';
-import {createNativeCaseHostAdd} from '../../web/native-case-host-add.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeApplicationScalarOptions} from '../../web/native-application-scalar-options.js';
+import {createNativeHauntedMansionLifecycle,NATIVE_HAUNTED_MANSION_HOURLY_TOYS} from '../../web/petz/native-haunted-mansion-lifecycle.js';
+import {createNativeCaseHostAdd} from '../../web/petz/native-case-host-add.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeApplicationScalarOptions} from '../../web/petz/native-application-scalar-options.js';
 
 // Controlled native lifecycle: select one original caseable hourly gift, return
 // it through real Case Host +14 and let ordinary updates retire it. Advancing

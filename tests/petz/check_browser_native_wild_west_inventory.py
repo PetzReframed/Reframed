@@ -22,9 +22,9 @@ from tests.petz.check_browser_native_room_inventory import ORIGINAL
 from tests.petz.prepare_native_wild_west_candidate import module_overlays, served
 
 STATE = """async(R,C,G,remember)=>{
- const {isNativeWildWestAreaTable}=await import('/native-wild-west-area-construction.js');
- const {nativeKitchenPropKind}=await import('/native-kitchen-prop-tables.js');
- const {nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');
+ const {isNativeWildWestAreaTable}=await import('/petz/native-wild-west-area-construction.js');
+ const {nativeKitchenPropKind}=await import('/petz/native-kitchen-prop-tables.js');
+ const {nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');
  const {world:w,heap:h,manager:m}=R.owners,a=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean),tok=x=>x?h.token(x):0;
  const registered=new Set(all.map(tok)),text=b=>String.fromCharCode(...b).split('\\0')[0];
  const row=x=>{if(!x)return null;const s=x.execution;return{token:tok(x),id:s.field3694&65535,kind:nativeKitchenPropKind(s.field0)||nativeFamilyRoomToyKind(s.field0),module:s.field0?.module?.container,registered:registered.has(tok(x)),inArea:tok(s.field3b64)===tok(a),parent:tok(s.field3b58.fieldc),groupParent:tok(s.field3b7c.fieldc),groupMode:s.field3b8c,film:!!s.field3c24,rect:[s.field140,s.field144,s.field148,s.field14c],saveable:!!s.flag366a};};
@@ -104,7 +104,7 @@ def run(browser,origin,runtime,diagnostic=False):
         for key in ['pump','door','poster','gopher','hummingbird']:
             assert first['slots'][key]['token']!=second['slots'][key]['token'],(first,second)
         page.reload()
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         fresh=enter(page,poll,tick)
         page.screenshot(path=f'local/wild-west-inventory-{runtime}-fresh.png')

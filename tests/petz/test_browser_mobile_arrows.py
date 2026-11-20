@@ -8,7 +8,7 @@ from tests.petz.check_browser_mobile_arrows import ROOT, transformed
 
 class MobileArrowObserverTest(unittest.TestCase):
  def test_exact_source_and_live_read_only_key_snapshot(self):
-  source=(ROOT/'web/browser-application-input-platform.js').read_bytes();served=transformed();addition=b'touchArrowSnapshot:()=>[...touchKeys],'
+  source=(ROOT/'web/petz/browser-application-input-platform.js').read_bytes();served=transformed();addition=b'touchArrowSnapshot:()=>[...touchKeys],'
   self.assertEqual(served.count(addition),1)
   self.assertEqual(served.replace(addition,b''),source)
   with tempfile.TemporaryDirectory()as directory:

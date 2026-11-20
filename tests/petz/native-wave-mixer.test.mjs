@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSoundBufferPool,createNativeSoundMixerStorage} from '../../web/native-sound-mixer.js';
-import {createNativeSoundWavePlayback} from '../../web/native-sound-wave-playback.js';
-import {createNativeWaveMixer,NATIVE_SOUND_NOTIFY_IID} from '../../web/native-wave-mixer.js';
-import {nativeStackWords} from '../../web/native-stack-storage.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSoundBufferPool,createNativeSoundMixerStorage} from '../../web/petz/native-sound-mixer.js';
+import {createNativeSoundWavePlayback} from '../../web/petz/native-sound-wave-playback.js';
+import {createNativeWaveMixer,NATIVE_SOUND_NOTIFY_IID} from '../../web/petz/native-wave-mixer.js';
+import {nativeStackWords} from '../../web/petz/native-stack-storage.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=n=>heap.hostServices.allocateNativePetConstruction(n),poolRaw=heap.registerStaticStorage(new Uint8Array(80*0x15c)),pool=createNativeSoundBufferPool(poolRaw),mixer=createNativeSoundMixerStorage(alloc(0x29c)),events=[],first=alloc(3),second=alloc(3),buffer={field0:{}},device={field0:{}},notification={field0:{}},g={field65b4c0:pool,field65b390:0,field662070:{},field6620b0:device};
  const world={...heap.hostServices,getNativeSoundMixerGlobals:()=>g,selectNativeSoundBuffer432450:()=>0,enterCriticalSection:()=>events.push('enter'),leaveCriticalSection:()=>events.push('leave')};

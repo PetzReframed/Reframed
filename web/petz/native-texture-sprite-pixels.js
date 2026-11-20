@@ -1,0 +1,149 @@
+import { copyNativeTextureBytes } from "./native-texture-images.js";
+import { runNativeTextureSpriteKernel } from "./native-texture-sprite-pixels-kernel.js";
+import { nativeByteDataView } from "../shared/native-runtime-memory.js";
+
+// Borrow the whole fixed byte view; readers still use the live frame offset.
+// Delegated metadata and growable or shared storage keep the native window.
+export function fixedSpriteDataView(bytes) {
+  if (!ArrayBuffer.isView(bytes) || Object.getPrototypeOf(bytes) !== Uint8Array.prototype ||
+      Object.hasOwn(bytes, 'buffer') || Object.hasOwn(bytes, 'byteOffset') ||
+      Object.hasOwn(bytes, 'length') || Object.hasOwn(bytes, 'byteLength')) return null;
+  return bytes.buffer instanceof ArrayBuffer && !bytes.buffer.resizable ? nativeByteDataView(bytes) : null;
+}
+
+// Complete43a970. field8 is the original encoded allocation; field18 contains
+// 24-byte descriptors (+8 height, +a width, +c allocation offset, +14 mode).
+// A frame starts with its total byte length INCLUDING that DWORD. Runs are
+// decoded to BGR triples regardless of the destination's reported depth.
+const fail = name => { throw new Error(`Native texture sprite pixels requires ${name}.`); };
+const nil = value => value === null || value === 0;
+const signed = value => {
+  if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) fail("signed DWORD");
+  return value;
+};
+const pointer = value => {
+  if (value === undefined || typeof value === "boolean") fail("explicit pointer or null");
+  return value;
+};
+const add = (a, b) => (a + b) | 0;
+const sub = (a, b) => (a - b) | 0;
+function bytes(value, offset, count = 1) {
+  if (!(value instanceof Uint8Array) || offset < 0 || offset + count > value.length) fail("in-bounds encoded or pixel access");
+  return value;
+}
+function tail(value, offset) {
+  return bytes(value, offset, 0).subarray(offset);
+}
+
+export function createNativeTextureSpritePixels(world, views) {
+  function blit(sprite, frame, surface, area, sourcePoint) {
+    frame = signed(frame);
+    if (frame < 0) return false;
+    const frameCount = sprite.field1c;
+    if (!Number.isInteger(frameCount) || frameCount < -2147483648 || frameCount > 0xffffffff) fail("DWORD frame count");
+    if (frame >= (frameCount | 0)) return false;
+    const descriptors = sprite.field18, descriptorOffset = Math.imul(frame, 24) >>> 0;
+    const source = pointer(sprite.field8);
+    if (nil(source)) return false;
+    bytes(descriptors, descriptorOffset, 24);
+    const table = fixedSpriteDataView(descriptors);
+    const descriptor = table ?? new DataView(descriptors.buffer, descriptors.byteOffset + descriptorOffset, 24);
+    const at = table ? descriptorOffset : 0;
+    let sourceOffset = descriptor.getUint32(at + 12, true);
+    const destination = views.lock(surface), stride = signed(views.stride(surface));
+    const origin = views.origin(surface, {});
+    let x = add(signed(origin.field0), signed(area.field0));
+    const bounds = views.rectangle(surface, {}), position = views.origin(surface, {});
+    let y = sub(sub(sub(sub(signed(bounds.fieldc), signed(bounds.field4)), signed(area.field4)), signed(position.field4)), 1);
+    if (!nil(pointer(sourcePoint))) {
+      x = sub(x, signed(sourcePoint.field0)); y = add(y, signed(sourcePoint.field4));
+    }
+    const boundsOut = {};
+    let checked = views.rectangle(surface, boundsOut);
+    if (x >= sub(signed(checked.field8), signed(checked.field0))) return false;
+    checked = views.rectangle(surface, boundsOut);
+    if (y >= sub(signed(checked.fieldc), signed(checked.field4)) || x < 0 || y < 0) return false;
+    checked = views.rectangle(surface, boundsOut);
+    // Right-edge equality is rejected; y-height must remain nonnegative.
+    if (add(x, descriptor.getUint16(at + 10, true)) >= sub(signed(checked.field8), signed(checked.field0)) ||
+        sub(y, descriptor.getUint16(at + 8, true)) < 0) return false;
+    let destinationOffset = add(Math.imul(y, stride), Math.trunc(Math.imul(signed(views.bitDepth(surface)), x) / 8));
+    bytes(source, sourceOffset, 4);
+    const stream = fixedSpriteDataView(source);
+    const length = stream ? stream.getUint32(sourceOffset, true) : new DataView(source.buffer, source.byteOffset + sourceOffset, 4).getUint32(0, true);
+    sourceOffset = add(sourceOffset, 4);
+    const mode = descriptor.getUint32(at + 20, true);
+    let column = 0, palette = null, runs = 0;
+    const read = () => bytes(source, sourceOffset)[sourceOffset++];
+    const skip = count => { destinationOffset = add(destinationOffset, Math.imul(count, 3)); };
+    function writeIndex(index) {
+      palette ??= views.palette();
+      for (let component = 0; component < 3; component++) {
+        const value = bytes(palette, index * 4 + component)[index * 4 + component];
+        bytes(destination, destinationOffset)[destinationOffset] = value;
+        destinationOffset = add(destinationOffset, 1);
+      }
+    }
+    function copy(count) {
+      const size = Math.imul(count, 3);
+      copyNativeTextureBytes(tail(destination, destinationOffset), tail(source, sourceOffset), size);
+      sourceOffset = add(sourceOffset, size); destinationOffset = add(destinationOffset, size);
+    }
+    function beforeEnd() {
+      const live = pointer(sprite.field8);
+      if (!(live instanceof Uint8Array) || live.buffer !== source.buffer) fail("comparable live encoded allocation");
+      return source.byteOffset + sourceOffset < live.byteOffset + descriptor.getUint32(at + 12, true) + length;
+    }
+    // The same runs over the typed arrays when nothing they store can reach their reads.
+    if (mode >= 1 && mode <= 4 && !runNativeTextureSpriteKernel(views, sprite, descriptors, descriptor, source, destination,
+        sourceOffset, destinationOffset, length, stride, mode, at)) {
+      while (beforeEnd()) {
+        if (++runs > 1048576) fail("bounded encoded run traversal");
+        const control = read(), count = (control & (mode === 3 ? 63 : 127)) || (mode === 3 ? 64 : 128);
+        if (mode === 1) {
+          if (control & 128) skip(count);
+          else for (let i = 0; i < count; i++) writeIndex(read());
+        } else if (mode === 2) {
+          if (control & 128) skip(count);
+          else copy(count);
+        } else if (mode === 3) {
+          const operation = control >>> 6;
+          if (operation === 0) skip(count);
+          else if (operation === 3) copy(count);
+          else for (let i = 0; i < count * 3; i++) {
+            let old, value;
+            if (operation === 1) {
+              old = bytes(destination, destinationOffset)[destinationOffset]; value = read();
+            } else {
+              value = read(); old = bytes(destination, destinationOffset)[destinationOffset];
+            }
+            bytes(destination, destinationOffset)[destinationOffset] = Math.trunc(
+              (operation === 1 ? value + old * 2 : old + value * 2) / 3);
+            destinationOffset = add(destinationOffset, 1);
+          }
+        } else if (control & 128) {
+          const index = read();
+          if (index === 253) skip(count);
+          else for (let i = 0; i < count; i++) writeIndex(index);
+        } else {
+          for (let i = 0; i < count; i++) {
+            const index = read();
+            if (index === 253) skip(1);
+            else writeIndex(index);
+          }
+        }
+        column = (column + count) >>> 0;
+        const width = descriptor.getUint16(at + 10, true);
+        if (column >= width) {
+          if (width === 0) fail("nonzero run row divisor");
+          column %= width;
+          // Even a run spanning several rows adjusts the pointer only ONCE.
+          destinationOffset = sub(sub(destinationOffset, stride), width * 3);
+        }
+      }
+    }
+    views.unlock(surface);
+    return true;
+  }
+  return { blit };
+}

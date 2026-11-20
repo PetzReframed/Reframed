@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSnowball} from '../../web/native-snowball.js';
-import {createNativeAdoptionBallConstruction} from '../../web/native-adoption-ball-construction.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeSnowSprite} from '../../web/native-snow-sprite.js';
-import {createNativeSnowSceneProps} from '../../web/native-snow-scene-props.js';
-import {createNativeFamilyRoomLair} from '../../web/native-family-room-lair.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {NATIVE_SNOW_SCENE_MODULE_SHA256} from '../../web/native-snow-scene-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSnowball} from '../../web/petz/native-snowball.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeSnowSprite} from '../../web/petz/native-snow-sprite.js';
+import {createNativeSnowSceneProps} from '../../web/petz/native-snow-scene-props.js';
+import {createNativeFamilyRoomLair} from '../../web/petz/native-family-room-lair.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {NATIVE_SNOW_SCENE_MODULE_SHA256} from '../../web/petz/native-snow-scene-construction.js';
 
 // Real constructors and canonical tables; only the borrowed candidate query is
 // supplied as a component boundary. Selected geometry/velocity is explicit test

@@ -1,19 +1,19 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {createHash} from 'node:crypto';
 import {buildNativePet,nativeBuiltPetAvailable} from './native-built-pet-fixture.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {nativePetSaveOutputHostServices} from '../../web/native-pet-save-output.js';
-import {createNativeLnzSaveStreamPlatform} from '../../web/native-lnz-save-stream-platform.js';
-import {createNativePetRegistry} from '../../web/native-pet-registry.js';
-import {createNativePetRegistryLoading} from '../../web/native-pet-registry-loading.js';
-import {createNativeAlpoIdAllocation} from '../../web/native-alpo-id-allocation.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createBrowserNativePetPersistence} from '../../web/browser-native-pet-persistence.js';
-import {createBrowserPerformanceCounter} from '../../web/browser-system-time.js';
-import {createBrowserUuidPlatform} from '../../web/browser-uuid-platform.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createBrowserPalettePlatform,installBrowserPalettePlatform} from '../../web/browser-palette-platform.js';
-import {createNativePaletteGlobals,createNativePaletteState,NATIVE_PALETTE_SOURCE} from '../../web/native-palette-state.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {nativePetSaveOutputHostServices} from '../../web/petz/native-pet-save-output.js';
+import {createNativeLnzSaveStreamPlatform} from '../../web/petz/native-lnz-save-stream-platform.js';
+import {createNativePetRegistry} from '../../web/petz/native-pet-registry.js';
+import {createNativePetRegistryLoading} from '../../web/petz/native-pet-registry-loading.js';
+import {createNativeAlpoIdAllocation} from '../../web/petz/native-alpo-id-allocation.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
+import {createBrowserPerformanceCounter} from '../../web/shared/browser-system-time.js';
+import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserPalettePlatform,installBrowserPalettePlatform} from '../../web/shared/browser-palette-platform.js';
+import {createNativePaletteGlobals,createNativePaletteState,NATIVE_PALETTE_SOURCE} from '../../web/petz/native-palette-state.js';
 // Two stored copies of one saved test pet (same pet ID, different file names).
 // Startup loading 4d93d0 gives the later copy a new ID (4d985a) and saves it with
 // SaveAnAdoptedPet 4d9d20 (call4d98b3) through the production pet persistence.

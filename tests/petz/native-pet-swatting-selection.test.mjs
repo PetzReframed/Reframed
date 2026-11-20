@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetSwattingSelection} from '../../web/native-pet-swatting-selection.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetSwattingSelection} from '../../web/petz/native-pet-swatting-selection.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativePetSwattingSelectionStackBytes:(_a,n)=>new Uint8Array(n)},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b7e28};return{heap,world,actor,api:createNativePetSwattingSelection(world)};}
 test('height selection preserves strict cutoffs, all eight results and alignment output aliases',()=>{
  const f=fixture(),target=f.world.allocateNativePetConstruction(4);f.actor.execution.field3e04=100;

@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePlanNewbornCrawl} from '../../web/native-plan-newborn-crawl.js';
-import {createNativePlanNipAtPet} from '../../web/native-plan-nip-at-pet.js';
-import {createNativePlanSpraySprite} from '../../web/native-plan-spray-sprite.js';
-import {createNativePlanSwitchSprite} from '../../web/native-plan-switch-sprite.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {normalizePetzAngle} from '../../web/motion.js';
+import {createNativePlanNewbornCrawl} from '../../web/petz/native-plan-newborn-crawl.js';
+import {createNativePlanNipAtPet} from '../../web/petz/native-plan-nip-at-pet.js';
+import {createNativePlanSpraySprite} from '../../web/petz/native-plan-spray-sprite.js';
+import {createNativePlanSwitchSprite} from '../../web/petz/native-plan-switch-sprite.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {normalizePetzAngle} from '../../web/petz/motion.js';
 // Plans59/60/89/97 with hooked owner/manager virtuals (phase order, tails and
 // retained native quirks), plus the newly recovered Pet+6cc/+980 and the
 // switchSprite descriptor+c run point driven through their real bodies.

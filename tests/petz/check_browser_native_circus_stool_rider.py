@@ -24,8 +24,8 @@ def release_geometry_valid(rect,floor,ledge,bounds):
 
 
 STATE=r"""R=>{const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),sb=h.bytes(sh),sd=new DataView(sb.buffer,sb.byteOffset,sb.byteLength),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0,area=w.global66a820,ledges=[];for(let i=0;i<area.field65c;i++)ledges.push(tok(h.readPointer(area.field658,i*4)));const boundary=x=>x?{token:tok(x),rect:[x.fieldc,x.field10,x.field14,x.field18],flag:x.flag29,occupant:tok(x.field2c)}:null;return{tick:sh.field368,roster:w.global66aa04,screen:[0x2ac,0x2b0,0x2b4,0x2b8].map(o=>sd.getInt32(o,true)),mouse:[sh.field2f8,sh.field2fc],ledges,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},toys:m.actors.slice(0,m.actorCount).filter(a=>a&&['Toyz/Short Stool.toy','Toyz/Tennis Ball.toy'].includes(a.execution.field0.module?.container)).map(a=>{const s=a.execution;return{id:s.field3694&65535,token:tok(a),module:s.field0.module.container,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(area),held:tok(s.field3c38)===tok(w.global66a338),ledge:tok(s.field367c),rider:tok(s.field3b7c.fieldc),holder:tok(s.field3b88),grabbable:s.flag3667,caseable:s.flag365d,frame:s.field3c24?.field112,group:String.fromCharCode(...s.field3c24.field10).split('\0')[0],...(s.field0.module.container==='Toyz/Short Stool.toy'?{boundaries:[boundary(s.field3c68),boundary(s.field3c6c)],resting:s.flag3c70,head:s.field3c78.field0.rva}:{})};})};}"""
-GEOMETRY=r"""async(R,C,G,span)=>{const{world:w,windows}=R.owners,client=windows.clientElement(w.getShlGlobals().field540),area=w.global66a820;const{createNativeAreaSurfaceMap}=await import('/native-area-surface-map.js');return{bounds:[0,0,client.clientWidth,client.clientHeight],floor:span?createNativeAreaSurfaceMap(w).lowestHorizon(area.fieldc28,...span):null};}"""
-FRAMES=r"""async(R,C,G,token)=>{const{world:w,heap:h,manager:m}=R.owners,{createNativeFilmstripFrames}=await import('/native-filmstrip-frames.js'),a=m.actors.slice(0,m.actorCount).find(a=>a&&h.token(a)===token);if(!a)throw Error('Exact actor missing');const s=a.execution,film=s.field3c24,f=createNativeFilmstripFrames(w),get=i=>{const r={};f.rectangle(film,r,i);return[r.field0,r.field4,r.field8,r.fieldc];},groups={};for(const name of ['RestingA','DroppedA']){const first=f.find(film,name);groups[name]=first<0?[]:Array.from({length:f.count(film,first)},(_,i)=>get(first+i));}return{token,rect:[s.field140,s.field144,s.field148,s.field14c],mouse:[w.getShlGlobals().field2f8,w.getShlGlobals().field2fc],frame:film.field112,groups,flag3663:s.flag3663,property22:s.field3b1c};}"""
+GEOMETRY=r"""async(R,C,G,span)=>{const{world:w,windows}=R.owners,client=windows.clientElement(w.getShlGlobals().field540),area=w.global66a820;const{createNativeAreaSurfaceMap}=await import('/petz/native-area-surface-map.js');return{bounds:[0,0,client.clientWidth,client.clientHeight],floor:span?createNativeAreaSurfaceMap(w).lowestHorizon(area.fieldc28,...span):null};}"""
+FRAMES=r"""async(R,C,G,token)=>{const{world:w,heap:h,manager:m}=R.owners,{createNativeFilmstripFrames}=await import('/petz/native-filmstrip-frames.js'),a=m.actors.slice(0,m.actorCount).find(a=>a&&h.token(a)===token);if(!a)throw Error('Exact actor missing');const s=a.execution,film=s.field3c24,f=createNativeFilmstripFrames(w),get=i=>{const r={};f.rectangle(film,r,i);return[r.field0,r.field4,r.field8,r.fieldc];},groups={};for(const name of ['RestingA','DroppedA']){const first=f.find(film,name);groups[name]=first<0?[]:Array.from({length:f.count(film,first)},(_,i)=>get(first+i));}return{token,rect:[s.field140,s.field144,s.field148,s.field14c],mouse:[w.getShlGlobals().field2f8,w.getShlGlobals().field2fc],frame:film.field112,groups,flag3663:s.flag3663,property22:s.field3b1c};}"""
 ARM=r"""(R,C,G,token)=>{G.__stoolReleaseTrace={token,releaseCount:0,rows:[]};return true;}"""
 READ_TRACE=r"""(R,C,G)=>G.__stoolReleaseTrace?{token:G.__stoolReleaseTrace.token,releaseCount:G.__stoolReleaseTrace.releaseCount,rows:G.__stoolReleaseTrace.rows}:null"""
 NAME='Short Stool' 
@@ -143,7 +143,7 @@ def run(browser,origin,runtime,out):
    wait(2)
   result['released']=released;record('release-observation');assert released,{'releaseMissing':current,'decision':decision}
   page.screenshot(path=str(out/'placed.png'))
-  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=180);wait(20)
+  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=180);wait(20)
   assert ('worker'if application_worker(page)else'main')==runtime
   if native(page,AREA)!='Circus':
    current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Circus');wait(25)
@@ -220,12 +220,12 @@ def main():
     while b:=f.read(1024*1024):h.update(b)
    result[str(p)]=h.hexdigest()
   return result
- served=instrument_physics((ROOT/'web/native-alpo-physics.js').read_text()).encode();requests=[];(out/'served-native-alpo-physics.mjs').write_bytes(served)
+ served=instrument_physics((ROOT/'web/petz/native-alpo-physics.js').read_text()).encode();requests=[];(out/'served-native-alpo-physics.mjs').write_bytes(served)
  proof={'before':hashes(),'servedPhysicsSha256':hashlib.sha256(served).hexdigest()};base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
  class Handler(base):
   def log_message(self,*a):pass
   def do_GET(self):
-   if self.path.split('?',1)[0]=='/native-alpo-physics.js':requests.append(self.path);self.send_data(200,served,'text/javascript; charset=utf-8');return
+   if self.path.split('?',1)[0]=='/petz/native-alpo-physics.js':requests.append(self.path);self.send_data(200,served,'text/javascript; charset=utf-8');return
    super().do_GET()
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
  try:

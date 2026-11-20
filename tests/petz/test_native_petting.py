@@ -81,7 +81,7 @@ class NativePettingEvidenceTests(unittest.TestCase):
         for table in (0x5B88C0, 0x5B92D8):
             self.assertEqual(self.uint(table + 0xE8), 0x57D6D0)
             self.assertEqual(self.uint(table + 0x5C0), 0x4D5930)
-        module = Path(__file__).parents[2] / "web" / "native-petting-contact.js"
+        module = Path(__file__).parents[2] / "web" / "petz" / "native-petting-contact.js"
         rows = re.findall(r"^\s+\[(-?[\d,-]+)\],$", module.read_text(encoding="utf-8"), re.MULTILINE)
         self.assertEqual(len(rows), 2)
         for address, row in zip((0x653FA4, 0x654020), rows):
@@ -183,7 +183,7 @@ class NativePettingEvidenceTests(unittest.TestCase):
                          (0x4D4D17, 0x4D5123, 0x4D5157, 0x4D51BD, 0x4D522A))
 
     def test_every_implemented_universal_cue_matches_both_original_species_tables(self):
-        module = Path(__file__).parents[2] / "web" / "native-petting.js"
+        module = Path(__file__).parents[2] / "web" / "petz" / "native-petting.js"
         pairs = re.findall(r"^\s+(\d+): Object\.freeze\(\[(-?\d+), (-?\d+)\]\),$",
                            module.read_text(encoding="utf-8"), re.MULTILINE)
         self.assertEqual(len(pairs), 42)

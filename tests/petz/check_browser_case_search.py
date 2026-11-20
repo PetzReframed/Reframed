@@ -42,7 +42,7 @@ from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_kitchen_cabinet_door import decode_png
 
 OUT = 'local/case-search-look'
-STATE = r"""async R=>{const{nativeLoadInfoRows}=await import('/native-breed-load-info.js');const{world:w,heap:h,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect();
+STATE = r"""async R=>{const{nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js');const{world:w,heap:h,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect();
  const a=w.global66ab54,s=a.execution,t=x=>String.fromCharCode(...x.subarray(0,x.indexOf(0))),rows=Array.from({length:s.field3dcc},(_,i)=>nativeLoadInfoRows(s.field3dc8)[i]);
  const cells=Array.from({length:s.field3e10},(_,i)=>{const d=new DataView(h.bytes(s.field3e0c,i*16,16).buffer,h.bytes(s.field3e0c,i*16,16).byteOffset,16);return[(d.getInt32(0,true)+d.getInt32(8,true))>>1,(d.getInt32(4,true)+d.getInt32(12,true))>>1];});
  const search=w.nativeCaseSearch,view=search?search.view(a):null,row=view?view.row:s.field3de4,count=view?view.count:s.field3dcc,shown=cells.map((_,i)=>{const k=Math.imul(row,s.field3dfc)+i;return k<count?(view?view.rows[k]:k):-1;});
@@ -53,7 +53,7 @@ STATE = r"""async R=>{const{nativeLoadInfoRows}=await import('/native-breed-load
   names:rows.map(r=>t(r.field102)),paths:rows.map(r=>t(r.field202)),caseRow:s.field3de4,caseRange:s.field3e40,caseKnob:s.field3e44,knob:rect(0x3ce4),
   rect:[s.field140,s.field144,s.field148,s.field14c],grid:[s.field3de8,s.field3dec,s.field3df0,s.field3df4],cells,shown,held,goTo:rect(0x3ca4),controls,door:Number.isInteger(door?.field140)?[door.field140,door.field144,door.field148,door.field14c]:null,
   search:search===undefined?null:{text:search.text(),view:view&&{row:view.row,range:view.range,count:view.count,rows:[...view.rows]}},sizeButton:rect(0x3cc4)};}"""
-LIST_SIZE = r"""async R=>{const{createNativeOptionStorage}=await import('/native-option-storage.js');const{world:w,heap:h}=R.owners,raw=h.registerStackStorage(new Uint8Array(4));try{createNativeOptionStorage(w).read(w.global6658d0,'Case ListSize',raw,4,3,0);return new DataView(raw.buffer,raw.byteOffset,4).getInt32(0,true);}finally{h.releaseStackStorage(raw);}}"""
+LIST_SIZE = r"""async R=>{const{createNativeOptionStorage}=await import('/petz/native-option-storage.js');const{world:w,heap:h}=R.owners,raw=h.registerStackStorage(new Uint8Array(4));try{createNativeOptionStorage(w).read(w.global6658d0,'Case ListSize',raw,4,3,0);return new DataView(raw.buffer,raw.byteOffset,4).getInt32(0,true);}finally{h.releaseStackStorage(raw);}}"""
 UI = """()=>{const root=document.querySelector('[data-case-search=true]');if(!root)return null;const button=root.querySelector('[data-case-search-button=true]'),field=root.querySelector('[data-case-search-field=true]'),edit=field.querySelector('input'),clear=field.querySelector('[data-case-search-clear=true]');
  const box=e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom];},c=getComputedStyle(button),f=getComputedStyle(edit);
  return{hidden:root.hidden,button:{rect:box(button),disabled:button.disabled,control:button.dataset.uiControl,background:c.backgroundColor,top:c.borderTopColor,left:c.borderLeftColor,right:c.borderRightWidth,bottom:c.borderBottomWidth},

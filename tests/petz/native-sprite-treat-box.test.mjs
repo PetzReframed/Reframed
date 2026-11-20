@@ -1,17 +1,17 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativeFamilyRoomToyInitialization} from '../../web/native-family-room-toy-initialization.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeSpriteTreatBox,NATIVE_SPRITE_TREAT_BOX_MODULES,isNativeTreatFilmstripTable,isNativeTreatBoxModuleSlot} from '../../web/native-sprite-treat-box.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {createNativeAlpoDropTargets} from '../../web/native-alpo-drop-targets.js';
-import {createNativePetGoalTargetPredicate} from '../../web/native-pet-goal-target-predicate.js';
-import {createNativePetTricks} from '../../web/native-pet-tricks.js';
-import {createNativePetEatFood} from '../../web/native-pet-eat-food.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeFamilyRoomToyInitialization} from '../../web/petz/native-family-room-toy-initialization.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeSpriteTreatBox,NATIVE_SPRITE_TREAT_BOX_MODULES,isNativeTreatFilmstripTable,isNativeTreatBoxModuleSlot} from '../../web/petz/native-sprite-treat-box.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativeAlpoDropTargets} from '../../web/petz/native-alpo-drop-targets.js';
+import {createNativePetGoalTargetPredicate} from '../../web/petz/native-pet-goal-target-predicate.js';
+import {createNativePetTricks} from '../../web/petz/native-pet-tricks.js';
+import {createNativePetEatFood} from '../../web/petz/native-pet-eat-food.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 
 // Sprite_TBox 4a28b0..4a4f50 and Sprite_Trea 4a4870..4a49fb over the eleven treat
 // box modules, with hooked rand. Expected values are written out from the

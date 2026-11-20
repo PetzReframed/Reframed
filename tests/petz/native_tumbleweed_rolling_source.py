@@ -4,7 +4,7 @@ def replace(s,a,b):
  assert s.count(a)==1,a
  return s.replace(a,b)
 def observed_source():
- s=(ROOT/'web/native-tumbleweed.js').read_text()
+ s=(ROOT/'web/petz/native-tumbleweed.js').read_text()
  s=replace(s,'const f=automatic(actor,20),s=nativeTumbleweedView(actor).execution;try{','const f=automatic(actor,20),s=nativeTumbleweedView(actor).execution;try{globalThis.__tumbleProbe?.sample(actor,world);')
  anchor='if(intersects){if(Number(v(actor,0x2b8,50))&255)'
  s=replace(s,anchor,'if(intersects){if(Number(globalThis.__tumbleProbe?.decision(actor,world,rect,shell,50,v(actor,0x2b8,50)) ?? 0)&255)' )

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativeXmasBoxView,createNativeXmasBox} from '../../web/native-xmas-box.js';
-import {nativeXmasDecorationView,NATIVE_XMAS_DECORATION_MODULES} from '../../web/native-xmas-decoration.js';
-import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeXmasBoxView,createNativeXmasBox} from '../../web/petz/native-xmas-box.js';
+import {nativeXmasDecorationView,NATIVE_XMAS_DECORATION_MODULES} from '../../web/petz/native-xmas-decoration.js';
+import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
 
 function fixture(light=false){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeXmasBoxStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),nextRandom:()=>0},container=`Toyz/Xmas ${light?'Light':'Ornament'} Box.toy`,module={container,sha256:NATIVE_XMAS_DECORATION_MODULES[container].sha256},raw=world.allocateNativePetConstruction(light?0x3cdc:0x3ccc),actor=nativeXmasBoxView(raw,module),s=actor.execution,calls=[],dispatch=(a,t,slot,...args)=>calls.push({a,t,slot,args});s.field0={box:true};s.field3430.field0={host:true};const inner=createNativeHeapRecordViews(heap,actor).record(light?0x3cbc:0x3cac,16);

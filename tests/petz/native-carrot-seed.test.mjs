@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeCarrotSeed} from '../../web/native-carrot-seed.js';
-import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeFamilyRoomToyDestruction} from '../../web/native-family-room-toy-destruction.js';
-import {createNativeFamilyRoomToyInitialization} from '../../web/native-family-room-toy-initialization.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeCarrotSeed} from '../../web/petz/native-carrot-seed.js';
+import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeFamilyRoomToyDestruction} from '../../web/petz/native-family-room-toy-destruction.js';
+import {createNativeFamilyRoomToyInitialization} from '../../web/petz/native-family-room-toy-initialization.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
 
 const text=b=>typeof b==='string'?b:String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const ints=(...values)=>{const b=new Uint8Array(values.length*4),d=new DataView(b.buffer);values.forEach((v,i)=>d.setInt32(i*4,v,true));return b;};

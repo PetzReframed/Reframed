@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeFishFood,NATIVE_FISH_FOOD as D} from '../../web/native-fish-food.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeFishFood,NATIVE_FISH_FOOD as D} from '../../web/petz/native-fish-food.js';
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),scratch=[],calls=[],groups=[],cursor={},world={...h.hostServices,getNativeFishFoodStackBytes:(_a,n)=>{const b=new Uint8Array(n).fill(0xa5);scratch.push(b);return b;},nextRandom:()=>4,global66a810:{field4:{fieldc:{}}},getNativeCursorSprite4ba5a0:()=>cursor},a=createNativeActorStorage(h,world.allocateNativePetConstruction(D.size),'alpo'),s=a.execution;s.field0={module:D};s.field3c24={field114:{field90:0,field98:0}};const dispatch=(actor,t,slot,...args)=>{calls.push({actor,t,slot,args});if(world.dispatch)return world.dispatch(actor,t,slot,...args);if(slot===0x21c)return cursor;if(slot===0x20)return 1;if(slot===0x18c)return args[0]===2?52:1;if(slot===0x28)return actor===a?{field0:0,field4:0,field8:30,fieldc:30}:actor.rect;if(slot===0x3c)Object.assign(args[0],{field0:10,field4:5});};world.selectNativeToyFilmstrip4351a0=(film,name)=>groups.push({film,name});const api=createNativeFishFood(world,dispatch);api.beforePublish(a);api.tail(a);return{h,world,a,s,api,calls,scratch,groups,cursor};}
 function rows(f,items){f.world.enumerateNativeFishFoodScene=(_scene,out)=>{f.world.freeNativePetConstruction(out.field0);out.field0=f.world.allocateNativePetConstruction(Math.max(1,items.length*4));out.field4=out.field8=items.length;items.forEach((a,i)=>f.h.writePointer(out.field0,i*4,a));};}
 const child=(r={field0:0,field4:0,field8:30,fieldc:30})=>({execution:{field0:{}},rect:r});

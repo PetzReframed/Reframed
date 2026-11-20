@@ -1,5 +1,5 @@
-import { createNativeStoredActions } from "/native-stored-actions.js";
-import { createNativeScriptQueue } from "/native-script-queue.js";
+import { createNativeStoredActions } from "/petz/native-stored-actions.js";
+import { createNativeScriptQueue } from "/petz/native-script-queue.js";
 
 export default async function(test, equal, assert) {
   const END = 0x40000063, START = 0x40000002, ALIGN = 0x40000003, DONE = 0x40000001;

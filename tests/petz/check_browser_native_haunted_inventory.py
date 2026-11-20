@@ -21,7 +21,7 @@ from tests.petz.native_checkpoint_options import checkpoint_option
 
 ROOT = Path(__file__).parents[2]
 STATE = r"""async(R,C,G,capture)=>{
- const{nativeKitchenPropKind}=await import('/native-kitchen-prop-tables.js');
+ const{nativeKitchenPropKind}=await import('/petz/native-kitchen-prop-tables.js');
  const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,sh=w.getShlGlobals(),actors=m.actors.slice(0,m.actorCount),tok=x=>x?h.token(x):0;
  const view=p=>{if(!p)return null;const s=p.execution,parent=actors.find(x=>x&&x.execution.field3430===s.field3b64);return{token:tok(p),kind:nativeKitchenPropKind(s.field0),module:s.field0?.module?.container??null,rva:s.field0?.rva??null,id:s.field3694&65535,selector:s.field399c,properties:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)]),registered:actors.includes(p),inArea:s.field3b64===a,parentId:parent?parent.execution.field3694&65535:null,held:s.field3c38===w.global66a338,film:!!s.field3c24,rect:[s.field140,s.field144,s.field148,s.field14c]};};
  const clock=a.fieldc6c,parts=clock?[clock.execution.field3c60,clock.execution.field3c64,clock.execution.field3c68,clock.execution.field3c6c]:[],fixtures=[clock,...parts,a.fieldc74,a.fieldc70,a.field21c].filter(Boolean);
@@ -161,7 +161,7 @@ def run_mode_upgrade(page, poll, wait, go, runtime, initial_mode, enable_both, r
 
     def reload():
         page.reload(wait_until='domcontentloaded')
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         if native(page, AREA) != 'Haunted Mansion':
             go('Haunted Mansion')
@@ -214,7 +214,7 @@ def run(browser, origin, runtime, order_box_after_snacks=False, upgrade_from=Non
     inventory = lambda s: check_inventory(s, observed_hourly)
     try:
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=240):
             until = time.monotonic() + timeout
@@ -311,7 +311,7 @@ def run(browser, origin, runtime, order_box_after_snacks=False, upgrade_from=Non
         print(json.dumps({'stage': 'haunted-before-refresh', 'runtime': runtime, 'state': before}), flush=True)
         page.screenshot(path=str(ROOT / f'local/haunted-inventory-{runtime}-before-refresh.png'))
         page.reload(wait_until='domcontentloaded')
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>entryModule.applicationSession.snapshot().phase==='playing'")
         wait(25)
         result['startupAreaAfterRefresh'] = native(page, AREA)
@@ -400,7 +400,7 @@ def main():
 
     class Handler(base):
         def do_GET(self):
-            if observer is not None and self.path.split('?')[0] == '/native-host-saved-objects.js':
+            if observer is not None and self.path.split('?')[0] == '/petz/native-host-saved-objects.js':
                 self.send_response(200)
                 self.send_header('Content-Type', 'text/javascript; charset=utf-8')
                 self.send_header('Content-Length', str(len(observer)))

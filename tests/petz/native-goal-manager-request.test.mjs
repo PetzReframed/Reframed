@@ -1,9 +1,9 @@
-import {createNativeGoalManagerCandidates,nativeGoalRequestRow} from '../../web/native-goal-manager-candidates.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeGoalManagerCandidates,nativeGoalRequestRow} from '../../web/petz/native-goal-manager-candidates.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGoalManagerRequest} from '../../web/native-goal-manager-request.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativeGoalManagerRequest} from '../../web/petz/native-goal-manager-request.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),events=[];
  const manager={field0:{address:0x5bf1ec},field10:actor,field4:[],field8:0},world={global66acf8:null,getNativeGoalManagerRequestStackBytes:n=>new Uint8Array(n).fill(0xa5),invokeNativeGoalRequestOwnerVirtual:()=>null,enumerateNativeGoalManagerCandidates:(m,...args)=>{events.push(['enumerate',...args]);},chooseNativeGoalManagerRequest:(m,flag)=>events.push(['choose',flag]),resolveReferenceLinkHead:t=>t.head};return{heap,actor,manager,world,events,api:createNativeGoalManagerRequest(world)};}
 const target=()=>{const head={};head.field4=head;head.field8=head;return{field130:{field4:0},head};};

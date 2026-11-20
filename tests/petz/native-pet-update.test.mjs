@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from 'node:fs';
-import { createNativePetUpdate } from "../../web/native-pet-update.js";
-import { createNativePetState, constructNativeGlobalPetStateMachine } from "../../web/native-pet-state.js";
-import { createNativePetEmotions, createNativeEmotionManager } from "../../web/native-pet-emotions.js";
-import { NATIVE_AREA_TABLES } from '../../web/native-area-construction.js';
-import {runNativeTask,isNativeTaskContinuation,claimNativeTaskContinuation,resolveNativeTaskResultTask} from '../../web/native-runtime-continuation.js';
+import { createNativePetUpdate } from "../../web/petz/native-pet-update.js";
+import { createNativePetState, constructNativeGlobalPetStateMachine } from "../../web/petz/native-pet-state.js";
+import { createNativePetEmotions, createNativeEmotionManager } from "../../web/petz/native-pet-emotions.js";
+import { NATIVE_AREA_TABLES } from '../../web/petz/native-area-construction.js';
+import {runNativeTask,isNativeTaskContinuation,claimNativeTaskContinuation,resolveNativeTaskResultTask} from '../../web/petz/native-runtime-continuation.js';
 
 function reference(target = null) {
   const value = { field0: { address: 0x5b57ec }, fieldc: target };
@@ -41,7 +41,7 @@ function fixture() {
 const names = f => f.events.map(([name]) => name);
 
 test('unheld pet updates reuse the native tugging dispatcher while sampling the live held pointer',async()=>{
- const url=new URL('../../web/native-pet-update.js',import.meta.url);
+ const url=new URL('../../web/petz/native-pet-update.js',import.meta.url);
  const source=readFileSync(url,'utf8').replace(/from (['"])(\.\/[^'"]+)\1/g,(_,q,path)=>'from '+JSON.stringify(new URL(path,url).href))
   .replace('import { createNativePetUserTugging }','import { createNativePetUserTugging as makeTugging }');
  const instrumented=source+`
@@ -81,7 +81,7 @@ test('unheld pet updates reuse the native tugging dispatcher while sampling the 
 
 test('pet update builds one default environment per world across ticks and nested actors',async()=>{
  // Count the real factory without exposing mutable service objects to the game.
- const url=new URL('../../web/native-pet-update.js',import.meta.url);
+ const url=new URL('../../web/petz/native-pet-update.js',import.meta.url);
  const source=readFileSync(url,'utf8').replace(/from (['"])(\.\/[^'"]+)\1/g,(_,quote,path)=>'from '+JSON.stringify(new URL(path,url).href))
   .replace('import { createNativePetUpdateEnvironment }','import { createNativePetUpdateEnvironment as makeEnvironment }');
  const instrumented=source+`
@@ -263,7 +263,7 @@ for (const queued of [true, false]) {
   });
 }
 test('certificate index defaults to the shared pet v+8fc (57e3b0) on a production world without the callback', async () => {
-  const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
+  const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
   for (const [alternate, expected] of [[0, 1], [1, 0], [0, -1]]) {
     const f = fixture(), data = f.state.field4b64, heap = createNativeRuntimeMemory({allocateBytes: n => new Uint8Array(n)});
     Object.assign(f.world, heap.hostServices, {getNativePetUpdateStackBytes: (_a, n) => new Uint8Array(n)});
@@ -389,12 +389,12 @@ for(const failure of [false,true])test('biorhythm task defers the second event p
 
 test('both event passes suspend in order and never replay update prefix',()=>{const f=fixture();let count=0;f.world.handleEventsTask=function*(a){assert.equal(a,f.actor);const pass=++count;f.events.push(['event-start',pass]);yield pass;f.events.push(['event-end',pass]);};const task=f.api.runUpdateTask();assert.equal(task.next().value,1);assert.equal(f.state.field3e1c,1);assert.ok(!names(f).includes('handlePetting'));assert.equal(task.next().value,2);assert.ok(names(f).includes('handlePetting'));assert.ok(!names(f).includes('updatePetGoals'));assert.equal(task.next().done,true);assert.equal(count,2);assert.equal(names(f).filter(n=>n==='updatePetLifecycle').length,1);assert.equal(f.state.field3e1c,1);});
 
-test('real348-byte RunUpdate frame survives base suspension and queues native20-byte row padding',async()=>{const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js'),{createNativeApplicationConstruction}=await import('../../web/native-application-construction.js');const f=fixture(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});Object.assign(f.world,heap.hostServices,{registerNativeExitHandler:()=>0});heap.bindView(f.actor,f.world.allocateNativePetConstruction(4));const app=createNativeApplicationConstruction(f.world).initialize(heap.registerStaticStorage(new Uint8Array(72)));app.flag10=1;let bytes;f.world.getNativePetUpdateStackBytes=(_a,n)=>(bytes=new Uint8Array(n).fill(0xb6));delete f.world.isPetUpdateNoticeQueued;delete f.world.queuePetUpdateNotice;f.state.field4b64.flag5bc80=0;f.world.getPetUpdateBrainValue=(_a,_b,o)=>o===0x134?10:50;f.world.getPetUpdateNamePointer=()=>0x1234;f.world.getMyAdoptedPetIndex=()=>7;f.world.runAlpoUpdateTask=function*(){yield 'base';};const task=f.api.runUpdateTask();assert.deepEqual(task.next(),{done:false,value:'base'});assert.equal(heap.stackDiagnostics().bytes,348);new DataView(bytes.buffer).setUint32(12,0x12345678,true);assert.equal(task.next().done,true);const q=f.world.global6587e0,raw=heap.bytes(q.field0,0,20),view=new DataView(raw.buffer,raw.byteOffset,20);assert.equal(q.field4,1);assert.equal(view.getInt32(0,true),12);assert.equal(view.getUint32(4,true),0x12345678);assert.equal(view.getInt32(8,true),7);assert.equal(view.getUint32(12,true),0xb6b6b6b6);assert.equal(view.getUint32(16,true),0xb6b6b6b6);assert.equal(heap.stackDiagnostics().frames,0);});
+test('real348-byte RunUpdate frame survives base suspension and queues native20-byte row padding',async()=>{const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js'),{createNativeApplicationConstruction}=await import('../../web/petz/native-application-construction.js');const f=fixture(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});Object.assign(f.world,heap.hostServices,{registerNativeExitHandler:()=>0});heap.bindView(f.actor,f.world.allocateNativePetConstruction(4));const app=createNativeApplicationConstruction(f.world).initialize(heap.registerStaticStorage(new Uint8Array(72)));app.flag10=1;let bytes;f.world.getNativePetUpdateStackBytes=(_a,n)=>(bytes=new Uint8Array(n).fill(0xb6));delete f.world.isPetUpdateNoticeQueued;delete f.world.queuePetUpdateNotice;f.state.field4b64.flag5bc80=0;f.world.getPetUpdateBrainValue=(_a,_b,o)=>o===0x134?10:50;f.world.getPetUpdateNamePointer=()=>0x1234;f.world.getMyAdoptedPetIndex=()=>7;f.world.runAlpoUpdateTask=function*(){yield 'base';};const task=f.api.runUpdateTask();assert.deepEqual(task.next(),{done:false,value:'base'});assert.equal(heap.stackDiagnostics().bytes,348);new DataView(bytes.buffer).setUint32(12,0x12345678,true);assert.equal(task.next().done,true);const q=f.world.global6587e0,raw=heap.bytes(q.field0,0,20),view=new DataView(raw.buffer,raw.byteOffset,20);assert.equal(q.field4,1);assert.equal(view.getInt32(0,true),12);assert.equal(view.getUint32(4,true),0x12345678);assert.equal(view.getInt32(8,true),7);assert.equal(view.getUint32(12,true),0xb6b6b6b6);assert.equal(view.getUint32(16,true),0xb6b6b6b6);assert.equal(heap.stackDiagnostics().frames,0);});
 
 // 4d326e: a carried sprite whose adjective 0 is 6 and 5 is 100 gets +2f0. The Auto-Rolling Ball
 // is a ToySprite3D like the Bone, so with no host override its +2f0 is AlignToPet 4ecc30.
 test('a carried Auto-Rolling Ball reaches AlignToPet 4ecc30 through +2f0 without a host override',async()=>{
-  const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js'),{createNativeActorStorage}=await import('../../web/native-actor-storage.js'),{createNativeAdoptionStarterToyConstruction}=await import('../../web/native-adoption-starter-toy-construction.js'),{NATIVE_TOY_RESOURCE_INVENTORY}=await import('../../web/native-toy-resource-inventory.js');
+  const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js'),{createNativeActorStorage}=await import('../../web/petz/native-actor-storage.js'),{createNativeAdoptionStarterToyConstruction}=await import('../../web/petz/native-adoption-starter-toy-construction.js'),{NATIVE_TOY_RESOURCE_INVENTORY}=await import('../../web/petz/native-toy-resource-inventory.js');
   const f=fixture(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[];
   const world={...heap.hostServices,nextUnixTime:()=>1,nextRandom:()=>0,getNativeNullSprite:()=>null,global66a338:{},getShlGlobals:()=>({field2f8:0,field2fc:0}),getNativeRegionAddStackBytes:n=>new Uint8Array(n),getNativePetUpdateStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getPetUpdateSceneName:()=>'Family Room',getScriptCallbackGlobals:()=>f.shell,getAdjValue:()=>0};
   for(const name of["runAlpoUpdate","updatePetLifecycle","handleCatnipped","handleEvents","handleMiscEnvironment","handleMiscLayering","handleSocialAwareness","handleUserTugging","handlePetting","handleBiorhythms","updatePetEmotions","updatePetGoals","updatePetGlobalState","updatePetState","handleCaseZSort","updatePetSliders","updateShiftSprite"])world[name]=()=>events.push(name);

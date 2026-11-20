@@ -1,8 +1,8 @@
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createBrowserWindowPlatform} from '../../web/browser-window-platform.js';
-import {createBrowserIntroDialogPlatform} from '../../web/browser-intro-dialog-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserWindowPlatform} from '../../web/petz/browser-window-platform.js';
+import {createBrowserIntroDialogPlatform} from '../../web/petz/browser-intro-dialog-platform.js';
 
 // Original dialog 215, recording parent procedure: tests the platform contract,
 // independently of the recovered More Scenes procedure and its bitmap helpers.

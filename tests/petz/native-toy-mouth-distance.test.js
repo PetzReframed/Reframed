@@ -1,5 +1,5 @@
-import { createNativeToyMouthDistance } from "/native-toy-mouth-distance.js";
-import { rotateNativeActorPoint } from "/texture-orientation.js";
+import { createNativeToyMouthDistance } from "/petz/native-toy-mouth-distance.js";
+import { rotateNativeActorPoint } from "/petz/texture-orientation.js";
 
 export default async function (test, equal, assert) {
   const throws = (work, text) => {

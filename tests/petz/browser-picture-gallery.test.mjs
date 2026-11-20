@@ -1,14 +1,14 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {unzipSync} from '../../web/vendor/fflate.js';
-import {loadBrowserPictureJxl,browserPictureJxlPixels,writeBrowserPictureJxlPackage,browserPictureJxlFile,browserPictureJxlFileInfo,browserPictureJxlPhotoTurns,BROWSER_PICTURE_JXL_BAND} from '../../web/browser-picture-jxl.js';
-import {createBrowserPictureKeeper,packBrowserPictureNow,browserPictureKeptForm} from '../../web/browser-picture-keep.js';
-import {openBrowserPictureStorage} from '../../web/browser-picture-storage.js';
-import {openBrowserNativePhotoStorage,createBrowserNativePhotoPersistence,browserPhotoBackupEntries,BROWSER_PHOTO_DIRECTORY} from '../../web/browser-native-photo-storage.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createBrowserPictureGallery,browserPictureGalleryName,browserPictureFrameReferences,browserPictureGalleryBmp,browserPictureGalleryPngPixels,browserPictureGalleryView,browserPictureGalleryLabel,browserPictureGalleryTitle,browserPictureGalleryRooms,browserPictureGalleryRoomCounts,browserPictureGalleryCounts,browserPictureGalleryDeletion,BROWSER_PICTURE_GALLERY_SORTS,BROWSER_PICTURE_GALLERY_FORMATS} from '../../web/browser-picture-gallery.js';
-import {browserPngToBmp} from '../../web/browser-picture-png.js';
-import {encodePhotoPng,encodePhotoGif} from '../../web/browser-photo-encoding.js';
-import {createBrowserApplicationMenuPlatform,BROWSER_PICTURE_GALLERY_COMMAND,browserPictureGalleryKeys,BROWSER_LOCAL_FILES_COMMAND} from '../../web/browser-application-menu-platform.js';
+import {loadBrowserPictureJxl,browserPictureJxlPixels,writeBrowserPictureJxlPackage,browserPictureJxlFile,browserPictureJxlFileInfo,browserPictureJxlPhotoTurns,BROWSER_PICTURE_JXL_BAND} from '../../web/shared/browser-picture-jxl.js';
+import {createBrowserPictureKeeper,packBrowserPictureNow,browserPictureKeptForm} from '../../web/shared/browser-picture-keep.js';
+import {openBrowserPictureStorage} from '../../web/petz/browser-picture-storage.js';
+import {openBrowserNativePhotoStorage,createBrowserNativePhotoPersistence,browserPhotoBackupEntries,BROWSER_PHOTO_DIRECTORY} from '../../web/shared/browser-native-photo-storage.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createBrowserPictureGallery,browserPictureGalleryName,browserPictureFrameReferences,browserPictureGalleryBmp,browserPictureGalleryPngPixels,browserPictureGalleryView,browserPictureGalleryLabel,browserPictureGalleryTitle,browserPictureGalleryRooms,browserPictureGalleryRoomCounts,browserPictureGalleryCounts,browserPictureGalleryDeletion,BROWSER_PICTURE_GALLERY_SORTS,BROWSER_PICTURE_GALLERY_FORMATS} from '../../web/shared/browser-picture-gallery.js';
+import {browserPngToBmp} from '../../web/shared/browser-picture-png.js';
+import {encodePhotoPng,encodePhotoGif} from '../../web/shared/browser-photo-encoding.js';
+import {createBrowserApplicationMenuPlatform,BROWSER_PICTURE_GALLERY_COMMAND,browserPictureGalleryKeys,BROWSER_LOCAL_FILES_COMMAND} from '../../web/shared/browser-application-menu-platform.js';
 // The Picture Gallery's data (browser-picture-gallery.js) over the real frame picture and photo stores on a small
 // in-memory IndexedDB, a keeper that packs on the calling thread, and the File menu's row. The window, the game's side
 // and real IndexedDB are tests/petz/check_browser_picture_gallery.py's. Every picture is made here.
@@ -179,7 +179,7 @@ test('File > Picture Gallery... sits under Local Files..., in the game\'s File m
 });
 
 test('the camera button has no tab and no menu: an alternate press on the zone over it opens the Picture Gallery; without the gallery\'s keys there is no zone',async()=>{
- const {createBrowserCameraOptions}=await import('../../web/browser-camera-options.js'),{createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
+ const {createBrowserCameraOptions}=await import('../../web/petz/browser-camera-options.js'),{createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
  const make=(uiConfiguration,gallery=true)=>{
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=heap.hostServices.allocateNativePetConstruction(0x4000);heap.bytes(actor).fill(0);
   const rect=new DataView(heap.bytes(actor,0x3c94,16).buffer,heap.bytes(actor,0x3c94,16).byteOffset,16);[85,440,110,463].forEach((v,i)=>rect.setInt32(i*4,v,true));
@@ -354,7 +354,7 @@ test('a photo taken as JPEG XL is kept as its own .jxl file: the game writes the
  const latest=f.shots.rows('files').find(r=>r.name==='petz2.jxl');assert.ok(same(browserPictureJxlPixels(latest.bytes).rgba,browserPictureGalleryPngPixels(second).rgba));assert.ok(same(fs.fileBytes(BROWSER_PHOTO_DIRECTORY+'\\petz2.jxl'),latest.bytes));
 });
 test('Add pictures...: a JPEG XL file becomes the frame picture of its BMP, the same picture as its PNG, packed as any picture with no file kept beside it',async()=>{
- const [{browserPictureFromJxl,browserPictureFromPng},{createBrowserI18n}]=await Promise.all([import('../../web/browser-picture-picker.js'),import('../../web/browser-i18n.js')]),i18n=createBrowserI18n();await loadBrowserPictureJxl({encoder:true});
+ const [{browserPictureFromJxl,browserPictureFromPng},{createBrowserI18n}]=await Promise.all([import('../../web/petz/browser-picture-picker.js'),import('../../web/shared/browser-i18n.js')]),i18n=createBrowserI18n();await loadBrowserPictureJxl({encoder:true});
  const frames=memoryIndexedDB(),shots=memoryIndexedDB(),pictures=await openBrowserPictureStorage({name:'f',indexedDB:frames.indexedDB,keeper}),photos=await openBrowserNativePhotoStorage({name:'p',indexedDB:shots.indexedDB,keeper});
  const png=encodePhotoPng(bmp24(32,20,3).subarray(14)),file=(await browserPictureJxlPhotoTurns(png)).jxl; //a lossless .jxl of the project's own encoder, as the gallery downloads one
  const picture=await browserPictureFromJxl(file,'beach day.jxl',i18n,keeper);assert.deepEqual(picture,browserPictureFromPng(png,'beach day.png',i18n),'its PNG gives the same BMP');
@@ -369,7 +369,7 @@ test('Add pictures...: a JPEG XL file becomes the frame picture of its BMP, the 
 
 test('a favorite added while live frames clear restores their assignments before refusing deletion',async()=>{
  const [{createBrowserPictureGalleryRuntime,BROWSER_PICTURE_GALLERY_DEFAULT},{createNativeRuntimeMemory},{createNativeFamilyRoomPictureFrame,NATIVE_PICTURE_FRAME_MODULES}]=await Promise.all([
-  import('../../web/browser-picture-gallery-runtime.js'),import('../../web/native-runtime-memory.js'),import('../../web/native-family-room-picture-frame.js')]);
+  import('../../web/petz/browser-picture-gallery-runtime.js'),import('../../web/shared/native-runtime-memory.js'),import('../../web/petz/native-family-room-picture-frame.js')]);
  const f=await fixture(),[picture]=await f.pictures.catalog(),path='C:\\Petz\\Pictures\\'+picture.id+'.bmp',heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  const scene={},world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},global66a820:scene,getShlGlobals:()=>({flag2d:1}),getNativePictureFrameStackBytes:(_actor,n)=>new Uint8Array(n),getNativePictureFrameDestructionStackBytes:(_actor,n)=>new Uint8Array(n)};
  const native=createNativeFamilyRoomPictureFrame(world),module={container:'Toyz/Yellow Picture Frame.toy',sha256:NATIVE_PICTURE_FRAME_MODULES['Toyz/Yellow Picture Frame.toy'].sha256};

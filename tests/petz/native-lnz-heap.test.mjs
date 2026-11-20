@@ -5,9 +5,9 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { nativeLnzResourceVector, nativeLnzSectionVector, nativeLnzIntegerVector } from '../../web/native-lnz-storage.js';
-import { sortNativeLnzSections } from '../../web/native-lnz-section-ordering.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { nativeLnzResourceVector, nativeLnzSectionVector, nativeLnzIntegerVector } from '../../web/petz/native-lnz-storage.js';
+import { sortNativeLnzSections } from '../../web/petz/native-lnz-section-ordering.js';
 
 test('typed LnZ resource and section views preserve uninitialized bytes and sort whole native rows', () => {
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });

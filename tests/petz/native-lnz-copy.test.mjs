@@ -1,15 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeLnzCopy } from "../../web/native-lnz-copy.js";
-import { createNativeCartesianPoseState } from "../../web/native-cartesian-pose-cache.js";
-import { NATIVE_REFERENCE_LINK_VTABLE } from "../../web/native-reference-link.js";
-import { createNativeLnzLinesPaint, createNativeLnzPaintStorage } from "../../web/native-lnz-lines-paint.js";
-import { createNativeLnzTextures } from "../../web/native-lnz-textures.js";
-import { createNativeLnzFurLifecycle } from "../../web/native-lnz-fur-lifecycle.js";
-import { nativeLnzFurAllocationView } from "../../web/native-lnz-fur-storage.js";
-import { createNativeLnzClothingConstruction, createNativeLnzClothingStorage, nativeLnzClothingPointerView } from "../../web/native-lnz-clothing-construction.js";
-import { createNativeTextureStorage, NATIVE_TEXTURE_VTABLE, NATIVE_TEXTURE_LINK_VTABLE, createNativeTextureOwnership } from "../../web/native-texture-ownership.js";
-import { createNativeLnzConstruction } from "../../web/native-lnz-construction.js";
+import { createNativeLnzCopy } from "../../web/petz/native-lnz-copy.js";
+import { createNativeCartesianPoseState } from "../../web/petz/native-cartesian-pose-cache.js";
+import { NATIVE_REFERENCE_LINK_VTABLE } from "../../web/petz/native-reference-link.js";
+import { createNativeLnzLinesPaint, createNativeLnzPaintStorage } from "../../web/petz/native-lnz-lines-paint.js";
+import { createNativeLnzTextures } from "../../web/petz/native-lnz-textures.js";
+import { createNativeLnzFurLifecycle } from "../../web/petz/native-lnz-fur-lifecycle.js";
+import { nativeLnzFurAllocationView } from "../../web/petz/native-lnz-fur-storage.js";
+import { createNativeLnzClothingConstruction, createNativeLnzClothingStorage, nativeLnzClothingPointerView } from "../../web/petz/native-lnz-clothing-construction.js";
+import { createNativeTextureStorage, NATIVE_TEXTURE_VTABLE, NATIVE_TEXTURE_LINK_VTABLE, createNativeTextureOwnership } from "../../web/petz/native-texture-ownership.js";
+import { createNativeLnzConstruction } from "../../web/petz/native-lnz-construction.js";
 
 function link(resource = null) {
   const result = {field0:NATIVE_REFERENCE_LINK_VTABLE,fieldc:resource};

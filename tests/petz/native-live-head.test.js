@@ -1,4 +1,4 @@
-import { prepareNativeLiveHeadFrames } from "/native-live-head.js";
+import { prepareNativeLiveHeadFrames } from "/petz/native-live-head.js";
 
 const areas = new Set([8, 11, 12, 14, 15, 16, 17, 18, 20]);
 const profiles = [[100, 0], [100, 37], [0, 0], [0, 25], [75, -25],

@@ -12,7 +12,7 @@ class NativeBreedGenomeEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         breed_evidence.NativeBreedStartupValuesTests.setUpClass();cls.audit=breed_evidence.NativeBreedStartupValuesTests()
-        source=Path('web/native-breed-genome.js').read_text()
+        source=Path('web/petz/native-breed-genome.js').read_text()
         cls.rows=json.loads(source.split('Object.freeze(',1)[1].split('.map(row',1)[0])
     def test_all32_complete_450_bodies_and_actual_species_targets(self):
         self.assertEqual(len(self.rows),32)

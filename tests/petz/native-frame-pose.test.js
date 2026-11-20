@@ -1,13 +1,13 @@
-import { createNativeFramePose } from "/native-frame-pose.js";
-import { stepNativeAddedPose } from "/texture-body.js";
-import { rotateHeadPoint } from "/texture-orientation.js";
-import { decodeRawBallFrame } from "/raw-frame-data.js";
-import { createCartesianLifecycleHost } from "/cartesian-lifecycle-host.js";
-import { createNativeAddedBallInitialization } from "/native-added-ball-initialization.js";
-import { createNativeGeometryRebuild } from "/native-geometry-rebuild.js";
-import { createNativeRawFrameComposition } from "/native-raw-frame-composition.js";
-import { loadNativeLiveRawResources } from "/native-live-raw-resources.js";
-import { createTugActorCacheSample, createTugBallzInitializationSample, createTugCartesianLifecycleSample, createTugCartesianSample, createTugFramePoseSample, createTugFrameSizingSample, probeTugExecution } from "/tug-execution-probe.js";
+import { createNativeFramePose } from "/petz/native-frame-pose.js";
+import { stepNativeAddedPose } from "/petz/texture-body.js";
+import { rotateHeadPoint } from "/petz/texture-orientation.js";
+import { decodeRawBallFrame } from "/petz/raw-frame-data.js";
+import { createCartesianLifecycleHost } from "/petz/cartesian-lifecycle-host.js";
+import { createNativeAddedBallInitialization } from "/petz/native-added-ball-initialization.js";
+import { createNativeGeometryRebuild } from "/petz/native-geometry-rebuild.js";
+import { createNativeRawFrameComposition } from "/petz/native-raw-frame-composition.js";
+import { loadNativeLiveRawResources } from "/petz/native-live-raw-resources.js";
+import { createTugActorCacheSample, createTugBallzInitializationSample, createTugCartesianLifecycleSample, createTugCartesianSample, createTugFramePoseSample, createTugFrameSizingSample, probeTugExecution } from "/petz/tug-execution-probe.js";
 
 function fixture() {
   const node = { field150: 2, field10c0: 3, field9cc: [1, 1, 0], field9a18: 10,

@@ -43,7 +43,7 @@ async def check(origin, runtime, seconds):
      packets.clear();started=time.monotonic()
      if warmth=='cold':await page.goto(origin+'/?runtime='+runtime,wait_until='domcontentloaded',timeout=60000)
      else:await page.reload(wait_until='domcontentloaded',timeout=60000)
-     await page.evaluate("void import([...document.scripts].find(s=>s.type==='module'&&new URL(s.src).pathname.endsWith('/app.js')).src).then(m=>window.loadingEntry=m)")
+     await page.evaluate("void import([...document.scripts].find(s=>s.type==='module'&&new URL(s.src).pathname.endsWith('/petz/app.js')).src).then(m=>window.loadingEntry=m)")
      state={}
      while time.monotonic()-started<seconds:
       state=await asyncio.wait_for(page.evaluate(STATE),timeout=10)
@@ -53,7 +53,7 @@ async def check(origin, runtime, seconds):
      assert state.get('phase')=='playing' and state.get('tick',0)>=20,{'warmth':warmth,'state':state,'seconds':seconds}
      assert state['images'],{'warmth':warmth,'missing':'visible image preparation progress','state':state}
      if warmth=='warm':assert not packets,{'unexpectedPacketRequests':packets}
-     worker=any(w.url.split('?')[0].endswith('/browser-native-application-worker.js') for w in page.workers)
+     worker=any(w.url.split('?')[0].endswith('/petz/browser-native-application-worker.js') for w in page.workers)
      assert worker==(runtime=='worker'),{'runtime':runtime,'workers':[w.url for w in page.workers]}
      result={'warmth':warmth,'seconds':round(time.monotonic()-started,2),'tick':state['tick'],'lastImage':state['lastImage'],'packetRequests':len(packets),'errors':len(errors)}
      results.append(result);print(json.dumps(result),flush=True)

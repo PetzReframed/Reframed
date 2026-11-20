@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePlanEatDrinkFromBowl} from '../../web/native-plan-eat-drink-from-bowl.js';
-import {createNativePlanInsanity} from '../../web/native-plan-insanity.js';
-import {createNativePlanTossSpriteWithPet} from '../../web/native-plan-toss-sprite-with-pet.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativePlanEatDrinkFromBowl} from '../../web/petz/native-plan-eat-drink-from-bowl.js';
+import {createNativePlanInsanity} from '../../web/petz/native-plan-insanity.js';
+import {createNativePlanTossSpriteWithPet} from '../../web/petz/native-plan-toss-sprite-with-pet.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 // Plans24/41/98 with hooked owner/manager virtuals, plus the new Pet bodies
 // +680 (4f41c0), +714 (4f5680) and Sprite+258 (420b00) on real references.
 function fixture(kind,{plan:fields={},returns={},random=0}={}){

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeWildWestFinds,NATIVE_WILD_WEST_FINDS} from '../../web/native-wild-west-finds.js';
-import {createNativeWildWestAreaConstruction,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web/native-wild-west-area-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeWildWestFinds,NATIVE_WILD_WEST_FINDS} from '../../web/petz/native-wild-west-finds.js';
+import {createNativeWildWestAreaConstruction,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web/petz/native-wild-west-area-construction.js';
 
 function fixture(name){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),container=`Toyz/${name}.toy`,module={container,sha256:NATIVE_WILD_WEST_FINDS[container].sha256};

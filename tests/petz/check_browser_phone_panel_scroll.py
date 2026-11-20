@@ -55,7 +55,7 @@ BOX="""sel=>{const target=document.querySelector(sel);if(!target)return null;con
  return{x,y,end:y===null?null:Math.max(r.top+4,y-120),top:r.top,bottom:r.bottom,box:box===target?'itself':(box.getAttribute('role')||box.className||box.tagName),scrollTop:box.scrollTop,room:box.scrollHeight-box.clientHeight,hit:x!==null,overPicture:x!==null&&x>=c.left&&x<=c.right&&y>=c.top&&y<=c.bottom};}"""
 BOX_TOP="()=>document.querySelector('[data-panel-scroll-box]').scrollTop"
 # A Rehome a Pet list made by the page's rehoming module in the game area, for twelve made-up pets.
-REHOMING="""async()=>{const [{createBrowserRehoming},{createBrowserI18n}]=await Promise.all([import('/browser-rehoming.js'),import('/browser-i18n.js')]);
+REHOMING="""async()=>{const [{createBrowserRehoming},{createBrowserI18n}]=await Promise.all([import('/petz/browser-rehoming.js'),import('/shared/browser-i18n.js')]);
  const pets=Array.from({length:12},(_,i)=>({id:'panel-scroll-'+i,name:'Pet '+(i+1),breed:'Calico',reason:null})),live={snapshot:async()=>({available:true,pets}),file:async()=>null,describe:async()=>({rows:[['Breed:','Calico']]})};
  window.panelScrollRehoming??=createBrowserRehoming({container:document.querySelector('[aria-label="Petz game"]'),runtime:()=>live,uiConfiguration:{},i18n:createBrowserI18n(),fetch:()=>Promise.reject(Error('offline'))});
  await window.panelScrollRehoming.open('rehome');}"""

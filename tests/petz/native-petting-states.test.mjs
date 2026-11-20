@@ -1,19 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativePettingStates } from "../../web/native-petting-states.js";
-import { createNativePetting } from "../../web/native-petting.js";
-import { createNativePetState, constructNativeGlobalPetStateMachine } from "../../web/native-pet-state.js";
-import { createNativeStoredActions } from "../../web/native-stored-actions.js";
-import { createNativeActionTransitions } from "../../web/native-action-transitions.js";
-import { createNativeScriptQueue } from "../../web/native-script-queue.js";
-import { createNativeFrameUpdate } from "../../web/native-frame-update.js";
-import { createNativeStackCommandStep } from "../../web/native-stack-playback.js";
-import { createNativePrimaryActionCommands } from "../../web/native-primary-action-commands.js";
-import { NATIVE_PETTING_CURSOR_COMMANDS as cursorCommands } from "../../web/native-petting-cursor.js";
-import { createNativeWorldUpdate, NATIVE_WORLD_SCENE_VTABLE } from "../../web/native-world-update.js";
-import { NATIVE_REFERENCE_LINK_VTABLE } from "../../web/native-reference-link.js";
-import { createNativePetEmotions, createNativeEmotionManager } from "../../web/native-pet-emotions.js";
-import {NATIVE_CURSOR_TABLES} from '../../web/native-cursor-construction.js';
+import { createNativePettingStates } from "../../web/petz/native-petting-states.js";
+import { createNativePetting } from "../../web/petz/native-petting.js";
+import { createNativePetState, constructNativeGlobalPetStateMachine } from "../../web/petz/native-pet-state.js";
+import { createNativeStoredActions } from "../../web/petz/native-stored-actions.js";
+import { createNativeActionTransitions } from "../../web/petz/native-action-transitions.js";
+import { createNativeScriptQueue } from "../../web/petz/native-script-queue.js";
+import { createNativeFrameUpdate } from "../../web/petz/native-frame-update.js";
+import { createNativeStackCommandStep } from "../../web/petz/native-stack-playback.js";
+import { createNativePrimaryActionCommands } from "../../web/petz/native-primary-action-commands.js";
+import { NATIVE_PETTING_CURSOR_COMMANDS as cursorCommands } from "../../web/petz/native-petting-cursor.js";
+import { createNativeWorldUpdate, NATIVE_WORLD_SCENE_VTABLE } from "../../web/petz/native-world-update.js";
+import { NATIVE_REFERENCE_LINK_VTABLE } from "../../web/petz/native-reference-link.js";
+import { createNativePetEmotions, createNativeEmotionManager } from "../../web/petz/native-pet-emotions.js";
+import {NATIVE_CURSOR_TABLES} from '../../web/petz/native-cursor-construction.js';
 
 // Explicit control-test boundaries, NOT substitutes for gameplay host services.
 function fixture({ species = 0, mode = 2, region = 0, movement = 0, stopped = false,
@@ -765,7 +765,7 @@ test("AfterPetting sleep runs the native CanGoToSleepAfterPetting 4d6330 when no
   const f = fixture({ skip: true });
   delete f.world.canGoToSleepAfterPetting;
   // The goal token and its two empty references live in the Pet's native stack frame.
-  const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js'),{createNativeActorStorage}=await import('../../web/native-actor-storage.js');
+  const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js'),{createNativeActorStorage}=await import('../../web/petz/native-actor-storage.js');
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),real=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),head={};head.field4=head;head.field8=head;
   Object.assign(real.execution,f.actor.execution,{field3d50:{field0:{address:0x5bf1ec}}});Object.assign(real,{stateMachine:f.actor.stateMachine,pettingModes:f.actor.pettingModes});const empty={field130:{field4:0},head};
   Object.assign(f.world,heap.hostServices,{global66acf8:empty,resolveReferenceLinkHead:a=>a.head});f.actor=real;f.states=createNativePettingStates(real,f.world);

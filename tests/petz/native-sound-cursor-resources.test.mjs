@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {createNativeSoundResourcesFromPayload} from '../../web/native-sound-resources.js';
-import {createNativeResourceModuleRegistry} from '../../web/native-texture-resources.js';
-import {createNativeMemoryLoading} from '../../web/native-memory-loading.js';
-import {NATIVE_RAW_MEMORY_VTABLE} from '../../web/native-raw-memory.js';
+import {createNativeSoundResourcesFromPayload} from '../../web/petz/native-sound-resources.js';
+import {createNativeResourceModuleRegistry} from '../../web/petz/native-texture-resources.js';
+import {createNativeMemoryLoading} from '../../web/petz/native-memory-loading.js';
+import {NATIVE_RAW_MEMORY_VTABLE} from '../../web/petz/native-raw-memory.js';
 // State72 plays the cursor kiss through XLoad441ce0. With no loose file,
 // FindResource442300 searches the base module (globals+518, Petz 5 Rez.dll)
 // before the WAV modules (+528), so KISSKISS1 must be transported in Rez.dll.

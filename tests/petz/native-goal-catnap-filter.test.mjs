@@ -1,9 +1,9 @@
-import {nativeGenomeValues} from '../../web/native-genome-startup.js';
+import {nativeGenomeValues} from '../../web/petz/native-genome-startup.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGoalCatnapFilter} from '../../web/native-goal-catnap-filter.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeGoalCatnapFilter} from '../../web/petz/native-goal-catnap-filter.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,heads=new Map(),events=[];
  const make=()=>{const a=createNativeActorStorage(heap,alloc(0x4be4),'pet');a.execution.field0={address:0x5b88c0};a.execution.field4900=-1;a.field130={field4:0};const h={};h.field4=h;h.field8=h;heads.set(a,h);return a;},owner=make(),cursor=make();
  const descriptor=createNativeHeapRecordViews(heap,alloc(44)).record(0,44);descriptor.flag19=0;descriptor.flag1a=1;descriptor.flag1b=1;

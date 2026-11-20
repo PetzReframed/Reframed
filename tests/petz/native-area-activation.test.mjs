@@ -1,19 +1,19 @@
-import {NATIVE_DOWNLOAD_AREA_TABLES} from '../../web/native-download-area-construction.js';
-import {NATIVE_CURSOR_TABLES} from '../../web/native-cursor-construction.js';
-import {createNativeCircusProps} from '../../web/native-circus-props.js';
-import {createNativeCircusPump} from '../../web/native-circus-pump.js';
-import {createNativeCircusWagonShelves} from '../../web/native-circus-wagon-shelves.js';
-import {NATIVE_CIRCUS_MODULE_SHA256} from '../../web/native-circus-area-construction.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {NATIVE_BANNER_SPRITE_TABLES} from '../../web/native-banner-sprite-construction.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {NATIVE_DOWNLOAD_AREA_TABLES} from '../../web/petz/native-download-area-construction.js';
+import {NATIVE_CURSOR_TABLES} from '../../web/petz/native-cursor-construction.js';
+import {createNativeCircusProps} from '../../web/petz/native-circus-props.js';
+import {createNativeCircusPump} from '../../web/petz/native-circus-pump.js';
+import {createNativeCircusWagonShelves} from '../../web/petz/native-circus-wagon-shelves.js';
+import {NATIVE_CIRCUS_MODULE_SHA256} from '../../web/petz/native-circus-area-construction.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from '../../web/petz/native-banner-sprite-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeAreaActivation} from '../../web/native-area-activation.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFootprint} from '../../web/native-footprint.js';
+import {createNativeAreaActivation} from '../../web/petz/native-area-activation.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFootprint} from '../../web/petz/native-footprint.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},alloc=n=>world.allocateNativePetConstruction(n),raw=alloc(0xaf4);raw.fill(0);const area=createNativeAreaStorage(heap,raw),events=[],table={address:123};area.field0=table;
  const shell={flag2c:0,field4fc:3},app={field24:null,flag30:1};Object.assign(world,{getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>app,global66a338:{cursor:true},global66a810:{},global66ac48:null,moveNativeActorToArea:(manager,actor,to,index)=>{assert.equal(to,area);assert.equal(index,-1);events.push('move');},finalizeNativeAreaScene4ce3a0:()=>events.push('finalize'),updateWorldSceneCollisions:(a,flag)=>{assert.equal(flag,1);events.push('sort');},invokeNativeAreaActivationVirtual:(receiver,captured,slot,...args)=>{assert.equal(captured,table);events.push(slot);if(slot===0x54)return 7;if(slot===0x48||slot===0x50){args[0].field0=640;args[1].field0=480;}return 0;}});
@@ -148,11 +148,11 @@ test('scene finalization clips the on-screen tips Banner through Alpo 4a83a0',()
 
 test('Area exit classifies canonical Cursor, Case, Banner and Mouse without treating them as pets or toys',()=>{const f=fixture(),actors=[NATIVE_CURSOR_TABLES.root,NATIVE_CASE_TABLES.root,NATIVE_BANNER_SPRITE_TABLES.root,NATIVE_MOUSE_SPRITE_TABLES.root].map(table=>({execution:{field0:table,field3430:{flag8:0}}}));f.area.field110=f.alloc(16);actors.forEach((a,i)=>f.heap.pointerWords(f.area.field110)[i]=a);f.area.field114=f.area.field118=4;f.world.isNativeSceneActorUnavailable=()=>false;const original=f.world.invokeNativeAreaActivationVirtual;f.world.invokeNativeAreaActivationVirtual=(receiver,table,slot,...args)=>{if(receiver===actors[3].execution){assert.equal(slot,0x468);f.events.push('Mouse Exit');return;}return original(receiver,table,slot,...args);};f.api.exit(f.area);assert.deepEqual(f.events,[0x90,'Mouse Exit',0x80]);});
 
-test('Area exit uses canonical Enchanted Box empty exit and actual toy attribute classification',async()=>{const {createNativeEnchantedBoxConstruction}=await import('../../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../../web/native-enchanted-box-resource-inventory.js');const f=fixture();f.world.getNativeEnchantedBoxConstructionStackBytes=(_a,n)=>new Uint8Array(n);const box=createNativeEnchantedBoxConstruction(f.world).construct(f.alloc(0x3cfc),NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY[0]);box.execution.field3ad8=100;box.execution.field3ca0=91;f.area.field110=f.alloc(4);f.heap.writePointer(f.area.field110,0,box);f.area.field114=f.area.field118=1;f.world.isNativeSceneActorUnavailable=()=>false;f.api.exit(f.area);assert.equal(box.execution.field3ca0,0);assert.deepEqual(f.events,[0x90,0x80]);});
+test('Area exit uses canonical Enchanted Box empty exit and actual toy attribute classification',async()=>{const {createNativeEnchantedBoxConstruction}=await import('../../web/petz/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../../web/petz/native-enchanted-box-resource-inventory.js');const f=fixture();f.world.getNativeEnchantedBoxConstructionStackBytes=(_a,n)=>new Uint8Array(n);const box=createNativeEnchantedBoxConstruction(f.world).construct(f.alloc(0x3cfc),NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY[0]);box.execution.field3ad8=100;box.execution.field3ca0=91;f.area.field110=f.alloc(4);f.heap.writePointer(f.area.field110,0,box);f.area.field114=f.area.field118=1;f.world.isNativeSceneActorUnavailable=()=>false;f.api.exit(f.area);assert.equal(box.execution.field3ca0,0);assert.deepEqual(f.events,[0x90,0x80]);});
 
 
 test('native Area distribution transfers Mouse ownership between Lairs without stale or duplicate child rows',async()=>{
- const {createNativeFamilyRoomLair}=await import('../../web/native-family-room-lair.js'),{createNativeMouseSpriteConstruction}=await import('../../web/native-mouse-sprite-construction.js');
+ const {createNativeFamilyRoomLair}=await import('../../web/petz/native-family-room-lair.js'),{createNativeMouseSpriteConstruction}=await import('../../web/petz/native-mouse-sprite-construction.js');
  const f=fixture();delete f.world.invokeNativeAreaActivationVirtual;f.shell.flag2d=1;f.area.field0=NATIVE_AREA_TABLES.root;
  f.world.resolveReferenceLinkHead=(actor,offset)=>actor.execution[`field${offset.toString(16)}`];
  Object.assign(f.shell,{field288:0,field28c:0,field290:768,field294:1024});f.world.getShell=()=>f.shell;

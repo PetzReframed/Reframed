@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHartConstruction,NATIVE_HART_TABLES} from '../../web/native-hart-construction.js';
-import {createNativeHartMating} from '../../web/native-hart-mating.js';
-import {createNativeHartDrawing} from '../../web/native-hart-drawing.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHartConstruction,NATIVE_HART_TABLES} from '../../web/petz/native-hart-construction.js';
+import {createNativeHartMating} from '../../web/petz/native-hart-mating.js';
+import {createNativeHartDrawing} from '../../web/petz/native-hart-drawing.js';
 const ansi=s=>new TextEncoder().encode(s+'\0'),str=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 // Sprite_Hart+74 4e8e20: real Hart construction and announcement, hooked GDI text,
 // Alpo draw and filmstrip blit so every argument is observable.

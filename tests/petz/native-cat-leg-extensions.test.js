@@ -1,5 +1,5 @@
-import { createNativeCatLegExtensions } from "/native-cat-leg-extensions.js";
-import { decodeRawBallFrame } from "/raw-frame-data.js";
+import { createNativeCatLegExtensions } from "/petz/native-cat-leg-extensions.js";
+import { decodeRawBallFrame } from "/petz/raw-frame-data.js";
 
 export default async function runNativeCatLegExtensionsTests(test, equal, assert) {
   const check = assert || ((value, message) => equal(Boolean(value), true, message));

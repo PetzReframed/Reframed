@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativePetState63} from '../../web/native-pet-state63.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativePetState63} from '../../web/petz/native-pet-state63.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 test('original writable Pouncer MayEndSwatting entry uses original pillow and native distance/script children',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor})=>{
  world.getNativeState63StackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativePetSwattingSelectionStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);
  assert.equal(world.invokeNativeState63Virtual,undefined);assert.equal(world.invokeNativeState63ManagerVirtual,undefined);assert.equal(world.newNativeState63,undefined);

@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeGoalCursorAffectionExecution} from '../../web/native-goal-cursor-affection-execution.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {constructNativeCursor} from '../../web/native-cursor-construction.js';
-import {createNativePetConstruction} from '../../web/native-pet-construction.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
+import {createNativeGoalCursorAffectionExecution} from '../../web/petz/native-goal-cursor-affection-execution.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {constructNativeCursor} from '../../web/petz/native-cursor-construction.js';
+import {createNativePetConstruction} from '../../web/petz/native-pet-construction.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0},alloc=world.allocateNativePetConstruction;
  const cursor=constructNativeCursor(heap,alloc(0x3cdc),world);world.global66a338=cursor;world.getNativeNullSprite=()=>cursor;world.resolveReferenceLinkHead=(a,o)=>(a.execution??a)['field'+o.toString(16)];
@@ -25,8 +25,8 @@ test('rand import is captured after first trait and retained across second trait
 test('first trait failure preserves both published flags and prior plan fields',()=>{for(const native of[false,true]){const f=fixture(),error=Object.assign(Error('trait'),native?{nativeCode:2}:{});f.token.field44=77;f.world.invokeNativeCursorAffectionGoalVirtual=()=>{throw error;};assert.throws(()=>f.api.execute(f.actor,f.token),e=>e===error);assert.equal(f.token.flag138,1);assert.equal(f.token.flag139,1);assert.equal(f.token.field44,77);assert.equal(f.token.field8.fieldc,null);}});
 test('actual registry descriptor routes Goal3 to recovered executor',()=>{const f=fixture();f.world.getNativeGoalRegistry=()=>({field0:[null,null,null,{field0:{address:0x5be40c}}]});createNativePetGoalDispatch(f.world).dispatchGoal(f.actor,3,f.token);assert.equal(f.token.field44,83);assert.equal(f.plan.field8.fieldc,f.cursor);});
 
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePersonalityStartup} from '../../web/native-personality-startup.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePersonalityStartup} from '../../web/petz/native-personality-startup.js';
 test('default executor uses actual Personality trait mapping and Cursor references without virtual overrides',()=>{
  const f=fixture();delete f.world.invokeNativeCursorAffectionGoalVirtual;
  f.actor.execution.field4b64=constructNativePetzInfo(f.world.allocateNativePetConstruction(0x5bc88),f.world);

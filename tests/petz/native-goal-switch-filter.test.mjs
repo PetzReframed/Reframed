@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGoalSwitchFilter} from '../../web/native-goal-switch-filter.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativeGoalSwitchFilter} from '../../web/petz/native-goal-switch-filter.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,heads=new Map(),events=[];
  const make=()=>{const a=createNativeActorStorage(heap,alloc(0x4be4),'pet');a.execution.field0={address:0x5b88c0};a.execution.field4900=-1;a.field130={field4:0};const h={};h.field4=h;h.field8=h;heads.set(a,h);return a;},owner=make(),empty=make(),peer=make(),cursor=make();
  const ref=()=>{const c=createNativeHeapRecordViews(heap,alloc(16));for(const n of[0,4,8,12])c.pointers.add(n);return constructNativeSpriteReference(c.record(0,16));},first=ref(),second=ref();let scratch;

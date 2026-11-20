@@ -23,17 +23,17 @@ from tests.petz.fixture_pets import fixture_pet_path
 ROOT=Path(__file__).parents[2]
 SAVED_PET=fixture_pet_path('Pouncer')
 LOGS=ROOT/'local'/'combined-backup'
-STORES="""async()=>{const [{openBrowserNativePetStorage},{openBrowserNativePlaysceneStorage},{openBrowserNativePhotoStorage}]=await Promise.all([import('/browser-native-pet-storage.js'),import('/browser-native-playscene-storage.js'),import('/browser-native-photo-storage.js')]),pets=await openBrowserNativePetStorage(),scenes=await openBrowserNativePlaysceneStorage(),photos=await openBrowserNativePhotoStorage();
+STORES="""async()=>{const [{openBrowserNativePetStorage},{openBrowserNativePlaysceneStorage},{openBrowserNativePhotoStorage}]=await Promise.all([import('/petz/browser-native-pet-storage.js'),import('/petz/browser-native-playscene-storage.js'),import('/shared/browser-native-photo-storage.js')]),pets=await openBrowserNativePetStorage(),scenes=await openBrowserNativePlaysceneStorage(),photos=await openBrowserNativePhotoStorage();
  try{const row=f=>({path:f.path,name:f.name,id:f.id,stat:f.stat,bytes:Array.from(f.bytes)});return{pets:(await pets.loadFiles()).map(row),playscenes:(await scenes.loadFiles()).map(row),photos:(await photos.loadFiles()).map(row)};}finally{pets.close();scenes.close();photos.close();}}"""
 # A photo as WriteDIB 43cd10 writes it ("BM", the file size, offset 54, a 2 by 2 24-bit DIB).
 PHOTO=bytes([0x42,0x4d,70,0,0,0,0,0,0,0,54,0,0,0,40,0,0,0,2,0,0,0,2,0,0,0,1,0,24,0,0,0,0,0,16,0,0,0])+bytes(16)+bytes([9,8,7,6,5,4,0,0,3,2,1,0,1,2,0,0])
 # Puts a photo into the game's photo store, as closing a PetzPix file does (browser-native-photo-storage.js).
-STORE_PHOTO="""async bytes=>{const {openBrowserNativePhotoStorage}=await import('/browser-native-photo-storage.js'),store=await openBrowserNativePhotoStorage();try{await store.commit({name:'petz0.bmp',bytes:Uint8Array.from(bytes),stat:{ctime:1700000100,mtime:1700000200},expectedId:null});}finally{store.close();}}"""
+STORE_PHOTO="""async bytes=>{const {openBrowserNativePhotoStorage}=await import('/shared/browser-native-photo-storage.js'),store=await openBrowserNativePhotoStorage();try{await store.commit({name:'petz0.bmp',bytes:Uint8Array.from(bytes),stat:{ctime:1700000100,mtime:1700000200},expectedId:null});}finally{store.close();}}"""
 # Reads a file through the native ifstream where the Application runs.
 NATIVE_FILE="""(R,C,G,path)=>{const{world}=R.owners,z=s=>Uint8Array.from(s+'\\0',c=>c.charCodeAt(0)),input=world.constructNativePetSaveFileInput(z(path),0xa1,world.getNativePetSaveFileOpenProtection(),1);if(input.fileDescriptor===-1){world.destroyNativePetSaveFileInput(input);return null;}const bytes=Array.from(input.copyOriginal());world.closeNativePetSaveFileInput(input);world.destroyNativePetSaveFileInput(input);return bytes;}"""
 
 STORAGE=r"""async petBytes=>{
- const [{openBrowserNativePetStorage},{openBrowserNativePlaysceneStorage},{exportBrowserPlayerBackup,restoreBrowserPlayerBackup},{decodeBackupArchive,encodeBackupArchive},{openBrowserNativePhotoStorage}]=await Promise.all(['/browser-native-pet-storage.js','/browser-native-playscene-storage.js','/browser-player-backup.js','/browser-file-backup.js','/browser-native-photo-storage.js'].map(m=>import(m)));
+ const [{openBrowserNativePetStorage},{openBrowserNativePlaysceneStorage},{exportBrowserPlayerBackup,restoreBrowserPlayerBackup},{decodeBackupArchive,encodeBackupArchive},{openBrowserNativePhotoStorage}]=await Promise.all(['/petz/browser-native-pet-storage.js','/petz/browser-native-playscene-storage.js','/petz/browser-player-backup.js','/shared/browser-file-backup.js','/shared/browser-native-photo-storage.js'].map(m=>import(m)));
  const id=crypto.randomUUID(),check=(v,n)=>{if(!v)throw Error(n);},equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),cat=Uint8Array.from(petBytes);
  const sig='Playscene Editor (c) 2002 Ubi Soft Inc.',scene=tail=>{const out=[0,0,0,5],i32=v=>out.push(v&255,v>>8&255,v>>16&255,v>>>24),text=s=>{i32(s.length);for(const c of s)out.push(c.charCodeAt(0));};text(sig);out.push(0);text('');text(Array.from(tail,v=>v.toString(16).padStart(2,'0')).join(''));out.push(0);text('');text('Scene');i32(1);out.push(1);text('');text('');i32(0);i32(0);out.push(0,0);i32(50);i32(0);out.push(0,0);i32(0);i32(2);i32(0);i32(256);i32(1024);i32(256);out.push(0);for(let i=0;i<10;i++)i32(0);for(const v of[15,42,62,85])i32(v);out.push(0);text('done');return Uint8Array.from(out);};
  // A photo as WriteDIB writes it: one row of 24-bit grey pixels, one for each value of tail.
@@ -90,7 +90,7 @@ STORAGE=r"""async petBytes=>{
 def storage_check(browser,origin):
  page=browser.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
  try:
-  page.goto(origin+'/browser-player-backup.js');result=page.evaluate(STORAGE,list(SAVED_PET.read_bytes()));assert not errors,errors;return result
+  page.goto(origin+'/petz/browser-player-backup.js');result=page.evaluate(STORAGE,list(SAVED_PET.read_bytes()));assert not errors,errors;return result
  finally:page.close()
 
 
@@ -118,7 +118,7 @@ def restore(page,data):
  with page.expect_navigation(wait_until='domcontentloaded',timeout=240000):
   panel.get_by_role('button',name='Restore and reload',exact=True).click()
   if playing:page.get_by_role('alertdialog').get_by_role('button',name='Yes',exact=True).click(timeout=150000)
- page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+ page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
 
 def archive(data):
@@ -149,7 +149,7 @@ def save_playscene(page,poll):
 
 
 def play(page,poll,runtime,origin):
- page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+ page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
  poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
  assert ('worker' if application_worker(page) else 'main')==runtime
  return native(page,AREA)

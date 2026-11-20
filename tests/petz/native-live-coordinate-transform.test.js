@@ -1,6 +1,6 @@
-import { prepareNativeLiveCoordinateTransform } from "/native-live-coordinate-transform.js";
-import { createNativeInitialFrameSizing } from "/native-initial-frame-sizing.js";
-import { prepareBodyModel } from "/texture-body.js";
+import { prepareNativeLiveCoordinateTransform } from "/petz/native-live-coordinate-transform.js";
+import { createNativeInitialFrameSizing } from "/petz/native-initial-frame-sizing.js";
+import { prepareBodyModel } from "/petz/texture-body.js";
 
 const signed = value => BigInt.asIntN(32, value);
 const short = value => Number(BigInt.asIntN(16, BigInt(value)));

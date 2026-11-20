@@ -21,7 +21,7 @@ def check(url):
     body,headers=get('/')
     assert b'<html' in body.lower() and "'wasm-unsafe-eval'" in headers['Content-Security-Policy']
     assert "'unsafe-eval'" not in headers['Content-Security-Policy']
-    get('/browser-native-application-worker.js')
+    get('/petz/browser-native-application-worker.js')
     for name in ('native-wasm-kernels.wasm','native-wasm-kernels-scalar.wasm'):
         body,headers=get('/'+name)
         assert body[:8]==b'\x00asm\x01\x00\x00\x00' and headers.get_content_type()=='application/wasm'

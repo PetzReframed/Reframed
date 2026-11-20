@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeCoalBag} from '../../web/native-coal-bag.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {castNativeStartupArea} from '../../web/native-pet-startup-world-references.js';
-import {createNativeAreaStorage,NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeCoalBag} from '../../web/petz/native-coal-bag.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {castNativeStartupArea} from '../../web/petz/native-pet-startup-world-references.js';
+import {createNativeAreaStorage,NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3c84),'alpo'),s=actor.execution,views=createNativeHeapRecordViews(heap,actor),trace=[];
  for(const offset of[0x3c68,0x3c6c,0x3c70,0x3c74]){const r=views.record(offset,4);Object.defineProperty(s,'field'+offset.toString(16),{get:()=>r.field0,set:x=>{r.field0=x;}});}

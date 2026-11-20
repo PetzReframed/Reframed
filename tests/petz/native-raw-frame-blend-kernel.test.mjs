@@ -1,10 +1,10 @@
 // Actual canonical Ballz/raw-frame path, tiny in-memory bytes only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {prepareNativeBallzStorage} from '../../web/native-ballz-storage.js';
-import {createNativeRawFrameStorage,nativeRawFrameStorageData} from '../../web/native-raw-frame-storage.js';
-import {createNativeRawFrameComposition} from '../../web/native-raw-frame-composition.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {prepareNativeBallzStorage} from '../../web/petz/native-ballz-storage.js';
+import {createNativeRawFrameStorage,nativeRawFrameStorageData} from '../../web/petz/native-raw-frame-storage.js';
+import {createNativeRawFrameComposition} from '../../web/petz/native-raw-frame-composition.js';
 
 const BALLS=3,END=14+10*BALLS;
 function fixture(){

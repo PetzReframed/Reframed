@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeDownloadFilmstrip} from '../../web/native-download-filmstrip.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeDownloadFilmstrip} from '../../web/petz/native-download-filmstrip.js';
 function setup(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],error={code:0,previousCode:0},library={},clone={},strip={field0:{},field4:clone};let allocation;
  const world={...heap.hostServices,getNativeDownloadFilmstripStackBytes:n=>new Uint8Array(n).fill(0xcd),getRawMemoryErrorState:()=>error,
  constructNativeDownloadFilmstrip:(raw,l)=>{allocation=raw;assert.equal(l,library);assert.ok(heap.bytes(raw).every(x=>x===0));events.push('construct');return strip;},

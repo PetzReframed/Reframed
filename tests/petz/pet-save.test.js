@@ -1,8 +1,8 @@
 import { inspectPetHeader, readPetHeader, PET_HEADER_BYTES, inspectPetState, readPetState, PET_STATE_BYTES,
   inspectPetAppearance, readPetAppearance, inspectPetBehavior, readPetBehavior,
-  inspectPetAssociations, readPetAssociations, patchPetLnz, replacePetLnz, PET_INSPECTION_MAX_BYTES } from "/pet-save.js";
-import { PetDocument, DOCUMENT_HISTORY_MAX_BYTES, DOCUMENT_HISTORY_MAX_STEPS } from "/pet-document.js";
-import { lookupSpriteAffinity } from "/sprite-relationships.js";
+  inspectPetAssociations, readPetAssociations, patchPetLnz, replacePetLnz, PET_INSPECTION_MAX_BYTES } from "/petz/pet-save.js";
+import { PetDocument, DOCUMENT_HISTORY_MAX_BYTES, DOCUMENT_HISTORY_MAX_STEPS } from "/petz/pet-document.js";
+import { lookupSpriteAffinity } from "/petz/sprite-relationships.js";
 
 const results = [];
 function assert(value, message) {

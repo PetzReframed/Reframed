@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetStatePickup} from '../../web/native-pet-state-pickup.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetStatePickup} from '../../web/petz/native-pet-state-pickup.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution;
  s.field0={address:0x5b7e28};const target={execution:{field0:{address:0x111}}};s.field4b1c=target;s.field3cb0=7;s.field3d50={field0:{address:0x222}};
@@ -39,8 +39,8 @@ test('native exceptions retire automatic storage and preserve completed entry fi
 });
 
 // Keep State18 and its target dispatcher real; only frame/attachment geometry is supplied.
-import {createNativeEnchantedBoxConstruction} from '../../web/native-enchanted-box-construction.js';
-import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as boxInventory} from '../../web/native-enchanted-box-resource-inventory.js';
+import {createNativeEnchantedBoxConstruction} from '../../web/petz/native-enchanted-box-construction.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as boxInventory} from '../../web/petz/native-enchanted-box-resource-inventory.js';
 function realBoxPickup(name,unknown=false){
  const f=fixture();delete f.world.invokeNativePickupStateVirtual;
  Object.assign(f.world,f.heap.hostServices,{getNativeEnchantedBoxConstructionStackBytes:(_a,n)=>new Uint8Array(n)});

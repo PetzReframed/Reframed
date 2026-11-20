@@ -1,8 +1,8 @@
-import {browserFrameTransfers} from '../../web/browser-worker-bridge.js';
+import {browserFrameTransfers} from '../../web/petz/browser-worker-bridge.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserFrameMotionCapture,composeBrowserFrameMotion} from '../../web/browser-frame-motion.js';
-import {createNativeWasmKernels} from '../../web/native-wasm-kernels.js';
+import {createBrowserFrameMotionCapture,composeBrowserFrameMotion} from '../../web/petz/browser-frame-motion.js';
+import {createNativeWasmKernels} from '../../web/petz/native-wasm-kernels.js';
 
 test('native-rate bitmap-only worker frames transfer independently without allocating motion deduplication sets',()=>{
  const bitmaps=Array.from({length:4},(_,i)=>Uint8Array.of(i+1).buffer);
@@ -64,7 +64,7 @@ test('out-of-order worker snapshots transfer only delivered motion and keep Case
  const oldCanvas=globalThis.OffscreenCanvas,oldBitmap=globalThis.createImageBitmap,pending=[],sent=[];
  globalThis.OffscreenCanvas=class{constructor(w,h){this.width=w;this.height=h;}getContext(){return{getImageData:(_x,_y,w,h)=>({data:new Uint8ClampedArray(w*h*4)})};}};
  globalThis.createImageBitmap=()=>new Promise(resolve=>{const bitmap=new ArrayBuffer(1);bitmap.close=()=>{bitmap.closed=true;};pending.push({bitmap,resolve:()=>resolve(bitmap)});});
- const {createBrowserWorkerCanvases}=await import('../../web/browser-worker-canvas.js');
+ const {createBrowserWorkerCanvases}=await import('../../web/petz/browser-worker-canvas.js');
  const canvases=createBrowserWorkerCanvases({send:(_canvas,bitmap,motion,frame,overlays)=>{const cloned=structuredClone({bitmap,motion,frame,overlays},{transfer:browserFrameTransfers(bitmap,motion)});sent.push(cloned);}});
  const backing=canvases.wrap({}),visible=canvases.wrap({}),presenter=canvases.presenter({publishOnBind:false,interpolation:'translation'});
  const pixels=new Uint8Array(12*4*3),handle={},actor={};

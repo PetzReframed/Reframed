@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionStarterToyConstruction} from '../../web/native-adoption-starter-toy-construction.js';
-import {createNativeMilkUpdate} from '../../web/native-milk-update.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {createNativeMilkUpdate} from '../../web/petz/native-milk-update.js';
 function fixture(kind='milk'){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null},actor=createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),kind),log=[];world.runNativeEdibleAlpoUpdate=()=>log.push('base');world.popNativeEdibleScriptOnHoldPoint=()=>log.push('hold');return{heap,world,actor,log,api:createNativeMilkUpdate(world)};}
 test('unheld Milk completes original outer with actual speed/property/Fudger storage and low-speed branch',()=>{const f=fixture(),s=f.actor.execution;s.field3aec=3;s.flag384=1;s.flag214=1;s.flag2cc=1;f.api.run(f.actor);assert.deepEqual(f.log,['base','hold']);assert.equal(s.field3aec,40);assert.equal(s.flag384,0);assert.equal(s.flag214,0);assert.equal(s.flag2cc,0);for(const o of [0x1f58,0x1de8,0x1ea0])assert.equal(f.actor.fudgers[`0x${o.toString(16)}`].field68,0);});
 test('high-speed branch captures one RNG function for two draws and stores signed drift',()=>{const f=fixture();new DataView(f.heap.bytes(f.actor).buffer,f.heap.bytes(f.actor).byteOffset).setFloat64(0x3bd0,31,true);f.actor.execution.flag3b9c=1;let n=0;f.world.nextRandom=()=>{f.world.nextRandom=()=>{throw Error('replacement must not run');};return n++===0?4:60;};f.api.run(f.actor);assert.equal(n,2);assert.equal(f.actor.execution.field3aec,3);assert.equal(f.actor.fudgers['0x298'].field8,3);assert.equal(f.actor.fudgers['0x298'].field74,31);});

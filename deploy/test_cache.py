@@ -27,16 +27,18 @@ def fixture(production=True):
         web.mkdir()
         for route, body in {
             '/': b'<!doctype html><title>Cache fixture</title>',
-            '/app.js': b'export const revision=1;',
-            '/browser-native-application-worker.js': b'export const worker=true;',
-            '/native-wasm-kernels.wasm': b'\x00asm\x01\x00\x00\x00',
+            '/petz/app.js': b'export const revision=1;',
+            '/petz/browser-native-application-worker.js': b'export const worker=true;',
+            '/petz/native-wasm-kernels.wasm': b'\x00asm\x01\x00\x00\x00',
         }.items():
+            (web / STATIC[route][0]).parent.mkdir(parents=True, exist_ok=True)
             (web / STATIC[route][0]).write_bytes(body)
         (web / 'icons').mkdir()
         (web / STATIC['/favicon.ico'][0]).write_bytes(FAVICON)
         (web / 'content').mkdir()
+        (web / 'shared').mkdir(exist_ok=True)
         (web / 'content/ui-en.json').write_text('{"hello":"First"}', encoding='utf-8')
-        (web / 'browser-i18n.js').write_text(IMPORT + '\nexport default english;\n', encoding='utf-8')
+        (web / 'shared' / 'browser-i18n.js').write_text(IMPORT + '\nexport default english;\n', encoding='utf-8')
         bundle = root / 'native-application'
         bundle.mkdir()
         (bundle / 'manifest.json').write_bytes(b'{"revision":1}')
@@ -144,7 +146,7 @@ class CacheTests(unittest.TestCase):
 
     def test_static_responses_revalidate_with_security_headers(self):
         with fixture() as (_, _, request):
-            for path in ('/', '/app.js', '/browser-native-application-worker.js', '/native-wasm-kernels.wasm'):
+            for path in ('/', '/petz/app.js', '/petz/browser-native-application-worker.js', '/petz/native-wasm-kernels.wasm'):
                 with self.subTest(path=path):
                     status, headers, body = request(path)
                     self.assertEqual(status, 200)
@@ -162,27 +164,27 @@ class CacheTests(unittest.TestCase):
 
     def test_if_none_match_weak_list_wildcard_and_nonmatch(self):
         with fixture() as (_, _, request):
-            _, original, expected = request('/app.js')
+            _, original, expected = request('/petz/app.js')
             tag = original['ETag']
             self.assertIsNotNone(tag)
             for value in (tag, 'W/' + tag, '"other", W/' + tag + ', "last"', '*'):
                 with self.subTest(value=value):
-                    status, _, body = request('/app.js', {'If-None-Match': value})
+                    status, _, body = request('/petz/app.js', {'If-None-Match': value})
                     self.assertEqual(status, 304)
                     self.assertEqual(body, b'')
             self.assertNotEqual(tag.upper(), tag)
             for value in ('"other", W/"last"', tag.upper(), 'prefix' + tag,
                           tag + ', invalid', 'w/' + tag, '*, ' + tag):
                 with self.subTest(nonmatching=value):
-                    status, headers, body = request('/app.js', {'If-None-Match': value})
+                    status, headers, body = request('/petz/app.js', {'If-None-Match': value})
                     self.assertEqual(status, 200)
                     self.assertEqual(body, expected)
                     self.assertEqual(headers['ETag'], tag)
 
     def test_same_size_and_mtime_source_change_invalidates_validator(self):
         with fixture() as (web, _, request):
-            _, first, before = request('/app.js')
-            source = web / 'app.js'
+            _, first, before = request('/petz/app.js')
+            source = web / 'petz' / 'app.js'
             stat = source.stat()
             replacement = before.replace(b'=1', b'=2')
             self.assertNotEqual(replacement, before)
@@ -190,29 +192,29 @@ class CacheTests(unittest.TestCase):
             source.write_bytes(replacement)
             os.utime(source, ns=(stat.st_atime_ns, stat.st_mtime_ns))
             self.assertEqual(source.stat().st_mtime_ns, stat.st_mtime_ns)
-            status, headers, body = request('/app.js', {'If-None-Match': first['ETag']})
+            status, headers, body = request('/petz/app.js', {'If-None-Match': first['ETag']})
             self.assertEqual(status, 200)
             self.assertEqual(body, replacement)
             self.assertNotEqual(headers['ETag'], first['ETag'])
 
     def test_materialized_i18n_catalog_changes_validator(self):
         with fixture() as (web, _, request):
-            module = (web / 'browser-i18n.js').read_bytes()
-            _, first, before = request('/browser-i18n.js')
+            module = (web / 'shared' / 'browser-i18n.js').read_bytes()
+            _, first, before = request('/shared/browser-i18n.js')
             self.assertIn(b'First', before)
             self.assertNotIn(IMPORT.encode(), before)
             (web / 'content/ui-en.json').write_text('{"hello":"Later"}', encoding='utf-8')
-            status, headers, body = request('/browser-i18n.js', {'If-None-Match': first['ETag']})
+            status, headers, body = request('/shared/browser-i18n.js', {'If-None-Match': first['ETag']})
             self.assertEqual(status, 200)
             self.assertIn(b'Later', body)
             self.assertNotEqual(headers['ETag'], first['ETag'])
-            self.assertEqual((web / 'browser-i18n.js').read_bytes(), module)
-            status, _, body = request('/browser-i18n.js', {'If-None-Match': headers['ETag']})
+            self.assertEqual((web / 'shared' / 'browser-i18n.js').read_bytes(), module)
+            status, _, body = request('/shared/browser-i18n.js', {'If-None-Match': headers['ETag']})
             self.assertEqual((status, body), (304, b''))
 
     def test_development_handler_retains_no_store(self):
         with fixture(production=False) as (_, packets, request):
-            for path in ('/', '/app.js', '/browser-i18n.js', '/api/native-application/manifest.json', *packets):
+            for path in ('/', '/petz/app.js', '/shared/browser-i18n.js', '/api/native-application/manifest.json', *packets):
                 with self.subTest(path=path):
                     status, headers, body = request(path, {'If-None-Match': '*'})
                     self.assertEqual(status, 200)

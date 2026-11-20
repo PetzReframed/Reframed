@@ -65,8 +65,8 @@ class BrowserSurfaceGdiTests(unittest.TestCase):
                     gdi.DeleteObject(bitmap)
                     gdi.DeleteDC(dc)
         script = """
-import {createNativeRuntimeMemory} from './web/native-runtime-memory.js';
-import {createBrowserSurfacePlatform} from './web/browser-surface-platform.js';
+import {createNativeRuntimeMemory} from './web/shared/native-runtime-memory.js';
+import {createBrowserSurfacePlatform} from './web/petz/browser-surface-platform.js';
 let input=''; for await(const chunk of process.stdin)input+=chunk;
 const output=JSON.parse(input).map(c=>{
  const m=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),a=createBrowserSurfacePlatform(m),h=a.hostServices,alloc=n=>m.hostServices.allocateNativePetConstruction(n);
@@ -141,8 +141,8 @@ const output=JSON.parse(input).map(c=>{
                 gdi.DeleteObject(bitmap)
                 gdi.DeleteDC(dc)
         script = """
-import {createNativeRuntimeMemory} from './web/native-runtime-memory.js';
-import {createBrowserSurfacePlatform} from './web/browser-surface-platform.js';
+import {createNativeRuntimeMemory} from './web/shared/native-runtime-memory.js';
+import {createBrowserSurfacePlatform} from './web/petz/browser-surface-platform.js';
 let input=''; for await(const chunk of process.stdin)input+=chunk;
 const output=JSON.parse(input).map(c=>{
  const m=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),a=createBrowserSurfacePlatform(m),h=a.hostServices,alloc=n=>m.hostServices.allocateNativePetConstruction(n);

@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePhenotypeMixHelpers} from '../../web/native-phenotype-mix-helpers.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {initializeNativeGenomePhenotypeTables} from '../../web/native-genome-phenotypes.js';
+import {createNativePhenotypeMixHelpers} from '../../web/petz/native-phenotype-mix-helpers.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {initializeNativeGenomePhenotypeTables} from '../../web/petz/native-genome-phenotypes.js';
 const table={address:0x5aa99c};
 test('base initialization copies ten live fourteen-DWORD rows then resets exactly their texture and group slots',()=>{const backing=Int32Array.from({length:154},(_,i)=>i+1),source={field15110:backing.subarray(0,140)},destination={field15110:backing.subarray(14)},expected=backing.slice();for(let i=0;i<10;i++){for(let j=0;j<14;j++)expected[14+i*14+j]=expected[i*14+j];expected[14+i*14+12]=-1;expected[14+i*14+7]=-1;}createNativePhenotypeMixHelpers({}).invoke(destination,table,0x10,source);assert.deepEqual(backing,expected);});
 test('palette and body-area getters read the actual initialized tables and only translate categories12..18',()=>{const bytes=initializeNativeGenomePhenotypeTables(new Uint8Array(116)),api=createNativePhenotypeMixHelpers({nativeGenomePhenotypeTables:bytes});assert.equal(api.getInt({field30:43},12),120);assert.equal(api.getInt({field34:17},13),244);assert.equal(api.getInt({field38:6},14),8);new DataView(bytes.buffer).setInt32(24,77,true);assert.equal(api.getInt({field38:6},14),77);assert.equal(api.getInt({field5c:-19},23),-19);});

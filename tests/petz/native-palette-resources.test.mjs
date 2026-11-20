@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { loadNativePaletteResources } from "../../web/native-palette-resources.js";
-import { NATIVE_PALETTE_SOURCE as source, NATIVE_PALETTE_EVIDENCE } from "../../web/native-palette-state.js";
+import { loadNativePaletteResources } from "../../web/petz/native-palette-resources.js";
+import { NATIVE_PALETTE_SOURCE as source, NATIVE_PALETTE_EVIDENCE } from "../../web/petz/native-palette-state.js";
 
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 function packet(original = false) {

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
-import { constructNativeAdoptionSprite, constructNativeAdoptionReference } from '../../web/native-adoption-sprite-construction.js';
-import { createNativeAdoptionSpriteInitialization } from '../../web/native-adoption-sprite-initialization.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import { constructNativeAdoptionSprite, constructNativeAdoptionReference } from '../../web/petz/native-adoption-sprite-construction.js';
+import { createNativeAdoptionSpriteInitialization } from '../../web/petz/native-adoption-sprite-initialization.js';
 
 // Explicit coordinator seams. Real heap actor/LoadInfo/frame rows exercise the
 // ordering; injected virtual/sound/manager bodies are not a production world.

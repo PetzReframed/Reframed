@@ -33,7 +33,7 @@ from tests.petz.check_browser_native_goto import AREA, BUTTON, SNAPSHOT, travel
 CAT = 'Sprinkle'  # the cat this check adopts
 
 # Everything the check follows, in native client coordinates, plus the client->page transform.
-STATE = """async(R,C,G,name)=>{const {nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const {isNativeBreedVtable}=await import('/native-breed-startup-values.js');
+STATE = """async(R,C,G,name)=>{const {nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');
  const {world,manager,windows}=R.owners,area=world.global66a820,shell=world.getShlGlobals(),client=windows.clientElement(shell.field540),b=client.getBoundingClientRect();
  const all=manager.actors.slice(0,manager.actorCount).filter(a=>a&&a.execution),rect=a=>[a.execution.field140,a.execution.field144,a.execution.field148,a.execution.field14c];
  const kind=a=>nativeFamilyRoomToyKind(a.execution.field0),cursor=world.global66a338;
@@ -46,7 +46,7 @@ STATE = """async(R,C,G,name)=>{const {nativeFamilyRoomToyKind}=await import('/na
   pet:pet?{rect:rect(pet),species:pet.execution.field3ac8,goal:pet.execution.field3d50?.field14?.[0]?.field4??null,goals:(pet.execution.field3d50?.field14??[]).map(g=>g.field4).filter(id=>id>0),state:pet.execution.field3d04,inArea:pet.execution.field3b64===area}:null};}"""
 # The visible Case cell of a row whose module path ends with the whole file name `name` ('Feeder.toy' does not find
 # 'Bird Feeder.toy'; a name that starts with a backslash is used as it is) (Case 4e1952: +3e0c cells, +3dfc*+3de4 first row).
-CASE_ROW = """async(R,C,G,name)=>{const {nativeLoadInfoRows}=await import('/native-breed-load-info.js');const {world,heap}=R.owners,s=world.global66ab54.execution;
+CASE_ROW = """async(R,C,G,name)=>{const {nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js');const {world,heap}=R.owners,s=world.global66ab54.execution;
  for(let i=0;i<s.field3e10;i++){const index=s.field3dfc*s.field3de4+i;if(index>=s.field3dcc)break;const row=nativeLoadInfoRows(s.field3dc8)[index].backing,text=String.fromCharCode(...row.subarray(0x202,0x202+260)).split('\\0')[0];
   if(('\\\\'+text).endsWith(name[0]==='\\\\'?name:'\\\\'+name)){const d=new DataView(heap.bytes(s.field3e0c,i*16,16).buffer,heap.bytes(s.field3e0c,i*16,16).byteOffset,16);return{x:(d.getInt32(0,true)+d.getInt32(8,true))>>1,y:(d.getInt32(4,true)+d.getInt32(12,true))>>1,text};}}
  return null;}"""

@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativePlainHeapRecord} from '../../web/native-actor-storage.js';
-import {initializeNativeErrorMessageGlobals} from '../../web/native-error-message.js';
-import {createNativeGeneralOptions,NATIVE_GENERAL_OPTIONS_DIALOG} from '../../web/native-general-options.js';
-import {createNativeScreenSaverOptions} from '../../web/native-screen-saver-options.js';
-import {createBrowserWindowsShellPlatform} from '../../web/browser-windows-shell-platform.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativePlainHeapRecord} from '../../web/petz/native-actor-storage.js';
+import {initializeNativeErrorMessageGlobals} from '../../web/petz/native-error-message.js';
+import {createNativeGeneralOptions,NATIVE_GENERAL_OPTIONS_DIALOG} from '../../web/petz/native-general-options.js';
+import {createNativeScreenSaverOptions} from '../../web/petz/native-screen-saver-options.js';
+import {createBrowserWindowsShellPlatform} from '../../web/petz/browser-windows-shell-platform.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
 const ansi=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const put=(b,s)=>{for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);b[s.length]=0;};
 const STRINGS={0x20ab:'Weather Effects',0x20ac:'Day-Night Effects',0x20ad:'Always Night',0x20ae:'Off',0x20af:'Compressed Time',0x20b0:'Real Time',0x1b5a:'Logo',
@@ -136,7 +136,7 @@ test('4b2df0 reaches ErrorMessage 401380 type 6 for rundll32.exe when ShellExecu
 });
 
 test('native OK and Cancel both return zero; explicit command intent commits only OK browser previews',async()=>{
- const {createBrowserGeneralOptionsExtension}=await import('../../web/browser-general-options-extension.js');
+ const {createBrowserGeneralOptionsExtension}=await import('../../web/petz/browser-general-options-extension.js');
  const doc={createElement:tag=>({tag,style:{},dataset:{},children:[],listeners:{},setAttribute(){},appendChild(child){this.children.push(child);},addEventListener(name,fn){this.listeners[name]=fn;}})};
  for(const commandId of [1,2]){
   const f=fixture(),setting={enabled:false,set(value){this.enabled=value;}},node=createBrowserGeneralOptionsExtension({neglectPutAway:setting})(doc);

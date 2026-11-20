@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeMenuStrings} from '../../web/native-menu-strings.js';
-import {createNativeEditorSliders,NATIVE_EDITOR_SLIDER_DIALOG,NATIVE_EDITOR_SLIDER_TRACKBAR,NATIVE_EDITOR_MENU_WINDOW_SEARCH} from '../../web/native-editor-sliders.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeMenuStrings} from '../../web/petz/native-menu-strings.js';
+import {createNativeEditorSliders,NATIVE_EDITOR_SLIDER_DIALOG,NATIVE_EDITOR_SLIDER_TRACKBAR,NATIVE_EDITOR_MENU_WINDOW_SEARCH} from '../../web/petz/native-editor-sliders.js';
 
 // Real heap and menu strings; Win32 calls are recorded doubles.
 const OLD={proc:'old'},W={editor:{hwnd:'editor'},menu:{hwnd:'menu'},slider:{hwnd:'slider'}};

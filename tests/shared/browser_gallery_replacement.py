@@ -4,7 +4,7 @@
 def verify_replaced_thumbnail(page):
     # Delay the original decode past an external catalog refresh that reuses its filename.
     observed = page.evaluate("""async () => {
-        const {createBrowserPictureGalleryPanel} = await import('/browser-picture-gallery-panel.js');
+        const {createBrowserPictureGalleryPanel} = await import('/shared/browser-picture-gallery-panel.js');
         const container = document.createElement('div');
         document.body.append(container);
         const picture = red => ({width:1, height:1, rgba:Uint8Array.of(red,0,0,255)});

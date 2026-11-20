@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBrowserGeneralOptionsExtension,createBrowserCatsEatMiceSetting,BROWSER_CATS_EAT_MICE_KEY,BROWSER_CATS_EAT_MICE_CONTROL} from '../../web/browser-general-options-extension.js';
-import {loadUiConfiguration} from '../../web/ui-availability.js';
-import {resetBrowserGame} from '../../web/browser-game-reset.js';
-import {browserSettingsBackupKey} from '../../web/browser-player-backup.js';
+import {createBrowserGeneralOptionsExtension,createBrowserCatsEatMiceSetting,BROWSER_CATS_EAT_MICE_KEY,BROWSER_CATS_EAT_MICE_CONTROL} from '../../web/petz/browser-general-options-extension.js';
+import {loadUiConfiguration} from '../../web/shared/ui-availability.js';
+import {resetBrowserGame} from '../../web/petz/browser-game-reset.js';
+import {browserSettingsBackupKey} from '../../web/petz/browser-player-backup.js';
 
 // Cats hunt and eat mice (port addition, off by default): the per-browser
 // setting, its General Options box in the Pets group, the deployment default's
@@ -45,7 +45,7 @@ test('General Options > Pets shows the box as a third row; Cancel restores it an
 });
 
 test('without the box the Pets group and Pet autosave keep their two-row layout',async()=>{
- const {createBrowserPetAutosaveSettings}=await import('../../web/browser-pet-autosave-settings.js');
+ const {createBrowserPetAutosaveSettings}=await import('../../web/petz/browser-pet-autosave-settings.js');
  const tops=options=>{const node=createBrowserGeneralOptionsExtension({neglectPutAway:service(),neglectOffline:service(),petAutosave:createBrowserPetAutosaveSettings(),...options})(doc),groups=Object.fromEntries(node.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,[c.style.top,c.style.height]]));
   return{groups,rows:['Prevent neglect while put away','Prevent neglect while game is closed','Automatically save active pets','Save every'].map(label=>rowOf(node,find(node,label)).style.top),box:find(node,LABEL)};};
  const original={groups:{pets:['189px','47px'],'pet autosave':['240px','46px']},rows:['201px','219px','251px','269px']};

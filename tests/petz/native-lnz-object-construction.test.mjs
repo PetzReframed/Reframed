@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzObjectConstruction} from '../../web/native-lnz-object-construction.js';
-import {createNativeLnzDestruction} from '../../web/native-lnz-destruction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzObjectConstruction} from '../../web/petz/native-lnz-object-construction.js';
+import {createNativeLnzDestruction} from '../../web/petz/native-lnz-destruction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},raw=world.allocateNativePetConstruction(0x5a764);return{heap,world,raw,api:createNativeLnzObjectConstruction(world)};}
 test('standalone LnZObject constructs all three actual LnZ owners and descriptor vector then fully retires',()=>{const f=fixture(),baseline=f.heap.diagnostics(),out=f.api.construct(f.raw);assert.equal(out.field5a75c,0);assert.equal(out.field5a760.fielddcc.field4,0);assert.equal(out.field5a760.fielddcc.field8,2);assert.equal(f.heap.bytes(out.field5a760.fielddcc.field0).length,16);assert.ok(f.heap.bytes(out.field5a760,0,18*196).every(v=>v===0));createNativeLnzDestruction(f.world).destroyAggregate(out);assert.deepEqual(f.heap.diagnostics(),baseline);});
 test('null descriptor allocation publishes null after three native resets',()=>{const f=fixture(),allocate=f.world.allocateNativePetConstruction;f.world.allocateNativePetConstruction=n=>n===0xdd8?null:allocate(n);const out=f.api.construct(f.raw);assert.equal(out.field5a760,null);createNativeLnzDestruction(f.world).destroyAggregate(out);assert.equal(f.heap.diagnostics().heapAllocations,1);});

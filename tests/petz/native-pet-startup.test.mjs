@@ -1,16 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativePetStartup } from "../../web/native-pet-startup.js";
-import { createNativePetInitialization } from "../../web/native-pet-initialization.js";
-import { constructNativeStateMachine, NATIVE_GLOBAL_PET_STATE_MACHINE_VTABLE } from "../../web/native-pet-state.js";
+import { createNativePetStartup } from "../../web/petz/native-pet-startup.js";
+import { createNativePetInitialization } from "../../web/petz/native-pet-initialization.js";
+import { constructNativeStateMachine, NATIVE_GLOBAL_PET_STATE_MACHINE_VTABLE } from "../../web/petz/native-pet-state.js";
 import {
   createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE, NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,
-} from "../../web/native-reference-link.js";
-import { createNativePettingContact } from "../../web/native-petting-contact.js";
-import { createNativePetConstruction } from "../../web/native-pet-construction.js";
-import { createNativePetEmotions, createNativeEmotionManager } from "../../web/native-pet-emotions.js";
-import { createPetWillingness } from "../../web/pet-willingness.js";
-import { constructNativePetzInfo } from "../../web/native-petz-info-construction.js";
+} from "../../web/petz/native-reference-link.js";
+import { createNativePettingContact } from "../../web/petz/native-petting-contact.js";
+import { createNativePetConstruction } from "../../web/petz/native-pet-construction.js";
+import { createNativePetEmotions, createNativeEmotionManager } from "../../web/petz/native-pet-emotions.js";
+import { createPetWillingness } from "../../web/petz/pet-willingness.js";
+import { constructNativePetzInfo } from "../../web/petz/native-petz-info-construction.js";
 
 function reference(target = null, table = NATIVE_SPRITE_REFERENCE_LINK_VTABLE) {
   const result = { field0: table, fieldc: target };

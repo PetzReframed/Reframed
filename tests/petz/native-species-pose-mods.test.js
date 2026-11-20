@@ -1,4 +1,4 @@
-import { createNativeSpeciesPoseMods } from "/native-species-pose-mods.js";
+import { createNativeSpeciesPoseMods } from "/petz/native-species-pose-mods.js";
 
 export default async function runNativeSpeciesPoseModsTests(test, equal, assert) {
   const fixture = species => {

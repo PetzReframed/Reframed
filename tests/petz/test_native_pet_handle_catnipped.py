@@ -3,7 +3,7 @@ from pathlib import Path
 import capstone, pefile
 
 # PetSprite::HandleCatnipped (Pet+510, 51f0d0..51f768), its two callers and the
-# callees the port reaches. See web/native-pet-handle-catnipped.js.
+# callees the port reaches. See web/petz/native-pet-handle-catnipped.js.
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'original executable required')
 class PetHandleCatnippedEvidence(unittest.TestCase):
  @classmethod

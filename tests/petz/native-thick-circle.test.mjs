@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createNativeScreenSurface} from '../../web/native-screen-surface.js';
-import {createNativeSurfaceCircle} from '../../web/native-surface-circle.js';
-import {createNativeThickCircle} from '../../web/native-thick-circle.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {NativeFuzzLookup} from '../../web/ball-surface.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createNativeScreenSurface} from '../../web/petz/native-screen-surface.js';
+import {createNativeSurfaceCircle} from '../../web/petz/native-surface-circle.js';
+import {createNativeThickCircle} from '../../web/petz/native-thick-circle.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {NativeFuzzLookup} from '../../web/petz/ball-surface.js';
 function fixture(width=160,height=150){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),platform=createBrowserSurfacePlatform(heap);
  const alloc=n=>heap.hostServices.allocateNativePetConstruction(n),info=alloc(1064);info.fill(0);const header=new DataView(info.buffer,info.byteOffset,info.length);header.setUint32(0,40,true);header.setUint16(12,1,true);

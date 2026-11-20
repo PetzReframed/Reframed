@@ -1,12 +1,12 @@
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeAlpoDrawPoint} from '../../web/native-alpo-draw-point.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeAlpoDrawPoint} from '../../web/petz/native-alpo-draw-point.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHostSavedObjects} from '../../web/native-host-saved-objects.js';
-import {constructNativeSpriteReference,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHostSavedObjects} from '../../web/petz/native-host-saved-objects.js';
+import {constructNativeSpriteReference,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 
 function row(name='Cheese',id=301){const b=new Uint8Array(0x2b4),d=new DataView(b.buffer);b.set(new TextEncoder().encode('\\Resource\\Toyz\\'+name+'.toy\0'));b.set(new TextEncoder().encode(name+'\0'),0x104);d.setInt32(0x208,7,true);d.setInt16(0x20c,id,true);for(const[o,v]of[[0x210,-5],[0x214,-7],[0x218,2],[0x21c,4]])d.setInt32(o,v,true);for(let i=0;i<37;i++)d.setInt32(0x220+i*4,100+i,true);return b;}
 function fixture(rows=[]){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),raw=heap.registerStaticStorage(new Uint8Array(0x120)),views=createNativeHeapRecordViews(heap,raw),host=views.record(0,0x120),events=[];host.flag8=1;Object.defineProperty(host,'field9',{value:heap.bytes(raw,9,256)});host.field9.set(new TextEncoder().encode('Room\0'));const world={...heap.hostServices,getNativeHostLoadStackBytes:n=>new Uint8Array(n).fill(0xa5),readNativeHostOption(h,key,cell,size,type,zero){assert.equal(h,host);assert.equal(key,"Host Room's ListSize");assert.deepEqual([cell.field0,size,type,zero],[0,4,3,0]);events.push('size');cell.field0=rows.length;return true;},readNativeHostSavedOption(_owner,key,destination,size,type,zero){assert.equal(new TextDecoder().decode(key).split('\0')[0],"Host Room's AlpoInfo");assert.deepEqual([size,type,zero],[rows.length*0x2b4,3,0]);assert.ok(heap.bytes(destination).every(x=>x===0));rows.forEach((b,i)=>heap.bytes(destination).set(b,i*0x2b4));events.push('rows');return true;}};return{heap,host,world,events,api:createNativeHostSavedObjects(world)};}

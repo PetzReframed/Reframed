@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
 import {installOriginalScene} from './native-scene-travel-fixture.js';
-import {createNativeHostToyInitialization} from '../../web/native-host-toy-initialization.js';
-import {createNativeOberonInitialization} from '../../web/native-oberon-initialization.js';
-import {nativeKitchenPropKind} from '../../web/native-kitchen-prop-tables.js';
+import {createNativeHostToyInitialization} from '../../web/petz/native-host-toy-initialization.js';
+import {createNativeOberonInitialization} from '../../web/petz/native-oberon-initialization.js';
+import {nativeKitchenPropKind} from '../../web/petz/native-kitchen-prop-tables.js';
 const ansi=value=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).concat(0));
 
 // Leaving a room while the Bird Feeder hangs there. Hung by real presses in the Family Room's hanging region (Area

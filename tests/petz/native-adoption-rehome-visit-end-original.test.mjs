@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {sendNativeVisitorHome,nativeVisitorGoingHome} from '../../web/native-adoption-rehome.js';
-import {createNativePetEndFloorPlay} from '../../web/native-pet-end-floor-play.js';
-import {createNativePetSleepAfterPetting} from '../../web/native-pet-sleep-after-petting.js';
-import {createNativePettingCleanup} from '../../web/native-petting-cleanup.js';
-import {runNativeSynchronousTask} from '../../web/native-runtime-continuation.js';
+import {sendNativeVisitorHome,nativeVisitorGoingHome} from '../../web/petz/native-adoption-rehome.js';
+import {createNativePetEndFloorPlay} from '../../web/petz/native-pet-end-floor-play.js';
+import {createNativePetSleepAfterPetting} from '../../web/petz/native-pet-sleep-after-petting.js';
+import {createNativePettingCleanup} from '../../web/petz/native-petting-cleanup.js';
+import {runNativeSynchronousTask} from '../../web/petz/native-runtime-continuation.js';
 
 // The automatic (stack) buffers production gives every native body (browser-native-application.js).
-const productionStackNames=[...readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
+const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 
 // The end of a rehoming visit (a port addition, native-adoption-rehome.js) gives the visitor Goal 25
 // EnterPetDoor at priority 99 once, as the original's emotion behaviour gives it to a pet leaving on its

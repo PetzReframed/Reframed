@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeBallzLineDrawing} from '../../web/native-ballz-line-drawing.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {prepareNativeBallzStorage} from '../../web/native-ballz-storage.js';
+import {createNativeBallzLineDrawing} from '../../web/petz/native-ballz-line-drawing.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {prepareNativeBallzStorage} from '../../web/petz/native-ballz-storage.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},alloc=n=>world.allocateNativePetConstruction(n),record=n=>createNativeHeapRecordViews(heap,alloc(n)).record(0,n);
  const ballz=prepareNativeBallzStorage(heap,alloc(0xb220)),model=record(0x1e274),frame=record(0x550),points=record(20),flags=record(512),shell=record(8),offset={field0:10,field4:20};

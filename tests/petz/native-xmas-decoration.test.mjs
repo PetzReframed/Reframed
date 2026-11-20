@@ -1,12 +1,12 @@
-import {markNativePersistentRetirement} from '../../web/native-persistent-retirement.js';
-import {withNativeSavedToyReadIdentity} from '../../web/native-saved-toy-read-identity.js';
+import {markNativePersistentRetirement} from '../../web/petz/native-persistent-retirement.js';
+import {withNativeSavedToyReadIdentity} from '../../web/petz/native-saved-toy-read-identity.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativeXmasDecorationView,createNativeXmasDecoration,NATIVE_XMAS_DECORATION_MODULES,nativeXmasDecorationFilmTables} from '../../web/native-xmas-decoration.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativeXmasTreeView} from '../../web/native-xmas-tree.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativeXmasDecorationView,createNativeXmasDecoration,NATIVE_XMAS_DECORATION_MODULES,nativeXmasDecorationFilmTables} from '../../web/petz/native-xmas-decoration.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeXmasTreeView} from '../../web/petz/native-xmas-tree.js';
 
 function fixture(light){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeXmasDecorationStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),nextRandom:()=>0},raw=world.allocateNativePetConstruction(light?0x3c84:0x3c7c),actor=nativeXmasDecorationView(raw,light),s=actor.execution,calls=[];s.field0={root:1};s.field3c68=0;s.flag3c6c=0;s.field3c24={field114:{field90:0,field98:0}};const dispatch=(a,t,slot,...args)=>{calls.push({a,t,slot,args});};return{heap,world,actor,s,raw,calls,dispatch,api:()=>createNativeXmasDecoration(world,dispatch),close(){world.freeNativePetConstruction(raw);assert.equal(heap.diagnostics().heapAllocations,0);assert.equal(heap.stackDiagnostics().frames,0);}};}
 

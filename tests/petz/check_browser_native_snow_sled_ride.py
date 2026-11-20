@@ -28,7 +28,7 @@ def case_parking_x(case_rect,sled_rect,workspace_width=1024,drop_x=400):
  raise Incomplete('No single horizontal Case parking position clears stock Sled and drop region')
 
 def observed_source():
- source=(ROOT/'web/native-sled-behavior.js').read_text(encoding='utf-8')
+ source=(ROOT/'web/petz/native-sled-behavior.js').read_text(encoding='utf-8')
  old='function* executeStateTask(d,owner,enter,exit){'
  assert source.count(old)==1
  replacement="function* executeStateTask(d,owner,enter,exit){return yield* observeState(world,owner,enter,exit,(a,b,c)=>originalStateTask(d,a,b,c));}\n function* originalStateTask(d,owner,enter,exit){"
@@ -63,7 +63,7 @@ def child(args):
   def do_GET(self):
    path=self.path.split('?')[0]
    if path=='/__sled-ride-fixture.mjs':self.send_data(200,Path(__file__).with_name('native-snow-sled-ride-fixture.mjs').read_text(encoding='utf-8').replace("from '../../web/","from '/").encode(),'text/javascript; charset=utf-8');return
-   if path=='/native-sled-behavior.js':self.send_data(200,served,'text/javascript; charset=utf-8');return
+   if path=='/petz/native-sled-behavior.js':self.send_data(200,served,'text/javascript; charset=utf-8');return
    super().do_GET()
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();old=soak.ADOPTED;s=None
  try:

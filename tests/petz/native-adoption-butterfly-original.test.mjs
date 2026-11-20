@@ -3,20 +3,20 @@ import assert from 'node:assert/strict';
 import {loadNativeFamilyRoomToyPacket} from './native-family-room-toy-packet.js';
 import {readFileSync} from 'node:fs';
 import {runAdoptionAreaEntry} from './native-adoption-area-entry.test.mjs';
-import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/native-family-room-toy-resources.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {createNativeFamilyRoomToyModulePlatform} from '../../web/native-starter-toy-module-platform.js';
-import {createNativeDownloadRegistry} from '../../web/native-download-registry.js';
-import {createBorrowedNativeResourceLibrary} from '../../web/native-resource-library.js';
-import {createNativeAdoptionAreaUpdate} from '../../web/native-adoption-area-update.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativeSceneMembership} from '../../web/native-scene-membership.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
-import {createNativeFamilyRoomToyPhases} from '../../web/native-family-room-toy-phases.js';
-import {createNativeDownloadLoading} from '../../web/native-download-loading.js';
-import {nativeStackStorage} from '../../web/native-stack-storage.js';
+import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/petz/native-family-room-toy-resources.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {createNativeFamilyRoomToyModulePlatform} from '../../web/petz/native-starter-toy-module-platform.js';
+import {createNativeDownloadRegistry} from '../../web/petz/native-download-registry.js';
+import {createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
+import {createNativeAdoptionAreaUpdate} from '../../web/petz/native-adoption-area-update.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativeSceneMembership} from '../../web/petz/native-scene-membership.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createNativeFamilyRoomToyPhases} from '../../web/petz/native-family-room-toy-phases.js';
+import {createNativeDownloadLoading} from '../../web/petz/native-download-loading.js';
+import {nativeStackStorage} from '../../web/petz/native-stack-storage.js';
 
 test('original Adoption timed butterfly admits real selector1 resource after controlled timer gate',context=>runAdoptionAreaEntry(context,false,0,async({world,heap,provider,libraries,shell,area})=>{
  const toys=await createNativeFamilyRoomToyResourcesFromPayload({payload:loadNativeFamilyRoomToyPacket(),moduleRegistry:provider.moduleRegistry}),factory=createNativeFamilyRoomToyFactory(world,heap),resourceRoot=Buffer.from(shell.field38.subarray(0,shell.field38.indexOf(0))).toString('latin1')+'\\Resource',platform=createNativeFamilyRoomToyModulePlatform({provider:toys,factory,resourceRoot});
@@ -24,7 +24,7 @@ test('original Adoption timed butterfly admits real selector1 resource after con
  for(const name of['freeLibrary','getProcAddress','invokeNativeDownloadExport']){const prior=world[name];world[name]=(module,...args)=>platform.owns(module)?platform.hostServices[name](module,...args):prior.call(world,module,...args);}
  world.castNativeHostToyDownload=factory.castDownload;
  const registry=createNativeDownloadRegistry(world,heap),module=toys.modules.find(m=>m.container==='Toyz/Flowers.toy');factory.invokeExport(module,factory.getProcAddress(module,'GetLoadInfo'),registry.toyVector,2,'\\Resource\\Toyz\\Flowers.toy',libraries.clone(createBorrowedNativeResourceLibrary([module])));
- for(const match of readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g))for(const name of match[1].matchAll(/'([^']+)'/g))world['getNative'+name[1]+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
+ for(const match of readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g))for(const name of match[1].matchAll(/'([^']+)'/g))world['getNative'+name[1]+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
  // The original room has entered normally. Only this timed component's clock
  // and five caller RNG draws are controlled; factory/film/property RNG is real.
  const random=world.nextRandom,oldTick=shell.field368;world.runNativeAdoptionBaseAreaUpdate=()=>{};shell.field368=20;area.fieldc70=0;area.flagc6c=0;

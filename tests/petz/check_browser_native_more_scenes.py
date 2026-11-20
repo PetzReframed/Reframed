@@ -21,7 +21,7 @@ from tests.petz.native_application_context import native, application_worker
 ROOT=Path(__file__).parents[2]
 DIALOG='[data-native-dialog-id="215"]'
 LIST=DIALOG+' [data-native-control-id="1256"]'
-CATALOG=r'''async R=>{const{nativeLoadInfoRows}=await import('/native-breed-load-info.js'),{nativeOberonSceneReferences}=await import('/native-oberon-construction.js');
+CATALOG=r'''async R=>{const{nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js'),{nativeOberonSceneReferences}=await import('/petz/native-oberon-construction.js');
  const{world:w,heap:h}=R.owners,s=w.getShlGlobals(),m=w.global66a810,rows=nativeLoadInfoRows(w.global66a578),refs=nativeOberonSceneReferences(m.field34),text=p=>{const b=p instanceof Uint8Array?p:h.bytes(p);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));};
  const labels=[];for(let i=0;i<s.field378;i++)labels.push([text(h.readPointer(h.readPointer(s,0x374),i*4)),text(h.readPointer(h.readPointer(s,0x380),i*4))]);
  const scenes=Array.from({length:w.global66a57c},(_,i)=>{const r=rows[i],name=text(r.field102),a=Array.from({length:m.field38},(_,j)=>refs[j].fieldc).find(a=>a&&text(a.field32a)===name);if(!a)throw Error('Catalog Area absent:'+name);return{name,label:labels.find(([x])=>x.toLowerCase()===name.toLowerCase())?.[1]??name,flags:r.field314,hidden:!!(a.field53c&4)};});
@@ -126,7 +126,7 @@ def main():
     replacements={'native-application-page.js':('viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})','viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:600})'),'browser-native-application.js':('canvas.height=desktop.bottom-desktop.top;','canvas.height=768;')}
     served={}
     for name,(needle,replacement) in replacements.items():
-        source=(ROOT/'web'/name).read_text(encoding='utf-8');assert source.count(needle)==1,(name,source.count(needle))
+        source=(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_text(encoding='utf-8');assert source.count(needle)==1,(name,source.count(needle))
         served['/'+name]=source.replace(needle,replacement).encode('utf-8')
     proof={'platformFixture':{'physical':[1024,768],'workArea':[0,0,1024,600],'pageWorkspaceUnchanged':True,'servedHashes':{k:hashlib.sha256(v).hexdigest() for k,v in served.items()}},'before':hashes(),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'helpers':{n:hashlib.sha256((ROOT/'tests'/n).read_bytes()).hexdigest() for n in ['check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_family_mode_upgrade.py','native_application_context.py']}}
     (out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')

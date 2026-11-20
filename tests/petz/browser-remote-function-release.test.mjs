@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import v8 from 'node:v8';
 import vm from 'node:vm';
-import * as NEW from '../../web/browser-remote-objects.js';
+import * as NEW from '../../web/petz/browser-remote-objects.js';
 import * as OLD from './browser-remote-objects-reference.js';
 
 v8.setFlagsFromString('--expose-gc');

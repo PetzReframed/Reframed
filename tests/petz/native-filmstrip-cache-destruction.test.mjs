@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeSpriteLoading} from '../../web/native-sprite-loading.js';
-import {initializeNativeFilmstripCacheLifetime,createNativeFilmstripCacheDestruction} from '../../web/native-filmstrip-cache-destruction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeSpriteLoading} from '../../web/petz/native-sprite-loading.js';
+import {initializeNativeFilmstripCacheLifetime,createNativeFilmstripCacheDestruction} from '../../web/petz/native-filmstrip-cache-destruction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),exits=[],world={...heap.hostServices,registerNativeExitHandler:fn=>exits.push(fn),getNativeFilmstripCacheDestructionStackBytes:n=>new Uint8Array(n).fill(0xa5)},cache=initializeNativeFilmstripCacheLifetime(world,heap),alloc=n=>world.allocateNativePetConstruction(n),sprite=createNativeSpriteLoading(world);function entry(){const raw=alloc(0x90),v=createNativeHeapRecordViews(heap,raw);v.pointers.add(0x84);const e=v.record(0,0x90,{unsigned:[0x88]});e.field84=alloc(4);e.field88=1;const child=sprite.construct(alloc(40));child.field8=alloc(17);heap.writePointer(e.field84,0,child);return{e,child};}function publish(rows){world.freeNativePetConstruction(cache.field0);cache.field0=heap.pointerWords(alloc(rows.length*4));cache.field4=rows.length;cache.field8=rows.length;rows.forEach((r,i)=>cache.field0[i]=r);}return{heap,world,cache,alloc,exits,entry,publish};}
 test('registered process exit destroys actual shared sprites, vectors and cache rows regardless of refcount',()=>{const f=fixture(),a=f.entry(),b=f.entry();a.e.field0=0;b.e.field0=8;f.publish([a.e,null,b.e]);f.exits[0]();assert.equal(f.heap.diagnostics().heapAllocations,0);assert.equal(f.cache.field0,null);assert.equal(f.cache.field4,3);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('empty initialized cache exit retires its actual calloc1 backing',()=>{const f=fixture();assert.equal(f.heap.diagnostics().heapAllocations,1);f.exits[0]();assert.equal(f.heap.diagnostics().heapAllocations,0);});

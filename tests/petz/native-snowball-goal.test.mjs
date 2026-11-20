@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeSnowballGoal,nativeSnowballGoalTable,isNativeSnowballGoalTable,NATIVE_SNOWBALL_GOAL_MODULE_SHA256} from '../../web/native-snowball-goal.js';
-import {initializeNativeBehaviorRegistries,getNativeGoalRegistry} from '../../web/native-behavior-registry.js';
-import {createNativePetUtilitySprites} from '../../web/native-pet-utility-sprites.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeSnowballGoal,nativeSnowballGoalTable,isNativeSnowballGoalTable,NATIVE_SNOWBALL_GOAL_MODULE_SHA256} from '../../web/petz/native-snowball-goal.js';
+import {initializeNativeBehaviorRegistries,getNativeGoalRegistry} from '../../web/petz/native-behavior-registry.js';
+import {createNativePetUtilitySprites} from '../../web/petz/native-pet-utility-sprites.js';
 
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),w={...h.hostServices,getNativeSnowballGoalStackBytes:n=>new Uint8Array(n).fill(0xa5),nextRandom:()=>0},module={container:'Toyz/Snowballz.toy',sha256:NATIVE_SNOWBALL_GOAL_MODULE_SHA256};
  function actor(){const a=w.allocateNativePetConstruction(0x5000),v=createNativeHeapRecordViews(h,a);for(const o of[0,4,0x3d50,0x3c8c])v.pointers.add(o);a.execution=v.record(0,0x5000);a.execution.field0={module};a.execution.field4=null;return a;}

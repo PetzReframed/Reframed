@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {initializeNativeFilmstripCache,getNativeFilmstripCache} from '../../web/native-filmstrip-loading.js';
-import {createNativeFilmstripCacheDestruction} from '../../web/native-filmstrip-cache-destruction.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativeWildWestHummingBird} from '../../web/native-wild-west-hummingbird.js';
-import {createNativeKitchenPropPhases} from '../../web/native-kitchen-prop-phases.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {initializeNativeFilmstripCache,getNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeFilmstripCacheDestruction} from '../../web/petz/native-filmstrip-cache-destruction.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativeWildWestHummingBird} from '../../web/petz/native-wild-west-hummingbird.js';
+import {createNativeKitchenPropPhases} from '../../web/petz/native-kitchen-prop-phases.js';
 const module={container:'Area/Wild West.env',sha256:'8b32f3148700a9857a1351760fe33fa1d34d44b1f9f3ec67a3bfc225bac2018c'};
 // Original film, complete actor bodies and shared Host routing. Alpo admission,
 // movement publication and base updates are isolated from public room gameplay.

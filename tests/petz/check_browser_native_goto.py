@@ -50,7 +50,7 @@ ROWS = "()=>[...document.querySelectorAll('[data-native-track-popup] [role=menui
 GROUPS = "()=>{const g=[[]];for(const e of document.querySelector('[data-native-track-popup=true]').children){if(e.tagName==='HR')g.push([]);else if(e.getAttribute('role')==='menuitem')g.at(-1).push(e.textContent);}return g;}"
 # The scene catalog the Application loaded (LoadInfo 4c9090 rows at 66a578: name +102, flags +314)
 # and the shell fields 408db0 sizes the Go To quotas from (+2a8 - +2a0).
-CATALOG = """async R=>{const {nativeLoadInfoRows}=await import('/native-breed-load-info.js'),{nativeRuntimeMemoryFor}=await import('/native-runtime-memory.js'),w=R.owners.world,s=w.getShlGlobals(),rows=nativeLoadInfoRows(w.global66a578);
+CATALOG = """async R=>{const {nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js'),{nativeRuntimeMemoryFor}=await import('/shared/native-runtime-memory.js'),w=R.owners.world,s=w.getShlGlobals(),rows=nativeLoadInfoRows(w.global66a578);
  const t=x=>{const b=nativeRuntimeMemoryFor(x)?.bytes(x)??x;return String.fromCharCode(...b.subarray(0,b.indexOf(0)));};
  return{height:s.field2a8-s.field2a0,scenes:Array.from({length:w.global66a57c},(_,i)=>[t(rows[i].field102),rows[i].field314])};}"""
 
@@ -136,7 +136,7 @@ def arrive(page, poll, tick, destination):
 
 
 # The pets of the current room whose bounds cover a client point, by name.
-PETS_AT = """async(R,C,G,[x,y])=>{const {isNativeBreedVtable}=await import('/native-breed-startup-values.js');const {world,manager}=R.owners;
+PETS_AT = """async(R,C,G,[x,y])=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const {world,manager}=R.owners;
  return manager.actors.slice(0,manager.actorCount).filter(a=>{try{const e=a.execution;return isNativeBreedVtable(e.field0)&&e.field3b64===world.global66a820&&x>=e.field140&&x<e.field148&&y>=e.field144&&y<e.field14c;}catch{return false;}}).map(a=>{const t=a.execution.field3696;return String.fromCharCode(...t.slice(0,t.indexOf(0)))||'unnamed';});}"""
 
 
@@ -266,7 +266,7 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False):
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=240):
             until = time.monotonic() + timeout
@@ -298,7 +298,7 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False):
                             if button.count() and button.is_enabled(): button.click(); break
                 page.wait_for_timeout(100)
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
-        worker = any(w.url.split('?')[0].endswith('/browser-native-application-worker.js') for w in page.workers)
+        worker = any(w.url.split('?')[0].endswith('/petz/browser-native-application-worker.js') for w in page.workers)
         out = {'runtime': 'worker' if worker else 'main'}
         if with_pet:
             out['startArea'] = native(page, AREA)

@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {nativeStackStorage,nativeStackWords} from '../../web/native-stack-storage.js';
-import {nativeScriptActionRecords} from '../../web/native-script-action-storage.js';
-import {createNativeSecondaryPlayback} from '../../web/native-secondary-playback.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {nativeStackStorage,nativeStackWords} from '../../web/petz/native-stack-storage.js';
+import {nativeScriptActionRecords} from '../../web/petz/native-script-action-storage.js';
+import {createNativeSecondaryPlayback} from '../../web/petz/native-secondary-playback.js';
 const END=0x40000063,REF=0x4000003e;
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=n=>heap.hostServices.allocateNativePetConstruction(n),actor=createNativeActorStorage(heap,alloc(0x4be4),'pet'),s=actor.execution;

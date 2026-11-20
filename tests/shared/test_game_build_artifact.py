@@ -11,10 +11,10 @@ from tools.shared.build_game_artifact import allowed, package, committed_files, 
 
 class GameBuildArtifactTests(unittest.TestCase):
     def files(self):
-        return {name: b'fixture' for name in [*MOD_VALIDATOR_FILES, 'petz/server.py', 'petz/changelog.py', 'web/native-application-page.js',
-                'web/native-wasm-kernels.wasm', 'web/native-wasm-kernels-scalar.wasm',
+        return {name: b'fixture' for name in [*MOD_VALIDATOR_FILES, 'petz/server.py', 'petz/changelog.py', 'web/petz/native-application-page.js',
+                'web/petz/native-wasm-kernels.wasm', 'web/petz/native-wasm-kernels-scalar.wasm',
                 'web/content/ui-en.json', 'web/content/changelog/2026-11-16.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
-                'web/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm', 'web/vendor/jxl_enc.wasm',
+                'web/shared/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm', 'web/vendor/jxl_enc.wasm',
                 'web/vendor/jxl.LICENSE', 'web/vendor/jxl-third-party.LICENSE', 'web/content/images/petz5-reframed-logo.jxl',
                 'deploy/server.py', 'deploy/healthcheck.py', 'deploy/compression.py', 'deploy/web_releases.py',
                 'tools/shared/build_web_release.mjs', 'tools/shared/prepare_http_compression.py', 'tools/shared/http_brotli.mjs', 'tools/petz/verify-native-wasm.cjs',
@@ -94,7 +94,7 @@ class GameBuildArtifactTests(unittest.TestCase):
                 archive.extractall(extracted)
             subprocess.run(['node', '--input-type=module', '-e', """
                 import assert from 'node:assert/strict';
-                import {inspectCustomBreedFile, CustomBreedError} from './web/custom-breed-file.js';
+                import {inspectCustomBreedFile, CustomBreedError} from './web/petz/custom-breed-file.js';
                 assert.throws(() => inspectCustomBreedFile('Sample.cat', new Uint8Array(512)),
                     e => e instanceof CustomBreedError && e.code === 'module');
             """], cwd=extracted, check=True)
@@ -158,7 +158,7 @@ class GameBuildArtifactTests(unittest.TestCase):
         for name in ['deploy/server.py', 'deploy/healthcheck.py', 'deploy/compression.py',
                      'deploy/web_releases.py', 'tools/shared/build_web_release.mjs',
                      'tools/shared/prepare_http_compression.py', 'tools/shared/http_brotli.mjs', 'tools/petz/verify-native-wasm.cjs',
-                     'package.json', 'package-lock.json', 'web/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm',
+                     'package.json', 'package-lock.json', 'web/shared/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm',
                      'web/vendor/jxl_enc.wasm', 'web/vendor/jxl.LICENSE', 'web/vendor/jxl-third-party.LICENSE',
                      'petz/changelog.py']:
             with self.subTest(missing=name), tempfile.TemporaryDirectory() as tmp:
@@ -196,7 +196,7 @@ class GameBuildArtifactTests(unittest.TestCase):
             git('add', '.')
             git('commit', '-qm', 'fixture')
             commit = git('rev-parse', 'HEAD').decode().strip()
-            (root/'web/native-application-page.js').write_bytes(b'dirty code')
+            (root/'web/petz/native-application-page.js').write_bytes(b'dirty code')
             self.assertEqual(committed_files(root, commit), self.files())
 
 if __name__ == '__main__': unittest.main()

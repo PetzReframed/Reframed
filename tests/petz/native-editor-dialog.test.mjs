@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {createNativeEditorGlobals} from '../../web/native-editor-globals.js';
-import {nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
-import {createNativeEditorDialog} from '../../web/native-editor-dialog.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {createNativeEditorGlobals} from '../../web/petz/native-editor-globals.js';
+import {nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
+import {createNativeEditorDialog} from '../../web/petz/native-editor-dialog.js';
 const ansi=s=>Buffer.from(s+'\0'),text=p=>Buffer.from(p).toString().split('\0')[0];
 test('modeless Editor File Delete delegates its durable intent once and resumes original task',async()=>{
  const f=fixture(),seen=[];f.world.global66a800=f.area;

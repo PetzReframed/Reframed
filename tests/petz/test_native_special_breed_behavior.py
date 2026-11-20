@@ -1,6 +1,6 @@
 """Byte evidence for the Bunny and Pig modules' own behaviours.
 
-web/native-special-breed-behavior.js ports the goal, plan and state tables the
+web/petz/native-special-breed-behavior.js ports the goal, plan and state tables the
 two breed initializations register; native-pet-food-preference.js,
 native-pet-eat-food.js, native-pet-state37.js, native-pet-swatting-selection.js
 and native-pet-update-environment.js carry the Pig's own Pet virtuals. These

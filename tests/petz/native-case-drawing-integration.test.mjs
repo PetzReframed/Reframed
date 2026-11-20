@@ -19,8 +19,8 @@ from petz.native_state_name_resources import native_state_name_sources
 from petz.native_adoption_resources import native_adoption_resource_packet
 a=load_project_assets();packet=dict(fonts=load_native_font_packet(Path("build/resources/petz/native-fonts.json")),startup=native_startup_resource_packet(a,'cat-767cdc04a0d124a6'),names=native_state_name_sources(a),commands=[asdict(v) for v in ScriptLibrary(a).specs()],adoption=native_adoption_resource_packet(a),family=native_family_room_resource_packet(a),toys=native_family_room_toy_resource_packet(a),case=native_case_resource_packet(a),caseToys=native_case_toy_resource_packet(a),palette=native_palette_sources(a),colors=[ctypes.windll.user32.GetSysColor(i) for i in range(20)],metrics={i:ctypes.windll.user32.GetSystemMetrics(i) for i in range(100)})`);
 
-import {createNativeCaseDrawing} from '../../web/native-case-drawing.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
+import {createNativeCaseDrawing} from '../../web/petz/native-case-drawing.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
 test('original populated Family Room Case draws skin, labels, catalog thumbnails and Door into owned pixels',()=>runNativeFamilyRoomFixture({source:packet,inputs:packet,assert,digest:value=>createHash('sha256').update(value).digest('hex'),mode:0,afterEnter:({world,heap})=>{
  const actor=world.global66ab54,s=actor.execution,renderer=world.global668e30;
  if(renderer.field8===null||renderer.field8===0)createNativeWorldRendererSurfaces(world).initialize(renderer,1,0);

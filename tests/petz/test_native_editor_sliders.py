@@ -1,4 +1,4 @@
-"""Read-only evidence for the Editor's WM_MENUSELECT sliders (web/native-editor-sliders.js)."""
+"""Read-only evidence for the Editor's WM_MENUSELECT sliders (web/petz/native-editor-sliders.js)."""
 from hashlib import sha256
 from pathlib import Path
 import os

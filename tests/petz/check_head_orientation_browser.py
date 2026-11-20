@@ -87,11 +87,11 @@ with sync_playwright() as p:
     inventory = page.evaluate("""async () => {
       const {prepareBodyModel, prepareNativeShading, prepareNativeDepthOrder,
         prepareNativeGroupTimeline, prepareNativeBallStateTimeline, readNativeLookState,
-        BaseTexturePreview, bodyTextureRequests} = await import('/texture-body.js');
-      const {createNativeDepthOrderState} = await import('/renderer.js');
-      const {rotateHeadPoint, rotateNativeActorPoint, nativeActorTilt} = await import('/texture-orientation.js');
-      const {NativeFuzzLookup} = await import('/ball-surface.js');
-      const {NativeLineFuzzLookup,rasterNativeWhisker} = await import('/line-surface.js');
+        BaseTexturePreview, bodyTextureRequests} = await import('/petz/texture-body.js');
+      const {createNativeDepthOrderState} = await import('/petz/renderer.js');
+      const {rotateHeadPoint, rotateNativeActorPoint, nativeActorTilt} = await import('/petz/texture-orientation.js');
+      const {NativeFuzzLookup} = await import('/petz/ball-surface.js');
+      const {NativeLineFuzzLookup,rasterNativeWhisker} = await import('/petz/line-surface.js');
       const get = async (url,options) => {
         const response = await fetch(url,options);
         if (!response.ok) throw Error(`Head inventory request failed: ${response.status} ${url}`);

@@ -2,11 +2,11 @@ import test from 'node:test';
 
 import assert from 'node:assert/strict';
 
-import {mountNativeApplicationPage} from '../../web/native-application-page.js';
+import {mountNativeApplicationPage} from '../../web/petz/native-application-page.js';
 
-import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 
-import {browserImportPetKeys} from '../../web/browser-application-menu-platform.js';
+import {browserImportPetKeys} from '../../web/shared/browser-application-menu-platform.js';
 
 function page(){
 

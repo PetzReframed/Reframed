@@ -1,7 +1,7 @@
 import {readFileSync,statSync} from 'node:fs';
 import {performance} from 'node:perf_hooks';
 import {pathToFileURL} from 'node:url';
-import {createBrowserBallzPoseReplica,ballzPoseMatchesNative} from '../../web/browser-ballz-pose-replica.js';
+import {createBrowserBallzPoseReplica,ballzPoseMatchesNative} from '../../web/petz/browser-ballz-pose-replica.js';
 import {decodePosePacket,maxPosePacketText} from './pose-packet-fixture.mjs';
 export function replayPosePacket(text,create=createBrowserBallzPoseReplica,draws=1){
  const {actor,job,learned}=decodePosePacket(text),replica=create();replica.learn(learned);

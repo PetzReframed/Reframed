@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {register} from 'node:module';register('./fixtures/circus-toy-candidates/loader.mjs',import.meta.url);
-const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
-const {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind}=await import('../../web/native-family-room-toy-construction.js');
-const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY}=await import('../../web/native-family-room-toy-resource-inventory.js');
-const {createNativeConfettiBall,nativeConfettiBallTables}=await import('../../web/native-confetti-ball.js');
-const {createNativeTextureBitmap}=await import('../../web/native-texture-bitmap.js');
-const {createNativeActorDeletion}=await import('../../web/native-actor-deletion.js');
-const {createNativeFamilyRoomToyPhases}=await import('../../web/native-family-room-toy-phases.js');
+const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+const {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind}=await import('../../web/petz/native-family-room-toy-construction.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
+const {createNativeConfettiBall,nativeConfettiBallTables}=await import('../../web/petz/native-confetti-ball.js');
+const {createNativeTextureBitmap}=await import('../../web/petz/native-texture-bitmap.js');
+const {createNativeActorDeletion}=await import('../../web/petz/native-actor-deletion.js');
+const {createNativeFamilyRoomToyPhases}=await import('../../web/petz/native-family-room-toy-phases.js');
 const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(x=>x.container==='Toyz/Confetti Ball.toy');
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),shell={flag2d:1,field2f8:10,field2fc:0,field300:0,field304:0,field308:10,field30c:0},events=[],world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},global663238:{cursor:true},getShlGlobals:()=>shell,getNativeConfettiStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),nextRandom:()=>0},raw=world.allocateNativePetConstruction(0x3c9c),actor=createNativeFamilyRoomToyConstruction(world).construct(raw,module),s=actor.execution,main={name:'main',field0:{},field114:{field90:0,field98:0}},extra={name:'extra',field0:{},field114:{field90:0,field98:0}},answers=new Map();s.field3c24=main;s.field3c7c=extra;world.selectNativeConfettiGroup=(f,n)=>{events.push(['group',f,n]);f.field114.field90++;};world.destroyNativeConfettiFilm=(f,t,n)=>events.push(['delete',f,t,n]);world.setNativeAlpoInputCursor=(m,n)=>events.push(['cursor',m,n]);world.invokeNativeConfettiVirtual=(a,t,slot,...args)=>{events.push([slot,t,...args]);if(answers.has(slot))return answers.get(slot)(a,t,...args);if(slot===0x21c)return {held:true};if([0x190,0x220,0x2a4,0x6c,0x1f8,0x2a8].includes(slot))return;assert.fail(slot.toString(16));};return{heap,world,raw,actor,s,shell,events,answers,main,extra,api:createNativeConfettiBall(world)};}
 test('Confetti constructor publishes actual CannonFodder, relocated head, flags and preserves uninitialized shake age',()=>{const f=fixture();assert.equal(nativeFamilyRoomToyKind(f.s.field0),'confetti');assert.equal(f.s.field3c68,nativeConfettiBallTables(module).fodder);assert.equal(f.s.field130.field4+0x130,0x3c90);assert.equal(f.s.field3c90.field4,f.s.field3c90);assert.equal(f.s.field3c6c,0xa5a5a5a5|0);for(const n of[0x3c70,0x3c74,0x3c78,0x3c80,0x3c84,0x3c88,0x3c8c])assert.equal(f.s['field'+n.toString(16)],0);assert.equal(f.s.flag365d,1);assert.equal(f.s.flag3667,1);assert.equal(f.s.field366c,5);});

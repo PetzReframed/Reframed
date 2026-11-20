@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetEventInsertion,nativePetEventRow} from '../../web/native-pet-event-insertion.js';
-import {createNativePetEventDispatch} from '../../web/native-pet-event-dispatch.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetEventInsertion,nativePetEventRow} from '../../web/petz/native-pet-event-insertion.js';
+import {createNativePetEventDispatch} from '../../web/petz/native-pet-event-dispatch.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 test('dispatch destruction captures count and backing despite destructor callbacks replacing the live vector',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativePetEventDispatchStackBytes:n=>new Uint8Array(n).fill(0xa5)},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution;
  s.field0={address:0x5b88c0};s.field3b64={field0:NATIVE_AREA_TABLES.root};s.field3ee4={};const vector=s.field4b48;vector.field0=world.allocateNativePetConstruction(1);vector.field4=vector.field8=0;

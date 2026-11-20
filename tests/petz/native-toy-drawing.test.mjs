@@ -1,15 +1,15 @@
-import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeWorldFrameActorDrawing} from '../../web/native-world-frame-actor-drawing.js';
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeWorldFrameActorDrawing} from '../../web/petz/native-world-frame-actor-drawing.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionBallConstruction} from '../../web/native-adoption-ball-construction.js';
-import {createNativeAdoptionStarterToyConstruction} from '../../web/native-adoption-starter-toy-construction.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
-import {createNativeToyDrawing} from '../../web/native-toy-drawing.js';
-import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE} from '../../web/native-texture-ownership.js';
-import {createNativeRawMemory} from '../../web/native-raw-memory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
+import {createNativeToyDrawing} from '../../web/petz/native-toy-drawing.js';
+import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE} from '../../web/petz/native-texture-ownership.js';
+import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
 
 function fixture(kind='star'){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices};
@@ -40,7 +40,7 @@ test('Star reaches actual indexed Filmstrip pixels through the shared texture ow
 });
 
 test('Alpo filmstrip dispatch reuses the texture renderer across actors and observes live nested drawing',async()=>{
- const url=new URL('../../web/native-toy-drawing.js',import.meta.url);
+ const url=new URL('../../web/petz/native-toy-drawing.js',import.meta.url);
  const source=readFileSync(url,'utf8').replace(/from (['"])(\.\/[^'"]+)\1/g,(_,q,path)=>'from '+JSON.stringify(new URL(path,url).href))
   .replace('import {createNativeTextureDrawing}','import {createNativeTextureDrawing as makeTextureDrawing}')
   .replace('import {createNativePetDrawing}','import {createNativePetDrawing as makePetDrawing}');

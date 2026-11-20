@@ -22,7 +22,7 @@ export async function createBrowserNativeApplication(){
 }
 """
 RUN = """async()=>{
- const {createBrowserNativeApplicationWorker}=await import('/browser-native-application-host.js');
+ const {createBrowserNativeApplicationWorker}=await import('/petz/browser-native-application-host.js');
  const audio=new AudioContext();let runtime;
  try{runtime=await createBrowserNativeApplicationWorker({container:document.getElementById('game'),optionStorage:localStorage,audioContext:audio,viewport:()=>({left:0,top:0,right:1024,bottom:768})});
   try{await runtime.initialize();return{runtime:runtime.runtime,...runtime.snapshot()};}
@@ -37,14 +37,14 @@ def main():
   def do_GET(self):
    path=self.path.split('?',1)[0];status=200;kind='text/javascript'
    if path=='/':kind,body='text/html',b'<div id="game"></div>'
-   elif path=='/browser-native-application.js':body=RUNTIME.encode()
-   elif path=='/native-application-loader.js':body=b'export async function loadNativeApplicationPayload(){return {};}'
-   elif path=='/browser-native-pet-storage.js':body=b'export async function openBrowserNativePetStorage(){return {};}'
+   elif path=='/petz/browser-native-application.js':body=RUNTIME.encode()
+   elif path=='/petz/native-application-loader.js':body=b'export async function loadNativeApplicationPayload(){return {};}'
+   elif path=='/petz/browser-native-pet-storage.js':body=b'export async function openBrowserNativePetStorage(){return {};}'
    elif path=='/tests/petz/native-mouse-shift-fixture.js':body=(ROOT/path[1:]).read_bytes()
    else:
     name=path.removeprefix('/web/').removeprefix('/')
-    if '/' not in name and (ROOT/'web'/name).is_file():
-     body=(ROOT/'web'/name).read_bytes()
+    if '/' not in name and (ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).is_file():
+     body=(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_bytes()
      if self.server.old_gate and name=='native-shift-sprite-update.js':
       # A gate that does not know the Mouse root table (0x5b7124), as before the MouseSprite class was verified.
       gate=b'if (!isNativeFrameActorTable(table)) fail('

@@ -1,4 +1,4 @@
-import { createNativeFrameReference, clearNativeBallStateRaw, copyNativeBallStateRaw, nativeBallStatesEqualRaw } from "/native-frame-reference.js";
+import { createNativeFrameReference, clearNativeBallStateRaw, copyNativeBallStateRaw, nativeBallStatesEqualRaw } from "/petz/native-frame-reference.js";
 
 const key = offset => `field${offset.toString(16)}`;
 const resource = displacement => ({ field130: { field4: displacement } });

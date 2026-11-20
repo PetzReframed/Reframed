@@ -26,6 +26,6 @@ class WatchFireEvidence(unittest.TestCase):
   section=next(s for s in exe.sections if s.VirtualAddress<=0x26b3e8<s.VirtualAddress+s.Misc_VirtualSize)
   self.assertGreaterEqual(0x26b3e8,section.VirtualAddress+section.SizeOfRawData)
   exports={x.ordinal:x.address+0x400000 for x in exe.DIRECTORY_ENTRY_EXPORT.symbols}
-  rows=[json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}',(Path(__file__).parents[2]/'web/native-breed-startup-values.js').read_text())];self.assertEqual(len(rows),32)
+  rows=[json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}',(Path(__file__).parents[2]/'web/petz/native-breed-startup-values.js').read_text())];self.assertEqual(len(rows),32)
   for row in rows:
    module=pefile.PE(str(root/'Resource'/('Catz' if row['name'].endswith('.cat') else 'Dogz')/row['name']));a=struct.unpack('<I',module.get_data(row['vtableRva']+0x300,4))[0];code=module.get_data(a-0x10000000,6);self.assertEqual(code[:2],b'\xff\x25');imports={x.address:x for d in module.DIRECTORY_ENTRY_IMPORT for x in d.imports};self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]].ordinal],0x551f70)

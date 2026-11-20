@@ -24,9 +24,9 @@ def main():
         page.route(ORIGIN + '/**', route)
         page.goto(ORIGIN)
         result = page.evaluate("""async()=>{
-          const {createBrowserMessagePlatform}=await import('/browser-message-platform.js');
-          const {createNativeRuntimeMemory}=await import('/native-runtime-memory.js');
-          const {createNativeShellTimer}=await import('/native-shell-timer.js');
+          const {createBrowserMessagePlatform}=await import('/petz/browser-message-platform.js');
+          const {createNativeRuntimeMemory}=await import('/shared/native-runtime-memory.js');
+          const {createNativeShellTimer}=await import('/petz/native-shell-timer.js');
           const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
           const platform=createBrowserMessagePlatform(memory,{getCursorPosition:()=>({x:0,y:0})});
           const shell={flag29:0,flag3e6:0,flagb:1},options={field34:0,flag29:0};

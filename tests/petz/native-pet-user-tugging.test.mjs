@@ -1,13 +1,13 @@
-import {createNativeAdoptionStarterToyConstruction} from '../../web/native-adoption-starter-toy-construction.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeActorStorage } from '../../web/native-actor-storage.js';
-import { createNativePetUserTugging } from '../../web/native-pet-user-tugging.js';
-import {createNativePetManagers} from '../../web/native-pet-managers.js';
-import { constructNativeSpriteReference } from '../../web/native-reference-link.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeActorStorage } from '../../web/petz/native-actor-storage.js';
+import { createNativePetUserTugging } from '../../web/petz/native-pet-user-tugging.js';
+import {createNativePetManagers} from '../../web/petz/native-pet-managers.js';
+import { constructNativeSpriteReference } from '../../web/petz/native-reference-link.js';
 function fixture() {
   const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
   const actor = createNativeActorStorage(heap, heap.hostServices.allocateNativePetConstruction(0x4be4), 'pet');

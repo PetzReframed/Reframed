@@ -1,11 +1,11 @@
-import {createNativeAlpoPhysicsArea} from '../../web/native-alpo-physics-area.js';
+import {createNativeAlpoPhysicsArea} from '../../web/petz/native-alpo-physics-area.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeWildWestAreaConstruction,nativeWildWestAreaTables,NATIVE_WILD_WEST_MODULE_SHA256,isNativeWildWestAreaTable} from '../../web/native-wild-west-area-construction.js';
-import {createNativeWildWestAreaInitialization,NATIVE_WILD_WEST_REGIONS} from '../../web/native-wild-west-area-initialization.js';
-import {createNativeWildWestAreaDestruction} from '../../web/native-wild-west-area-destruction.js';
-import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeWildWestAreaConstruction,nativeWildWestAreaTables,NATIVE_WILD_WEST_MODULE_SHA256,isNativeWildWestAreaTable} from '../../web/petz/native-wild-west-area-construction.js';
+import {createNativeWildWestAreaInitialization,NATIVE_WILD_WEST_REGIONS} from '../../web/petz/native-wild-west-area-initialization.js';
+import {createNativeWildWestAreaDestruction} from '../../web/petz/native-wild-west-area-destruction.js';
+import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeAreaConstructionScratch:()=>new Uint8Array(52).fill(0xa5),getScriptCallbackGlobals:()=>({field4fc:3}),getNativeWildWestInitializationStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativeRegionAddStackBytes:n=>new Uint8Array(n).fill(0xa5),nextRandom:()=>assert.fail('no RNG in constructor or RealInit')},module={container:'Area/Wild West.env',sha256:NATIVE_WILD_WEST_MODULE_SHA256};const area=createNativeWildWestAreaConstruction(world).construct(world.allocateNativePetConstruction(0xcb0),module),api=createNativeWildWestAreaInitialization(world);world.initializeNativeWildWestDownloadArea=()=>{};return{heap,world,module,area,api};}
 
 test('RealInit corrects the loaded pump horizon while leaving unknown map dimensions unchanged',()=>{for(const divisor of[8,4]){const f=fixture(),raw=f.world.allocateNativePetConstruction(32),v=createNativeHeapRecordViews(f.heap,raw);v.pointers.add(24);const map=v.record(0,32),columns=f.world.allocateNativePetConstruction(512);map.field14=divisor;map.fieldc=96;map.field10=128;map.field4=600;map.field18=columns;const b=f.heap.bytes(columns),d=new DataView(b.buffer,b.byteOffset,b.byteLength);for(let i=0;i<128;i++)d.setInt32(i*4,600,true);f.world.initializeNativeWildWestDownloadArea=()=>{f.area.fieldc28=map;};f.api.initialize(f.area);assert.equal(d.getInt32(12*4,true),divisor===8?344:600);assert.equal(d.getInt32(11*4,true),600);assert.equal(d.getInt32(40*4,true),600);assert.equal(map.field4,divisor===8?-1:600);assert.equal(f.area.field65c,1);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});}});

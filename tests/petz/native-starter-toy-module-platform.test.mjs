@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {createNativeToyResourcesFromPayload} from '../../web/native-toy-resources.js';
-import {createNativeStarterToyModulePlatform} from '../../web/native-starter-toy-module-platform.js';
-import {createNativeStarterToyFactory} from '../../web/native-starter-toy-factory.js';
-import {nativeResourceModuleReferences} from '../../web/native-texture-resources.js';
+import {createNativeToyResourcesFromPayload} from '../../web/petz/native-toy-resources.js';
+import {createNativeStarterToyModulePlatform} from '../../web/petz/native-starter-toy-module-platform.js';
+import {createNativeStarterToyFactory} from '../../web/petz/native-starter-toy-factory.js';
+import {nativeResourceModuleReferences} from '../../web/petz/native-texture-resources.js';
 const root=fileURLToPath(new URL('../..',import.meta.url)),result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_toy_resources import native_toy_resource_packet;print(json.dumps(native_toy_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024});assert.equal(result.status,0,result.stderr);const payload=JSON.parse(result.stdout);
 test('module acquisition shares verified canonical owners and balances real registry references',async()=>{
  const provider=await createNativeToyResourcesFromPayload({payload}),factory=createNativeStarterToyFactory({}),platform=createNativeStarterToyModulePlatform({provider,factory,resourceRoot:'C:\\Petz\\Resource'}),h=platform.hostServices;
@@ -20,10 +20,10 @@ test('unknown paths, foreign owners and altered provider order cannot become nat
  assert.throws(()=>createNativeStarterToyModulePlatform({provider:{...provider,modules:[provider.modules[1],...provider.modules.slice(1)]},factory,resourceRoot:'.\\Resource'}),/ordering/);assert.equal(platform.diagnostics().outstandingModules,0);
 });
 
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeResourceLibrary,createBorrowedNativeResourceLibrary} from '../../web/native-resource-library.js';
-import {createNativeDownloadRegistry} from '../../web/native-download-registry.js';
-import {createNativeDownloadLoading} from '../../web/native-download-loading.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeResourceLibrary,createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
+import {createNativeDownloadRegistry} from '../../web/petz/native-download-registry.js';
+import {createNativeDownloadLoading} from '../../web/petz/native-download-loading.js';
 test('original packets parse then acquire and construct all four native actors through the actual loader',async()=>{
  const provider=await createNativeToyResourcesFromPayload({payload}),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),error={code:0,parameter:''},world={...heap.hostServices,...provider.hostServices,global66a348:null,global66a34c:0,global66a350:0,getNativeLoadInfoStackBytes:n=>new Uint8Array(n).fill(0xa5),getShlGlobals:()=>null,updateInitGasGuage(){},getRawMemoryErrorState:()=>error,reportRawMemoryDiagnostic:()=>assert.fail('native failure'),nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null};
  const factory=createNativeStarterToyFactory(world,heap),platform=createNativeStarterToyModulePlatform({provider,factory,resourceRoot:'.\\Resource'});Object.assign(world,platform.hostServices,factory.hostServices);
@@ -40,7 +40,7 @@ test('original packets parse then acquire and construct all four native actors t
 
 test('catalog export bridge rejects forged tokens and unacquired modules before dispatch',async()=>{const provider=await createNativeToyResourcesFromPayload({payload}),factory=createNativeStarterToyFactory({}),platform=createNativeStarterToyModulePlatform({provider,factory,resourceRoot:'C:\\Petz\\Resource'}),h=platform.hostServices,module=provider.modules[0],entry=factory.getProcAddress(module,'GetLoadInfo');assert.throws(()=>h.invokeNativeCatalogLoadInfoExport(module,entry),/acquired original/);h.loadLibraryA('C:\\Petz\\Resource\\'+module.container.replaceAll('/','\\'));assert.throws(()=>h.invokeNativeCatalogLoadInfoExport(module,{...entry}),/captured canonical/);h.freeLibrary(module);assert.equal(platform.diagnostics().outstandingModules,0);});
 test('a module registered by a later wrapper platform keeps the earlier factory exports the wrapper lacks',async()=>{
- const {createNativeToyModulePlatform}=await import('../../web/native-starter-toy-module-platform.js');
+ const {createNativeToyModulePlatform}=await import('../../web/petz/native-starter-toy-module-platform.js');
  const provider=await createNativeToyResourcesFromPayload({payload}),factory=createNativeStarterToyFactory({}),platform=createNativeStarterToyModulePlatform({provider,factory,resourceRoot:'C:/Petz/Resource'});
  const module=provider.modules.find(m=>m.container==='Toyz/Tennis Ball.toy'),filmstrip=Object.freeze({name:'GetFilmstrip'}),wrapper={getProcAddress:(m,name)=>m===module&&name==='GetFilmstrip'?filmstrip:null,invokeExport:()=>'wrapper'};
  const later=createNativeToyModulePlatform({provider:{moduleRegistry:provider.moduleRegistry,modules:[module]},factory:wrapper,resourceRoot:'C:/Petz/Resource'},[{container:module.container,sha256:module.sha256}]),h=later.hostServices;

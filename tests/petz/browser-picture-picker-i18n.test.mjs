@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
-import {normalizeBrowserPicture,createBrowserPicturePicker} from '../../web/browser-picture-picker.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {normalizeBrowserPicture,createBrowserPicturePicker} from '../../web/petz/browser-picture-picker.js';
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function dom(){
  const doc={activeElement:null,adoptedStyleSheets:[],addEventListener(){},timers:[],defaultView:{navigator:{clipboard:{writeText:async()=>{}}},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};

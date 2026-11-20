@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetRestoredAdmission} from '../../web/native-pet-restored-admission.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeShellStorage} from '../../web/native-shell-construction.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {NATIVE_DOWNLOAD_AREA_TABLES} from '../../web/native-download-area-construction.js';
-import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
+import {createNativePetRestoredAdmission} from '../../web/petz/native-pet-restored-admission.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {NATIVE_DOWNLOAD_AREA_TABLES} from '../../web/petz/native-download-area-construction.js';
+import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},alloc=world.allocateNativePetConstruction,actor=createNativeActorStorage(heap,alloc(0x4be4),'pet'),shell=createNativeShellStorage(alloc(0x764));actor.execution.field0={address:0x5b88c0};const put=(p,o,n)=>{const b=heap.bytes(p,o,4);new DataView(b.buffer,b.byteOffset,4).setInt32(0,n,true);};for(const[o,n]of[[0x2ac,10],[0x2b0,20],[0x2b4,650],[0x2b8,500]])put(shell,o,n);world.getShell=()=>shell;world.global66a820={field0:NATIVE_AREA_TABLES.root};const values=[],events=[];world.nextRandom=()=>{events.push('random');return values.shift()??0;};return{heap,world,alloc,actor,shell,put,values,events,api:createNativePetRestoredAdmission(world)};}
 test('restore copies returned haul point before native offscreen coordinate publication and delay20',()=>{const f=fixture();f.values.push(8);const table=f.actor.execution.field0;f.world.invokeNativePetRestoredAdmissionVirtual=(a,t,s,...args)=>{f.events.push(s);if(s===0x948)return{field0:123,field4:234};if(s===0x38){assert.equal(t,table);assert.deepEqual(args.slice(1),[-490,2]);assert.equal(args[0].field0,10);assert.equal(args[0].field4,20);assert.equal(a.execution.field4904,123);assert.equal(a.execution.field4908,234);}};f.api.invoke(f.actor,table,0x91c);assert.deepEqual(f.events,[0x918,0x948,'random',0x38]);assert.equal(f.actor.execution.field4928,20);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('haul captures RNG after second shell getter and retains it across next two getters',()=>{const f=fixture(),first=f.world.nextRandom;let n=0;f.world.getShell=()=>{if(++n===3)f.world.nextRandom=()=>{throw Error('replacement');};return f.shell;};f.values.push(8,12);const out={};f.api.haul(out);assert.deepEqual(out,{field0:62,field4:73});assert.equal(n,4);assert.equal(f.events.length,2);});

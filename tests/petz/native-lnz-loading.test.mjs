@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import {
   createNativeLnzLoading, createNativeLnzLoadingStorage,
   createNativeLnzLoadingSectionStorage, NATIVE_LNZ_LOADING_CONSUMERS,
-} from "../../web/native-lnz-loading.js";
-import { createNativeLnzConstruction } from "../../web/native-lnz-construction.js";
-import { nativeDefinitionColor } from "../../web/color-state.js";
-import { createNativeLnzAdjustmentStorage } from "../../web/native-lnz-clothing-loading.js";
-import { createNativeLnzPaintStorage } from "../../web/native-lnz-lines-paint.js";
-import { createNativeLnzClothingConstruction } from "../../web/native-lnz-clothing-construction.js";
+} from "../../web/petz/native-lnz-loading.js";
+import { createNativeLnzConstruction } from "../../web/petz/native-lnz-construction.js";
+import { nativeDefinitionColor } from "../../web/petz/color-state.js";
+import { createNativeLnzAdjustmentStorage } from "../../web/petz/native-lnz-clothing-loading.js";
+import { createNativeLnzPaintStorage } from "../../web/petz/native-lnz-lines-paint.js";
+import { createNativeLnzClothingConstruction } from "../../web/petz/native-lnz-clothing-construction.js";
 
 const bytes = text => Uint8Array.from([...text].map(c => c.charCodeAt(0)).concat(0));
 const headShotRows = ["7", "10", "20", "30", "40", "50", "60", "70,80", "90,100", "110,120"];
@@ -1133,7 +1133,7 @@ test("default433b80 collection is reused with reset, text, RNG and actual parser
   assert.equal(f.lnz.field4, 1);
 });
 
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 test('available groups reads shared paint rows at base/interior storage and preserves every owner byte',()=>{
  for(const offset of [0,12]){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),base=heap.hostServices.allocateNativePetConstruction(offset+0x120),raw=heap.bytes(base,offset,0x120),data=new DataView(raw.buffer,raw.byteOffset,raw.length);data.setInt32(0x48,4,true);data.setInt32(0xd8,7,true);const before=raw.slice(),lnz={field8:1,field10:0,fieldf7d4:Int32Array.of(2),field8dc:[{field8:{field0:raw,field4:2,field8:2}}],fieldffd8:new Int32Array(15)};createNativeLnzLoading({}).availableGroups(lnz);assert.equal(lnz.fieldffd4,12);assert.deepEqual([...lnz.fieldffd8],[0,1,3,5,6,8,9,10,11,12,13,14,-1,-1,-1]);assert.deepEqual(raw,before);}
 });

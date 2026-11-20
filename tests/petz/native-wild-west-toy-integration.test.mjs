@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind,nativeFamilyRoomToyTables} from '../../web/native-family-room-toy-construction.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {createNativeFamilyRoomToyInitialization} from '../../web/native-family-room-toy-initialization.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind,nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {createNativeFamilyRoomToyInitialization} from '../../web/petz/native-family-room-toy-initialization.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 const rows=[['Longhorn Skull','wwfind',0x3c74,0x3c68,57],['Arrowhead','wwfind',0x3c74,0x3c68,56],['Fossil','wwfind',0x3c74,0x3c68,55],['Rattlesnake Tail','wwfind',0x3c74,0x3c68,58],['Tumbleweedz','tumbleweed',0x3c7c,0x3c70,73],['Desert Tortoise','tortoise',0x3c94,0x3c88,69]];
 const staged=rows.every(([name])=>inventory.some(r=>r.container===`Toyz/${name}.toy`));
 test('six original candidate constructors retain distinct displaced heads, native flags and real property dispatch',{skip:!staged},()=>{

@@ -2,7 +2,7 @@
 
 The Application startup case (check_browser_application_startup.py) plays one session twice: once with every file
 loaded before the start (delivery all) and once with rooms on demand (delivery rooms: a room's byte files are
-fetched in the update that builds it, the world held meanwhile; web/native-asset-store.js). A bundle whose rooms
+fetched in the update that builds it, the world held meanwhile; web/petz/native-asset-store.js). A bundle whose rooms
 travel as JPEG XL forms is played three times: delivery all then also holds the world at a room's first entry (its
 form is rebuilt there), and delivery shadow (every file loaded and rebuilt before the start) is the reference. The session starts
 without pets (the game moves to the Adoption Center, where strays come and go) and travels to each room of --route
@@ -15,7 +15,7 @@ ends is also the proof that no missing byte was read.
 Two things make the comparison exact. The fixture answers the intro pages and message boxes itself, at update
 boundaries (answer_dialogs): a Playwright click comes at a real-time moment and moves the pointer, so the cursor
 sprite would move at another update in every run. And a refresh checkpoint hands its pointer numbers back
-(web/native-runtime-memory.js scratchTokens): a room wait shifts when checkpoints run, which must not renumber the
+(web/shared/native-runtime-memory.js scratchTokens): a room wait shifts when checkpoints run, which must not renumber the
 pointers the game stores afterwards. A pet made in the session (a room's host) takes its GUID from UuidCreate,
 which is random in every run: the fixture seeds it (seeded_uuids).
 `canonical` (pointer tokens renamed by first appearance) is a diagnostic only: when the raw hashes differ and the

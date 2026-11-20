@@ -1,6 +1,6 @@
-import {createNativeGoalTargetTypes} from '../../web/native-goal-target-types.js';
+import {createNativeGoalTargetTypes} from '../../web/petz/native-goal-target-types.js';
 import {chooseMount,overlaps} from './native-bird-feeder-departure-placement.mjs';
-import {isNativeBirdFeederTable,isNativeBirdFeederBirdTable} from '../../web/native-bird-feeder.js';
+import {isNativeBirdFeederTable,isNativeBirdFeederBirdTable} from '../../web/petz/native-bird-feeder.js';
 const box=s=>[s.field140,s.field144,s.field148,s.field14c];
 const nil=x=>x===null||x===0;
 function environment(R){const {world:w,heap:h,manager:m,windows}=R.owners,area=w.global66a820,sh=w.getShlGlobals(),el=windows.clientElement(sh.field540),b=el.getBoundingClientRect();return{w,h,m,area,sh,transform:{left:b.left,top:b.top,sx:b.width/el.clientWidth,sy:b.height/el.clientHeight,width:el.clientWidth,height:el.clientHeight}};}

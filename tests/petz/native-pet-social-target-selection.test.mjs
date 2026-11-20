@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetSocialTargetSelection} from '../../web/native-pet-social-target-selection.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePetSocialTargetSelection} from '../../web/petz/native-pet-social-target-selection.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};const head={};head.field4=head;head.field8=head;const shelf={field130:{field4:0}};world.global66ab54=shelf;world.resolveReferenceLinkHead=()=>head;const read=p=>{const w=x=>new Int32Array(heap.bytes(x).buffer,heap.bytes(x).byteOffset,p.field14);return Array.from(w(p.field10),(a,i)=>[a,w(p.field1c)[i],w(p.field28)[i]]);};return{heap,world,actor,head,shelf,read,api:createNativePetSocialTargetSelection(world)};}
 const balanced=f=>{assert.equal(f.heap.diagnostics().heapAllocations,1);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});assert.equal(f.head.field4,f.head);};
 test('870 always checks shelf after weight100 query and chooses only when both results exist',()=>{for(const present of[false,true])for(const chance of[0,1]){const f=fixture(),events=[];f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,...args)=>{events.push(s);if(s===0x83c){assert.deepEqual(f.read(args[0]),[[8,0,100]]);return present?a:null;}if(s===0x350)return 1;assert.equal(s,0x2b8);assert.deepEqual(args,[75]);assert.equal(f.head.field4,f.head);return chance;};assert.equal(f.api.select(f.actor,0x870),present&&chance?f.actor:f.shelf);assert.deepEqual(events,present?[0x83c,0x350,0x2b8]:[0x83c,0x350]);balanced(f);}});

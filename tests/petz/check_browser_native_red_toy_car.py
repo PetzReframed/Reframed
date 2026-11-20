@@ -100,7 +100,7 @@ def run(browser,origin,runtime):
    wait(2);result['parkedWhileFrozen']=car()
    print(json.dumps({'stage':'red_toy_car-before-refresh','runtime':runtime,'before':parked}),flush=True)
    page.screenshot(path=str(ROOT/f'local/red-toy-car-{runtime}-use.png'))
-   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
    # Observe the restored car at once: it is a fresh constructor state whose next goal may start driving.
    first=None;until=time.monotonic()+600
    while first is None and time.monotonic()<until:

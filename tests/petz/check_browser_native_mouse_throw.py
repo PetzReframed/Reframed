@@ -16,7 +16,7 @@ from tests.petz.native_application_context import native,application_worker
 from tests.petz.check_browser_native_options import start
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.petz.check_browser_native_held_toy_position import STATE as VIEW
-MICE=r"""async R=>{const{NATIVE_MOUSE_SPRITE_TABLES}=await import('/native-mouse-sprite-construction.js');const{world:w,heap:h}=R.owners,m=w.global66a810,sh=w.getShlGlobals(),screen=sh.field2ac;
+MICE=r"""async R=>{const{NATIVE_MOUSE_SPRITE_TABLES}=await import('/petz/native-mouse-sprite-construction.js');const{world:w,heap:h}=R.owners,m=w.global66a810,sh=w.getShlGlobals(),screen=sh.field2ac;
  const scene=h.pointerWords(m.field4c).slice(0,m.field50).filter(Boolean),box=a=>{const s=a.execution;return[s.field140,s.field144,s.field148,s.field14c];};
  const inside=(x,y,b)=>x>=b[0]&&x<b[2]&&y>=b[1]&&y<b[3];
  return scene.filter(a=>a.execution?.field0===NATIVE_MOUSE_SPRITE_TABLES.root).map(a=>{const s=a.execution,b=box(a),others=scene.filter(o=>o!==a&&o.execution?.field3b64===s.field3b64).map(box);let free=null;

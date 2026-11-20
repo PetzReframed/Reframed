@@ -34,7 +34,7 @@ FAMILY = ROOT / 'local' / 'browser-family-input' / 'native-family.pet'
 DIALOG = '[data-native-dialog-id="183"]'
 CONTROL = lambda id: f'{DIALOG} [data-native-control-id="{id}"]'
 TREE = '[data-native-window-class="Petz 5 Shell Window Class by PF.Magictree"]'
-STORED_NAMES = r"""async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return (await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}"""
+STORED_NAMES = r"""async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return (await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}"""
 STATE = r"""R=>{const w=R.owners.world,h=R.owners.heap,d=h.bytes(w.getNativeApplicationGlobals(),0x14,16),v=new DataView(d.buffer,d.byteOffset,16);
  return{open:w.global659544!==null&&w.global659544!==0,loop:Boolean(w.nativeFamilyTreeLoop),generations:w.global658ae0,cell:w.global658adc,width:w.global658e04,height:w.global658f14,h:w.global6590e0,v:w.global659214,pet:w.global658f2c,
   position:[0,4,8,12].map(o=>v.getInt32(o,true))};}"""

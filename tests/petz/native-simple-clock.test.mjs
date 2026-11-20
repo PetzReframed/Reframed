@@ -1,13 +1,13 @@
-import {withNativeSavedToyReadIdentity} from '../../web/native-saved-toy-read-identity.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createNativeOptionWriting} from '../../web/native-option-writing.js';
-import {createNativeFamilyRoomToyInitialization} from '../../web/native-family-room-toy-initialization.js';
+import {withNativeSavedToyReadIdentity} from '../../web/petz/native-saved-toy-read-identity.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createNativeOptionWriting} from '../../web/petz/native-option-writing.js';
+import {createNativeFamilyRoomToyInitialization} from '../../web/petz/native-family-room-toy-initialization.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeSimpleClock} from '../../web/native-simple-clock.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeSimpleClock} from '../../web/petz/native-simple-clock.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),raw=heap.hostServices.allocateNativePetConstruction(0x3c8c),actor=createNativeActorStorage(heap,raw,'alpo'),s=actor.execution,views=createNativeHeapRecordViews(heap,raw),tail=views.record(0x3c68,24),events=[],frames=[];

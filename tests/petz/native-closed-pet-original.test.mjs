@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 test('closed-session durable Pouncer loads complete fresh native owners and releases them',context=>{
  if(!process.env.PETZ_CLOSED_PET_FILE){context.skip('requires artifact from actual populated browser shutdown');return;}
  const saved=new Uint8Array(readFileSync(process.env.PETZ_CLOSED_PET_FILE));

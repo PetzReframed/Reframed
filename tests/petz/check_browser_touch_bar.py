@@ -57,7 +57,7 @@ def idle_page(browser,origin,out,result):
  def open_(script=None,**options):
   context=browser.new_context(**options)
   if script:context.add_init_script(script)
-  page=context.new_page();page.goto(origin);page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+  page=context.new_page();page.goto(origin);page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   page.wait_for_function("()=>entryModule.applicationSession?.snapshot().phase==='idle'",timeout=30000);return context,page
  context,page=open_(viewport={'width':1200,'height':900});row=page.evaluate(PROBE,True);result['mouseDesktop']=row;assert not row['shown'] and row['maxTouchPoints']==0,row;context.close()
  context,page=open_(TOUCHSCREEN,viewport={'width':1200,'height':900});row=page.evaluate(PROBE,True);result['touchscreenDesktop']=row

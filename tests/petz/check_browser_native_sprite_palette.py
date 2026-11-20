@@ -24,7 +24,7 @@ from tests.petz.check_browser_native_room_inventory import run as run_salon
 ROOT = Path(__file__).parents[2]
 GAME = Path(os.environ.get('PETZ_GAME_DIR', 'D:/Others/Petz 5'))
 CAPTURE = """async R=>{
- const {createNativeTextureSpritePixels}=await import('/native-texture-sprite-pixels.js');
+ const {createNativeTextureSpritePixels}=await import('/petz/native-texture-sprite-pixels.js');
  const w=R.owners.world,m=R.owners.manager;
  const a=m.actors.slice(0,m.actorCount).find(a=>a?.execution.field0?.module?.container==='Toyz/Wood Cat Brush.toy');
  const f=a.execution.field3c24,shared=f.field148,absolute=f.field112;

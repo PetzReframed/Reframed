@@ -1,9 +1,9 @@
-import {nativePetTokenArray,bindNativePetManagerStorage} from '../../web/native-pet-manager-storage.js';
-import {constructNativeEmotionToken,NATIVE_EMOTION_MANAGER_VTABLE} from '../../web/native-pet-emotions.js';
+import {nativePetTokenArray,bindNativePetManagerStorage} from '../../web/petz/native-pet-manager-storage.js';
+import {constructNativeEmotionToken,NATIVE_EMOTION_MANAGER_VTABLE} from '../../web/petz/native-pet-emotions.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetGoalTargetReadiness} from '../../web/native-pet-goal-target-readiness.js';
-import {createNativeGoalChaseFilter} from '../../web/native-goal-chase-filter.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePetGoalTargetReadiness} from '../../web/petz/native-pet-goal-target-readiness.js';
+import {createNativeGoalChaseFilter} from '../../web/petz/native-goal-chase-filter.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),target={execution:{field0:{address:123}}},events=[];actor.execution.field0={address:0x5b88c0};actor.execution.field3d54={field0:{address:1}};
  const world={global66acf8:null,global66a338:target,getNativePetGoalTargetReadinessStackBytes:n=>new Uint8Array(n).fill(0xa5),invokeNativeGoalCandidateOwnerVirtual(a,t,s,...args){events.push([a,t,s,...args]);if(s===0x760){args[1].field0=50;return 99;}if(s===0x26c)return true;if(s===0x414)return 51;if(s===0x72c)return 90;return 0;},invokeNativeGoalTargetDramaVirtual(d,t,s,k,p){events.push(['drama',d,t,s,k,p]);return 50;}};return{heap,actor,target,events,world,api:createNativePetGoalTargetReadiness(world)};}
 test('target readiness honors output cell, signed50 boundary and five live Drama reloads',()=>{const f=fixture(),old=f.actor.execution.field3d54,newDrama={field0:{address:2}};f.world.invokeNativeGoalTargetDramaVirtual=(d,t,s,k,p)=>{f.events.push(k);assert.equal(p,f.target);assert.equal(s,0x1c);assert.equal(d,k===2?old:newDrama);assert.equal(t,d.field0);f.actor.execution.field3d54=newDrama;return 50;};assert.equal(f.api.willing(f.actor,f.target),true);assert.deepEqual(f.events.filter(Number.isInteger),[2,4,6,8,10]);assert.equal(f.heap.stackDiagnostics().frames,0);});

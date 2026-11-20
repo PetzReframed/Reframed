@@ -12,22 +12,22 @@
 // and restore other services in the middle of a run.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativePetUpdate as NEW_UPDATE } from '../../web/native-pet-update.js';
+import { createNativePetUpdate as NEW_UPDATE } from '../../web/petz/native-pet-update.js';
 import { createNativePetUpdate as OLD_UPDATE } from './native-pet-update-sixteenth-reference.js';
-import { createNativePetUpdatePhases as NEW_PHASES } from '../../web/native-pet-update-phases.js';
+import { createNativePetUpdatePhases as NEW_PHASES } from '../../web/petz/native-pet-update-phases.js';
 import { createNativePetUpdatePhases as OLD_PHASES } from './native-pet-update-phases-sixteenth-reference.js';
-import { createNativePetting } from '../../web/native-petting.js';
-import { createNativePettingCleanup } from '../../web/native-petting-cleanup.js';
-import { createNativePettingContact } from '../../web/native-petting-contact.js';
-import { createNativeWorldUpdate } from '../../web/native-world-update.js';
-import { NATIVE_REFERENCE_LINK_VTABLE } from '../../web/native-reference-link.js';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeActorStorage } from '../../web/native-actor-storage.js';
-import { createNativeAlpoConstruction } from '../../web/native-alpo-construction.js';
-import { createNativeUpdateInterfaceConstruction } from '../../web/native-update-interface-construction.js';
-import { createNativeHostInitialization } from '../../web/native-host-initialization.js';
-import { createNativeSceneMembership } from '../../web/native-scene-membership.js';
-import { createNativeOberonStorage, createNativeOberonConstruction, bindNativeOberonGlobals } from '../../web/native-oberon-construction.js';
+import { createNativePetting } from '../../web/petz/native-petting.js';
+import { createNativePettingCleanup } from '../../web/petz/native-petting-cleanup.js';
+import { createNativePettingContact } from '../../web/petz/native-petting-contact.js';
+import { createNativeWorldUpdate } from '../../web/petz/native-world-update.js';
+import { NATIVE_REFERENCE_LINK_VTABLE } from '../../web/petz/native-reference-link.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeActorStorage } from '../../web/petz/native-actor-storage.js';
+import { createNativeAlpoConstruction } from '../../web/petz/native-alpo-construction.js';
+import { createNativeUpdateInterfaceConstruction } from '../../web/petz/native-update-interface-construction.js';
+import { createNativeHostInitialization } from '../../web/petz/native-host-initialization.js';
+import { createNativeSceneMembership } from '../../web/petz/native-scene-membership.js';
+import { createNativeOberonStorage, createNativeOberonConstruction, bindNativeOberonGlobals } from '../../web/petz/native-oberon-construction.js';
 
 function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const failure = error => `error ${error?.constructor?.name} ${error?.message} ${error?.nativeCode ?? ''}`;

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeLnzFurParser } from "../../web/native-lnz-fur-parser.js";
-import { createNativeLnzFurLifecycle } from "../../web/native-lnz-fur-lifecycle.js";
-import { nativeLnzFurAllocationOwner } from "../../web/native-lnz-fur-storage.js";
+import { createNativeLnzFurParser } from "../../web/petz/native-lnz-fur-parser.js";
+import { createNativeLnzFurLifecycle } from "../../web/petz/native-lnz-fur-lifecycle.js";
+import { nativeLnzFurAllocationOwner } from "../../web/petz/native-lnz-fur-storage.js";
 
 const vector = () => ({ field0: null, field4: 0, field8: 0 });
 const encoded = value => new TextEncoder().encode(`${value}\0`);

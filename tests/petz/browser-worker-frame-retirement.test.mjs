@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBrowserFramePresenter} from '../../web/browser-frame-presenter.js';
-import {composeBrowserFramePoses} from '../../web/browser-frame-motion.js';
-import {createBrowserWorkerCanvases} from '../../web/browser-worker-canvas.js';
-import {createBrowserCaseSearch} from '../../web/browser-case-search.js';
-import {createBrowserRemotePageObjects} from '../../web/browser-remote-objects.js';
-const read=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8');
+import {createBrowserFramePresenter} from '../../web/petz/browser-frame-presenter.js';
+import {composeBrowserFramePoses} from '../../web/petz/browser-frame-motion.js';
+import {createBrowserWorkerCanvases} from '../../web/petz/browser-worker-canvas.js';
+import {createBrowserCaseSearch} from '../../web/petz/browser-case-search.js';
+import {createBrowserRemotePageObjects} from '../../web/petz/browser-remote-objects.js';
+const read=name=>readFileSync(new URL('../../web/petz/'+name,import.meta.url),'utf8');
 const hostSource=read('browser-native-application-host.js'),connectBody=hostSource.slice(hostSource.indexOf('export function connectBrowserPageWorker'),hostSource.indexOf('export async function createBrowserNativeApplicationWorker')).replace('export function','function');
 
 // Actual page presenter/object table and connector, with an inert transport.

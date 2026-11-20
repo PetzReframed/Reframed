@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const source=readFileSync(new URL('../../web/browser-ballz-pose-frames.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../web/petz/browser-ballz-pose-frames.js',import.meta.url),'utf8');
 const start=source.indexOf('export function interpolateBallzPose('),end=source.indexOf('\nexport function createBrowserBallzPoseFrames(',start);
 assert.ok(start>=0&&end>start);
 const current=source.slice(start,end).replace(/^export /,'');

@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from '../../web/browser-frame-motion.js';
-import {createBrowserFrameProducer,carryBrowserFrameOverlays} from '../../web/browser-frame-producer.js';
-import {createBrowserFrameGpu} from '../../web/browser-frame-gpu.js';
-import {browserFramePhaseRate} from '../../web/browser-game-speed.js';
-import {browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowserBallzPoseLink} from '../../web/browser-ballz-pose-link.js';
+import {composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from '../../web/petz/browser-frame-motion.js';
+import {createBrowserFrameProducer,carryBrowserFrameOverlays} from '../../web/petz/browser-frame-producer.js';
+import {createBrowserFrameGpu} from '../../web/petz/browser-frame-gpu.js';
+import {browserFramePhaseRate} from '../../web/shared/browser-game-speed.js';
+import {browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowserBallzPoseLink} from '../../web/petz/browser-ballz-pose-link.js';
 
 // Run the complete factory with its real dependencies and observe its private
 // queues and transfer result without replacing presentation or scheduling.
-const source=readFileSync(new URL('../../web/browser-frame-presenter.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../web/petz/browser-frame-presenter.js',import.meta.url),'utf8');
 const start=source.indexOf('export function createBrowserFramePresenter');
 assert.ok(start>=0);
 const marker='return api;';

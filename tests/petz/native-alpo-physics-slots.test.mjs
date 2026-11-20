@@ -5,22 +5,22 @@
 // RF-A98A51D5: a thrown Mouse (MouseSprite 5b7124) asked +1d4 and had no route.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {createNativeAlpoPhysics} from '../../web/native-alpo-physics.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {NATIVE_HART_TABLES} from '../../web/native-hart-construction.js';
-import {NATIVE_DOOR_TABLES} from '../../web/native-adoption-door.js';
-import {NATIVE_UTILITY_SPRITE_VTABLES} from '../../web/native-pet-utility-sprites.js';
-import {NATIVE_BANNER_SPRITE_TABLES} from '../../web/native-banner-sprite-construction.js';
-import {NATIVE_ADOPTION_SPRITE_TABLES} from '../../web/native-adoption-sprite-construction.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {NATIVE_FOOTPRINT_TABLES} from '../../web/native-footprint.js';
-import {nativeFamilyRoomToyTables} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeFamilyRoomBackground} from '../../web/native-family-room-background.js';
-import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativeAlpoPhysics} from '../../web/petz/native-alpo-physics.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {NATIVE_HART_TABLES} from '../../web/petz/native-hart-construction.js';
+import {NATIVE_DOOR_TABLES} from '../../web/petz/native-adoption-door.js';
+import {NATIVE_UTILITY_SPRITE_VTABLES} from '../../web/petz/native-pet-utility-sprites.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from '../../web/petz/native-banner-sprite-construction.js';
+import {NATIVE_ADOPTION_SPRITE_TABLES} from '../../web/petz/native-adoption-sprite-construction.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {NATIVE_FOOTPRINT_TABLES} from '../../web/petz/native-footprint.js';
+import {nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeFamilyRoomBackground} from '../../web/petz/native-family-room-background.js';
+import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
 
 const rect=r=>[r.field0,r.field4,r.field8,r.fieldc];
 function fixture(){

@@ -1,28 +1,28 @@
-import { runTrace, TRACE_LIMITS } from "/script-vm.js";
-import { traceAction } from "/script-trace.js";
+import { runTrace, TRACE_LIMITS } from "/petz/script-vm.js";
+import { traceAction } from "/petz/script-trace.js";
 import { goalRequestWeight, chooseGoalRequest, idleGoalFilter, initialIdlePlan, idleActionForSpecies,
   BEHAVIOR_TRAIT_NAMES, stepBehaviorValue, readBehaviorTrait, map0To100ToRange, mapTraitToRange,
   lookupGoalAssociation, validateGoalAssociations, projectGoalAttitude, resolveGoalAssociationToken,
   createDefaultGoalRegistry, registerGoalIdentity, matchBehaviorTrait,
   lookupSpriteAssociation, createSpriteDescriptor, overlapDataValues, descriptorSimilarity, matchSpriteAttitude, projectSpriteAttitude,
   distantDogBarkingFilter, distantDogBarkingPlan, patchBackYardScripts,
-  createCatMomentState, stepCatMoment, evaluatePetScriptCallback, NativeRandom, nativeTimerRandomSeed } from "/goal-selection.js";
+  createCatMomentState, stepCatMoment, evaluatePetScriptCallback, NativeRandom, nativeTimerRandomSeed } from "/petz/goal-selection.js";
 import { NATIVE_GOAL_LABELS, NATIVE_DEFAULT_GOAL_CODES, NATIVE_DEFAULT_GOAL_LIBRARY_ID,
-  NATIVE_BACK_YARD_GOAL } from "/native-goals.js";
-import { nearbyPetInteractionChance, findTugToy, tugGoalFilter, createTugProbeSample, probeTugGoal } from "/tug-goal.js";
-import { createPetWillingness, samplePercentChance } from "/pet-willingness.js";
-import { knowsSprite, lookupSpriteAffinity, isTrainableTreat, getSpriteRelationship } from "/sprite-relationships.js";
-import { alleleHasState, allelePickState, meetFoodFinickinessRequirement } from "/food-acceptance.js";
-import { assignDataValue, createDefaultDataValue } from "/goal-selection.js";
-import { testAdjectiveValue, screenAdjectiveMatch, findFoodSceneCandidates, createSpriteSpatialReaders } from "/sprite-scene.js";
-import { collectSceneToys, genericFindToyMatch } from "/toy-search.js";
-import { createNativeSpriteContext } from "/sprite-context.js";
-import { scanRecursiveHostChildren } from "/sprite-scene.js";
-import { findFavoriteSprite, findFavoriteToy } from "/favorite-toy.js";
-import { createToyProbeSample, probeToySearch } from "/toy-probe.js";
-import { createTugExecution, createTugPlanToken, planPhasePosition } from "/tug-execution.js";
-import { createTugExecutionSample, createTugAcquisitionSample, createTugStackSample, createTugPlaybackSample, createTugFrameSample, createTugLayeredSample, createTugSchedulingSample, createTugPrimaryActionSample, createTugGazeDialogSample, createTugSpatialSample, createTugSoundSample, createTugResourceSample, createTugFrameCacheSample, createTugRawModificationSample, createTugRawAnatomySample, createTugBaseSizesSample, createTugFrameSizingSample, probeTugExecution } from "/tug-execution-probe.js";
-import { createTugRewardLearning, reinforceAssociation } from "/tug-reward.js";
+  NATIVE_BACK_YARD_GOAL } from "/petz/native-goals.js";
+import { nearbyPetInteractionChance, findTugToy, tugGoalFilter, createTugProbeSample, probeTugGoal } from "/petz/tug-goal.js";
+import { createPetWillingness, samplePercentChance } from "/petz/pet-willingness.js";
+import { knowsSprite, lookupSpriteAffinity, isTrainableTreat, getSpriteRelationship } from "/petz/sprite-relationships.js";
+import { alleleHasState, allelePickState, meetFoodFinickinessRequirement } from "/petz/food-acceptance.js";
+import { assignDataValue, createDefaultDataValue } from "/petz/goal-selection.js";
+import { testAdjectiveValue, screenAdjectiveMatch, findFoodSceneCandidates, createSpriteSpatialReaders } from "/petz/sprite-scene.js";
+import { collectSceneToys, genericFindToyMatch } from "/petz/toy-search.js";
+import { createNativeSpriteContext } from "/petz/sprite-context.js";
+import { scanRecursiveHostChildren } from "/petz/sprite-scene.js";
+import { findFavoriteSprite, findFavoriteToy } from "/petz/favorite-toy.js";
+import { createToyProbeSample, probeToySearch } from "/petz/toy-probe.js";
+import { createTugExecution, createTugPlanToken, planPhasePosition } from "/petz/tug-execution.js";
+import { createTugExecutionSample, createTugAcquisitionSample, createTugStackSample, createTugPlaybackSample, createTugFrameSample, createTugLayeredSample, createTugSchedulingSample, createTugPrimaryActionSample, createTugGazeDialogSample, createTugSpatialSample, createTugSoundSample, createTugResourceSample, createTugFrameCacheSample, createTugRawModificationSample, createTugRawAnatomySample, createTugBaseSizesSample, createTugFrameSizingSample, probeTugExecution } from "/petz/tug-execution-probe.js";
+import { createTugRewardLearning, reinforceAssociation } from "/petz/tug-reward.js";
 import runNativeResetTests from "/tests/petz/native-action-resets.test.js";
 import runNativeTextureLoadingTests from "/tests/petz/native-texture-loading.test.js";
 import runNativeLnzResourceBrowserTests from "/tests/petz/native-lnz-resource-browser.test.js";
@@ -131,29 +131,29 @@ import runNativeBallFrameDestructionTests from "/tests/petz/native-ball-frame-de
 import runNativeBallzFrameAllocationTests from "/tests/petz/native-ballz-frame-allocation.test.js";
 import runNativeInitialFrameSizingTests from "/tests/petz/native-initial-frame-sizing.test.js";
 import runNativeDynamicBallSizesTests from "/tests/petz/native-dynamic-ball-sizes.test.js";
-import { createNativeFatnessOffsets } from "/native-fatness-offsets.js";
-import { createNativeInitialFrameSizing } from "/native-initial-frame-sizing.js";
-import { createNativeDynamicBallSizes } from "/native-dynamic-ball-sizes.js";
-import { createNativeBaseBallSizes } from "/native-base-ball-sizes.js";
-import { decodeRawFrameDirectory } from "/raw-frame-directory.js";
-import { decodeRawFrameSizeChanges } from "/raw-frame-size-data.js";
-import { createNativeRawFrameModification } from "/native-raw-frame-modification.js";
-import { createNativeRawBallModifiers } from "/native-raw-ball-modifiers.js";
-import { createNativeRawFrameAlignment } from "/native-raw-frame-alignment.js";
-import { createNativeRawBodyLegs } from "/native-raw-body-legs.js";
-import { createNativeRawFaceHead } from "/native-raw-face-head.js";
-import { createNativeRawEarsFeet } from "/native-raw-ears-feet.js";
-import { readRawFrameGroupHeader, decodeRawBallFrame } from "/raw-frame-data.js";
-import { rotateNativeAddedOffset } from "/texture-orientation.js";
-import { createTransitionModel } from "/transitions.js";
-import { normalizePetzAngle, YawMotion, headAimTrace } from "/motion.js";
-import { createNativeDepthOrderState } from "/renderer.js";
+import { createNativeFatnessOffsets } from "/petz/native-fatness-offsets.js";
+import { createNativeInitialFrameSizing } from "/petz/native-initial-frame-sizing.js";
+import { createNativeDynamicBallSizes } from "/petz/native-dynamic-ball-sizes.js";
+import { createNativeBaseBallSizes } from "/petz/native-base-ball-sizes.js";
+import { decodeRawFrameDirectory } from "/petz/raw-frame-directory.js";
+import { decodeRawFrameSizeChanges } from "/petz/raw-frame-size-data.js";
+import { createNativeRawFrameModification } from "/petz/native-raw-frame-modification.js";
+import { createNativeRawBallModifiers } from "/petz/native-raw-ball-modifiers.js";
+import { createNativeRawFrameAlignment } from "/petz/native-raw-frame-alignment.js";
+import { createNativeRawBodyLegs } from "/petz/native-raw-body-legs.js";
+import { createNativeRawFaceHead } from "/petz/native-raw-face-head.js";
+import { createNativeRawEarsFeet } from "/petz/native-raw-ears-feet.js";
+import { readRawFrameGroupHeader, decodeRawBallFrame } from "/petz/raw-frame-data.js";
+import { rotateNativeAddedOffset } from "/petz/texture-orientation.js";
+import { createTransitionModel } from "/petz/transitions.js";
+import { normalizePetzAngle, YawMotion, headAimTrace } from "/petz/motion.js";
+import { createNativeDepthOrderState } from "/petz/renderer.js";
 import { startNativeLayeredAction, stepNativeSecondaryFrames, applyNativeFudgerTarget,
   prepareNativePrimaryProgram, prepareNativeStoredAction, stepNativePrimaryCommands,
   dispatchNativeSceneContacts,
   consumeNativeDownloadAreaContact, rasterNativeFootSprite, setNativeActorDrawRect, setNativeActorHoldPoint,
   stepNativePrimaryUpdate, stepNativePostPublicationTail,
-  NativeFrameBoundsCache, prepareBodyModel } from "/texture-body.js";
+  NativeFrameBoundsCache, prepareBodyModel } from "/petz/texture-body.js";
 
 const results = [];
 const op = (command, ...args) => ({ command, arguments: args });
@@ -7531,7 +7531,7 @@ function soundContext() {
     } };
 }
 await test("sound channels share a context mixer and retain independent volume/mute state", async () => {
-  const { SoundPreview, getSoundChannelMixer, SOUND_CHANNELS } = await import("/audio.js");
+  const { SoundPreview, getSoundChannelMixer, SOUND_CHANNELS } = await import("/petz/audio.js");
   const context = soundContext(), first = new SoundPreview(context, "petVoices");
   const mixer = getSoundChannelMixer(context), second = new SoundPreview(context, "effects");
   assert(first.mixer === mixer && second.mixer === mixer);
@@ -7551,7 +7551,7 @@ await test("sound channels share a context mixer and retain independent volume/m
   equal(getSoundChannelMixer(soundContext()).getChannel("petVoices").volume, 1);
 });
 await test("sound channel routing keeps muted voices on the original timeline and snapshots event routes", async () => {
-  const { SoundPreview } = await import("/audio.js");
+  const { SoundPreview } = await import("/petz/audio.js");
   const context = soundContext(), preview = new SoundPreview(context, "petVoices");
   preview.mixer.setChannel("petVoices", { muted: true });
   const events = [{ id: 1, frameIndex: 0 }, { id: 2, frameIndex: 1, channel: "effects" }];
@@ -7570,7 +7570,7 @@ await test("sound channel routing keeps muted voices on the original timeline an
   preview.stop();
 });
 await test("invalid sound channels and settings fail without partial updates or asset requests", async () => {
-  const { SoundPreview } = await import("/audio.js");
+  const { SoundPreview } = await import("/petz/audio.js");
   const preview = new SoundPreview(soundContext());
   for (const settings of [{ volume: -1 }, { volume: 1.1 }, { volume: NaN }, { volume: 0.2, muted: 1 }, { balance: 0 }, null]) {
     await rejects(async () => preview.mixer.setChannel("music", settings), /Sound channel/);
@@ -7581,7 +7581,7 @@ await test("invalid sound channels and settings fail without partial updates or 
   equal(preview.context.starts, []);
 });
 await test("real audio channel gains isolate categories and preserve unity defaults", async () => {
-  const { getSoundChannelMixer } = await import("/audio.js");
+  const { getSoundChannelMixer } = await import("/petz/audio.js");
   const context = new OfflineAudioContext(1, 4096, 8000), mixer = getSoundChannelMixer(context);
   mixer.setChannel("petVoices", { volume: 0.25 });
   mixer.setChannel("effects", { muted: true });
@@ -7596,7 +7596,7 @@ await test("real audio channel gains isolate categories and preserve unity defau
   }
 });
 await test("PCM preview preserves source sample rate and dispatches each boundary once", async () => {
-  const { SoundPreview } = await import("/audio.js");
+  const { SoundPreview } = await import("/petz/audio.js");
   const context = soundContext(), preview = new SoundPreview(context);
   const calls = [];
   await preview.prepare([{ id: 3, frameIndex: 0 }, { id: 3, frameIndex: 2 }, { id: 9, frameIndex: 3 }],
@@ -7613,7 +7613,7 @@ await test("PCM preview preserves source sample rate and dispatches each boundar
   assert(context.sources.every(source => source.disconnected), "Audio nodes were not disconnected");
 });
 await test("stopping a preview cancels voices and prevents scrub-triggered replay", async () => {
-  const { SoundPreview } = await import("/audio.js");
+  const { SoundPreview } = await import("/petz/audio.js");
   const context = soundContext(), preview = new SoundPreview(context);
   await preview.prepare([{ id: 1, frameIndex: 0 }, { id: 2, frameIndex: 3 }], async id => soundFixture(id));
   preview.advance(0); preview.stop(); preview.advance(3);
@@ -7621,7 +7621,7 @@ await test("stopping a preview cancels voices and prevents scrub-triggered repla
   assert(context.sources[0].stopped, "Playing voice was not stopped");
 });
 await test("audio preparation failures never start partial playback", async () => {
-  const { SoundPreview } = await import("/audio.js");
+  const { SoundPreview } = await import("/petz/audio.js");
   const context = soundContext(), preview = new SoundPreview(context);
   await rejects(() => preview.prepare([{ id: 1, frameIndex: 0 }], async () => soundFixture(2)), /metadata/);
   await rejects(() => preview.prepare([{ id: 1, frameIndex: 0 }], async () => { throw new Error("Missing clip"); }), /Missing clip/);
@@ -7629,7 +7629,7 @@ await test("audio preparation failures never start partial playback", async () =
   equal(context.starts, []);
 });
 await test("simultaneous sound voices are bounded", async () => {
-  const { SoundPreview } = await import("/audio.js");
+  const { SoundPreview } = await import("/petz/audio.js");
   const preview = new SoundPreview(soundContext());
   await preview.prepare(Array.from({ length: 33 }, () => ({ id: 1, frameIndex: 0 })), async id => soundFixture(id));
   await rejects(async () => preview.advance(0), /32 simultaneous/);
@@ -7638,7 +7638,7 @@ await test("simultaneous sound voices are bounded", async () => {
 });
 
 await test("shared sound resolver preserves metadata and rejects both request failure stages", async () => {
-  const { resolveSound } = await import("/audio.js");
+  const { resolveSound } = await import("/petz/audio.js");
   const original = globalThis.fetch;
   const calls = [], fixture = soundFixture(3);
   try {
@@ -7660,7 +7660,7 @@ await test("shared sound resolver preserves metadata and rejects both request fa
   } finally { globalThis.fetch = original; }
 });
 await test("audio activation reports blocked and rejected resume and always clears its timeout", async () => {
-  const { resumeSoundContext } = await import("/audio.js");
+  const { resumeSoundContext } = await import("/petz/audio.js");
   let called = 0;
   await resumeSoundContext({ state: "running", resume() { called++; return Promise.resolve(); } });
   equal(called, 1);
@@ -7679,7 +7679,7 @@ await test("audio activation reports blocked and rejected resume and always clea
   }
 });
 await test("a voice which fails to start is disconnected before the error escapes", async () => {
-  const { SoundPreview } = await import("/audio.js");
+  const { SoundPreview } = await import("/petz/audio.js");
   const context = soundContext(), create = context.createBufferSource.bind(context);
   context.createBufferSource = () => {
     const source = create();
@@ -8190,7 +8190,7 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
     const trace = await runTrace(await resolve(133, 0), summary.actions, resolve, 1);
     equal(trace.frameIds, Array.from({ length: 15 }, (_, i) => 2980 + i));
     equal(trace.sounds.map(event => [event.id, event.frameIndex]), [[386, 0], [386, 9]]);
-    const { SoundPreview } = await import("/audio.js");
+    const { SoundPreview } = await import("/petz/audio.js");
     const context = soundContext(), preview = new SoundPreview(context);
     await preview.prepare(trace.sounds, async id => {
       const metadata = await read(`/api/sounds/${breed.id}?id=${id}`);
@@ -8228,7 +8228,7 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
       if (actionId !== 205) equal(trace.frameCueMasks[glueIndex], 1 << 22);
       const model = await geometry(trace.frameIds);
       if (actionId === 205) equal(model.frameHeadings.slice(4, 6), [61, 59]);
-      const { prepareTraceModel, projectModel, drawModel } = await import("/renderer.js");
+      const { prepareTraceModel, projectModel, drawModel } = await import("/petz/renderer.js");
       const glued = prepareTraceModel(model, trace);
       for (const angle of [-80, -30, 0, 90]) {
         const before = projectModel(glued, (glueIndex - 1) / 15, angle, .9)[50];
@@ -8281,7 +8281,7 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
       equal(model.baseBallCount, 67);
       assert(model.frames.every(frame => frame.length === model.balls.length &&
         frame.every(point => point.length === 3 && point.every(Number.isFinite))), "Incomplete breed frame geometry");
-      const { drawModel } = await import("/renderer.js");
+      const { drawModel } = await import("/petz/renderer.js");
       const canvas = new OffscreenCanvas(640, 480);
       const ctx = canvas.getContext("2d");
       drawModel(ctx, model, { time: 0, angle: -30, scale: .9, x: 320, y: 380, centered: true });
@@ -8317,7 +8317,7 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ frameIds: aiming.frameIds }),
     });
-    const { drawModel } = await import("/renderer.js");
+    const { drawModel } = await import("/petz/renderer.js");
     const pixels = motionFrames => {
       const canvas = new OffscreenCanvas(640, 480);
       const ctx = canvas.getContext("2d");
@@ -8350,7 +8350,7 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ frameIds: trace.frameIds }),
     });
-    const { projectModel } = await import("/renderer.js");
+    const { projectModel } = await import("/petz/renderer.js");
     const turned = projectModel({ ...model, motionFrames: trace.motionFrames }, 12 / 15, 0, 1);
     const plain = projectModel(model, 12 / 15, 0, 1);
     assert(turned.some((point, i) => Math.abs(point.x - plain[i].x) > 50), "Original dog's turning was not projected");
@@ -8375,7 +8375,7 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ frameIds: trace.frameIds }),
     });
-    const { projectModel } = await import("/renderer.js");
+    const { projectModel } = await import("/petz/renderer.js");
     const turned = projectModel({ ...model, motionFrames: trace.motionFrames }, 7 / 15, 0, 1);
     const plain = projectModel(model, 7 / 15, 0, 1);
     assert(turned.some((point, i) => Math.abs(point.x - plain[i].x) > 50), "Timed yaw was not projected");
@@ -8398,7 +8398,7 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
       body: JSON.stringify({ frameIds: trace.frameIds }),
     });
     equal(model.frames.length, trace.motionFrames.length);
-    const { drawModel } = await import("/renderer.js");
+    const { drawModel } = await import("/petz/renderer.js");
     const pixels = motionFrames => {
       const canvas = new OffscreenCanvas(640, 480);
       const ctx = canvas.getContext("2d");

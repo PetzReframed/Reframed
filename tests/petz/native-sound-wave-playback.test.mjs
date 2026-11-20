@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSoundWavePlayback} from '../../web/native-sound-wave-playback.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSoundWavePlayback} from '../../web/petz/native-sound-wave-playback.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeSoundWaveStackBytes:n=>new Uint8Array(n).fill(0xa5)},api=createNativeSoundWavePlayback(world),alloc=world.allocateNativePetConstruction;return {heap,world,api,alloc};}
 function pcm(f){const raw=f.alloc(48),v=new DataView(raw.buffer,raw.byteOffset,48);raw.fill(0);for(const [a,n]of [[0,0x46464952],[4,40],[8,0x45564157],[12,0x20746d66],[16,16],[24,22050],[28,22050],[36,0x61746164],[40,4]])v.setUint32(a,n,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint16(32,1,true);v.setUint16(34,8,true);raw.set([1,2,3,4],44);return raw;}
 test('PCM parser owns independent format/data/input and frees them in native order after handle copy',()=>{

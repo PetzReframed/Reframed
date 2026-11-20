@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserBallzPoseFrames} from '../../web/browser-ballz-pose-frames.js';
+import {createBrowserBallzPoseFrames} from '../../web/petz/browser-ballz-pose-frames.js';
 
 function fixture(){
  const raw=n=>new Uint8Array(n),bitmap={},pixels=raw(4*4*3),shared=()=>7,world={nextRandom:shared};

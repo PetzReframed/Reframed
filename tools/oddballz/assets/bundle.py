@@ -3,7 +3,7 @@
     python -m tools.oddballz.assets bundle        ->  build/resources/oddballz/bundle/
 
 manifest.json (FORMAT) lists every item by name; an item is one content-addressed file, <SHA-256>.bin:
-- a picture (a filmstrip's sheet, a playpen background) travels as a package of web/browser-picture-jxl.js: the
+- a picture (a filmstrip's sheet, a playpen background) travels as a package of web/shared/browser-picture-jxl.js: the
   tree's JPEG XL stream with its recipe ("picture": the size and SHA-256 of the bitmap it rebuilds). A filmstrip's row
   also names the size and SHA-256 of its FLM frames ("frames"), which the page cuts out of the sheet with the frame
   table and checks. No bitmap and no FLM bytes are written here: the page rebuilds them in memory.

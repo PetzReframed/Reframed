@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeRuntimeMemory as referenceMemory} from './native-runtime-memory-reference.js';
 
 // Released pointer tokens as bits plus a Set (tenth pass) against the former

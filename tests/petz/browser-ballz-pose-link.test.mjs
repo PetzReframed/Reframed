@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowserBallzPoseLink} from '../../web/browser-ballz-pose-link.js';
+import {browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowserBallzPoseLink} from '../../web/petz/browser-ballz-pose-link.js';
 
 const page=(cores,search='',Worker=function(){})=>({Worker,navigator:{hardwareConcurrency:cores},location:{search}});
 // A port as the link uses it: listeners by type, and what was posted.
@@ -22,7 +22,7 @@ test('the worker is used with four logical processors or more, a module worker a
 test('the worker is a named module worker beside this module, or null',()=>{
  const made=[],Worker=function(url,options){made.push({url:String(url),options});};
  assert.ok(createBrowserBallzPoseWorker(page(8,'',Worker)));
- assert.equal(made.length,1);assert.ok(made[0].url.endsWith('/browser-ballz-pose-worker.js'));assert.deepEqual(made[0].options,{type:'module',name:'petz-poses'});
+ assert.equal(made.length,1);assert.ok(made[0].url.endsWith('/petz/browser-ballz-pose-worker.js'));assert.deepEqual(made[0].options,{type:'module',name:'petz-poses'});
  assert.equal(createBrowserBallzPoseWorker(page(2,'',Worker)),null);assert.equal(made.length,1);
  assert.equal(createBrowserBallzPoseWorker(page(8,'',function(){throw Error('refused');})),null,'a worker that cannot be started');
 });

@@ -1,19 +1,19 @@
-import {createNativePlanSocialApproach} from '../../web/native-plan-social-approach.js';
-import {createNativePlanSwatSprite} from '../../web/native-plan-swat-sprite.js';
-import {createNativePlanMarkTerritory} from '../../web/native-plan-mark-territory.js';
+import {createNativePlanSocialApproach} from '../../web/petz/native-plan-social-approach.js';
+import {createNativePlanSwatSprite} from '../../web/petz/native-plan-swat-sprite.js';
+import {createNativePlanMarkTerritory} from '../../web/petz/native-plan-mark-territory.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
-import {createNativePetManagers} from '../../web/native-pet-managers.js';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {createNativePlanCatMoment} from '../../web/native-plan-cat-moment.js';
-import {createNativePlanAmbushPet} from '../../web/native-plan-ambush-pet.js';
-import {createNativePlanBringSpriteToSprite} from '../../web/native-plan-bring-sprite-to-sprite.js';
-import {createNativePlanSSBringProp} from '../../web/native-plan-ss-bring-prop.js';
-import {createNativePlanPickUpSprite} from '../../web/native-plan-pick-up-sprite.js';
+import {createNativePetManagers} from '../../web/petz/native-pet-managers.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {createNativePlanCatMoment} from '../../web/petz/native-plan-cat-moment.js';
+import {createNativePlanAmbushPet} from '../../web/petz/native-plan-ambush-pet.js';
+import {createNativePlanBringSpriteToSprite} from '../../web/petz/native-plan-bring-sprite-to-sprite.js';
+import {createNativePlanSSBringProp} from '../../web/petz/native-plan-ss-bring-prop.js';
+import {createNativePlanPickUpSprite} from '../../web/petz/native-plan-pick-up-sprite.js';
 import {composedFixture} from './native-mating-continuation-fixture.js';
 const extraSpecs=[['look-at-lover',12,48,328],['sleep-together',12,81,360],['circle-together',3,17,332],['runaway-flirt',44,75,348],['nudged',8,61,0],['drop-zone',8,22,4],['go-to-sprite',4,28,32],['investigate-sprite',31,43,44],['lonely',12,45,16],['chase-flirt',20,14,4],['emotional',8,8,0],['follow-sprite',6,26,0],['enter-pet-door',12,20,48],['stalk-attack-sprite',24,92,12],['be-on-ledge',12,5,92],['sharpen-claws',12,78,132]];
 const extraRows=[],extraServices=new Set();
-for(const[file,phase,id,bytes]of extraSpecs){const url=new URL('../../web/native-plan-'+file+'.js',import.meta.url),source=await readFile(url,'utf8'),exports=await import(url.href),factory=exports[source.match(/export function (createNativePlan\w+)/)[1]];extraRows.push([file,factory,phase,id,bytes]);for(const match of source.matchAll(/['"]((?:getNative\w+StackBytes)|(?:invokeNative\w+Virtual))['"]/g))if(!match[1].includes('Manager'))extraServices.add(match[1]);}
+for(const[file,phase,id,bytes]of extraSpecs){const url=new URL('../../web/petz/native-plan-'+file+'.js',import.meta.url),source=await readFile(url,'utf8'),exports=await import(url.href),factory=exports[source.match(/export function (createNativePlan\w+)/)[1]];extraRows.push([file,factory,phase,id,bytes]);for(const match of source.matchAll(/['"]((?:getNative\w+StackBytes)|(?:invokeNative\w+Virtual))['"]/g))if(!match[1].includes('Manager'))extraServices.add(match[1]);}
 for(const[name,factory,phase,id,bytes]of[['CatMoment',createNativePlanCatMoment,4,12,0],['AmbushPet',createNativePlanAmbushPet,32,3,20],['BringSprite',createNativePlanBringSpriteToSprite,16,6,0],['SSBringProp',createNativePlanSSBringProp,40,90,52],['PickUp',createNativePlanPickUpSprite,28,64,32],['LookAroundAtToys',w=>({executeTask:createNativePetGoalDispatch(w).executeLookAroundAtToysPlanTask}),4,47,0],['Metascript',w=>({executeTask:createNativePetGoalDispatch(w).executeMetascriptPlanTask}),4,53,0],['SocialApproach',createNativePlanSocialApproach,28,30,56],['SwatSprite',createNativePlanSwatSprite,8,96,40],['MarkTerritory',createNativePlanMarkTerritory,12,51,8],['SSIdle',w=>({executeTask:createNativePetGoalDispatch(w).executeSSIdlePlanTask}),8,91,0],...extraRows])for(const failure of[false,true])test(name+' completion retains caller while actual queued Goal56 resumes into durable mating save'+(failure?' and unwinds native failure':''),()=>{
  const f=composedFixture(),world=f.world,actor=f.mother,s=actor.execution,manager=createNativePetManagers(actor,world).constructGoalManager(world.allocateNativePetConstruction(0x174));manager.field10=actor;manager.flag20=1;s.field3d50=manager;s.field338c=0;s.field3ce4=0;
  for(const service of extraServices)world[service]=service.endsWith('StackBytes')?(...args)=>new Uint8Array(args.at(-1)):()=>0;

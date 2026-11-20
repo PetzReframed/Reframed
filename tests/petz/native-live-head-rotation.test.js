@@ -1,5 +1,5 @@
-import { prepareNativeLiveHeadRotationModel, rotateNativeHeadPointStorage } from "/native-live-head-rotation.js";
-import { prepareBodyModel } from "/texture-body.js";
+import { prepareNativeLiveHeadRotationModel, rotateNativeHeadPointStorage } from "/petz/native-live-head-rotation.js";
+import { prepareBodyModel } from "/petz/texture-body.js";
 
 const i16 = value => Number(BigInt.asIntN(16, BigInt(value)));
 const trig = angle => [Math.cos(angle * Math.PI / 128), Math.sin(angle * Math.PI / 128)]

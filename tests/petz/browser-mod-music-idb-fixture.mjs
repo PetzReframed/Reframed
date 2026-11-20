@@ -1,5 +1,5 @@
 // Asset-free browser test support. No runtime activation or original resources.
-import {createMusicPackStore,openMusicPackBackend,sha256} from '../../web/browser-mod-music-storage.js';
+import {createMusicPackStore,openMusicPackBackend,sha256} from '../../web/petz/browser-mod-music-storage.js';
 import {pcm} from './mod-music-pcm-fixture.mjs';
 let backend,store,name;
 export async function open(db){name=db;backend=await openMusicPackBackend({name});store=createMusicPackStore(backend);return store.metadata();}

@@ -1,11 +1,11 @@
-import {createNativeShellStorage} from '../../web/native-shell-construction.js';
+import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews,createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/native-circus-area-construction.js';
-import {createNativeCircusAreaLifecycle} from '../../web/native-circus-area-lifecycle.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews,createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/petz/native-circus-area-construction.js';
+import {createNativeCircusAreaLifecycle} from '../../web/petz/native-circus-area-lifecycle.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeCircusLifecycleStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)};

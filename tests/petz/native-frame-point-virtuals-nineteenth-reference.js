@@ -1,25 +1,25 @@
-// Reference copy of web/native-frame-point-virtuals.js before the nineteenth speed pass (imports point at web/); native-callsites-nineteenth-fast.test.mjs compares the current module with it.
-import {isNativeUtilitySpriteTable} from '../../web/native-utility-sprite-tables.js';
-import {nativeKitchenPropKind} from '../../web/native-kitchen-prop-tables.js';
-import {isNativeLairTable} from '../../web/native-family-room-lair.js';
-import {NATIVE_BANNER_SPRITE_TABLES} from '../../web/native-banner-sprite-construction.js';
-import {nativeNurseryPropKind} from '../../web/native-nursery-prop-construction.js';
-import {isNativeEnchantedBoxTable} from '../../web/native-enchanted-box-construction.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {isNativePictureFrameTable} from '../../web/native-family-room-picture-frame.js';
-import {isNativeCaseTable} from '../../web/native-case-construction.js';
-import {isNativeAlpoDrawPointTable} from '../../web/native-alpo-draw-point.js';
-import { nativeStarterToyKind } from '../../web/native-adoption-starter-toy-construction.js';
-import { nativeFamilyRoomToyKind } from '../../web/native-family-room-toy-construction.js';
-import {nativeAdoptionBallKind} from '../../web/native-adoption-ball-construction.js';
-import { isNativeBreedVtable } from '../../web/native-breed-startup-values.js';
-import { NATIVE_UTILITY_SPRITE_VTABLES } from '../../web/native-pet-utility-sprites.js';
-import { NATIVE_CURSOR_TABLES } from '../../web/native-cursor-construction.js';
-import { createNativeGazeTargets } from '../../web/native-gaze-targets.js';
-import { isNativeAdoptionSpriteTable } from '../../web/native-adoption-sprite-construction.js';
-import {isNativeKitchenCabinetTable} from '../../web/native-kitchen-cabinet.js';
+// Reference copy of web/petz/native-frame-point-virtuals.js before the nineteenth speed pass (imports point at web/); native-callsites-nineteenth-fast.test.mjs compares the current module with it.
+import {isNativeUtilitySpriteTable} from '../../web/petz/native-utility-sprite-tables.js';
+import {nativeKitchenPropKind} from '../../web/petz/native-kitchen-prop-tables.js';
+import {isNativeLairTable} from '../../web/petz/native-family-room-lair.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from '../../web/petz/native-banner-sprite-construction.js';
+import {nativeNurseryPropKind} from '../../web/petz/native-nursery-prop-construction.js';
+import {isNativeEnchantedBoxTable} from '../../web/petz/native-enchanted-box-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {isNativePictureFrameTable} from '../../web/petz/native-family-room-picture-frame.js';
+import {isNativeCaseTable} from '../../web/petz/native-case-construction.js';
+import {isNativeAlpoDrawPointTable} from '../../web/petz/native-alpo-draw-point.js';
+import { nativeStarterToyKind } from '../../web/petz/native-adoption-starter-toy-construction.js';
+import { nativeFamilyRoomToyKind } from '../../web/petz/native-family-room-toy-construction.js';
+import {nativeAdoptionBallKind} from '../../web/petz/native-adoption-ball-construction.js';
+import { isNativeBreedVtable } from '../../web/petz/native-breed-startup-values.js';
+import { NATIVE_UTILITY_SPRITE_VTABLES } from '../../web/petz/native-pet-utility-sprites.js';
+import { NATIVE_CURSOR_TABLES } from '../../web/petz/native-cursor-construction.js';
+import { createNativeGazeTargets } from '../../web/petz/native-gaze-targets.js';
+import { isNativeAdoptionSpriteTable } from '../../web/petz/native-adoption-sprite-construction.js';
+import {isNativeKitchenCabinetTable} from '../../web/petz/native-kitchen-cabinet.js';
 // The routing of the live file (RF-7A38D582): every verified AlpoSprite table.
-import {isNativeAlpoSpriteTable} from '../../web/native-alpo-sprite-tables.js';
+import {isNativeAlpoSpriteTable} from '../../web/petz/native-alpo-sprite-tables.js';
 
 // Native bodies [start,end), SHA256:
 //48d490..48d4c8:5657505f02eaeab2d8653466acc035281552b18f6ac965928ee66a7ddcd52db4

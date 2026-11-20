@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {createOddballzPlaypen,createOddballzSurface,oddballzSurfaceRgba,oddballzPackedPalette} from '../../web/oddballz/playpen.js';
 import {loadOddballzPlaypen} from '../../web/oddballz/bundle.js';
 import {bindOddballzCreatureProfiles,bindOddballzGeneralOptions,mountOddballzPage,mountOddballzPlaypen,oddballzBundleNotice} from '../../web/oddballz/app.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {bindOddballzBackgroundOptions,restoreOddballzBackground} from '../../web/oddballz/background-options.js';
 import {existsSync,readFileSync} from 'node:fs';
 import {openStockOddballzPictures} from './oddballz-stock-pictures-fixture.mjs';

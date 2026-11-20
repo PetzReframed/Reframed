@@ -1,14 +1,14 @@
-import {markNativePersistentRetirement} from '../../web/native-persistent-retirement.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {withNativeSavedToyReadIdentity} from '../../web/native-saved-toy-read-identity.js';
+import {markNativePersistentRetirement} from '../../web/petz/native-persistent-retirement.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {withNativeSavedToyReadIdentity} from '../../web/petz/native-saved-toy-read-identity.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativePaintLifecycle,nativePaintActorView,NATIVE_PAINT_BASE_TABLES} from '../../web/native-paint-lifecycle.js';
-import {NATIVE_PAINT_ACTORS} from '../../web/native-paint-module.js';
-import {createNativeFamilyRoomToyDestruction} from '../../web/native-family-room-toy-destruction.js';
-import {createNativeReferenceHeadDestruction} from '../../web/native-reference-head-destruction.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativePaintLifecycle,nativePaintActorView,NATIVE_PAINT_BASE_TABLES} from '../../web/petz/native-paint-lifecycle.js';
+import {NATIVE_PAINT_ACTORS} from '../../web/petz/native-paint-module.js';
+import {createNativeFamilyRoomToyDestruction} from '../../web/petz/native-family-room-toy-destruction.js';
+import {createNativeReferenceHeadDestruction} from '../../web/petz/native-reference-head-destruction.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 function fixture(kind){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),frames=[],raw=heap.hostServices.allocateNativePetConstruction(NATIVE_PAINT_ACTORS[kind].size),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null,global66a810:{field4c:[],field50:0},getShlGlobals:()=>({flag2c:0,flag2d:1}),getNativePaintLifecycleStackBytes:(_a,n)=>{const b=new Uint8Array(n).fill(0xa5);frames.push(b);return b;}},events=[],api=createNativePaintLifecycle(world,(a,t,slot,...args)=>{events.push([a,t,slot,args]);return world.dispatch?.(a,t,slot,...args);});return{heap,world,frames,raw,api,events,close(a){api.destroy(a,kind,createNativeFamilyRoomToyDestruction(world).destroyToy);createNativeReferenceHeadDestruction(world).destroy(a.execution['field'+NATIVE_PAINT_ACTORS[kind].head.toString(16)]);world.freeNativePetConstruction(raw);assert.equal(heap.diagnostics().heapAllocations,0);assert.equal(heap.stackDiagnostics().frames,0);}};}
 
 test('Can and Brush restore old-ID paint colors while destruction writes their current IDs',()=>{

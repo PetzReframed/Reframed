@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeFamilyRoomPictureFrame,NATIVE_PICTURE_FRAME_MODULES} from '../../web/native-family-room-picture-frame.js';
-import {createNativePictureFrameInteractions} from '../../web/native-picture-frame-interactions.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeFamilyRoomPictureFrame,NATIVE_PICTURE_FRAME_MODULES} from '../../web/petz/native-family-room-picture-frame.js';
+import {createNativePictureFrameInteractions} from '../../web/petz/native-picture-frame-interactions.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
 function fixture(rects=[[0,0,100,100]]){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(165)}),events=[],world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},global66a820:{field114:0},global66a338:null,getShlGlobals:()=>({flag2d:1}),getNativePictureFrameStackBytes:(_a,n)=>new Uint8Array(n).fill(165),getNativePictureFrameDestructionStackBytes:(_a,n)=>new Uint8Array(n).fill(165)},picture=createNativeFamilyRoomPictureFrame(world),actor=picture.construct(world.allocateNativePetConstruction(0x402c),{container:'Toyz/Yellow Picture Frame.toy',sha256:NATIVE_PICTURE_FRAME_MODULES['Toyz/Yellow Picture Frame.toy'].sha256}),s=actor.execution;
  Object.assign(s,{field140:20,field144:20,field148:40,field14c:40,field3b64:{},field3b6c:99});

@@ -300,7 +300,7 @@ const hasTree=fs.existsSync(path.join(root,'resources/oddballz/index.json')),bun
 const reason=!hasTree?'no resources/oddballz/ tree':!fs.existsSync(path.join(bundleDir,'manifest.json'))?'no Oddballz bundle (python -m tools.oddballz.assets bundle)':false;
 async function playpenFrom(stage){
  const {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,ODDBALLZ_BUNDLE_ROUTE}=await import('../../web/oddballz/bundle.js'),{createOddballzPlaypen}=await import('../../web/oddballz/playpen.js');
- const {createBrowserPictureKeeper}=await import('../../web/browser-picture-keep.js'),keeper=createBrowserPictureKeeper({Worker:null});
+ const {createBrowserPictureKeeper}=await import('../../web/shared/browser-picture-keep.js'),keeper=createBrowserPictureKeeper({Worker:null});
  const fetch=async url=>{const bytes=fs.readFileSync(path.join(bundleDir,url.slice(ODDBALLZ_BUNDLE_ROUTE.length)));return{ok:true,status:200,json:async()=>JSON.parse(bytes.toString('utf8')),arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};};
  const bundle=await openOddballzBundle({fetch,unpack:p=>keeper.unpack(p)}),scene=await loadOddballzPlaypen(bundle);Object.assign(scene,await loadOddballzHatching(bundle,scene));
  return{scene,playpen:createOddballzPlaypen(scene,stage,{readLocalTime:()=>new Date(2026,10,18,12,5)}),close:()=>keeper.close?.()};

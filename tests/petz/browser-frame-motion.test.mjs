@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserFrameMotionCapture,composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from '../../web/browser-frame-motion.js';
+import {createBrowserFrameMotionCapture,composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from '../../web/petz/browser-frame-motion.js';
 
 test('horizontally clipped pet rectangles skip row setup while crossing poses keep their visible pixels',()=>{
  const height=48,area=2*height,base=new Uint8ClampedArray(area*4).fill(255);

@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeGoalRegistry:()=>({field0:Array.from({length:26},(_,i)=>i===25?{field0:{address:0x5be254}}:null)})},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};const token=createNativePetGoalNotification(world).projectGoal(createNativeHeapRecordViews(heap,world.allocateNativePetConstruction(320)),0);createNativeGoalTokens(actor,world).constructGoal(token);return{heap,world,actor,token,run:()=>createNativePetGoalDispatch(world).dispatchGoal(actor,25,token)};}
 
 test('EnterDoor uses canonical screen byte and writes only original GoalToken plan fields',()=>{

@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativeFamilyRoomToyInitialization} from '../../web/native-family-room-toy-initialization.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeSpriteFood,NATIVE_SPRITE_FOOD_MODULES,isNativeCrumbFilmstripTable} from '../../web/native-sprite-food.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeFamilyRoomToyInitialization} from '../../web/petz/native-family-room-toy-initialization.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeSpriteFood,NATIVE_SPRITE_FOOD_MODULES,isNativeCrumbFilmstripTable} from '../../web/petz/native-sprite-food.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 
 // Sprite_Food 49b1a0..49b383 and Sprite_Crum 49afd0..49b19c in the Cheese
 // module, with hooked rand. Expected values are written out from the original

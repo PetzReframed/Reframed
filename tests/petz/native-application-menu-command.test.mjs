@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeApplicationStorage} from '../../web/native-application-construction.js';
-import {createNativeApplicationMenuCommand} from '../../web/native-application-menu-command.js';
-import {createNativeShellStorage} from '../../web/native-shell-construction.js';
-import {createNativeOberonPickArea} from '../../web/native-oberon-pick-area.js';
-import {NATIVE_GOTO_SCENE_LIST_DIALOG} from '../../web/native-goto-scene-list.js';
-import {claimNativeTaskContinuation} from '../../web/native-runtime-continuation.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeApplicationStorage} from '../../web/petz/native-application-construction.js';
+import {createNativeApplicationMenuCommand} from '../../web/petz/native-application-menu-command.js';
+import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
+import {createNativeOberonPickArea} from '../../web/petz/native-oberon-pick-area.js';
+import {NATIVE_GOTO_SCENE_LIST_DIALOG} from '../../web/petz/native-goto-scene-list.js';
+import {claimNativeTaskContinuation} from '../../web/petz/native-runtime-continuation.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),app=createNativeApplicationStorage(heap.registerStaticStorage(new Uint8Array(0x48))),target={},world={getNativeApplicationCommandStackBytes:n=>new Uint8Array(n).fill(0xa5),getShlGlobals:()=>({field540:target})};return{heap,app,target,world,api:createNativeApplicationMenuCommand(world)};}
 
 test('all More Scenes commands suspend the installed Go To service and resume the same command frame',()=>{
@@ -73,9 +73,9 @@ test('File > Import From > Dogz 1.0... and Catz 1.0... (0x4e44/0x4e45) run Impor
 });
 test('native failures retire automatic storage and host failures remain explicit; the shell launch commands run native-shell-launch-commands.js',()=>{for(const native of[true,false]){const f=fixture(),error=Object.assign(Error('post'),native?{nativeCode:9}:{});f.world.postMessageA=()=>{throw error;};assert.throws(()=>f.api.dispatch(f.app,null,0x4e23,0),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);}for(const id of[0x4e21,0x2b0c,0x2b0e,0x4e4c,0x4e4f,0x4e50]){const f=fixture();assert.throws(()=>f.api.dispatch(f.app,null,id,0),/Native shell launch commands require/);}});
 test('Help arms: Help runs DoHelpThing(0); How To Order and Startup Screens run the Intro sequence; About and About Area queue their dialogs',async()=>{
- const {claimNativeTaskContinuation}=await import('../../web/native-runtime-continuation.js');
- const {NATIVE_ABOUT_DIALOG,NATIVE_ABOUT_AREA_DIALOG}=await import('../../web/native-about-dialogs.js');
- const {NATIVE_INTRO_DIALOG}=await import('../../web/native-application-intro-sequence.js');
+ const {claimNativeTaskContinuation}=await import('../../web/petz/native-runtime-continuation.js');
+ const {NATIVE_ABOUT_DIALOG,NATIVE_ABOUT_AREA_DIALOG}=await import('../../web/petz/native-about-dialogs.js');
+ const {NATIVE_INTRO_DIALOG}=await import('../../web/petz/native-application-intro-sequence.js');
  const f=fixture(),help=[],queued=[],shell={field540:f.target,field518:{exe:true},field550:0},dlg={field34:0,field5c:{intro:true}};
  Object.assign(f.world,{getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>dlg,getNativeRuntimeMemory:()=>f.heap,invokeNativeIntroHelp40a080:quit=>help.push(quit),queueNativeApplicationTask:task=>queued.push(task)});
  assert.equal(f.api.dispatch(f.app,null,0x4e34,0),1);assert.deepEqual(help,[0]);

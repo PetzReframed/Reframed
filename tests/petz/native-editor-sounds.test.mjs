@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeEditorSounds,NATIVE_EDITOR_SOUND_LIST_PROCEDURE,NATIVE_EDITOR_SOUNDS_DIALOG} from '../../web/native-editor-sounds.js';
-import {createNativeEditorGlobals} from '../../web/native-editor-globals.js';
-import {nativeEditorAreaTables,NATIVE_EDITOR_MEMORY_VTABLE} from '../../web/native-editor-area-construction.js';
-import {createNativeRawMemory} from '../../web/native-raw-memory.js';
-import {nativeMemoryStorage} from '../../web/native-memory-storage.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeEditorSounds,NATIVE_EDITOR_SOUND_LIST_PROCEDURE,NATIVE_EDITOR_SOUNDS_DIALOG} from '../../web/petz/native-editor-sounds.js';
+import {createNativeEditorGlobals} from '../../web/petz/native-editor-globals.js';
+import {nativeEditorAreaTables,NATIVE_EDITOR_MEMORY_VTABLE} from '../../web/petz/native-editor-area-construction.js';
+import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
+import {nativeMemoryStorage} from '../../web/petz/native-memory-storage.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
 
 // Real heap, raw memory and Editor sound bodies; Win32 and the sound mixer are recorded stand-ins.
 const module={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'};

@@ -22,7 +22,7 @@ from tests.petz.prepare_native_bug_barn_candidate import served
 ROOT=Path(__file__).parents[2]
 
 from tests.petz.check_browser_native_flower_seeds import NAV
-STATE=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0;return{tick:sh.field368,roster:w.global66aa04,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},toys:m.actors.slice(0,m.actorCount).filter(a=>a&&['bugbarn','legacyroach'].includes(nativeFamilyRoomToyKind(a.execution.field0))).map(a=>{const s=a.execution;return{id:s.field3694&65535,token:tok(a),module:s.field0.module.container,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(w.global66a820),held:tok(s.field3c38)===tok(w.global66a338),frame:s.field3c24?.field112,group:String.fromCharCode(...s.field3c24.field10).split('\0')[0],head:s.field3c70.field0.rva,counter:s.field3c68,kind:nativeFamilyRoomToyKind(s.field0)};})};}"""
+STATE=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0;return{tick:sh.field368,roster:w.global66aa04,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},toys:m.actors.slice(0,m.actorCount).filter(a=>a&&['bugbarn','legacyroach'].includes(nativeFamilyRoomToyKind(a.execution.field0))).map(a=>{const s=a.execution;return{id:s.field3694&65535,token:tok(a),module:s.field0.module.container,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(w.global66a820),held:tok(s.field3c38)===tok(w.global66a338),frame:s.field3c24?.field112,group:String.fromCharCode(...s.field3c24.field10).split('\0')[0],head:s.field3c70.field0.rva,counter:s.field3c68,kind:nativeFamilyRoomToyKind(s.field0)};})};}"""
 
 from tests.petz.native_manual_close import request_close
 
@@ -79,7 +79,7 @@ def run(browser,origin,runtime):
   assert len({r['id']for r in before.values()})==2,before
   print(json.dumps({'stage':'bugs-player-use','runtime':runtime,'toys':before,'use':result['use']}),flush=True)
   page.screenshot(path=str(ROOT/f'local/bug-barn-{runtime}-use.png'))
-  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
+  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
   if native(page,AREA)!='Family Room':
    current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
   result['restored']={}
@@ -105,7 +105,7 @@ def run(browser,origin,runtime):
 
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');args=parser.parse_args()
- protected=[ROOT/'resources/petz/index.json']+[ROOT/'web/native-family-room-toy-resource-inventory.js',ROOT/'petz/native_family_room_toy_inventory.py']
+ protected=[ROOT/'resources/petz/index.json']+[ROOT/'web/petz/native-family-room-toy-resource-inventory.js',ROOT/'petz/native_family_room_toy_inventory.py']
  hashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in protected}
  bundle,overlays=served();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=bundle)
  class Handler(base):

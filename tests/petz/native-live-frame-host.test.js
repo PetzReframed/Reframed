@@ -1,4 +1,4 @@
-import { createNativeLiveFrameHost } from "/native-live-frame-host.js";
+import { createNativeLiveFrameHost } from "/petz/native-live-frame-host.js";
 
 export default async function (test, equal, assert) {
   const source = () => [Array.from({ length: 67 }, (_, ball) => [ball, -ball, ball + 1])];

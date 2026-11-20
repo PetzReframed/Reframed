@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePersonalityTraitDescriptor} from '../../web/native-personality-trait-descriptor.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativeGenomeValues} from '../../web/native-genome-startup.js';
+import {createNativePersonalityTraitDescriptor} from '../../web/petz/native-personality-trait-descriptor.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeGenomeValues} from '../../web/petz/native-genome-startup.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,personality=alloc(24),actor=createNativeActorStorage(heap,alloc(0x4be4),'pet'),attitudes=alloc(16),raw=alloc(41*32),values=nativeGenomeValues(raw,32),destination=createNativeHeapRecordViews(heap,alloc(32)).record(0,32,{unsigned:[28]});
  heap.writePointer(personality,20,actor);actor.execution.field4b64={field5bb80:attitudes,field5bb84:null};heap.writePointer(attitudes,4,raw);

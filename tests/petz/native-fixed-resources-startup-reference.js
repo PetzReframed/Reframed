@@ -1,7 +1,7 @@
-// Reference copy of web/native-fixed-resources.js before the startup-speed pass (2026-10-31), for startup-speed-fast.test.mjs.
-import { createNativeResourceModuleRegistry, registerNativeResourceModules } from '../../web/native-texture-resources.js';
-import { createBorrowedNativeResourceLibrary } from '../../web/native-resource-library.js';
-import { decodeNativeBase64, nativeEncodedLength } from '../../web/native-base64.js';
+// Reference copy of web/petz/native-fixed-resources.js before the startup-speed pass (2026-10-31), for startup-speed-fast.test.mjs.
+import { createNativeResourceModuleRegistry, registerNativeResourceModules } from '../../web/petz/native-texture-resources.js';
+import { createBorrowedNativeResourceLibrary } from '../../web/petz/native-resource-library.js';
+import { decodeNativeBase64, nativeEncodedLength } from '../../web/petz/native-base64.js';
 
 export function createFixedNativeResourceProvider({inventory,scope,label,endpoint,maxResourceBytes=4*1024*1024,maxTotalBytes=16*1024*1024,maxResources=768}) {
 const fail = message => { throw new Error(`${label}: ${message}.`); };

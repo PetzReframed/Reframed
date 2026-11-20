@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeFilmstripLoading, initializeNativeFilmstripCache, getNativeFilmstripCache } from '../../web/native-filmstrip-loading.js';
-import { createNativeBreedConstruction } from '../../web/native-breed-construction.js';
-import { initializeNativeBehaviorRegistries } from '../../web/native-behavior-registry.js';
-import { createNativeSpecialBreedInitialization } from '../../web/native-special-breed-initialization.js';
-import { createNativeBallzInitialization } from '../../web/native-ballz-initialization.js';
-import { createNativeBallzHeader } from '../../web/native-ballz-header.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeFilmstripLoading, initializeNativeFilmstripCache, getNativeFilmstripCache } from '../../web/petz/native-filmstrip-loading.js';
+import { createNativeBreedConstruction } from '../../web/petz/native-breed-construction.js';
+import { initializeNativeBehaviorRegistries } from '../../web/petz/native-behavior-registry.js';
+import { createNativeSpecialBreedInitialization } from '../../web/petz/native-special-breed-initialization.js';
+import { createNativeBallzInitialization } from '../../web/petz/native-ballz-initialization.js';
+import { createNativeBallzHeader } from '../../web/petz/native-ballz-header.js';
 
 function fixture(bytes) {
   const memory = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });

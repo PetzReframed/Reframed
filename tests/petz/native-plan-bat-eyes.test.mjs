@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePlanBatEyes} from '../../web/native-plan-bat-eyes.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePlanBatEyes} from '../../web/petz/native-plan-bat-eyes.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(phase=0){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),peer={execution:{field0:{address:0x5b88c0},field3d50:{field0:{address:1}}}},head={};head.field4=head;head.field8=head;
  Object.assign(actor.execution,{field0:{address:0x5b88c0},field3d50:{field0:{address:0x5bf1ec}},field3e04:20});actor.field130={field4:8};

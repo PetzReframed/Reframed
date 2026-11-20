@@ -30,7 +30,7 @@ def main(runtime):
         b = p.chromium.launch(channel='msedge', headless=True); page = b.new_context(viewport={'width': 1200, 'height': 900}).new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(f'http://127.0.0.1:{srv.server_port}/' + ('?runtime=main' if runtime == 'main' else ''))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         def poll(expr, arg=None, timeout=240):
             until = time.monotonic() + timeout
             while time.monotonic() < until:
@@ -66,7 +66,7 @@ def main(runtime):
             page.wait_for_timeout(100)
         wait(30)
         # Put every pet away, then travel to Arabia.
-        native(page, r"""async R=>{const {createNativeActorRemoval}=await import('/native-actor-removal.js'),{world:w,manager}=R.owners;for(const a of manager.actors.slice(0,manager.actorCount).filter(a=>a&&a.execution.field3694>=3000&&a.execution.field3694<4000))createNativeActorRemoval(w).invoke(a,a.execution.field0,0x6c,1);return true;}""")
+        native(page, r"""async R=>{const {createNativeActorRemoval}=await import('/petz/native-actor-removal.js'),{world:w,manager}=R.owners;for(const a of manager.actors.slice(0,manager.actorCount).filter(a=>a&&a.execution.field3694>=3000&&a.execution.field3694<4000))createNativeActorRemoval(w).invoke(a,a.execution.field0,0x6c,1);return true;}""")
         wait(10)
         travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Arabia'); wait(40)
         def boxes(): return page.evaluate("()=>[...document.querySelectorAll('[role=dialog],[role=alertdialog]')].map(d=>d.innerText.slice(0,80))")

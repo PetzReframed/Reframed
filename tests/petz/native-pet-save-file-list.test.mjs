@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
 import {fixturePetsDirectory} from './native-fixture-pets.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativePetSaveFileList} from '../../web/native-pet-save-file-list.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativePetSaveFileList} from '../../web/petz/native-pet-save-file-list.js';
 function setup(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],world={...heap.hostServices,getNativePetSaveStackBytes:n=>new Uint8Array(n).fill(0xa5)},raw=world.allocateNativePetConstruction(0x218),api=createNativePetSaveFileList(world);api.construct(raw);return{heap,events,world,raw,api};}
 const text=x=>typeof x==='string'?x:String.fromCharCode(...x.subarray(0,x.indexOf(0)));
 function write(out,value){out.set(Uint8Array.from(value+'\0',x=>x.charCodeAt(0)));}

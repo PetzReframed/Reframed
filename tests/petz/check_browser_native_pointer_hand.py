@@ -74,7 +74,7 @@ def run(browser, origin, runtime, out):
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def state():
             s = page.evaluate(SNAPSHOT)
@@ -91,7 +91,7 @@ def run(browser, origin, runtime, out):
         while not (state()['phase'] == 'playing' and (state()['tick'] or 0) >= 20):
             if time.monotonic() > until: raise AssertionError('game did not start')
             page.wait_for_timeout(100)
-        worker = any(w.url.split('?')[0].endswith('/browser-native-application-worker.js') for w in page.workers)
+        worker = any(w.url.split('?')[0].endswith('/petz/browser-native-application-worker.js') for w in page.workers)
         result = {'runtime': 'worker' if worker else 'main', 'steps': {}}
         assert result['runtime'] == runtime, result
         client = native(page, CLIENT)

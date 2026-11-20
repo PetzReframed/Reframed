@@ -1,6 +1,6 @@
-import { createNativeStackEffects } from "/native-stack-effects.js";
-import { createNativeStackRand } from "/native-stack-rand.js";
-import { createNativeStackOperands } from "/native-stack-operands.js";
+import { createNativeStackEffects } from "/petz/native-stack-effects.js";
+import { createNativeStackRand } from "/petz/native-stack-rand.js";
+import { createNativeStackOperands } from "/petz/native-stack-operands.js";
 
 export default async function(test, equal, assert) {
   const RAND = 0x4000002f, MIN = -2147483648, MAX = 2147483647;

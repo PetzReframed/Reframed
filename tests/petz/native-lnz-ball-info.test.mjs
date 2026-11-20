@@ -4,9 +4,9 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { createNativeLnzBallInfo } from "../../web/native-lnz-ball-info.js";
-import { createNativeLnzLoading } from "../../web/native-lnz-loading.js";
-import { createNativeLnzAddedBalls } from "../../web/native-lnz-added-balls.js";
+import { createNativeLnzBallInfo } from "../../web/petz/native-lnz-ball-info.js";
+import { createNativeLnzLoading } from "../../web/petz/native-lnz-loading.js";
+import { createNativeLnzAddedBalls } from "../../web/petz/native-lnz-added-balls.js";
 
 const ansi = value => Uint8Array.from([...value].map(c => c.charCodeAt(0)).concat(0));
 const fields = ["fieldd7d4", "fielddfd4", "fielde7d4", "fieldefd4", "field1ca70", "field1d270", "fieldf7d4"];

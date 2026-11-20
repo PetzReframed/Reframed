@@ -1,18 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeApplicationStorage} from '../../web/native-application-construction.js';
-import {createNativeApplicationMenuCommand} from '../../web/native-application-menu-command.js';
-import {claimNativeTaskContinuation} from '../../web/native-runtime-continuation.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeApplicationStorage} from '../../web/petz/native-application-construction.js';
+import {createNativeApplicationMenuCommand} from '../../web/petz/native-application-menu-command.js';
+import {claimNativeTaskContinuation} from '../../web/petz/native-runtime-continuation.js';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {createNativeImportSkin} from '../../web/native-import-skin.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativeCaseResourcesFromPayload} from '../../web/native-case-resources.js';
-import {createBrowserReadonlyFilePlatform} from '../../web/browser-readonly-file-platform.js';
-import {createNativeFilmstripLoading,initializeNativeFilmstripCache} from '../../web/native-filmstrip-loading.js';
-import {createNativeCaseSkinLoading,NATIVE_CASE_SKIN_CROPS} from '../../web/native-case-skin-loading.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
+import {createNativeImportSkin} from '../../web/petz/native-import-skin.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeCaseResourcesFromPayload} from '../../web/petz/native-case-resources.js';
+import {createBrowserReadonlyFilePlatform} from '../../web/petz/browser-readonly-file-platform.js';
+import {createNativeFilmstripLoading,initializeNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeCaseSkinLoading,NATIVE_CASE_SKIN_CROPS} from '../../web/petz/native-case-skin-loading.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
 
 let packets;
 async function caseFixture(size=1){

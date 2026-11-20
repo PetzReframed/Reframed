@@ -147,7 +147,7 @@ def run(browser,origin,runtime,out):
             observed=sample('shaking');assert globe()['held']
             if globe()['active'] and len(observed['state']['particles'])>=3:break
         else:raise AssertionError('No snow within bounded public shake')
-        remembered=native(page,"""async(R,C,G)=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{manager:m,heap:h}=R.owners;const rows=m.actors.slice(0,m.actorCount).filter(a=>a&&nativeFamilyRoomToyKind(a.execution.field0)==='legacyglobe');if(rows.length!==1)throw Error('Expected one Globe');G.__snowPerformanceOwner=rows[0];return h.token(rows[0]);}""")
+        remembered=native(page,"""async(R,C,G)=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{manager:m,heap:h}=R.owners;const rows=m.actors.slice(0,m.actorCount).filter(a=>a&&nativeFamilyRoomToyKind(a.execution.field0)==='legacyglobe');if(rows.length!==1)throw Error('Expected one Globe');G.__snowPerformanceOwner=rows[0];return h.token(rows[0]);}""")
         page.mouse.up();wait(3)
         active=phase('active-snowfall',125,60,True);check_throughput(baseline,active)
         assert globe()['token']==remembered

@@ -42,7 +42,7 @@ FILE="""(R,C,G,name)=>{const{world,heap}=R.owners,path='C:\\\\Petz\\\\Resource\\
  out.tail=String.fromCharCode(...bytes.slice(-8));return out;}"""
 CATALOG="""R=>{const{world,heap}=R.owners,list=world.global66a360,count=new DataView(heap.bytes(list,8,4).buffer,heap.bytes(list,8,4).byteOffset,4).getInt32(0,true),rows=heap.readPointer(list,4),names=[];for(let i=0;i<count;i++){const b=heap.bytes(rows,i*0x208,0x208);names.push(String.fromCharCode(...b.subarray(0,b.indexOf(0))));}return{count,names,goto:world.global66a368};}"""
 # The page's playscene store (a second IndexedDB connection beside the game's).
-STORE="""async([operation,value])=>{const {openBrowserNativePlaysceneStorage}=await import('/browser-native-playscene-storage.js'),store=await openBrowserNativePlaysceneStorage();
+STORE="""async([operation,value])=>{const {openBrowserNativePlaysceneStorage}=await import('/petz/browser-native-playscene-storage.js'),store=await openBrowserNativePlaysceneStorage();
  try{if(operation==='list')return(await store.loadFiles()).map(f=>({name:f.name,path:f.path,stat:f.stat,bytes:Array.from(f.bytes)}));
   if(operation==='export'){const zip=await store.exportBackup();return{name:zip.name,bytes:Array.from(new Uint8Array(await zip.arrayBuffer()))};}
   return await store.restoreBackup(new File([Uint8Array.from(value)],'petz-playscenes.zip',{type:'application/zip'}));}finally{store.close();}}"""
@@ -70,7 +70,7 @@ def session(context):
  return page,errors,poll
 
 def start(page,poll,runtime,origin):
- page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+ page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
  poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
  assert ('worker' if application_worker(page) else 'main')==runtime
  assert native(page,AREA)=='Adoption Center'
@@ -144,7 +144,7 @@ def run(browser,origin,runtime):
   # ZIP restore into a fresh browser context (empty storage), before the game starts.
   fresh=browser.new_context(viewport={'width':1200,'height':900})
   try:
-   page,errors,poll=session(fresh);page.goto(origin+'/browser-native-playscene-storage.js')
+   page,errors,poll=session(fresh);page.goto(origin+'/petz/browser-native-playscene-storage.js')
    assert page.evaluate(STORE,['list',None])==[],'fresh context storage is empty'
    out['restore']=page.evaluate(STORE,['restore',backup['bytes']]);assert out['restore']=={'imported':1,'duplicates':0,'kept':0,'total':1},out
    restored=page.evaluate(STORE,['list',None]);assert len(restored)==1 and restored[0]['bytes']==saved and restored[0]['stat']==stored[0]['stat'],restored

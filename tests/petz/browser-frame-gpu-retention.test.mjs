@@ -3,10 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {composeBrowserFrameMotion,composeBrowserFramePoses} from '../../web/browser-frame-motion.js';
-import {browserGpuSoftwareRenderer} from '../../web/browser-gpu-detection.js';
+import {composeBrowserFrameMotion,composeBrowserFramePoses} from '../../web/petz/browser-frame-motion.js';
+import {browserGpuSoftwareRenderer} from '../../web/petz/browser-gpu-detection.js';
 
-const source=readFileSync(new URL('../../web/browser-frame-gpu.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../web/petz/browser-frame-gpu.js',import.meta.url),'utf8');
 assert.equal(source.split('return Object.freeze({').length,2);
 // Keep actual backend/helper bodies and shader constants. Only supply a small
 // check sample and expose the existing closure variable to the test harness.

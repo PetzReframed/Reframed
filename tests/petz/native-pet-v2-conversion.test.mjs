@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {constructNativePetzInfo,NATIVE_PETZ_INFO_VTABLES as T} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {createNativePetSaveOutput,nativePetSaveOutputHostServices} from '../../web/native-pet-save-output.js';
-import {createNativePetV2Conversion} from '../../web/native-pet-v2-conversion.js';
-import {createNativePetSaveWriting} from '../../web/native-pet-save-writing.js';
-import {createNativePetzInfoBaseReading} from '../../web/native-petz-info-base-reading.js';
-import {createNativePetHistoryReading} from '../../web/native-pet-history-reading.js';
-import {createNativeRelationshipReading} from '../../web/native-relationship-reading.js';
-import {createNativePetIdentityReading} from '../../web/native-pet-identity-reading.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {constructNativePetzInfo,NATIVE_PETZ_INFO_VTABLES as T} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {createNativePetSaveOutput,nativePetSaveOutputHostServices} from '../../web/petz/native-pet-save-output.js';
+import {createNativePetV2Conversion} from '../../web/petz/native-pet-v2-conversion.js';
+import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
+import {createNativePetzInfoBaseReading} from '../../web/petz/native-petz-info-base-reading.js';
+import {createNativePetHistoryReading} from '../../web/petz/native-pet-history-reading.js';
+import {createNativeRelationshipReading} from '../../web/petz/native-relationship-reading.js';
+import {createNativePetIdentityReading} from '../../web/petz/native-pet-identity-reading.js';
 
 const sum=bytes=>bytes.reduce((a,b)=>(a+b)&65535,0),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 function payload(){const b=new Uint8Array(0x81c4),d=new DataView(b.buffer);for(let i=0;i<20;i++)d.setInt32(i*4,1000+i,true);for(let i=0;i<200;i++)d.setInt16(0x4c+i*28,i%2?-1:i,true);for(let i=0;i<24;i++)b.fill(i+1,0x450c+i*300,0x450c+(i+1)*300);for(const[i,o]of[0x7c98,0x7c9c,0x7ca0,0x7ca4,0x7ca8,0x7cac,0x7cd0,0x7cd4,0x7cd8].entries())d.setInt32(o,i===0?-20:i===1?120:i*10,true);for(let i=0;i<56;i++)b[0x7cdc+i]=i+31;d.setInt32(0x7d14,73,true);d.setInt32(0x81c0,19,true);return b;}

@@ -1,9 +1,9 @@
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativeGenomeValues,createNativeGenomeStartup} from '../../web/native-genome-startup.js';
-import {getNativeGoalRegistry} from '../../web/native-behavior-registry.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeGenomeValues,createNativeGenomeStartup} from '../../web/petz/native-genome-startup.js';
+import {getNativeGoalRegistry} from '../../web/petz/native-behavior-registry.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types-twelfth-reference.js';
-import {createNativeDataValueComparison} from '../../web/native-data-value-comparison.js';
+import {createNativeDataValueComparison} from '../../web/petz/native-data-value-comparison.js';
 // Personality52fcd0/52fd00. Temporary22-entry BehaviorAttitudes owns actual
 // zeroed DataValues, destroyed before relationship adjustment5318a0.
 export function createNativePersonalityWillingness(world){

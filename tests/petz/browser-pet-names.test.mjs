@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {BROWSER_PET_NAME_FILES,createBrowserPetNames,validateBrowserPetNames} from '../../web/browser-pet-names.js';
-import {NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/native-breed-startup-values.js';
+import {BROWSER_PET_NAME_FILES,createBrowserPetNames,validateBrowserPetNames} from '../../web/petz/browser-pet-names.js';
+import {NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
 test('every original breed, including Pig and Bunny, has a valid editable name file',async()=>{
  const breeds=NATIVE_BREED_STARTUP_EVIDENCE.map(row=>row.name.replace(/\.(cat|dog)$/,'')).sort();
  assert.deepEqual(Object.keys(BROWSER_PET_NAME_FILES).sort(),breeds);

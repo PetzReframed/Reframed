@@ -1,15 +1,15 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory}from'../../web/native-runtime-memory.js';
-import {createNativeSouthSeasConstruction,nativeSouthSeasTables,NATIVE_SOUTH_SEAS_MODULE_SHA256,isNativeSouthSeasAreaTable}from'../../web/native-south-seas-construction.js';
-import {createNativeSouthSeasInitialization,NATIVE_SOUTH_SEAS_REGIONS}from'../../web/native-south-seas-initialization.js';
-import {createNativeSouthSeasLifecycle,NATIVE_SOUTH_SEAS_THEMED_TOYS,NATIVE_SOUTH_SEAS_HOLE_TOYS,NATIVE_SOUTH_SEAS_HOST_GIFTS,NATIVE_SOUTH_SEAS_HOST_ARGUMENTS}from'../../web/native-south-seas-lifecycle.js';
-import {nativeSouthSeasPropTables,createNativeSouthSeasProps,NATIVE_SOUTH_SEAS_SHIP_GROUPS}from'../../web/native-south-seas-props.js';
-import {nativeKitchenPropKind,nativeKitchenPropHostKind,isNativeKitchenFilmTable}from'../../web/native-kitchen-prop-tables.js';
-import {isNativeSceneAreaTable,nativeSceneOfAreaTable,nativeSceneExtendsWorldTop}from'../../web/native-scene-area-tables.js';
-import {nativeSceneAreaOverrides,createNativeSceneAreaVirtuals}from'../../web/native-scene-area-virtuals.js';
-import {isNativeModuleReleasingReferenceTable}from'../../web/native-reference-link.js';
-import {createNativeAreaPermissions}from'../../web/native-area-permissions.js';
-import {createNativeHeapRecordViews}from'../../web/native-actor-storage.js';
+import {createNativeRuntimeMemory}from'../../web/shared/native-runtime-memory.js';
+import {createNativeSouthSeasConstruction,nativeSouthSeasTables,NATIVE_SOUTH_SEAS_MODULE_SHA256,isNativeSouthSeasAreaTable}from'../../web/petz/native-south-seas-construction.js';
+import {createNativeSouthSeasInitialization,NATIVE_SOUTH_SEAS_REGIONS}from'../../web/petz/native-south-seas-initialization.js';
+import {createNativeSouthSeasLifecycle,NATIVE_SOUTH_SEAS_THEMED_TOYS,NATIVE_SOUTH_SEAS_HOLE_TOYS,NATIVE_SOUTH_SEAS_HOST_GIFTS,NATIVE_SOUTH_SEAS_HOST_ARGUMENTS}from'../../web/petz/native-south-seas-lifecycle.js';
+import {nativeSouthSeasPropTables,createNativeSouthSeasProps,NATIVE_SOUTH_SEAS_SHIP_GROUPS}from'../../web/petz/native-south-seas-props.js';
+import {nativeKitchenPropKind,nativeKitchenPropHostKind,isNativeKitchenFilmTable}from'../../web/petz/native-kitchen-prop-tables.js';
+import {isNativeSceneAreaTable,nativeSceneOfAreaTable,nativeSceneExtendsWorldTop}from'../../web/petz/native-scene-area-tables.js';
+import {nativeSceneAreaOverrides,createNativeSceneAreaVirtuals}from'../../web/petz/native-scene-area-virtuals.js';
+import {isNativeModuleReleasingReferenceTable}from'../../web/petz/native-reference-link.js';
+import {createNativeAreaPermissions}from'../../web/petz/native-area-permissions.js';
+import {createNativeHeapRecordViews}from'../../web/petz/native-actor-storage.js';
 // South Seas.env Area_SouthSeas: constructor 10001550, GetSprite 10002710, SetAdjRegion 100019c0,
 // RunUpdate 100018d0 with its ambient sounds 10001720, MakeHostCharacter 100021c0, MaybeMakeHole
 // 10001d60 and the Sprite_Ship (10001110, Start 10001490, Host RunUpdate 10001350).

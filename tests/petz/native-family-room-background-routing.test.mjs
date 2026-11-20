@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
-import {createNativeFamilyRoomBackground} from '../../web/native-family-room-background.js';
-import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
+import {createNativeFamilyRoomBackground} from '../../web/petz/native-family-room-background.js';
+import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
 
 test('four Family Room classes retain canonical identity and physically owned captured Host dispatch',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices};

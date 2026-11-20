@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {register} from 'node:module';
 register('./fixtures/jack-o-lantern-candidate/loader.mjs',import.meta.url);
-const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
-const {createNativeActorStorage}=await import('../../web/native-actor-storage.js');
-const {createNativeFamilyRoomToyFactory}=await import('../../web/native-family-room-toy-factory.js');
-const {nativeFamilyRoomToyKind}=await import('../../web/native-family-room-toy-construction.js');
-const {nativeLoadInfoStorage}=await import('../../web/native-breed-load-info.js');
-const {createNativeBreedStartupValues}=await import('../../web/native-breed-startup-values.js');
-const {createNativeToyUpdateVirtuals}=await import('../../web/native-toy-update-virtuals.js');
-const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/native-family-room-toy-resource-inventory.js');
+const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+const {createNativeActorStorage}=await import('../../web/petz/native-actor-storage.js');
+const {createNativeFamilyRoomToyFactory}=await import('../../web/petz/native-family-room-toy-factory.js');
+const {nativeFamilyRoomToyKind}=await import('../../web/petz/native-family-room-toy-construction.js');
+const {nativeLoadInfoStorage}=await import('../../web/petz/native-breed-load-info.js');
+const {createNativeBreedStartupValues}=await import('../../web/petz/native-breed-startup-values.js');
+const {createNativeToyUpdateVirtuals}=await import('../../web/petz/native-toy-update-virtuals.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
 // Owner report RF-D77E6A72: the Jack's reaction +2ec, reached through the toy
 // update router (PlayFoleySound +2a8 -> +2ec), sent every live pet candidate's
 // +10 to that router, which has no pet-table route. Real Jack factory actor,
@@ -79,14 +79,14 @@ test('real +47c age gate excludes infant pets of every module',{skip},async()=>{
 // Sprite_Jack_X1 44f0 keeps the EXE bodies (+10c 47f510, +28 420c10, +3c 4a8180,
 // +40 4a82b0, +44 420840, +48 4207b0; tests/petz/test_native_jack_o_lantern_pet_slots.py).
 test('a pet holding the real Jack runs its ShiftSprite update through the inherited bodies',{skip},async()=>{
- const {createNativeShiftSpriteUpdate}=await import('../../web/native-shift-sprite-update.js');
+ const {createNativeShiftSpriteUpdate}=await import('../../web/petz/native-shift-sprite-update.js');
  const f=await fixture(5),dog=f.rows.find(r=>r.container==='Dogz/Chihuahua.dog').pet,s=dog.execution;s.field330c=null;s.field32fc=f.toy;s.field3b64=null;f.toy.execution.field3b64=null;f.world.getNativeRegionAddStackBytes=n=>new Uint8Array(n);
  createNativeShiftSpriteUpdate(f.world).updateShiftSprite(dog);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(s.field32fc,f.toy);
 });
 // The player pulling at the Jack in a pet's mouth: UserTugging 51e910 asks the
 // pet's +26c of the held Jack, whose +10 is the inherited IsPet 4b2670 (false).
 test('user tugging a held real Jack reads its inherited IsPet',{skip},async()=>{
- const {createNativePetUserTugging}=await import('../../web/native-pet-user-tugging.js');
+ const {createNativePetUserTugging}=await import('../../web/petz/native-pet-user-tugging.js');
  const f=await fixture(5),dog=f.rows.find(r=>r.container==='Dogz/Bulldog.dog').pet,s=dog.execution;s.flag496c=0;s.field32fc=f.toy;let shell=0;
  f.world.getScriptCallbackGlobals=()=>{shell++;return{flag2da:0,flag2db:0};};
  createNativePetUserTugging(f.world).handleUserTugging(dog);assert.equal(shell,1);

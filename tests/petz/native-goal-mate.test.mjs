@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGoalMate} from '../../web/native-goal-mate.js';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
+import {createNativeGoalMate} from '../../web/petz/native-goal-mate.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
 function fixture(id=56,peerRole=1,role=1){const other={field4:id,field28:peerRole},manager={field0:{address:0x5bf1ec},field14:[other]},peer={execution:{field3d50:manager}},goal={field34:0,field24:peer,field28:role},world={};return{other,manager,peer,goal,world,run:()=>createNativeGoalMate(world).execute(null,goal)};}
 test('Goal56 selects52 through actual manager default and flips only identical mate roles',()=>{for(const[id,peer,role,want]of[[56,0,0,1],[56,1,1,0],[56,-2,-2,0],[56,1,0,0],[55,1,1,1]]){const f=fixture(id,peer,role);f.run();assert.equal(f.goal.flag139,0);assert.equal(f.goal.flag138,0);assert.equal(f.goal.field44,52);assert.equal(f.goal.field28,want);assert.equal(f.goal.field68,want);}});
 test('status captured before flag publication and terminal3/4 alone become5 without reading owner',()=>{for(const status of[-1,1,2,3,4,5,256]){const f=fixture();f.goal.field34=status;Object.defineProperty(f.goal,'flag139',{set(){f.goal.field34=99;}});createNativeGoalMate(f.world).execute(new Proxy({},{get(){throw Error('unused owner');}}),f.goal);assert.equal(f.goal.field34,status===3||status===4?5:99);assert.equal(f.goal.field44,undefined);}});

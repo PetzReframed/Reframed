@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetStateAction} from '../../web/native-pet-state-action.js';
-import {createNativePetStateDispatch} from '../../web/native-pet-state-dispatch.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {normalizePetzAngle as normalizeAngle} from '../../web/motion.js';
+import {createNativePetStateAction} from '../../web/petz/native-pet-state-action.js';
+import {createNativePetStateDispatch} from '../../web/petz/native-pet-state-dispatch.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {normalizePetzAngle as normalizeAngle} from '../../web/petz/motion.js';
 
 // State12 descriptor5bf120, execute527cd0: the State1 body with its own frame and event branches.
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution,events=[];s.field0={address:0x5b88c0};

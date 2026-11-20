@@ -1,4 +1,4 @@
-// Reference copy of web/browser-remote-channel.js before the eighteenth speed pass (no posted messages).
+// Reference copy of web/petz/browser-remote-channel.js before the eighteenth speed pass (no posted messages).
 // browser-audio-posted-eighteenth-fast.test.mjs compares the current modules with it.
 // Synchronous calls between the game worker and the page over one shared slot.
 // Only the worker starts a conversation (a DOM/platform call on a page object).

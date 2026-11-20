@@ -1,4 +1,4 @@
-import { compressNativeStack } from "/native-stack-compress.js";
+import { compressNativeStack } from "/petz/native-stack-compress.js";
 
 export default async function(test, equal, assert) {
   function fixture(cursor = 2, end = 5, words = [10, 20, 30, 40, 50, 60]) {

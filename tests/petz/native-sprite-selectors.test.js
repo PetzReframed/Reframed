@@ -1,4 +1,4 @@
-import { createNativeSpriteSelectors } from "/native-sprite-selectors.js";
+import { createNativeSpriteSelectors } from "/petz/native-sprite-selectors.js";
 
 export default async function (test, equal, assert) {
   const fails = (work, text) => {

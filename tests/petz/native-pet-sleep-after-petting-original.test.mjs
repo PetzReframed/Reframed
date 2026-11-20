@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {runNativeSynchronousTask} from '../../web/native-runtime-continuation.js';
-import {createNativePetSleepAfterPetting} from '../../web/native-pet-sleep-after-petting.js';
-import {createNativePettingStates} from '../../web/native-petting-states.js';
+import {runNativeSynchronousTask} from '../../web/petz/native-runtime-continuation.js';
+import {createNativePetSleepAfterPetting} from '../../web/petz/native-pet-sleep-after-petting.js';
+import {createNativePettingStates} from '../../web/petz/native-petting-states.js';
 // Long strokes reach PetSprite::CanGoToSleepAfterPetting 4d6330 from the petting states; it adds goal 86
 // at 98 with empty targets and +28/+2c/+30 = 1, 1, 0, then runs CleanUpAfterPetting (+5e4).
 test('original saved cat goes to sleep after petting: goal 86 at 98, +4a74 and the cleanup',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor})=>{

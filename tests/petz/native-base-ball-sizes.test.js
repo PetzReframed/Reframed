@@ -1,4 +1,4 @@
-import { createNativeBaseBallSizes } from "/native-base-ball-sizes.js";
+import { createNativeBaseBallSizes } from "/petz/native-base-ball-sizes.js";
 
 export default async function runNativeBaseBallSizesTests(test, equal) {
   const check = (value, message = "assertion") => equal(Boolean(value), true, message);

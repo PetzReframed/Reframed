@@ -1,17 +1,17 @@
-import {createNativeShellStorage} from '../../web/native-shell-construction.js';
-import {createNativeApplicationCaseMessages} from '../../web/native-application-case-messages.js';
+import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
+import {createNativeApplicationCaseMessages} from '../../web/petz/native-application-case-messages.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {createNativeMusicBox,NATIVE_MUSIC_BOX_SLOTS,NATIVE_MUSIC_BOX_TRACK_COMMAND,dispatchNativeMusicBoxTrackMessage} from '../../web/native-music-box.js';
-import {createNativeMusicBoxBehavior,nativeMusicBoxBehaviorTables,isNativeMusicBoxBehaviorTable} from '../../web/native-music-box-behavior.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {createNativeMusicBox,NATIVE_MUSIC_BOX_SLOTS,NATIVE_MUSIC_BOX_TRACK_COMMAND,dispatchNativeMusicBoxTrackMessage} from '../../web/petz/native-music-box.js';
+import {createNativeMusicBoxBehavior,nativeMusicBoxBehaviorTables,isNativeMusicBoxBehaviorTable} from '../../web/petz/native-music-box-behavior.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
 
 const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Music Box.toy');
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
@@ -156,8 +156,8 @@ test('MusicBox_plan phase 13 ends with the song and returns to the box when the 
 });
 
 test('the Enchanted Box registers byte-identical MusicBox_behavior copies that run the same bodies',async()=>{
- const {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../../web/native-enchanted-box-resource-inventory.js');
- const {nativeEnchantedBoxBehaviorTables}=await import('../../web/native-enchanted-box-behavior-registration.js');
+ const {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../../web/petz/native-enchanted-box-resource-inventory.js');
+ const {nativeEnchantedBoxBehaviorTables}=await import('../../web/petz/native-enchanted-box-behavior-registration.js');
  const copies=nativeEnchantedBoxBehaviorTables(NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY[0]);
  for(const kind of ['goal','plan','state'])assert.ok(isNativeMusicBoxBehaviorTable(copies[kind]),kind);
  assert.equal(isNativeMusicBoxBehaviorTable({module:NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY[0],rva:0x68dc}),false,'only the canonical table objects');
@@ -211,9 +211,9 @@ test('Jukebox public button exposes actual tracks and rejects a retired owner wi
  f.world.freeNativePetConstruction(f.box);
  assert.deepEqual(control.snapshot(),{available:false});assert.deepEqual(control.command('next'),{available:false});
 });
-import {createNativeSoundBufferPool} from '../../web/native-sound-mixer.js';
-import {nativeSoundCacheStorage} from '../../web/native-sound-cache-storage.js';
-import {createNativeSoundPause} from '../../web/native-sound-pause.js';
+import {createNativeSoundBufferPool} from '../../web/petz/native-sound-mixer.js';
+import {nativeSoundCacheStorage} from '../../web/petz/native-sound-cache-storage.js';
+import {createNativeSoundPause} from '../../web/petz/native-sound-pause.js';
 function playlistFixture(){
  const f=fixture(),pool=createNativeSoundBufferPool(f.heap.registerStaticStorage(new Uint8Array(80*0x15c))),g={field662058:{},field662070:{},field65b390:1,field65b4c0:pool};
  const buffer={field0:{},playing:true,loop:true,position:42},cache=nativeSoundCacheStorage(g),row=cache.slots[0],calls=[];let draws=0;
@@ -351,7 +351,7 @@ test('two Music Boxes playing the same song at once are independent; a new box d
  // A different song on each box at once.
  a.execution.field3ca8=0;f.lid(a);f.lid(c);assert.deepEqual(f.sounding(),['Rock.wav#2','Blinky.wav#3']);f.lid(c);assert.deepEqual(f.sounding(),['Blinky.wav#3']);f.lid(a);assert.deepEqual(f.sounding(),[]);
 });
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 // The Jukebox control of each box, by a press on its button (the user-stop link the press takes is released, as the mouse-up does).
 function driveTwo(){
  const f=cacheFixture(),[a,b]=f.boxes;let got;f.world.openNativeMusicBoxJukebox=api=>{got=api;};

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSnowballGoal,NATIVE_SNOWBALL_GOAL_MODULE_SHA256} from '../../web/native-snowball-goal.js';
-import {initializeNativeBehaviorRegistryStorage,getNativeGoalRegistry,releaseNativeBehaviorRegistries} from '../../web/native-behavior-registry.js';
-import {createNativeGoalCandidateFilters} from '../../web/native-goal-candidate-filters.js';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSnowballGoal,NATIVE_SNOWBALL_GOAL_MODULE_SHA256} from '../../web/petz/native-snowball-goal.js';
+import {initializeNativeBehaviorRegistryStorage,getNativeGoalRegistry,releaseNativeBehaviorRegistries} from '../../web/petz/native-behavior-registry.js';
+import {createNativeGoalCandidateFilters} from '../../web/petz/native-goal-candidate-filters.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
 test('registered Snowball goal dispatch resumes a manager retry once and releases its retained library on registry shutdown',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeSnowballGoalStackBytes:n=>new Uint8Array(n)},module={container:'Toyz/Snowballz.toy',sha256:NATIVE_SNOWBALL_GOAL_MODULE_SHA256},library={};
  let retains=0,releases=0;world.getRawMemoryLibrary=l=>{assert.equal(l,library);retains++;return l;};world.deleteRawMemoryLibrary=(l,flag)=>{assert.equal(l,library);assert.equal(flag,1);releases++;};

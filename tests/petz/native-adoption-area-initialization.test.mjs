@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeDownloadAreaConstruction} from '../../web/native-download-area-construction.js';
-import {constructNativeAdoptionReference} from '../../web/native-adoption-sprite-construction.js';
-import {createNativeAdoptionAreaInitialization} from '../../web/native-adoption-area-initialization.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeDownloadAreaConstruction} from '../../web/petz/native-download-area-construction.js';
+import {constructNativeAdoptionReference} from '../../web/petz/native-adoption-sprite-construction.js';
+import {createNativeAdoptionAreaInitialization} from '../../web/petz/native-adoption-area-initialization.js';
 const module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'};
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),frames=[];

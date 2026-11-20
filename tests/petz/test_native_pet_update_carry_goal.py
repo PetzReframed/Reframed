@@ -4,7 +4,7 @@ from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 
-# RunUpdate's carry goal 4d3060..4d315b (web/native-pet-update.js
+# RunUpdate's carry goal 4d3060..4d315b (web/petz/native-pet-update.js
 # queueNativePetUpdateCarryGoalTask), its callees, CarryBaby's attachment slots
 # and the carried Sprite_Dirt's +2f0 (tests/petz/native-pet-update-carry-goal.test.mjs).
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'requires original executable')

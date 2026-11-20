@@ -1,15 +1,15 @@
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {createNativeEditorAreaLifecycle} from '../../web/native-editor-area-lifecycle.js';
-import {nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeApplicationStorage} from '../../web/native-application-construction.js';
-import {createNativeEditorOutline} from '../../web/native-editor-outline.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {createNativeEditorAreaLifecycle} from '../../web/petz/native-editor-area-lifecycle.js';
+import {nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeApplicationStorage} from '../../web/petz/native-application-construction.js';
+import {createNativeEditorOutline} from '../../web/petz/native-editor-outline.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 
 const module={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'};
 function fixture(){
@@ -135,7 +135,7 @@ test('temporary entry frees only unfinished constructor storage and preserves pu
 });
 
 test('Editor default first-Lair admission moves each Mouse from its previous parent and centers once',async()=>{
- const {createNativeFamilyRoomLair}=await import('../../web/native-family-room-lair.js'),{createNativeMouseSpriteConstruction}=await import('../../web/native-mouse-sprite-construction.js');
+ const {createNativeFamilyRoomLair}=await import('../../web/petz/native-family-room-lair.js'),{createNativeMouseSpriteConstruction}=await import('../../web/petz/native-mouse-sprite-construction.js');
  const f=fixture(),{heap,world,area,manager}=f,alloc=world.allocateNativePetConstruction;delete world.invokeNativeEditorLifecycleVirtual;
  const lairs=[0,1].map(i=>{const raw=alloc(0x3c6c);raw.fill(0);const a=createNativeFamilyRoomLair(world).construct(raw);Object.assign(a.execution,{field140:100+i*200,field144:50,field148:200+i*200,field14c:150});Object.assign(a.execution.field3430,{flag8:1,flag109:0,field10c:3});return a;});
  const raw=alloc(0x3dd4);raw.fill(0);const mouse=createNativeMouseSpriteConstruction(world).construct(raw);Object.assign(mouse.execution,{field140:0,field144:0,field148:10,field14c:20});

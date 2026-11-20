@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createModPackStore,openModPackBackend,MOD_STORE_LIMITS,modPackSummary} from '../../web/browser-mod-store.js';
-import {ModPackError} from '../../web/browser-mod-content-types.js';
-import {browserModErrorMessage} from '../../web/browser-mods-panel.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {createModPackStore,openModPackBackend,MOD_STORE_LIMITS,modPackSummary} from '../../web/petz/browser-mod-store.js';
+import {ModPackError} from '../../web/petz/browser-mod-content-types.js';
+import {browserModErrorMessage} from '../../web/petz/browser-mods-panel.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {idbModel} from '../shared/mod-music-idb-model.mjs';
 import {buildPack,buildArchive,skinBmp,tone,ENGINE} from './mod-pack-fixture.mjs';
-import {encodeBrowserModBackupLock,decodeBrowserModBackupLock,MOD_BACKUP_LOCK_MAX_BYTES} from '../../web/browser-mod-backup-lock.js';
+import {encodeBrowserModBackupLock,decodeBrowserModBackupLock,MOD_BACKUP_LOCK_MAX_BYTES} from '../../web/petz/browser-mod-backup-lock.js';
 const code=expected=>error=>{assert(error instanceof ModPackError,String(error?.stack??error));assert.equal(error.code,expected,error.message);return true;};
 test('store-owned archive admission checks the Restore key, cancellation and revision before committing',async()=>{
  const db=idbModel(),backend=await openModPackBackend({indexedDB:db.indexedDB}),store=createModPackStore(backend);

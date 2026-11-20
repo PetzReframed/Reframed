@@ -1,15 +1,15 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativeCaseOptions,NATIVE_CASE_DEFAULT_TOYS} from '../../web/native-case-options.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createNativeBreedLoadInfo,nativeLoadInfoRows,nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {createNativeCaseHostAdd} from '../../web/native-case-host-add.js';
-import {createNativeCaseDropTarget} from '../../web/native-case-drop-target.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeCaseOptions,NATIVE_CASE_DEFAULT_TOYS} from '../../web/petz/native-case-options.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createNativeBreedLoadInfo,nativeLoadInfoRows,nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {createNativeCaseHostAdd} from '../../web/petz/native-case-host-add.js';
+import {createNativeCaseDropTarget} from '../../web/petz/native-case-drop-target.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 // Real original-color factories and Case ownership routes; no removal virtual stub.
 function setup(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0)}),registry=new Map(),shell={field278:0,flag2c4:0,flag2c:0,flag2d:1,field2f8:0,field2fc:0};

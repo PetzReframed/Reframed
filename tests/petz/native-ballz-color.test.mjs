@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {prepareNativeBallzStorage,nativeBallzFrameStorage} from '../../web/native-ballz-storage.js';
-import {createNativeCartesianRecordStorage} from '../../web/native-cartesian-buffers.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {createNativeBallzColor} from '../../web/native-ballz-color.js';
-import {nativeLnzClothingPointerView as pointers} from '../../web/native-lnz-clothing-construction.js';
-import {createNativeTextureStorage,createNativeTextureOwnership,NATIVE_TEXTURE_VTABLE,NATIVE_TEXTURE_LINK_VTABLE} from '../../web/native-texture-ownership.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {prepareNativeBallzStorage,nativeBallzFrameStorage} from '../../web/petz/native-ballz-storage.js';
+import {createNativeCartesianRecordStorage} from '../../web/petz/native-cartesian-buffers.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {createNativeBallzColor} from '../../web/petz/native-ballz-color.js';
+import {nativeLnzClothingPointerView as pointers} from '../../web/petz/native-lnz-clothing-construction.js';
+import {createNativeTextureStorage,createNativeTextureOwnership,NATIVE_TEXTURE_VTABLE,NATIVE_TEXTURE_LINK_VTABLE} from '../../web/petz/native-texture-ownership.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={flag2b:0},world={...heap.hostServices,getShlGlobals:()=>shell},owned=[];

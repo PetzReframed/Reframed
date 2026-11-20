@@ -64,8 +64,8 @@ class BrowserDibitmapGdiTests(unittest.TestCase):
         finally:
             user.ReleaseDC(None, dc)
         script = """
-import {createNativeRuntimeMemory} from './web/native-runtime-memory.js';
-import {createBrowserSurfacePlatform} from './web/browser-surface-platform.js';
+import {createNativeRuntimeMemory} from './web/shared/native-runtime-memory.js';
+import {createBrowserSurfacePlatform} from './web/petz/browser-surface-platform.js';
 let text='';for await(const chunk of process.stdin)text+=chunk;
 const output=JSON.parse(text).map(c=>{
  const m=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),a=createBrowserSurfacePlatform(m),h=a.hostServices;

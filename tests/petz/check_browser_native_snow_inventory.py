@@ -24,11 +24,11 @@ from tests.petz.check_browser_native_room_inventory import ORIGINAL
 
 ROOT = Path(__file__).parents[2]
 STATE = """async(R,C,G,remember)=>{
- const {nativeSnowSceneTables,isNativeSnowSceneAreaTable}=await import('/native-snow-scene-construction.js');
- const {nativeSnowScenePropTables}=await import('/native-snow-scene-props.js');
- const {NATIVE_SNOW_SPRITE_TABLES}=await import('/native-snow-sprite.js');
- const {isNativeCarrotSeedTable}=await import('/native-carrot-seed.js');
- const {nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');
+ const {nativeSnowSceneTables,isNativeSnowSceneAreaTable}=await import('/petz/native-snow-scene-construction.js');
+ const {nativeSnowScenePropTables}=await import('/petz/native-snow-scene-props.js');
+ const {NATIVE_SNOW_SPRITE_TABLES}=await import('/petz/native-snow-sprite.js');
+ const {isNativeCarrotSeedTable}=await import('/petz/native-carrot-seed.js');
+ const {nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');
  const {world:w,heap:h,manager:m}=R.owners,a=w.global66a820,t=nativeSnowSceneTables(a.field0.module),p=nativeSnowScenePropTables(a.field0.module);
  const all=m.actors.slice(0,m.actorCount).filter(Boolean),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
  const row=actor=>{if(!actor)return null;const s=actor.execution;return{token:h.token(actor),module:s.field0?.module?.container??null,
@@ -178,7 +178,7 @@ def main():
     candidate_inventory=None
     if args.candidate_family_row:
         row=json.loads(args.candidate_family_row.read_text())
-        original=(ROOT/'web/native-family-room-toy-resource-inventory.js').read_text()
+        original=(ROOT/'web/petz/native-family-room-toy-resource-inventory.js').read_text()
         assert row['container'] not in original,row['container']
         index=original.rfind('];')
         assert index>=0
@@ -186,7 +186,7 @@ def main():
     class Handler(base):
         def log_message(self,*args): pass
         def do_GET(self):
-            if candidate_inventory is not None and self.path=='/native-family-room-toy-resource-inventory.js':
+            if candidate_inventory is not None and self.path=='/petz/native-family-room-toy-resource-inventory.js':
                 self.send_data(200,candidate_inventory,'text/javascript; charset=utf-8')
                 return
             super().do_GET()

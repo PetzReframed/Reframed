@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMusicBoxSongTransport} from '../../web/browser-music-box-song-transport.js';
+import {createMusicBoxSongTransport} from '../../web/petz/browser-music-box-song-transport.js';
 function fixture(){
  const buffer={},handle=[0,7,1,0,123],row={handle:[...handle],field120:buffer,flag150:1},calls=[];
  let alive=true,enabled=true,position=1234,playing=true,error=0;

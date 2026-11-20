@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {unzipSync} from '../../web/vendor/fflate.js';
-import {encodeBackupArchive} from '../../web/browser-file-backup.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createBrowserNativeUploadPersistence,browserUploadBackupEntries,BROWSER_UPLOAD_FOLDERS} from '../../web/browser-native-upload-storage.js';
-import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup} from '../../web/browser-player-backup.js';
+import {encodeBackupArchive} from '../../web/shared/browser-file-backup.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createBrowserNativeUploadPersistence,browserUploadBackupEntries,BROWSER_UPLOAD_FOLDERS} from '../../web/petz/browser-native-upload-storage.js';
+import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup} from '../../web/petz/browser-player-backup.js';
 // The durable store is real IndexedDB in tests/petz/check_browser_native_uploads.py (an uploaded bitmap and sound return
 // after a reload, and a backup round trip keeps them); here a recording store checks the startup restore, the commit
 // and removal driver, the backup entries and the player backup's uploads section.

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserMusicBoxJukebox,jukeboxListRows,jukeboxListKey,jukeboxAllowed,jukeboxRepeatMode,BROWSER_JUKEBOX_REPEAT_KEY} from '../../web/browser-music-box-jukebox.js';
+import {createBrowserMusicBoxJukebox,jukeboxListRows,jukeboxListKey,jukeboxAllowed,jukeboxRepeatMode,BROWSER_JUKEBOX_REPEAT_KEY} from '../../web/petz/browser-music-box-jukebox.js';
 function dom(){
  const timers=new Map();let serial=0;const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{setTimeout:fn=>{timers.set(++serial,fn);return serial;},clearTimeout:id=>timers.delete(id),navigator:{clipboard:{writeText:async()=>{}}},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};
  doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,checked:false,tabIndex:0,value:'',textContent:'',parentElement:null,

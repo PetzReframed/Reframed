@@ -38,8 +38,8 @@ LEDGES = [[755,85,858,89], [641,175,923,178], [274,175,426,178], [937,71,1024,76
 LAIRS = [[237,352,238,353], [1007,352,1008,353], [1100,450,1101,451]]
 
 STATE = """async(R,C,G)=>{
- const {nativeKitchenPropKind}=await import('/native-kitchen-prop-tables.js');
- const {isNativeKitchenCabinetTable}=await import('/native-kitchen-cabinet.js');
+ const {nativeKitchenPropKind}=await import('/petz/native-kitchen-prop-tables.js');
+ const {isNativeKitchenCabinetTable}=await import('/petz/native-kitchen-cabinet.js');
  const {world,heap,manager}=R.owners,area=world.global66a820;
  const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
  const rect=(a,o)=>{const b=heap.bytes(a,o,16),d=new DataView(b.buffer,b.byteOffset,16);return[0,4,8,12].map(n=>d.getInt32(n,true));};
@@ -61,7 +61,7 @@ EXIT = """(R,C,G)=>({remaining:G.kitchenTemporary.filter(a=>R.owners.manager.act
 
 
 OBSERVE_RESTORE = """async(R,C,G)=>{
- const {createNativeKitchenCabinet,isNativeKitchenCabinetHostTable}=await import('/native-kitchen-cabinet.js');
+ const {createNativeKitchenCabinet,isNativeKitchenCabinetHostTable}=await import('/petz/native-kitchen-cabinet.js');
  const {world,heap}=R.owners,api=createNativeKitchenCabinet(world);G.kitchenRestores=[];
  if(world.invokeNativeHostLoadParentVirtual!==undefined)throw Error('unexpected preexisting parent observer');
  const rect=(a,o)=>{const b=heap.bytes(a,o,16),d=new DataView(b.buffer,b.byteOffset,16);return[0,4,8,12].map(n=>d.getInt32(n,true));};
@@ -77,7 +77,7 @@ OBSERVE_RESTORE = """async(R,C,G)=>{
 
 
 CLOSE_DIAGNOSTICS = """async(R,C,G)=>{
- const {createNativeAlpoDestruction}=await import('/native-alpo-destruction.js');
+ const {createNativeAlpoDestruction}=await import('/petz/native-alpo-destruction.js');
  const {world,heap,manager}=R.owners,api=createNativeAlpoDestruction(world),actors=new Map(),owners=new Map();
  const name=b=>b instanceof Uint8Array?String.fromCharCode(...b.subarray(0,b.indexOf(0))):null;
  const table=t=>({address:t?.address??null,rva:t?.rva??null,module:t?.module?.container??null});
@@ -237,7 +237,7 @@ def run(browser,origin,runtime,relaunch=False):
             raise AssertionError(s)
         tick=lambda:page.evaluate(SNAPSHOT)['tick']
         page.goto(origin+('/?runtime=main' if runtime=='main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         assert ('worker' if application_worker(page) else 'main')==runtime
         entry=travel(page,poll,tick,'global66aacc',0x3c90,'Kitchen')
@@ -323,7 +323,7 @@ def run(browser,origin,runtime,relaunch=False):
             page.on('response',lambda r:errors.append(f'HTTP{r.status}: {r.url}') if r.status>=400 and not r.url.endswith('/favicon.ico') else None)
             page.goto(origin+('/?runtime=main' if runtime=='main' else '/'))
             assert page.evaluate(ROOM_STORAGE)==stored,'Fresh page must retain exact native room option bytes'
-            page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+            page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
             poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
             assert ('worker' if application_worker(page) else 'main')==runtime
             assert native(page,"(R,C,G)=>typeof R.owners.world.invokeNativeHostLoadParentVirtual==='undefined'&&G.kitchenTemporary===undefined"),'Fresh Application must have no prior observer/state'

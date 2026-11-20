@@ -1,10 +1,10 @@
 import test from 'node:test';
-import {createNativePetIdentityInfo} from '../../web/native-pet-identity-info.js';
+import {createNativePetIdentityInfo} from '../../web/petz/native-pet-identity-info.js';
 import assert from 'node:assert/strict';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createBrowserCheatPets} from '../../web/browser-cheat-pets.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createBrowserCheatPets} from '../../web/petz/browser-cheat-pets.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction;
  const actor=alloc(0x4b68),info=prepareNativePetzInfoStorage(heap,alloc(0x5bc88)),raw=alloc(396),values=nativePetzInfoTraits(raw);

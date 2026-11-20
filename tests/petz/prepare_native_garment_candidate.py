@@ -18,13 +18,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DESTINATION = ROOT / 'local/garment-candidate'
 FIXTURE = ROOT / 'tests/petz/fixtures/garment-candidate/inventory.json'
-PROTECTED = ['build/resources/petz/native-application/manifest.json', 'resources/petz/index.json', 'web/native-garment-resource-inventory.js',
-             'web/native-garment-resources.js', 'petz/native_garment_inventory.py', 'petz/native_garment_resources.py']
+PROTECTED = ['build/resources/petz/native-application/manifest.json', 'resources/petz/index.json', 'web/petz/native-garment-resource-inventory.js',
+             'web/petz/native-garment-resources.js', 'petz/native_garment_inventory.py', 'petz/native_garment_resources.py']
 
 
 def descriptors(name):
-    """A JSON row list of web/native-garment-factory.js (NATIVE_GARMENT_MODULES or NATIVE_LEGACY_GARMENT_MODULES)."""
-    text = (ROOT / 'web/native-garment-factory.js').read_text(encoding='utf8')
+    """A JSON row list of web/petz/native-garment-factory.js (NATIVE_GARMENT_MODULES or NATIVE_LEGACY_GARMENT_MODULES)."""
+    text = (ROOT / 'web/petz/native-garment-factory.js').read_text(encoding='utf8')
     start = text.index(f'export const {name}=Object.freeze(') + len(f'export const {name}=Object.freeze(')
     return json.loads(text[start:text.index('.map(r=>Object.freeze(', start)])
 
@@ -74,16 +74,16 @@ def limits(rows):
 def module_overlays():
     rows = candidate_rows()
     largest, total, count = limits(rows)
-    path = ROOT / 'web/native-garment-resource-inventory.js'
+    path = ROOT / 'web/petz/native-garment-resource-inventory.js'
     text = path.read_text(encoding='utf8')
     head, rest = text.split('export const NATIVE_GARMENT_RESOURCE_INVENTORY = ', 1)
     tail = rest[rest.index('\n// The one-ball'):]
-    resources = (ROOT / 'web/native-garment-resources.js').read_text(encoding='utf8')
+    resources = (ROOT / 'web/petz/native-garment-resources.js').read_text(encoding='utf8')
     old = 'maxResourceBytes:71908,maxTotalBytes:700276});'
     assert resources.count(old) == 1, 'published garment packet budget changed'
     return {
-        '/native-garment-resource-inventory.js': (head + 'export const NATIVE_GARMENT_RESOURCE_INVENTORY = ' + json.dumps(rows, separators=(',', ':')) + ';\n' + tail).encode(),
-        '/native-garment-resources.js': resources.replace(old, f'maxResourceBytes:{largest},maxTotalBytes:{total},maxResources:{count}}});').encode(),
+        '/petz/native-garment-resource-inventory.js': (head + 'export const NATIVE_GARMENT_RESOURCE_INVENTORY = ' + json.dumps(rows, separators=(',', ':')) + ';\n' + tail).encode(),
+        '/petz/native-garment-resources.js': resources.replace(old, f'maxResourceBytes:{largest},maxTotalBytes:{total},maxResources:{count}}});').encode(),
     }
 
 

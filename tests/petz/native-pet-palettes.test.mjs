@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {PET_PALETTE_LIMITS,PetPaletteError,petPaletteName,readPetPaletteFile,createNativePetPalettes} from '../../web/native-pet-palettes.js';
-import {inspectCustomBreedFile} from '../../web/custom-breed-file.js';
-import {createNativeBallzDrawing} from '../../web/native-ballz-drawing.js';
+import {PET_PALETTE_LIMITS,PetPaletteError,petPaletteName,readPetPaletteFile,createNativePetPalettes} from '../../web/petz/native-pet-palettes.js';
+import {inspectCustomBreedFile} from '../../web/petz/custom-breed-file.js';
+import {createNativeBallzDrawing} from '../../web/petz/native-ballz-drawing.js';
 import {makeHexedBreed,recolourBallz,paletteBitmap} from './custom-breed-fixture.mjs';
 import {gameFile,gameFilesAvailable} from './game-files.mjs';
 

@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeReferenceCandidateFilter} from '../../web/native-reference-candidate-filter.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeSocialCandidateQuery} from '../../web/native-social-candidate-query.js';
-import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
+import {createNativeReferenceCandidateFilter} from '../../web/petz/native-reference-candidate-filter.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeSocialCandidateQuery} from '../../web/petz/native-social-candidate-query.js';
+import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},raw=world.allocateNativePetConstruction(12),views=createNativeHeapRecordViews(heap,raw);views.pointers.add(0);const vector=views.record(0,12);vector.field0=world.allocateNativePetConstruction(1);vector.field4=0;vector.field8=0;const make=()=>{const head={field0:NATIVE_REFERENCE_LINK_BASE_VTABLE};head.field4=head;head.field8=head;return{field130:{field4:0},head};},a=make(),b=make(),c=make(),rows=createNativeSocialCandidateQuery(world),links=createNativeReferenceLink(world);world.resolveReferenceLinkHead=p=>p.head;for(const p of[a,b,c])links.assign(rows.appendNull(vector),p);world.invokeNativeReferenceCandidatePredicate=(_p,_t,_s,a)=>a;return{heap,world,vector,a,b,c,rows,links,api:createNativeReferenceCandidateFilter(world),predicate:{field0:{address:123}}};}
 function count(head){let n=0,p=head.field4;while(p!==head){assert.ok(++n<10);p=p.field4;}return n;}
 test('selection keeps original rows rather than predicate replacement pointers and retains capacity',()=>{const f=fixture(),old=f.vector.field0,capacity=f.vector.field8;f.world.invokeNativeReferenceCandidatePredicate=(_p,_t,s,a)=>{assert.equal(s,0xc);return a===f.b?null:f.b;};assert.equal(f.api.filter(f.predicate,f.vector,0),2);assert.equal(f.rows.refAt(f.vector.field0,0).fieldc,f.a);assert.equal(f.rows.refAt(f.vector.field0,1).fieldc,f.c);assert.equal(f.vector.field0,old);assert.equal(f.vector.field8,capacity);assert.deepEqual([count(f.a.head),count(f.b.head),count(f.c.head)],[1,0,1]);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.heap.diagnostics().heapAllocations,2);});

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeScreenSurface} from '../../web/native-screen-surface.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {nativeCircleRows} from '../../web/ball-surface.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeScreenSurface} from '../../web/petz/native-screen-surface.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {nativeCircleRows} from '../../web/petz/ball-surface.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices};
  const alloc=n=>world.allocateNativePetConstruction(n);world.global663328=alloc(96);world.global663530=alloc(8385);world.global66561c=0;

@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {prepareBrowserRestoreMods,readBrowserRestorePackRooms} from '../../web/browser-player-backup.js';
-import {createBrowserModService,modServiceConfiguration,modFailureReport,shippedModRoomNames} from '../../web/browser-mod-service.js';
-import {createModPackStore,openModPackBackend} from '../../web/browser-mod-store.js';
-import {modContentPath,modMountedLockName} from '../../web/browser-mod-runtime.js';
-import {ModPackError} from '../../web/browser-mod-content-types.js';
-import {MOD_PACK_LIMITS} from '../../web/browser-mod-pack.js';
+import {prepareBrowserRestoreMods,readBrowserRestorePackRooms} from '../../web/petz/browser-player-backup.js';
+import {createBrowserModService,modServiceConfiguration,modFailureReport,shippedModRoomNames} from '../../web/petz/browser-mod-service.js';
+import {createModPackStore,openModPackBackend} from '../../web/petz/browser-mod-store.js';
+import {modContentPath,modMountedLockName} from '../../web/petz/browser-mod-runtime.js';
+import {ModPackError} from '../../web/petz/browser-mod-content-types.js';
+import {MOD_PACK_LIMITS} from '../../web/petz/browser-mod-pack.js';
 import {idbModel} from '../shared/mod-music-idb-model.mjs';
 import {buildPack,buildCatalog,buildArchive,skinBmp,tone,png,canonical,ENGINE} from './mod-pack-fixture.mjs';
 import {catalogHost,lockManager,memoryCache} from './mod-service-fixture.mjs';

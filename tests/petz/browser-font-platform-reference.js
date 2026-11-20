@@ -1,7 +1,7 @@
-// Reference copy of web/browser-font-platform.js before the owned-pixel text path (perf pass, 2026-10-30).
+// Reference copy of web/petz/browser-font-platform.js before the owned-pixel text path (perf pass, 2026-10-30).
 // Used only by tests/petz/browser-font-platform-fast.test.mjs as the differential baseline.
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {decodeNativeBase64} from '../../web/native-base64.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {decodeNativeBase64} from '../../web/petz/native-base64.js';
 
 // Installed Windows GDI fonts converted by native_font_resources.py. Both glyph
 // coverage and the device's color-dependent smoothing transfer are owned data;

@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeAreaRestoredPets} from '../../web/native-area-restored-pets.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeReferenceLink,constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
-import {nativeOberonSceneReferences} from '../../web/native-oberon-construction.js';
+import {createNativeAreaRestoredPets} from '../../web/petz/native-area-restored-pets.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeReferenceLink,constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
+import {nativeOberonSceneReferences} from '../../web/petz/native-oberon-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),w={...heap.hostServices,global66a0ec:0,global66a114:0,global66ab54:null,global66a810:{}};w.global66a0e8=w.allocateNativePetConstruction(32);w.global66a110=w.allocateNativePetConstruction(16);w.resolveReferenceLinkHead=a=>a.head;return{heap,w,api:createNativeAreaRestoredPets(w)};}
 function actor(){const head={field0:NATIVE_REFERENCE_LINK_BASE_VTABLE};head.field4=head;head.field8=head;return{head,field130:{field4:0},execution:{field0:{address:123}}};}
 function append(f,global,index,a){const r=nativeOberonSceneReferences(f.w[global])[index];constructNativeSpriteReference(r);createNativeReferenceLink(f.w).assign(r,a);return r;}

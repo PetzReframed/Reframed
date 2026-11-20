@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import {register} from 'node:module';
 import {spawnSync} from 'node:child_process';
 register('./fixtures/legacy-easter-candidates/loader.mjs',import.meta.url);
-const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
-const {createNativeFamilyRoomToyFactory}=await import('../../web/native-family-room-toy-factory.js');
-const {createNativeActorDeletion}=await import('../../web/native-actor-deletion.js');
-const {nativeLoadInfoStorage}=await import('../../web/native-breed-load-info.js');
-const {createNativeLegacyEasterEgg}=await import('../../web/native-legacy-easter-egg.js');
-const {createNativeFilmstripPlayback}=await import('../../web/native-filmstrip-playback.js');
-const {createNativeFilmstripFrames}=await import('../../web/native-filmstrip-frames.js');
-const {initializeNativeFilmstripCacheLifetime}=await import('../../web/native-filmstrip-cache-destruction.js');
-const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/native-family-room-toy-resource-inventory.js');
+const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+const {createNativeFamilyRoomToyFactory}=await import('../../web/petz/native-family-room-toy-factory.js');
+const {createNativeActorDeletion}=await import('../../web/petz/native-actor-deletion.js');
+const {nativeLoadInfoStorage}=await import('../../web/petz/native-breed-load-info.js');
+const {createNativeLegacyEasterEgg}=await import('../../web/petz/native-legacy-easter-egg.js');
+const {createNativeFilmstripPlayback}=await import('../../web/petz/native-filmstrip-playback.js');
+const {createNativeFilmstripFrames}=await import('../../web/petz/native-filmstrip-frames.js');
+const {initializeNativeFilmstripCacheLifetime}=await import('../../web/petz/native-filmstrip-cache-destruction.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
 
 test('all ten original Egg films load through the actual resource constructor, play Trans/Smash and retire native owners',()=>{
  const prepared=spawnSync('.venv/Scripts/python.exe',['-c',String.raw`

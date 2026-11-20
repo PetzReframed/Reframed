@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {BROWSER_PICTURE_JXL_FORMAT,BROWSER_PICTURE_PNG_FORMAT,BROWSER_PICTURE_GIF_FORMAT,BROWSER_PICTURE_JXL_LIMITS,BROWSER_PICTURE_JXL_BAND,BROWSER_PICTURE_JXL_SETTINGS,loadBrowserPictureJxl,browserPictureJxlLayout,browserPictureJxlPack,browserPictureJxlUnpack,browserPictureJxlPackTurns,browserPictureJxlUnpackTurns,browserPictureJxlThumbTurns,browserPictureJxlPixels,writeBrowserPictureJxlPackage,readBrowserPictureJxlPackage} from '../../web/browser-picture-jxl.js';
-import {encodePhotoPng,encodePhotoGif} from '../../web/browser-photo-encoding.js';
+import {BROWSER_PICTURE_JXL_FORMAT,BROWSER_PICTURE_PNG_FORMAT,BROWSER_PICTURE_GIF_FORMAT,BROWSER_PICTURE_JXL_LIMITS,BROWSER_PICTURE_JXL_BAND,BROWSER_PICTURE_JXL_SETTINGS,loadBrowserPictureJxl,browserPictureJxlLayout,browserPictureJxlPack,browserPictureJxlUnpack,browserPictureJxlPackTurns,browserPictureJxlUnpackTurns,browserPictureJxlThumbTurns,browserPictureJxlPixels,writeBrowserPictureJxlPackage,readBrowserPictureJxlPackage} from '../../web/shared/browser-picture-jxl.js';
+import {encodePhotoPng,encodePhotoGif} from '../../web/shared/browser-photo-encoding.js';
 import {zlibSync} from '../../web/vendor/fflate.js';
 // Synthetic bitmaps only: no original installation or asset tree is read.
 // bitmap(): a BMP file (file:true) or packed DIB. palette [[r,g,b,reserved?],...] (biClrUsed = used, by default its

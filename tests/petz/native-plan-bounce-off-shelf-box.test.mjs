@@ -1,14 +1,14 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativeEnchantedBoxConstruction} from '../../web/native-enchanted-box-construction.js';
-import {createNativeEnchantedBoxProperties} from '../../web/native-enchanted-box-properties.js';
-import {createNativeAlpoInitialization} from '../../web/native-alpo-initialization.js';
-import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/native-enchanted-box-resource-inventory.js';
-import {createNativePetSocialObjects} from '../../web/native-pet-social-objects.js';
-import {createNativeSocialCandidateQuery} from '../../web/native-social-candidate-query.js';
-import {createNativePlanBounceOffShelf} from '../../web/native-plan-bounce-off-shelf.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeEnchantedBoxConstruction} from '../../web/petz/native-enchanted-box-construction.js';
+import {createNativeEnchantedBoxProperties} from '../../web/petz/native-enchanted-box-properties.js';
+import {createNativeAlpoInitialization} from '../../web/petz/native-alpo-initialization.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-enchanted-box-resource-inventory.js';
+import {createNativePetSocialObjects} from '../../web/petz/native-pet-social-objects.js';
+import {createNativeSocialCandidateQuery} from '../../web/petz/native-social-candidate-query.js';
+import {createNativePlanBounceOffShelf} from '../../web/petz/native-plan-bounce-off-shelf.js';
 function fixture(name){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0,getNativeEnchantedBoxConstructionStackBytes:(_a,n)=>new Uint8Array(n),getNativeEnchantedBoxPropertiesStackBytes:(_a,n)=>new Uint8Array(n),getNativeEnchantedBoxBehaviorStackBytes:n=>new Uint8Array(n),getNativeEnchantedBoxCommentIndex:()=>0,getNativeEnchantedBoxCommentCount:()=>1,registerNativeEnchantedBoxBehavior:()=>0,getScriptCallbackGlobals:()=>null,getAlpoInitializationRegistry:()=>({actors:[],count:0,minimumId:100})};
  const shelf=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc)),module=inventory.find(x=>x.container===`Toyz/${name}.toy`),box=createNativeEnchantedBoxConstruction(world).construct(world.allocateNativePetConstruction(name==='Haunted Box'?0x3cec:0x3cfc),module);

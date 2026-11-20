@@ -1,9 +1,9 @@
-import {nativePetEventRow,createNativePetEventInsertion} from '../../web/native-pet-event-insertion.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {nativePetEventRow,createNativePetEventInsertion} from '../../web/petz/native-pet-event-insertion.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetGoalTargetInfo} from '../../web/native-pet-goal-target-info.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativePetGoalTargetInfo} from '../../web/petz/native-pet-goal-target-info.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,actor=createNativeActorStorage(heap,alloc(0x4be4),'pet'),target=createNativeActorStorage(heap,alloc(0x4be4),'pet');for(const a of[actor,target]){a.execution.field0={address:0x5b88c0};a.execution.field3692=42;}const personality=alloc(24),manager=alloc(72);heap.writePointer(personality,20,actor);actor.execution.field3d44=personality;actor.execution.field4b64={field5bb7c:manager};target.field130={field4:0};const head={};head.field4=head;head.field8=head;const raw=alloc(16);raw.fill(0xa5);const out=createNativeHeapRecordViews(heap,raw).record(0,16),events=[];
  const world={...heap.hostServices,global66acf8:null,getShell:()=>({flag2b:0}),resolveReferenceLinkHead:a=>{assert.equal(a,target);return head;},getNativePetGoalTargetInfoStackBytes:n=>new Uint8Array(n).fill(0xa5),getNativePersonalityAffinityStackBytes:n=>new Uint8Array(n).fill(0xa5),nextUnixTime:()=>{events.push('time');return 123;},uuidEqual:(a,b)=>Number(a.every((v,i)=>v===b[i]))};
  const known=()=>{const rows=alloc(36),indices=alloc(4),values=alloc(4),times=alloc(4);heap.writePointer(manager,12,rows);new DataView(manager.buffer).setInt32(16,1,true);heap.writePointer(rows,4,indices);new DataView(rows.buffer).setInt32(8,1,true);new DataView(rows.buffer).setUint16(32,42,true);rows.set(heap.bytes(target.execution).subarray(0x39b4,0x39c4),16);heap.writePointer(manager,36,values);heap.writePointer(manager,48,times);};
@@ -14,8 +14,8 @@ test('shell flag requires two live getter reads and suppresses known affinity',(
 test('fallback shares captured410/2b8 table then captures event table before null accessor',()=>{const f=fixture(),initial=f.actor.execution.field0,changed={address:123},afterNull={address:456},calls=[];delete f.world.global66acf8;f.world.getNativeNullSprite=()=>{f.actor.execution.field0=afterNull;return null;};f.world.invokeNativePetGoalTargetInfoVirtual=(a,t,s,...args)=>{calls.push(s);if(s===0x26c||s===0x798)return 0;if(s===0x18c){assert.equal(a,f.target);return 1;}if(s===0x410){assert.equal(t,initial);assert.deepEqual(args,[3,50,10]);f.actor.execution.field0=changed;return 25;}if(s===0x2b8){assert.equal(t,initial);assert.deepEqual(args,[25]);return 1;}if(s===0x790){assert.equal(t,changed);assert.deepEqual(args,[22,f.target,null]);return;}throw Error('slot');};f.api.query(f.actor,f.target,f.out,0);assert.deepEqual(calls,[0x26c,0x798,0x18c,0x410,0x2b8,0x790]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('native knows failure unwinds actual reference before output mutation',()=>{const f=fixture();f.known();f.world.uuidEqual=()=>{throw Object.assign(Error('native uuid'),{nativeCode:1});};assert.throws(()=>f.api.query(f.actor,f.target,f.out,0),/native uuid/);assert.equal(f.out.flag4,0xa5);assert.equal(f.head.field4,f.head);assert.equal(f.heap.stackDiagnostics().frames,0);});
 
-import {createNativeAdoptionStarterToyConstruction} from '../../web/native-adoption-starter-toy-construction.js';
-import {createNativePetGoalTargetReadiness} from '../../web/native-pet-goal-target-readiness.js';
+import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {createNativePetGoalTargetReadiness} from '../../web/petz/native-pet-goal-target-readiness.js';
 test('constructed Milk and Bone pass actual760 and7f0 through source type and adjective defaults',()=>{
  for(const kind of ['milk','bone']){const f=fixture();f.world.nextRandom=()=>0;f.world.getNativeNullSprite=()=>null;const toy=createNativeAdoptionStarterToyConstruction(f.world).construct(f.alloc(0x3cb4),kind);f.world.resolveReferenceLinkHead=a=>{assert.equal(a,toy);return toy.execution.field3ca8;};
   toy.execution.field3af0=90;toy.execution.field3af4=100;f.world.getNativePetGoalTargetReadinessStackBytes=n=>new Uint8Array(n);

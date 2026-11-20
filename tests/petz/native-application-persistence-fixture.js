@@ -1,12 +1,12 @@
-import {createNativeApplicationUpdate} from '/native-application-update.js';
-import {openBrowserNativePetStorage} from '/browser-native-pet-storage.js';
-import {createNativePetSaveDeserialization} from '/native-pet-save-deserialization.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '/native-pet-save-input.js';
-import {constructNativePetzInfo} from '/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '/native-petz-info-destruction.js';
-import {createNativePetSaveWriting} from '/native-pet-save-writing.js';
-import {createNativePetSaveOutput} from '/native-pet-save-output.js';
-import {createNativeLivePetSave} from '/native-live-pet-save.js';
+import {createNativeApplicationUpdate} from '/petz/native-application-update.js';
+import {openBrowserNativePetStorage} from '/petz/browser-native-pet-storage.js';
+import {createNativePetSaveDeserialization} from '/petz/native-pet-save-deserialization.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '/petz/native-pet-save-input.js';
+import {constructNativePetzInfo} from '/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '/petz/native-petz-info-destruction.js';
+import {createNativePetSaveWriting} from '/petz/native-pet-save-writing.js';
+import {createNativePetSaveOutput} from '/petz/native-pet-save-output.js';
+import {createNativeLivePetSave} from '/petz/native-live-pet-save.js';
 const check=(condition,message)=>{if(!condition)throw Error(message);};
 export async function inspectApplicationPersistedPet(runtime){
  const {world,heap,manager}=runtime.owners,actors=manager.actors.slice(0,manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004&&!(a.execution.field39a8&0x200));check(actors.length===1,'one writable Pouncer');const actor=actors[0],info=actor.execution.field4b64;
@@ -22,7 +22,7 @@ export async function inspectApplicationPersistedPet(runtime){
 
 // Opt-in original-resource integration: real Host input -> embedded State6.
 export async function exerciseApplicationMouseContact(runtime){
- runtime.stop();const {world,heap,manager}=runtime.owners,{NATIVE_MOUSE_SPRITE_TABLES}=await import('/native-mouse-sprite-construction.js'),{createNativeHeapRecordViews}=await import('/native-actor-storage.js'),{createNativeFrameGeometry}=await import('/native-frame-geometry.js');
+ runtime.stop();const {world,heap,manager}=runtime.owners,{NATIVE_MOUSE_SPRITE_TABLES}=await import('/petz/native-mouse-sprite-construction.js'),{createNativeHeapRecordViews}=await import('/petz/native-actor-storage.js'),{createNativeFrameGeometry}=await import('/petz/native-frame-geometry.js');
  const actor=manager.actors.slice(0,manager.actorCount).find(a=>a?.execution.field0===NATIVE_MOUSE_SPRITE_TABLES.root&&a.execution.field3d04!==1&&!a.execution.field3c38&&!a.execution.field3320);check(actor,'initialized native Mouse');const s=actor.execution,shell=world.getShlGlobals(),saved={};for(const k of ['field2f8','field2fc','flag2da','flag2db','flag2d0','flag2d1'])saved[k]=shell[k];
  const playback=world.stepStackCommands,trace=[];check(typeof playback==='function','actual stack playback provider');world.stepStackCommands=function(current,...args){const beforeFlag=current.execution.flag214,result=playback.call(this,current,...args);if(current===actor){const stack=current.stackReset.activeStack;trace.push({beforeFlag,afterFlag:s.flag214,atEnd:stack.field98>=stack.field90});}return result;};
  const traits=createNativeHeapRecordViews(heap,heap.readPointer(actor,0x3d4c)),trait=traits.record(44,44),before=trait.field4;

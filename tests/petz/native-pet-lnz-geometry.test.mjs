@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativePetLnzGeometry } from "../../web/native-pet-lnz-geometry.js";
-import { createNativeLnzClothingConstruction } from "../../web/native-lnz-clothing-construction.js";
-import { createNativeLnzClothingAttachment } from "../../web/native-lnz-clothing-attachment.js";
+import { createNativePetLnzGeometry } from "../../web/petz/native-pet-lnz-geometry.js";
+import { createNativeLnzClothingConstruction } from "../../web/petz/native-lnz-clothing-construction.js";
+import { createNativeLnzClothingAttachment } from "../../web/petz/native-lnz-clothing-attachment.js";
 
 function fixture(age=56) {
   const events=[],root={field1e274:{adult:true},field3c4e8:{juvenile:true}};

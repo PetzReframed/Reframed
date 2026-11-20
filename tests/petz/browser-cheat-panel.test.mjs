@@ -1,7 +1,7 @@
-import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserOptionsPanels} from '../../web/browser-options-panels.js';
+import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
 // The Cheat Options panel's groups, per-action control keys and exact requests
 // (browser-cheat-panel.js); the DOM double is the one of browser-options-panels.test.mjs.
 const settle=()=>new Promise(resolve=>setImmediate(resolve));

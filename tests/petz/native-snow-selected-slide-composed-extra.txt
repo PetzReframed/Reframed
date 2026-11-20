@@ -1,8 +1,8 @@
-import {createNativeGoalInsertion} from '../web/native-goal-insertion.js';
-import {createNativePettingCleanup} from '../web/native-petting-cleanup.js';
-import {createNativeGoalManagerRequest} from '../web/native-goal-manager-request.js';
-import {createNativePetManagers} from '../web/native-pet-managers.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../web/native-reference-link.js';
+import {createNativeGoalInsertion} from '../web/petz/native-goal-insertion.js';
+import {createNativePettingCleanup} from '../web/petz/native-petting-cleanup.js';
+import {createNativeGoalManagerRequest} from '../web/petz/native-goal-manager-request.js';
+import {createNativePetManagers} from '../web/petz/native-pet-managers.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../web/petz/native-reference-link.js';
 import {createProbe} from './native-snow-selected-slide-observer.mjs';
 import {filterTracked,produced,appendProbe,dispatchProbe,currentEpisode,destroyEventProbe} from './native-snow-selected-slide-tracking.mjs';
 test('first controlled event dispatch composes original request/winner and retains episode through actual pause copy/delete',()=>{

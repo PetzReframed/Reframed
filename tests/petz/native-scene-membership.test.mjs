@@ -1,21 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeSceneMembership } from "../../web/native-scene-membership.js";
+import { createNativeSceneMembership } from "../../web/petz/native-scene-membership.js";
 import { createNativeUpdateInterfaceConstruction, NATIVE_UPDATE_INTERFACE_VTABLE,
-  NATIVE_UPDATE_INTERFACE_VBTABLE } from "../../web/native-update-interface-construction.js";
-import { createNativeHostInitialization } from "../../web/native-host-initialization.js";
-import { createNativePetUtilitySprites } from "../../web/native-pet-utility-sprites.js";
-import { NATIVE_PET_CONSTRUCTION_VTABLES } from "../../web/native-pet-construction.js";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
+  NATIVE_UPDATE_INTERFACE_VBTABLE } from "../../web/petz/native-update-interface-construction.js";
+import { createNativeHostInitialization } from "../../web/petz/native-host-initialization.js";
+import { createNativePetUtilitySprites } from "../../web/petz/native-pet-utility-sprites.js";
+import { NATIVE_PET_CONSTRUCTION_VTABLES } from "../../web/petz/native-pet-construction.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
 import { createNativeOberonStorage, createNativeOberonConstruction, bindNativeOberonGlobals,
-  nativeOberonSceneReferences, NATIVE_OBERON_REFERENCE_VTABLE } from "../../web/native-oberon-construction.js";
-import { createNativeReferenceLink } from "../../web/native-reference-link.js";
+  nativeOberonSceneReferences, NATIVE_OBERON_REFERENCE_VTABLE } from "../../web/petz/native-oberon-construction.js";
+import { createNativeReferenceLink } from "../../web/petz/native-reference-link.js";
 
 test('actual scene removal preserves Carrot module decoration group instead of inherited Seed RestingB',async()=>{
- const {createNativeFamilyRoomToyConstruction}=await import('../../web/native-family-room-toy-construction.js');
- const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY}=await import('../../web/native-family-room-toy-resource-inventory.js');
- const {createNativeCarrotSeed}=await import('../../web/native-carrot-seed.js');
- const {createNativeTextureBitmap}=await import('../../web/native-texture-bitmap.js');
+ const {createNativeFamilyRoomToyConstruction}=await import('../../web/petz/native-family-room-toy-construction.js');
+ const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
+ const {createNativeCarrotSeed}=await import('../../web/petz/native-carrot-seed.js');
+ const {createNativeTextureBitmap}=await import('../../web/petz/native-texture-bitmap.js');
  const f=fixture(true),host=f.scene(),module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Carrot Seeds.toy');
  f.world.nextRandom=()=>0;
  const actor=createNativeFamilyRoomToyConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3ca4),module,true),s=actor.execution;
@@ -344,7 +344,7 @@ test('explicit scene move retains target across removal and maintains native own
 });
 
 test('canonical ENV Adoption actor uses real empty held-reference notifications and scene ownership',async()=>{
-  const {constructNativeAdoptionEnvironmentSprite}=await import('../../web/native-adoption-sprite-construction.js');
+  const {constructNativeAdoptionEnvironmentSprite}=await import('../../web/petz/native-adoption-sprite-construction.js');
   const f=fixture(true), scene=f.scene(), module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'};
   const actor=constructNativeAdoptionEnvironmentSprite(f.heap,f.world.allocateNativePetConstruction(0x3d2c),f.world,module);
   f.api.add(scene,actor,-1);assert.equal(actor.execution.field3b64,scene);
@@ -363,10 +363,10 @@ test('canonical ENV Adoption actor uses real empty held-reference notifications 
   f.api.remove(scene,actor);assert.equal(actor.execution.field3b64,null);assert.equal(f.slots(scene)[0],null);
 });
 
-test('real Hart registration uses its canonical root and original displaced smart-reference head',async()=>{const {createNativeHartConstruction,NATIVE_HART_TABLES}=await import('../../web/native-hart-construction.js');const f=fixture(true),scene=f.scene(),hart=createNativeHartConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3f8c));f.api.add(scene,hart,-1);assert.equal(hart.execution.field3b64,scene);assert.equal(f.slots(scene)[0],hart);assert.equal(hart.execution.field3f80.field0,NATIVE_HART_TABLES.head);createNativeHostInitialization(hart,f.world).init(hart.execution.field3430,2,1,1);assert.equal(hart.execution.field3430.field114,1);assert.equal(f.api.isActorUnavailable(hart),false);hart.execution.flag1c8=1;assert.equal(f.api.isActorUnavailable(hart),true);f.api.remove(scene,hart);assert.equal(hart.execution.field3b64,null);assert.equal(f.slots(scene)[0],null);hart.execution.field0={module:{},rva:0x1bb3d8};assert.throws(()=>f.api.isActorUnavailable(hart),/Unavailable/);});
-test('Case Host child admission under canonical Area uses native negative Alpo RTTI and dirties the actual Case',async()=>{const {createNativeCaseConstruction}=await import('../../web/native-case-construction.js'),{createNativeAreaConstruction}=await import('../../web/native-area-construction.js');const f=fixture(true);f.world.nextRandom=()=>20;f.world.getNativeAreaConstructionScratch=()=>new Uint8Array(0x34);f.shell.field4fc=0;const area=createNativeAreaConstruction(f.world).construct(f.world.allocateNativePetConstruction(0xaf4),1),caseActor=createNativeCaseConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x43bc));createNativeHostInitialization(caseActor,f.world).init(caseActor.execution.field3430,2,1,1);f.api.add(area,caseActor,-1);const child=f.actor();f.world.invokeNativeSceneChildVirtual=(_a,_t,slot)=>{if(slot===0x1c4||slot===0x18c)return 0;assert.fail('unexpected child slot '+slot);};caseActor.execution.flag137=0;caseActor.execution.flag13c=0;f.api.add(caseActor.execution.field3430,child,0);assert.equal(child.execution.field3b64,caseActor.execution.field3430);assert.equal(caseActor.execution.flag137,1);assert.equal(caseActor.execution.flag13c,1);});
+test('real Hart registration uses its canonical root and original displaced smart-reference head',async()=>{const {createNativeHartConstruction,NATIVE_HART_TABLES}=await import('../../web/petz/native-hart-construction.js');const f=fixture(true),scene=f.scene(),hart=createNativeHartConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3f8c));f.api.add(scene,hart,-1);assert.equal(hart.execution.field3b64,scene);assert.equal(f.slots(scene)[0],hart);assert.equal(hart.execution.field3f80.field0,NATIVE_HART_TABLES.head);createNativeHostInitialization(hart,f.world).init(hart.execution.field3430,2,1,1);assert.equal(hart.execution.field3430.field114,1);assert.equal(f.api.isActorUnavailable(hart),false);hart.execution.flag1c8=1;assert.equal(f.api.isActorUnavailable(hart),true);f.api.remove(scene,hart);assert.equal(hart.execution.field3b64,null);assert.equal(f.slots(scene)[0],null);hart.execution.field0={module:{},rva:0x1bb3d8};assert.throws(()=>f.api.isActorUnavailable(hart),/Unavailable/);});
+test('Case Host child admission under canonical Area uses native negative Alpo RTTI and dirties the actual Case',async()=>{const {createNativeCaseConstruction}=await import('../../web/petz/native-case-construction.js'),{createNativeAreaConstruction}=await import('../../web/petz/native-area-construction.js');const f=fixture(true);f.world.nextRandom=()=>20;f.world.getNativeAreaConstructionScratch=()=>new Uint8Array(0x34);f.shell.field4fc=0;const area=createNativeAreaConstruction(f.world).construct(f.world.allocateNativePetConstruction(0xaf4),1),caseActor=createNativeCaseConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x43bc));createNativeHostInitialization(caseActor,f.world).init(caseActor.execution.field3430,2,1,1);f.api.add(area,caseActor,-1);const child=f.actor();f.world.invokeNativeSceneChildVirtual=(_a,_t,slot)=>{if(slot===0x1c4||slot===0x18c)return 0;assert.fail('unexpected child slot '+slot);};caseActor.execution.flag137=0;caseActor.execution.flag13c=0;f.api.add(caseActor.execution.field3430,child,0);assert.equal(child.execution.field3b64,caseActor.execution.field3430);assert.equal(caseActor.execution.flag137,1);assert.equal(caseActor.execution.flag13c,1);});
 
-test('constructed Banner uses native scene notifications and unavailable flag',async()=>{const {createNativeBannerSpriteConstruction,NATIVE_BANNER_SPRITE_TABLES:T}=await import('../../web/native-banner-sprite-construction.js');const f=fixture(true),scene=f.scene();f.world.global647d28=new Uint8Array(576);const actor=createNativeBannerSpriteConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3ec4));f.api.add(scene,actor,-1);assert.equal(actor.execution.field3b64,scene);assert.equal(f.slots(scene)[0],actor);assert.equal(f.api.isActorUnavailable(actor),false);actor.execution.flag1c8=1;assert.equal(f.api.isActorUnavailable(actor),true);f.api.remove(scene,actor);assert.equal(actor.execution.field3b64,null);actor.execution.field0={address:0x12345678};assert.throws(()=>f.api.isActorUnavailable(actor),/Unavailable/);});
+test('constructed Banner uses native scene notifications and unavailable flag',async()=>{const {createNativeBannerSpriteConstruction,NATIVE_BANNER_SPRITE_TABLES:T}=await import('../../web/petz/native-banner-sprite-construction.js');const f=fixture(true),scene=f.scene();f.world.global647d28=new Uint8Array(576);const actor=createNativeBannerSpriteConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3ec4));f.api.add(scene,actor,-1);assert.equal(actor.execution.field3b64,scene);assert.equal(f.slots(scene)[0],actor);assert.equal(f.api.isActorUnavailable(actor),false);actor.execution.flag1c8=1;assert.equal(f.api.isActorUnavailable(actor),true);f.api.remove(scene,actor);assert.equal(actor.execution.field3b64,null);actor.execution.field0={address:0x12345678};assert.throws(()=>f.api.isActorUnavailable(actor),/Unavailable/);});
 
 
 test('unavailable virtual dispatch retains a single captured receiver table',()=>{
@@ -395,7 +395,7 @@ test("held Alpo removed from a non-Case host completes Removed 4a7ef0 without an
 
 
 test('registered Prairie Dog native deletion removes scene attachment after publishing common MiniGame root',async()=>{
- const {createNativePrairieDogConstruction}=await import('../../web/native-mini-game-prairie-dog-construction.js');
+ const {createNativePrairieDogConstruction}=await import('../../web/petz/native-mini-game-prairie-dog-construction.js');
  const f=fixture(true);Object.assign(f.world,{global66a094:null,getShlGlobals:()=>({flag2d:1}),getNativeMiniGameBaseStackBytes:(_a,n)=>new Uint8Array(n),getNativePrairieDogStackBytes:(_a,n)=>new Uint8Array(n)});
  const free=f.world.freeNativePetConstruction;f.world.freeNativePetConstruction=p=>free(f.heap.owner(p));
  const host=f.scene(false,0,true),api=createNativePrairieDogConstruction(f.world),actor=api.construct(f.world.allocateNativePetConstruction(0x4534),{},host);f.utilities.register(actor);f.api.add(host,actor,-1);assert.equal(f.manager.field50,1);assert.equal(actor.execution.field3b64,host);assert.equal(host.field21c.field4,actor.execution.field3b58);

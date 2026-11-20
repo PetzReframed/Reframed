@@ -1,13 +1,13 @@
-import {createNativeShellStorage} from '../../web/native-shell-construction.js';
+import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyTables} from '../../web/native-family-room-toy-construction.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativeDesertTortoise,nativeDesertTortoiseView,NATIVE_DESERT_TORTOISE_SHA256,NATIVE_TORTOISE_ANGLES} from '../../web/native-desert-tortoise.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativeDesertTortoise,nativeDesertTortoiseView,NATIVE_DESERT_TORTOISE_SHA256,NATIVE_TORTOISE_ANGLES} from '../../web/petz/native-desert-tortoise.js';
 
 // Read the original resources as data only. Keep their complete frame tables,
 // including the different directional origins and retained Walk frame sizes.

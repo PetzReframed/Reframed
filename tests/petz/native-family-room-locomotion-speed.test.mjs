@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetStateLocomotion} from '../../web/native-pet-state-locomotion.js';
-import {createNativeFamilyRoomBackground} from '../../web/native-family-room-background.js';
-import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetStateLocomotion} from '../../web/petz/native-pet-state-locomotion.js';
+import {createNativeFamilyRoomBackground} from '../../web/petz/native-family-room-background.js';
+import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
 function fixture(kind='background',size=0x3c9c){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,mapNativeLoadInfoId:n=>n},module={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256};
  const target=createNativeFamilyRoomBackground(world).construct(world.allocateNativePetConstruction(size),module,kind);

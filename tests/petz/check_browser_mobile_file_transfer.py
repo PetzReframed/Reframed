@@ -16,8 +16,8 @@ from petz.server import handler_for,PetzHTTPServer
 
 # Valid 2x2, 24-bit PetzPix BMP; generated fixture, no external photo.
 PHOTO=bytes([0x42,0x4d,70,0,0,0,0,0,0,0,54,0,0,0,40,0,0,0,2,0,0,0,2,0,0,0,1,0,24,0,0,0,0,0,16,0,0,0])+bytes(16)+bytes([9,8,7,6,5,4,0,0,3,2,1,0,1,2,0,0])
-SEED="""async bytes=>{const {openBrowserNativePhotoStorage}=await import('/browser-native-photo-storage.js'),s=await openBrowserNativePhotoStorage();try{await s.commit({name:'petz0.bmp',bytes:Uint8Array.from(bytes),stat:{ctime:1700000100,mtime:1700000200},expectedId:null});}finally{s.close();}}"""
-READ="""async()=>{const {openBrowserNativePhotoStorage}=await import('/browser-native-photo-storage.js'),s=await openBrowserNativePhotoStorage();try{return(await s.loadFiles()).map(f=>({path:f.path,id:f.id,stat:f.stat,bytes:Array.from(f.bytes)}));}finally{s.close();}}"""
+SEED="""async bytes=>{const {openBrowserNativePhotoStorage}=await import('/shared/browser-native-photo-storage.js'),s=await openBrowserNativePhotoStorage();try{await s.commit({name:'petz0.bmp',bytes:Uint8Array.from(bytes),stat:{ctime:1700000100,mtime:1700000200},expectedId:null});}finally{s.close();}}"""
+READ="""async()=>{const {openBrowserNativePhotoStorage}=await import('/shared/browser-native-photo-storage.js'),s=await openBrowserNativePhotoStorage();try{return(await s.loadFiles()).map(f=>({path:f.path,id:f.id,stat:f.stat,bytes:Array.from(f.bytes)}));}finally{s.close();}}"""
 TOUCH={}
 def tap(page,locator):
  locator.wait_for(state='visible');box=locator.bounding_box();assert box and box['width']>0 and box['height']>0,box
@@ -59,12 +59,12 @@ def orientations(page,panel,out,label):
  return rows
 
 def idle(page):
- page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+ page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
  page.wait_for_function("()=>entryModule.applicationSession?.snapshot().phase==='idle'",timeout=30000)
  state=page.evaluate('entryModule.applicationSession.snapshot()');assert state['phase']=='idle' and state['application'] is None,state
  # No engine worker; the picture codec's worker (browser-picture-keep-worker.js), started for a photo's JPEG XL package
  # and ended a few seconds after its last job, is not the engine.
- assert not [w.url for w in page.workers if not w.url.endswith('/browser-picture-keep-worker.js')],[w.url for w in page.workers]
+ assert not [w.url for w in page.workers if not w.url.endswith('/shared/browser-picture-keep-worker.js')],[w.url for w in page.workers]
  assert page.get_by_role('button',name='Run',exact=True).is_visible()
  return state
 

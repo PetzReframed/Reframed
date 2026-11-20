@@ -1,6 +1,6 @@
-// Reference copy of web/native-memory-loading.js before the startup-speed pass (2026-10-31), for startup-speed-fast.test.mjs.
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "../../web/native-raw-memory.js";
+// Reference copy of web/petz/native-memory-loading.js before the startup-speed pass (2026-10-31), for startup-speed-fast.test.mjs.
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "../../web/petz/native-raw-memory.js";
 
 // XLoad441ce0, disk441dd0, library442030, FindResource442300, path helpers
 // 4902d0/490320 and the reached nonthrowing fopen490090 specialization.

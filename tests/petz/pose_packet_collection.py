@@ -5,7 +5,7 @@ import time
 def source(path, root, web):
     if path == '/pose-packet-fixture.mjs':
         return (root/'tests/petz/pose-packet-fixture.mjs').read_bytes()
-    if path not in ('/browser-frame-producer.js', '/browser-ballz-pose-drawer.js'):
+    if path not in ('/petz/browser-frame-producer.js', '/petz/browser-ballz-pose-drawer.js'):
         return None
     text = (web/path[1:]).read_text(encoding='utf-8')
     def replace(old, new):
@@ -31,7 +31,7 @@ def collect(session, native, observation, folder):
     selected=None
     while time.monotonic()<deadline:
         session.check()
-        worker=next((w for w in session.page.workers if '/browser-ballz-pose-worker.js' in w.url),None)
+        worker=next((w for w in session.page.workers if '/petz/browser-ballz-pose-worker.js' in w.url),None)
         if worker is not None:
             error=worker.evaluate('()=>self.posePacketError??null')
             if error:

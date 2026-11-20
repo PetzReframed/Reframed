@@ -3,20 +3,20 @@
 // place each flower, save the Vase Host and restore it through Vase admission.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeMarbleVase} from '../../web/native-marble-vase.js';
-import {createNativeSpriteSeed} from '../../web/native-sprite-seed.js';
-import {createNativeHostObjectSaving} from '../../web/native-host-object-saving.js';
-import {createNativeHostSavedObjects} from '../../web/native-host-saved-objects.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
-import {createBrowserOptionFilePlatform} from '../../web/browser-option-file-platform.js';
-import {createNativeFamilyRoomToyInitialization} from '../../web/native-family-room-toy-initialization.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeMarbleVase} from '../../web/petz/native-marble-vase.js';
+import {createNativeSpriteSeed} from '../../web/petz/native-sprite-seed.js';
+import {createNativeHostObjectSaving} from '../../web/petz/native-host-object-saving.js';
+import {createNativeHostSavedObjects} from '../../web/petz/native-host-saved-objects.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
+import {createBrowserOptionFilePlatform} from '../../web/petz/browser-option-file-platform.js';
+import {createNativeFamilyRoomToyInitialization} from '../../web/petz/native-family-room-toy-initialization.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 
 const ansi=s=>new TextEncoder().encode(s+'\0');
 const module=name=>inventory.find(r=>r.container===`Toyz/${name}.toy`);

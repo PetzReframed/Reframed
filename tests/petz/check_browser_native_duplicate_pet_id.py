@@ -22,7 +22,7 @@ ROOT=Path(__file__).parents[2]
 FIXTURE='/tests/petz/native-browser-family-fixture.js'
 NAMES=('Pouncer.pet','PouncerCopy.pet')
 ROWS='(R,C)=>C.inspectFamily(R).rows.map(r=>({id:r.id,name:r.name,guid:r.guid}))'
-DURABLE="async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),s=await openBrowserNativePetStorage(),f=await s.loadFiles();s.close();return f.map(x=>({name:x.name,id:x.bytes[0]|x.bytes[1]<<8,size:x.bytes.length}));}"
+DURABLE="async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),s=await openBrowserNativePetStorage(),f=await s.loadFiles();s.close();return f.map(x=>({name:x.name,id:x.bytes[0]|x.bytes[1]<<8,size:x.bytes.length}));}"
 
 def run(browser,origin,runtime):
  original=fixture_pet_path('Pouncer').read_bytes();original_id=struct.unpack('<H',original[:2])[0]
@@ -46,7 +46,7 @@ def run(browser,origin,runtime):
       if button.count() and button.is_enabled():intro.append(identity);button.click();break
     page.wait_for_timeout(100)
    raise AssertionError({'stage':label,'timeout':page.evaluate('()=>entryModule.applicationSession.snapshot()')})
-  page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+  page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   for name in NAMES:
    page.locator('input[type=file]').set_input_files({'name':name,'mimeType':'application/octet-stream','buffer':original})
    page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000);page.evaluate("()=>{for(const n of document.querySelectorAll('[role=status]'))n.textContent='';}")
@@ -60,7 +60,7 @@ def run(browser,origin,runtime):
   # Registry identity repair (4d9190) also gives the same copy a new GUID; the 4d9d20 save stores both.
   assert rows['Pouncer']['guid']!=rows['PouncerCopy']['guid'],out
   stored={f['name']:f['id'] for f in out['durable']};assert stored=={r['name']+'.pet':r['id'] for r in out['rows']},out
-  page.reload();page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+  page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   out['reloadIntro']=start('reload');out['reloadedRows']=native(page,ROWS,fixtures=FIXTURE);out['reloadedDurable']=page.evaluate(DURABLE)
   print(json.dumps({'stage':'duplicate-id-reload','rows':out['reloadedRows'],'durable':out['reloadedDurable']}),flush=True)
   assert sorted(out['reloadedRows'],key=lambda r:r['name'])==sorted(out['rows'],key=lambda r:r['name']),out

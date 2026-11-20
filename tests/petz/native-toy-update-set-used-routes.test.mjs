@@ -1,20 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePetState62} from '../../web/native-pet-state62.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {createNativeAdoptionBallConstruction} from '../../web/native-adoption-ball-construction.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
-import {isNativeAlpoSharedSetUsedTable} from '../../web/native-alpo-sprite-tables.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {createNativeAdoptionStarterToyConstruction} from '../../web/native-adoption-starter-toy-construction.js';
-import {createNativeGarmentFactory} from '../../web/native-garment-factory.js';
-import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../../web/native-garment-resource-inventory.js';
-import {nativeGarmentKind} from '../../web/native-garment-sprite.js';
+import {createNativePetState62} from '../../web/petz/native-pet-state62.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
+import {isNativeAlpoSharedSetUsedTable} from '../../web/petz/native-alpo-sprite-tables.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {createNativeGarmentFactory} from '../../web/petz/native-garment-factory.js';
+import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../../web/petz/native-garment-resource-inventory.js';
+import {nativeGarmentKind} from '../../web/petz/native-garment-sprite.js';
 
 // Sprite_Cloc (EXE 5ad5ac) and its six modules (Bird Feeder, Cuckoo Clock, Art Deco Clock, School Clock, Cat and Paw
 // Night Light), the five Sprite_Pict modules, Sprite_Dirt and Sprite_Clot_More (every More garment) keep

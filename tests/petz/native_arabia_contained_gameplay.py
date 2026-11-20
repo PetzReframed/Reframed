@@ -30,9 +30,9 @@ OBS="async(R,C,G,method)=>{const o=await import('/__arabia/observer.mjs');return
 CONTROL="async(R,C,G,args)=>{const p=await import('/__arabia/control.mjs');return p[args[0]](R,...args.slice(1));}"
 PERSIST="async(R,C,G,args)=>{const p=await import('/__arabia/persistence.mjs');return p[args[0]](R,...args.slice(1));}"
 STATE=r"""async(R,C,G,remember)=>{const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean),tok=p=>p?h.token(p):0,text=p=>String.fromCharCode(...p).split('\0')[0];
- const{isNativeArabiaAreaTable}=await import('/native-arabia-construction.js');
- const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');
- const{readHandle}=await import('/__arabia/genie-handle.mjs'),{createNativeFilmstripFrames}=await import('/native-filmstrip-frames.js'),frames=createNativeFilmstripFrames(w);
+ const{isNativeArabiaAreaTable}=await import('/petz/native-arabia-construction.js');
+ const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');
+ const{readHandle}=await import('/__arabia/genie-handle.mjs'),{createNativeFilmstripFrames}=await import('/petz/native-filmstrip-frames.js'),frames=createNativeFilmstripFrames(w);
  const grab=p=>{const b=h.bytes(p,0x3bb0,16),v=new DataView(b.buffer,b.byteOffset,16);return[0,4,8,12].map(o=>v.getInt32(o,true));};
  const childGrabs=p=>{const host=p.execution.field3430;return Array.from({length:host.field114},(_,i)=>h.readPointer(host.field110,i*4)).filter(Boolean).map(c=>({token:tok(c),grab:grab(c)}));};
  const canonical=isNativeArabiaAreaTable(a.field0),basket=all.find(p=>p.execution.field0?.module?.container==='Toyz/Wicker Basket.toy');
@@ -164,7 +164,7 @@ def run(browser,origin,runtime,out,theme_name):
         saved_rows(checkpoint,'Arabia');saved_rows(checkpoint,namespace)
         committed(proof,parent_raw,child_raw)
         save('saved-rows',commitProof=proof,parentRaw=list(parent_raw),childRaw=list(child_raw),childNamespace=namespace)
-        epoch=page.evaluate('performance.timeOrigin');page.reload(wait_until='domcontentloaded');assert page.evaluate('performance.timeOrigin')!=epoch;page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        epoch=page.evaluate('performance.timeOrigin');page.reload(wait_until='domcontentloaded');assert page.evaluate('performance.timeOrigin')!=epoch;page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         go('Arabia');fresh=state();save('restored',restored=fresh)
         assert fresh['canonical'] and not fresh['forced'] and fresh['roster']==0,fresh

@@ -18,7 +18,7 @@ def sources():
  }
  out={}
  for name,pairs in changes.items():
-  body=(ROOT/'web'/name).read_text(encoding='utf8')
+  body=(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_text(encoding='utf8')
   for old,new in pairs:
    assert body.count(old)==1,(name,old,body.count(old));body=body.replace(old,new)
   out[name]="import {boxTask,boxSound,boxGroup,boxNamed,boxCall,boxBuffer} from '/__nursery-box/observer.mjs';\n"+body

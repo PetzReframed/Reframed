@@ -18,7 +18,7 @@ class NativeSpriteBoundaryTests(unittest.TestCase):
   # Original SetRect calls this slot with the boundary after reading the live
   # occupant vector; it does not notify through a Pet-specific substitute.
   self.assertEqual(exe.get_data(0xc6d13,20),bytes.fromhex('8b4f1c8b4c190c85c974098b1157ff92e8010000'))
-  source=(Path(__file__).resolve().parents[2]/'web/native-breed-startup-values.js').read_text(encoding='utf-8')
+  source=(Path(__file__).resolve().parents[2]/'web/petz/native-breed-startup-values.js').read_text(encoding='utf-8')
   rows=[json.loads(value) for value in re.findall(r'^\s*(\{"name":.*\})[,]?$',source,re.M)]
   self.assertEqual(len(rows),32)
   for row in rows:

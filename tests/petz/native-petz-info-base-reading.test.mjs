@@ -3,12 +3,12 @@ import {fixturePetPath} from './native-fixture-pets.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {NATIVE_PETZ_INFO_VTABLES as T} from '../../web/native-petz-info-construction.js';
-import {createNativeLoadInfoReading} from '../../web/native-load-info-reading.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {createNativePetzInfoBaseReading} from '../../web/native-petz-info-base-reading.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {NATIVE_PETZ_INFO_VTABLES as T} from '../../web/petz/native-petz-info-construction.js';
+import {createNativeLoadInfoReading} from '../../web/petz/native-load-info-reading.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {createNativePetzInfoBaseReading} from '../../web/petz/native-petz-info-base-reading.js';
 function fixture(bytes){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativePetSaveStackBytes:n=>new Uint8Array(n).fill(0xcc)};
  const info=prepareNativePetzInfoStorage(heap,world.allocateNativePetConstruction(0x5bc88)),raw=world.allocateNativePetConstruction(0x18c);

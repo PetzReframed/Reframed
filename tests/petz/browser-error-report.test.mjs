@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBrowserErrorReport,sampleBrowserErrorContext,bindBrowserErrorReportUpload,cleanBrowserBugText,BROWSER_ERROR_REPORT_MAX_BYTES,BROWSER_REPORT_KINDS,BROWSER_BUG_REPORT_LIMITS} from '../../web/browser-error-report.js';
+import {createBrowserErrorReport,sampleBrowserErrorContext,bindBrowserErrorReportUpload,cleanBrowserBugText,BROWSER_ERROR_REPORT_MAX_BYTES,BROWSER_REPORT_KINDS,BROWSER_BUG_REPORT_LIMITS} from '../../web/petz/browser-error-report.js';
 const reason=(host='127.0.0.1:8000',line=42)=>({name:'Error',message:'Case pickup failed',stack:`Error: Case pickup failed\n    at pickup (http://${host}/native-case-phases.js:${line}:5)`});
 test('reference codes identify message and failure site independently of local server port',()=>{const a=createBrowserErrorReport(reason()),b=createBrowserErrorReport(reason('127.0.0.1:49213'));assert.match(a.code,/^RF-[0-9A-F]{8}$/);assert.equal(a.code,b.code);assert.notEqual(a.code,createBrowserErrorReport(reason('127.0.0.1:8000',50)).code);assert.notEqual(a.code,createBrowserErrorReport({...reason(),message:'Different failure'}).code);});
 test('copy report retains real error, native code and selected context without serializing storage',()=>{const e={...reason(),nativeCode:-1073741819},r=createBrowserErrorReport(e,{phase:'playing',runtime:'worker',snapshot:{scene:'Kitchen',tick:123,state:'failed',pets:['PRIVATE PET DATA'],options:{private:'hidden'}},viewport:{width:2540,height:1253},now:new Date('2026-10-29T12:00:00Z')});for(const text of['Native code: 0xC0000005','Scene: Kitchen','Tick: 123','Runtime: worker','Phase: playing','Browser viewport: 2540 x 1253','at pickup (/native-case-phases.js:42:5)',r.code])assert.ok(r.text.includes(text),text);assert.ok(!r.text.includes('PRIVATE'));assert.ok(!r.text.includes('hidden'));});
@@ -27,7 +27,7 @@ test('diagnostic failures are isolated and last scene/tick survives current snap
  assert.deepEqual([lost.scene,lost.tick,lost.presentation.frames],['Kitchen',42,8]);
 });
 test('main runtime breadcrumb samples retain live report fields without scanning actors or collecting unrelated diagnostics',()=>{
- const source=readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8');
+ const source=readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8');
  const collection=source.slice(source.indexOf('const sceneName='),source.indexOf('const debugPause='));
  const reads={actors:0,autosave:0,intro:0},owner={diagnostics:()=>({count:3})};
  const room={},otherRoom={},car=area=>({execution:{field0:{module:{container:'Toyz/Red Toy Car.toy'}},field3b64:area}});
@@ -180,7 +180,7 @@ test('Send takes a bug report with its own first line and receipt message, and r
 // The scene a report names is one of the game's own, by the game's name for it: its Area file without ".env". The port's
 // list of those is the resource inventories its Area module platform runs (native-area-module-platform.js).
 test('a report names every scene of the game by its name, and a playscene or a mod scene as [custom scene]',async()=>{
- const web=new URL('../../web/',import.meta.url),platform=readFileSync(new URL('native-area-module-platform.js',web),'utf8'),names=[];
+ const web=new URL('../../web/petz/',import.meta.url),platform=readFileSync(new URL('native-area-module-platform.js',web),'utf8'),names=[];
  for(const [,constant,file]of platform.matchAll(/import \{(NATIVE_[A-Z_]+_RESOURCE_INVENTORY)\} from '\.\/(native-[a-z-]+-resource-inventory\.js)';/g)){const {container}=(await import(new URL(file,web)))[constant][0];assert.match(container,/^Area\/[^\/]+\.env$/);names.push(container.slice(5,-4));}
  assert.ok(names.length>=16&&new Set(names).size===names.length,String(names));
  for(const name of ['Adoption Center','Family Room','Nursery','Arabia','AsianTemple','Fantasy Castle','Haunted Mansion','Editor'])assert.ok(names.includes(name),name);

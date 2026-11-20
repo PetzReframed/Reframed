@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeDirectoryWatchers,initializeNativeDirectoryWatcherGlobals,NATIVE_DIRECTORY_WATCH_THREAD} from '../../web/native-directory-watchers.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeDirectoryWatchers,initializeNativeDirectoryWatcherGlobals,NATIVE_DIRECTORY_WATCH_THREAD} from '../../web/petz/native-directory-watchers.js';
 const globals=['global6597e4','global6597e8','global6597ec','global6597f0','global6597f4','global6597f8'];
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],window={},world={...heap.hostServices},shell={field38:Uint8Array.from('C:\\Petz\0',c=>c.charCodeAt(0)),field544:window};let next=40;

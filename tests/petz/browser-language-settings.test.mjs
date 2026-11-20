@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBrowserLanguageSettings,BROWSER_LANGUAGE_KEY} from '../../web/browser-language-settings.js';
-import {createBrowserGeneralOptionsExtension,BROWSER_LANGUAGE_CONTROL} from '../../web/browser-general-options-extension.js';
+import {createBrowserLanguageSettings,BROWSER_LANGUAGE_KEY} from '../../web/petz/browser-language-settings.js';
+import {createBrowserGeneralOptionsExtension,BROWSER_LANGUAGE_CONTROL} from '../../web/petz/browser-general-options-extension.js';
 const store=initial=>{let value=initial,reads=0;return{getItem(){reads++;return value;},setItem(k,v){assert.equal(k,BROWSER_LANGUAGE_KEY);value=v;},get value(){return value;},get reads(){return reads;}};};
 test('English default/fallback, explicit selection persistence and cache avoid frame storage reads',()=>{
  for(const initial of [null,'fr','{}']){const storage=store(initial),s=createBrowserLanguageSettings({storage});assert.equal(s.locale,'en');for(let i=0;i<100;i++)assert.equal(s.locale,'en');assert.equal(storage.reads,1);s.set('en');assert.equal(storage.value,'en');assert.equal(createBrowserLanguageSettings({storage}).locale,'en');assert.throws(()=>s.set('fr'),/Unsupported/);assert.equal(storage.value,'en');}

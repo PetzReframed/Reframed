@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSnowSceneProps,nativeSnowScenePropTables,nativeSnowSceneSmokeGlobals} from '../../web/native-snow-scene-props.js';
-import {createNativeFilmstripLoading} from '../../web/native-filmstrip-loading.js';
-import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeKitchenPropPhases} from '../../web/native-kitchen-prop-phases.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSnowSceneProps,nativeSnowScenePropTables,nativeSnowSceneSmokeGlobals} from '../../web/petz/native-snow-scene-props.js';
+import {createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeKitchenPropPhases} from '../../web/petz/native-kitchen-prop-phases.js';
 const module={container:'Area/Snow Scene.env',sha256:'3648acbad9c0cf02f4ebc93ca745dd267264668358a227c9cf9988a8210d0d63'};
 function fixture(kind='lights'){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),error={},world={...heap.hostServices,getNativeSnowScenePropsStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getRawMemoryErrorState:()=>error,reportRawMemoryDiagnostic(){},global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1,field368:0})},api=createNativeSnowSceneProps(world),raw=world.allocateNativePetConstruction(0x3c74),actor=api.construct(kind,raw,module);return{heap,world,api,actor,s:actor.execution,raw};

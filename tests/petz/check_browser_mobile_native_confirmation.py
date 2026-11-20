@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 ROOT=Path(__file__).parents[2]
 SETUP=r"""async()=>{
- const {createBrowserNativeErrorDialog}=await import('/browser-native-error-dialog.js');
+ const {createBrowserNativeErrorDialog}=await import('/petz/browser-native-error-dialog.js');
  const previous=document.createElement('button');previous.textContent='Previous focus';document.body.append(previous);previous.focus();
  const api=createBrowserNativeErrorDialog({world:{},container:document.body}),bytes=s=>new TextEncoder().encode(s+'\0');
  window.result=undefined;window.openMessage=(flags,long=false)=>{window.result=undefined;previous.focus();void api.messageBox({kind:'message-box',flags,title:bytes('Native confirmation'),message:bytes(long?('Long native message '+('wideword'.repeat(12))+'\n').repeat(10):'Save changes before closing?')}).then(r=>result=r);};
@@ -36,7 +36,7 @@ def main():
     for flags,expected in [(1,2),(5,2),(0,1)]:
      page.evaluate('(f)=>openMessage(f)',flags);page.keyboard.press('Escape');assert page.evaluate('result')==expected
     page.evaluate('openMessage(4)');page.set_viewport_size({'width':1200,'height':900});evidence['desktop']=page.evaluate('dialogState()');assert evidence['desktop']['font']==11;assert all(b['width']==75 and b['height']==23 for b in evidence['desktop']['buttons']);page.get_by_role('button',name='Yes',exact=True).click();assert page.evaluate('result')==6
-    assert errors==[],errors;assert not any('/app.js' in u or 'browser-native-application-worker' in u or '/api/' in u for u in requests),requests;evidence['errors']=errors;evidence['requests']=requests
+    assert errors==[],errors;assert not any('/petz/app.js' in u or 'browser-native-application-worker' in u or '/api/' in u for u in requests),requests;evidence['errors']=errors;evidence['requests']=requests
     evidence['passed']=True;(out/'evidence.json').write_text(json.dumps(evidence,indent=2),encoding='utf-8')
    except BaseException as error:
     evidence.update(error=repr(error),traceback=traceback.format_exc());(out/'failure.json').write_text(json.dumps(evidence,indent=2),encoding='utf-8');raise

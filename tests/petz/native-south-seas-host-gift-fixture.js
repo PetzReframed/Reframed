@@ -1,10 +1,10 @@
 // Selected test branch only. Scalar observations never retain actors after free.
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {nativeOberonSceneReferences} from '../../web/native-oberon-construction.js';
-import {createNativeGoalTargetTypes} from '../../web/native-goal-target-types.js';
-import {createNativeSceneCandidateQuery} from '../../web/native-scene-candidate-query.js';
-import {NATIVE_DOOR_TABLES} from '../../web/native-adoption-door.js';
-import {castNativeStartupArea} from '../../web/native-pet-startup-world-references.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {nativeOberonSceneReferences} from '../../web/petz/native-oberon-construction.js';
+import {createNativeGoalTargetTypes} from '../../web/petz/native-goal-target-types.js';
+import {createNativeSceneCandidateQuery} from '../../web/petz/native-scene-candidate-query.js';
+import {NATIVE_DOOR_TABLES} from '../../web/petz/native-adoption-door.js';
+import {castNativeStartupArea} from '../../web/petz/native-pet-startup-world-references.js';
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const nil=x=>x===null||x===undefined||x===0;
 export function row(actor,heap){const s=actor.execution;return {token:heap.token(actor),module:s.field0?.module?.container??null,rawPath:text(s.field3896),name:text(s.field3696),id:s.field3694&65535,selector:s.field399c,rect:[s.field140,s.field144,s.field148,s.field14c],properties:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+4*i).toString(16)]),saveable:!!s.flag366a};}

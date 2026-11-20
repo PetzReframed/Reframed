@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {createNativePhenotypeMixFur} from '../../web/native-phenotype-mix-fur.js';
-import {createNativePhenotypeMixHelpers} from '../../web/native-phenotype-mix-helpers.js';
-import {createNativePhenotypeMixPaint} from '../../web/native-phenotype-mix-paint.js';
-import {nativeLnzFurAllocationView} from '../../web/native-lnz-fur-storage.js';
-import {createNativeTextureStorage,createNativeTextureOwnership,NATIVE_TEXTURE_VTABLE,NATIVE_TEXTURE_LINK_VTABLE} from '../../web/native-texture-ownership.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {createNativePhenotypeMixFur} from '../../web/petz/native-phenotype-mix-fur.js';
+import {createNativePhenotypeMixHelpers} from '../../web/petz/native-phenotype-mix-helpers.js';
+import {createNativePhenotypeMixPaint} from '../../web/petz/native-phenotype-mix-paint.js';
+import {nativeLnzFurAllocationView} from '../../web/petz/native-lnz-fur-storage.js';
+import {createNativeTextureStorage,createNativeTextureOwnership,NATIVE_TEXTURE_VTABLE,NATIVE_TEXTURE_LINK_VTABLE} from '../../web/petz/native-texture-ownership.js';
 function fixture(rawFirst=false){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),w={...h.hostServices,getNativePhenotypeMixFurStackBytes:n=>new Uint8Array(n).fill(0xa5)},a=n=>{const p=w.allocateNativePetConstruction(n);if(rawFirst&&n>=0x1e274)h.token(p);return p;},raw=a(0x1ec8c),c=createNativeHeapRecordViews(h,raw),r=createNativeLnzStorage(h,raw,0,0x1ec8c,c),s=createNativeLnzStorage(h,a(0x1e274)),ancestor=a(0x1e274);r.field0={address:0x5aa99c};c.embed(r,'field1ebfc',{field18:0,field64:{fieldc:{field10:ancestor}}});for(const off of[0x1ec74,0x1ec80]){c.pointers.add(off);c.embed(r,'field'+off.toString(16),c.record(off,12));r['field'+off.toString(16)].field0=a(512*12);}r.field8=s.field8=2;r.field3214={field0:r,field4:new Int32Array(10).fill(-1),field2c:new Int32Array(15).fill(-1),field74:{field0:new Uint8Array(512),field4:0}};s.field3214=null;return{h,w,a,r,s,c,ancestor};}
 test('ball selection copies texture/color through captured source index and seeds real fur slots',()=>{const f=fixture(),calls=[],api=createNativePhenotypeMixFur(f.w,(r,t,slot,...args)=>{calls.push([slot,...args]);if(slot===0x24)return 0;if(slot===0x4c){args[0].field0=9;args[0].flag4=1;return;}throw Error('unexpected');});f.s.fielddfd4[1]=27;f.r.fieldf7d4[1]=0;api.setBall(f.r,1,f.s);assert.deepEqual(calls.map(x=>x[0]),[0x24,0x4c]);assert.equal(f.r.fieldd7d4[1],27);assert.equal(f.r.field8dc[1].field0,9);assert.equal(f.r.field3214.field4[0],1);assert.equal(f.r.field3214.field2c[0],0);assert.equal(f.h.stackDiagnostics().frames,0);});
 test('source fur group remaps color source and secondary slot; marked fur suppresses texture copying',()=>{const f=fixture(),sourceFur={field4:Int32Array.of(1,3,-1,-1,-1,-1,-1,-1,-1,-1)};f.s.field3214=sourceFur;const calls=[],api=createNativePhenotypeMixFur(f.w,(r,t,slot,...args)=>{calls.push(slot);if(slot===0x24)return 0;if(slot===0x4c){args[0].field0=4;return;}});f.r.fieldf7d4[0]=0;f.s.fielddfd4[1]=49;api.setBall(f.r,0,f.s);assert.equal(f.r.fieldd7d4[0],49);assert.deepEqual([...f.r.field3214.field4.slice(0,2)],[1,3]);f.r.field8=0;f.r.field3214.field74.field4=1;f.r.field3214.field74.field0[0]=1;f.r.field15110[0]=0;f.h.writePointer(f.r.field1ec74.field0,0,f.s);calls.length=0;api.setBall(f.r,0,f.s);assert.deepEqual(calls,[0x24]);});

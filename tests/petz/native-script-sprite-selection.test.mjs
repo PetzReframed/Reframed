@@ -1,9 +1,9 @@
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeScriptSpriteSelection} from '../../web/native-script-sprite-selection.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeScriptSpriteSelection} from '../../web/petz/native-script-sprite-selection.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),heads=new Map(),world={...heap.hostServices};
  const actor=id=>{const a=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');a.execution.field0={address:0x5b88c0};a.execution.field3694=id;a.execution.field130={field4:0};a.execution.field4b64={flag5bbb2:0};const head={};head.field4=head;head.field8=head;heads.set(a,head);return a;};
  const owner=actor(100),peer=actor(101);world.resolveReferenceLinkHead=a=>heads.get(a);world.global66a820={field110:[owner],field114:1};return {heap,world,heads,owner,peer,api:createNativeScriptSpriteSelection(world)};

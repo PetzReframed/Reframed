@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeReferenceLink,NATIVE_CASE_REFERENCE_TABLE} from '../../web/native-reference-link.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {installNativeCaseNullWatch} from '../../web/native-case-null-watch.js';
+import {createNativeReferenceLink,NATIVE_CASE_REFERENCE_TABLE} from '../../web/petz/native-reference-link.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {installNativeCaseNullWatch} from '../../web/petz/native-case-null-watch.js';
 // g_Case is the Case global reference's +c; its ring head here is a plain self-linked record.
 function fixture(){
  const box={execution:{field0:NATIVE_CASE_TABLES.root}},global={field0:NATIVE_CASE_REFERENCE_TABLE,fieldc:box};global.field4=global;global.field8=global;

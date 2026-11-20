@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeSoundNamedPlayback} from '../../web/native-sound-named-playback.js';
-import {createNativeSoundFilePlayback} from '../../web/native-sound-file-playback.js';
-import {createNativeSoundBufferPool} from '../../web/native-sound-mixer.js';
-import {NativeSoundNameError} from '../../web/native-sound-names.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeSoundNamedPlayback} from '../../web/petz/native-sound-named-playback.js';
+import {createNativeSoundFilePlayback} from '../../web/petz/native-sound-file-playback.js';
+import {createNativeSoundBufferPool} from '../../web/petz/native-sound-mixer.js';
+import {NativeSoundNameError} from '../../web/petz/native-sound-names.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeSoundNamedPlaybackStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativeSoundFilePlaybackStackBytes:n=>new Uint8Array(n).fill(0xa5)},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3c6c),'alpo');actor.execution.flag18=1;actor.execution.field28=world.allocateNativePetConstruction(4);return{heap,world,actor,api:createNativeSoundNamedPlayback(world)};}
 test('disabled named sound preserves original three handle padding bytes and reads no Shell',()=>{const f=fixture(),out={};f.actor.execution.flag18=0;f.api.play(f.actor,out,null,null,0);assert.deepEqual(out,{field0:0,field4:0,field8:-1515870976,fieldc:0,field10:0});assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('named sound uses native Shell shortcircuit and exact signed FX conversion before file mixer',()=>{const f=fixture(),out={},shell={flag2b:0,flag2e:1};let reads=0;f.world.getShlGlobals=()=>{reads++;return shell;};f.world.playNativeSoundFile42f3e0=(mixer,temp,path,fx,owner)=>{assert.equal(mixer,f.actor.execution.field28);assert.equal(path,'sound.wav');assert.equal(owner,77);assert.deepEqual([fx.field0,fx.field4,fx.field8,fx.flagc],[-2500,-1250,-20,1]);temp.field0=3;temp.field4=4;temp.field8=0x44332201;temp.fieldc=77;temp.field10=9;return temp;};f.api.play(f.actor,out,'sound.wav',{field0:75,field4:-50,field8:-2,flagc:257},77);assert.equal(reads,4);assert.equal(out.field8,0x44332201);assert.equal(f.heap.stackDiagnostics().frames,0);});

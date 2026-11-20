@@ -109,7 +109,7 @@ class WebReleaseTests(unittest.TestCase):
             extra.write_text('extra')
             with self.assertRaisesRegex(ValueError, 'Unexpected'): WebReleases(root)
             extra.unlink()
-            (root / 'index.html').write_text('<script src="/app.js"></script>')
+            (root / 'index.html').write_text('<script src="/petz/app.js"></script>')
             with self.assertRaisesRegex(ValueError, 'Index'): WebReleases(root)
 
     def test_reparse_paths_are_rejected_for_metadata_payload_and_archive(self):

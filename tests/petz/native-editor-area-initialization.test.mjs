@@ -1,13 +1,13 @@
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeEditorAreaConstruction,nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
-import {createNativeEditorAreaInitialization} from '../../web/native-editor-area-initialization.js';
-import {createNativeHostInitialization} from '../../web/native-host-initialization.js';
-import {createNativeOberonInitialization} from '../../web/native-oberon-initialization.js';
-import {castNativeStartupArea} from '../../web/native-pet-startup-world-references.js';
-import {isNativeLairTable,NATIVE_LAIR_TABLES} from '../../web/native-family-room-lair.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeEditorAreaConstruction,nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
+import {createNativeEditorAreaInitialization} from '../../web/petz/native-editor-area-initialization.js';
+import {createNativeHostInitialization} from '../../web/petz/native-host-initialization.js';
+import {createNativeOberonInitialization} from '../../web/petz/native-oberon-initialization.js';
+import {castNativeStartupArea} from '../../web/petz/native-pet-startup-world-references.js';
+import {isNativeLairTable,NATIVE_LAIR_TABLES} from '../../web/petz/native-family-room-lair.js';
 const module={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'};
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),globals=new Map(),events=[];

@@ -15,7 +15,7 @@ class Oracles(unittest.TestCase):
   self.assertEqual(nearest_empty([15,0,25,10],cells),1)
 class SourceGuards(unittest.TestCase):
  def test_original_calls_retained_once_and_drift_rejected(self):
-  source=(Path(__file__).resolve().parents[2]/'web/native-host-saved-objects.js').read_text()
+  source=(Path(__file__).resolve().parents[2]/'web/petz/native-host-saved-objects.js').read_text()
   patched=instrument(source)
   for call in ["parent(receiver,actor);","actor.execution.field3694=savedIdentity.id;"]:
    self.assertEqual(patched.count(call),source.count(call))
@@ -58,7 +58,7 @@ class SaveProjection(unittest.TestCase):
 class RetirementSourceGuard(unittest.TestCase):
  def test_exact_insertion_retains_body_and_rejects_drift(self):
   from tests.petz.native_kitchen_paint_stack import instrument_retirement
-  source=(Path(__file__).resolve().parents[2]/'web/native-alpo-destruction.js').read_text()
+  source=(Path(__file__).resolve().parents[2]/'web/petz/native-alpo-destruction.js').read_text()
   patched=instrument_retirement(source)
   self.assertEqual(patched.split('\n',1)[1].replace('auditHostRetirement(world,actor,host);',''),source)
   self.assertEqual(patched.count('auditHostRetirement(world,actor,host);'),1)

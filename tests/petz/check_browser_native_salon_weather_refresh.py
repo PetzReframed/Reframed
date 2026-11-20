@@ -27,7 +27,7 @@ class SalonSession(soak.Session):
   self.page.on('pageerror',lambda e:self.errors.append(getattr(e,'stack',None)or str(e)))
  def start(self,origin,runtime):
   self.page.goto(origin+('/?runtime=main'if runtime=='main'else'/'))
-  self.page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+  self.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   until=time.monotonic()+120
   while time.monotonic()<until:
    state=self.check()
@@ -45,11 +45,11 @@ def within_budget(stage_updates,total_updates,seconds):
 
 
 def child(a):
- app=(ROOT/'web/browser-native-application.js').read_text(encoding='utf-8')
+ app=(ROOT/'web/petz/browser-native-application.js').read_text(encoding='utf-8')
  anchor='if(result.captured)worldCheckpoint.accept();';assert app.count(anchor)==1
  app="import {observeCheckpoint} from '/__salon/fixture.mjs';\n"+app.replace(anchor,anchor+"if(result.captured)observeCheckpoint(world,heap,manager,()=>optionStorage.getItem(storageNamespace+':world-checkpoint.v1'));")
  needle='unixMilliseconds=()=>Date.now(),monotonicMilliseconds=()=>performance.now()';assert app.count(needle)==1
- served={'/browser-native-application.js':('globalThis.__roomWallTime??='+str(CLOCK)+';\n'+app.replace(needle,'unixMilliseconds=()=>globalThis.__roomWallTime,monotonicMilliseconds=()=>performance.now()')).encode(),'/native-area-media-transition.js':observe_media_source((ROOT/'web/native-area-media-transition.js').read_text(encoding='utf-8')).encode(),'/native-toy-drawing.js':observe_weather_draw_source((ROOT/'web/native-toy-drawing.js').read_text(encoding='utf-8')).encode(),'/__salon/fixture.mjs':(HERE/'native-salon-weather-refresh-fixture.mjs').read_bytes(),'/__salon/checkpoint-observer.mjs':(HERE/'salon-weather-checkpoint-observer-fixture.mjs').read_bytes(),'/__salon/base.mjs':(ROOT/'tests/petz/native-salon-precipitation-fixture.mjs').read_bytes()}
+ served={'/petz/browser-native-application.js':('globalThis.__roomWallTime??='+str(CLOCK)+';\n'+app.replace(needle,'unixMilliseconds=()=>globalThis.__roomWallTime,monotonicMilliseconds=()=>performance.now()')).encode(),'/petz/native-area-media-transition.js':observe_media_source((ROOT/'web/petz/native-area-media-transition.js').read_text(encoding='utf-8')).encode(),'/petz/native-toy-drawing.js':observe_weather_draw_source((ROOT/'web/petz/native-toy-drawing.js').read_text(encoding='utf-8')).encode(),'/__salon/fixture.mjs':(HERE/'native-salon-weather-refresh-fixture.mjs').read_bytes(),'/__salon/checkpoint-observer.mjs':(HERE/'salon-weather-checkpoint-observer-fixture.mjs').read_bytes(),'/__salon/base.mjs':(ROOT/'tests/petz/native-salon-precipitation-fixture.mjs').read_bytes()}
  paths=[p for p in (ROOT/'web').rglob('*')if p.is_file()]+list((ROOT/'tests').glob('*.py'))+list((ROOT/'petz').glob('*.py'))+[HERE/n for n in ['check_browser_native_salon_weather_refresh.py', 'native_salon_weather_refresh_oracle.py', 'native_salon_weather_refresh_startup.py', 'native-salon-weather-refresh-fixture.mjs', 'salon-weather-checkpoint-observer-fixture.mjs', 'test_salon_weather_refresh_oracle.py', 'test_salon_weather_refresh_startup.py', 'salon-weather-checkpoint-observer.test.mjs']]+[ROOT/'tests/petz/native-salon-precipitation-fixture.mjs']
  pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in paths}
  e={'status':'running','runtime':a.runtime,'scope':__doc__,'sourceBefore':pins(),'servedHashes':{k:hashlib.sha256(v).hexdigest()for k,v in served.items()},'stages':[]};s=None

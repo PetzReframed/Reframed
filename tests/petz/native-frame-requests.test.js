@@ -1,4 +1,4 @@
-import { createNativeFrameRequests } from "/native-frame-requests.js";
+import { createNativeFrameRequests } from "/petz/native-frame-requests.js";
 
 // JSON-safe integration input; callbacks below are explicit fixture observations,
 // never a replacement for the embedding application's recursive PopScript.

@@ -2,7 +2,7 @@
 // Real capture/composition over 4x3 padded bitmaps; no GC, browser or assets.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserFrameMotionCapture,composeBrowserFrameMotion} from '../../web/browser-frame-motion.js';
+import {createBrowserFrameMotionCapture,composeBrowserFrameMotion} from '../../web/petz/browser-frame-motion.js';
 
 function fixture(topDown=true){
  const width=4,height=3,stride=13,items=new Map(),rect={field0:0,field4:0,field8:width,fieldc:height};

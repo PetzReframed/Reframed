@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../../web/browser-runtime-filesystem.js';
-import {NATIVE_RUNTIME_AREA_SIGNATURE} from '../../web/native-runtime-area-file-filter.js';
-import {openBrowserNativePlaysceneStorage,createBrowserNativePlayscenePersistence,BROWSER_PLAYSCENE_DIRECTORY} from '../../web/browser-native-playscene-storage.js';
+import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../../web/petz/browser-runtime-filesystem.js';
+import {NATIVE_RUNTIME_AREA_SIGNATURE} from '../../web/petz/native-runtime-area-file-filter.js';
+import {openBrowserNativePlaysceneStorage,createBrowserNativePlayscenePersistence,BROWSER_PLAYSCENE_DIRECTORY} from '../../web/petz/browser-native-playscene-storage.js';
 // The durable store is real IndexedDB in tests/petz/check_browser_native_playscene_storage.py;
 // here a recording store checks the restore and close-commit driver.
 const z=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),SHIPPED='C:\\Petz\\Resource\\Area\\Kitchen.env';

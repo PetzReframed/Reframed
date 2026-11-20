@@ -27,7 +27,7 @@ def run(browser, origin, runtime):
         page.on('console',lambda m: errors.append(m.text) if m.type=='error' and not m.text.startswith('Failed to load resource:') else None)
         page.on('worker',lambda w:w.on('console',lambda m:errors.append(m.text) if m.type=='error' else None))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         notices = []
 
         def poll(expression, arg=None, timeout=240):

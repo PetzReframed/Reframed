@@ -1,15 +1,15 @@
-import {invokeNativeFramePublicationVirtual} from '../../web/native-surface-virtuals.js';
-import {createNativeScriptAttachmentCore} from '../../web/native-script-attachment-core.js';
+import {invokeNativeFramePublicationVirtual} from '../../web/petz/native-surface-virtuals.js';
+import {createNativeScriptAttachmentCore} from '../../web/petz/native-script-attachment-core.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createNativeScreenSurface} from '../../web/native-screen-surface.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createNativeSurfaceDestruction} from '../../web/native-surface-destruction.js';
-import {prepareNativeBallzStorage} from '../../web/native-ballz-storage.js';
-import {createNativeBallzBitmapRendering} from '../../web/native-ballz-bitmap-rendering.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createNativeScreenSurface} from '../../web/petz/native-screen-surface.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createNativeSurfaceDestruction} from '../../web/petz/native-surface-destruction.js';
+import {prepareNativeBallzStorage} from '../../web/petz/native-ballz-storage.js';
+import {createNativeBallzBitmapRendering} from '../../web/petz/native-ballz-bitmap-rendering.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),platform=createBrowserSurfacePlatform(heap),errors={code:7},events=[],world={...heap.hostServices,...platform.hostServices,nextRandom:()=>8,getShell:()=>({field298:24}),getRawMemoryErrorState:()=>errors,reportRawMemoryDiagnostic:(...a)=>events.push(['error',...a])};for(const n of ['SurfaceFill','SurfaceBlit','SurfaceDibExport','BallzDrawing','BallzDrawOrder'])world['getNative'+n+'StackBytes']=n=>new Uint8Array(n).fill(165);world.getNativeBallzBitmapStackBytes=(_a,n)=>new Uint8Array(n).fill(165);world.global6626b0=platform.createDisplayContext();world.global6626b4=platform.createMemoryContext();world.global6626b8=platform.createMemoryContext();world.global662cb0=heap.registerStaticStorage(new Uint8Array(1064));const info=new DataView(world.global662cb0.buffer);info.setUint32(0,40,true);info.setUint16(12,1,true);world.global662cb0.set([16,32,48,0],56);
  const screen=createNativeScreenSurface(world);world.global663328=heap.registerStaticStorage(new Uint8Array(96));screen.constructGlobals(world.global663328);world.global663530=heap.registerStaticStorage(new Uint8Array(8385));world.global66561c=0;const surfaces=createNativeWorldRendererSurfaces(world),warm=surfaces.constructSurface(world.allocateNativePetConstruction(172));surfaces.initializeSurface(warm,{field0:0,field4:0,field8:8,fieldc:8},24,1,1,1);createNativeSurfaceDestruction(world).invoke(warm,warm.field0,0,1);
  const actor=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),pv=createNativeHeapRecordViews(heap,actor);pv.pointers.add(0x329c);const source=pv.record(0x31b8,0x134),alloc=n=>world.allocateNativePetConstruction(n),record=n=>createNativeHeapRecordViews(heap,alloc(n)).record(0,n),ballz=prepareNativeBallzStorage(heap,alloc(0xb220)),model=record(0x1e274),frame=record(0x550);Object.assign(model,{field874:-1,field878:-1,field894:-1,field8a0:-1,field8a4:-1,field8a8:-1,field8ac:-1});ballz.field184=model;ballz.field150=0;ballz.field10c0=0;world.getNativeBallzDrawingCartesian=()=>{events.push(['draw']);return frame;};const api=createNativeBallzBitmapRendering(world),baseline=heap.diagnostics();return{heap,world,platform,actor,source,ballz,api,events,errors,baseline,run:(src={field0:0,field4:0,field8:3,fieldc:2},dst={field0:2,field4:3,field8:5,fieldc:5})=>api.render(actor,ballz,source,src,dst,4,null,null)};}

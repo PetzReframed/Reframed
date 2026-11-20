@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
-import { createNativeSurfaceFill } from '../../web/native-surface-fill.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import { createNativeSurfaceFill } from '../../web/petz/native-surface-fill.js';
 
 function fixture(screen = false, depth = 24) {
   const memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) }), world = { ...memory.hostServices }, calls = [];

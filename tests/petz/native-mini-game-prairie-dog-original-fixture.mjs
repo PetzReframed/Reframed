@@ -1,16 +1,16 @@
-import {createNativeMiniGameController} from '../../web/native-mini-game-controller.js';
+import {createNativeMiniGameController} from '../../web/petz/native-mini-game-controller.js';
 import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {initializeNativeFilmstripCache,getNativeFilmstripCache} from '../../web/native-filmstrip-loading.js';
-import {createNativeFilmstripCacheDestruction} from '../../web/native-filmstrip-cache-destruction.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativePrairieDogChildren,initializeNativePrairieDogChildNames} from '../../web/native-mini-game-prairie-dog-children.js';
-import {NATIVE_PRAIRIE_DOG_CHILD_TABLES as T} from '../../web/native-mini-game-prairie-dog-children-storage.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeMiniGameSound} from '../../web/native-mini-game-sound.js';
-import {initializeNativeMiniGamePrizeNames} from '../../web/native-mini-game-initialization.js';
-import {createNativePrairieDogInitialization} from '../../web/native-mini-game-prairie-dog-initialization.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {initializeNativeFilmstripCache,getNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeFilmstripCacheDestruction} from '../../web/petz/native-filmstrip-cache-destruction.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativePrairieDogChildren,initializeNativePrairieDogChildNames} from '../../web/petz/native-mini-game-prairie-dog-children.js';
+import {NATIVE_PRAIRIE_DOG_CHILD_TABLES as T} from '../../web/petz/native-mini-game-prairie-dog-children-storage.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeMiniGameSound} from '../../web/petz/native-mini-game-sound.js';
+import {initializeNativeMiniGamePrizeNames} from '../../web/petz/native-mini-game-initialization.js';
+import {createNativePrairieDogInitialization} from '../../web/petz/native-mini-game-prairie-dog-initialization.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 // Original native owner/art fixture. Scene admission and audio-device startup are
 // isolated platform endpoints; no RNG, board, phase or biology is selected.
 export function createOriginalPrairieDogFixture(){

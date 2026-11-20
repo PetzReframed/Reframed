@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory}from'../../web/native-runtime-memory.js';
-import {createNativeNurseryConstruction,nativeNurseryTables,NATIVE_NURSERY_MODULE_SHA256}from'../../web/native-nursery-construction.js';
-import {createNativeNurseryInitialization}from'../../web/native-nursery-initialization.js';
+import {createNativeRuntimeMemory}from'../../web/shared/native-runtime-memory.js';
+import {createNativeNurseryConstruction,nativeNurseryTables,NATIVE_NURSERY_MODULE_SHA256}from'../../web/petz/native-nursery-construction.js';
+import {createNativeNurseryInitialization}from'../../web/petz/native-nursery-initialization.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeAreaConstructionScratch:()=>new Uint8Array(52),getScriptCallbackGlobals:()=>({field4fc:3}),getNativeNurseryInitializationStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},module={container:'Area/Nursery.env',sha256:NATIVE_NURSERY_MODULE_SHA256};return{heap,world,module,construct:raw=>createNativeNurseryConstruction(world).construct(raw,module),api:createNativeNurseryInitialization(world)};}
 test('Nursery constructs real shared base with two prop pointers and scalar timestamp',()=>{const f=fixture(),raw=f.world.allocateNativePetConstruction(0xc84),area=f.construct(raw),t=nativeNurseryTables(f.module);assert.equal(area.field0,t.root);assert.equal(area.fieldc78.field0,t.head);assert.equal(area.fieldc78.field4,area.fieldc78);assert.equal(area.fieldae8.field0,t.download);assert.equal(area.fieldc18.field0,t.banner);assert.equal(raw[0x694],1);assert.equal(area.fieldc74,0);area.fieldc74=123456;assert.equal(new DataView(raw.buffer).getInt32(0xc74,true),123456);const prop={};area.fieldc6c=prop;assert.equal(f.heap.readPointer(raw,0xc6c),prop);assert.equal(f.heap.stackDiagnostics().frames,0);assert.throws(()=>nativeNurseryTables({...f.module,sha256:'wrong'}),/verified/);});
 test('Nursery GetSprite rejects unknown selectors and owns exact secondary library',()=>{const f=fixture(),library={};assert.equal(f.api.getSprite(f.module,{field308:5},library),null);for(const field308 of[1,2,3,4]){const out=f.api.getSprite(f.module,{field308},library);assert.equal(out.field0,nativeNurseryTables(f.module).secondary);assert.equal(out.field4,library);f.world.freeNativePetConstruction(f.heap.owner(out));}assert.equal(f.heap.diagnostics().heapAllocations,0);});
@@ -14,7 +14,7 @@ test('first reserve reloads allocator while ledges and second reserve retain cap
 // the stored pointers must resolve to the constructed ledge records, so the flag29 pass
 // lists both and the includeAll pass (physics release 4a8bb0) links its temporary SmartPtr.
 test('Nursery ledges resolve to their ledge records for GetLedgeList with and without includeAll',async()=>{
- const {createNativeAlpoPhysicsArea}=await import('../../web/native-alpo-physics-area.js'),{createNativeHeapRecordViews}=await import('../../web/native-actor-storage.js');
+ const {createNativeAlpoPhysicsArea}=await import('../../web/petz/native-alpo-physics-area.js'),{createNativeHeapRecordViews}=await import('../../web/petz/native-actor-storage.js');
  const f=fixture(),area=f.construct(f.world.allocateNativePetConstruction(0xc84));f.world.initializeNativeNurseryDownloadArea=()=>{};f.world.getNativeAlpoPhysicsAreaStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);f.api.initialize(area);
  const ledges=[0,1].map(i=>f.heap.readPointer(area.field658,i*4));
  for(const ledge of ledges){assert.ok(!(ledge instanceof Uint8Array),'a ledge resolves to its record, not its raw bytes');assert.equal(ledge.field4,ledge);assert.equal(ledge.field8,ledge);assert.equal(ledge.flag28,0);assert.equal(ledge.flag29,1);}

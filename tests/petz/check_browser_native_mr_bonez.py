@@ -35,7 +35,7 @@ COLUMNS=[405,730,310,116,620,908]
 CORRIDOR=250
 INSTALL="""async(R,C,G)=>{
  const{world:w,heap:h,manager:m}=R.owners,area=w.global66a820,old=w.dispatchWorldSpriteUpdateTask,oldLoad=w.loadNativeHostToyDownload;
- const{createNativeDownloadLoading}=await import('/native-download-loading.js');
+ const{createNativeDownloadLoading}=await import('/petz/native-download-loading.js');
  const o=G.bonezObservation={history:[],owned:[],prizes:[],shown:[],entered:[],last:null,lit:[]};let loadDepth=0;
  const pets=()=>m.actors.slice(0,m.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004);
  const rect=s=>[s.field140,s.field144,s.field148,s.field14c];

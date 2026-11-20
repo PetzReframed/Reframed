@@ -82,8 +82,8 @@ SONGZ = 'C:\\Petz\\Resource\\Songz\\'
 DEFAULT = 'C:\\Petz\\Skinz\\Default.bmp'
 FOLDER = r"""(R,C,self,path)=>{const w=R.owners.world,out=new Uint8Array(320),names=[],h=w.findFirstFileA(path+'\\*.*',out);if(h===-1)return names;do{names.push(String.fromCharCode(...out.subarray(44,44+out.subarray(44,304).indexOf(0))));}while(w.findNextFileA(h,out));w.findClose(h);return names.sort();}"""
 FILE = r"""async(R,C,self,path)=>{const b=R.owners.filesystem.fileBytes(path);if(!b)return null;return{size:b.length,sha:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('')};}"""
-PLAYING = r"""async R=>{const{nativeSoundCacheStorage}=await import('/native-sound-cache-storage.js');const{world:w,audio}=R.owners,c=nativeSoundCacheStorage(w.getNativeSoundMixerGlobals()),rows=[];for(let i=0;i<c.count;i++){const row=c.slots[i],path=String(row.field0);if(path.toLowerCase().includes('\\songz\\')){let playing=false;try{playing=audio.inspect(row.field120).playing;}catch{}rows.push({path,playing});}}return rows;}"""
-STORE = r"""async()=>{const m=await import('/browser-local-files-store.js'),s=await m.openBrowserLocalFilesStore();try{return(await s.list()).map(r=>[r.folder,r.name,r.size,r.id]);}finally{s.close();}}"""
+PLAYING = r"""async R=>{const{nativeSoundCacheStorage}=await import('/petz/native-sound-cache-storage.js');const{world:w,audio}=R.owners,c=nativeSoundCacheStorage(w.getNativeSoundMixerGlobals()),rows=[];for(let i=0;i<c.count;i++){const row=c.slots[i],path=String(row.field0);if(path.toLowerCase().includes('\\songz\\')){let playing=false;try{playing=audio.inspect(row.field120).playing;}catch{}rows.push({path,playing});}}return rows;}"""
+STORE = r"""async()=>{const m=await import('/petz/browser-local-files-store.js'),s=await m.openBrowserLocalFilesStore();try{return(await s.list()).map(r=>[r.folder,r.name,r.size,r.id]);}finally{s.close();}}"""
 # A stored song changed behind the game's back: its channel count (byte 22 of its header) made 6, which a start finds
 # in either runtime (in a worker by the header it checks, on the page by the content ID). The store keeps a Blob.
 TAMPER = r"""async key=>{const db=await new Promise((ok,no)=>{const q=indexedDB.open('petz-local-files.v1');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});const step=(mode,work)=>new Promise((ok,no)=>{const t=db.transaction('bytes',mode),s=t.objectStore('bytes');let value;work(s,v=>{value=v;});t.oncomplete=()=>ok(value);t.onabort=()=>no(t.error);});
@@ -258,7 +258,7 @@ class Game:
         self.playing(notice, reopened=click, scroll=scroll)
 
     def playing(self, notice=False, reopened=False, scroll=None):
-        self.page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        self.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         self.poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         self.reopened = self.shown = None
         if reopened:
@@ -730,7 +730,7 @@ def run(browser, origin, runtime, out, fixtures, served):
         assert g.shown['on'] == 'Rainy Day.wav' and g.shown['before'] >= 1 and g.shown['keyboard']['inert'] == 0, g.shown
         # The start fetches the three start-up modules; the window that opens again brings its own.
         # The reopened window lists the Petz folder too: its game side (browser-local-files-pets.js) loads with it.
-        assert local_modules() == ['/browser-local-files-panel.js', '/browser-local-files-pets.js', '/browser-local-files-runtime.js', '/browser-local-files-store.js', '/browser-local-files-types.js'], local_modules()
+        assert local_modules() == ['/petz/browser-local-files-panel.js', '/petz/browser-local-files-pets.js', '/petz/browser-local-files-runtime.js', '/petz/browser-local-files-store.js', '/petz/browser-local-files-types.js'], local_modules()
         expected_songs = sorted(baseline['songs'] + ['LoveLocal.wav', 'Rainy Day.wav', 'Stereo Tune.wav'])
         assert sorted(g.songs()) == expected_songs, g.songs()
         assert g.file(SONGZ + 'Blinky.wav') == {'size': len(data['Blinky.wav']), 'sha': sha(data['Blinky.wav'])}, "the game's own song is the player's file"
@@ -1070,7 +1070,7 @@ def run(browser, origin, runtime, out, fixtures, served):
 
 # A song kept while the deployment allowed more: put through the store with its default bounds, in the form the store
 # keeps (a 44-byte header, then plain 16-bit stereo PCM). Answers the stored rows.
-SEED = r"""async({name,seconds})=>{const m=await import('/browser-local-files-store.js'),rate=44100,frames=Math.round(rate*seconds),size=frames*4,b=new Uint8Array(44+size),d=new DataView(b.buffer),text=(at,s)=>{for(let i=0;i<4;i++)b[at+i]=s.charCodeAt(i);};
+SEED = r"""async({name,seconds})=>{const m=await import('/petz/browser-local-files-store.js'),rate=44100,frames=Math.round(rate*seconds),size=frames*4,b=new Uint8Array(44+size),d=new DataView(b.buffer),text=(at,s)=>{for(let i=0;i<4;i++)b[at+i]=s.charCodeAt(i);};
 text(0,'RIFF');d.setUint32(4,36+size,true);text(8,'WAVE');text(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,2,true);d.setUint32(24,rate,true);d.setUint32(28,rate*4,true);d.setUint16(32,4,true);d.setUint16(34,16,true);text(36,'data');d.setUint32(40,size,true);
 for(let i=0;i<frames;i++){const v=Math.round(Math.sin(2*Math.PI*220*i/rate)*9830);d.setInt16(44+i*4,v,true);d.setInt16(46+i*4,v,true);}
 const s=await m.openBrowserLocalFilesStore(),now=Math.trunc(Date.now()/1000);try{await s.put({folder:'songz',name,bytes:b,stat:{mtime:now,ctime:now}});const rows=await s.list();m.setBrowserLocalFilesActive(localStorage,rows.length);return rows.map(r=>[r.name,r.size]);}finally{s.close();}}"""

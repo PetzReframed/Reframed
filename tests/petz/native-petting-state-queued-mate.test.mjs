@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {composedFixture} from './native-mating-continuation-fixture.js';
-import {createNativePetStateDispatch} from '../../web/native-pet-state-dispatch.js';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
+import {createNativePetStateDispatch} from '../../web/petz/native-pet-state-dispatch.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
 // Selected control composition: genuine cleanup/manager/Plan52/State72/Mate;
 // frame gate and cursor/fuzz services are isolated fixture boundaries.
 for(const failure of[false,true])test('AfterPetting cleanup resumes real queued Mate '+(failure?'with native unwind':'through durable commit'),()=>{

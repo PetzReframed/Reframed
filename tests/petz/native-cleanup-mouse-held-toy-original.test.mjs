@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
 import {registerToys} from './native-scene-travel-fixture.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativePetPickupAttachment} from '../../web/native-pet-pickup-attachment.js';
-import {createNativeCaseCleanup} from '../../web/native-case-cleanup.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativePetPickupAttachment} from '../../web/petz/native-pet-pickup-attachment.js';
+import {createNativeCaseCleanup} from '../../web/petz/native-case-cleanup.js';
 // The test's own cat, adopted through the port's code (native-built-pet-fixture.js); no saved pet file is read.
 const BUILT_CAT={name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33};
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));

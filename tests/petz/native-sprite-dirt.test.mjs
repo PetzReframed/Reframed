@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSpriteDirt,isNativeDirtTable} from '../../web/native-sprite-dirt.js';
-import {nativeStarterToyKind,nativeStarterToyHostKind} from '../../web/native-adoption-starter-toy-construction.js';
-import {NATIVE_DOWNLOAD_AREA_TABLES} from '../../web/native-download-area-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSpriteDirt,isNativeDirtTable} from '../../web/petz/native-sprite-dirt.js';
+import {nativeStarterToyKind,nativeStarterToyHostKind} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {NATIVE_DOWNLOAD_AREA_TABLES} from '../../web/petz/native-download-area-construction.js';
 
 // Sprite_Dirt499ef0/499fc0/499fb0 and DownloadArea::GetDirtHere4b0810.
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},api=createNativeSpriteDirt(world);
@@ -52,7 +52,7 @@ test('a failed 0x3cb4 allocation returns null without initializing or moving any
  assert.equal(f.api.getDirtHere(area,{field0:0,field4:0}),null);assert.deepEqual(events,[]);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 test('deleting dirt (49d1e0) takes the edible destructor and returns the heap to its baseline',async()=>{
- const {createNativeAdoptionToyDestruction}=await import('../../web/native-adoption-toy-destruction.js');
+ const {createNativeAdoptionToyDestruction}=await import('../../web/petz/native-adoption-toy-destruction.js');
  const f=fixture();Object.assign(f.world,{getShlGlobals:()=>({flag2d:1}),global66a094:null,global66a810:{field4c:null,field50:0}});const before=f.heap.diagnostics(),dirt=f.make();
  createNativeAdoptionToyDestruction(f.world).deleteActor(dirt,1);
  assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);

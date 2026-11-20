@@ -7,16 +7,16 @@
 // results, failures, callback logs and every allocation's bytes must match.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory,nativeRuntimePointerSlots} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeFramePointVirtuals as NEW_POINTS} from '../../web/native-frame-point-virtuals.js';
+import {createNativeRuntimeMemory,nativeRuntimePointerSlots} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeFramePointVirtuals as NEW_POINTS} from '../../web/petz/native-frame-point-virtuals.js';
 import {createNativeFramePointVirtuals as OLD_POINTS} from './native-frame-point-virtuals-nineteenth-reference.js';
-import {createNativeSceneCandidateQuery as NEW_QUERY} from '../../web/native-scene-candidate-query.js';
+import {createNativeSceneCandidateQuery as NEW_QUERY} from '../../web/petz/native-scene-candidate-query.js';
 import {createNativeSceneCandidateQuery as OLD_QUERY} from './native-scene-candidate-query-nineteenth-reference.js';
-import {createNativeAlpoPhysics as NEW_PHYSICS} from '../../web/native-alpo-physics.js';
+import {createNativeAlpoPhysics as NEW_PHYSICS} from '../../web/petz/native-alpo-physics.js';
 import {createNativeAlpoPhysics as OLD_PHYSICS} from './native-alpo-physics-nineteenth-reference.js';
-import {NATIVE_WEATHER_PARTICLE_TABLES} from '../../web/native-weather-particles.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
+import {NATIVE_WEATHER_PARTICLE_TABLES} from '../../web/petz/native-weather-particles.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
 
 function rng(seed){let s=seed>>>0;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/2**32;};}
 const fnv=b=>{let h=0x811c9dc5;for(let i=0;i<b.length;i++)h=Math.imul(h^b[i],16777619);return (h>>>0).toString(16)+':'+b.length;};
@@ -107,7 +107,7 @@ test('Alpo physics adjective reads equal the former computed names',()=>{
 
 // AfterDraw region retirement (48d000) with pointers in every pointer slot
 // of +160..+1c4, against the copy from before the outdoor pass.
-import {createNativePetDrawing as NEW_DRAWING} from '../../web/native-pet-drawing.js';
+import {createNativePetDrawing as NEW_DRAWING} from '../../web/petz/native-pet-drawing.js';
 import {createNativePetDrawing as OLD_DRAWING} from './native-pet-drawing-outdoor-reference.js';
 function afterDrawRun(create,seed){
  const h=heap(seed),{memory,world,allocate,random,int}=h,log=[];
@@ -129,10 +129,10 @@ test('AfterDraw region retirement with pointer regions equals the former loops',
 // BallState copy (4512b0) between the two ScriptSprite BallStates and across
 // sprites (as ScriptSprite cloning does), with real attachment rows: the
 // reference-list pointer by name, the list counts and capacities.
-import {copyNativeBallStateRaw as NEW_COPY} from '../../web/native-frame-reference.js';
+import {copyNativeBallStateRaw as NEW_COPY} from '../../web/petz/native-frame-reference.js';
 import {copyNativeBallStateRaw as OLD_COPY} from './native-frame-reference-outdoor-reference.js';
-import {createNativeScriptSpriteConstruction} from '../../web/native-script-sprite-construction.js';
-import {createNativeScriptAttachmentCore} from '../../web/native-script-attachment-core.js';
+import {createNativeScriptSpriteConstruction} from '../../web/petz/native-script-sprite-construction.js';
+import {createNativeScriptAttachmentCore} from '../../web/petz/native-script-attachment-core.js';
 function ballCopyRun(copy,seed){
  const random=rng(seed),int=(a,b)=>a+Math.floor(random()*(b-a+1)),allocations=[];
  const heapMemory=createNativeRuntimeMemory({allocateBytes:n=>{const b=new Uint8Array(n).fill(0xa5);allocations.push(b);return b;}}),world={...heapMemory.hostServices};

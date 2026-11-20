@@ -1,7 +1,7 @@
 import {
   createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE, NATIVE_REFERENCE_LINK_BASE_VTABLE,
   NATIVE_SPRITE_REFERENCE_LINK_VTABLE, NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,
-} from "/native-reference-link.js";
+} from "/petz/native-reference-link.js";
 
 const record = (fieldc = null, field0 = NATIVE_REFERENCE_LINK_VTABLE) => {
   const result = { field0, fieldc };

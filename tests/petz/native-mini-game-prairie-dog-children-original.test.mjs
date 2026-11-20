@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {initializeNativeFilmstripCache,getNativeFilmstripCache} from '../../web/native-filmstrip-loading.js';
-import {createNativeFilmstripCacheDestruction} from '../../web/native-filmstrip-cache-destruction.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativePrairieDogChildren,initializeNativePrairieDogChildNames} from '../../web/native-mini-game-prairie-dog-children.js';
-import {NATIVE_PRAIRIE_DOG_CHILD_TABLES as T} from '../../web/native-mini-game-prairie-dog-children-storage.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {initializeNativeFilmstripCache,getNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeFilmstripCacheDestruction} from '../../web/petz/native-filmstrip-cache-destruction.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativePrairieDogChildren,initializeNativePrairieDogChildNames} from '../../web/petz/native-mini-game-prairie-dog-children.js';
+import {NATIVE_PRAIRIE_DOG_CHILD_TABLES as T} from '../../web/petz/native-mini-game-prairie-dog-children-storage.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
 // Actual constructors, Alpo initialization/geometry, original thirteen films and
 // native deletion. Admission is isolated; this is not an individual game session.
 test('all38 Prairie Dog children load13 original artwork resources and retire their real films/heads',{skip:!process.env.PETZ_GAME_DIR},context=>{

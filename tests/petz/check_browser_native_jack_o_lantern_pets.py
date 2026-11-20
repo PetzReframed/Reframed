@@ -24,7 +24,7 @@ from tests.petz.check_browser_native_garden import CASE_ROW
 from tests.petz.check_browser_native_flower_seeds import NAV
 
 JACK_GOALS = {9, 28, 47, 92, 105}  # the reaction's five goal arms
-JACK = r"""async R=>{const {nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js'),{isNativeBreedVtable}=await import('/native-breed-startup-values.js');const {world:w,manager:m}=R.owners,area=w.global66a820,cursor=w.global66a338,all=m.actors.slice(0,m.actorCount).filter(a=>{try{return a&&a.execution.field0;}catch{return false;}});
+JACK = r"""async R=>{const {nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js'),{isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const {world:w,manager:m}=R.owners,area=w.global66a820,cursor=w.global66a338,all=m.actors.slice(0,m.actorCount).filter(a=>{try{return a&&a.execution.field0;}catch{return false;}});
  const jack=all.filter(a=>nativeFamilyRoomToyKind(a.execution.field0)==='jackolantern').map(a=>{const s=a.execution;return{stamp:s.field3c68,scare:s.flag3c6c,inArea:s.field3b64===area,held:s.field3c38===cursor,holder:s.field3c38===cursor?'cursor':s.field3c38?(isNativeBreedVtable(s.field3c38.execution?.field0)?'pet':'other'):null,rect:[s.field140,s.field144,s.field148,s.field14c]};});
  const pets=all.filter(a=>isNativeBreedVtable(a.execution.field0)).map(a=>{const s=a.execution;let goal=null,goals=[];try{goal=s.field3d50.field14[0].field4;goals=s.field3d50.field14.map(g=>g.field4);}catch{}return{id:s.field3694&65535,module:s.field0.module.container,goal,goals,inCurrentArea:s.field3b58?.fieldc===area};});
  return{tick:w.getShlGlobals().field368,jack,pets};}"""

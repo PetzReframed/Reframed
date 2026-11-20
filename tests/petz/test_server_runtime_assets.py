@@ -59,8 +59,8 @@ class PreparedRuntimeServerTests(unittest.TestCase):
             root=Path(temp);runtime=RuntimeAssets(root,{},[])
             with self.assertRaises(ValueError):handler_for(None,prepared_runtime=runtime,application_bundle_root=root)
             base=handler_for(None,prepared_runtime=runtime,crash_report_config=CrashReportConfig(enabled=False,directory=root/'reports'))
-            request=object.__new__(base);request.path='/browser-voice-recognizer-worker.js'
-            self.assertTrue(request.is_voice_worker_response());request.path='/app.js';self.assertFalse(request.is_voice_worker_response())
+            request=object.__new__(base);request.path='/petz/browser-voice-recognizer-worker.js'
+            self.assertTrue(request.is_voice_worker_response());request.path='/petz/app.js';self.assertFalse(request.is_voice_worker_response())
 
 
 if __name__=='__main__':unittest.main()

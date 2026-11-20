@@ -1,9 +1,9 @@
-import {constructNativeWorldRenderer} from '../../web/native-world-renderer-construction.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
+import {constructNativeWorldRenderer} from '../../web/petz/native-world-renderer-construction.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeWorldCursor,NATIVE_CURSOR_MANAGER_TABLE} from '../../web/native-world-cursor.js';
-import {createNativeApplicationGraphicsDestruction} from '../../web/native-application-graphics-destruction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeWorldCursor,NATIVE_CURSOR_MANAGER_TABLE} from '../../web/petz/native-world-cursor.js';
+import {createNativeApplicationGraphicsDestruction} from '../../web/petz/native-application-graphics-destruction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),baseline=heap.diagnostics(),events=[],shell={field274:3,flag28:1,flag29:0,flag2b:0,field2ac:{left:0,top:0,right:100,bottom:100},field2f8:10,field2fc:20},resource={},world={...heap.hostServices,getCursorFrameMainWindow:()=>shell,loadSystemCursorResource:(_actor,id)=>{events.push(['load',id]);return resource;},setCursorWindowClass:(_actor,s,r)=>{assert.equal(s,shell);assert.equal(r,resource);events.push(['class']);},setCursorWindowHandle:(_actor,s,r)=>{assert.equal(s,shell);assert.equal(r,resource);events.push(['handle']);}},api=createNativeWorldCursor(world),manager=api.constructManager(world.allocateNativePetConstruction(0x13c));api.initializeManager(manager);return{heap,world,manager,events,shell,baseline,destruction:createNativeApplicationGraphicsDestruction(world)};}
 test('actual initialized cursor restores system arrow and deletes its native Stack and4096words before scalarfree',()=>{const f=fixture();assert.equal(f.destruction.deleteCursor(f.manager,1),f.manager);assert.deepEqual(f.events,[['load',32512],['class'],['handle']]);assert.deepEqual(f.heap.diagnostics(),f.baseline);});
 test('flag0 destroys owned stack but retains manager allocation and completed frame state',()=>{const f=fixture();f.destruction.deleteCursor(f.manager,0);assert.equal(f.manager.field120,-100);assert.equal(f.heap.diagnostics().heapAllocations,f.baseline.heapAllocations+1);f.world.freeNativePetConstruction(f.manager);assert.deepEqual(f.heap.diagnostics(),f.baseline);});
@@ -26,7 +26,7 @@ test('native area-vector free failure follows exact renderer EH map and never re
 });
 
 
-import {nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
+import {nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
 const editorModule={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'};
 test('renderer retires canonical Editor backdrop draw port through its existing surface destructor',()=>{
  const f=fixture();f.destruction.deleteCursor(f.manager,1);const before=f.heap.diagnostics(),renderer=constructNativeWorldRenderer(f.world.allocateNativePetConstruction(0xbc),f.world),surfaces=createNativeWorldRendererSurfaces(f.world);

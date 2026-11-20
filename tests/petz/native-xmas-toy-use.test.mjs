@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativePetLocomotionCase} from '../../web/native-pet-locomotion-case.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeAlpoEventSound} from '../../web/native-alpo-event-sound.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativePetLocomotionCase} from '../../web/petz/native-pet-locomotion-case.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeAlpoEventSound} from '../../web/petz/native-alpo-event-sound.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
 const cases=[['Xmas Ornament Box',0],['Xmas Light Box',0],['Xmas Tree',0],['Xmas Ornament Box',1],['Xmas Light Box',1]];
 function fixture(name,selector){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0,nextUnixTime:()=>123,getNativeNullSprite:()=>null,getShlGlobals:()=>({flag2c:0,flag2d:0}),global66a810:{field4c:null,field50:0},getNativeFamilyRoomPhaseStackBytes:(_a,n)=>new Uint8Array(n),getNativeXmasTreeStackBytes:(_a,n)=>new Uint8Array(n),getNativeXmasBoxStackBytes:(_a,n)=>new Uint8Array(n),getNativeXmasDecorationStackBytes:(_a,n)=>new Uint8Array(n),global66a85c:null,global66a860:0,global66a338:{},global66a088:{fieldc:null}};
@@ -49,8 +49,8 @@ for(const [name,selector] of cases)test(`real ${name} selector ${selector} no-Us
  try{for(const speed of[29,30]){data.setFloat64(0x3bd0,speed,true);createNativePetLocomotionCase(f.world).invoke(f.actor,s.field0,0x274,null);assert.equal(loads,speed===30&&!(name==='Xmas Ornament Box'&&selector===1)?1:0);assert.equal(s.field3c38,null);assert.equal(s.field3c4c.fieldc,null);assert.equal(f.heap.stackDiagnostics().frames,0);}}finally{f.close();}
 });
 
-import {createNativeAdoptionStarterToyConstruction} from '../../web/native-adoption-starter-toy-construction.js';
-import {createNativeAutoRollingBall} from '../../web/native-auto-rolling-ball.js';
+import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {createNativeAutoRollingBall} from '../../web/petz/native-auto-rolling-ball.js';
 test('Auto-Rolling Ball collision uses real Ornament Box through the shared router',()=>{
  const f=fixture('Xmas Ornament Box',0),box=f.actor,s=box.execution;
  const ball=createNativeAdoptionStarterToyConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3d1c),'autoroll',{container:'Toyz/Auto-Rolling Ball.toy',sha256:'6a20731506cbcf6009b419d76918a159bf1fc8fe7f5ca40e1f4eb0cf1f116516'});

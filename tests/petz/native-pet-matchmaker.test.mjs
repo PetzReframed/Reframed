@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativePetMatchmaker } from '../../web/native-pet-matchmaker.js';
+import { createNativePetMatchmaker } from '../../web/petz/native-pet-matchmaker.js';
 function fixture() {
   const traits=Array.from({length:22},()=>({field4:0,field8:0,fieldc:100,flag10:1,flag11:0,flag12:0,field14:0,field18:60,field1c:0}));
   const age={field0:{address:0x5a95bc},field4:30};

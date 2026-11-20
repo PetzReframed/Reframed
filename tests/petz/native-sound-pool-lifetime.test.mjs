@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSoundBufferPool} from '../../web/native-sound-mixer.js';
-import {createNativeSoundWavePlayback} from '../../web/native-sound-wave-playback.js';
-import {createNativeSoundPoolLifetime,initializeNativeSoundPoolLifetime} from '../../web/native-sound-pool-lifetime.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSoundBufferPool} from '../../web/petz/native-sound-mixer.js';
+import {createNativeSoundWavePlayback} from '../../web/petz/native-sound-wave-playback.js';
+import {createNativeSoundPoolLifetime,initializeNativeSoundPoolLifetime} from '../../web/petz/native-sound-pool-lifetime.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.registerStaticStorage(new Uint8Array(80*0x15c).fill(0xa5)),globals={field65b4c0:createNativeSoundBufferPool(raw)},exits=[],world={...heap.hostServices,getNativeSoundMixerGlobals:()=>globals,registerNativeExitHandler:fn=>exits.push(fn)};
  initializeNativeSoundPoolLifetime(world,heap);

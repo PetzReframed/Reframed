@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {mountOddballzShell,mountOddballzPlaypen,bindOddballzRestoreColors,bindOddballzOptionsMenu,bindOddballzFileMenu,bindOddballzHelpMenu,bindOddballzCleanup} from '../../web/oddballz/app.js';
 import {ODDBALLZ_DATABASE,ODDBALLZ_STORAGE_FORMAT,ODDBALLZ_STORAGE_PREFIX,oddballzStorageName,openOddballzStorage,resetOddballzStorage} from '../../web/oddballz/storage.js';
-import {resetBrowserGame} from '../../web/browser-game-reset.js';
-import {browserSettingsBackupKey} from '../../web/browser-player-backup.js';
-import {BROWSER_VOICE_ENGINE_CACHE} from '../../web/browser-voice-engine-store.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {resetBrowserGame} from '../../web/petz/browser-game-reset.js';
+import {browserSettingsBackupKey} from '../../web/petz/browser-player-backup.js';
+import {BROWSER_VOICE_ENGINE_CACHE} from '../../web/petz/browser-voice-engine-store.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 
 test('playpen profile binding hydrates before play, queues saves immediately and checkpoints once on terminal pagehide',async()=>{
@@ -168,11 +168,11 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
   assert.match(path,/^\.\/[a-z0-9-]+\.js$/,name);assert.ok(modules.includes(path.slice(2)),`${name} imports missing ${path}`);
  }
  assert.deepEqual(imports.filter(row=>!row.path.startsWith('./')).map(row=>row.name+' '+row.path),
-  ['app.js ../browser-i18n.js','app.js ../browser-menubar.js','bundle.js ../browser-picture-keep.js',
-   'camera.js ../browser-photo-encoding.js','photo-gallery-data.js ../browser-native-photo-storage.js',
-   'photo-gallery-data.js ../browser-picture-gallery.js','photo-gallery-data.js ../browser-picture-keep.js',
-   'photo-gallery-data.js ../browser-system-time.js','photo-gallery-data.js ../browser-picture-jxl.js',
-   'photo-gallery-data.js ../browser-photo-encoding.js','text-tips-canvas.js ../browser-palette-platform.js']);
+  ['app.js ../shared/browser-i18n.js','app.js ../shared/browser-menubar.js','bundle.js ../shared/browser-picture-keep.js',
+   'camera.js ../shared/browser-photo-encoding.js','photo-gallery-data.js ../shared/browser-native-photo-storage.js',
+   'photo-gallery-data.js ../shared/browser-picture-gallery.js','photo-gallery-data.js ../shared/browser-picture-keep.js',
+   'photo-gallery-data.js ../shared/browser-system-time.js','photo-gallery-data.js ../shared/browser-picture-jxl.js',
+   'photo-gallery-data.js ../shared/browser-photo-encoding.js','text-tips-canvas.js ../shared/browser-palette-platform.js']);
  assert.deepEqual(imports.filter(row=>row.name==='storage.js').map(row=>row.path),['./pop-box-tunes.js','./brain.js','./egg-profile-import.js']);
  assert.doesNotMatch(read('storage.js'),/\bimport\s*\(/);
 });

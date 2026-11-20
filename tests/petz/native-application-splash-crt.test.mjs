@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const {sprintf,sscanf}=createNativeApplicationSplashCrt().hostServices;
 

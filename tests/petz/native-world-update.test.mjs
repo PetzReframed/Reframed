@@ -1,14 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeWorldUpdate, NATIVE_WORLD_SCENE_VTABLE } from "../../web/native-world-update.js";
-import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE } from "../../web/native-reference-link.js";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
-import { createNativeActorStorage } from "../../web/native-actor-storage.js";
-import { createNativeAlpoConstruction } from "../../web/native-alpo-construction.js";
-import { createNativeUpdateInterfaceConstruction } from "../../web/native-update-interface-construction.js";
-import { createNativeHostInitialization } from "../../web/native-host-initialization.js";
-import { createNativeSceneMembership } from "../../web/native-scene-membership.js";
-import { createNativeOberonStorage, createNativeOberonConstruction, bindNativeOberonGlobals } from "../../web/native-oberon-construction.js";
+import { createNativeWorldUpdate, NATIVE_WORLD_SCENE_VTABLE } from "../../web/petz/native-world-update.js";
+import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE } from "../../web/petz/native-reference-link.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { createNativeActorStorage } from "../../web/petz/native-actor-storage.js";
+import { createNativeAlpoConstruction } from "../../web/petz/native-alpo-construction.js";
+import { createNativeUpdateInterfaceConstruction } from "../../web/petz/native-update-interface-construction.js";
+import { createNativeHostInitialization } from "../../web/petz/native-host-initialization.js";
+import { createNativeSceneMembership } from "../../web/petz/native-scene-membership.js";
+import { createNativeOberonStorage, createNativeOberonConstruction, bindNativeOberonGlobals } from "../../web/petz/native-oberon-construction.js";
 
 test("world phases traverse constructed byte-backed Host actors with real ordinal collection", () => {
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });

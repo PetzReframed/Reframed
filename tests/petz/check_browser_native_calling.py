@@ -22,13 +22,13 @@ from tests.petz.check_browser_native_goto import SAVED_PET, PET, AREA, SNAPSHOT,
 
 from tests.petz.check_browser_native_carrying import ACTOR, PAGE
 
-STATE = """async R=>{const {createNativePetRelativePoint}=await import('/native-pet-relative-point.js'),{createNativePetStateLocomotion}=await import('/native-pet-state-locomotion.js');""" + ACTOR + PAGE + """
+STATE = """async R=>{const {createNativePetRelativePoint}=await import('/petz/native-pet-relative-point.js'),{createNativePetStateLocomotion}=await import('/petz/native-pet-state-locomotion.js');""" + ACTOR + PAGE + """
  if(!a)return null;const s=a.execution,p=createNativePetRelativePoint(world).relativePoint(a,{},a),d=createNativePetStateLocomotion(world).invoke(a,s.field0,0x908),c=world.global66ab54.execution;
  return{state:a.stateMachine.field4,inArea:s.field3b64===world.global66a820,listening:(d===null||d===0||d.flag17===0)&&!!s.field3d50.flag20,interaction:s.field4b64.field30,
   position:{x:p.field0,y:p.field4},rect:[s.field140,s.field144,s.field148,s.field14c],caseRect:[c.field140,c.field144,c.field148,c.field14c],width:client.clientWidth,height:client.clientHeight};}"""
 POINT = "(R,C,G,[x,y])=>{" + ACTOR + PAGE + "return page(x,y);}"
-FLOOR = """async(R,C,G,[x,y])=>{const {createNativePetRestoredAdmission}=await import('/native-pet-restored-admission.js');const world=R.owners.world,area=world.global66a820;return createNativePetRestoredAdmission(world).floor(area,area.field0,{field0:x,field4:y});}"""
-OBSERVE = """async(R,C,G)=>{const {nativePetEventRow}=await import('/native-pet-event-insertion.js'),{createNativePetRelativePoint}=await import('/native-pet-relative-point.js');""" + ACTOR + """
+FLOOR = """async(R,C,G,[x,y])=>{const {createNativePetRestoredAdmission}=await import('/petz/native-pet-restored-admission.js');const world=R.owners.world,area=world.global66a820;return createNativePetRestoredAdmission(world).floor(area,area.field0,{field0:x,field4:y});}"""
+OBSERVE = """async(R,C,G)=>{const {nativePetEventRow}=await import('/petz/native-pet-event-insertion.js'),{createNativePetRelativePoint}=await import('/petz/native-pet-relative-point.js');""" + ACTOR + """
  G.Error.stackTraceLimit=Infinity;G.callObservation=null;
  const original=world.dispatchWorldSpriteUpdateTask;
  world.dispatchWorldSpriteUpdateTask=function*(actor,receiver,phase,...args){
@@ -56,7 +56,7 @@ def run(browser, origin, runtime):
         page.on('pageerror', lambda error: errors.append(getattr(error, 'stack', None) or str(error)))
         page.on('worker', lambda worker: worker.on('console', lambda message: errors.append(message.text) if message.type == 'error' else None))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=240):
             until = time.monotonic() + timeout

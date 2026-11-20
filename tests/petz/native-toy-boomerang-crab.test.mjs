@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionBallConstruction,nativeAdoptionBallKind,nativeAdoptionBallHeadOffset} from '../../web/native-adoption-ball-construction.js';
-import {createNativeAdoptionBallInitialization} from '../../web/native-adoption-ball-initialization.js';
-import {createNativeToyClassOverrides,isNativeToyClassOverride} from '../../web/native-toy-class-overrides.js';
-import {createNativeToyModuleEventSound,isNativeToyModuleEventSoundTable} from '../../web/native-toy-module-event-sound.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeGoalTargetTypes} from '../../web/native-goal-target-types.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionBallConstruction,nativeAdoptionBallKind,nativeAdoptionBallHeadOffset} from '../../web/petz/native-adoption-ball-construction.js';
+import {createNativeAdoptionBallInitialization} from '../../web/petz/native-adoption-ball-initialization.js';
+import {createNativeToyClassOverrides,isNativeToyClassOverride} from '../../web/petz/native-toy-class-overrides.js';
+import {createNativeToyModuleEventSound,isNativeToyModuleEventSoundTable} from '../../web/petz/native-toy-module-event-sound.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeGoalTargetTypes} from '../../web/petz/native-goal-target-types.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 
 const property=(actor,index)=>actor.execution[`field${(0x3ac4+index*4).toString(16)}`];
 function construct(name,kind,size,rolls=[]){

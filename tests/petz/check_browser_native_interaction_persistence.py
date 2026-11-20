@@ -59,15 +59,15 @@ PETTING = (0x34, 0x35, 0x36, 0x37)
 CURSOR = 'relations.100/20000'
 FULLNESS = 'biorhythms.1'
 
-STATE = """async R=>{const {createNativePetRelativePoint}=await import('/native-pet-relative-point.js'),{createNativePetStateLocomotion}=await import('/native-pet-state-locomotion.js'),{createNativePetSocialAwareness}=await import('/native-pet-social-awareness.js');""" + ACTOR + PAGE + """
+STATE = """async R=>{const {createNativePetRelativePoint}=await import('/petz/native-pet-relative-point.js'),{createNativePetStateLocomotion}=await import('/petz/native-pet-state-locomotion.js'),{createNativePetSocialAwareness}=await import('/petz/native-pet-social-awareness.js');""" + ACTOR + PAGE + """
  if(!a)return null;const s=a.execution,p=createNativePetRelativePoint(world).relativePoint(a,{},a),d=createNativePetStateLocomotion(world).invoke(a,s.field0,0x908),c=world.global66ab54.execution,r=createNativePetSocialAwareness(world).invoke(a,s.field0,0x328,{},a);
  return{state:a.stateMachine.field4,inArea:s.field3b64===world.global66a820,listening:(d===null||d===0||d.flag17===0)&&!!s.field3d50.flag20,held:s.field3c38===world.global66a338,holder:s.field3c38!==null,
   position:{x:p.field0,y:p.field4},rect:[s.field140,s.field144,s.field148,s.field14c],projected:[r.field0,r.field4,r.field8,r.fieldc],caseRect:[c.field140,c.field144,c.field148,c.field14c],caseSize:c.field3c60,
   hand:world.global66a088.fieldc===null?null:(world.global66a088.fieldc.execution.field3694),width:client.clientWidth,height:client.clientHeight};}"""
-BRUSH = """async R=>{const {nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js'),{createNativeGoalTargetTypes}=await import('/native-goal-target-types.js');const {world,heap}=R.owners,area=world.global66a820;
+BRUSH = """async R=>{const {nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js'),{createNativeGoalTargetTypes}=await import('/petz/native-goal-target-types.js');const {world,heap}=R.owners,area=world.global66a820;
  const toys=Array.from({length:area.field114},(_,i)=>heap.readPointer(area.field110,i*4)).filter(Boolean),brush=toys.find(x=>nativeFamilyRoomToyKind(x.execution.field0)==='brush');if(!brush)return null;const b=brush.execution;
  return{id:createNativeGoalTargetTypes(world).invoke(brush,b.field0,0x188),rect:[b.field140,b.field144,b.field148,b.field14c],held:world.global66a088.fieldc===brush};}"""
-SPRAY = """async R=>{const {nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const {world,manager}=R.owners,rect=s=>[s.field140,s.field144,s.field148,s.field14c];
+SPRAY = """async R=>{const {nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const {world,manager}=R.owners,rect=s=>[s.field140,s.field144,s.field148,s.field14c];
  const bottles=manager.actors.slice(0,manager.actorCount).filter(b=>b&&nativeFamilyRoomToyKind(b.execution.field0)==='spra'&&b.execution.field0.module.container==='Toyz/Water Spray Bottle.toy');
  const bottle=bottles.find(b=>b.execution.field3c38===world.global66a338)??bottles.find(b=>b.execution.field3c38===null&&b.execution.field3b64===world.global66a820);
  return bottle?{rect:rect(bottle.execution),held:bottle.execution.field3c38===world.global66a338}:null;}"""
@@ -119,7 +119,7 @@ def run(browser, origin, runtime):
 
         def start(import_pet, playing=None):
             page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-            page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+            page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
             if import_pet:
                 page.locator('input[type=file]').set_input_files(SAVED_PET)
                 page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)

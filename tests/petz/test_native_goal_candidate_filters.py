@@ -41,7 +41,7 @@ class GoalCandidateFiltersEvidence(unittest.TestCase):
             (0x54b9a0, 268, 'f530c9ff9118298fea62a4686c40b02a14e99e316454294e25bca7a302e77f56', [0x5be4e8, 0x5be8a8]),
             (0x551400, 287, '0c38fc65d2385e714f1bb1f37e9ad30e2fe9623195b7cc1b3ccee30c512909f6', [0x5bea24]),
         ]
-        source = (Path(__file__).parents[2] / 'web/native-goal-candidate-filters.js').read_text()
+        source = (Path(__file__).parents[2] / 'web/petz/native-goal-candidate-filters.js').read_text()
         implemented = {int(body, 16): [int(table, 16) for table in tables.split(',')]
                        for body, tables in re.findall(r'\[(0x[0-9a-f]+),\{tables:\[([^]]+)\]', source)}
         self.assertEqual(implemented, {body: tables for body, _, _, tables in rows})
@@ -54,7 +54,7 @@ class GoalCandidateFiltersEvidence(unittest.TestCase):
         root = Path(os.environ['PETZ_GAME_DIR'])
         image = pefile.PE(str(root / 'Petz 5.exe'))
         exports = {entry.ordinal: entry.address + 0x400000 for entry in image.DIRECTORY_ENTRY_EXPORT.symbols}
-        source = (Path(__file__).parents[2] / 'web/native-breed-startup-values.js').read_text()
+        source = (Path(__file__).parents[2] / 'web/petz/native-breed-startup-values.js').read_text()
         rows = [json.loads(row) for row in re.findall(r'\{"name"[^\n]+\}', source)]
         self.assertEqual(len(rows), 32)
         for row in rows:
@@ -76,15 +76,15 @@ class GoalCandidateFiltersEvidence(unittest.TestCase):
 
     def test_every_original_goal_descriptor_has_exactly_one_filter_route(self):
         root = Path(__file__).parents[2]
-        registry = (root / 'web/native-behavior-registry-data.js').read_text()
+        registry = (root / 'web/petz/native-behavior-registry-data.js').read_text()
         rows = json.JSONDecoder().raw_decode(registry[registry.index('{'):])[0]['goal']
-        source = (root / 'web/native-goal-candidate-filters.js').read_text()
+        source = (root / 'web/petz/native-goal-candidate-filters.js').read_text()
         dispatch = source[source.index(' function invoke('):]
         direct = [int(value, 16) for value in re.findall(r'\baddress===(0x[0-9a-f]+)', dispatch)]
         for group in re.findall(r'\[([^]]+)\]\.includes\((?:table\?\.)?address\)', dispatch):
             direct.extend(int(value, 16) for value in group.split(','))
         social = [int(value, 16) for group in re.findall(r'tables:\[([^]]+)\]', source) for value in group.split(',')]
-        enumeration = (root / 'web/native-goal-manager-candidates.js').read_text()
+        enumeration = (root / 'web/petz/native-goal-manager-candidates.js').read_text()
         zero = [int(value, 16) for value in re.search(r'zeroFilters=new Set\(\[([^]]+)\]', enumeration).group(1).split(',')]
         expected = [row['vtable'] for row in rows]
         self.assertEqual(len(expected), 107)

@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetFoodSelection} from '../../web/native-pet-food-selection.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePetFoodSelection} from '../../web/petz/native-pet-food-selection.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(values,results){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),calls=[],table={address:0x5b88c0};actor.execution.field0=table;const world={invokeNativePetFoodSelectionVirtual:(a,t,s,...args)=>{assert.equal(a,actor);calls.push([t,s,args]);if(s===0x72c){assert.deepEqual(args,[actor,1]);return values.shift();}assert.equal(s,0x380);return results.shift();}};return{actor,table,calls,world,api:createNativePetFoodSelection(world)};}
 test('low hunger branch passes native ordered predicate triplets and terminator; first hit skips retry',()=>{const target={},f=fixture([49],[target]);assert.equal(f.api.select(f.actor),target);assert.equal(f.calls.length,2);assert.deepEqual(f.calls[1][2],[f.actor,0,0,12,1,50,7,3,14,7,3,6,-1]);});
 test('threshold50 excludes extra condition and empty first search rereads hunger for retry',()=>{const target={},f=fixture([50,49],[null,target]);assert.equal(f.api.select(f.actor),target);assert.deepEqual(f.calls[1][2],[f.actor,0,0,12,1,50,7,3,14,-1]);assert.deepEqual(f.calls[3][2],[f.actor,1,0,12,1,50,7,3,14,7,3,6,2,3,33,-1]);});

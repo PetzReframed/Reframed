@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory,nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeShellStorage} from '../../web/native-shell-construction.js';
-import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativeSurprise,nativeSurpriseView,nativeSurpriseTables,nativeSurpriseKind,nativeSurpriseHostTable,nativeSurpriseStatics,isNativeSurpriseFilmTable,nativeSurpriseKindForSelector,NATIVE_SURPRISE_SIZES,NATIVE_SURPRISE_SHA256,NATIVE_SURPRISE_CONTAINER} from '../../web/native-surprise.js';
+import {createNativeRuntimeMemory,nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
+import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeSurprise,nativeSurpriseView,nativeSurpriseTables,nativeSurpriseKind,nativeSurpriseHostTable,nativeSurpriseStatics,isNativeSurpriseFilmTable,nativeSurpriseKindForSelector,NATIVE_SURPRISE_SIZES,NATIVE_SURPRISE_SHA256,NATIVE_SURPRISE_CONTAINER} from '../../web/petz/native-surprise.js';
 const freshModule=()=>({container:NATIVE_SURPRISE_CONTAINER,sha256:NATIVE_SURPRISE_SHA256});
 function fixture(kind,draws=[]){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),module=freshModule(),t=nativeSurpriseTables(module),frames=[],calls=[],groups=[],resets=[];

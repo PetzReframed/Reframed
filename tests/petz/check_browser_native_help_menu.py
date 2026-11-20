@@ -60,10 +60,10 @@ MODAL = "R=>R.owners.world.getShlGlobals().field550"
 # control smaller and its row centred.
 WELCOME_LAYOUT = True
 # Whether a room shows Help > About Host...: browser-host-about.js available() for its host key (native-room-hosts.js).
-ABOUT_HOST = "async name=>{const m=await import('/native-room-hosts.js'),key=m.nativeRoomHostKey(name),room=key?m.nativeRoomHostInfo(key):null;return Boolean(room&&(room.original.length||room.modded.length));}"
+ABOUT_HOST = "async name=>{const m=await import('/petz/native-room-hosts.js'),key=m.nativeRoomHostKey(name),room=key?m.nativeRoomHostInfo(key):null;return Boolean(room&&(room.original.length||room.modded.length));}"
 # web/content/intro-page-1.md's paragraphs (null without any), and what the Welcome page's text area shows.
 WELCOME = "d=>{const n=d.querySelector('[data-intro-changelog]');if(!n)return null;const own=e=>!('introEntry' in e.dataset),first=n.querySelector('[data-intro-entry]');return{rows:[...n.children].filter(own).map(e=>e.textContent),version:n.querySelector('[data-intro-date]')?.textContent??null,changes:first?[...first.querySelectorAll('[data-intro-change]')].map(e=>e.textContent):[],entries:n.querySelectorAll('[data-intro-entry]').length};}"
-WELCOME_FILE = "async()=>{const m=await import('/browser-intro-pages.js'),r=await fetch('/content/intro-page-1.md',{cache:'no-store'});return r.ok?m.parseIntroPage(await r.text()).texts:null;}"
+WELCOME_FILE = "async()=>{const m=await import('/petz/browser-intro-pages.js'),r=await fetch('/content/intro-page-1.md',{cache:'no-store'});return r.ok?m.parseIntroPage(await r.text()).texts:null;}"
 TEXTS = "d=>[...d.querySelectorAll('.nd-static')].filter(e=>e.offsetParent).sort((a,b)=>parseFloat(a.style.top)-parseFloat(b.style.top)||parseFloat(a.style.left)-parseFloat(b.style.left)).map(e=>e.textContent)"
 # Distinct colours of the dialog canvas inside a control's own rectangle (the window platform positions hidden controls too).
 ICON = """id=>{const d=document.querySelector('[data-native-dialog-id="190"]'),canvas=d.querySelector('canvas'),node=d.querySelector(`[data-native-control-id="${id}"]`),px=v=>Number.parseFloat(v)||0;
@@ -471,7 +471,7 @@ def run(browser, origin, runtime):
     context.route(re.compile(r'^https://(github\.com|example\.com)/'), lambda r: r.fulfill(body='ok', content_type='text/plain'))  # the About links' tabs, offline
     try:
         page, errors, poll, tick = start(context, origin, runtime)
-        worker = any(w.url.split('?')[0].endswith('/browser-native-application-worker.js') for w in page.workers)
+        worker = any(w.url.split('?')[0].endswith('/petz/browser-native-application-worker.js') for w in page.workers)
         out = {'runtime': 'worker' if worker else 'main', 'startArea': native(page, AREA)}
         assert out['startArea'] == 'Adoption Center', out
 

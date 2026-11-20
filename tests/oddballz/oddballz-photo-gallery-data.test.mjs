@@ -4,11 +4,11 @@ import {sharedIndexedDB} from '../shared/shared-tab-idb-model.mjs';
 import {idbModel} from '../shared/mod-music-idb-model.mjs';
 import {createOddballzPhotoGallery} from '../../web/oddballz/photo-gallery-data.js';
 import {ODDBALLZ_GALLERY_DATABASE,ODDBALLZ_PHOTO_DATABASE,readOddballzAutoPhoto} from '../../web/oddballz/storage.js';
-import {BROWSER_PHOTO_DATABASE} from '../../web/browser-native-photo-storage.js';
-import {createBrowserPictureKeeper} from '../../web/browser-picture-keep.js';
-import {browserPictureGalleryBmp} from '../../web/browser-picture-gallery.js';
-import {encodePhotoPng} from '../../web/browser-photo-encoding.js';
-import {browserPictureJxlFile,loadBrowserPictureJxl} from '../../web/browser-picture-jxl.js';
+import {BROWSER_PHOTO_DATABASE} from '../../web/shared/browser-native-photo-storage.js';
+import {createBrowserPictureKeeper} from '../../web/shared/browser-picture-keep.js';
+import {browserPictureGalleryBmp} from '../../web/shared/browser-picture-gallery.js';
+import {encodePhotoPng} from '../../web/shared/browser-photo-encoding.js';
+import {browserPictureJxlFile,loadBrowserPictureJxl} from '../../web/shared/browser-picture-jxl.js';
 
 function storageOrigin(){
  const model=sharedIndexedDB(),legacy=idbModel(),keeper=createBrowserPictureKeeper({Worker:null,quiet:0});

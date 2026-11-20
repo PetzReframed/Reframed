@@ -6,18 +6,18 @@
 // (*-twelfth-reference.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import * as NEW_IDS from '../../web/native-alpo-id-allocation.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import * as NEW_IDS from '../../web/petz/native-alpo-id-allocation.js';
 import * as OLD_IDS from './native-alpo-id-allocation-twelfth-reference.js';
-import * as NEW_SCENE from '../../web/native-scene-membership.js';
+import * as NEW_SCENE from '../../web/petz/native-scene-membership.js';
 import * as OLD_SCENE from './native-scene-membership-twelfth-reference.js';
-import * as NEW_UTILITY from '../../web/native-pet-utility-sprites.js';
+import * as NEW_UTILITY from '../../web/petz/native-pet-utility-sprites.js';
 import * as OLD_UTILITY from './native-pet-utility-sprites-twelfth-reference.js';
-import { NATIVE_FOOTPRINT_TABLES } from '../../web/native-footprint.js';
-import { NATIVE_CASE_TABLES } from '../../web/native-case-construction.js';
-import { NATIVE_MOUSE_SPRITE_TABLES } from '../../web/native-mouse-sprite-construction.js';
-import { registerNativeExeFamilyRoomToy } from '../../web/native-family-room-toy-construction.js';
-import { registerNativeUtilitySpriteSubclass } from '../../web/native-utility-sprite-tables.js';
+import { NATIVE_FOOTPRINT_TABLES } from '../../web/petz/native-footprint.js';
+import { NATIVE_CASE_TABLES } from '../../web/petz/native-case-construction.js';
+import { NATIVE_MOUSE_SPRITE_TABLES } from '../../web/petz/native-mouse-sprite-construction.js';
+import { registerNativeExeFamilyRoomToy } from '../../web/petz/native-family-room-toy-construction.js';
+import { registerNativeUtilitySpriteSubclass } from '../../web/petz/native-utility-sprite-tables.js';
 
 function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const toy = { root: { address: 0x7b0001 }, host: { address: 0x7b0002 }, member: { address: 0x7b0003 } };

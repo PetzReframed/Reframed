@@ -27,7 +27,7 @@ from tests.petz.native_species_installation import SpeciesInstallation
 from tests.petz.check_browser_native_snow_decoration import close_observed
 ROOT=Path(__file__).resolve().parents[2]
 STATE=r"""async(R,C,G,remember)=>{const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean),tok=p=>p?h.token(p):0,text=p=>String.fromCharCode(...p).split('\0')[0];
- const{isNativeFantasyCastleAreaTable}=await import('/native-fantasy-castle-construction.js');
+ const{isNativeFantasyCastleAreaTable}=await import('/petz/native-fantasy-castle-construction.js');
  const canonical=isNativeFantasyCastleAreaTable(a.field0),basket=all.find(p=>p.execution.field0?.module?.container==='Toyz/Wicker Basket.toy');
  if(remember){if(!canonical)throw Error('Fantasy Castle required');G.containedTheme={area:a,theme:a.fieldc8c.fieldc,book:a.fieldc6c};}
  const lightInfo=s=>{if(s.field0?.module?.container!=='Toyz/Cat Night Light.toy')return null;const film=s.field3c24,shared=h.readPointer(film,0x148),b=h.bytes(shared,0,0x8c),d=new DataView(b.buffer,b.byteOffset,b.byteLength),v=h.readPointer(shared,0x84),frame=film.field112&65535,groups=[];for(let i=0;i<d.getUint32(0x88,true);i++){const e=h.readPointer(v,i*4),eb=h.bytes(e,0,0x20),ed=new DataView(eb.buffer,eb.byteOffset,eb.byteLength),first=ed.getInt32(0x14,true),count=ed.getInt32(0x1c,true);if(frame>=first&&frame<first+count)groups.push(text(h.bytes(h.readPointer(e,0x10))));}return{physical:s.flag3669,layer:s.field3b6c,keepLayer:s.flag3b78,frame,groups};};
@@ -172,7 +172,7 @@ def run(browser,origin,runtime,out,species=1):
         save('saved-rows',beforeRefresh=live,parentRows=parent_rows,childRows=child_rows)
         assert ready,('Exact complete parent/child durable rows not reached',parent_rows,child_rows,live)
         evidence['phase']='reload'
-        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         go('Fantasy Castle');restored=state();save('restored',restored=restored)
         assert restored['canonical'] and restored['mode']==species and not restored['forced'] and restored['roster']==0,restored
@@ -210,7 +210,7 @@ def main():
         paths=[p for directory in ['web','build/resources/petz/native-application','tests','petz'] for p in (ROOT/directory).rglob('*') if p.is_file() and (directory in ['web','build/resources/petz/native-application'] or p.suffix in ['.py','.js','.mjs'])]
         paths += [ROOT/'build/resources/petz/native-application-fonts.json',Path(__file__),ROOT/'tests/petz/native_castle_notice.py']
         return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(set(paths))}
-    proof={'before':hashes(),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'helperHashes':{name:hashlib.sha256((ROOT/'tests'/name).read_bytes()).hexdigest() for name in ['check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_cleanup.py','check_browser_native_held_toy_position.py','check_browser_case_search.py','check_browser_native_family_mode_upgrade.py','native_application_context.py','native_checkpoint_options.py']}}
+    proof={'before':hashes(),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'helperHashes':{name:hashlib.sha256((ROOT/'tests'/'petz'/name).read_bytes()).hexdigest() for name in ['check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_cleanup.py','check_browser_native_held_toy_position.py','check_browser_case_search.py','check_browser_native_family_mode_upgrade.py','native_application_context.py','native_checkpoint_options.py']}}
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
     class Handler(base):
         def log_message(self,*args):pass

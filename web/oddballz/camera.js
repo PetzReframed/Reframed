@@ -1,5 +1,5 @@
 import {oddballzCreatureDrawing} from './creature.js';
-import {encodePhotoRgbPng} from '../browser-photo-encoding.js';
+import {encodePhotoRgbPng} from '../shared/browser-photo-encoding.js';
 import {createOddballzBallzCaptureSurface} from './art.js';
 import {drawOddballzBallzFrame} from './draw.js';
 import {createOddballzSurface,drawOddballzFrame} from './playpen.js';

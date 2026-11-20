@@ -90,7 +90,7 @@ def load_runtime_config(path=ENV_PATH, environ=None):
         return int(value)
     local_files_mb = local_files('PETZ_LOCAL_FILES_MAX_MB', LOCAL_FILES_MAX_MB_DEFAULT, LOCAL_FILES_MAX_MB_RANGE, ' (megabytes)')
     local_files_count = local_files('PETZ_LOCAL_FILES_MAX_FILES', LOCAL_FILES_MAX_FILES_DEFAULT, LOCAL_FILES_MAX_FILES_RANGE)
-    # Load on demand (web/native-asset-store.js): all = every game file before the start (the default).
+    # Load on demand (web/petz/native-asset-store.js): all = every game file before the start (the default).
     delivery = values.get('PETZ_ASSET_DELIVERY', 'all').strip().lower()
     if delivery not in ASSET_DELIVERY:
         raise ValueError('PETZ_ASSET_DELIVERY must be ' + ' or '.join(ASSET_DELIVERY))

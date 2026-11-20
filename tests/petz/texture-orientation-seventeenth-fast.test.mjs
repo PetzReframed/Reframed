@@ -7,7 +7,7 @@
 // read match.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as current from '../../web/texture-orientation.js';
+import * as current from '../../web/petz/texture-orientation.js';
 import * as reference from './texture-orientation-seventeenth-reference.js';
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 2 ** 32; }; }

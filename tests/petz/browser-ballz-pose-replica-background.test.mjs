@@ -1,16 +1,16 @@
 import test from 'node:test';
-import {BallzPoseMissing} from '../../web/browser-ballz-pose-replica.js';
+import {BallzPoseMissing} from '../../web/petz/browser-ballz-pose-replica.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBrowserBallzPoseDrawer} from '../../web/browser-ballz-pose-drawer.js';
+import {createBrowserBallzPoseDrawer} from '../../web/petz/browser-ballz-pose-drawer.js';
 
 // Keep the real replica heap, learn/restore, frame interpolation, mask and
 // cleanup. Only the native drawing body is replaced; the largest bitmap is 96B.
-const source=readFileSync(new URL('../../web/browser-ballz-pose-replica.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../web/petz/browser-ballz-pose-replica.js',import.meta.url),'utf8');
 const names=[],values=[];
 for(const match of source.matchAll(/^import \{([^}]+)\} from '([^']+)';\r?$/gm)){
  if(match[1]==='createNativeBallzDrawing')continue;
- const module=await import(new URL(match[2],new URL('../../web/browser-ballz-pose-replica.js',import.meta.url)));
+ const module=await import(new URL(match[2],new URL('../../web/petz/browser-ballz-pose-replica.js',import.meta.url)));
  for(const name of match[1].split(',').map(name=>name.trim())){names.push(name);values.push(module[name]);}
 }
 const factory=new Function('createNativeBallzDrawing',...names,'Set','Uint8Array',
@@ -311,7 +311,7 @@ test('the native pose worker opts in when a cloned game-port job reaches its ren
   Object.defineProperty(globalThis,key,{configurable:true,value});
   t.after(()=>{if(old)Object.defineProperty(globalThis,key,old);else delete globalThis[key];});
  }
- await import('../../web/browser-ballz-pose-worker.js?cloned-globals-port');
+ await import('../../web/petz/browser-ballz-pose-worker.js?cloned-globals-port');
  assert.equal(page[0].k,'ready');worker.onmessage({data:{k:'port',port}});
  const packet=f.job();
  // The public worker still visits globals and the heap on an offscreen pose,

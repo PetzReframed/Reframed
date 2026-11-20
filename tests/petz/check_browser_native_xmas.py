@@ -94,7 +94,7 @@ def run(browser,origin,runtime):
   assert wall['physical']==0 and wall['saveable']==1 and wall['attached']==0 and wall['hung']==0 and wall['depth']==-50000,{'wall':wall,'positions':positions,'geometry':geometry};result['wallLight']=wall
   print(json.dumps({'stage':'xmas-wall-light','runtime':runtime,'light':wall}),flush=True)
   before=state();result['decorated']=before;page.screenshot(path=str(ROOT/f'local/xmas-{runtime}-decorated.png'))
-  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);family()
+  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);family()
   oldtree=next(t for t in before['toys']if t['tree']);tree=toy('Xmas Tree');assert tree['id']==oldtree['id'];assert [(r['type'],r['color'],r['delay'],r['offset'])for r in tree['rows']]==[(r['type'],r['color'],r['delay'],r['offset'])for r in oldtree['rows']],state();result['abruptRestored']=state()
   for row in tree['rows']:assert next(v for v in state()['toys']if v['token']==row['child'])['attached']==tree['token'],state()
   wall=next(v for v in state()['toys']if v['id']==wallId);assert wall['color']==3 and wall['physical']==0 and wall['saveable']==1 and wall['attached']==0 and wall['hung']==0,wall
@@ -103,7 +103,7 @@ def run(browser,origin,runtime):
   previous={r['token']for r in state()['toys']};move(*centre(toy('Xmas Ornament Box')['cells'][2]));page.mouse.down();wait(3);new=[r for r in state()['toys']if r['token']not in previous];assert len(new)==1 and new[0]['held']and new[0]['color']==2,state()
   l,t,r,b=tree['rect'];move((l+r)/2+40,t+150);wait(15);page.mouse.up();wait(25);assert len(toy('Xmas Tree')['rows'])==3,state();before=state();result['editedAfterRefresh']=before
   result['firstClose']=close();print(json.dumps({'stage':'xmas-first-close','runtime':runtime,'closed':result['firstClose']}),flush=True)
-  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);family();after=state();result['restored']=after;assert all(v['inArea']and v['rect'][2]>v['rect'][0]and v['rect'][3]>v['rect'][1]for v in after['toys']),after
+  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);family();after=state();result['restored']=after;assert all(v['inArea']and v['rect'][2]>v['rect'][0]and v['rect'][3]>v['rect'][1]for v in after['toys']),after
   oldtree=next(t for t in before['toys']if t['tree']);tree=toy('Xmas Tree');assert tree['id']==oldtree['id'];assert [(r['type'],r['color'],r['delay'],r['offset'])for r in tree['rows']]==[(r['type'],r['color'],r['delay'],r['offset'])for r in oldtree['rows']],after
   for row in tree['rows']:
    child=next(v for v in after['toys']if v['token']==row['child']);assert child['attached']==tree['token']and child['physical']==0 and child['color']==row['color'],child

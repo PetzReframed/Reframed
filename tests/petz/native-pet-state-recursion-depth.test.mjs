@@ -37,7 +37,7 @@ const {parentPort,workerData}=require('node:worker_threads');
 })().catch(error=>parentPort.postMessage({error:String(error?.stack??error)}));`;
 function run(depth,suspendAt=0,throwAt=0){
  return new Promise((resolve,reject)=>{
-  const worker=new Worker(body,{eval:true,resourceLimits:{stackSizeMb:1},workerData:{depth,suspendAt,throwAt,state:new URL('../../web/native-pet-state.js',import.meta.url).href,continuation:new URL('../../web/native-runtime-continuation.js',import.meta.url).href}});
+  const worker=new Worker(body,{eval:true,resourceLimits:{stackSizeMb:1},workerData:{depth,suspendAt,throwAt,state:new URL('../../web/petz/native-pet-state.js',import.meta.url).href,continuation:new URL('../../web/petz/native-runtime-continuation.js',import.meta.url).href}});
   worker.once('message',value=>{worker.terminate();value.error?reject(Error(value.error)):resolve(value);});
   worker.once('error',reject);
  });

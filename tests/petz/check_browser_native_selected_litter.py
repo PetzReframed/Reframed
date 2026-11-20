@@ -61,7 +61,7 @@ def run(browser,origin,runtime,out):
         def reload():
             nonlocal is_closed
             s.page.reload(wait_until='domcontentloaded');s.limited=False
-            s.page.evaluate("async()=>{window.entryModule=await import('/app.js');}");is_closed=False
+            s.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");is_closed=False
             start_reloaded_session(s);actual='worker' if application_worker(s.page) else 'main';result['runtimeObservations'].append({'phase':'reload','requested':runtime,'actual':actual});assert actual==runtime
         def point(rect,state):
             t=state['transform'];s.page.mouse.move(t['left']+(rect[0]+rect[2])/2*t['sx'],t['top']+(rect[1]+rect[3])/2*t['sy']);s.page.mouse.down();s.wait(2);s.page.mouse.up();s.wait(3)

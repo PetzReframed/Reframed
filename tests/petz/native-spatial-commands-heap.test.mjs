@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {constructNativeCursor} from '../../web/native-cursor-construction.js';
-import {nativeStackStorage} from '../../web/native-stack-storage.js';
-import {createNativeStackCommandStep} from '../../web/native-stack-playback.js';
-import {createNativeSpatialCommands} from '../../web/native-spatial-commands.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {constructNativeCursor} from '../../web/petz/native-cursor-construction.js';
+import {nativeStackStorage} from '../../web/petz/native-stack-storage.js';
+import {createNativeStackCommandStep} from '../../web/petz/native-stack-playback.js';
+import {createNativeSpatialCommands} from '../../web/petz/native-spatial-commands.js';
 function fixture(words){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(165)}),world={...heap.hostServices},actor=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),cursor=constructNativeCursor(heap,world.allocateNativePetConstruction(0x3cdc),world);cursor.execution.field3694=100;world.global66a338=cursor;world.global66a85c=world.allocateNativePetConstruction(4);heap.writePointer(world.global66a85c,0,cursor);world.global66a860=1;world.resolveReferenceLinkHead=(a,o)=>(a.execution??a)['field'+o.toString(16)];const stack=nativeStackStorage(world.allocateNativePetConstruction(0xa4));stack.words=world.allocateNativePetConstruction(words.length*4);stack.field90=words.length;stack.field94=words.length;stack.field98=0;words.forEach((x,i)=>stack.words[i]=x);actor.stackReset.activeStack=stack;return{heap,world,actor,cursor,stack,run:()=>createNativeStackCommandStep(actor,world).stepCommands({})};}
 test('real Mouse opcode10 resolves the cursor ID and owns the original intrusive target before frame8 yields',()=>{const f=fixture([0x40000010,100,0x40000008,7,3,40]),before=f.heap.diagnostics();Object.assign(f.actor.execution,{flag2d3a:1,field140:10,field144:20,field148:30,field14c:51});assert.deepEqual(f.run(),{kind:'frame',frame:7,continuation:0x484a86});assert.equal(f.stack.field98,6);assert.equal(f.actor.execution.field3358.fieldc,f.cursor);assert.equal(f.actor.execution.field2d3c,15);assert.deepEqual([f.actor.execution.field3244,f.actor.execution.field3248],[3,40]);assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('shared clear opcode retires the same owner and misses resolve to actual null without fabricated IDs',()=>{const f=fixture([0x40000010,100,0x4000000c,0x40000010,9999,12]);assert.equal(f.run().frame,12);const ref=f.actor.execution.field3358;assert.equal(ref.fieldc,null);assert.equal(ref.field4,ref);assert.equal(ref.field8,ref);assert.equal(f.heap.stackDiagnostics().frames,0);});

@@ -1,10 +1,10 @@
 // Runs the Application startup regression inside a dedicated worker with the
 // production page bridge (check_browser_application_startup.py --worker).
-import {connectBrowserWorkerPage} from '../../web/browser-worker-bridge.js';
+import {connectBrowserWorkerPage} from '../../web/petz/browser-worker-bridge.js';
 import {runApplicationStartupCase} from './browser-application-startup-fixture.mjs';
 // Imported on demand by the composition; loaded here while the page is online.
-import '../../web/native-renderer-margin-initialization.js';
-import {nativeWasmKernels,nativeWasmKernelsLoaded} from '../../web/native-wasm-kernels.js';
+import '../../web/petz/native-renderer-margin-initialization.js';
+import {nativeWasmKernels,nativeWasmKernelsLoaded} from '../../web/petz/native-wasm-kernels.js';
 
 let bridge=null;
 const plain=value=>JSON.parse(JSON.stringify(value,(_k,v)=>typeof v==='function'||typeof v==='bigint'?undefined:v));

@@ -25,7 +25,7 @@ def main():
                     page=browser.new_page(viewport={'width':width,'height':height})
                     page.route(origin+'/',lambda route:route.fulfill(content_type='text/html',body='<html><body style="margin:0"><main id="root" style="position:relative;width:100vw;height:100vh"></main></body></html>'))
                     page.goto(origin+'/')
-                    page.evaluate("""async()=>{const [{createBrowserOptionsPanels},{createBrowserHostSettings}]=await Promise.all([import('/browser-options-panels.js'),import('/browser-host-options.js')]);window.settings=createBrowserHostSettings();window.panels=createBrowserOptionsPanels({container:document.querySelector('#root'),hosts:settings});await panels.open('hosts');}""")
+                    page.evaluate("""async()=>{const [{createBrowserOptionsPanels},{createBrowserHostSettings}]=await Promise.all([import('/petz/browser-options-panels.js'),import('/petz/browser-host-options.js')]);window.settings=createBrowserHostSettings();window.panels=createBrowserOptionsPanels({container:document.querySelector('#root'),hosts:settings});await panels.open('hosts');}""")
                     rows=page.locator('[data-host-room=hauntedMansion]').locator('xpath=../..')
                     metrics=rows.evaluate("e=>({className:e.className,client:e.clientHeight,scroll:e.scrollHeight,gutter:e.offsetWidth-e.clientWidth,scrollbar:getComputedStyle(e,'::-webkit-scrollbar').width})")
                     assert metrics['className']=='nd-scroll' and metrics['scroll']>=metrics['client'] and metrics['scrollbar']=='16px' and metrics['gutter']==(16 if metrics['scroll']>metrics['client'] else 0),metrics

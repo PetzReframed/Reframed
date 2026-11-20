@@ -1,5 +1,5 @@
 """The JPEG XL picture module, the keeper of the player's pictures with its worker (web/browser-picture-keep*.js) and
-the vendored codec (web/browser-picture-jxl.js, web/vendor/jxl_*) are served
+the vendored codec (web/shared/browser-picture-jxl.js, web/vendor/jxl_*) are served
 with their STATIC routes: the WebAssembly as application/wasm (so it compiles under the page's policy), the loaders
 as JavaScript and the licence and notices as text."""
 import os
@@ -12,9 +12,9 @@ from urllib.request import urlopen
 from petz.server import PetzHTTPServer, handler_for, STATIC, WEB_ROOT
 
 PETZ5 = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
-ROUTES = {'/browser-picture-jxl.js': 'text/javascript; charset=utf-8',
-          '/browser-picture-codec-slots.js': 'text/javascript; charset=utf-8',
-          '/browser-picture-keep.js': 'text/javascript; charset=utf-8', '/browser-picture-keep-worker.js': 'text/javascript; charset=utf-8',
+ROUTES = {'/shared/browser-picture-jxl.js': 'text/javascript; charset=utf-8',
+          '/shared/browser-picture-codec-slots.js': 'text/javascript; charset=utf-8',
+          '/shared/browser-picture-keep.js': 'text/javascript; charset=utf-8', '/shared/browser-picture-keep-worker.js': 'text/javascript; charset=utf-8',
           '/vendor/jxl_dec.js': 'text/javascript; charset=utf-8', '/vendor/jxl_dec.wasm': 'application/wasm',
           '/vendor/jxl_enc.js': 'text/javascript; charset=utf-8', '/vendor/jxl_enc.wasm': 'application/wasm',
           '/vendor/jxl.LICENSE': 'text/plain; charset=utf-8', '/vendor/jxl-third-party.LICENSE': 'text/plain; charset=utf-8'}

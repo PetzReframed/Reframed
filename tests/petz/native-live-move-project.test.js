@@ -1,6 +1,6 @@
 import { prepareNativeLiveMoveFrames, prepareNativeLiveBaseProjectFrames,
-  prepareNativeLiveAddedProjectFrames } from "/native-live-move-project.js";
-import { decodeRawBallFrame } from "/raw-frame-data.js";
+  prepareNativeLiveAddedProjectFrames } from "/petz/native-live-move-project.js";
+import { decodeRawBallFrame } from "/petz/raw-frame-data.js";
 
 const clone = value => structuredClone(value);
 const short = value => (value << 16) >> 16;

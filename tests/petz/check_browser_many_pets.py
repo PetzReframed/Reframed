@@ -49,7 +49,7 @@ INSERT = """(R,C,G,[slot,row])=>{const w=R.owners.world,a=w.global66aacc,s=a.exe
 # Pick A Pet (4e3420) stores the logical slot in +3dc0; its row posts WM_COMMAND(pet ID) to the main window (4ce4b0 -> +2dc).
 ADMIT = """(R,C,G,id)=>{const {world:w,messages}=R.owners,s=w.global66ab54.execution,k=w.nativeCaseSlots.firstEmpty(s);if(k<0)return -1;
  s.field3dc0=k;if(!messages.hostServices.postMessageA(w.getShlGlobals().field540,273,id,0))throw Error('WM_COMMAND not posted');return k;}"""
-GOTO = """async(R,C,G,name)=>{const {createNativeOberonInitialization}=await import('/native-oberon-initialization.js'),w=R.owners.world;
+GOTO = """async(R,C,G,name)=>{const {createNativeOberonInitialization}=await import('/petz/native-oberon-initialization.js'),w=R.owners.world;
  createNativeOberonInitialization(w).request(w.global66a810,Uint8Array.from([...name+'\\0'].map(c=>c.charCodeAt(0))));return true;}"""
 # What blocks the Case's input (4e17a0): a held sprite (66a094) or another selected one (66a0a4).
 HELD = """R=>{const w=R.owners.world,d=x=>{if(x===null||x===0||x===undefined)return null;try{const e=x.execution??x;return{id:e.field3694&65535,table:e.field0?.address??null,module:e.field0?.module?.container??null};}catch{return 'unreadable';}};
@@ -57,11 +57,11 @@ HELD = """R=>{const w=R.owners.world,d=x=>{if(x===null||x===0||x===undefined)ret
 # The Case's rectangle (+140), drag handle (+3bb0) and whether the cursor holds it (+3c38 is the cursor 66a338).
 CASE = """R=>{const {world:w}=R.owners,s=w.global66ab54.execution;return{rect:[s.field140,s.field144,s.field148,s.field14c],handle:[s.field3bb0,s.field3bb4,s.field3bb8,s.field3bbc],held:s.field3c38===w.global66a338};}"""
 # The bounds (+140..+14c) of every pet in the current room.
-PETS_RECTS = """async(R,C,G)=>{const {isNativeBreedVtable}=await import('/native-breed-startup-values.js');const {world,manager}=R.owners;
+PETS_RECTS = """async(R,C,G)=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const {world,manager}=R.owners;
  return manager.actors.slice(0,manager.actorCount).filter(a=>{try{const e=a.execution;return isNativeBreedVtable(e.field0)&&e.field3b64===world.global66a820;}catch{return false;}}).map(a=>{const e=a.execution;return[e.field140,e.field144,e.field148,e.field14c];});}"""
-FILES = """async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}"""
+FILES = """async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}"""
 # Update timing: 402f30 runs through world.updateNativeApplication402f30Task when it is defined (native-shell-timer.js).
-TIMING = """async(R,C,G)=>{const w=R.owners.world;if(!G.__manyPets){const m=await import('/native-application-update.js'),u=m.createNativeApplicationUpdate(w);G.__manyPets={d:[],s:[]};
+TIMING = """async(R,C,G)=>{const w=R.owners.world;if(!G.__manyPets){const m=await import('/petz/native-application-update.js'),u=m.createNativeApplicationUpdate(w);G.__manyPets={d:[],s:[]};
  w.updateNativeApplication402f30Task=function*(app){const t=performance.now();G.__manyPets.s.push(t);yield* u.updateNativeApplication402f30Task(app);G.__manyPets.d.push(performance.now()-t);};}
  G.__manyPets.d.length=0;G.__manyPets.s.length=0;return true;}"""
 MEMORY = """async()=>{const r=await performance.measureUserAgentSpecificMemory(),parts={};
@@ -110,7 +110,7 @@ class Game:
         self.page.on('crash', lambda *_: self.errors.append('The page crashed: its renderer process died.'))
         self.reloading = True
         def worker(w):
-            if w.url.split('?')[0].endswith('/browser-native-application-worker.js'):
+            if w.url.split('?')[0].endswith('/petz/browser-native-application-worker.js'):
                 w.on('close', lambda *_: self.reloading or self.errors.append('The game worker closed while the game ran.'))
         self.page.on('worker', worker)
         self.open(runtime)
@@ -118,7 +118,7 @@ class Game:
     def open(self, runtime):
         self.runtime = runtime; self.reloading = True
         self.page.goto(self.origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        self.page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        self.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         self.poll(PLAYING, timeout=300); self.reloading = False
 
     def check(self):
@@ -330,7 +330,7 @@ class Game:
     def save_close_reload(self):
         save_petz(self.page); self.page.get_by_role('status').filter(has_text='saved').first.wait_for(timeout=600000)
         self.reloading = True; closed = close_game(self.page, self.poll)  # a native Close ends the worker
-        self.page.reload(); self.page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        self.page.reload(); self.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         self.poll(PLAYING, timeout=300); self.reloading = False; self.wait(20); self.help_boxes()
         return {'heap': closed['heap'], 'stack': closed['stack'], 'outAfterReload': len(self.out())}
 

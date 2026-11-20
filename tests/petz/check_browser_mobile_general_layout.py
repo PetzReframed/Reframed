@@ -8,7 +8,7 @@ from tests.petz.check_browser_mobile_layout import SETUP
 
 ROOT=Path(__file__).parents[2]
 GENERAL=r'''async extra=>{
- const {installClassicDialogStyle}=await import('/browser-classic-dialog-style.js');installClassicDialogStyle(document);
+ const {installClassicDialogStyle}=await import('/shared/browser-classic-dialog-style.js');installClassicDialogStyle(document);
  const f=fixture,make=(tag,parent,style)=>{const n=document.createElement(tag);Object.assign(n.style,style);parent.append(n);return n;};
  const overlay=make('div',f.workspace,{position:'absolute',inset:'0',zIndex:'100'}),d=make('div',overlay,{position:'absolute',left:'172px',top:'100px',width:'546px',height:'480px',font:'11px Arial'});d.dataset.nativeDialogId='128';d.className='nd-window';
  const caption=make('div',d,{position:'absolute',left:'3px',top:'3px',right:'3px'});caption.className='nd-caption';caption.textContent='General Options';

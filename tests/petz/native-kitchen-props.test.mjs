@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {NATIVE_KITCHEN_MODULE_SHA256} from '../../web/native-kitchen-construction.js';
-import {createNativeKitchenWindow,createNativeKitchenSink,nativeKitchenPropTables,nativeKitchenPropKind,isNativeKitchenWindowTable,isNativeKitchenSinkTable} from '../../web/native-kitchen-props.js';
-import {createNativeKitchenPropPhases} from '../../web/native-kitchen-prop-phases.js';
-import {initializeNativeFilmstripCache,getNativeFilmstripCache} from '../../web/native-filmstrip-loading.js';
-import {createNativeFilmstripCacheDestruction} from '../../web/native-filmstrip-cache-destruction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {NATIVE_KITCHEN_MODULE_SHA256} from '../../web/petz/native-kitchen-construction.js';
+import {createNativeKitchenWindow,createNativeKitchenSink,nativeKitchenPropTables,nativeKitchenPropKind,isNativeKitchenWindowTable,isNativeKitchenSinkTable} from '../../web/petz/native-kitchen-props.js';
+import {createNativeKitchenPropPhases} from '../../web/petz/native-kitchen-prop-phases.js';
+import {initializeNativeFilmstripCache,getNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeFilmstripCacheDestruction} from '../../web/petz/native-filmstrip-cache-destruction.js';
 const module=()=>({container:'Area/Kitchen.env',sha256:NATIVE_KITCHEN_MODULE_SHA256});
 const SIZE={window:0x3c7c,sink:0x3c9c};
 const api=(world,kind)=>kind==='window'?createNativeKitchenWindow(world):createNativeKitchenSink(world);
@@ -101,7 +101,7 @@ for(const kind of ['window','sink'])test(`${kind} deleting destructor writes its
  assert.equal(f.heap.stackDiagnostics().frames,1); // a host failure keeps the frame, as the Nursery destructor test shows
 });
 
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
 test('shared world routing recognizes Kitchen prop owners, their Alpo id 209 and Host phases',()=>{
  const f=initializer('window',{names:{HANDLE:['ClosedA',[100,100,110,110]]}});createNativeKitchenWindow(f.world).initializeWindow(f.actor,1,null,'Kitchen\\Kitchen_WindowA.spr',0);delete f.world.invokeNativeKitchenPropVirtual;const s=f.actor.execution,host=s.field3430,table=host.field0;s.flag3c60=0;s.field3c38=null;
  const shell={flag2da:1,flag2db:0,field2f8:0,field2fc:6,field514:0,field368:1};Object.assign(f.world,{runNativeKitchenPropBaseUpdate:()=>{},runNativeKitchenPropBaseInput:()=>{},getShlGlobals:()=>shell,global66a088:{fieldc:null},global66a098:{fieldc:null},global66acf8:{},notifyNativeKitchenPropEvent:()=>{},allocatePetUpdateRectHistory:f.world.allocateNativePetConstruction,freePetUpdateRectHistory:f.world.freeNativePetConstruction,

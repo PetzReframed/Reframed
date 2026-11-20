@@ -17,7 +17,7 @@ from tests.petz.check_browser_native_options import start
 
 ROOT=Path(__file__).parents[2]
 STATE=r"""async(R,C,G,remember)=>{
- const{nativeEditorAreaTables}=await import('/native-editor-area-construction.js');
+ const{nativeEditorAreaTables}=await import('/petz/native-editor-area-construction.js');
  const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,t=nativeEditorAreaTables(a.field0.module),all=m.actors.slice(0,m.actorCount).filter(Boolean),ptr=o=>h.readPointer(a,o),nil=p=>p===null||p===0;
  const int=(p,o)=>{const b=h.bytes(p,o,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};
  const lairs=Array.from({length:a.field684},(_,i)=>h.readPointer(a.field680,i*4)),horizon=ptr(0xcf0),port=ptr(0xf24),icons=h.readPointer(w.getNativeEditorModuleStaticBytes(a.field0.module,0x24f44,4),0),application=w.global6587c0,listener=h.token(h.bytes(a,0xdc0,4));
@@ -77,7 +77,7 @@ def run(browser,origin,runtime):
         assert second['lairs'][0]['token']==first['lairs'][0]['token'] and second['icons']['token']==first['icons']['token'],(first,second)
         assert all(second[k]['token']!=first[k]['token'] for k in ('horizon','port')),(first,second)
         print(json.dumps({'stage':'editor-inventory-reentry','state':second,'exit':exited}),flush=True)
-        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         if native(page,AREA)!='Editor':go('Editor')
         restored=native(page,STATE,True);validate(restored)

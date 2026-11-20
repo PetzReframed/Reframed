@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
-import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyTables} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
+import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 
 for(const [name,size] of [['Cheese',0x3c7c],['Flea Spray Bottle',0x3c84],['Daisy Seeds',0x3c9c],['Flowers',0x3cbc],['Bone Treat Box',0x3c74]]){
  test(`${name} secondary sprite Host casts to its actual Alpo owner and rejects primary/spoof/foreign tables`,()=>{

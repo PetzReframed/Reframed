@@ -30,7 +30,7 @@ def child(args):
       page=browser.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(f'http://127.0.0.1:{server.server_port}/__fixture')
       data=page.evaluate(r"""async()=>{
        const configuration=(await(await fetch('/api/runtime-config')).json()).crashReports;
-       const {petFixture}=await import('/test-pet.js'),{openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js');
+       const {petFixture}=await import('/test-pet.js'),{openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js');
        const bytes=petFixture(),store=await openBrowserNativePetStorage();let before,budgetRejected=false,lockReleased=false,budgetCounts=0,budgetBytes=0;
        try{
         await store.commit({name:'Fixture.pet',bytes,stat:{ctime:1,mtime:2},expectedId:null});
@@ -42,7 +42,7 @@ def child(args):
         if(JSON.stringify((await store.loadFiles()).map(row=>({...row,bytes:Array.from(row.bytes)})))!==JSON.stringify(before))throw Error('Same-head writer changed committed fixture');
        }finally{store.close();}
        const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');ctx.fillStyle='#ab2040';ctx.fillRect(0,0,64,32);
-       const {createBrowserCrashAttachments}=await import('/browser-crash-attachments.js'),helper=createBrowserCrashAttachments({document,configuration});
+       const {createBrowserCrashAttachments}=await import('/petz/browser-crash-attachments.js'),helper=createBrowserCrashAttachments({document,configuration});
        const capture=helper.capture(document.getElementById('capture'));if(!capture.available)throw Error(capture.error);
        const attachments=await helper.prepare({screenshot:true,savedData:true});helper.dispose();
        const payload={code:'RF-1234ABCD',report:'Petz 5 Reframed error report\nCode: RF-1234ABCD\nError: attachment integration',attachments};

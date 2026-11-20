@@ -1,6 +1,6 @@
-import {decodeBackupArchive} from '../../web/browser-file-backup.js';
-import schema from '../../web/browser-mod-manifest-schema.js';
-import {validateModMusicPcm16} from '../../web/browser-mod-music-profile.js';
+import {decodeBackupArchive} from '../../web/shared/browser-file-backup.js';
+import schema from '../../web/petz/browser-mod-manifest-schema.js';
+import {validateModMusicPcm16} from '../../web/petz/browser-mod-music-profile.js';
 const MiB=1024*1024;
 export const MUSIC_PACK_LIMITS=Object.freeze({manifestBytes:MiB,files:32,tracks:8,packBytes:128*MiB,decodedBytes:256*MiB,installedBytes:256*MiB,packs:64});
 const fail=message=>{throw Error('Music pack: '+message);};

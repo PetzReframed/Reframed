@@ -24,9 +24,9 @@ ROOT=Path(__file__).parents[2]
 INPUT_PET=str(ROOT/'local/runaway-input/Pouncer.pet')
 ADOPTED='C:\\Petz\\Adopted Petz\\Pouncer.pet'
 ARCHIVE='C:\\Petz\\RunAway Petz\\Pouncer.pet'
-HEADS="""async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>({name:f.name,id:f.id,path:f.path,bytes:f.bytes.length,stat:f.stat}));}finally{store.close();}}"""
+HEADS="""async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>({name:f.name,id:f.id,path:f.path,bytes:f.bytes.length,stat:f.stat}));}finally{store.close();}}"""
 MODAL="""R=>{const {world,heap}=R.owners,s=world.getShlGlobals(),b=heap.bytes(s,0x550,4);return{raw:new DataView(b.buffer,b.byteOffset,4).getInt32(0,true),kind:typeof s.field550,value:s.field550===null?null:String(s.field550),flag554:s.flag554,stack:heap.stackDiagnostics()};}"""
-REGISTRY="""async R=>{const {nativePetzInfoTraits}=await import('/native-petz-info-storage.js'),{world,heap,manager}=R.owners,registry=world.getNativePetRegistry(),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));return{count:world.global66aa04,infoCount:world.global66aa14,rows:registry.descriptorRows().slice(0,world.global66aa04).map((r,i)=>{const p=registry.infoRows()[i].fieldc;return{name:text(r.field2),id:r.field0,limit:p.field28,trait7:nativePetzInfoTraits(p.field9b0.field0)[7].field4};}),actors:manager.actors.slice(0,manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004).map(a=>({id:a.execution.field3694,state:a.execution.field3d04}))};}"""
+REGISTRY="""async R=>{const {nativePetzInfoTraits}=await import('/petz/native-petz-info-storage.js'),{world,heap,manager}=R.owners,registry=world.getNativePetRegistry(),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));return{count:world.global66aa04,infoCount:world.global66aa14,rows:registry.descriptorRows().slice(0,world.global66aa04).map((r,i)=>{const p=registry.infoRows()[i].fieldc;return{name:text(r.field2),id:r.field0,limit:p.field28,trait7:nativePetzInfoTraits(p.field9b0.field0)[7].field4};}),actors:manager.actors.slice(0,manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004).map(a=>({id:a.execution.field3694,state:a.execution.field3d04}))};}"""
 SLOT="""R=>{const {world,heap,windows}=R.owners,actor=world.global66ab54,s=actor.execution,shell=world.getShlGlobals(),b=heap.bytes(actor,0x3c74,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();return{x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/client.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/client.clientHeight};}"""
 
 def run(browser, origin, runtime):
@@ -38,7 +38,7 @@ def run(browser, origin, runtime):
         page.on('pageerror', lambda error: errors.append(getattr(error, 'stack', None) or str(error)))
         page.on('worker', lambda worker: worker.on('console', lambda message: errors.append(message.text) if message.type == 'error' else None))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=240):
             until = time.monotonic() + timeout
@@ -128,7 +128,7 @@ def run(browser, origin, runtime):
         assert out['after']['count']==0 and out['after']['infoCount']==0 and not out['after']['actors'],out
         assert out['afterHeads'][0]['id']==out['beforeHeads'][0]['id'],out
         assert out['afterHeads'][0]['bytes']==out['beforeHeads'][0]['bytes'],out
-        page.reload();page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         out['reloadedHeads']=page.evaluate(HEADS);assert out['reloadedHeads']==out['afterHeads'],out
         page.get_by_role('button',name='Run',exact=True).click()
         until=time.monotonic()+240

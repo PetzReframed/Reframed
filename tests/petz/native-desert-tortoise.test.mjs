@@ -1,11 +1,11 @@
-import {createNativeShellStorage} from '../../web/native-shell-construction.js';
-import {createNativeOberonStorage} from '../../web/native-oberon-construction.js';
+import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
+import {createNativeOberonStorage} from '../../web/petz/native-oberon-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeDesertTortoise,nativeDesertTortoiseView,NATIVE_DESERT_TORTOISE_SHA256,NATIVE_TORTOISE_ANGLES,isNativeDesertTortoiseFilmTable} from '../../web/native-desert-tortoise.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeDesertTortoise,nativeDesertTortoiseView,NATIVE_DESERT_TORTOISE_SHA256,NATIVE_TORTOISE_ANGLES,isNativeDesertTortoiseFilmTable} from '../../web/petz/native-desert-tortoise.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,...createNativeApplicationSplashCrt().hostServices,getNativeDesertTortoiseStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},module={container:'Toyz/Desert Tortoise.toy',sha256:NATIVE_DESERT_TORTOISE_SHA256},actor=nativeDesertTortoiseView(createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3c94),'alpo')),s=actor.execution,calls=[],groups=[],chances=[],reset=[],rect={field0:10,field4:20,field8:30,fieldc:40},shell=createNativeShellStorage(heap.registerStaticStorage(new Uint8Array(0x764))),bytes=heap.bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
  Object.assign(shell.field2ac,{left:0,top:0,right:100,bottom:100});shell.field2f8=1000;shell.field2fc=1000;

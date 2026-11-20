@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {browserTrackbarPointerRelease,browserDialogTouchRight} from '../../web/browser-intro-dialog-platform.js';
-import {browserWindowPointerGesture} from '../../web/browser-application-window-platform.js';
+import {browserTrackbarPointerRelease,browserDialogTouchRight} from '../../web/petz/browser-intro-dialog-platform.js';
+import {browserWindowPointerGesture} from '../../web/petz/browser-application-window-platform.js';
 function node(){const listeners=new Map();return{captured:null,addEventListener(n,f){if(!listeners.has(n))listeners.set(n,new Set());listeners.get(n).add(f);},removeEventListener(n,f){listeners.get(n)?.delete(f);},setPointerCapture(id){this.captured=id;},hasPointerCapture(id){return this.captured===id;},releasePointerCapture(){this.captured=null;},fire(type,props={}){const e={type,pointerType:'touch',pointerId:1,isPrimary:true,button:0,preventDefault(){this.prevented=true;},...props};for(const f of [...(listeners.get(type)??[])])f(e);return e;},count(n){return listeners.get(n)?.size??0;}};}
 function range(){const input=node(),doc=node();doc.defaultView=node();const seen=[];const dispose=browserTrackbarPointerRelease(input,doc,e=>seen.push(e));return{input,doc,seen,dispose};}
 test('trackbar release is matched, ordered and removed before callback',()=>{

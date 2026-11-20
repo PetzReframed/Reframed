@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {constructNativeWorldRenderer} from '../../web/native-world-renderer-construction.js';
-import {createNativeWorldBackdrop} from '../../web/native-world-backdrop.js';
-import {createNativeSurfaceDestruction} from '../../web/native-surface-destruction.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {constructNativeWorldRenderer} from '../../web/petz/native-world-renderer-construction.js';
+import {createNativeWorldBackdrop} from '../../web/petz/native-world-backdrop.js';
+import {createNativeSurfaceDestruction} from '../../web/petz/native-surface-destruction.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0x77)}),platform=createBrowserSurfacePlatform(heap),error={};
  const world={...heap.hostServices,...platform.hostServices,getShell:()=>({field298:24}),getRawMemoryErrorState:()=>error,reportRawMemoryDiagnostic(){}};

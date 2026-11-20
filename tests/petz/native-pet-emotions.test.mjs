@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {
   createNativeEmotionManager, createNativeEmotionToken, createNativePetEmotions,
   NATIVE_EMOTION_MANAGER_VTABLE, NATIVE_EMOTION_TOKEN_VTABLE,
-} from "../../web/native-pet-emotions.js";
-import { NATIVE_SPRITE_REFERENCE_LINK_VTABLE } from "../../web/native-reference-link.js";
+} from "../../web/petz/native-pet-emotions.js";
+import { NATIVE_SPRITE_REFERENCE_LINK_VTABLE } from "../../web/petz/native-reference-link.js";
 
 function fixture() {
   const events = [];

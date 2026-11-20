@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePrimaryActionCommands} from '../../web/native-primary-action-commands.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {nativeBallzDwords} from '../../web/native-ballz-storage.js';
+import {createNativePrimaryActionCommands} from '../../web/petz/native-primary-action-commands.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {nativeBallzDwords} from '../../web/petz/native-ballz-storage.js';
 // SetLastScriptIndex47e6a0 on a shared-heap actor writes the native +33fc DWORD
 // vector only below +339c; no projected stackReset.lastScriptIndices is required.
 test('shared-heap SetLastScriptIndex writes +33fc below +339c and ignores higher actions',()=>{

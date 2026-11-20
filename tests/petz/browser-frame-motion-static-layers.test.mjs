@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserFrameMotionCapture,composeBrowserFrameMotion} from '../../web/browser-frame-motion.js';
-import {createNativeWasmKernels} from '../../web/native-wasm-kernels.js';
+import {createBrowserFrameMotionCapture,composeBrowserFrameMotion} from '../../web/petz/browser-frame-motion.js';
+import {createNativeWasmKernels} from '../../web/petz/native-wasm-kernels.js';
 
 test('WASM motion masks skip prior owner row copies for horizontally disjoint actor clips',async()=>{
  const wasm=await createNativeWasmKernels({simd:false});assert.ok(wasm.ready);

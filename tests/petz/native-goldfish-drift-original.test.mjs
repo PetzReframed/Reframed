@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import {register} from 'node:module';
 import {spawnSync} from 'node:child_process';
 register('./fixtures/fish-pair-candidate/loader.mjs',import.meta.url);
-const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
-const {createNativeFamilyRoomToyFactory}=await import('../../web/native-family-room-toy-factory.js');
-const {nativeLoadInfoStorage}=await import('../../web/native-breed-load-info.js');
-const {createNativeGoldfish,NATIVE_GOLDFISH}=await import('../../web/native-goldfish.js');
-const {createNativeToyUpdateVirtuals}=await import('../../web/native-toy-update-virtuals.js');
-const {createNativeActorDeletion}=await import('../../web/native-actor-deletion.js');
-const {createNativeApplicationSplashCrt}=await import('../../web/native-application-splash-crt.js');
-const {initializeNativeFilmstripCacheLifetime}=await import('../../web/native-filmstrip-cache-destruction.js');
-const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/native-family-room-toy-resource-inventory.js');
+const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+const {createNativeFamilyRoomToyFactory}=await import('../../web/petz/native-family-room-toy-factory.js');
+const {nativeLoadInfoStorage}=await import('../../web/petz/native-breed-load-info.js');
+const {createNativeGoldfish,NATIVE_GOLDFISH}=await import('../../web/petz/native-goldfish.js');
+const {createNativeToyUpdateVirtuals}=await import('../../web/petz/native-toy-update-virtuals.js');
+const {createNativeActorDeletion}=await import('../../web/petz/native-actor-deletion.js');
+const {createNativeApplicationSplashCrt}=await import('../../web/petz/native-application-splash-crt.js');
+const {initializeNativeFilmstripCacheLifetime}=await import('../../web/petz/native-filmstrip-cache-destruction.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
 
 test('factory Fish with original directional films drifts through canonical hold/draw POINT outputs',()=>{
  const loaded=spawnSync('.venv/Scripts/python.exe',['-c',"import json,base64;from pathlib import Path;from petz.assets import PeFile;from tools.petz.assets.source import game_file;p=PeFile(game_file('Resource/Toyz/Goldfish Bowl.toy'));print(json.dumps({n:base64.b64encode(p.get('SPR',n)).decode() for n in ['FSHL_G1','FSHR_G1']}))"],{encoding:'utf8',maxBuffer:4*1024*1024});assert.equal(loaded.status,0,loaded.stderr);

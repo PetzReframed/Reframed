@@ -1,16 +1,16 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
 import {fixturePetPath} from './native-fixture-pets.js';
-import {createNativeLoadInfoReading} from '../../web/native-load-info-reading.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {constructNativePetzInfo,NATIVE_PETZ_INFO_VTABLES} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoReading} from '../../web/native-petz-info-reading.js';
-import {createNativePetzInfoTailReading} from '../../web/native-petz-info-tail-reading.js';
-import {createNativePetzInfoWriting} from '../../web/native-petz-info-writing.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {createNativeReferenceLink,NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {createNativePetSaveOutput,nativePetSaveOutputHostServices} from '../../web/native-pet-save-output.js';
-import {createNativeLnzSaveStreamPlatform} from '../../web/native-lnz-save-stream-platform.js';
+import {createNativeLoadInfoReading} from '../../web/petz/native-load-info-reading.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {constructNativePetzInfo,NATIVE_PETZ_INFO_VTABLES} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoReading} from '../../web/petz/native-petz-info-reading.js';
+import {createNativePetzInfoTailReading} from '../../web/petz/native-petz-info-tail-reading.js';
+import {createNativePetzInfoWriting} from '../../web/petz/native-petz-info-writing.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {createNativeReferenceLink,NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {createNativePetSaveOutput,nativePetSaveOutputHostServices} from '../../web/petz/native-pet-save-output.js';
+import {createNativeLnzSaveStreamPlatform} from '../../web/petz/native-lnz-save-stream-platform.js';
 // Saved offspring branch4dbd3a..4dbe80 of PetzInfo virtual+8, against the writer4db450.
 const saved=name=>new Uint8Array(fs.readFileSync(fixturePetPath(name)));
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...h.hostServices,...nativePetSaveInputHostServices,...nativePetSaveOutputHostServices,getNativePetSaveStackBytes:n=>new Uint8Array(n).fill(0xa5),global66aa28:0xacb0003,global66a598:null,global66a59c:0,nextUnixTime:()=>10000,getShell:()=>({field278:2})};Object.assign(world,createNativeLnzSaveStreamPlatform(world).hostServices);

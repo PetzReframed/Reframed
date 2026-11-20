@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {register} from 'node:module';
 register('./fixtures/yellow-cat-dancer-candidate/loader.mjs',import.meta.url);
-const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
-const {createNativeHeapRecordViews}=await import('../../web/native-actor-storage.js');
-const {createNativeFamilyRoomToyFactory}=await import('../../web/native-family-room-toy-factory.js');
-const {nativeLoadInfoStorage}=await import('../../web/native-breed-load-info.js');
-const {createNativeYellowCatDancer,isNativePomPomFilmstripTable,nativePomPomFilmstripTables,NATIVE_YELLOW_CAT_DANCER_SLOTS,NATIVE_POM_POM_SLOTS}=await import('../../web/native-yellow-cat-dancer.js');
-const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/native-family-room-toy-resource-inventory.js');
+const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+const {createNativeHeapRecordViews}=await import('../../web/petz/native-actor-storage.js');
+const {createNativeFamilyRoomToyFactory}=await import('../../web/petz/native-family-room-toy-factory.js');
+const {nativeLoadInfoStorage}=await import('../../web/petz/native-breed-load-info.js');
+const {createNativeYellowCatDancer,isNativePomPomFilmstripTable,nativePomPomFilmstripTables,NATIVE_YELLOW_CAT_DANCER_SLOTS,NATIVE_POM_POM_SLOTS}=await import('../../web/petz/native-yellow-cat-dancer.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
 const module=inventory.find(r=>r.container==='Toyz/Yellow Cat Dancer.toy');
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),draws=[],world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1}),nextRandom:()=>draws.length?draws.shift():0};

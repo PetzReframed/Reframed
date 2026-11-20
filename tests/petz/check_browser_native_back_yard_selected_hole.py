@@ -169,7 +169,7 @@ def run(browser,origin,out,proof,runtime,controlled_target=False):
             print(json.dumps({'stage':'dig-saved','tick':capture['tick']}),flush=True)
             result['beforeRefresh']=capture;result['saved']=accept_capture(capture,out,'before-refresh');save()
             s.page.reload(wait_until='domcontentloaded');s.limited=False
-            s.page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+            s.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
             result['reloadIntro']=start_reloaded_session(s)
             assert bool(application_worker(s.page))==(runtime=='worker')
             if s.state()['area']!='Back Yard':s.go('Back Yard')
@@ -254,7 +254,7 @@ def main():
     def hashes():
         files=[p for base in (ROOT/'web',ROOT/'build/resources/petz/native-application') for p in base.rglob('*') if p.is_file()]+list((ROOT/'build/resources/petz').glob('*fonts*.json'))+list((ROOT/'tests').glob('*.py'))+[ROOT/'tests/petz/native-back-yard-selected-dig-fixture.js']+list((ROOT/'petz').glob('*.py'))+[FIXTURE_PETS/'Chip.pet']
         return{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
-    app=checkpoint_observer((ROOT/'web/browser-native-application.js').read_text(encoding='utf-8')).encode();host=load_observer((ROOT/'web/native-host-saved-objects.js').read_text(encoding='utf-8')).encode()
+    app=checkpoint_observer((ROOT/'web/petz/browser-native-application.js').read_text(encoding='utf-8')).encode();host=load_observer((ROOT/'web/petz/native-host-saved-objects.js').read_text(encoding='utf-8')).encode()
     fixture=(ROOT/'tests/petz/native-back-yard-selected-dig-fixture.js').read_text(encoding='utf-8').replace("from '../../web/","from '/").encode()
     proof={'servedFixtureSha256':hashlib.sha256(fixture).hexdigest(),'fixtureRequests':0,'before':hashes(),'checkpointRequests':0,'loadRequests':0,'servedCheckpointSha256':hashlib.sha256(app).hexdigest(),'servedLoadSha256':hashlib.sha256(host).hexdigest()}
     (out/'provenance.json').write_text(json.dumps(proof,indent=2))
@@ -264,8 +264,8 @@ def main():
         def do_GET(self):
             path=self.path.split('?')[0]
             if path==SELECTED_FIXTURE:proof['fixtureRequests']+=1;self.send_data(200,fixture,'text/javascript; charset=utf-8');return
-            if path=='/browser-native-application.js':proof['checkpointRequests']+=1;self.send_data(200,app,'text/javascript; charset=utf-8');return
-            if path=='/native-host-saved-objects.js':proof['loadRequests']+=1;self.send_data(200,host,'text/javascript; charset=utf-8');return
+            if path=='/petz/browser-native-application.js':proof['checkpointRequests']+=1;self.send_data(200,app,'text/javascript; charset=utf-8');return
+            if path=='/petz/native-host-saved-objects.js':proof['loadRequests']+=1;self.send_data(200,host,'text/javascript; charset=utf-8');return
             super().do_GET()
     server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
     try:

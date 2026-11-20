@@ -35,7 +35,7 @@ class LedgeSharpenEvidence(unittest.TestCase):
  def test_all32_ledge_virtual_targets(self):
   import pefile,json,re
   root=Path(os.environ['PETZ_GAME_DIR']);p=pefile.PE(str(root/'Petz 5.exe'));exports={x.ordinal:x.address+0x400000 for x in p.DIRECTORY_ENTRY_EXPORT.symbols}
-  rows=[json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}',(Path(__file__).parents[2]/'web/native-breed-startup-values.js').read_text())];self.assertEqual(len(rows),32)
+  rows=[json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}',(Path(__file__).parents[2]/'web/petz/native-breed-startup-values.js').read_text())];self.assertEqual(len(rows),32)
   for row in rows:
    m=pefile.PE(str(root/'Resource'/('Catz' if row['name'].endswith('.cat') else 'Dogz')/row['name']));imports={x.address:x.ordinal for d in m.DIRECTORY_ENTRY_IMPORT for x in d.imports}
    for slot,target in [(0x3ac,0x4b7480),(0x51c,0x523e50),(0x3d4,0x4b7650),(0x8c4,0x57d530),(0x528,0x524460),(0x8c0,0x57d4c0),(0x74c,0x4f5e80),(0x52c,0x524690),(0x640,0x4f3990),(0x6a8,0x4f4560),(0x6ac,0x4f46c0),(0x6f8,0x4f52b0)]:

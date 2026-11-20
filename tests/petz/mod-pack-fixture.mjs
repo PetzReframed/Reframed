@@ -4,7 +4,7 @@
 import {deflateSync,crc32} from 'node:zlib';
 import {File} from 'node:buffer';
 import {zipSync} from '../../web/vendor/fflate.js';
-import {sha256} from '../../web/browser-mod-music-storage.js';
+import {sha256} from '../../web/petz/browser-mod-music-storage.js';
 import {pcm} from './mod-music-pcm-fixture.mjs';
 globalThis.File??=File;
 export const ENGINE='git-'+'0'.repeat(40);

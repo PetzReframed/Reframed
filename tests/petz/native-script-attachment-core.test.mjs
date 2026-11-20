@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeScriptAttachmentCore} from '../../web/native-script-attachment-core.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeScriptSpriteConstruction} from '../../web/native-script-sprite-construction.js';
+import {createNativeScriptAttachmentCore} from '../../web/petz/native-script-attachment-core.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeScriptSpriteConstruction} from '../../web/petz/native-script-sprite-construction.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size).fill(0xa5)}),world={...heap.hostServices},calls=[];
  const make=()=>{const actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x343c),'script');createNativeScriptSpriteConstruction(actor,world).construct(1);actor.execution.field3080={};return actor;};
@@ -63,7 +63,7 @@ test('a later attachment reconstructs BallState rows without reading a freed spr
  assert.equal(s.field329c.field4,3);assert.equal(f.heap.readPointer(raw,2*16+12),replacement);assert.equal(f.heap.readPointer(raw,12),null);
 });
 test('the Enchanted and Haunted Box run the imported EndControlSprite 47f3a0 (+104) without a host binding',async()=>{
- const {nativeEnchantedBoxTables}=await import('../../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../../web/native-enchanted-box-resource-inventory.js');
+ const {nativeEnchantedBoxTables}=await import('../../web/petz/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../../web/petz/native-enchanted-box-resource-inventory.js');
  for(const container of['Toyz/Enchanted Box.toy','Toyz/Haunted Box.toy']){
   const f=fixture(),{sha256}=NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY.find(r=>r.container===container),table=nativeEnchantedBoxTables(Object.freeze({container,sha256})).root;delete f.world.invokeNativeScriptAttachmentCoreVirtual;
   f.actor.execution.field0=table;assert.equal(f.api.invoke(f.actor,table,0x104),f.api.clear(f.actor),container);

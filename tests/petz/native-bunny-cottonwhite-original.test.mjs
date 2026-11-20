@@ -11,7 +11,7 @@ import {readFileSync,existsSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-import {createNativeTextureCodec,createNativeBitmapPaletteTables} from '../../web/native-texture-codec.js';
+import {createNativeTextureCodec,createNativeBitmapPaletteTables} from '../../web/petz/native-texture-codec.js';
 
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 test('the decode reads COTTONWHITE through its own colour table',{skip:!process.env.PETZ_GAME_DIR},context=>{

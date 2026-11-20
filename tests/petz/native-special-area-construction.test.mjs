@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeOberonStorage,createNativeOberonConstruction,bindNativeOberonGlobals,NATIVE_OBERON_REFERENCE_VTABLE} from '../../web/native-oberon-construction.js';
-import {createNativeSpecialAreaConstruction,NATIVE_SPECIAL_AREA_TABLES as T} from '../../web/native-special-area-construction.js';
-import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeOberonStorage,createNativeOberonConstruction,bindNativeOberonGlobals,NATIVE_OBERON_REFERENCE_VTABLE} from '../../web/petz/native-oberon-construction.js';
+import {createNativeSpecialAreaConstruction,NATIVE_SPECIAL_AREA_TABLES as T} from '../../web/petz/native-special-area-construction.js';
+import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),options=new Map(),events=[];
  const world={...heap.hostServices,getNativeHostLoadStackBytes:n=>new Uint8Array(n).fill(0xa5),getPettingScene:()=>null,getNativeAreaConstructionScratch:()=>new Uint8Array(0x34).fill(0x7d),getScriptCallbackGlobals:()=>({field4fc:3,field278:0}),

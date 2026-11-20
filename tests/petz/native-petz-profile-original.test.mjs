@@ -1,21 +1,21 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {existsSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {fixturePetPath,fixturePetBytes} from './native-fixture-pets.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {createNativePetSaveFraming} from '../../web/native-pet-save-framing.js';
-import {createNativeShellLabelLifetime} from '../../web/native-shell-label-lifetime.js';
-import {createNativeShellStartupMedia} from '../../web/native-shell-startup-media.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {initializeNativeErrorMessageGlobals} from '../../web/native-error-message.js';
-import {createNativeFamilyTree} from '../../web/native-petz-family-tree.js';
-import {createNativePetzProfile,initializeNativePetzProfileGlobals,NATIVE_PETZ_PROFILE_DIALOG,NATIVE_RETURN_PET_DIALOG,NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/native-petz-profile.js';
-import {NATIVE_ADOPTION_DIALOGS,initializeNativeAdoptionDialogGlobals} from '../../web/native-adoption-dialogs.js';
-import {createNativePetStartupWorldReferences} from '../../web/native-pet-startup-world-references.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {createNativePetSaveFraming} from '../../web/petz/native-pet-save-framing.js';
+import {createNativeShellLabelLifetime} from '../../web/petz/native-shell-label-lifetime.js';
+import {createNativeShellStartupMedia} from '../../web/petz/native-shell-startup-media.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {initializeNativeErrorMessageGlobals} from '../../web/petz/native-error-message.js';
+import {createNativeFamilyTree} from '../../web/petz/native-petz-family-tree.js';
+import {createNativePetzProfile,initializeNativePetzProfileGlobals,NATIVE_PETZ_PROFILE_DIALOG,NATIVE_RETURN_PET_DIALOG,NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/petz/native-petz-profile.js';
+import {NATIVE_ADOPTION_DIALOGS,initializeNativeAdoptionDialogGlobals} from '../../web/petz/native-adoption-dialogs.js';
+import {createNativePetStartupWorldReferences} from '../../web/petz/native-pet-startup-world-references.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 // Petz Profile 4140d0 over the five saved test pets read through the native
 // PetzInfo reader: every Petz Info value, the "%s the %s" title, the comment
 // box, OK/Cancel and the PetzInfo +5bbbc comment through a native save frame.

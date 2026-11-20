@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {createNativeSpriteShel} from '../../web/native-sprite-shel.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {createNativeFamilyRoomToyPhases} from '../../web/native-family-room-toy-phases.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeSpriteShel} from '../../web/petz/native-sprite-shel.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {createNativeFamilyRoomToyPhases} from '../../web/petz/native-family-room-toy-phases.js';
 const input=process.env.PETZ_GAME_DIR?spawnSync('.venv/Scripts/python.exe',['-c',"import os,base64;from pathlib import Path;from petz.assets import PeFile;print(base64.b64encode(PeFile(Path(os.environ['PETZ_GAME_DIR'])/'Resource/Toyz/Pirate Skull.toy').get('SPR','BALL_S3')).decode())"],{encoding:'utf8'}):null;
 function fixture(realRefresh=false){
  assert.equal(input.status,0,input.stderr);const bytes=Buffer.from(input.stdout.trim(),'base64'),count=bytes.readUInt32LE(0),base=4+count*4,groups=[];let first=0;

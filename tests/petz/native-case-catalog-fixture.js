@@ -1,9 +1,9 @@
-import {createNativeCaseToyResourcesFromPayload} from '../../web/native-case-toy-resources.js';
-import {createNativeCaseToyFactory} from '../../web/native-case-toy-factory.js';
-import {NATIVE_CASE_TOY_RESOURCE_INVENTORY} from '../../web/native-case-toy-resource-inventory.js';
-import {createNativeToyModulePlatform} from '../../web/native-starter-toy-module-platform.js';
-import {createNativeDownloadRegistry} from '../../web/native-download-registry.js';
-import {createBorrowedNativeResourceLibrary} from '../../web/native-resource-library.js';
+import {createNativeCaseToyResourcesFromPayload} from '../../web/petz/native-case-toy-resources.js';
+import {createNativeCaseToyFactory} from '../../web/petz/native-case-toy-factory.js';
+import {NATIVE_CASE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-case-toy-resource-inventory.js';
+import {createNativeToyModulePlatform} from '../../web/petz/native-starter-toy-module-platform.js';
+import {createNativeDownloadRegistry} from '../../web/petz/native-download-registry.js';
+import {createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
 // Test composition loads the bounded original catalog through its actual
 // DLL GetLoadInfo wrappers. It does not manufacture descriptor flags/IDs.
 export async function installOriginalCaseCatalog({world,heap,provider,libraries,shell},payload){

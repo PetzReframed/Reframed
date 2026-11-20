@@ -24,7 +24,7 @@ class NativeApplicationSplashCrt(unittest.TestCase):
             ['%s', ['\x80\xffx']], ['%s', ['before\0after']],
         ] + [['%d', [n]] for n in [0, -1, 2147483647, 2147483648, 4294967295, -2147483648]]
         script = r'''
-import {createNativeApplicationSplashCrt} from './web/native-application-splash-crt.js';
+import {createNativeApplicationSplashCrt} from './web/petz/native-application-splash-crt.js';
 let input='';for await(const chunk of process.stdin)input+=chunk;
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 const {sprintf}=createNativeApplicationSplashCrt().hostServices;

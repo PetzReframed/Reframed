@@ -1,6 +1,6 @@
 import test,{mock} from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserOptionsPanels} from '../../web/browser-options-panels.js';
+import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
 // Cheat Options > Rooms > Hosts (browser-cheat-hosts-panel.js): the line, the drop-down, Call and Send back with
 // their reasons, the control keys and the live line. The DOM double is the one of browser-cheat-panel.test.mjs.
 const settle=()=>new Promise(resolve=>setImmediate(resolve));

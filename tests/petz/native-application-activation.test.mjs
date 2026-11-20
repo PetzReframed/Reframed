@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeApplicationActivation} from '../../web/native-application-activation.js';
-import {createNativeApplicationMessages} from '../../web/native-application-messages.js';
-import {createNativeApplicationStorage} from '../../web/native-application-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeApplicationActivation} from '../../web/petz/native-application-activation.js';
+import {createNativeApplicationMessages} from '../../web/petz/native-application-messages.js';
+import {createNativeApplicationStorage} from '../../web/petz/native-application-construction.js';
 function setup(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.registerStaticStorage(new Uint8Array(0x200)),v=createNativeHeapRecordViews(heap,raw),options=v.record(0,0x200),shell={field2cc:null,flag28:0,flag3ee:1},events=[],world={global663238:null,getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>options,getNativeSoundMixerGlobals:()=>({field662058:null})};
  return{heap,raw,options,shell,events,world,api:createNativeApplicationActivation(world)};

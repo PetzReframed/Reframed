@@ -2,21 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {register} from 'node:module';
 register('./fixtures/xmas-family-candidate/loader.mjs',import.meta.url);
-const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
-const {createNativeOberonStorage}=await import('../../web/native-oberon-construction.js');
-const {nativeFamilyRoomToyTables}=await import('../../web/native-family-room-toy-construction.js');
-const {createNativeFamilyRoomToyConstruction}=await import('../../web/native-family-room-toy-construction.js');
-const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/native-family-room-toy-resource-inventory.js');
-const {createNativeXmasDecoration}=await import('../../web/native-xmas-decoration.js');
-const {createNativeToyUpdateVirtuals}=await import('../../web/native-toy-update-virtuals.js');
-const {createNativeXmasTree}=await import('../../web/native-xmas-tree.js');
-const {createNativeSharedWorldRouting}=await import('../../web/native-shared-world-routing.js');
-const {createBrowserWorldCheckpoint}=await import('../../web/browser-world-checkpoint.js');
-const {createBrowserOptionCheckpoint}=await import('../../web/browser-option-checkpoint.js');
-const {createBrowserOptionFilePlatform}=await import('../../web/browser-option-file-platform.js');
-const {createBrowserOptionPlatform}=await import('../../web/browser-option-platform.js');
-const {createNativeOptionStorage}=await import('../../web/native-option-storage.js');
-const {createNativeApplicationSplashCrt}=await import('../../web/native-application-splash-crt.js');
+const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+const {createNativeOberonStorage}=await import('../../web/petz/native-oberon-construction.js');
+const {nativeFamilyRoomToyTables}=await import('../../web/petz/native-family-room-toy-construction.js');
+const {createNativeFamilyRoomToyConstruction}=await import('../../web/petz/native-family-room-toy-construction.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
+const {createNativeXmasDecoration}=await import('../../web/petz/native-xmas-decoration.js');
+const {createNativeToyUpdateVirtuals}=await import('../../web/petz/native-toy-update-virtuals.js');
+const {createNativeXmasTree}=await import('../../web/petz/native-xmas-tree.js');
+const {createNativeSharedWorldRouting}=await import('../../web/petz/native-shared-world-routing.js');
+const {createBrowserWorldCheckpoint}=await import('../../web/petz/browser-world-checkpoint.js');
+const {createBrowserOptionCheckpoint}=await import('../../web/petz/browser-option-checkpoint.js');
+const {createBrowserOptionFilePlatform}=await import('../../web/petz/browser-option-file-platform.js');
+const {createBrowserOptionPlatform}=await import('../../web/petz/browser-option-platform.js');
+const {createNativeOptionStorage}=await import('../../web/petz/native-option-storage.js');
+const {createNativeApplicationSplashCrt}=await import('../../web/petz/native-application-splash-crt.js');
 const ansi=s=>new TextEncoder().encode(s+'\0');
 function fixture(){
  const saved=new Map(),durable={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,String(v)),removeItem:k=>saved.delete(k)},journal=createBrowserOptionCheckpoint({storage:durable,namespace:'xmas'}),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),platform=createBrowserOptionPlatform({storage:journal.storage,namespace:'xmas'}),shell={flag2c:1,flag2d:0,field30:1,field38:'C:\\Petz',flag2da:0,flag2d0:0};
@@ -34,7 +34,7 @@ function fixture(){
 }
 
 const {fixture:hostFixture,prepareCabinet,checkpoint:hostCheckpoint,savedHost,loadSavedHost}=await import('./fixtures/tree-host-persistence.mjs');
-const {snapshotTree}=await import('../../web/native-tree-host-payload.js');
+const {snapshotTree}=await import('../../web/petz/native-tree-host-payload.js');
 function restoredTrees(f,host){return loadSavedHost(f,host,{onInitialize:a=>createNativeXmasTree(f.world).loadState(a)}).actors.map(a=>snapshotTree(a));}
 
 test('offroom empty live registry preserves durable Host-bound Tree state and restores actual loadState',()=>{

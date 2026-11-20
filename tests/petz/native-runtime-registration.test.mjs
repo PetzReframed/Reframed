@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeRuntimeMemory, nativeRuntimeMemoryFor, nativeRuntimeSpan, nativeRuntimePointerSlots } from "../../web/native-runtime-memory.js";
-import { createNativeHeapRecordViews } from "../../web/native-actor-storage.js";
+import { createNativeRuntimeMemory, nativeRuntimeMemoryFor, nativeRuntimeSpan, nativeRuntimePointerSlots } from "../../web/shared/native-runtime-memory.js";
+import { createNativeHeapRecordViews } from "../../web/petz/native-actor-storage.js";
 
 // Registration (value -> allocation) is observable only through the heap API:
 // owner, bytes, locate (nativeRuntimeMemoryFor), bindView's owner rule and

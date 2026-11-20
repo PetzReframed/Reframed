@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetSharpenTarget} from '../../web/native-pet-sharpen-target.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePetSharpenTarget} from '../../web/petz/native-pet-sharpen-target.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};const head={};head.field4=head;head.field8=head;const shelf={field130:{field4:0}};world.global66ab54=shelf;world.resolveReferenceLinkHead=()=>head;world.nextRandom=()=>0;return{heap,world,actor,shelf,head,api:createNativePetSharpenTarget(world)};}
 const balanced=f=>{assert.equal(f.heap.diagnostics().heapAllocations,1);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});assert.equal(f.head.field4,f.head);};
 test('86c uses endpoint predicate and returns candidate without consulting shelf',()=>{for(const[n,value]of[[0,50],[4,90]]){const f=fixture();f.world.nextRandom=()=>n;f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,p,flag)=>{assert.equal(s,0x83c);assert.equal(flag,0);const word=x=>new DataView(f.heap.bytes(x).buffer,f.heap.bytes(x).byteOffset,4).getInt32(0,true);assert.deepEqual([word(p.field10),word(p.field1c),word(p.field28)],[35,1,value]);return a;};assert.equal(f.api.select(f.actor),f.actor);balanced(f);}});

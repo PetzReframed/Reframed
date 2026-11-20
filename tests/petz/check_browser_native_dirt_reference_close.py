@@ -15,11 +15,11 @@ from playwright.sync_api import sync_playwright
 
 CREATE=r'''async(R,C,G,id)=>{
  const {world:w,heap:h,manager:m}=R.owners,a=w.global66a820;
- const {isNativeBackYardAreaTable}=await import('/native-back-yard-construction.js');
- const {createNativeSpriteDirt,isNativeDirtTable}=await import('/native-sprite-dirt.js');
- const {createNativeReferenceLink}=await import('/native-reference-link.js');
- const {NATIVE_PET_CONSTRUCTION_VTABLES:T}=await import('/native-pet-construction.js');
- const {createNativeHeapRecordViews}=await import('/native-actor-storage.js');
+ const {isNativeBackYardAreaTable}=await import('/petz/native-back-yard-construction.js');
+ const {createNativeSpriteDirt,isNativeDirtTable}=await import('/petz/native-sprite-dirt.js');
+ const {createNativeReferenceLink}=await import('/petz/native-reference-link.js');
+ const {NATIVE_PET_CONSTRUCTION_VTABLES:T}=await import('/petz/native-pet-construction.js');
+ const {createNativeHeapRecordViews}=await import('/petz/native-actor-storage.js');
  if(!R.debugOptions.status().paused||!isNativeBackYardAreaTable(a.field0))throw Error('Paused Back Yard required');
  const pet=m.actors.slice(0,m.actorCount).find(p=>p&&(p.execution.field3694&65535)===id&&p.execution.field3b64===a);
  if(!pet)throw Error('Selected live pet absent');

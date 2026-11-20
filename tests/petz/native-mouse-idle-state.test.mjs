@@ -1,16 +1,16 @@
-import {nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
-import {createNativeDownloadAreaConstruction} from '../../web/native-download-area-construction.js';
-import {constructNativeAdoptionReference} from '../../web/native-adoption-sprite-construction.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES} from '../../web/native-family-room-lair.js';
-import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
+import {nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
+import {createNativeDownloadAreaConstruction} from '../../web/petz/native-download-area-construction.js';
+import {constructNativeAdoptionReference} from '../../web/petz/native-adoption-sprite-construction.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES} from '../../web/petz/native-family-room-lair.js';
+import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeMouseIdleState} from '../../web/native-mouse-idle-state.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {createNativeMouseStateMachine} from '../../web/native-mouse-state-machine.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeMouseIdleState} from '../../web/petz/native-mouse-idle-state.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {createNativeMouseStateMachine} from '../../web/petz/native-mouse-state-machine.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],world={...heap.hostServices,getShlGlobals:()=>({flag2d:1,flag2b:0}),global66a810:{field50:0},global66a820:{field0:{},field110:[],field114:0,flag109:0},getNativeMouseIdleStackBytes:()=>new Uint8Array(0x78).fill(0xa5),popNativeMouseIdleScript:()=>1};const actor=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4));world.invokeNativeMouseActivationVirtual=(o,t,slot,...args)=>{events.push([slot,...args]);if(slot===0xe4||slot===0xe8)return 1;if(slot===0xd0)return{field4:0};if(slot===0x4a4)return actor;if(slot===0x34){args[0].field0=12;args[0].field4=16;return args[0];}return 0;};return{heap,world,events,actor,s:actor.execution,api:createNativeMouseIdleState(world)};}
 test('idle entry resets live fields and clears attachment, then advances original counter and playback',()=>{const f=fixture();f.s.field3d68=99;f.s.flag3d64=1;f.api.execute(f.actor,1,0);assert.equal(f.s.field31f8,0);assert.equal(f.s.field3d68,1);assert.equal(f.s.flag3da0,1);assert.equal(f.s.flag3d64,1);assert.deepEqual(f.events.map(x=>x[0]),[0xe8,0xdc,0xac,0x380,0xd0]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('scene gate reloads actor species flag between independent enable queries',()=>{const f=fixture();f.s.flag3d5c=1;f.world.invokeNativeMouseActivationVirtual=(o,t,slot)=>{f.events.push(slot);if(slot===0xe4){f.s.flag3d5c=0;return 1;}return 0;};f.api.execute(f.actor,1,0);assert.deepEqual(f.events,[0xe4,0xe8]);assert.equal(f.s.field3d68,0);assert.equal(f.heap.stackDiagnostics().frames,0);});

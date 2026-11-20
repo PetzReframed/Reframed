@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createNativeModuleUnloading} from "../../web/native-module-unloading.js";
-import {createNativeResourceLibrary} from "../../web/native-resource-library.js";
+import {createNativeModuleUnloading} from "../../web/petz/native-module-unloading.js";
+import {createNativeResourceLibrary} from "../../web/petz/native-resource-library.js";
 
 function fixture() {
   const queue={field0:null,field4:0,field8:0,shutdownFlags:0}, owned=new Set(), events=[];

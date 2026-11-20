@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 // GoalChewOnSprite53ab90..53ad2b (table5be31c) with hooked Pet and manager virtuals.
 function fixture(results={}){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),current={field34:7},events=[],manager={field0:{address:0x1234}},owner={execution:{field0:{address:0x5b88c0},field3d50:manager,field330c:null}},targets=()=>{const head={};head.field4=head;head.field8=head;return{field130:{field4:0},head};},target=targets(),shell={field30:1};
  const world={...heap.hostServices,global66acf8:targets(),getShell:()=>shell,resolveReferenceLinkHead:t=>t.head,getNativeGoalRegistry:()=>({field0:Array.from({length:16},(_,i)=>i===15?{field0:{address:0x5be31c}}:null),field4:16}),

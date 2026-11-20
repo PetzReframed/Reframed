@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {initializeNativeAdoptionDialogGlobals} from '../../web/native-adoption-dialogs.js';
-import {createNativeApplicationMessages} from '../../web/native-application-messages.js';
-import {claimNativeTaskContinuation} from '../../web/native-runtime-continuation.js';
-import {NATIVE_HAPPY_PET_CERTIFICATE_DIALOG,initializeNativeHappyPetCertificateGlobals,createNativeHappyPetCertificateCommand,createNativeHappyPetCertificateDialog} from '../../web/native-happy-pet-certificate.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {initializeNativeAdoptionDialogGlobals} from '../../web/petz/native-adoption-dialogs.js';
+import {createNativeApplicationMessages} from '../../web/petz/native-application-messages.js';
+import {claimNativeTaskContinuation} from '../../web/petz/native-runtime-continuation.js';
+import {NATIVE_HAPPY_PET_CERTIFICATE_DIALOG,initializeNativeHappyPetCertificateGlobals,createNativeHappyPetCertificateCommand,createNativeHappyPetCertificateDialog} from '../../web/petz/native-happy-pet-certificate.js';
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),put=(b,s)=>{b.set(Uint8Array.from(s+'\0',c=>c.charCodeAt(0)));};
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[],dc={kind:'paint-dc'},bitmap={kind:'certificate'},allocate=n=>heap.hostServices.allocateNativePetConstruction(n);

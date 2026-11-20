@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeSpriteLoading } from '../../web/native-sprite-loading.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeSpriteLoading } from '../../web/petz/native-sprite-loading.js';
 
 function fixture() {
   const sizes = [], memory = createNativeRuntimeMemory({ allocateBytes: size => {

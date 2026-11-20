@@ -2,7 +2,7 @@ import os,re,struct,unittest
 from pathlib import Path
 import pefile
 ROOT=Path(__file__).resolve().parents[2]
-# Cats eat mice (port addition, off by default; web/native-cat-mouse-food.js): the original bytes its three
+# Cats eat mice (port addition, off by default; web/petz/native-cat-mouse-food.js): the original bytes its three
 # hooks stand on, the original path it reuses (GoalEat's cat acquisition, Plan 92's eat-goal finish, the
 # Mouse's home routine) and the trait reads its rule is modelled on.
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'requires original game')
@@ -38,10 +38,10 @@ class CatMouseFoodEvidence(unittest.TestCase):
  def test_a_mouse_answers_no_to_is_cat_and_is_dog(self):
   # MouseSprite 5b7124 +14 (IsCat) and +18 (IsDog) are 4b2670 (xor al,al; ret), as for the Cursor 5b64c8: a pet that
   # knows a Mouse is asked its peer goals about it (5386b0 tests the peer's +14), which
-  # web/native-goal-candidate-filters.js answers 0.
+  # web/petz/native-goal-candidate-filters.js answers 0.
   self.assertEqual([self.slot(t,s) for t in (0x5b7124,0x5b64c8) for s in (0x14,0x18)],[0x4b2670]*4)
   self.assertEqual(self.read(0x4b2670,3),'32c0c3')
-  source=(ROOT/'web/native-goal-candidate-filters.js').read_text(encoding='utf-8')
+  source=(ROOT/'web/petz/native-goal-candidate-filters.js').read_text(encoding='utf-8')
   self.assertEqual(source.count('if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&(slot===0x14||slot===0x18))return 0;'),1)
 
  def test_stalk_goal_scores_low_playfulness_and_high_liveliness(self):
@@ -59,18 +59,18 @@ class CatMouseFoodEvidence(unittest.TestCase):
 
 class CatMouseFoodSource(unittest.TestCase):
  def test_the_rule_reads_the_flag_first_and_the_three_hooks_use_it(self):
-  module=(ROOT/'web'/'native-cat-mouse-food.js').read_text(encoding='utf-8')
+  module=(ROOT/'web'/'petz' / 'native-cat-mouse-food.js').read_text(encoding='utf-8')
   self.assertRegex(module,r'function isMouseFoodFor\(cat,sprite\)\{\s*if\(world\.nativeCatsEatMice!==true\)return false;')
   self.assertIn('export const NATIVE_CAT_MOUSE_LIVELINESS=90;',module)
   hooks={'native-goal-eat-filter.js':"if(child(target,0x18c,12)<=50&&!mouseFood(actor,target))return finish(0);",
          'native-pet-food-preference.js':"if(known(table)&&slot===0x4dc)return mouseFood(actor,args[0])?true:",
          'native-pet-event-dispatch.js':"if(world.takeNativeEatenMouseHome===undefined?createNativeCatMouseFood(world).eaten(target):low(call('takeNativeEatenMouseHome',target)))return;"}
   for name,text in hooks.items():
-   source=(ROOT/'web'/name).read_text(encoding='utf-8')
+   source=(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_text(encoding='utf-8')
    self.assertEqual(source.count(text),1,name);self.assertEqual(source.count("from './native-cat-mouse-food.js';"),1,name)
   # No other game module asks the rule: the Mouse's adjectives, the food search and the goal registry are untouched.
   users=sorted(p.name for p in (ROOT/'web').glob('*.js') if "from './native-cat-mouse-food.js'" in p.read_text(encoding='utf-8',errors='replace'))
   self.assertEqual(users,sorted(hooks))
-  self.assertIn('"/native-cat-mouse-food.js": ("native-cat-mouse-food.js", "text/javascript; charset=utf-8"),',(ROOT/'petz'/'server.py').read_text(encoding='utf-8'))
+  self.assertIn('"/petz/native-cat-mouse-food.js": ("petz/native-cat-mouse-food.js", "text/javascript; charset=utf-8"),',(ROOT/'petz'/'server.py').read_text(encoding='utf-8'))
 
 if __name__=='__main__':unittest.main()

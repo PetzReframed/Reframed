@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
-import {createNativeIntroResourcesFromPayload} from '../../web/native-intro-resources.js';
-import {createNativeIntroModulePlatform} from '../../web/native-intro-module-platform.js';
-import {createNativeResourceModuleRegistry,nativeResourceModuleReferences} from '../../web/native-texture-resources.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLoadStringA} from '../../web/native-load-string.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeShellStorage,createNativeShellOptionsStorage} from '../../web/native-shell-construction.js';
-import {initializeNativeApplicationRegistrationGlobals} from '../../web/native-application-registration.js';
-import {initializeNativeApplicationIntroGlobals,createNativeApplicationIntroSequence,NATIVE_INTRO_DIALOG} from '../../web/native-application-intro-sequence.js';
+import {createNativeIntroResourcesFromPayload} from '../../web/petz/native-intro-resources.js';
+import {createNativeIntroModulePlatform} from '../../web/petz/native-intro-module-platform.js';
+import {createNativeResourceModuleRegistry,nativeResourceModuleReferences} from '../../web/petz/native-texture-resources.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLoadStringA} from '../../web/petz/native-load-string.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeShellStorage,createNativeShellOptionsStorage} from '../../web/petz/native-shell-construction.js';
+import {initializeNativeApplicationRegistrationGlobals} from '../../web/petz/native-application-registration.js';
+import {initializeNativeApplicationIntroGlobals,createNativeApplicationIntroSequence,NATIVE_INTRO_DIALOG} from '../../web/petz/native-application-intro-sequence.js';
 const r=spawnSync('.venv/Scripts/python.exe',['-c','import json;from petz.import_assets import load_project_assets;from petz.native_intro_resources import native_intro_resource_packet;print(json.dumps(native_intro_resource_packet(load_project_assets())))'],{encoding:'utf8',maxBuffer:4*1024*1024});assert.equal(r.status,0,r.stderr);const payload=JSON.parse(r.stdout);
 test('original Intro module retains all seventeen data resources and its sole captured version export',async()=>{const registry=createNativeResourceModuleRegistry(),provider=await createNativeIntroResourcesFromPayload({payload,moduleRegistry:registry}),module=provider.modules[0],p=createNativeIntroModulePlatform({provider,resourceRoot:'C:\\Petz\\Resource'}),h=p.hostServices,before=nativeResourceModuleReferences(registry,module);assert.equal(provider.diagnostics().resources,17);assert.equal(provider.diagnostics().sourceBytes,1788906);assert.equal(h.loadLibraryA('C:\\Petz\\Resource\\Intro Retail.dll'),module);assert.equal(nativeResourceModuleReferences(registry,module),before+1);const entry=h.getProcAddress(module,'GetDLLVersion');assert.equal(h.getProcAddress(module,'GetLoadInfo'),null);assert.equal(h.invokeNativeDownloadExport(module,entry),0x44000004);assert.throws(()=>h.invokeNativeDownloadExport(module,{...entry}),/canonical/);for(const row of payload.modules[0].resources){const handle=provider.hostServices.findResource(module,row.name,row.type),lease=provider.hostServices.loadResource(module,handle);assert.deepEqual(Buffer.from(provider.hostServices.lockResource(lease)),Buffer.from(row.encoded,'base64'));provider.hostServices.freeResource(lease);}assert.equal(h.freeLibrary(module),true);assert.equal(nativeResourceModuleReferences(registry,module),before);assert.throws(()=>h.getProcAddress(module,'GetDLLVersion'),/acquired/);assert.equal(p.diagnostics().outstandingModules,0);});
 test('first-run sequence loads original species lists, templates and labels with real resource leases',async()=>{

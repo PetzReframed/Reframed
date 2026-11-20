@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeLnzFurLifecycle } from "../../web/native-lnz-fur-lifecycle.js";
-import { nativeLnzFurAllocationView as view, nativeLnzFurAllocationOwner as owner } from "../../web/native-lnz-fur-storage.js";
-import { createNativeLnzFurFinish } from "../../web/native-lnz-fur-finish.js";
-import { createNativeLnzFurParser } from "../../web/native-lnz-fur-parser.js";
+import { createNativeLnzFurLifecycle } from "../../web/petz/native-lnz-fur-lifecycle.js";
+import { nativeLnzFurAllocationView as view, nativeLnzFurAllocationOwner as owner } from "../../web/petz/native-lnz-fur-storage.js";
+import { createNativeLnzFurFinish } from "../../web/petz/native-lnz-fur-finish.js";
+import { createNativeLnzFurParser } from "../../web/petz/native-lnz-fur-parser.js";
 
 function fixture(parse = () => true) {
   const allocations = [], freed = [], events = [], live = new Set();

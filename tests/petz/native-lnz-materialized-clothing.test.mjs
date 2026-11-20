@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {createNativeLnzMaterializedWriting} from '../../web/native-lnz-materialized-writing.js';
-import {createNativeLnzSaveStreamPlatform} from '../../web/native-lnz-save-stream-platform.js';
-import {nativeLnzFurAllocationView} from '../../web/native-lnz-fur-storage.js';
-import {createNativeLnzClothingConstruction,nativeLnzClothingAllocationView} from '../../web/native-lnz-clothing-construction.js';
-import {createNativeLnzClothingAttachment} from '../../web/native-lnz-clothing-attachment.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {createNativeLnzMaterializedWriting} from '../../web/petz/native-lnz-materialized-writing.js';
+import {createNativeLnzSaveStreamPlatform} from '../../web/petz/native-lnz-save-stream-platform.js';
+import {nativeLnzFurAllocationView} from '../../web/petz/native-lnz-fur-storage.js';
+import {createNativeLnzClothingConstruction,nativeLnzClothingAllocationView} from '../../web/petz/native-lnz-clothing-construction.js';
+import {createNativeLnzClothingAttachment} from '../../web/petz/native-lnz-clothing-attachment.js';
 // Selected component composition, not an original-pet/save acceptance test.
 // Only geometry invalidation notification is observed at its host boundary;
 // all writer, stream, typed clothing, allocation and ownership bodies are real.

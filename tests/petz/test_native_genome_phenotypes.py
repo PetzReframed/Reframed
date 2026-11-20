@@ -26,7 +26,7 @@ class NativeGenomePhenotypesEvidence(unittest.TestCase):
             (0x4775f0,0x477696,'e0ec5bf2ebf9650811bb34a8f95de71367a668424cbce75f4bdc8618dc94318d'),
             (0x4764e0,0x47658f,'a2ef0dd4faaac170ad0d07cef1075c841f2528ebbc3ac60603c89c233ed06bb5'),
         ]: self.assertEqual(sha256(self.read(first,last-first)).hexdigest(),digest)
-        source=(Path(__file__).parents[2]/'web/native-genome-phenotypes.js').read_text()
+        source=(Path(__file__).parents[2]/'web/petz/native-genome-phenotypes.js').read_text()
         arrays=re.findall(r'Object.freeze\(\[([\d,]+)\]\)',source)
         self.assertEqual(len(arrays),2)
         for address,count,values in zip([0x5aa528,0x5aa69c],[93,18],arrays):

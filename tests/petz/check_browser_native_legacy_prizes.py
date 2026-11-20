@@ -33,7 +33,7 @@ from tests.petz.check_browser_native_surprise_lid_case import CASE_DROP
 ROOT=Path(__file__).parents[2]
 
 GIVE=r"""async(R,C,G,name)=>{
- const[{createNativeMiniGamePrize},{createNativeDownloadLoading},{NATIVE_MINI_GAME_LEGACY_PRIZE_NAMES}]=await Promise.all([import('/native-mini-game-prize.js'),import('/native-download-loading.js'),import('/native-mini-game-initialization.js')]);
+ const[{createNativeMiniGamePrize},{createNativeDownloadLoading},{NATIVE_MINI_GAME_LEGACY_PRIZE_NAMES}]=await Promise.all([import('/petz/native-mini-game-prize.js'),import('/petz/native-download-loading.js'),import('/petz/native-mini-game-initialization.js')]);
  const{world:w,heap:h}=R.owners,area=w.global66a820,game=area.field9d4?.field4;if(!game)throw Error('No running MiniGame');
  const s=game.execution,text=p=>{const b=h.bytes(p);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));},vector=Array.from({length:s.field4270},(_,i)=>text(h.readPointer(s.field426c,i*4))),index=vector.indexOf(name);
  if(index<0||index<vector.length-NATIVE_MINI_GAME_LEGACY_PRIZE_NAMES.length)throw Error('No legacy prize row '+name);
@@ -43,7 +43,7 @@ GIVE=r"""async(R,C,G,name)=>{
  w.loadNativeHostToyDownload=function(...a){const actor=oldLoad?oldLoad.apply(this,a):createNativeDownloadLoading(w,h).load(...a);loads.push({path:String.fromCharCode(...a[1]).split('\0')[0],selector:a[2],token:actor?h.token(actor):0});return actor;};
  try{createNativeMiniGamePrize(w).give(game);}finally{w.nextRandom=oldRandom;if(oldLoad===undefined)delete w.loadNativeHostToyDownload;else w.loadNativeHostToyDownload=oldLoad;}
  return{name,index,count:vector.length,draws,load:loads[0]??null,loads:loads.length,smokeVisible:s.field4278.execution.flag3c60};}"""
-TOYS=r"""async(R,C,G,names)=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m}=R.owners,tok=x=>x?h.token(x):0,modules=names.map(n=>'Toyz/'+n+'.toy');
+TOYS=r"""async(R,C,G,names)=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m}=R.owners,tok=x=>x?h.token(x):0,modules=names.map(n=>'Toyz/'+n+'.toy');
  return m.actors.slice(0,m.actorCount).filter(a=>a&&modules.includes(a.execution.field0?.module?.container)).map(a=>{const s=a.execution;return{module:s.field0.module.container,kind:nativeFamilyRoomToyKind(s.field0),token:tok(a),id:s.field3694&65535,film:!!s.field3c24,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(w.global66a820),host:s.field3b64?.execution?(s.field3b64.execution.field0?.module?.container??('id '+(s.field3b64.execution.field3694&65535))):null,held:tok(s.field3c38)===tok(w.global66a338),saveable:!!s.flag366a};});}"""
 PET_RECT=r"""R=>{const{world:w,heap:h,manager:m}=R.owners,p=m.actors.slice(0,m.actorCount).find(a=>a&&(a.execution.field3694&65535)===3004),s=p?.execution;return s&&h.token(s.field3b64)===h.token(w.global66a820)?[s.field140,s.field144,s.field148,s.field14c]:null;}"""
 GAME=r"""R=>{const c=R.owners.world.global66a820.field9d4,g=c?.field4;return{controller:c?{active:c.flag14,type:c.field8}:null,state:g?g.execution.field3c6c:null};}"""
@@ -180,7 +180,7 @@ def run(browser,origin,args):
    if all(h and h['inArea'] and not h['held'] for h in held):break
    assert time.monotonic()<until,held;ticks(20)
   progress('legacy-prizes-before-reload',toys=held)
-  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   poll('()=>entryModule.applicationSession.snapshot().phase==="playing"');ticks(20)
   relaunched=native(page,AREA)
   if relaunched!='Arabia':

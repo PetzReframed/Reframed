@@ -1,22 +1,22 @@
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
-import {NATIVE_SPRITE_TREAT_BOX_MODULES,NATIVE_SPRITE_SEED_BOX_MODULES} from '../../web/native-sprite-treat-box.js';
-import {NATIVE_SPRITE_FOOD_MODULES} from '../../web/native-sprite-food.js';
-import {NATIVE_SPRITE_SPRAY_MODULES} from '../../web/native-sprite-spray.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
+import {NATIVE_SPRITE_TREAT_BOX_MODULES,NATIVE_SPRITE_SEED_BOX_MODULES} from '../../web/petz/native-sprite-treat-box.js';
+import {NATIVE_SPRITE_FOOD_MODULES} from '../../web/petz/native-sprite-food.js';
+import {NATIVE_SPRITE_SPRAY_MODULES} from '../../web/petz/native-sprite-spray.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null,getNativeXmasTreeStackBytes:(_a,n)=>new Uint8Array(n),getNativeXmasDecorationStackBytes:(_a,n)=>new Uint8Array(n),getNativeXmasBoxStackBytes:(_a,n)=>new Uint8Array(n),getNativeStoolStackBytes:(_a,n)=>new Uint8Array(n),getNativeLegacyFeederStackBytes:(_a,n)=>new Uint8Array(n),getNativeBugBarnStackBytes:(_a,n)=>new Uint8Array(n),getNativeCatnipPlantStackBytes:(_a,n)=>new Uint8Array(n),getNativeMarbleVaseStackBytes:(_a,n)=>new Uint8Array(n),getNativeJackOLanternStackBytes:(_a,n)=>new Uint8Array(n),getNativePropellerPlaneStackBytes:(_a,n)=>new Uint8Array(n),getNativeLegacySnowGlobeStackBytes:(_a,n)=>new Uint8Array(n),getNativePaintBrushStackBytes:(_a,n)=>new Uint8Array(n),getNativePaintCanStackBytes:(_a,n)=>new Uint8Array(n),getNativePaintLifecycleStackBytes:(_a,n)=>new Uint8Array(n),getNativePaintModuleStackBytes:(_a,n)=>new Uint8Array(n),getShlGlobals:()=>({field2ac:{field0:0,field8:1024}}),getNativeSurpriseStackBytes:(_a,n)=>new Uint8Array(n),getNativeLegacyVacuumStackBytes:(_a,n)=>new Uint8Array(n),getNativeRedToyCarStackBytes:(_a,n)=>new Uint8Array(n),getNativeLegacySkateboardBehaviorStackBytes:(_a,n)=>new Uint8Array(n),getNativeSkateboardStackBytes:(_a,n)=>new Uint8Array(n),getNativeFluteStackBytes:(_a,n)=>new Uint8Array(n),reportNativeDownloadNotFound:()=>{},global66a598:null,global66a59c:0,global66a5a0:0,global66a348:null,global66a34c:0,global66a350:0,global66a578:null,global66a57c:0,global66a580:0,getNativeLegacySnowflakeStackBytes:(_a,n)=>new Uint8Array(n),getNativeFleaCircusStackBytes:(_a,n)=>new Uint8Array(n),getNativeFishFoodStackBytes:(_a,n)=>new Uint8Array(n),getNativeGoldfishBowlStackBytes:(_a,n)=>new Uint8Array(n),getNativeGoldfishStackBytes:(_a,n)=>new Uint8Array(n),getNativeMedicineBottleStackBytes:(_a,n)=>new Uint8Array(n),getNativeDogbedStackBytes:(_a,n)=>new Uint8Array(n),getNativeCarpetStackBytes:(_a,n)=>new Uint8Array(n),getNativeSimpleClockStackBytes:(_a,n)=>new Uint8Array(n),getNativeEasterBasketStackBytes:(_a,n)=>new Uint8Array(n),getNativeEasterEggStackBytes:(_a,n)=>new Uint8Array(n)},info=nativeLoadInfoStorage(world.allocateNativePetConstruction(0x430));info.field308=0;info.field0=123;return{heap,world,info,api:createNativeFamilyRoomToyFactory(world,heap)};}
-import {createNativePetState10} from '../../web/native-pet-state10.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeAdoptionBallConstruction} from '../../web/native-adoption-ball-construction.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
-import {isNativeAlpoSharedSetUsedTable} from '../../web/native-alpo-sprite-tables.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativePetState10} from '../../web/petz/native-pet-state10.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
+import {isNativeAlpoSharedSetUsedTable} from '../../web/petz/native-alpo-sprite-tables.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 
 // BumpNearbyToys (Pet +954) ends with each bumped sprite's own +274 SetUsed(pet). 541 of the 612
 // AlpoSprite classes keep AlpoSprite::SetUsed 4a88f0, routed table-driven (isNativeAlpoSharedSetUsedTable);

@@ -25,11 +25,11 @@ from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.check_browser_native_goto import SAVED_PET, PET, AREA, SNAPSHOT, travel
 from tests.petz.check_browser_native_carrying import ACTOR, PAGE, STATE, SCRUFF
 
-TRAIT5 = "async R=>{const {createNativeTraitMapping}=await import('/native-trait-mapping.js');" + ACTOR + """
+TRAIT5 = "async R=>{const {createNativeTraitMapping}=await import('/petz/native-trait-mapping.js');" + ACTOR + """
  const heap=R.owners.heap,rows=heap.readPointer(a.execution.field4b64.field5bb84,4),b=heap.bytes(rows,5*32,32),d=new DataView(b.buffer,b.byteOffset,32);
  const before=createNativeTraitMapping(a,world).value(5,a);d.setInt32(4,0,true);d.setInt32(0x14,0,true);return[before,createNativeTraitMapping(a,world).value(5,a)];}"""
 # The pet's +318 point, the Shell screen bottom and +3e08 (the feet landing needs bottom - y >= 4 x +3e08).
-GEOMETRY = "async R=>{const {createNativePetRelativePoint}=await import('/native-pet-relative-point.js');" + ACTOR + PAGE + """
+GEOMETRY = "async R=>{const {createNativePetRelativePoint}=await import('/petz/native-pet-relative-point.js');" + ACTOR + PAGE + """
  const p=createNativePetRelativePoint(world).relativePoint(a,{},a),shell=world.getShlGlobals();
  return{point:[p.field0,p.field4],page:page(p.field0,p.field4),bottom:shell.field2b8,e08:a.execution.field3e08,scale:box.height/client.clientHeight};}"""
 OBSERVE = """(R,C,G)=>{""" + ACTOR + """
@@ -52,7 +52,7 @@ def run(browser, origin, runtime):
         page.on('pageerror', lambda error: errors.append(getattr(error, 'stack', None) or str(error)))
         page.on('worker', lambda worker: worker.on('console', lambda message: errors.append(message.text) if message.type == 'error' else None))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=240):
             until = time.monotonic() + timeout

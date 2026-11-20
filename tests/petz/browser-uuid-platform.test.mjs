@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserUuidPlatform} from '../../web/browser-uuid-platform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeSavedGuid} from '../../web/native-saved-guid.js';
+import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeSavedGuid} from '../../web/petz/native-saved-guid.js';
 const {uuidEqual}=createBrowserUuidPlatform().hostServices;
 test('RPC GUID equality compares all16 original bytes and publishes successful status',()=>{const a=Uint8Array.from({length:16},(_,i)=>i+1),status={field0:-1};assert.equal(uuidEqual(a,a.slice(),status),1);assert.equal(status.field0,0);for(let i=0;i<16;i++){const b=a.slice();b[i]^=128;status.field0=-1;assert.equal(uuidEqual(a,b,status),0);assert.equal(status.field0,0);}assert.equal(uuidEqual(new Uint8Array(16),new Uint8Array(16),status),1);});
 test('shared native status record preserves neighbors and aliases are written before comparison',()=>{const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),storage=h.registerStackStorage(new Uint8Array(24).fill(165)),view=createNativeHeapRecordViews(h,storage).record(4,4),a=Uint8Array.from({length:16},(_,i)=>i+1);assert.equal(uuidEqual(a,a.slice(),view),1);assert.deepEqual([...h.bytes(storage)],Array.from({length:24},(_,i)=>i>=4&&i<8?0:165));for(const offset of[0,4,8,12]){const first=a.slice(),second=a.slice();assert.equal(uuidEqual(first,second,first.subarray(offset,offset+4)),0);assert.deepEqual([...first.subarray(offset,offset+4)],[0,0,0,0]);}h.releaseStackStorage(storage);assert.equal(h.stackDiagnostics().frames,0);});

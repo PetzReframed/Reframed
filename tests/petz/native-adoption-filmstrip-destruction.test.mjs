@@ -1,11 +1,11 @@
-import {createNativeAlpoInitialization} from '../../web/native-alpo-initialization.js';
-import {nativeStackStorage} from '../../web/native-stack-storage.js';
+import {createNativeAlpoInitialization} from '../../web/petz/native-alpo-initialization.js';
+import {nativeStackStorage} from '../../web/petz/native-stack-storage.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionBackgroundConstruction} from '../../web/native-adoption-background-construction.js';
-import {nativeAdoptionBackgroundFilmTables,isNativeAdoptionBackgroundFilmTable} from '../../web/native-adoption-background-initialization.js';
-import {createNativeFilmstripLoading} from '../../web/native-filmstrip-loading.js';
-import {createNativeAlpoDestruction} from '../../web/native-alpo-destruction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionBackgroundConstruction} from '../../web/petz/native-adoption-background-construction.js';
+import {nativeAdoptionBackgroundFilmTables,isNativeAdoptionBackgroundFilmTable} from '../../web/petz/native-adoption-background-initialization.js';
+import {createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeAlpoDestruction} from '../../web/petz/native-alpo-destruction.js';
 const module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'};
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),freed=[],world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1})},free=world.freeNativePetConstruction;world.freeNativePetConstruction=p=>{freed.push(heap.owner(p));free(p);};const actor=createNativeAdoptionBackgroundConstruction(world).construct(world.allocateNativePetConstruction(0x3c84),module),strip=createNativeFilmstripLoading(world).construct(world.allocateNativePetConstruction(0x150),null),tables=nativeAdoptionBackgroundFilmTables(module);strip.field114=createNativeAlpoInitialization(null,world).constructStack(world.allocateNativePetConstruction(0xa4));createNativeAlpoInitialization(null,world).initStack(strip.field114,8);strip.field0=tables.root;strip.field8=tables.member;actor.execution.field3c24=strip;return{heap,world,actor,strip,tables,freed};}
 test('actual Adoption Alpo film releases its Filmstrip and owned Stack through shared destructor',()=>{const f=fixture(),strip=f.heap.owner(f.strip),stack=f.heap.owner(f.strip.field114),words=f.heap.owner(nativeStackStorage(f.strip.field114).words);createNativeAlpoDestruction(f.world).destroy(f.actor);assert.equal(f.actor.execution.field3c24,null);for(const owner of [strip,stack,words])assert.equal(f.freed.filter(x=>x===owner).length,1);assert.equal(f.heap.bytes(f.actor).length,0x3c84);});

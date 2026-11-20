@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetHandleCatnipped} from '../../web/native-pet-handle-catnipped.js';
-import {createNativePetUpdate} from '../../web/native-pet-update.js';
-import {runNativeSynchronousTask} from '../../web/native-runtime-continuation.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePetHandleCatnipped} from '../../web/petz/native-pet-handle-catnipped.js';
+import {createNativePetUpdate} from '../../web/petz/native-pet-update.js';
+import {runNativeSynchronousTask} from '../../web/petz/native-runtime-continuation.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 // Pet+510 51f0d0 with hooked pet, GoalManager, attitude and history virtuals:
 // reaction order, goal tokens and the argument's default-goal gate
 // (tests/petz/test_native_pet_handle_catnipped.py pins the bytes).

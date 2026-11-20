@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {constructNativeAdoptionSprite} from '../../web/native-adoption-sprite-construction.js';
-import {createNativeAdoptionThumbnails} from '../../web/native-adoption-thumbnails.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {constructNativeAdoptionSprite} from '../../web/petz/native-adoption-sprite-construction.js';
+import {createNativeAdoptionThumbnails} from '../../web/petz/native-adoption-thumbnails.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeAdoptionThumbnailStackBytes:(_actor,n)=>new Uint8Array(n).fill(0xa5),global66a59c:0},actor=constructNativeAdoptionSprite(heap,world.allocateNativePetConstruction(0x3d2c),world);return{heap,world,actor,api:createNativeAdoptionThumbnails(world)};}
 test('zero breed roster retains actual PetzNew(0) owner without module lookup',()=>{const f=fixture();f.api.load(f.actor);assert.equal(f.heap.bytes(f.actor.execution.field3d18).length,1);assert.equal(f.heap.bytes(f.actor.execution.field3d18)[0],0);});
 test('old bitmap cleanup reloads live count and publishes new zero-size vector only after free',()=>{const f=fixture(),old=f.world.allocateNativePetConstruction(8),first={},second={},deleted=[];f.heap.pointerWords(old)[0]=first;f.heap.pointerWords(old)[1]=second;f.actor.execution.field3d18=old;f.world.global66a59c=2;f.world.deleteObject=value=>{deleted.push(value);f.world.global66a59c=0;return true;};f.api.load(f.actor);assert.deepEqual(deleted,[first]);assert.throws(()=>f.heap.bytes(old),/freed/);assert.notEqual(f.actor.execution.field3d18,old);assert.equal(f.heap.bytes(f.actor.execution.field3d18).length,1);});

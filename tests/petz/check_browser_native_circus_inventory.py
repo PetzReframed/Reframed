@@ -26,11 +26,11 @@ from tests.petz.prepare_native_circus_candidate import DEFAULT_DESTINATION, fami
 from tests.petz.native_candidate_bundle import SHARED_BUNDLE, require_complete
 
 STATE = """async(R,C,G,remember)=>{
- const {isNativeCircusAreaTable}=await import('/native-circus-area-construction.js');
- const {nativeCircusPropTables}=await import('/native-circus-props.js');
- const {nativeCircusPumpTables}=await import('/native-circus-pump.js');
- const {isNativeCircusWagonTable}=await import('/native-circus-wagon-shelves.js');
- const {nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');
+ const {isNativeCircusAreaTable}=await import('/petz/native-circus-area-construction.js');
+ const {nativeCircusPropTables}=await import('/petz/native-circus-props.js');
+ const {nativeCircusPumpTables}=await import('/petz/native-circus-pump.js');
+ const {isNativeCircusWagonTable}=await import('/petz/native-circus-wagon-shelves.js');
+ const {nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');
  const {world:w,heap:h,manager:m}=R.owners,a=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean);
  const tok=x=>x?h.token(x):0,live=new Set(all.map(tok)),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
  const p=nativeCircusPropTables(a.field0.module),pumpTable=nativeCircusPumpTables(a.field0.module);
@@ -122,7 +122,7 @@ def run(browser, origin, runtime, attempt, scope="candidate"):
         assert second['wagon']['token'] != first['wagon']['token'], (first, second)
         # Abrupt page reload: no native Close and no injected storage mutation.
         page.reload()
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         fresh = enter(page, poll, tick)
         page.screenshot(path=f'local/circus-inventory-{scope}-{runtime}-{attempt}-{fresh["layout"]}.png')
@@ -171,7 +171,7 @@ def main():
     class Handler(base):
         def log_message(self, *args): pass
         def do_GET(self):
-            if overlay is not None and self.path == '/native-family-room-toy-resource-inventory.js':
+            if overlay is not None and self.path == '/petz/native-family-room-toy-resource-inventory.js':
                 self.send_data(200, overlay, 'text/javascript; charset=utf-8'); return
             super().do_GET()
     server = PetzHTTPServer(('127.0.0.1', 0), Handler)
@@ -181,8 +181,8 @@ def main():
         with urlopen(origin+'/api/native-application/manifest.json') as response: served_manifest=json.load(response)
         assert served_manifest==json.loads((bundle/'manifest.json').read_text(encoding='utf-8')), 'Served bundle differs from selected bundle'
         assert any(entry['key']=='circus' for entry in served_manifest['entries']), 'Selected bundle has no Circus packet'
-        with urlopen(origin+'/native-family-room-toy-resource-inventory.js') as response: served_inventory=response.read()
-        expected_inventory=(Path(__file__).parents[2]/'web/native-family-room-toy-resource-inventory.js').read_bytes() if args.published else overlay
+        with urlopen(origin+'/petz/native-family-room-toy-resource-inventory.js') as response: served_inventory=response.read()
+        expected_inventory=(Path(__file__).parents[2]/'web/petz/native-family-room-toy-resource-inventory.js').read_bytes() if args.published else overlay
         assert served_inventory==expected_inventory, 'Served toy inventory differs from selected mode'
         provenance={'scope':scope,'bundle':str(bundle),'packets':len(served_manifest['entries']),'manifestSha256':hashlib.sha256((bundle/'manifest.json').read_bytes()).hexdigest(),'inventorySha256':hashlib.sha256(served_inventory).hexdigest(),'candidateOverlay':overlay is not None}
         print(json.dumps({'stage':'circus-resource-provenance',**provenance}),flush=True)

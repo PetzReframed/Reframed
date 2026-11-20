@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeSoundMixer, createNativeSoundMixerStorage, createNativeSoundBufferPool } from '../../web/native-sound-mixer.js';
-import { createNativeSoundStartup } from '../../web/native-sound-startup.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeSoundMixer, createNativeSoundMixerStorage, createNativeSoundBufferPool } from '../../web/petz/native-sound-mixer.js';
+import { createNativeSoundStartup } from '../../web/petz/native-sound-startup.js';
 
 function fixture() {
   const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n).fill(0xa5) });

@@ -74,7 +74,7 @@ class NativeBallzHeaderTests(unittest.TestCase):
         node = root / ".venv" / "Lib" / "site-packages" / "playwright" / "driver" / "node.exe"
         program = r"""
 import fs from "node:fs";
-import { createNativeBallzHeader } from "./web/native-ballz-header.js";
+import { createNativeBallzHeader } from "./web/petz/native-ballz-header.js";
 const inputs = JSON.parse(fs.readFileSync(0, "utf8"));
 const results = inputs.map(input => {
   const bytes = new Uint8Array(Buffer.from(input.bytes, "base64"));

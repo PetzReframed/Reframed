@@ -35,7 +35,7 @@ from tests.petz.check_browser_native_goto import SNAPSHOT, AREA
 from tests.petz.check_browser_rehoming import adopt
 
 # The adopted dog (species +3ac8 = 1) in the current Area, and a Tennis Ball made beside it.
-SETUP = r"""async(R,C,G)=>{const {createNativeToySpawn}=await import('/native-toy-spawn.js'),{createNativeSceneMembership}=await import('/native-scene-membership.js'),{createNativeAlpoDrawPoint}=await import('/native-alpo-draw-point.js'),{isNativeBreedVtable}=await import('/native-breed-startup-values.js');
+SETUP = r"""async(R,C,G)=>{const {createNativeToySpawn}=await import('/petz/native-toy-spawn.js'),{createNativeSceneMembership}=await import('/petz/native-scene-membership.js'),{createNativeAlpoDrawPoint}=await import('/petz/native-alpo-draw-point.js'),{isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');
  const {world,manager,heap}=R.owners,area=world.global66a820;
  const dog=manager.actors.slice(0,manager.actorCount).find(a=>{try{const s=a.execution;return isNativeBreedVtable(s.field0)&&s.field3b64===area&&s.field3ac8===1;}catch{return false;}});
  if(!dog)return{dog:null};
@@ -44,8 +44,8 @@ SETUP = r"""async(R,C,G)=>{const {createNativeToySpawn}=await import('/native-to
  const s=dog.execution,x=((s.field140+s.field148)>>1)+50,y=s.field14c-5;createNativeAlpoDrawPoint(toy,world).setDrawPoint({},x,y);
  G.switchCheck={dog,toy,given:0};return{dog:heap.token(dog),toy:heap.token(toy),at:[x,y]};}"""
 # Goal 100 (GoalSwitchSprite) toward the ball at priority 99, as browser-cheat-hosts.js addGoalTask adds a goal.
-GOAL = r"""async(R,C,G)=>{const {nativeRuntimeMemoryFor}=await import('/native-runtime-memory.js'),{createNativeHeapRecordViews}=await import('/native-actor-storage.js'),{createNativeReferenceLink,constructNativeSpriteReference}=await import('/native-reference-link.js');
- const {createNativeGoalTokens}=await import('/native-petting-cleanup.js'),{createNativePetGoalNotification}=await import('/native-pet-goal-notification.js'),{createNativeGoalInsertion}=await import('/native-goal-insertion.js'),{runNativeSynchronousTask}=await import('/native-runtime-continuation.js');
+GOAL = r"""async(R,C,G)=>{const {nativeRuntimeMemoryFor}=await import('/shared/native-runtime-memory.js'),{createNativeHeapRecordViews}=await import('/petz/native-actor-storage.js'),{createNativeReferenceLink,constructNativeSpriteReference}=await import('/petz/native-reference-link.js');
+ const {createNativeGoalTokens}=await import('/petz/native-petting-cleanup.js'),{createNativePetGoalNotification}=await import('/petz/native-pet-goal-notification.js'),{createNativeGoalInsertion}=await import('/petz/native-goal-insertion.js'),{runNativeSynchronousTask}=await import('/petz/native-runtime-continuation.js');
  const {world}=R.owners,{dog,toy}=G.switchCheck,empty='global66acf8' in world?world.global66acf8:world.getNativeNullSprite();
  function* add(){const heap=nativeRuntimeMemoryFor(dog),raw=heap.registerStackStorage(new Uint8Array(0x180)),views=createNativeHeapRecordViews(heap,raw),links=createNativeReferenceLink(world),notes=createNativePetGoalNotification(world);
   for(let n=0x140;n<0x160;n+=4)views.pointers.add(n);const goal=notes.projectGoal(views,0),second=constructNativeSpriteReference(views.record(0x150,16)),first=constructNativeSpriteReference(views.record(0x140,16));

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserFramePresenter} from '../../web/browser-frame-presenter.js';
-import {createBrowserWorkerCanvases,WORKER_CANVAS} from '../../web/browser-worker-canvas.js';
+import {createBrowserFramePresenter} from '../../web/petz/browser-frame-presenter.js';
+import {createBrowserWorkerCanvases,WORKER_CANVAS} from '../../web/petz/browser-worker-canvas.js';
 function fixture(){
  const pending=[],sent=[],raf=[],element={style:{},hidden:true},field={style:{}};let now=0,pixel=null;
  globalThis.OffscreenCanvas=class{constructor(w,h){this.width=w;this.height=h;this.pixel='initial';}getContext(){return{};}};

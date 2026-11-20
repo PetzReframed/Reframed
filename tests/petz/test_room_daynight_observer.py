@@ -12,7 +12,7 @@ class RoomDaynightObserver(unittest.TestCase):
    changed=copy.deepcopy(media);changed['lastTransition']['before'][field]=value;self.assertFalse(settled_area_fade(changed),field)
   self.assertTrue(settled_area_fade(dict(state,fade=1)))
  def test_observer_is_guarded_and_calls_original_once(self):
-  source=(ROOT/'web/native-area-media-transition.js').read_text(encoding='utf-8')
+  source=(ROOT/'web/petz/native-area-media-transition.js').read_text(encoding='utf-8')
   observed=observe_media_source(source)
   self.assertEqual(observed.count('result=observedUpdateNativeAreaMediaTransition(area,world)'),1)
   self.assertIn('trace.rows.length>128',observed)

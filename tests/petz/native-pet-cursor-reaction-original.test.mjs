@@ -1,10 +1,10 @@
-import {createNativePlanFollowSprite} from '../../web/native-plan-follow-sprite.js';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
+import {createNativePlanFollowSprite} from '../../web/petz/native-plan-follow-sprite.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativePetEventDispatch} from '../../web/native-pet-event-dispatch.js';
-import {nativePetEventRow,createNativePetEventInsertion} from '../../web/native-pet-event-insertion.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativePetEventDispatch} from '../../web/petz/native-pet-event-dispatch.js';
+import {nativePetEventRow,createNativePetEventInsertion} from '../../web/petz/native-pet-event-insertion.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 
 test('original writable Pouncer cursor reactions execute connected native children and goal insertion',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor})=>{
  world.getNativePetCursorReactionStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeEmotionalGoalStackBytes=n=>new Uint8Array(n).fill(0xa5);

@@ -1,4 +1,4 @@
-import { createNativePickupAction } from "/native-pickup-action.js";
+import { createNativePickupAction } from "/petz/native-pickup-action.js";
 
 export default async function (test, equal, assert) {
   const object = id => ({ kind: "object", id });

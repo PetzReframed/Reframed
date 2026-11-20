@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativePetActionMapping} from '../../web/native-pet-action-mapping.js';
-import {createNativeStackReset} from '../../web/native-stack-reset.js';
-import {resolveNativeStack} from '../../web/native-stack-storage.js';
-import {createNativeFrameUpdate} from '../../web/native-frame-update.js';
+import {createNativePetActionMapping} from '../../web/petz/native-pet-action-mapping.js';
+import {createNativeStackReset} from '../../web/petz/native-stack-reset.js';
+import {resolveNativeStack} from '../../web/petz/native-stack-storage.js';
+import {createNativeFrameUpdate} from '../../web/petz/native-frame-update.js';
 
 // Isolated script mechanics with an original saved cat and production resource,
 // frame, gaze, fudger and sound handlers. No world updates during playback:

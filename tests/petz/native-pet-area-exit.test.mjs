@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetAreaExit} from '../../web/native-pet-area-exit.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
-import {createNativeAdoptionDoor} from '../../web/native-adoption-door.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
+import {createNativePetAreaExit} from '../../web/petz/native-pet-area-exit.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
+import {createNativeAdoptionDoor} from '../../web/petz/native-adoption-door.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
 
 test('restriction resolves canonical enclosing Door and Case then invokes their false pet virtual',()=>{
  for(const door of[false,true]){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0,global66a338:{},global66a820:{field110:null,field114:0}},parent=door?createNativeAdoptionDoor(world).construct(world.allocateNativePetConstruction(0x3ca4)):createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc)),actor={execution:{field0:{address:0x5b7e28},field3c38:null,field3b64:parent.execution.field3430}};let casts=0;
@@ -22,7 +22,7 @@ test('exit captures event rows/count, reloads all actor/manager tables, and reta
 test('canonical null held-object release reads actual pointer and does not invent a release callback',()=>{
  const actor={execution:{field0:{address:0x5b7e28},field32fc:null}},api=createNativePetAreaExit({});assert.equal(api.invoke(actor,actor,actor.execution.field0,0x3a0,-1,666),undefined);});
 test('held sprite: +3a0 runs DetachSprites 4b6ee0 and drops it into the scene being left',async()=>{
- const {createNativeActorStorage}=await import('../../web/native-actor-storage.js'),{constructNativeSpriteReference}=await import('../../web/native-reference-link.js');
+ const {createNativeActorStorage}=await import('../../web/petz/native-actor-storage.js'),{constructNativeSpriteReference}=await import('../../web/petz/native-reference-link.js');
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),heads=new Map(),events=[],scene={};
  const sprite=()=>{const a=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');a.execution.field0={address:0x5b88c0};a.field130={field4:0};const head={};head.field4=head;head.field8=head;heads.set(a,head);for(const name of['field3b7c','field4930'])constructNativeSpriteReference(a.execution[name]);return a;};
  const pet=sprite(),toy=sprite();pet.execution.field32fc=toy;
@@ -35,7 +35,7 @@ test('held sprite: +3a0 runs DetachSprites 4b6ee0 and drops it into the scene be
 });
 
 test('forced goal clear still executes real holder query and reloads manager table for each descending deletion',async()=>{
- const {NATIVE_GOAL_MANAGER_VTABLE}=await import('../../web/native-pet-managers.js');const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,global66a338:{cursor:true},global66a820:{field110:null,field114:0}},owner={execution:{field0:{address:0x5b7e28},field3c38:null,field32fc:null,field3b64:null,field3ce4:0}},manager={field0:NATIVE_GOAL_MANAGER_VTABLE,field10:owner,field14:Array.from({length:10},()=>({field4:-1}))},freed=[];const free=world.freeNativePetConstruction;world.freeNativePetConstruction=p=>{freed.push(p);free(p);};const api=createNativePetAreaExit(world);
+ const {NATIVE_GOAL_MANAGER_VTABLE}=await import('../../web/petz/native-pet-managers.js');const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,global66a338:{cursor:true},global66a820:{field110:null,field114:0}},owner={execution:{field0:{address:0x5b7e28},field3c38:null,field32fc:null,field3b64:null,field3ce4:0}},manager={field0:NATIVE_GOAL_MANAGER_VTABLE,field10:owner,field14:Array.from({length:10},()=>({field4:-1}))},freed=[];const free=world.freeNativePetConstruction;world.freeNativePetConstruction=p=>{freed.push(p);free(p);};const api=createNativePetAreaExit(world);
  api.invoke(owner,manager,manager.field0,0x34,-1,1);assert.equal(freed.length,2,'force flag still executes holder outer and query temporary ownership');
  owner.execution.field0={address:777};manager.field14.forEach(row=>row.field4=1);const calls=[];world.invokeNativePetAreaExitVirtual=(actor,receiver,table,slot,...args)=>{calls.push([table,slot,...args]);if(slot===0x358){manager.field0={address:888};return 1;}if(slot===0x24)manager.field0={address:table.address+1};};
  api.invoke(owner,manager,NATIVE_GOAL_MANAGER_VTABLE,0x34,-1,1);assert.deepEqual(calls.slice(1,11).map(row=>row.slice(1)),Array.from({length:10},(_,i)=>[0x24,9-i,0]));assert.deepEqual(calls.slice(1).map(row=>row[0].address),Array.from({length:11},(_,i)=>888+i));assert.equal(calls.at(-1)[1],0x28);

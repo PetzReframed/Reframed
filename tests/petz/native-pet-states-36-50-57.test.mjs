@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetState36} from '../../web/native-pet-state36.js';
-import {createNativePetState57} from '../../web/native-pet-state57.js';
-import {createNativePetState50} from '../../web/native-pet-state50.js';
-import {createNativePetEatFood} from '../../web/native-pet-eat-food.js';
+import {createNativePetState36} from '../../web/petz/native-pet-state36.js';
+import {createNativePetState57} from '../../web/petz/native-pet-state57.js';
+import {createNativePetState50} from '../../web/petz/native-pet-state50.js';
+import {createNativePetEatFood} from '../../web/petz/native-pet-eat-food.js';
 
 // States36 4fde60 (eat captured), 57 57c6f0 (steal held toy), 50 575890
 // (jump to ceiling) and the Pet+4d4/+4d8 eat bodies 4fe750/4fe890.

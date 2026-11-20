@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSoundWavePlayback} from '../../web/native-sound-wave-playback.js';
-import {createNativeWaveFileLoading} from '../../web/native-wave-file-loading.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createBrowserNativeReadFilePlatform} from '../../web/browser-native-read-file-platform.js';
-import {createBrowserAcmPlatform} from '../../web/browser-acm-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSoundWavePlayback} from '../../web/petz/native-sound-wave-playback.js';
+import {createNativeWaveFileLoading} from '../../web/petz/native-wave-file-loading.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createBrowserNativeReadFilePlatform} from '../../web/petz/browser-native-read-file-platform.js';
+import {createBrowserAcmPlatform} from '../../web/petz/browser-acm-platform.js';
 function pcm(){const b=new Uint8Array(48),d=new DataView(b.buffer);for(const [o,x]of [[0,0x46464952],[4,40],[8,0x45564157],[12,0x20746d66],[16,16],[24,22050],[28,22050],[36,0x61746164],[40,4]])d.setUint32(o,x,true);for(const [o,x]of [[20,1],[22,1],[32,1],[34,8]])d.setUint16(o,x,true);b.set([1,2,3,4],44);return b;}
 function fixture(source=pcm()){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeWaveFileLoadingStackBytes:(_w,n)=>new Uint8Array(n).fill(0xa5)},filesystem=createBrowserRuntimeFilesystem({files:[{path:'C:\\Game\\sound.wav',bytes:source}],currentDirectory:'C:\\Game'}),platform=createBrowserNativeReadFilePlatform({filesystem,fallback:{getLastError:()=>0}});Object.assign(world,platform.hostServices,createBrowserAcmPlatform(heap).hostServices);const waveApi=createNativeSoundWavePlayback(world),wave=waveApi.construct(world.allocateNativePetConstruction(0x128));return{heap,world,filesystem,platform,waveApi,wave,api:createNativeWaveFileLoading(world)};}
 test('native path loader reads mounted PCM, owns independent parsing buffers, closes the handle and balances temporary storage',()=>{

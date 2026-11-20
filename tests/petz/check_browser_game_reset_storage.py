@@ -25,9 +25,9 @@ def main():
         try:
             page=browser.new_page();page.route(ORIGIN+'/**',route);page.goto(ORIGIN)
             result=page.evaluate('''async()=>{
-              const {resetBrowserGame}=await import('/web/browser-game-reset.js');
-              const {openBrowserNativePetStorage}=await import('/web/browser-native-pet-storage.js');
-              const {openBrowserFileLibrary}=await import('/web/browser-file-library.js');
+              const {resetBrowserGame}=await import('/web/petz/browser-game-reset.js');
+              const {openBrowserNativePetStorage}=await import('/web/petz/browser-native-pet-storage.js');
+              const {openBrowserFileLibrary}=await import('/web/petz/browser-file-library.js');
               const names=['petz-native.pet-heads.v1','petz-native.pet-heads.v1.blobs','petz-online.file-library.v1'];
               const check=(ok,message)=>{if(!ok)throw Error(message);};
               const open=name=>new Promise((resolve,reject)=>{const r=indexedDB.open(name);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});

@@ -1,14 +1,14 @@
-import {createNativeLnzCopy} from '../../web/native-lnz-copy.js';
+import {createNativeLnzCopy} from '../../web/petz/native-lnz-copy.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {createNativeLnzConstruction} from '../../web/native-lnz-construction.js';
-import {createNativeLnzDestruction} from '../../web/native-lnz-destruction.js';
-import {createNativeLnzAppearanceSelection} from '../../web/native-lnz-appearance-selection.js';
-import {createNativeLnzClothingConstruction} from '../../web/native-lnz-clothing-construction.js';
-import {createNativePhenotypeConstruction} from '../../web/native-phenotype-construction.js';
-import {createNativePhenotypeAncestors} from '../../web/native-phenotype-ancestors.js';
-import {createNativeLnzMate} from '../../web/native-lnz-mate.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {createNativeLnzConstruction} from '../../web/petz/native-lnz-construction.js';
+import {createNativeLnzDestruction} from '../../web/petz/native-lnz-destruction.js';
+import {createNativeLnzAppearanceSelection} from '../../web/petz/native-lnz-appearance-selection.js';
+import {createNativeLnzClothingConstruction} from '../../web/petz/native-lnz-clothing-construction.js';
+import {createNativePhenotypeConstruction} from '../../web/petz/native-phenotype-construction.js';
+import {createNativePhenotypeAncestors} from '../../web/petz/native-phenotype-ancestors.js';
+import {createNativeLnzMate} from '../../web/petz/native-lnz-mate.js';
 // Header IO, kitten loading and the explicit MixTraits override
 // are controlled unit boundaries; every constructor/copy/destructor is real.
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),w={...h.hostServices,getNativeLnzMateStackBytes:n=>new Uint8Array(n).fill(0xa5),getNativePhenotypeKittenStackBytes:n=>new Uint8Array(n).fill(0xa5)},selection=createNativeLnzAppearanceSelection(w),phenotype=createNativePhenotypeConstruction(w).construct(w.allocateNativePetConstruction(120)),owner=phenotype.field70;owner.field18=1;w.freeNativePetConstruction(owner.field10);owner.field10=w.allocateNativePetConstruction(0x1e274);selection.constructRows(owner.field10,0,1);owner.field14=1;for(let i=0;i<25;i++)phenotype['field'+(i*4).toString(16)]=0;phenotype.field8=120;const source=selection.lnz(owner.field10,0);h.bytes(source.field8b0,0,260).set(Buffer.from('adult.lnz\0'));h.bytes(source,0x33a8,260).set(Buffer.from('young.lnz\0'));source.field118fc=100;const outputs=[0,1].map(()=>{const r=createNativeLnzStorage(h,w.allocateNativePetConstruction(0x1e274));createNativeLnzConstruction(w).construct(r,null);return r;}),ballz={field10:null,field14:Buffer.from('Resource\\\0'),field118:Buffer.from('BW\0')},header=new Uint8Array(64);new DataView(header.buffer).setInt16(0x26,17,true);Object.assign(w,{loadNativeBallzHeader:(_a,n)=>{n.field150=1;},lockNativeBallzHeader:()=>header,unlockNativeBallzHeader:()=>{},getGlobalBallGroupMaster:()=>({}),executeNativeLnzAppearanceLoad470530:r=>{r.field118fc=50;const clothing=w.allocateNativePetConstruction(0x218);createNativeLnzClothingConstruction(w,{select:()=>false}).construct(clothing,null,0);r.field3218=clothing;}});const calls=[];w.executeNativeXSexMixTraits=(receiver,selector)=>{calls.push(selector.field8);assert.equal(receiver.field1e274.field188[0],17);assert.equal(receiver.field1ec74.field8,30);assert.equal(receiver.field1ec80.field8,0);receiver.field118fc=selector.field8;return receiver;};const run=()=>createNativeLnzMate(w).mix(...outputs,phenotype,ballz);return{h,w,outputs,phenotype,source,calls,run,retire(){for(const r of outputs){createNativeLnzDestruction(w).destroy(r);w.freeNativePetConstruction(r);}createNativePhenotypeAncestors(w).destroyReference(phenotype.field64);w.freeNativePetConstruction(phenotype);}};}

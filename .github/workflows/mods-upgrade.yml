@@ -9,8 +9,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/mods-upgrade.yml'
-      - 'web/browser-mod*.js'
-      - 'web/browser-file-backup.js'
+      - 'web/petz/browser-mod*.js'
+      - 'web/shared/browser-file-backup.js'
       - 'web/content/ui-en.json'
       - 'petz/server.py'
       - 'tests/petz/check_browser_mods.py'

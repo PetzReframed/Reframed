@@ -57,7 +57,7 @@ OBSERVE = """(R,C,G)=>{
 }"""
 
 STATE = """async(R,C,G)=>{
- const {nativeKitchenPropKind}=await import('/native-kitchen-prop-tables.js');
+ const {nativeKitchenPropKind}=await import('/petz/native-kitchen-prop-tables.js');
  const {world,heap,manager}=R.owners,area=world.global66a820;
  const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
  const row=a=>{const s=a.execution;return{token:heap.token(a),kind:nativeKitchenPropKind(s.field0),module:s.field0?.module?.container??null,name:text(s.field3696),id:s.field3694&65535,selector:s.field399c,saveable:!!s.flag366a,properties:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)]),inArea:s.field3b64===area,rect:[s.field140,s.field144,s.field148,s.field14c],layer:s.field3b6c};};
@@ -129,7 +129,7 @@ def run(browser, origin, runtime, inspect=None):
                 page.wait_for_timeout(75)
             raise AssertionError({'timeout': expression, 'status': page.evaluate(SNAPSHOT)})
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         assert ('worker' if application_worker(page) else 'main') == runtime
         assert native(page, AREA) == 'Adoption Center'
@@ -176,7 +176,7 @@ def run(browser, origin, runtime, inspect=None):
                          for o in range(0, len(saved), 0x2b4)]
         print(json.dumps({'stage': 'salon-before-refresh', 'toys': before_refresh['toys'], 'savedModules': saved_modules}), flush=True)
         page.reload(wait_until='domcontentloaded')
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         startup_area = native(page, AREA)
         native(page, OBSERVE)
@@ -263,7 +263,7 @@ def run_species(browser, origin, runtime, species):
             assert checkpoint_option(checkpoint, "Host Salon's AlpoInfo") is None
         (ROOT/f'local/salon-inventory-{artifact}-before-checkpoint.json').write_text(checkpoint, encoding='utf-8')
         page.reload(wait_until='domcontentloaded')
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         after = enter()
         restored = [{k:r[k] for k in FIELDS} for r in after['toys'] if r['module']==TOYS[2]]
@@ -360,7 +360,7 @@ def run_upgrade(browser, origin, runtime, species):
             return rows
         def reload():
             page.reload(wait_until='domcontentloaded')
-            page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+            page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
             poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         before=observe(species,'initial')
         installation.set_mode(2);reload()

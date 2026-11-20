@@ -1,16 +1,16 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory}from'../../web/native-runtime-memory.js';
-import {createNativeAsianTempleConstruction,nativeAsianTempleTables,NATIVE_ASIAN_TEMPLE_MODULE_SHA256,isNativeAsianTempleAreaTable}from'../../web/native-asian-temple-construction.js';
-import {createNativeAsianTempleInitialization,NATIVE_ASIAN_TEMPLE_REGIONS}from'../../web/native-asian-temple-initialization.js';
-import {createNativeAsianTempleLifecycle,NATIVE_ASIAN_TEMPLE_MINI_GAME_RECT}from'../../web/native-asian-temple-lifecycle.js';
-import {nativeAsianTemplePropTables}from'../../web/native-asian-temple-props.js';
-import {nativeKitchenPropKind,nativeKitchenPropHostKind,isNativeKitchenFilmTable}from'../../web/native-kitchen-prop-tables.js';
-import {isNativeSceneAreaTable,nativeSceneOfAreaTable,nativeSceneExtendsWorldTop}from'../../web/native-scene-area-tables.js';
-import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides}from'../../web/native-scene-area-virtuals.js';
-import {isNativeModuleReleasingReferenceTable}from'../../web/native-reference-link.js';
-import {runNativeSynchronousTask}from'../../web/native-runtime-continuation.js';
-import {createNativeAreaHeadDeletion}from'../../web/native-area-head-deletion.js';
-import {NATIVE_REFERENCE_LINK_BASE_VTABLE}from'../../web/native-reference-link.js';
+import {createNativeRuntimeMemory}from'../../web/shared/native-runtime-memory.js';
+import {createNativeAsianTempleConstruction,nativeAsianTempleTables,NATIVE_ASIAN_TEMPLE_MODULE_SHA256,isNativeAsianTempleAreaTable}from'../../web/petz/native-asian-temple-construction.js';
+import {createNativeAsianTempleInitialization,NATIVE_ASIAN_TEMPLE_REGIONS}from'../../web/petz/native-asian-temple-initialization.js';
+import {createNativeAsianTempleLifecycle,NATIVE_ASIAN_TEMPLE_MINI_GAME_RECT}from'../../web/petz/native-asian-temple-lifecycle.js';
+import {nativeAsianTemplePropTables}from'../../web/petz/native-asian-temple-props.js';
+import {nativeKitchenPropKind,nativeKitchenPropHostKind,isNativeKitchenFilmTable}from'../../web/petz/native-kitchen-prop-tables.js';
+import {isNativeSceneAreaTable,nativeSceneOfAreaTable,nativeSceneExtendsWorldTop}from'../../web/petz/native-scene-area-tables.js';
+import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides}from'../../web/petz/native-scene-area-virtuals.js';
+import {isNativeModuleReleasingReferenceTable}from'../../web/petz/native-reference-link.js';
+import {runNativeSynchronousTask}from'../../web/petz/native-runtime-continuation.js';
+import {createNativeAreaHeadDeletion}from'../../web/petz/native-area-head-deletion.js';
+import {NATIVE_REFERENCE_LINK_BASE_VTABLE}from'../../web/petz/native-reference-link.js';
 // AsianTemple.env Area_AsianTemple: constructor 10001dc0, GetSprite 10002bb0, RealInitArea
 // 10002690, SetAdjRegion 10002490, RunUpdate 10002190, RealFillOnce 10002960, the deleting head 10002d90.
 const bytes=(_a,n)=>new Uint8Array(n).fill(0xa5);

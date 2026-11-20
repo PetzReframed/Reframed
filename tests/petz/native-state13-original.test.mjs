@@ -1,13 +1,13 @@
-import {createNativePetState13} from '../../web/native-pet-state13.js';
+import {createNativePetState13} from '../../web/petz/native-pet-state13.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativeGoalInsertion} from '../../web/native-goal-insertion.js';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
-import {createNativePlanEnterPetDoor} from '../../web/native-plan-enter-pet-door.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativeGoalInsertion} from '../../web/petz/native-goal-insertion.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
+import {createNativePlanEnterPetDoor} from '../../web/petz/native-plan-enter-pet-door.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 
 test('original writable Pouncer state13 executes actual native children',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor})=>{
  world.getNativeEnterPetDoorPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeDoorSelectionStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeState13StackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);

@@ -1,10 +1,10 @@
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeGoalCandidateFilters} from '../../web/native-goal-candidate-filters.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeGoalCandidateFilters} from '../../web/petz/native-goal-candidate-filters.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {constructNativeCursor,NATIVE_CURSOR_TABLES} from '../../web/native-cursor-construction.js';
-import {createNativeWorldCursor} from '../../web/native-world-cursor.js';
-import {createNativeCursorUpdate} from '../../web/native-cursor-update.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {constructNativeCursor,NATIVE_CURSOR_TABLES} from '../../web/petz/native-cursor-construction.js';
+import {createNativeWorldCursor} from '../../web/petz/native-world-cursor.js';
+import {createNativeCursorUpdate} from '../../web/petz/native-cursor-update.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=constructNativeCursor(heap,world.allocateNativePetConstruction(0x3cdc),world),cursor=createNativeWorldCursor(world),manager=cursor.constructManager(world.allocateNativePetConstruction(0x13c));cursor.initializeManager(manager);Object.assign(world,cursor.hostServices);world.global663238=manager;world.global66a338=actor;const shell={flag2ee:0,flag2d0:0,flag2da:0,field514:3,field274:0,field30:0};world.getShlGlobals=()=>shell;const raw=heap.bytes(actor),d=new DataView(raw.buffer,raw.byteOffset,raw.length);return{heap,world,actor,manager,shell,d,api:createNativeCursorUpdate(world)};}
 test('cursor RunUpdate decrements native countdown and appends actual midpoint motion history',()=>{const f=fixture();Object.assign(f.actor.execution,{field140:10,field144:20,field148:30,field14c:40});f.api.run(f.actor);assert.equal(f.shell.field514,2);assert.equal(f.d.getInt32(0x3cc0,true),-1);assert.equal(f.d.getInt32(0x3c60,true),1);assert.equal(f.d.getInt32(0x3c64,true),4);assert.equal(f.d.getInt32(0x3cb4,true),20);assert.equal(f.d.getInt32(0x3cb8,true),30);assert.equal(f.d.getInt32(0x3cbc,true),0);});
 test('stable 20-sample history shifts15 words and retains original stillness increment',()=>{const f=fixture();f.d.setInt32(0x3cc0,-1,true);f.d.setInt32(0x3c60,20,true);for(let i=0;i<20;i++)f.d.setInt32(0x3c64+i*4,4,true);f.api.sample(f.actor);assert.equal(f.d.getInt32(0x3c60,true),16);assert.equal(f.d.getUint8(0x3cc8),1);assert.equal(f.d.getInt32(0x3cbc,true),1);for(let i=0;i<16;i++)assert.equal(f.d.getInt32(0x3c64+i*4,true),4);});
@@ -16,10 +16,10 @@ test('cursor tail aliases preserve dirty constructor bytes and separate displace
 
 test('mating descriptor reads actual cursor counter and respects strict12000 boundary',()=>{const f=fixture(),pet=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet');pet.execution.field0={address:0x5b88c0};pet.execution.field4900=-1;pet.execution.field4b64={field5bb90:0};f.world.getNativeGoalCandidateFilterStackBytes=n=>new Uint8Array(n);let forwarded=0;f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s)=>{if(s===0x14)return 1;if(s===0x810){forwarded++;return 2;}return 0;};const api=createNativeGoalCandidateFilters(f.world),descriptor={flag19:1,flag1a:1,flag1b:1};const run=()=>api.invoke(descriptor,{address:0x5be63c},0xc,pet,1,0,{}, {fieldc:null},{fieldc:null},{},{},{});f.d.setInt32(0x3cbc,12000,true);assert.equal(run(),40);f.d.setInt32(0x3cbc,12001,true);assert.equal(run(),0);assert.equal(forwarded,1);assert.equal(f.heap.stackDiagnostics().frames,0);});
 
-import {createNativePetConstruction} from '../../web/native-pet-construction.js';
-import {createNativePetUtilitySprites} from '../../web/native-pet-utility-sprites.js';
-import {createNativeAreaStorage,NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {nativePetEventRow,createNativePetEventInsertion} from '../../web/native-pet-event-insertion.js';
+import {createNativePetConstruction} from '../../web/petz/native-pet-construction.js';
+import {createNativePetUtilitySprites} from '../../web/petz/native-pet-utility-sprites.js';
+import {createNativeAreaStorage,NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {nativePetEventRow,createNativePetEventInsertion} from '../../web/petz/native-pet-event-insertion.js';
 test('still cursor threshold delivers actual event49 with Empty and captured cursor into the live Pet queue',()=>{
  const f=fixture(),empty=createNativePetUtilitySprites(null,f.world).construct(f.world.allocateNativePetConstruction(0x3c6c),1);f.world.nextUnixTime=()=>123;f.world.nextRandom=()=>0;f.world.global66acf8=empty;f.world.getNativeNullSprite=()=>empty;f.world.resolveReferenceLinkHead=(a,o)=>(a.execution??a)['field'+o.toString(16)];
  const pet=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet');createNativePetConstruction(pet,f.world).construct(1);const area=createNativeAreaStorage(f.heap,f.world.allocateNativePetConstruction(0xaf4));area.field0=NATIVE_AREA_TABLES.root;pet.execution.field3b64=area;pet.execution.flag1c8=0;

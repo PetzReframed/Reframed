@@ -1,7 +1,7 @@
-import {createNativeSurfaceText} from '../../web/native-surface-text.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createBrowserFontPlatform,installBrowserFontPlatform} from '../../web/browser-font-platform.js';
+import {createNativeSurfaceText} from '../../web/petz/native-surface-text.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserFontPlatform,installBrowserFontPlatform} from '../../web/petz/browser-font-platform.js';
 export function renderFontCase(payload,options){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),surface=createBrowserSurfacePlatform(heap),font=createBrowserFontPlatform({surface,payload}),world={...surface.hostServices};installBrowserFontPlatform(world,font);
  const alloc=n=>heap.hostServices.allocateNativePetConstruction(n),info=alloc(40),out=alloc(4),d=new DataView(info.buffer,info.byteOffset,40),width=160,height=48;d.setUint32(0,40,true);d.setInt32(4,width,true);d.setInt32(8,-height,true);d.setUint16(12,1,true);d.setUint16(14,24,true);

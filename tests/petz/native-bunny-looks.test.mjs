@@ -1,17 +1,17 @@
 // BUNNYALBINO, BUNNYBROWN and BUNNYPINK as extra looks (port switch). Bunny.cat
-// ships them unreferenced, without a sound list or a baby LnZ. web/native-bunny-looks.js
+// ships them unreferenced, without a sound list or a baby LnZ. web/petz/native-bunny-looks.js
 // merges them into BN.lnz at load: BN's structure, sounds and [Little one], and each
 // look's colours, textures and paint under one #4.A choice of the pet's LnZ seed.
 import test from 'node:test';
-import {NativeRandom} from '../../web/goal-selection.js';
-import {createNativePetLnzLoading} from '../../web/native-pet-lnz-loading.js';
+import {NativeRandom} from '../../web/petz/goal-selection.js';
+import {createNativePetLnzLoading} from '../../web/petz/native-pet-lnz-loading.js';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-import {createNativeLnzParser} from '../../web/native-lnz-parser.js';
-import {createNativeLnzSections} from '../../web/native-lnz-sections.js';
-import {mergeNativeBunnyLooks,nativeBunnyLooksPacket,createNativeBunnyLooks} from '../../web/native-bunny-looks.js';
+import {createNativeLnzParser} from '../../web/petz/native-lnz-parser.js';
+import {createNativeLnzSections} from '../../web/petz/native-lnz-sections.js';
+import {mergeNativeBunnyLooks,nativeBunnyLooksPacket,createNativeBunnyLooks} from '../../web/petz/native-bunny-looks.js';
 
 const ascii=text=>Uint8Array.from([...text].map(c=>c.charCodeAt(0)));
 const nul=text=>Uint8Array.from([...text].map(c=>c.charCodeAt(0)).concat(0));
@@ -121,7 +121,7 @@ test('Bunny texture control colors retain native eligibility while flat colors a
 });
 
 test('unused Bunny authored colours use their shared BMP palette before real Ballz Info materialization',{skip:!process.env.PETZ_GAME_DIR},async()=>{
- const {createNativeBitmapPaletteTables}=await import('../../web/native-texture-codec.js'),{createNativeLnzBallInfo}=await import('../../web/native-lnz-ball-info.js'),{createNativeLnzLoading}=await import('../../web/native-lnz-loading.js'),{createNativeLnzAddedBalls}=await import('../../web/native-lnz-added-balls.js'),{createHash}=await import('node:crypto');
+ const {createNativeBitmapPaletteTables}=await import('../../web/petz/native-texture-codec.js'),{createNativeLnzBallInfo}=await import('../../web/petz/native-lnz-ball-info.js'),{createNativeLnzLoading}=await import('../../web/petz/native-lnz-loading.js'),{createNativeLnzAddedBalls}=await import('../../web/petz/native-lnz-added-balls.js'),{createHash}=await import('node:crypto');
  const root=fileURLToPath(new URL('../..',import.meta.url)),python=process.env.PETZ_TEST_PYTHON??join(root,'.venv','Scripts','python.exe');
  const result=spawnSync(python,['-c',`import json,base64;from pathlib import Path;from petz.assets import PeFile;p=Path(r'${process.env.PETZ_GAME_DIR}');b=PeFile(p/'Resource/Catz/Bunny.cat');r=PeFile(p/'Resource/Petz 5 Rez.dll');enc=lambda x:base64.b64encode(x).decode();print(json.dumps({'lnz':{x.name.upper():enc(b.data[x.offset:x.offset+x.size]) for x in b.resources if x.kind=='LNZ'},'bmp':{x.name.upper():enc(r.data[x.offset:x.offset+x.size]) for x in r.resources if x.kind=='BMP' and x.name.upper() in ['TERRYPINK','BUNNYBROWN2','BUNNYTAN','BUNNYGREY']},'palette':enc((p/'Petz 5.exe').read_bytes()[8233768+54:8233768+1078])}))`],{cwd:root,encoding:'utf8',maxBuffer:1<<24});assert.equal(result.status,0,result.stderr);
  const data=JSON.parse(result.stdout),decode=s=>Uint8Array.from(Buffer.from(s,'base64')),palette=decode(data.palette),{lookup}=createNativeBitmapPaletteTables(palette),resources=Object.entries(data.bmp).map(([name,raw])=>({name,type:'BMP',encoded:decode(raw)}));

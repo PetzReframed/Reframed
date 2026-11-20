@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeActorStorage } from '../../web/native-actor-storage.js';
-import { nativeScriptActionRecords, nativeScriptActionWord } from '../../web/native-script-action-storage.js';
-import { createNativeStackCommandStep } from '../../web/native-stack-playback.js';
-import { nativeStackStorage, nativeStackWords } from '../../web/native-stack-storage.js';
-import { createNativeStoredActions } from '../../web/native-stored-actions.js';
-import { createNativeActionTransitions } from '../../web/native-action-transitions.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeActorStorage } from '../../web/petz/native-actor-storage.js';
+import { nativeScriptActionRecords, nativeScriptActionWord } from '../../web/petz/native-script-action-storage.js';
+import { createNativeStackCommandStep } from '../../web/petz/native-stack-playback.js';
+import { nativeStackStorage, nativeStackWords } from '../../web/petz/native-stack-storage.js';
+import { createNativeStoredActions } from '../../web/petz/native-stored-actions.js';
+import { createNativeActionTransitions } from '../../web/petz/native-action-transitions.js';
 
 test('heap-backed actions and neutral graph queue the real transition before the requested body', () => {
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) }), allocate = heap.hostServices.allocateNativePetConstruction;

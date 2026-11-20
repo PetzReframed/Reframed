@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativePetManagers} from '../../web/native-pet-managers.js';
-import {createNativePetManagerDestruction} from '../../web/native-pet-manager-destruction.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {bindNativePetManagerStorage} from '../../web/native-pet-manager-storage.js';
-import {setNativeGoalHistory,nativeGoalHistoryArray} from '../../web/native-goal-history.js';
-import {createNativeGoalManagerCandidates,nativeGoalRequestRow} from '../../web/native-goal-manager-candidates.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativePetManagers} from '../../web/petz/native-pet-managers.js';
+import {createNativePetManagerDestruction} from '../../web/petz/native-pet-manager-destruction.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {bindNativePetManagerStorage} from '../../web/petz/native-pet-manager-storage.js';
+import {setNativeGoalHistory,nativeGoalHistoryArray} from '../../web/petz/native-goal-history.js';
+import {createNativeGoalManagerCandidates,nativeGoalRequestRow} from '../../web/petz/native-goal-manager-candidates.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextUnixTime:()=>123};

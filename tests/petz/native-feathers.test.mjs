@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionBallConstruction,nativeAdoptionBallHeadOffset} from '../../web/native-adoption-ball-construction.js';
-import {createNativeAdoptionBallInitialization} from '../../web/native-adoption-ball-initialization.js';
-import {createNativeToyClassOverrides,isNativeToyClassOverride} from '../../web/native-toy-class-overrides.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {createNativeAdoptionBallUpdate} from '../../web/native-adoption-ball-update.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionBallConstruction,nativeAdoptionBallHeadOffset} from '../../web/petz/native-adoption-ball-construction.js';
+import {createNativeAdoptionBallInitialization} from '../../web/petz/native-adoption-ball-initialization.js';
+import {createNativeToyClassOverrides,isNativeToyClassOverride} from '../../web/petz/native-toy-class-overrides.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativeAdoptionBallUpdate} from '../../web/petz/native-adoption-ball-update.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
 function fixture(color='Purple'){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),rolls=[],calls=[],world={...heap.hostServices,nextRandom:()=>{assert.ok(rolls.length,'only documented random draws');return rolls.shift();}};
  const module=NATIVE_TOY_RESOURCE_INVENTORY.find(m=>m.container===`Toyz/${color} Feather.toy`),actor=createNativeAdoptionBallConstruction(world).construct(world.allocateNativePetConstruction(0x3c74),'fthr',module),s=actor.execution;

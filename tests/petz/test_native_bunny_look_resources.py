@@ -1,4 +1,4 @@
-"""The Bunny look textures travel in their own packet (web/native-bunny-looks.js)."""
+"""The Bunny look textures travel in their own packet (web/petz/native-bunny-looks.js)."""
 import base64
 from hashlib import sha256
 import unittest

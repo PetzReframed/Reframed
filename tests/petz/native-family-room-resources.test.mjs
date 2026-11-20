@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {createBrowserRuntimeFilesystem,shareNativeEnvironmentResourceSnapshots} from '../../web/browser-runtime-filesystem.js';
+import {createBrowserRuntimeFilesystem,shareNativeEnvironmentResourceSnapshots} from '../../web/petz/browser-runtime-filesystem.js';
 import {fileURLToPath} from 'node:url';
-import {createNativeFamilyRoomResourcesFromPayload as create} from '../../web/native-family-room-resources.js';
-import {createFixedNativeResourceProvider} from '../../web/native-fixed-resources.js';
-import {NATIVE_FAMILY_ROOM_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-resource-inventory.js';
-import {createNativeResourceModuleRegistry} from '../../web/native-texture-resources.js';
+import {createNativeFamilyRoomResourcesFromPayload as create} from '../../web/petz/native-family-room-resources.js';
+import {createFixedNativeResourceProvider} from '../../web/petz/native-fixed-resources.js';
+import {NATIVE_FAMILY_ROOM_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-resource-inventory.js';
+import {createNativeResourceModuleRegistry} from '../../web/petz/native-texture-resources.js';
 import {gameFile} from './game-files.mjs';
 const root=fileURLToPath(new URL('../..',import.meta.url));
 const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_family_room_resources import native_family_room_resource_packet;print(json.dumps(native_family_room_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:24*1024*1024});

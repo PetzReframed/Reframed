@@ -5,21 +5,21 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
-import {createNativeFamilyRoomBackground,nativeFamilyRoomBackgroundTables} from '../../web/native-family-room-background.js';
-import {createNativeBreedStartupValues} from '../../web/native-breed-startup-values.js';
-import {createNativeFramePointVirtuals} from '../../web/native-frame-point-virtuals.js';
-import {createNativeFrameUpdate} from '../../web/native-frame-update.js';
-import {isNativeAlpoSpriteTable} from '../../web/native-alpo-sprite-tables.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {NATIVE_WEATHER_PARTICLE_TABLES} from '../../web/native-weather-particles.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
+import {createNativeFamilyRoomBackground,nativeFamilyRoomBackgroundTables} from '../../web/petz/native-family-room-background.js';
+import {createNativeBreedStartupValues} from '../../web/petz/native-breed-startup-values.js';
+import {createNativeFramePointVirtuals} from '../../web/petz/native-frame-point-virtuals.js';
+import {createNativeFrameUpdate} from '../../web/petz/native-frame-update.js';
+import {isNativeAlpoSpriteTable} from '../../web/petz/native-alpo-sprite-tables.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {NATIVE_WEATHER_PARTICLE_TABLES} from '../../web/petz/native-weather-particles.js';
 
 const GAME=process.env.PETZ_GAME_DIR,skip=!GAME;
 const original=container=>{const bytes=readFileSync(join(GAME,'Resource',...container.split('/')));return Object.freeze({container,size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});};
 // The inventory, read back from the module source (the Python audit pins it to the RTTI).
-const source=readFileSync(new URL('../../web/native-alpo-sprite-tables.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../web/petz/native-alpo-sprite-tables.js',import.meta.url),'utf8');
 const EXE=[...source.match(/const EXE=new Set\(\[([^\]]*)\]\)/)[1].matchAll(/0x[0-9a-f]+/g)].map(m=>Number(m[0]));
 const MODULES=[...source.matchAll(/^"([^"]+)":\['([0-9a-f]{64})',([^\]]*)\],$/gm)].map(m=>({container:m[1],sha256:m[2],rvas:m[3].split(',').map(Number)}));
 

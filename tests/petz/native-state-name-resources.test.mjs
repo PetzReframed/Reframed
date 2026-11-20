@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { loadNativeStateNameResources } from "../../web/native-state-name-resources.js";
-import { createNativePetStateNames } from "../../web/native-pet-state-names.js";
-import { NATIVE_APPLICATION_STRING_INVENTORY } from '../../web/native-application-string-inventory.js';
-import {NATIVE_MOUSE_STATE_NAME_INVENTORY} from '../../web/native-mouse-state-name-inventory.js';
+import { loadNativeStateNameResources } from "../../web/petz/native-state-name-resources.js";
+import { createNativePetStateNames } from "../../web/petz/native-pet-state-names.js";
+import { NATIVE_APPLICATION_STRING_INVENTORY } from '../../web/petz/native-application-string-inventory.js';
+import {NATIVE_MOUSE_STATE_NAME_INVENTORY} from '../../web/petz/native-mouse-state-name-inventory.js';
 
 const sourceSha256 = "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab";
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");

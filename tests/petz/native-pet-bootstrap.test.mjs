@@ -1,17 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativePetBootstrap } from "../../web/native-pet-bootstrap.js";
-import { createNativePetConstruction } from "../../web/native-pet-construction.js";
-import { createNativePetStartup } from "../../web/native-pet-startup.js";
-import { createNativeGoalTokens } from "../../web/native-petting-cleanup.js";
-import { createNativePetState, constructNativeGlobalPetStateMachine } from "../../web/native-pet-state.js";
-import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE } from "../../web/native-reference-link.js";
-import { createNativeAlpoInitialization } from "../../web/native-alpo-initialization.js";
-import { createNativeBallFrameStorage } from "../../web/native-ball-frame-construction.js";
-import { createNativeCartesianRecordStorage } from "../../web/native-cartesian-buffers.js";
-import { createNativeGoalInsertion } from "../../web/native-goal-insertion.js";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
-import { nativePetzInfoTraits } from "../../web/native-petz-info-storage.js";
+import { createNativePetBootstrap } from "../../web/petz/native-pet-bootstrap.js";
+import { createNativePetConstruction } from "../../web/petz/native-pet-construction.js";
+import { createNativePetStartup } from "../../web/petz/native-pet-startup.js";
+import { createNativeGoalTokens } from "../../web/petz/native-petting-cleanup.js";
+import { createNativePetState, constructNativeGlobalPetStateMachine } from "../../web/petz/native-pet-state.js";
+import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE } from "../../web/petz/native-reference-link.js";
+import { createNativeAlpoInitialization } from "../../web/petz/native-alpo-initialization.js";
+import { createNativeBallFrameStorage } from "../../web/petz/native-ball-frame-construction.js";
+import { createNativeCartesianRecordStorage } from "../../web/petz/native-cartesian-buffers.js";
+import { createNativeGoalInsertion } from "../../web/petz/native-goal-insertion.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { nativePetzInfoTraits } from "../../web/petz/native-petz-info-storage.js";
 
 test("bootstrap utility default constructs and registers three real actors before Fudger startup", () => {
   const f = fixture(), allocate = f.world.allocateNativePetConstruction;

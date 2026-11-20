@@ -1,12 +1,12 @@
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {NATIVE_CASE_DEFAULT_TOYS} from '../../web/native-case-options.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {NATIVE_CASE_DEFAULT_TOYS} from '../../web/petz/native-case-options.js';
 // Selected component composition, not public gameplay or full Application Close.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {withOriginalChestResources} from './native-filled-chest-persistence-fixture.js';
-import {createNativeTreasureChest} from '../../web/native-treasure-chest.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeTreasureChest} from '../../web/petz/native-treasure-chest.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 const ansi=s=>Uint8Array.from([...s].map(c=>c.charCodeAt(0)).concat(0));
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 function children(heap,host){return host.field114?heap.pointerWords(host.field110).slice(0,host.field114).filter(Boolean):[];}

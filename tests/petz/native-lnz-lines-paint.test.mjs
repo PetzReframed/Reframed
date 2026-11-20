@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeLnzLinesPaint, createNativeLnzPaintStorage } from "../../web/native-lnz-lines-paint.js";
-import { readNativeLnzDouble } from "../../web/native-lnz-float-stream.js";
-import { createNativeLnzInputStream } from "../../web/native-lnz-texture-row.js";
+import { createNativeLnzLinesPaint, createNativeLnzPaintStorage } from "../../web/petz/native-lnz-lines-paint.js";
+import { readNativeLnzDouble } from "../../web/petz/native-lnz-float-stream.js";
+import { createNativeLnzInputStream } from "../../web/petz/native-lnz-texture-row.js";
 
 const encoded = text => new TextEncoder().encode(`${text}\0`);
 function fixture() {

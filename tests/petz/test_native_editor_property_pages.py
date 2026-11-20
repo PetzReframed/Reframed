@@ -1,4 +1,4 @@
-"""Read-only evidence for the Editor's pages 7, 8, 11 and 16 (web/native-editor-property-pages.js)."""
+"""Read-only evidence for the Editor's pages 7, 8, 11 and 16 (web/petz/native-editor-property-pages.js)."""
 from hashlib import sha256
 from pathlib import Path
 import os

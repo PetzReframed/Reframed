@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeWasmKernels,nativeWasmKernels,nativeWasmKernelsLoaded} from '../../web/native-wasm-kernels.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createBrowserFrameMotionCapture} from '../../web/browser-frame-motion.js';
+import {createNativeWasmKernels,nativeWasmKernels,nativeWasmKernelsLoaded} from '../../web/petz/native-wasm-kernels.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserFrameMotionCapture} from '../../web/petz/browser-frame-motion.js';
 
 const simd=await createNativeWasmKernels(),scalar=await createNativeWasmKernels({simd:false});
 // Each path: the SIMD module, the scalar module and the JS loops (null).

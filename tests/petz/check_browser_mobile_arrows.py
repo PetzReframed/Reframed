@@ -26,7 +26,7 @@ INPUT="R=>({keys:R.owners.input.touchArrowSnapshot(),tick:R.snapshot().tick,phas
 # The engine's word for whether a Red Toy Car stands in the room; the page offers the Arrow keys button by it.
 OFFERED='R=>R.snapshot().redToyCar'
 def transformed():
- source=(ROOT/'web/browser-application-input-platform.js').read_bytes();old=b'return{setTouchArrow,recordApplicationPointer';assert source.count(old)==1
+ source=(ROOT/'web/petz/browser-application-input-platform.js').read_bytes();old=b'return{setTouchArrow,recordApplicationPointer';assert source.count(old)==1
  return source.replace(old,b'return{touchArrowSnapshot:()=>[...touchKeys],setTouchArrow,recordApplicationPointer')
 def car_slot(case):
  matches=[i for i,path in enumerate(case['paths'])if path.replace('\\','/').rsplit('/',1)[-1]=='Red Toy Car.toy'];assert len(matches)==1,case
@@ -42,7 +42,7 @@ def run(a):
  class Handler(base):
   def log_message(self,*args):pass
   def do_GET(self):
-   if self.path.split('?')[0]=='/browser-application-input-platform.js':self.send_data(200,served,'text/javascript; charset=utf-8');return
+   if self.path.split('?')[0]=='/petz/browser-application-input-platform.js':self.send_data(200,served,'text/javascript; charset=utf-8');return
    super().do_GET()
  server=PetzHTTPServer(('127.0.0.1',0),Handler);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
  try:

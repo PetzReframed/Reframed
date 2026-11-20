@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBrowserBallzPoseLink} from '../../web/browser-ballz-pose-link.js';
-import {createBrowserFrameMotionCapture,browserFramePhases} from '../../web/browser-frame-motion.js';
-import {browserFramePhaseRate} from '../../web/browser-game-speed.js';
-import {createBrowserBallzPoseFrames,ballzPoseStepArea} from '../../web/browser-ballz-pose-frames.js';
-import {createBrowserBallzPoseSource} from '../../web/browser-ballz-pose-source.js';
+import {createBrowserBallzPoseLink} from '../../web/petz/browser-ballz-pose-link.js';
+import {createBrowserFrameMotionCapture,browserFramePhases} from '../../web/petz/browser-frame-motion.js';
+import {browserFramePhaseRate} from '../../web/shared/browser-game-speed.js';
+import {createBrowserBallzPoseFrames,ballzPoseStepArea} from '../../web/petz/browser-ballz-pose-frames.js';
+import {createBrowserBallzPoseSource} from '../../web/petz/browser-ballz-pose-source.js';
 
-const source=readFileSync(new URL('../../web/browser-frame-producer.js',import.meta.url),'utf8'),start=source.indexOf('export function createBrowserFrameProducer');
+const source=readFileSync(new URL('../../web/petz/browser-frame-producer.js',import.meta.url),'utf8'),start=source.indexOf('export function createBrowserFrameProducer');
 assert.ok(start>=0);
 // Observe the real private owner slot and its maps; sent() below delegates
 // unchanged while counting completions. No GC, native drawing, timers or

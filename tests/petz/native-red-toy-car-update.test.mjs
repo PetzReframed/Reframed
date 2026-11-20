@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {nativeRedToyCarView,createNativeRedToyCar,NATIVE_RED_TOY_CAR as D} from '../../web/native-red-toy-car.js';
-import {createNativeRedToyCarGoals} from '../../web/native-red-toy-car-goals.js';
-import {createNativeRedToyCarUpdate,nativeRedToyCarSmartPointerTable} from '../../web/native-red-toy-car-update.js';
-import {runNativeSynchronousTask} from '../../web/native-runtime-continuation.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {nativeRedToyCarView,createNativeRedToyCar,NATIVE_RED_TOY_CAR as D} from '../../web/petz/native-red-toy-car.js';
+import {createNativeRedToyCarGoals} from '../../web/petz/native-red-toy-car-goals.js';
+import {createNativeRedToyCarUpdate,nativeRedToyCarSmartPointerTable} from '../../web/petz/native-red-toy-car-update.js';
+import {runNativeSynchronousTask} from '../../web/petz/native-runtime-continuation.js';
 const module={container:D.container,sha256:D.sha256};
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),frames=[],calls=[],pushed=[],events=[],sounds=[],shell={field368:0,flag2b:0};

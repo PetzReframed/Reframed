@@ -157,7 +157,7 @@ class FluteSource(unittest.TestCase):
   self.assertEqual(self.imports[0x100033bc],0x4c0c90)
  def test_pets_reached_by_the_charm(self):
   # Every breed root keeps PetSprite IsPet, GetDrawPoint, EyesClosed and HandleCatnipped.
-  src=(Path(__file__).parents[2]/'web/native-breed-startup-values.js').read_text(encoding='utf8');rows=[json.loads(m)for m in re.findall(r'\{"name":"[^}]*\}',src)];self.assertEqual(len(rows),32)
+  src=(Path(__file__).parents[2]/'web/petz/native-breed-startup-values.js').read_text(encoding='utf8');rows=[json.loads(m)for m in re.findall(r'\{"name":"[^}]*\}',src)];self.assertEqual(len(rows),32)
   expected=[self.eword(PET_ROOT+o)for o in(0x10,0x34,0x3bc,0x510)];self.assertEqual(expected,[0x4cfdb0,0x48d490,0x4b7510,0x51f0d0])
   for row in rows:
    pe=pefile.PE(str(self.game/'Resource'/('Catz'if row['name'].endswith('.cat')else'Dogz')/row['name']),fast_load=False);imp={i.address:self.exports.get(i.ordinal)for m in pe.DIRECTORY_ENTRY_IMPORT for i in m.imports if i.ordinal}

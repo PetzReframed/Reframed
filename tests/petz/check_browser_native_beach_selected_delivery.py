@@ -28,7 +28,7 @@ from tests.petz.check_browser_native_flower_seeds import NAV
 from tests.petz.check_browser_native_family_mode_upgrade import FIELDS
 from tests.petz.check_browser_native_south_seas_contained_theme import saved_rows
 BASKET_STATE=r"""async(R,C,G,remember)=>{const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean),tok=p=>p?h.token(p):0,text=p=>String.fromCharCode(...p).split('\0')[0];
- const{isNativeBeachAreaTable}=await import('/native-beach-construction.js');
+ const{isNativeBeachAreaTable}=await import('/petz/native-beach-construction.js');
  const canonical=isNativeBeachAreaTable(a.field0),basket=all.find(p=>p.execution.field0?.module?.container==='Toyz/Wicker Basket.toy');
  if(remember){if(!canonical)throw Error('Beach required');G.containedTheme={area:a,theme:all.find(p=>(p.execution.field3694&65535)===G.deliverySelectedId),ship:null};}
  const row=p=>{if(!p)return null;try{const s=p.execution;return{token:tok(p),id:s.field3694&65535,module:s.field0?.module?.container,selector:s.field399c,properties:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+4*i).toString(16)]),rect:[s.field140,s.field144,s.field148,s.field14c],grab:[s.field3bb0,s.field3bb4,s.field3bb8,s.field3bbc],host:tok(s.field3b64),ownHost:tok(s.field3430),hostName:text(s.field3430.field9),held:s.field3c38===w.global66a338,baskable:!!s.flag365c,grabbable:!!s.flag3667,saveable:!!s.flag366a,registered:all.includes(p),band:p===basket?[s.field3c68,s.field3c6c,s.field3c70,s.field3c74]:null};}catch(e){if(!/has not been freed/.test(e.message))throw e;return{freed:true};}};
@@ -47,14 +47,14 @@ CAPTURE_BASKET=r"""(world,heap)=>{
  return{basket:row(basket),children};
 }"""
 def checkpoint_source():
-    source=(ROOT/'web/browser-native-application.js').read_text(encoding='utf-8')
+    source=(ROOT/'web/petz/browser-native-application.js').read_text(encoding='utf-8')
     old='if(result.captured)optionCheckpoint.commit();return result;'
     assert source.count(old)==1
     new="if(result.captured){const committed=optionCheckpoint.commit(),rows=("+CAPTURE_BASKET+")(world,heap);if(rows)globalThis.__beachBasketCapture={tick:world.getShlGlobals().field368,committed,...rows,checkpoint:optionStorage.getItem(storageNamespace+':world-checkpoint.v1')};}return result;"
     return source.replace(old,new).encode()
 
 def restore_source():
-    source=(ROOT/'web/native-host-saved-objects.js').read_text(encoding='utf-8')
+    source=(ROOT/'web/petz/native-host-saved-objects.js').read_text(encoding='utf-8')
     old="use('ensureNativeHostLoadedAlpoId',a=>createNativeAlpoInitialization(a,world).ensureUniqueId(),actor);"
     assert source.count(old)==1
     source=source.replace(old,old+"(globalThis.__beachRestoreIds??=[]).push({sourceHost:nativeSavedHostReadName(host)??text(host.field9),savedId:savedIdentity.id&65535,actualId:actor.execution.field3694&65535,module:actor.execution.field0?.module?.container??null});")
@@ -168,7 +168,7 @@ def basket_acceptance(page,poll,tick,toy,out,save):
     save('saved-rows',sameTaskCapture=capture,parentRows=parent_rows,childRows=child_rows)
     assert [{k:lb[k] for k in FIELDS}] == [r for r in parent_rows if r['id']==lb['id']],(parent_rows,lb)
     assert child_rows==[{k:lc[k] for k in FIELDS}],(child_rows,lc)
-    page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
     go('Beach');mappings=native(page,'(R,C,G)=>G.__beachRestoreIds??[]')
     def remapped(row,host):
@@ -221,7 +221,7 @@ STATE = r"""(R,C,G)=>{const {world:w,manager:m,heap:h}=R.owners,a=w.global66a820
 
 
 def observer_source():
-    source=(ROOT/'web/native-beach-props.js').read_bytes()
+    source=(ROOT/'web/petz/native-beach-props.js').read_bytes()
     replacements=[
         ("const count=list.length,c=n=>Number(invoke(actor,s.field0,0x2b8,n))&255;",
          "const count=list.length,c=n=>{const actual=Number(invoke(actor,s.field0,0x2b8,n))&255,result=world.selectBeachDelivery?.(n,actual)??actual;world.observeBeachDelivery?.(actor,null,null,count,'decision',n,result);return result;};world.observeBeachDelivery?.(actor,null,null,count,'crest');"),
@@ -260,7 +260,7 @@ def run(browser,origin,runtime,out,source,target_delivery=None):
             raise AssertionError({'timeout':expression,'snapshot':snapshot})
         tick=lambda:page.evaluate(SNAPSHOT)['tick']
         page.goto(origin+('/?runtime=main' if runtime=='main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>entryModule.applicationSession.snapshot().phase==='playing'&&entryModule.applicationSession.snapshot().application.tick>=20")
         assert ('worker' if application_worker(page) else 'main')==runtime
         native(page,INSTALL,target_delivery)

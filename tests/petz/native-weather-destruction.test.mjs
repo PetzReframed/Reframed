@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeWeatherSpriteConstruction,NATIVE_WEATHER_SPRITE_TABLES} from '../../web/native-weather-sprite-construction.js';
-import {createNativeWeatherParticles} from '../../web/native-weather-particles.js';
-import {createNativeWeatherDestruction} from '../../web/native-weather-destruction.js';
-import {createNativeAreaWeather} from '../../web/native-area-weather.js';
-import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeWeatherSpriteConstruction,NATIVE_WEATHER_SPRITE_TABLES} from '../../web/petz/native-weather-sprite-construction.js';
+import {createNativeWeatherParticles} from '../../web/petz/native-weather-particles.js';
+import {createNativeWeatherDestruction} from '../../web/petz/native-weather-destruction.js';
+import {createNativeAreaWeather} from '../../web/petz/native-area-weather.js';
+import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
 function fixture(kind){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1})},t=NATIVE_WEATHER_SPRITE_TABLES[kind];
  const before=heap.diagnostics(),actor=createNativeWeatherSpriteConstruction(world).construct(world.allocateNativePetConstruction(t.offset+12),kind,1);

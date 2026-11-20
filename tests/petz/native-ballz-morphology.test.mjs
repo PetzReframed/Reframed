@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeBallzMorphology} from '../../web/native-ballz-morphology.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {prepareNativeBallzStorage} from '../../web/native-ballz-storage.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeBallzMorphology} from '../../web/petz/native-ballz-morphology.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {prepareNativeBallzStorage} from '../../web/petz/native-ballz-storage.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  const alloc=n=>heap.hostServices.allocateNativePetConstruction(n);

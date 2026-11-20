@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {activeBrowserPetSaveRows,hasActiveBrowserPets,saveActiveBrowserPets} from '../../web/browser-active-pet-save.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativePetRegistry} from '../../web/native-pet-registry.js';
-import {prepareNativePetzInfoStorage} from '../../web/native-petz-info-storage.js';
-import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/native-pet-construction.js';
+import {activeBrowserPetSaveRows,hasActiveBrowserPets,saveActiveBrowserPets} from '../../web/petz/browser-active-pet-save.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativePetRegistry} from '../../web/petz/native-pet-registry.js';
+import {prepareNativePetzInfoStorage} from '../../web/petz/native-petz-info-storage.js';
+import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/petz/native-pet-construction.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,mapNativeLoadInfoId:id=>id,global66a820:{}},alloc=world.allocateNativePetConstruction;
@@ -46,7 +46,7 @@ test('a fresh empty registry uses its one-byte allocation without projecting any
 });
 
 // StateEnterBasket's Host+14 reparents pets into a canonical Lair/Basket.
-import {createNativeFamilyRoomLair} from '../../web/native-family-room-lair.js';
+import {createNativeFamilyRoomLair} from '../../web/petz/native-family-room-lair.js';
 function nestedFixture(){
  const f=fixture(),lair=createNativeFamilyRoomLair(f.world).construct(f.world.allocateNativePetConstruction(0x3c84)),host=lair.execution.field3430,pet=f.actor(0,{field3b58:{fieldc:host}});
  lair.execution.field3b58.fieldc=f.world.global66a820;
@@ -69,11 +69,11 @@ test('nested parent rejects missing reciprocal membership, inactive/off-room own
  }
 });
 
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {NATIVE_CURSOR_TABLES} from '../../web/native-cursor-construction.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {NATIVE_CURSOR_TABLES} from '../../web/petz/native-cursor-construction.js';
 test('canonical Nest Bed parent is active; Case/cursor-shaped and copied owners are not',()=>{
  const f=fixture();f.world.nextRandom=()=>0;
  const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Nest Bed.toy'),info=nativeLoadInfoStorage(f.world.allocateNativePetConstruction(0x430));info.field308=0;info.field0=7;
@@ -94,7 +94,7 @@ test('two canonical resting ancestors require reciprocal membership at both leve
  host.field114=0;assert.deepEqual(activeBrowserPetSaveRows(f.world),[]);
 });
 
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
 test('canonical Treasure Chest residence saves its parent and still rejects a put-away Chest',()=>{
  const f=fixture(),module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Treasure Chest.toy'),chest=createNativeFamilyRoomToyConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3c8c),module),host=chest.execution.field3430,pet=f.actor(0,{field3b58:{fieldc:host}});
  chest.execution.field3b58.fieldc=f.world.global66a820;host.field110=f.world.allocateNativePetConstruction(4);host.field114=1;f.heap.writePointer(host.field110,0,pet);f.setActors([pet]);

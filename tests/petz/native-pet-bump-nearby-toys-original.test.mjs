@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
 import {installOriginalScene} from './native-scene-travel-fixture.js';
-import {createNativePettingContact} from '../../web/native-petting-contact.js';
-import {createNativeTraitMapping} from '../../web/native-trait-mapping.js';
-import {createNativePetRelativePoint} from '../../web/native-pet-relative-point.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {createNativePetRestoredAdmission} from '../../web/native-pet-restored-admission.js';
+import {createNativePettingContact} from '../../web/petz/native-petting-contact.js';
+import {createNativeTraitMapping} from '../../web/petz/native-trait-mapping.js';
+import {createNativePetRelativePoint} from '../../web/petz/native-pet-relative-point.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {createNativePetRestoredAdmission} from '../../web/petz/native-pet-restored-admission.js';
 
 // A point over the topmost projected ball among `balls` (native picker 457d00), or null.
 function pointOver(world,actor,rect,balls){

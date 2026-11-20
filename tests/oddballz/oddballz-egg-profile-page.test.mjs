@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bindOddballzEggProfileImport} from '../../web/oddballz/egg-profile-page.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {openOddballzStorage} from '../../web/oddballz/storage.js';
 import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 

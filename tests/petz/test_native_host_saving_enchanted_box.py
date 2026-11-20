@@ -8,7 +8,7 @@ import unittest
 
 import pefile
 
-SOURCE = (Path(__file__).resolve().parents[2] / "web" / "native-host-object-saving.js").read_text(encoding="utf-8")
+SOURCE = (Path(__file__).resolve().parents[2] / "web" / "petz" / "native-host-object-saving.js").read_text(encoding="utf-8")
 
 
 class HostSavingEnchantedBoxRouteTests(unittest.TestCase):

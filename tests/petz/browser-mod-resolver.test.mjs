@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {checkModSelection,resolveModInstall,resolveModRemoval,MOD_RESOLVER_LIMITS} from '../../web/browser-mod-resolver.js';
-import {ModPackError} from '../../web/browser-mod-content-types.js';
+import {checkModSelection,resolveModInstall,resolveModRemoval,MOD_RESOLVER_LIMITS} from '../../web/petz/browser-mod-resolver.js';
+import {ModPackError} from '../../web/petz/browser-mod-content-types.js';
 const code=expected=>error=>{assert(error instanceof ModPackError,String(error));assert.equal(error.code,expected,error.message);return true;};
 const dep=(key,optional=false)=>{const [id,version]=key.split('@');return{id,version,optional};};
 function catalog(rows){const map=new Map();for(const [key,dependencies=[],conflicts=[]]of rows){const [id,version]=key.split('@');map.set(key,{key,id,version,dependencies:dependencies.map(d=>typeof d==='string'?dep(d):d),conflicts});}return map;}

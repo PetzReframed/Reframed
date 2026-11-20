@@ -47,7 +47,7 @@ PICTURE = """([id,rgb])=>{const d=document.querySelector(`[role=dialog][data-nat
 # The Welcome page's port layout (browser-intro-pages.js): larger than its template, every control moved, its logo
 # control smaller and its row centred.
 WELCOME_LAYOUT = True
-FILES = "async()=>{const m=await import('/browser-intro-pages.js'),out={};for(const [n,id] of Object.entries(m.INTRO_PAGES)){const r=await fetch('/content/'+m.introPageFile(n),{cache:'no-store'});out[id]=r.ok?m.parseIntroPage(await r.text()):null;}return out;}"
+FILES = "async()=>{const m=await import('/petz/browser-intro-pages.js'),out={};for(const [n,id] of Object.entries(m.INTRO_PAGES)){const r=await fetch('/content/'+m.introPageFile(n),{cache:'no-store'});out[id]=r.ok?m.parseIntroPage(await r.text()):null;}return out;}"
 
 
 def png(width, height, rgb):

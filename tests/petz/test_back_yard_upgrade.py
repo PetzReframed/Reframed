@@ -38,7 +38,7 @@ class Upgrade(unittest.TestCase):
    else:c['stock'].pop()
    with self.subTest(bad=bad),self.assertRaises(AssertionError):ns['verify_upgrade_capture'](c,1,20)
  def test_observer_guards_match_current_sources_and_fail_closed(self):
-  source=(ROOT/'web/native-host-saved-objects.js').read_text();served=ns['upgrade_sources'](source)
+  source=(ROOT/'web/petz/native-host-saved-objects.js').read_text();served=ns['upgrade_sources'](source)
   self.assertEqual(len(served),3);self.assertIn('yardModeRestore',served['native-host-saved-objects.js'])
   with self.assertRaises(AssertionError):ns['upgrade_sources'](source.replace(ns['LOAD_CALL'],'changed();'))
 class Provenance(unittest.TestCase):
@@ -56,7 +56,7 @@ class Provenance(unittest.TestCase):
  def test_changed_imported_observer_template_fails_closed(self):
   from unittest.mock import patch
   from tests.petz import check_browser_native_family_mode_upgrade as family
-  source=(ROOT/'web/native-host-saved-objects.js').read_text()
+  source=(ROOT/'web/petz/native-host-saved-objects.js').read_text()
   with patch.object(family,'INIT_TRACE',family.INIT_TRACE.replace(ns['LOAD_CALL'],'changed();')):
    with self.assertRaises(AssertionError):ns['upgrade_sources'](source)
 if __name__=='__main__':unittest.main()

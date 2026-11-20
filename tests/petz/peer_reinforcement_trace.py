@@ -16,7 +16,7 @@ def instrument_module(name,source):
 def snapshot_trace_modules():
     modules={}
     for name in RULES['modules']:
-        modules['/'+name]=instrument_module(name,(ROOT/'web'/name).read_text(encoding='utf-8')).encode('utf-8')
+        modules['/'+name]=instrument_module(name,(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_text(encoding='utf-8')).encode('utf-8')
     modules['/tests/petz/native-peer-reinforcement-trace.js']=(ROOT/'tests/petz/native-peer-reinforcement-trace.js').read_bytes()
     digest=hashlib.sha256(b''.join(k.encode()+b'\0'+modules[k] for k in sorted(modules))).hexdigest()
     return modules,digest

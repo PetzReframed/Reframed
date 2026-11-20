@@ -1,4 +1,4 @@
-"""Original-code evidence for the Catz, Dogz and Parrot Plush modules (web/native-toy-plush.js, native-plush-behavior.js)."""
+"""Original-code evidence for the Catz, Dogz and Parrot Plush modules (web/petz/native-toy-plush.js, native-plush-behavior.js)."""
 import os
 import re
 import struct

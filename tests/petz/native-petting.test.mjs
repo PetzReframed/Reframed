@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativePetting, NATIVE_PETTING_ACTIONS } from "../../web/native-petting.js";
+import { createNativePetting, NATIVE_PETTING_ACTIONS } from "../../web/petz/native-petting.js";
 
 function fixture(kind = 0) {
   const actor = { execution: { flag4a75: 9, field339c: 1500 }, stateMachine: { field4: 0x34 },
@@ -102,8 +102,8 @@ test("expanded stop bounds retain signed overflow rather than clamping screen co
 });
 
 test('stopping resolves native relative bounds from actual actor storage without a rectangle callback',async()=>{
-  const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
-  const {createNativeActorStorage}=await import('../../web/native-actor-storage.js');
+  const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+  const {createNativeActorStorage}=await import('../../web/petz/native-actor-storage.js');
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');
   Object.assign(actor.execution,{field0:{address:0x5b88c0},field140:10,field144:20,field148:30,field14c:40});
   const point={x:39,y:49},world={global66ab54:null,getScriptCallbackGlobals:()=>({flag2da:1}),getCursorSprite:()=>({}),getPettingRelativePoint:()=>point,getCursorMovement:()=>1};

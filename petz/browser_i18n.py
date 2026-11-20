@@ -2,11 +2,11 @@
 import json
 from pathlib import Path
 
-IMPORT = "import english from './content/ui-en.json' with {type:'json'};"
+IMPORT = "import english from '../content/ui-en.json' with {type:'json'};"
 
 
 def browser_i18n_module(web_root: Path) -> bytes:
-    source = (web_root / 'browser-i18n.js').read_text(encoding='utf-8')
+    source = (web_root / 'shared' / 'browser-i18n.js').read_text(encoding='utf-8')
     if not source.startswith(IMPORT + '\n') or source.count(IMPORT) != 1:
         raise ValueError('Browser i18n JSON import guard changed')
     raw = (web_root / 'content' / 'ui-en.json').read_text(encoding='utf-8')

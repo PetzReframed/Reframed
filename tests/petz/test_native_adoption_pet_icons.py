@@ -6,7 +6,7 @@ class PetIconEvidence(unittest.TestCase):
  def test_full_bodies_and_all32_module_icon_and_species_slots(self):
   root=Path(os.environ['PETZ_GAME_DIR']);p=pefile.PE(str(root/'Petz 5.exe'))
   self.assertEqual(hashlib.sha256(p.get_data(0x17ead0,86)).hexdigest(),'e2a27281617dfa9e030ac79be77165822dea7c5fc610b4d75065dddc254f7045')
-  text=(Path(__file__).resolve().parents[2]/'web/native-breed-startup-values.js').read_text();rows=[json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}',text)];self.assertEqual(len(rows),32)
+  text=(Path(__file__).resolve().parents[2]/'web/petz/native-breed-startup-values.js').read_text();rows=[json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}',text)];self.assertEqual(len(rows),32)
   exports={x.ordinal:x.address+0x400000 for x in p.DIRECTORY_ENTRY_EXPORT.symbols}
   for row in rows:
    m=pefile.PE(str(root/'Resource'/('Catz' if row['name'].endswith('.cat') else 'Dogz')/row['name']));imports={x.address:x for d in m.DIRECTORY_ENTRY_IMPORT for x in d.imports};target=struct.unpack('<I',m.get_data(row['vtableRva']+0x478,4))[0]-0x10000000

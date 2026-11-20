@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativePlainHeapRecord} from '../../web/native-actor-storage.js';
-import {createNativeShellOptionsStorage} from '../../web/native-shell-construction.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createNativePostcardDialog,NATIVE_POSTCARD_PICTURES} from '../../web/native-postcard-dialog.js';
-import {createNativePhotoDialog,NATIVE_POSTCARD_DIALOG} from '../../web/native-photo-dialog.js';
-import {createNativeOpenDib,nativeDibNumColors} from '../../web/native-open-dib.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativePlainHeapRecord} from '../../web/petz/native-actor-storage.js';
+import {createNativeShellOptionsStorage} from '../../web/petz/native-shell-construction.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createNativePostcardDialog,NATIVE_POSTCARD_PICTURES} from '../../web/petz/native-postcard-dialog.js';
+import {createNativePhotoDialog,NATIVE_POSTCARD_DIALOG} from '../../web/petz/native-photo-dialog.js';
+import {createNativeOpenDib,nativeDibNumColors} from '../../web/petz/native-open-dib.js';
 // The Postcards dialog 225 (417010 with 416d20, 416eb0 and the DIB object
 // 4396d0/43a330/43a460/43a4a0/43a5c0) and OpenDIB 43c990, with the real heap,
 // global memory, runtime filesystem and (for WM_INITDIALOG) renderer surfaces.

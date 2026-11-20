@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';import {fileURLToPath} from 'node:url';import {join} from 'node:path';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFilmstripLoading,initializeNativeFilmstripCache} from '../../web/native-filmstrip-loading.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeSceneMembership} from '../../web/native-scene-membership.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFilmstripLoading,initializeNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeSceneMembership} from '../../web/petz/native-scene-membership.js';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const decoded=spawnSync(join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python'),['-c',`
 from pathlib import Path

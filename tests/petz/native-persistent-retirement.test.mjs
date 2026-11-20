@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {nativePersistentRetirement,markNativePersistentRetirement,clearNativePersistentRetirement} from '../../web/native-persistent-retirement.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {nativePersistentRetirement,markNativePersistentRetirement,clearNativePersistentRetirement} from '../../web/petz/native-persistent-retirement.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  const make=()=>{const raw=heap.hostServices.allocateNativePetConstruction(0x3d00),actor=createNativeActorStorage(heap,raw);return{raw,actor};};

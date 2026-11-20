@@ -1,4 +1,4 @@
-"""Byte pins for Petz Photo (web/native-photo-dialog.js) and its trigger."""
+"""Byte pins for Petz Photo (web/petz/native-photo-dialog.js) and its trigger."""
 import hashlib
 import os
 import struct

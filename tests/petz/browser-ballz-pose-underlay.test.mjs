@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createNativeBallFrameStorage} from '../../web/native-ball-frame-construction.js';
-import {NativeRandom} from '../../web/goal-selection.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
+import {createNativeBallFrameStorage} from '../../web/petz/native-ball-frame-construction.js';
+import {NativeRandom} from '../../web/petz/goal-selection.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 
 // Exercise the real public capture/render lifecycle, replacing only the native
 // drawing body. No original assets or complete pet are needed for row copies.
-const source=readFileSync(new URL('../../web/browser-ballz-pose-frames.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../web/petz/browser-ballz-pose-frames.js',import.meta.url),'utf8');
 const factory=new Function('createNativeBallzDrawing','createNativeBallFrameStorage','NativeRandom','Uint8Array','observeRollback',
  source.replace(/^import .*;\r?$/gm,'').replace(/^export /gm,'')
  .replace('write(m,outer,pixelsSaved);','observeRollback?.(ballzSaved,pixelsSaved);write(m,outer,pixelsSaved);')+'\nreturn createBrowserBallzPoseFrames;');

@@ -13,7 +13,7 @@ class NativeBreedInitializationEvidence(unittest.TestCase):
     def setUpClass(cls):
         breed_evidence.NativeBreedStartupValuesTests.setUpClass()
         cls.audit = breed_evidence.NativeBreedStartupValuesTests()
-        source = Path('web/native-breed-initialization-evidence.js').read_text()
+        source = Path('web/petz/native-breed-initialization-evidence.js').read_text()
         cls.rows = json.loads(source.split('Object.freeze(', 1)[1].split('.map(row', 1)[0])
 
     def test_all32_native_prefixes_imports_and_exact_path_bytes(self):

@@ -1,18 +1,18 @@
-import {createNativeApplicationScalarOptions} from '../../web/native-application-scalar-options.js';
-import {createNativeMarbleVase} from '../../web/native-marble-vase.js';
-import {createNativeHostObjectSaving} from '../../web/native-host-object-saving.js';
-import {createNativeHostSavedObjects} from '../../web/native-host-saved-objects.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createBrowserOptionFilePlatform} from '../../web/browser-option-file-platform.js';
-import {createNativeSpriteBowl} from '../../web/native-sprite-bowl.js';
-import {createNativeWorldControllerConstruction} from '../../web/native-world-controller-construction.js';
-import {createNativeSpriteSeed,NATIVE_SPRITE_SEED_GROUPS} from '../../web/native-sprite-seed.js';
-import {createNativeFamilyRoomToyInitialization} from '../../web/native-family-room-toy-initialization.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeCircusCannon} from '../../web/native-circus-cannon.js';
-import {createNativeSled} from '../../web/native-sled.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativeActorRemoval} from '../../web/native-actor-removal.js';
+import {createNativeApplicationScalarOptions} from '../../web/petz/native-application-scalar-options.js';
+import {createNativeMarbleVase} from '../../web/petz/native-marble-vase.js';
+import {createNativeHostObjectSaving} from '../../web/petz/native-host-object-saving.js';
+import {createNativeHostSavedObjects} from '../../web/petz/native-host-saved-objects.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createBrowserOptionFilePlatform} from '../../web/petz/browser-option-file-platform.js';
+import {createNativeSpriteBowl} from '../../web/petz/native-sprite-bowl.js';
+import {createNativeWorldControllerConstruction} from '../../web/petz/native-world-controller-construction.js';
+import {createNativeSpriteSeed,NATIVE_SPRITE_SEED_GROUPS} from '../../web/petz/native-sprite-seed.js';
+import {createNativeFamilyRoomToyInitialization} from '../../web/petz/native-family-room-toy-initialization.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeCircusCannon} from '../../web/petz/native-circus-cannon.js';
+import {createNativeSled} from '../../web/petz/native-sled.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeActorRemoval} from '../../web/petz/native-actor-removal.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
@@ -20,29 +20,29 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
-import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/browser-system-time.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
-import {createNativeHostToyInitialization} from '../../web/native-host-toy-initialization.js';
-import {createNativeToyResourcesFromPayload} from '../../web/native-toy-resources.js';
-import {createNativeStarterToyModulePlatform,createNativeFamilyRoomToyModulePlatform} from '../../web/native-starter-toy-module-platform.js';
-import {createNativeStarterToyFactory} from '../../web/native-starter-toy-factory.js';
-import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/native-family-room-toy-resources.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {createNativeDownloadRegistry} from '../../web/native-download-registry.js';
-import {createBorrowedNativeResourceLibrary} from '../../web/native-resource-library.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
-import {nativeAdoptionBallKind} from '../../web/native-adoption-ball-construction.js';
-import {nativeStarterToyKind} from '../../web/native-adoption-starter-toy-construction.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {createNativeBallStaticGlobals} from '../../web/native-adoption-ball-update.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {createNativeBannerSpriteConstruction} from '../../web/native-banner-sprite-construction.js';
-import {createNativeAlpoIdAllocation} from '../../web/native-alpo-id-allocation.js';
-import {createNativeTreasureChest} from '../../web/native-treasure-chest.js';
+import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createNativeHostToyInitialization} from '../../web/petz/native-host-toy-initialization.js';
+import {createNativeToyResourcesFromPayload} from '../../web/petz/native-toy-resources.js';
+import {createNativeStarterToyModulePlatform,createNativeFamilyRoomToyModulePlatform} from '../../web/petz/native-starter-toy-module-platform.js';
+import {createNativeStarterToyFactory} from '../../web/petz/native-starter-toy-factory.js';
+import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/petz/native-family-room-toy-resources.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {createNativeDownloadRegistry} from '../../web/petz/native-download-registry.js';
+import {createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
+import {nativeAdoptionBallKind} from '../../web/petz/native-adoption-ball-construction.js';
+import {nativeStarterToyKind} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativeBallStaticGlobals} from '../../web/petz/native-adoption-ball-update.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {createNativeBannerSpriteConstruction} from '../../web/petz/native-banner-sprite-construction.js';
+import {createNativeAlpoIdAllocation} from '../../web/petz/native-alpo-id-allocation.js';
+import {createNativeTreasureChest} from '../../web/petz/native-treasure-chest.js';
 
-const productionStackNames=[...readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
+const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 const ansi=value=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).concat(0));
 const toyPath=container=>'\\Resource\\'+container.replaceAll('/','\\');
@@ -193,7 +193,7 @@ async function soak(context,species,batch,updates,{singleCat=false}={}){
   if(singleCat){
    const registry=world.global66a810,activePets=()=>heap.pointerWords(registry.field4c).slice(0,registry.field50).filter(a=>a&&isNativeBreedVtable(a.execution?.field0));
    const others=activePets().filter(a=>a!==first);assert.equal(others.length,1,'one native startup cat remains before selected isolation');
-   const {createNativePetDestruction}=await import('../../web/native-pet-destruction.js');await finish(createNativePetDestruction(world).deletePetTask(others[0],1));
+   const {createNativePetDestruction}=await import('../../web/petz/native-pet-destruction.js');await finish(createNativePetDestruction(world).deletePetTask(others[0],1));
    assert.equal(live(others[0]),false,'native pet departure frees the startup cat');assert.deepEqual(activePets(),[first],'only the selected original cat remains');
   }
   if(process.env.PETZ_POST_FULL_VIEWPORT==='1'){assert.ok(singleCat&&batch==='scratchposts');context.diagnostic(JSON.stringify({postDisplayGeometry:{requested:[1024,768],shell:{...shell.field2ac}}}));}
@@ -223,10 +223,10 @@ async function soak(context,species,batch,updates,{singleCat=false}={}){
   if(singleCat){assert.equal(second,null);assert.equal(pets.size,1);context.diagnostic('Controlled selected-priority100 mechanics: single native cat, startup peer retired, one attempt per post; not autonomous willingness.');}
   // Flute batches observe through forwarding hooks; the original group and event bodies still run.
   const fluteObservation=batch==='flute'||batch==='flutebasket'||batch==='flutecharm'?{groups:[],events:[]}:null;
-  if(fluteObservation){const playback=(await import('../../web/native-filmstrip-playback.js')).createNativeFilmstripPlayback(world),alpo=(await import('../../web/native-alpo-destruction.js')).createNativeAlpoDestruction(world);world.selectNativeFluteGroup=(film,name)=>{fluteObservation.groups.push({tick:shell.field368,name});return playback.selectNamed(film,name);};world.notifyNativeFluteEvent=(...a)=>{fluteObservation.events.push(a[0]);return alpo.notify(...a);};}
+  if(fluteObservation){const playback=(await import('../../web/petz/native-filmstrip-playback.js')).createNativeFilmstripPlayback(world),alpo=(await import('../../web/petz/native-alpo-destruction.js')).createNativeAlpoDestruction(world);world.selectNativeFluteGroup=(film,name)=>{fluteObservation.groups.push({tick:shell.field368,name});return playback.selectNamed(film,name);};world.notifyNativeFluteEvent=(...a)=>{fluteObservation.events.push(a[0]);return alpo.notify(...a);};}
   // Catnip and Flute batches observe Pet+510 HandleCatnipped through forwarding hooks; the original body still runs.
   const catnipped=['catnip','flute','flutebasket','flutecharm'].includes(batch)?[]:null;
-  if(catnipped){const {createNativePetHandleCatnipped}=await import('../../web/native-pet-handle-catnipped.js'),{createNativePersonalityTraitDescriptor}=await import('../../web/native-personality-trait-descriptor.js'),{nativePetzInfoTraits}=await import('../../web/native-petz-info-storage.js');let row=null;
+  if(catnipped){const {createNativePetHandleCatnipped}=await import('../../web/petz/native-pet-handle-catnipped.js'),{createNativePersonalityTraitDescriptor}=await import('../../web/petz/native-personality-trait-descriptor.js'),{nativePetzInfoTraits}=await import('../../web/petz/native-petz-info-storage.js');let row=null;
    world.readNativeCatnipAttitude5303e0=(p,i,v)=>{const r=createNativePersonalityTraitDescriptor(world).read(p,i,v);row.attitude=v.field4;return r;};
    world.handleCatnippedTask=function*(actor,quiet){const s=actor.execution;row={tick:shell.field368,pet:pets.get(actor)??s.field0?.module?.container??'other pet',quiet,catnip:s.field3f34?toys.get(s.field3f34)??'other':null};catnipped.push(row);const goals=()=>s.field3d50.field14.slice(0,3).map(g=>[g.field4,g.field38,g.field28]);row.before=goals();yield* createNativePetHandleCatnipped(world).handleTask(actor,quiet);row.after=goals();row.blink=s.flag3e35;const rows=nativePetzInfoTraits(s.field4b64.field9b0.field0);row.biorhythms=[0,3,4,5].map(i=>rows[i].field4);};}
   let failure=null,ticks=0,contact=null,cannonInteraction=null,chestInteraction=null,coalInteraction=null,birdFeederInteraction=null,easterInteraction=null,paintChild=null,surpriseInteraction=null;
@@ -260,7 +260,7 @@ async function soak(context,species,batch,updates,{singleCat=false}={}){
    }
    if(batch==='scratchposts'&&process.env.PETZ_POST_CLEAR_TOYS==='1'){
     assert.ok(singleCat,'room preparation is restricted to selected single-cat acceptance');
-    const {createNativeCaseHostAdd}=await import('../../web/native-case-host-add.js'),admission=createNativeCaseHostAdd(world),returned=[];
+    const {createNativeCaseHostAdd}=await import('../../web/petz/native-case-host-add.js'),admission=createNativeCaseHostAdd(world),returned=[];
     // Disclosed native Case +14 admission, not a mouse-pickup claim. Its real
     // permission gate, inventory row insertion and queued retirement all run.
     const candidates=scene().filter(a=>a&&a.execution.field3b64===owners.area&&a.execution.field3ac4===6&&!toys.has(a)&&!a.execution.field3c38);
@@ -297,7 +297,7 @@ async function soak(context,species,batch,updates,{singleCat=false}={}){
     assert.ok(pomHeld,'a real press takes the Pom-Pom from the open wand Host');assert.ok(wandMoved,'a held Pom-Pom past the reach drags the wand');assert.deepEqual([afterRelease.held,afterRelease.host,afterRelease.speed],[false,true,0],'released Pom-Pom stays on the wire and settles');
     // A hosted Pom-Pom cannot be taken through the pet pickup primitive: +358
     // rejects a nonpet Alpo Host. Keep this separate from natural pet selection.
-    const {createNativePetPickupAttachment}=await import('../../web/native-pet-pickup-attachment.js'),heldBefore=first.execution.field32fc;
+    const {createNativePetPickupAttachment}=await import('../../web/petz/native-pet-pickup-attachment.js'),heldBefore=first.execution.field32fc;
     createNativePetPickupAttachment(world).attach(first,pom,0,0,-1,0,1,0);
     assert.equal(first.execution.field32fc,heldBefore,'pet pickup refuses the still-hosted Pom-Pom');
     assert.equal(heap.token(p.field3b64),heap.token(s.field3430),'refused pet pickup preserves the wire Host');
@@ -514,7 +514,7 @@ async function soak(context,species,batch,updates,{singleCat=false}={}){
     const present=[...toys.keys()][0],host=present.execution.field3430,kids=()=>heap.pointerWords(host.field110).slice(0,host.field114).filter(Boolean),kind=a=>nativeFamilyRoomToyKind(a.execution.field0),inScene=k=>scene().filter(a=>a&&live(a)&&kind(a)===k);
     surpriseInteraction={initial:{state:host.field10c,children:kids().map(kind),caseRows:['Surprise','Bubble Maker','Surprise Lid'].map(rowOf)}};
     assert.equal(host.field10c,0,'the filled present starts closed');assert.deepEqual(kids().map(kind).sort(),['bubblemaker','surpriselid'],'original fill: Bubble Maker, then lid');
-    const groups=[],playback=(await import('../../web/native-filmstrip-playback.js')).createNativeFilmstripPlayback(world),owner=new Map();world.selectNativeSurpriseGroup=(film,name)=>{groups.push({tick:shell.field368,who:owner.get(film)??'?',name});return playback.selectNamed(film,name);}; //observes; the original group body runs
+    const groups=[],playback=(await import('../../web/petz/native-filmstrip-playback.js')).createNativeFilmstripPlayback(world),owner=new Map();world.selectNativeSurpriseGroup=(film,name)=>{groups.push({tick:shell.field368,who:owner.get(film)??'?',name});return playback.selectNamed(film,name);}; //observes; the original group body runs
     const point=a=>[(a.execution.field140+a.execution.field148)>>1,(a.execution.field144+a.execution.field14c)>>1],lid=kids().find(a=>kind(a)==='surpriselid'),maker=kids().find(a=>kind(a)==='bubblemaker');
     owner.set(present.execution.field3c24,'present');owner.set(maker.execution.field3c24,'maker');
     const lidAt=point(lid);mouse(...lidAt,1);await frame();assert.equal(lid.execution.field3c38,cursor,'clicking the closed present lifts its lid');
@@ -609,8 +609,8 @@ async function soak(context,species,batch,updates,{singleCat=false}={}){
   if(!failure&&batch==='scratchposts'&&species==='cats')try{
    // Selected acquaintance through the same native learn body used by Plan42;
    // no trait or RNG override. This is not an autonomous investigation claim.
-   const {createNativePetSharpenTarget}=await import('../../web/native-pet-sharpen-target.js'),api=createNativePetSharpenTarget(world),found=new Set(),baseline=heap.stackDiagnostics().frames;
-   const {createNativeHeapRecordViews}=await import('../../web/native-actor-storage.js'),{constructNativeSpriteReference,createNativeReferenceLink}=await import('../../web/native-reference-link.js'),{createNativePersonalityStartup}=await import('../../web/native-personality-startup.js');
+   const {createNativePetSharpenTarget}=await import('../../web/petz/native-pet-sharpen-target.js'),api=createNativePetSharpenTarget(world),found=new Set(),baseline=heap.stackDiagnostics().frames;
+   const {createNativeHeapRecordViews}=await import('../../web/petz/native-actor-storage.js'),{constructNativeSpriteReference,createNativeReferenceLink}=await import('../../web/petz/native-reference-link.js'),{createNativePersonalityStartup}=await import('../../web/petz/native-personality-startup.js');
    const raw=heap.registerStackStorage(new Uint8Array(16)),views=createNativeHeapRecordViews(heap,raw);for(const n of[0,4,8,12])views.pointers.add(n);
    const reference=constructNativeSpriteReference(views.record(0,16)),links=createNativeReferenceLink(world),people=createNativePersonalityStartup(world);
    try{for(const post of toys.keys()){links.assign(reference,post);for(const pet of pets.keys())if(live(pet)){people.learn(pet.execution.field3d44,reference);assert.equal(people.knows(pet.execution.field3d44,reference),true);}}}

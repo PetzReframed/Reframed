@@ -105,7 +105,7 @@ def child(a):
     capture=call('readCommitted');saved=committed_rows(capture)
     assert capture['stored']==page.evaluate("()=>localStorage.getItem('petz-native.application.v1:world-checkpoint.v1')")
     e['committed']=capture;e['savedRows']=saved;page.screenshot(path=str(out/'retained.png'));save('committed')
-    oldEpoch=state()['epoch'];call('remove');page.reload();page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    oldEpoch=state()['epoch'];call('remove');page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     deadline=time.monotonic()+60
     while page.evaluate('entryModule.applicationSession.snapshot().phase')!='playing':
      if errors:raise AssertionError(errors)

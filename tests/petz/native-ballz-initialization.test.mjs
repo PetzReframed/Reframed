@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeBallzInitialization, NATIVE_BALLZ_VTABLES } from "../../web/native-ballz-initialization.js";
-import { NATIVE_LNZ_VTABLES } from "../../web/native-lnz-construction.js";
-import { createNativeBallFrameStorage } from "../../web/native-ball-frame-construction.js";
-import { createNativeCartesianRecordStorage } from "../../web/native-cartesian-buffers.js";
+import { createNativeBallzInitialization, NATIVE_BALLZ_VTABLES } from "../../web/petz/native-ballz-initialization.js";
+import { NATIVE_LNZ_VTABLES } from "../../web/petz/native-lnz-construction.js";
+import { createNativeBallFrameStorage } from "../../web/petz/native-ball-frame-construction.js";
+import { createNativeCartesianRecordStorage } from "../../web/petz/native-cartesian-buffers.js";
 import { createNativeTextureStorage, NATIVE_TEXTURE_VTABLE,
-  NATIVE_TEXTURE_LINK_VTABLE } from "../../web/native-texture-ownership.js";
+  NATIVE_TEXTURE_LINK_VTABLE } from "../../web/petz/native-texture-ownership.js";
 
 function fixture() {
   const actor = {}, source = {}, events = [], node = {}, master = {}, sourcePointer = {};

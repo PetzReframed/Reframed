@@ -97,7 +97,7 @@ def child(a):
     blob=checkpoint_option(capture['stored'],f"Host {name}'s AlpoInfo");assert blob is not None and len(blob)==n*0x2b4
     physical=checkpoint_option(capture['stored'],f"{row['name']} {row['id']}'s Physical")
     saved_clock(blob,physical,row);e['committed']=capture;page.screenshot(path=str(out/'mounted.png'));save('committed')
-    page.reload();page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     # Same trusted startup gate as activated_start if the new document needs it.
     deadline=time.monotonic()+60
     while True:

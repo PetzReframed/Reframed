@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGoalBatch3} from '../../web/native-goal-batch-3.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews,createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeGoalBatch3} from '../../web/petz/native-goal-batch-3.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews,createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 
 // Goal batch 3 executes with recorded owner/manager virtuals and real token references.
 function fixture({returns={},random=[],shell={field30:1,field274:0},time=1000}={}){
@@ -78,7 +78,7 @@ test('clothed, burySprite, runaway and hostPassThrough branch selection',()=>{
  const h=fixture();h.token.field3c=2;h.run('hostPassThrough');assert.deepEqual([h.token.field44,h.token.field68],[53,398]);assert.equal(h.token.field40.field14,h.second);
 });
 
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 // trainTricks 54fa20: banners 11/13 come from the 66a240 +3650 records (576 bytes each).
 function trickFixture(options){
  const f=fixture(options),s=f.actor.execution,records=f.world.allocateNativePetConstruction(576*14),buffer=f.world.allocateNativePetConstruction(576);

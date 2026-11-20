@@ -1,18 +1,18 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeEditorAreaConstruction,nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
-import {createNativeEditorGlobals} from '../../web/native-editor-globals.js';
-import {createNativeEditorOutline} from '../../web/native-editor-outline.js';
-import {createNativeEditorSave} from '../../web/native-editor-save.js';
-import {createNativeEditorOpen} from '../../web/native-editor-open.js';
-import {createNativeEditorAreaState} from '../../web/native-editor-area-state.js';
-import {createNativeEditorAreaExit} from '../../web/native-editor-area-exit.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeMenuStrings} from '../../web/native-menu-strings.js';
-import {createNativeSurfaceMapAllocation} from '../../web/native-surface-map-allocation.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeEditorAreaConstruction,nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
+import {createNativeEditorGlobals} from '../../web/petz/native-editor-globals.js';
+import {createNativeEditorOutline} from '../../web/petz/native-editor-outline.js';
+import {createNativeEditorSave} from '../../web/petz/native-editor-save.js';
+import {createNativeEditorOpen} from '../../web/petz/native-editor-open.js';
+import {createNativeEditorAreaState} from '../../web/petz/native-editor-area-state.js';
+import {createNativeEditorAreaExit} from '../../web/petz/native-editor-area-exit.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeMenuStrings} from '../../web/petz/native-menu-strings.js';
+import {createNativeSurfaceMapAllocation} from '../../web/petz/native-surface-map-allocation.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
 
 // Real constructed Editor Area (verified Editor.env tables), real Horizon and
 // SurfaceMap, the browser filesystem ifstream/ofstream and the browser

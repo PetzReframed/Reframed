@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeActorStorage, createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
-import { createNativeWorldSceneOrder } from '../../web/native-world-scene-order.js';
-import { NATIVE_AREA_TABLES } from '../../web/native-area-construction.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeActorStorage, createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import { createNativeWorldSceneOrder } from '../../web/petz/native-world-scene-order.js';
+import { NATIVE_AREA_TABLES } from '../../web/petz/native-area-construction.js';
 
 function fixture() {
   const memory = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
@@ -121,8 +121,8 @@ test('force coercion remains per comparison when caller supplies an observable c
 
 
 test('actual Snowflake raw aliases retain canonical sorting and match the live comparison path',async()=>{
- const {createNativeLegacySnowflake}=await import('../../web/native-legacy-snowflake.js');
- const {nativeActorStorageExecution}=await import('../../web/native-actor-storage.js');
+ const {createNativeLegacySnowflake}=await import('../../web/petz/native-legacy-snowflake.js');
+ const {nativeActorStorageExecution}=await import('../../web/petz/native-actor-storage.js');
  const module={container:'Toyz/Snow Globe.toy',sha256:'a1237fc2ce9ff472d21d91585208c2011d2a4ae966a547ac5b0dc0f645de6284'};
  function run(rawAliases,live,force){
   const f=fixture();Object.assign(f.world,{getNativeLegacySnowflakeStackBytes:(_a,n)=>new Uint8Array(n),rand2:lo=>lo,global66a094:null});

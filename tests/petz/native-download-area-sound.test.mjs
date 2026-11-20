@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeDownloadAreaConstruction} from '../../web/native-download-area-construction.js';
-import {createNativeDownloadAreaSound} from '../../web/native-download-area-sound.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeDownloadAreaConstruction} from '../../web/petz/native-download-area-construction.js';
+import {createNativeDownloadAreaSound} from '../../web/petz/native-download-area-sound.js';
 function setup(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell=heap.registerStaticStorage(new Uint8Array(0x600)),world={...heap.hostServices,getNativeAreaConstructionScratch:()=>new Uint8Array(52),getScriptCallbackGlobals:()=>({field4fc:0}),getShlGlobals:()=>shell,getNativeDownloadAreaSoundStackBytes:n=>new Uint8Array(n).fill(0xa5)},area=createNativeDownloadAreaConstruction(world).construct(world.allocateNativePetConstruction(0xc78)),out=createNativeHeapRecordViews(heap,heap.registerStackStorage(new Uint8Array(24).fill(0xa5))).record(0,24);return{heap,shell,world,area,out,api:createNativeDownloadAreaSound(world)};}
 test('disabled Area ambient sound writes original five fields but preserves output padding',()=>{const f=setup();assert.equal(f.api.invoke(f.area,f.area.field0,0x130,f.out,240,0,100,-50,0),f.out);assert.deepEqual(Array.from(f.heap.bytes(f.out)),[0,0,0,0,0,0,0,0,0,165,165,165,0,0,0,0,0,0,0,0,165,165,165,165]);});
 test('enabled wrapper constructs real FX and forwards actual embedded XSound and live result bytes',()=>{const f=setup();f.shell[0x3ed]=1;f.world.playNativeDownloadAreaSound48c040=(actor,out,id,fx,owner)=>{assert.equal(actor.execution,f.area.fieldae8);assert.deepEqual([id,fx.field0,fx.field4,fx.field8,fx.flagc,owner],[244,80,-21,7,1,0]);assert.equal(f.heap.bytes(fx)[13],165);out[0]=91;out[4]=17;};f.api.invoke(f.area,f.area.field0,0x130,f.out,244,1,80,-21,7);assert.equal(f.out.field0,91);assert.equal(f.out.field10,17);assert.equal(f.heap.stackDiagnostics().frames,1);});

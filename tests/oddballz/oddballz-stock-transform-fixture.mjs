@@ -27,7 +27,7 @@ export async function loadStockOddballzTransformResolver(folders={HK:'HONKER',WA
  }
  const eggs=Object.entries(folders).map(([code,folder])=>({code,sourceModule:'EGGZ/'+folder+'/'+folder+'.ODD'}));
  const bitmaps=new Map(),palettes=json('index.json').pictures.palettes;
- const {loadBrowserPictureJxl,browserPictureJxlUnpack}=await import('../../web/browser-picture-jxl.js');
+ const {loadBrowserPictureJxl,browserPictureJxlUnpack}=await import('../../web/shared/browser-picture-jxl.js');
  const {readOddballzPalette,oddballzColourLookup}=await import('../../web/oddballz/art.js');
  await loadBrowserPictureJxl();
  for(const [code,folder] of Object.entries(folders)){

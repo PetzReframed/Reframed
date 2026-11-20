@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {browserNativeDialogPoint} from '../../web/browser-intro-dialog-platform.js';
+import {browserNativeDialogPoint} from '../../web/petz/browser-intro-dialog-platform.js';
 const node=(scale=1)=>({offsetWidth:204,offsetHeight:104,getBoundingClientRect:()=>({left:30,top:50,width:204*scale,height:104*scale})});
 test('scaled native list coordinates subtract the two-pixel border in logical pixels',()=>{
  for(const scale of [1,.5,.365234375,1.25]){

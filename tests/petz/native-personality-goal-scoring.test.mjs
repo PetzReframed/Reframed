@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePersonalityGoalScoring} from '../../web/native-personality-goal-scoring.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativeGenomeValues} from '../../web/native-genome-startup.js';
+import {createNativePersonalityGoalScoring} from '../../web/petz/native-personality-goal-scoring.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeGenomeValues} from '../../web/petz/native-genome-startup.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),alloc=heap.hostServices.allocateNativePetConstruction,personality=alloc(24),manager=alloc(72),events=[];manager.fill(0);const owner=createNativeActorStorage(heap,alloc(0x4be4),'pet');owner.execution.field0={address:0x5b88c0};owner.execution.field3692=42;owner.execution.field4b64={field5bb7c:manager};heap.writePointer(personality,20,owner);
  const comparison={field0:0x5b68a0,field4:50,field8:0,fieldc:100,flag10:1,flag11:0,flag12:0,field14:0,field18:60,field1c:0};
  const world={...heap.hostServices,global66acf8:null,nextUnixTime:()=>{events.push('time');return 1234;},getNativePersonalityGoalScoringStackBytes:n=>new Uint8Array(n).fill(0xa5),getNativeSpriteAttitudesStackBytes:n=>new Uint8Array(n).fill(0xa5),uuidEqual:(a,b)=>Number(a.every((v,i)=>v===b[i])),freeNativePetConstruction:r=>{events.push(['free',heap.bytes(r).length]);heap.hostServices.freeNativePetConstruction(r);}};

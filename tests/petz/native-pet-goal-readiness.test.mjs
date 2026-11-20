@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetGoalReadiness} from '../../web/native-pet-goal-readiness.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {createNativePetGoalReadiness} from '../../web/petz/native-pet-goal-readiness.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 function fixture(values=[20,20,50]){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),raw=heap.hostServices.allocateNativePetConstruction(9*44),traits=nativePetzInfoTraits(raw);
  actor.execution.field0={address:0x5b88c0};actor.execution.field4b64={field9b0:{field0:raw}};[0,1,3].forEach((index,i)=>{traits[index].field0={address:0x5a95bc};traits[index].field4=values[i];});

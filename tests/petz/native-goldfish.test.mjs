@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeGoldfish,nativeGoldfishView,nativeGoldfishFilmTables,isNativeGoldfishFilmTable,NATIVE_GOLDFISH as D,NATIVE_GOLDFISH_TRANSITIONS as T} from '../../web/native-goldfish.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeGoldfish,nativeGoldfishView,nativeGoldfishFilmTables,isNativeGoldfishFilmTable,NATIVE_GOLDFISH as D,NATIVE_GOLDFISH_TRANSITIONS as T} from '../../web/petz/native-goldfish.js';
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],scratch=[],world={...h.hostServices,nextRandom:()=>0,getNativeGoldfishStackBytes:(_a,n)=>{const b=new Uint8Array(n).fill(0xa5);scratch.push(b);return b;}},a=nativeGoldfishView(world.allocateNativePetConstruction(D.size)),s=a.execution;s.field0={module:D};s.field3b64={};const parent={execution:{field0:{},field3c24:{field10:ansi('RestingA')}}};world.castNativeGoldfishParent=()=>parent;world.castNativeGoldfishBowl=x=>x;const api=createNativeGoldfish(world,(actor,table,slot,...args)=>{events.push({actor,table,slot,args});if(world.dispatch)return world.dispatch(actor,table,slot,...args);if(slot===0x21c)return null;if(slot===0x34||slot===0x3c)return Object.assign(args[0],{field0:10,field4:20});});world.selectNativeGoldfishGroup=(film,name)=>events.push({film,group:typeof name==='string'?name:text(name)});api.beforePublish(a);api.tail(a);return{h,world,a,s,parent,api,events,scratch};}

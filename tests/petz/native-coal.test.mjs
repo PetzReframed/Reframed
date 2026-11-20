@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeCoal} from '../../web/native-coal.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {createNativeFamilyRoomBackground} from '../../web/native-family-room-background.js';
-import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeCoal} from '../../web/petz/native-coal.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativeFamilyRoomBackground} from '../../web/petz/native-family-room-background.js';
+import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
 const ints=(...values)=>{const b=new Uint8Array(values.length*4),d=new DataView(b.buffer);values.forEach((x,i)=>d.setInt32(i*4,x,true));return b;};
 const text=b=>typeof b==='string'?b:String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 test('placement candidate geometry accepts real Family background and rejects a cloned table',()=>{

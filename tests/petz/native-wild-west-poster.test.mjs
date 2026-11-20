@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeWildWestPoster,nativeWildWestPosterTables,nativeWildWestPosterView} from '../../web/native-wild-west-poster.js';
-import {createNativeFamilyRoomPictureFrame} from '../../web/native-family-room-picture-frame.js';
-import {NATIVE_TEXTURE_BITMAP_VTABLE,createNativeTextureBitmap} from '../../web/native-texture-bitmap.js';
-import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeApplicationNoticeStorage} from '../../web/native-application-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeWildWestPoster,nativeWildWestPosterTables,nativeWildWestPosterView} from '../../web/petz/native-wild-west-poster.js';
+import {createNativeFamilyRoomPictureFrame} from '../../web/petz/native-family-room-picture-frame.js';
+import {NATIVE_TEXTURE_BITMAP_VTABLE,createNativeTextureBitmap} from '../../web/petz/native-texture-bitmap.js';
+import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeApplicationNoticeStorage} from '../../web/petz/native-application-construction.js';
 const module={container:'Area/Wild West.env',sha256:'8b32f3148700a9857a1351760fe33fa1d34d44b1f9f3ec67a3bfc225bac2018c'},text=b=>Buffer.from(b.subarray(0,b.indexOf(0))).toString('latin1');
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],shell={flag2d:1,flag2da:1,flag2db:0,field2f8:10,field2fc:20},world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},global66a088:{fieldc:null},global66a098:{fieldc:null},getShlGlobals:()=>shell,mapNativeLoadInfoId:id=>id,getNativeWildWestPosterStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativePictureFrameStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativePictureFrameDestructionStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),writeNativeWildWestPosterOption:(_o,k,v,n,t)=>events.push(['write',text(k),text(v),n,t])},api=createNativeWildWestPoster(world),raw=world.allocateNativePetConstruction(0x402c),actor=api.construct(raw,module);actor.execution.field3694=123;actor.execution.field3696.set(Buffer.from('WantedA\0'));return{heap,events,shell,world,api,raw,actor,s:actor.execution};}
 test('Wanted Poster constructs real embedded picture bitmaps and preserves its original fixed prop flags',()=>{const f=fixture(),t=nativeWildWestPosterTables(module);assert.equal(nativeWildWestPosterView(f.raw),f.actor);assert.equal(f.s.field0,t.root);assert.equal(f.s.field3430.field0,t.host);assert.equal(f.s.field4020.field0,t.head);assert.equal(f.s.flag3667,0);assert.equal(f.s.flag365d,0);assert.equal(f.s.flag366a,1);assert.equal(f.s.field3d7c.field0,NATIVE_TEXTURE_BITMAP_VTABLE);assert.equal(f.s.field3ecc.field0,NATIVE_TEXTURE_BITMAP_VTABLE);assert.equal(f.raw[0x3c79],0xa5);f.api.deleteActor(f.actor);assert.deepEqual(f.events,[['write',"WantedA 123's PictFile",'',1,1]]);assert.equal(f.heap.diagnostics().heapAllocations,0);assert.equal(f.heap.stackDiagnostics().frames,0);});

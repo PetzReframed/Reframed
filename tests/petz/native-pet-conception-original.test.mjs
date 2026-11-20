@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {createNativePetMating} from '../../web/native-pet-mating.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {createNativePetMating} from '../../web/petz/native-pet-mating.js';
 test('original selected conception preserves native immature-parent rejection',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor})=>{
  const registry=world.global66a810,actors=heap.pointerWords(registry.field4c).slice(0,registry.field50).filter(a=>a&&isNativeBreedVtable(a.execution?.field0));const mating=createNativePetMating(world),text=x=>{const b=heap.bytes(x);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));};
  const rows=actors.map(a=>{const s=a.execution,i=s.field4b64;return{name:text(i.field5bbb4.field8),sex:i.flag5bbb0,age:nativePetzInfoTraits(i.field9b0.field0)[8].field4,sterile:i.flag5bbb1,pregnant:i.field5bb90!==null&&i.field5bb90!==0,carriedChild:s.field4900,species:mating.child(a,s.field0,0x18c,1),mature:mating.child(a,s.field0,0x48c)};});context.diagnostic(JSON.stringify(rows));assert.equal(rows.length,2);

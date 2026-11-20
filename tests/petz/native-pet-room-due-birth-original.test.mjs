@@ -1,15 +1,15 @@
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {runNativeOriginalPregnancyReload} from './native-pet-pregnancy-fixture.js';
 import {installOriginalNurseryFixture} from './native-nursery-fixture.js';
-import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/browser-system-time.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
-import {createNativePetDestruction} from '../../web/native-pet-destruction.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {castNativeStartupArea} from '../../web/native-pet-startup-world-references.js';
+import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createNativePetDestruction} from '../../web/petz/native-pet-destruction.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {castNativeStartupArea} from '../../web/petz/native-pet-startup-world-references.js';
 
 // Original-bug fix (bug-fixes.md "A litter that becomes due in the room goes to
 // an empty Nursery"). 4d1270 (4d12e6..4d1333) asks for the Nursery, sets +4bd0=1
@@ -20,7 +20,7 @@ import {castNativeStartupArea} from '../../web/native-pet-startup-world-referenc
 // for 40 updates before the pregnancy falls due; in the Door case the mother has
 // just come out of the Case, and her second update inside Sprite_Door (5bace4,
 // Host::RunUpdate 4c0c20) delivers before the scene change, as in the original.
-const productionStackNames=[...readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
+const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 let resources=null;
 function nurseryResources(){
  if(resources)return resources;

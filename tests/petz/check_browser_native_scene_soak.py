@@ -58,7 +58,7 @@ PROPS = {'Kitchen': [0xc6c, 0xc70, 0xc74, 0xc78, 0xc7c, 0xc84, 0xc88, 0xc8c, 0xc
 # The pets (breed vtables) with where they are, their state (+3d04), top goal, held object (+32fc)
 # and projected rectangle (Pet +328); the toys lying in the current scene; the Case rectangle and
 # the client->page transform.
-STATE = """async R=>{const {isNativeBreedVtable}=await import('/native-breed-startup-values.js'),{createNativePetSocialAwareness}=await import('/native-pet-social-awareness.js');
+STATE = """async R=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js'),{createNativePetSocialAwareness}=await import('/petz/native-pet-social-awareness.js');
  const {world,manager,windows}=R.owners,area=world.global66a820,shell=world.getShlGlobals(),client=windows.clientElement(shell.field540),b=client.getBoundingClientRect(),cursor=world.global66a338;
  const text=f=>{try{const x=f();return String.fromCharCode(...x.subarray(0,x.indexOf(0)));}catch{return null;}},live=a=>{try{return a.execution&&a.execution.field0?a:null;}catch{return null;}};
  const all=manager.actors.slice(0,manager.actorCount).filter(a=>a&&live(a)),rect=a=>[a.execution.field140,a.execution.field144,a.execution.field148,a.execution.field14c];
@@ -73,7 +73,7 @@ STATE = """async R=>{const {isNativeBreedVtable}=await import('/native-breed-sta
  return{tick:shell.field368,area:text(()=>area.field32a),pets,toys,case:k?[k.field140,k.field144,k.field148,k.field14c]:null,cursor:[shell.field2f8,shell.field2fc],
   transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight,width:client.clientWidth,height:client.clientHeight}};}"""
 # One pet's projected rectangle (Pet +328), whether it is in the current scene and its state.
-PET_RECT = """async(R,C,G,id)=>{const {isNativeBreedVtable}=await import('/native-breed-startup-values.js'),{createNativePetSocialAwareness}=await import('/native-pet-social-awareness.js');const {world,manager}=R.owners;
+PET_RECT = """async(R,C,G,id)=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js'),{createNativePetSocialAwareness}=await import('/petz/native-pet-social-awareness.js');const {world,manager}=R.owners;
  const a=manager.actors.slice(0,manager.actorCount).find(a=>{try{return a&&isNativeBreedVtable(a.execution.field0)&&(a.execution.field3694&65535)===id;}catch{return false;}});if(!a)return null;const s=a.execution;
  let rect=null;try{const r=createNativePetSocialAwareness(world).invoke(a,s.field0,0x328,{},a);rect=[r.field0,r.field4,r.field8,r.field0c??r.fieldc];}catch{}return{rect,state:s.field3d04,inCurrentArea:s.field3b58?.fieldc===world.global66a820};}"""
 # The garments (Clothes modules) in the current scene: rectangle, held on the cursor.
@@ -86,7 +86,7 @@ PROP = """(R,C,G,o)=>{const area=R.owners.world.global66a820,a=area['field'+o.to
 BOX = """R=>{const {world,manager}=R.owners,hb=manager.actors.slice(0,manager.actorCount).find(a=>{try{return a&&a.execution.field0?.module?.container==='Toyz/Haunted Box.toy'&&a.execution.field0.rva===0x696c&&a.execution.field3b64===world.global66a820;}catch{return false;}});
  if(!hb)return null;const s=hb.execution;return[s.field3c94,s.field3c98,s.field3c9c,s.field3ca0];}"""
 # Every Case row (Case +3dc8 LoadInfo rows, +3dcc count) with whether it is visible now and its cell.
-CASE_ROWS = """async R=>{const {nativeLoadInfoRows}=await import('/native-breed-load-info.js');const {world,heap}=R.owners,s=world.global66ab54.execution,rows=nativeLoadInfoRows(s.field3dc8),out=[];
+CASE_ROWS = """async R=>{const {nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js');const {world,heap}=R.owners,s=world.global66ab54.execution,rows=nativeLoadInfoRows(s.field3dc8),out=[];
  for(let index=0;index<s.field3dcc;index++){const row=rows[index].backing,text=String.fromCharCode(...row.subarray(0x202,0x202+260)).split('\\0')[0],i=index-s.field3dfc*s.field3de4;let cell=null;
   if(i>=0&&i<s.field3e10){const d=new DataView(heap.bytes(s.field3e0c,i*16,16).buffer,heap.bytes(s.field3e0c,i*16,16).byteOffset,16);cell=[(d.getInt32(0,true)+d.getInt32(8,true))>>1,(d.getInt32(4,true)+d.getInt32(12,true))>>1];}
   out.push({index,text,cell});}
@@ -116,12 +116,12 @@ class Session:
         self.page.on('console', lambda m: self.errors.append('console: ' + m.text) if m.type == 'error' and not m.text.startswith('Failed to load resource:') else None)
         self.page.on('worker', lambda w: w.on('console', lambda m: self.errors.append('worker console: ' + m.text) if m.type == 'error' else None))
         self.page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        self.page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        self.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         self.limited = False
         for name in pets:
             self.page.locator('input[type=file]').set_input_files(str(ADOPTED / name))
             self.page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
-            self.page.wait_for_function("async name=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).some(file=>file.name===name);}finally{store.close();}}", arg=name, timeout=30000)
+            self.page.wait_for_function("async name=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).some(file=>file.name===name);}finally{store.close();}}", arg=name, timeout=30000)
         if on_imported is not None:
             try: on_imported(self)
             except BaseException:

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeGoalManagerPlanControl} from '../../web/native-goal-manager-plan-control.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetManagers} from '../../web/native-pet-managers.js';
+import {createNativeGoalManagerPlanControl} from '../../web/petz/native-goal-manager-plan-control.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetManagers} from '../../web/petz/native-pet-managers.js';
 
 test('phase jumps preserve elapsed counters within signed groups and reset them across groups',()=>{
  for(const [old,next,reset] of [[0,3,false],[9,10,false],[-1,0,false],[-3,3,false],[-4,-3,true],[7,8,true],[2147483647,-2147483648,true]]){

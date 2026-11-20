@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
-import {createBrowserOpenFilePicker} from '../../web/browser-open-file-picker.js';
-import {createBrowserHelpViewer} from '../../web/browser-help-viewer.js';
-import {loadBrowserPictureJxl,browserPictureJxlPack,writeBrowserPictureJxlPackage} from '../../web/browser-picture-jxl.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {createBrowserOpenFilePicker} from '../../web/petz/browser-open-file-picker.js';
+import {createBrowserHelpViewer} from '../../web/petz/browser-help-viewer.js';
+import {loadBrowserPictureJxl,browserPictureJxlPack,writeBrowserPictureJxlPackage} from '../../web/shared/browser-picture-jxl.js';
 import {resolveObjectURL} from 'node:buffer';
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function dom(){
@@ -136,7 +136,7 @@ test('reopening a Help topic reuses its bitmap URL without unpacking the origina
 });
 
 test('Help limits materialized picture packages to the available decoder slots',async t=>{
- const {browserPictureKeeper}=await import('../../web/browser-picture-keep.js');
+ const {browserPictureKeeper}=await import('../../web/shared/browser-picture-keep.js');
  const keeper=browserPictureKeeper(),slots=keeper.slots;
  const data=helpData(),bmp=helpBmp(),reads=[];
  const total=slots+5;
@@ -160,7 +160,7 @@ test('Help limits materialized picture packages to the available decoder slots',
 });
 
 test('a failed Help picture cancels sibling decodes and leaves queued pictures unread',async t=>{
- const {browserPictureKeeper}=await import('../../web/browser-picture-keep.js');
+ const {browserPictureKeeper}=await import('../../web/shared/browser-picture-keep.js');
  const keeper=browserPictureKeeper(),data=helpData(),started=[],late=[];
  data.bitmaps=Array.from({length:keeper.slots+3},(_,i)=>({name:'bm'+i,jxl:btoa(String.fromCharCode(i))}));
  let rejectFirst,allStarted;

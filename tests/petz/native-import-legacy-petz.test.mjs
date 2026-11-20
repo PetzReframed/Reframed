@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {runNativeTask,isNativeTaskContinuation,claimNativeTaskContinuation} from '../../web/native-runtime-continuation.js';
-import {createNativeImportAnyPetz,initializeNativeImportAnyPetzGlobals,NATIVE_IMPORT_PETZ_DIALOGS} from '../../web/native-import-any-petz.js';
-import {createNativeImportLegacyPetz,nativePrivateProfile,nativeLegacyLnzColors,nativeLegacyColorIndex,NATIVE_IMPORT_LEGACY_DIALOGS,NATIVE_IMPORT_LEGACY_BREEDS,NATIVE_IMPORT_LEGACY_PALETTE_TABLES} from '../../web/native-import-legacy-petz.js';
-import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/native-petz-profile.js';
-import {NATIVE_ADOPTION_DIALOGS} from '../../web/native-adoption-dialogs.js';
-import {browserOpenFileFilter} from '../../web/browser-open-file-picker.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {runNativeTask,isNativeTaskContinuation,claimNativeTaskContinuation} from '../../web/petz/native-runtime-continuation.js';
+import {createNativeImportAnyPetz,initializeNativeImportAnyPetzGlobals,NATIVE_IMPORT_PETZ_DIALOGS} from '../../web/petz/native-import-any-petz.js';
+import {createNativeImportLegacyPetz,nativePrivateProfile,nativeLegacyLnzColors,nativeLegacyColorIndex,NATIVE_IMPORT_LEGACY_DIALOGS,NATIVE_IMPORT_LEGACY_BREEDS,NATIVE_IMPORT_LEGACY_PALETTE_TABLES} from '../../web/petz/native-import-legacy-petz.js';
+import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/petz/native-petz-profile.js';
+import {NATIVE_ADOPTION_DIALOGS} from '../../web/petz/native-adoption-dialogs.js';
+import {browserOpenFileFilter} from '../../web/petz/browser-open-file-picker.js';
 // The Dogz 1.0 (4c4160) and Catz 1.0 (4c3790) importers, their INI and LNZ
 // colour reading (4c3a40/4c44a0/4c3ea0/4c3d70/4c3e20), the dialog procedures
 // 4c57d0/4c5d00 and the types 0/1 of ImportAnyPetz 4c4ed0 over a scripted

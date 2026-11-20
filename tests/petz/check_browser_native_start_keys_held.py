@@ -22,7 +22,7 @@ def run(browser, origin, runtime):
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
         page.mouse.click(600, 450); page.keyboard.down('Control'); page.keyboard.down('Shift')
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         until = time.monotonic() + 240
         while True:
             page.keyboard.down('Control'); page.keyboard.down('Shift')

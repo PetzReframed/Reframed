@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionBackgroundConstruction} from '../../web/native-adoption-background-construction.js';
-import {createNativeAdoptionPostRebuild} from '../../web/native-adoption-post-rebuild.js';
-import {createNativeTextureBitmapStorage} from '../../web/native-texture-bitmap.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionBackgroundConstruction} from '../../web/petz/native-adoption-background-construction.js';
+import {createNativeAdoptionPostRebuild} from '../../web/petz/native-adoption-post-rebuild.js';
+import {createNativeTextureBitmapStorage} from '../../web/petz/native-texture-bitmap.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'},ctor=createNativeAdoptionBackgroundConstruction(world),parent=ctor.construct(world.allocateNativePetConstruction(0x3c84),module),post=ctor.construct(world.allocateNativePetConstruction(0x3c84),module,'post');post.execution.field3c74=parent;
  const infos=Array.from({length:3},()=>world.allocateNativePetConstruction(0x1408));parent.execution.field3c60=world.allocateNativePetConstruction(48);parent.execution.field3c64=3;infos.forEach((p,i)=>heap.writePointer(parent.execution.field3c60,i*16+12,p));const log=[];
  world.dibFromBitmap=(bitmap,...args)=>{assert.equal(bitmap,null);assert.deepEqual(args,[0,24,0]);const dib={index:log.length};log.push(['dib',dib]);return dib;};

@@ -1,11 +1,11 @@
-import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeGazeCommands} from '../../web/native-gaze-commands.js';
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeGazeCommands} from '../../web/petz/native-gaze-commands.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePetStateGaze} from '../../web/native-pet-state-gaze.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
+import {createNativePetStateGaze} from '../../web/petz/native-pet-state-gaze.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  const raw=heap.hostServices.allocateNativePetConstruction(0x4be4);

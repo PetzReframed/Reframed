@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFilmstripLoading} from '../../web/native-filmstrip-loading.js';
-import {initializeNativeFilmstripCacheLifetime} from '../../web/native-filmstrip-cache-destruction.js';
-import {createNativeTextureBitmap} from '../../web/native-texture-bitmap.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeFilmstripColorRemap} from '../../web/native-filmstrip-color-remap.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
+import {initializeNativeFilmstripCacheLifetime} from '../../web/petz/native-filmstrip-cache-destruction.js';
+import {createNativeTextureBitmap} from '../../web/petz/native-texture-bitmap.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeFilmstripColorRemap} from '../../web/petz/native-filmstrip-color-remap.js';
 test('four original Paint films remap every indexed literal and restore their exact source bytes with native cleanup',context=>{
  const loaded=spawnSync('.venv/Scripts/python.exe',['-c',"import json,base64;from pathlib import Path;from petz.assets import PeFile;from tools.petz.assets.source import game_file;p=PeFile(game_file('Resource/Toyz/Paint Can.toy'));print(json.dumps({r.name:base64.b64encode(p.get('SPR',r.name)).decode() for r in p.resources if r.kind=='SPR'}))"],{encoding:'utf8',maxBuffer:1024*1024});assert.equal(loaded.status,0,loaded.stderr);const resources=Object.fromEntries(Object.entries(JSON.parse(loaded.stdout)).map(([n,b])=>[n,new Uint8Array(Buffer.from(b,'base64'))]));
  const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),exits=[],w={...h.hostServices,...createNativeApplicationSplashCrt().hostServices,registerNativeExitHandler:f=>exits.push(f),getShlGlobals:()=>({flag18:0,field38:'',field518:{},field528:[],field52c:0,field51c:[],field520:0}),getRawMemoryErrorState:()=>({}),updateInitGasGuage(){},getNativeFilmstripStackBytes:n=>new Uint8Array(n),getNativeFilmstripCacheDestructionStackBytes:n=>new Uint8Array(n),getNativeSpriteColorRemapStackBytes:n=>new Uint8Array(n),findResource:(_m,n)=>resources[String(n).toUpperCase()]?{bytes:resources[String(n).toUpperCase()]}:null,sizeofResource:(_m,r)=>r.bytes.length,loadResource:(_m,r)=>r,lockResource:r=>r.bytes,freeResource(){}};

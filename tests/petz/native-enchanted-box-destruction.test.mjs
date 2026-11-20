@@ -1,12 +1,12 @@
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeEnchantedBoxConstruction,nativeEnchantedBoxTables} from '../../web/native-enchanted-box-construction.js';
-import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/native-enchanted-box-resource-inventory.js';
-import {createNativeEnchantedBoxDestruction} from '../../web/native-enchanted-box-destruction.js';
-import {NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeSoundBufferPool} from '../../web/native-sound-mixer.js';
-import {nativeSoundCacheStorage} from '../../web/native-sound-cache-storage.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeEnchantedBoxConstruction,nativeEnchantedBoxTables} from '../../web/petz/native-enchanted-box-construction.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-enchanted-box-resource-inventory.js';
+import {createNativeEnchantedBoxDestruction} from '../../web/petz/native-enchanted-box-destruction.js';
+import {NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeSoundBufferPool} from '../../web/petz/native-sound-mixer.js';
+import {nativeSoundCacheStorage} from '../../web/petz/native-sound-cache-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeEnchantedBoxConstructionStackBytes:(_a,n)=>new Uint8Array(n),getNativeEnchantedBoxDestructionStackBytes:(_a,n)=>new Uint8Array(n)},actor=createNativeEnchantedBoxConstruction(world).construct(world.allocateNativePetConstruction(0x3cfc),inventory[0]),ref={field0:NATIVE_SPRITE_REFERENCE_LINK_VTABLE,fieldc:null};ref.field4=ref;ref.field8=ref;world.global66a098=ref;world.resolveReferenceLinkHead=(a,o)=>a.execution['field'+o.toString(16)];return{heap,world,actor,ref,api:createNativeEnchantedBoxDestruction(world)};}
 test('normal deleting destructor links UserStop to self then retires vector, away film, Alpo and virtual head in order',()=>{const f=fixture(),seen=[],vector=f.actor.execution.field3ce0,film={field0:{}},tables=nativeEnchantedBoxTables(inventory[0]);f.actor.execution.field3c60=film;f.world.stopNativeEnchantedBoxSounds=a=>{assert.equal(f.ref.fieldc,a);assert.equal(f.ref.field4,a.execution.field3cf0);seen.push('stop');};f.world.deleteNativeEnchantedBoxFilm=(p,t,flags)=>{assert.equal(p,film);assert.equal(t,film.field0);assert.equal(flags,1);assert.equal(f.actor.execution.field3ce0,null);assert.throws(()=>f.heap.bytes(vector),/freed/);seen.push('film');};f.world.destroyNativeEnchantedBoxAlpo=a=>{assert.equal(a.execution.field3c60,null);assert.equal(a.execution.field0.address,0x5ab954);seen.push('alpo');};assert.equal(f.api.deleteActor(f.actor,0),f.actor);assert.deepEqual(seen,['stop','film','alpo']);assert.equal(f.ref.fieldc,null);assert.equal(f.ref.field4,f.ref);assert.notEqual(f.actor.execution.field0,tables.root);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('native failure during stop invokes vector then Toy cleanup and preserves head allocation',()=>{const f=fixture(),error={nativeCode:4},vector=f.actor.execution.field3ce0,seen=[];f.world.stopNativeEnchantedBoxSounds=()=>{throw error;};f.world.destroyNativeEnchantedBoxToyBase=a=>{assert.equal(a,f.actor);assert.equal(a.execution.field3ce0,null);assert.throws(()=>f.heap.bytes(vector),/freed/);seen.push('toy');};assert.throws(()=>f.api.deleteActor(f.actor,1),e=>e===error);assert.deepEqual(seen,['toy']);assert.equal(f.actor.execution.field3cf0.field0,nativeEnchantedBoxTables(inventory[0]).head);assert.equal(f.ref.fieldc,f.actor);assert.equal(f.heap.stackDiagnostics().frames,0);});

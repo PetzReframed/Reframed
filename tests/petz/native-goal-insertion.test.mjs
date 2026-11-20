@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeGoalInsertion } from "../../web/native-goal-insertion.js";
-import { createNativePetManagers } from "../../web/native-pet-managers.js";
-import { createNativeGoalTokens, createNativeInteractionTokens } from "../../web/native-petting-cleanup.js";
-import { NATIVE_SPRITE_REFERENCE_LINK_VTABLE } from "../../web/native-reference-link.js";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
-import { initializeNativeBehaviorRegistries, getNativeGoalRegistry } from "../../web/native-behavior-registry.js";
-import { createNativeEnchantedBoxBehaviorRegistration, nativeEnchantedBoxBehaviorTables } from "../../web/native-enchanted-box-behavior-registration.js";
-import { NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY } from "../../web/native-enchanted-box-resource-inventory.js";
+import { createNativeGoalInsertion } from "../../web/petz/native-goal-insertion.js";
+import { createNativePetManagers } from "../../web/petz/native-pet-managers.js";
+import { createNativeGoalTokens, createNativeInteractionTokens } from "../../web/petz/native-petting-cleanup.js";
+import { NATIVE_SPRITE_REFERENCE_LINK_VTABLE } from "../../web/petz/native-reference-link.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { initializeNativeBehaviorRegistries, getNativeGoalRegistry } from "../../web/petz/native-behavior-registry.js";
+import { createNativeEnchantedBoxBehaviorRegistration, nativeEnchantedBoxBehaviorTables } from "../../web/petz/native-enchanted-box-behavior-registration.js";
+import { NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY } from "../../web/petz/native-enchanted-box-resource-inventory.js";
 
 function reference() {
   const ref = { field0: NATIVE_SPRITE_REFERENCE_LINK_VTABLE, fieldc: null };

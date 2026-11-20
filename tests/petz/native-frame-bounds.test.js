@@ -1,4 +1,4 @@
-import { createNativeFrameBounds } from "/native-frame-bounds.js";
+import { createNativeFrameBounds } from "/petz/native-frame-bounds.js";
 
 export default async function runNativeFrameBoundsTests(test, equal, assert) {
   const fixture = () => {

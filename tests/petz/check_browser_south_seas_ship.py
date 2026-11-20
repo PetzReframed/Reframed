@@ -18,7 +18,7 @@ from tests.petz.check_browser_native_options import start
 from tests.petz.check_browser_native_goto import travel, SNAPSHOT
 
 INSTALL = """async(R,C,G)=>{
- const {nativeKitchenPropKind}=await import('/native-kitchen-prop-tables.js');
+ const {nativeKitchenPropKind}=await import('/petz/native-kitchen-prop-tables.js');
  const w=R.owners.world,h=R.owners.heap,original=w.dispatchWorldSpriteUpdateTask;
  if(typeof original!=='function'||G.shipCycleObservation)throw Error('Ship observer requires the original phase dispatcher once.');
  const o=G.shipCycleObservation={events:[],frames:{0:new Set(),1:new Set(),2:new Set()},calls:0,hostIds:new Set(),gifts:new Set(),ship:null,groups:null};

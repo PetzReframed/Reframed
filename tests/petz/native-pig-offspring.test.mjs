@@ -9,10 +9,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzObjectConstruction} from '../../web/native-lnz-object-construction.js';
-import {createNativeLnzOffspringAppearance} from '../../web/native-lnz-offspring-appearance.js';
-import {createNativeBreedStartupValues} from '../../web/native-breed-startup-values.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzObjectConstruction} from '../../web/petz/native-lnz-object-construction.js';
+import {createNativeLnzOffspringAppearance} from '../../web/petz/native-lnz-offspring-appearance.js';
+import {createNativeBreedStartupValues} from '../../web/petz/native-breed-startup-values.js';
 
 const modules=async()=>{const bytes=name=>readFileSync(join(process.env.PETZ_GAME_DIR,'Resource',name));return{pig:(await createNativeBreedStartupValues({},bytes('Dogz/Pig.dog'),{})).vtable,bunny:(await createNativeBreedStartupValues({},bytes('Catz/Bunny.cat'),{})).vtable,mutt:(await createNativeBreedStartupValues({},bytes('Dogz/Mutt.dog'),{})).vtable};};
 function litter(motherTable,fatherTable,on){

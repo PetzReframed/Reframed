@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
-const read=n=>readFileSync(new URL('../../web/'+n,import.meta.url),'utf8');
-import {createBrowserPhotoFormatSettings} from '../../web/browser-photo-format-settings.js';
-import {createBrowserLanguageSettings} from '../../web/browser-language-settings.js';
-import {createBrowserBallzPoseLink} from '../../web/browser-ballz-pose-link.js';
+const read=n=>readFileSync(new URL('../../web/petz/'+n,import.meta.url),'utf8');
+import {createBrowserPhotoFormatSettings} from '../../web/petz/browser-photo-format-settings.js';
+import {createBrowserLanguageSettings} from '../../web/petz/browser-language-settings.js';
+import {createBrowserBallzPoseLink} from '../../web/petz/browser-ballz-pose-link.js';
 test('actual host and worker always use JPEG XL despite an old stored GIF preference',async()=>{
  let receive,payload,worker,stored='gif',writes=0;const pageFormat=createBrowserPhotoFormatSettings({storage:{getItem:()=>stored,setItem:(_k,v)=>{stored=v;writes++;}}});
  const hostSource=read('browser-native-application-host.js').slice(read('browser-native-application-host.js').indexOf('export async function createBrowserNativeApplicationWorker')).replace('export async function','async function').replace("new URL('./browser-native-application-worker.js',import.meta.url)","'worker.js'");
@@ -21,7 +21,7 @@ test('actual host and worker always use JPEG XL despite an old stored GIF prefer
  actual.photoFormat.set('jxl');for(const format of['png','gif','jpeg'])assert.throws(()=>actual.photoFormat.set(format),/Unsupported/);assert.equal(writes,0);assert.equal(stored,'gif');assert.equal(pageFormat.format,'jxl');
 });
 test('the dialog\'s Toyz and Transparent boxes cross the same way: the worker starts from the page\'s stored boxes and a change in the worker is stored by the page',async()=>{
- const {BROWSER_PHOTO_TOYS_KEY,BROWSER_PHOTO_TRANSPARENT_KEY,BROWSER_PHOTO_FORMAT_KEY}=await import('../../web/browser-photo-format-settings.js');
+ const {BROWSER_PHOTO_TOYS_KEY,BROWSER_PHOTO_TRANSPARENT_KEY,BROWSER_PHOTO_FORMAT_KEY}=await import('../../web/petz/browser-photo-format-settings.js');
  const values=new Map([[BROWSER_PHOTO_TOYS_KEY,'false']]),writes=[],pageFormat=createBrowserPhotoFormatSettings({storage:{getItem:k=>values.get(k)??null,setItem:(k,v)=>{values.set(k,v);writes.push([k,v]);}}});
  assert.deepEqual(pageFormat.snapshot(),{[BROWSER_PHOTO_TOYS_KEY]:'false',[BROWSER_PHOTO_TRANSPARENT_KEY]:'false'});
  const host=read('browser-native-application-host.js'),worker=read('browser-native-application-worker.js');

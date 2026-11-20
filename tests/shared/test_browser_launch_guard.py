@@ -6,9 +6,9 @@ from pathlib import Path
 from unittest import mock
 from tests.shared import browser_launch_guard as guard
 
-TESTS = Path(__file__).resolve().parent
+TESTS = Path(__file__).resolve().parents[1]  # tests/: every game's folder is scanned
 LAUNCH = re.compile(r'\.(chromium|webkit|firefox)\.launch')
-COVERED = re.compile(r'^(from tests[. ]|import tests\b|if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard\b)', re.M)
+COVERED = re.compile(r'^(from tests[. ]|import tests\b|if not __package__: import os as _os, sys as _sys; .*import browser_launch_guard\b)', re.M)
 
 
 class Options(unittest.TestCase):
@@ -70,7 +70,7 @@ class Coverage(unittest.TestCase):
     def test_every_file_that_launches_a_browser_installs_the_guard(self):
         # `python -m tests.<name>` imports the package; `python tests/<name>.py` needs a top-level import of it, or the
         # script line for a file that imports nothing else from the package.
-        missing = [path.name for path in sorted(TESTS.glob('*.py')) if path.name != 'browser_launch_guard.py'
+        missing = [path.name for path in sorted(TESTS.rglob('*.py')) if path.name != 'browser_launch_guard.py'
                    and LAUNCH.search(text := path.read_text(encoding='utf-8')) and not COVERED.search(text)]
         self.assertEqual(missing, [])
 

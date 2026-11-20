@@ -32,7 +32,7 @@ ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local' / 'special-breed-icon' / 'browser'
 PETS = ROOT / 'local' / 'import-from' / 'pets'
 # The icon each roster row gets (4d70a0), the species defaults (66a968) and the 4d6950 cache rows.
-ICONS = """async R=>{const {world,heap}=R.owners,{createNativeCasePetPopup}=await import('/native-case-pet-popup.js'),popup=createNativeCasePetPopup(world);
+ICONS = """async R=>{const {world,heap}=R.owners,{createNativeCasePetPopup}=await import('/petz/native-case-pet-popup.js'),popup=createNativeCasePetPopup(world);
  const word=(p,o)=>{const b=heap.bytes(p,o,4);return new DataView(b.buffer,b.byteOffset,4).getUint32(0,true);};
  const defaults=[heap.readPointer(world.global66a968,0),heap.readPointer(world.global66a968,4)];
  const rows=Array.from({length:world.global66aa04},(_,i)=>{const d=heap.bytes(world.global66aa00,i*0x430,0x430),icon=popup.selectIcon(world.global66a968,d);return{name:String.fromCharCode(...d.subarray(2,d.indexOf(0,2))),type:word(world.global66aa00,i*0x430+0x310),flags:word(world.global66aa00,i*0x430+0x314),species:icon===defaults[0]?0:icon===defaults[1]?1:-1};});
@@ -43,7 +43,7 @@ ADOPTION = """R=>{const {world,heap}=R.owners,skip=(world.getShlGlobals().field2
 # The roster rows' breed file paths (LoadInfo +202): moved with the pigs and bunnies switch on.
 PATHS = """R=>{const {world,heap}=R.owners;return Array.from({length:world.global66aa04},(_,i)=>{const b=heap.bytes(world.global66aa00,i*0x430+0x202,260);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));});}"""
 # Chromosome 2 (the LnZ genes 4c8260 reads; 4bed10 builds them only for cats and dogs) of every roster pet.
-GENES = """async R=>{const {world,heap}=R.owners,{nativeGenomeValues}=await import('/native-genome-startup.js'),reg=world.getNativePetRegistry(),t=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
+GENES = """async R=>{const {world,heap}=R.owners,{nativeGenomeValues}=await import('/petz/native-genome-startup.js'),reg=world.getNativePetRegistry(),t=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
  return reg.descriptorRows().slice(0,world.global66aa04).map((r,i)=>{const info=reg.infoRows()[i].fieldc;try{const g=info.field5bb88,half=heap.pointerWords(g.field0),vals=nativeGenomeValues(half[2].field4);return{name:t(r.field2),female:info.flag5bbb0,neutered:info.flag5bbb1,genes:Array.from({length:Math.min(vals.length,25)},(_,k)=>vals[k].field4)};}catch(e){return{name:t(r.field2),female:info.flag5bbb0,neutered:info.flag5bbb1,error:String(e)};}});}"""
 ROW_ICONS = """()=>[...document.querySelectorAll('[data-native-popup="true"] [data-command-id]')].map(row=>{const c=row.querySelector('canvas[data-menu-icon]');if(!c)return{text:row.innerText,icon:null};const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,colors=new Set();for(let i=0;i<d.length;i+=4)colors.add(d[i]<<16|d[i+1]<<8|d[i+2]);let sum=0;for(const v of d)sum=(sum*31+v)>>>0;return{text:row.innerText,icon:{width:c.width,height:c.height,colors:colors.size,hash:sum}};})"""
 

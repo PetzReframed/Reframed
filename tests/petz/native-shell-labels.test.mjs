@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {translateNativeShellLabel} from '../../web/native-shell-labels.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {translateNativeShellLabel} from '../../web/petz/native-shell-labels.js';
 function setup(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell=heap.hostServices.allocateNativePetConstruction(0x400),alloc=n=>heap.hostServices.allocateNativePetConstruction(n),text=s=>{const p=alloc(s.length+1);p.set([...s].map(c=>c.charCodeAt(0)));return p;},count=n=>new DataView(shell.buffer,shell.byteOffset).setUint32(0x378,n,true);return{heap,shell,alloc,text,count};}
 test('shared translation vectors perform ASCII CRT case comparison and preserve trailing output bytes',()=>{const f=setup(),keys=f.alloc(4),values=f.alloc(4),out=f.alloc(32);out.fill(0xa5);out.set(f.text('pIcK a PeT'));f.heap.writePointer(keys,0,f.text('Pick A Pet'));f.heap.writePointer(values,0,f.text('Choose'));f.heap.writePointer(f.shell,0x374,keys);f.heap.writePointer(f.shell,0x380,values);f.count(1);assert.equal(translateNativeShellLabel(f.shell,out,{}),1);assert.deepEqual([...out.subarray(0,7)],[67,104,111,111,115,101,0]);assert.equal(out[11],165);});
 test('native empty translation dictionary returns unchanged without requiring comparator',()=>{const f=setup(),out=f.text('Pick A Pet');assert.equal(translateNativeShellLabel(f.shell,out,{}),0);assert.equal(Buffer.from(out).toString('latin1'),'Pick A Pet\0');assert.equal(translateNativeShellLabel(f.shell,null,{}),0);});

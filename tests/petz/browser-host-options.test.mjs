@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserHostSettings,BROWSER_HOST_OPTIONS_KEY,BROWSER_HOST_ROOMS,BROWSER_HOST_VISITS_KEY,BROWSER_HOST_MOST} from '../../web/browser-host-options.js';
+import {createBrowserHostSettings,BROWSER_HOST_OPTIONS_KEY,BROWSER_HOST_ROOMS,BROWSER_HOST_VISITS_KEY,BROWSER_HOST_MOST} from '../../web/petz/browser-host-options.js';
 const store=()=>{const values=new Map();return{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};};
 test('legacy migration preserves disabled hosts and never overrides per-room choices',()=>{
  const storage=store(),a=createBrowserHostSettings({storage});assert.ok(BROWSER_HOST_ROOMS.filter(r=>r.hasHosts).every(r=>a.get(r.key)==='original'));
@@ -92,5 +92,5 @@ test('a choice made in Cheat Options before carries over until Hosts Options kee
  for(const text of ['{',JSON.stringify({version:2,mostAtOnce:2,withManyPets:true}),JSON.stringify({version:1,mostAtOnce:3,withManyPets:true}),JSON.stringify({version:1,mostAtOnce:2})]){const bad=store();bad.setItem(BROWSER_HOST_VISITS_KEY,text);assert.deepEqual(visits(createBrowserHostSettings({storage:bad})).chosen,none,text);}
 });
 test('the most at once is the game\'s (native-room-host-list.js, which the page module does not import)',async()=>{
- const {NATIVE_ROOM_HOST_MOST}=await import('../../web/native-room-host-list.js');assert.equal(BROWSER_HOST_MOST,NATIVE_ROOM_HOST_MOST);
+ const {NATIVE_ROOM_HOST_MOST}=await import('../../web/petz/native-room-host-list.js');assert.equal(BROWSER_HOST_MOST,NATIVE_ROOM_HOST_MOST);
 });

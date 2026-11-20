@@ -52,13 +52,13 @@ ROOT=Path(__file__).parents[2]
 SCENE='Flower Corner'
 VASE_AT=(560,560)
 # Every registered Marble Vase and what its Host holds, with the Area that hosts it (null when another Host does).
-VASES=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js'),{nativeOberonSceneReferences}=await import('/native-oberon-construction.js');const{world:w,heap:h,manager:m}=R.owners,t=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),areas=new Map();
+VASES=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js'),{nativeOberonSceneReferences}=await import('/petz/native-oberon-construction.js');const{world:w,heap:h,manager:m}=R.owners,t=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),areas=new Map();
  const refs=nativeOberonSceneReferences(m.field34);for(let i=0;i<m.field38;i++){const a=refs[i].fieldc;if(a)areas.set(a,t(a.field32a));}
  const all=m.actors.slice(0,m.actorCount).filter(Boolean),rect=s=>[s.field140,s.field144,s.field148,s.field14c];
  return all.filter(a=>nativeFamilyRoomToyKind(a.execution.field0)==='vase').map(a=>{const s=a.execution,host=s.field3430;return{token:h.token(a),id:s.field3694&65535,area:areas.get(s.field3b64)??null,rect:rect(s),held:!!s.field3c38&&h.token(s.field3c38)===h.token(w.global66a338),
   flowers:all.filter(c=>c.execution.field3b64===host).map(c=>({token:h.token(c),module:c.execution.field0.module?.container,id:c.execution.field3694&65535,rect:rect(c.execution)}))};});}"""
 # The Area's floor line at the client's centre (DownloadArea +bc), for the first-fill rectangle.
-FLOOR=r"""async R=>{const{createNativePetRestoredAdmission}=await import('/native-pet-restored-admission.js');const w=R.owners.world,a=w.global66a820,s=w.getShlGlobals();return{floor:createNativePetRestoredAdmission(w).floor(a,a.field0,{field0:Math.trunc((s.field2b4+s.field2ac.left)/2),field4:Math.trunc((s.field2b0+s.field2b8)/2)}),client:[s.field2ac.left,s.field2b0,s.field2b4,s.field2b8]};}"""
+FLOOR=r"""async R=>{const{createNativePetRestoredAdmission}=await import('/petz/native-pet-restored-admission.js');const w=R.owners.world,a=w.global66a820,s=w.getShlGlobals();return{floor:createNativePetRestoredAdmission(w).floor(a,a.field0,{field0:Math.trunc((s.field2b4+s.field2ac.left)/2),field4:Math.trunc((s.field2b0+s.field2b8)/2)}),client:[s.field2ac.left,s.field2b0,s.field2b4,s.field2b8]};}"""
 PANEL='[data-vase-send] [role=dialog]'
 ROOMS="()=>[...document.querySelectorAll('[data-vase-send] [role=listbox] > *')].map(e=>e.getAttribute('role')==='separator'?'-':e.textContent)"
 # The list as the player sees it: the dialog and its touch targets on the screen.
@@ -277,7 +277,7 @@ def phone(browser,origin,runtime,out,profile):
   page.locator('[data-vase-send]').wait_for(state='detached',timeout=20000);wait(5);after=the_vase();assert after['area']=='Kitchen'and len(after['flowers'])==1 and after['token']==v['token'],after
   result['sent']=after
   # An abrupt reload two seconds later (no Close): the room checkpoint alone kept the move.
-  wait(50);page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+  wait(50);page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}",timeout=600)
   kept=the_vase();assert kept['area']=='Kitchen'and kept['id']==after['id']and kept['rect']==after['rect']and[(f['module'],f['id'])for f in kept['flowers']]==[(f['module'],f['id'])for f in after['flowers']],{'before':after,'after':kept}
   result['reloaded']=kept;assert not errors,errors;return result

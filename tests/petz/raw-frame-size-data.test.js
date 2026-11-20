@@ -1,4 +1,4 @@
-import { decodeRawFrameSizeChanges } from "/raw-frame-size-data.js";
+import { decodeRawFrameSizeChanges } from "/petz/raw-frame-size-data.js";
 
 export default async function runRawFrameSizeDataTests(test, equal) {
   function throws(work, kind, text) {

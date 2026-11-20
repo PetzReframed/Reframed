@@ -23,17 +23,17 @@ class BrowserI18nMaterializationTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        (self.root / 'content').mkdir()
-        (self.root / 'browser-i18n.js').write_bytes((WEB_ROOT / 'browser-i18n.js').read_bytes())
+        (self.root / 'content').mkdir(); (self.root / 'shared').mkdir()
+        (self.root / 'shared' / 'browser-i18n.js').write_bytes((WEB_ROOT / 'shared' / 'browser-i18n.js').read_bytes())
         (self.root / 'content/ui-en.json').write_bytes((WEB_ROOT / 'content/ui-en.json').read_bytes())
 
     def test_exact_guard_and_invalid_catalog_fail_closed(self):
-        source = (self.root / 'browser-i18n.js').read_text(encoding='utf-8')
+        source = (self.root / 'shared' / 'browser-i18n.js').read_text(encoding='utf-8')
         for changed in [source.replace(IMPORT, IMPORT.replace('english', 'other')), source + '\n' + IMPORT]:
-            (self.root / 'browser-i18n.js').write_text(changed, encoding='utf-8')
+            (self.root / 'shared' / 'browser-i18n.js').write_text(changed, encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'guard'):
                 browser_i18n_module(self.root)
-        (self.root / 'browser-i18n.js').write_text(source, encoding='utf-8')
+        (self.root / 'shared' / 'browser-i18n.js').write_text(source, encoding='utf-8')
         for raw in ['[]', '{', '{"x":NaN}']:
             (self.root / 'content/ui-en.json').write_text(raw, encoding='utf-8')
             with self.assertRaises(ValueError):
@@ -58,11 +58,11 @@ class BrowserI18nMaterializationTests(unittest.TestCase):
             with self.subTest(mode=name), patch.dict(os.environ, {'PETZ_CRASH_REPORTS_ENABLED':'false'}):
                 selected = self.root / name
                 shutil.copytree(self.root / 'content', selected / 'content')
-                shutil.copyfile(self.root / 'browser-i18n.js', selected / 'browser-i18n.js')
+                (selected / 'shared').mkdir(); shutil.copyfile(self.root / 'shared' / 'browser-i18n.js', selected / 'shared' / 'browser-i18n.js')
                 server = PetzHTTPServer(('127.0.0.1', 0), production_handler(handler_for(TestStore(), web_root=selected, runtime_config={})))
                 thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
                 try:
-                    url = 'http://127.0.0.1:%s/browser-i18n.js' % server.server_port
+                    url = 'http://127.0.0.1:%s/shared/browser-i18n.js' % server.server_port
                     with urlopen(url, timeout=5) as response:
                         self.assertEqual(response.status, 200)
                         self.assertEqual(response.headers['Content-Type'], 'text/javascript; charset=utf-8')
@@ -71,7 +71,7 @@ class BrowserI18nMaterializationTests(unittest.TestCase):
                     (selected / 'content/ui-en.json').write_text('{"edited":"next request"}', encoding='utf-8')
                     with urlopen(url, timeout=5) as response:
                         self.assertEqual(response.read(), browser_i18n_module(selected))
-                    (selected / 'browser-i18n.js').write_text('unexpected', encoding='utf-8')
+                    (selected / 'shared' / 'browser-i18n.js').write_text('unexpected', encoding='utf-8')
                     with self.assertLogs('petz', 'ERROR') as logged, self.assertRaises(HTTPError) as caught:
                         urlopen(url, timeout=5)
                     self.assertEqual(caught.exception.code, 500)

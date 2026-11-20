@@ -7,9 +7,9 @@ import {fullEditorPlayscene} from './playscene-fixture.mjs';
 import {buildPack} from './mod-pack-fixture.mjs';
 import {catalogHost,lockManager} from './mod-service-fixture.mjs';
 import {idbModel} from '../shared/mod-music-idb-model.mjs';
-import {createBrowserModService} from '../../web/browser-mod-service.js';
-import {openBrowserModRuntime,MOD_MOUNT_FOLDERS} from '../../web/browser-mod-runtime.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
+import {createBrowserModService} from '../../web/petz/browser-mod-service.js';
+import {openBrowserModRuntime,MOD_MOUNT_FOLDERS} from '../../web/petz/browser-mod-runtime.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
 
 const [step,root,engineVersion,archiveSha,sourceCommit,receiptSha]=process.argv.slice(2);
 const id='test.gallery',version='1.0.0',key=id+'@'+version,member='assets/playscenes/garden.env';

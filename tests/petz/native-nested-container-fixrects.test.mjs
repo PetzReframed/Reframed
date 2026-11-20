@@ -5,18 +5,18 @@
 // service. Static per-class +1ac facts: tests/petz/test_native_nested_container_fixrects.py.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeCircusWagonShelves} from '../../web/native-circus-wagon-shelves.js';
-import {NATIVE_CIRCUS_MODULE_SHA256} from '../../web/native-circus-area-construction.js';
-import {createNativeOberonStorage} from '../../web/native-oberon-construction.js';
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
-import {createNativeSceneMembership} from '../../web/native-scene-membership.js';
-import {constructNativeCursor} from '../../web/native-cursor-construction.js';
-import {createNativeFamilyRoomLair} from '../../web/native-family-room-lair.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeCircusWagonShelves} from '../../web/petz/native-circus-wagon-shelves.js';
+import {NATIVE_CIRCUS_MODULE_SHA256} from '../../web/petz/native-circus-area-construction.js';
+import {createNativeOberonStorage} from '../../web/petz/native-oberon-construction.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
+import {createNativeSceneMembership} from '../../web/petz/native-scene-membership.js';
+import {constructNativeCursor} from '../../web/petz/native-cursor-construction.js';
+import {createNativeFamilyRoomLair} from '../../web/petz/native-family-room-lair.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
 
 const toy=name=>inventory.find(m=>m.container===`Toyz/${name}.toy`);
 // A production-shaped world: shared routing installed, no scene-child service and no cast stubbed.

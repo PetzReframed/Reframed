@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGoalManagerQueries} from '../../web/native-goal-manager-queries.js';
-import {createNativePetManagers} from '../../web/native-pet-managers.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeGoalManagerQueries} from '../../web/petz/native-goal-manager-queries.js';
+import {createNativePetManagers} from '../../web/petz/native-pet-managers.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextUnixTime:()=>100,global66acf8:null},actor={execution:{field3ce4:0}},manager=heap.hostServices.allocateNativePetConstruction(0x174),api=createNativePetManagers(actor,world);api.constructGoalManager(manager);api.initGoalManager(manager);return{heap,world,manager,api:createNativeGoalManagerQueries(world)};}
 test('canonical queries borrow actual first and tenth fixed tokens regardless of candidate count',()=>{const f=fixture(),m=f.manager;assert.equal(f.api.invoke(m,m.field0,12),m.field14[0]);m.field8=0;m.field14[9].field4=105;m.field14[9].field38=75;assert.equal(f.api.invoke(m,m.field0,8,105,null,null,75),m.field14[9]);assert.equal(f.api.find(m,105,null,null,76),null);});
 test('all-wildcard zero-priority query returns empty without reading ten slots',()=>{const f=fixture();let reads=0;const m={get field14(){reads++;throw Error('should not inspect');}};assert.equal(f.api.find(m,-1,null,null,0),null);assert.equal(reads,0);const empty={};f.world.global66acf8=empty;assert.equal(f.api.find(m,-1,empty,empty,0),null);});

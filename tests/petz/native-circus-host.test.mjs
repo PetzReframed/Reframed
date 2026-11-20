@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/native-circus-area-construction.js';
-import {createNativeCircusHost,NATIVE_CIRCUS_HOST_ARGUMENTS,NATIVE_CIRCUS_HOST_GIFTS} from '../../web/native-circus-host.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/petz/native-circus-area-construction.js';
+import {createNativeCircusHost,NATIVE_CIRCUS_HOST_ARGUMENTS,NATIVE_CIRCUS_HOST_GIFTS} from '../../web/petz/native-circus-host.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeCircusHostStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)};

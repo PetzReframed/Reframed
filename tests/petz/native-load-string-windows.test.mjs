@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {loadNativeStateNameResources} from '../../web/native-state-name-resources.js';
+import {loadNativeStateNameResources} from '../../web/petz/native-state-name-resources.js';
 
 test('shared LoadStringA matches live Windows for missing, empty, wide IDs and capacities',{
   skip:process.platform!=='win32'||!process.env.PETZ_GAME_DIR,

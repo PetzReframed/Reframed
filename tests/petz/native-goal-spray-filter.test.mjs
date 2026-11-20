@@ -1,10 +1,10 @@
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
-import {initializeNativeBehaviorRegistries,getNativeGoalRegistry} from '../../web/native-behavior-registry.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
+import {initializeNativeBehaviorRegistries,getNativeGoalRegistry} from '../../web/petz/native-behavior-registry.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGoalSprayFilter} from '../../web/native-goal-spray-filter.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeGoalSprayFilter} from '../../web/petz/native-goal-spray-filter.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,heads=new Map(),events=[];
  const make=()=>{const actor=createNativeActorStorage(heap,alloc(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};actor.execution.field4900=-1;actor.field130={field4:0};const head={};head.field4=head;head.field8=head;heads.set(actor,head);return actor;},owner=make(),peer=make(),empty=make();
  const ref=()=>{const c=createNativeHeapRecordViews(heap,alloc(16));for(const p of[0,4,8,12])c.pointers.add(p);return constructNativeSpriteReference(c.record(0,16));};const first=ref(),second=ref();

@@ -1,4 +1,4 @@
-// Pig and bunny sound rows (port addition; web/native-pig-bunny-sounds.js). With the
+// Pig and bunny sound rows (port addition; web/petz/native-pig-bunny-sounds.js). With the
 // switch on, a pig's or bunny's young rows play the closest adult row of its own list,
 // pitched up, a pig's dog-voice rows play its own recordings, and a bunny's voice and
 // eating rows play its own rabbit recordings (port assets). The row tables are checked
@@ -7,9 +7,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {createNativeSoundPlayback} from '../../web/native-sound-playback.js';
-import {createNativeBreedStartupValues} from '../../web/native-breed-startup-values.js';
-import {nativePigBunnySoundRow,NATIVE_PIG_BUNNY_YOUNG_PITCH,NATIVE_BUNNY_SOUND_FILES} from '../../web/native-pig-bunny-sounds.js';
+import {createNativeSoundPlayback} from '../../web/petz/native-sound-playback.js';
+import {createNativeBreedStartupValues} from '../../web/petz/native-breed-startup-values.js';
+import {nativePigBunnySoundRow,NATIVE_PIG_BUNNY_YOUNG_PITCH,NATIVE_BUNNY_SOUND_FILES} from '../../web/petz/native-pig-bunny-sounds.js';
 
 test('the row tables: young rows pitched up, pig dog-voice rows at their own pitch, other breeds untouched',()=>{
  assert.deepEqual(nativePigBunnySoundRow('Pig.dog',296),{row:424,pitch:NATIVE_PIG_BUNNY_YOUNG_PITCH}); //ps_newborncry02 -> pg_squeal02

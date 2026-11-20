@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePrairieDogRules} from '../../web/native-prairie-dog-rules.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePrairieDogRules} from '../../web/petz/native-prairie-dog-rules.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativePrairieDogRulesStackBytes:(_a,n)=>new Uint8Array(n)},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4534),'alpo'),views=createNativeHeapRecordViews(heap,actor),tail=views.record(0x3c6c,0x810);for(const o of[0x3c6c,0x4318,0x4478])Object.defineProperty(actor.execution,'field'+o.toString(16),{configurable:true,get:()=>tail['field'+(o-0x3c6c).toString(16)],set:n=>{tail['field'+(o-0x3c6c).toString(16)]=n;}});const bytes=heap.bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),board=n=>{if(n)n.forEach((x,i)=>data.setInt32(0x431c+i*4,x,true));return Array.from({length:9},(_,i)=>data.getInt32(0x431c+i*4,true));};return{heap,world,actor,data,board,api:createNativePrairieDogRules(world)};}
 const lines=[[0,1,2],[0,3,6],[0,4,8],[2,4,6],[2,5,8],[1,4,7],[3,4,5],[6,7,8]];
 test('all19683boards preserve native winner priority and leave no-win winner unchanged',()=>{const f=fixture();for(let n=0;n<3**9;n++){let k=n;const b=Array.from({length:9},()=>{const v=k%3;k=Math.trunc(k/3);return v;});f.board(b);f.actor.execution.field4318=73;const row=lines.find(l=>b[l[0]]!==2&&l.every(i=>b[i]===b[l[0]]));assert.equal(f.api.winner(f.actor),!!row);assert.equal(f.actor.execution.field4318,row?b[row[0]]:73);}assert.equal(f.heap.stackDiagnostics().frames,0);});

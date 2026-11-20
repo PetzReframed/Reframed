@@ -6,7 +6,7 @@ from tests.petz.compare_browser_circle_texture import ROOT, baseline_circle, ins
 
 class CircleTextureComparisonTests(unittest.TestCase):
     def test_baseline_changes_only_adapter_construction_and_retains_native_body(self):
-        current=(ROOT/'web/native-circle-texture.js').read_text(encoding='utf-8')
+        current=(ROOT/'web/petz/native-circle-texture.js').read_text(encoding='utf-8')
         baseline=baseline_circle(current)
         self.assertNotIn('recordAdapters',baseline)
         self.assertEqual(strip_draw_spans(current).split(' function prepare(',1)[1],baseline.split(' function prepare(',1)[1])

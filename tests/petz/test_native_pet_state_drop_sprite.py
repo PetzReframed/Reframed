@@ -15,7 +15,7 @@ class DropSpriteEvidence(unittest.TestCase):
   exports={entry.ordinal:entry.address+exe.OPTIONAL_HEADER.ImageBase for entry in exe.DIRECTORY_ENTRY_EXPORT.symbols}
   for table in [0x5b7e28,0x5b88c0,0x5b92d8]:
    self.assertEqual(struct.unpack('<I',exe.get_data(table+0x73c-0x400000,4))[0],0x4cfe80)
-  source=(Path(__file__).parents[2]/'web/native-breed-startup-values.js').read_text(encoding='utf-8')
+  source=(Path(__file__).parents[2]/'web/petz/native-breed-startup-values.js').read_text(encoding='utf-8')
   rows=[json.loads(row) for row in re.findall(r'\{"name"[^\n]+\}',source)];self.assertEqual(len(rows),32)
   for row in rows:
    with self.subTest(breed=row['name']):

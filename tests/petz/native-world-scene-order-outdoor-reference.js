@@ -1,10 +1,10 @@
-// Reference copy of web/native-world-scene-order.js before the outdoor-scene speed pass (2026-11-01); native-outdoor-scenes-fast.test.mjs compares the current module with it.
-import { createNativeWorldFrameOutput } from '../../web/native-world-frame-output.js';
-import { createNativeHeapRecordViews, nativeActorStorageExecution, nativeHeapRecordHasDirectFields } from '../../web/native-actor-storage.js';
-import { nativeRuntimeMemoryFor } from '../../web/native-runtime-memory.js';
-import { createNativeFramePointVirtuals, isNativeFrameRectangleTable } from '../../web/native-frame-point-virtuals.js';
-import {createNativeAlpoPhysicsArea} from '../../web/native-alpo-physics-area.js';
-import { NATIVE_AREA_TABLES } from '../../web/native-area-construction.js';
+// Reference copy of web/petz/native-world-scene-order.js before the outdoor-scene speed pass (2026-11-01); native-outdoor-scenes-fast.test.mjs compares the current module with it.
+import { createNativeWorldFrameOutput } from '../../web/petz/native-world-frame-output.js';
+import { createNativeHeapRecordViews, nativeActorStorageExecution, nativeHeapRecordHasDirectFields } from '../../web/petz/native-actor-storage.js';
+import { nativeRuntimeMemoryFor } from '../../web/shared/native-runtime-memory.js';
+import { createNativeFramePointVirtuals, isNativeFrameRectangleTable } from '../../web/petz/native-frame-point-virtuals.js';
+import {createNativeAlpoPhysicsArea} from '../../web/petz/native-alpo-physics-area.js';
+import { NATIVE_AREA_TABLES } from '../../web/petz/native-area-construction.js';
 
 //4c1ce0 sorts a Host's sprite vector; it does not resolve physical collisions.
 //4c22d0 applies relative ordering,4c2410 moves a pointer,4a9980 computes the

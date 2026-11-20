@@ -1,18 +1,18 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {existsSync,readFileSync} from 'node:fs';import {fileURLToPath} from 'node:url';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {BUILT_PETS,buildNativePet,nativeBuiltPetAvailable} from './native-built-pet-fixture.js';
-import {createNativeApplicationInitialization} from '../../web/native-application-initialization.js';
-import {initializeNativeDirectoryWatcherGlobals} from '../../web/native-directory-watchers.js';
-import {createNativeModuleLoading} from '../../web/native-module-loading.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {initializeNativeErrorMessageGlobals} from '../../web/native-error-message.js';
-import {createNativeImportAnyPetz,initializeNativeImportAnyPetzGlobals,NATIVE_IMPORT_PETZ_DIALOGS} from '../../web/native-import-any-petz.js';
-import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/native-petz-profile.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {createNativePetSaveWriting} from '../../web/native-pet-save-writing.js';
-import {createNativePetSaveOutput} from '../../web/native-pet-save-output.js';
+import {createNativeApplicationInitialization} from '../../web/petz/native-application-initialization.js';
+import {initializeNativeDirectoryWatcherGlobals} from '../../web/petz/native-directory-watchers.js';
+import {createNativeModuleLoading} from '../../web/petz/native-module-loading.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {initializeNativeErrorMessageGlobals} from '../../web/petz/native-error-message.js';
+import {createNativeImportAnyPetz,initializeNativeImportAnyPetzGlobals,NATIVE_IMPORT_PETZ_DIALOGS} from '../../web/petz/native-import-any-petz.js';
+import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/petz/native-petz-profile.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
+import {createNativePetSaveOutput} from '../../web/petz/native-pet-save-output.js';
 // File > Import From on the production-shaped saved-pet world: the real Case,
 // roster, catalog, file system, ImportAnyPetz 4c4ed0 with 4da600/4da2e0, the
 // arms 404c05/404b4b and their DirSpyTask::UpdateAdoptedPets 41c510 rescan.

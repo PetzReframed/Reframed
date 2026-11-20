@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import {
   createNativeAlpoConstruction, NATIVE_ALPO_CONSTRUCTION_VTABLES as T,
   NATIVE_ALPO_VBTABLE, NATIVE_ALPO_UPDATE_VBTABLE,
-} from "../../web/native-alpo-construction.js";
+} from "../../web/petz/native-alpo-construction.js";
 import {
   createNativePetConstruction, NATIVE_PET_VBTABLE, NATIVE_PET_UPDATE_VBTABLE,
   NATIVE_PET_CONSTRUCTION_VTABLES,
-} from "../../web/native-pet-construction.js";
+} from "../../web/petz/native-pet-construction.js";
 
 // Explicit ScriptSprite boundary double, NOT a usable constructed game actor.
 function fixture(flag = 1) {

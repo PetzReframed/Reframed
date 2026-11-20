@@ -1,13 +1,13 @@
 // Pre-optimization rasterizers, kept verbatim (only imports merged) as the
 // differential reference for tests/petz/native-ballz-raster-differential.test.mjs.
 // They write every pixel channel through checked DataView accessors.
-import {nativeSignedRound,nativeSignedRound as round} from '../../web/color-state.js';
-import {createNativeHeapRecordViews,nativePlainHeapRecord} from '../../web/native-actor-storage.js';
-import {createNativeLineScanlines} from '../../web/native-line-scanlines.js';
-import {nativeByteDataView,nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {createNativeTextureSurfaceVirtuals} from '../../web/native-texture-surface-virtuals.js';
+import {nativeSignedRound,nativeSignedRound as round} from '../../web/petz/color-state.js';
+import {createNativeHeapRecordViews,nativePlainHeapRecord} from '../../web/petz/native-actor-storage.js';
+import {createNativeLineScanlines} from '../../web/petz/native-line-scanlines.js';
+import {nativeByteDataView,nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {createNativeTextureSurfaceVirtuals} from '../../web/petz/native-texture-surface-virtuals.js';
 
-// ---- web/native-circle-texture.js
+// ---- web/petz/native-circle-texture.js
 //4643d0..4645c5: locks the captured texture, centers the sampling window,
 //wraps against its live repeat periods and rewrites both accumulated angles
 //when either axis wraps. The caller owns the later texture+8 release.
@@ -57,7 +57,7 @@ export function createReferenceNativeCircleTexture(world){
  return {prepare,hostServices:{prepareNativeFilledCircleTexture4643d0:prepare}};
 }
 
-// ---- web/native-filled-circle.js
+// ---- web/petz/native-filled-circle.js
 //4657c0..465a68: actual24-bit fill, including indexed texture sampling.
 //Rows use the already-built screen word deltas and global width lookup;
 //drawing does not regenerate fuzz or consume any random samples.
@@ -128,7 +128,7 @@ export function createReferenceNativeFilledCircle(world){
  return {draw,hostServices:{drawNativeFilledCircle4657c0:draw}};
 }
 
-// ---- web/native-thin-circle.js
+// ---- web/petz/native-thin-circle.js
 //465a70..465ff1: one edge pixel, on the left for mode0 and right for-2.
 //Texture sampling begins at the original row source even with a left edge.
 export function createReferenceNativeThinCircle(world){
@@ -187,7 +187,7 @@ export function createReferenceNativeThinCircle(world){
  return {draw,hostServices:{drawNativeThinCircle465a70:draw}};
 }
 
-// ---- web/native-thick-circle.js
+// ---- web/petz/native-thick-circle.js
 //466000..4668f0, with465770 and4668f0 helpers. The outline1 textured
 //branch writes two edge pixels even on a one-pixel row; flat rows overlap.
 export function createReferenceNativeThickCircle(world){
@@ -265,7 +265,7 @@ export function createReferenceNativeThickCircle(world){
  return {draw,hostServices:{drawNativeThickCircle466000:draw}};
 }
 
-// ---- web/native-clipped-circle.js
+// ---- web/petz/native-clipped-circle.js
 //466920..467274. Clips actual child scanlines against a parent pen's inward
 //outline, using the shared BYTE widths/offsets and surface WORD row deltas.
 //Textured children ignore their own outline and consume a final extra delta.
@@ -355,7 +355,7 @@ export function createReferenceNativeClippedCircle(world){
  return {draw,hostServices:{drawNativeClippedCircle466920:draw}};
 }
 
-// ---- web/native-rotated-circle.js
+// ---- web/petz/native-rotated-circle.js
 //4651e0..465762, 1410 bytes. Flat BGR pixels only: this material never
 //locks pen.texture. Circle widths/deltas are borrowed from screen initialization.
 //4672c0 initializes6655f8 from the double6.283185307179586 at5aa340.
@@ -401,7 +401,7 @@ export function createReferenceNativeRotatedCircle(world){
  return {draw,hostServices:{drawNativeRotatedCircle4651e0:draw}};
 }
 
-// ---- web/native-surface-line.js
+// ---- web/petz/native-surface-line.js
 //4684a0..469261: four-corner clipped24-bit line fill, texture rows and outlines.
 //Known surface storage is live; texture calls retain the captured native table.
 export function createReferenceNativeSurfaceLine(world){
@@ -480,7 +480,7 @@ export function createReferenceNativeSurfaceLine(world){
  return {draw,hostServices:{drawNativeSurfaceLine4684a0:draw}};
 }
 
-// ---- web/native-ballz-whiskers.js
+// ---- web/petz/native-ballz-whiskers.js
 //458f00..458fc9,467e50..468006,467bf0..467e4e.
 export function createReferenceNativeBallzWhiskers(world){
  const fail=n=>{throw new Error(`Native Ballz whiskers requires ${n}.`);};

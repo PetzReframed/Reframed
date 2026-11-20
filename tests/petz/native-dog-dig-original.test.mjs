@@ -1,18 +1,18 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
 import {installOriginalScene} from './native-scene-travel-fixture.js';
-import {createNativeOberonInitialization} from '../../web/native-oberon-initialization.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {createNativeGoalInsertion} from '../../web/native-goal-insertion.js';
-import {getNativeGoalRegistry} from '../../web/native-behavior-registry.js';
-import {createNativeAreaPermissions} from '../../web/native-area-permissions.js';
-import {isNativeHoleTable} from '../../web/native-sprite-hole.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {createNativePetCasePosition} from '../../web/native-pet-case-position.js';
-import {createNativePetContainerSelection} from '../../web/native-pet-container-selection.js';
+import {createNativeOberonInitialization} from '../../web/petz/native-oberon-initialization.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativeGoalInsertion} from '../../web/petz/native-goal-insertion.js';
+import {getNativeGoalRegistry} from '../../web/petz/native-behavior-registry.js';
+import {createNativeAreaPermissions} from '../../web/petz/native-area-permissions.js';
+import {isNativeHoleTable} from '../../web/petz/native-sprite-hole.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {createNativePetCasePosition} from '../../web/petz/native-pet-case-position.js';
+import {createNativePetContainerSelection} from '../../web/petz/native-pet-container-selection.js';
 
 // A dog digs a hole in the Beach sand: Plan 21 (dig, 5bead8) without a buried
 // target picks a point in Area permission 0 and asks the Area's +100

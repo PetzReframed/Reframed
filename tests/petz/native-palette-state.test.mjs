@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { createNativePaletteGlobals, createNativePaletteState, installNativePaletteServices,
-  NATIVE_PALETTE_SOURCE } from "../../web/native-palette-state.js";
-import { createNativeBitmapPaletteTables } from "../../web/native-texture-codec.js";
+  NATIVE_PALETTE_SOURCE } from "../../web/petz/native-palette-state.js";
+import { createNativeBitmapPaletteTables } from "../../web/petz/native-texture-codec.js";
 
 function fixture(depth = 24, usage = 2) {
   const globals = createNativePaletteGlobals(), events = [], shl = { field298: 0 };

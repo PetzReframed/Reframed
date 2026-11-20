@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createBrowserFontPlatform} from '../../web/browser-font-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserFontPlatform} from '../../web/petz/browser-font-platform.js';
 import {createBrowserFontPlatform as createReferenceFontPlatform} from './browser-font-platform-reference.js';
 
 // Differential gate for DrawTextA's owned-pixel path: the fast platform (which

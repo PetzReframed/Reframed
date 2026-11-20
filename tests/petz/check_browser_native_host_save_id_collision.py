@@ -102,7 +102,7 @@ def main():
         assert_preserved(result['selected'])
         result['beforeReload']=durable(page,poll,tick,out,'before-reload')
         (out/'result.json').write_text(json.dumps(result,indent=2))
-        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         family(page,poll,tick)
         result['afterReload']=native(page,STATE)

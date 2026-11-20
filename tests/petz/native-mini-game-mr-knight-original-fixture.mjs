@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {initializeNativeFilmstripCache,getNativeFilmstripCache} from '../../web/native-filmstrip-loading.js';
-import {createNativeFilmstripCacheDestruction} from '../../web/native-filmstrip-cache-destruction.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeMiniGameSound} from '../../web/native-mini-game-sound.js';
-import {initializeNativeMiniGamePrizeNames} from '../../web/native-mini-game-initialization.js';
-import {createNativeMiniGameController} from '../../web/native-mini-game-controller.js';
-import {createNativeMrKnight} from '../../web/native-mini-game-mr-knight.js';
-import {createNativeMrKnightChildren} from '../../web/native-mini-game-mr-knight-children.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {NativeRandom} from '../../web/goal-selection.js';
-import {runNativeSynchronousTask} from '../../web/native-runtime-continuation.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {initializeNativeFilmstripCache,getNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeFilmstripCacheDestruction} from '../../web/petz/native-filmstrip-cache-destruction.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeMiniGameSound} from '../../web/petz/native-mini-game-sound.js';
+import {initializeNativeMiniGamePrizeNames} from '../../web/petz/native-mini-game-initialization.js';
+import {createNativeMiniGameController} from '../../web/petz/native-mini-game-controller.js';
+import {createNativeMrKnight} from '../../web/petz/native-mini-game-mr-knight.js';
+import {createNativeMrKnightChildren} from '../../web/petz/native-mini-game-mr-knight-children.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {NativeRandom} from '../../web/petz/goal-selection.js';
+import {runNativeSynchronousTask} from '../../web/petz/native-runtime-continuation.js';
 // Original Rez artwork and the real controller, game and children. A press on a button
 // sprite through its own Host +0 RunClicks is the player's only input (the Shell press
 // bytes and cursor point, as the original reads them); AlpoSprite::RunClicks, scene

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createNativeModuleLoading} from "../../web/native-module-loading.js";
+import {createNativeModuleLoading} from "../../web/petz/native-module-loading.js";
 
 const bytes = text => new TextEncoder().encode(`${text}\0`);
 const text = value => String.fromCharCode(...value.subarray(0, value.indexOf(0)));

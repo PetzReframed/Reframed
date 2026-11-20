@@ -1,4 +1,4 @@
-import { nativeRuntimeMemoryFor, nativeRuntimeSpan } from "../../web/native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, nativeRuntimeSpan } from "../../web/shared/native-runtime-memory.js";
 
 // Explicit Stack48d4d0 storage, never selected by the platform allocator.
 // Native pointers remain in +08/+30 tables and +9c; numeric Array views let

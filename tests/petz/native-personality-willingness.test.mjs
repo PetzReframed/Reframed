@@ -1,10 +1,10 @@
-import {createNativeRelationshipManager} from '../../web/native-relationship-manager.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativeRelationshipManager} from '../../web/petz/native-relationship-manager.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePersonalityWillingness} from '../../web/native-personality-willingness.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {NATIVE_HART_TABLES} from '../../web/native-hart-construction.js';
+import {createNativePersonalityWillingness} from '../../web/petz/native-personality-willingness.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_HART_TABLES} from '../../web/petz/native-hart-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),alloc=heap.hostServices.allocateNativePetConstruction,events=[];
  const personality=alloc(24),attitudes=alloc(16),values=alloc(22*32),manager=alloc(0x48);manager.fill(0);const actor={execution:{field4b64:{field5bb84:attitudes,field5bb7c:manager}}};heap.writePointer(personality,20,actor);heap.writePointer(attitudes,4,values);new DataView(attitudes.buffer).setInt32(8,22,true);
  for(let i=0;i<22;i++){const row=createNativeHeapRecordViews(heap,values).record(i*32,32);row.field4=40;row.fieldc=100;}

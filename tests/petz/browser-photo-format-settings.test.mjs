@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserGeneralOptionsExtension,browserGeneralOptionsLayout,BROWSER_GENERAL_OPTIONS_CAMERA} from '../../web/browser-general-options-extension.js';
-import {createBrowserPhotoFormatSettings,createBrowserPhotoFormatExtension,browserPhotoDialogLayout,BROWSER_PHOTO_FORMAT_KEY,BROWSER_PHOTO_TOYS_KEY,BROWSER_PHOTO_TRANSPARENT_KEY,BROWSER_PHOTO_FORMAT_CONTROL} from '../../web/browser-photo-format-settings.js';
-import {resetBrowserGame} from '../../web/browser-game-reset.js';
-import {createBrowserKeybindSettings,BROWSER_KEYBIND_DEFAULTS} from '../../web/browser-keybind-settings.js';
+import {createBrowserGeneralOptionsExtension,browserGeneralOptionsLayout,BROWSER_GENERAL_OPTIONS_CAMERA} from '../../web/petz/browser-general-options-extension.js';
+import {createBrowserPhotoFormatSettings,createBrowserPhotoFormatExtension,browserPhotoDialogLayout,BROWSER_PHOTO_FORMAT_KEY,BROWSER_PHOTO_TOYS_KEY,BROWSER_PHOTO_TRANSPARENT_KEY,BROWSER_PHOTO_FORMAT_CONTROL} from '../../web/petz/browser-photo-format-settings.js';
+import {resetBrowserGame} from '../../web/petz/browser-game-reset.js';
+import {createBrowserKeybindSettings,BROWSER_KEYBIND_DEFAULTS} from '../../web/petz/browser-keybind-settings.js';
 const doc={createElement:tag=>({tag,style:{},dataset:{},children:[],listeners:{},setAttribute(k,v){this[k]=v;},appendChild(c){this.children.push(c);return c;},addEventListener(k,f){this.listeners[k]=f;}})},all=n=>n.children.flatMap(c=>[c,...all(c)]),i18n={t:k=>k};
 const stored=(entries=[])=>{const values=new Map(entries),writes=[];return{values,writes,storage:{getItem:k=>values.get(k),setItem:(k,v)=>{writes.push([k,v]);values.set(k,v);}}};};
 test('the photo shortcut survives focused controls and hidden extension controls, consumes busy presses, and retires with the dialog',()=>{
@@ -83,7 +83,7 @@ test('the Petz Photo dialog does not show its Auto Save box, Save or Cancel and 
  assert.deepEqual([template.controls[0].style,template.controls[1].title],[0x50010003,' &Include Background  In Photo'],'the parsed template is not changed');
 });
 test('the Case camera\'s zone is placed while a Case runs input and follows its camera button',async()=>{
- const {createNativeCameraOptions}=await import('../../web/browser-camera-options.js'),{createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
+ const {createNativeCameraOptions}=await import('../../web/petz/browser-camera-options.js'),{createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),block=n=>{const r=heap.hostServices.allocateNativePetConstruction(n);heap.bytes(r).fill(0);return r;},actor=block(0x4000),d={flag29:0,field38:5};
  const setRect=r=>{const v=new DataView(heap.bytes(actor,0x3c94,16).buffer,heap.bytes(actor,0x3c94,16).byteOffset,16);r.forEach((x,i)=>v.setInt32(i*4,x,true));};setRect([85,440,110,463]);
  const world={getNativeApplicationGlobals:()=>d},events=[],options=createNativeCameraOptions(world,{place:(rect,a)=>events.push(['place',rect,a===actor]),hide:()=>events.push(['hide'])});

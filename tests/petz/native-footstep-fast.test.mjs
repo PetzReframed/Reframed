@@ -9,12 +9,12 @@
 // storage freed or replaced by callbacks, and replaced heap methods.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
-import * as NEW_IDS from '../../web/native-alpo-id-allocation.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import * as NEW_IDS from '../../web/petz/native-alpo-id-allocation.js';
 import * as OLD_IDS from './native-alpo-id-allocation-footstep-reference.js';
-import { NATIVE_FOOTPRINT_TABLES } from '../../web/native-footprint.js';
-import { NATIVE_WEATHER_PARTICLE_TABLES } from '../../web/native-weather-particles.js';
+import { NATIVE_FOOTPRINT_TABLES } from '../../web/petz/native-footprint.js';
+import { NATIVE_WEATHER_PARTICLE_TABLES } from '../../web/petz/native-weather-particles.js';
 
 function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const TABLES = [NATIVE_WEATHER_PARTICLE_TABLES.rain.root, NATIVE_WEATHER_PARTICLE_TABLES.rain.root, NATIVE_FOOTPRINT_TABLES.root, { address: 0x5b7e28 }, { address: 0x123456 }];

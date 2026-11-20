@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Worker} from 'node:worker_threads';
 import {readFileSync} from 'node:fs';
-import {createBrowserRemoteChannelBuffer,createBrowserRemotePageChannel} from '../../web/browser-remote-channel.js';
+import {createBrowserRemoteChannelBuffer,createBrowserRemotePageChannel} from '../../web/petz/browser-remote-channel.js';
 
-const channelUrl=new URL('../../web/browser-remote-channel.js',import.meta.url).href;
+const channelUrl=new URL('../../web/petz/browser-remote-channel.js',import.meta.url).href;
 for(const supported of [true,false])test(`remote slot UTF-8 publishes exact bytes with shared encoding ${supported}`,async t=>{
  // Run the real channel with a bounded slot so both size paths are reachable.
  const source=readFileSync(new URL(channelUrl),'utf8').replace('SLOT_BYTES=1<<24','SLOT_BYTES=128');

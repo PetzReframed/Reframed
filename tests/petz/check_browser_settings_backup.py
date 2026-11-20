@@ -36,7 +36,7 @@ def serve(skip):
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();return server
 
 def idle(page):
- page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+ page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
  page.wait_for_function("()=>entryModule.applicationSession?.snapshot().phase==='idle'",timeout=30000)
 
 def transfer(page,kind):
@@ -99,7 +99,7 @@ def engine(browser,origin,runtime,out,result):
   panel.get_by_role('button',name='Restore and reload',exact=True).click()
   yes=page.get_by_role('alertdialog').get_by_role('button',name='Yes',exact=True);yes.wait_for(state='visible',timeout=150000);yes.click()
  page.wait_for_load_state('load');assert len(asked)==1,asked;result['restoredKeys']=sorted(page.evaluate(OWNED))
- page.evaluate("async()=>{window.entryModule=await import('/app.js');}");poll(PLAYING)
+ page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll(PLAYING)
  restored=native(page,CHEATS);result['restoredToys']=restored['inventory']['toys']
  assert restored['inventory']['toys']==unlocked['inventory']['toys'],(restored['inventory'],unlocked['inventory'])
  assert Counter(native(page,CASE)['rows'])==Counter(case['rows']),'The restored profile has different Case rows'

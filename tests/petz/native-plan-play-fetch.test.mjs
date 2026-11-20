@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePlanPlayFetch} from '../../web/native-plan-play-fetch.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePlanPlayFetch} from '../../web/petz/native-plan-play-fetch.js';
 // Plan65 playFetch 563500..564653: owner and manager virtuals are hooked so the
 // original call order, plan stores, rolls and signed phase tails are observable.
 function fixture(phase,options={}){

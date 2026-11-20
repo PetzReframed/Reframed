@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeBallzAlignment} from '../../web/native-ballz-alignment.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativeStackWords} from '../../web/native-stack-storage.js';
+import {createNativeBallzAlignment} from '../../web/petz/native-ballz-alignment.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeStackWords} from '../../web/petz/native-stack-storage.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),views=new Map(),events=[],error={};
  const make=(first,headings)=>{
@@ -60,8 +60,8 @@ test('failed group unlock leaves header locked and heading reload unreached',()=
  assert.deepEqual(f.events,['unlock group']);assert.equal(root.node.field144[0],45);
 });
 
-import {createNativeRawFrameHost,nativeRawFrameDirectoryHeader} from '../../web/native-raw-frame-groups.js';
-import {createNativeRawMemory} from '../../web/native-raw-memory.js';
+import {createNativeRawFrameHost,nativeRawFrameDirectoryHeader} from '../../web/petz/native-raw-frame-groups.js';
+import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
 test('real warm cache acquisition and inline release balance shared XMemory group/header locks',()=>{
  const f=fixture(),root=f.make(0,[9998]),node=root.v;
  node.field4=node;node.fieldc={field180:null};node.field10=null;node.field180=null;node.field150=1;

@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativePetRegistry} from '../../web/native-pet-registry.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {createNativePetIdentityInfo} from '../../web/native-pet-identity-info.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createNativeAdoptedPetsDirectoryUpdate} from '../../web/native-adopted-pets-directory-update.js';
-import {createNativeDirectoryChangeMessages} from '../../web/native-directory-change-messages.js';
-import {claimNativeTaskContinuation} from '../../web/native-runtime-continuation.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativePetRegistry} from '../../web/petz/native-pet-registry.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {createNativePetIdentityInfo} from '../../web/petz/native-pet-identity-info.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createNativeAdoptedPetsDirectoryUpdate} from '../../web/petz/native-adopted-pets-directory-update.js';
+import {createNativeDirectoryChangeMessages} from '../../web/petz/native-directory-change-messages.js';
+import {claimNativeTaskContinuation} from '../../web/petz/native-runtime-continuation.js';
 const text=b=>typeof b==='string'?b:String.fromCharCode(...b.subarray(0,b.indexOf(0))),ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 function fixture(specs=[]){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),fs=createBrowserRuntimeFilesystem({files:specs.map(s=>({path:'C:\\Game\\Adopted Petz\\'+s.file+'.pet',bytes:Uint8Array.of(1)})),directories:['C:\\Game\\Adopted Petz'],currentDirectory:'C:\\Game'}),events=[],options={},shell={field540:71},roots=new Set();let uuid=70;

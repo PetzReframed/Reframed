@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeLnzClothingResources } from "../../web/native-lnz-clothing-resources.js";
+import { createNativeLnzClothingResources } from "../../web/petz/native-lnz-clothing-resources.js";
 
 const bytes = value => new TextEncoder().encode(`${value}\0`);
 const text = value => new TextDecoder().decode(value.subarray(0, value.indexOf(0)));
@@ -123,7 +123,7 @@ test("partial temporary construction unwinds only completed allocations on nativ
   assert.throws(() => f.run(), value => value === error); assert.equal(f.owned.size, 0);
   assert.equal(f.remove.value, 77);
 });
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
 test("shared-heap clothing section exposes the same record vectors as 433120 and frees their allocations", () => {
   const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) }), baseline = heap.diagnostics().heapAllocations;
   const api = createNativeLnzClothingResources({ ...heap.hostServices, getNativeLnzParserLocale: () => "C" });

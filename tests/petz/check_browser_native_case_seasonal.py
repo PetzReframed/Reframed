@@ -131,7 +131,7 @@ def run(browser,origin,runtime):
   assert len([r for r in easter()['toys']if r['parent']==basket()['host']])==1
   # Close saves; then reload.
   result['firstClose']=close_observed(page,poll,lambda closed:print(json.dumps({'stage':'seasonal-first-close','runtime':runtime,'closed':closed}),flush=True))
-  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);family()
+  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);family()
   after=xmas();oldtree=next(t for t in before['toys']if t['tree']);tree=toy('Xmas Tree')
   assert tree['id']==oldtree['id']and [(r['type'],r['color'],r['offset'])for r in tree['rows']]==[(r['type'],r['color'],r['offset'])for r in oldtree['rows']]and len(tree['rows'])==1,{'tree':tree,'before':oldtree}
   assert all(deco(r['child'])['attached']==tree['token']for r in tree['rows']),after

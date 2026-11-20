@@ -2,8 +2,8 @@
 // saved-data namespace in use (storage.js), and the playpen of a first start, drawn from the Oddballz bundle
 // (bundle.js, playpen.js, world.js) over the whole space the page gives it: the eggs in their crate, one taken out
 // with the pointer, hatching, its creature moving as its scripts move it (milestones 5 and 6), the hand as the cursor.
-import {createBrowserI18n} from '../browser-i18n.js';
-import {presentBrowserMenubar,presentBrowserMenuItem,presentBrowserMenuPanel,bindBrowserMenuDismissal} from '../browser-menubar.js';
+import {createBrowserI18n} from '../shared/browser-i18n.js';
+import {presentBrowserMenubar,presentBrowserMenuItem,presentBrowserMenuPanel,bindBrowserMenuDismissal} from '../shared/browser-menubar.js';
 import {openOddballzEggPackStorage,openOddballzStorage,ODDBALLZ_STORAGE_FORMAT} from './storage.js';
 import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,loadOddballzCursors,loadOddballzFood,loadOddballzShelfResources,loadOddballzTextTips,loadOddballzPopupStrings,loadOddballzEggTipTables,loadOddballzBrainDefaults,hasOddballzEggInfo,loadOddballzEggInfo,hasOddballzAbout,loadOddballzAbout} from './bundle.js';
 import {bindOddballzEggProfileImport,guardPendingEggWrite} from './egg-profile-page.js';
@@ -891,7 +891,7 @@ export async function prepareOddballzOrder(doc,bundle,t,fetch){
  const control=doc.getElementById('oddballz-order');
  if(!control||!hasOddballzOrder(bundle))return null;
  // Keep only this optional command hidden while the deployment policy is pending.
- const {loadUiConfiguration,createUiAvailability}=await import('../ui-availability.js');
+ const {loadUiConfiguration,createUiAvailability}=await import('../shared/ui-availability.js');
  const policy=createUiAvailability(await loadUiConfiguration(fetch));
  if(hasOddballzStartupScreens(bundle))bindOddballzStartupScreens(doc,t,()=>loadOddballzStartupScreens(bundle),policy);
  const key='menu.help.how_to_order';

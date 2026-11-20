@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {NATIVE_LEGACY_EASTER as D} from '../../web/native-legacy-easter-tables.js';
-import {createNativeLegacyEasterBasket} from '../../web/native-legacy-easter-basket.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_LEGACY_EASTER as D} from '../../web/petz/native-legacy-easter-tables.js';
+import {createNativeLegacyEasterBasket} from '../../web/petz/native-legacy-easter-basket.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeEasterBasketStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),nextRandom:()=>0},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(D.basket.size),'alpo'),s=actor.execution,calls=[];s.field0={module:D.basket};const dispatch=(a,t,slot,...args)=>{calls.push({a,t,slot,args});return world.dispatch?.(a,t,slot,...args);};return{heap,world,actor,s,calls,api:createNativeLegacyEasterBasket(world,dispatch)};}
 test('Basket compatible tail and property draws retain exact source order and captured rand/table',()=>{const f=fixture();f.api.tail(f.actor);assert.deepEqual([...f.heap.bytes(f.actor,0x3c68,16)],new Array(16).fill(0));let draws=0;const original=f.s.field0,replacement={name:'changed'};f.world.nextRandom=()=>{draws++;f.s.field0=replacement;f.world.nextRandom=()=>assert.fail('captured rand');return draws*4;};f.api.properties(f.actor,1);assert.equal(draws,6);assert.equal(f.calls[4].t,original);assert.ok(f.calls.slice(5).every(x=>x.t===replacement));assert.deepEqual(f.calls.map(x=>x.args),[[2,87],[6,0],[7,8],[8,100],[9,61],[10,62],[19,33],[23,19],[24,25],[26,16]]);f.calls.length=0;f.api.properties(f.actor,0,D.basket);assert.equal(f.calls.length,0);});
 test('Basket strict overlap captures own rectangle before target adjective callback',()=>{const f=fixture(),target={execution:{field0:{}}},r={field0:10,field4:20,field8:40,fieldc:60};f.world.dispatch=(a,t,slot)=>{if(a===f.actor)return r;if(slot===0x18c){r.field0=1000;r.fieldc=0;return 88;}return{field0:20,field4:30,field8:35,fieldc:50};};assert.equal(f.api.accepts(f.actor,target),2);assert.equal(f.heap.stackDiagnostics().frames,0);});

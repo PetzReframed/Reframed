@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';import {createHash} from 'node:crypto';
-import {nativeFamilyRoomToyTables} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {nativeSurpriseTables,NATIVE_SURPRISE_KINDS} from '../../web/native-surprise.js';
+import {nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {nativeSurpriseTables,NATIVE_SURPRISE_KINDS} from '../../web/petz/native-surprise.js';
 
 // Every root table each Family toy module builds (the toy, its EXE-parent base, the treat it
 // dispenses; Surprise its present, lid, Bubble Maker and bubble), with root slot 0x27c read from

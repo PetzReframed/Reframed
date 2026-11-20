@@ -9,9 +9,9 @@ class Source(unittest.TestCase):
         self.assertEqual(body.count('observePoint(world,area,toy,q)'),1)
         body=body.removeprefix("import {observeHourly,observePoint} from '/__gift/fixture.mjs';\n")
         body=body.replace(' function hourly(area){return observeHourly(world,area,()=>originalHourly(area));}\n function originalHourly(area){',' function hourly(area){').replace('observePoint(world,area,toy,q);','')
-        self.assertEqual(body,(ROOT/'web/native-haunted-mansion-lifecycle.js').read_text())
+        self.assertEqual(body,(ROOT/'web/petz/native-haunted-mansion-lifecycle.js').read_text())
         clock=transformed['browser-system-time.js'].removeprefix("import {localTime} from '/__gift/calendar.mjs';\n").replace('localTime(bytes,()=>writeTime(bytes,false))','writeTime(bytes,false)')
-        self.assertEqual(clock,(ROOT/'web/browser-system-time.js').read_text())
+        self.assertEqual(clock,(ROOT/'web/shared/browser-system-time.js').read_text())
     def test_generated_sources_parse(self):
         with tempfile.TemporaryDirectory() as folder:
             for name,body in sources().items():

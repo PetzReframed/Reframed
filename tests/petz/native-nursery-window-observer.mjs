@@ -1,4 +1,4 @@
-import {nativeNurseryPropKind} from '../../web/native-nursery-prop-construction.js';
+import {nativeNurseryPropKind} from '../../web/petz/native-nursery-prop-construction.js';
 let active=null;
 const unwrapped=w=>w?.[Symbol.for('petz.native.scopedWorldTarget')]??w;
 const get=(w,a)=>active&&unwrapped(w)===active.world&&a===active.actor?active:null;

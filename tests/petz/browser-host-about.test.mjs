@@ -1,8 +1,8 @@
-import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserHostAbout} from '../../web/browser-host-about.js';
-import {nativeRoomHostInfo} from '../../web/native-room-hosts.js';
+import {createBrowserHostAbout} from '../../web/petz/browser-host-about.js';
+import {nativeRoomHostInfo} from '../../web/petz/native-room-hosts.js';
 function dom(){
  const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{navigator:{clipboard:{writeText:async()=>{}}},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};
  doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,checked:false,tabIndex:0,value:'',textContent:'',parentElement:null,

@@ -1,4 +1,4 @@
-import { createNativeRawFrameModification } from "/native-raw-frame-modification.js";
+import { createNativeRawFrameModification } from "/petz/native-raw-frame-modification.js";
 
 export default async function(test, equal, assert) {
   const stages = ["updateRawFrameAlignment", "extendRawBody", "extendRawLegs", "extendRawFace",

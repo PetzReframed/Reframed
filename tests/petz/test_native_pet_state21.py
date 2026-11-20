@@ -13,6 +13,6 @@ class State21Evidence(unittest.TestCase):
  def test_complete_axis_predicate_and_all_breed_bindings(self):
   self.assertEqual(hashlib.sha256(self.read(0x4b7780,53)).hexdigest(),'047358cd340b384bc6b37b95b56b2e0e5589975fb1d0ebe54d2c077999dec8d7')
   for t in [0x5b7e28,0x5b88c0,0x5b92d8]:self.assertEqual(struct.unpack('<I',self.read(t+0x3d8,4))[0],0x4b7780)
-  source=(Path(__file__).parents[2]/'web/native-breed-startup-values.js').read_text(encoding='utf-8');rows=[json.loads(row)for row in re.findall(r'\{"name"[^\n]+\}',source)];self.assertEqual(len(rows),32);exports={e.ordinal:e.address+self.pe.OPTIONAL_HEADER.ImageBase for e in self.pe.DIRECTORY_ENTRY_EXPORT.symbols}
+  source=(Path(__file__).parents[2]/'web/petz/native-breed-startup-values.js').read_text(encoding='utf-8');rows=[json.loads(row)for row in re.findall(r'\{"name"[^\n]+\}',source)];self.assertEqual(len(rows),32);exports={e.ordinal:e.address+self.pe.OPTIONAL_HEADER.ImageBase for e in self.pe.DIRECTORY_ENTRY_EXPORT.symbols}
   for row in rows:
    p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Resource'/('Catz'if row['name'].endswith('.cat')else'Dogz')/row['name']));imports={e.address:e.ordinal for lib in p.DIRECTORY_ENTRY_IMPORT for e in lib.imports};a=struct.unpack('<I',p.get_data(row['vtableRva']+0x3d8,4))[0];thunk=p.get_data(a-p.OPTIONAL_HEADER.ImageBase,6);self.assertEqual(thunk[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',thunk[2:])[0]]],0x4b7780)

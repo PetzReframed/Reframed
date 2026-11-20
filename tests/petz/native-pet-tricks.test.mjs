@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetTricks} from '../../web/native-pet-tricks.js';
-import {createNativePetState38} from '../../web/native-pet-state38.js';
-import {createNativePlanTrickPerform} from '../../web/native-plan-trick-perform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativePetTricks} from '../../web/petz/native-pet-tricks.js';
+import {createNativePetState38} from '../../web/petz/native-pet-state38.js';
+import {createNativePlanTrickPerform} from '../../web/petz/native-plan-trick-perform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 
 // Trick table rows live at PetzInfo+50: 8 kinds x 5 gestures x 3 rows of 20 bytes.
 function fixture({draws=[],calls=[]}={}){
@@ -84,7 +84,7 @@ test('left-or-right plan jumps to4 within16 of +2c, otherwise turns to normalize
  const h=planFixture(true);h.plan.field38=4;h.api.execute(h.actor,h.plan);assert.deepEqual(h.events.slice(0,2),[[0x6c0,h.target],[0x6e0,553,0,h.target,null,1]]);
 });
 test('learned weights land in the PetzInfo+50 bytes the base writer/reader copy, so a reloaded pet chooses from them',async()=>{
- const {prepareNativePetzInfoStorage}=await import('../../web/native-petz-info-storage.js');
+ const {prepareNativePetzInfoStorage}=await import('../../web/petz/native-petz-info-storage.js');
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),make=()=>prepareNativePetzInfoStorage(heap,heap.hostServices.allocateNativePetConstruction(0x5bc88));
  const info=make(),actor={execution:{field0:{address:0x5b88c0},field4b64:info,field3e24:3,field3e28:4,field3e2c:0}},seed=new DataView(info.field50.buffer,info.field50.byteOffset,0x960);
  const o=((3*5+4)*3)*20;seed.setInt32(o,101,true);seed.setInt32(o+4,553,true);seed.setInt32(o+8,-1,true);seed.setInt32(o+12,64,true);seed.setInt32(o+16,10,true);

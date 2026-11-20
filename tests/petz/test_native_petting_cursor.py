@@ -53,7 +53,7 @@ class NativePettingCursorEvidenceTests(unittest.TestCase):
         self.assertEqual(self.read(0x4B5F51, 5), bytes.fromhex("a194a06600"))
 
     def test_all_original_transition_rows_including_terminators_and_padding(self):
-        source = Path(__file__).parents[2] / "web" / "native-petting-cursor.js"
+        source = Path(__file__).parents[2] / "web" / "petz" / "native-petting-cursor.js"
         rows = re.findall(r"^  \[([\d,]+)\],$", source.read_text(encoding="utf-8"), re.MULTILINE)
         self.assertEqual(len(rows), 23)
         self.assertEqual(sha256(self.read(0x63FEA0, 2760)).hexdigest(),

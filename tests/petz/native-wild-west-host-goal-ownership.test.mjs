@@ -1,16 +1,16 @@
-import {nativeReferenceRow} from '../../web/native-reference-link.js';
+import {nativeReferenceRow} from '../../web/petz/native-reference-link.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {nativeWildWestAreaTables,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web/native-wild-west-area-construction.js';
-import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/native-circus-area-construction.js';
-import {createNativeWildWestHost,NATIVE_WILD_WEST_HOST_GIFTS} from '../../web/native-wild-west-host.js';
-import {createNativeCircusHost} from '../../web/native-circus-host.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {nativeWildWestAreaTables,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web/petz/native-wild-west-area-construction.js';
+import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/petz/native-circus-area-construction.js';
+import {createNativeWildWestHost,NATIVE_WILD_WEST_HOST_GIFTS} from '../../web/petz/native-wild-west-host.js';
+import {createNativeCircusHost} from '../../web/petz/native-circus-host.js';
 
-import {createNativePetManagers} from '../../web/native-pet-managers.js';
-import {createNativeScriptAttachmentCore} from '../../web/native-script-attachment-core.js';
+import {createNativePetManagers} from '../../web/petz/native-pet-managers.js';
+import {createNativeScriptAttachmentCore} from '../../web/petz/native-script-attachment-core.js';
 
 // Synthetic Mouse owners; real attachment, manager and goal insertion. Loading and owner-policy are explicit seams.
 for(const giftIndex of[0,1])test(`Wild West gift ${giftIndex}: real GoalToken insertion preserves retained ownership`,()=>{

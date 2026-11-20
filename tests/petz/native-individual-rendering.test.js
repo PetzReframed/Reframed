@@ -1,8 +1,8 @@
-import { loadIndividualModel, loadIndividualFrames, individualRenderer, resourceBreed } from "/individual-model.js";
-import { readPetAppearance } from "/pet-save.js";
-import { projectModel } from "/renderer.js";
-import { rawAttachmentModel } from "/texture-body.js";
-import { normalizePetzAngle } from "/motion.js";
+import { loadIndividualModel, loadIndividualFrames, individualRenderer, resourceBreed } from "/petz/individual-model.js";
+import { readPetAppearance } from "/petz/pet-save.js";
+import { projectModel } from "/petz/renderer.js";
+import { rawAttachmentModel } from "/petz/texture-body.js";
+import { normalizePetzAngle } from "/petz/motion.js";
 
 const decode = value => Uint8Array.from(atob(value), byte => byte.charCodeAt(0));
 const canonical = value => {

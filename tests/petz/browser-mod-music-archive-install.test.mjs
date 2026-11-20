@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {File} from 'node:buffer';
 import {zipSync} from '../../web/vendor/fflate.js';
-import {createMusicPackStore,sha256} from '../../web/browser-mod-music-storage.js';
-import {decodeBackupArchive} from '../../web/browser-file-backup.js';import {backend,pack} from './mod-music-pack-fixture.mjs';
+import {createMusicPackStore,sha256} from '../../web/petz/browser-mod-music-storage.js';
+import {decodeBackupArchive} from '../../web/shared/browser-file-backup.js';import {backend,pack} from './mod-music-pack-fixture.mjs';
 globalThis.File??=File;const enc=new TextEncoder();
 async function archive(p=null,change=x=>x,level=0){p??=await pack();const members=change({'manifest.json':p.manifestBytes,...Object.fromEntries(p.files)}),raw=zipSync(members,{level});return{raw,p,options:{expectedArchiveBytes:raw.length,expectedArchiveSha256:await sha256(raw),expectedManifestSha256:p.expectedManifestSha256,expectedId:JSON.parse(new TextDecoder().decode(p.manifestBytes)).id,expectedVersion:'1.0.0',engineVersion:p.engineVersion,expectedRevision:0}};}
 class CountingFile extends File{reads=0;async arrayBuffer(){this.reads++;return super.arrayBuffer();}}

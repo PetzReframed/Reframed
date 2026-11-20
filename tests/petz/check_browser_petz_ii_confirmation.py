@@ -39,7 +39,7 @@ BREEDS = {'Pouncer': 'B+W Shorthair', 'Jeep': 'Siamese'}
 ROW = r"""(R,C,W,name)=>{const {world,heap}=R.owners;for(let i=0;i<world.global66aa04;i++){const b=heap.bytes(world.global66aa00,i*0x430,0x430),d=new DataView(b.buffer,b.byteOffset,0x430);if(String.fromCharCode(...b.subarray(2,b.indexOf(0,2)))!==name)continue;const info=heap.readPointer(world.global66aa10,i*16+12);return{id:d.getInt16(0,true),flags:d.getUint32(0x314,true),female:info.flag5bbb0,ancestry:info.field5bbb4.flag31,version:d.getInt32(0x318,true)};}return null;}"""
 SLOTS = r"""R=>{const s=R.owners.world.global66ab54.execution;return [s.field3d98.fieldc?.execution?.field3694??null,s.field3da8.fieldc?.execution?.field3694??null];}"""
 MODAL = r"""R=>R.owners.world.getShlGlobals().field550"""
-STORED_NAMES = r"""async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return (await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}"""
+STORED_NAMES = r"""async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return (await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}"""
 
 
 def marked(name):

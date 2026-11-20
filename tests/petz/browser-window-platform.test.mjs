@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserWindowPlatform} from '../../web/browser-window-platform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeApplicationUpdate} from '../../web/native-application-update.js';
-import {createNativeShellStorage} from '../../web/native-shell-construction.js';
+import {createBrowserWindowPlatform} from '../../web/petz/browser-window-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeApplicationUpdate} from '../../web/petz/native-application-update.js';
+import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),platform=createBrowserWindowPlatform(heap),hwnd={},element={style:{}},paints=[];let viewport={left:0,top:0,right:800,bottom:600};const rect={left:10,top:20,right:310,bottom:220};platform.bindWindow(hwnd,{element,rect,viewport:()=>viewport,repaint:h=>paints.push(h)});const placement=heap.registerStaticStorage(new Uint8Array(48).fill(0xa5)),data=new DataView(placement.buffer);data.setUint32(0,44,true);return{heap,platform,host:platform.hostServices,hwnd,element,paints,placement,data,viewport:v=>{viewport=v;}};}
 test('placement copies exact44 bytes and validates length without touching failed output',()=>{
  const f=fixture();assert.equal(f.host.getWindowPlacement(f.hwnd,f.placement),true);assert.deepEqual(Array.from(new Int32Array(f.placement.buffer,0,11)),[44,0,1,-1,-1,0,0,10,20,310,220]);assert.ok(f.placement.slice(44).every(n=>n===0xa5));

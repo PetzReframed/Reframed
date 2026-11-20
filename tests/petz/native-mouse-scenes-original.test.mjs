@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
 import {installOriginalScene} from './native-scene-travel-fixture.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {isNativeLairTable} from '../../web/native-family-room-lair.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {isNativeLairTable} from '../../web/petz/native-family-room-lair.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 
 // The Family Room Mice in the saved-pet fixture (opt-in `mice`: production's
 // startup banner, then world initialization 4f21e0's five MouseSprites).

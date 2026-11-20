@@ -10,11 +10,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { nativeRuntimeSpan, nativeRuntimeMemoryFor, nativeRuntimeByteDataView, nativeByteDataView, createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { nativePlainHeapRecord } from '../../web/native-actor-storage.js';
-import { spanInt, spanPointer } from '../../web/native-draw-spans.js';
-import { createNativeLineScanlines } from '../../web/native-line-scanlines.js';
-import { createNativeScreenSurface } from '../../web/native-screen-surface.js';
+import { nativeRuntimeSpan, nativeRuntimeMemoryFor, nativeRuntimeByteDataView, nativeByteDataView, createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { nativePlainHeapRecord } from '../../web/petz/native-actor-storage.js';
+import { spanInt, spanPointer } from '../../web/petz/native-draw-spans.js';
+import { createNativeLineScanlines } from '../../web/petz/native-line-scanlines.js';
+import { createNativeScreenSurface } from '../../web/petz/native-screen-surface.js';
 
 const between = (s, from, to) => { const a = s.indexOf(from), b = s.indexOf(to, a); assert.ok(a >= 0 && b > a, from); return s.slice(a, b); };
 function rasterOf(url) {
@@ -24,7 +24,7 @@ function rasterOf(url) {
   return new Function('nativeRuntimeSpan', 'nativeRuntimeMemoryFor', 'nativeRuntimeByteDataView', 'nativeByteDataView', 'nativePlainHeapRecord', 'spanInt', 'spanPointer', 'createNativeLineScanlines', body)(
     nativeRuntimeSpan, nativeRuntimeMemoryFor, nativeRuntimeByteDataView, nativeByteDataView, nativePlainHeapRecord, spanInt, spanPointer, createNativeLineScanlines);
 }
-const NEW = rasterOf('../../web/native-ballz-draw-kernel.js'), OLD = rasterOf('./native-ballz-draw-kernel-sixteenth-reference.js');
+const NEW = rasterOf('../../web/petz/native-ballz-draw-kernel.js'), OLD = rasterOf('./native-ballz-draw-kernel-sixteenth-reference.js');
 function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function run(raster, seed) {
   const random = rng(seed), int = (a, b) => a + Math.floor(random() * (b - a + 1)), log = [], out = [];

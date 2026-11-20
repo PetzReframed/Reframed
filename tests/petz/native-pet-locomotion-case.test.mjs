@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetLocomotionCase} from '../../web/native-pet-locomotion-case.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetLocomotionCase} from '../../web/petz/native-pet-locomotion-case.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor={execution:{field0:{address:0x5b7e28},field3dd4:null}},world={...heap.hostServices},api=createNativePetLocomotionCase(world);return{heap,actor,world,api};}
 test('empty actual borrowed query frees its real zero-length allocation after rectangle read',()=>{const f=fixture(),events=[];let raw;const free=f.world.freeNativePetConstruction;f.world.freeNativePetConstruction=p=>{events.push('free');assert.equal(p,raw);free(p);};f.world.invokeNativePetLocomotionCaseVirtual=(_a,_t,slot,...args)=>{events.push(slot);if(slot===0x350)return 0;if(slot===0x384){raw=args[2].field0;assert.equal(f.heap.bytes(raw).length,1);return 0;}if(slot===0x28)return{field0:0,field4:0,field8:100,fieldc:100};throw Error('unknown');};f.api.run(f.actor);assert.deepEqual(events,[0x350,0x384,0x28,'free']);});
 test('nonempty owning query preserves captured loop count, live target reloads, callback result and release',()=>{
@@ -20,20 +20,20 @@ test('native recursive traversal failure releases predicate and both order vecto
 
 test('fixed-point translation keeps one-step negative wrap, signed truncation and DWORD products',()=>{const f=fixture();for(const[angle,distance,want]of[[0,15,[0,15]],[64,15,[-15,0]],[128,15,[0,-15]],[192,15,[15,0]],[-129,15,[0,-15]],[32,5,[-3,3]],[32,-5,[3,-3]],[64,0x1000001,[-1,0]]]){const p={field0:0,field4:0};f.api.translate(p,angle,distance);assert.deepEqual([p.field0,p.field4],want);}});
 test('Case avoidance nudges Nursery props through the shared Alpo +298 velocity body',async()=>{
- const {createNativePetLocomotionCase}=await import('../../web/native-pet-locomotion-case.js');
- const {nativeNurseryPropTables}=await import('../../web/native-nursery-prop-construction.js'),{NATIVE_NURSERY_MODULE_SHA256}=await import('../../web/native-nursery-construction.js');
- const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js'),{createNativeActorStorage}=await import('../../web/native-actor-storage.js');
+ const {createNativePetLocomotionCase}=await import('../../web/petz/native-pet-locomotion-case.js');
+ const {nativeNurseryPropTables}=await import('../../web/petz/native-nursery-prop-construction.js'),{NATIVE_NURSERY_MODULE_SHA256}=await import('../../web/petz/native-nursery-construction.js');
+ const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js'),{createNativeActorStorage}=await import('../../web/petz/native-actor-storage.js');
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),prop=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),table=nativeNurseryPropTables({container:'Area/Nursery.env',sha256:NATIVE_NURSERY_MODULE_SHA256}).window.root;
  prop.execution.field0=table;const out={};createNativePetLocomotionCase({invokeUnknownNativePetLocomotionVirtual:()=>assert.fail('unknown')}).invoke(prop,table,0x298,out,3,4);
  const bytes=heap.bytes(prop),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);assert.equal(data.getFloat64(0x3bd0,true),5);
 });
 test('Case avoidance uses Nursery props through AlpoSprite::SetUsed and leaves the Box RET 4 +274 inert',async()=>{
- const {createNativePetLocomotionCase}=await import('../../web/native-pet-locomotion-case.js');
- const {nativeNurseryPropTables}=await import('../../web/native-nursery-prop-construction.js'),{NATIVE_NURSERY_MODULE_SHA256}=await import('../../web/native-nursery-construction.js');
- const {nativeEnchantedBoxTables}=await import('../../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY:inv}=await import('../../web/native-enchanted-box-resource-inventory.js');
- const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js'),{createNativeActorStorage}=await import('../../web/native-actor-storage.js');
+ const {createNativePetLocomotionCase}=await import('../../web/petz/native-pet-locomotion-case.js');
+ const {nativeNurseryPropTables}=await import('../../web/petz/native-nursery-prop-construction.js'),{NATIVE_NURSERY_MODULE_SHA256}=await import('../../web/petz/native-nursery-construction.js');
+ const {nativeEnchantedBoxTables}=await import('../../web/petz/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY:inv}=await import('../../web/petz/native-enchanted-box-resource-inventory.js');
+ const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js'),{createNativeActorStorage}=await import('../../web/petz/native-actor-storage.js');
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),prop=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),table=nativeNurseryPropTables({container:'Area/Nursery.env',sha256:NATIVE_NURSERY_MODULE_SHA256}).window.root,box=nativeEnchantedBoxTables({container:inv[0].container,sha256:inv[0].sha256}).root;
- const {createNativeHeapRecordViews}=await import('../../web/native-actor-storage.js'),{constructNativeSpriteReference}=await import('../../web/native-reference-link.js'),views=createNativeHeapRecordViews(heap,prop);
+ const {createNativeHeapRecordViews}=await import('../../web/petz/native-actor-storage.js'),{constructNativeSpriteReference}=await import('../../web/petz/native-reference-link.js'),views=createNativeHeapRecordViews(heap,prop);
  for(const o of[0x3c2c,0x3c4c]){for(const n of[0,4,8,12])views.pointers.add(o+n);constructNativeSpriteReference(views.record(o,16));}
  const s=prop.execution;s.field0=table;s.field3c24=null;s.field3b70=7;s.field3b6c=1;
  const world={global66a338:{},global66a088:{field0:0,field4:null,field8:null,fieldc:null},invokeUnknownNativePetLocomotionVirtual:()=>assert.fail('unknown')},api=createNativePetLocomotionCase(world);

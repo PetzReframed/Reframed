@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {unzipSync,zipSync} from '../../web/vendor/fflate.js';
-import {identifyLocalFile,checkLocalFile,checkLocalFileHead,checkStoredLocalFile,LOCAL_FILE_HEAD_BYTES,LocalFileError} from '../../web/browser-local-files-types.js';
-import {openBrowserLocalFilesStore,localFileKey} from '../../web/browser-local-files-store.js';
-import {createBrowserLocalFilesRuntime,listLocalFilesFolder} from '../../web/browser-local-files-runtime.js';
-import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../../web/browser-runtime-filesystem.js';
-import {createBrowserNativeReadFilePlatform} from '../../web/browser-native-read-file-platform.js';
-import {createBackupArchiveWriter,openBackupArchive,encodeBackupArchive,decodeBackupArchive} from '../../web/browser-file-backup.js';
-import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup} from '../../web/browser-player-backup.js';
+import {identifyLocalFile,checkLocalFile,checkLocalFileHead,checkStoredLocalFile,LOCAL_FILE_HEAD_BYTES,LocalFileError} from '../../web/petz/browser-local-files-types.js';
+import {openBrowserLocalFilesStore,localFileKey} from '../../web/petz/browser-local-files-store.js';
+import {createBrowserLocalFilesRuntime,listLocalFilesFolder} from '../../web/petz/browser-local-files-runtime.js';
+import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../../web/petz/browser-runtime-filesystem.js';
+import {createBrowserNativeReadFilePlatform} from '../../web/petz/browser-native-read-file-platform.js';
+import {createBackupArchiveWriter,openBackupArchive,encodeBackupArchive,decodeBackupArchive} from '../../web/shared/browser-file-backup.js';
+import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup} from '../../web/petz/browser-player-backup.js';
 import {skinBmp,wav} from './local-files-fixture.mjs';
 import {memoryIndexedDB} from './local-files-idb-model.mjs';
 // A large Local Files store: a game start in a worker reads a stored file only when the game opens it, and Back Up and
@@ -138,7 +138,7 @@ test('the member-at-a-time reader refuses what the whole-archive reader refuses'
 });
 
 test('a file read a piece at a time gives the SHA-256 WebCrypto gives and the CRC-32 of the whole',async()=>{
- const {createSha256,crc32,crc32Update,readBlobInPieces}=await import('../../web/browser-file-backup.js');
+ const {createSha256,crc32,crc32Update,readBlobInPieces}=await import('../../web/shared/browser-file-backup.js');
  const hex=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
  let seed=7;const random=n=>Uint8Array.from({length:n},()=>(seed=(seed*1103515245+12345)>>>0)>>>24);
  for(const length of [0,1,3,55,56,63,64,65,119,120,127,128,1000,65536,1000003]){

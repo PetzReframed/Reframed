@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeDataValueComparison} from '../../web/native-data-value-comparison.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeDataValueComparison} from '../../web/petz/native-data-value-comparison.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),views=createNativeHeapRecordViews(heap,heap.hostServices.allocateNativePetConstruction(64));const a=views.record(0,32),b=views.record(32,32);for(const r of[a,b]){r.field0=0x5b68a0;r.field4=50;r.field8=10;r.fieldc=100;r.flag10=1;r.flag11=0;r.flag12=0;r.field14=0;r.field18=60;r.field1c=0;}const world={nextMilliseconds:()=>0};return{a,b,world,api:createNativeDataValueComparison(world)};}
 test('numeric comparison decays live values and preserves unclamped upper results',()=>{const f=fixture();f.a.field4=30;f.b.field4=50;assert.equal(f.api.compare(f.a,f.b),5);f.a.field8=-2;f.b.field8=0;assert.equal(f.api.compare(f.a,f.b),2100);});
 test('receiver decay occurs even on wildcard; wildcard skips other and all virtual getters',()=>{const f=fixture();f.a.field4=-1;f.a.field14=2;f.a.field18=1;f.world.nextMilliseconds=()=>1700;assert.equal(f.api.compare(f.a,new Proxy({},{get(){throw Error('unexpected other read');}})),50);assert.equal(f.a.field14,1);assert.equal(f.a.field1c,160);});

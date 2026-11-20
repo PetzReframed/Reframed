@@ -30,7 +30,7 @@ class NativeSpriteHolderQueryTests(unittest.TestCase):
                     continue
                 self.assertEqual(struct.unpack('<I', read(table + slot, 4))[0], target)
         exports = {entry.ordinal: entry.address + 0x400000 for entry in image.DIRECTORY_ENTRY_EXPORT.symbols}
-        source = (Path(__file__).parents[2] / 'web/native-breed-startup-values.js').read_text()
+        source = (Path(__file__).parents[2] / 'web/petz/native-breed-startup-values.js').read_text()
         breeds = [json.loads(row) for row in re.findall(r'\{"name"[^\n]+\}', source)]
         self.assertEqual(len(breeds), 32)
         modules = [(root / 'Resource' / ('Catz' if b['name'].endswith('.cat') else 'Dogz') / b['name'], b['vtableRva']) for b in breeds]

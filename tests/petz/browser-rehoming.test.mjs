@@ -2,11 +2,11 @@
 // Adoption Center button's geometry and press and the page's chooser. Pets are built here in the game's layout.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readRehomingPet,readSavedPetBreedPaths,RehomingPetFileError} from '../../web/browser-rehoming-pet-file.js';
-import {browserRehomingPicture,createBrowserRehoming,createBrowserRehomingShareChoice,BROWSER_REHOMING_SHARE_KEY} from '../../web/browser-rehoming.js';
-import {createNativeAdoptionRehome,createNativeRehomingOperations} from '../../web/native-adoption-rehome.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createUiAvailability} from '../../web/ui-availability.js';
+import {readRehomingPet,readSavedPetBreedPaths,RehomingPetFileError} from '../../web/petz/browser-rehoming-pet-file.js';
+import {browserRehomingPicture,createBrowserRehoming,createBrowserRehomingShareChoice,BROWSER_REHOMING_SHARE_KEY} from '../../web/petz/browser-rehoming.js';
+import {createNativeAdoptionRehome,createNativeRehomingOperations} from '../../web/petz/native-adoption-rehome.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createUiAvailability} from '../../web/shared/ui-availability.js';
 
 const enc=text=>Uint8Array.from(text,c=>c.charCodeAt(0)),STATE=enc('p.f.magicpetzIII\0'),FAMILY=enc('PfMaGiCpEtZIII\0'),PICTURE=enc('PFMAGICPETZIII\0'),LNZ_END=Uint8Array.of(0xaa,0xcc,0xbb,3);
 const i32=v=>{const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,v,true);return b;};
@@ -40,7 +40,7 @@ test('saved breed paths protect the file, unborn sire and dependent breed withou
 });
 
 test('File Restore checks family breed references from the incoming pet before closing the game',async()=>{
- const {exportBrowserPlayerBackup,restoreBrowserPlayerBackup}=await import('../../web/browser-player-backup.js');
+ const {exportBrowserPlayerBackup,restoreBrowserPlayerBackup}=await import('../../web/petz/browser-player-backup.js');
  const bytes=buildPet({path:'\\Resource\\Catz\\Hexcat.cat',children:[{dependent:1,family:ancestry('Kitten','Owner',[],'Patchwork')}]});
  const id=Buffer.from(await crypto.subtle.digest('SHA-256',bytes)).toString('hex');
  const pets={loadFiles:async()=>[{directory:'Adopted Petz',name:'Biscuit.pet',stat:{mtime:2,ctime:1},id,bytes}]};

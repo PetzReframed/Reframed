@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeGoldfishBowl,nativeGoldfishBowlView,NATIVE_GOLDFISH_BOWL as D} from '../../web/native-goldfish-bowl.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeGoldfishBowl,nativeGoldfishBowlView,NATIVE_GOLDFISH_BOWL as D} from '../../web/petz/native-goldfish-bowl.js';
 const ansi=s=>new TextEncoder().encode(s+'\0');
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),scratch=[],events=[],world={...h.hostServices,nextRandom:()=>4,getNativeGoldfishBowlStackBytes:(_a,n)=>{const b=new Uint8Array(n).fill(0xa5);scratch.push(b);return b;}},a=nativeGoldfishBowlView(createNativeActorStorage(h,world.allocateNativePetConstruction(D.size),'alpo')),s=a.execution;s.field0={module:D};s.field3c24={field10:ansi('RestingA'),field112:2};const api=createNativeGoldfishBowl(world,(x,t,slot,...args)=>{events.push({x,t,slot,args});if(world.dispatch)return world.dispatch(x,t,slot,...args);if(slot===0x28)return{field0:100,field4:200,field8:200,fieldc:300};if(slot===0x34){Object.assign(args[0],x.point??{field0:100,field4:200});return args[0];}});api.beforePublish(a,D);api.publishInterface(a,D);api.tail(a);world.selectNativeGoldfishGroup=(f,n)=>events.push({film:f,group:n});world.findNativeGoldfishFrame=(_f,n)=>String.fromCharCode(...n.subarray(0,n.indexOf(0))).endsWith('M')?20:0;world.getNativeGoldfishFrameBounds=(_f,o,n)=>Object.assign(o,n===2?{field0:10,field4:20,field8:110,fieldc:120}:{field0:30,field4:40,field8:80,fieldc:90});world.enumerateNativeGoldfishChildren=(_host,out)=>{world.freeNativePetConstruction(out.field0);out.field0=world.allocateNativePetConstruction(Math.max(1,(world.children??[]).length*4));out.field4=out.field8=(world.children??[]).length;(world.children??[]).forEach((x,i)=>h.writePointer(out.field0,i*4,x));};return{h,world,a,s,api,scratch,events};}
 const balance=f=>assert.equal(f.h.stackDiagnostics().frames,0);

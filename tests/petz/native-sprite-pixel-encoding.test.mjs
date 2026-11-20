@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSpriteLoading} from '../../web/native-sprite-loading.js';
-import {createNativeSpritePixelEncoding} from '../../web/native-sprite-pixel-encoding.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSpriteLoading} from '../../web/petz/native-sprite-loading.js';
+import {createNativeSpritePixelEncoding} from '../../web/petz/native-sprite-pixel-encoding.js';
 function setup(words,width=words.length,height=1,stride=width){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},sprite=createNativeSpriteLoading(world).construct(world.allocateNativePetConstruction(40)),pixels=world.allocateNativePetConstruction(words.length*4),data=new DataView(heap.bytes(pixels).buffer);words.forEach((v,i)=>data.setUint32(i*4,v,true));const frame=heap.registerStackStorage(new Uint8Array(24));new DataView(frame.buffer).setUint16(8,height,true);new DataView(frame.buffer).setUint16(10,width,true);return{heap,world,sprite,frame,dib:{field4:stride,fieldc:pixels},rect:{field0:0,field4:0},api:createNativeSpritePixelEncoding(world)};}
 const encoded=f=>Array.from(f.heap.bytes(f.sprite.field8));
 test('exact-size last pixel encodes without source lookahead past allocation',()=>{const f=setup([0xff332211]);assert.equal(f.api.encode(f.sprite,f.frame,f.dib,f.rect),true);assert.deepEqual(encoded(f),[8,0,0,0,1,0x11,0x22,0x33]);assert.equal(f.sprite.field0,32);assert.equal(f.sprite.fieldc,1);});

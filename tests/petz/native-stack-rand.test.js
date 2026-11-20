@@ -1,4 +1,4 @@
-import { createNativeStackRand } from "/native-stack-rand.js";
+import { createNativeStackRand } from "/petz/native-stack-rand.js";
 
 export default async function(test, equal, assert) {
   const RAND = 0x4000002f, MIN = -2147483648, MAX = 2147483647;

@@ -36,7 +36,7 @@ class GeneratedTests(unittest.TestCase):
    def test_import(m):
     if m[2].startswith('node:'):return m[0]
     p=(original.parent/m[2]).resolve()
-    if p==ROOT/'web/native-sled-behavior.js':p=generated
+    if p==ROOT/'web/petz/native-sled-behavior.js':p=generated
     return m[1]+p.as_uri()+m[3]
    check=Path(folder)/'sled.test.mjs';check.write_text(re.sub(r"(from\s*['\"])([^'\"]+)(['\"])",test_import,original.read_text())+ACTIVE_TEST,encoding='utf-8')
    result=subprocess.run(['node','--test',str(check)],cwd=ROOT,capture_output=True,text=True,encoding='utf-8',timeout=45)

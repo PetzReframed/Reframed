@@ -2,16 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {register} from 'node:module';
 register('./fixtures/xmas-family-candidate/loader.mjs',import.meta.url);
-const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
-const {createNativeFamilyRoomToyFactory}=await import('../../web/native-family-room-toy-factory.js');
-const {nativeFamilyRoomToyKind,nativeFamilyRoomToyTables}=await import('../../web/native-family-room-toy-construction.js');
-const {castNativeStartupArea}=await import('../../web/native-pet-startup-world-references.js');
-const {createNativeActorDeletion}=await import('../../web/native-actor-deletion.js');
-const {createNativeSharedWorldRouting}=await import('../../web/native-shared-world-routing.js');
-const {createNativeXmasDecoration}=await import('../../web/native-xmas-decoration.js');
-const {createNativeXmasBox}=await import('../../web/native-xmas-box.js');
-const {nativeLoadInfoStorage}=await import('../../web/native-breed-load-info.js');
-const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/native-family-room-toy-resource-inventory.js');
+const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+const {createNativeFamilyRoomToyFactory}=await import('../../web/petz/native-family-room-toy-factory.js');
+const {nativeFamilyRoomToyKind,nativeFamilyRoomToyTables}=await import('../../web/petz/native-family-room-toy-construction.js');
+const {castNativeStartupArea}=await import('../../web/petz/native-pet-startup-world-references.js');
+const {createNativeActorDeletion}=await import('../../web/petz/native-actor-deletion.js');
+const {createNativeSharedWorldRouting}=await import('../../web/petz/native-shared-world-routing.js');
+const {createNativeXmasDecoration}=await import('../../web/petz/native-xmas-decoration.js');
+const {createNativeXmasBox}=await import('../../web/petz/native-xmas-box.js');
+const {nativeLoadInfoStorage}=await import('../../web/petz/native-breed-load-info.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
 
 for(const [filename,selector,size,head,root,host,kind,frames]of[
  ['Xmas Tree',0,0x3d84,0x3d78,0x4560,0x452c,'xmastree',[8,0x520]],

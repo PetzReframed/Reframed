@@ -50,13 +50,13 @@ def main():
             page.evaluate(r"""()=>{window.nativeWorldCheck=(async()=>{
               const [{runNativeStartupFixture},{runNativeWorldFrameFixture},{fixtureAssert:assert},{readBrowserSystemColors}]=await Promise.all([
                 import('/tests/petz/native-startup-fixture.js'),import('/tests/petz/native-world-frame-fixture.js'),
-                import('/tests/petz/native-fixture-assert.js'),import('/browser-palette-platform.js')]);
+                import('/tests/petz/native-fixture-assert.js'),import('/shared/browser-palette-platform.js')]);
               const get=async path=>{const response=await fetch(path);if(!response.ok)throw Error(`${path}: ${response.status}`);return response.json();};
               const [startup,names,adoption,scripts,palette]=await Promise.all([
                 get('/api/native-startup-resources/cat-767cdc04a0d124a6'),get('/api/native-state-name-sources'),
                 get('/api/native-adoption-resources'),get('/api/scripts/cat-767cdc04a0d124a6'),get('/api/native-palette-sources')]);
               const source={startup,names,adoption,commands:scripts.commands};
-              const [{createBrowserAudioPlatform},{createBrowserAcmPlatform},{createNativeSoundResourcesFromPayload}]=await Promise.all([import('/web/browser-audio-platform.js'),import('/web/browser-acm-platform.js'),import('/web/native-sound-resources.js')]);
+              const [{createBrowserAudioPlatform},{createBrowserAcmPlatform},{createNativeSoundResourcesFromPayload}]=await Promise.all([import('/web/petz/browser-audio-platform.js'),import('/web/petz/browser-acm-platform.js'),import('/web/petz/native-sound-resources.js')]);
               const soundPackets=await Promise.all(['common','dog','cat'].map(kind=>get('/api/native-sound-resources/'+kind)));
               let audio,played=0,observed=[],locks=0,unlocks=0;
               const installAudioPlatform=async({world,heap,shell,provider,comCalls})=>{

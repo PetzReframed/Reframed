@@ -1,4 +1,4 @@
-"""Original evidence for the Surprise contents following a moved present (web/native-surprise.js).
+"""Original evidence for the Surprise contents following a moved present (web/petz/native-surprise.js).
 
 A closed present does not update its contents: Host::RunUpdate 4c0c20 runs its
 children only when the Host state +10c is 3. The lid and the Bubble Maker are

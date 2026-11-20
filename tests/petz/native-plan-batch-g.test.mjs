@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {createNativePlanMountSprite} from '../../web/native-plan-mount-sprite.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {createNativePlanMountSprite} from '../../web/petz/native-plan-mount-sprite.js';
 // Plan55 mountSprite 560af0..5613d7: owner and manager virtuals are hooked so the
 // original call order, plan stores and signed phase tails are observable.
 function fixture(phase,options={}){

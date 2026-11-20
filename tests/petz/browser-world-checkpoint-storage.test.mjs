@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserOptionCheckpoint} from '../../web/browser-option-checkpoint.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
-import {createBrowserOptionFilePlatform} from '../../web/browser-option-file-platform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createNativeOptionWriting} from '../../web/native-option-writing.js';
-import {createNativeHostObjectSaving} from '../../web/native-host-object-saving.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createBrowserOptionCheckpoint} from '../../web/petz/browser-option-checkpoint.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
+import {createBrowserOptionFilePlatform} from '../../web/petz/browser-option-file-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createNativeOptionWriting} from '../../web/petz/native-option-writing.js';
+import {createNativeHostObjectSaving} from '../../web/petz/native-host-object-saving.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 
 const namespace='petz-native.application.v1',checkpointKey=namespace+':world-checkpoint.v1';
 const ansi=s=>new TextEncoder().encode(s+'\0');

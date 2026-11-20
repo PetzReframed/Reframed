@@ -1,4 +1,4 @@
-import {createNativeSnowSceneInitialization} from '../web/native-snow-scene-initialization.js';
+import {createNativeSnowSceneInitialization} from '../web/petz/native-snow-scene-initialization.js';
 import {createProbe} from './native-snow-selected-slide-observer.mjs';
 test('controlled Snow update queues original event13 and reaches the actual RunAndSlide candidate with passive first-event attribution',()=>{
  for(const trigger of[false,true]){

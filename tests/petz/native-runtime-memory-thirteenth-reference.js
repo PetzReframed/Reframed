@@ -1,4 +1,4 @@
-// Reference copy of web/native-runtime-memory.js before the thirteenth speed pass; native-runtime-memory-thirteenth-fast.test.mjs compares the current module with it.
+// Reference copy of web/shared/native-runtime-memory.js before the thirteenth speed pass; native-runtime-memory-thirteenth-fast.test.mjs compares the current module with it.
 // Browser ownership of the platform heap and HGLOBAL storage. This is not a
 // recovered CRT allocator: the caller supplies actual byte storage, including
 // its initial contents. No layout is selected from an allocation's size, and

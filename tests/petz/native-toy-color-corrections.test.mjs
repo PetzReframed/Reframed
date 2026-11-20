@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {createNativeFamilyRoomToyInitialization} from '../../web/native-family-room-toy-initialization.js';
-import {createNativeAdoptionBallConstruction} from '../../web/native-adoption-ball-construction.js';
-import {createNativeAdoptionBallInitialization} from '../../web/native-adoption-ball-initialization.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as family} from '../../web/native-family-room-toy-resource-inventory.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY as balls} from '../../web/native-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeFamilyRoomToyInitialization} from '../../web/petz/native-family-room-toy-initialization.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {createNativeAdoptionBallInitialization} from '../../web/petz/native-adoption-ball-initialization.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as family} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY as balls} from '../../web/petz/native-toy-resource-inventory.js';
 
 // Original red/blue Pillow and Feather modules pin adjective6=2/5. Original
 // SPR artwork and the erroneous initializer values are pinned separately.

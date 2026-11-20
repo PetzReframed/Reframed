@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const source=readFileSync(new URL('../../web/native-application-page.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../web/petz/native-application-page.js',import.meta.url),'utf8');
 const start=source.indexOf('else application=await withNativeApplicationAssets('),end=source.indexOf("   if(phase==='failed')return;phase='initializing'",start);
 assert.ok(start>=0&&end>start,'actual MAIN startup handoff anchors');
 const startup=source.slice(start+'else '.length,end).replaceAll('import(', 'importModule(');
@@ -16,7 +16,7 @@ function fixture({importPending=false,assetPending=false,paintError=null,introEr
  if(!importPending)applicationImport.resolve({createBrowserNativeApplication});if(!assetPending)assets.resolve({payload:{fixture:true},assets:{fixture:true}});
  const importModule=name=>{
   if(name==='./browser-native-application.js')return applicationImport.promise;
-  const found=name.match(/^\.\/browser-native-(playscene|photo|upload)-storage\.js$/);assert.ok(found,name);
+  const found=name.match(/^(?:\.|\.\.\/shared)\/browser-native-(playscene|photo|upload)-storage\.js$/);assert.ok(found,name);
   const kind=found[1],title=kind[0].toUpperCase()+kind.slice(1);return Promise.resolve({['openBrowserNative'+title+'Storage']:()=>opens[kind].promise});
  };
  const scope=new Function('importModule','loading','pet','withNativeApplicationAssets','painted','introReady','loaderProgress',`

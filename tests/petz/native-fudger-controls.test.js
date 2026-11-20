@@ -1,4 +1,4 @@
-import { createNativeFudgerControls } from "/native-fudger-controls.js";
+import { createNativeFudgerControls } from "/petz/native-fudger-controls.js";
 
 export default async function (test, equal, assert) {
   const fixture = (state = {}) => {

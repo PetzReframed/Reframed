@@ -1,15 +1,15 @@
 import {installOriginalNurseryFixture}from'./native-nursery-fixture.js';
 import {installNativeWorldFrameScratch}from'./native-world-frame-fixture.js';
-import {createNativeWorldRendererSurfaces}from'../../web/native-world-renderer-surfaces.js';
-import {createNativeScreenSurface}from'../../web/native-screen-surface.js';
-import {createNativeLineScanlines}from'../../web/native-line-scanlines.js';
-import {createNativeBallzDrawing}from'../../web/native-ballz-drawing.js';
-import {createNativeSharedWorldRouting}from'../../web/native-shared-world-routing.js';
+import {createNativeWorldRendererSurfaces}from'../../web/petz/native-world-renderer-surfaces.js';
+import {createNativeScreenSurface}from'../../web/petz/native-screen-surface.js';
+import {createNativeLineScanlines}from'../../web/petz/native-line-scanlines.js';
+import {createNativeBallzDrawing}from'../../web/petz/native-ballz-drawing.js';
+import {createNativeSharedWorldRouting}from'../../web/petz/native-shared-world-routing.js';
 import {createAdoptionAudioFixture,createAdoptionTestAudioContext}from'./native-adoption-audio-fixture.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {spawnSync}from'node:child_process';import {createHash}from'node:crypto';
 import {runNativeFamilyRoomFixture}from'./native-family-room-startup-fixture.js';
-import {createNativeWorldUpdate}from'../../web/native-world-update.js';
+import {createNativeWorldUpdate}from'../../web/petz/native-world-update.js';
 // Selected scene entry from the actual initialized original Family Room.
 // All Nursery resource loading, initialization and transitions use real defaults.
 test('original Nursery inventory, twenty ordinary updates and two visits preserve room ownership',async context=>{

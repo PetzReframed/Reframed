@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserBugReportDialog,browserBugReportSize} from '../../web/browser-bug-report-dialog.js';
-import {createBrowserCrashAttachments} from '../../web/browser-crash-attachments.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {createBrowserBugReportDialog,browserBugReportSize} from '../../web/petz/browser-bug-report-dialog.js';
+import {createBrowserCrashAttachments} from '../../web/petz/browser-crash-attachments.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 const events=()=>{const map=new Map();return{map,addEventListener(type,fn,options){if(!map.has(type))map.set(type,[]);map.get(type).push({fn,options});},removeEventListener(type,fn){const rows=map.get(type)??[],i=rows.findIndex(row=>row.fn===fn);if(i>=0)rows.splice(i,1);},fire(type,event={}){const e={type,target:this,defaultPrevented:false,stopped:false,preventDefault(){this.defaultPrevented=true;},stopPropagation(){this.stopped=true;},...event};for(const {fn}of [...(map.get(type)??[])])fn(e);return e;},listening(type){return (map.get(type)??[]).length;}};};
 function dom({width=1200,height=900,visual=null}={}){
  const view={...events(),innerWidth:width,innerHeight:height,visualViewport:visual,CSSStyleSheet:class{replaceSync(text){this.text=text;}},navigator:{clipboard:{written:[],async writeText(text){this.written.push(text);}}},AbortController,fetch:()=>assert.fail('nothing is sent without Send')};

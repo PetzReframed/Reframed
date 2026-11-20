@@ -9,8 +9,8 @@
 // identities, diagnostics and bytes of every allocation.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as NEW_MEMORY from '../../web/native-runtime-memory.js';
-import * as NEW_STORAGE from '../../web/native-actor-storage.js';
+import * as NEW_MEMORY from '../../web/shared/native-runtime-memory.js';
+import * as NEW_STORAGE from '../../web/petz/native-actor-storage.js';
 import * as OLD_MEMORY from './native-runtime-memory-nineteenth-reference.js';
 import * as OLD_STORAGE from './native-actor-storage-nineteenth-reference.js';
 

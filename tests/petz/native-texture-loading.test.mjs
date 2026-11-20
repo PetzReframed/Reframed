@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeTextureBitmap, createNativeTextureBitmapStorage } from "../../web/native-texture-bitmap.js";
-import { createNativeTextureLoading } from "../../web/native-texture-loading.js";
-import { createNativeTextureOwnership, createNativeTextureStorage } from "../../web/native-texture-ownership.js";
-import { createNativeTextureDataStorage } from "../../web/native-texture-images.js";
-import { createNativeTextureCacheStorage } from "../../web/native-texture-sources.js";
-import { createNativeRawMemory } from "../../web/native-raw-memory.js";
+import { createNativeTextureBitmap, createNativeTextureBitmapStorage } from "../../web/petz/native-texture-bitmap.js";
+import { createNativeTextureLoading } from "../../web/petz/native-texture-loading.js";
+import { createNativeTextureOwnership, createNativeTextureStorage } from "../../web/petz/native-texture-ownership.js";
+import { createNativeTextureDataStorage } from "../../web/petz/native-texture-images.js";
+import { createNativeTextureCacheStorage } from "../../web/petz/native-texture-sources.js";
+import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
 
 const nativeError = code => Object.assign(new Error("native"), { nativeCode: code });
 function fixture(width = 4, height = 4, tileWidth = 2, tileHeight = 2) {

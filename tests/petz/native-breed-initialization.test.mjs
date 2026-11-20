@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeBreedInitialization } from '../../web/native-breed-initialization.js';
-import { NATIVE_BREED_INITIALIZATION_EVIDENCE } from '../../web/native-breed-initialization-evidence.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeBreedInitialization } from '../../web/petz/native-breed-initialization.js';
+import { NATIVE_BREED_INITIALIZATION_EVIDENCE } from '../../web/petz/native-breed-initialization-evidence.js';
 const original = { skip: !process.env.PETZ_GAME_DIR };
 const bytes = name => new Uint8Array(readFileSync(join(process.env.PETZ_GAME_DIR, 'Resource', name.endsWith('.cat') ? 'Catz' : 'Dogz', name)));
 

@@ -16,14 +16,14 @@ from tests.petz.native_checkpoint_options import checkpoint_option
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
 
-OBS=r'''async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820;return{area:String.fromCharCode(...a.field32a).split('\0')[0],tick:R.snapshot().tick,actors:m.actors.slice(0,m.actorCount).filter(x=>x?.execution.field0?.module?.container==='Toyz/Tumbleweedz.toy').map(x=>{const s=x.execution;return{token:h.token(x),id:s.field3694&65535,registered:true,kind:nativeFamilyRoomToyKind(s.field0),moduleHash:s.field0.module.sha256,inArea:s.field3b64===a,saveable:s.flag366a,film:!!s.field3c24,rect:[s.field140,s.field144,s.field148,s.field14c]};}),gate:globalThis.__westTumbleGate,runtime:R.snapshot()};}'''
+OBS=r'''async R=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820;return{area:String.fromCharCode(...a.field32a).split('\0')[0],tick:R.snapshot().tick,actors:m.actors.slice(0,m.actorCount).filter(x=>x?.execution.field0?.module?.container==='Toyz/Tumbleweedz.toy').map(x=>{const s=x.execution;return{token:h.token(x),id:s.field3694&65535,registered:true,kind:nativeFamilyRoomToyKind(s.field0),moduleHash:s.field0.module.sha256,inArea:s.field3b64===a,saveable:s.flag366a,film:!!s.field3c24,rect:[s.field140,s.field144,s.field148,s.field14c]};}),gate:globalThis.__westTumbleGate,runtime:R.snapshot()};}'''
 INSTALL=(Path(__file__).with_name('native_tumbleweed_rolling_observer.js')).read_text(encoding='utf-8-sig')
 
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def child(a):
  out=a.out;out.mkdir(parents=True,exist_ok=True);source_paths=[p for folder,extensions in [('web',{'.js','.wasm','.json'}),('petz',{'.py'}),('tests',{'.py','.js','.mjs'})] for p in (ROOT/folder).rglob('*') if p.is_file() and p.suffix in extensions]+[p for p in Path(__file__).parent.iterdir() if p.is_file()];pins={str(p):digest(p)for p in source_paths};result={'status':'running','scope':__doc__,'sourceBefore':pins}
  def save(stage):result['stage']=stage;(out/'evidence.json').write_text(json.dumps(result,indent=2),encoding='utf-8');print(stage,flush=True)
- source=(ROOT/'web/native-wild-west-room-contents.js').read_text(encoding='utf-8')
+ source=(ROOT/'web/petz/native-wild-west-room-contents.js').read_text(encoding='utf-8')
  needle='if(rand()%100<10)area.fieldc9c='
  assert source.count(needle)==1
  source=source.replace(needle,"if((value=>{const p=globalThis.__westTumbleGate??={select:false,draws:[]};p.draws.push({original:value,selected:p.select});return p.select?0:99;})(rand())%100<10)area.fieldc9c=")
@@ -35,8 +35,8 @@ def child(a):
  class Handler(base):
   def log_message(self,*args):pass
   def do_GET(self):
-   if self.path.split('?')[0]=='/native-wild-west-room-contents.js':self.send_data(200,data,'text/javascript; charset=utf-8');return
-   if self.path.split('?')[0]=='/native-tumbleweed.js':self.send_data(200,app_data,'text/javascript; charset=utf-8');return
+   if self.path.split('?')[0]=='/petz/native-wild-west-room-contents.js':self.send_data(200,data,'text/javascript; charset=utf-8');return
+   if self.path.split('?')[0]=='/petz/native-tumbleweed.js':self.send_data(200,app_data,'text/javascript; charset=utf-8');return
    super().do_GET()
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
  try:

@@ -26,7 +26,7 @@ class SuppressAutoTransitionRouteEvidence(unittest.TestCase):
             self.assertEqual(struct.unpack('<I', read(table + 0xbc, 4))[0], 0x480a60)
             self.assertEqual(struct.unpack('<I', read(table + 0xb0, 4))[0], 0x480620)
         exports = {x.ordinal: x.address + 0x400000 for x in exe.DIRECTORY_ENTRY_EXPORT.symbols}
-        catalog = (Path(__file__).parents[2] / 'web/native-breed-startup-values.js').read_text()
+        catalog = (Path(__file__).parents[2] / 'web/petz/native-breed-startup-values.js').read_text()
         rows = [json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}', catalog)]
         self.assertEqual(len(rows), 32)
         for row in rows:

@@ -1,12 +1,12 @@
-import { createNativeRawFrameCache, NativeRawFrameCacheError } from '../../web/native-raw-frame-cache.js';
-import { createNativeRawFrameRelease } from '../../web/native-raw-frame-release.js';
-import { createNativeRawFrameModification } from '../../web/native-raw-frame-modification.js';
-import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from '../../web/native-raw-memory.js';
-import { createNativeMemoryLoading } from '../../web/native-memory-loading.js';
-import { createNativeMemoryDestruction } from '../../web/native-memory-destruction.js';
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
-import { nativeRuntimeMemoryFor } from '../../web/native-runtime-memory.js';
-import { createNativeRawFrameStorage } from '../../web/native-raw-frame-storage.js';
+import { createNativeRawFrameCache, NativeRawFrameCacheError } from '../../web/petz/native-raw-frame-cache.js';
+import { createNativeRawFrameRelease } from '../../web/petz/native-raw-frame-release.js';
+import { createNativeRawFrameModification } from '../../web/petz/native-raw-frame-modification.js';
+import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from '../../web/petz/native-raw-memory.js';
+import { createNativeMemoryLoading } from '../../web/petz/native-memory-loading.js';
+import { createNativeMemoryDestruction } from '../../web/petz/native-memory-destruction.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import { nativeRuntimeMemoryFor } from '../../web/shared/native-runtime-memory.js';
+import { createNativeRawFrameStorage } from '../../web/petz/native-raw-frame-storage.js';
 
 export const NATIVE_RAW_FRAME_GROUP_VTABLE = 0x5a94b4;
 const LINK_TABLE = 0x5a94c4;

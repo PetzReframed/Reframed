@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {constructNativeGlobalPetStateMachine,NATIVE_STATE_MACHINE_VTABLE} from '../../web/native-pet-state.js';
-import {createNativeStateMachineDestruction} from '../../web/native-state-machine-destruction.js';
-import {createNativeRawMemory} from '../../web/native-raw-memory.js';
-import {createNativePetStateNames} from '../../web/native-pet-state-names.js';
-import {loadNativeStateNameResources} from '../../web/native-state-name-resources.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {constructNativeGlobalPetStateMachine,NATIVE_STATE_MACHINE_VTABLE} from '../../web/petz/native-pet-state.js';
+import {createNativeStateMachineDestruction} from '../../web/petz/native-state-machine-destruction.js';
+import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
+import {createNativePetStateNames} from '../../web/petz/native-pet-state-names.js';
+import {loadNativeStateNameResources} from '../../web/petz/native-state-name-resources.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});

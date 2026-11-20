@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzAppearanceSelection} from '../../web/native-lnz-appearance-selection.js';
-import {createNativePhenotypeMixSpot} from '../../web/native-phenotype-mix-spot.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {nativeLnzFurAllocationView} from '../../web/native-lnz-fur-storage.js';
-import {NativeRandom} from '../../web/goal-selection.js';
-import {createNativePhenotypeSpotOperations} from '../../web/native-phenotype-spot-operations.js';
-import {createNativePhenotypeMixHelpers} from '../../web/native-phenotype-mix-helpers.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzAppearanceSelection} from '../../web/petz/native-lnz-appearance-selection.js';
+import {createNativePhenotypeMixSpot} from '../../web/petz/native-phenotype-mix-spot.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {nativeLnzFurAllocationView} from '../../web/petz/native-lnz-fur-storage.js';
+import {NativeRandom} from '../../web/petz/goal-selection.js';
+import {createNativePhenotypeSpotOperations} from '../../web/petz/native-phenotype-spot-operations.js';
+import {createNativePhenotypeMixHelpers} from '../../web/petz/native-phenotype-mix-helpers.js';
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),w={...h.hostServices},rows=createNativeLnzAppearanceSelection(w),base=w.allocateNativePetConstruction(2*0x1e274),source=[rows.lnz(base,0),rows.lnz(base,1)],selector={field70:{field10:base},field54:0,field58:1},r={field1ebfc:selector,field0:{address:0x5aa99c}},calls=[];return{h,w,base,source,selector,r,calls,api:createNativePhenotypeMixSpot(w,(...args)=>calls.push(args))};}
 test('fur-free ancestors skip while distinct fur-bearing ancestors each dispatch actual94 boundary',()=>{const f=fixture();f.api.mix(f.r,21);assert.equal(f.calls.length,0);for(const s of f.source)s.field3214={};f.api.mix(f.r,21);f.api.mix(f.r,22);assert.deepEqual(f.calls.map(x=>[x[0],x[1],x[2]]),Array.from({length:2},()=>[f.r,f.r.field0,0x94]));assert.deepEqual(f.calls.map(x=>x[3].backing.byteOffset),f.source.map(s=>s.backing.byteOffset));});
 test('second trait skips duplicated ancestor identity, not merely duplicate fur pointer',()=>{const f=fixture(),fur={};for(const s of f.source)s.field3214=fur;f.selector.field58=0;f.api.mix(f.r,22);assert.equal(f.calls.length,0);f.selector.field58=1;f.api.mix(f.r,22);assert.equal(f.calls.length,1);});

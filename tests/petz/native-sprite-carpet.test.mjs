@@ -1,11 +1,11 @@
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {markNativePersistentRetirement} from '../../web/native-persistent-retirement.js';
-import {withNativeSavedToyReadIdentity} from '../../web/native-saved-toy-read-identity.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {markNativePersistentRetirement} from '../../web/petz/native-persistent-retirement.js';
+import {withNativeSavedToyReadIdentity} from '../../web/petz/native-saved-toy-read-identity.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSpriteCarpet,nativeSpriteCarpetView} from '../../web/native-sprite-carpet.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSpriteCarpet,nativeSpriteCarpetView} from '../../web/petz/native-sprite-carpet.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeCarpetStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},owners=[],events=[],sprites=[];

@@ -1,7 +1,7 @@
-"""Independent pefile audit of the program sections of every shipped breed module (web/native-breed-code-evidence.js).
+"""Independent pefile audit of the program sections of every shipped breed module (web/petz/native-breed-code-evidence.js).
 
 The table says which bytes of a breed file are its program and which ranges of them a renaming or rebuilding tool may
-change; a player's breed file is admitted by it (web/custom-breed-file.js). The rows are rebuilt here from the
+change; a player's breed file is admitted by it (web/petz/custom-breed-file.js). The rows are rebuilt here from the
 original files and compared whole.
 """
 from hashlib import sha256
@@ -92,7 +92,7 @@ def rows(ROOT):
 class NativeBreedCodeEvidenceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = Path("web/native-breed-code-evidence.js").read_text()
+        source = Path("web/petz/native-breed-code-evidence.js").read_text()
         cls.rows = json.loads(source.split("Object.freeze(", 1)[1].split(".map(row", 1)[0])
         cls.rebuilt = rows(Path(os.environ["PETZ_GAME_DIR"]) / "Resource")
 
@@ -114,7 +114,7 @@ class NativeBreedCodeEvidenceTests(unittest.TestCase):
 @unittest.skipUnless(os.environ.get("PETZ_GAME_DIR") and os.environ.get("PETZ4_GAME_DIR"), "Set PETZ_GAME_DIR and PETZ4_GAME_DIR")
 class NativePetz4BreedCodeEvidenceTests(unittest.TestCase):
     def test_all22_petz4_rows_are_that_installations_program_sections_and_name_a_petz5_breed(self):
-        source = Path("web/native-breed-code-evidence.js").read_text()
+        source = Path("web/petz/native-breed-code-evidence.js").read_text()
         table = json.loads(source.split("NATIVE_PETZ4_BREED_CODE_EVIDENCE = Object.freeze(", 1)[1].split(".map(row", 1)[0])
         rebuilt = rows(Path(os.environ["PETZ4_GAME_DIR"]) / "Resource")
         self.assertEqual(table, [{key: row[key] for key in ("name", "sha256", "sections", "masks")} for row in rebuilt])

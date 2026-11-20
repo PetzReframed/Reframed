@@ -45,7 +45,7 @@ FIRST_TRAVEL_ROW = 'first travel row'
 PHOTO = "R=>{const w=R.owners.world,d=w.getNativeApplicationGlobals(),h=d.field24;return{open:d.flag28,wanted:d.flag29,hidden:d.flag30,window:h!==null&&h!==0,live:h!==null&&h!==0&&Boolean(w.isWindow(h))};}"
 CAMERA = "R=>{R.owners.world.getNativeApplicationGlobals().flag29=1;return true;}"
 # Oberon::SetArea 4ceb10, the call of every Go To row (native-application-menu-command.js).
-SET_AREA = """async(R,C,G,name)=>{const {createNativeOberonInitialization}=await import('/native-oberon-initialization.js'),w=R.owners.world;
+SET_AREA = """async(R,C,G,name)=>{const {createNativeOberonInitialization}=await import('/petz/native-oberon-initialization.js'),w=R.owners.world;
  return createNativeOberonInitialization(w).request(w.global66a810,Uint8Array.from([...name].map(c=>c.charCodeAt(0)).concat(0)))!==null;}"""
 COMMAND = "(R,C,G,id)=>{const w=R.owners.world;w.postMessageA(w.getShlGlobals().field540,0x111,id,0);return true;}"
 # Sprite_Case: its size +3c60 and the Host value +353c that SetSize (4e2b90) derives from it (0 for size 0, else 2).
@@ -54,7 +54,7 @@ CASE = "R=>{const s=R.owners.world.global66ab54.execution;return{size:s.field3c6
 HAS_PHOTO = "R=>{const h=R.owners.world.global65975c;return h!==null&&h!==0&&h!==undefined;}"
 # A mark in the photo's unused biXPelsPerMeter: set (true), or asked for (false; a photo taken since has none).
 MARK = "(R,C,G,set)=>{const {world,heap}=R.owners,h=world.global65975c;if(h===null||h===0||h===undefined)return true;const p=world.globalLock(h),b=heap.bytes(p,24,1);if(set)b[0]=0x5a;const marked=b[0]===0x5a;world.globalUnlock(h);return marked;}"
-PETS = """async R=>{const {isNativeBreedVtable}=await import('/native-breed-startup-values.js'),{world,manager}=R.owners;
+PETS = """async R=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js'),{world,manager}=R.owners;
  return manager.actors.slice(0,manager.actorCount).filter(a=>{try{return isNativeBreedVtable(a.execution.field0)&&a.execution.field3b64===world.global66a820;}catch{return false;}}).length;}"""
 OPEN = {'open': 1, 'wanted': 0, 'hidden': 0, 'window': True, 'live': True}
 CLOSED = {'open': 0, 'wanted': 0, 'hidden': 0, 'window': False, 'live': False}
@@ -66,7 +66,7 @@ def run(browser, origin, runtime, start=None, destination=None, with_pet=False):
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         notices = []
 
         def poll(expression, arg=None, timeout=240):
@@ -89,7 +89,7 @@ def run(browser, origin, runtime, start=None, destination=None, with_pet=False):
 
         ticks = lambda n: poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + n)
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
-        worker = any(w.url.split('?')[0].endswith('/browser-native-application-worker.js') for w in page.workers)
+        worker = any(w.url.split('?')[0].endswith('/petz/browser-native-application-worker.js') for w in page.workers)
         out = {'runtime': 'worker' if worker else 'main', 'startArea': native(page, AREA), 'moves': []}
         catalog = native(page, CATALOG)
         travel_rows = expected_goto_groups(catalog['scenes'], catalog['height'])[1]

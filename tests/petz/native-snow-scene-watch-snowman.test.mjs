@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeSnowSceneWatchSnowman} from '../../web/native-snow-scene-watch-snowman.js';
-import {createNativeSnowSceneBehaviorRegistration,nativeSnowSceneBehaviorTables} from '../../web/native-snow-scene-behavior-registration.js';
-import {NATIVE_SNOW_SCENE_MODULE_SHA256} from '../../web/native-snow-scene-construction.js';
-import {createNativePetUtilitySprites} from '../../web/native-pet-utility-sprites.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeSnowSceneWatchSnowman} from '../../web/petz/native-snow-scene-watch-snowman.js';
+import {createNativeSnowSceneBehaviorRegistration,nativeSnowSceneBehaviorTables} from '../../web/petz/native-snow-scene-behavior-registration.js';
+import {NATIVE_SNOW_SCENE_MODULE_SHA256} from '../../web/petz/native-snow-scene-construction.js';
+import {createNativePetUtilitySprites} from '../../web/petz/native-pet-utility-sprites.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),w={...h.hostServices,getNativeWatchSnowmanStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getScriptCallbackGlobals:()=>({field4fc:3})},module={container:'Area/Snow Scene.env',sha256:NATIVE_SNOW_SCENE_MODULE_SHA256};const raw=w.allocateNativePetConstruction(0x5000),views=createNativeHeapRecordViews(h,raw);views.pointers.add(0);views.pointers.add(0x3d50);raw.execution=views.record(0,0x5000);const pet=raw;pet.execution.field0={address:0x5b7e28};pet.execution.field4900=-1;pet.execution.field3e04=42;
  const behavior=createNativeSnowSceneBehaviorRegistration(w),descriptor=behavior.project(w.allocateNativePetConstruction(44),'goal');behavior.construct(descriptor,'goal',20123,null,1,0x44454620);descriptor.field0=nativeSnowSceneBehaviorTables(module).watchSnowman;descriptor.flag1b=1;
  const empty=createNativePetUtilitySprites(pet,w).construct(w.allocateNativePetConstruction(0x3c6c),1),target=createNativePetUtilitySprites(pet,w).construct(w.allocateNativePetConstruction(0x3c6c),1);w.resolveReferenceLinkHead=(a,o)=>a.execution['field'+o.toString(16)];w.getEmptySprite=()=>empty;w.getShlGlobals=()=>({flag2b:0,field30:{}});
@@ -20,12 +20,12 @@ test('WatchSnowman first execution sets actual plan reference and reads pet size
 test('WatchSnowman second execution calls Alert before one live RNG draw and preserves fields on failed50percent draw',()=>{for(const draw of[49,50]){const f=fixture(),token={field34:0,field3c:1,field14:f.target,field44:7,field68:8,field6c:9,field70:10},calls=[];f.w.nextRandom=()=>assert.fail('must observe callback RNG replacement');f.w.invokeNativeWatchSnowmanVirtual=(a,t,s,target)=>{assert.equal(s,0x6c0);assert.equal(target,f.target);assert.equal(token.flag138,1);calls.push('alert');f.w.nextRandom=()=>{calls.push('rand');return draw*4;};};f.api.executeGoal(f.descriptor,f.pet,token);assert.deepEqual(calls,['alert','rand']);assert.deepEqual([token.field44,token.field68,token.field6c,token.field70],draw<50?[53,461,1,0]:[7,8,9,10]);}});
 test('WatchSnowman retry resets actual first manager row and retains continuation; repeated failure finishes',()=>{const f=fixture(),current={field34:3},m={field0:{},field14:[current]},token={field34:3,field3c:0};f.pet.execution.field3d50=m;f.w.invokeNativeWatchSnowmanManagerVirtual=function*(a,receiver,t,slot){assert.equal(receiver,m);assert.equal(slot,20);assert.equal(current.field34,0);assert.equal(token.field3c,1);yield{kind:'test-update-goals'};};const task=f.api.executeGoalTask(f.descriptor,f.pet,token);assert.deepEqual(task.next(),{done:false,value:{kind:'test-update-goals'}});assert.equal(task.next().done,true);f.api.executeGoal(f.descriptor,f.pet,token);assert.equal(token.field34,5);});
 
-import {initializeNativeBehaviorRegistryStorage,getNativeGoalRegistry,releaseNativeBehaviorRegistries} from '../../web/native-behavior-registry.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeGoalGiftFilter} from '../../web/native-goal-gift-filter.js';
-import {createNativeGoalCandidateFilters} from '../../web/native-goal-candidate-filters.js';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
+import {initializeNativeBehaviorRegistryStorage,getNativeGoalRegistry,releaseNativeBehaviorRegistries} from '../../web/petz/native-behavior-registry.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeGoalGiftFilter} from '../../web/petz/native-goal-gift-filter.js';
+import {createNativeGoalCandidateFilters} from '../../web/petz/native-goal-candidate-filters.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
 test('registered WatchSnowman accepts actual Carrot scalar adjective and dispatches its real plan reference',()=>{
  const f=fixture(),module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container==='Toyz/Carrot Seeds.toy');
  f.w.nextRandom=()=>0;
@@ -42,14 +42,14 @@ test('registered WatchSnowman accepts actual Carrot scalar adjective and dispatc
  releaseNativeBehaviorRegistries(f.w);assert.throws(()=>f.h.bytes(descriptor),/freed|released|retired/);assert.deepEqual(f.h.stackDiagnostics(),{frames:0,bytes:0});
 });
 
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeSnowSceneConstruction} from '../../web/native-snow-scene-construction.js';
-import {createNativeCarrotSeed} from '../../web/native-carrot-seed.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {createNativePetEventDispatch} from '../../web/native-pet-event-dispatch.js';
-import {nativePetEventRow} from '../../web/native-pet-event-insertion.js';
-import {nativeGoalRequestRow} from '../../web/native-goal-manager-candidates.js';
-import {createNativeGoalManagerRequest} from '../../web/native-goal-manager-request.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeSnowSceneConstruction} from '../../web/petz/native-snow-scene-construction.js';
+import {createNativeCarrotSeed} from '../../web/petz/native-carrot-seed.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativePetEventDispatch} from '../../web/petz/native-pet-event-dispatch.js';
+import {nativePetEventRow} from '../../web/petz/native-pet-event-insertion.js';
+import {nativeGoalRequestRow} from '../../web/petz/native-goal-manager-candidates.js';
+import {createNativeGoalManagerRequest} from '../../web/petz/native-goal-manager-request.js';
 
 test('controlled Carrot decoration reaches native WatchSnowman candidate through owned event references',()=>{
  const f=fixture(),{w,h}=f,allocate=n=>w.allocateNativePetConstruction(n);

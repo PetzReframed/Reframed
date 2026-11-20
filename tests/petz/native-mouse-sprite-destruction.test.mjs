@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeMouseSpriteDestruction} from '../../web/native-mouse-sprite-destruction.js';
-import {createNativeMouseStateMachine} from '../../web/native-mouse-state-machine.js';
-import {createNativePetUtilitySprites} from '../../web/native-pet-utility-sprites.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {createNativeLnzConstruction} from '../../web/native-lnz-construction.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeMouseSpriteDestruction} from '../../web/petz/native-mouse-sprite-destruction.js';
+import {createNativeMouseStateMachine} from '../../web/petz/native-mouse-state-machine.js';
+import {createNativePetUtilitySprites} from '../../web/petz/native-pet-utility-sprites.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativeLnzConstruction} from '../../web/petz/native-lnz-construction.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(165)}),world={...heap.hostServices,getShlGlobals:()=>({flag2d:1}),global66a094:null,global66a810:{field4c:null,field50:0},getNativeMouseSliderDestructionStackBytes:n=>new Uint8Array(n).fill(165)},actor=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4));return{heap,world,actor,api:createNativeMouseSpriteDestruction(world)};}
 test('actual Mouse owns and deletes LnZ, allocated state machine, two utilities, traits and displaced head',()=>{for(const flags of[0,1]){const f=fixture(),s=f.actor.execution,links=createNativeReferenceLink(f.world);f.world.resolveReferenceLinkHead=(actor,offset)=>actor.execution['field'+offset.toString(16)];const lnz=createNativeLnzConstruction(f.world).construct(createNativeLnzStorage(f.heap,f.world.allocateNativePetConstruction(0x1e274)),null);s.field3d44=lnz;s.field3d48=createNativeMouseStateMachine(f.world).construct(f.world.allocateNativePetConstruction(0x48));for(const key of['field3da8','field3db8']){const child=createNativePetUtilitySprites(null,f.world).construct(f.world.allocateNativePetConstruction(0x3c6c),1);links.assign(s[key],child);}const captured=s.field0;s.field0={address:1};assert.equal(f.api.invoke(f.actor,captured,0,flags),f.actor);assert.equal(f.heap.diagnostics().heapAllocations,flags?0:1);assert.equal(f.heap.stackDiagnostics().frames,0);}});
 test('native body-child failure unwinds only constructed members and leaves body owner untouched',()=>{for(const native of[true,false]){const f=fixture(),s=f.actor.execution,child={field0:{}},error=Object.assign(Error('owned'),native?{nativeCode:5}:{});s.field3d44=child;f.world.invokeNativeMouseDestructionVirtual=()=>{throw error;};assert.throws(()=>f.api.invoke(f.actor,NATIVE_MOUSE_SPRITE_TABLES.root,0,1),e=>e===error);assert.equal(s.field3d44,child);if(native)assert.equal(f.heap.diagnostics().heapAllocations,1);else assert.ok(f.heap.diagnostics().heapAllocations>1);}});

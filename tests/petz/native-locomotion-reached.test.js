@@ -1,4 +1,4 @@
-import { createNativeLocomotionReached } from "/native-locomotion-reached.js";
+import { createNativeLocomotionReached } from "/petz/native-locomotion-reached.js";
 
 export default async function(test, equal, assert) {
   const target = { kind: "object", id: 2 };

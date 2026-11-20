@@ -1,7 +1,7 @@
-import { createNativeAddedBallInitialization } from "/native-added-ball-initialization.js";
-import { createNativeCartesianBuffers, createNativeCartesianRecordStorage } from "/native-cartesian-buffers.js";
-import { createNativeBaseBallSizes } from "/native-base-ball-sizes.js";
-import { createNativeFramePose } from "/native-frame-pose.js";
+import { createNativeAddedBallInitialization } from "/petz/native-added-ball-initialization.js";
+import { createNativeCartesianBuffers, createNativeCartesianRecordStorage } from "/petz/native-cartesian-buffers.js";
+import { createNativeBaseBallSizes } from "/petz/native-base-ball-sizes.js";
+import { createNativeFramePose } from "/petz/native-frame-pose.js";
 
 export default async function runNativeAddedBallInitializationTests(test, equal) {
   const check = (value, message = "assertion") => equal(Boolean(value), true, message);

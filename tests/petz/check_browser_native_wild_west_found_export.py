@@ -21,7 +21,7 @@ NAMES=['Longhorn Skull','Arrowhead','Fossil','Rattlesnake Tail']
 OBS=r'''async(R,C,G,name)=>{const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,c=w.global66ab54?.execution,tok=p=>p?h.token(p):0;return{area:String.fromCharCode(...a.field32a).split('\0')[0],tick:R.snapshot().tick,roster:w.global66aa04,gate:G.__westFoundGate,caseRect:c?[c.field140,c.field144,c.field148,c.field14c]:null,actors:m.actors.slice(0,m.actorCount).filter(p=>p?.execution.field0?.module?.container==='Toyz/'+name+'.toy').map(p=>{const s=p.execution;return{token:tok(p),id:s.field3694&65535,rect:[s.field140,s.field144,s.field148,s.field14c],held:s.field3c38===w.global66a338,inArea:s.field3b64===a,inCase:!!c&&s.field3b64===c.field3430,selector:s.field399c,saveable:s.flag366a,film:!!s.field3c24,adjectives:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)])};})};}'''
 
 def source():
- s=(ROOT/'web/native-wild-west-room-contents.js').read_text(encoding='utf-8')
+ s=(ROOT/'web/petz/native-wild-west-room-contents.js').read_text(encoding='utf-8')
  needle='if(rand()%100<5){const path=NATIVE_WILD_WEST_FOUND_TOYS[(rand()>>>0)%4];';assert s.count(needle)==1
  s=s.replace(needle,"if(selectedFind(rand(),'gate')%100<5){const path=NATIVE_WILD_WEST_FOUND_TOYS[(selectedFind(rand(),'kind')>>>0)%4];")
  s+="\nfunction selectedFind(value,stage){const p=globalThis.__westFoundGate??={enabled:false,index:0,draws:[]};const selected=stage==='gate'?(p.enabled?0:99):p.index;p.draws.push({stage,original:value,selected});return selected;}\n"
@@ -87,7 +87,7 @@ def run(browser,origin,a):
    wait(2)
   else:raise AssertionError({'checkpointDidNotMatch':committed,'live':before})
   e['committed']=committed[0];(a.out/'checkpoint.json').write_text(stored,encoding='utf-8');save('committed-export')
-  page.reload();page.evaluate("async()=>{window.entryModule=await import('/app.js');}");basepoll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}");go('Family Room')
+  page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");basepoll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}");go('Family Room')
   after=[x for x in state()['actors']if x['inArea']];assert len(after)==1,state();e['restored']=after[0]
   trace=native(page,'(R,C,G)=>G.familyModeRestore??[]');trace=[x for x in trace if x['module']=='Toyz/'+a.name+'.toy'];e['restoreTrace']=trace
   live={**after[0],'module':'Toyz/'+a.name+'.toy','properties':after[0]['adjectives']};verify_restore(committed,{'restoreTrace':trace,'toys':[live]})
@@ -113,8 +113,8 @@ def child(a):
  class Handler(base):
   def log_message(self,*args):pass
   def do_GET(self):
-   if self.path.split('?')[0]=='/native-wild-west-room-contents.js':self.send_data(200,served,'text/javascript; charset=utf-8');return
-   if self.path.split('?')[0]=='/native-host-saved-objects.js':self.send_data(200,loader,'text/javascript; charset=utf-8');return
+   if self.path.split('?')[0]=='/petz/native-wild-west-room-contents.js':self.send_data(200,served,'text/javascript; charset=utf-8');return
+   if self.path.split('?')[0]=='/petz/native-host-saved-objects.js':self.send_data(200,loader,'text/javascript; charset=utf-8');return
    super().do_GET()
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
  try:

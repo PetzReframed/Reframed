@@ -1,7 +1,7 @@
-import { prepareNativeLiveFrameSizing } from "/native-live-sizing.js";
-import { prepareBodyModel } from "/texture-body.js";
-import { readPetAppearance } from "/pet-save.js";
-import { resourceBreed } from "/individual-model.js";
+import { prepareNativeLiveFrameSizing } from "/petz/native-live-sizing.js";
+import { prepareBodyModel } from "/petz/texture-body.js";
+import { readPetAppearance } from "/petz/pet-save.js";
+import { resourceBreed } from "/petz/individual-model.js";
 
 // Independent legacy radius oracle: no production sizing/bridge/helper calls.
 const signed = value => Number(BigInt.asIntN(32, BigInt(value)));

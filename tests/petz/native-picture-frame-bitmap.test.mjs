@@ -1,10 +1,10 @@
 import {spawnSync} from 'node:child_process';
-import {createNativeTextureDib} from '../../web/native-texture-dib.js';
+import {createNativeTextureDib} from '../../web/petz/native-texture-dib.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomPictureFrame} from '../../web/native-family-room-picture-frame.js';
-import {createNativePictureFrameBitmap} from '../../web/native-picture-frame-bitmap.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomPictureFrame} from '../../web/petz/native-family-room-picture-frame.js';
+import {createNativePictureFrameBitmap} from '../../web/petz/native-picture-frame-bitmap.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1}),getNativePictureFrameBitmapStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),global663388:Uint8Array.from({length:256},(_,i)=>i),global662cd8:new Uint8Array(1024)},actor=createNativeFamilyRoomPictureFrame(world).construct(world.allocateNativePetConstruction(0x402c),NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY[1]);return{heap,world,actor,api:createNativePictureFrameBitmap(world)};}
 const rect=(l,t,r,b)=>({field0:l,field4:t,field8:r,fieldc:b});
 test('build retains dimensions across allocation and dispatches live actor root with actual embedded destination',()=>{const f=fixture(),s=f.actor.execution;s.field3c68=3;s.field3c6c=7;s.field3c70=23;s.field3c74=19;const changed={};f.world.createNativePictureFrameBitmap436560=(bitmap,w,h,bits)=>{assert.deepEqual([w,h,bits],[20,12,24]);f.api.createBitmap(bitmap,w,h,bits);s.field3c70=999;s.field0=changed;};f.world.invokeNativePictureFrameBitmapVirtual=(actor,table,slot,surface,bounds)=>{assert.equal(actor,f.actor);assert.equal(table,changed);assert.equal(slot,0x2f4);assert.deepEqual([bounds.field0,bounds.field4,bounds.field8,bounds.fieldc],[0,0,20,12]);assert.equal(f.heap.bytes(surface).byteOffset-f.heap.bytes(actor).byteOffset,0x3ed4);};f.api.build(f.actor);assert.equal(s.field3ecc.field11c.fieldc.length,720);assert.equal(s.field3ecc.field112,0);assert.equal(f.heap.stackDiagnostics().frames,0);});

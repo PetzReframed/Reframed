@@ -2,12 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createNativeTextureBitmap, createNativeTextureBitmapStorage } from "../../web/native-texture-bitmap.js";
-import { createNativeTextureCodec, createNativeBitmapPaletteTables } from "../../web/native-texture-codec.js";
-import { createNativeRawMemory } from "../../web/native-raw-memory.js";
-import { createNativeTextureDataStorage } from "../../web/native-texture-images.js";
-import { createNativeTextureCacheStorage } from "../../web/native-texture-sources.js";
-import { createNativeTextureOwnership, createNativeTextureStorage } from "../../web/native-texture-ownership.js";
+import { createNativeTextureBitmap, createNativeTextureBitmapStorage } from "../../web/petz/native-texture-bitmap.js";
+import { createNativeTextureCodec, createNativeBitmapPaletteTables } from "../../web/petz/native-texture-codec.js";
+import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
+import { createNativeTextureDataStorage } from "../../web/petz/native-texture-images.js";
+import { createNativeTextureCacheStorage } from "../../web/petz/native-texture-sources.js";
+import { createNativeTextureOwnership, createNativeTextureStorage } from "../../web/petz/native-texture-ownership.js";
 
 const game = process.env.PETZ_GAME_DIR;
 for (const name of ["Autumn.bmp", "Beach.bmp", "Blue Carpet.bmp"]) {

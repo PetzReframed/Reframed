@@ -48,9 +48,9 @@ SONGS = r"""R=>{const w=R.owners.world,out=new Uint8Array(320),names=[],h=w.find
 SKINS = r"""R=>{const w=R.owners.world,out=new Uint8Array(320),names=[],h=w.findFirstFileA('C:\\Petz\\Skinz\\*.bmp',out);if(h===-1)return names;do{names.push(String.fromCharCode(...out.subarray(44,44+out.subarray(44,304).indexOf(0))));}while(w.findNextFileA(h,out));w.findClose(h);return names.sort();}"""
 LABELS = r"""R=>Boolean(R.owners.world.nativeModTrackLabels)"""
 # Sounds of the mixer that come from a pack track, and whether each is playing now.
-PLAYING = r"""async R=>{const{nativeSoundCacheStorage}=await import('/native-sound-cache-storage.js');const{world:w,audio}=R.owners,c=nativeSoundCacheStorage(w.getNativeSoundMixerGlobals()),rows=[];for(let i=0;i<c.count;i++){const row=c.slots[i],path=String(row.field0);if(path.toLowerCase().includes('songz\\mod_'))rows.push({path,playing:audio.inspect(row.field120).playing});}return rows;}"""
+PLAYING = r"""async R=>{const{nativeSoundCacheStorage}=await import('/petz/native-sound-cache-storage.js');const{world:w,audio}=R.owners,c=nativeSoundCacheStorage(w.getNativeSoundMixerGlobals()),rows=[];for(let i=0;i<c.count;i++){const row=c.slots[i],path=String(row.field0);if(path.toLowerCase().includes('songz\\mod_'))rows.push({path,playing:audio.inspect(row.field120).playing});}return rows;}"""
 JUKEBOX = r"""async R=>{for(let i=200;i>0;i--){const s=await R.jukebox.snapshot(i);if(s.available)return s;}return null;}"""
-STORE = r"""async()=>{const {openModPackBackend}=await import('/browser-mod-store.js'),b=await openModPackBackend();try{const o=await b.overview();return{count:o.meta.count,bytes:o.meta.bytes,generation:o.active.generation,active:o.active.entries.map(e=>e.key),packs:o.summaries.map(s=>s.key),retained:o.retained,lock:o.active.lock??null};}finally{b.close();}}"""
+STORE = r"""async()=>{const {openModPackBackend}=await import('/petz/browser-mod-store.js'),b=await openModPackBackend();try{const o=await b.overview();return{count:o.meta.count,bytes:o.meta.bytes,generation:o.active.generation,active:o.active.entries.map(e=>e.key),packs:o.summaries.map(s=>s.key),retained:o.retained,lock:o.active.lock??null};}finally{b.close();}}"""
 TAMPER = r"""async key=>{const db=await new Promise((ok,no)=>{const q=indexedDB.open('petz-mods.packs.v1');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});try{return await new Promise((ok,no)=>{const t=db.transaction('records','readwrite'),s=t.objectStore('records'),q=s.get('pack:'+key);q.onsuccess=()=>{const r=q.result;r.files[0][1][2000]^=255;s.put(r,'pack:'+key);};t.oncomplete=()=>ok(true);t.onabort=()=>no(t.error);});}finally{db.close();}}"""
 # Where the saved game options name a mounted pack file: [storage key, option name or "", path].
 SAVED = r"""()=>{const NAME=/[a-z]:\\[\x20-\x7e]*?\\mod_[0-9a-f]{64}\.(?:bmp|wav)/gi,found=[];
@@ -70,7 +70,7 @@ def archive_workers(page, count):
     started, closed = set(), set()
 
     def observe(worker):
-        if worker.url.endswith('/browser-mod-archive-worker.js'):
+        if worker.url.endswith('/petz/browser-mod-archive-worker.js'):
             started.add(worker)
             worker.once('close', lambda _: closed.add(worker))
 
@@ -141,8 +141,8 @@ def engine_upgrade_controls(browser, origin, fixtures):
         page.route(origin + '/__mods_upgrade/*', package)
         page.goto(origin + '/__mods_upgrade')
         page.evaluate("""async ids=>{
-          const {createBrowserModService}=await import('/browser-mod-service.js');
-          const {createBrowserModBoot}=await import('/browser-mod-boot.js');
+          const {createBrowserModService}=await import('/petz/browser-mod-service.js');
+          const {createBrowserModBoot}=await import('/petz/browser-mod-boot.js');
           const old=await createBrowserModService({config:{engineVersion:'git-'+'4'.repeat(40),localImport:true}});
           const boot=createBrowserModBoot({storage:localStorage,configuration:{mods:{enabled:true}}});
           try{
@@ -157,9 +157,9 @@ def engine_upgrade_controls(browser, origin, fixtures):
         }""", ids)
         page.reload()
         page.evaluate("""async()=>{
-          const {createBrowserModService}=await import('/browser-mod-service.js');
-          const {createBrowserModsPanel}=await import('/browser-mods-panel.js');
-          const {createBrowserModBoot}=await import('/browser-mod-boot.js');
+          const {createBrowserModService}=await import('/petz/browser-mod-service.js');
+          const {createBrowserModsPanel}=await import('/petz/browser-mods-panel.js');
+          const {createBrowserModBoot}=await import('/petz/browser-mod-boot.js');
           const boot=createBrowserModBoot({storage:localStorage,configuration:{mods:{enabled:true}}});
           if(boot.begin().modsActive||!boot.safeMode)throw Error('Expected safe mode after interrupted start');
           const service=await createBrowserModService({config:{}});
@@ -273,7 +273,7 @@ def missing_skin_restore(browser, origin, runtime, backup, source_skin, fixtures
         assert not decisions
         with page.expect_navigation(wait_until='domcontentloaded', timeout=240000):
             yes.click()
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         assert page.evaluate('performance.timeOrigin') != document
         assert page.evaluate('k=>localStorage.getItem(k)', marker) == 'destination'
@@ -332,7 +332,7 @@ def missing_skin_restore(browser, origin, runtime, backup, source_skin, fixtures
         assert not picker.is_visible()
         with page.expect_navigation(wait_until='domcontentloaded', timeout=240000):
             yes.click()
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         selected = page.evaluate(STORE)
         assert selected['lock']['order'] == keys and sorted(selected['active']) == sorted(keys), selected
@@ -431,7 +431,7 @@ def run(browser, origin, runtime, out, fixtures, host, served, restore_skin_only
                     yes.click()
             else:
                 page.reload(wait_until='domcontentloaded')
-            page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+            page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
             poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
             wait(10)
 
@@ -490,7 +490,7 @@ def run(browser, origin, runtime, out, fixtures, host, served, restore_skin_only
         wait(20)
         baseline = {'skin': skin(), 'songs': native(page, SONGS), 'skins': native(page, SKINS)}
         mods_modules = sorted({p.split('?')[0] for p in served if re.search(r'/browser-mods?-', p)})
-        assert mods_modules == ['/browser-mod-boot.js'], mods_modules
+        assert mods_modules == ['/petz/browser-mod-boot.js'], mods_modules
         assert flag() == [None, None] and not native(page, LABELS) and not host.log, (flag(), host.log)
         assert not any(n.lower().startswith('mod_') for n in baseline['songs'] + baseline['skins'])
         save('no-packs', served=mods_modules, songs=len(baseline['songs']), skinPath=baseline['skin']['path'])

@@ -1,21 +1,21 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeEditorOutline,nativeEditorOutlineTables,nativeEditorOutlineKind,nativeEditorOutlineHead} from '../../web/native-editor-outline.js';
-import {nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeEditorObjects} from '../../web/native-editor-objects.js';
-import {createNativeEditorMedia} from '../../web/native-editor-media.js';
-import {createNativeDrawPortLine} from '../../web/native-draw-port-line.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {createNativeEditorGlobals} from '../../web/native-editor-globals.js';
-import {createNativeLedgeDestruction} from '../../web/native-ledge-destruction.js';
-import {createNativeAlpoPhysicsArea} from '../../web/native-alpo-physics-area.js';
-import {createNativeMenuStrings} from '../../web/native-menu-strings.js';
-import {isNativeFootprintTable} from '../../web/native-footprint.js';
-import {createNativeApplicationUiResources} from '../../web/native-application-ui-resources.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeEditorOutline,nativeEditorOutlineTables,nativeEditorOutlineKind,nativeEditorOutlineHead} from '../../web/petz/native-editor-outline.js';
+import {nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeEditorObjects} from '../../web/petz/native-editor-objects.js';
+import {createNativeEditorMedia} from '../../web/petz/native-editor-media.js';
+import {createNativeDrawPortLine} from '../../web/petz/native-draw-port-line.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativeEditorGlobals} from '../../web/petz/native-editor-globals.js';
+import {createNativeLedgeDestruction} from '../../web/petz/native-ledge-destruction.js';
+import {createNativeAlpoPhysicsArea} from '../../web/petz/native-alpo-physics-area.js';
+import {createNativeMenuStrings} from '../../web/petz/native-menu-strings.js';
+import {isNativeFootprintTable} from '../../web/petz/native-footprint.js';
+import {createNativeApplicationUiResources} from '../../web/petz/native-application-ui-resources.js';
 import {spawnSync} from 'node:child_process';
 const module={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'};
 function fixture(points=[[100,100],[200,100],[200,200],[100,200],[100,100]]){
@@ -338,7 +338,7 @@ test('Editor StreamIn (flag 1) drops every bitmap name when one fails CheckForVa
  const out=[];f.objects.streamOutPath(kept,{write:(x,n)=>out.push(...x.subarray(0,n))},1,f.writeString);assert.deepEqual(out.slice(-4),[0,0,0,0]);assert.equal(out.length,75); //20 + 1 + 16 + 12 + 13 + 9 + 4
  // 1000640f: the count, then each file's XMemory::StreamOut copy (CheckForValidBitmap(name, 1, 1), XLoadFromFile "rb", 0, 1).
  world.updateInitGasGuage=()=>{};world.getNativeEditorMenuIconStackBytes??=n=>new Uint8Array(n);
- const loads=[],raw=(await import('../../web/native-raw-memory.js')).createNativeRawMemory(world);world.validateNativeEditorBitmap436ef0=(name,show,throwing)=>{loads.push(['check',f.text(name),show,throwing]);return 0;};
+ const loads=[],raw=(await import('../../web/petz/native-raw-memory.js')).createNativeRawMemory(world);world.validateNativeEditorBitmap436ef0=(name,show,throwing)=>{loads.push(['check',f.text(name),show,throwing]);return 0;};
  world.loadNativeEditorEmbeddedFile441ce0=(m,name,mode,flags,binary)=>{loads.push(['load',f.text(name),mode,flags,binary]);raw.allocate(m,2,0);f.heap.bytes(raw.lock(m,0,0)).set([7,8]);raw.unlock(m);return 0;};
  const saved=[];f.objects.streamOutPath(kept,{write:(x,n)=>saved.push(...x.subarray(0,n))},0,f.writeString);
  assert.deepEqual(saved.slice(71),[2,0,0,0,0xa7,0x5a,1,0,2,0,0,0,7,8,0xa7,0x5a,1,0,2,0,0,0,7,8]);assert.deepEqual(loads.map(r=>r.slice(0,2)),[['check','Bird.bmp'],['load','Bird.bmp'],['check','Cloud.bmp'],['load','Cloud.bmp']]);assert.deepEqual(loads[1].slice(2),['rb',0,1]);

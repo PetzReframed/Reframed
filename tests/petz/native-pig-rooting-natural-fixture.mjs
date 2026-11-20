@@ -1,6 +1,6 @@
 import {createNaturalProbe} from './observer.mjs';
-import {getNativeBreedVtableEvidence} from '/native-breed-startup-values.js';
-import {getNativeGoalRegistry} from '/native-behavior-registry.js';
+import {getNativeBreedVtableEvidence} from '/petz/native-breed-startup-values.js';
+import {getNativeGoalRegistry} from '/petz/native-behavior-registry.js';
 export function begin(R){
  if(globalThis.__pigSelectedEpisode||globalThis.__pigRootProbe)throw Error('Existing Pig observer');
  const{world,heap,manager}=R.owners,text=p=>String.fromCharCode(...heap.bytes(p)).split('\0')[0];

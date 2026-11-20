@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetChewSelection} from '../../web/native-pet-chew-selection.js';
-import {createNativePetPlaySelection} from '../../web/native-pet-play-selection.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeSocialCandidateQuery} from '../../web/native-social-candidate-query.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativePetChewSelection} from '../../web/petz/native-pet-chew-selection.js';
+import {createNativePetPlaySelection} from '../../web/petz/native-pet-play-selection.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeSocialCandidateQuery} from '../../web/petz/native-social-candidate-query.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};const scratch=new Uint8Array(56).fill(0xa5);world.getNativePetChewSelectionStackBytes=n=>{assert.equal(n,56);return scratch;};return{heap,world,actor,scratch,api:createNativePetChewSelection(world)};}
 const balanced=f=>{assert.equal(f.heap.diagnostics().heapAllocations,1);assert.equal(f.heap.stackDiagnostics().frames,0);};
 test('848 builds both exact conjunctive predicates then destroys three owned arrays',()=>{for(const yes of[0,1]){const f=fixture(),answer={};f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,...args)=>{if(s===0x2b8){assert.deepEqual(args,[50]);return yes;}assert.equal(s,0x83c);const[p,flag]=args,words=x=>Array.from(new Int32Array(f.heap.bytes(x).buffer,f.heap.bytes(x).byteOffset,2));assert.equal(flag,1);assert.equal(p.fieldc,0);assert.deepEqual(words(p.field10),yes?[0,8]:[19,8]);assert.deepEqual(words(p.field1c),yes?[0,2]:[1,2]);assert.deepEqual(words(p.field28),yes?[6,99]:[1,99]);return answer;};assert.equal(f.api.select(f.actor),answer);balanced(f);}});

@@ -1,7 +1,7 @@
 // Reference copy of the Proxy record projection that native-actor-storage.js
 // used before per-layout accessors. Differential tests run the same operations
 // through both paths; this module is not served to the browser.
-import { nativeRuntimeMemoryFor, nativeRuntimeByteAccessIsPure } from "../../web/native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, nativeRuntimeByteAccessIsPure } from "../../web/shared/native-runtime-memory.js";
 
 const fail = name => { throw new Error(`Native actor storage requires ${name}.`); };
 const recordInfo = new WeakMap();

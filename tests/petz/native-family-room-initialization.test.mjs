@@ -1,10 +1,10 @@
-import {createNativeHostInitialization} from '../../web/native-host-initialization.js';
+import {createNativeHostInitialization} from '../../web/petz/native-host-initialization.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeFamilyRoomConstruction,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
-import {createNativeFamilyRoomInitialization} from '../../web/native-family-room-initialization.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeFamilyRoomConstruction,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
+import {createNativeFamilyRoomInitialization} from '../../web/petz/native-family-room-initialization.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),frames=[];
  const world={...heap.hostServices,getShell:()=>({field288:0,field28c:0,field290:1024,field294:768}),getNativeAreaConstructionScratch:()=>new Uint8Array(52).fill(0xa5),getScriptCallbackGlobals:()=>({field4fc:3}),getNativeRegionAddStackBytes:n=>new Uint8Array(n).fill(0xa5),

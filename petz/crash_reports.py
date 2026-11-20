@@ -24,7 +24,7 @@ from petz.runtime_config import ENV_PATH, load_environment_values
 
 ROOT = ENV_PATH.parent
 LOG = logging.getLogger('petz')
-# The first line of each kind of report, by its code's prefix (web/browser-error-report.js): a crash report (RF-) or a
+# The first line of each kind of report, by its code's prefix (web/petz/browser-error-report.js): a crash report (RF-) or a
 # bug report the player wrote in Help > Report a Bug... (BUG-). A crash report made by a page still running the code from
 # before the display name became "Petz 5 Reframed" has the old first line and is accepted too.
 REPORT_TITLES = {'RF': ('Petz 5 Reframed error report', 'Petz5Reframed error report'), 'BUG': ('Petz 5 Reframed bug report',)}

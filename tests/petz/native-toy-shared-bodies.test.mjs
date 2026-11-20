@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionStarterToyConstruction} from '../../web/native-adoption-starter-toy-construction.js';
-import {createNativeAdoptionBallConstruction} from '../../web/native-adoption-ball-construction.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
-import {createNativeGoalChaseFilter} from '../../web/native-goal-chase-filter.js';
-import {createNativePetPickupAttachment} from '../../web/native-pet-pickup-attachment.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
+import {createNativeGoalChaseFilter} from '../../web/petz/native-goal-chase-filter.js';
+import {createNativePetPickupAttachment} from '../../web/petz/native-pet-pickup-attachment.js';
 
 // Toys a pet first pounces on, carries, tugs or draws in the toy soak: every ball, chew,
 // disc, doll and 3D toy reaches the same imported EXE bodies as the Plush and Family Room toys.

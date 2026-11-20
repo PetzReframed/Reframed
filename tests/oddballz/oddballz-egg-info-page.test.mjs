@@ -305,7 +305,7 @@ test('retail manual displays the original 447 by 391 image and follows its autho
 });
 
 test('retail walkthrough navigates real startup templates, returns from nested order, and ignores superseded pages',async()=>{
- const {bindOddballzStartupScreens}=await import('../../web/oddballz/app.js'),{createUiAvailability}=await import('../../web/ui-availability.js');
+ const {bindOddballzStartupScreens}=await import('../../web/oddballz/app.js'),{createUiAvailability}=await import('../../web/shared/ui-availability.js');
  const folder=new URL('../../resources/oddballz/startup/retail/',import.meta.url),source=JSON.parse(readFileSync(new URL('module.json',folder)));
  const templates=new Map(source.entries.filter(e=>e.type===5).map(e=>[e.name,JSON.parse(readFileSync(new URL(e.file,folder)))]));
  for(const mode of ['full','hidden order','disabled next','hidden startup','disabled startup']){

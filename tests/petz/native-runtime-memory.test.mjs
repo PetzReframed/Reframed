@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory, nativeRuntimeMemoryFor, nativeRuntimeByteDataView, nativeByteDataView } from '../../web/native-runtime-memory.js';
-import { createNativeRawMemory } from '../../web/native-raw-memory.js';
+import { createNativeRuntimeMemory, nativeRuntimeMemoryFor, nativeRuntimeByteDataView, nativeByteDataView } from '../../web/shared/native-runtime-memory.js';
+import { createNativeRawMemory } from '../../web/petz/native-raw-memory.js';
 
 const setup = () => createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
 test('automatic frame storage preserves bytes and releases transient pointers without heap frees', () => {
@@ -268,7 +268,7 @@ test('owned byte DataViews match checked bytes, keep freed failures and leave un
 });
 
 test('a pointer key compares pointers as tokens do, without issuing one',async()=>{
- const {createNativeRuntimeMemory,nativeRuntimePointerKey,nativeRuntimeHeldToken}=await import('../../web/native-runtime-memory.js');
+ const {createNativeRuntimeMemory,nativeRuntimePointerKey,nativeRuntimeHeldToken}=await import('../../web/shared/native-runtime-memory.js');
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),allocate=n=>memory.hostServices.allocateNativePetConstruction(n),a=allocate(16),b=allocate(16),first=memory.token(allocate(4));
  const inside=a.subarray(8,12),again=a.subarray(8,12),start=a.subarray(0,4);
  assert.equal(nativeRuntimePointerKey(a),nativeRuntimePointerKey(a));assert.equal(nativeRuntimePointerKey(a),nativeRuntimePointerKey(start));
@@ -281,7 +281,7 @@ test('a pointer key compares pointers as tokens do, without issuing one',async()
  const plain={},number=7;assert.equal(nativeRuntimePointerKey(plain),plain);assert.equal(nativeRuntimePointerKey(number),7);assert.equal(nativeRuntimePointerKey(null),null);
 });
 test('scratchTokens hands back the numbers issued inside it when nothing they name lives on, and none otherwise',async()=>{
- const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
+ const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),heap=memory.hostServices,allocate=n=>heap.allocateNativePetConstruction(n).fill(0),keep=allocate(16),first=memory.token(allocate(4));
  const temporary=()=>{const node={field0:{address:0x5b5000},fieldc:null};node.field4=node;node.field8=node;return node;};
  // Scratch only: two allocations, a pointer between them, an automatic frame, a link temporary written and let go.

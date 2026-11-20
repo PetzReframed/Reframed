@@ -32,12 +32,12 @@ SOURCES = (
 PROBE = r"""async sources => {
   const [sectionsModule, clothingModule, addedModule, flatModule,
     ownershipModule, imagesModule, cacheModule, memoryModule, randomModule, linksModule, resourceModule] = await Promise.all([
-    import('/native-lnz-sections.js'),
-    import('/native-lnz-clothing-construction.js'), import('/native-lnz-clothing-added.js'),
-    import('/native-lnz-clothing-flat.js'), import('/native-texture-ownership.js'),
-    import('/native-texture-images.js'), import('/native-texture-sources.js'),
-    import('/native-raw-memory.js'), import('/goal-selection.js'), import('/native-reference-link.js'),
-    import('/native-lnz-resource.js'),
+    import('/petz/native-lnz-sections.js'),
+    import('/petz/native-lnz-clothing-construction.js'), import('/petz/native-lnz-clothing-added.js'),
+    import('/petz/native-lnz-clothing-flat.js'), import('/petz/native-texture-ownership.js'),
+    import('/petz/native-texture-images.js'), import('/petz/native-texture-sources.js'),
+    import('/petz/native-raw-memory.js'), import('/petz/goal-selection.js'), import('/petz/native-reference-link.js'),
+    import('/petz/native-lnz-resource.js'),
   ]);
   const check = (condition, label) => { if (!condition) throw new Error(label); };
   const equal = (a,b,label) => check(JSON.stringify(a) === JSON.stringify(b), `${label}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`);
@@ -187,7 +187,7 @@ PROBE = r"""async sources => {
 
 PROVIDER_PROBE = r"""async sources => {
   const [textures,clothing,loading] = await Promise.all([
-    import('/native-texture-resources.js'),import('/native-clothing-resources.js'),import('/native-module-loading.js')]);
+    import('/petz/native-texture-resources.js'),import('/petz/native-clothing-resources.js'),import('/petz/native-module-loading.js')]);
   const check=(condition,label)=>{if(!condition)throw new Error(label);};
   const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
   const catalog=await (await fetch('/api/catalog')).json();

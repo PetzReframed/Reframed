@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativePrairieDogView,NATIVE_PRAIRIE_DOG_TABLES} from '../../web/native-mini-game-prairie-dog-storage.js';
-import {NATIVE_PRAIRIE_DOG_CHILD_TABLES,nativePrairieDogChildView} from '../../web/native-mini-game-prairie-dog-children-storage.js';
-import {createNativePrairieDogGameplay} from '../../web/native-prairie-dog-gameplay.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativePrairieDogView,NATIVE_PRAIRIE_DOG_TABLES} from '../../web/petz/native-mini-game-prairie-dog-storage.js';
+import {NATIVE_PRAIRIE_DOG_CHILD_TABLES,nativePrairieDogChildView} from '../../web/petz/native-mini-game-prairie-dog-children-storage.js';
+import {createNativePrairieDogGameplay} from '../../web/petz/native-prairie-dog-gameplay.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativePrairieDogGameplayStackBytes:(_a,n)=>new Uint8Array(n),getNativePrairieDogRulesStackBytes:(_a,n)=>new Uint8Array(n),nextRandom:()=>4,getLocalTime:b=>b.fill(7)},actor=nativePrairieDogView(world.allocateNativePetConstruction(0x4534)),s=actor.execution,children=[],calls=[];s.field0=NATIVE_PRAIRIE_DOG_TABLES.root;
  for(let off=0x4280;off<=0x4314;off+=4){const a=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3c80),'alpo');a.execution.field0={};a.execution.field3c24={field114:{field90:0,field98:0}};const b=heap.bytes(a);Object.defineProperty(a.execution,'flag3c64',{configurable:true,get:()=>b[0x3c64],set:n=>{b[0x3c64]=n;}});s['field'+off.toString(16)]=a;children.push(a);}
  const scene=world.allocateNativePetConstruction(0x118),views=createNativeHeapRecordViews(heap,scene);views.pointers.add(0x110);world.global66a820=views.record(0,0x118);world.global66a820.field110=null;world.global66a820.field114=0;

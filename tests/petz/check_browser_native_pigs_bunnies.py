@@ -46,10 +46,10 @@ CATALOG = f"""R=>{{const w={WORLD},h=R.owners.heap,t=b=>String.fromCharCode(...b
  return Array.from({{length:w.global66a59c}},(_,i)=>({{name:t(h.bytes(w.global66a598,i*0x430+0x330,256)),path:t(h.bytes(w.global66a598,i*0x430+0x202,260)),type:word(i*0x430+0x310),flags:word(i*0x430+0x314)}}));}}"""
 SLOTS = f"""R=>{{const s={WORLD}.global66aacc.execution;return[s.field3cf0,s.field3d00].map(p=>p?{{breed:(b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))))(R.owners.heap.bytes(p,0x3694+0x330,256)),female:p.execution.field4b64.flag5bbb0,spayed:p.execution.field4b64.flag5bbb1}}:null);}}"""
 # Chromosome 2 (the LnZ genes 4c8260 reads; 4bed10 builds them only for cats and dogs) of every roster pet.
-GENES = """async R=>{const {world,heap}=R.owners,{nativeGenomeValues}=await import('/native-genome-startup.js'),reg=world.getNativePetRegistry(),t=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
+GENES = """async R=>{const {world,heap}=R.owners,{nativeGenomeValues}=await import('/petz/native-genome-startup.js'),reg=world.getNativePetRegistry(),t=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
  return reg.descriptorRows().slice(0,world.global66aa04).map((r,i)=>{const info=reg.infoRows()[i].fieldc;try{const g=info.field5bb88,half=heap.pointerWords(g.field0),vals=nativeGenomeValues(half[2].field4);return{name:t(r.field2),female:info.flag5bbb0,neutered:info.flag5bbb1,genes:Array.from({length:Math.min(vals.length,25)},(_,k)=>vals[k].field4)};}catch(e){return{name:t(r.field2),female:info.flag5bbb0,neutered:info.flag5bbb1,error:String(e)};}});}"""
 # Breed name (LoadInfo +2) and stage of every live pet; the litter's mother id (+4902).
-LIVE = f"""async R=>{{const {{isNativeBreedVtable}}=await import('/native-breed-startup-values.js'),{{world,heap,manager}}=R.owners,t=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));return manager.actors.slice(0,manager.actorCount).filter(a=>a&&isNativeBreedVtable(a.execution?.field0)&&!(a.execution.field39a8&0x200)&&a.execution.field4b64).map(a=>({{id:a.execution.field3694&65535,name:t(a.execution.field4b64.field5bbb4.field8),breed:t(heap.bytes(a,0x3694+0x330,0x100)),path:t(heap.bytes(a,0x3694+0x202,260)),dependent:a.execution.field4b64.flag5bbb2,female:a.execution.field4b64.flag5bbb0,spayed:a.execution.field4b64.flag5bbb1,mother:(a.execution.field4902<<16)>>16}}));}}"""
+LIVE = f"""async R=>{{const {{isNativeBreedVtable}}=await import('/petz/native-breed-startup-values.js'),{{world,heap,manager}}=R.owners,t=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));return manager.actors.slice(0,manager.actorCount).filter(a=>a&&isNativeBreedVtable(a.execution?.field0)&&!(a.execution.field39a8&0x200)&&a.execution.field4b64).map(a=>({{id:a.execution.field3694&65535,name:t(a.execution.field4b64.field5bbb4.field8),breed:t(heap.bytes(a,0x3694+0x330,0x100)),path:t(heap.bytes(a,0x3694+0x202,260)),dependent:a.execution.field4b64.flag5bbb2,female:a.execution.field4b64.flag5bbb0,spayed:a.execution.field4b64.flag5bbb1,mother:(a.execution.field4902<<16)>>16}}));}}"""
 
 
 def press_adoption(page, poll, tick, index):
@@ -115,7 +115,7 @@ def adopt_one(browser, origin, breed, taken):
         genes = [g for g in native(page, GENES) if g['name'] == name]; print(json.dumps({'stage': 'genes', 'genes': genes}), flush=True)
         save_petz(page)
         poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved \\d+ pets? in this browser\\.$/.test(e.textContent))", timeout=300)
-        files = page.evaluate("async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>({name:f.name,bytes:Array.from(f.bytes)}));}finally{store.close();}}")
+        files = page.evaluate("async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>({name:f.name,bytes:Array.from(f.bytes)}));}finally{store.close();}}")
         mine = next(f for f in files if f['name'] == name + '.pet')
         assert not errors, errors
         print(json.dumps({'stage': 'adopted', 'name': name, 'female': slot['female'], 'bytes': len(mine['bytes']), 'special': special}), flush=True)
@@ -184,7 +184,7 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
             node.get_by_role('button', name=label, exact=True).click()
             poll("()=>document.querySelector('[data-browser-options=debug] [role=dialog]')?.getAttribute('aria-busy')==='false'", timeout=300)
             # Resumed, the game may open a modal dialog at once (the litter's, 188). It comes above this panel, which takes
-            # no input until the dialog is answered (web/browser-port-window-stacking.js), so answer() answers it first
+            # no input until the dialog is answered (web/petz/browser-port-window-stacking.js), so answer() answers it first
             # and the panel is closed after.
             until = time.monotonic() + 120
             while node.count():

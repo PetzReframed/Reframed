@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,prepareCabinet,saveHost,loadSavedHost} from './fixtures/tree-host-persistence.mjs';
-import {createBrowserOptionCheckpoint} from '../../web/browser-option-checkpoint.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
-import {createBrowserOptionFilePlatform} from '../../web/browser-option-file-platform.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createNativeOptionWriting} from '../../web/native-option-writing.js';
-import {createNativeXmasTree} from '../../web/native-xmas-tree.js';
-import {withTreeRestore,legacyOrdinalFor,decodeLegacyClaims} from '../../web/native-tree-host-payload.js';
-import {readBlob,claimsKey,treeHostKey} from '../../web/native-tree-host-options.js';
+import {createBrowserOptionCheckpoint} from '../../web/petz/browser-option-checkpoint.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
+import {createBrowserOptionFilePlatform} from '../../web/petz/browser-option-file-platform.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createNativeOptionWriting} from '../../web/petz/native-option-writing.js';
+import {createNativeXmasTree} from '../../web/petz/native-xmas-tree.js';
+import {withTreeRestore,legacyOrdinalFor,decodeLegacyClaims} from '../../web/petz/native-tree-host-payload.js';
+import {readBlob,claimsKey,treeHostKey} from '../../web/petz/native-tree-host-options.js';
 
 const word=n=>{const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,n,true);return b;};
 function restart(saved){

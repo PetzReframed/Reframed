@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {constructNativeWorldRenderer} from '../../web/native-world-renderer-construction.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createNativeSurfaceBlit} from '../../web/native-surface-blit.js';
-import {invokeNativeFramePublicationVirtual} from '../../web/native-surface-virtuals.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {constructNativeWorldRenderer} from '../../web/petz/native-world-renderer-construction.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createNativeSurfaceBlit} from '../../web/petz/native-surface-blit.js';
+import {invokeNativeFramePublicationVirtual} from '../../web/petz/native-surface-virtuals.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},r=constructNativeWorldRenderer(world.allocateNativePetConstruction(0xbc),world),raw=world.allocateNativePetConstruction(0x800),shell=createNativeHeapRecordViews(heap,raw).record(0,0x800);Object.assign(shell,{field288:10,field28c:20,field290:110,field294:70,field274:0,field298:16});world.getShell=()=>shell;world.global668e20=4;return{heap,world,r,shell,ops:createNativeWorldRendererSurfaces(world)};}
 test('actual surfaces own zeroed empty vectors and expose native dimension stores before platform calls',()=>{
  const f=fixture(),calls=[];

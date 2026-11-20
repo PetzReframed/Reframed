@@ -1,4 +1,4 @@
-"""The name check of shared pets (petz/name_filter.py, web/browser-rehoming-name-filter.js) on the production page.
+"""The name check of shared pets (petz/name_filter.py, web/petz/browser-rehoming-name-filter.js) on the production page.
 
 Its own server on a free port with rehoming enabled on a temporary private directory and the name check at its
 default (on). Player A adopts three pets through Pick A Pet, Adopt Now, the naming dialog and the pledge: two under

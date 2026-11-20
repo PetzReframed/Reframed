@@ -1,4 +1,4 @@
-// Reference copy of web/browser-remote-audio.js before the tenth speed pass (no page sound helpers).
+// Reference copy of web/petz/browser-remote-audio.js before the tenth speed pass (no page sound helpers).
 // The page AudioContext seen from the game worker. Graph nodes, parameters,
 // state and currentTime are the live page objects (synchronous remote calls).
 // AudioBuffer sample data is written in the worker, then copied once into a page

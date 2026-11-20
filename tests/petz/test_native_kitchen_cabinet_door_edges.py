@@ -5,14 +5,14 @@ the DoorA frame, whose picture holds the interior and the open door) and only
 then each stored toy's DrawAwayFrameTo (+2d4, 4ebd50), which passes the toy's
 own draw rect as both rect and clip. The cells come from the rectangular ToyzA.
 This test recomputes, from the original Kitchen.env art, the door's inner edge
-for every ToyzA row and pins DOOR_EDGES in web/native-kitchen-cabinet.js.
+for every ToyzA row and pins DOOR_EDGES in web/petz/native-kitchen-cabinet.js.
 """
 import os, re, struct, unittest
 from pathlib import Path
 import pefile
 
 GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
-SOURCE = Path(__file__).parents[2] / 'web' / 'native-kitchen-cabinet.js'
+SOURCE = Path(__file__).parents[2] / 'web' / 'petz' / 'native-kitchen-cabinet.js'
 
 
 def sequences(data):

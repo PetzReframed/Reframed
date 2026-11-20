@@ -1,17 +1,17 @@
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {runNativeOriginalPregnancyReload} from './native-pet-pregnancy-fixture.js';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 import {installOriginalNurseryFixture} from './native-nursery-fixture.js';
-import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/browser-system-time.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
-import {createNativePetDestruction} from '../../web/native-pet-destruction.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {inspectPetAppearance} from '../../../Petz5OnlineEditor/web/pet-save.js';
+import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createNativePetDestruction} from '../../web/petz/native-pet-destruction.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {inspectPetAppearance} from '../../../Petz5OnlineEditor/web/petz/pet-save.js';
 
 // Advance only platform time after restoring a real generated pregnancy.
 // World traversal, Nursery selection, child construction and saves use defaults.

@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory}from'../../web/native-runtime-memory.js';
-import {createNativeBeachConstruction,nativeBeachTables,NATIVE_BEACH_MODULE_SHA256,isNativeBeachAreaTable}from'../../web/native-beach-construction.js';
-import {createNativeBeachInitialization,NATIVE_BEACH_REGIONS}from'../../web/native-beach-initialization.js';
-import {createNativeBeachLifecycle}from'../../web/native-beach-lifecycle.js';
-import {nativeBeachPropTables}from'../../web/native-beach-props.js';
-import {nativeKitchenPropKind,nativeKitchenPropHostKind,isNativeKitchenFilmTable}from'../../web/native-kitchen-prop-tables.js';
-import {isNativeSceneAreaTable,nativeSceneOfAreaTable,nativeSceneExtendsWorldTop}from'../../web/native-scene-area-tables.js';
-import {nativeSceneAreaOverrides}from'../../web/native-scene-area-virtuals.js';
-import {isNativeModuleReleasingReferenceTable}from'../../web/native-reference-link.js';
+import {createNativeRuntimeMemory}from'../../web/shared/native-runtime-memory.js';
+import {createNativeBeachConstruction,nativeBeachTables,NATIVE_BEACH_MODULE_SHA256,isNativeBeachAreaTable}from'../../web/petz/native-beach-construction.js';
+import {createNativeBeachInitialization,NATIVE_BEACH_REGIONS}from'../../web/petz/native-beach-initialization.js';
+import {createNativeBeachLifecycle}from'../../web/petz/native-beach-lifecycle.js';
+import {nativeBeachPropTables}from'../../web/petz/native-beach-props.js';
+import {nativeKitchenPropKind,nativeKitchenPropHostKind,isNativeKitchenFilmTable}from'../../web/petz/native-kitchen-prop-tables.js';
+import {isNativeSceneAreaTable,nativeSceneOfAreaTable,nativeSceneExtendsWorldTop}from'../../web/petz/native-scene-area-tables.js';
+import {nativeSceneAreaOverrides}from'../../web/petz/native-scene-area-virtuals.js';
+import {isNativeModuleReleasingReferenceTable}from'../../web/petz/native-reference-link.js';
 // Beach.env Area_Beach: constructor 10002660, GetSprite 100037c0, SetAdjRegion 10002ba0,
 // RealGoToArea 10002cd0, RunUpdate 10002810, RealFillOnce 10002d60.
 const bytes=(_a,n)=>new Uint8Array(n).fill(0xa5);

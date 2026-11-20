@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint,rotateNativeAddedOffsetInPlace,rotateHeadPointInPlace,rotateNativeActorPointInPlace} from '../../web/texture-orientation.js';
+import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint,rotateNativeAddedOffsetInPlace,rotateHeadPointInPlace,rotateNativeActorPointInPlace} from '../../web/petz/texture-orientation.js';
 
 // The Ballz pen and paint kernels rotate their points in place (native-ballz-draw-kernel.js). Each in-place form must
 // give the array form's result for every signed 32-bit point it can be given, and fail where the array form fails.

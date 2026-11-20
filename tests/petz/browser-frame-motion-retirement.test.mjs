@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createBrowserFrameMotionCapture} from '../../web/browser-frame-motion.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserFrameMotionCapture} from '../../web/petz/browser-frame-motion.js';
 
 function fixture(notify=true){
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[];let capture;
@@ -78,7 +78,7 @@ test('retirement preserves an independently published motion patch and another p
 });
 
 test('application surface retirement forwards to its current motion owner only',()=>{
- const source=readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8'),marker='surface=createBrowserSurfacePlatform(heap,',start=source.indexOf(marker)+marker.length,end=source.indexOf(' /*the screen copy',start);
+ const source=readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8'),marker='surface=createBrowserSurfacePlatform(heap,',start=source.indexOf(marker)+marker.length,end=source.indexOf(' /*the screen copy',start);
  assert.ok(start>=marker.length&&end>start);
  // Execute the production options object, with inert unrelated platform seams.
  const world={},options=new Function('world','presenter','lastError',`return (${source.slice(start,end)});`)(world,{invalidate(){}},{}),first=[],second=[],handle={};

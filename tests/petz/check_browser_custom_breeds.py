@@ -44,19 +44,19 @@ def native(page, source, arg=None):
 AREA = "R=>{const b=R.owners.world.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)));}"
 
 WORLD = 'R.owners.world'
-MODULES = ('/native-custom-breeds.js', '/custom-breed-file.js', '/native-breed-code-evidence.js', '/native-pet-palettes.js')
-FIRST_STORE = '/browser-custom-breed-store.js'  # where the files were kept before Local Files kept them: never fetched now
+MODULES = ('/petz/native-custom-breeds.js', '/petz/custom-breed-file.js', '/petz/native-breed-code-evidence.js', '/petz/native-pet-palettes.js')
+FIRST_STORE = '/petz/browser-custom-breed-store.js'  # where the files were kept before Local Files kept them: never fetched now
 PET, OWNER = 'Hexa', 'Tester'
 BOXES = '[role=dialog],[role=alertdialog]'  # the original's dialogs and its message boxes
 # The files are the Local Files store's (folders catz, dogz and palettes): put() checks a file exactly as the window's
 # upload does once the file has its breed's own name. The answer keeps the breed loader's own codes and descriptions.
-ADD = """async({name,encoded})=>{const store=await import('/browser-local-files-store.js'),types=await import('/browser-local-files-types.js'),tools=await types.loadLocalBreedTools(),bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)),s=await store.openBrowserLocalFilesStore();
+ADD = """async({name,encoded})=>{const store=await import('/petz/browser-local-files-store.js'),types=await import('/petz/browser-local-files-types.js'),tools=await types.loadLocalBreedTools(),bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)),s=await store.openBrowserLocalFilesStore();
  try{let refused=null;const folder=/\\.bmp$/i.test(name)?'palettes':/\\.cat$/i.test(name)?'catz':'dogz',now=Math.trunc(Date.now()/1000);
   try{await s.put({folder,name,bytes,stat:{mtime:now,ctime:now},replace:true});}catch(error){refused={code:String(error.code).replace(/^breed:/,''),detail:error.detail};}
   const rows=await s.list(),stored=[];store.setBrowserLocalFilesActive(localStorage,rows.length);store.setBrowserLocalBreedsActive(localStorage,rows);
   for(const row of rows){const file=await s.read(row.key);stored.push(row.folder==='palettes'?{kind:'palette',fileName:row.name}:tools.inspect(file.name,file.bytes));}
   return{refused,stored};}finally{s.close();}}"""
-REMOVE = """async name=>{const store=await import('/browser-local-files-store.js'),s=await store.openBrowserLocalFilesStore();try{const folder=/\\.bmp$/i.test(name)?'palettes':/\\.cat$/i.test(name)?'catz':'dogz';await s.remove(store.localFileKey(folder,name));const rows=await s.list();store.setBrowserLocalFilesActive(localStorage,rows.length);store.setBrowserLocalBreedsActive(localStorage,rows);return rows.length;}finally{s.close();}}"""
+REMOVE = """async name=>{const store=await import('/petz/browser-local-files-store.js'),s=await store.openBrowserLocalFilesStore();try{const folder=/\\.bmp$/i.test(name)?'palettes':/\\.cat$/i.test(name)?'catz':'dogz';await s.remove(store.localFileKey(folder,name));const rows=await s.list();store.setBrowserLocalFilesActive(localStorage,rows.length);store.setBrowserLocalBreedsActive(localStorage,rows);return rows.length;}finally{s.close();}}"""
 # The pixels of the pet's rectangle that changed since the picture taken before the pet came (so the Adoption
 # Center's own blue buttons do not count, but for the slot button's new label), and how many of them have one of the ramp's colours or one of the magentas.
 COUNT = """async({before,picture,rect,colours,magentas,warm})=>{const load=async b=>{const image=await createImageBitmap(new Blob([Uint8Array.from(atob(b),c=>c.charCodeAt(0))],{type:'image/png'})),c=document.createElement('canvas');c.width=image.width;c.height=image.height;const x=c.getContext('2d');x.drawImage(image,0,0);return{x,width:image.width,height:image.height};};
@@ -73,7 +73,7 @@ SLOTS = f"""R=>{{const {{world,heap}}=R.owners,s=world.global66aacc.execution,te
 PETS = f"""R=>{{const {{world:w,heap}}=R.owners,c=w.global66ab54?.execution,text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),pet=p=>p?{{name:text(heap.bytes(p,0x3694+2,256)),breed:text(heap.bytes(p,0x3694+0x102,256)),path:text(heap.bytes(p,0x3694+0x202,260)),id:new DataView(heap.bytes(p,0x3692,2).slice().buffer).getInt16(0,true)}}:null;
  return{{area:text(Uint8Array.from(w.global66a820.field32a)),rows:w.global66aa04,caseSlots:c?[pet(c.field3d98.fieldc),pet(c.field3da8.fieldc)]:null}};}}"""
 FOLDER = r"""(R,C,self,path)=>{const w=R.owners.world,out=new Uint8Array(320),names=[];if(!R.owners.filesystem.directoryExists(path))return null;const h=w.findFirstFileA(path+'\\*.*',out);if(h===-1)return names;do{if(!(new DataView(out.buffer).getUint32(0,true)&16))names.push(String.fromCharCode(...out.subarray(44,44+out.subarray(44,304).indexOf(0))));}while(w.findNextFileA(h,out));w.findClose(h);return names.sort();}"""
-STORED_PETS = "async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>({name:f.name,size:f.bytes.length,breed:String.fromCharCode(...f.bytes.subarray(0x102,0x102+f.bytes.subarray(0x102,0x202).indexOf(0))),path:String.fromCharCode(...f.bytes.subarray(0x202,0x202+f.bytes.subarray(0x202,0x306).indexOf(0)))}));}finally{store.close();}}"
+STORED_PETS = "async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>({name:f.name,size:f.bytes.length,breed:String.fromCharCode(...f.bytes.subarray(0x102,0x102+f.bytes.subarray(0x102,0x202).indexOf(0))),path:String.fromCharCode(...f.bytes.subarray(0x202,0x202+f.bytes.subarray(0x202,0x306).indexOf(0)))}));}finally{store.close();}}"
 
 
 NODE = str(ROOT / '.venv/Lib/site-packages/playwright/driver/node.exe')

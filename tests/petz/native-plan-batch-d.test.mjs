@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePlanNurse} from '../../web/native-plan-nurse.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativePlanNurse} from '../../web/petz/native-plan-nurse.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 
 // Plan62 nurse561e20..5626a7 through its owner/manager hooks.
 function nurse(phase,{status=1,role=1,peerGoal={field44:62,field78:0,fieldf0:0},attempts=0,draws=[],angle=0,flag=0,b0=0,changeId=false}={}){
@@ -74,7 +74,7 @@ test('tail: remainder1 reads the peer goal, 2 finishes with5, 3 fails, and a rep
  const replaced=nurse(12,{changeId:true});replaced.run();assert.deepEqual(replaced.events.at(-1),['A',0x6e0,434,0,'T','P',1]);
 });
 
-import {createNativePlanCarryPet} from '../../web/native-plan-carry-pet.js';
+import {createNativePlanCarryPet} from '../../web/petz/native-plan-carry-pet.js';
 // Plan10 carryPet554f80..5557ef through its owner/manager hooks.
 function carry(phase,{status=1,role=0,second=0,third=0,attempts=0,count=0,draws=[],rect={field0:10,field4:10,field8:20,fieldc:20},leave=0,door=null,target=null,held=0,holder=null,peerState=0,inCase=0,changeId=false}={}){
  const events=[],empty={tag:'empty',field130:{field4:0}},manager={tag:'manager'},peer={execution:{field0:{address:0x5b92d8},field302c:peerState,flag3e0c:0},field130:{field4:0}},plan={field4:10,field8:constructNativeSpriteReference({}),field14:target,field24:peer,field28:role,field2c:second,field30:third,field34:status,field38:phase,field3c:count,field40:attempts,field58:0};

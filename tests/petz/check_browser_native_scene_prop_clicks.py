@@ -48,7 +48,7 @@ def run(browser, origin, runtime, scenes, with_pet=False):
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
         page.on('worker', lambda w: w.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         notices = []
 
         def poll(expression, arg=None, timeout=240):
@@ -117,7 +117,7 @@ def run(browser, origin, runtime, scenes, with_pet=False):
                 if time.monotonic() > until: raise AssertionError({'pet': pets, 'admissions': admissions})
                 if not pets and admissions < 3: admit_native_case_pet(page, poll); admissions += 1
                 page.wait_for_timeout(200)
-        out = {'runtime': 'worker' if any(w.url.split('?')[0].endswith('/browser-native-application-worker.js') for w in page.workers) else 'main', 'scenes': []}
+        out = {'runtime': 'worker' if any(w.url.split('?')[0].endswith('/petz/browser-native-application-worker.js') for w in page.workers) else 'main', 'scenes': []}
         on_screen = lambda r: r[2] > r[0] and r[3] > r[1] and 0 <= (r[0] + r[2]) // 2 < 1020 and 0 <= (r[1] + r[3]) // 2 < 683
         for scene in scenes:
             current = native(page, AREA)

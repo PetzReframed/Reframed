@@ -1,13 +1,13 @@
-import {createNativePetReinforcement} from '../../web/native-pet-reinforcement.js';
+import {createNativePetReinforcement} from '../../web/petz/native-pet-reinforcement.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativePersonalityReinforcement} from '../../web/native-personality-reinforcement.js';
-import {constructNativeParameterizedEmotionToken} from '../../web/native-pet-emotions.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativePersonalityReinforcement} from '../../web/petz/native-personality-reinforcement.js';
+import {constructNativeParameterizedEmotionToken} from '../../web/petz/native-pet-emotions.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),alloc=heap.hostServices.allocateNativePetConstruction;
  const actor=createNativeActorStorage(heap,alloc(0x4be4),'pet'),other=createNativeActorStorage(heap,alloc(0x4be4),'pet');

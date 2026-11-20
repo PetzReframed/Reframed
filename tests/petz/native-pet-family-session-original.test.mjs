@@ -1,23 +1,23 @@
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {runNativeOriginalPregnancyReload} from './native-pet-pregnancy-fixture.js';
 import {installOriginalNurseryFixture} from './native-nursery-fixture.js';
-import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/browser-system-time.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
-import {createNativePetDestruction} from '../../web/native-pet-destruction.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
+import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createNativePetDestruction} from '../../web/petz/native-pet-destruction.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
 import {readFileSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
-import {inspectPetAppearance,inspectPetHeader,inspectPetState} from '../../../Petz5OnlineEditor/web/pet-save.js';
+import {inspectPetAppearance,inspectPetHeader,inspectPetState} from '../../../Petz5OnlineEditor/web/petz/pet-save.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 
 // Observation of a family session: the generated pregnancy (test female cat
 // mother) is restored, delivered through ordinary updates, and the mother and
@@ -27,7 +27,7 @@ import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
 const independentUpdates=Number(process.env.PETZ_FAMILY_INDEPENDENT_UPDATES??200);
 const launches=Number(process.env.PETZ_FAMILY_LAUNCHES??6);
 const updates=Number(process.env.PETZ_FAMILY_UPDATES??4000),stepMs=Number(process.env.PETZ_FAMILY_STEP_MS??100);
-const productionStackNames=[...readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
+const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 test('family session: mother and newborns run ordinary updates after native birth',async context=>{let messages,outcome=null,family=null,resources=null;const jobs=new Map();try{await runNativeOriginalPregnancyReload(context,async(owners,pregnancy,parentCompletion)=>{
  const{world,heap,shell,area,filesystem,companionActor:mother}=owners,info=mother.execution.field4b64;
  const result=spawnSync('.venv/Scripts/python.exe',['-c',`import json

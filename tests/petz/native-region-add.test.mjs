@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { allocateNativeAutomaticBytes, createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
-import { createNativeRegionAdd } from '../../web/native-region-add.js';
+import { allocateNativeAutomaticBytes, createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import { createNativeRegionAdd } from '../../web/petz/native-region-add.js';
 
 function fixture(capacity = 4) {
   const memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n).fill(0xa5) });

@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetActionRequest} from '../../web/native-pet-action-request.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
+import {createNativePetActionRequest} from '../../web/petz/native-pet-action-request.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.kind='pet';actor.id=1;actor.guidHex='a'.repeat(32);actor.execution.field0={address:0x5b88c0};constructNativeSpriteReference(actor.execution.field4b10);constructNativeSpriteReference(actor.execution.field4b20);return{heap,world,actor,s:actor.execution,api:createNativePetActionRequest(world)};}
 function target(){const head={field0:NATIVE_REFERENCE_LINK_BASE_VTABLE};head.field4=head;head.field8=head;return{head,field130:{field4:0}};}
 test('request publishes action, ordered owned references, byteflag, live reset table then state1',()=>{const f=fixture(),first=target(),second=target(),table={address:777},seen=[];f.world.resolveReferenceLinkHead=a=>{assert.equal(f.s.field4b30,505);seen.push(a);if(a===second){assert.equal(f.s.field4b10.fieldc,first);f.s.field0=table;}return a.head;};f.world.invokeNativePetActionRequestVirtual=(a,t,slot,...args)=>{assert.equal(t,table);assert.equal(f.s.flag4b88,2);assert.equal(f.s.field4b20.fieldc,second);seen.push([slot,...args]);};f.world.petStateMachineNewState=(a,state)=>seen.push(state);f.api.request(f.actor,505,258,first,second,257);assert.deepEqual(seen,[first,second,[0x84,0,5],1]);assert.equal(first.head.field4,f.s.field4b10);assert.equal(second.head.field4,f.s.field4b20);});

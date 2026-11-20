@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeSnowSceneRunAndSlide} from '../../web/native-snow-scene-run-and-slide.js';
-import {createNativeSnowSceneBehaviorRegistration,nativeSnowSceneBehaviorTables} from '../../web/native-snow-scene-behavior-registration.js';
-import {NATIVE_SNOW_SCENE_MODULE_SHA256} from '../../web/native-snow-scene-construction.js';
-import {createNativeSnowSceneInitialization} from '../../web/native-snow-scene-initialization.js';
-import {createNativePetUtilitySprites} from '../../web/native-pet-utility-sprites.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {initializeNativeBehaviorRegistryStorage,getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry,releaseNativeBehaviorRegistries} from '../../web/native-behavior-registry.js';
-import {createNativeGoalCandidateFilters} from '../../web/native-goal-candidate-filters.js';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
-import {createNativePetStateDispatch} from '../../web/native-pet-state-dispatch.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeSnowSceneRunAndSlide} from '../../web/petz/native-snow-scene-run-and-slide.js';
+import {createNativeSnowSceneBehaviorRegistration,nativeSnowSceneBehaviorTables} from '../../web/petz/native-snow-scene-behavior-registration.js';
+import {NATIVE_SNOW_SCENE_MODULE_SHA256} from '../../web/petz/native-snow-scene-construction.js';
+import {createNativeSnowSceneInitialization} from '../../web/petz/native-snow-scene-initialization.js';
+import {createNativePetUtilitySprites} from '../../web/petz/native-pet-utility-sprites.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {initializeNativeBehaviorRegistryStorage,getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry,releaseNativeBehaviorRegistries} from '../../web/petz/native-behavior-registry.js';
+import {createNativeGoalCandidateFilters} from '../../web/petz/native-goal-candidate-filters.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
+import {createNativePetStateDispatch} from '../../web/petz/native-pet-state-dispatch.js';
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),w={...h.hostServices,getNativeSnowRunAndSlideStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getScriptCallbackGlobals:()=>({field4fc:3})},module={container:'Area/Snow Scene.env',sha256:NATIVE_SNOW_SCENE_MODULE_SHA256},raw=w.allocateNativePetConstruction(0x5000),views=createNativeHeapRecordViews(h,raw);for(const o of[0,0x3d50,0x4acc,0x4b1c,0x4b2c,0x330c])views.pointers.add(o);raw.execution=views.record(0,0x5000);const pet=raw,s=pet.execution;s.field0={address:0x5b7e28};s.field4900=-1;s.field3e04=10;s.field3d50={field0:{address:0x5bf1ec},field14:[{field34:3}]};
  const descriptors={},b=createNativeSnowSceneBehaviorRegistration(w),tables=nativeSnowSceneBehaviorTables(module);for(const[k,kind]of[['goal','goal'],['plan','plan'],['state','state']]){const d=b.project(w.allocateNativePetConstruction(kind==='goal'?44:kind==='plan'?24:20),kind);b.construct(d,kind,-1,null,1,0x44454620);d.field0=tables[k==='goal'?'runAndSlide':k];if(k==='goal')d.flag1b=1;descriptors[k]=d;}
  const target=createNativeSnowSceneInitialization(w).constructGoalUtility(w.allocateNativePetConstruction(0x3c74),module),empty=createNativePetUtilitySprites(pet,w).construct(w.allocateNativePetConstruction(0x3c6c),1);h.bytes(target,0x3696,12).set(new TextEncoder().encode('RunAndSlide\0'));w.resolveReferenceLinkHead=(p,o)=>p.execution['field'+o.toString(16)];w.getEmptySprite=()=>empty;w.getShlGlobals=()=>({flag2b:0,field30:{}});const scene={field0:{}};w.global66a810={field4:{fieldc:scene}};w.invokeNativeSnowRunAndSlideAreaVirtual=()=>0;
@@ -41,12 +41,12 @@ test('registered RunAndSlide goal, plan and state reach shared dispatch and pres
 
 // Observe the real stored-action entry without replacing direct helper guards.
 import {readFileSync} from 'node:fs';
-import {createNativePetActionMapping} from '../../web/native-pet-action-mapping.js';
-const nativeSource=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8').replace(/from ['"]\.\/([^'"]+)['"]/g,(_,p)=>`from '${new URL('../../web/'+p,import.meta.url).href}'`);
+import {createNativePetActionMapping} from '../../web/petz/native-pet-action-mapping.js';
+const nativeSource=name=>readFileSync(new URL('../../web/petz/'+name,import.meta.url),'utf8').replace(/from ['"]\.\/([^'"]+)['"]/g,(_,p)=>`from '${new URL('../../web/petz/'+p,import.meta.url).href}'`).replace(/from ['"]\.\.\/shared\/([^'"]+)['"]/g,(_,p)=>`from '${new URL('../../web/shared/'+p,import.meta.url).href}'`);
 const sourceURL=text=>'data:text/javascript;base64,'+Buffer.from(text).toString('base64');
-const storedURL=new URL('../../web/native-stored-actions.js',import.meta.url).href;
+const storedURL=new URL('../../web/petz/native-stored-actions.js',import.meta.url).href;
 const observedStored=sourceURL(`import {createNativeStoredActions as original} from '${storedURL}';export function createNativeStoredActions(actor,world){const api=original(actor,world),push=api.pushStoredAction;return {...api,pushStoredAction(...args){world.observedStoredCalls.push(['push',...args]);return push.apply(api,args);}};}`);
-const mappingURL=new URL('../../web/native-pet-action-mapping.js',import.meta.url).href;
+const mappingURL=new URL('../../web/petz/native-pet-action-mapping.js',import.meta.url).href;
 const observedMapping=sourceURL(nativeSource('native-pet-action-mapping.js').replace(storedURL,observedStored));
 const {createNativePetStateLedgeEntry}=await import(sourceURL(nativeSource('native-pet-state-ledge-entry.js').replace(mappingURL,observedMapping)));
 function setup(species){

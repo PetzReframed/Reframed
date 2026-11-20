@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserFrameMotionCapture,composeBrowserFrameMotion} from '../../web/browser-frame-motion.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createBrowserFrameMotionCapture,composeBrowserFrameMotion} from '../../web/petz/browser-frame-motion.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 const rect=(x,y,w,h)=>({field0:x,field4:y,field8:x+w,fieldc:y+h});
 function fixture({topDown=true,width=320,height=280,ox=128,oy=128}={}){
  const handle={},destination={},canvas={},pixels=new Uint8Array((width*3+4)*height),info={width,height,stride:width*3+4,bitsPerPixel:24,topDown};let origin={x:ox,y:oy};

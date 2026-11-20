@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativeSpriteSeed} from '../../web/native-sprite-seed.js';
-import {createNativeSpriteTreatBox} from '../../web/native-sprite-treat-box.js';
-import {createNativeFamilyRoomToyInitialization} from '../../web/native-family-room-toy-initialization.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeSpriteSeed} from '../../web/petz/native-sprite-seed.js';
+import {createNativeSpriteTreatBox} from '../../web/petz/native-sprite-treat-box.js';
+import {createNativeFamilyRoomToyInitialization} from '../../web/petz/native-family-room-toy-initialization.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 
 const variants=[['Carnation Seeds','C2',5],['Rose Seeds','R1',-1],['Violet Seeds','V1',5]];
 function fixture(name){

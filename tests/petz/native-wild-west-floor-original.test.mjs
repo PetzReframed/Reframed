@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeAreaSurfaceMap} from '../../web/native-area-surface-map.js';
-import {createNativePetRestoredAdmission} from '../../web/native-pet-restored-admission.js';
-import {nativeWildWestAreaTables,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web/native-wild-west-area-construction.js';
-import * as initialization from '../../web/native-wild-west-area-initialization.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeAreaSurfaceMap} from '../../web/petz/native-area-surface-map.js';
+import {createNativePetRestoredAdmission} from '../../web/petz/native-pet-restored-admission.js';
+import {nativeWildWestAreaTables,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web/petz/native-wild-west-area-construction.js';
+import * as initialization from '../../web/petz/native-wild-west-area-initialization.js';
 
 test('original Wild West pump horizon correction preserves every other authored byte and query boundary',{skip:!process.env.PETZ_GAME_DIR},()=>{
  const result=spawnSync('.venv/Scripts/python.exe',['-c',"import os,json,base64,hashlib;from pathlib import Path;from petz.assets import PeFile;p=Path(os.environ['PETZ_GAME_DIR'])/'Resource/Area/Wild West.env';before=hashlib.sha256(p.read_bytes()).hexdigest();data=PeFile(p).get('SRF','WILDWEST');print(json.dumps({'before':before,'after':hashlib.sha256(p.read_bytes()).hexdigest(),'data':base64.b64encode(data).decode()}))"],{encoding:'utf8'});

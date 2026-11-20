@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserFramePresenter} from '../../web/browser-frame-presenter.js';
-import {composeBrowserFrameMotion,composeBrowserFramePoses} from '../../web/browser-frame-motion.js';
+import {createBrowserFramePresenter} from '../../web/petz/browser-frame-presenter.js';
+import {composeBrowserFrameMotion,composeBrowserFramePoses} from '../../web/petz/browser-frame-motion.js';
 
 // Poses of the pose drawing worker reach the presenter one by one, in any order with their header and their frame.
 function fixture(){

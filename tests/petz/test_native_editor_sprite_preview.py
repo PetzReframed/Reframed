@@ -1,4 +1,4 @@
-"""Read-only evidence for the Editor's page-5/6 sprite previews (web/native-editor-media.js)."""
+"""Read-only evidence for the Editor's page-5/6 sprite previews (web/petz/native-editor-media.js)."""
 from hashlib import sha256
 from pathlib import Path
 import os

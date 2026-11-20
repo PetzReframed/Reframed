@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { createNativeLnzClothingLoading, createNativeLnzAdjustmentStorage } from "../../web/native-lnz-clothing-loading.js";
+import { createNativeLnzClothingLoading, createNativeLnzAdjustmentStorage } from "../../web/petz/native-lnz-clothing-loading.js";
 
 const bytes = text => Uint8Array.from([...text].map(c => c.charCodeAt(0)).concat(0));
 function fixture(rows = []) {

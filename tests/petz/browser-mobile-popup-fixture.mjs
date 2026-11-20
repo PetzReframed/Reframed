@@ -1,5 +1,5 @@
-import {createBrowserNativePopupPlatform} from '/web/browser-native-popup-platform.js';
-import {createBrowserMobileLayout} from '/web/browser-mobile-layout.js';
+import {createBrowserNativePopupPlatform} from '/web/petz/browser-native-popup-platform.js';
+import {createBrowserMobileLayout} from '/web/petz/browser-mobile-layout.js';
 export function createCase(){
  document.body.replaceChildren();document.body.style.margin='0';
  const page=document.createElement('main'),viewport=document.createElement('div'),workspace=document.createElement('div');

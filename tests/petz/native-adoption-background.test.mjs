@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionBackgroundConstruction,nativeAdoptionBackgroundKind} from '../../web/native-adoption-background-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionBackgroundConstruction,nativeAdoptionBackgroundKind} from '../../web/petz/native-adoption-background-construction.js';
 const module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'};
 for(const kind of ['background','post'])test(`${kind} constructs actual Alpo, displaced links, zero-length vector and retained padding`,()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},api=createNativeAdoptionBackgroundConstruction(world),raw=world.allocateNativePetConstruction(0x3c84),actor=api.construct(raw,module,kind),s=actor.execution;
@@ -12,8 +12,8 @@ for(const kind of ['background','post'])test(`${kind} constructs actual Alpo, di
  const next=api.construct(world.allocateNativePetConstruction(0x3c84),{...module},kind);assert.notEqual(next.execution.field0,s.field0);assert.equal(nativeAdoptionBackgroundKind({...s.field0}),null);
 });
 
-import {createNativeAdoptionBackgroundInitialization} from '../../web/native-adoption-background-initialization.js';
-import {nativeStackStorage} from '../../web/native-stack-storage.js';
+import {createNativeAdoptionBackgroundInitialization} from '../../web/petz/native-adoption-background-initialization.js';
+import {nativeStackStorage} from '../../web/petz/native-stack-storage.js';
 test('both initializers preserve published owners, create nested post and reload live draw dispatch',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},construct=createNativeAdoptionBackgroundConstruction(world),actor=construct.construct(world.allocateNativePetConstruction(0x3c84),module),calls=[];
  world.getNativeBackgroundLoadInfoStackBytes=()=>new Uint8Array(0x430).fill(0xa5);world.mapNativeLoadInfoId=id=>id+1;
@@ -26,9 +26,9 @@ test('both initializers preserve published owners, create nested post and reload
  assert.equal(calls.filter(x=>x[2]===0x1f4).length,2);assert.equal(calls.filter(x=>x[2]===0x2c).length,2);assert.equal(calls.filter(x=>x[2]===0x1f8).length,2);
 });
 
-import {createNativeDownloadAreaConstruction} from '../../web/native-download-area-construction.js';
-import {constructNativeAdoptionReference} from '../../web/native-adoption-sprite-construction.js';
-import {createNativeAlpoDrawPoint} from '../../web/native-alpo-draw-point.js';
+import {createNativeDownloadAreaConstruction} from '../../web/petz/native-download-area-construction.js';
+import {constructNativeAdoptionReference} from '../../web/petz/native-adoption-sprite-construction.js';
+import {createNativeAlpoDrawPoint} from '../../web/petz/native-alpo-draw-point.js';
 test('canonical ENV Area parent is not an Alpo and dirty bounds remain in child region',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getScriptCallbackGlobals:()=>({field4fc:0}),getNativeAreaConstructionScratch:()=>new Uint8Array(52),getNativeRegionAddStackBytes:n=>new Uint8Array(n)};constructNativeAdoptionReference(heap,heap.registerStaticStorage(new Uint8Array(16)),world);
  const area=createNativeDownloadAreaConstruction(world).constructAdoption(world.allocateNativePetConstruction(0xc84),module),actor=createNativeAdoptionBackgroundConstruction(world).construct(world.allocateNativePetConstruction(0x3c84),module);actor.execution.field3b64=area;

@@ -1,22 +1,22 @@
-import {createNativeFootprint} from '../../web/native-footprint.js';
-import {createNativePetUtilitySprites} from '../../web/native-pet-utility-sprites.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {NATIVE_BANNER_SPRITE_TABLES} from '../../web/native-banner-sprite-construction.js';
-import {NATIVE_HART_TABLES} from '../../web/native-hart-construction.js';
-import {NATIVE_WEATHER_PARTICLE_TABLES} from '../../web/native-weather-particles.js';
-import {NATIVE_WEATHER_SPRITE_TABLES} from '../../web/native-weather-sprite-construction.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {NATIVE_LAIR_TABLES} from '../../web/native-family-room-lair.js';
-import {nativePictureFrameTables,NATIVE_PICTURE_FRAME_MODULES} from '../../web/native-family-room-picture-frame.js';
+import {createNativeFootprint} from '../../web/petz/native-footprint.js';
+import {createNativePetUtilitySprites} from '../../web/petz/native-pet-utility-sprites.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from '../../web/petz/native-banner-sprite-construction.js';
+import {NATIVE_HART_TABLES} from '../../web/petz/native-hart-construction.js';
+import {NATIVE_WEATHER_PARTICLE_TABLES} from '../../web/petz/native-weather-particles.js';
+import {NATIVE_WEATHER_SPRITE_TABLES} from '../../web/petz/native-weather-sprite-construction.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {NATIVE_LAIR_TABLES} from '../../web/petz/native-family-room-lair.js';
+import {nativePictureFrameTables,NATIVE_PICTURE_FRAME_MODULES} from '../../web/petz/native-family-room-picture-frame.js';
 import {familyToyRoots} from './native-family-toy-get-speed.js';
-import {nativeFamilyRoomBackgroundTables} from '../../web/native-family-room-background.js';
-import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
+import {nativeFamilyRoomBackgroundTables} from '../../web/petz/native-family-room-background.js';
+import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeWorldSceneChanges} from '../../web/native-world-scene-changes.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeWorldSceneChanges} from '../../web/petz/native-world-scene-changes.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(){
  const events=[],heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),queue={field4:0};
  const world={...heap.hostServices,getNativeResourceLibraryModuleQueue:()=>queue,resolveReferenceLinkHead:a=>a.head};
@@ -61,7 +61,7 @@ test('unresolved partner is a fault and retains original completed allocation',(
 });
 
 test('canonical ENV Adoption and original Door expose unavailable screening; cloned ENV identities remain unsupported',async()=>{
- const {constructNativeAdoptionEnvironmentSprite}=await import('../../web/native-adoption-sprite-construction.js');const f=fixture();Object.assign(f.world,{nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null});
+ const {constructNativeAdoptionEnvironmentSprite}=await import('../../web/petz/native-adoption-sprite-construction.js');const f=fixture();Object.assign(f.world,{nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null});
  const module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'},adpt=constructNativeAdoptionEnvironmentSprite(f.heap,f.world.allocateNativePetConstruction(0x3d2c),f.world,module);f.manager.field4c=[adpt,{execution:{field0:{address:0x5bad18},flag1c8:0}}];f.manager.field50=2;f.run();adpt.execution.field0={...adpt.execution.field0};assert.throws(f.run,/invokeNativeWorldSceneChangeVirtual/);
 });
 

@@ -11,10 +11,10 @@ class ExactServed(unittest.TestCase):
   with tempfile.TemporaryDirectory()as directory:
    out=Path(directory);mapping={}
    for name,s in transformed().items():
-    target=out/name;target.write_text(s.replace("from './","from '"+(ROOT/'web').as_uri()+"/").replace("'/__chest/observer.mjs'",repr((HERE/'native-filled-chest-room-exit-observer.mjs').as_uri())),encoding='utf8');mapping[(ROOT/'web'/name).as_uri()]=target.as_uri()
+    target=out/name;target.write_text(s.replace("from './","from '"+(ROOT/'web'/'petz').as_uri()+"/").replace("from '../shared/","from '"+(ROOT/'web'/'shared').as_uri()+"/").replace("'/__chest/observer.mjs'",repr((HERE/'native-filled-chest-room-exit-observer.mjs').as_uri())),encoding='utf8');mapping[(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).as_uri()]=target.as_uri()
    loader=out/'loader.mjs';loader.write_text("import {readFile} from 'node:fs/promises';const map="+json.dumps(mapping)+";export async function load(url,c,next){if(map[url])return{format:'module',shortCircuit:true,source:await readFile(new URL(map[url]),'utf8')};return next(url,c);}",encoding='utf8')
    for name in ['native-treasure-chest.test.mjs','native-adoption-toy-destruction.test.mjs','native-south-seas-area.test.mjs','native-host-object-saving.test.mjs']:
-    s=(ROOT/'tests'/name).read_text(encoding='utf8').replace("'../../web/","'"+(ROOT/'web').as_uri()+"/")
+    s=(ROOT/'tests'/'petz'/name).read_text(encoding='utf8').replace("'../../web/","'"+(ROOT/'web').as_uri()+"/")
     target=out/name;target.write_text(s+'\n'+EXTRA.get(name,''),encoding='utf8');p=subprocess.run(['node','--experimental-loader',loader.as_uri(),'--test',str(target)],cwd=ROOT,capture_output=True,text=True,encoding='utf8',timeout=40);self.assertEqual(p.returncode,0,p.stdout+p.stderr)
  def test_served_syntax(self):
   with tempfile.TemporaryDirectory()as d:

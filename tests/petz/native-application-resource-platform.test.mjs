@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
-import {loadNativeStateNameResources} from '../../web/native-state-name-resources.js';
-import {createNativeApplicationSplashResources,NATIVE_APPLICATION_SPLASH_INVENTORY} from '../../web/native-application-splash-resources.js';
-import {createNativeApplicationResourcePlatform} from '../../web/native-application-resource-platform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeApplicationUiResources} from '../../web/native-application-ui-resources.js';
-import {createNativeShellMediaResources} from '../../web/native-shell-media-resources.js';
-import {loadNativePaletteResources} from '../../web/native-palette-resources.js';
+import {loadNativeStateNameResources} from '../../web/petz/native-state-name-resources.js';
+import {createNativeApplicationSplashResources,NATIVE_APPLICATION_SPLASH_INVENTORY} from '../../web/petz/native-application-splash-resources.js';
+import {createNativeApplicationResourcePlatform} from '../../web/petz/native-application-resource-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeApplicationUiResources} from '../../web/petz/native-application-ui-resources.js';
+import {createNativeShellMediaResources} from '../../web/petz/native-shell-media-resources.js';
+import {loadNativePaletteResources} from '../../web/petz/native-palette-resources.js';
 const r=spawnSync('.venv/Scripts/python.exe',['-c','import json;from petz.import_assets import load_project_assets;from petz.native_state_name_resources import native_state_name_sources;from petz.native_application_splash_resources import native_application_splash_sources;a=load_project_assets();print(json.dumps(dict(names=native_state_name_sources(a),splash=native_application_splash_sources(a))))'],{encoding:'utf8',maxBuffer:4*1024*1024});assert.equal(r.status,0,r.stderr);const payload=JSON.parse(r.stdout);
 test('one original EXE module owns state names and splash resources without substituted handles or leases',async()=>{const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),names=await loadNativeStateNameResources({fetchImpl:async()=>({ok:true,json:async()=>payload.names})}),module=names.module,splash=await createNativeApplicationSplashResources({payload:payload.splash,module,memory}),platform=createNativeApplicationResourcePlatform({module,sources:[names,{resources:NATIVE_APPLICATION_SPLASH_INVENTORY.filter(r=>r.kind!=='file'),hostServices:splash.hostServices}],fallback:{findResource:()=>null}}),api=platform.hostServices;
  assert.equal(api.findResource(module,'TRANSLATIONKIT','TXT'),null);

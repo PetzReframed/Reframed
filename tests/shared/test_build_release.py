@@ -34,15 +34,15 @@ class ReleaseBuildTest(unittest.TestCase):
                          if p.is_file() and "__pycache__" not in p.parts)
         built = sorted(p.relative_to(self.out).as_posix() for p in self.out.rglob("*") if p.is_file())
         self.assertEqual(built, sorted([*sources, build_release.MANIFEST]))
-        self.assertEqual(self.manifest["changed"], ["native-actor-storage.js"])
+        self.assertEqual(self.manifest["changed"], ["petz/native-actor-storage.js"])
         for name in sources:
             if name not in self.manifest["changed"]:
                 self.assertEqual((self.out / name).read_bytes(), (build_release.WEB_ROOT / name).read_bytes(), name)
 
     def test_generated_accessors_cover_canonical_source_names_once(self):
-        text = (self.out / "native-actor-storage.js").read_text(encoding="utf-8")
+        text = (self.out / "petz/native-actor-storage.js").read_text(encoding="utf-8")
         rows = re.findall(r'^\["((?:field|flag)[0-9a-f]+)",\{relative:(\d+),flag:(true|false),', text, re.M)
-        names = field_names({p.name: p.read_text(encoding="utf-8") for p in build_release.WEB_ROOT.glob("*.js")})
+        names = field_names({p.relative_to(build_release.WEB_ROOT).as_posix(): p.read_text(encoding="utf-8") for p in build_release.WEB_ROOT.glob("petz/*.js")})
         self.assertEqual([(n, int(r), f == "true") for n, r, f in rows], names)
         for name, relative, flag in names:
             self.assertEqual(name, ("flag" if flag else "field") + format(relative, "x"))
@@ -51,7 +51,7 @@ class ReleaseBuildTest(unittest.TestCase):
     @unittest.skipUnless(NODE, "Node required")
     def test_built_module_parses(self):
         result = subprocess.run([str(NODE), "--input-type=module", "-e",
-                                 f"await import({(self.out / 'native-actor-storage.js').as_uri()!r});"],
+                                 f"await import({(self.out / 'petz' / 'native-actor-storage.js').as_uri()!r});"],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -68,21 +68,21 @@ class ReleaseBuildTest(unittest.TestCase):
             out = Path(directory) / "out"
             build(web, out)
             self.assertTrue(build_current(web, out))
-            (web / "app.js").write_text((web / "app.js").read_text(encoding="utf-8") + "\n", encoding="utf-8")
+            (web / "petz" / "app.js").write_text((web / "petz" / "app.js").read_text(encoding="utf-8") + "\n", encoding="utf-8")
             self.assertFalse(build_current(web, out))
 
     def test_changed_source_snippet_fails_the_build(self):
         with tempfile.TemporaryDirectory() as directory:
             web = Path(directory) / "web"
             shutil.copytree(build_release.WEB_ROOT, web, ignore=shutil.ignore_patterns("__pycache__"))
-            storage = web / "native-actor-storage.js"
+            storage = web / "petz/native-actor-storage.js"
             storage.write_text(storage.read_text(encoding="utf-8").replace("flag ? byteAccessor(property, relative) : fieldAccessor(property, relative)", "flag ? byteAccessor(property,relative) : fieldAccessor(property, relative)"), encoding="utf-8")
             with self.assertRaises(BuildError):
                 build(web, Path(directory) / "out")
             self.assertFalse((Path(directory) / "out").exists())
 
     def test_pointer_slot_guard_rejects_fast_path_and_fallback_drift(self):
-        original = (build_release.WEB_ROOT / "native-actor-storage.js").read_text(encoding="utf-8")
+        original = (build_release.WEB_ROOT / "petz/native-actor-storage.js").read_text(encoding="utf-8")
         self.assertEqual(original.count(build_release.READ_POINTER_SLOT), 1)
         for old, new in [
             ("absolute + 4 <= s.slotLimit", "absolute + 4 < s.slotLimit"),
@@ -92,23 +92,23 @@ class ReleaseBuildTest(unittest.TestCase):
             with self.subTest(changed=old):
                 changed = build_release.READ_POINTER_SLOT.replace(old, new)
                 self.assertNotEqual(changed, build_release.READ_POINTER_SLOT)
-                files = {"native-actor-storage.js": original.replace(build_release.READ_POINTER_SLOT, changed)}
+                files = {"petz/native-actor-storage.js": original.replace(build_release.READ_POINTER_SLOT, changed)}
                 with self.assertRaisesRegex(BuildError, "readPointerSlot changed"):
                     build_release.pass_record_accessors(files)
-                self.assertNotIn("const RELEASE_FIELD_ACCESSORS", files["native-actor-storage.js"])
+                self.assertNotIn("const RELEASE_FIELD_ACCESSORS", files["petz/native-actor-storage.js"])
 
     def test_accessor_body_drift_fails_before_transform(self):
-        original = (build_release.WEB_ROOT / "native-actor-storage.js").read_text(encoding="utf-8")
+        original = (build_release.WEB_ROOT / "petz/native-actor-storage.js").read_text(encoding="utf-8")
         for old, new in [("kinds !== null", "kinds != null"),
                          ("pointerMember(s.pointers, absolute)", "s.pointers.has(absolute)"),
                          ("relative + 1 > s.layout.length", "relative + 1 >= s.layout.length")]:
             with self.subTest(changed=old):
                 changed = build_release.ACCESSOR_BODIES.replace(old, new)
                 self.assertNotEqual(changed, build_release.ACCESSOR_BODIES)
-                files = {"native-actor-storage.js": original.replace(build_release.ACCESSOR_BODIES, changed)}
+                files = {"petz/native-actor-storage.js": original.replace(build_release.ACCESSOR_BODIES, changed)}
                 with self.assertRaisesRegex(BuildError, "accessor bodies changed"):
                     build_release.pass_record_accessors(files)
-                self.assertEqual(files["native-actor-storage.js"], original.replace(build_release.ACCESSOR_BODIES, changed))
+                self.assertEqual(files["petz/native-actor-storage.js"], original.replace(build_release.ACCESSOR_BODIES, changed))
 
     def test_server_serves_the_given_module_root(self):
         import threading
@@ -124,9 +124,9 @@ class ReleaseBuildTest(unittest.TestCase):
             for server in servers.values():
                 threading.Thread(target=server.serve_forever, daemon=True).start()
             for root, expected in ((None, build_release.WEB_ROOT), (self.out, self.out)):
-                url = f"http://127.0.0.1:{servers[root].server_port}/native-actor-storage.js"
+                url = f"http://127.0.0.1:{servers[root].server_port}/petz/native-actor-storage.js"
                 with urlopen(url) as response:
-                    self.assertEqual(response.read(), (expected / "native-actor-storage.js").read_bytes())
+                    self.assertEqual(response.read(), (expected / "petz/native-actor-storage.js").read_bytes())
                     self.assertEqual(response.headers["Cross-Origin-Embedder-Policy"], "require-corp")
         finally:
             for server in servers.values():

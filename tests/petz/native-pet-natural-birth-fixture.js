@@ -6,25 +6,25 @@ import path from 'node:path';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {installOriginalNurseryFixture} from './native-nursery-fixture.js';
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
-import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/browser-system-time.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
-import {createNativePetDestruction} from '../../web/native-pet-destruction.js';
-import {createNativePetSaveWriting} from '../../web/native-pet-save-writing.js';
-import {createNativePetSaveOutput} from '../../web/native-pet-save-output.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {inspectPetAppearance} from '../../../Petz5OnlineEditor/web/pet-save.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
+import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createNativePetDestruction} from '../../web/petz/native-pet-destruction.js';
+import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
+import {createNativePetSaveOutput} from '../../web/petz/native-pet-save-output.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {inspectPetAppearance} from '../../../Petz5OnlineEditor/web/petz/pet-save.js';
 import {evolveNaturalFamily} from './native-pet-natural-family-evolution-fixture.js';
 
 // pair names the saved parents (primary male, companion female) and their breed files, as runSavedPetWorldOriginal takes them.
 const parentFiles=pair=>new RegExp(String.raw`^\\Adopted Petz\\(?:${pair.primaryName}|${pair.companionName})\.pet$`);
 const sameSpeciesDefinition=(pair,definitionPath)=>{assert.equal(path.win32.dirname(definitionPath),path.win32.dirname(pair.companionDefinitionPath));assert.equal(path.win32.extname(definitionPath),path.win32.extname(pair.companionDefinitionPath));};
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
-const productionStackNames=[...readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
+const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 function familyStackProviders(world){for(const name of productionStackNames)world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);for(const name of['PetChildFactory','PetChildRestoration','PetDelivery','PetUpdate'])world['getNative'+name+'StackBytes']??=(_actor,n)=>new Uint8Array(n).fill(0xa5);for(const name of['PetSavePreparation','PetRegistryIdentity','PetHistorySnapshot'])world['getNative'+name+'StackBytes']??=n=>new Uint8Array(n).fill(0xa5);}
 function serialized(world,method,owner){const out=createNativePetSaveOutput();createNativePetSaveWriting(world)[method](owner,out);return out.copyBytes();}
 async function observeDependentFamily({world,heap,shell},mother,children,finish,advance,count){

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 
 // The base-alignment optimization must keep the intrinsic view's current
 // bounds and lifetime. An unaligned view becomes aligned on detach/shrink,

@@ -1,15 +1,15 @@
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {createNativeFamilyRoomToyDestruction} from '../../web/native-family-room-toy-destruction.js';
-import {nativeFamilyRoomToyTables} from '../../web/native-family-room-toy-construction.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {nativeBalloonInterface,nativeBalloonInterfaceTable} from '../../web/native-balloon.js';
-import {createNativeCircusPump} from '../../web/native-circus-pump.js';
-import {createNativeKitchenPropPhases} from '../../web/native-kitchen-prop-phases.js';
-import {createNativeFamilyRoomToyPhases} from '../../web/native-family-room-toy-phases.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {createNativeFamilyRoomToyDestruction} from '../../web/petz/native-family-room-toy-destruction.js';
+import {nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {nativeBalloonInterface,nativeBalloonInterfaceTable} from '../../web/petz/native-balloon.js';
+import {createNativeCircusPump} from '../../web/petz/native-circus-pump.js';
+import {createNativeKitchenPropPhases} from '../../web/petz/native-kitchen-prop-phases.js';
+import {createNativeFamilyRoomToyPhases} from '../../web/petz/native-family-room-toy-phases.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 const modules=['Red','Green','Blue'].map(c=>inventory.find(x=>x.container===`Toyz/${c} Balloon.toy`)),circus={container:'Area/Circus.env',sha256:'3e38b03c3bc5c99e71a8027bbc93da3d1759b0eeafd5387427b52cfdcd632768'};
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeBalloonStackBytes:(_a,n)=>new Uint8Array(n),getNativeCircusPumpStackBytes:(_a,n)=>new Uint8Array(n),global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1})},api=createNativeFamilyRoomToyFactory(world,heap),info=nativeLoadInfoStorage(world.allocateNativePetConstruction(0x430));heap.bytes(info).fill(0);info.field0=123;return{heap,world,api,info};}
 test('three actual Balloon factories retain exact actor/interface/head and all four auxiliary selectors',{skip:modules.some(x=>!x)},()=>{for(const module of modules){const f=fixture(),actor=f.api.getSprite(module,f.info,null),t=nativeFamilyRoomToyTables(module),member=nativeBalloonInterface(actor);assert.equal(f.heap.bytes(actor).length,0x3c84);assert.equal(actor.execution.field0,t.root);assert.equal(actor.execution.field3c78.field0,t.head);assert.equal(member.field0,nativeBalloonInterfaceTable(module));assert.equal(member.field4,1);assert.equal(member.field8,null);assert.equal(f.api.castDownload(actor),actor);for(let selector=1;selector<=4;selector++){f.info.field308=selector;const aux=f.api.getSprite(module,f.info,null);assert.equal(f.heap.bytes(aux).length,8);assert.equal(aux.field0.rva,module.container.includes('Blue')?0x2790:0x27a0);assert.equal(f.api.castDownload(aux),null);f.world.freeNativePetConstruction(aux);}createNativeFamilyRoomToyDestruction(f.world).deleteActor(actor,1,t.root);f.world.freeNativePetConstruction(f.info);assert.equal(f.heap.diagnostics().heapAllocations,0);assert.equal(f.heap.stackDiagnostics().frames,0);}});

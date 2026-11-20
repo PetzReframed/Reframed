@@ -49,7 +49,7 @@ SAMPLE = r"""
 
 
 def observed_source():
-    source = (ROOT/'web/native-beach-props.js').read_text(encoding='utf-8')
+    source = (ROOT/'web/petz/native-beach-props.js').read_text(encoding='utf-8')
     begin = ' function waveAfterUpdate(actor){'
     start = source.index(begin)
     end = source.index('\n function invoke(actor,table,slot,...args){', start)
@@ -245,7 +245,7 @@ def run(browser, origin, runtime, evidence_dir, toy):
         assert disk_saved==[{k:disk[k] for k in FIELDS}], (saved,state)
         save('retirement-checkpoint',saved=saved,checkpoint=checkpoint)
         page.reload(wait_until='domcontentloaded')
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         if native(page,AREA)!='Beach':travel(page,poll,tick,'global66aacc',0x3c90,'Beach')
         restored=native(page,STATE)
@@ -284,7 +284,7 @@ def main():
     evidence_dir.mkdir(parents=True,exist_ok=False)
     hashes=lambda:{str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ROOT/'web').rglob('*.js'))}
     proof={'before':hashes(),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'servedObserverSha256':hashlib.sha256(observer).hexdigest()}
-    proof['helperHashes']={name:hashlib.sha256((ROOT/'tests'/name).read_bytes()).hexdigest() for name in (
+    proof['helperHashes']={name:hashlib.sha256((ROOT/'tests'/'petz'/name).read_bytes()).hexdigest() for name in (
         'check_browser_native_options.py','check_browser_native_goto.py','check_browser_case_search.py',
         'check_browser_native_kitchen_interaction.py','check_browser_native_family_mode_upgrade.py',
         'check_browser_native_back_yard_inventory.py','native_application_context.py','native_checkpoint_options.py')}
@@ -292,7 +292,7 @@ def main():
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
     class Handler(base):
         def do_GET(self):
-            if self.path.split('?')[0]=='/native-beach-props.js':
+            if self.path.split('?')[0]=='/petz/native-beach-props.js':
                 self.send_response(200);self.send_header('Content-Type','text/javascript; charset=utf-8');self.send_header('Content-Length',str(len(observer)));self.end_headers();self.wfile.write(observer);return
             super().do_GET()
         def log_message(self,*args):pass

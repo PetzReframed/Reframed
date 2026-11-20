@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';import {createNativeOptionStorage} from '../../web/native-option-storage.js';import {createNativeOptionWriting} from '../../web/native-option-writing.js';import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';import {formatNativeShellVersion} from '../../web/native-shell-version.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';import {createNativeOptionWriting} from '../../web/petz/native-option-writing.js';import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';import {formatNativeShellVersion} from '../../web/petz/native-shell-version.js';
 const text=b=>new TextDecoder().decode(b.subarray(0,b.indexOf(0))),str=s=>new TextEncoder().encode(s+'\0');
 
 test('browser option deletion preserves its key and other values, respects access and persists default-value removal',()=>{

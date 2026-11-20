@@ -5,9 +5,9 @@ import {spawnSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {createNativeStartupResourcesFromPayload, createNativeLnzResourcesFromPayload,
-  createNativeResourceModuleRegistry, loadNativeStartupResources} from '../../web/native-texture-resources.js';
-import {createNativeBreedStartupDispatch} from '../../web/native-breed-dispatch.js';
-import {nativeLnzInventory} from '../../web/native-resource-inspection.js';
+  createNativeResourceModuleRegistry, loadNativeStartupResources} from '../../web/petz/native-texture-resources.js';
+import {createNativeBreedStartupDispatch} from '../../web/petz/native-breed-dispatch.js';
+import {nativeLnzInventory} from '../../web/petz/native-resource-inspection.js';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const breedId = `cat-${hash('test.cat').slice(0,16)}`;

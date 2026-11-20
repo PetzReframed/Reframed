@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {zlibSync} from '../../web/vendor/fflate.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
-import {loadBrowserPictureJxl,browserPictureJxlChosen,BROWSER_PICTURE_JXL_SETTINGS,BROWSER_PICTURE_JXL_LIMITS} from '../../web/browser-picture-jxl.js';
-import {createBrowserPictureKeeper} from '../../web/browser-picture-keep.js';
-import {browserPngToBmp,browserPictureKind,browserPictureRgbaBmp} from '../../web/browser-picture-png.js';
-import {browserPictureFromJxl,browserPictureFromPng,normalizeBrowserPicture,createBrowserPicturePicker} from '../../web/browser-picture-picker.js';
-import {createBrowserOpenFilePicker} from '../../web/browser-open-file-picker.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {loadBrowserPictureJxl,browserPictureJxlChosen,BROWSER_PICTURE_JXL_SETTINGS,BROWSER_PICTURE_JXL_LIMITS} from '../../web/shared/browser-picture-jxl.js';
+import {createBrowserPictureKeeper} from '../../web/shared/browser-picture-keep.js';
+import {browserPngToBmp,browserPictureKind,browserPictureRgbaBmp} from '../../web/shared/browser-picture-png.js';
+import {browserPictureFromJxl,browserPictureFromPng,normalizeBrowserPicture,createBrowserPicturePicker} from '../../web/petz/browser-picture-picker.js';
+import {createBrowserOpenFilePicker} from '../../web/petz/browser-open-file-picker.js';
 // A JPEG XL file a player chooses from the computer (port addition): the reader (browser-picture-jxl.js
 // browserPictureJxlChosen), the keeper's job that runs it, and the three places that take one: Select a Picture and the
 // Picture Gallery's Add pictures... (normalizeBrowserPicture) and Postcards' Browse For Picture (the open-file picker).

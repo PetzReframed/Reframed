@@ -25,7 +25,7 @@ from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_options import start, menu, unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA, travel
 
-STATE = r"""async R=>{const{createNativeFilmstripFrames}=await import('/native-filmstrip-frames.js');const{world:w,heap:h,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect();
+STATE = r"""async R=>{const{createNativeFilmstripFrames}=await import('/petz/native-filmstrip-frames.js');const{world:w,heap:h,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect();
  const s=w.global66ab54.execution,f=createNativeFilmstripFrames(w),named={},frame={};f.namedRectangle(s.field3c24,named,'ToyzA');f.rectangle(s.field3c24,frame,s.field3c24.field112);const delta=s.field140-frame.field0,k=h.bytes(w.global66ab54,0x3ce4,16),d=new DataView(k.buffer,k.byteOffset,16);
  return{tick:sh.field368,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},open:s.field3c60,rows:s.field3dcc,row:s.field3de4,max:s.field3e40,knobX:s.field3e44,start:delta+named.field0+8,end:delta+named.field8-12,
   knob:[0,4,8,12].map(o=>d.getInt32(o,true)),grid:[0,4,8,12].map(o=>s['field'+(0x3de8+o).toString(16)]),rect:[s.field140,s.field144,s.field148,s.field14c],held:!!w.global66a094,pending:w.nativeMouseWheelDelta??0};}"""

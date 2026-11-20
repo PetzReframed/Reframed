@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';import {createNativeApplicationIconResources} from '../../web/native-application-icon-resources.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';import {createNativeApplicationIconResources} from '../../web/petz/native-application-icon-resources.js';
 test('original icon graph owns shared large ICO with unchanged pixels, palette and AND mask',async t=>{
  if(!process.env.PETZ_GAME_DIR)return t.skip('PETZ_GAME_DIR required');
  const run=spawnSync('.venv/Scripts/python.exe',['-c',"import os,json;from pathlib import Path;from petz.assets import AssetStore;from petz.native_application_icon_resources import native_application_icon_sources;print(json.dumps(native_application_icon_sources(AssetStore(Path(os.environ['PETZ_GAME_DIR'])))))"],{encoding:'utf8'});assert.equal(run.status,0,run.stderr);

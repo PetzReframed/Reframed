@@ -2,18 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {runSavedDogWorldOriginal} from './native-saved-dog-world-original-fixture.js';
-import {createNativeBallzColor} from '../../web/native-ballz-color.js';
-import {createNativeBallzAppearance} from '../../web/native-ballz-appearance.js';
-import {createNativeCartesianPoseCache,createNativeCartesianPoseState} from '../../web/native-cartesian-pose-cache.js';
-import {createNativeHeapFrameGeometry} from '../../web/native-heap-frame-geometry.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetPicture} from '../../web/native-pet-picture.js';
-import {createNativePetColorRestore} from '../../web/native-pet-color-restore.js';
-import {createNativePetSaveSynchronization} from '../../web/native-pet-save-synchronization.js';
-import {createNativePetSaveFraming} from '../../web/native-pet-save-framing.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
+import {createNativeBallzColor} from '../../web/petz/native-ballz-color.js';
+import {createNativeBallzAppearance} from '../../web/petz/native-ballz-appearance.js';
+import {createNativeCartesianPoseCache,createNativeCartesianPoseState} from '../../web/petz/native-cartesian-pose-cache.js';
+import {createNativeHeapFrameGeometry} from '../../web/petz/native-heap-frame-geometry.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetPicture} from '../../web/petz/native-pet-picture.js';
+import {createNativePetColorRestore} from '../../web/petz/native-pet-color-restore.js';
+import {createNativePetSaveSynchronization} from '../../web/petz/native-pet-save-synchronization.js';
+import {createNativePetSaveFraming} from '../../web/petz/native-pet-save-framing.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 
 // Real original resources, live Cartesian picking, texture ownership, portrait,
 // and framed PET readback. Direct helper calls do not establish Brush gameplay.

@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativeCaseOptions,NATIVE_CASE_DEFAULT_TOYS} from '../../web/native-case-options.js';
-import {createNativeCaseHostAdd} from '../../web/native-case-host-add.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createNativeBreedLoadInfo,nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
-import {createBrowserOptionFilePlatform} from '../../web/browser-option-file-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeCaseOptions,NATIVE_CASE_DEFAULT_TOYS} from '../../web/petz/native-case-options.js';
+import {createNativeCaseHostAdd} from '../../web/petz/native-case-host-add.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createNativeBreedLoadInfo,nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
+import {createBrowserOptionFilePlatform} from '../../web/petz/browser-option-file-platform.js';
 
 const extra=String.raw`\Resource\Toyz\Red Cat Food Bowl.toy`;
 const defaults=[...NATIVE_CASE_DEFAULT_TOYS[0]];

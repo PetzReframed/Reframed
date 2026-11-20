@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeWildWestGopher,nativeWildWestGopherTables,nativeWildWestGopherView} from '../../web/native-wild-west-gopher.js';
-import {createNativeFilmstripLoading} from '../../web/native-filmstrip-loading.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeKitchenPropPhases} from '../../web/native-kitchen-prop-phases.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeWildWestGopher,nativeWildWestGopherTables,nativeWildWestGopherView} from '../../web/petz/native-wild-west-gopher.js';
+import {createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeKitchenPropPhases} from '../../web/petz/native-kitchen-prop-phases.js';
 const module={container:'Area/Wild West.env',sha256:'8b32f3148700a9857a1351760fe33fa1d34d44b1f9f3ec67a3bfc225bac2018c'};
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeWildWestGopherStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getShlGlobals:()=>({flag2d:1}),global66a094:null,global66a810:{field4c:null,field50:0},mapNativeLoadInfoId:id=>id},api=createNativeWildWestGopher(world),raw=world.allocateNativePetConstruction(0x3c74),actor=api.construct(raw,module);return{heap,world,api,raw,actor,s:actor.execution,events:[]};}
 function install(f){const strip={field112:3,field114:{field90:0,field98:0}};f.s.field3c24=strip;Object.assign(f.world,{resetNativeWildWestGopherFilm:film=>f.events.push(['reset',film]),selectNativeWildWestGopherGroup:(film,name)=>f.events.push(['group',typeof name==='string'?name:new TextDecoder().decode(name.subarray(0,name.indexOf(0)))]),getNativeWildWestGopherBounds:(film,out,index)=>{f.events.push(['bounds',index]);Object.assign(out,{field0:10,field4:20,field8:30,fieldc:40});return out;},invokeNativeWildWestGopherVirtual:(a,t,slot,...args)=>{f.events.push(['virtual',slot]);if(slot===0x2b8)return 1;if(slot===0x28)return{field0:1,field4:2,field8:3,fieldc:4};if(slot===0x2c)assert.deepEqual([args[0].field0,args[0].field4,args[0].field8,args[0].fieldc],[10,20,30,40]);}});return strip;}

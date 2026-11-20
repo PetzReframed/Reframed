@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserApplicationMenuPlatform,attachBrowserIdleFileMenu} from '../../web/browser-application-menu-platform.js';
-import {validateBrowserHelpMenu} from '../../web/browser-help-content.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
-import {createNativeApplicationUiResources,NATIVE_APPLICATION_UI_INVENTORY} from '../../web/native-application-ui-resources.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createBrowserApplicationMenuPlatform,attachBrowserIdleFileMenu} from '../../web/shared/browser-application-menu-platform.js';
+import {validateBrowserHelpMenu} from '../../web/petz/browser-help-content.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {createNativeApplicationUiResources,NATIVE_APPLICATION_UI_INVENTORY} from '../../web/petz/native-application-ui-resources.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 
 function target(){const listeners=new Map();return{listeners,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},fire(type,event={}){for(const fn of [...listeners.get(type)??[]])fn(event);}};}
 function fixture(nativeMenuLoop=false,configuration={},editorFileMenu=false){
@@ -233,7 +233,7 @@ test('File Save Petz, Back Up and Restore close the menu, use page callbacks and
 });
 
 test('Options has only its own rows: the port Frame Rate submenu is gone (Presentation FPS is in General Options)',async()=>{
- const menuModule=await import('../../web/browser-application-menu-platform.js');assert.equal(menuModule.BROWSER_FRAME_RATE_COMMANDS,undefined);
+ const menuModule=await import('../../web/shared/browser-application-menu-platform.js');assert.equal(menuModule.BROWSER_FRAME_RATE_COMMANDS,undefined);
  const frameRate={fps:60,set:()=>assert.fail('the menu must not change the frame rate'),subscribe(){}};
  const f=fixture(false,{frameRate});f.root.children[1].fire('click');const rows=f.panel().children;
  assert.deepEqual(rows.map(n=>[n.tag,n.textContent]),[['button','Nested']]);assert.ok(!rows.some(n=>n.dataset.uiControl==='menu.options.frame_rate'||n.dataset.portCommand==='frame-rate'));

@@ -40,7 +40,7 @@ def main():
             result = page.evaluate(r"""async()=>{
               const [{runNativeStartupFixture},{runNativeWorldFrameFixture},{fixtureAssert:assert},{readBrowserSystemColors}]=await Promise.all([
                 import('/tests/petz/native-startup-fixture.js'),import('/tests/petz/native-world-frame-fixture.js'),
-                import('/tests/petz/native-fixture-assert.js'),import('/browser-palette-platform.js')]);
+                import('/tests/petz/native-fixture-assert.js'),import('/shared/browser-palette-platform.js')]);
               const get=async path=>{const response=await fetch(path);if(!response.ok)throw Error(`${path}: ${response.status}`);return response.json();};
               const [startup,names,adoption,scripts,palette]=await Promise.all([
                 get('/api/native-startup-resources/cat-767cdc04a0d124a6'),get('/api/native-state-name-sources'),

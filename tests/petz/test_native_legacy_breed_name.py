@@ -46,7 +46,7 @@ class NativeLegacyBreedNameEvidence(unittest.TestCase):
         pe=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
         self.assertEqual(sha256(pe.get_data(0xc28f0,2427)).hexdigest(),'6b1e59af215a9e4986165bff8b9e95d0b022e8f2a602638d4b91adbd830e3272')
         table=recover_table(pe)
-        source=(Path(__file__).parents[2]/'web/native-legacy-breed-name.js').read_text()
+        source=(Path(__file__).parents[2]/'web/petz/native-legacy-breed-name.js').read_text()
         names=json.loads(source.split('Object.freeze(',1)[1].split(');',1)[0])
         self.assertEqual(len(names),40)
         self.assertEqual(table,b''.join(name.encode('latin1').ljust(50,b'\0') for name in names))

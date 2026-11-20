@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory}from'../../web/native-runtime-memory.js';
-import {NATIVE_HAUNTED_MANSION_MODULE_SHA256}from'../../web/native-haunted-mansion-construction.js';
-import {createNativeHauntedMansionProps}from'../../web/native-haunted-mansion-props.js';
-import {createNativeKitchenPropPhases}from'../../web/native-kitchen-prop-phases.js';
-import {NATIVE_SPRITE_REFERENCE_LINK_VTABLE}from'../../web/native-reference-link.js';
-import {createNativeAlpoGrabbed}from'../../web/native-alpo-grabbed.js';
+import {createNativeRuntimeMemory}from'../../web/shared/native-runtime-memory.js';
+import {NATIVE_HAUNTED_MANSION_MODULE_SHA256}from'../../web/petz/native-haunted-mansion-construction.js';
+import {createNativeHauntedMansionProps}from'../../web/petz/native-haunted-mansion-props.js';
+import {createNativeKitchenPropPhases}from'../../web/petz/native-kitchen-prop-phases.js';
+import {NATIVE_SPRITE_REFERENCE_LINK_VTABLE}from'../../web/petz/native-reference-link.js';
+import {createNativeAlpoGrabbed}from'../../web/petz/native-alpo-grabbed.js';
 // RF-858CDE71: a press on the Haunted Mansion's clock grabs a hand (Sprite_HC_MinuteHand 69d0 and
 // Sprite_HC_HourHand 668c keep AlpoSprite's +3667). Their Host +0 is AlpoSprite::RunClicks 4a7070,
 // which after +220 SetGrabbing asks +180 GetGrabCurs (4206a0: +366c) for the cursor; on the release

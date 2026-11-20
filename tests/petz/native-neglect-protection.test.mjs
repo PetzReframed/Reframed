@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNeglectIntervalLedger} from '../../web/native-neglect-protection.js';
+import {createNeglectIntervalLedger} from '../../web/petz/native-neglect-protection.js';
 const day=86400;
 function fixture(){
  let time=10*day,putAway=false,offline=false,active=false;

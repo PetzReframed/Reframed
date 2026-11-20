@@ -2,8 +2,8 @@
 // are explicitly driven; only native drawing is replaced with tiny pose outputs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserFrameProducer} from '../../web/browser-frame-producer.js';
-import {composeBrowserFramePoses} from '../../web/browser-frame-motion.js';
+import {createBrowserFrameProducer} from '../../web/petz/browser-frame-producer.js';
+import {composeBrowserFramePoses} from '../../web/petz/browser-frame-motion.js';
 
 function controlled(run){
  const original={setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,queueMicrotask:globalThis.queueMicrotask},timers=new Map(),micro=[];let id=0;

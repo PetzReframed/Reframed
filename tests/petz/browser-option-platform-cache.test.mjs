@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
 import {createBrowserOptionPlatform as createReferencePlatform} from './browser-option-platform-reference.js';
 
 // Differential gate for the option platform's parsed-record cache: seeded
@@ -81,7 +81,7 @@ test('unchanged values still reach setItem with the stored text',()=>{
  assert.deepEqual(log.filter(x=>x[0]==='set'),[['set',[...storage.map.keys()][0],before]]);
 });
 test('option file text from a joined Uint8Array equals JSON.stringify of its bytes',async()=>{
- const {createBrowserOptionFilePlatform}=await import('../../web/browser-option-file-platform.js');
+ const {createBrowserOptionFilePlatform}=await import('../../web/petz/browser-option-file-platform.js');
  const map=new Map(),storage={getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};
  const files=createBrowserOptionFilePlatform({storage,namespace:'ns',keysDirectory:String.raw`C:\Petz\Resource\Keys`}).hostServices,random=rng(7);
  for(const n of [0,1,2,3,255,256,4096,0x2b4*9]){

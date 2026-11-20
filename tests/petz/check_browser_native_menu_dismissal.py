@@ -14,7 +14,7 @@ def run(browser, origin, runtime):
     context = browser.new_context(viewport={'width': 1400, 'height': 1000})
     try:
         page, errors, poll, tick = start(context, origin, runtime)
-        actual = 'worker' if any('/browser-native-application-worker.js' in w.url for w in page.workers) else 'main'
+        actual = 'worker' if any('/petz/browser-native-application-worker.js' in w.url for w in page.workers) else 'main'
         assert actual == runtime
         bar = page.get_by_role('menubar')
         menu = bar.locator('[role=menu]')

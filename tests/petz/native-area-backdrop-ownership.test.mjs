@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeTextureBitmap} from '../../web/native-texture-bitmap.js';
-import {createNativeAreaActivation} from '../../web/native-area-activation.js';
-import {retireNativeAreaBackdrops} from '../../web/native-area-backdrop-ownership.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeTextureBitmap} from '../../web/petz/native-texture-bitmap.js';
+import {createNativeAreaActivation} from '../../web/petz/native-area-activation.js';
+import {retireNativeAreaBackdrops} from '../../web/petz/native-area-backdrop-ownership.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},area=heap.registerStaticStorage(new Uint8Array(0xaf4)),bitmap=createNativeTextureBitmap(world),alloc=n=>world.allocateNativePetConstruction(n);const make=()=>{const owner=bitmap.construct(alloc(0x150),null);owner.field11c.fieldc=alloc(24);owner.field11c.field4=4;owner.field11c.field0=2;owner.field11c.field8=24;return owner;};return{heap,world,area,alloc,make};}
 test('three backdrop owners retire real pixel allocations and outer objects exactly once',()=>{const f=fixture(),owners=[f.make(),f.make(),f.make()];for(let i=0;i<3;i++)f.heap.writePointer(f.area,0x698+i*4,owners[i]);retireNativeAreaBackdrops(f.world,f.area);assert.equal(f.heap.diagnostics().heapAllocations,0);for(let i=0;i<3;i++){assert.equal(f.heap.readPointer(f.area,0x698+i*4),null);assert.throws(()=>f.heap.bytes(owners[i]));}retireNativeAreaBackdrops(f.world,f.area);assert.equal(f.heap.diagnostics().heapAllocations,0);});
 test('failed child cleanup retains its slot and later owners, while successful prefix stays retired',()=>{const f=fixture(),a=f.make(),b=f.make(),c=f.make(),error=Error('bitmap');for(const [i,p]of[a,b,c].entries())f.heap.writePointer(f.area,0x698+i*4,p);const real=createNativeTextureBitmap({...f.world});f.world.destroyNativeBitmap=(owner,flags)=>{if(owner===b)throw error;return real.destroy(owner,flags);};assert.throws(()=>retireNativeAreaBackdrops(f.world,f.area),e=>e===error);assert.equal(f.heap.readPointer(f.area,0x698),null);assert.equal(f.heap.readPointer(f.area,0x69c),b);assert.equal(f.heap.readPointer(f.area,0x6a0),c);delete f.world.destroyNativeBitmap;retireNativeAreaBackdrops(f.world,f.area);assert.equal(f.heap.diagnostics().heapAllocations,0);});

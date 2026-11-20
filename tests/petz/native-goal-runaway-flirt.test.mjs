@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGoalRunawayFlirt} from '../../web/native-goal-runaway-flirt.js';
+import {createNativeGoalRunawayFlirt} from '../../web/petz/native-goal-runaway-flirt.js';
 function fixture(otherId=80,otherRole=1,role=1){const other={field4:otherId,field28:otherRole},manager={field0:{address:0x5bf1ec},field14:[other]},peer={execution:{field3d50:manager}},actor={execution:{field0:{address:0x5b88c0}}},goal={field34:0,field24:peer,field28:role},world={};return{other,manager,peer,actor,goal,world,run:()=>createNativeGoalRunawayFlirt(world).execute(actor,goal)};}
 test('entry selects75 and flips only equal paired roles via actual manager default',()=>{for(const[id,other,role,want]of[[80,0,0,1],[80,1,1,0],[80,17,17,0],[80,0,1,1],[79,1,1,1]]){const f=fixture(id,other,role);f.run();assert.equal(f.goal.flag139,1);assert.equal(f.goal.flag138,1);assert.equal(f.goal.field44,75);assert.equal(f.goal.field28,want);assert.equal(f.goal.field68,want);}});
 test('status capture precedes flag publication and only exact3/4 finish',()=>{for(const status of[-1,1,2,3,4,5,256]){const f=fixture();f.goal.field34=status;Object.defineProperty(f.goal,'flag139',{set(){f.goal.field34=99;}});f.run();assert.equal(f.goal.field34,status===3||status===4?5:99);assert.equal(f.goal.field44,undefined);}});

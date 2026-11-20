@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeReferenceHeadDestruction,NATIVE_REFERENCE_HEAD_VTABLE} from '../../web/native-reference-head-destruction.js';
-import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/native-pet-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeReferenceHeadDestruction,NATIVE_REFERENCE_HEAD_VTABLE} from '../../web/petz/native-reference-head-destruction.js';
+import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/petz/native-pet-construction.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},links=createNativeReferenceLink(world);
@@ -43,23 +43,23 @@ test('unknown vtable identities are not guessed from a numeric address',()=>{
 });
 
 test('actual static Case observer is cleared by owner-head deletion and later CRT retirement remains balanced',async()=>{
- const {createNativeCaseStartup}=await import('../../web/native-case-startup.js'),{NATIVE_CASE_REFERENCE_TABLE}=await import('../../web/native-pet-startup-world-references.js');const f=fixture(),storage=f.world.allocateNativePetConstruction(16),exits=[];f.world.registerNativeExitHandler=fn=>exits.push(fn);f.world.resolveReferenceLinkHead=()=>f.head;const startup=createNativeCaseStartup(f.world,storage);startup.initialize();const target={field130:{field4:0}};startup.publish(target);assert.equal(startup.reference.field0,NATIVE_CASE_REFERENCE_TABLE);assert.equal(f.world.global66ab54,target);const allocations=f.heap.diagnostics().heapAllocations;
+ const {createNativeCaseStartup}=await import('../../web/petz/native-case-startup.js'),{NATIVE_CASE_REFERENCE_TABLE}=await import('../../web/petz/native-pet-startup-world-references.js');const f=fixture(),storage=f.world.allocateNativePetConstruction(16),exits=[];f.world.registerNativeExitHandler=fn=>exits.push(fn);f.world.resolveReferenceLinkHead=()=>f.head;const startup=createNativeCaseStartup(f.world,storage);startup.initialize();const target={field130:{field4:0}};startup.publish(target);assert.equal(startup.reference.field0,NATIVE_CASE_REFERENCE_TABLE);assert.equal(f.world.global66ab54,target);const allocations=f.heap.diagnostics().heapAllocations;
  f.api.destroy(f.head);assert.equal(f.world.global66ab54,null);assert.equal(startup.reference.field4,startup.reference);assert.equal(startup.reference.field8,startup.reference);assert.equal(f.heap.diagnostics().heapAllocations,allocations);exits[0]();assert.equal(startup.reference.field0,NATIVE_REFERENCE_LINK_BASE_VTABLE);assert.equal(f.heap.diagnostics().heapAllocations,allocations);
 });
 
 test('actual controller Mouse observer clears payload while its vector remains owned until CRT exit',async()=>{
- const {createNativeWorldControllerConstruction}=await import('../../web/native-world-controller-construction.js');const f=fixture(),exits=[],controller=createNativeWorldControllerConstruction(f.world);f.world.registerNativeExitHandler=fn=>exits.push(fn);controller.initializeStatic(f.heap.registerStaticStorage(new Uint8Array(12)));controller.construct(f.world.allocateNativePetConstruction(4));const vector=f.world.global66a7c0,row=controller.refAt(vector,0);row.fieldc=f.head;f.links.link(row,f.head);const allocations=f.heap.diagnostics().heapAllocations;
+ const {createNativeWorldControllerConstruction}=await import('../../web/petz/native-world-controller-construction.js');const f=fixture(),exits=[],controller=createNativeWorldControllerConstruction(f.world);f.world.registerNativeExitHandler=fn=>exits.push(fn);controller.initializeStatic(f.heap.registerStaticStorage(new Uint8Array(12)));controller.construct(f.world.allocateNativePetConstruction(4));const vector=f.world.global66a7c0,row=controller.refAt(vector,0);row.fieldc=f.head;f.links.link(row,f.head);const allocations=f.heap.diagnostics().heapAllocations;
  f.api.destroy(f.head);assert.equal(row.fieldc,null);assert.equal(row.field4,row);assert.equal(row.field8,row);assert.equal(f.heap.diagnostics().heapAllocations,allocations);assert.equal(f.world.global66a7c0,vector);exits[0]();assert.equal(f.world.global66a7c0,null);assert.equal(f.heap.diagnostics().heapAllocations,allocations-1);
 });
 
 test('Oberon references (5b5fec, slot0 406470) unlink like sprite references when their owner head dies',async()=>{
- const {NATIVE_OBERON_REFERENCE_VTABLE}=await import('../../web/native-oberon-construction.js');
+ const {NATIVE_OBERON_REFERENCE_VTABLE}=await import('../../web/petz/native-oberon-construction.js');
  const f=fixture(),oberon=f.append(NATIVE_OBERON_REFERENCE_VTABLE);
  f.api.destroy(f.head);assert.equal(oberon.fieldc,null);assert.equal(oberon.field4,oberon);assert.equal(f.head.field4,f.head);
 });
 
 test('ScriptSprite references (5aa8d0, slot0 406470) unlink like sprite references when their owner head dies',async()=>{
- const {NATIVE_SCRIPT_REFERENCE_LINK_VTABLE}=await import('../../web/native-reference-link.js');
+ const {NATIVE_SCRIPT_REFERENCE_LINK_VTABLE}=await import('../../web/petz/native-reference-link.js');
  const f=fixture(),script=f.append(NATIVE_SCRIPT_REFERENCE_LINK_VTABLE);
  f.api.destroy(f.head);assert.equal(script.fieldc,null);assert.equal(script.field4,script);assert.equal(f.head.field4,f.head);
 });

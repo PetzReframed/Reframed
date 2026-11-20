@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionDownloadObjects} from '../../web/native-adoption-download-objects.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionDownloadObjects} from '../../web/petz/native-adoption-download-objects.js';
 const module=()=>({container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'});
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},info=world.allocateNativePetConstruction(0x430);return{heap,world,info,api:createNativeAdoptionDownloadObjects(world)};}
 test('all four auxiliary selectors construct actual eight-byte XDownload and retain supplied library identity',()=>{

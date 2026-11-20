@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import {
   createNativeSpriteConstruction, NATIVE_SPRITE_CONSTRUCTION_VTABLES as T,
   NATIVE_SPRITE_VBTABLE,
-} from "../../web/native-sprite-construction.js";
+} from "../../web/petz/native-sprite-construction.js";
 import {
   createNativeScriptSpriteConstruction, NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES as S,
   NATIVE_SCRIPT_SPRITE_VBTABLE,
-} from "../../web/native-script-sprite-construction.js";
+} from "../../web/petz/native-script-sprite-construction.js";
 
 function fixture() {
   const events = [], allocations = [], writes = [];

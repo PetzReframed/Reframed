@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeToyModuleEventSound,isNativeToyModuleEventSoundTable} from '../../web/native-toy-module-event-sound.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativeToyModuleEventSound,isNativeToyModuleEventSoundTable} from '../../web/petz/native-toy-module-event-sound.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 
 // Stub receivers record each virtual; +2a4 records [frame offset, id, loop, volume, pan, frequency].
 function fixture(container,{rolls=[],type=0,speed=0}={}){

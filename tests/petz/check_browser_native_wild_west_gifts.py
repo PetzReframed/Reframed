@@ -10,8 +10,8 @@ from playwright.sync_api import sync_playwright
 from tests.petz import check_browser_native_wild_west_populated as base
 
 INSTALL_OBSERVER=r"""async(R,C,G)=>{const{world:w,heap:h}=R.owners;
- const{createNativeDownloadLoading}=await import('/native-download-loading.js');
- const{createNativePetPickupAttachment}=await import('/native-pet-pickup-attachment.js');
+ const{createNativeDownloadLoading}=await import('/petz/native-download-loading.js');
+ const{createNativePetPickupAttachment}=await import('/petz/native-pet-pickup-attachment.js');
  if(G.wildWestGiftObservations)throw Error('Gift observer already installed');
  const events=G.wildWestGiftObservations=[],token=x=>x?h.token(x):0;
  // These hooks are absent in production. Each adapter delegates the exact existing

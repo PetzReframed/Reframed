@@ -1,14 +1,14 @@
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES} from '../../web/native-family-room-lair.js';
-import {castNativeStartupArea} from '../../web/native-pet-startup-world-references.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES} from '../../web/petz/native-family-room-lair.js';
+import {castNativeStartupArea} from '../../web/petz/native-pet-startup-world-references.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeFrameConstraints} from '../../web/native-frame-constraints.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {createNativeRawFrameStorage} from '../../web/native-raw-frame-storage.js';
+import {createNativeFrameConstraints} from '../../web/petz/native-frame-constraints.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {createNativeRawFrameStorage} from '../../web/petz/native-raw-frame-storage.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  const actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution;
@@ -108,7 +108,7 @@ test('actual Mouse ground constraint uses Mouse states and target proximity rath
  for(const slot of [0x18,0x60,0x64,0xe8])assert.equal(api.invoke(actor,s.field0,slot,999),0);
 });
 test('the Editor Area height (+bc) is the imported DownloadArea::GetHorizonAt (4afd20), as for the scene areas',async()=>{
- const {nativeEditorAreaTables}=await import('../../web/native-editor-area-construction.js'),table=nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}).root;
+ const {nativeEditorAreaTables}=await import('../../web/petz/native-editor-area-construction.js'),table=nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}).root;
  const f=fixture();f.shell.flag2b=0;f.shell.field2ac={left:-1000,top:-1000,right:1000,bottom:1000};f.raw.fieldc=8;const editor={field0:table},calls=[];f.world.global66a820=editor;
  f.world.invokeUnknownNativeFrameConstraintVirtual=()=>assert.fail('Editor +bc is routed');f.world.invokeNativeDownloadAreaFootstepVirtual=(area,t,slot,point)=>{calls.push([area===editor,t===table,slot,point.field0,point.field4]);return 0;};
  const context={drawRect:{left:0,right:30,top:-50,bottom:50}};f.api.constrainFrameUpdateRect(f.actor,context);

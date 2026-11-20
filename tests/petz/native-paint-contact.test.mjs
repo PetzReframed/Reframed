@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativePaintActorView} from '../../web/native-paint-lifecycle.js';
-import {createNativePaintContact} from '../../web/native-paint-contact.js';
-import {NATIVE_CHARACTER_SCENE_PREDICATE} from '../../web/native-scene-candidate-query.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativePaintActorView} from '../../web/petz/native-paint-lifecycle.js';
+import {createNativePaintContact} from '../../web/petz/native-paint-contact.js';
+import {NATIVE_CHARACTER_SCENE_PREDICATE} from '../../web/petz/native-scene-candidate-query.js';
 function fixture(kind='can'){
  const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),alloc=h.hostServices.allocateNativePetConstruction,objects=[],make=(type='can')=>{const a=nativePaintActorView(alloc(type==='brush'?0x3c7c:0x3c8c),type);objects.push(a);a.execution.field0={test:true};a.execution.field3080={};return a;},a=make(kind),target=make(),cursor={execution:{field3cbc:0}},caseActor=make(),shell={flag2b:0},frames=[],events=[],w={...h.hostServices,getShlGlobals:()=>shell,getNativePaintCanStackBytes:(_a,n)=>{const b=new Uint8Array(n).fill(0xa5);frames.push(b);return b;}};
  w.getNativePaintBrushStackBytes=w.getNativePaintCanStackBytes;w.getNativePaintCursor=()=>cursor;cursor.execution.field3cbc=0;a.execution.field3c38=null;a.execution[kind==='can'?'field3c7c':'field3c6c']=8;a.execution.field3c24={field114:{field90:0,field98:0}};

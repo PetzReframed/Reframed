@@ -33,8 +33,8 @@ LOAD_OBSERVER = r"""{
  if(trace){trace.after=sample();(globalThis.backYardRestoreTrace??=[]).push(trace);}
 }"""
 STATE = r"""async(R,C,G,remember)=>{
- const{nativeKitchenPropKind}=await import('/native-kitchen-prop-tables.js');
- const{nativeBackYardTables}=await import('/native-back-yard-construction.js');
+ const{nativeKitchenPropKind}=await import('/petz/native-kitchen-prop-tables.js');
+ const{nativeBackYardTables}=await import('/petz/native-back-yard-construction.js');
  const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,t=nativeBackYardTables(a.field0.module),all=m.actors.slice(0,m.actorCount).filter(Boolean);
  const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),rect=(p,o)=>{const b=h.bytes(p,o,16),d=new DataView(b.buffer,b.byteOffset,16);return[0,4,8,12].map(i=>d.getInt32(i,true));};
  const row=p=>{const s=p.execution,parent=s.field3b64;return{token:h.token(p),id:s.field3694&65535,name:text(s.field3696),kind:nativeKitchenPropKind(s.field0),rva:s.field0?.rva??null,module:s.field0?.module?.container??null,registered:all.includes(p),inArea:parent===a,parentName:parent?.field32a?text(parent.field32a):null,film:!!s.field3c24,saveable:!!s.flag366a,selector:s.field399c,properties:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)]),rect:rect(p,0x140)};};
@@ -119,13 +119,13 @@ def upgrade_sources(source):
     for old,new in ((ENSURE,trace),(LOAD_CALL,init)):
         assert source.count(old)==1,old
         source=source.replace(old,new)
-    lifecycle=(ROOT/'web/native-back-yard-lifecycle.js').read_text(encoding='utf-8')
+    lifecycle=(ROOT/'web/petz/native-back-yard-lifecycle.js').read_text(encoding='utf-8')
     needle='function fillOnce(area,mode,explicit){return frame'
     assert lifecycle.count(needle)==1
     lifecycle=lifecycle.replace(needle,'function fillOnce(area,mode,explicit){(globalThis.__yardFill??=[]).push([mode,explicit]);return frame')
     return {'native-host-saved-objects.js':source,
             'native-back-yard-lifecycle.js':lifecycle,
-            'browser-native-application.js':checkpoint_observer((ROOT/'web/browser-native-application.js').read_text(encoding='utf-8'))}
+            'browser-native-application.js':checkpoint_observer((ROOT/'web/petz/browser-native-application.js').read_text(encoding='utf-8'))}
 
 
 def verify_upgrade_restore(saved, state, traces):
@@ -166,7 +166,7 @@ def run_upgrade(page,poll,tick,go,installation,runtime,out,served_counts,initial
                 save('before-reload-'+str(visit))
                 installation.set_mode(2)
                 page.reload(wait_until='domcontentloaded')
-                page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+                page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
                 poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
             save('startup-ready-'+str(visit))
             actual='worker' if application_worker(page) else 'main'
@@ -211,7 +211,7 @@ def run(browser, origin, runtime, species=None, upgrade_out=None):
     mode = 2 if species is None else species
     installation = SpeciesInstallation(context, origin, mode) if species is not None else None
     artifact = runtime if species is None else f'{runtime}-species{species}'
-    source=(ROOT/'web/native-host-saved-objects.js').read_text(encoding='utf-8')
+    source=(ROOT/'web/petz/native-host-saved-objects.js').read_text(encoding='utf-8')
     assert source.count(LOAD_CALL)==1
     served_counts={}
     if upgrade_out is not None:
@@ -304,7 +304,7 @@ def run(browser, origin, runtime, species=None, upgrade_out=None):
         result['savedToys']=saved
         print(json.dumps({'stage': 'yard-before-refresh', 'runtime': runtime, 'state': before}), flush=True)
         page.reload(wait_until='domcontentloaded')
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         result['startupAreaAfterRefresh'] = native(page, AREA)
         if result['startupAreaAfterRefresh'] != 'Back Yard':
@@ -387,7 +387,7 @@ def main():
         original=Path(os.environ.get('PETZ_GAME_DIR','D:/Others/Petz 5'))
         paths += list((ROOT/'tests').glob('*.js'))+list((ROOT/'tests').glob('*.mjs'))+[original/'Petz 5.exe',original/'Resource/Area/Back Yard.env',original/'Resource/Toyz/Watering Can.toy',original/'Resource/Toyz/Stick.toy']
         hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
-        proof={'before':hashes(),'served':{name:hashlib.sha256(body.encode()).hexdigest() for name,body in upgrade_sources((ROOT/'web/native-host-saved-objects.js').read_text(encoding='utf-8')).items()}}
+        proof={'before':hashes(),'served':{name:hashlib.sha256(body.encode()).hexdigest() for name,body in upgrade_sources((ROOT/'web/petz/native-host-saved-objects.js').read_text(encoding='utf-8')).items()}}
         (upgrade_out/'provenance.json').write_text(json.dumps(proof,indent=2))
     server = PetzHTTPServer(('127.0.0.1', 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()

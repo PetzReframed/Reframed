@@ -21,9 +21,9 @@ def main():
   def do_GET(self):
    path=self.path.split('?',1)[0];status=200;kind='text/javascript'
    if path=='/':kind,body='text/html',b'<div id="game"></div>'
-   elif path=='/browser-native-application.js':body=RUNTIME.encode()
-   elif path=='/native-application-loader.js':body=b'export async function loadNativeApplicationPayload(){return {};}'
-   elif path=='/browser-native-pet-storage.js':body=b'export async function openBrowserNativePetStorage(){return {};}'
+   elif path=='/petz/browser-native-application.js':body=RUNTIME.encode()
+   elif path=='/petz/native-application-loader.js':body=b'export async function loadNativeApplicationPayload(){return {};}'
+   elif path=='/petz/browser-native-pet-storage.js':body=b'export async function openBrowserNativePetStorage(){return {};}'
    elif path.startswith('/') and '/' not in path[1:] and (ROOT/'web'/path[1:]).is_file():body=(ROOT/'web'/path[1:]).read_bytes()
    else:status,kind,body=404,'text/plain',b'No test resource'
    self.send_response(status);self.send_header('Content-Type',kind);self.send_header('Content-Length',str(len(body)))
@@ -37,8 +37,8 @@ def main():
    try:
     page=browser.new_page();page.goto(f'http://127.0.0.1:{server.server_port}/')
     results=page.evaluate("""async()=>{
-     const {createBrowserNativeApplicationWorker}=await import('/browser-native-application-host.js');
-     const {createBrowserErrorReport}=await import('/browser-error-report.js');
+     const {createBrowserNativeApplicationWorker}=await import('/petz/browser-native-application-host.js');
+     const {createBrowserErrorReport}=await import('/petz/browser-error-report.js');
      const audio=new AudioContext(),results=[];
      try{for(const testCommand of [true,false])for(const testCode of [-1073741819,'not a native code']){
       let receive;const failed=new Promise(resolve=>receive=resolve);
@@ -53,7 +53,7 @@ def main():
     assert len(results)==4
     for item in results:
      assert item['message']=='Worker transport failure' and item['name']=='NativeFailure',item
-     assert '/browser-native-application.js' in item['stack'] and 'Runtime: worker' in item['text'],item
+     assert '/petz/browser-native-application.js' in item['stack'] and 'Runtime: worker' in item['text'],item
      if isinstance(item['testCode'],int):assert item['nativeCode']==item['testCode'] and 'Native code: 0xC0000005' in item['text'],item
      else:assert not item['hasNativeCode'] and 'Native code:' not in item['text'],item
     print('Actual worker/host command rejection and fatal callback preserve message, name, stack, and optional integer nativeCode: 4 cases passed.')

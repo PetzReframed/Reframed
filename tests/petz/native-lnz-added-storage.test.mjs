@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { nativeLnzAddedDefinition as added, nativeLnzProjectionDefinition as projection } from "../../web/native-lnz-added-storage.js";
-import { createNativeAddedBallInitialization } from "../../web/native-added-ball-initialization.js";
-import { createNativeDynamicBallSizes } from "../../web/native-dynamic-ball-sizes.js";
-import { createNativeFramePose } from "../../web/native-frame-pose.js";
+import { nativeLnzAddedDefinition as added, nativeLnzProjectionDefinition as projection } from "../../web/petz/native-lnz-added-storage.js";
+import { createNativeAddedBallInitialization } from "../../web/petz/native-added-ball-initialization.js";
+import { createNativeDynamicBallSizes } from "../../web/petz/native-dynamic-ball-sizes.js";
+import { createNativeFramePose } from "../../web/petz/native-frame-pose.js";
 
 test("added row and XYZ accessors alias fourteen-DWORD source without initialization",()=>{
   const backing=Int32Array.from({length:28},(_,i)=>i-14),before=backing.slice(),row=added(backing,1);

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeBallzAppearance, createNativeBallzAppearanceOverride } from "../../web/native-ballz-appearance.js";
-import { createNativeTextureStorage, NATIVE_TEXTURE_LINK_VTABLE, NATIVE_TEXTURE_VTABLE } from "../../web/native-texture-ownership.js";
-import { nativeLnzClothingPointerView } from "../../web/native-lnz-clothing-construction.js";
+import { createNativeBallzAppearance, createNativeBallzAppearanceOverride } from "../../web/petz/native-ballz-appearance.js";
+import { createNativeTextureStorage, NATIVE_TEXTURE_LINK_VTABLE, NATIVE_TEXTURE_VTABLE } from "../../web/petz/native-texture-ownership.js";
+import { nativeLnzClothingPointerView } from "../../web/petz/native-lnz-clothing-construction.js";
 
 function fixture() {
   const events = [], actor = {};

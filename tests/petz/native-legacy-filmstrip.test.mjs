@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeFilmstripLoading } from '../../web/native-filmstrip-loading.js';
-import { initializeNativeFilmstripCacheLifetime } from '../../web/native-filmstrip-cache-destruction.js';
-import { createNativeFilmstripFrames } from '../../web/native-filmstrip-frames.js';
-import { createNativeFilmstripPlayback } from '../../web/native-filmstrip-playback.js';
-import { createNativeTextureBitmap } from '../../web/native-texture-bitmap.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeFilmstripLoading } from '../../web/petz/native-filmstrip-loading.js';
+import { initializeNativeFilmstripCacheLifetime } from '../../web/petz/native-filmstrip-cache-destruction.js';
+import { createNativeFilmstripFrames } from '../../web/petz/native-filmstrip-frames.js';
+import { createNativeFilmstripPlayback } from '../../web/petz/native-filmstrip-playback.js';
+import { createNativeTextureBitmap } from '../../web/petz/native-texture-bitmap.js';
 
 test('converted legacy toy art loads, plays every original frame and releases native owners', {
   skip: !existsSync('resources/petz/index.json') && 'the built asset directory (python -m tools.petz.assets build) is missing',

@@ -1,27 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {browserCheatRoomItemTable,armBrowserCheatHostGift,createBrowserCheatRoomItems} from '../../web/browser-cheat-room-items.js';
-import {createBrowserCheatRooms} from '../../web/browser-cheat-rooms.js';
-import {createBrowserCheatOptions,browserCheatControlKey} from '../../web/browser-cheat-options.js';
-import {createBrowserHostSettings} from '../../web/browser-host-options.js';
-import {NATIVE_ROOM_HOSTS} from '../../web/native-room-hosts.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {NATIVE_TUMBLEWEED_SHA256} from '../../web/native-tumbleweed.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {createNativeArabiaConstruction,NATIVE_ARABIA_MODULE_SHA256} from '../../web/native-arabia-construction.js';
-import {NATIVE_ARABIA_THEMED_TOYS,NATIVE_ARABIA_HOST_GIFTS} from '../../web/native-arabia-lifecycle.js';
-import {NATIVE_SOUTH_SEAS_THEMED_TOYS,NATIVE_SOUTH_SEAS_HOST_GIFTS} from '../../web/native-south-seas-lifecycle.js';
-import {NATIVE_BEACH_THEMED_TOYS,NATIVE_BEACH_SHELLS,NATIVE_BEACH_CRAB} from '../../web/native-beach-lifecycle.js';
-import {NATIVE_FANTASY_CASTLE_THEMED_TOYS} from '../../web/native-fantasy-castle-lifecycle.js';
-import {NATIVE_SNOW_SCENE_THEMED_TOY} from '../../web/native-snow-scene-lifecycle.js';
-import {createNativeWildWestAreaConstruction,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web/native-wild-west-area-construction.js';
-import {createNativeWildWestRoomContents,NATIVE_WILD_WEST_FOUND_TOYS,NATIVE_WILD_WEST_ENTRY_TOYS} from '../../web/native-wild-west-room-contents.js';
-import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/native-circus-area-construction.js';
-import {createNativeCircusHost,NATIVE_CIRCUS_HOST_ARGUMENTS,NATIVE_CIRCUS_HOST_GIFTS} from '../../web/native-circus-host.js';
+import {browserCheatRoomItemTable,armBrowserCheatHostGift,createBrowserCheatRoomItems} from '../../web/petz/browser-cheat-room-items.js';
+import {createBrowserCheatRooms} from '../../web/petz/browser-cheat-rooms.js';
+import {createBrowserCheatOptions,browserCheatControlKey} from '../../web/petz/browser-cheat-options.js';
+import {createBrowserHostSettings} from '../../web/petz/browser-host-options.js';
+import {NATIVE_ROOM_HOSTS} from '../../web/petz/native-room-hosts.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {NATIVE_TUMBLEWEED_SHA256} from '../../web/petz/native-tumbleweed.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {createNativeArabiaConstruction,NATIVE_ARABIA_MODULE_SHA256} from '../../web/petz/native-arabia-construction.js';
+import {NATIVE_ARABIA_THEMED_TOYS,NATIVE_ARABIA_HOST_GIFTS} from '../../web/petz/native-arabia-lifecycle.js';
+import {NATIVE_SOUTH_SEAS_THEMED_TOYS,NATIVE_SOUTH_SEAS_HOST_GIFTS} from '../../web/petz/native-south-seas-lifecycle.js';
+import {NATIVE_BEACH_THEMED_TOYS,NATIVE_BEACH_SHELLS,NATIVE_BEACH_CRAB} from '../../web/petz/native-beach-lifecycle.js';
+import {NATIVE_FANTASY_CASTLE_THEMED_TOYS} from '../../web/petz/native-fantasy-castle-lifecycle.js';
+import {NATIVE_SNOW_SCENE_THEMED_TOY} from '../../web/petz/native-snow-scene-lifecycle.js';
+import {createNativeWildWestAreaConstruction,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web/petz/native-wild-west-area-construction.js';
+import {createNativeWildWestRoomContents,NATIVE_WILD_WEST_FOUND_TOYS,NATIVE_WILD_WEST_ENTRY_TOYS} from '../../web/petz/native-wild-west-room-contents.js';
+import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/petz/native-circus-area-construction.js';
+import {createNativeCircusHost,NATIVE_CIRCUS_HOST_ARGUMENTS,NATIVE_CIRCUS_HOST_GIFTS} from '../../web/petz/native-circus-host.js';
 // Cheat Options > Rooms > Room items (browser-cheat-room-items.js): each room's list comes from that room's own tables,
 // a request is routed by the room it was made for and refused with a reason code, an item is brought through the
 // room's own steps, and a Bring first takes away the earlier toy of the same entry branch (the rooms' functions the
@@ -141,7 +141,7 @@ test('the gift draws: every draw is still made, two chances accepted, then the a
 // MakeHostCharacter after its host is in, cut from the room's source as the rooms' goal tests cut it.
 const sprite=()=>({execution:{field130:{field4:0}}}); //its link head resolves to +130 itself
 function hostGoal(file,until,giver,table,draws,world){
- const source=readFileSync(new URL('../../web/'+file,import.meta.url),'utf8'),start=source.indexOf(' function makeHost(area){'),end=source.indexOf(until,start);assert.ok(start>0&&end>start);
+ const source=readFileSync(new URL('../../web/petz/'+file,import.meta.url),'utf8'),start=source.indexOf(' function makeHost(area){'),end=source.indexOf(until,start);assert.ok(start>0&&end>start);
  const given=[],ring=()=>{const r={};r.field4=r;r.field8=r;return r;},host={execution:{field3d50:{field0:{}}}};let made=0;world.nextRandom=()=>{made++;return draws.shift()<<2;};
  const makeHost=Function('invoke','assign','rand',giver,'createNativePetAreaExit','tables','createNativeGoalTokens','createNativeGoalInsertion','assign2','links','call','world',
   `const nil=x=>x===null||x===0,HOST=[],${table.name}=${JSON.stringify(table.rows)},nativeArabiaTables=tables,nativeSouthSeasTables=tables;${source.slice(start,end)};return makeHost;`)(

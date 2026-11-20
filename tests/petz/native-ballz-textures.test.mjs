@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeBallzTextures } from "../../web/native-ballz-textures.js";
+import { createNativeBallzTextures } from "../../web/petz/native-ballz-textures.js";
 import { createNativeTextureOwnership, createNativeTextureStorage,
-  NATIVE_TEXTURE_VTABLE, NATIVE_TEXTURE_BASE_VTABLE, NATIVE_TEXTURE_LINK_VTABLE } from "../../web/native-texture-ownership.js";
-import { createNativeGeometryRebuild } from "../../web/native-geometry-rebuild.js";
-import { createNativeCartesianPoseFrame } from "../../web/native-cartesian-pose-cache.js";
-import { createNativeLnzConstruction } from "../../web/native-lnz-construction.js";
-import { nativeLnzClothingPointerView as pointerView } from "../../web/native-lnz-clothing-construction.js";
+  NATIVE_TEXTURE_VTABLE, NATIVE_TEXTURE_BASE_VTABLE, NATIVE_TEXTURE_LINK_VTABLE } from "../../web/petz/native-texture-ownership.js";
+import { createNativeGeometryRebuild } from "../../web/petz/native-geometry-rebuild.js";
+import { createNativeCartesianPoseFrame } from "../../web/petz/native-cartesian-pose-cache.js";
+import { createNativeLnzConstruction } from "../../web/petz/native-lnz-construction.js";
+import { nativeLnzClothingPointerView as pointerView } from "../../web/petz/native-lnz-clothing-construction.js";
 
 function texture(value = 42) {
   const bytes = new Uint8Array(0x144).fill(value), entry = createNativeTextureStorage(bytes);

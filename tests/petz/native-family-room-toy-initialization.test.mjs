@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {createNativeFamilyRoomToyInitialization} from '../../web/native-family-room-toy-initialization.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeFamilyRoomToyInitialization} from '../../web/petz/native-family-room-toy-initialization.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 test('original Pillow, Post and Brush module properties consume exact shared RNG draws and write actual adjective storage',()=>{
  for(const [index,expected]of [[2,{2:22,6:0,7:10,8:100,9:36,10:32,19:78,23:94,24:20,26:21}],[4,{2:22,6:5,7:10,8:100,9:36,10:32,19:78,23:94,24:20,26:21}],[3,{2:23,6:0,7:10,8:100,9:91,10:30,19:38,23:19,24:60,26:16}],[5,{2:6,6:5,7:12,8:41,9:57,10:32,19:19,23:20,24:21,26:22,29:98,31:99}]]){
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});let draws=0;const world={...heap.hostServices,nextRandom:()=>++draws*4},actor=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c74),inventory[index]),api=createNativeFamilyRoomToyInitialization(world);
@@ -17,7 +17,7 @@ test('property RNG function and each pre-random virtual table are captured indep
  assert.equal(trace[4].table,original);for(const row of trace.slice(5))assert.equal(row.table,foreign);assert.equal(count,6);
 });
 
-import {createNativeToySceneMembership} from '../../web/native-toy-scene-membership.js';
+import {createNativeToySceneMembership} from '../../web/petz/native-toy-scene-membership.js';
 test('Clock removal captures each physical query separately and selects actual mounted sequence',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cac),inventory[0]),s=actor.execution,trace=[];
  s.field3c24=world.allocateNativePetConstruction(4);s.flag3666=1;s.field3ad4=-1;s.field3ad8=-1;let queries=0;

@@ -1,24 +1,24 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeGoalTargetTypes} from '../../web/native-goal-target-types.js';
-import {createNativePetStateAction} from '../../web/native-pet-state-action.js';
-import {createNativePetStatePickup} from '../../web/native-pet-state-pickup.js';
-import {createNativePetStatePickupSprite} from '../../web/native-pet-state-pickup-sprite.js';
-import {createNativePetStateToss} from '../../web/native-pet-state-toss.js';
-import {createNativePetState20} from '../../web/native-pet-state20.js';
-import {createNativePetStateLeanOnLedge} from '../../web/native-pet-state-lean-on-ledge.js';
-import {createNativePetState26} from '../../web/native-pet-state26.js';
-import {createNativePetState57} from '../../web/native-pet-state57.js';
-import {createNativePetState59} from '../../web/native-pet-state59.js';
-import {createNativePetTugEndStates} from '../../web/native-pet-state-tug-ends.js';
-import {createNativePlanDefendToy} from '../../web/native-plan-defend-toy.js';
-import {createNativeBannerSpriteConstruction} from '../../web/native-banner-sprite-construction.js';
-import {createNativeAlpoEventSound} from '../../web/native-alpo-event-sound.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {normalizePetzAngle} from '../../web/motion.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeGoalTargetTypes} from '../../web/petz/native-goal-target-types.js';
+import {createNativePetStateAction} from '../../web/petz/native-pet-state-action.js';
+import {createNativePetStatePickup} from '../../web/petz/native-pet-state-pickup.js';
+import {createNativePetStatePickupSprite} from '../../web/petz/native-pet-state-pickup-sprite.js';
+import {createNativePetStateToss} from '../../web/petz/native-pet-state-toss.js';
+import {createNativePetState20} from '../../web/petz/native-pet-state20.js';
+import {createNativePetStateLeanOnLedge} from '../../web/petz/native-pet-state-lean-on-ledge.js';
+import {createNativePetState26} from '../../web/petz/native-pet-state26.js';
+import {createNativePetState57} from '../../web/petz/native-pet-state57.js';
+import {createNativePetState59} from '../../web/petz/native-pet-state59.js';
+import {createNativePetTugEndStates} from '../../web/petz/native-pet-state-tug-ends.js';
+import {createNativePlanDefendToy} from '../../web/petz/native-plan-defend-toy.js';
+import {createNativeBannerSpriteConstruction} from '../../web/petz/native-banner-sprite-construction.js';
+import {createNativeAlpoEventSound} from '../../web/petz/native-alpo-event-sound.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {normalizePetzAngle} from '../../web/petz/motion.js';
 
 // A pet's states call virtuals on their target (+4b1c) as on any sprite. For a
 // MouseSprite (EXE 5b7124) the slots they use hold: +c GetIsChrz 4cfdb0 (true),

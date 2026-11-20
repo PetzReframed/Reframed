@@ -3,15 +3,15 @@ from tests.petz.native_salon_precipitation_source import ROOT,observe_weather_dr
 
 class TemplePrecipitationObserver(unittest.TestCase):
  def test_actual_factory_routes_to_common_draw_and_observer_preserves_return_and_fault(self):
-  source=observe_weather_draw_source((ROOT/'web/native-toy-drawing.js').read_text(encoding='utf-8'))
+  source=observe_weather_draw_source((ROOT/'web/petz/native-toy-drawing.js').read_text(encoding='utf-8'))
   def module_url(text):
-   text=text.replace("from './", "from '"+(ROOT/'web').as_uri()+'/').replace('from "./','from "'+(ROOT/'web').as_uri()+'/')
+   text=text.replace("from './","from '"+(ROOT/'web'/'petz').as_uri()+"/").replace("from '../shared/","from '"+(ROOT/'web'/'shared').as_uri()+"/").replace('from "./','from "'+(ROOT/'web').as_uri()+'/')
    return 'data:text/javascript;base64,'+base64.b64encode(text.encode('utf-8')).decode('ascii')
   url=module_url(source)
-  kitchen=(ROOT/'web/native-kitchen-prop-phases.js').read_text(encoding='utf-8')
+  kitchen=(ROOT/'web/petz/native-kitchen-prop-phases.js').read_text(encoding='utf-8')
   needle="from './native-toy-drawing.js'";self.assertEqual(kitchen.count(needle),1)
   kitchen_url=module_url(kitchen.replace(needle,"from '"+url+"'"))
-  factory=(ROOT/'web/native-world-frame-actor-drawing.js').read_text(encoding='utf-8')
+  factory=(ROOT/'web/petz/native-world-frame-actor-drawing.js').read_text(encoding='utf-8')
   needle="from './native-kitchen-prop-phases.js'";self.assertEqual(factory.count(needle),1)
   factory_url=module_url(factory.replace(needle,"from '"+kitchen_url+"'"))
   import json
@@ -19,7 +19,7 @@ class TemplePrecipitationObserver(unittest.TestCase):
   completed=subprocess.run([str(ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'),'--input-type=module','-'],input=code,cwd=ROOT,capture_output=True,text=True,encoding='utf-8')
   self.assertEqual(completed.returncode,0,completed.stderr)
  def test_draw_observer_preserves_one_original_call_and_hidden_guard(self):
-  source=(ROOT/'web/native-toy-drawing.js').read_text(encoding='utf-8')
+  source=(ROOT/'web/petz/native-toy-drawing.js').read_text(encoding='utf-8')
   observed=observe_weather_draw_source(source)
   self.assertEqual(observed.count('const result=createNativeTextureDrawing(world).draw(view,view.field112,destination,bounds,clip,253);'),1)
   self.assertIn('!(s.flag3c60&255))return;return drawAlpo',observed)

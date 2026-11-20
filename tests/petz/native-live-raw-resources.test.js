@@ -1,9 +1,9 @@
 import { createNativeLiveRawResources, createNativeLiveRawResourcesFromPayload,
-  loadNativeLiveRawResources } from "/native-live-raw-resources.js";
-import { NATIVE_RAW_FRAME_SIGNATURE, NativeRawFrameCacheError } from "/native-raw-frame-cache.js";
-import { decodeRawFrameDirectory } from "/raw-frame-directory.js";
-import { decodeRawBallFrame } from "/raw-frame-data.js";
-import { decodeRawFrameSizeChanges } from "/raw-frame-size-data.js";
+  loadNativeLiveRawResources } from "/petz/native-live-raw-resources.js";
+import { NATIVE_RAW_FRAME_SIGNATURE, NativeRawFrameCacheError } from "/petz/native-raw-frame-cache.js";
+import { decodeRawFrameDirectory } from "/petz/raw-frame-directory.js";
+import { decodeRawBallFrame } from "/petz/raw-frame-data.js";
+import { decodeRawFrameSizeChanges } from "/petz/raw-frame-size-data.js";
 
 export default async function runNativeLiveRawResourcesTests(test, equal) {
   function rejects(work, text) {

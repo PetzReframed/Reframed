@@ -1,18 +1,18 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {nativeFamilyRoomToyKind,nativeFamilyRoomToyTables} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeFamilyRoomToyPhases} from '../../web/native-family-room-toy-phases.js';
-import {createNativeLegacyVacuum} from '../../web/native-legacy-vacuum.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {createNativeAlpoGrabbed} from '../../web/native-alpo-grabbed.js';
-import {createNativeLightFrameHost} from '../../web/native-light-frame-host.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeAdoptionBallConstruction} from '../../web/native-adoption-ball-construction.js';
-import {createNativeAdoptionStarterToyConstruction} from '../../web/native-adoption-starter-toy-construction.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {nativeFamilyRoomToyKind,nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeFamilyRoomToyPhases} from '../../web/petz/native-family-room-toy-phases.js';
+import {createNativeLegacyVacuum} from '../../web/petz/native-legacy-vacuum.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativeAlpoGrabbed} from '../../web/petz/native-alpo-grabbed.js';
+import {createNativeLightFrameHost} from '../../web/petz/native-light-frame-host.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
 // Owner-reported game stops (reported-bugs.md, 2026-10-31, worker runtime, Family Room).
 const row=container=>{const m=inventory.find(x=>x.container===container);assert.ok(m,container);return m;};
 function fixture(){

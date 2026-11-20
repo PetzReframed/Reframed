@@ -24,7 +24,7 @@ class PeerCombatPlanEvidence(unittest.TestCase):
    c=self.instructions(a,126)
    for delta,w in {0x51:('mov','edx, dword ptr [esi]'),0x59:('mov','byte ptr [esi + 0x4b6c], 0'),0x60:('call','dword ptr [edx + 0x84]'),0x66:('mov','al, byte ptr [esp + 0x10]'),0x6c:('neg','al'),0x6e:('sbb','eax, eax'),0x70:('add',f'eax, {hex(end)}'),0x74:('call','0x4d32f0')}.items():self.assertEqual(c[a+delta],w)
  def test_all32_breed_wrapper_bindings(self):
-  root=Path(os.environ['PETZ_GAME_DIR']);exports={e.ordinal:e.address+self.pe.OPTIONAL_HEADER.ImageBase for e in self.pe.DIRECTORY_ENTRY_EXPORT.symbols};source=(Path(__file__).parents[2]/'web/native-breed-startup-values.js').read_text(encoding='utf-8');rows=[json.loads(row)for row in re.findall(r'\{"name"[^\n]+\}',source)];self.assertEqual(len(rows),32)
+  root=Path(os.environ['PETZ_GAME_DIR']);exports={e.ordinal:e.address+self.pe.OPTIONAL_HEADER.ImageBase for e in self.pe.DIRECTORY_ENTRY_EXPORT.symbols};source=(Path(__file__).parents[2]/'web/petz/native-breed-startup-values.js').read_text(encoding='utf-8');rows=[json.loads(row)for row in re.findall(r'\{"name"[^\n]+\}',source)];self.assertEqual(len(rows),32)
   for row in rows:
    module=pefile.PE(str(root/'Resource'/('Catz'if row['name'].endswith('.cat')else'Dogz')/row['name']));imports={e.address:e.ordinal for library in module.DIRECTORY_ENTRY_IMPORT for e in library.imports}
    for slot,expected in [(0x664,0x4f3ed0),(0x724,0x4f59f0)]:

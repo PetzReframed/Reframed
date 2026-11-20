@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {execFileSync} from 'node:child_process';
-import {createBrowserFontPlatform,installBrowserFontPlatform} from '../../web/browser-font-platform.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createBrowserFontPlatform,installBrowserFontPlatform} from '../../web/petz/browser-font-platform.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 const enabled=process.platform==='win32',payload=enabled?JSON.parse(execFileSync('.venv/Scripts/python.exe',['-c','import json;from petz.native_font_resources import native_font_resource_packet;print(json.dumps(native_font_resource_packet((0,1),(1,))))'],{encoding:'utf8',maxBuffer:4*1024*1024})):null;
 function fixture(){const surface=createBrowserSurfacePlatform(createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)})),platform=createBrowserFontPlatform({surface,payload}),world={...surface.hostServices};installBrowserFontPlatform(world,platform);const dc=surface.createMemoryContext();return {surface,platform,world,dc};}
 const font=f=>f.world.createFontA(10,0,0,0,700,0,0,0,0,0,0,0,0,'MS Sans Serif');

@@ -1,4 +1,4 @@
-import {createNativeActorStorage,nativeActorRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeActorStorage,nativeActorRecordViews} from '../../web/petz/native-actor-storage.js';
 // The five mini-game result pairs (PetzInfo +5bc44, 40 bytes: wins and games played of the obstacle course,
 // Mr Bonez, Mr Knight, Prairie Dog and Scarab Crunch) each test pet starts with, and room pets for the
 // mini-game fixtures. No saved pet file is read: three pets have never played, and the female calico cat

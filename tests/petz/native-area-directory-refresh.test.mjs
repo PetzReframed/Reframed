@@ -1,11 +1,11 @@
-import {createNativeCatalogDirectoryRefresh} from '../../web/native-catalog-directory-refresh.js';
+import {createNativeCatalogDirectoryRefresh} from '../../web/petz/native-catalog-directory-refresh.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeRuntimeCatalogStorage} from '../../web/native-runtime-catalog-storage.js';
-import {createNativeBreedLoadInfo,nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
-import {createNativeAreaDirectoryRefresh} from '../../web/native-area-directory-refresh.js';
-import {NATIVE_RUNTIME_AREA_SIGNATURE} from '../../web/native-runtime-area-file-filter.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeRuntimeCatalogStorage} from '../../web/petz/native-runtime-catalog-storage.js';
+import {createNativeBreedLoadInfo,nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {createNativeAreaDirectoryRefresh} from '../../web/petz/native-area-directory-refresh.js';
+import {NATIVE_RUNTIME_AREA_SIGNATURE} from '../../web/petz/native-runtime-area-file-filter.js';
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),text=b=>typeof b==='string'?b:String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 function saved(){const b=new Uint8Array(8+NATIVE_RUNTIME_AREA_SIGNATURE.length),d=new DataView(b.buffer);d.setUint32(0,0x05000000,true);d.setInt32(4,NATIVE_RUNTIME_AREA_SIGNATURE.length,true);b.set(ansi(NATIVE_RUNTIME_AREA_SIGNATURE).subarray(0,-1),8);return b;}
 function fixture(names=[]){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(165)}),fs=createBrowserRuntimeFilesystem({files:names.map(([name,bytes])=>({path:'C:\\Game\\Resource\\Area\\'+name,bytes})),directories:['C:\\Game','C:\\Game\\Resource\\Area'],currentDirectory:'C:\\Game'}),exits=[],world={...heap.hostServices,...fs.hostServices,registerNativeExitHandler:f=>exits.push(f),getShlGlobals:()=>({field38:ansi('C:\\Game')}),getNativePetSaveStackBytes:n=>new Uint8Array(n),getNativeOberonAreaLoadingStackBytes:n=>new Uint8Array(n),getNativeAreaDirectoryRefreshStackBytes:n=>new Uint8Array(n).fill(165),stricmp:(a,b)=>{a=text(a).toLowerCase();b=text(b).toLowerCase();return a<b?-1:a>b?1:0;}};const catalogs=createNativeRuntimeCatalogStorage(world,heap.registerStaticStorage(new Uint8Array(0x281)));catalogs.initialize();const api=createNativeAreaDirectoryRefresh(world);function rows(entries,capacity=entries.length){world.freeNativePetConstruction(world.global66a578);world.global66a578=world.allocateNativePetConstruction(Math.max(1,capacity*0x430));world.global66a57c=entries.length;world.global66a580=capacity;const info=createNativeBreedLoadInfo(world);for(let i=0;i<entries.length;i++){const [name,flags=0]=entries[i],row=nativeLoadInfoRows(world.global66a578)[i];info.construct(row,-1,ansi(name));row.field202.set(ansi('\\Resource\\Area\\'+name+'.env'));row.field314=flags;}}return{heap,fs,world,api,rows,close(){for(const fn of exits.reverse())fn();assert.equal(heap.diagnostics().heapAllocations,0);assert.equal(heap.stackDiagnostics().frames,0);}};}

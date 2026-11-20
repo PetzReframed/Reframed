@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createBrowserLicenceDialog,validateBrowserHelpMenu} from '../../web/browser-help-content.js';
-import {createBrowserModService} from '../../web/browser-mod-service.js';
+import {createBrowserLicenceDialog,validateBrowserHelpMenu} from '../../web/petz/browser-help-content.js';
+import {createBrowserModService} from '../../web/petz/browser-mod-service.js';
 import {buildPack,buildArchive,skinBmp,ENGINE} from './mod-pack-fixture.mjs';
 import {idbModel} from '../shared/mod-music-idb-model.mjs';
 function dom(){

@@ -20,7 +20,7 @@ from tests.petz.check_browser_native_family_mode_upgrade import close_game,FIELD
 from tests.petz.native_checkpoint_options import checkpoint_option
 ROOT=Path(__file__).parents[2]
 STATE=r"""async(R,C,G,remember)=>{const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean),tok=p=>p?h.token(p):0,text=p=>String.fromCharCode(...p).split('\0')[0];
- const{isNativeSouthSeasAreaTable}=await import('/native-south-seas-construction.js');
+ const{isNativeSouthSeasAreaTable}=await import('/petz/native-south-seas-construction.js');
  const canonical=isNativeSouthSeasAreaTable(a.field0),basket=all.find(p=>p.execution.field0?.module?.container==='Toyz/Wicker Basket.toy');
  if(remember){if(!canonical)throw Error('South Seas required');G.containedTheme={area:a,theme:a.fieldc90.fieldc,ship:a.fieldc8c};}
  const row=p=>{if(!p)return null;try{const s=p.execution;return{token:tok(p),id:s.field3694&65535,module:s.field0?.module?.container,selector:s.field399c,properties:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+4*i).toString(16)]),rect:[s.field140,s.field144,s.field148,s.field14c],grab:[s.field3bb0,s.field3bb4,s.field3bb8,s.field3bbc],host:tok(s.field3b64),ownHost:tok(s.field3430),hostName:text(s.field3430.field9),held:s.field3c38===w.global66a338,baskable:!!s.flag365c,grabbable:!!s.flag3667,saveable:!!s.flag366a,registered:all.includes(p),band:p===basket?[s.field3c68,s.field3c6c,s.field3c70,s.field3c74]:null};}catch(e){if(!/has not been freed/.test(e.message))throw e;return{freed:true};}};
@@ -114,7 +114,7 @@ def run(browser,origin,runtime,out):
         save('saved-rows',beforeRefresh=live,parentRows=parent_rows,childRows=child_rows)
         assert parent_rows==[{k:lb[k] for k in FIELDS}],(parent_rows,lb)
         assert child_rows==[{k:lc[k] for k in FIELDS}],(child_rows,lc)
-        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         go('South Seas');restored=state();save('restored',restored=restored)
         assert restored['canonical'] and not restored['forced'] and restored['roster']==0,restored
@@ -132,7 +132,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['worker','main'],default='worker');parser.add_argument('--evidence-prefix',required=True);args=parser.parse_args()
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
     hashes=lambda:{str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ROOT/'web').rglob('*.js'))}
-    proof={'before':hashes(),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'helperHashes':{name:hashlib.sha256((ROOT/'tests'/name).read_bytes()).hexdigest() for name in ['check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_cleanup.py','check_browser_native_held_toy_position.py','check_browser_native_garden.py','check_browser_native_flower_seeds.py','check_browser_native_family_mode_upgrade.py','native_application_context.py','native_checkpoint_options.py']}}
+    proof={'before':hashes(),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'helperHashes':{name:hashlib.sha256((ROOT/'tests'/'petz'/name).read_bytes()).hexdigest() for name in ['check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_cleanup.py','check_browser_native_held_toy_position.py','check_browser_native_garden.py','check_browser_native_flower_seeds.py','check_browser_native_family_mode_upgrade.py','native_application_context.py','native_checkpoint_options.py']}}
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
     class Handler(base):
         def log_message(self,*args):pass

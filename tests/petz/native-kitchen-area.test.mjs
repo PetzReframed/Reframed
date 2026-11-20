@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory}from'../../web/native-runtime-memory.js';
-import {createNativeKitchenConstruction,nativeKitchenTables,NATIVE_KITCHEN_MODULE_SHA256,isNativeKitchenAreaTable}from'../../web/native-kitchen-construction.js';
-import {createNativeKitchenInitialization}from'../../web/native-kitchen-initialization.js';
-import {createNativeKitchenLifecycle}from'../../web/native-kitchen-lifecycle.js';
-import {isNativeSceneAreaTable,nativeSceneOfAreaTable,isNativeSceneDownloadTable,isNativeSceneBannerTable}from'../../web/native-scene-area-tables.js';
-import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides}from'../../web/native-scene-area-virtuals.js';
-import {isNativeDownloadAreaDownloadTable,isNativeDownloadAreaBannerTable}from'../../web/native-download-area-construction.js';
-import {runNativeSynchronousTask}from'../../web/native-runtime-continuation.js';
+import {createNativeRuntimeMemory}from'../../web/shared/native-runtime-memory.js';
+import {createNativeKitchenConstruction,nativeKitchenTables,NATIVE_KITCHEN_MODULE_SHA256,isNativeKitchenAreaTable}from'../../web/petz/native-kitchen-construction.js';
+import {createNativeKitchenInitialization}from'../../web/petz/native-kitchen-initialization.js';
+import {createNativeKitchenLifecycle}from'../../web/petz/native-kitchen-lifecycle.js';
+import {isNativeSceneAreaTable,nativeSceneOfAreaTable,isNativeSceneDownloadTable,isNativeSceneBannerTable}from'../../web/petz/native-scene-area-tables.js';
+import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides}from'../../web/petz/native-scene-area-virtuals.js';
+import {isNativeDownloadAreaDownloadTable,isNativeDownloadAreaBannerTable}from'../../web/petz/native-download-area-construction.js';
+import {runNativeSynchronousTask}from'../../web/petz/native-runtime-continuation.js';
 // Kitchen.env Area_Kitchen: constructor 10002310, GetSprite 10003260,
 // RealInitArea 10002660, SetAdjRegion 10002d20, RealFillOnce 10002b00, RunUpdate 10002490.
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeAreaConstructionScratch:()=>new Uint8Array(52),getScriptCallbackGlobals:()=>({field4fc:3}),getNativeKitchenInitializationStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativeKitchenLifecycleStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},module={container:'Area/Kitchen.env',sha256:NATIVE_KITCHEN_MODULE_SHA256};return{heap,world,module,construct:raw=>createNativeKitchenConstruction(world).construct(raw,module),api:createNativeKitchenInitialization(world),life:createNativeKitchenLifecycle(world)};}

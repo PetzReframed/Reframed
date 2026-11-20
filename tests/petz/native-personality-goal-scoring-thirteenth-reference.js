@@ -1,13 +1,13 @@
-// Reference copy of web/native-personality-goal-scoring.js before the thirteenth speed pass; native-goal-scoring-fast.test.mjs compares the current module with it.
-import {createNativePetSocialObjects} from '../../web/native-pet-social-objects.js';
+// Reference copy of web/petz/native-personality-goal-scoring.js before the thirteenth speed pass; native-goal-scoring-fast.test.mjs compares the current module with it.
+import {createNativePetSocialObjects} from '../../web/petz/native-pet-social-objects.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types-thirteenth-reference.js';
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativeGenomeValues} from '../../web/native-genome-startup.js';
-import {createNativeTraitMapping} from '../../web/native-trait-mapping.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeGenomeValues} from '../../web/petz/native-genome-startup.js';
+import {createNativeTraitMapping} from '../../web/petz/native-trait-mapping.js';
 import {createNativePersonalityWillingness} from './native-personality-willingness-thirteenth-reference.js';
-import {createNativeDataValueComparison} from '../../web/native-data-value-comparison.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
+import {createNativeDataValueComparison} from '../../web/petz/native-data-value-comparison.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
 //530b00 relationship score,531760 identity average,532840 sprite attitudes.
 export function createNativePersonalityGoalScoring(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native relationship scoring requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native relationship scoring requires synchronous ${name}.`);return r;};

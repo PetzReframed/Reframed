@@ -3,7 +3,7 @@ from pathlib import Path
 import pefile
 
 EXE_SHA256='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'
-# EdibleSprite (ToySprite3D) bodies ported in web/native-edible-toy-clicks.js, through their final RET.
+# EdibleSprite (ToySprite3D) bodies ported in web/petz/native-edible-toy-clicks.js, through their final RET.
 BODIES={(0x4ec6b0,0x4ec799):'43bc47c850f8df8663a02ca7056677372593c664adc53097f22add2e4d4221e5', #RunClicksGrabbed
  (0x4ec7a0,0x4ec92b):'bea739f0dda8a674b09836c881733a20e37407c8539c1e304e86feb248dd4291', #RunClicksDropped
  (0x4ec930,0x4ecc21):'e57f1e0bf4aa36659b30d0fab4ade63d31de4bd85f1aa874adfb973d18e6791d', #+2ec held update

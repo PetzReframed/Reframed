@@ -9,12 +9,12 @@
 // is replaced by a logging wrapper.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as NEW from '../../web/native-script-sprite-clone.js';
+import * as NEW from '../../web/petz/native-script-sprite-clone.js';
 import * as OLD from './native-script-sprite-clone-fifteenth-reference.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage, createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeScriptSpriteConstruction} from '../../web/native-script-sprite-construction.js';
-import {createNativeAlpoInitialization} from '../../web/native-alpo-initialization.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage, createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeScriptSpriteConstruction} from '../../web/petz/native-script-sprite-construction.js';
+import {createNativeAlpoInitialization} from '../../web/petz/native-alpo-initialization.js';
 
 function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const hash = bytes => { let h = 2166136261; for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 16777619); return h >>> 0; };

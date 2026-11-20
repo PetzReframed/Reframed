@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeTextureSources, createNativeTextureCacheStorage } from "../../web/native-texture-sources.js";
-import { createNativeTextureDataStorage } from "../../web/native-texture-images.js";
+import { createNativeTextureSources, createNativeTextureCacheStorage } from "../../web/petz/native-texture-sources.js";
+import { createNativeTextureDataStorage } from "../../web/petz/native-texture-images.js";
 import { createNativeTextureOwnership, createNativeTextureStorage,
-  NATIVE_TEXTURE_BASE_VTABLE } from "../../web/native-texture-ownership.js";
-import { NATIVE_REFERENCE_LINK_BASE_VTABLE } from "../../web/native-reference-link.js";
-import { createNativeBallzTextures } from "../../web/native-ballz-textures.js";
+  NATIVE_TEXTURE_BASE_VTABLE } from "../../web/petz/native-texture-ownership.js";
+import { NATIVE_REFERENCE_LINK_BASE_VTABLE } from "../../web/petz/native-reference-link.js";
+import { createNativeBallzTextures } from "../../web/petz/native-ballz-textures.js";
 
 const pathBytes = text => Uint8Array.from([...text].map(c => c.charCodeAt(0)).concat(0));
 const pathText = bytes => String.fromCharCode(...bytes.subarray(0, bytes.indexOf(0)));

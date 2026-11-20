@@ -1,14 +1,14 @@
-// Reference copy of web/native-weather-update.js before the outdoor-scene speed pass (2026-11-01); native-outdoor-scenes-fast.test.mjs compares the current module with it.
-import {createNativeWeatherSpawning} from '../../web/native-weather-spawning.js';
-import {NATIVE_WEATHER_PARTICLE_TABLES,nativeWeatherParticleKind,createNativeWeatherParticles} from '../../web/native-weather-particles.js';
-import {NATIVE_WEATHER_SPRITE_TABLES,nativeWeatherSpriteKind} from '../../web/native-weather-sprite-construction.js';
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeAlpoUpdatePhases} from '../../web/native-alpo-update-phases.js';
-import {createNativePetUpdatePhases} from '../../web/native-pet-update-phases.js';
-import {createNativePetUpdate} from '../../web/native-pet-update.js';
-import {createNativeAlpoDrawPoint} from '../../web/native-alpo-draw-point.js';
-import {createNativeToySceneMembership} from '../../web/native-toy-scene-membership.js';
+// Reference copy of web/petz/native-weather-update.js before the outdoor-scene speed pass (2026-11-01); native-outdoor-scenes-fast.test.mjs compares the current module with it.
+import {createNativeWeatherSpawning} from '../../web/petz/native-weather-spawning.js';
+import {NATIVE_WEATHER_PARTICLE_TABLES,nativeWeatherParticleKind,createNativeWeatherParticles} from '../../web/petz/native-weather-particles.js';
+import {NATIVE_WEATHER_SPRITE_TABLES,nativeWeatherSpriteKind} from '../../web/petz/native-weather-sprite-construction.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeAlpoUpdatePhases} from '../../web/petz/native-alpo-update-phases.js';
+import {createNativePetUpdatePhases} from '../../web/petz/native-pet-update-phases.js';
+import {createNativePetUpdate} from '../../web/petz/native-pet-update.js';
+import {createNativeAlpoDrawPoint} from '../../web/petz/native-alpo-draw-point.js';
+import {createNativeToySceneMembership} from '../../web/petz/native-toy-scene-membership.js';
 const nil=x=>x===null||x===0;
 export const nativeWeatherUpdateHostKind=t=>['rain','snow'].map(k=>[NATIVE_WEATHER_PARTICLE_TABLES[k].host,'particle']).concat(['rain','snow'].map(k=>[NATIVE_WEATHER_SPRITE_TABLES[k].host,'maker'])).find(([table])=>table===t)?.[1]??null;
 // WeatherParticle4f02b0 and WeatherMaker4f0bc0 retain live virtual/flag reloads.

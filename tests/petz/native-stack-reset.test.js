@@ -1,4 +1,4 @@
-import { createNativeStackReset } from "/native-stack-reset.js";
+import { createNativeStackReset } from "/petz/native-stack-reset.js";
 
 export default async function(test, equal, assert) {
   const END = 0x40000001, ALT_END = 0x40000016, RAND = 0x4000002f, VERB = 0x40000032;

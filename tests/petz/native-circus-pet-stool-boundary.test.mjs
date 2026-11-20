@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {boundaryOccupants} from './native-circus-pet-stool-fixture.mjs';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSpriteBoundary} from '../../web/native-sprite-boundary.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetStateOnLedge} from '../../web/native-pet-state-on-ledge.js';
-import {NATIVE_LEDGE_REFERENCE_TABLE} from '../../web/native-alpo-physics-area.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSpriteBoundary} from '../../web/petz/native-sprite-boundary.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetStateOnLedge} from '../../web/petz/native-pet-state-on-ledge.js';
+import {NATIVE_LEDGE_REFERENCE_TABLE} from '../../web/petz/native-alpo-physics-area.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 test('real boundary null token is numeric zero through real State48 entry/exit occupancy',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},api=createNativeSpriteBoundary(world);
  const boundary=api.construct(world.allocateNativePetConstruction(48),{field0:10,field4:100,field8:200,fieldc:112},0,1);

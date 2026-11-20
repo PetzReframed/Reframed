@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {NATIVE_KITCHEN_MODULE_SHA256} from '../../web/native-kitchen-construction.js';
-import {createNativeKitchenCabinet,nativeKitchenCabinetTables,isNativeKitchenCabinetTable,isNativeKitchenCabinetHostTable,NATIVE_KITCHEN_CABINET_TABLES} from '../../web/native-kitchen-cabinet.js';
-import {initializeNativeFilmstripCache} from '../../web/native-filmstrip-loading.js';
-import {NATIVE_KITCHEN_RESOURCE_INVENTORY} from '../../web/native-kitchen-resource-inventory.js';
-import {createNativeAdoptionBallConstruction} from '../../web/native-adoption-ball-construction.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_KITCHEN_MODULE_SHA256} from '../../web/petz/native-kitchen-construction.js';
+import {createNativeKitchenCabinet,nativeKitchenCabinetTables,isNativeKitchenCabinetTable,isNativeKitchenCabinetHostTable,NATIVE_KITCHEN_CABINET_TABLES} from '../../web/petz/native-kitchen-cabinet.js';
+import {initializeNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
+import {NATIVE_KITCHEN_RESOURCE_INVENTORY} from '../../web/petz/native-kitchen-resource-inventory.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
 // Sprite_Cabn 4df240..4e0811 as Kitchen.env 10002dd0 builds its cabinets.
 // Initialization reads the original Kitchen_CabinetA filmstrip (DoorA, ToyzA,
 // OpenA, ShutA) from the imported Kitchen.env.
@@ -108,7 +108,7 @@ test('deleting a cabinet saves its openness, frees both vectors and the allocati
 });
 
 test('shared dispatch reaches the cabinet bodies: drop test, delete, class ID, draw point and Host +14',async()=>{
- const {createNativeAlpoDropTargets}=await import('../../web/native-alpo-drop-targets.js'),{createNativeActorDeletion}=await import('../../web/native-actor-deletion.js'),{createNativeGoalTargetTypes}=await import('../../web/native-goal-target-types.js'),{isNativeAlpoDrawPointTable}=await import('../../web/native-alpo-draw-point.js');
+ const {createNativeAlpoDropTargets}=await import('../../web/petz/native-alpo-drop-targets.js'),{createNativeActorDeletion}=await import('../../web/petz/native-actor-deletion.js'),{createNativeGoalTargetTypes}=await import('../../web/petz/native-goal-target-types.js'),{isNativeAlpoDrawPointTable}=await import('../../web/petz/native-alpo-draw-point.js');
  const f=fixture(),{actor,s}=built(f,0),seen=[];childVirtuals(f,seen);const toy=toyFixture(f,'bowl',s.field3c80+1,s.field3c84+1);s.field353c=2;s.field3b64=null;
  assert.equal(createNativeAlpoDropTargets(f.world).invoke(actor,s.field0,0x1a4,toy),2);
  assert.equal(createNativeGoalTargetTypes(f.world).invoke(actor,s.field0,0x188),0xd1);assert.ok(isNativeAlpoDrawPointTable(s.field0));
@@ -116,7 +116,7 @@ test('shared dispatch reaches the cabinet bodies: drop test, delete, class ID, d
 });
 
 
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
 import {gameFile} from './game-files.mjs';
 test('cabinet tests a released actual suitcase through inherited center and admission byte',()=>{
  const f=fixture();Object.assign(f,built(f));const s=f.actor.execution,box=createNativeCaseConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x43bc));
@@ -155,7 +155,7 @@ test('a full cabinet spurts a refused real toy through the shared SpurtFromShelf
 // A basket is caseable (Sprite_Bask 4931e0 sets +365d) and holds no pet here, so an open cabinet
 // takes it (GetDropTest 4dfa90 answers 2). The cabinet's own strip stands in for the basket's AwayA.
 test('a basket placed in a cabinet cell runs its +1cc PutStuffInShelf 493560 on its own children',async()=>{
- const [{nativeFamilyRoomToyTables},{NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY},{createNativeActorStorage}]=await Promise.all([import('../../web/native-family-room-toy-construction.js'),import('../../web/native-family-room-toy-resource-inventory.js'),import('../../web/native-actor-storage.js')]);
+ const [{nativeFamilyRoomToyTables},{NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY},{createNativeActorStorage}]=await Promise.all([import('../../web/petz/native-family-room-toy-construction.js'),import('../../web/petz/native-family-room-toy-resource-inventory.js'),import('../../web/petz/native-actor-storage.js')]);
  const f=fixture(),{api,actor,s}=built(f,0),moves=[],listed=[];s.field353c=2;
  f.world.moveNativeAlpoToHost4cdf00=(_m,a,host,slot)=>{moves.push(slot);f.heap.writePointer(host.field110,slot*4,a);};
  f.world.getNativeSpriteBaskStackBytes=(_a,n)=>new Uint8Array(n);f.world.enumerateNativeSpriteBaskChildren4c0c90=(host,_v,_p,flags)=>listed.push([host,flags]);

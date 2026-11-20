@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
 function fixture(){const events=[],owner=new Uint8Array(0x3000).fill(0xa5),handle={},world={regOpenKeyExA(root,path,zero,access,out){events.push(['open',root,path,zero,access]);out.field0=handle;return 0;},regCloseKey(key){assert.equal(key,handle);events.push(['close']);return 0;}};const api=createNativeOptionStorage(world);api.initialize(owner);return{events,owner,world,api,handle};}
 test('static names retain padding; missing values preserve bytes and close the acquired key',()=>{
  const f=fixture(),out=new Int32Array([-1]);assert.equal(f.owner[128],165);assert.equal(f.owner[0x1080],165);assert.equal(f.owner[0x2080],165);

@@ -39,7 +39,7 @@ class NativeMiniGameInitializationEvidence(unittest.TestCase):
     def test_all_complete_bodies_including_entire_common_init_and_vector_helpers(self):
         for a,(n,digest) in BODIES.items():self.assertEqual(sha256(self.pe.get_data(a-0x400000,n)).hexdigest(),digest,hex(a))
     def test_exact_borrowed_prize_names_addresses_aliases_and_sentinels(self):
-        text=(Path(__file__).parents[2]/'web/native-mini-game-prize-data.js').read_text()
+        text=(Path(__file__).parents[2]/'web/petz/native-mini-game-prize-data.js').read_text()
         data=json.loads(text.split('Object.freeze(',1)[1].rsplit(');',1)[0])
         self.assertEqual({key:len(rows)-1 for key,rows in data.items()},{'0x657d30':53,'0x657e08':54,'0x657ee4':57})
         for key,rows in data.items():

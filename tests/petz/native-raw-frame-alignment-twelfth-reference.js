@@ -1,5 +1,5 @@
-import { nativeBallzDwords } from "../../web/native-ballz-storage.js";
-import { nativeRuntimeMemoryFor } from "../../web/native-runtime-memory.js";
+import { nativeBallzDwords } from "../../web/petz/native-ballz-storage.js";
+import { nativeRuntimeMemoryFor } from "../../web/shared/native-runtime-memory.js";
 // XBallzData::{Catz,Dogz}UpdateAlignmentList; original Petz 5.exe (8679424 bytes)
 // SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only PeFile + Capstone verified whole bodies [entry,end), including RET:

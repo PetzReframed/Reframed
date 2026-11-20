@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
-import { createNativeActorStorage, createNativeHeapRecordViews, nativeActorStorageExecution, nativeHeapRecordHasDirectFields, nativeActorDwords, nativePlainHeapRecord } from "../../web/native-actor-storage.js";
-import { createNativeAlpoConstruction } from "../../web/native-alpo-construction.js";
-import { createNativeScriptSpriteConstruction } from "../../web/native-script-sprite-construction.js";
-import { createNativeSpriteConstruction } from "../../web/native-sprite-construction.js";
-import { createNativeFudgerControls } from "../../web/native-fudger-controls.js";
-import { createNativePetConstruction } from "../../web/native-pet-construction.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { createNativeActorStorage, createNativeHeapRecordViews, nativeActorStorageExecution, nativeHeapRecordHasDirectFields, nativeActorDwords, nativePlainHeapRecord } from "../../web/petz/native-actor-storage.js";
+import { createNativeAlpoConstruction } from "../../web/petz/native-alpo-construction.js";
+import { createNativeScriptSpriteConstruction } from "../../web/petz/native-script-sprite-construction.js";
+import { createNativeSpriteConstruction } from "../../web/petz/native-sprite-construction.js";
+import { createNativeFudgerControls } from "../../web/petz/native-fudger-controls.js";
+import { createNativePetConstruction } from "../../web/petz/native-pet-construction.js";
 
 test('four Ballz draw stacks project plain native fields without classifying fresh empty type lists',()=>{
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});

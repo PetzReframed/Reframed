@@ -85,13 +85,13 @@ class VoiceServerTests(unittest.TestCase):
             self.assertIn("default-src 'self'", policy)
             self.assertEqual(response.headers['Permissions-Policy'], 'microphone=(self)')
             self.assertEqual(response.headers['Cross-Origin-Embedder-Policy'], 'require-corp')
-        with self.fetch('/browser-voice-recognizer-worker.js') as response:
+        with self.fetch('/petz/browser-voice-recognizer-worker.js') as response:
             self.assertEqual(response.status, 200)
             policy = response.headers['Content-Security-Policy']
             self.assertIn("script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval';", policy)
             self.assertIn("default-src 'self'", policy)
         # The page, its modules and the game worker script: WebAssembly only.
-        for path in ('/browser-voice-capture.js', '/browser-voice-matcher.js', '/', '/browser-native-application-worker.js', '/native-wasm-kernels.js'):
+        for path in ('/petz/browser-voice-capture.js', '/petz/browser-voice-matcher.js', '/', '/petz/browser-native-application-worker.js', '/petz/native-wasm-kernels.js'):
             with self.subTest(path=path), self.fetch(path) as response:
                 policy = response.headers['Content-Security-Policy']
                 self.assertIn("script-src 'self' 'wasm-unsafe-eval';", policy)

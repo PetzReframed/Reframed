@@ -20,8 +20,8 @@ class SourceParity(unittest.TestCase):
    for name,body in changed.items():targets[name].write_text(rewrite(body,ROOT/'web'),encoding='utf8')
    body=(ROOT/'tests/petz/native-nursery-props.test.mjs').read_text(encoding='utf8')
    body+=r'''
-import {createNativeSoundBufferPool} from '../../web/native-sound-mixer.js';
-import {createNativeSoundStartup} from '../../web/native-sound-startup.js';
+import {createNativeSoundBufferPool} from '../../web/petz/native-sound-mixer.js';
+import {createNativeSoundStartup} from '../../web/petz/native-sound-startup.js';
 import {install,read,remove,mobileUpdate,mobileCall,mobileSound,mobileGroup,mobileDestroy} from '/__nursery-mobile/observer.mjs';
 function selected(){const f=initializerFixture('mobile');createNativeNurseryProps(f.world).initializeMobile(f.actor,123,null);const area={fieldc70:f.actor},s=f.actor.execution;s.field28=f.alloc(0x6c);s.field3b64=area;const shell={field368:1,field540:1};Object.assign(f.world,{global66a820:area,global66ab54:{execution:{field140:100,field144:100,field148:200,field14c:200}},getShlGlobals:()=>shell,getNativeSoundMixerGlobals:()=>({field65b4c0:createNativeSoundBufferPool(f.heap.registerStaticStorage(new Uint8Array(80*0x15c)))})});install({owners:{world:f.world,heap:f.heap,windows:{clientElement:()=>({clientWidth:100,clientHeight:100,getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})})}}});return f;}
 test('selected yielded update preserves values, forwarding and per-yield ancestry',()=>{const f=selected(),result={},log=[];try{const task=mobileUpdate(f.world,f.actor,'mobile',function*(){log.push('begin');mobileGroup(f.world,f.actor,'TurnA',()=>log.push('group'));const sent=yield 'wait';log.push(sent);return result;});assert.deepEqual(task.next(),{done:false,value:'wait'});mobileCall(f.world,f.actor,'mobile','click',()=>log.push('between'));assert.equal(read().rows[1].parent,null);assert.deepEqual(task.next(7),{done:true,value:result});assert.deepEqual(log,['begin','group','between',7]);assert.equal(read().rows[0].completed,true);assert.deepEqual(read().rows[0].groups,['TurnA']);}finally{remove();}});

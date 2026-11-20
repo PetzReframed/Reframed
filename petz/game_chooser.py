@@ -3,7 +3,7 @@
 Petz 5's page is "/" whatever the setting. Off, the site is Petz 5 alone: nothing of the chooser or of Oddballz, the
 second game, is served. On, the chooser (web/games/) is at GAMES_PAGE and the Oddballz page at ODDBALLZ_PAGE
 (petz/server.py), and the game learns of it through /api/runtime-config ("gameChooser": true), for the Games button
-of its Welcome page (web/browser-intro-pages.js).
+of its Welcome page (web/petz/browser-intro-pages.js).
 """
 import re
 

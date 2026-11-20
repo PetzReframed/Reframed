@@ -1,11 +1,11 @@
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeApplicationUiResources} from '../../web/native-application-ui-resources.js';
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createBrowserWindowPlatform} from '../../web/browser-window-platform.js';
-import {createBrowserIntroDialogPlatform} from '../../web/browser-intro-dialog-platform.js';
-import {createNativeEditorAreaExit} from '../../web/native-editor-area-exit.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeApplicationUiResources} from '../../web/petz/native-application-ui-resources.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserWindowPlatform} from '../../web/petz/browser-window-platform.js';
+import {createBrowserIntroDialogPlatform} from '../../web/petz/browser-intro-dialog-platform.js';
+import {createNativeEditorAreaExit} from '../../web/petz/native-editor-area-exit.js';
 
 // Platform integration only: original edit-control template with a test dialog
 // procedure; the CString reader is the actual recovered 491360 implementation.

@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetUpdateEnvironment} from '../../web/native-pet-update-environment.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetIdentityInfo} from '../../web/native-pet-identity-info.js';
-import {createNativePetManagers} from '../../web/native-pet-managers.js';
+import {createNativePetUpdateEnvironment} from '../../web/petz/native-pet-update-environment.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetIdentityInfo} from '../../web/petz/native-pet-identity-info.js';
+import {createNativePetManagers} from '../../web/petz/native-pet-managers.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(0x4be4),actor=createNativeActorStorage(heap,raw,'pet');actor.execution.field0={address:123};const world={},ops=createNativePetUpdateEnvironment(world);return{heap,raw,actor,s:actor.execution,world,ops};}
 
 test('name pointer getter preserves TextInfo empty sentinel and exact live string allocation identity',()=>{
@@ -71,7 +71,7 @@ test('canonical layering calls real blink body with raw width and countdown effe
  assert.deepEqual([f.s.field322c,f.s.field3228,f.s.flag3e34,f.s.field3e30],[37,37,0,31]);assert.deepEqual(offsets,[0x2c,0x58]);assert.equal(draws,2);
 });
 
-test('reopening blink defaults to actual shared Biorhythm getters without an environment override',async()=>{const {nativePetzInfoTraits}=await import('../../web/native-petz-info-storage.js');const f=fixture();f.s.field0={address:0x5b7e28};f.s.field3e98=10;f.s.flag3e34=1;f.s.field3e38=37;const raw=f.heap.hostServices.allocateNativePetConstruction(9*0x2c),traits=nativePetzInfoTraits(raw);for(const t of traits){t.field0={address:0x5a95bc};t.field4=20;}f.s.field4b64={field9b0:{field0:raw}};f.world.nextRandom=()=>4;f.ops.handleMiscLayering(f.actor);assert.equal(f.s.flag3e34,0);assert.equal(f.s.field322c,37);assert.equal(f.s.field3e30,31);});
+test('reopening blink defaults to actual shared Biorhythm getters without an environment override',async()=>{const {nativePetzInfoTraits}=await import('../../web/petz/native-petz-info-storage.js');const f=fixture();f.s.field0={address:0x5b7e28};f.s.field3e98=10;f.s.flag3e34=1;f.s.field3e38=37;const raw=f.heap.hostServices.allocateNativePetConstruction(9*0x2c),traits=nativePetzInfoTraits(raw);for(const t of traits){t.field0={address:0x5a95bc};t.field4=20;}f.s.field4b64={field9b0:{field0:raw}};f.world.nextRandom=()=>4;f.ops.handleMiscLayering(f.actor);assert.equal(f.s.flag3e34,0);assert.equal(f.s.field322c,37);assert.equal(f.s.field3e30,31);});
 
 test('expired canonical layering scans the actual empty stack then consumes chance and timer RNG',()=>{
  const f=fixture();f.s.field0={address:0x5b7e28};f.s.flag3e34=1;f.s.field3e30=10;
@@ -92,8 +92,8 @@ test('reopening blink with a high biorhythm reaches Pet+820 alert(4) through the
 
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {createNativeBreedConstruction} from '../../web/native-breed-construction.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {createNativeBreedConstruction} from '../../web/petz/native-breed-construction.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 // Saved-world fixture clocks use the production monotonic DWORD pairing.
 const source=readFileSync(new URL('./native-saved-pet-world-fixture.js',import.meta.url),'utf8');
 function installSavedFixtureClock(world){const line='world.nextMilliseconds=()=>123;world.timeGetTime=()=>world.nextMilliseconds()>>>0;';assert.equal(source.split(line).length-1,1);assert.ok(source.indexOf(line)<source.indexOf('  admit();'));Function('world',line)(world);}

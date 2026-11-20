@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {nativeWildWestAreaTables,NATIVE_WILD_WEST_MODULE_SHA256,NATIVE_WILD_WEST_PUMP_BASE_BANDS,constrainNativeWildWestPumpToy} from '../../web/native-wild-west-area-construction.js';
-import {nativeWildWestPumpTables} from '../../web/native-wild-west-pump.js';
-import {nativeFamilyRoomToyTables} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeAlpoPhysics} from '../../web/native-alpo-physics.js';
-import {createNativeAdoptionBallConstruction} from '../../web/native-adoption-ball-construction.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {nativeWildWestAreaTables,NATIVE_WILD_WEST_MODULE_SHA256,NATIVE_WILD_WEST_PUMP_BASE_BANDS,constrainNativeWildWestPumpToy} from '../../web/petz/native-wild-west-area-construction.js';
+import {nativeWildWestPumpTables} from '../../web/petz/native-wild-west-pump.js';
+import {nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeAlpoPhysics} from '../../web/petz/native-alpo-physics.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
 
 function fixture(rect=[50,580,70,600],speed=100,kind='pillow'){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},alloc=n=>world.allocateNativePetConstruction(n),module={container:'Area/Wild West.env',sha256:NATIVE_WILD_WEST_MODULE_SHA256};

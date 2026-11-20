@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserBallzPoseDrawer} from '../../web/browser-ballz-pose-drawer.js';
-import {BallzPoseMissing,BallzPoseUnsupported,ballzPoseMatchesNative} from '../../web/browser-ballz-pose-replica.js';
+import {createBrowserBallzPoseDrawer} from '../../web/petz/browser-ballz-pose-drawer.js';
+import {BallzPoseMissing,BallzPoseUnsupported,ballzPoseMatchesNative} from '../../web/petz/browser-ballz-pose-replica.js';
 
 // The pose drawing worker's order of work and its answers, with a replica that draws what the test says.
 function fixture(render=(job,t)=>({left:1,top:2,width:1,height:1,pixels:Uint8Array.of(job.pet,job.sequence,Math.round(t*3)),mask:Uint8Array.of(1)}),onGame=null){

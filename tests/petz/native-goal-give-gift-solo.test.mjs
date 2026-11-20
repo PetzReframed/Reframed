@@ -1,14 +1,14 @@
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {createNativePetManagers} from '../../web/native-pet-managers.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativePetManagers} from '../../web/petz/native-pet-managers.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeGoalGiveGiftSolo} from '../../web/native-goal-give-gift-solo.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {constructNativeCursor} from '../../web/native-cursor-construction.js';
-import {createNativePetConstruction} from '../../web/native-pet-construction.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
+import {createNativeGoalGiveGiftSolo} from '../../web/petz/native-goal-give-gift-solo.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {constructNativeCursor} from '../../web/petz/native-cursor-construction.js';
+import {createNativePetConstruction} from '../../web/petz/native-pet-construction.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0},alloc=world.allocateNativePetConstruction;
  const cursor=constructNativeCursor(heap,alloc(0x3cdc),world);world.global66a338=cursor;world.getNativeNullSprite=()=>cursor;world.resolveReferenceLinkHead=(a,o)=>(a.execution??a)['field'+o.toString(16)];

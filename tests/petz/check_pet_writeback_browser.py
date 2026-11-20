@@ -36,7 +36,7 @@ with sync_playwright() as p:
         source = path.read_bytes()
         assert hashlib.sha256(source).hexdigest() == digest, f"{name} is not the expected private fixture"
         result = page.evaluate("""async values => {
-            const {inspectPetAssociations, patchPetLnz} = await import('/pet-save.js');
+            const {inspectPetAssociations, patchPetLnz} = await import('/petz/pet-save.js');
             const bytes = new Uint8Array(values), original = bytes.slice();
             const inspection = inspectPetAssociations(bytes);
             const patches = ['adult', 'juvenile'].map(stage => {
@@ -103,8 +103,8 @@ with sync_playwright() as p:
             (b"", b""),
         ]:
             resized = page.evaluate("""async ({values, adult, juvenile}) => {
-                const {inspectPetAssociations, replacePetLnz} = await import('/pet-save.js');
-                const {PetDocument} = await import('/pet-document.js');
+                const {inspectPetAssociations, replacePetLnz} = await import('/petz/pet-save.js');
+                const {PetDocument} = await import('/petz/pet-document.js');
                 const source = new Uint8Array(values), original = source.slice();
                 const before = inspectPetAssociations(source);
                 const replacements = ['juvenile', 'adult'].map(stage => {

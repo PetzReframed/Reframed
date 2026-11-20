@@ -1,14 +1,14 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativeFamilyRoomToyInitialization} from '../../web/native-family-room-toy-initialization.js';
-import {createNativeTreasureChest} from '../../web/native-treasure-chest.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeTextureBitmap} from '../../web/native-texture-bitmap.js';
-import {nativePillowFilmstripTables} from '../../web/native-toy-resource-initialization.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeFamilyRoomToyInitialization} from '../../web/petz/native-family-room-toy-initialization.js';
+import {createNativeTreasureChest} from '../../web/petz/native-treasure-chest.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeTextureBitmap} from '../../web/petz/native-texture-bitmap.js';
+import {nativePillowFilmstripTables} from '../../web/petz/native-toy-resource-initialization.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 const module=inventory.find(m=>m.container==='Toyz/Treasure Chest.toy');
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,nextRandom:()=>0,getNativeTreasureChestStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},make=()=>createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c8c),module),actor=make(),s=actor.execution,trace=[],shell={flag2da:1,flag2db:0,field2f8:150,field2fc:130};
  s.field3430.field10c=0;s.field3430.field114=0;s.field3c38=null;s.field3c24={field112:0,field114:{field90:0,field98:0}};Object.assign(s,{field140:100,field144:100,field148:200,field14c:200});
@@ -29,7 +29,7 @@ test('open Chest draws base, live child, then front panel with shared bounds; na
 test('Chest destructor releases actual module Filmstrip and reference observers',()=>{const f=fixture(),{world,heap,s}=f;Object.assign(world,{getShlGlobals:()=>({flag2d:1}),global66a094:null,global66a810:{field4c:null,field50:0}});const observer=constructNativeSpriteReference({});observer.fieldc=f.actor;createNativeReferenceLink(world).link(observer,s.field3c80);const film=createNativeTextureBitmap(world).construct(world.allocateNativePetConstruction(0x150),null);film.field0=nativePillowFilmstripTables(module).root;film.field8=nativePillowFilmstripTables(module).member;s.field3c24=film;createNativeActorDeletion(world).invoke(f.actor,s.field0,0,1);assert.equal(observer.fieldc,null);assert.equal(heap.diagnostics().heapAllocations,0);assert.equal(heap.stackDiagnostics().frames,0);});
 
 
-test('actual Chest Host has a negative Area RTTI cast; a numeric lookalike retains the unknown boundary',async()=>{const {castNativeStartupArea}=await import('../../web/native-pet-startup-world-references.js'),f=fixture();assert.equal(castNativeStartupArea(f.s.field3430,{}),null);assert.throws(()=>castNativeStartupArea({field0:{...f.s.field3430.field0}},{}),/unknown Host RTTI/);});
+test('actual Chest Host has a negative Area RTTI cast; a numeric lookalike retains the unknown boundary',async()=>{const {castNativeStartupArea}=await import('../../web/petz/native-pet-startup-world-references.js'),f=fixture();assert.equal(castNativeStartupArea(f.s.field3430,{}),null);assert.throws(()=>castNativeStartupArea({field0:{...f.s.field3430.field0}},{}),/unknown Host RTTI/);});
 
 
-test('Chest default inherited physical getter preserves its raw byte and drives empty FixRects from initialization',async()=>{const f=fixture(),{createNativeToyUpdateVirtuals}=await import('../../web/native-toy-update-virtuals.js');f.s.flag3bcc=0x81;assert.equal(createNativeToyUpdateVirtuals(f.world)(f.actor,f.s.field0,0x238),0x81);f.s.flag3bcc=0;createNativeFamilyRoomToyInitialization(f.world).invoke(f.actor,f.s.field0,0x1ac,0);assert.equal(f.heap.stackDiagnostics().frames,0);});
+test('Chest default inherited physical getter preserves its raw byte and drives empty FixRects from initialization',async()=>{const f=fixture(),{createNativeToyUpdateVirtuals}=await import('../../web/petz/native-toy-update-virtuals.js');f.s.flag3bcc=0x81;assert.equal(createNativeToyUpdateVirtuals(f.world)(f.actor,f.s.field0,0x238),0x81);f.s.flag3bcc=0;createNativeFamilyRoomToyInitialization(f.world).invoke(f.actor,f.s.field0,0x1ac,0);assert.equal(f.heap.stackDiagnostics().frames,0);});

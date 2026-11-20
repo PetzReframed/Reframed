@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
 import {installOriginalScene} from './native-scene-travel-fixture.js';
-import {createNativeWeatherDormancy} from '../../web/native-weather-dormancy.js';
-import {createNativeOberonInitialization} from '../../web/native-oberon-initialization.js';
-import {nativeWeatherParticleKind} from '../../web/native-weather-particles.js';
+import {createNativeWeatherDormancy} from '../../web/petz/native-weather-dormancy.js';
+import {createNativeOberonInitialization} from '../../web/petz/native-oberon-initialization.js';
+import {nativeWeatherParticleKind} from '../../web/petz/native-weather-particles.js';
 
 // Fast weather (port addition, native-weather-dormancy.js) against the original
 // path: the saved test male cat goes to the Back Yard, idles, has rain and snow

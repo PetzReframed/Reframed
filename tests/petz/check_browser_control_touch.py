@@ -18,9 +18,9 @@ def main():
     page.goto(f'http://127.0.0.1:{server.server_port}/web/')
     page.set_content('<meta name="viewport" content="width=device-width,initial-scale=1"><div id="workspace" data-touch-mode="lift" style="width:360px;height:600px"><div id="caption" style="width:220px;height:44px;background:teal">Caption</div><input id="range" type="range" min="0" max="100" value="0" style="width:300px;height:44px"><div id="list" style="height:80px;background:tan">Subclassed sound list</div><div id="resize" style="width:60px;height:60px;background:gray;touch-action:none">Resize</div></div>')
     page.evaluate("""async()=>{
-     const {browserCaptionDrag}=await import('/web/browser-caption-drag.js');
-     const {browserTrackbarPointerRelease,browserDialogTouchRight}=await import('/web/browser-intro-dialog-platform.js');
-     const {browserWindowPointerGesture}=await import('/web/browser-application-window-platform.js');
+     const {browserCaptionDrag}=await import('/web/shared/browser-caption-drag.js');
+     const {browserTrackbarPointerRelease,browserDialogTouchRight}=await import('/web/petz/browser-intro-dialog-platform.js');
+     const {browserWindowPointerGesture}=await import('/web/petz/browser-application-window-platform.js');
      window.seen={caption:[],range:[],right:[],mouse:[],resize:[],trusted:[]};const q=id=>document.querySelector('#'+id),workspace=q('workspace');
      document.addEventListener('pointerdown',e=>seen.trusted.push(e.isTrusted));
      browserCaptionDrag(q('caption'),{area:()=>workspace,parts:()=>[q('caption')],move:(x,y)=>seen.caption.push([x,y]),end:()=>seen.caption.push('end')});

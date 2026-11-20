@@ -59,7 +59,7 @@ STORED = "()=>[localStorage.getItem('petz-port.host-options'),localStorage.getIt
 # was made as and its leaving steps (+4b8a, goal 34 at 99 toward the utility sprite), every pet actor marked as a
 # host (+3e14) in any state, Arabia's pointer (+c6c) and visit flag (+c84), whether the room let a host go from its
 # pointer, whether an arrival banner waits, the two settings and the update count (Shell +368).
-HOSTS = r"""async(R,C,G)=>{const L=await import('/native-room-host-list.js'),B=await import('/native-breed-startup-values.js');
+HOSTS = r"""async(R,C,G)=>{const L=await import('/petz/native-room-host-list.js'),B=await import('/petz/native-breed-startup-values.js');
  const {world,heap,windows,manager}=R.owners,area=world.global66a820,b=area.field32a,name=String.fromCharCode(...b.slice(0,b.indexOf(0))),held=name==='Arabia'?area.fieldc6c.fieldc:null,link=held||null;
  const client=windows.clientElement(world.getShlGlobals().field540),view=[client.clientWidth,client.clientHeight],roster=[];
  for(let i=0;i<(world.global66a860|0);i++){const a=heap.readPointer(world.global66a85c,i*4);if(a)roster.push(a);}
@@ -73,20 +73,20 @@ HOSTS = r"""async(R,C,G)=>{const L=await import('/native-room-host-list.js'),B=a
   limit:world.nativeHostLimit,manyPets:world.nativeHostsWithManyPets,visit:name==='Arabia'?area.flagc84&255:null,updates:world.getShlGlobals().field368|0};}"""
 # Keeps the room's hosts (and the room) where the game runs, to look at them after they are gone: an allocation the
 # heap has freed fails every read.
-STASH = r"""async(R,C,G)=>{const L=await import('/native-room-host-list.js'),w=R.owners.world;G.moreHosts={hosts:L.nativeRoomHosts(w),area:w.global66a820};return G.moreHosts.hosts.map(a=>a.execution.field3694&65535);}"""
-STASHED = r"""async(R,C,G)=>{const L=await import('/native-room-host-list.js'),{world,heap}=R.owners,m=G.moreHosts;
+STASH = r"""async(R,C,G)=>{const L=await import('/petz/native-room-host-list.js'),w=R.owners.world;G.moreHosts={hosts:L.nativeRoomHosts(w),area:w.global66a820};return G.moreHosts.hosts.map(a=>a.execution.field3694&65535);}"""
+STASHED = r"""async(R,C,G)=>{const L=await import('/petz/native-room-host-list.js'),{world,heap}=R.owners,m=G.moreHosts;
  const hosts=m.hosts.map(a=>{try{heap.bytes(a,0x3694,2);}catch{return'freed';}const s=a.execution;return{id:s.field3694&65535,host:s.flag3e14&255,deleting:s.flag1c8&255};});
  let link;try{link=m.area.fieldc6c.fieldc?'held':null;}catch(e){link='unreadable: '+e.message;}
  return{hosts,link,parked:L.nativeRoomHostsParked(world,m.area),bannersWaiting:L.nativeRoomHostBannersWaiting(world)};}"""
 # Each host's banner events (+3650, +3654 records of 576 bytes): the text and the fields the Banner's eligibility
 # test reads (+208 kind, +20c edition, +210 species, +214 game), with the Shell fields they are tested against.
-RECORDS = r"""async(R,C,G)=>{const L=await import('/native-room-host-list.js'),{world,heap}=R.owners,s=world.getShlGlobals();
+RECORDS = r"""async(R,C,G)=>{const L=await import('/petz/native-room-host-list.js'),{world,heap}=R.owners,s=world.getShlGlobals();
  const text=(p,o)=>{const b=heap.bytes(p,o,256),n=b.indexOf(0);return String.fromCharCode(...b.subarray(0,n<0?256:n));},int=(p,o)=>{const b=heap.bytes(p,o,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};
  return{shell:{edition:s.field30,game:s.field274,species:s.field278},hosts:L.nativeRoomHosts(world).map(a=>{const e=a.execution;
   return{id:e.field3694&65535,kind:L.nativeRoomHostKind(a),records:Array.from({length:e.field3654},(_,i)=>({text:text(e.field3650,i*576),kind:int(e.field3650,i*576+0x208),edition:int(e.field3650,i*576+0x20c),species:int(e.field3650,i*576+0x210),game:int(e.field3650,i*576+0x214)}))};})};}"""
 # A sampler where the game runs (every 20 ms, read only): what the Banner shows (+3c60), the mailbox s_BEvent 647d28
 # (its text and whether it is taken, +208 = -1) and whether an arrival banner waits; a row whenever one changes.
-SAMPLE = r"""async(R,C,G)=>{const L=await import('/native-room-host-list.js'),{world,heap}=R.owners;
+SAMPLE = r"""async(R,C,G)=>{const L=await import('/petz/native-room-host-list.js'),{world,heap}=R.owners;
  const text=(p,o)=>{const b=heap.bytes(p,o,256),n=b.indexOf(0);return String.fromCharCode(...b.subarray(0,n<0?256:n));};
  if(G.moreHostsBanner)G.clearInterval(G.moreHostsBanner.timer);
  const state={rows:[],error:null},sample=()=>{try{const banner=world.global66a240,mail=world.global647d28,b=heap.bytes(mail,0x208,4);
@@ -97,7 +97,7 @@ SAMPLED = "(R,C,G)=>G.moreHostsBanner?.state??null"
 UNSAMPLE = "(R,C,G)=>{const b=G.moreHostsBanner;if(!b)return null;G.clearInterval(b.timer);delete G.moreHostsBanner;return b.state;}"
 # The hosts' goals as they change (every 100 ms, read only; goal id@priority/phase, +4b8a, left edge), and when a host
 # is no longer a live host: what a host that leaves by itself was doing.
-WATCH = r"""async(R,C,G)=>{const L=await import('/native-room-host-list.js'),{world}=R.owners;
+WATCH = r"""async(R,C,G)=>{const L=await import('/petz/native-room-host-list.js'),{world}=R.owners;
  if(G.moreHostsWatch)G.clearInterval(G.moreHostsWatch.timer);
  const state={rows:[],error:null},last=new Map(),sample=()=>{try{const at=world.getShlGlobals().field368|0,seen=new Set();
   for(const a of L.nativeRoomHosts(world)){const s=a.execution,id=s.field3694&65535,goals=s.field3d50.field14.filter(g=>g&&g.field4>0).map(g=>g.field4+'@'+g.field38+'/'+g.field3c).join(' '),key=(s.flag4b8a&255)+'|'+goals;seen.add(id);
@@ -108,7 +108,7 @@ WATCHED = "(R,C,G)=>G.moreHostsWatch?.state??null"
 UNWATCH = "(R,C,G)=>{const w=G.moreHostsWatch;if(!w)return null;G.clearInterval(w.timer);delete G.moreHostsWatch;return w.state;}"
 # Both called in one go, between two updates, by the cheat's own Call (browser-cheat-hosts.js, which reads the settings
 # Hosts Options gave the game and changes neither): after each, whether an arrival banner waits. The second arrives before the Banner can show the first.
-CALL_BOTH = r"""async(R,C,G)=>{const L=await import('/native-room-host-list.js'),{createBrowserCheatHosts}=await import('/browser-cheat-hosts.js'),{browserCheatCurrentRoom}=await import('/browser-cheat-room-context.js');
+CALL_BOTH = r"""async(R,C,G)=>{const L=await import('/petz/native-room-host-list.js'),{createBrowserCheatHosts}=await import('/petz/browser-cheat-hosts.js'),{browserCheatCurrentRoom}=await import('/petz/browser-cheat-room-context.js');
  const w=R.owners.world,settings=()=>({limit:w.nativeHostLimit,manyPets:w.nativeHostsWithManyPets}),before=settings(),hosts=createBrowserCheatHosts(w),room=browserCheatCurrentRoom(w),waiting=[];
  for(const id of['arabia-cat','arabia-dog']){hosts.call(room,id);waiting.push(L.nativeRoomHostBannersWaiting(w));}
  return{waiting,before,after:settings()};}"""

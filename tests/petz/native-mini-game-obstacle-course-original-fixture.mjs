@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,nativeActorRecordViews,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {initializeNativeFilmstripCache,getNativeFilmstripCache} from '../../web/native-filmstrip-loading.js';
-import {createNativeFilmstripCacheDestruction} from '../../web/native-filmstrip-cache-destruction.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeMiniGameSound} from '../../web/native-mini-game-sound.js';
-import {createNativeMiniGameSmoke} from '../../web/native-mini-game-smoke.js';
-import {initializeNativeMiniGamePrizeNames} from '../../web/native-mini-game-initialization.js';
-import {createNativeMiniGameController} from '../../web/native-mini-game-controller.js';
-import {createNativeObstacleCourse} from '../../web/native-mini-game-obstacle-course.js';
-import {createNativeObstacleCourseChildren,NATIVE_OBSTACLE_COURSE_CHILD_TABLES as C} from '../../web/native-mini-game-obstacle-course-children.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {NativeRandom} from '../../web/goal-selection.js';
-import {runNativeSynchronousTask} from '../../web/native-runtime-continuation.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,nativeActorRecordViews,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {initializeNativeFilmstripCache,getNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeFilmstripCacheDestruction} from '../../web/petz/native-filmstrip-cache-destruction.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeMiniGameSound} from '../../web/petz/native-mini-game-sound.js';
+import {createNativeMiniGameSmoke} from '../../web/petz/native-mini-game-smoke.js';
+import {initializeNativeMiniGamePrizeNames} from '../../web/petz/native-mini-game-initialization.js';
+import {createNativeMiniGameController} from '../../web/petz/native-mini-game-controller.js';
+import {createNativeObstacleCourse} from '../../web/petz/native-mini-game-obstacle-course.js';
+import {createNativeObstacleCourseChildren,NATIVE_OBSTACLE_COURSE_CHILD_TABLES as C} from '../../web/petz/native-mini-game-obstacle-course-children.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {NativeRandom} from '../../web/petz/goal-selection.js';
+import {runNativeSynchronousTask} from '../../web/petz/native-runtime-continuation.js';
 // Original Rez artwork with the real controller, game and children. The player's input is a press
 // through a button's or the selector's own Host +0 RunClicks (the Shell press byte and cursor point,
 // as the original reads them). The pet is an isolated record: a test sets what the pet does (its

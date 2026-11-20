@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetState10} from '../../web/native-pet-state10.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {NATIVE_LEDGE_REFERENCE_TABLE} from '../../web/native-alpo-physics-area.js';
+import {createNativePetState10} from '../../web/petz/native-pet-state10.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {NATIVE_LEDGE_REFERENCE_TABLE} from '../../web/petz/native-alpo-physics-area.js';
 
 // StateDropped (State 10, 508f30..50a638) with every Pet, manager and Area
 // virtual hooked, so the chosen outcome and its call order are observable.

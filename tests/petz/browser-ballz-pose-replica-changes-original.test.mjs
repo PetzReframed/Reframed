@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
-import {createBrowserBallzPoseFrames} from '../../web/browser-ballz-pose-frames.js';
-import {createBrowserBallzPoseSource} from '../../web/browser-ballz-pose-source.js';
-import {createBrowserBallzPoseReplica,BallzPoseMissing,ballzPoseMatchesNative} from '../../web/browser-ballz-pose-replica.js';
-import {createNativeBallzColor} from '../../web/native-ballz-color.js';
-import {createNativePetColorRestore} from '../../web/native-pet-color-restore.js';
-import {createNativePetLnzGeometry} from '../../web/native-pet-lnz-geometry.js';
-import {createNativePetBiorhythmUpdate} from '../../web/native-pet-biorhythm-update.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createBrowserBallzPoseFrames} from '../../web/petz/browser-ballz-pose-frames.js';
+import {createBrowserBallzPoseSource} from '../../web/petz/browser-ballz-pose-source.js';
+import {createBrowserBallzPoseReplica,BallzPoseMissing,ballzPoseMatchesNative} from '../../web/petz/browser-ballz-pose-replica.js';
+import {createNativeBallzColor} from '../../web/petz/native-ballz-color.js';
+import {createNativePetColorRestore} from '../../web/petz/native-pet-color-restore.js';
+import {createNativePetLnzGeometry} from '../../web/petz/native-pet-lnz-geometry.js';
+import {createNativePetBiorhythmUpdate} from '../../web/petz/native-pet-biorhythm-update.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 
 // The pose drawing replica (browser-ballz-pose-replica.js) after a pet's drawing data changed in place. A replica
 // is given a texture's pixel block once and every other copy with each job, so a change of anything but a block

@@ -1,10 +1,10 @@
-// Keeping saved data (web/browser-saved-data.js, web/browser-capabilities.js): the request to the browser, who counts as
+// Keeping saved data (web/petz/browser-saved-data.js, web/petz/browser-capabilities.js): the request to the browser, who counts as
 // an iPhone or iPad tab at risk, and the once-only note.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import '../../web/browser-capabilities.js';
-import {createBrowserSavedData,requestBrowserStoragePersistence,browserSavedDataRisk,browserStoragePersistenceRecord,BROWSER_SAVED_DATA_CONTROL} from '../../web/browser-saved-data.js';
-import {createBrowserErrorReport} from '../../web/browser-error-report.js';
+import '../../web/petz/browser-capabilities.js';
+import {createBrowserSavedData,requestBrowserStoragePersistence,browserSavedDataRisk,browserStoragePersistenceRecord,BROWSER_SAVED_DATA_CONTROL} from '../../web/petz/browser-saved-data.js';
+import {createBrowserErrorReport} from '../../web/petz/browser-error-report.js';
 const api=globalThis.petzBrowserCapabilities,GIB=1073741824;
 const touchCallout={supports:(name,value)=>name==='-webkit-touch-callout'&&value==='none'},plainCss={supports:()=>false};
 const windows={iphoneTab:{navigator:{platform:'iPhone',standalone:false,maxTouchPoints:5},CSS:touchCallout},

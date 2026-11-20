@@ -1,23 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
-import {createNativePetStateAction} from '../../web/native-pet-state-action.js';
-import {createNativeEnchantedBoxConstruction,nativeEnchantedBoxLayout,isNativeEnchantedBoxTable} from '../../web/native-enchanted-box-construction.js';
-import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY} from '../../web/native-enchanted-box-resource-inventory.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {isNativePictureFrameTable} from '../../web/native-family-room-picture-frame.js';
-import {createNativeGarmentFactory} from '../../web/native-garment-factory.js';
-import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../../web/native-garment-resource-inventory.js';
-import {nativeGarmentKind} from '../../web/native-garment-sprite.js';
-import {createNativeAdoptionStarterToyConstruction} from '../../web/native-adoption-starter-toy-construction.js';
-import {normalizePetzAngle} from '../../web/motion.js';
-import {createNativeBreedStartupValues,admitNativeBreedChild,isNativeBreedVtable,NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/native-breed-startup-values.js';
-import {createNativePetConstruction} from '../../web/native-pet-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativePetStateAction} from '../../web/petz/native-pet-state-action.js';
+import {createNativeEnchantedBoxConstruction,nativeEnchantedBoxLayout,isNativeEnchantedBoxTable} from '../../web/petz/native-enchanted-box-construction.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY} from '../../web/petz/native-enchanted-box-resource-inventory.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {isNativePictureFrameTable} from '../../web/petz/native-family-room-picture-frame.js';
+import {createNativeGarmentFactory} from '../../web/petz/native-garment-factory.js';
+import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../../web/petz/native-garment-resource-inventory.js';
+import {nativeGarmentKind} from '../../web/petz/native-garment-sprite.js';
+import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {normalizePetzAngle} from '../../web/petz/motion.js';
+import {createNativeBreedStartupValues,admitNativeBreedChild,isNativeBreedVtable,NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
+import {createNativePetConstruction} from '../../web/petz/native-pet-construction.js';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -98,7 +98,7 @@ test('State 1 event 6 bats a picture frame, a More garment and Sprite_Dirt with 
 // A pet can be the batted target too: State 1 bats whatever +4b1c holds at event 6 while +4b8a is set, and other states
 // leave the flag set (StateNipper 52ebfb, StateDropped 509068, ...). Every shipped breed table's +280 and +288 are
 // thunks to exports 6259 (SetSpeed 420b60) and 6047 (SetAngle 420b80), their IAT entries in .rdata; a player's breed
-// file is admitted only when its .text, .rdata and .data equal a shipped one's (web/custom-breed-file.js), so it is
+// file is admitted only when its .text, .rdata and .data equal a shipped one's (web/petz/custom-breed-file.js), so it is
 // that breed's table. The game-free case admits a stand-in file that way; with PETZ_GAME_DIR the 32 shipped ones run.
 async function breedTable(bytes){return(await createNativeBreedStartupValues({},bytes,{})).vtable;}
 function batPet(table,label){

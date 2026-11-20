@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeOberonStorage,nativeOberonSceneReferences} from '../../web/native-oberon-construction.js';
-import {createNativeBreedLoadInfo} from '../../web/native-breed-load-info.js';
-import {createNativeOberonAreaLoading} from '../../web/native-oberon-area-loading.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeOberonStorage,nativeOberonSceneReferences} from '../../web/petz/native-oberon-construction.js';
+import {createNativeBreedLoadInfo} from '../../web/petz/native-breed-load-info.js';
+import {createNativeOberonAreaLoading} from '../../web/petz/native-oberon-area-loading.js';
 const put=(b,s)=>b.set(Uint8Array.from(s+'\0',c=>c.charCodeAt(0))),str=b=>Buffer.from(b).toString().split('\0')[0];
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeOberonAreaLoadingStackBytes:n=>new Uint8Array(n).fill(0xcc),getShlGlobals:()=>({field378:0}),global66a57c:0,global66a368:0,global66a800:{field0:{address:0x5ac808}}},alloc=n=>world.allocateNativePetConstruction(n),manager=createNativeOberonStorage(heap,alloc(0x64));manager.field34=alloc(0);manager.field38=0;world.global66a810=manager;return{heap,world,alloc,manager,api:createNativeOberonAreaLoading(world)};}
 function rows(f,names){const raw=f.alloc(names.length*16),refs=nativeOberonSceneReferences(raw);names.forEach((name,i)=>{const area=f.alloc(0x400);put(f.heap.bytes(area,0x32a,50),name);refs[i].fieldc=area;});f.manager.field34=raw;f.manager.field38=names.length;return refs;}

@@ -5,10 +5,10 @@
 // bytes, calls and failures as the former code (*-eleventh-reference.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRawFrameStorage } from '../../web/native-raw-frame-storage.js';
-import * as NEW_LEGS from '../../web/native-raw-body-legs.js';
+import { createNativeRawFrameStorage } from '../../web/petz/native-raw-frame-storage.js';
+import * as NEW_LEGS from '../../web/petz/native-raw-body-legs.js';
 import * as OLD_LEGS from './native-raw-body-legs-eleventh-reference.js';
-import * as NEW_BALLS from '../../web/native-raw-ball-modifiers.js';
+import * as NEW_BALLS from '../../web/petz/native-raw-ball-modifiers.js';
 import * as OLD_BALLS from './native-raw-ball-modifiers-eleventh-reference.js';
 
 function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

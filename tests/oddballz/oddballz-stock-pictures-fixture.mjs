@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {BROWSER_PICTURE_JXL_FORMAT,browserPictureJxlUnpack,loadBrowserPictureJxl} from '../../web/browser-picture-jxl.js';
+import {BROWSER_PICTURE_JXL_FORMAT,browserPictureJxlUnpack,loadBrowserPictureJxl} from '../../web/shared/browser-picture-jxl.js';
 import {oddballzSheetFrames,readOddballzFilmstrip,readOddballzFrameTable} from '../../web/oddballz/art.js';
 
 const tree=new URL('../../resources/oddballz/',import.meta.url);

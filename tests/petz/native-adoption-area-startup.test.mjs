@@ -1,20 +1,20 @@
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeAdoptionAreaInitialization} from '../../web/native-adoption-area-initialization.js';
-import {createNativeBreedLoadInfo,nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeAdoptionAreaInitialization} from '../../web/petz/native-adoption-area-initialization.js';
+import {createNativeBreedLoadInfo,nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {runAlley} from './native-lnz-heap.test.mjs';
-import {createNativeToyResourcesFromPayload} from '../../web/native-toy-resources.js';
-import {createNativeStarterToyModulePlatform} from '../../web/native-starter-toy-module-platform.js';
-import {createNativeStarterToyFactory} from '../../web/native-starter-toy-factory.js';
-import {createNativeDownloadRegistry} from '../../web/native-download-registry.js';
-import {createBorrowedNativeResourceLibrary} from '../../web/native-resource-library.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {nativeStarterToyKind} from '../../web/native-adoption-starter-toy-construction.js';
-import {nativeAdoptionBallKind} from '../../web/native-adoption-ball-construction.js';
-import {nativeStackStorage} from '../../web/native-stack-storage.js';
+import {createNativeToyResourcesFromPayload} from '../../web/petz/native-toy-resources.js';
+import {createNativeStarterToyModulePlatform} from '../../web/petz/native-starter-toy-module-platform.js';
+import {createNativeStarterToyFactory} from '../../web/petz/native-starter-toy-factory.js';
+import {createNativeDownloadRegistry} from '../../web/petz/native-download-registry.js';
+import {createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {nativeStarterToyKind} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {nativeAdoptionBallKind} from '../../web/petz/native-adoption-ball-construction.js';
+import {nativeStackStorage} from '../../web/petz/native-stack-storage.js';
 
 for(const mode of [0,1,2])test(`original Adoption Area mode${mode} completes native OnceOnly and admits its original starter toys`,context=>runAlley(context,true,true,async({world,heap,provider,libraries,shell,adoption,names})=>{
  const root=fileURLToPath(new URL('../..',import.meta.url));

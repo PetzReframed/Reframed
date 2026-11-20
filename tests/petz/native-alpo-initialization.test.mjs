@@ -2,16 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createNativeAlpoInitialization, NATIVE_CHARACTER_INITIALIZATION_VTABLE,
-} from "../../web/native-alpo-initialization.js";
+} from "../../web/petz/native-alpo-initialization.js";
 import {
   createNativeAlpoConstruction, NATIVE_ALPO_CONSTRUCTION_VTABLES,
-} from "../../web/native-alpo-construction.js";
-import { NATIVE_PET_CONSTRUCTION_VTABLES } from "../../web/native-pet-construction.js";
-import { createNativePetStartup } from "../../web/native-pet-startup.js";
-import { createNativeScriptQueue } from "../../web/native-script-queue.js";
-import { createNativeLayeredActions } from "../../web/native-layered-actions.js";
-import { NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES } from "../../web/native-script-sprite-construction.js";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
+} from "../../web/petz/native-alpo-construction.js";
+import { NATIVE_PET_CONSTRUCTION_VTABLES } from "../../web/petz/native-pet-construction.js";
+import { createNativePetStartup } from "../../web/petz/native-pet-startup.js";
+import { createNativeScriptQueue } from "../../web/petz/native-script-queue.js";
+import { createNativeLayeredActions } from "../../web/petz/native-layered-actions.js";
+import { NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES } from "../../web/petz/native-script-sprite-construction.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
 
 const string = text => Uint8Array.from([...Buffer.from(text, "ascii"), 0]);
 

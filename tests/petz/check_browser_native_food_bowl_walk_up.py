@@ -44,8 +44,8 @@ from tests.petz.check_browser_native_goto import SNAPSHOT
 from tests.petz.check_browser_rehoming import adopt
 
 # The adopted cat (the one breed actor in the Area), the bowl placed by InitFillToyz, fullness trait 1 lowered.
-SETUP = r"""async(R,C,G,arg)=>{const{world,heap,manager}=R.owners,{createNativeHostToyInitialization}=await import('/native-host-toy-initialization.js'),{createNativeHeapRecordViews}=await import('/native-actor-storage.js'),
- {isNativeBreedVtable}=await import('/native-breed-startup-values.js'),{nativePetzInfoTraits}=await import('/native-petz-info-storage.js'),area=world.global66a820,box=e=>[e.field140,e.field144,e.field148,e.field14c];
+SETUP = r"""async(R,C,G,arg)=>{const{world,heap,manager}=R.owners,{createNativeHostToyInitialization}=await import('/petz/native-host-toy-initialization.js'),{createNativeHeapRecordViews}=await import('/petz/native-actor-storage.js'),
+ {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js'),{nativePetzInfoTraits}=await import('/petz/native-petz-info-storage.js'),area=world.global66a820,box=e=>[e.field140,e.field144,e.field148,e.field14c];
  const cats=manager.actors.slice(0,manager.actorCount).filter(a=>{try{return a&&isNativeBreedVtable(a.execution.field0)&&a.execution.field3b64===area;}catch{return false;}});
  if(cats.length!==1)return{cats:cats.length};const cat=cats[0],raw=heap.registerStackStorage(new Uint8Array(8)),p=createNativeHeapRecordViews(heap,raw).record(0,8);let bowl;
  try{p.field0=arg.x;p.field4=arg.y;bowl=createNativeHostToyInitialization(world).initialize(area,Uint8Array.from(arg.name+'\0',ch=>ch.charCodeAt(0)),0,p);}finally{heap.releaseStackStorage(raw);}
@@ -53,7 +53,7 @@ SETUP = r"""async(R,C,G,arg)=>{const{world,heap,manager}=R.owners,{createNativeH
  return{cats:1,area:(b=>String.fromCharCode(...b.slice(0,b.indexOf(0))))(area.field32a),cat:heap.token(cat),bowl:heap.token(bowl),catRect:box(cat.execution),bowlRect:box(bowl.execution),amount:bowl.execution.field3c6c};}"""
 # After each top-level scene sort of the Area: the probe described above (the sort itself is the game's own). It is
 # installed before SETUP and starts with the first sort after it.
-HOOK = r"""async(R,C,G)=>{const{createNativeWorldSceneOrder}=await import('/native-world-scene-order.js'),{world,heap}=R.owners;
+HOOK = r"""async(R,C,G)=>{const{createNativeWorldSceneOrder}=await import('/petz/native-world-scene-order.js'),{world,heap}=R.owners;
  const log=G.bowlWalk={updates:0,eats:0,eatenAt:null,walks:0,walkUpdates:0,crossings:[],behind:[],releases:[],phases:[]};let last=null;
  const box=e=>[e.field140,e.field144,e.field148,e.field14c],safe=o=>{try{return box(o.execution);}catch{return null;}},over=(r,q)=>r[0]<q[2]&&r[1]<q[3]&&r[2]>q[0]&&r[3]>q[1];
  function probe(scene){if(scene!==world.global66a820||!G.bowlWalkActors)return;const{cat,bowl}=G.bowlWalkActors,tick=world.getShlGlobals().field368,s=cat.execution,b=bowl.execution;log.updates++;

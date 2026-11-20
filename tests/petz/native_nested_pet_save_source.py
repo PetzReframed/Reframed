@@ -2,7 +2,7 @@
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 def source():
- s=(ROOT/'web/browser-native-application.js').read_bytes().decode('utf8')
+ s=(ROOT/'web/petz/browser-native-application.js').read_bytes().decode('utf8')
  marker='return Object.freeze({initialize,start,stop,savePet,savePets,close,snapshot'
  assert s.count(marker)==1
  hook="""let nestedSaveUsed=false;

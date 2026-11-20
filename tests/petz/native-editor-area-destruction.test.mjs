@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeEditorAreaConstruction,nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
-import {createNativeEditorAreaDestruction} from '../../web/native-editor-area-destruction.js';
-import {createNativeEditorGlobals} from '../../web/native-editor-globals.js';
-import {createNativeAreaHeadDeletion} from '../../web/native-area-head-deletion.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeEditorAreaConstruction,nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
+import {createNativeEditorAreaDestruction} from '../../web/petz/native-editor-area-destruction.js';
+import {createNativeEditorGlobals} from '../../web/petz/native-editor-globals.js';
+import {createNativeAreaHeadDeletion} from '../../web/petz/native-area-head-deletion.js';
 const module={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'},text=p=>Buffer.from(p).toString().split('\0')[0];
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),option=heap.registerStaticStorage(Uint8Array.of(0xa5)),calls=[],world={...heap.hostServices,updateInitGasGuage(){},getNativeAreaConstructionScratch:()=>new Uint8Array(0x34).fill(0x7d),getScriptCallbackGlobals:()=>({field4fc:3}),getShlGlobals:()=>({field518:{},flag18:0}),getNativeEditorConstructionStackBytes:()=>new Uint8Array(0x214).fill(0x7d),getNativeEditorStringLoadStackBytes:n=>new Uint8Array(n).fill(0x7d),getNativeEditorModuleStaticBytes:(_m,r,n)=>{assert.equal(r,0x24ed4);assert.equal(n,1);return option;},readNativeEditorModulePointer:()=>Buffer.from("Playscene Editor Advanced\0"),readNativeEditorOption:(name,out)=>{assert.equal(text(name),'Playscene Editor Advanced');assert.equal(out[0],0);out[0]=1;},loadStringA:(_m,id,out,n)=>{calls.push(id);const labels=new Map([[0x203a,'minute'],[0x203b,'minutes'],[0x203c,'second'],[0x204c,'seconds'],[0x203e,'Never'],[0x203f,'Forever'],[0x2040,'Editor'],[0x2042,'First'],[0x2043,'Second'],[0x206c,'A'],[0x206d,'B']]),s=labels.get(id);if(s===undefined){out[0]=0;return 0;}out.set(Buffer.from(s+'\0'));assert.equal(n,512);return s.length;}},raw=world.allocateNativePetConstruction(0x102c);return{heap,world,raw,option,calls,api:createNativeEditorAreaConstruction(world)};}
 
@@ -19,7 +19,7 @@ test('native inline string failure does not retry the unfinished owner and retir
 
 test('nested XMemory native failure runs remaining nested strings, prior member and DownloadArea exactly once',()=>{const f=ready(),error=Object.assign(Error('nested memory'),{nativeCode:6});let calls=0;f.world.destroyNativeEditorMemory=m=>{calls++;if(f.heap.bytes(m).byteOffset-f.raw.byteOffset===0xcb4)throw error;};assert.throws(()=>f.api.destroy(f.area),e=>e===error);assert.equal(calls,2);assert.equal(f.heap.diagnostics().heapAllocations,1);});
 
-import {createNativeTextureBitmap} from '../../web/native-texture-bitmap.js';
+import {createNativeTextureBitmap} from '../../web/petz/native-texture-bitmap.js';
 test('Editor deleting head also retires cached canonical Icons through real inherited Filmstrip body',()=>{const f=ready(),t=nativeEditorAreaTables(module),icons=createNativeTextureBitmap(f.world).construct(f.world.allocateNativePetConstruction(0x150),null);icons.field0=t.icons;icons.field8=t.iconsDrawing;f.heap.writePointer(f.globals.bytes(0x24f44,4),0,icons);const head=f.area.field1020;createNativeAreaHeadDeletion(f.world).invoke(f.area,head,t.head,8,1);assert.equal(f.globals.readPointer(0x24f44),null);assert.equal(f.heap.diagnostics().heapAllocations,0);});
 
 test('four-vector CRT destruction unwinds remaining elements after native free failure',()=>{const f=ready(),raw=f.area.fieldd5c,free=f.world.freeNativePetConstruction,error=Object.assign(Error('array'),{nativeCode:7});let failed=0;f.world.freeNativePetConstruction=p=>{if(p===raw){failed++;throw error;}return free(p);};assert.throws(()=>f.api.destroy(f.area),e=>e===error);assert.equal(failed,1);assert.equal(f.heap.diagnostics().heapAllocations,2);assert.equal(f.area.fieldd44,null);assert.equal(f.area.fieldd50,null);assert.equal(f.area.fieldd68,null);});
@@ -30,5 +30,5 @@ test('inline string-vector walk keeps captured free for rows but reloads it for 
 
 test('first inline string pointer is loaded before retained free import is captured',()=>{const f=ready(),prior=f.area.field1004,replacement=f.world.allocateNativePetConstruction(1),trigger=f.area.field1008,free=f.world.freeNativePetConstruction;let pending=false,changed=false;const destroy=p=>{if(p===trigger)pending=true;return free(p);};Object.defineProperty(f.world,'freeNativePetConstruction',{configurable:true,get:()=>{if(pending&&!changed){changed=true;f.area.field1004=replacement;}return destroy;}});f.api.destroy(f.area);assert.equal(changed,true);assert.throws(()=>f.heap.bytes(prior),/freed/);assert.equal(f.area.field1004,null);assert.equal(f.heap.diagnostics().heapAllocations,2);free(replacement);});
 
-import {createNativeSurfaceMapAllocation} from '../../web/native-surface-map-allocation.js';
+import {createNativeSurfaceMapAllocation} from '../../web/petz/native-surface-map-allocation.js';
 test('Editor deleting head releases its canonical custom-scene SurfaceMap and all three buffers',()=>{const f=ready(),t=nativeEditorAreaTables(module),map=createNativeSurfaceMapAllocation(f.world).construct(f.world.allocateNativePetConstruction(32),96,128,8);map.field0=t.surface;f.area.fieldc28=map;const allocations=[map,map.field8,map.field18,map.field1c];createNativeAreaHeadDeletion(f.world).invoke(f.area,f.area.field1020,t.head,8,1);for(const p of allocations)assert.throws(()=>f.heap.bytes(p),/freed/);assert.equal(f.heap.diagnostics().heapAllocations,0);assert.equal(f.heap.stackDiagnostics().frames,0);});

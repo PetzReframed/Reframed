@@ -5,14 +5,14 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { createNativeTextureResourcesFromPayload, loadNativeTextureResources, createNativeResourceModuleRegistry, registerNativeResourceModules } from "../../web/native-texture-resources.js";
-import { createNativeMemoryLoading } from "../../web/native-memory-loading.js";
-import { NATIVE_RAW_MEMORY_VTABLE } from "../../web/native-raw-memory.js";
-import { createNativePetLnzLoading } from "../../web/native-pet-lnz-loading.js";
+import { createNativeTextureResourcesFromPayload, loadNativeTextureResources, createNativeResourceModuleRegistry, registerNativeResourceModules } from "../../web/petz/native-texture-resources.js";
+import { createNativeMemoryLoading } from "../../web/petz/native-memory-loading.js";
+import { NATIVE_RAW_MEMORY_VTABLE } from "../../web/petz/native-raw-memory.js";
+import { createNativePetLnzLoading } from "../../web/petz/native-pet-lnz-loading.js";
 import {
   createNativeResourceLibrary, createNativeResourceLibraryStorage,
   createNativeResourceLibraryPointerStorage, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE,
-} from "../../web/native-resource-library.js";
+} from "../../web/petz/native-resource-library.js";
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");

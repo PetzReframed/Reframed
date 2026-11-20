@@ -1,6 +1,6 @@
-import { createNativeSecondaryPlayback, NATIVE_SECONDARY_PLAYBACK_SCOPE } from "/native-secondary-playback.js";
-import { createNativeStackRand } from "/native-stack-rand.js";
-import { createNativeStackOperands } from "/native-stack-operands.js";
+import { createNativeSecondaryPlayback, NATIVE_SECONDARY_PLAYBACK_SCOPE } from "/petz/native-secondary-playback.js";
+import { createNativeStackRand } from "/petz/native-stack-rand.js";
+import { createNativeStackOperands } from "/petz/native-stack-operands.js";
 
 export default async function(test, equal, assert) {
   const CMD = 0x40000000, RAND = CMD + 0x2f, BIT = CMD + 9;

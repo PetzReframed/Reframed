@@ -1,10 +1,10 @@
-import {createBrowserPhotoFormatSettings} from '../../web/browser-photo-format-settings.js';
-import {BROWSER_BACKUP_REMINDERS_KEY,createBrowserBackupReminderSetting} from '../../web/browser-general-options-extension.js';
+import {createBrowserPhotoFormatSettings} from '../../web/petz/browser-photo-format-settings.js';
+import {BROWSER_BACKUP_REMINDERS_KEY,createBrowserBackupReminderSetting} from '../../web/petz/browser-general-options-extension.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
-const read=n=>readFileSync(new URL('../../web/'+n,import.meta.url),'utf8');
-import {createBrowserLanguageSettings,BROWSER_LANGUAGE_KEY} from '../../web/browser-language-settings.js';
-import {resetBrowserGame} from '../../web/browser-game-reset.js';
-import {createBrowserBallzPoseLink} from '../../web/browser-ballz-pose-link.js';
+const read=n=>readFileSync(new URL('../../web/petz/'+n,import.meta.url),'utf8');
+import {createBrowserLanguageSettings,BROWSER_LANGUAGE_KEY} from '../../web/petz/browser-language-settings.js';
+import {resetBrowserGame} from '../../web/petz/browser-game-reset.js';
+import {createBrowserBallzPoseLink} from '../../web/petz/browser-ballz-pose-link.js';
 test('Reset rooms waits for Close, removes language and leaves pet/unrelated storage untouched; cancelled Close preserves it',async()=>{
  for(const accepted of [false,true]){const values=new Map([[BROWSER_LANGUAGE_KEY,'en'],[BROWSER_BACKUP_REMINDERS_KEY,'false'],['unrelated','keep'],['petz-native.pet-heads.v1','pet marker']]);let finish,reloads=0,dbCalls=0;
  const result=resetBrowserGame({scope:'rooms',storage:{get length(){return values.size;},key:i=>[...values.keys()][i],getItem:k=>values.get(k),removeItem:k=>values.delete(k)},indexedDB:{open(){dbCalls++;throw Error('must preserve pets');}},close:()=>new Promise(r=>finish=r),reload:()=>reloads++});

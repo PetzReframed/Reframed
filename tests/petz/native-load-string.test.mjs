@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeLoadStringA} from '../../web/native-load-string.js';
+import {createNativeLoadStringA} from '../../web/petz/native-load-string.js';
 
 function fixture(text){
   const block=new Uint8Array(32+text.length*2),data=new DataView(block.buffer);data.setUint16(0,text.length,true);

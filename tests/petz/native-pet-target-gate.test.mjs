@@ -1,8 +1,8 @@
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetTargetGate} from '../../web/native-pet-target-gate.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetTargetGate} from '../../web/petz/native-pet-target-gate.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),make=()=>{const a=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');a.execution.field0={address:0x5b88c0};a.execution.field3b64=null;return a;},actor=make(),target=make(),events=[],values=new Map([[0x214,1],[0x264,0]]);let holder=null;const world={global66ab54:null,getNativePetTargetGateStackBytes:n=>new Uint8Array(n).fill(0xa5),getNativeTargetHolder4aca60:()=>holder,invokeNativeGoalCandidateOwnerVirtual(a,t,s,...args){events.push([a,s,...args]);return values.get(s)??0;},castNativeTargetGateAlpo:h=>h};return{heap,make,actor,target,world,events,values,setHolder:x=>holder=x,run:()=>createNativePetTargetGate(world).test(actor,target)};}
 test('nulltarget and Pet holder short-circuit before target type queries',()=>{const f=fixture();assert.equal(createNativePetTargetGate(f.world).test(f.actor,null),false);f.setHolder(f.actor);f.values.set(0x10,1);assert.equal(f.run(),false);assert.deepEqual(f.events.map(e=>e[1]),[0x10]);});
 test('embedded typed state returns true only for exact1 and skips subtype/attachment',()=>{const f=fixture();f.values.set(0x1c,1);for(const [state,want]of[[1,true],[257,false],[0,false]]){f.world.invokeNativeTargetGateStateVirtual=(r,t,s)=>{assert.equal(s,8);assert.equal(f.heap.bytes(r).byteOffset-f.heap.bytes(f.target).byteOffset,0x3d00);return state;};assert.equal(f.run(),want);}assert.equal(f.heap.stackDiagnostics().frames,0);});

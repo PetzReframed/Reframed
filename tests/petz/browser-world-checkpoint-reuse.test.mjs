@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserWorldCheckpoint} from '../../web/browser-world-checkpoint.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAreaStorage,NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {createNativeOberonStorage} from '../../web/native-oberon-construction.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createNativeOptionWriting} from '../../web/native-option-writing.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
-import {createBrowserOptionFilePlatform} from '../../web/browser-option-file-platform.js';
-import {createBrowserOptionCheckpoint} from '../../web/browser-option-checkpoint.js';
+import {createBrowserWorldCheckpoint} from '../../web/petz/browser-world-checkpoint.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAreaStorage,NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {createNativeOberonStorage} from '../../web/petz/native-oberon-construction.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createNativeOptionWriting} from '../../web/petz/native-option-writing.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
+import {createBrowserOptionFilePlatform} from '../../web/petz/browser-option-file-platform.js';
+import {createBrowserOptionCheckpoint} from '../../web/petz/browser-option-checkpoint.js';
 
 // Port addition (checkpoint cost): a reusing checkpoint skips the Host::Save of
 // a Host whose save inputs are unchanged while option storage is provably what

@@ -2,14 +2,14 @@ import test from 'node:test';
 import {fixturePetPath} from './native-fixture-pets.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {prepareNativePetzInfoStorage,prepareNativePetzInfoDescriptors} from '../../web/native-petz-info-storage.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {createNativeLnzSaveStreamPlatform} from '../../web/native-lnz-save-stream-platform.js';
-import {createNativeLnzSaveReading} from '../../web/native-lnz-save-reading.js';
-import {createNativeLnzAggregateReading} from '../../web/native-lnz-aggregate-reading.js';
-import {createNativeLnzObjectCopy} from '../../web/native-lnz-object-copy.js';
-import {createNativeResourceLibrary,createBorrowedNativeResourceLibrary,createNativeResourceLibraryStorage,createNativeResourceLibraryPointerStorage} from '../../web/native-resource-library.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {prepareNativePetzInfoStorage,prepareNativePetzInfoDescriptors} from '../../web/petz/native-petz-info-storage.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {createNativeLnzSaveStreamPlatform} from '../../web/petz/native-lnz-save-stream-platform.js';
+import {createNativeLnzSaveReading} from '../../web/petz/native-lnz-save-reading.js';
+import {createNativeLnzAggregateReading} from '../../web/petz/native-lnz-aggregate-reading.js';
+import {createNativeLnzObjectCopy} from '../../web/petz/native-lnz-object-copy.js';
+import {createNativeResourceLibrary,createBorrowedNativeResourceLibrary,createNativeResourceLibraryStorage,createNativeResourceLibraryPointerStorage} from '../../web/petz/native-resource-library.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,...nativePetSaveInputHostServices,getNativePetSaveStackBytes:n=>new Uint8Array(n),global66aa28:0xacb0003};Object.assign(world,createNativeLnzSaveStreamPlatform(world).hostServices);function aggregate(){const p=prepareNativePetzInfoStorage(heap,world.allocateNativePetConstruction(0x5bc88)).field1414;p.field5a760=prepareNativePetzInfoDescriptors(world.allocateNativePetConstruction(0xdd8));return p;}return{heap,world,aggregate,api:createNativeLnzObjectCopy(world)};}
 function text(f,lnz,bytes){createNativeLnzSaveReading(f.world).construct(lnz);for(const c of bytes)f.world.putNativeLnzOutputStream(lnz.field8b4,c);f.world.putNativeLnzOutputStream(lnz.field8b4,0);}
 function rows(f,aggregate,strings){const v=aggregate.field5a760.fielddcc;f.api.resize(v,strings.length);f.api.constructRows(f.heap,v.field0,0,strings.length);v.field4=strings.length;for(let i=0;i<strings.length;i++){const p=f.world.allocateNativePetConstruction(strings[i].length+1);p.set(strings[i]);f.api.copyString(f.heap,v.field0,i*8+4,p);f.world.freeNativePetConstruction(p);new DataView(v.field0.buffer,v.field0.byteOffset+i*8,2).setUint16(0,40+i,true);}return v;}

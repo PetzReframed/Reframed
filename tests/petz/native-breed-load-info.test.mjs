@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeResourceLibrary,createBorrowedNativeResourceLibrary} from '../../web/native-resource-library.js';
-import {createNativeBreedLoadInfo,nativeLoadInfoRows,copyNativeLoadInfoBytes} from '../../web/native-breed-load-info.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeResourceLibrary,createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
+import {createNativeBreedLoadInfo,nativeLoadInfoRows,copyNativeLoadInfoBytes} from '../../web/petz/native-breed-load-info.js';
 
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 function stringBlock(name='Alley Cat',alternate=''){

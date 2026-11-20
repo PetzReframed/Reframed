@@ -211,7 +211,7 @@ def chooser_on(browser, origin, runtime, size, out, folder):
         page.evaluate(PET); before = page.evaluate(STORED)
         assert oddballz(before['keys']) == ['oddballz.check'] and oddballz(before['cacheNames']) == ['oddballz.check.v1'] and before['record'] == RECORD, before
         assert (before['pets'], before['petFiles']) == (1, 1), before
-        page.evaluate("async()=>{const {resetBrowserGame}=await import('/browser-game-reset.js');if(await resetBrowserGame({scope:'all',storage:localStorage,close:async()=>true,reload(){}})!==true)throw Error('Petz 5 reset did not run');}")
+        page.evaluate("async()=>{const {resetBrowserGame}=await import('/petz/browser-game-reset.js');if(await resetBrowserGame({scope:'all',storage:localStorage,close:async()=>true,reload(){}})!==true)throw Error('Petz 5 reset did not run');}")
         after = page.evaluate(STORED)
         assert not [name for name in after['keys'] if name.startswith(('petz-native.application.v1:', 'petz-native.application.v1-files:'))], after
         assert (after['pets'], after['petFiles']) == (0, 0), after

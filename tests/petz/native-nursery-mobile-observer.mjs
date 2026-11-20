@@ -1,6 +1,6 @@
-import {nativeNurseryPropKind} from '../../web/native-nursery-prop-construction.js';
-import {nativeSoundCacheStorage} from '../../web/native-sound-cache-storage.js';
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
+import {nativeNurseryPropKind} from '../../web/petz/native-nursery-prop-construction.js';
+import {nativeSoundCacheStorage} from '../../web/petz/native-sound-cache-storage.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
 let active=null;
 const unwrap=w=>w?.[Symbol.for('petz.native.scopedWorldTarget')]??w;
 const get=(w,a)=>active&&unwrap(w)===active.world&&a===active.actor?active:null;

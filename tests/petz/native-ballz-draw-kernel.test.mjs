@@ -1,19 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {allocateNativeAutomaticBytes,createNativeRuntimeMemory,nativeRuntimeMemoryFor,nativeRuntimeSpan} from '../../web/native-runtime-memory.js';
-import {createNativeClippedCircle} from '../../web/native-clipped-circle.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createNativeScreenSurface} from '../../web/native-screen-surface.js';
-import {createNativeLineScanlines} from '../../web/native-line-scanlines.js';
-import {extendNativeShallowLineRows} from '../../web/native-ballz-draw-kernel.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createNativeBallzDrawing} from '../../web/native-ballz-drawing.js';
-import {prepareNativeBallzStorage,nativeBallzFrameStorage} from '../../web/native-ballz-storage.js';
-import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE} from '../../web/native-texture-ownership.js';
-import {createNativeTextureImages,createNativeTextureDataStorage} from '../../web/native-texture-images.js';
-import {createNativeTextureSurfaceVirtuals} from '../../web/native-texture-surface-virtuals.js';
-import {createNativeRawMemory} from '../../web/native-raw-memory.js';
+import {allocateNativeAutomaticBytes,createNativeRuntimeMemory,nativeRuntimeMemoryFor,nativeRuntimeSpan} from '../../web/shared/native-runtime-memory.js';
+import {createNativeClippedCircle} from '../../web/petz/native-clipped-circle.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createNativeScreenSurface} from '../../web/petz/native-screen-surface.js';
+import {createNativeLineScanlines} from '../../web/petz/native-line-scanlines.js';
+import {extendNativeShallowLineRows} from '../../web/petz/native-ballz-draw-kernel.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createNativeBallzDrawing} from '../../web/petz/native-ballz-drawing.js';
+import {prepareNativeBallzStorage,nativeBallzFrameStorage} from '../../web/petz/native-ballz-storage.js';
+import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE} from '../../web/petz/native-texture-ownership.js';
+import {createNativeTextureImages,createNativeTextureDataStorage} from '../../web/petz/native-texture-images.js';
+import {createNativeTextureSurfaceVirtuals} from '../../web/petz/native-texture-surface-virtuals.js';
+import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
 import {existsSync,readFileSync} from 'node:fs';
 
 // The Ballz drawing kernel (native-ballz-draw-kernel.js) must equal the
@@ -31,7 +31,7 @@ import {existsSync,readFileSync} from 'node:fs';
 const web=new URL('../../web/',import.meta.url).href,reference=new URL('./native-ballz-draw-kernel-typed-push-reference.js',import.meta.url).href;
 const moduleUrl=src=>'data:text/javascript;base64,'+Buffer.from(src).toString('base64');
 const localSource=name=>readFileSync(new URL(name,web),'utf8').replace(/from '\.\/([^']+)'/g,(_,file)=>`from '${web+file}'`);
-const {createNativeBallzDrawing:createReferenceBallzDrawing}=await import('data:text/javascript;base64,'+Buffer.from(readFileSync(new URL('../../web/native-ballz-drawing.js',import.meta.url),'utf8')
+const {createNativeBallzDrawing:createReferenceBallzDrawing}=await import('data:text/javascript;base64,'+Buffer.from(readFileSync(new URL('../../web/petz/native-ballz-drawing.js',import.meta.url),'utf8')
  .replace(/from '\.\/([^']+)'/g,(_,file)=>`from '${file==='native-ballz-draw-kernel.js'?reference:web+file}'`)).toString('base64'));
 function generator(seed){return ()=>{seed=(seed+0x6d2b79f5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return ((t^(t>>>14))>>>0)/4294967296;};}
 const int=(random,low,high)=>low+Math.floor(random()*(high-low+1));

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSpriteLoading} from '../../web/native-sprite-loading.js';
-import {createNativeFilmstripColorRemap} from '../../web/native-filmstrip-color-remap.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSpriteLoading} from '../../web/petz/native-sprite-loading.js';
+import {createNativeFilmstripColorRemap} from '../../web/petz/native-filmstrip-color-remap.js';
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),frames=[],w={...h.hostServices,getNativeSpriteColorRemapStackBytes:n=>{const raw=new Uint8Array(n).fill(0xa5);frames.push(raw);return raw;}},loading=createNativeSpriteLoading(w),raw=w.allocateNativePetConstruction(40),s=loading.construct(raw),allocate=a=>{const p=w.allocateNativePetConstruction(a.length);h.bytes(p).set(a);return p;};return{h,w,s,frames,allocate,api:createNativeFilmstripColorRemap(w),close(){loading.destroy(s);w.freeNativePetConstruction(raw);assert.equal(h.diagnostics().heapAllocations,0);assert.equal(h.stackDiagnostics().frames,0);}};}
 function setup(f){f.s.field0=8;f.w.freeNativePetConstruction(f.s.field18);const rows=new Uint8Array(48),d=new DataView(rows.buffer);d.setUint32(12,0,true);d.setUint32(20,1,true);d.setUint32(36,12,true);d.setUint32(44,0,true);f.s.field18=f.allocate(rows);f.s.field1c=2;const data=Uint8Array.from([12,0,0,0,4,79,80,89,90,0x82,1,85,7,0,0,0,2,80,85]);f.s.field8=f.allocate(data);f.s.field4=data.length;return data;}
 test('native RLE remap preserves transparent and non-RLE data, and restores original colors on repeated selection',()=>{const f=fixture(),original=setup(f);f.api.sprite(f.s,80,20,10);assert.deepEqual([...f.h.bytes(f.s.field8)],[12,0,0,0,4,79,20,29,90,0x82,1,25,7,0,0,0,2,80,85]);assert.deepEqual(f.h.bytes(f.s.field24),original);const backup=f.s.field24;f.api.sprite(f.s,80,40,10);assert.equal(f.s.field24,backup);assert.equal(f.h.bytes(f.s.field8)[6],40);assert.equal(f.h.bytes(f.s.field8)[7],49);assert.equal(f.frames.length,2);f.close();});

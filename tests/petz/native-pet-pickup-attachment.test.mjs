@@ -1,13 +1,13 @@
-import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetPickupAttachment} from '../../web/native-pet-pickup-attachment.js';
-import {createNativeSceneCandidateQuery,NATIVE_CHARACTER_SCENE_PREDICATE} from '../../web/native-scene-candidate-query.js';
-import {createNativeScriptSpriteConstruction} from '../../web/native-script-sprite-construction.js';
-import {constructNativeSpriteReference,NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetPickupAttachment} from '../../web/petz/native-pet-pickup-attachment.js';
+import {createNativeSceneCandidateQuery,NATIVE_CHARACTER_SCENE_PREDICATE} from '../../web/petz/native-scene-candidate-query.js';
+import {createNativeScriptSpriteConstruction} from '../../web/petz/native-script-sprite-construction.js';
+import {constructNativeSpriteReference,NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size).fill(0xa5)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');
  actor.execution.field0={address:0x5b7e28};actor.execution.flag1c8=0;
@@ -107,7 +107,7 @@ test('carrying replaces both intrusive relationships and restores the original h
 
 test('constructed Mouse pickup uses actual trait, reciprocal references, BallState owner and scene transfer',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeRegionAddStackBytes:n=>new Uint8Array(n),global66ab54:null,global66a810:{field4:{fieldc:null}},global66a820:{field114:0,field110:[]}},make=()=>createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),actor=make(),target=make(),cursor=make(),api=createNativePetPickupAttachment(world);world.global66a338=cursor;world.resolveReferenceLinkHead=(a,o)=>(a.execution??a)['field'+o.toString(16)];target.execution.flag3667=1;for(const value of [1,2]){target.execution.field3d00.field4=value;api.invoke(actor,actor.execution.field0,0x394,target,0,0,0,null,1,0);assert.equal(actor.execution.field32fc,null);assert.equal(target.execution.field3b64,null);}target.execution.field3d00.field4=0;api.invoke(actor,actor.execution.field0,0x394,target,0,0,0,null,1,0);assert.equal(actor.execution.field32fc,target);assert.equal(actor.execution.field330c,target);assert.equal(target.execution.field3320,actor);assert.equal(target.execution.field3b64,actor.execution.field3430);assert.equal(actor.execution.field3430.field114,1);assert.equal(heap.readPointer(actor.execution.field3430.field110,0),target);assert.equal(heap.readPointer(actor.execution.field329c.field0,12),target);const traits=createNativeHeapRecordViews(heap,heap.readPointer(target,0x3d4c));assert.equal(traits.record(44,44).field4,100);assert.equal(heap.stackDiagnostics().frames,0);assert.throws(()=>api.invoke(actor,{...NATIVE_MOUSE_SPRITE_TABLES.root},0x394,target,0,0,0,null,1,0),/invokeUnknown/);});
 test('a pounce onto the Enchanted or Haunted Box reads its adjectives through the imported GetAdjValue 4206c0 (+18c) and its shared Alpo class bodies (+214, +10)',async()=>{
- const {nativeEnchantedBoxTables}=await import('../../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../../web/native-enchanted-box-resource-inventory.js');
+ const {nativeEnchantedBoxTables}=await import('../../web/petz/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../../web/petz/native-enchanted-box-resource-inventory.js');
  const heap=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size)}),world={...heap.hostServices},api=createNativePetPickupAttachment(world);
  for(const container of['Toyz/Enchanted Box.toy','Toyz/Haunted Box.toy']){
   const {sha256}=NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY.find(r=>r.container===container),table=nativeEnchantedBoxTables(Object.freeze({container,sha256})).root;

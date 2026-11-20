@@ -58,10 +58,10 @@ OUT = Path('local/rehoming')
 SNAPSHOT = "()=>{const session=entryModule.applicationSession;if(!session){const status=document.getElementById('bootstrap-status');return{phase:null,tick:null,error:status?.getAttribute('role')==='alert'?'The page did not start: '+status.textContent:null};}const s=session.snapshot();return{phase:s.phase,tick:s.application?.tick??null,error:s.error?(s.error.stack??String(s.error)):null};}"
 ROSTER = "R=>{const w=R.owners.world,h=R.owners.heap;return Array.from({length:w.global66aa04},(_,i)=>{const b=h.bytes(w.global66aa00,i*0x430+2,256);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));});}"
 REHOME = "R=>{const {world,windows}=R.owners,a=world.global66aacc,s=world.getShlGlobals(),r=world.nativeAdoptionRehome?.bounds(a.execution),c=windows.clientElement(s.field540),b=c.getBoundingClientRect();return r?{x:b.left+(r.field0+r.field8)/2*b.width/c.clientWidth,y:b.top+(r.field4+r.fieldc)/2*b.height/c.clientHeight,rect:[r.field0,r.field4,r.field8,r.fieldc],goTo:[a.execution.field3c90,a.execution.field3c94,a.execution.field3c98,a.execution.field3c9c],scale:b.width/c.clientWidth,left:b.left,top:b.top}:null;}"
-FILES = "async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),s=await openBrowserNativePetStorage();try{return(await s.loadFiles()).map(f=>{let t='';for(const b of f.bytes)t+=String.fromCharCode(b);return{path:f.path,name:f.name,data:btoa(t)};});}finally{s.close();}}"
+FILES = "async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),s=await openBrowserNativePetStorage();try{return(await s.loadFiles()).map(f=>{let t='';for(const b of f.bytes)t+=String.fromCharCode(b);return{path:f.path,name:f.name,data:btoa(t)};});}finally{s.close();}}"
 VISITOR = "R=>{const w=R.owners.world,s=w.global66aacc?.execution;if(!s)return null;for(const i of[0,1]){const p=s['field'+(0x3ce4+i*16).toString(16)].fieldc;if(!p)continue;const e=p.execution,v=w.nativeAdoptionRehome?.isVisitor(p);if(v)return{slot:i,name:String.fromCharCode(...e.field3696.slice(0,e.field3696.indexOf(0))),preview:(e.field39a8&0x200)!==0,status:w.nativeAdoptionRehome.status()};}return{none:true,status:w.nativeAdoptionRehome?.status()??null};}"
 # The visitor, and the Adoption Center's Door (Sprite_Door, the Adoption sprite's +3d1c), in page coordinates.
-PLACE = """async R=>{const {createNativePetRelativePoint}=await import('/native-pet-relative-point.js');const {world}=R.owners,s=world.global66aacc?.execution;if(!s)return null;
+PLACE = """async R=>{const {createNativePetRelativePoint}=await import('/petz/native-pet-relative-point.js');const {world}=R.owners,s=world.global66aacc?.execution;if(!s)return null;
  const a=[0,1].map(i=>s['field'+(0x3ce4+i*16).toString(16)].fieldc).find(p=>p&&world.nativeAdoptionRehome.isVisitor(p));if(!a)return null;
  const client=R.owners.windows.clientElement(world.getShlGlobals().field540),box=client.getBoundingClientRect(),page=(x,y)=>({x:box.left+x*box.width/client.clientWidth,y:box.top+y*box.height/client.clientHeight});
  const d=s.field3d1c.execution,centre={x:(d.field3c68+d.field3c70)>>1,y:(d.field3c6c+d.field3c74)>>1},e=a.execution,p=createNativePetRelativePoint(world).relativePoint(a,{},a);
@@ -71,7 +71,7 @@ PLACE = """async R=>{const {createNativePetRelativePoint}=await import('/native-
 LOCK = "R=>{const w=R.owners.world,d=w.global66aacc.execution.field3d1c.execution,client=R.owners.windows.clientElement(w.getShlGlobals().field540),b=client.getBoundingClientRect();return{shell:w.getShlGlobals().flag3f2,door:d.flag3c66,rect:[d.field3c78,d.field3c7c,d.field3c80,d.field3c84],x:b.left+((d.field3c78+d.field3c80)>>1)*b.width/client.clientWidth,y:b.top+((d.field3c7c+d.field3c84)>>1)*b.height/client.clientHeight};}"
 # The three Adopted Petz folder-change flags (application globals +168..+16a, warning at activation 404450).
 FOLDER_FLAGS = "R=>{const g=R.owners.world.getNativeApplicationGlobals();return[g.flag168,g.flag169,g.flag16a].map(v=>Number(v)&255);}"
-SCRUFF = """async R=>{const {createNativePettingContact}=await import('/native-petting-contact.js');const {world}=R.owners,s=world.global66aacc.execution;
+SCRUFF = """async R=>{const {createNativePettingContact}=await import('/petz/native-petting-contact.js');const {world}=R.owners,s=world.global66aacc.execution;
  const a=[0,1].map(i=>s['field'+(0x3ce4+i*16).toString(16)].fieldc).find(p=>p&&world.nativeAdoptionRehome.isVisitor(p));if(!a)return null;
  const client=R.owners.windows.clientElement(world.getShlGlobals().field540),box=client.getBoundingClientRect(),page=(x,y)=>({x:box.left+x*box.width/client.clientWidth,y:box.top+y*box.height/client.clientHeight});
  const e=a.execution,contact=createNativePettingContact(a,world),ball=contact.getModelBall(2);
@@ -83,7 +83,7 @@ def start(context, origin, runtime):
     page = context.new_page(); errors = []
     page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
     page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-    page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
     def poll(expression, arg=None, timeout=240):
         until = time.monotonic() + timeout
@@ -120,7 +120,7 @@ def tap(page, locator, phone):
 
 
 # The pets whose bounds cover the middle of an Adoption Center slot button (Sprite_Adpt +3c60+slot*16), by name.
-OVER_SLOT = """async(R,C,G,slot)=>{const {isNativeBreedVtable}=await import('/native-breed-startup-values.js');const {world,heap,manager}=R.owners,b=heap.bytes(world.global66aacc,0x3c60+slot*16,16),d=new DataView(b.buffer,b.byteOffset,16),x=(d.getInt32(0,true)+d.getInt32(8,true))>>1,y=(d.getInt32(4,true)+d.getInt32(12,true))>>1;
+OVER_SLOT = """async(R,C,G,slot)=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const {world,heap,manager}=R.owners,b=heap.bytes(world.global66aacc,0x3c60+slot*16,16),d=new DataView(b.buffer,b.byteOffset,16),x=(d.getInt32(0,true)+d.getInt32(8,true))>>1,y=(d.getInt32(4,true)+d.getInt32(12,true))>>1;
  return manager.actors.slice(0,manager.actorCount).filter(a=>{try{const e=a.execution;return isNativeBreedVtable(e.field0)&&e.field3b64===world.global66a820&&x>=e.field140&&x<e.field148&&y>=e.field144&&y<e.field14c;}catch{return false;}}).map(a=>{const t=a.execution.field3696;return String.fromCharCode(...t.slice(0,t.indexOf(0)))||'unnamed';});}"""
 
 
@@ -204,7 +204,7 @@ def share_box(page, poll, tick):
 
 
 def reload_page(page, poll, tick):
-    page.reload(); page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    page.reload(); page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
     if native(page, AREA) != 'Adoption Center': to_adoption_center(page, poll, tick)
 
@@ -219,7 +219,7 @@ def server_pets(origin):
 
 
 # The pets whose bounds cover the middle of the rehoming button (native-adoption-rehome.js bounds), by name.
-OVER_REHOME = """async R=>{const {isNativeBreedVtable}=await import('/native-breed-startup-values.js');const {world,manager}=R.owners,r=world.nativeAdoptionRehome?.bounds(world.global66aacc.execution);if(!r)return[];const x=(r.field0+r.field8)>>1,y=(r.field4+r.fieldc)>>1;
+OVER_REHOME = """async R=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const {world,manager}=R.owners,r=world.nativeAdoptionRehome?.bounds(world.global66aacc.execution);if(!r)return[];const x=(r.field0+r.field8)>>1,y=(r.field4+r.fieldc)>>1;
  return manager.actors.slice(0,manager.actorCount).filter(a=>{try{const e=a.execution;return isNativeBreedVtable(e.field0)&&e.field3b64===world.global66a820&&x>=e.field140&&x<e.field148&&y>=e.field144&&y<e.field14c;}catch{return false;}}).map(a=>{const t=a.execution.field3696;return String.fromCharCode(...t.slice(0,t.indexOf(0)))||'unnamed';});}"""
 
 
@@ -687,7 +687,7 @@ def run(browser, runtime):
         kept = base64.b64decode(b_files[0]['data'])
         assert b'Owner Alpha' not in kept and kept[2:2 + len(b'Biscuit\0')] == b'Biscuit\0'
         result['adoptedFlags'] = refocus(b, b_poll, b_tick)
-        b.reload(); b.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        b.reload(); b.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         b_poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         assert 'Biscuit' in native(b, ROSTER), native(b, ROSTER)
         result['adopted'] = {'shown': shown, 'roster': native(b, ROSTER), 'bytes': len(kept)}

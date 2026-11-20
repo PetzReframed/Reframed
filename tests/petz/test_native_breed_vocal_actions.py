@@ -13,7 +13,7 @@ class NativeBreedVocalActionsTests(unittest.TestCase):
         from tests.petz.test_native_breed_startup_values import NativeBreedStartupValuesTests
         NativeBreedStartupValuesTests.setUpClass()
         audit = NativeBreedStartupValuesTests()
-        source = Path('web/native-breed-vocal-actions.js').read_text()
+        source = Path('web/petz/native-breed-vocal-actions.js').read_text()
         rows = [json.loads(line[:-1]) for line in re.findall(r'^\{.*\},$', source, re.M)]
         self.assertEqual(len(rows), 32)
         for module, pe, original in audit.modules():

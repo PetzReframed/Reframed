@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
-import { nativeBallzFrameStorage, nativeBallzRetainedStorage, prepareNativeBallzStorage } from '../../web/native-ballz-storage.js';
-import { createNativeBallFrameConstruction } from '../../web/native-ball-frame-construction.js';
-import { createNativeRawFrameStorage } from '../../web/native-raw-frame-storage.js';
-import { createNativeCartesianPoseCache, createNativeCartesianPoseState, getNativeCartesianDrawingFrame } from '../../web/native-cartesian-pose-cache.js';
-import { createNativeHeapFrameGeometry } from '../../web/native-heap-frame-geometry.js';
-import { createNativeRetainedVector } from '../../web/native-retained-vector.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import { nativeBallzFrameStorage, nativeBallzRetainedStorage, prepareNativeBallzStorage } from '../../web/petz/native-ballz-storage.js';
+import { createNativeBallFrameConstruction } from '../../web/petz/native-ball-frame-construction.js';
+import { createNativeRawFrameStorage } from '../../web/petz/native-raw-frame-storage.js';
+import { createNativeCartesianPoseCache, createNativeCartesianPoseState, getNativeCartesianDrawingFrame } from '../../web/petz/native-cartesian-pose-cache.js';
+import { createNativeHeapFrameGeometry } from '../../web/petz/native-heap-frame-geometry.js';
+import { createNativeRetainedVector } from '../../web/petz/native-retained-vector.js';
 
 function fixture() {
   const memory = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size) });

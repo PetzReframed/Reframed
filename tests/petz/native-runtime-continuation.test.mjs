@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runNativeTask,runNativeSynchronousTask,claimNativeTaskContinuation,nativeTaskContinuationPending,failNativeTaskContinuation} from '../../web/native-runtime-continuation.js';
+import {runNativeTask,runNativeSynchronousTask,claimNativeTaskContinuation,nativeTaskContinuationPending,failNativeTaskContinuation} from '../../web/petz/native-runtime-continuation.js';
 test('first yield is retained once and each resume continues the same native stack',()=>{
  const calls=[];function* task(){calls.push('begin');const answer=yield {kind:'write'};calls.push(answer);return 17;}
  const c=runNativeTask(task());assert.deepEqual(calls,['begin']);const i=claimNativeTaskContinuation(c);assert.equal(i.next().value.kind,'write');assert.deepEqual(calls,['begin']);assert.deepEqual(i.next(true),{done:true,value:17});assert.deepEqual(calls,['begin',true]);assert.equal(nativeTaskContinuationPending(c),false);assert.throws(()=>claimNativeTaskContinuation(c),/one claim/);

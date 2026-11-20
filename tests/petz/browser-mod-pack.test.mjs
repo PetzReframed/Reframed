@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {File} from 'node:buffer';
 import {zipSync} from '../../web/vendor/fflate.js';
-import {validateModPack,decodeModArchive,modPackLimits,MOD_PACK_LIMITS,MOD_ENGINE_UNKNOWN} from '../../web/browser-mod-pack.js';
-import {MOD_FILE_TYPES,MOD_SUPPORTED_ASSET_TYPES,MOD_SKIN_BYTES,ModPackError} from '../../web/browser-mod-content-types.js';
-import {sha256} from '../../web/browser-mod-music-storage.js';
+import {validateModPack,decodeModArchive,modPackLimits,MOD_PACK_LIMITS,MOD_ENGINE_UNKNOWN} from '../../web/petz/browser-mod-pack.js';
+import {MOD_FILE_TYPES,MOD_SUPPORTED_ASSET_TYPES,MOD_SKIN_BYTES,ModPackError} from '../../web/petz/browser-mod-content-types.js';
+import {sha256} from '../../web/petz/browser-mod-music-storage.js';
 import {buildPack,buildArchive,skinBmp,tone,png,canonical,ENGINE} from './mod-pack-fixture.mjs';
 import {buildEditorPlayscene,playsceneBmp,playsceneWave,fullEditorPlayscene} from './playscene-fixture.mjs';
 globalThis.File??=File;
@@ -109,7 +109,7 @@ test('limits may only be tightened and are enforced before bytes are copied',asy
  const resizable=new Uint8Array(new ArrayBuffer(pack.manifestBytes.length,{maxByteLength:pack.manifestBytes.length*2}));resizable.set(pack.manifestBytes);
  await assert.rejects(validateModPack({...pack.input(),manifestBytes:resizable}),code('manifest-size'));
 });
-test('one validation at a time in a realm',async()=>{const pack=await full(),{admitModWork}=await import('../../web/browser-mod-pack.js');let release;const first=admitModWork(()=>new Promise(r=>release=r));await assert.rejects(admitModWork(async()=>1),code('busy'));release(1);assert.equal(await first,1);assert.equal(await admitModWork(async()=>2),2);assert(pack);});
+test('one validation at a time in a realm',async()=>{const pack=await full(),{admitModWork}=await import('../../web/petz/browser-mod-pack.js');let release;const first=admitModWork(()=>new Promise(r=>release=r));await assert.rejects(admitModWork(async()=>1),code('busy'));release(1);assert.equal(await first,1);assert.equal(await admitModWork(async()=>2),2);assert(pack);});
 
 test('archive: a built .petzmod decodes to the exact manifest and members',async()=>{
  const pack=await full(),archive=await buildArchive(pack),got=await decodeModArchive(archive.file(),{expectedSha256:archive.sha256});

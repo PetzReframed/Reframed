@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {NativeRandom,nativeTimerRandomSeed} from '../../web/goal-selection.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativeActorRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeFilmstripLoading} from '../../web/native-filmstrip-loading.js';
-import {initializeNativeFilmstripCacheLifetime} from '../../web/native-filmstrip-cache-destruction.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativeTextureBitmap} from '../../web/native-texture-bitmap.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeGoldfish,nativeGoldfishView,NATIVE_GOLDFISH} from '../../web/native-goldfish.js';
-import {nativeGoldfishBowlView} from '../../web/native-goldfish-bowl.js';
-import {nativeGoldfishInterface,nativeGoldfishInterfaceTable,invokeNativeGoldfishInterface} from '../../web/native-goldfish-interface.js';
+import {NativeRandom,nativeTimerRandomSeed} from '../../web/petz/goal-selection.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativeActorRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
+import {initializeNativeFilmstripCacheLifetime} from '../../web/petz/native-filmstrip-cache-destruction.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativeTextureBitmap} from '../../web/petz/native-texture-bitmap.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeGoldfish,nativeGoldfishView,NATIVE_GOLDFISH} from '../../web/petz/native-goldfish.js';
+import {nativeGoldfishBowlView} from '../../web/petz/native-goldfish-bowl.js';
+import {nativeGoldfishInterface,nativeGoldfishInterfaceTable,invokeNativeGoldfishInterface} from '../../web/petz/native-goldfish-interface.js';
 
 // Original films, mutable sequences, native RNG and FishInterface are real.
 // The parent/held condition and native point/refresh boundary are selected

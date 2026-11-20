@@ -1,9 +1,9 @@
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGoalFollowFilter} from '../../web/native-goal-follow-filter.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeGoalFollowFilter} from '../../web/petz/native-goal-follow-filter.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,heads=new Map(),events=[];
  const make=()=>{const a=createNativeActorStorage(heap,alloc(0x4be4),'pet');a.execution.field0={address:0x5b88c0};a.execution.field4900=-1;a.field130={field4:0};const h={};h.field4=h;h.field8=h;heads.set(a,h);return a;},owner=make(),cursor=make();
  const descriptor=createNativeHeapRecordViews(heap,alloc(44)).record(0,44);descriptor.flag19=0;descriptor.flag1a=1;descriptor.flag1b=1;
@@ -18,9 +18,9 @@ test('cursor fallback scores all four traits, resets secondary and publishes thr
 test('near cat target triples score and doubles value28; by-value config preserves untouched scratch',()=>{const f=fixture(),base=f.world.invokeNativeGoalCandidateOwnerVirtual;f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,...args)=>{if(s===0x18c&&args[0]===34)return 50;if(s===0x26c)return 1;if(s===0x814){assert.equal(args[0],f.first);assert.deepEqual(args.slice(1),[-1515870811,-1515870811,1,0,-1515870811,-1515870811,2,1,1,1]);return 1;}return base(a,t,s,...args);};assert.equal(f.run(3),198);assert.equal(f.a.field0,34);assert.equal(f.out.field0,75);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('native relationship exception releases temporary rings but keeps selected reference',()=>{const f=fixture();f.world.evaluateNativeSocialGoalRelationship530b00=()=>{throw Object.assign(Error('native relationship'),{nativeCode:1});};assert.throws(()=>f.run(),/native relationship/);assert.equal(f.first.fieldc,f.cursor);assert.equal(f.heads.get(f.cursor).field4,f.first);assert.equal(f.heap.stackDiagnostics().frames,0);});
 
-import {nativeGenomeValues} from '../../web/native-genome-startup.js';
-import {nativeGoalHistoryArray} from '../../web/native-goal-history.js';
-import {bindNativePetManagerStorage} from '../../web/native-pet-manager-storage.js';
+import {nativeGenomeValues} from '../../web/petz/native-genome-startup.js';
+import {nativeGoalHistoryArray} from '../../web/petz/native-goal-history.js';
+import {bindNativePetManagerStorage} from '../../web/petz/native-pet-manager-storage.js';
 test('full filter composes actual learned attitude and GoalManager history without descriptor/history overrides',()=>{
  const f=fixture(),personality=f.alloc(24),attitudes=f.alloc(16),raw=f.alloc(41*32),values=nativeGenomeValues(raw,32),manager=bindNativePetManagerStorage(f.alloc(0x174),'goal'),historyRaw=f.alloc(12),history=nativeGoalHistoryArray(historyRaw);
  f.heap.writePointer(personality,20,f.owner);f.owner.execution.field4b64={field5bb80:attitudes};f.heap.writePointer(attitudes,4,raw);Object.assign(values[28],{field0:0x5b68a0,field4:75,field8:0,fieldc:100,flag10:1,flag11:0,flag12:0,field14:0,field18:60,field1c:0});

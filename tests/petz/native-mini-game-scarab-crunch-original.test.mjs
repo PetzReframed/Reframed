@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createOriginalScarabCrunchFixture} from './native-mini-game-scarab-crunch-original-fixture.mjs';
-import {NATIVE_SCARAB_CRUNCH_CHILD_TABLES as C} from '../../web/native-mini-game-scarab-crunch-children-storage.js';
-import {NATIVE_STATIC_VASE_LID_TABLES} from '../../web/native-arabia-vase-lid.js';
+import {NATIVE_SCARAB_CRUNCH_CHILD_TABLES as C} from '../../web/petz/native-mini-game-scarab-crunch-children-storage.js';
+import {NATIVE_STATIC_VASE_LID_TABLES} from '../../web/petz/native-arabia-vase-lid.js';
 const field=(s,o)=>s['field'+o.toString(16)];
 const rect=a=>{const s=a.execution;return{left:s.field140,top:s.field144,right:s.field148,bottom:s.field14c};};
 // Game/film integration with the original art. The cursor rectangle is the only

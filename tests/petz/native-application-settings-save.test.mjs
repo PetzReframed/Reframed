@@ -1,10 +1,10 @@
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeShellStorage,createNativeShellOptionsStorage} from '../../web/native-shell-construction.js';
-import {createNativeApplicationSettingsSave} from '../../web/native-application-settings-save.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeShellStorage,createNativeShellOptionsStorage} from '../../web/petz/native-shell-construction.js';
+import {createNativeApplicationSettingsSave} from '../../web/petz/native-application-settings-save.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell=createNativeShellStorage(heap.registerStaticStorage(new Uint8Array(0x764))),options=createNativeShellOptionsStorage(heap.registerStaticStorage(new Uint8Array(0x18c))),screen=heap.registerStaticStorage(new Uint8Array(24)),events=[],world={global6658d0:{},global668a80:shell,getNativeApplicationSettingsSaveStackBytes:n=>new Uint8Array(n).fill(0xa5),writeNativeShellOption477ab0:(_o,name,bytes,size,type)=>events.push([name,Array.from(bytes),size,type])};shell.field30=null;return{heap,shell,options,screen,events,world,api:createNativeApplicationSettingsSave(world)};}
 test('options preserve byte and RECT widths, live reads, and repeated original key overwrite',()=>{const f=fixture();f.heap.bytes(f.options,0x173,2).set([3,4]);const write=f.world.writeNativeShellOption477ab0;f.world.writeNativeShellOption477ab0=(...a)=>{write(...a);if(a[1]==='Max Auto Save Photos')f.heap.bytes(f.options,0x3c,16).fill(0x7b);};f.api.saveOptions(f.options);assert.equal(f.events.length,17);assert.deepEqual(f.events[1].slice(1),[Array(16).fill(0x7b),16,3]);assert.deepEqual(f.events.filter(x=>x[0]==='Warn About No Breed').map(x=>x[1]),[[3],[4]]);});
 test('screensaver saves adopted count followed by exact one-byte showcase flag',()=>{const f=fixture();f.screen[0x14]=9;f.screen[0x11]=0xfe;f.api.saveScreensaver(f.screen);assert.deepEqual(f.events,[['SSV Num Adopted',[9,0,0,0],4,3],['SSV Showcase Msg',[254],1,3]]);});

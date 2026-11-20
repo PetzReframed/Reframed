@@ -30,7 +30,7 @@ from tests.petz.check_browser_native_goto import AREA, SNAPSHOT
 from tests.petz.native_application_context import native
 
 LINE = "()=>{const p=document.querySelector('[aria-label=\"Petz game\"]+div [role=status]');return p&&!p.hidden?p.textContent:null;}"
-REQUEST = "async(R,C,G,scene)=>{const m=await import('/native-oberon-initialization.js');m.createNativeOberonInitialization(R.owners.world).request(R.owners.manager,scene);return true;}"
+REQUEST = "async(R,C,G,scene)=>{const m=await import('/petz/native-oberon-initialization.js');m.createNativeOberonInitialization(R.owners.world).request(R.owners.manager,scene);return true;}"
 STORE = "R=>{const d=R.owners.assets.diagnostics(),s=R.owners.assets.snapshot();return{mode:d.mode,waits:d.waits,gates:d.gates,violations:d.violations.length,background:d.background,onDevice:d.onDevice,ledger:d.ledger,loaded:s.loaded,total:s.total,complete:s.complete,enabled:s.enabled};}"
 CACHE = 'petz-native-application-packets-v2'
 
@@ -57,7 +57,7 @@ def start(context, origin, runtime, query=''):
     page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
     parts = [part for part in ('runtime=main' if runtime == 'main' else '', query) if part]
     page.goto(origin + '/' + ('?' + '&'.join(parts) if parts else ''))
-    page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     end = time.monotonic() + 400
     while True:
         state = page.evaluate(SNAPSHOT)

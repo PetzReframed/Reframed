@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativeApplicationInitialization} from '../../web/native-application-initialization.js';
-import {initializeNativeDirectoryWatcherGlobals} from '../../web/native-directory-watchers.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {createNativePetSaveWriting} from '../../web/native-pet-save-writing.js';
-import {createNativePetSaveOutput} from '../../web/native-pet-save-output.js';
-import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/native-petz-profile.js';
+import {createNativeApplicationInitialization} from '../../web/petz/native-application-initialization.js';
+import {initializeNativeDirectoryWatcherGlobals} from '../../web/petz/native-directory-watchers.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
+import {createNativePetSaveOutput} from '../../web/petz/native-pet-save-output.js';
+import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/petz/native-petz-profile.js';
 
 // Synthetic old input exercises supported conversion execution, not an
 // authentic Petz II phenotype. Genome/portrait/save run with original Calico

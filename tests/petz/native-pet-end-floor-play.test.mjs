@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetEndFloorPlay} from '../../web/native-pet-end-floor-play.js';
+import {createNativePetEndFloorPlay} from '../../web/petz/native-pet-end-floor-play.js';
 const table={address:0x5bf1ec},pet={address:0x5b88c0};
 test('620 gates on active byte and captures argument before clearing; reloads manager after reset',()=>{
  const events=[],newManager={field0:table},oldManager={};const s={field0:pet,flag496c:0,field3cb4:7,field3d50:oldManager},actor={execution:s};

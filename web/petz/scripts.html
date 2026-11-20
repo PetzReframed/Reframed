@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Petz 5 Reframed | Behavior-script lab</title>
+  <link rel="stylesheet" href="/petz/style.css">
+  <script type="module" src="/petz/scripts.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Petz 5 Reframed home"><span class="brand-mark">p.</span> Petz 5 <span class="brand-light">Reframed</span></a>
+    <span class="edition">BEHAVIOR-SCRIPT LAB <span class="badge">READ-ONLY RESEARCH</span></span>
+    <a href="/">Back to the playroom</a>
+  </header>
+  <main>
+    <section class="intro">
+      <div><p class="eyebrow">FROM ANIMATION TO ORIGINAL ACTIONS</p>
+        <h1>Inside the behavior scripts.</h1>
+        <p>Original SCP resources. Imported command names and operand counts from the original executable.</p>
+      </div>
+    </section>
+    <div id="error" role="alert" hidden></div>
+    <div class="script-layout">
+      <aside class="card">
+        <label for="breed">Breed</label><select id="breed" disabled></select>
+        <label for="source">Script resource</label><select id="source" disabled></select>
+        <p id="summary" class="small-note"></p>
+        <label for="action-filter">Filter action IDs or states</label><input id="action-filter" placeholder="e.g. 79" type="search" disabled>
+        <label for="action">Action / state transition</label><select id="action" disabled></select>
+        <label for="script">Script variant</label><select id="script" disabled></select>
+        <p id="location" class="small-note"></p>
+        <button id="preview" class="primary" disabled>Preview frame-only motion</button>
+        <label for="seed">Research random seed</label>
+        <input id="seed" type="number" min="0" max="4294967295" step="1" value="1" required disabled>
+        <label class="transition-toggle" for="transitions"><input id="transitions" type="checkbox" disabled> Insert state transitions (experimental)</label>
+        <label for="initial-state">Initial state ID</label>
+        <input id="initial-state" type="number" min="0" step="1" value="0" required disabled>
+        <button id="run-trace" disabled>Run bounded control-flow trace</button>
+        <label class="transition-toggle" for="preview-audio"><input id="preview-audio" type="checkbox" disabled> Play original sounds (preview)</label>
+        <p class="small-note">Off by default. Enabling sound requires every requested clip to resolve and decode. Stop, scrubbing, or hiding this tab stops audio.</p>
+        <button id="stop" disabled>Stop preview</button>
+        <p id="preview-status" role="status" class="small-note">Select an action to inspect.</p>
+        <label for="angle">Viewing angle</label><input id="angle" type="range" min="-180" max="180" value="-30">
+        <p class="small-note">This lab does not read or write browser pet saves. It does not run the Windows game.</p>
+        <p><a href="/textures" target="_blank" rel="noopener">Inspect original coat textures</a></p>
+        <details>
+          <summary>Native behavior-trait value probe</summary>
+          <p class="small-note">Explicit research values, not an imported pet's personality. All 22 labels match the native name-table order.
+            The same DataValue operations are used for each label; selecting a name does not invent trait-specific behavior.</p>
+          <form id="trait-value-form" novalidate>
+            <fieldset>
+              <legend>Native trait-value inputs</legend>
+              <label for="trait-name">Trait name-table index</label>
+              <select id="trait-name"></select>
+              <label for="trait-operation">Native operation</label>
+              <select id="trait-operation">
+                <option value="update">One modifier update (existing probe)</option>
+                <option value="read">Trait read: source assignment, then local update</option>
+                <option value="range">Trait read and native range mapping</option>
+              </select>
+              <label class="transition-toggle" for="trait-missing"><input id="trait-missing" type="checkbox" disabled> Explicitly absent GoalDescriptor (read/map only; native base 50)</label>
+              <label for="trait-base">Base value (signed integer)</label>
+              <input id="trait-base" type="number" min="-2147483648" max="2147483647" step="1" value="50" required>
+              <label for="trait-modifier">Temporary modifier (signed integer)</label>
+              <input id="trait-modifier" type="number" min="-2147483648" max="2147483647" step="1" value="12" required>
+              <label for="trait-period">Decay period field (native default 60)</label>
+              <input id="trait-period" type="number" min="1" max="71582788" step="1" value="60" required>
+              <label for="trait-stamp">Stored native tick stamp</label>
+              <input id="trait-stamp" type="number" min="0" max="4294967295" step="1" value="0" required>
+              <label for="trait-milliseconds">First explicit timeGetTime sample (milliseconds)</label>
+              <input id="trait-milliseconds" type="number" min="0" max="4294967295" step="1" value="61200" required>
+              <label for="trait-milliseconds-next">Second explicit sample (trait read only; may be unused)</label>
+              <input id="trait-milliseconds-next" type="number" min="0" max="4294967295" step="1" value="61200" required disabled>
+              <label for="trait-range-first">First range endpoint (map only; signed integer)</label>
+              <input id="trait-range-first" type="number" min="-2147483648" max="2147483647" step="1" value="0" required disabled>
+              <label for="trait-range-last">Last range endpoint (map only; may be smaller)</label>
+              <input id="trait-range-last" type="number" min="-2147483648" max="2147483647" step="1" value="100" required disabled>
+              <label class="transition-toggle" for="trait-bypass"><input id="trait-bypass" type="checkbox"> Bypass update (native flag +0x12 nonzero)</label>
+              <button type="submit">Inspect trait-value operation</button>
+            </fieldset>
+          </form>
+          <p id="trait-result" class="small-note" role="status">No trait-value probe run.</p>
+          <p class="small-note">The native clock divides milliseconds by 17. The period field is multiplied by 60 ticks;
+            an update moves the stamp to current tick plus that duration, even when zero points decay.
+            A trait read updates the source before assignment, keeps the fresh local stamp at zero, then updates the local.
+            It can consume zero, one or two clock samples; local decay does not feed back into the source.
+            Mapping preserves native floating-point truncation and integer wrapping, with no 0..100 clamp.
+            Reversing endpoints reverses the mapping, not the trait read.
+            No wall clock, random values, gameplay actions or saved traits are read or changed.
+            This covers explicit trait reads and range mapping, not trait acquisition, inheritance, per-trait effects or live decision scheduling.</p>
+        </details>
+        <details>
+          <summary>Native idle-goal probe</summary>
+          <p class="small-note">Explicit research inputs, not saved personality or live AI. Tests the default idle filter and initial plan for the selected breed's species. This does not select between goals or start playback.</p>
+          <form id="idle-goal-form">
+            <fieldset id="idle-inputs" disabled>
+              <legend>Native idle inputs</legend>
+              <label for="idle-age">Native age value</label>
+              <input id="idle-age" type="number" min="0" max="100" step="1" value="6" required>
+              <label for="idle-context">Search context (raw integer)</label>
+              <input id="idle-context" type="number" min="-2147483648" max="2147483647" step="1" value="3" required>
+              <label class="transition-toggle" for="idle-primary"><input id="idle-primary" type="checkbox"> Real primary target</label>
+              <label class="transition-toggle" for="idle-secondary"><input id="idle-secondary" type="checkbox"> Real secondary target</label>
+              <label for="idle-shell">Shell field +0x30 (raw integer)</label>
+              <input id="idle-shell" type="number" min="-2147483648" max="2147483647" step="1" value="1" required>
+              <label for="idle-parameter">Goal token +0x28 (raw integer)</label>
+              <input id="idle-parameter" type="number" min="-2147483648" max="2147483647" step="1" value="0" required>
+              <label for="idle-random">Raw MSVCRT rand sample</label>
+              <input id="idle-random" type="number" min="0" max="32767" step="1" value="200" required>
+              <button type="submit">Inspect idle goal</button>
+            </fieldset>
+          </form>
+          <p id="idle-result" class="small-note" role="status">No idle probe run.</p>
+          <button id="idle-load-action" disabled>Inspect mapped base-species action</button>
+          <p class="small-note">The shell field's meaning and goal lifecycle remain undecoded. CatMoment needs world-target behavior. A mapped action may also contain unsupported commands; inspecting it does not imply it can play.</p>
+        </details>
+        <details>
+          <summary>Native tug-goal filter probe</summary>
+          <p class="small-note">Complete default-goal filter control flow with explicit world observations.
+            The template is synthetic, not saved personality. Event 20 uses primary "toy" and secondary
+            "cursor"; to test event 19, set primary to null and secondary to "partner".
+            Toy finding defaults to supplied outcomes for adjective 2 = 35, then 29. Adult-pair ages, relationship field
+            +0x08 and the secondary +0x18 predicate are explicit assumptions. Set
+            "useNativeWillingness" to true to compute the three willingness gates from each sprite's
+            "willingness" observations instead of the supplied feeling booleans.
+            Also set "useRelationshipMemory" to true to compute relationship fields from familiarity,
+            preference and affinity records. Other readers use "relationshipPersonalities";
+            "relationshipShell" supplies the shell byte +0x2b (or null for no shell).
+            With native willingness enabled, "useNativeFoodAcceptance" computes the food requirement
+            from descriptor records 7, 39 and 40 instead of a supplied boolean. It is reached only
+            for a finicky actor and a target with positive adjective 12.
+            Also enable "useNativeFoodScene" to filter "foodScene.children" by native adjective/deletion
+            rules and resolve coordinates through native shelf logic instead of supplying final placement outcomes.
+            Independently, "useNativeToySearch" plus native willingness replaces supplied toy-finder
+            outcomes with area, pet-host and open-shelf collection, familiarity/rooted filtering and random selection.
+            "useNativeWorldContext" independently replaces supplied strong-container, involvement and
+            adult-pair age results with native checks over scene fields, goal slots and biorhythm 8.</p>
+          <form id="tug-form" novalidate>
+            <label for="tug-snapshot">Synthetic filter snapshot (JSON, up to 65,536 characters)</label>
+            <textarea id="tug-snapshot" rows="14" spellcheck="false"></textarea>
+            <button type="submit">Inspect tug candidate</button>
+          </form>
+          <p id="tug-result" class="small-note" role="status">No tug filter probe run.</p>
+          <pre id="tug-trace" class="execution-trace"></pre>
+          <p class="small-note">The template assumes a don't-care sprite descriptor and constant clock,
+            random and predicate observations. Runtime callers can supply changing callbacks.
+            Native willingness mode consumes "randomSequence" in order across all willingness checks
+            and the direct nearby-pet test, plus shelf chances and toy selection when enabled;
+            exhaustion is an error, not an invented sample.
+            The trace shows primitive reads and chance thresholds. Relationship-memory mode also
+            projects event 22 requests, using Confidence and the same random stream, but never dispatches
+            them. Relationship reads and tug matches share cloned descriptor updates.
+            Native food mode shares those descriptor updates, but keeps its local copies separate.
+            Food policy selection uses the lowest set bit, not randomness; a zero mask is an explicit
+            native-nontermination error. Placement policy uses ordered "foodPlacementCandidates"
+            and resolved "foodLocation"/"foodDrawRect" observations, not live scene discovery.
+            Native scene mode replaces those observations with each sprite's "scene" fields:
+            raw point/bounds, deletion flag, host-cast identities and shelf state. It uses "foodScene"
+            case/fallback references and "relationshipShell" fields 274/30. The host list is flat;
+            children of containers are not recursively searched with the native food call's zero flags.
+            Native toy search reuses "foodScene.children" for the area, and each pet/case's "scene.children"
+            for held toys. Toys need adjective 0 = 6 and adjective 2 other than 16 or 28,
+            a familiar class/GUID in "personality.associations", and an explicit boolean "scene.rooted".
+            The template toy's adjective 0 is 0: change it to 6 and add "toy" to the area list to discover it.
+            A neutral familiar nonpet row uses id 100, a zero GUID, indices [0], values [0] and timestamps [0].
+            With event 19, primary null and secondary "partner", randomSequence [0, 200, 0]
+            passes the nearby chance, skips shelf expansion and selects the sole toy.
+            Selection preserves list order and duplicates; it is not a nearest-toy search.
+            World-context mode uses "scene.grabbing" and pet "scene.controlSprite" references to find
+            the holder, then applies native grabbability, rooted, shelf and host restrictions.
+            Its raw observations include "grabable", "predicate264", "field3c6c" and "field353c";
+            these defaults are synthetic, not inferred from a class name. Each pet has ten "goalSlots"
+            with registry "goalIndex", signed "priority", and primary/secondary sprite references.
+            Alignment lookup uses "registeredGoals[goalIndex].field14"; it stops at the other pet's
+            first -1 slot. Own involvement scans all ten slots, skips -1/65 and requires priority 98.
+            Adult-pair checks use "willingness.biorhythms[8]", not the supplied observations.actorAge/partnerAge.
+            This mode consumes no randomness and does not require native willingness.
+            The secondary +0x18 predicate and initial age gate remain explicit observations.
+            Other food policies read actor "willingness.traits" and biorhythms, or target adjective 14.
+            The displayed direct draw is not the total random consumption. Returned target assignment and cloned
+            descriptor updates survive later rejection, but are never applied to gameplay here.
+            A nonzero result is not a selection probability or proof that the tug plan can execute.</p>
+        </details>
+        <details>
+          <summary>Native favorite-toy finder probe</summary>
+          <p class="small-note">Separate generic toy search, not a change to the tug filter.
+            "preferFavorite" enables native preference ranking over saved sprite keys and the
+            first matching class instance in "globalSprites". "foodScene.children" supplies the
+            area, while "scene.hostEnabled" enables recursive child traversal for favorite availability.
+            Native favorite collection additionally excludes adjective 2 = 33 and adjective 8 above 99.
+            A missing winning favorite does not promote the next-ranked toy; the generic finder falls
+            back to its ordinary collection and random choice. Ties retain the first saved key.
+            The template's randomSequence [100] fails the 25-percent test and returns the favorite;
+            [96, 200, 0] takes normal collection instead. "milliseconds" drives descriptor updates;
+            "epochSeconds" supplies the separate native time sample. All observations are synthetic.</p>
+          <form id="toy-form" novalidate>
+            <label for="toy-snapshot">Synthetic toy-finder snapshot (JSON, up to 65,536 characters)</label>
+            <textarea id="toy-snapshot" rows="14" spellcheck="false"></textarea>
+            <button type="submit">Inspect toy selection</button>
+          </form>
+          <p id="toy-result" class="small-note" role="status">No toy finder probe run.</p>
+          <pre id="toy-trace" class="execution-trace"></pre>
+        </details>
+        <details>
+          <summary>Native tug goal and plan execution probe</summary>
+          <p class="small-note">Read-only control-flow projection with explicit goal, plan and goto operations.
+            Each operation can supply a plan "status" or whole-goal "goalStatus"; these are observations,
+            not animation outcomes. Status 3 completes a step; it does not directly complete the whole goal.
+            Synchronous jumps can execute multiple phases in one operation. The template traces cursor tug
+            from goal handoff through reward request and completion. Plan 106 runs by default;
+            "useNativeAcquisitionPlans": true also enables pickup plan 64 and swat plan 96.
+            For pet tug, set both secondary references
+            to "partner". "observations" supplies locomotion, mouth distance, rotation and shell geometry.
+            Holder/container checks use the native scene readers. Animation, movement, cleanup
+            and UpdateGoals scheduling remain external requests; learning is also external unless enabled below.
+            No game state, save or browser storage is changed.</p>
+          <p class="small-note">Optional "useNativeRewardLearning": true projects the tug reward into cloned
+            "personality.associations". Use randomSequence [0, 380] with the template to pass the reversed
+            95-percent gate; [0, 376] skips learning. Both still complete the goal.
+            Each update samples the supplied signed "epochSeconds". "field3694" is a sprite's instance ID,
+            distinct from class "id"; matching the owner's instance ID normalizes a target to null.
+            The template's goal ID -1 uses generic learning key 20000. Other goal IDs index
+            "registeredGoals" entries with byte "field16" and signed-short "learningKey".
+            Actor "scene.controlSprite" can cause additional reinforcement independently of the main-goal gate.
+            The trace returns changed cells and learned preference readback; no affinity record or save is edited.</p>
+          <p class="small-note">Acquisition templates reach reward and whole-goal status 0: the earlier stage
+            requests a goal restart, not automatic pickup physics or immediate tug. They use explicit completion
+            statuses and synthetic "acquisition", "scene" and "ledges" observations. Pickup includes docking,
+            held-target patience, consumption and ledge branches. Swat includes shelf geometry, random duration,
+            distance retries and mouse/container rejection. Actual motion, attachment and full scheduling remain external.</p>
+          <p><button id="tug-load-pickup" type="button">Load loose-toy pickup</button>
+            <button id="tug-load-swat" type="button">Load contained-toy swat</button></p>
+          <p class="small-note">Optional "useNativeActionSetup": true also projects native reset and action-entry
+            fields for locomotion, pickup, docking, ledge leaning, pounce and swat.
+            Reference assignments are recorded separately. Downstream stack/state requests do not play animations,
+            move or attach sprites, or supply completion statuses. Reward learning remains independently optional.</p>
+          <p><button id="tug-load-pickup-setup" type="button">Load pickup with action setup</button>
+            <button id="tug-load-swat-setup" type="button">Load swat with action setup</button></p>
+          <p class="small-note">Optional "useNativeActionRuntime": true requires action setup and also projects
+            native state/stack dispatch and execution readers. It uses explicit raw state and geometry inputs,
+            not supplied final distance or reached results. Animation playback, attachment physics and
+            automatic goal scheduling are still separate from these explicit operations.</p>
+          <p><button id="tug-load-pickup-runtime" type="button">Load native pickup runtime</button>
+            <button id="tug-load-swat-runtime" type="button">Load native swat runtime</button></p>
+          <p class="small-note">Optional "useNativeStackMachinery": true additionally enables native RAND/operand
+            handling, stack compression and insertion, and Fudger reset/alignment setup. It requires the runtime
+            option. Stack words, cursors and Fudger records change only in the cloned projection; queued words
+            are not automatically played and still do not supply animation completion or attachment physics.</p>
+          <p><button id="tug-load-pickup-stack" type="button" disabled>Load pickup with stack mutations</button>
+            <button id="tug-load-swat-stack" type="button" disabled>Load swat with stack mutations</button></p>
+          <p class="small-note">Optional "useNativePlayback": true requires stack machinery and enables explicit
+            supported script steps, Fudger ticks/controls and stack save/restore operations. These operations
+            inspect cloned native state; they do not run an automatic game loop or supply attachment physics.
+            Unsupported command paths fail explicitly instead of being skipped. Playback presets use compact
+            JSON to keep large snapshot editing responsive; result traces remain formatted.</p>
+          <p><button id="tug-load-pickup-playback" type="button" disabled>Load pickup playback primitives</button>
+            <button id="tug-load-swat-playback" type="button" disabled>Load swat playback primitives</button></p>
+          <p class="small-note">Optional "useNativeFrameLifecycle": true requires playback primitives and enables
+            native frame-state helpers and supported update sequencing. External model observations remain
+            explicit; unsupported rendering or physics effects are not treated as completed movement.</p>
+          <p><button id="tug-load-pickup-frames" type="button" disabled>Load pickup frame lifecycle</button>
+            <button id="tug-load-swat-frames" type="button" disabled>Load swat frame lifecycle</button></p>
+          <p class="small-note">Optional "useNativeLayeredPlayback": true requires frame lifecycle and adds
+            secondary queues, native controller commands, sound-request decoding and deferred frame requests.
+            Audio output, action-resource restarts and unsupported prediction remain explicit boundaries.</p>
+          <p><button id="tug-load-pickup-layered" type="button" disabled>Load pickup layered playback</button>
+            <button id="tug-load-swat-layered" type="button" disabled>Load swat layered playback</button></p>
+          <p class="small-note">Optional "useNativeActionScheduling": true requires layered playback and adds
+            nested primary blocks, native callback dispatch, mutable secondary action installation/restarts
+            and stack cursor helpers. Resource script words and adult-sound/global observations stay explicit.</p>
+          <p><button id="tug-load-pickup-scheduling" type="button" disabled>Load pickup action scheduling</button>
+            <button id="tug-load-swat-scheduling" type="button" disabled>Load swat action scheduling</button></p>
+          <p class="small-note">Optional "useNativePrimaryActions": true requires action scheduling and adds
+            stored primary scripts, native automatic transitions and call/store/recall commands.
+            Script words, transition data and existing stack allocations remain explicit observations.</p>
+          <p><button id="tug-load-pickup-actions" type="button" disabled>Load pickup primary actions</button>
+            <button id="tug-load-swat-actions" type="button" disabled>Load swat primary actions</button></p>
+          <p class="small-note">Optional "useNativeGazeDialog": true requires primary actions and adds
+            body/head/eye targeting, look commands, same-frame gaze corrections and peer dialog handoff.
+            Sprite selectors, Cartesian poses and peer stack allocations are explicit observations.</p>
+          <p><button id="tug-load-pickup-gaze" type="button" disabled>Load pickup gaze and dialog</button>
+            <button id="tug-load-swat-gaze" type="button" disabled>Load swat gaze and dialog</button></p>
+          <p class="small-note">Optional "useNativeSpatialPlayback": true requires gaze/dialog and adds
+            native sprite/peer selection, blend commands, swing targets, motion scaling and raw-frame offsets.
+            Temporary references and frame leases have real lifetimes; ordered candidates and raw frames stay explicit.</p>
+          <p><button id="tug-load-pickup-spatial" type="button" disabled>Load pickup spatial playback</button>
+            <button id="tug-load-swat-spatial" type="button" disabled>Load swat spatial playback</button></p>
+          <p class="small-note">Optional "useNativeSoundPlayback": true requires layered playback and adds
+            native sound gates, filename lookup, effect conversion, cache matching and handle validation.
+            Memory and DirectSound backend results remain explicit observations; this probe does not emit audio.</p>
+          <p><button id="tug-load-pickup-sound" type="button" disabled>Load pickup sound playback</button>
+            <button id="tug-load-swat-sound" type="button" disabled>Load swat sound playback</button></p>
+          <p class="small-note">Optional "useNativeResourceLifecycle": true requires primary actions and adds
+            completed-action residency checks, original action-table restoration and downloaded frame-data destruction.
+            Geometry and frame lookup share the live resource ring; lower-level allocators remain observed.</p>
+          <p><button id="tug-load-pickup-resources" type="button" disabled>Load pickup resource lifecycle</button>
+            <button id="tug-load-swat-resources" type="button" disabled>Load swat resource lifecycle</button></p>
+          <p class="small-note">Optional "useNativeRawFrameCache": true requires resource lifecycle and adds
+            native raw-frame acquisition, cold-load validation, cache maintenance and ordered release.
+            File data, raw-data modification and low-level memory operations remain explicit observations.</p>
+          <p><button id="tug-load-pickup-cache" type="button" disabled>Load pickup frame cache</button>
+            <button id="tug-load-swat-cache" type="button" disabled>Load swat frame cache</button></p>
+          <p class="small-note">Optional "useNativeRawFrameModification": true requires the frame cache.
+            Packed BDT frames feed native cat/dog body, legs, face, head, ears and feet modifiers,
+            Move/Project and heading kernels in species-stage order. Changes affect shared cached coordinates;
+            full rendering and physics remain outside this inspector.</p>
+          <p><button id="tug-load-pickup-modify" type="button" disabled>Load pickup raw modifiers</button>
+            <button id="tug-load-swat-modify" type="button" disabled>Load swat raw modifiers</button></p>
+          <p><button id="tug-load-pickup-anatomy" type="button" disabled>Load cat pickup anatomy</button>
+            <button id="tug-load-swat-anatomy" type="button" disabled>Load dog swat anatomy</button></p>
+          <p class="small-note">Optional "useNativeBaseBallSizes": true requires the frame cache.
+            Packed BHD observations load an empty cache directory and native first-time head/feet size adjustments.
+            Packed BDT frames also expose ordered size-change records. These focused presets inspect cold/warm
+            acquisition, not a complete pickup/swat plan. Native file loading and final radius application remain external.</p>
+          <p><button id="tug-load-pickup-sizes" type="button" disabled>Load cat BHD and base sizes</button>
+            <button id="tug-load-swat-sizes" type="button" disabled>Load dog BHD and base sizes</button></p>
+          <p class="small-note">Optional "useNativeFrameSizing": true requires base-size initialization.
+            Native fatness, the Cartesian initial-size pass, frame changes, eye offsets, added size references
+            and final radius clamping run on a separate output frame. Added geometry and BallState inputs are
+            explicit observations; this is not the full Cartesian or rendering pipeline.</p>
+          <p><button id="tug-load-pickup-radii" type="button" disabled>Load cat live frame sizing</button>
+            <button id="tug-load-swat-radii" type="button" disabled>Load dog live frame sizing</button></p>
+          <p><button id="tug-load-pickup-pose" type="button" disabled>Load cat composed pose</button>
+            <button id="tug-load-swat-pose" type="button" disabled>Load dog composed pose</button></p>
+          <p class="small-note">Optional "useNativeFramePose": true requires frame sizing. Composes added records,
+            added projections, native cat/dog leg extensions, head rotation and automatic tilt before sizing.
+            Scratch storage is initialized by this adapter.</p>
+          <p><button id="tug-load-pickup-cartesian" type="button" disabled>Load cat Cartesian cache</button>
+            <button id="tug-load-swat-cartesian" type="button" disabled>Load dog Cartesian cache</button></p>
+          <p class="small-note">Optional "useNativeCartesianPose": true requires frame pose. These focused presets
+            exercise difference/blend composition, cold/warm four-slot caching, eviction and native bounds.
+            They omit unused actor Fudgers to stay within the input budget. Fixed fatness, frame allocations
+            and retained-object copy/link observations belong to this inspector; native retained contents,
+            playroom rendering and physics remain separate work.</p>
+          <p><button id="tug-load-pickup-lifecycle" type="button" disabled>Load cat Cartesian lifecycle</button>
+            <button id="tug-load-swat-lifecycle" type="button" disabled>Load dog Cartesian lifecycle</button></p>
+          <p class="small-note">Optional "useNativeCartesianLifecycle": true requires Cartesian pose caching.
+            These presets replace retained-copy observations with native reference-vector and link operations,
+            and initialize frame geometry through the native buffer lifecycle. An explicit invalidation then
+            demonstrates cold recomputation and warm reuse. Allocations use bounded browser
+            storage; this inspector does not yet drive autonomous playroom rendering.</p>
+          <p><button id="tug-load-pickup-initialize" type="button" disabled>Load cat native initialization</button>
+            <button id="tug-load-swat-initialize" type="button" disabled>Load dog native initialization</button></p>
+          <p class="small-note">Optional "useNativeBallzInitialization": true requires Cartesian lifecycle.
+            Constructs native frame storage, initializes added balls from definitions, and follows clothing
+            rebuild ordering before clearing cached poses. Texture loads remain explicit observations;
+            this is not the entire XBallz constructor or clothing system.</p>
+          <p><button id="tug-load-pickup-actor-cache" type="button" disabled>Load cat native cache allocation</button>
+            <button id="tug-load-swat-actor-cache" type="button" disabled>Load dog native cache allocation</button></p>
+          <p class="small-note">Optional "useNativeActorCache": true requires native Ballz initialization.
+            SetupBallzCache allocates four 512-record frames and 954 bytes of raw scratch before initializing
+            added balls. Difference/blend composition uses that byte-backed scratch. Native XMemory methods
+            run over bounded browser heap/handle storage; this is not yet autonomous actor playback.</p>
+          <p><button id="tug-load-pickup-live-cartesian" type="button" disabled>Load cat live execution geometry</button>
+            <button id="tug-load-swat-live-cartesian" type="button" disabled>Load dog live execution geometry</button></p>
+          <p class="small-note">Optional "useNativeExecutionCartesianPose": true requires Cartesian lifecycle.
+            Reads current/next execution states through live word and byte views, using registered retained
+            owners, and publishes bounds back to execution. Samples provide explicit initial state;
+            this is not full actor bootstrap or autonomous playroom behavior.</p>
+          <form id="tug-execution-form" novalidate>
+            <label for="tug-execution-snapshot">Synthetic execution snapshot (JSON, up to 65,536 characters)</label>
+            <textarea id="tug-execution-snapshot" rows="14" spellcheck="false"></textarea>
+            <button type="submit">Inspect tug execution</button>
+          </form>
+          <p id="tug-execution-result" class="small-note" role="status">No tug execution probe run.</p>
+          <pre id="tug-execution-trace" class="execution-trace"></pre>
+        </details>
+        <details>
+          <summary>Native distant-barking goal probe</summary>
+          <p class="small-note">Read-only Back Yard event response, independent of the selected breed.
+            Fixed snapshot: adjective 1 = 1, search context 0, event 13, pet field +0x4900 = -1,
+            shell +0x2b = 0 and +0x30 = 1, AmIOKToDoStuff = true.
+            Confidence has no temporary modifier. No saved traits, world events or sounds are used.</p>
+          <form id="barking-form" novalidate>
+            <fieldset>
+              <legend>Explicit distant-barking inputs</legend>
+              <label for="barking-age">Native age</label>
+              <input id="barking-age" type="number" min="0" max="100" step="1" value="12" required>
+              <label for="barking-stimulus">Event source name (case-sensitive)</label>
+              <input id="barking-stimulus" value="DistantDog">
+              <label for="barking-confidence">Confidence base</label>
+              <input id="barking-confidence" type="number" min="-2147483648" max="2147483647" step="1" value="80" required>
+              <label for="barking-width">Confidence field +0x08</label>
+              <input id="barking-width" type="number" min="-2147483648" max="2147483647" step="1" value="0" required>
+              <label for="barking-random">Raw MSVCRT rand sample</label>
+              <input id="barking-random" type="number" min="0" max="32767" step="1" value="0" required>
+              <label for="barking-status">Goal token status (execution probe)</label>
+              <input id="barking-status" type="number" min="-2147483648" max="2147483647" step="1" value="0" required>
+              <label for="barking-pet-field">Downloaded action count, pet +0x338c (execution probe)</label>
+              <input id="barking-pet-field" type="number" min="-2147483648" max="2147483647" step="1" value="0" required>
+              <label class="transition-toggle" for="barking-patched"><input id="barking-patched" type="checkbox"> <span id="barking-patched-label">Simulate a successful external script-patch result</span></label>
+              <label class="transition-toggle" for="barking-native-gate"><input id="barking-native-gate" type="checkbox"> Apply the native Back Yard patch gate before the simulated load</label>
+              <fieldset id="barking-gate-inputs" disabled>
+                <legend>Explicit patch-gate snapshot</legend>
+                <label for="barking-match-index">Synthetic match-list position (-1 absent; positions 8+ use slot 0)</label>
+                <input id="barking-match-index" type="number" min="-1" max="4095" step="1" value="0" required>
+                <label for="barking-last-patch">Previous stamp (all eight simulated slots)</label>
+                <input id="barking-last-patch" type="number" min="0" max="4294967295" step="1" value="0" required>
+                <label for="barking-clock-first">First timeGetTime sample (milliseconds)</label>
+                <input id="barking-clock-first" type="number" min="0" max="4294967295" step="1" value="3077" required>
+                <label for="barking-clock-second">Second timeGetTime sample (only after delay passes)</label>
+                <input id="barking-clock-second" type="number" min="0" max="4294967295" step="1" value="3094" required>
+                <label class="transition-toggle" for="barking-remove-request"><input id="barking-remove-request" type="checkbox"> Download removal requested (pet +0x3389)</label>
+                <label class="transition-toggle" for="barking-blocked-flag"><input id="barking-blocked-flag" type="checkbox"> Pet flag +0x3e0c is nonzero</label>
+                <label class="transition-toggle" for="barking-controller-flag"><input id="barking-controller-flag" type="checkbox" checked> Controller flag +0x20 is nonzero</label>
+              </fieldset>
+              <button type="submit">Inspect distant-barking response</button>
+            </fieldset>
+          </form>
+          <p id="barking-result" class="small-note" role="status">No distant-barking probe run.</p>
+          <p class="small-note">Filter and execution are separate native calls; the execution probe is shown only for a nonzero filter.
+            The checkbox does not load scripts or bypass a real loader. The optional gate uses a synthetic ordered pet list and eight stamps;
+            its previous owner is null with slot -1. Returned stamps are displayed, not written back to inputs.
+            Research of the supplied installation did not find the requested _dog_backyard.scp, so simulated success is not evidence of available playback.
+            Plan 53 parameter 100000 belongs to downloaded-script dispatch, not a 100000ms delay or a base-species action.
+            No playback, detachment, goal scheduling or pet-field writes are performed.</p>
+        </details>
+      </aside>
+      <section class="card script-content">
+        <h2 id="action-title">Loading command metadata...</h2>
+        <p class="small-note">Decoded instructions, not complete pet AI. The runner supports loops, chance/else blocks, cue flags, action calls, global yaw drift, accelerated aiming, timed yaw alignment and explicit glue joins.</p>
+        <div class="instruction-scroll"><table class="instruction-table">
+          <thead><tr><th>Pool word</th><th>Command</th><th>Operands</th></tr></thead>
+          <tbody id="instructions"></tbody>
+        </table></div>
+        <ul id="limitations" class="small-note"></ul>
+        <details><summary>Command table notes</summary><p id="descriptor-notes" class="small-note"></p></details>
+        <h3>Control-flow execution log</h3>
+        <pre id="execution-trace" class="execution-trace small-note" role="status">No control-flow trace run.</pre>
+      </section>
+      <section class="card script-viewer">
+        <h2>Motion trace preview</h2>
+        <canvas id="motion" width="640" height="480" aria-label="Read-only motion trace preview"></canvas>
+        <p id="frame-status" class="small-note">No preview loaded.</p>
+        <label for="trace-frame">Inspect trace frame (pauses playback)</label>
+        <input id="trace-frame" type="range" min="0" max="0" step="1" value="0" disabled>
+        <p id="cue-status" class="small-note" role="status">No cue trace loaded.</p>
+        <p id="motion-status" class="small-note" role="status">No script motion loaded.</p>
+        <p id="glue-status" class="small-note" role="status">No glue trace loaded.</p>
+        <p id="sound-status" class="small-note" role="status">No sound trace loaded.</p>
+        <p class="small-note">The camera centers ordinary previews; glue traces keep their initial reference. One pass, 15 preview frames per second. This is not verified original timing or world movement.
+          Frame-only preview accepts literal sequences in either direction. The optional trace runner adds
+          bounded loops and calls, using a reproducible research RNG, not the game's random state.
+          Enable state transitions to insert eligible connecting actions and track declared start/end states.
+          Cue flags are recorded, not dispatched to sound or world-effect systems.
+          Sound-play commands are recorded separately, with optional original-audio playback. Pitch, pan, volume changes and sound queues are not yet supported.
+          Global yaw starts at zero heading with aiming disabled. A target does not turn the pet until aiming is enabled.
+          Explicit glue joins preserve a selected projected body point, using a fixed preview reference.
+          Predictive positional alignment, automatic paw planting, other motion channels, world-target selection, remaining actor metadata and breed overrides are not implemented.
+          Unsupported instructions stop the trace explicitly; no partial trace is played.</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

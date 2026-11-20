@@ -110,7 +110,7 @@ class NativeApplicationBundleRangeTests(unittest.TestCase):
         root,m,table,packets=self.export(p)
         script=r"""
 import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {webcrypto} from 'node:crypto';
-import {loadNativeApplicationPayload} from './web/native-application-loader.js';
+import {loadNativeApplicationPayload} from './web/petz/native-application-loader.js';
 const root=process.argv[1];
 const payload=await loadNativeApplicationPayload({manifestUrl:'/bundle/manifest.json',cryptoImpl:webcrypto,
  fetchImpl:async url=>{const b=await readFile(root+'/'+url.split('/').at(-1));return {ok:true,json:async()=>JSON.parse(b),arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};}});

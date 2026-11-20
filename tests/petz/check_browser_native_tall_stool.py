@@ -85,7 +85,7 @@ def run(browser,origin,runtime):
   print(json.dumps({'stage':'stool-rider-observation','runtime':runtime,'observed':observed,'state':state()}),flush=True)
   pickup('Tennis Ball');drop(850,450);wait(20);validate()
   page.screenshot(path=str(ROOT/f'local/tall-stool-{runtime}-placed.png'))
-  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
+  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
   if native(page,AREA)!='Family Room':
    current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
   restored=validate();assert restored['id']==before['id']and restored['module']==before['module'],restored;result['restored']=restored

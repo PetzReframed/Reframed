@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionBackgroundConstruction} from '../../web/native-adoption-background-construction.js';
-import {createNativeAdoptionBackgroundDestruction} from '../../web/native-adoption-background-destruction.js';
-import {nativeAdoptionLostPetReferenceTable} from '../../web/native-adoption-lost-pets.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
-import {nativeAdoptionAreaTables} from '../../web/native-download-area-construction.js';
-import {createNativeAdoptionAreaLifecycle} from '../../web/native-adoption-area-lifecycle.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionBackgroundConstruction} from '../../web/petz/native-adoption-background-construction.js';
+import {createNativeAdoptionBackgroundDestruction} from '../../web/petz/native-adoption-background-destruction.js';
+import {nativeAdoptionLostPetReferenceTable} from '../../web/petz/native-adoption-lost-pets.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
+import {nativeAdoptionAreaTables} from '../../web/petz/native-download-area-construction.js';
+import {createNativeAdoptionAreaLifecycle} from '../../web/petz/native-adoption-area-lifecycle.js';
 function fixture(kind='background'){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(165)}),world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1})},module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'},make=k=>createNativeAdoptionBackgroundConstruction(world).construct(world.allocateNativePetConstruction(0x3c84),module,k),actor=make(kind);
  return{heap,world,module,make,actor,api:createNativeAdoptionBackgroundDestruction(world)};

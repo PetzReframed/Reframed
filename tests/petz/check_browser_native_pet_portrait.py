@@ -39,13 +39,13 @@ MARK = b'PFMAGICPETZIII\0'
 PROFILE = '[data-native-dialog-id="183"]'
 PALETTE4 = "R=>{const p=R.owners.world.global662cd8;return [p[16],p[17],p[18]];}"
 PALETTE243 = "R=>{const p=R.owners.world.global662cd8;return [p[972],p[973],p[974],p[975]];}"
-LIVE = r"""async R=>{const {isNativeBreedVtable}=await import('/native-breed-startup-values.js'),{world,heap,manager}=R.owners,out=[];
+LIVE = r"""async R=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js'),{world,heap,manager}=R.owners,out=[];
  for(const a of manager.actors.slice(0,manager.actorCount)){if(!a||!isNativeBreedVtable(a.execution?.field0)||(a.execution.field39a8&0x200)||!a.execution.field4b64)continue;
   const s=a.execution,info=s.field4b64,x=heap.readPointer(info,0x1404),h=x?heap.readPointer(x,4):null;if(!h)continue;const b=world.globalLock(h),dib=Array.from(b);world.globalUnlock(h);const n=heap.bytes(info.field5bbb4.field8);
   out.push({id:s.field3694&65535,partner:(s.field4900<<16)>>16,mother:(s.field4902<<16)>>16,dependent:heap.bytes(info,0x5bbb2,1)[0],name:String.fromCharCode(...n.subarray(0,n.indexOf(0))),dib});}
  return out;}"""
 STORED = r"""async(R,C,G,name)=>{
- const [{openBrowserNativePetStorage},{createNativePetSaveDeserialization},{createNativePetSaveInput,nativePetSaveInputHostServices},{constructNativePetzInfo},{createNativePetzInfoDestruction}]=await Promise.all([import('/browser-native-pet-storage.js'),import('/native-pet-save-deserialization.js'),import('/native-pet-save-input.js'),import('/native-petz-info-construction.js'),import('/native-petz-info-destruction.js')]);
+ const [{openBrowserNativePetStorage},{createNativePetSaveDeserialization},{createNativePetSaveInput,nativePetSaveInputHostServices},{constructNativePetzInfo},{createNativePetzInfoDestruction}]=await Promise.all([import('/petz/browser-native-pet-storage.js'),import('/petz/native-pet-save-deserialization.js'),import('/petz/native-pet-save-input.js'),import('/petz/native-petz-info-construction.js'),import('/petz/native-petz-info-destruction.js')]);
  const {world,heap}=R.owners,store=await openBrowserNativePetStorage();let file;try{file=(await store.loadFiles()).find(f=>f.name===name);}finally{store.close();}if(!file)return null;
  const dib=i=>{const x=heap.readPointer(i,0x1404),h=x?heap.readPointer(x,4):null;if(!h)return null;const b=world.globalLock(h),c=Array.from(b);world.globalUnlock(h);return c;};
  const info=constructNativePetzInfo(world.allocateNativePetConstruction(0x5bc88),world),header=world.allocateNativePetConstruction(0x430),input=createNativePetSaveInput(file.bytes),reader=Object.assign(Object.create(world),nativePetSaveInputHostServices);
@@ -96,7 +96,7 @@ def start(context, origin, runtime, timeout=900):
     page = context.new_page(); errors = []
     page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
     page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'), timeout=timeout * 1000)
-    page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     def poll(expression, arg=None, timeout=timeout):
         until = time.monotonic() + timeout
         while time.monotonic() < until:

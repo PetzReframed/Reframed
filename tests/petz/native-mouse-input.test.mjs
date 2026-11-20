@@ -1,11 +1,11 @@
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {constructNativeCursor} from '../../web/native-cursor-construction.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeMouseInput} from '../../web/native-mouse-input.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {constructNativeCursor} from '../../web/petz/native-cursor-construction.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeMouseInput} from '../../web/petz/native-mouse-input.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},actor=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),cursor=constructNativeCursor(heap,world.allocateNativePetConstruction(0x3cdc),world),shell={field2f8:15,field2fc:25,flag2da:0,flag2db:0,flag2d0:0,flag2d1:0},events=[];
  const reference=()=>constructNativeSpriteReference(createNativeHeapRecordViews(heap,heap.registerStaticStorage(new Uint8Array(16))).record(0,16));Object.assign(world,{global66a088:reference(),global66a098:reference(),global66a338:cursor,getShlGlobals:()=>shell,resolveReferenceLinkHead:(owner,offset)=>(owner.execution??owner)[`field${offset.toString(16)}`],changeNativeMouseEmbeddedState4cbbd0:(_actor,id)=>events.push(['state',id])});
  Object.assign(actor.execution,{field140:10,field144:20,field148:30,field14c:40,field3d04:2,field3320:null});

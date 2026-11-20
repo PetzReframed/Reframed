@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {createNativeStarterToyFactory} from '../../web/native-starter-toy-factory.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {createNativeStarterToyFactory} from '../../web/petz/native-starter-toy-factory.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null},info=nativeLoadInfoStorage(world.allocateNativePetConstruction(0x430));info.field308=0;info.field0=123;return{heap,world,info,api:createNativeStarterToyFactory(world,heap)};}
 test('all four exact factories return actual constructed ToySprite with copied descriptor and borrowed library',()=>{const f=fixture(),library={};for(const module of NATIVE_TOY_RESOURCE_INVENTORY.slice(0,4)){const actor=f.api.invokeExport(module,f.api.getProcAddress(module,'GetSprite'),f.info,library),bytes=f.heap.bytes(actor),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);assert.equal(actor.execution.field0.module,module);assert.equal(actor.execution.field4,library);assert.equal(view.getUint16(0x3692,true),123);assert.equal(view.getUint16(0x3694,true),65535);assert.equal(f.api.castDownload(actor),actor);assert.equal(f.api.getProcAddress(module,'absent'),null);}});
 test('auxiliary selectors retain original library pointer and fail ToySprite RTTI',()=>{const f=fixture(),library={};for(const module of NATIVE_TOY_RESOURCE_INVENTORY.slice(0,4))for(const selector of [1,2,3,4]){f.info.field308=selector;const object=f.api.getSprite(module,f.info,library);assert.equal(f.heap.bytes(object).length,8);assert.equal(object.field0.module,module);assert.equal(object.field0.address,undefined);assert.equal(object.field4,library);assert.equal(f.api.castDownload(object),null);}f.info.field308=-1;assert.equal(f.api.getSprite(NATIVE_TOY_RESOURCE_INVENTORY[0],f.info,library),null);});

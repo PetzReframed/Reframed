@@ -19,7 +19,7 @@ class Incomplete(Exception):pass
 
 def observed_source(kind):
  name='native-beach-lifecycle.js' if kind=='kill' else 'native-script-sprite-attachment.js'
- source=(ROOT/'web'/name).read_text()
+ source=(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_text()
  signature='function killTemp(area){' if kind=='kill' else 'function drop(actor,speed,angle){'
  renamed='function __exitOriginal(area){' if kind=='kill' else 'function __exitOriginal(actor,speed,angle){'
  assert source.count(signature)==1
@@ -41,8 +41,8 @@ def child(args):
    p=self.path.split('?')[0]
    if p=='/tests/petz/native-beach-held-exit-fixture.mjs':self.send_data(200,Path(__file__).with_name('native-beach-held-exit-fixture.mjs').read_text().replace("from '../../web/","from '/").encode(),'text/javascript; charset=utf-8');return
    if p=='/tests/petz/native-logical-residency-fixture.mjs':self.send_data(200,(ROOT/'tests/petz/native-logical-residency-fixture.mjs').read_bytes(),'text/javascript; charset=utf-8');return
-   if p=='/native-beach-lifecycle.js':self.send_data(200,served,'text/javascript; charset=utf-8');return
-   if p=='/native-script-sprite-attachment.js':self.send_data(200,served18,'text/javascript; charset=utf-8');return
+   if p=='/petz/native-beach-lifecycle.js':self.send_data(200,served,'text/javascript; charset=utf-8');return
+   if p=='/petz/native-script-sprite-attachment.js':self.send_data(200,served18,'text/javascript; charset=utf-8');return
    super().do_GET()
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();old=soak.ADOPTED;s=None
  try:

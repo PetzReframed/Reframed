@@ -36,7 +36,7 @@ from tests.petz.native_application_context import native, application_worker
 ROOT = Path(__file__).parents[2]
 PANEL = '[data-browser-options="cheat"]'
 # Arabia's host (Area +c6c XTSmartPtr, target +c78) and visit flag (+c84), as the panel's game side reads them.
-HOST = r"""async R=>{const {getNativeBreedVtableEvidence}=await import('/native-breed-startup-values.js');const {world,windows}=R.owners,area=world.global66a820,h=area.fieldc6c?.fieldc??null,client=windows.clientElement(world.getShlGlobals().field540),view=[client.clientWidth,client.clientHeight],visit=area.flagc84&255;
+HOST = r"""async R=>{const {getNativeBreedVtableEvidence}=await import('/petz/native-breed-startup-values.js');const {world,windows}=R.owners,area=world.global66a820,h=area.fieldc6c?.fieldc??null,client=windows.clientElement(world.getShlGlobals().field540),view=[client.clientWidth,client.clientHeight],visit=area.flagc84&255;
  if(!h)return{host:null,visit,view};let live=true;try{h.execution.field3694;}catch{live=false;}if(!live)return{host:'freed',visit,view};
  const s=h.execution,u=s.field4aec?.execution,r=[s.field140,s.field144,s.field148,s.field14c];
  return{host:{id:s.field3694&65535,flag3e14:s.flag3e14&255,breed:getNativeBreedVtableEvidence(s.field0)?.name??null,inArea:s.field3b64===area,deleting:s.flag1c8&255,countdown:s.field4928,flag4b8a:s.flag4b8a&255,rect:r,

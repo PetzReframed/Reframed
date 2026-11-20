@@ -66,7 +66,7 @@ class Identity(unittest.TestCase):
 
 class ActualObserver(unittest.TestCase):
  def test_non_area_parent_has_no_name_read(self):
-  anchor="const{nativeLoadInfoRows}=await import('/native-breed-load-info.js');"
+  anchor="const{nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js');"
   self.assertEqual(m.CASE_ROSTER.count(anchor),1)
   observer=m.CASE_ROSTER.replace(anchor,"const nativeLoadInfoRows=value=>value;")
   script=r"""

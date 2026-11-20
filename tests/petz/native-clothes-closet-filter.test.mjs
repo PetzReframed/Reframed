@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeClothesCloset} from '../../web/native-clothes-closet.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../../web/native-garment-resource-inventory.js';
-import {CLOTHES_CLOSET_CATEGORIES,clothingRows,clothesClosetRowKind,clothesClosetCategory,clothesClosetRowClothing,clothesClosetArt,clothesClosetLook,createNativeClothesClosetFilter,createBrowserClothesClosetFilter} from '../../web/browser-clothes-closet-filter.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeClothesCloset} from '../../web/petz/native-clothes-closet.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../../web/petz/native-garment-resource-inventory.js';
+import {CLOTHES_CLOSET_CATEGORIES,clothingRows,clothesClosetRowKind,clothesClosetCategory,clothesClosetRowClothing,clothesClosetArt,clothesClosetLook,createNativeClothesClosetFilter,createBrowserClothesClosetFilter} from '../../web/petz/browser-clothes-closet-filter.js';
 import {gameFiles,gameFilesAvailable} from './game-files.mjs';
 
 // Port addition (owner request, 2026-11-11): the Salon clothes closet's wheel, name search and kind

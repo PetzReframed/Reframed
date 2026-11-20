@@ -1,13 +1,13 @@
-import {createNativeSceneCandidateQuery}from'../../web/native-scene-candidate-query.js';
-import {createNativeWorldSceneChanges}from'../../web/native-world-scene-changes.js';
+import {createNativeSceneCandidateQuery}from'../../web/petz/native-scene-candidate-query.js';
+import {createNativeWorldSceneChanges}from'../../web/petz/native-world-scene-changes.js';
 import test from'node:test';import assert from'node:assert/strict';
-import {createNativeRuntimeMemory}from'../../web/native-runtime-memory.js';
-import {createNativeEnchantedBoxConstruction,nativeEnchantedBoxTables}from'../../web/native-enchanted-box-construction.js';
-import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory}from'../../web/native-enchanted-box-resource-inventory.js';
-import {createNativeSharedWorldRouting}from'../../web/native-shared-world-routing.js';
-import {createNativeAlpoInitialization}from'../../web/native-alpo-initialization.js';
-import {isNativeAlpoDrawPointTable}from'../../web/native-alpo-draw-point.js';
-import {createNativeAdoptionStarterToyInitialization}from'../../web/native-adoption-starter-toy-initialization.js';
+import {createNativeRuntimeMemory}from'../../web/shared/native-runtime-memory.js';
+import {createNativeEnchantedBoxConstruction,nativeEnchantedBoxTables}from'../../web/petz/native-enchanted-box-construction.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory}from'../../web/petz/native-enchanted-box-resource-inventory.js';
+import {createNativeSharedWorldRouting}from'../../web/petz/native-shared-world-routing.js';
+import {createNativeAlpoInitialization}from'../../web/petz/native-alpo-initialization.js';
+import {isNativeAlpoDrawPointTable}from'../../web/petz/native-alpo-draw-point.js';
+import {createNativeAdoptionStarterToyInitialization}from'../../web/petz/native-adoption-starter-toy-initialization.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeEnchantedBoxConstructionStackBytes:(_a,n)=>new Uint8Array(n)},actor=createNativeEnchantedBoxConstruction(world).construct(world.allocateNativePetConstruction(0x3cfc),inventory[0]);return{heap,world,actor,t:nativeEnchantedBoxTables(inventory[0])};}
 test('Box real construction enters shared Alpo identity with retained toy class and exact canonical Host RTTI',()=>{const f=fixture(),s=f.actor.execution;s.field3692=601;s.field3694=601;f.world.getScriptCallbackGlobals=()=>null;f.world.getAlpoInitializationRegistry=()=>({actors:[],count:0,minimumId:100});createNativeAlpoInitialization(f.actor,f.world).initAlpoSprite(s,6);assert.equal(s.field3692,601);assert.equal(s.field3ac4,6);const routing=createNativeSharedWorldRouting(f.world,f.heap).hostServices;assert.equal(routing.getAlpoInitializationId(f.actor),601);assert.equal(routing.isAlpoInitializationPet(f.actor),false);assert.equal(routing.castNativeHost(f.actor,s.field3430,'AlpoSprite'),f.actor);assert.equal(routing.setNativeHostOnceOnly(f.actor,s.field3430,1,0,f.t.host),undefined);assert.equal(isNativeAlpoDrawPointTable(f.t.root),true);assert.equal(Boolean(isNativeAlpoDrawPointTable({...f.t.root})),false);});
 test('Box known inherited initializer preserves override precedence and unknown custom slots remain explicit',()=>{const f=fixture(),api=createNativeAdoptionStarterToyInitialization(f.world);assert.equal(api.invoke(f.actor,f.t.root,0x2e8),undefined);assert.throws(()=>api.invoke(f.actor,f.t.root,0x2cc,0,null),/invokeUnknownNativeStarterToyVirtual/);f.world.invokeNativeStarterToyVirtual=(a,t,slot)=>{assert.equal(a,f.actor);assert.equal(t,f.t.root);return slot;};assert.equal(api.invoke(f.actor,f.t.root,0x2e8),0x2e8);});

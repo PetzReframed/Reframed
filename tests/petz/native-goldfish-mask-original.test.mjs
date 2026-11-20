@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,nativeActorRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeFilmstripLoading} from '../../web/native-filmstrip-loading.js';
-import {initializeNativeFilmstripCacheLifetime} from '../../web/native-filmstrip-cache-destruction.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
-import {createNativeTextureBitmap} from '../../web/native-texture-bitmap.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeGoldfishBowl,nativeGoldfishBowlView} from '../../web/native-goldfish-bowl.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,nativeActorRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
+import {initializeNativeFilmstripCacheLifetime} from '../../web/petz/native-filmstrip-cache-destruction.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
+import {createNativeTextureBitmap} from '../../web/petz/native-texture-bitmap.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeGoldfishBowl,nativeGoldfishBowlView} from '../../web/petz/native-goldfish-bowl.js';
 // Explicitly selected animation groups; actual original SPR decode/playback and
 // complete GetPlayArea2840 are used. This is not mouse/Host admission evidence.
 test('original Bowl animated masks translate every selected frame and retire film/cache ownership',context=>{

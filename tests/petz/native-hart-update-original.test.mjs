@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
-import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/browser-system-time.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
-import {createBrowserCheatPets} from '../../web/browser-cheat-pets.js';
-import {castNativeStartupArea} from '../../web/native-pet-startup-world-references.js';
-import {createNativeHartMating} from '../../web/native-hart-mating.js';
+import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createBrowserCheatPets} from '../../web/petz/browser-cheat-pets.js';
+import {castNativeStartupArea} from '../../web/petz/native-pet-startup-world-references.js';
+import {createNativeHartMating} from '../../web/petz/native-hart-mating.js';
 
 // The saved test cat pair (male primary, female companion) in the Family Room,
 // made a couple with the Cheat Options' Love action. The Hart announcement
@@ -21,7 +21,7 @@ import {createNativeHartMating} from '../../web/native-hart-mating.js';
 // midpoint); the second, opt-in (PETZ_HART_UPDATE=1, long), waits for the
 // couple to conceive on their own, so both pets are in StateMate while the Hart
 // is shown and leave it once the Hart is gone.
-const productionStackNames=[...readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
+const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 
 async function observe(context,{natural,limit}){

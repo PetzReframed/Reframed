@@ -1,15 +1,15 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {register} from 'node:module';register('./fixtures/circus-toy-candidates/loader.mjs',import.meta.url);
-const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
-const {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind}=await import('../../web/native-family-room-toy-construction.js');
-const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY}=await import('../../web/native-family-room-toy-resource-inventory.js');
-const {createNativeCircusCannon,nativeCircusCannonFilmTables}=await import('../../web/native-circus-cannon.js');
-const {createNativeConfettiBall}=await import('../../web/native-confetti-ball.js');
-const {createNativeFamilyRoomToyPhases}=await import('../../web/native-family-room-toy-phases.js');
-const {createNativeReferenceLink,constructNativeSpriteReference}=await import('../../web/native-reference-link.js');
-const {createNativeActorDeletion}=await import('../../web/native-actor-deletion.js');
-const {createNativeTextureBitmap}=await import('../../web/native-texture-bitmap.js');
-const {createNativeApplicationSplashCrt}=await import('../../web/native-application-splash-crt.js');
-const {createNativeActorStorage}=await import('../../web/native-actor-storage.js');
+const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+const {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind}=await import('../../web/petz/native-family-room-toy-construction.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
+const {createNativeCircusCannon,nativeCircusCannonFilmTables}=await import('../../web/petz/native-circus-cannon.js');
+const {createNativeConfettiBall}=await import('../../web/petz/native-confetti-ball.js');
+const {createNativeFamilyRoomToyPhases}=await import('../../web/petz/native-family-room-toy-phases.js');
+const {createNativeReferenceLink,constructNativeSpriteReference}=await import('../../web/petz/native-reference-link.js');
+const {createNativeActorDeletion}=await import('../../web/petz/native-actor-deletion.js');
+const {createNativeTextureBitmap}=await import('../../web/petz/native-texture-bitmap.js');
+const {createNativeApplicationSplashCrt}=await import('../../web/petz/native-application-splash-crt.js');
+const {createNativeActorStorage}=await import('../../web/petz/native-actor-storage.js');
 const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(x=>x.container==='Toyz/Circus Cannon.toy'),confettiModule=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(x=>x.container==='Toyz/Confetti Ball.toy');
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],shell={flag2d:1,field2f8:115,field2fc:215},world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>shell,getNativeCannonStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativeConfettiStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),nextRandom:()=>0},raw=world.allocateNativePetConstruction(0x3c84),actor=createNativeFamilyRoomToyConstruction(world).construct(raw,module),s=actor.execution,film={field0:{},field112:1,field114:{field90:0,field98:0}},answers=new Map();s.field3c24=film;
 world.selectNativeCannonGroup=(f,n)=>{events.push(['group',f,n]);f.field114.field90++;};world.findNativeCannonFrame=(_f,n)=>({LoadLoc:2,FuseLoc:2,LaunchLoc:3,Fire:10,Spark:20}[n]);world.boundsNativeCannonFrame=(_film,out,index)=>{const r=index===1?[10,20,50,60]:index===3?[20,40,30,50]:[20,30,40,50];for(let i=0;i<4;i++)out[['field0','field4','field8','fieldc'][i]]=r[i];};world.invokeNativeCannonVirtual=(a,t,slot,...args)=>{events.push([slot,t,...args]);if(answers.has(slot))return answers.get(slot)(a,t,...args);if(slot===0x28)return{field0:100,field4:200,field8:140,fieldc:240};if(slot===0x34){args[0].field0=115;args[0].field4=215;return args[0];}if([0x190,0x1f8,0x2a4,0x2c0].includes(slot))return;if(slot===0x38){a.execution.field3b70=args[1];a.execution.field3b74=args[2];return args[0];}assert.fail(slot.toString(16));};const target=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c9c),confettiModule);return{heap,world,raw,actor,s,shell,events,answers,film,target,api:createNativeCircusCannon(world)};}

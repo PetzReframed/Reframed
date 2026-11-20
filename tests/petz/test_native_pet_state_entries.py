@@ -9,7 +9,7 @@ plus the Pet virtuals that wrap each state.
 - State 29 StateLeanOnLedge (5bdfec, execute 4fdaa0..4fdcdb) is reachable: Pet
   +6b0 LeanOnLedge2 (4f48b0) enters it, and Plan CaptureSprite (554e7e) and Plan
   PickUpSprite (563372) call +6b0. It is ported in
-  web/native-pet-state-lean-on-ledge.js.
+  web/petz/native-pet-state-lean-on-ledge.js.
 - State 27 StateRegrabSprite (5bdfcc, 4fd380) is entered only by Pet +6f0
   RegrabSprite1 (4f51d0), and nothing calls +6f0.
 - State 70 StateSniffer (5bdecc, 4fabd0) has no NewState(0x46) anywhere.

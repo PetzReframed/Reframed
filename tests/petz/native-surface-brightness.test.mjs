@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeSurfaceBrightness,nativeSurfaceBrightnessIndex,NATIVE_SURFACE_BRIGHTNESS_TRANSFORMS} from '../../web/native-surface-brightness.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeSurfaceBrightness,nativeSurfaceBrightnessIndex,NATIVE_SURFACE_BRIGHTNESS_TRANSFORMS} from '../../web/petz/native-surface-brightness.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 const bits=n=>{const d=new DataView(new ArrayBuffer(4));d.setFloat32(0,n,true);return d.getUint32(0,true);};
 function fixture(values=[255,254,129,127,7,1,0,253]){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeSurfaceBrightnessStackBytes:n=>new Uint8Array(n).fill(0xa5)},raw=world.allocateNativePetConstruction(0xac),v=createNativeHeapRecordViews(heap,raw);v.pointers.add(0);v.pointers.add(0x94);const surface=v.record(0,0xac),pixels=heap.registerStaticStorage(Uint8Array.from(values));surface.field0={address:0x5aa34c};surface.field14=3;surface.field18=2;surface.field1c=4;surface.field94=pixels;return{heap,world,surface,pixels,api:createNativeSurfaceBrightness(world)};}
 test('all nine source levels apply original per-byte truncations including row padding',()=>{const levels=[0,.12,.25,.37,.5,.62,.75,.87,1],expected=[v=>0,v=>v>>>3,v=>v>>>2,v=>(v>>>3)+(v>>>2),v=>v>>>1,v=>(v>>>3)+(v>>>1),v=>(v>>>2)+(v>>>1),v=>(v>>>3)+(v>>>2)+(v>>>1),v=>v];for(let i=0;i<9;i++){const f=fixture(),before=[...f.pixels];assert.equal(f.api.adjust(f.surface,bits(levels[i])),1);assert.deepEqual([...f.pixels],before.map(expected[i]));assert.equal(f.heap.stackDiagnostics().frames,0);}});

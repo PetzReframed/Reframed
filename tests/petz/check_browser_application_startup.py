@@ -41,7 +41,7 @@ def main():
 
 def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,speed=1,travel=None,*,wasm_mode='on',close_after_run=False,trace=False,delivery=None,timeout=180000,echo=True,answer_dialogs=False,seeded_uuids=False):
     """travel (main runtime): {at, scene, report}, see browser-application-startup-fixture.mjs.
-    delivery (main runtime): 'all' or 'rooms' through web/native-asset-store.js, with a pet store and the network
+    delivery (main runtime): 'all' or 'rooms' through web/petz/native-asset-store.js, with a pet store and the network
     left open (a room's files are fetched in the update that builds it); None is the plain loader, offline.
     timeout: milliseconds the run may take; echo False keeps the result off the output (a long trace).
     answer_dialogs (main runtime): the fixture answers the intro pages itself (answerDialogs) and returns them.
@@ -49,7 +49,7 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
     if wasm_mode not in ('on','off'):
         raise ValueError('wasm_mode must be on or off')
     # Default on exercises the shipped kernels; off proves the real load-failure fallback.
-    wasm_paths=('/web/native-wasm-kernels.wasm','/web/native-wasm-kernels-scalar.wasm')
+    wasm_paths=('/web/petz/native-wasm-kernels.wasm','/web/petz/native-wasm-kernels-scalar.wasm')
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -96,19 +96,19 @@ def run_startup(update_count,virtual_time,worker,bundle,deferred_refresh=False,s
             page.on('requestfailed', lambda request: print('Request failed:',request.url,request.failure,flush=True))
             page.goto(f'http://127.0.0.1:{server.server_port}')
             page.evaluate('''async ([mode,delivery])=>{
-                const wasm=await import('/web/native-wasm-kernels.js');
+                const wasm=await import('/web/petz/native-wasm-kernels.js');
                 await wasm.nativeWasmKernelsLoaded;
                 window.startupWasm={ready:wasm.nativeWasmKernels.ready,simd:wasm.nativeWasmKernels.simd};
                 if(startupWasm.ready!==(mode==='on'))throw Error('Main WASM readiness differs from requested mode');
-                if(delivery){const loaded=await (await import('/web/native-asset-store.js')).loadNativeApplicationAssets({delivery});window.startupPacket=loaded.payload;window.startupAssets=loaded.assets;}
-                else window.startupPacket=await (await import('/web/native-application-loader.js')).loadNativeApplicationPayload();
+                if(delivery){const loaded=await (await import('/web/petz/native-asset-store.js')).loadNativeApplicationAssets({delivery});window.startupPacket=loaded.payload;window.startupAssets=loaded.assets;}
+                else window.startupPacket=await (await import('/web/petz/native-application-loader.js')).loadNativeApplicationPayload();
                 window.startupModule=await import('/tests/petz/browser-application-startup-fixture.mjs');
-                await import('/web/native-renderer-margin-initialization.js');
+                await import('/web/petz/native-renderer-margin-initialization.js');
             }''',[wasm_mode,delivery])
             if worker:
                 # The worker loads every module before the page goes offline.
                 page.evaluate('''async mode=>{
-                    window.startupBridge=(await import('/web/browser-native-application-host.js')).connectBrowserPageWorker;
+                    window.startupBridge=(await import('/web/petz/browser-native-application-host.js')).connectBrowserPageWorker;
                     window.startupWorker=new Worker('/tests/petz/browser-application-startup-worker.js?wasm_mode='+mode,{type:'module'});
                     await new Promise((resolve,reject)=>{startupWorker.onmessage=e=>{if(e.data.k==='ready'){if(e.data.error)reject(Error(e.data.error));else{window.startupWorkerWasm=e.data.wasm;resolve();}}};startupWorker.onerror=e=>reject(Error(e.message));});
                 }''',wasm_mode)

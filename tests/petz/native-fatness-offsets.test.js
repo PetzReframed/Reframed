@@ -1,4 +1,4 @@
-import { createNativeFatnessOffsets } from "/native-fatness-offsets.js";
+import { createNativeFatnessOffsets } from "/petz/native-fatness-offsets.js";
 
 export default async function runNativeFatnessOffsetsTests(test, equal) {
   const check = (value, message = "assertion") => equal(Boolean(value), true, message);

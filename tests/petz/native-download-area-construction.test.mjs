@@ -1,11 +1,11 @@
-import {castNativeStartupArea} from '../../web/native-pet-startup-world-references.js';
+import {castNativeStartupArea} from '../../web/petz/native-pet-startup-world-references.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeAreaStorage } from '../../web/native-area-construction.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeAreaStorage } from '../../web/petz/native-area-construction.js';
 import { createNativeDownloadAreaConstruction, NATIVE_DOWNLOAD_AREA_TABLES as T,
-  isNativeAdoptionAreaTable } from '../../web/native-download-area-construction.js';
-import { constructNativeAdoptionReference } from '../../web/native-adoption-sprite-construction.js';
+  isNativeAdoptionAreaTable } from '../../web/petz/native-download-area-construction.js';
+import { constructNativeAdoptionReference } from '../../web/petz/native-adoption-sprite-construction.js';
 
 function fixture() {
   const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n).fill(0xa5) });

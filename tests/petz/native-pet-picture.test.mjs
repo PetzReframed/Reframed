@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews,nativeActorRetainedView} from '../../web/native-actor-storage.js';
-import {NATIVE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
-import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/native-pet-construction.js';
-import {createNativePetPicture} from '../../web/native-pet-picture.js';
-import {prepareNativeBallzStorage} from '../../web/native-ballz-storage.js';
-import {createNativeBallzDrawOrder} from '../../web/native-ballz-draw-order.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews,nativeActorRetainedView} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/petz/native-pet-construction.js';
+import {createNativePetPicture} from '../../web/petz/native-pet-picture.js';
+import {prepareNativeBallzStorage} from '../../web/petz/native-ballz-storage.js';
+import {createNativeBallzDrawOrder} from '../../web/petz/native-ballz-draw-order.js';
 function setup(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],world={...heap.hostServices,getNativePetPictureStackBytes:n=>new Uint8Array(n).fill(0xa5),global6626a8:{},global662cd8:new Uint8Array(1024)};
  const raw=world.allocateNativePetConstruction(0x5000),actor={execution:{field0:NATIVE_PET_CONSTRUCTION_VTABLES.root,field4900:-1,field3080:prepareNativeBallzStorage(heap,world.allocateNativePetConstruction(0xb220))}};heap.bindView(actor,raw);
  const infoRaw=world.allocateNativePetConstruction(0x12d18),views=createNativeHeapRecordViews(heap,infoRaw);views.pointers.add(0x1404);const info=views.record(0,0x12d18);actor.execution.field4b64=info;info.field1404=null;info.field12d10=256;info.field12d14=128;

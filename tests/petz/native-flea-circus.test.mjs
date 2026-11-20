@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeFleaCircus,NATIVE_FLEA_CIRCUS as D} from '../../web/native-flea-circus.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeFleaCircus,NATIVE_FLEA_CIRCUS as D} from '../../web/petz/native-flea-circus.js';
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 function fixture(group='RestingA',tick=20){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),frames=[],calls=[],groups=[],world={...h.hostServices,getNativeFleaCircusStackBytes:(_a,n)=>{const b=new Uint8Array(n).fill(0xa5);frames.push(b);return b;},getShlGlobals:()=>({field368:tick}),nextRandom:()=>0},a=createNativeActorStorage(h,world.allocateNativePetConstruction(D.size),'alpo'),s=a.execution;s.field0={module:D};s.field3c24={field10:ansi(group)};world.selectNativeToyFilmstrip4351a0=(film,name)=>groups.push([film,name]);const api=createNativeFleaCircus(world,(actor,table,slot,...args)=>{calls.push({actor,table,slot,args});return world.dispatch?.(actor,table,slot,...args);});return{h,world,a,s,api,frames,calls,groups};}
 function close(f){assert.equal(f.h.stackDiagnostics().frames,0);f.world.freeNativePetConstruction(f.a);assert.equal(f.h.diagnostics().heapAllocations,0);}

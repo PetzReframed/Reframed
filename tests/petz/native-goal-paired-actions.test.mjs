@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeGoalPairedActions} from '../../web/native-goal-paired-actions.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativeGoalPairedActions} from '../../web/petz/native-goal-paired-actions.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 const cases=[[6,362,363,20],[49,309,310,0],[53,329,330,20],[84,333,334,20],[89,331,332,0]];
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom(){assert.fail('fixed wrapper sampled RNG');}},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b7e28};return{heap,world,actor,api:createNativeGoalPairedActions(world)};}
 test('five wrappers use exact pairs and chance on every status; Showoff preserves continuing',()=>{

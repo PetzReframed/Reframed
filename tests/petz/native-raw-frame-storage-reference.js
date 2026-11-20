@@ -1,4 +1,4 @@
-// Reference copy of web/native-raw-frame-storage.js before the tenth speed pass (per-element
+// Reference copy of web/petz/native-raw-frame-storage.js before the tenth speed pass (per-element
 // closures). native-raw-frame-storage-fast.test.mjs compares the current module with it.
 // Layout: raw-frame-data.js and petz/assets.py animation_frames; trailer:
 // raw-frame-size-data.js and animation_size_changes: i16 count, then i16/i16

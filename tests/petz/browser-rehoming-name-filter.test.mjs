@@ -1,4 +1,4 @@
-// The browser's name check of shared pets (web/browser-rehoming-name-filter.js): its verdicts on the shared sample
+// The browser's name check of shared pets (web/petz/browser-rehoming-name-filter.js): its verdicts on the shared sample
 // names, and its agreement with the server's check (petz/name_filter.py) on those names, on thousands of disguised
 // and random names made here, and with a deployment's own word files. The page-side loader is tested with a fake fetch.
 import test from 'node:test';
@@ -8,7 +8,7 @@ import {existsSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {createRehomingNameFilter,createBrowserRehomingNameCheck} from '../../web/browser-rehoming-name-filter.js';
+import {createRehomingNameFilter,createBrowserRehomingNameCheck} from '../../web/petz/browser-rehoming-name-filter.js';
 
 const root=fileURLToPath(new URL('../..',import.meta.url));
 const samples=JSON.parse(readFileSync(join(root,'tests/petz/fixtures/rehoming-name-samples.json'),'utf8'));

@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createNativeScreenSurface} from '../../web/native-screen-surface.js';
-import {createNativeClippedCircle} from '../../web/native-clipped-circle.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {NativeFuzzLookup,rasterNativeClippedCircle} from '../../web/ball-surface.js';
-import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE} from '../../web/native-texture-ownership.js';
-import {createNativeTextureImages,createNativeTextureDataStorage} from '../../web/native-texture-images.js';
-import {createNativeRawMemory} from '../../web/native-raw-memory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createNativeScreenSurface} from '../../web/petz/native-screen-surface.js';
+import {createNativeClippedCircle} from '../../web/petz/native-clipped-circle.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {NativeFuzzLookup,rasterNativeClippedCircle} from '../../web/petz/ball-surface.js';
+import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE} from '../../web/petz/native-texture-ownership.js';
+import {createNativeTextureImages,createNativeTextureDataStorage} from '../../web/petz/native-texture-images.js';
+import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),platform=createBrowserSurfacePlatform(heap),alloc=n=>heap.hostServices.allocateNativePetConstruction(n);
  const info=alloc(1064);info.fill(0);const header=new DataView(info.buffer,info.byteOffset,info.length);header.setUint32(0,40,true);header.setUint16(12,1,true);

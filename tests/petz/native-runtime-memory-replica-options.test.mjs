@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 
 // The two options the pose drawing replica makes its heap with (browser-ballz-pose-replica.js). A heap made
 // without them, as the game's is, numbers and resolves as before.

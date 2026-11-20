@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzClothingWriting} from '../../web/native-lnz-clothing-writing.js';
-import {createNativeLnzSaveStreamPlatform} from '../../web/native-lnz-save-stream-platform.js';
-import {createNativeLnzClothingLoading,createNativeLnzAdjustmentStorage} from '../../web/native-lnz-clothing-loading.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzClothingWriting} from '../../web/petz/native-lnz-clothing-writing.js';
+import {createNativeLnzSaveStreamPlatform} from '../../web/petz/native-lnz-save-stream-platform.js';
+import {createNativeLnzClothingLoading,createNativeLnzAdjustmentStorage} from '../../web/petz/native-lnz-clothing-loading.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),allocate=n=>heap.hostServices.allocateNativePetConstruction(n),events=[],stream={};
  const scratch=[],world={...heap.hostServices,getNativeLnzClothingWritingStackBytes:n=>{const bytes=new Uint8Array(n).fill(0xa5);scratch.push(bytes);return bytes;}};

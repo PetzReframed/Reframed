@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createMusicPackStore,validateMusicPack,sha256} from '../../web/browser-mod-music-storage.js';
+import {createMusicPackStore,validateMusicPack,sha256} from '../../web/petz/browser-mod-music-storage.js';
 import {pcm} from './mod-music-pcm-fixture.mjs';
 function backend(){let meta={revision:0,bytes:0,count:0},rows=new Map(),closed=false;return{fail:false,metadata:async()=>structuredClone(meta),read:async key=>structuredClone(rows.get(key)),close(){closed=true;},async change(key,revision,mutate){if(closed)throw Error('closed');if(revision!==meta.revision)throw Error('revision conflict');const next=mutate(structuredClone(meta),structuredClone(rows.get(key)));if(this.fail)throw Object.assign(Error('simulated durable quota abort'),{name:'QuotaExceededError'});if(next.record===null)rows.delete(key);else rows.set(key,structuredClone(next.record));meta=structuredClone(next.meta);return structuredClone(meta);},corrupt(key){rows.get(key).files[0][1][44]^=1;}};}
 async function pack(id='author.music',audio=pcm()){

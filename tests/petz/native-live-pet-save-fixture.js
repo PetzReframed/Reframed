@@ -1,13 +1,13 @@
-import {createNativePetSaveSynchronization} from '../../web/native-pet-save-synchronization.js';
-import {createNativePetSaveFraming} from '../../web/native-pet-save-framing.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {createNativePetSaveWriting} from '../../web/native-pet-save-writing.js';
-import {createNativePetSaveOutput} from '../../web/native-pet-save-output.js';
-import {createNativePetLocomotionVirtuals} from '../../web/native-pet-locomotion-virtuals.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {createNativePetSaveSynchronization} from '../../web/petz/native-pet-save-synchronization.js';
+import {createNativePetSaveFraming} from '../../web/petz/native-pet-save-framing.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
+import {createNativePetSaveOutput} from '../../web/petz/native-pet-save-output.js';
+import {createNativePetLocomotionVirtuals} from '../../web/petz/native-pet-locomotion-virtuals.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 
 export function verifyNativeLivePetSave({world,heap,actor,descriptor,original,assert,inspectSavedBytes=null}){
  const info=actor.execution.field4b64,prior=info.field48;

@@ -1,5 +1,5 @@
-// Reference copy of web/browser-surface-platform.js before the seventeenth speed pass; browser-surface-blit-seventeenth-fast.test.mjs compares the current module with it.
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
+// Reference copy of web/petz/browser-surface-platform.js before the seventeenth speed pass; browser-surface-blit-seventeenth-fast.test.mjs compares the current module with it.
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
 
 //Narrow browser storage/publication adapter, not a GDI emulator.
 //Supported: BITMAPINFOHEADER40, BI_RGB8/24, DIB_RGB_COLORS, owned sections.

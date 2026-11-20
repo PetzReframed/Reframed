@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativePlanSwatSprite} from '../../web/native-plan-swat-sprite.js';
-import {createNativePetState62} from '../../web/native-pet-state62.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativePlanSwatSprite} from '../../web/petz/native-plan-swat-sprite.js';
+import {createNativePetState62} from '../../web/petz/native-pet-state62.js';
 
 test('original writable Pouncer enters StateSwatting against an original room pillow using native children',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor})=>{
  world.getNativeState62StackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativePetSwattingSelectionStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);world.getNativeCursorMoveStackBytes=n=>new Uint8Array(n).fill(0xa5);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 // Exercise the exact application top-menu callback, not a duplicate router.
-const source=readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8');
 assert.ok(source.includes('}),wndproc='),'application menu callback end anchor');
 const callback=source.slice(source.indexOf('sendMessage:(hwnd,...args)=>',source.indexOf('const menus=')),source.indexOf('}),wndproc=',source.indexOf('const menus='))).slice('sendMessage:'.length);
 

@@ -214,7 +214,7 @@ class ObstacleCourseEvidence(unittest.TestCase):
   # The selector and the slalom clone their own (empty) +4, not the library argument.
   self.assertIn('mov ecx, dword ptr [esi + 4]',self.asm(0x585460,445));self.assertIn('mov ecx, dword ptr [esi + 4]',self.asm(0x586aa0,465))
  def test_port_names_its_original_bodies(self):
-  game=(ROOT/'web/native-mini-game-obstacle-course.js').read_text(encoding='utf-8');kids=(ROOT/'web/native-mini-game-obstacle-course-children.js').read_text(encoding='utf-8')
+  game=(ROOT/'web/petz/native-mini-game-obstacle-course.js').read_text(encoding='utf-8');kids=(ROOT/'web/petz/native-mini-game-obstacle-course-children.js').read_text(encoding='utf-8')
   for token in['58fae0','58fbe0','58fc10','58fd10','58fe10','590290','590390','590430','590570','590590','590600','590650','590790','590260','593c30','58fef0','590170','590200','590240']:self.assertIn(token,game)
   for kind,bodies in BODIES.items():
    for address in bodies:self.assertIn(f'{address:x}',kids,kind)

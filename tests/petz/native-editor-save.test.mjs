@@ -1,22 +1,22 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeEditorAreaConstruction} from '../../web/native-editor-area-construction.js';
-import {createNativeEditorGlobals} from '../../web/native-editor-globals.js';
-import {createNativeEditorOutline} from '../../web/native-editor-outline.js';
-import {createNativeEditorSave,NATIVE_EDITOR_SIGNATURE} from '../../web/native-editor-save.js';
-import {createNativeEditorMenuIcon} from '../../web/native-editor-menu-icon.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeMenuStrings} from '../../web/native-menu-strings.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createNativePetSaveInput} from '../../web/native-pet-save-input.js';
-import {NATIVE_RUNTIME_AREA_SIGNATURE} from '../../web/native-runtime-area-file-filter.js';
-import {createNativeAreaRegistration} from '../../web/native-area-registration.js';
-import {nativeOberonSceneReferences} from '../../web/native-oberon-construction.js';
-import {createNativeEditorObjects} from '../../web/native-editor-objects.js';
-import {initializeNativeErrorMessageGlobals} from '../../web/native-error-message.js';
-import {createNativeRawMemory} from '../../web/native-raw-memory.js';
-import {createNativeEditorBitmap} from '../../web/native-editor-bitmap.js';
-import {runNativeTask,failNativeTaskContinuation,nativeTaskContinuationPending} from '../../web/native-runtime-continuation.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeEditorAreaConstruction} from '../../web/petz/native-editor-area-construction.js';
+import {createNativeEditorGlobals} from '../../web/petz/native-editor-globals.js';
+import {createNativeEditorOutline} from '../../web/petz/native-editor-outline.js';
+import {createNativeEditorSave,NATIVE_EDITOR_SIGNATURE} from '../../web/petz/native-editor-save.js';
+import {createNativeEditorMenuIcon} from '../../web/petz/native-editor-menu-icon.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeMenuStrings} from '../../web/petz/native-menu-strings.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createNativePetSaveInput} from '../../web/petz/native-pet-save-input.js';
+import {NATIVE_RUNTIME_AREA_SIGNATURE} from '../../web/petz/native-runtime-area-file-filter.js';
+import {createNativeAreaRegistration} from '../../web/petz/native-area-registration.js';
+import {nativeOberonSceneReferences} from '../../web/petz/native-oberon-construction.js';
+import {createNativeEditorObjects} from '../../web/petz/native-editor-objects.js';
+import {initializeNativeErrorMessageGlobals} from '../../web/petz/native-error-message.js';
+import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
+import {createNativeEditorBitmap} from '../../web/petz/native-editor-bitmap.js';
+import {runNativeTask,failNativeTaskContinuation,nativeTaskContinuationPending} from '../../web/petz/native-runtime-continuation.js';
 
 // Real constructed Editor Area (verified Editor.env identity and tables), real
 // Horizon outline, browser filesystem ifstream/ofstream and the recovered
@@ -183,7 +183,7 @@ for(const cancel of [false,true])test(`invalid final-page scene name opens origi
  w.setDlgItemTextA=(hwnd,id,value)=>{const s=text(value instanceof Uint8Array?value:h.bytes(value));if(hwnd===f.hwnd)events.push(['page',s]);else fields.set(id,s);};
  w.sendDlgItemMessageA=(...a)=>events.push(['select',...a.slice(1)]);w.setFocus=control=>events.push(['focus',control.id]);let ended;w.endDialog=(_hwnd,result)=>{ended=result;};
  const task=f.api.saveTask(f.area);let step=task.next();assert.equal(step.value.kind,'dialog');assert.equal(step.value.id,302);assert.equal(step.value.param,1);assert.equal(step.value.parent,f.hwnd);
- const {createNativeEditorSceneName}=await import('../../web/native-editor-scene-name.js');const proc=createNativeEditorSceneName(w).procedure;assert.equal(proc(dialog,0x110,0,1),0);assert.equal(fields.get(0x4f5),'Garden: Day');assert.ok(fields.get(0x562).includes('\\/:*?"<>|'));assert.deepEqual(events,[['select',0x4f5,0xb1,0,-1],['focus',0x4f5]]);
+ const {createNativeEditorSceneName}=await import('../../web/petz/native-editor-scene-name.js');const proc=createNativeEditorSceneName(w).procedure;assert.equal(proc(dialog,0x110,0,1),0);assert.equal(fields.get(0x4f5),'Garden: Day');assert.ok(fields.get(0x562).includes('\\/:*?"<>|'));assert.deepEqual(events,[['select',0x4f5,0xb1,0,-1],['focus',0x4f5]]);
  fields.set(0x4f5,'Garden Day');proc(dialog,0x111,cancel?2:1,0);assert.equal(ended,cancel?2:1);step=task.next(ended);
  if(cancel){assert.equal(step.done,true);assert.equal(step.value,0);assert.equal(text(h.bytes(h.readPointer(f.area,0xdbc))),'');assert.equal(f.fs.fileExists('C:\\Petz\\Resource\\Area\\Garden Day.env'),false);}
  else{assert.equal(step.value.kind,'message-box');assert.equal(task.next(1).value,1);assert.equal(f.fs.fileExists('C:\\Petz\\Resource\\Area\\Garden Day.env'),true);assert.deepEqual(events.at(-1),['page','Garden Day']);}

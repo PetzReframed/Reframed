@@ -1,8 +1,8 @@
-import {NATIVE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
+import {NATIVE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativePetGoalDispatch } from '../../web/native-pet-goal-dispatch.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import { createNativePetGoalDispatch } from '../../web/petz/native-pet-goal-dispatch.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 function fixture() {
  const events=[];
  const reference={fieldc:{}}; reference.field4=reference; reference.field8=reference;
@@ -121,10 +121,10 @@ test('reached action request rejects absent reference storage without fabricated
  assert.equal(plan.field34,1);assert.equal(plan.field38,4);
 });
 
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeActorStorage } from '../../web/native-actor-storage.js';
-import { createNativePetManagers } from '../../web/native-pet-managers.js';
-import { initializeNativeBehaviorRegistries } from '../../web/native-behavior-registry.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeActorStorage } from '../../web/petz/native-actor-storage.js';
+import { createNativePetManagers } from '../../web/petz/native-pet-managers.js';
+import { initializeNativeBehaviorRegistries } from '../../web/petz/native-behavior-registry.js';
 test('actual heap GoalToken +44 aliases embedded plan ID; phase0 mutates actual actor bytes',()=>{
  const f=fixture(),heap=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size).fill(0xa5)});
  const allocation=heap.hostServices.allocateNativePetConstruction(0x4be4);

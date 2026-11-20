@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
-import { createNativePetDramaStartup } from '../../web/native-pet-drama-startup.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import { createNativePetDramaStartup } from '../../web/petz/native-pet-drama-startup.js';
 function fixture() {
   const allocations=[],freed=[];
   const heap=createNativeRuntimeMemory({allocateBytes:size=>{const bytes=new Uint8Array(size).fill(0xa5);allocations.push(bytes);return bytes;}});

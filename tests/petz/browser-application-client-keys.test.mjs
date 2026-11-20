@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserApplicationClientInput,BROWSER_PC_KEYS,BROWSER_DROPPED_KEY_CODES} from '../../web/browser-application-client-input.js';
-import {createBrowserApplicationInputPlatform} from '../../web/browser-application-input-platform.js';
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createBrowserApplicationClientInput,BROWSER_PC_KEYS,BROWSER_DROPPED_KEY_CODES} from '../../web/petz/browser-application-client-input.js';
+import {createBrowserApplicationInputPlatform} from '../../web/petz/browser-application-input-platform.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 // Expected rows: code -> [scan (0x100 = extended), VK, NumLock-off VK]. Scan to
 // VK pairs are Windows 11 kbdus.dll's KbdLayerDescriptor tables (base, E0 and
 // E1); the extended bit follows the Win32 keystroke-flag rules (Num Lock, Print

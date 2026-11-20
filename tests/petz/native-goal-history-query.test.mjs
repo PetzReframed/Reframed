@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGoalHistoryQuery} from '../../web/native-goal-history-query.js';
-import {nativeGoalHistoryArray} from '../../web/native-goal-history.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeGoalHistoryQuery} from '../../web/petz/native-goal-history-query.js';
+import {nativeGoalHistoryArray} from '../../web/petz/native-goal-history.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(36),rows=nativeGoalHistoryArray(raw);for(let i=0;i<3;i++)Object.assign(rows[i],{field4:20+i,field8:100+i});const manager={field168:raw,field16c:3};return{heap,rows,manager};}
 test('empty and absent history retain the first clock call without sampling twice',()=>{
  const f=fixture();let calls=0;const api=createNativeGoalHistoryQuery({nextUnixTime:()=>++calls});assert.equal(api.recent(f.manager,99,60),0);assert.equal(calls,1);f.manager.field16c=0;assert.equal(api.recent(f.manager,21,60),0);assert.equal(calls,2);

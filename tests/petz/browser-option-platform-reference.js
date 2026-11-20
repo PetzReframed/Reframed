@@ -1,4 +1,4 @@
-// Reference copy of web/browser-option-platform.js before its parsed-record
+// Reference copy of web/petz/browser-option-platform.js before its parsed-record
 // cache, kept for tests/petz/browser-option-platform-cache.test.mjs.
 // Explicit Web Storage-backed registry namespace. No machine registry access.
 // Callers select the Storage object and namespace; persisted bytes/types survive

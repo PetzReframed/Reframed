@@ -1,30 +1,30 @@
-// Reference copy of web/native-scene-candidate-query.js before the nineteenth speed pass (imports point at web/); native-callsites-nineteenth-fast.test.mjs compares the current module with it.
-import {nativeEditorOutlineKind} from '../../web/native-editor-outline.js';
-import {NATIVE_MINI_GAME_TABLES} from '../../web/native-mini-game-tables.js';
-import {isNativeUtilitySpriteSubclass} from '../../web/native-utility-sprite-tables.js';
-import {nativeKitchenPropKind} from '../../web/native-kitchen-prop-tables.js';
-import {createNativeGoalTargetClassQueries,supportsNativeGoalTargetClassQuery} from '../../web/native-goal-target-class-queries.js';
-import {nativeNurseryPropKind} from '../../web/native-nursery-prop-construction.js';
-import {isNativeEnchantedBoxTable} from '../../web/native-enchanted-box-construction.js';
-import {isNativeFootprintTable} from '../../web/native-footprint.js';
-import {NATIVE_BANNER_SPRITE_TABLES} from '../../web/native-banner-sprite-construction.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {NATIVE_HART_TABLES} from '../../web/native-hart-construction.js';
-import {nativeWeatherParticleKind} from '../../web/native-weather-particles.js';
-import {nativeWeatherSpriteKind} from '../../web/native-weather-sprite-construction.js';
-import {isNativeAdoptionSpriteTable} from '../../web/native-adoption-sprite-construction.js';
-import {NATIVE_DOOR_TABLES} from '../../web/native-adoption-door.js';
-import {nativeAdoptionBackgroundKind} from '../../web/native-adoption-background-construction.js';
-import {nativeStarterToyKind} from '../../web/native-adoption-starter-toy-construction.js';
-import {nativeAdoptionBallKind} from '../../web/native-adoption-ball-construction.js';
-import {isNativeCaseTable} from '../../web/native-case-construction.js';
-import {isNativeLairTable} from '../../web/native-family-room-lair.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {isNativePictureFrameTable} from '../../web/native-family-room-picture-frame.js';
-import {nativeFamilyRoomBackgroundKind} from '../../web/native-family-room-background.js';
-import {nativeRuntimeMemoryFor,nativeRuntimePointerSlots} from '../../web/native-runtime-memory.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {isNativeKitchenCabinetTable} from '../../web/native-kitchen-cabinet.js';
+// Reference copy of web/petz/native-scene-candidate-query.js before the nineteenth speed pass (imports point at web/); native-callsites-nineteenth-fast.test.mjs compares the current module with it.
+import {nativeEditorOutlineKind} from '../../web/petz/native-editor-outline.js';
+import {NATIVE_MINI_GAME_TABLES} from '../../web/petz/native-mini-game-tables.js';
+import {isNativeUtilitySpriteSubclass} from '../../web/petz/native-utility-sprite-tables.js';
+import {nativeKitchenPropKind} from '../../web/petz/native-kitchen-prop-tables.js';
+import {createNativeGoalTargetClassQueries,supportsNativeGoalTargetClassQuery} from '../../web/petz/native-goal-target-class-queries.js';
+import {nativeNurseryPropKind} from '../../web/petz/native-nursery-prop-construction.js';
+import {isNativeEnchantedBoxTable} from '../../web/petz/native-enchanted-box-construction.js';
+import {isNativeFootprintTable} from '../../web/petz/native-footprint.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from '../../web/petz/native-banner-sprite-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {NATIVE_HART_TABLES} from '../../web/petz/native-hart-construction.js';
+import {nativeWeatherParticleKind} from '../../web/petz/native-weather-particles.js';
+import {nativeWeatherSpriteKind} from '../../web/petz/native-weather-sprite-construction.js';
+import {isNativeAdoptionSpriteTable} from '../../web/petz/native-adoption-sprite-construction.js';
+import {NATIVE_DOOR_TABLES} from '../../web/petz/native-adoption-door.js';
+import {nativeAdoptionBackgroundKind} from '../../web/petz/native-adoption-background-construction.js';
+import {nativeStarterToyKind} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {nativeAdoptionBallKind} from '../../web/petz/native-adoption-ball-construction.js';
+import {isNativeCaseTable} from '../../web/petz/native-case-construction.js';
+import {isNativeLairTable} from '../../web/petz/native-family-room-lair.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {isNativePictureFrameTable} from '../../web/petz/native-family-room-picture-frame.js';
+import {nativeFamilyRoomBackgroundKind} from '../../web/petz/native-family-room-background.js';
+import {nativeRuntimeMemoryFor,nativeRuntimePointerSlots} from '../../web/shared/native-runtime-memory.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {isNativeKitchenCabinetTable} from '../../web/petz/native-kitchen-cabinet.js';
 
 //41b6b0..41b817 snapshot query and5a76e0 predicate4c9350/405940.
 //4c0c90 traversal retains the original policy priority2,4,8,then1/default.

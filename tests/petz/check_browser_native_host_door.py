@@ -37,13 +37,13 @@ PAGE = "const client=R.owners.windows.clientElement(world.getShlGlobals().field5
 # The Case's Door (Sprite_Door root 5bad18 hosted by the Case, Host table 5ba594) is found by its tables,
 # so no door-selection draw is spent; the Adoption Center's Door is hosted by Sprite_Adpt.
 DOOR_CENTRE = "const door=manager.actors.slice(0,manager.actorCount).filter(x=>x?.execution?.field0?.address===0x5bad18&&x.execution.field3b64?.field0?.address===0x5ba594),d=door[0]?.execution,centre=d?{x:(d.field3c68+d.field3c70)>>1,y:(d.field3c6c+d.field3c74)>>1}:null;"
-STATE = """async R=>{const {createNativePetRelativePoint}=await import('/native-pet-relative-point.js');""" + ACTOR + DOOR_CENTRE + PAGE + """
+STATE = """async R=>{const {createNativePetRelativePoint}=await import('/petz/native-pet-relative-point.js');""" + ACTOR + DOOR_CENTRE + PAGE + """
  if(!a)return null;const s=a.execution,p=createNativePetRelativePoint(world).relativePoint(a,{},a),u=s.field4aec?.execution;
  return{id:s.field3694&65535,host:s.flag3e14&255,state:a.stateMachine.field4,held:s.field3c38===world.global66a338,holder:s.field3c38!==null,
   flag4b8a:s.flag4b8a&255,goals:s.field3d50.field14.filter(g=>g.field4>0).map(g=>({id:g.field4,priority:g.field38,utility:g.field8?.fieldc===s.field4aec})),
   utility:u?[u.field140,u.field144,u.field148,u.field14c]:null,rect:[s.field140,s.field144,s.field148,s.field14c],view:[client.clientWidth,client.clientHeight],
   doors:door.length,distance:centre?Math.round(Math.hypot(p.field0-centre.x,p.field4-centre.y)):null,pet:page(p.field0,p.field4),door:centre?page(centre.x,centre.y):null};}"""
-SCRUFF = """async R=>{const {createNativePettingContact}=await import('/native-petting-contact.js');""" + ACTOR + PAGE + """
+SCRUFF = """async R=>{const {createNativePettingContact}=await import('/petz/native-petting-contact.js');""" + ACTOR + PAGE + """
  if(!a)return null;const s=a.execution,contact=createNativePettingContact(a,world),ball=contact.getModelBall(2);
  for(let y=Math.max(0,s.field144);y<Math.min(client.clientHeight,s.field14c);y+=2)for(let x=Math.max(0,s.field140);x<Math.min(client.clientWidth,s.field148);x+=2){
   if(contact.pickCartesianBall(s.field3080,{x:s.field140,y:s.field144},{x,y})===ball)return{...page(x,y),ball};}
@@ -69,7 +69,7 @@ def run(browser, origin, runtime, wait_seconds):
         page.on('pageerror', lambda error: errors.append(getattr(error, 'stack', None) or str(error)))
         page.on('worker', lambda worker: worker.on('console', lambda message: errors.append(message.text) if message.type == 'error' else None))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         notices = []
 
         def poll(expression, arg=None, timeout=240):

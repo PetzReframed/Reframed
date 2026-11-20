@@ -1,9 +1,9 @@
-// Reference copy of web/native-pet-drawing.js before the outdoor-scene speed pass (2026-11-01); native-outdoor-scenes-fast.test.mjs compares the current module with it.
-import {createNativeBallzDrawing} from '../../web/native-ballz-drawing.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeFrameReference} from '../../web/native-frame-reference.js';
+// Reference copy of web/petz/native-pet-drawing.js before the outdoor-scene speed pass (2026-11-01); native-outdoor-scenes-fast.test.mjs compares the current module with it.
+import {createNativeBallzDrawing} from '../../web/petz/native-ballz-drawing.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeFrameReference} from '../../web/petz/native-frame-reference.js';
 
 //Pet Draw4d3400 -> ScriptSprite481bb0 -> Ballz459140. The clip and final
 //argument are ignored by481bb0; bounds, destination and live BallState survive.

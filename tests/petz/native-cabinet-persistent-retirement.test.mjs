@@ -1,16 +1,16 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import{createNativeRuntimeMemory}from'../../web/native-runtime-memory.js';
-import{createNativeKitchenCabinet}from'../../web/native-kitchen-cabinet.js';
-import{NATIVE_KITCHEN_MODULE_SHA256}from'../../web/native-kitchen-construction.js';
-import{createNativePaintLifecycle}from'../../web/native-paint-lifecycle.js';
-import{NATIVE_PAINT_ACTORS}from'../../web/native-paint-module.js';
-import{createNativeAlpoDestruction}from'../../web/native-alpo-destruction.js';
-import{createNativeActorRemoval}from'../../web/native-actor-removal.js';
-import{createNativeSceneMembership}from'../../web/native-scene-membership.js';
-import{createNativeToyUpdateVirtuals}from'../../web/native-toy-update-virtuals.js';
-import{createNativeAreaConstruction}from'../../web/native-area-construction.js';
-import{createNativeFamilyRoomToyDestruction}from'../../web/native-family-room-toy-destruction.js';
-import{markNativePersistentRetirement,nativePersistentRetirement}from'../../web/native-persistent-retirement.js';
+import{createNativeRuntimeMemory}from'../../web/shared/native-runtime-memory.js';
+import{createNativeKitchenCabinet}from'../../web/petz/native-kitchen-cabinet.js';
+import{NATIVE_KITCHEN_MODULE_SHA256}from'../../web/petz/native-kitchen-construction.js';
+import{createNativePaintLifecycle}from'../../web/petz/native-paint-lifecycle.js';
+import{NATIVE_PAINT_ACTORS}from'../../web/petz/native-paint-module.js';
+import{createNativeAlpoDestruction}from'../../web/petz/native-alpo-destruction.js';
+import{createNativeActorRemoval}from'../../web/petz/native-actor-removal.js';
+import{createNativeSceneMembership}from'../../web/petz/native-scene-membership.js';
+import{createNativeToyUpdateVirtuals}from'../../web/petz/native-toy-update-virtuals.js';
+import{createNativeAreaConstruction}from'../../web/petz/native-area-construction.js';
+import{createNativeFamilyRoomToyDestruction}from'../../web/petz/native-family-room-toy-destruction.js';
+import{markNativePersistentRetirement,nativePersistentRetirement}from'../../web/petz/native-persistent-retirement.js';
 // Actual heap-backed owners, Host/+6c/Crib and Paint destruction; option I/O records exact keys.
 function fixture(persistent,closing){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),shell={flag2c:1,field30:1,flag2d:Number(closing)},events=[],queue=[],world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0,field4:{fieldc:null}},getShlGlobals:()=>shell,getNativeShellGlobalStorage:()=>({global668a84:{flag10:0}}),getNativePaintLifecycleStackBytes:(_a,n)=>new Uint8Array(n),getNativeKitchenCabinetStackBytes:(_a,n)=>new Uint8Array(n),resolveReferenceLinkHead:(a,o)=>a.execution['field'+o.toString(16)],notifyNativeSceneMembership:()=>{},notifyNativeActorSceneMembership:()=>{},notifyNativeAlpoDestruction4cefd0:()=>{}};

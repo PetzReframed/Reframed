@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createOriginalPrairieDogFixture} from './native-mini-game-prairie-dog-original-fixture.mjs';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {NativeRandom,nativeTimerRandomSeed} from '../../web/goal-selection.js';
-import {createNativeWildWestGopher} from '../../web/native-wild-west-gopher.js';
-import {createBrowserSystemTime} from '../../web/browser-system-time.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {NativeRandom,nativeTimerRandomSeed} from '../../web/petz/goal-selection.js';
+import {createNativeWildWestGopher} from '../../web/petz/native-wild-west-gopher.js';
+import {createBrowserSystemTime} from '../../web/shared/browser-system-time.js';
 // This is a game/film integration fixture, not browser mouse acceptance. The
 // borrowed Pet record and its pickup/release/position are the external input
 // adapter; board, winner, child animations and RNG results are never assigned.

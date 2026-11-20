@@ -1,6 +1,6 @@
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {isNativeEnchantedBoxTable} from '../../web/native-enchanted-box-construction.js';
-import {nativeSoundCacheStorage} from '../../web/native-sound-cache-storage.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {isNativeEnchantedBoxTable} from '../../web/petz/native-enchanted-box-construction.js';
+import {nativeSoundCacheStorage} from '../../web/petz/native-sound-cache-storage.js';
 let active=null;
 const unwrap=w=>w?.[Symbol.for('petz.native.scopedWorldTarget')]??w;
 const get=(w,a)=>active&&unwrap(w)===active.world&&nativeRuntimeMemoryFor(a)===active.heap&&active.heap.owner(a)===active.allocation?active:null;

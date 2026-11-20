@@ -1,6 +1,6 @@
-import { createNativeRetainedVector, nativeBallStateCapacity } from "/native-retained-vector.js";
-import { copyNativeBallStateRaw } from "/native-frame-reference.js";
-import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE } from "/native-reference-link.js";
+import { createNativeRetainedVector, nativeBallStateCapacity } from "/petz/native-retained-vector.js";
+import { copyNativeBallStateRaw } from "/petz/native-frame-reference.js";
+import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE } from "/petz/native-reference-link.js";
 
 const values = count => Array.from({ length: count }, (_, id) => ({ id }));
 const slot = value => {

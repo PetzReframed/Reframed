@@ -1,7 +1,7 @@
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 def source():
- s=(ROOT/'web/native-nursery-prop-phases.js').read_text(encoding='utf8')
+ s=(ROOT/'web/petz/native-nursery-prop-phases.js').read_text(encoding='utf8')
  changes=[
  (' function virtual(actor,table,slot,...args){'," function virtual(actor,table,slot,...args){return nurserySound(world,actor,slot,args,()=>originalVirtual(actor,table,slot,...args));}\n function originalVirtual(actor,table,slot,...args){"),
  (" function* updateTask(actor,kind,module=actor.execution.field0.module){", " function* updateTask(actor,kind,module=actor.execution.field0.module){return yield* nurseryUpdate(world,actor,kind,row=>originalUpdateTask(actor,kind,module,row));}\n function* originalUpdateTask(actor,kind,module,observedRow){"),
@@ -14,9 +14,9 @@ def source():
 
 def persistence_sources():
  out={}
- name='browser-native-application.js';s=(ROOT/'web'/name).read_text(encoding='utf8');old='if(result.captured)worldCheckpoint.accept();';assert s.count(old)==1
+ name='browser-native-application.js';s=(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_text(encoding='utf8');old='if(result.captured)worldCheckpoint.accept();';assert s.count(old)==1
  out[name]="import {observeCheckpoint} from '/__nursery-window/persistence.mjs';\n"+s.replace(old,old+"if(result.captured)observeCheckpoint(world,heap,manager,()=>optionStorage.getItem(storageNamespace+':world-checkpoint.v1'));")
- name='native-host-saved-objects.js';s=(ROOT/'web'/name).read_text(encoding='utf8')
+ name='native-host-saved-objects.js';s=(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_text(encoding='utf8')
  old=' function load(host){';assert s.count(old)==1;s=s.replace(old,' function load(host){return hostLoad(world,host,nativeRuntimeMemoryFor(host),record=>originalLoad(host,record));}\n function originalLoad(host,observedLoad){')
  old='}));parent(receiver,actor);';assert s.count(old)==1;s=s.replace(old,old+'loaded(world,host,heap,actor,observedLoad);')
  out[name]="import {hostLoad,loaded} from '/__nursery-window/persistence.mjs';\n"+s

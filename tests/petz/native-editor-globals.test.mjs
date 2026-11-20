@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeEditorGlobals} from '../../web/native-editor-globals.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeEditorGlobals} from '../../web/petz/native-editor-globals.js';
 const module={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'};
 const memory=()=>createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
 test('Editor static views preserve original data and live relocated pointers across API instances',()=>{

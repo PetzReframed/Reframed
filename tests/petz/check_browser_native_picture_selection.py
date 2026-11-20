@@ -25,9 +25,9 @@ from tests.petz.prepare_native_wild_west_candidate import module_overlays, serve
 
 PICTURE = """async(R)=>{const{world:w,heap:h}=R.owners,a=w.global66a820.fieldc94,s=a.execution,b=s.field3d7c,d=b.field11c,text=p=>String.fromCharCode(...p).split('\\0')[0],pixels=d.fieldc?new Uint8Array(d.fieldc):new Uint8Array();
  return{rect:[s.field140,s.field144,s.field148,s.field14c],file:text(h.bytes(a,0x3c78,260)),type:b.fieldc,width:d.field4,height:d.field0,depth:d.field8,pixels:pixels.length?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pixels)),x=>x.toString(16).padStart(2,'0')).join(''):null,modal:w.getShlGlobals().field550,runtime:R.snapshot()};}"""
-STORED = """async()=>{const{openBrowserPictureStorage}=await import('/browser-picture-storage.js'),s=await openBrowserPictureStorage();try{return(await s.loadFiles()).map(f=>({path:f.path,size:f.bytes.length}));}finally{s.close();}}"""
+STORED = """async()=>{const{openBrowserPictureStorage}=await import('/petz/browser-picture-storage.js'),s=await openBrowserPictureStorage();try{return(await s.loadFiles()).map(f=>({path:f.path,size:f.bytes.length}));}finally{s.close();}}"""
 # A DIB as a lossless .jxl of its picture: the project's own encoder, in the page's codec worker (a file a player may choose).
-ENCODE_JXL = """async bytes=>{const [{encodePhotoPng},{browserPictureKeeper}]=await Promise.all(['/browser-photo-encoding.js','/browser-picture-keep.js'].map(u=>import(u)));return [...(await browserPictureKeeper().photo(encodePhotoPng(Uint8Array.from(bytes)))).file];}"""
+ENCODE_JXL = """async bytes=>{const [{encodePhotoPng},{browserPictureKeeper}]=await Promise.all(['/shared/browser-photo-encoding.js','/shared/browser-picture-keep.js'].map(u=>import(u)));return [...(await browserPictureKeeper().photo(encodePhotoPng(Uint8Array.from(bytes)))).file];}"""
 # The picture store's rows as they are kept: a BMP (bytes) or its JPEG XL package (jxl), browser-picture-keep.js.
 ROWS = """()=>new Promise((yes,no)=>{const r=indexedDB.open('petz-native.pictures.v1');r.onerror=()=>no(r.error);r.onsuccess=()=>{const db=r.result,q=db.transaction('pictures').objectStore('pictures').getAll();q.onerror=()=>no(q.error);q.onsuccess=()=>{db.close();yes(q.result.map(x=>({id:x.id,bytes:x.bytes instanceof Uint8Array,jxl:x.jxl instanceof Uint8Array,size:x.size??null,upload:x.upload!==undefined})));};};})"""
 
@@ -117,7 +117,7 @@ def run(browser, origin, runtime):
         # not had an opportunity to write PictFile. The browser checkpoint
         # must retain both that exact option and the committed BMP owner.
         page.reload()
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         enter(page, poll, tick)
         fresh = native(page, PICTURE)

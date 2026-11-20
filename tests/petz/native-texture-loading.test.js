@@ -1,16 +1,16 @@
-import { createNativeTextureBitmap, createNativeTextureBitmapStorage, NATIVE_TEXTURE_BITMAP_SURFACE_VTABLE } from "/native-texture-bitmap.js";
-import { createNativeTextureDataStorage } from "/native-texture-images.js";
-import { createNativeTextureCacheStorage } from "/native-texture-sources.js";
-import { createNativeTextureOwnership, createNativeTextureStorage } from "/native-texture-ownership.js";
-import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "/native-raw-memory.js";
-import { createNativeMemoryLoading } from "/native-memory-loading.js";
-import { createNativeTextureCodec, createNativeBitmapPaletteTables } from "/native-texture-codec.js";
-import { createNativeTextureDrawing } from "/native-texture-drawing.js";
-import { createNativeLnzTextures } from "/native-lnz-textures.js";
-import { createNativeLnzSections } from "/native-lnz-sections.js";
-import { createNativeLnzResource, createNativeLnzResourceStorage } from "/native-lnz-resource.js";
-import { loadNativeTextureResources } from "/native-texture-resources.js";
-import { createNativeResourceLibraryStorage, createNativeResourceLibraryPointerStorage } from "/native-resource-library.js";
+import { createNativeTextureBitmap, createNativeTextureBitmapStorage, NATIVE_TEXTURE_BITMAP_SURFACE_VTABLE } from "/petz/native-texture-bitmap.js";
+import { createNativeTextureDataStorage } from "/petz/native-texture-images.js";
+import { createNativeTextureCacheStorage } from "/petz/native-texture-sources.js";
+import { createNativeTextureOwnership, createNativeTextureStorage } from "/petz/native-texture-ownership.js";
+import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "/petz/native-raw-memory.js";
+import { createNativeMemoryLoading } from "/petz/native-memory-loading.js";
+import { createNativeTextureCodec, createNativeBitmapPaletteTables } from "/petz/native-texture-codec.js";
+import { createNativeTextureDrawing } from "/petz/native-texture-drawing.js";
+import { createNativeLnzTextures } from "/petz/native-lnz-textures.js";
+import { createNativeLnzSections } from "/petz/native-lnz-sections.js";
+import { createNativeLnzResource, createNativeLnzResourceStorage } from "/petz/native-lnz-resource.js";
+import { loadNativeTextureResources } from "/petz/native-texture-resources.js";
+import { createNativeResourceLibraryStorage, createNativeResourceLibraryPointerStorage } from "/petz/native-resource-library.js";
 
 function indexedBitmap(indices) {
   const input = new Uint8Array(1086), header = new DataView(input.buffer);

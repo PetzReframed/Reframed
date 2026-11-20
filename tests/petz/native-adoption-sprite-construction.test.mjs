@@ -1,11 +1,11 @@
-import {initializeNativeAdoptionReference} from '../../web/native-adoption-sprite-construction.js';
-import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
+import {initializeNativeAdoptionReference} from '../../web/petz/native-adoption-sprite-construction.js';
+import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 import { constructNativeAdoptionSprite, constructNativeAdoptionReference, assignNativeAdoptionReference,
   constructNativeAdoptionEnvironmentSprite, isNativeAdoptionSpriteTable,
-  NATIVE_ADOPTION_SPRITE_TABLES as T } from '../../web/native-adoption-sprite-construction.js';
+  NATIVE_ADOPTION_SPRITE_TABLES as T } from '../../web/petz/native-adoption-sprite-construction.js';
 
 function fixture() {
   const memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n).fill(0xa5) });

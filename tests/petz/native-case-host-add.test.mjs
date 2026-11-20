@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativeCaseOptions,NATIVE_CASE_DEFAULT_TOYS} from '../../web/native-case-options.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createNativeBreedLoadInfo,nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeCaseHostAdd} from '../../web/native-case-host-add.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeCaseOptions,NATIVE_CASE_DEFAULT_TOYS} from '../../web/petz/native-case-options.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createNativeBreedLoadInfo,nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeCaseHostAdd} from '../../web/petz/native-case-host-add.js';
 // Case Host +14 4e2560 and its list persistence 4e2250, on a real Case after Case4e49f0.
 function setup(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),registry=new Map(),loads=[],calls=[],shell={field278:0,flag2c4:0};

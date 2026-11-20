@@ -1,7 +1,7 @@
 import {
   createNativeCartesianBuffers,
   createNativeCartesianRecordStorage,
-} from "/native-cartesian-buffers.js";
+} from "/petz/native-cartesian-buffers.js";
 
 const geometry = bytes => {
   const points = [], rotations = [], trailingBytes = [];

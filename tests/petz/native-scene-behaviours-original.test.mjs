@@ -1,16 +1,16 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
 import {installOriginalScene} from './native-scene-travel-fixture.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativeHostToyInitialization} from '../../web/native-host-toy-initialization.js';
-import {isNativeFlowersTable} from '../../web/native-sprite-flowers.js';
-import {nativePetEventRow} from '../../web/native-pet-event-insertion.js';
-import {createNativePetLocomotionVirtuals} from '../../web/native-pet-locomotion-virtuals.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {createNativeOberonInitialization} from '../../web/native-oberon-initialization.js';
-import {createNativePetState62} from '../../web/native-pet-state62.js';
-import {createNativePettingContact} from '../../web/native-petting-contact.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeHostToyInitialization} from '../../web/petz/native-host-toy-initialization.js';
+import {isNativeFlowersTable} from '../../web/petz/native-sprite-flowers.js';
+import {nativePetEventRow} from '../../web/petz/native-pet-event-insertion.js';
+import {createNativePetLocomotionVirtuals} from '../../web/petz/native-pet-locomotion-virtuals.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {createNativeOberonInitialization} from '../../web/petz/native-oberon-initialization.js';
+import {createNativePetState62} from '../../web/petz/native-pet-state62.js';
+import {createNativePettingContact} from '../../web/petz/native-petting-contact.js';
 
 const label=a=>{const t=a.execution.field0;return t?.module?.container?`${t.module.container}:${(t.rva??0).toString(16)}`:`EXE:${Number(t?.address??0).toString(16)}`;};
 

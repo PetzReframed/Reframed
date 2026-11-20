@@ -5,7 +5,7 @@
     "build:web": "node tools/shared/build_web_release.mjs",
     "vendor:fflate": "node tools/shared/vendor-fflate.cjs",
     "verify:wasm": "node tools/petz/verify-native-wasm.cjs",
-    "build:wasm": "asc wasm/native-wasm-kernels.ts -O3 --noAssert --runtime stub --initialMemory 32 --enable simd -o web/native-wasm-kernels.wasm && asc wasm/native-wasm-kernels.ts -O3 --noAssert --runtime stub --initialMemory 32 -o web/native-wasm-kernels-scalar.wasm"
+    "build:wasm": "asc wasm/native-wasm-kernels.ts -O3 --noAssert --runtime stub --initialMemory 32 --enable simd -o web/petz/native-wasm-kernels.wasm && asc wasm/native-wasm-kernels.ts -O3 --noAssert --runtime stub --initialMemory 32 -o web/petz/native-wasm-kernels-scalar.wasm"
   },
   "devDependencies": {
     "acorn": "8.19.0",

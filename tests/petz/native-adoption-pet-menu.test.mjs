@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {constructNativeAdoptionSprite} from '../../web/native-adoption-sprite-construction.js';
-import {createNativeAdoptionPetMenu,nativeAdoptionEligibleBreedCount,NATIVE_ADOPTION_RANDOM_COMMAND} from '../../web/native-adoption-pet-menu.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {constructNativeAdoptionSprite} from '../../web/petz/native-adoption-sprite-construction.js';
+import {createNativeAdoptionPetMenu,nativeAdoptionEligibleBreedCount,NATIVE_ADOPTION_RANDOM_COMMAND} from '../../web/petz/native-adoption-pet-menu.js';
 const ansi=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 function setup(mode,names){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null};

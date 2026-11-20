@@ -71,7 +71,7 @@ def run(browser,origin,runtime,out,gift):
         assert page.evaluate("localStorage.getItem('petz-native.application.v1:world-checkpoint.v1')")==stored
         (out/'checkpoint.json').write_text(stored,encoding='utf8');save('committed',commitProof=proof,raw=list(raw),namespace=namespace,pausedTick=t)
         epoch=page.evaluate('performance.timeOrigin');page.reload(wait_until='domcontentloaded');fresh_epoch=page.evaluate('performance.timeOrigin');assert fresh_epoch!=epoch
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}");poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         go('Circus');assert native(page,CONTROL,['read']) is None,'Fresh runtime must have no control binding'
         proof=native(page,PERSIST,['read']);matches=[r for r in proof['rows'] if r['raw']==list(raw) and r['namespace']==namespace];assert len(matches)==1,matches
         token=matches[0]['afterParent']['token'];live=native(page,PERSIST,['current',[token]])[0];restored(proof,raw,namespace,live)

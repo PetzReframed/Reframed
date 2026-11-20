@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sortNativeLnzSections as sort, searchNativeLnzSections as search } from "../../web/native-lnz-section-ordering.js";
-import { createNativeLnzSections } from "../../web/native-lnz-sections.js";
+import { sortNativeLnzSections as sort, searchNativeLnzSections as search } from "../../web/petz/native-lnz-section-ordering.js";
+import { createNativeLnzSections } from "../../web/petz/native-lnz-sections.js";
 
 const fixture = keys => keys.map((key, id) => ({
   field0: Uint8Array.of(key, 0), field4: [id], field8: id + 100,

@@ -1,7 +1,7 @@
 import {captureCommitted} from '/__salon/checkpoint-observer.mjs';
 import {snapshot as originalSnapshot} from '/__salon/base.mjs';
-import {nativeKitchenPropKind} from '/native-kitchen-prop-tables.js';
-import {isNativeSalonAreaTable} from '/native-salon-construction.js';
+import {nativeKitchenPropKind} from '/petz/native-kitchen-prop-tables.js';
+import {isNativeSalonAreaTable} from '/petz/native-salon-construction.js';
 const epoch=crypto.randomUUID();
 export function snapshot(R,C,G){
  const {world:w,heap:h,manager}=R.owners,a=w.global66a820;

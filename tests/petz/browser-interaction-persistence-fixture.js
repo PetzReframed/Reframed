@@ -2,17 +2,17 @@
 // changes native state: it reads the saved PetzInfo fields of the saved test cat,
 // journals their changes around each of its own pet updates, and reads the
 // durable file back through fresh native owners.
-import {nativeRuntimeMemoryFor} from '/native-runtime-memory.js';
-import {nativePetzInfoTraits} from '/native-petz-info-storage.js';
-import {nativePetEventRow} from '/native-pet-event-insertion.js';
-import {createNativePetSaveWriting} from '/native-pet-save-writing.js';
-import {createNativePetSaveOutput} from '/native-pet-save-output.js';
-import {openBrowserNativePetStorage} from '/browser-native-pet-storage.js';
-import {createNativePetSaveDeserialization} from '/native-pet-save-deserialization.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '/native-pet-save-input.js';
-import {constructNativePetzInfo} from '/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '/native-petz-info-destruction.js';
-import {createNativeGoalTargetTypes} from '/native-goal-target-types.js';
+import {nativeRuntimeMemoryFor} from '/shared/native-runtime-memory.js';
+import {nativePetzInfoTraits} from '/petz/native-petz-info-storage.js';
+import {nativePetEventRow} from '/petz/native-pet-event-insertion.js';
+import {createNativePetSaveWriting} from '/petz/native-pet-save-writing.js';
+import {createNativePetSaveOutput} from '/petz/native-pet-save-output.js';
+import {openBrowserNativePetStorage} from '/petz/browser-native-pet-storage.js';
+import {createNativePetSaveDeserialization} from '/petz/native-pet-save-deserialization.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '/petz/native-pet-save-input.js';
+import {constructNativePetzInfo} from '/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '/petz/native-petz-info-destruction.js';
+import {createNativeGoalTargetTypes} from '/petz/native-goal-target-types.js';
 
 const ID=3004;
 const check=(condition,message)=>{if(!condition)throw Error(message);};

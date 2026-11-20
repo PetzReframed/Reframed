@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePlanTrickSprite,NATIVE_TRICK_SPRITE_PLAN_TABLES} from '../../web/native-plan-trick-sprite.js';
-import {createNativeShellStorage} from '../../web/native-shell-construction.js';
-import {createNativePetTricks} from '../../web/native-pet-tricks.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews,createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativePlanTrickSprite,NATIVE_TRICK_SPRITE_PLAN_TABLES} from '../../web/petz/native-plan-trick-sprite.js';
+import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
+import {createNativePetTricks} from '../../web/petz/native-pet-tricks.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews,createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 
 // Plans99/100/104/105 (56e850/56ec40/56f900/56fdd0) with hooked owner/manager virtuals and real plan references.
 function fixture(id,{returns={},phase=0,status=1,field30=1}={}){

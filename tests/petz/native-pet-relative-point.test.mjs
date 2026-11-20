@@ -1,8 +1,8 @@
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePetRelativePoint} from '../../web/native-pet-relative-point.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {createNativePetRelativePoint} from '../../web/petz/native-pet-relative-point.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 function pet(x=10,y=20){return {execution:{field0:{address:0x5b7e28},field140:x-3,field148:x+3,field144:y-4,field14c:y+4,field3b64:null},stateMachine:{field0:{address:0x5b7dc0},field4:0}};}
 function special(){const actor=pet(),target=pet();target.execution.field0=NATIVE_MOUSE_SPRITE_TABLES.root;target.stateMachine.field0=NATIVE_MOUSE_SPRITE_TABLES.state;target.stateMachine.field4=1;
  const area={field0:NATIVE_AREA_TABLES.root},shelf=pet(70,80),head={};head.field4=head;head.field8=head;

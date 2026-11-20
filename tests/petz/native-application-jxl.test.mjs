@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,webcrypto} from 'node:crypto';
 import {getEventListeners} from 'node:events';
-import {loadBrowserPictureJxl,browserPictureJxlPack,writeBrowserPictureJxlPackage} from '../../web/browser-picture-jxl.js';
-import {createBrowserPictureKeeper} from '../../web/browser-picture-keep.js';
-import {readNativeApplicationJxl,rebuildNativeApplicationJxl} from '../../web/native-application-jxl.js';
-import {loadNativeApplicationPayload,openNativeApplicationBundle} from '../../web/native-application-loader.js';
+import {loadBrowserPictureJxl,browserPictureJxlPack,writeBrowserPictureJxlPackage} from '../../web/shared/browser-picture-jxl.js';
+import {createBrowserPictureKeeper} from '../../web/shared/browser-picture-keep.js';
+import {readNativeApplicationJxl,rebuildNativeApplicationJxl} from '../../web/petz/native-application-jxl.js';
+import {loadNativeApplicationPayload,openNativeApplicationBundle} from '../../web/petz/native-application-loader.js';
 
 // JPEG XL forms of the bundle's byte files (docs jpeg-xl-pictures.md, "Shipped pictures"): the form, the loader's
 // path through it, and its failures (there is no plain file to go back to). The pictures are the tests' own, packed

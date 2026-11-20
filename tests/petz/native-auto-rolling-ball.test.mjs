@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionStarterToyConstruction,nativeStarterToyKind} from '../../web/native-adoption-starter-toy-construction.js';
-import {createNativeAutoRollingBall,nativeAxisRotation,nativeRotationTimes,nativeRotationTransposeTimes,nativeOrthogonalize,nativeRotationFudgers,isNativeAutoRollingBallTable} from '../../web/native-auto-rolling-ball.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionStarterToyConstruction,nativeStarterToyKind} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {createNativeAutoRollingBall,nativeAxisRotation,nativeRotationTimes,nativeRotationTransposeTimes,nativeOrthogonalize,nativeRotationFudgers,isNativeAutoRollingBallTable} from '../../web/petz/native-auto-rolling-ball.js';
 
 const module={container:'Toyz/Auto-Rolling Ball.toy',sha256:'6a20731506cbcf6009b419d76918a159bf1fc8fe7f5ca40e1f4eb0cf1f116516'};
 function fixture(randoms=[]){

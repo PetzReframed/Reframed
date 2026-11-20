@@ -1,4 +1,4 @@
-"""The nine imported earlier-game garments behind web/native-garment-factory.js
+"""The nine imported earlier-game garments behind web/petz/native-garment-factory.js
 (NATIVE_LEGACY_GARMENT_MODULES).
 
 Their modules cannot load in the original Petz 5: six import Petz 4.exe by ordinal (Elf Hat, Pants
@@ -23,12 +23,12 @@ ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
 PETZ4 = os.path.join(os.path.dirname(GAME), 'Petz 4', 'Petz 4.exe')
 PETZ3 = os.path.join(os.path.dirname(GAME), 'Petz 3', 'Petz 3.exe')
-FACTORY = open(os.path.join(ROOT, 'web', 'native-garment-factory.js'), encoding='utf-8').read()
+FACTORY = open(os.path.join(ROOT, 'web', 'petz', 'native-garment-factory.js'), encoding='utf-8').read()
 START = FACTORY.index('export const NATIVE_LEGACY_GARMENT_MODULES=Object.freeze(') + len('export const NATIVE_LEGACY_GARMENT_MODULES=Object.freeze(')
 LEGACY = json.loads(FACTORY[START:FACTORY.index('.map(r=>Object.freeze(', START)])
 STOCK_START = FACTORY.index('export const NATIVE_GARMENT_MODULES=Object.freeze(') + len('export const NATIVE_GARMENT_MODULES=Object.freeze(')
 STOCK = json.loads(FACTORY[STOCK_START:FACTORY.index('.map(r=>Object.freeze(', STOCK_START)])
-SPRITE = open(os.path.join(ROOT, 'web', 'native-garment-sprite.js'), encoding='utf-8').read()
+SPRITE = open(os.path.join(ROOT, 'web', 'petz', 'native-garment-sprite.js'), encoding='utf-8').read()
 CLOTHES = game_file('Resource/Clothes')  # the game's files, made from the asset tree
 MOD, EXE = 0x10000000, 0x400000
 md = Cs(CS_ARCH_X86, CS_MODE_32)
@@ -196,7 +196,7 @@ class LegacyGarmentEvidence(unittest.TestCase):
     def test_set_used_slot(self):
         # A held garment's event 8 calls Petz 5 +274: every stock module imports AlpoSprite::SetUsed
         # (export 6290, 4a88f0), the Petz 4 modules ordinal 6290 at their +278 and the Petz 3 modules
-        # ?SetUsed@AlpoSprite at their +270 (web/native-pet-state-action.js routes all of them there).
+        # ?SetUsed@AlpoSprite at their +270 (web/petz/native-pet-state-action.js routes all of them there).
         def imported(path, rva, slot):
             pe = pefile.PE(data=path.read_bytes()); base = pe.OPTIONAL_HEADER.ImageBase
             va = struct.unpack('<I', pe.get_data(rva + slot, 4))[0]; code = pe.get_data(va - base, 6)

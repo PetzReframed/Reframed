@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { createNativeTextureCodec, createNativeBitmapPaletteTables } from "../../web/native-texture-codec.js";
+import { createNativeTextureCodec, createNativeBitmapPaletteTables } from "../../web/petz/native-texture-codec.js";
 
 function fixture(file) {
   const events = [], palette = new Uint8Array(1024), lookup = new Uint8Array(4096).fill(17);

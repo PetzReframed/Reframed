@@ -1,13 +1,13 @@
-import {createNativeAdoptionAreaInitialization} from '../../web/native-adoption-area-initialization.js';
-import {createNativeFamilyRoomLair} from '../../web/native-family-room-lair.js';
-import {createNativeTextureBitmap} from '../../web/native-texture-bitmap.js';
+import {createNativeAdoptionAreaInitialization} from '../../web/petz/native-adoption-area-initialization.js';
+import {createNativeFamilyRoomLair} from '../../web/petz/native-family-room-lair.js';
+import {createNativeTextureBitmap} from '../../web/petz/native-texture-bitmap.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeDownloadAreaConstruction,NATIVE_DOWNLOAD_AREA_TABLES} from '../../web/native-download-area-construction.js';
-import {createNativeDownloadAreaDestruction} from '../../web/native-download-area-destruction.js';
-import {NATIVE_AREA_SURFACE_MAP_TABLE} from '../../web/native-area-surface-map.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeDownloadAreaConstruction,NATIVE_DOWNLOAD_AREA_TABLES} from '../../web/petz/native-download-area-construction.js';
+import {createNativeDownloadAreaDestruction} from '../../web/petz/native-download-area-destruction.js';
+import {NATIVE_AREA_SURFACE_MAP_TABLE} from '../../web/petz/native-area-surface-map.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeAreaConstructionScratch:()=>new Uint8Array(0x34),getScriptCallbackGlobals:()=>({field4fc:3})};

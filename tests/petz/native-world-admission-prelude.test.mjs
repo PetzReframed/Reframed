@@ -1,8 +1,8 @@
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeWorldAdmissionPrelude,NATIVE_ADMISSION_PRELUDE_PREDICATE} from '../../web/native-world-admission-prelude.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeWorldAdmissionPrelude,NATIVE_ADMISSION_PRELUDE_PREDICATE} from '../../web/petz/native-world-admission-prelude.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeWorldAdmissionPreludeStackBytes:n=>new Uint8Array(n).fill(0xa5)},shell=createNativeHeapRecordViews(heap,heap.hostServices.allocateNativePetConstruction(0x764)).record(0,0x764),head={};head.field4=head;head.field8=head;const make=kind=>{const actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};actor.execution.field3ac4=kind;actor.execution.flag1c8=0;actor.execution.field3430.flag8=0;return actor;},first=make(2),second=make(2),other=make(1),caseActor={execution:{field3c60:0},field130:{field4:0}};world.global66ab54=caseActor;world.resolveReferenceLinkHead=()=>head;world.global66a820={field32a:'Family Room',field110:[first,second,other],field114:3};let draws=0;world.nextRandom=()=>{draws++;return 4;};const baseline=heap.diagnostics().heapAllocations;return{heap,world,shell,head,first,second,other,caseActor,baseline,draws:()=>draws,api:createNativeWorldAdmissionPrelude(world)};}
 function clean(f){assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.heap.diagnostics().heapAllocations,f.baseline);assert.equal(f.head.field4,f.head);assert.equal(f.head.field8,f.head);}
 test('missing Case returns false after real vector/reference lifetime without query or random',()=>{const f=fixture();f.world.global66ab54=null;assert.equal(f.api.run(f.shell),false);assert.equal(f.draws(),0);clean(f);});

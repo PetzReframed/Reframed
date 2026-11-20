@@ -1,16 +1,16 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {NATIVE_DOWNLOAD_AREA_TABLES,nativeAdoptionAreaTables} from '../../web/native-download-area-construction.js';
-import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
-import {nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
-import {registerNativeSceneAreaTables,isNativeSceneAreaTable} from '../../web/native-scene-area-tables.js';
-import {createNativePetLureMouse} from '../../web/native-pet-lure-mouse.js';
-import {createNativeMouseTarget} from '../../web/native-mouse-target.js';
-import {createNativeMouseActivity} from '../../web/native-mouse-activity.js';
-import {createNativeSpriteFlowers} from '../../web/native-sprite-flowers.js';
-import {nativeNurseryTables,NATIVE_NURSERY_MODULE_SHA256} from '../../web/native-nursery-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {NATIVE_DOWNLOAD_AREA_TABLES,nativeAdoptionAreaTables} from '../../web/petz/native-download-area-construction.js';
+import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
+import {nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
+import {registerNativeSceneAreaTables,isNativeSceneAreaTable} from '../../web/petz/native-scene-area-tables.js';
+import {createNativePetLureMouse} from '../../web/petz/native-pet-lure-mouse.js';
+import {createNativeMouseTarget} from '../../web/petz/native-mouse-target.js';
+import {createNativeMouseActivity} from '../../web/petz/native-mouse-activity.js';
+import {createNativeSpriteFlowers} from '../../web/petz/native-sprite-flowers.js';
+import {nativeNurseryTables,NATIVE_NURSERY_MODULE_SHA256} from '../../web/petz/native-nursery-construction.js';
 
 // Area slots that every Area module answers with the same exe body through an import thunk
 // (tests/petz/test_native_area_slot_matrix.py) are routed for every Area the game has: the exe's Area, Crib and

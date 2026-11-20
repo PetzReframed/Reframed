@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePetState28} from '../../web/native-pet-state28.js';
-import {createNativePetState45} from '../../web/native-pet-state45.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {createNativePetState28} from '../../web/petz/native-pet-state28.js';
+import {createNativePetState45} from '../../web/petz/native-pet-state45.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 
 // State28 ride 4fd5d0..4fd9fd and State45 wall 521af0..522010 with hooked owners.
 function fixture({table=0x5b88c0,trait=40}={}){

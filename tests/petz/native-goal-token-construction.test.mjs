@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeGoalTokens } from "../../web/native-petting-cleanup.js";
-import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE } from "../../web/native-reference-link.js";
+import { createNativeGoalTokens } from "../../web/petz/native-petting-cleanup.js";
+import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE } from "../../web/petz/native-reference-link.js";
 
 function fixture() {
   const make = name => {

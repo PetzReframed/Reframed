@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeShellStorage} from '../../web/native-shell-construction.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeWeatherParticles,nativeWeatherParticleKind,NATIVE_WEATHER_PARTICLE_TABLES} from '../../web/native-weather-particles.js';
+import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeWeatherParticles,nativeWeatherParticleKind,NATIVE_WEATHER_PARTICLE_TABLES} from '../../web/petz/native-weather-particles.js';
 function fixture(kind='rain'){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},api=createNativeWeatherParticles(world),raw=world.allocateNativePetConstruction(0x3c84),actor=api.construct(raw,kind);return{heap,world,api,raw,actor,s:actor.execution};}
 for(const kind of ['rain','snow'])test(`${kind} constructs full Alpo owners and actual displaced head with retained padding`,()=>{const f=fixture(kind),s=f.s;assert.equal(nativeWeatherParticleKind(s.field0),kind);assert.equal(nativeWeatherParticleKind({...s.field0}),null);assert.equal(s.field3c78.field4,s.field3c78);assert.equal(s.field3c78.field8,s.field3c78);assert.equal(s.field130.field4+0x130,0x3c78);assert.equal(s.field3434.field4+0x3434,0x3c78);assert.deepEqual([s.field3c60,s.field3c64,s.field3c68,s.field3c6c,s.field3c70],[kind==='rain'?4:1,-1,-1,0,0]);assert.equal(s.flag3668,1);assert.deepEqual([...f.raw.subarray(0x3c74,0x3c78)],[0,0,165,165]);assert.equal(f.heap.bytes(s.field3ba0).length,128);});
 test('initializer captures dispatch before LoadInfo callbacks, publishes owners, reloads dimensions and uses CRT remainder',()=>{

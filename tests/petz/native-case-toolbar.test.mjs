@@ -1,17 +1,17 @@
-import {createNativeCaseSlots} from '../../web/native-case-slots.js';
+import {createNativeCaseSlots} from '../../web/petz/native-case-slots.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeTextureDrawing} from '../../web/native-texture-drawing.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativeCaseGeometry} from '../../web/native-case-geometry.js';
-import {createNativeCaseDrawing} from '../../web/native-case-drawing.js';
-import {createNativeCasePhases} from '../../web/native-case-phases.js';
-import {createNativeCaseSize} from '../../web/native-case-size.js';
-import {createNativeAdoptionDoor} from '../../web/native-adoption-door.js';
-import {createNativeAlpoInitialization} from '../../web/native-alpo-initialization.js';
-import {NATIVE_CASE_BUTTON_NAMES} from '../../web/native-case-button-frames.js';
+import {createNativeTextureDrawing} from '../../web/petz/native-texture-drawing.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeCaseGeometry} from '../../web/petz/native-case-geometry.js';
+import {createNativeCaseDrawing} from '../../web/petz/native-case-drawing.js';
+import {createNativeCasePhases} from '../../web/petz/native-case-phases.js';
+import {createNativeCaseSize} from '../../web/petz/native-case-size.js';
+import {createNativeAdoptionDoor} from '../../web/petz/native-adoption-door.js';
+import {createNativeAlpoInitialization} from '../../web/petz/native-alpo-initialization.js';
+import {NATIVE_CASE_BUTTON_NAMES} from '../../web/petz/native-case-button-frames.js';
 
 // The 108 px block's left edge, the same in both sizes: centred on the Door, body x 21..105.
 const LEFT=209,DOOR_CENTRE=263;

@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeBeachConstruction,NATIVE_BEACH_MODULE_SHA256} from '../../web/native-beach-construction.js';
-import {createNativeAreaConstruction} from '../../web/native-area-construction.js';
-import {createNativeAdoptionBallConstruction} from '../../web/native-adoption-ball-construction.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativeCaseHostAdd} from '../../web/native-case-host-add.js';
-import {createNativeSceneMembership} from '../../web/native-scene-membership.js';
-import {createNativeSpriteBask} from '../../web/native-sprite-bask.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as familyInventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeBeachConstruction,NATIVE_BEACH_MODULE_SHA256} from '../../web/petz/native-beach-construction.js';
+import {createNativeAreaConstruction} from '../../web/petz/native-area-construction.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeCaseHostAdd} from '../../web/petz/native-case-host-add.js';
+import {createNativeSceneMembership} from '../../web/petz/native-scene-membership.js';
+import {createNativeSpriteBask} from '../../web/petz/native-sprite-bask.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as familyInventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-toy-resource-inventory.js';
 
 // Sprite_Crab retains GetBaskable (+365c) although Case +14 explicitly refuses it.
 // Returning its basket reaches parent ~Host and child +6c without consulting that

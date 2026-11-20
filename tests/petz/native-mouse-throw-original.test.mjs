@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
 // The test's own cat, adopted through the port's code (native-built-pet-fixture.js); no saved pet file is read.
 const BUILT_CAT={name:'Pouncer',species:'cat',breed:'B+W Shorthair',sex:'male',age:33};
 

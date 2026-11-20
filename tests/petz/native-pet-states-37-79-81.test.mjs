@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetStateToss} from '../../web/native-pet-state-toss.js';
-import {createNativePetState37,NATIVE_STATE37_CAST_TYPES} from '../../web/native-pet-state37.js';
+import {createNativePetStateToss} from '../../web/petz/native-pet-state-toss.js';
+import {createNativePetState37,NATIVE_STATE37_CAST_TYPES} from '../../web/petz/native-pet-state37.js';
 
 // Toss states 79/80/81 (4fb250/4fb430/4fb5d0) and eat state 37 (4fe020) with
 // hooked owner, manager and state-machine services.
@@ -74,7 +74,7 @@ test('State37 ends with4 when the target drifts 3 or more, or when the mouth rea
  }
 });
 test('Pet+4d8 food effects raise traits1/2/6 by the original amounts, alert a mature pet and stamp +38; type6 food is remembered',async()=>{
- const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js'),{nativePetzInfoTraits}=await import('../../web/native-petz-info-storage.js');
+ const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js'),{nativePetzInfoTraits}=await import('../../web/petz/native-petz-info-storage.js');
  const run=({kind=0,mature=1,attitude=10,nutrition=4,amount=7,divisor=5,draws=[0]})=>{
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(9*0x2c),traits=nativePetzInfoTraits(raw);for(const t of traits){t.field0={address:0x5a95bc};t.field4=0;}
   const events=[],links=[],food={execution:{field0:{address:0x123456}}},actor=pet({field4b64:{field9b0:{field0:raw},field38:0},field3f28:{}});

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeCarpetSceneQuery} from '../../web/native-carpet-scene-query.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeCarpetSceneQuery} from '../../web/petz/native-carpet-scene-query.js';
 const data=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
 function fixture(count=2,existing=0){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),frames=[],sizes=[],error={},diagnostics=[];

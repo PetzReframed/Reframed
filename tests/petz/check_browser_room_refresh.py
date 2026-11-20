@@ -66,7 +66,7 @@ def run(browser,origin,runtime,place_toy):
         refreshes=[]
         for index in range(2):
             # This is the user action under test: never close or request a native save.
-            page.reload();page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+            page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
             poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
             startup=native(page,STATE)
             if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
@@ -103,7 +103,7 @@ def run(browser,origin,runtime,place_toy):
         assert brush_path in admitted['case']['rows'] and not any(t['module']==brush_module for t in admitted['state']['toys']),admitted
         assert Counter(admitted['case']['rows'])==Counter(case_before['rows'])+Counter([brush_path]),admitted
         print(json.dumps({'stage':'new-case-admission','runtime':runtime,**admitted}),flush=True)
-        page.reload();page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
         after_admission={'state':native(page,STATE),'case':native(page,CASE),'storage':page.evaluate(STORAGE)}

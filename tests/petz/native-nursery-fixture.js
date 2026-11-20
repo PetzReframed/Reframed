@@ -1,18 +1,18 @@
-import {createNativeRuntimeModulePlatform}from'../../web/native-runtime-module-platform.js';
-import {createNativeAreaLookup}from'../../web/native-area-lookup.js';
-import {createBrowserNativeReadFilePlatform}from'../../web/browser-native-read-file-platform.js';
-import {createBrowserRuntimeFilesystem}from'../../web/browser-runtime-filesystem.js';
-import {createNativeEnchantedBoxResourcesFromPayload}from'../../web/native-enchanted-box-resources.js';
-import {createNativeEnchantedBoxFactory}from'../../web/native-enchanted-box-factory.js';
-import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as boxInventory}from'../../web/native-enchanted-box-resource-inventory.js';
-import {createNativeToyModulePlatform}from'../../web/native-starter-toy-module-platform.js';
-import {createNativeDownloadRegistry}from'../../web/native-download-registry.js';
-import {createNativeNurseryResourcesFromPayload}from'../../web/native-nursery-resources.js';
-import {createNativeAreaModulePlatform}from'../../web/native-area-module-platform.js';
-import {createNativeBreedLoadInfo,nativeLoadInfoRows}from'../../web/native-breed-load-info.js';
-import {createNativeNurseryInitialization}from'../../web/native-nursery-initialization.js';
-import {createNativeAreaStorage}from'../../web/native-area-construction.js';
-import {nativeNurseryTables}from'../../web/native-nursery-construction.js';
+import {createNativeRuntimeModulePlatform}from'../../web/petz/native-runtime-module-platform.js';
+import {createNativeAreaLookup}from'../../web/petz/native-area-lookup.js';
+import {createBrowserNativeReadFilePlatform}from'../../web/petz/browser-native-read-file-platform.js';
+import {createBrowserRuntimeFilesystem}from'../../web/petz/browser-runtime-filesystem.js';
+import {createNativeEnchantedBoxResourcesFromPayload}from'../../web/petz/native-enchanted-box-resources.js';
+import {createNativeEnchantedBoxFactory}from'../../web/petz/native-enchanted-box-factory.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as boxInventory}from'../../web/petz/native-enchanted-box-resource-inventory.js';
+import {createNativeToyModulePlatform}from'../../web/petz/native-starter-toy-module-platform.js';
+import {createNativeDownloadRegistry}from'../../web/petz/native-download-registry.js';
+import {createNativeNurseryResourcesFromPayload}from'../../web/petz/native-nursery-resources.js';
+import {createNativeAreaModulePlatform}from'../../web/petz/native-area-module-platform.js';
+import {createNativeBreedLoadInfo,nativeLoadInfoRows}from'../../web/petz/native-breed-load-info.js';
+import {createNativeNurseryInitialization}from'../../web/petz/native-nursery-initialization.js';
+import {createNativeAreaStorage}from'../../web/petz/native-area-construction.js';
+import {nativeNurseryTables}from'../../web/petz/native-nursery-construction.js';
 
 // Original resource installation only: callers retain scene selection, clock,
 // rendering and saved-pet namespace ownership. No simulation updates run here.

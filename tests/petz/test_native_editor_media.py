@@ -1,4 +1,4 @@
-"""Read-only evidence for the Editor's bitmap loading and embedding (web/native-editor-media.js):
+"""Read-only evidence for the Editor's bitmap loading and embedding (web/petz/native-editor-media.js):
 Browse 10013cb0, the interaction's Sprite_BMP, the backdrop row of the saved playscene, XMemory::StreamOut
 and XDrawPort::XFrameRect."""
 from hashlib import sha256

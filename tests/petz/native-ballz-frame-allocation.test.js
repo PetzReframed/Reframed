@@ -1,9 +1,9 @@
 import {
   createNativeBallzFrameAllocation,
   NATIVE_BALLZ_FRAME_ALLOCATION_EVIDENCE as evidence,
-} from "/native-ballz-frame-allocation.js";
-import { createNativeBallFrameStorage } from "/native-ball-frame-construction.js";
-import { createNativeCartesianRecordStorage } from "/native-cartesian-buffers.js";
+} from "/petz/native-ballz-frame-allocation.js";
+import { createNativeBallFrameStorage } from "/petz/native-ball-frame-construction.js";
+import { createNativeCartesianRecordStorage } from "/petz/native-cartesian-buffers.js";
 
 function fixture() {
   const slots = ["old0", "old1", "old2", "old3"];

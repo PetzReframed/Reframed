@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionStarterToyConstruction} from '../../web/native-adoption-starter-toy-construction.js';
-import {createNativeEdibleToyInitialization} from '../../web/native-edible-toy-initialization.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {createNativeEdibleToyInitialization} from '../../web/petz/native-edible-toy-initialization.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,nextUnixTime:()=>0,nextRandom:()=>0,getNativeNullSprite:()=>null};const actor=createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),'bone');return{heap,world,actor,api:createNativeEdibleToyInitialization(world)};}
 test('Edible initialization preserves original resource, range, virtual capture and BallState publication order',()=>{
  const f=fixture(),s=f.actor.execution,original=s.field0,changed={},events=[],name=Uint8Array.from([66,111,110,101,0]);

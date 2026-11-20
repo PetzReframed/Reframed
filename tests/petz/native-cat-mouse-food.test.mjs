@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeCatMouseFood,NATIVE_CAT_MOUSE_LIVELINESS} from '../../web/native-cat-mouse-food.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeGoalEatFilter} from '../../web/native-goal-eat-filter.js';
-import {createNativePetFoodPreference} from '../../web/native-pet-food-preference.js';
-import {createNativePetEventDispatch} from '../../web/native-pet-event-dispatch.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {runNativeSynchronousTask} from '../../web/native-runtime-continuation.js';
+import {createNativeCatMouseFood,NATIVE_CAT_MOUSE_LIVELINESS} from '../../web/petz/native-cat-mouse-food.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeGoalEatFilter} from '../../web/petz/native-goal-eat-filter.js';
+import {createNativePetFoodPreference} from '../../web/petz/native-pet-food-preference.js';
+import {createNativePetEventDispatch} from '../../web/petz/native-pet-event-dispatch.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {runNativeSynchronousTask} from '../../web/petz/native-runtime-continuation.js';
 
 // Cats eat mice (port addition, off by default): the rule (isMouseFoodFor) and
 // its two food gates, B1 in GoalEat::Filter 53c040 (adjective 12 at most 50,

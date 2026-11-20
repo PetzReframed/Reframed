@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePetSaveInput} from '../../web/native-pet-save-input.js';
+import {createNativePetSaveInput} from '../../web/petz/native-pet-save-input.js';
 test('saved input owns every original byte and preserves unread suffix independently of caller mutations',()=>{
  const source=Uint8Array.of(1,2,3,4),s=createNativePetSaveInput(source);source.fill(9);const out=new Uint8Array(2);s.read(out,2);
  assert.deepEqual([...out],[1,2]);assert.deepEqual([...s.copyRemaining()],[3,4]);const copy=s.copyOriginal();copy.fill(0);assert.deepEqual([...s.copyOriginal()],[1,2,3,4]);assert.equal(s.position,2);assert.equal(s.failed,false);

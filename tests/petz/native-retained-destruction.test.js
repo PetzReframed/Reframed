@@ -1,9 +1,9 @@
-import { createNativeRetainedDestruction } from "/native-retained-destruction.js";
-import { createNativeRetainedVector } from "/native-retained-vector.js";
+import { createNativeRetainedDestruction } from "/petz/native-retained-destruction.js";
+import { createNativeRetainedVector } from "/petz/native-retained-vector.js";
 import {
   createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE,
   NATIVE_REFERENCE_LINK_BASE_VTABLE,
-} from "/native-reference-link.js";
+} from "/petz/native-reference-link.js";
 
 const link = resource => {
   const item = { field0: NATIVE_REFERENCE_LINK_VTABLE, fieldc: resource };

@@ -22,12 +22,12 @@ ACTOR = "const {world,manager}=R.owners,a=manager.actors.slice(0,manager.actorCo
 PAGE = "const client=R.owners.windows.clientElement(world.getShlGlobals().field540),box=client.getBoundingClientRect(),page=(x,y)=>({x:box.left+x*box.width/client.clientWidth,y:box.top+y*box.height/client.clientHeight});"
 STATE = "R=>{" + ACTOR + "if(!a)return null;const s=a.execution;return{state:a.stateMachine.field4,liveState:s.field3d04,flags:s.field39a8,inArea:s.field3b64===world.global66a820,action:s.field4b30,held:s.field3c38===world.global66a338,holder:s.field3c38!==null,rect:[s.field140,s.field144,s.field148,s.field14c]};}"
 # Use the actual topmost-ball picker (457d00), exactly as the native fixture does.
-SCRUFF = """async R=>{const {createNativePettingContact}=await import('/native-petting-contact.js');""" + ACTOR + PAGE + """
+SCRUFF = """async R=>{const {createNativePettingContact}=await import('/petz/native-petting-contact.js');""" + ACTOR + PAGE + """
  if(!a)return null;const s=a.execution,contact=createNativePettingContact(a,world),ball=contact.getModelBall(2);
  for(let y=Math.max(0,s.field144);y<Math.min(client.clientHeight,s.field14c);y+=2)for(let x=Math.max(0,s.field140);x<Math.min(client.clientWidth,s.field148);x+=2){
   if(contact.pickCartesianBall(s.field3080,{x:s.field140,y:s.field144},{x,y})===ball)return{...page(x,y),ball};}
  const frame=world.getPettingCartesianPose(a,s.field3080,0x31b8);return{missing:true,ball,frame:[frame.field0,frame.field2],scruff:frame.field544.points[ball],dim:[client.clientWidth,client.clientHeight]};}"""
-DOOR = """async R=>{const {createNativePetState9}=await import('/native-pet-state9.js'),{createNativeDoorSelection}=await import('/native-door-selection.js'),{createNativePetRelativePoint}=await import('/native-pet-relative-point.js');""" + ACTOR + PAGE + """
+DOOR = """async R=>{const {createNativePetState9}=await import('/petz/native-pet-state9.js'),{createNativeDoorSelection}=await import('/petz/native-door-selection.js'),{createNativePetRelativePoint}=await import('/petz/native-pet-relative-point.js');""" + ACTOR + PAGE + """
  const d=createNativeDoorSelection(world).select().execution,p=createNativePetRelativePoint(world).relativePoint(a,{},a);
  return{near:!!createNativePetState9(world).nearDoor(a),pet:page(p.field0,p.field4),door:page((d.field3c68+d.field3c70)>>1,(d.field3c6c+d.field3c74)>>1)};}"""
 OBSERVE = """(R,C,G)=>{""" + ACTOR + """
@@ -48,7 +48,7 @@ def run(browser, origin, runtime):
         page.on('pageerror', lambda error: errors.append(getattr(error, 'stack', None) or str(error)))
         page.on('worker', lambda worker: worker.on('console', lambda message: errors.append(message.text) if message.type == 'error' else None))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=240):
             until = time.monotonic() + timeout

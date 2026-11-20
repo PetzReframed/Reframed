@@ -1,9 +1,9 @@
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeMemoryLoading } from "../../web/native-memory-loading.js";
-import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "../../web/native-raw-memory.js";
-import { createNativeBallzHeader } from "../../web/native-ballz-header.js";
+import { createNativeMemoryLoading } from "../../web/petz/native-memory-loading.js";
+import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "../../web/petz/native-raw-memory.js";
+import { createNativeBallzHeader } from "../../web/petz/native-ballz-header.js";
 
 function fixture(input = [65, 13, 10, 66, 13, 67]) {
   const bytes = Uint8Array.from(input), events = [], base = {}, own = {}, sound = {}, extra = {};

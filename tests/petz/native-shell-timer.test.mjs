@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeShellTimer} from '../../web/native-shell-timer.js';
+import {createNativeShellTimer} from '../../web/petz/native-shell-timer.js';
 function fixture(){const events=[],shell={flag29:0,flag3e6:0,flagb:0,field544:42},options={field34:0,flag29:0},app={flag11:0,field4:0,field24:0,field0:[]};
  const world={getShlGlobals:()=>shell,getPetLifecycleGlobals:()=>options,setTimer:(...a)=>events.push(['start',...a]),killTimer:(...a)=>events.push(['stop',...a]),updateNativeApplication402f30:a=>{assert.equal(a,app);events.push('update');},getNativeTimerMessageScratch:()=>new Uint8Array(28),peekMessageA:(scratch,...a)=>{assert.equal(scratch.length,28);events.push(['peek',...a]);return false;},postMessageA:(...a)=>events.push(['post',...a])};
  return {events,shell,options,app,world,timer:createNativeShellTimer(world)};}

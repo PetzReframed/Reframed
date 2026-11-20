@@ -301,8 +301,8 @@ with sync_playwright() as p:
         nativeLookGeometry, nativeFrameSelection, NativeFrameBoundsCache,
         stepNativeSecondaryFrames, moveNativeDrawRectFromStates,
         initializeNativeScriptSelector, resetNativeScriptSelectorCursor,
-        prepareNativeFrameProgram} = await import('/texture-body.js');
-      const {refreshTrackedLookTargets} = await import('/eyelids.js');
+        prepareNativeFrameProgram} = await import('/petz/texture-body.js');
+      const {refreshTrackedLookTargets} = await import('/petz/eyelids.js');
       const get = async url => {
         const response = await fetch(url);
         const result = await response.json();
@@ -478,11 +478,11 @@ with sync_playwright() as p:
       const {prepareBodyModel, BaseTexturePreview, bodyTextureRequests, nativeLookGeometry,
         nativeFrameBounds, NativeFrameBoundsCache, moveNativeDrawRectFromStates,
         readNativeLookState, withNativeLookState, nativeFrameSelection, stepNativeSecondaryFrames,
-        initializeNativeScriptSelector, resetNativeScriptSelectorCursor} = await import('/texture-body.js');
+        initializeNativeScriptSelector, resetNativeScriptSelectorCursor} = await import('/petz/texture-body.js');
       const {eyelidExpressionTargets, nativeCircleRows, blinkTrace, eyelidAimTrace, irisAimTrace, rasterEye,
-        refreshTrackedLookTargets, petEyelidUpdateTrace} = await import('/eyelids.js');
-      const {headAimTrace} = await import('/motion.js');
-      const {drawModel} = await import('/renderer.js');
+        refreshTrackedLookTargets, petEyelidUpdateTrace} = await import('/petz/eyelids.js');
+      const {headAimTrace} = await import('/petz/motion.js');
+      const {drawModel} = await import('/petz/renderer.js');
       const get = async url => {
         const response = await fetch(url);
         if (!response.ok) throw Error(`Eye inventory failed: ${response.status} ${url}`);

@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory}from'../../web/native-runtime-memory.js';
-import {createNativeHauntedMansionConstruction,nativeHauntedMansionTables,NATIVE_HAUNTED_MANSION_MODULE_SHA256,isNativeHauntedMansionAreaTable}from'../../web/native-haunted-mansion-construction.js';
-import {createNativeHauntedMansionInitialization,NATIVE_HAUNTED_MANSION_REGIONS}from'../../web/native-haunted-mansion-initialization.js';
-import {createNativeHauntedMansionLifecycle,NATIVE_HAUNTED_MANSION_HOURLY_TOYS,NATIVE_HAUNTED_MANSION_MINI_GAME_RECT}from'../../web/native-haunted-mansion-lifecycle.js';
-import {nativeHauntedMansionPropTables,createNativeHauntedMansionProps}from'../../web/native-haunted-mansion-props.js';
-import {nativeKitchenPropKind,nativeKitchenPropHostKind,isNativeKitchenFilmTable}from'../../web/native-kitchen-prop-tables.js';
-import {isNativeSceneAreaTable,nativeSceneOfAreaTable,nativeSceneExtendsWorldTop}from'../../web/native-scene-area-tables.js';
-import {nativeSceneAreaOverrides}from'../../web/native-scene-area-virtuals.js';
+import {createNativeRuntimeMemory}from'../../web/shared/native-runtime-memory.js';
+import {createNativeHauntedMansionConstruction,nativeHauntedMansionTables,NATIVE_HAUNTED_MANSION_MODULE_SHA256,isNativeHauntedMansionAreaTable}from'../../web/petz/native-haunted-mansion-construction.js';
+import {createNativeHauntedMansionInitialization,NATIVE_HAUNTED_MANSION_REGIONS}from'../../web/petz/native-haunted-mansion-initialization.js';
+import {createNativeHauntedMansionLifecycle,NATIVE_HAUNTED_MANSION_HOURLY_TOYS,NATIVE_HAUNTED_MANSION_MINI_GAME_RECT}from'../../web/petz/native-haunted-mansion-lifecycle.js';
+import {nativeHauntedMansionPropTables,createNativeHauntedMansionProps}from'../../web/petz/native-haunted-mansion-props.js';
+import {nativeKitchenPropKind,nativeKitchenPropHostKind,isNativeKitchenFilmTable}from'../../web/petz/native-kitchen-prop-tables.js';
+import {isNativeSceneAreaTable,nativeSceneOfAreaTable,nativeSceneExtendsWorldTop}from'../../web/petz/native-scene-area-tables.js';
+import {nativeSceneAreaOverrides}from'../../web/petz/native-scene-area-virtuals.js';
 // Haunted Mansion.env Area_HauntedMansion: constructor 10003210, GetSprite 10003e70, SetAdjRegion
 // 10003520, RealFillOnce 100039c0, RunUpdate 10003be0; the eight AlpoSprite classes.
 const bytes=(_a,n)=>new Uint8Array(n).fill(0xa5);

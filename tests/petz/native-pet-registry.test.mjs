@@ -1,11 +1,11 @@
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetConstruction,NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/native-pet-construction.js';
-import {NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetConstruction,NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/petz/native-pet-construction.js';
+import {NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativePetRegistry} from '../../web/native-pet-registry.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativePetRegistry} from '../../web/petz/native-pet-registry.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 
 function fixture(){
  const sizes=[],heap=createNativeRuntimeMemory({allocateBytes:n=>{sizes.push(n);return new Uint8Array(n).fill(0xa5);}});
@@ -75,7 +75,7 @@ test('reference destruction captures old rows and count but frees the live vecto
  assert.equal(f.world.global66aa10,null);assert.throws(()=>f.heap.bytes(replacement),/not been freed/);assert.equal(f.heap.bytes(old).length,32);
  f.heap.hostServices.freeNativePetConstruction(old);
 });
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
 test('registry descriptor append constructs real defaults and growth copies all1072 bytes before retiring old backing',()=>{
  const f=fixture();f.api.constructDescriptors();const a=f.api.appendDescriptor();assert.equal(a.field0,-1);assert.equal(a.field318,0xacb0003);a.backing[0x307]=0x91;a.field0=3100;const old=f.world.global66aa00,b=f.api.appendDescriptor();assert.equal(f.world.global66aa04,2);assert.equal(f.world.global66aa08,2);assert.equal(b.field0,-1);assert.equal(f.api.descriptorRows()[0].field0,3100);assert.equal(f.api.descriptorRows()[0].backing[0x307],0x91);assert.throws(()=>f.heap.bytes(old));f.api.destroyDescriptors();assert.equal(f.heap.diagnostics().heapAllocations,0);
 });

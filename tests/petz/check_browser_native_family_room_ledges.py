@@ -28,12 +28,12 @@ from tests.petz.check_browser_native_scene_soak import Session, PAIRS, Fault
 SCENERY = (0xc6c, 0xc70, 0xc74, 0xc78, 0xc7c)
 LEDGE_STATES = (19, 47, 48)
 # Each pet's state, its +3374/+3384 targets (named by module table) and whether it is in the Family Room.
-TARGETS = """async R=>{const {isNativeBreedVtable}=await import('/native-breed-startup-values.js');const {world,manager}=R.owners,area=world.global66a820;
+TARGETS = """async R=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const {world,manager}=R.owners,area=world.global66a820;
  const name=o=>{if(o===null||o===0||o===undefined)return null;try{const t=o.execution.field0;if(isNativeBreedVtable(t))return'pet';for(const n of[0xc6c,0xc70,0xc74,0xc78,0xc7c])if(area['field'+n.toString(16)]===o)return'Area+'+n.toString(16);return(t.module?.container??'EXE')+':'+(t.rva??t.address).toString(16);}catch{return'object';}};
  return manager.actors.slice(0,manager.actorCount).filter(a=>{try{return a&&isNativeBreedVtable(a.execution.field0);}catch{return false;}}).map(a=>{const s=a.execution;
   return{id:s.field3694&65535,state:s.field3d04,look:name(s.field3384),aim:name(s.field3374),home:s.field3b58?.fieldc===area};});}"""
 # Points each pet's look-at target (+3384) at the Area's scenery actor at the given link offset.
-LOOK = """async(R,C,G,offset)=>{const {isNativeBreedVtable}=await import('/native-breed-startup-values.js');const {world,manager}=R.owners,area=world.global66a820,target=area['field'+offset.toString(16)];
+LOOK = """async(R,C,G,offset)=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const {world,manager}=R.owners,area=world.global66a820,target=area['field'+offset.toString(16)];
  if(!target)return 0;let n=0;for(const a of manager.actors.slice(0,manager.actorCount)){try{if(a&&isNativeBreedVtable(a.execution.field0)&&a.execution.field3b58?.fieldc===area){a.execution.field3384=target;n++;}}catch{}}return n;}"""
 
 

@@ -1,7 +1,7 @@
-import { createNativeStackBlocks, NATIVE_STACK_BLOCK_OPCODES } from "/native-stack-blocks.js";
-import { createNativeStackEffects } from "/native-stack-effects.js";
-import { createNativeStackOperands } from "/native-stack-operands.js";
-import { createNativeStackRand } from "/native-stack-rand.js";
+import { createNativeStackBlocks, NATIVE_STACK_BLOCK_OPCODES } from "/petz/native-stack-blocks.js";
+import { createNativeStackEffects } from "/petz/native-stack-effects.js";
+import { createNativeStackOperands } from "/petz/native-stack-operands.js";
+import { createNativeStackRand } from "/petz/native-stack-rand.js";
 
 export default async function(test, equal, assert) {
   const END = 0x40000011, ALIGN = 0x40000012, SYNC = 0x40000054;

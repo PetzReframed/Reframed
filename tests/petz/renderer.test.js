@@ -1,18 +1,18 @@
 import { drawModel, lineVertices, prepareTraceModel, projectModel, createNativeDepthOrder, stepNativeDepthOrder,
-  createNativeDepthOrderState, updateNativeDepthOrderGroups, stepNativeDepthOrderState, setNativeDepthOrderGroup } from "/renderer.js";
+  createNativeDepthOrderState, updateNativeDepthOrderGroups, stepNativeDepthOrderState, setNativeDepthOrderGroup } from "/petz/renderer.js";
 import { YawMotion, advanceAim, normalizePetzAngle, nativeFudgerChannels, setNativeFudgerTargets, stepNativeFudger, setNativeFudgerSwing,
-  setNativeFudgerAlignmentTargets, initializeNativeFudgerAlignment } from "/motion.js";
-import { sampleTexture, texturePlacement } from "/texture-placement.js";
-import { remapIndividualTexture } from "/individual-model.js";
-import { NativeRandom } from "/goal-selection.js";
-import { NativeFuzzLookup, NATIVE_FUZZ_SAMPLE_COUNT, nativeBallSize, rasterNativeBall } from "/ball-surface.js";
-import { NativeLineFuzzLookup, NativeSurfaceLookups, nativeLineGeometry, nativeLineViewport, rasterNativeLine, rasterNativeWhisker } from "/line-surface.js";
+  setNativeFudgerAlignmentTargets, initializeNativeFudgerAlignment } from "/petz/motion.js";
+import { sampleTexture, texturePlacement } from "/petz/texture-placement.js";
+import { remapIndividualTexture } from "/petz/individual-model.js";
+import { NativeRandom } from "/petz/goal-selection.js";
+import { NativeFuzzLookup, NATIVE_FUZZ_SAMPLE_COUNT, nativeBallSize, rasterNativeBall } from "/petz/ball-surface.js";
+import { NativeLineFuzzLookup, NativeSurfaceLookups, nativeLineGeometry, nativeLineViewport, rasterNativeLine, rasterNativeWhisker } from "/petz/line-surface.js";
 import { NATIVE_COLOR_STATE_BYTES, readNativeColorState, nativePaintballColor, applyNativeColorState,
-  createNativeShadeState, stepNativeShadeState, nativeShadedColor, nativeShadeMaterials, nativeSignedRound } from "/color-state.js";
-import { nativePaintballGeometry, preparePaintballFrames } from "/paintball-geometry.js";
-import { paintballClipGeometry, rasterNativePaintball, preparePaintballRendering } from "/paintball-surface.js";
+  createNativeShadeState, stepNativeShadeState, nativeShadedColor, nativeShadeMaterials, nativeSignedRound } from "/petz/color-state.js";
+import { nativePaintballGeometry, preparePaintballFrames } from "/petz/paintball-geometry.js";
+import { paintballClipGeometry, rasterNativePaintball, preparePaintballRendering } from "/petz/paintball-surface.js";
 import { rawOrientationTrace, rotationBasis, rotateRawPoint, rotateNativeAddedOffset, rotateHeadPoint,
-  rotateNativeActorPoint, nativeActorTilt, transformNativeActorPoint } from "/texture-orientation.js";
+  rotateNativeActorPoint, nativeActorTilt, transformNativeActorPoint } from "/petz/texture-orientation.js";
 import { BaseTexturePreview, bodyTextureRequests, rawAttachmentModel, prepareBodyModel,
   nativeFrameBounds, nativeShadeFrame, prepareNativeShading, prepareNativeDepthOrder, prepareNativeAddedActivity, prepareNativeGroupTimeline,
   setNativeAddedGroupGeometry, stepNativeAddedPose, stepNativeFrameRadii, nativeLookGeometry, moveNativeDrawRect, nativeBallStatesEqual,
@@ -25,11 +25,11 @@ import { BaseTexturePreview, bodyTextureRequests, rawAttachmentModel, prepareBod
   stepNativePostGeometryMotion, stepNativeSceneConstraints, dispatchNativeSceneContacts,
   sampleNativeAreaSurface, consumeNativeDownloadAreaContact, rasterNativeFootSprite,
   setNativeActorDrawRect, setNativeActorHoldPoint, stepNativePostPublicationTail, stepNativePrimaryUpdate,
-  copyNativeBallStateSnapshot, readNativeTransformState, readNativeEyeSizeOffsets, prepareNativeBallStateTimeline } from "/texture-body.js";
+  copyNativeBallStateSnapshot, readNativeTransformState, readNativeEyeSizeOffsets, prepareNativeBallStateTimeline } from "/petz/texture-body.js";
 import { eyelidExpressionTargets, eyelidPose, nativeCircleRows, eyelidRows, eyelidExtentRows, irisPosition, rasterEye, rasterNativeEye,
   stepBlink, blinkTrace, eyelidAimTrace, petEyelidUpdateTrace, irisGazeOffset, irisAimTrace,
   nativeBallScreenPoint, irisTargetFromScreen, headTargetFromScreen, refreshTrackedLookTargets,
-  applyScriptLookCommand, retargetScriptLookAfterGlue } from "/eyelids.js";
+  applyScriptLookCommand, retargetScriptLookAfterGlue } from "/petz/eyelids.js";
 
 const results = [];
 test("individual indexed remaps cover all source indices and 140 target colors without mutation", () => {

@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativeLnzMate} from '../../web/native-lnz-mate.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {createNativeLnzConstruction} from '../../web/native-lnz-construction.js';
-import {createNativeLnzDestruction} from '../../web/native-lnz-destruction.js';
-import {createNativeLnzCopy} from '../../web/native-lnz-copy.js';
-import {createNativePhenotypeConstruction} from '../../web/native-phenotype-construction.js';
-import {createNativePhenotypeAncestors} from '../../web/native-phenotype-ancestors.js';
-import {createNativeLnzAppearanceSelection} from '../../web/native-lnz-appearance-selection.js';
+import {createNativeLnzMate} from '../../web/petz/native-lnz-mate.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {createNativeLnzConstruction} from '../../web/petz/native-lnz-construction.js';
+import {createNativeLnzDestruction} from '../../web/petz/native-lnz-destruction.js';
+import {createNativeLnzCopy} from '../../web/petz/native-lnz-copy.js';
+import {createNativePhenotypeConstruction} from '../../web/petz/native-phenotype-construction.js';
+import {createNativePhenotypeAncestors} from '../../web/petz/native-phenotype-ancestors.js';
+import {createNativeLnzAppearanceSelection} from '../../web/petz/native-lnz-appearance-selection.js';
 
 // Selected single-original-ancestor appearance composition. This is not a
 // pregnancy, crossbreed, or natural-birth acceptance test. Automatic-byte and

@@ -1,14 +1,14 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativePersonalityPeerDeparture} from '../../web/native-personality-peer-departure.js';
-import {createNativePetSaveSynchronization} from '../../web/native-pet-save-synchronization.js';
-import {createNativePetSaveFraming} from '../../web/native-pet-save-framing.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {createNativePetSaveWriting} from '../../web/native-pet-save-writing.js';
-import {createNativePetSaveOutput} from '../../web/native-pet-save-output.js';
+import {createNativePersonalityPeerDeparture} from '../../web/petz/native-personality-peer-departure.js';
+import {createNativePetSaveSynchronization} from '../../web/petz/native-pet-save-synchronization.js';
+import {createNativePetSaveFraming} from '../../web/petz/native-pet-save-framing.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
+import {createNativePetSaveOutput} from '../../web/petz/native-pet-save-output.js';
 
 // Select an existing original identity to exercise DeleteSpriteKey directly.
 // This is a component regression, not a naturally selected departure event.

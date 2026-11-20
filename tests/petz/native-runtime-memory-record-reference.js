@@ -1,4 +1,4 @@
-// Frozen copy of web/native-runtime-memory.js before the record-layer pass (2026-11-02), for tests/petz/native-record-layer-fast.test.mjs.
+// Frozen copy of web/shared/native-runtime-memory.js before the record-layer pass (2026-11-02), for tests/petz/native-record-layer-fast.test.mjs.
 // Browser ownership of the platform heap and HGLOBAL storage. This is not a
 // recovered CRT allocator: the caller supplies actual byte storage, including
 // its initial contents. No layout is selected from an allocation's size, and

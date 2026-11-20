@@ -1,7 +1,7 @@
-import { createNativeRawFrameStorage } from "/native-raw-frame-storage.js";
-import { decodeRawBallFrame } from "/raw-frame-data.js";
-import { decodeRawFrameSizeChanges } from "/raw-frame-size-data.js";
-import { createNativeRawFrameComposition } from "/native-raw-frame-composition.js";
+import { createNativeRawFrameStorage } from "/petz/native-raw-frame-storage.js";
+import { decodeRawBallFrame } from "/petz/raw-frame-data.js";
+import { decodeRawFrameSizeChanges } from "/petz/raw-frame-size-data.js";
+import { createNativeRawFrameComposition } from "/petz/native-raw-frame-composition.js";
 
 export default async function runNativeRawFrameStorageTests(test, equal, assert) {
   const headers = ["field0", "field2", "field4", "field6", "field8", "fielda", "fieldc"];

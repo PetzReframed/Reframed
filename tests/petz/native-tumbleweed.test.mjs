@@ -1,10 +1,10 @@
-import {createNativeShellStorage} from '../../web/native-shell-construction.js';
+import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeTumbleweed,nativeTumbleweedView,nativeTumbleweedFilmTables,isNativeTumbleweedFilmTable,NATIVE_TUMBLEWEED_SHA256} from '../../web/native-tumbleweed.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeTumbleweed,nativeTumbleweedView,nativeTumbleweedFilmTables,isNativeTumbleweedFilmTable,NATIVE_TUMBLEWEED_SHA256} from '../../web/petz/native-tumbleweed.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),module={container:'Toyz/Tumbleweedz.toy',sha256:NATIVE_TUMBLEWEED_SHA256},world={...heap.hostServices,...createNativeApplicationSplashCrt().hostServices,getNativeTumbleweedStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},actor=nativeTumbleweedView(createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3c7c),'alpo')),s=actor.execution,calls=[],groups=[],rect={field0:10,field4:20,field8:30,fieldc:40},shell=createNativeShellStorage(heap.registerStaticStorage(new Uint8Array(0x764)));
  Object.assign(shell.field2ac,{left:0,top:0,right:100,bottom:100});

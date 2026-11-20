@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observeExit,canonicalThemeKind,observeThemeEntry} from './native-south-seas-held-exit-fixture.mjs';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionBallConstruction} from '../../web/native-adoption-ball-construction.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 test('all18 actual original theme classes are canonical; lookalike tables are rejected',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null};
  const groups=[['shel',0x3c74,['DoubloonA','DoubloonB','DoubloonC','Coconut','Pirate Skull']],['chest',0x3c8c,['Treasure Chest']],['fthr',0x3c74,['Purple Feather','Red Feather','Blue Feather']],['fbug',0x3c94,['Mosquito','Beetle','Blue Butterfly','Red Butterfly']],['bttl',0x3c7c,['Green Message Bottle','Clear Message Bottle','Brown Message Bottle']],['flag',0x3c84,['Pirate Flag']],['plush',0x3cac,['Parrot Plush']]];

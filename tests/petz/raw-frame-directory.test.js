@@ -1,4 +1,4 @@
-import { decodeRawFrameDirectory } from "/raw-frame-directory.js";
+import { decodeRawFrameDirectory } from "/petz/raw-frame-directory.js";
 
 export default async function runRawFrameDirectoryTests(test, equal) {
   function throws(work, kind, text) {

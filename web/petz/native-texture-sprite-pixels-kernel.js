@@ -1,0 +1,136 @@
+import {nativeRuntimeSpan} from '../shared/native-runtime-memory.js';
+import {nativeHeapRecordHasDirectFields} from './native-actor-storage.js';
+import {copyNativeTextureBytes} from './native-texture-images.js';
+
+// The run decoder of 43a970 over its typed arrays. The checked loop in
+// native-texture-sprite-pixels.js reads the sprite's live +8 allocation and
+// the descriptor's +c offset before every run and its +a width after it, and
+// checks every byte access through a helper. Here those two reads are kept
+// from the last time they were made until something could change them: the
+// only call the runs make is the palette's (views.palette(), at the first
+// indexed pixel), and the only stores are into the destination. So the kernel
+// runs only when
+// - the destination is a Uint8Array over a buffer other than the descriptors'
+//   (encoded bytes are still read in order, so they may share its buffer);
+// - the sprite is a native heap record whose +8 is a direct field over a buffer
+//   other than the destination's, and whose heap's methods are its own (so
+//   reading it has no effect and its value depends only on the record's bytes,
+//   the heap's pointer tokens and the owner's lifetime).
+// After the palette call both values are read again, through the record.
+// Every access is bounds-checked where the checked loop checks it, with the
+// same failure; reads and stores happen in the same order with the same values.
+// Returns false, before doing anything, when the kernel cannot run.
+const fail=name=>{throw new Error(`Native texture sprite pixels requires ${name}.`);};
+const ACCESS='in-bounds encoded or pixel access',KERNEL_LENGTH=256;
+const repeatBytes=Function.prototype.call.bind(Uint8Array.prototype.copyWithin);
+function privateRunBytes(bytes){
+ return ArrayBuffer.isView(bytes)&&Object.getPrototypeOf(bytes)===Uint8Array.prototype&&
+  !Object.hasOwn(bytes,'length')&&!Object.hasOwn(bytes,'buffer')&&
+  bytes.buffer instanceof ArrayBuffer&&!bytes.buffer.resizable;
+}
+function steady(sprite,destination){
+ if(!nativeHeapRecordHasDirectFields(sprite,['field8']))return false;
+ const span=nativeRuntimeSpan(sprite);
+ return span!==null&&span.bytes.buffer!==destination.buffer;
+}
+export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor,source,destination,sourceOffset,destinationOffset,length,stride,mode,descriptorAt=0){
+ // Short frames take the checked loop: validation costs more than it saves there.
+ if(length<KERNEL_LENGTH||!(destination instanceof Uint8Array)||destination.buffer===descriptors.buffer||!steady(sprite,destination))return false;
+ const base=source.byteOffset,mask=mode===3?63:127,full=mode===3?64:128;
+ let column=0,palette=null,runs=0,end=null,width=null;
+ const read=()=>{if(sourceOffset<0||sourceOffset>=source.length)fail(ACCESS);return source[sourceOffset++];};
+ const put=value=>{if(destinationOffset<0||destinationOffset>=destination.length)fail(ACCESS);destination[destinationOffset]=value;destinationOffset=(destinationOffset+1)|0;};
+ let entries=null;
+ const writeIndex=index=>{
+  if(palette===null||palette===undefined){palette=views.palette();entries=palette instanceof Uint8Array?palette:null;end=null;width=null;}
+  // A whole in-bounds pixel: the three checked stores below, without their checks.
+  const at=index*4;
+  if(entries!==null&&at>=0&&at+2<entries.length&&destinationOffset>=0&&destinationOffset+2<destination.length){
+   destination[destinationOffset]=entries[at];destination[destinationOffset+1]=entries[at+1];destination[destinationOffset+2]=entries[at+2];
+   destinationOffset=(destinationOffset+3)|0;return;
+  }
+  for(let component=0;component<3;component++){
+   const at=index*4+component;
+   if(!(palette instanceof Uint8Array)||at<0||at>=palette.length)fail(ACCESS);
+   put(palette[at]);
+  }
+ };
+ const tail=(value,offset)=>{if(offset<0||offset>value.length)fail(ACCESS);return value.subarray(offset);};
+ const copy=count=>{
+  const size=Math.imul(count,3),d=destinationOffset,s=sourceOffset;
+  // Where both tails are in range and copyNativeTextureBytes would copy the run between disjoint bytes, the
+  // same bytes are copied here without the two tails and with at most one view (it made three per literal run):
+  // a short run byte by byte, a longer one through one view of the source.
+  if(d>=0&&d<=destination.length&&s>=0&&s<=source.length&&source instanceof Uint8Array&&size<=source.length-s&&size<=destination.length-d&&
+   (destination.buffer!==source.buffer||destination.byteOffset+d+size<=source.byteOffset+s||source.byteOffset+s+size<=destination.byteOffset+d)){
+   if(size<=48)for(let i=0;i<size;i++)destination[d+i]=source[s+i];
+   else destination.set(source.subarray(s,s+size),d);
+  }else copyNativeTextureBytes(tail(destination,destinationOffset),tail(source,sourceOffset),size);
+  sourceOffset=(sourceOffset+size)|0;destinationOffset=(destinationOffset+size)|0;
+ };
+ for(;;){
+  if(end===null){
+   const live=sprite.field8;
+   if(live===undefined||typeof live==='boolean')fail('explicit pointer or null');
+   if(!(live instanceof Uint8Array)||live.buffer!==source.buffer)fail('comparable live encoded allocation');
+   end=live.byteOffset+descriptor.getUint32(descriptorAt+12,true)+length;
+  }
+  if(!(base+sourceOffset<end))break;
+  if(++runs>1048576)fail('bounded encoded run traversal');
+  const control=read(),count=(control&mask)||full;
+  if(mode===1){
+   if(control&128)destinationOffset=(destinationOffset+Math.imul(count,3))|0;
+   else for(let i=0;i<count;i++)writeIndex(read());
+  }else if(mode===2){
+   if(control&128)destinationOffset=(destinationOffset+Math.imul(count,3))|0;
+   else copy(count);
+  }else if(mode===3){
+   const operation=control>>>6;
+   if(operation===0)destinationOffset=(destinationOffset+Math.imul(count,3))|0;
+   else if(operation===3)copy(count);
+   else for(let i=0;i<count*3;i++){
+    let old,value;
+    if(operation===1){
+     if(destinationOffset<0||destinationOffset>=destination.length)fail(ACCESS);
+     old=destination[destinationOffset];value=read();
+    }else{
+     value=read();
+     if(destinationOffset<0||destinationOffset>=destination.length)fail(ACCESS);
+     old=destination[destinationOffset];
+    }
+    put(Math.trunc((operation===1?value+old*2:old+value*2)/3));
+   }
+  }else if(control&128){
+   const index=read();
+   if(index===253)destinationOffset=(destinationOffset+Math.imul(count,3))|0;
+   else{
+    writeIndex(index);
+    const end=destinationOffset+(count-1)*3;
+    if(count>=32&&privateRunBytes(entries)&&privateRunBytes(destination)&&
+       entries.buffer!==destination.buffer&&destinationOffset>=3&&end<=0x7fffffff&&end<=destination.length){
+     // The first checked BGR triple is already in place. Expand only inside
+     // this complete run; truncated destinations retain the checked prefix.
+     const start=destinationOffset-3;
+     while(destinationOffset<end){
+      const n=Math.min(destinationOffset-start,end-destinationOffset);
+      repeatBytes(destination,destinationOffset,start,start+n);destinationOffset+=n;
+     }
+    }else for(let i=1;i<count;i++)writeIndex(index);
+   }
+  }else{
+   for(let i=0;i<count;i++){
+    const index=read();
+    if(index===253)destinationOffset=(destinationOffset+3)|0;
+    else writeIndex(index);
+   }
+  }
+  column=(column+count)>>>0;
+  if(width===null)width=descriptor.getUint16(descriptorAt+10,true);
+  if(column>=width){
+   if(width===0)fail('nonzero run row divisor');
+   column%=width;
+   destinationOffset=(((destinationOffset-stride)|0)-width*3)|0;
+  }
+ }
+ return true;
+}

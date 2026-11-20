@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeScriptSpriteClone} from '../../web/native-script-sprite-clone.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage, createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeScriptSpriteConstruction, NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES as T} from '../../web/native-script-sprite-construction.js';
-import {createNativeAlpoInitialization} from '../../web/native-alpo-initialization.js';
-import {createNativeReferenceLink, nativeReferenceRow, constructNativeSpriteReference, NATIVE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeFrameRequests} from '../../web/native-frame-requests.js';
-import {createNativeStackCommandStep} from '../../web/native-stack-playback.js';
-import {createNativeFrameUpdate} from '../../web/native-frame-update.js';
+import {createNativeScriptSpriteClone} from '../../web/petz/native-script-sprite-clone.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage, createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeScriptSpriteConstruction, NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES as T} from '../../web/petz/native-script-sprite-construction.js';
+import {createNativeAlpoInitialization} from '../../web/petz/native-alpo-initialization.js';
+import {createNativeReferenceLink, nativeReferenceRow, constructNativeSpriteReference, NATIVE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeFrameRequests} from '../../web/petz/native-frame-requests.js';
+import {createNativeStackCommandStep} from '../../web/petz/native-stack-playback.js';
+import {createNativeFrameUpdate} from '../../web/petz/native-frame-update.js';
 
 function fixture() {
   const heap = createNativeRuntimeMemory({allocateBytes: size => new Uint8Array(size).fill(0xa5)});

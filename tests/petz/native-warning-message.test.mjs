@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory,nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {nativePlainHeapRecord} from '../../web/native-actor-storage.js';
-import {initializeNativeErrorMessageGlobals} from '../../web/native-error-message.js';
-import {createNativeWarningMessage,NATIVE_WARNING_DIALOG} from '../../web/native-warning-message.js';
+import {createNativeRuntimeMemory,nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {nativePlainHeapRecord} from '../../web/petz/native-actor-storage.js';
+import {initializeNativeErrorMessageGlobals} from '../../web/petz/native-error-message.js';
+import {createNativeWarningMessage,NATIVE_WARNING_DIALOG} from '../../web/petz/native-warning-message.js';
 const ansi=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const put=(b,s)=>{for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);b[s.length]=0;};
 const STRINGS={0x1586:'Adoption Center',0x1589:'Petz: ',0x15f2:'That spot is taken (%s).'};

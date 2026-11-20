@@ -1,24 +1,24 @@
-import {createNativePetNotices,createNativePetNoticeFrame} from '../../web/native-pet-notices.js';
-import {createNativePetSocialObjects} from '../../web/native-pet-social-objects.js';
-import {createNativeAlpoPhysics} from '../../web/native-alpo-physics.js';
-import {createNativeAlpoGrabbed} from '../../web/native-alpo-grabbed.js';
-import {createNativePetCarryBaby} from '../../web/native-pet-carry-baby.js';
-import { createNativePetting } from "../../web/native-petting.js";
-import { createNativePettingCleanup } from "../../web/native-petting-cleanup.js";
-import { createNativePetState } from "../../web/native-pet-state.js";
-import { createNativeReferenceLink } from "../../web/native-reference-link.js";
-import { createNativePetLifecycle } from "../../web/native-pet-lifecycle.js";
-import { createNativePetEmotions } from "../../web/native-pet-emotions.js";
-import { nativePetzInfoTraits } from '../../web/native-petz-info-storage.js';
-import { nativeRuntimeMemoryFor } from '../../web/native-runtime-memory.js';
-import { createNativePetUpdateEnvironment } from '../../web/native-pet-update-environment.js';
-import { createNativePetUserTugging } from '../../web/native-pet-user-tugging.js';
-import { createNativePetSocialAwareness } from '../../web/native-pet-social-awareness.js';
-import { createNativeShiftSpriteUpdate } from '../../web/native-shift-sprite-update.js';
-import { createNativePetCaseZSort } from '../../web/native-pet-case-z-sort.js';
-import { createNativePetBiorhythmUpdate } from '../../web/native-pet-biorhythm-update.js';
-import {runNativeSynchronousTask,resolveNativeTaskResultTask} from '../../web/native-runtime-continuation.js';
-import {createNativePetHandleCatnipped} from '../../web/native-pet-handle-catnipped.js';
+import {createNativePetNotices,createNativePetNoticeFrame} from '../../web/petz/native-pet-notices.js';
+import {createNativePetSocialObjects} from '../../web/petz/native-pet-social-objects.js';
+import {createNativeAlpoPhysics} from '../../web/petz/native-alpo-physics.js';
+import {createNativeAlpoGrabbed} from '../../web/petz/native-alpo-grabbed.js';
+import {createNativePetCarryBaby} from '../../web/petz/native-pet-carry-baby.js';
+import { createNativePetting } from "../../web/petz/native-petting.js";
+import { createNativePettingCleanup } from "../../web/petz/native-petting-cleanup.js";
+import { createNativePetState } from "../../web/petz/native-pet-state.js";
+import { createNativeReferenceLink } from "../../web/petz/native-reference-link.js";
+import { createNativePetLifecycle } from "../../web/petz/native-pet-lifecycle.js";
+import { createNativePetEmotions } from "../../web/petz/native-pet-emotions.js";
+import { nativePetzInfoTraits } from '../../web/petz/native-petz-info-storage.js';
+import { nativeRuntimeMemoryFor } from '../../web/shared/native-runtime-memory.js';
+import { createNativePetUpdateEnvironment } from '../../web/petz/native-pet-update-environment.js';
+import { createNativePetUserTugging } from '../../web/petz/native-pet-user-tugging.js';
+import { createNativePetSocialAwareness } from '../../web/petz/native-pet-social-awareness.js';
+import { createNativeShiftSpriteUpdate } from '../../web/petz/native-shift-sprite-update.js';
+import { createNativePetCaseZSort } from '../../web/petz/native-pet-case-z-sort.js';
+import { createNativePetBiorhythmUpdate } from '../../web/petz/native-pet-biorhythm-update.js';
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from '../../web/petz/native-runtime-continuation.js';
+import {createNativePetHandleCatnipped} from '../../web/petz/native-pet-handle-catnipped.js';
 
 export function getNativePetUpdateSceneName(world) {
   const scene = world.global66a820, memory = nativeRuntimeMemoryFor(scene);
@@ -39,10 +39,10 @@ export function getNativePetUpdateBrainValue(actor, brain, offset, world) {
   if (result?.then) throw new Error('Native pet update requires synchronous Biorhythm getter.');
   return result;
 }
-import { castNativePetUpdateAttachment } from '../../web/native-pet-startup-world-references.js';
-import {nativeStarterToyKind} from '../../web/native-adoption-starter-toy-construction.js';
-import {createNativeEdibleToyClicks} from '../../web/native-edible-toy-clicks.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
+import { castNativePetUpdateAttachment } from '../../web/petz/native-pet-startup-world-references.js';
+import {nativeStarterToyKind} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {createNativeEdibleToyClicks} from '../../web/petz/native-edible-toy-clicks.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
 
 // PetSprite::RunUpdate [4d2d90,4d3294). Native receiver is pet+3430;
 // this API accepts the owning actor and keeps all offsets relative to that actor.

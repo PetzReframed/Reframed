@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeGenomeStartup, nativeGenomeValues } from '../../web/native-genome-startup.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeGenomeStartup, nativeGenomeValues } from '../../web/petz/native-genome-startup.js';
 
 function fixture(samples = []) {
   const sizes = [], freed = [], heap = createNativeRuntimeMemory({ allocateBytes: size => {

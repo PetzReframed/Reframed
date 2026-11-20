@@ -30,8 +30,8 @@ def main():
         try:
             page=browser.new_page();page.route(ORIGIN+'/**',route);page.goto(ORIGIN)
             result=page.evaluate(r'''async input=>{
- const {normalizeBrowserPicture,createBrowserPicturePicker}=await import('/browser-picture-picker.js');
- const {openBrowserPictureStorage,validateBrowserPicture}=await import('/browser-picture-storage.js');
+ const {normalizeBrowserPicture,createBrowserPicturePicker}=await import('/petz/browser-picture-picker.js');
+ const {openBrowserPictureStorage,validateBrowserPicture}=await import('/petz/browser-picture-storage.js');
  const check=(v,m)=>{if(!v)throw Error(m);},equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
  const fail=async(fn,text)=>{try{await fn();throw Error('Expected rejection');}catch(e){check(e.message.includes(text),e.message);}};
  const bytes=await normalizeBrowserPicture(new File([new Uint8Array(input)],'sample.bmp'),window);check(validateBrowserPicture(bytes).width===4,'aligned width');check(bytes.length===78,'normalized exact bytes');

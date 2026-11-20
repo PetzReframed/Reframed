@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativePettingCleanup } from "../../web/native-petting-cleanup.js";
+import { createNativePettingCleanup } from "../../web/petz/native-petting-cleanup.js";
 
 function reference(resource = null, address = 0x5b57ec) {
   const record = { field0: { address }, fieldc: resource };

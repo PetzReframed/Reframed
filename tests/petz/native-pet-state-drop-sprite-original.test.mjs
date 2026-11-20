@@ -1,17 +1,17 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativePetSaveSynchronization} from '../../web/native-pet-save-synchronization.js';
-import {createNativePetSaveFraming} from '../../web/native-pet-save-framing.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {createNativePetSaveWriting} from '../../web/native-pet-save-writing.js';
-import {createNativePetSaveOutput} from '../../web/native-pet-save-output.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativePetPickupAttachment} from '../../web/native-pet-pickup-attachment.js';
-import {createNativeScriptSpriteScreensaver} from '../../web/native-script-sprite-screensaver.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
+import {createNativePetSaveSynchronization} from '../../web/petz/native-pet-save-synchronization.js';
+import {createNativePetSaveFraming} from '../../web/petz/native-pet-save-framing.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
+import {createNativePetSaveOutput} from '../../web/petz/native-pet-save-output.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativePetPickupAttachment} from '../../web/petz/native-pet-pickup-attachment.js';
+import {createNativeScriptSpriteScreensaver} from '../../web/petz/native-script-sprite-screensaver.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 // Explicit component entry uses original handlers and real world frames;
 // no held-reference field, script event, or production result is fabricated.
 test('original Pouncer State25 drops an eligible original room toy through native animation',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{

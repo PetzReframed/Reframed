@@ -6,8 +6,8 @@ import {resolve} from 'node:path';
 const release=process.argv[2];
 assert.ok(release,'release directory required');
 async function exercise(root){
- const {createNativeRuntimeMemory}=await import(new URL('native-runtime-memory.js',root));
- const {createNativeHeapRecordViews}=await import(new URL('native-actor-storage.js',root));
+ const {createNativeRuntimeMemory}=await import(new URL('shared/native-runtime-memory.js',root));
+ const {createNativeHeapRecordViews}=await import(new URL('petz/native-actor-storage.js',root));
  const results=[];
  const failure=fn=>{try{fn();return 'unexpected success';}catch(error){return [error.name,error.message];}};
  for(const offset of [0,1]){

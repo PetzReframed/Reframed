@@ -1,4 +1,4 @@
-// Reference copy of web/browser-remote-objects.js before the eighteenth speed pass (no later() calls or posted
+// Reference copy of web/petz/browser-remote-objects.js before the eighteenth speed pass (no later() calls or posted
 // delivery). browser-audio-posted-eighteenth-fast.test.mjs compares the current modules with it.
 // Page objects as seen from the game worker, and worker functions as seen from
 // the page. Property reads, method calls and constructors are synchronous calls

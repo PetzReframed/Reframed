@@ -2,7 +2,7 @@
 
 No phone and no WebKit here: capabilities are taken away from headless Edge one at a time by an init script, and the
 page must answer as browser-dependencies.md says.
-- /diagnostics.html lists every capability, reads the game's script syntax, and its report can be copied.
+- /petz/diagnostics.html lists every capability, reads the game's script syntax, and its report can be copied.
 - With a required capability gone (Web Audio, IndexedDB, crypto.subtle, structuredClone, modal dialogs, localStorage)
   the game page names it in plain words, offers the report and the diagnostics page, and has requested none of the
   large game files.
@@ -23,7 +23,7 @@ from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 
 STATE="()=>{const s=globalThis.entryModule?.applicationSession?.snapshot();return s?{phase:s.phase,tick:s.application?.tick??null,error:s.error?String(s.error.message??s.error):null,runtime:entryModule.applicationSession.runtime?.runtime??(entryModule.applicationSession.runtime?'main':null)}:null}"
-SHOWN="()=>{const d=document.querySelector('dialog.petz-crash-dialog'),line=document.getElementById('bootstrap-status');return{dialog:!!d&&d.hasAttribute('open'),message:d?.querySelector('.petz-crash-body p')?.textContent??null,report:d?.querySelector('textarea')?.value??null,link:d?.querySelector('a[href=\"/diagnostics.html\"]')?.textContent??null,boot:line?.isConnected?{role:line.getAttribute('role'),text:line.textContent,link:line.querySelector('a')?.getAttribute('href')??null}:null}}"
+SHOWN="()=>{const d=document.querySelector('dialog.petz-crash-dialog'),line=document.getElementById('bootstrap-status');return{dialog:!!d&&d.hasAttribute('open'),message:d?.querySelector('.petz-crash-body p')?.textContent??null,report:d?.querySelector('textarea')?.value??null,link:d?.querySelector('a[href=\"/petz/diagnostics.html\"]')?.textContent??null,boot:line?.isConnected?{role:line.getAttribute('role'),text:line.textContent,link:line.querySelector('a')?.getAttribute('href')??null}:null}}"
 REQUIRED={
  'webAudio':("delete window.AudioContext;",'AudioContext (Web Audio)'),
  'indexedDB':("Object.defineProperty(window,'indexedDB',{value:undefined,configurable:true});",'IndexedDB'),
@@ -46,7 +46,7 @@ def serve(slow=0):
 def open_game(context,origin,script=None,query=''):
  page=context.new_page();large=[];page.on('request',lambda r:large.append(r.url) if '/api/native-application/' in r.url and r.url.endswith('.bin') else None)
  if script:page.add_init_script(script)
- page.goto(origin+'/'+query);page.evaluate("async()=>{window.entryModule=await import('/app.js');}");return page,large
+ page.goto(origin+'/'+query);page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");return page,large
 
 def wait(page,expression,arg=None,timeout=240,step=100):
  until=time.monotonic()+timeout
@@ -68,7 +68,7 @@ def playing(page,timeout=420):
 def diagnostics(browser,origin,out):
  context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True);context.grant_permissions(['clipboard-read','clipboard-write'],origin=origin)
  try:
-  page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(origin+'/diagnostics.html')
+  page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(origin+'/petz/diagnostics.html')
   wait(page,"()=>document.getElementById('diagnostics-report')?.value.includes('Script syntax of the game: read')&&/Site storage: \\d+ MB used/.test(document.getElementById('diagnostics-report').value)",timeout=30)
   row=page.evaluate("()=>({runtime:document.getElementById('diagnostics-verdict').dataset.runtime,verdict:document.getElementById('diagnostics-verdict').textContent,rows:[...document.querySelectorAll('#diagnostics-capabilities tr')].map(r=>[r.dataset.capability,r.dataset.present]),listed:petzBrowserCapabilities.list.map(i=>[i.key,i.need]),report:document.getElementById('diagnostics-report').value,title:document.querySelector('h1').textContent,scroll:document.documentElement.scrollWidth<=innerWidth&&innerWidth<=390})")
   assert row['runtime']=='worker' and row['verdict']=='This browser has everything the game needs.' and row['title']=='Petz 5 Reframed browser diagnostics' and row['scroll'],row
@@ -79,7 +79,7 @@ def diagnostics(browser,origin,out):
   page.click('#diagnostics-copy');wait(page,"()=>document.querySelector('[role=status]').textContent==='Copied.'",timeout=10);row['clipboard']=page.evaluate("()=>navigator.clipboard.readText()").replace(chr(13),'')==page.evaluate("()=>document.getElementById('diagnostics-report').value")
   assert row['clipboard'] and not errors,(row['clipboard'],errors);page.screenshot(path=str(out/'diagnostics.png'),full_page=True)
   # A browser that lacks things: the list and the verdict follow, and the page still works.
-  poor=context.new_page();poor.add_init_script("delete window.AudioContext;delete Atomics.wait;delete Atomics.waitAsync;");poor.goto(origin+'/diagnostics.html')
+  poor=context.new_page();poor.add_init_script("delete window.AudioContext;delete Atomics.wait;delete Atomics.waitAsync;");poor.goto(origin+'/petz/diagnostics.html')
   wait(poor,"()=>document.getElementById('diagnostics-report')?.value.includes('Script syntax of the game: read')",timeout=30)
   lacking=poor.evaluate("()=>({runtime:document.getElementById('diagnostics-verdict').dataset.runtime,verdict:document.getElementById('diagnostics-verdict').textContent,missing:[...document.querySelectorAll('#diagnostics-capabilities tr[data-present=false]')].map(r=>r.dataset.capability),report:document.getElementById('diagnostics-report').value})")
   assert lacking['runtime']=='none' and lacking['verdict']=='The game cannot run in this browser.' and {'webAudio','sharedMemory','waitAsync'}<=set(lacking['missing']),lacking
@@ -97,7 +97,7 @@ def required(browser,origin,out,key):
   assert not large,row  # nothing large was asked for
   if shown['dialog']:
    assert shown['link']=='Browser diagnostics' and 'capabilities: runtime=none ' in shown['report'] and f' {key}=0' in shown['report'] and 'userAgent: Mozilla/5.0' in shown['report'] and 'Error: UnsupportedBrowser: This browser cannot run the game.' in shown['report'],row
-  else:assert shown['boot']['link']=='/diagnostics.html',row
+  else:assert shown['boot']['link']=='/petz/diagnostics.html',row
   page.screenshot(path=str(out/f'required-{key}.png'));return row
  finally:context.close()
 
@@ -118,7 +118,7 @@ def worker_without_wait_async(browser,origin,out):
   seed="delete Atomics.waitAsync;if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');sessionStorage.setItem('petz-port.start-attempt',JSON.stringify({step:'prepare',time:Date.now()-5000}));}"
   page,_=open_game(context,origin,seed)
   note=wait(page,"()=>{const e=document.querySelector('[data-start-interrupted]');return e&&!e.hidden?{text:e.textContent,link:e.querySelector('a')?.getAttribute('href'),visible:e.getBoundingClientRect().height>0}:null}",timeout=30)
-  assert note['text'].startswith('The last start in this tab ended before the game began (at: prepare).') and note['link']=='/diagnostics.html' and note['visible'],note
+  assert note['text'].startswith('The last start in this tab ended before the game began (at: prepare).') and note['link']=='/petz/diagnostics.html' and note['visible'],note
   state=playing(page);assert state['runtime']=='worker',state
   after=wait(page,"()=>{const e=document.querySelector('[data-start-interrupted]');return e.hidden&&sessionStorage.getItem('petz-port.start-attempt')===null&&sessionStorage.getItem('petz-port.start-ended')===null?{hidden:true,waitAsync:typeof Atomics.waitAsync}:null}",timeout=30)
   assert after['waitAsync']=='undefined',after;page.screenshot(path=str(out/'worker-without-wait-async.png'));return {'note':note,'state':state,'after':after}
@@ -129,7 +129,7 @@ def ended_start(browser,_origin,out):
  server=serve(slow=1.5);origin=f'http://127.0.0.1:{server.server_port}';context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
  try:
   page,_=open_game(context,origin);recorded=lambda:wait(page,"()=>{const v=JSON.parse(sessionStorage.getItem('petz-port.start-attempt')??'null');return v&&/^(download|verify) /.test(v.step)?v.step:null}",timeout=120)
-  first=recorded();page.reload();page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+  first=recorded();page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   quiet=page.evaluate("()=>document.querySelector('[data-start-interrupted]').hidden");assert quiet,'a reload by the player must leave no note'
   second=recorded()
   # End the renderer process for real. Playwright will not drive a crashed page again, and a CDP call to the page
@@ -160,7 +160,7 @@ def ended_start(browser,_origin,out):
   if shot and shot.get('result',{}).get('data'):
    import base64;(out/'ended-start.png').write_bytes(base64.b64decode(shot['result']['data']))
   # The note's link, followed in the same tab while the new start is still loading.
-  assert tab('Page.navigate',{'url':origin+'/diagnostics.html'})
+  assert tab('Page.navigate',{'url':origin+'/petz/diagnostics.html'})
   line=read("(()=>{const rows=(document.getElementById('diagnostics-report')?.value??'').split('\\n');return rows.find(r=>r.startsWith('Last start in this tab ended at: '))??null})()")
   assert line.startswith('Last start in this tab ended at: '+second),(second,line)
   # Back on the game page the note is still shown: no start has reached the game yet.
@@ -195,12 +195,12 @@ def bootstrap_scripts(browser,origin,out):
 
 def unreadable_script(browser,origin,out):
  rows={}
- for name,answer in [('syntax',lambda route:route.fulfill(status=200,content_type='text/javascript; charset=utf-8',body="import words from './content/ui-en.json' with;")),('fetch',lambda route:route.abort())]:
+ for name,answer in [('syntax',lambda route:route.fulfill(status=200,content_type='text/javascript; charset=utf-8',body="import words from '../content/ui-en.json' with;")),('fetch',lambda route:route.abort())]:
   context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
   try:
    page=context.new_page();page.route('**/app.js',answer);page.goto(origin+'/')
    line=wait(page,"()=>{const e=document.getElementById('bootstrap-status');return e?.getAttribute('role')==='alert'&&e.textContent.startsWith('The game could not start in this browser: its scripts did not load.')?{text:e.textContent,link:e.querySelector('a')?.getAttribute('href'),label:e.querySelector('a')?.textContent}:null}",timeout=30)
-   assert line['link']=='/diagnostics.html' and line['label']=='Browser diagnostics' and 'iOS 16.4 or later' in line['text'],line
+   assert line['link']=='/petz/diagnostics.html' and line['label']=='Browser diagnostics' and 'iOS 16.4 or later' in line['text'],line
    page.screenshot(path=str(out/f'unreadable-{name}.png'));rows[name]=line
   finally:context.close()
  return rows

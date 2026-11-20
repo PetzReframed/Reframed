@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {loadNativeFamilyRoomToyPacket} from './native-family-room-toy-packet.js';
 import {runAlley} from './native-lnz-heap.test.mjs';
-import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/native-family-room-toy-resources.js';
-import {createNativeDownloadFilmstrip} from '../../web/native-download-filmstrip.js';
+import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/petz/native-family-room-toy-resources.js';
+import {createNativeDownloadFilmstrip} from '../../web/petz/native-download-filmstrip.js';
 const payload=loadNativeFamilyRoomToyPacket();
 test('original six Family Room GetFilmstrip exports load Away resources and consume owned libraries',async context=>{
  await runAlley(context,'active',true,async({world,heap,provider,libraries})=>{

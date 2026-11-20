@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserVoicePanel} from '../../web/browser-voice-panel.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {createBrowserVoicePanel} from '../../web/petz/browser-voice-panel.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 
 function fixture(messages){
  const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{CSSStyleSheet:class{replaceSync(){}}}};

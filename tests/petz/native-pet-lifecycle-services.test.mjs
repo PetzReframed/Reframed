@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {NATIVE_OBERON_REFERENCE_VTABLE} from '../../web/native-oberon-construction.js';
-import {createNativePetLifecycleServices} from '../../web/native-pet-lifecycle-services.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {NATIVE_OBERON_REFERENCE_VTABLE} from '../../web/petz/native-oberon-construction.js';
+import {createNativePetLifecycleServices} from '../../web/petz/native-pet-lifecycle-services.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},api=createNativePetLifecycleServices(world).hostServices;return{heap,world,api};}
 const actor=id=>({execution:{field0:{address:0x5b7e28},field3694:id,field3e16:99}});
 test('birth brain calls subtract from actual trait0 and trait2 and clamp through native setter',()=>{const f=fixture(),raw=f.world.allocateNativePetConstruction(9*0x2c),rows=nativePetzInfoTraits(raw),brain={field0:raw};for(const row of rows){row.field0={address:0x5a95bc};row.field1c=0;row.field4=70;row.field8=43;}f.api.setPetLifecycleBrainValue(null,brain,0,20);f.api.setPetLifecycleBrainValue(null,brain,0x58,50);assert.deepEqual([rows[0].field4,rows[1].field4,rows[2].field4],[50,70,20]);assert.equal(rows[0].field8,43);f.api.setPetLifecycleBrainValue(null,brain,0x58,50);assert.equal(rows[2].field4,0);f.world.freeNativePetConstruction(raw);assert.equal(f.heap.diagnostics().heapAllocations,0);});

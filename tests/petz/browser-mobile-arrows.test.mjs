@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBrowserApplicationInputPlatform} from '../../web/browser-application-input-platform.js';
-import {createBrowserMobileControls} from '../../web/browser-mobile-controls.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativeRedToyCarView,createNativeRedToyCar,NATIVE_RED_TOY_CAR} from '../../web/native-red-toy-car.js';
-import {createNativeRedToyCarGoals} from '../../web/native-red-toy-car-goals.js';
-const read=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8');
+import {createBrowserApplicationInputPlatform} from '../../web/petz/browser-application-input-platform.js';
+import {createBrowserMobileControls} from '../../web/petz/browser-mobile-controls.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativeRedToyCarView,createNativeRedToyCar,NATIVE_RED_TOY_CAR} from '../../web/petz/native-red-toy-car.js';
+import {createNativeRedToyCarGoals} from '../../web/petz/native-red-toy-car-goals.js';
+const read=name=>readFileSync(new URL('../../web/petz/'+name,import.meta.url),'utf8');
 function dom(){const doc=new EventTarget();doc.defaultView=new EventTarget();doc.defaultView.navigator={maxTouchPoints:2};doc.createElement=()=>{const node=new EventTarget();Object.assign(node,{ownerDocument:doc,style:{},dataset:{},attrs:new Map(),children:[],captured:new Set(),setAttribute(k,v){this.attrs.set(k,v);},removeAttribute(k){this.attrs.delete(k);},appendChild(c){this.children.push(c);c.parent=this;},remove(){this.parent.children=this.parent.children.filter(c=>c!==this);},setPointerCapture(id){this.captured.add(id);},hasPointerCapture(id){return this.captured.has(id);},releasePointerCapture(id){this.captured.delete(id);},getBoundingClientRect:()=>({left:0,top:0})});return node;};return doc;}
 function fire(node,type,values={}){const e=new Event(type,{cancelable:true});Object.assign(e,values);node.dispatchEvent(e);return e;}
 test('touch and physical arrows retain independent ownership; clear, blur, invalid keys and disposal',()=>{const doc=dom(),input=createBrowserApplicationInputPlatform({container:doc.createElement()}),get=input.hostServices.getAsyncKeyState;

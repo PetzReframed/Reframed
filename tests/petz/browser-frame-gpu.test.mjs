@@ -1,21 +1,21 @@
-// General Options > Use GPU drawing (web/browser-frame-gpu.js): the parts that need no WebGL. The drawing
+// General Options > Use GPU drawing (web/petz/browser-frame-gpu.js): the parts that need no WebGL. The drawing
 // order it hands to the context is executed here in JavaScript, with the shaders' comparisons, and must
 // give composeBrowserFrameMotion / composeBrowserFramePoses byte for byte; a recording stand-in for the
 // context covers start-up, the picture checks, every way the backend steps aside and what the presenter
 // then draws. The shaders themselves run in tests/petz/check_browser_gpu_drawing.py (software renderer).
-// Also the option's default: the GPU detection (web/browser-gpu-detection.js) with stand-in contexts, and the
+// Also the option's default: the GPU detection (web/petz/browser-gpu-detection.js) with stand-in contexts, and the
 // setting's three stored states (never chosen, on, off).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBrowserFrameGpu,browserFrameGpuShelves,browserFrameGpuMotionDraws,browserFrameGpuPoseDraws,browserFrameGpuSample,BROWSER_FRAME_GPU_CHECKS} from '../../web/browser-frame-gpu.js';
-import {composeBrowserFrameMotion,composeBrowserFramePoses} from '../../web/browser-frame-motion.js';
-import {createBrowserFramePresenter} from '../../web/browser-frame-presenter.js';
-import {createBrowserGeneralOptionsExtension,createBrowserGpuDrawingSetting,BROWSER_GPU_DRAWING_CONTROL,BROWSER_GPU_DRAWING_KEY} from '../../web/browser-general-options-extension.js';
-import {detectBrowserGpu,browserGpuSoftwareRenderer} from '../../web/browser-gpu-detection.js';
-import {createBrowserRateOverlay} from '../../web/browser-rate-overlay.js';
-import {resetBrowserGame} from '../../web/browser-game-reset.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {createBrowserFrameGpu,browserFrameGpuShelves,browserFrameGpuMotionDraws,browserFrameGpuPoseDraws,browserFrameGpuSample,BROWSER_FRAME_GPU_CHECKS} from '../../web/petz/browser-frame-gpu.js';
+import {composeBrowserFrameMotion,composeBrowserFramePoses} from '../../web/petz/browser-frame-motion.js';
+import {createBrowserFramePresenter} from '../../web/petz/browser-frame-presenter.js';
+import {createBrowserGeneralOptionsExtension,createBrowserGpuDrawingSetting,BROWSER_GPU_DRAWING_CONTROL,BROWSER_GPU_DRAWING_KEY} from '../../web/petz/browser-general-options-extension.js';
+import {detectBrowserGpu,browserGpuSoftwareRenderer} from '../../web/petz/browser-gpu-detection.js';
+import {createBrowserRateOverlay} from '../../web/petz/browser-rate-overlay.js';
+import {resetBrowserGame} from '../../web/petz/browser-game-reset.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {gpuFixtureFrames,gpuFixtureBytes} from './browser-frame-gpu-fixture.js';
 
 const read=name=>readFileSync(new URL('../../'+name,import.meta.url),'utf8');
@@ -943,12 +943,12 @@ test('the overlay names the backend only when the counters carry a note; both ru
  counters={frames:60,ticks:20,note:'GPU on'};now=1000;timers[0]();assert.equal(text(),'FPS 60  TPS 20  GPU on');
  const messages=JSON.parse(read('web/content/ui-en.json'));
  assert.deepEqual(['general.gpuDrawing','overlay.gpuOn','overlay.gpuSoftware','overlay.gpuOff',...['unavailable','lost','check','error'].map(r=>'overlay.gpuReason.'+r)].map(k=>messages[k]),['Use GPU drawing','GPU on','GPU on (software renderer)','GPU off: {reason}','no WebGL2','context lost','picture check failed','WebGL error']);
- const page=read('web/native-application-page.js'),host=read('web/browser-native-application-host.js'),worker=read('web/browser-native-application-worker.js'),application=readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'latin1');
+ const page=read('web/petz/native-application-page.js'),host=read('web/petz/browser-native-application-host.js'),worker=read('web/petz/browser-native-application-worker.js'),application=readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'latin1');
  assert.ok(page.includes("availability.hidden(BROWSER_GPU_DRAWING_CONTROL)?null:createBrowserGpuDrawingSetting({storage:optionStorage,detect:()=>detectBrowserGpu(view)})")&&page.includes('gpuDrawing:gpuDrawingSetting,'),'hidden: the setting is never created and nothing is detected');
  assert.ok(host.includes('createBrowserFramePresenter(view,{gpuDrawing})')&&host.includes("case 'gpuDrawing':gpuDrawing?.choose(data.v);break;")&&host.includes('gpuDrawing:gpuDrawing?{available:gpuDrawing.available===true,chosen:gpuDrawing.chosen??null}:null,')&&host.includes('drawing:bridge.presenter.drawing()'));
  assert.ok(worker.includes("createBrowserGpuDrawingSetting({detect:()=>gpu?.available===true,storage:{getItem:()=>typeof gpu?.chosen==='boolean'?String(gpu.chosen):null,setItem:(_key,value)=>post({k:'gpuDrawing',v:value==='true'}),removeItem:()=>post({k:'gpuDrawing',v:null})}})")&&worker.includes('frameRate,rateOverlay,gpuDrawing,voiceFeedback,'));
  assert.ok(application.includes('{interpolation:uiConfiguration.frameInterpolation,gpuDrawing}')&&application.includes('drawing:presenter.drawing?.()??null'));
  const options=application.match(/createBrowserGeneralOptionsExtension\(\{([^}]+)\}\)/)?.[1].split(',')??[];
  for(const name of ['uiConfiguration','frameRate','rateOverlay','gpuDrawing'])assert.ok(options.includes(name),'General Options receives '+name);
- assert.ok(read('petz/server.py').includes('"/browser-frame-gpu.js": ("browser-frame-gpu.js", "text/javascript; charset=utf-8"),')&&read('petz/server.py').includes('"/browser-gpu-detection.js": ("browser-gpu-detection.js", "text/javascript; charset=utf-8"),'),'the modules are served');
+ assert.ok(read('petz/server.py').includes('"/petz/browser-frame-gpu.js": ("petz/browser-frame-gpu.js", "text/javascript; charset=utf-8"),')&&read('petz/server.py').includes('"/petz/browser-gpu-detection.js": ("petz/browser-gpu-detection.js", "text/javascript; charset=utf-8"),'),'the modules are served');
 });

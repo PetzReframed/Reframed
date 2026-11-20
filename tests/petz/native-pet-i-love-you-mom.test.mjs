@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetILoveYouMom} from '../../web/native-pet-i-love-you-mom.js';
+import {createNativePetILoveYouMom} from '../../web/petz/native-pet-i-love-you-mom.js';
 
 // 581870..581895: no registry pet whose WORD +3694 equals the newborn's +4902
 // leaves esi 0, and the original's next read is [0+3d50].

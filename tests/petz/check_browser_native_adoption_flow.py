@@ -37,7 +37,7 @@ WORLD = 'R.owners.world'
 # Clothing rows of the slot pet's root LnZ (428b80 binds +c8; flat 4275a0 masks
 # each part's ball and points its paint parent at the garment's textures).
 CLOTHING = """async(R,C,G,slot)=>{
- const {createNativeLnzClothingConstruction,nativeLnzClothingAllocationView,nativeLnzClothingPointerView}=await import('/native-lnz-clothing-construction.js');
+ const {createNativeLnzClothingConstruction,nativeLnzClothingAllocationView,nativeLnzClothingPointerView}=await import('/petz/native-lnz-clothing-construction.js');
  const w=%s,p=w.global66aacc.execution['field'+(0x3cf0+slot*16).toString(16)],ballz=p.execution.field3080,root=ballz.fieldc.field184;
  const c=nativeLnzClothingAllocationView(root.field3218),k=createNativeLnzClothingConstruction(w),textures=nativeLnzClothingPointerView(ballz.field10dc),flat=[],added=[];
  const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
@@ -50,7 +50,7 @@ CLOTHING = """async(R,C,G,slot)=>{
 
 
 def inspect_with_editor(encoded):
-    script = ("import * as p from '../Petz5OnlineEditor/web/pet-save.js';import fs from 'node:fs';"
+    script = ("import * as p from '../Petz5OnlineEditor/web/petz/pet-save.js';import fs from 'node:fs';"
               "const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),h=p.inspectPetHeader(b),a=p.inspectPetAppearance(b);"
               # Saved clothing descriptors (4577a0 -> 4c7870): after the juvenile LnZ, its
               # terminator, sentinel and one DWORD, slots 1..17 of 0xc4 bytes each hold a
@@ -78,7 +78,7 @@ def adopt(browser, origin, breed, stray, worker=False, after=None, random_name=F
         errors = []
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
         page.goto(origin + ('/' if worker else '/?runtime=main'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');window.savedPetChecks=await import('/tests/petz/native-application-persistence-fixture.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');window.savedPetChecks=await import('/tests/petz/native-application-persistence-fixture.js');}")
         snapshot = "()=>{const s=entryModule.applicationSession.snapshot();return{phase:s.phase,tick:s.application?.tick??null,error:s.error?(s.error.stack??String(s.error)):null};}"
 
         def poll(expression, arg=None, timeout=240, interval=50, where='page'):
@@ -194,7 +194,7 @@ def adopt(browser, origin, breed, stray, worker=False, after=None, random_name=F
         result = native(page, f"""R=>{{const w={WORLD},rows=w.global66aa04,c=w.global66ab54?.execution,name=p=>p?String.fromCharCode(...p.execution.field3696.slice(0,p.execution.field3696.indexOf(0))):null;
             return{{area:String.fromCharCode(...w.global66a820.field32a.slice(0,11)),rows,caseSlots:c?[name(c.field3d98.fieldc),name(c.field3da8.fieldc)]:null}};}}""")
         assert result['area'] == 'Family Room' and result['rows'] == 1 and NAME in (result['caseSlots'] or []), result
-        heads = page.evaluate("async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>{let s='';for(const b of f.bytes)s+=String.fromCharCode(b);return{name:f.name,size:f.bytes.length,encoded:btoa(s)};});}finally{store.close();}}")
+        heads = page.evaluate("async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>{let s='';for(const b of f.bytes)s+=String.fromCharCode(b);return{name:f.name,size:f.bytes.length,encoded:btoa(s)};});}finally{store.close();}}")
         assert [h['name'] for h in heads] == [NAME + '.pet'], [h['name'] for h in heads]
         editor = inspect_with_editor(heads[0]['encoded'])
         assert editor['name'] == NAME and editor['breedName'] == breed and editor['checksum'] is True, editor

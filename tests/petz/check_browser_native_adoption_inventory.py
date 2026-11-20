@@ -33,10 +33,10 @@ LOAD_OBSERVER=r"""{
  if(trace){trace.after=sample();(globalThis.adoptionBoneRestoreTrace??=[]).push(trace);}
 }"""
 STATE=r"""async(R,C,G,remember)=>{
- const{isNativeAdoptionSpriteTable}=await import('/native-adoption-sprite-construction.js');
- const{NATIVE_DOOR_TABLES}=await import('/native-adoption-door.js');
- const{nativeAdoptionBackgroundKind}=await import('/native-adoption-background-construction.js');
- const{isNativeBreedVtable}=await import('/native-breed-startup-values.js');
+ const{isNativeAdoptionSpriteTable}=await import('/petz/native-adoption-sprite-construction.js');
+ const{NATIVE_DOOR_TABLES}=await import('/petz/native-adoption-door.js');
+ const{nativeAdoptionBackgroundKind}=await import('/petz/native-adoption-background-construction.js');
+ const{isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');
  const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean);
  const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),rect=(p,o)=>{const b=h.bytes(p,o,16),v=new DataView(b.buffer,b.byteOffset,16);return[0,4,8,12].map(i=>v.getInt32(i,true));};
  const row=p=>{const s=p.execution,parent=s.field3b64;return{token:h.token(p),id:s.field3694&65535,name:text(s.field3696),module:s.field0?.module?.container??null,rva:s.field0?.rva??null,address:s.field0?.address??null,kind:nativeAdoptionBackgroundKind(s.field0),registered:all.includes(p),inArea:parent===a,saveable:!!s.flag366a,preview:!!(s.field39a8&0x200),held:s.field3c38===w.global66a338,selector:s.field399c,properties:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)]),rect:rect(p,0x140),layer:s.field3b6c,film:!!s.field3c24};};
@@ -88,10 +88,10 @@ def run(browser,origin,runtime,species=2):
     provenance={'runtime':runtime,'species':species,'before':hashes(),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'installationHelperSha256':hashlib.sha256((ROOT/'tests/petz/native_species_installation.py').read_bytes()).hexdigest()}
     context=browser.new_context(viewport={'width':1200,'height':900},service_workers='block')
     installation=SpeciesInstallation(context,origin,species) if species!=2 else None
-    source=(ROOT/'web/native-host-saved-objects.js').read_text(encoding='utf-8')
+    source=(ROOT/'web/petz/native-host-saved-objects.js').read_text(encoding='utf-8')
     assert source.count(LOAD_CALL)==1
     observer=source.replace(LOAD_CALL,LOAD_OBSERVER)
-    geometry=(ROOT/'web/native-frame-geometry.js').read_text(encoding='utf-8')
+    geometry=(ROOT/'web/petz/native-frame-geometry.js').read_text(encoding='utf-8')
     needle='    if (same()) return;\n    resource ??= resources();'
     replacement="""    const adoptionEqual=same(), observation=globalThis.adoptionModeActive;
     if(observation?.actor===actor){const s=execution(),words=offset=>Array.from({length:57},(_,i)=>s['field'+(offset+i*4).toString(16)]);(observation.trace.geometry??=[]).push({equal:adoptionEqual,current:words(CURRENT),reference:words(REFERENCE)});}
@@ -150,7 +150,7 @@ def run(browser,origin,runtime,species=2):
         live={p['module']:p for p in before['toys']}
         for row in saved:assert {k:live[row['module']][k] for k in row}==row,(row,live[row['module']])
         print(json.dumps({'stage':'adoption-before-refresh','state':before,'saved':saved}),flush=True)
-        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}",timeout=240)
         if native(page,AREA)!='Adoption Center':go('Adoption Center')
         after=native(page,STATE,True);record('after',after);restored=validate(after,species)

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSocialCandidateQuery} from '../../web/native-social-candidate-query.js';
-import {createNativeCaseSavedPets} from '../../web/native-case-saved-pets.js';
-import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSocialCandidateQuery} from '../../web/petz/native-social-candidate-query.js';
+import {createNativeCaseSavedPets} from '../../web/petz/native-case-saved-pets.js';
+import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
 function fixture(capacity=8){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices};
  world.resolveReferenceLinkHead=a=>a.head;

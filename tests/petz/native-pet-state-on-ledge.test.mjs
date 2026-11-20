@@ -1,17 +1,17 @@
-import {createNativeCircusWagonShelves} from '../../web/native-circus-wagon-shelves.js';
-import {createNativeWildWestPump} from '../../web/native-wild-west-pump.js';
+import {createNativeCircusWagonShelves} from '../../web/petz/native-circus-wagon-shelves.js';
+import {createNativeWildWestPump} from '../../web/petz/native-wild-west-pump.js';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {createNativeBreedStartupValues} from '../../web/native-breed-startup-values.js';
-import {nativeFamilyRoomBackgroundTables} from '../../web/native-family-room-background.js';
-import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
-import {nativePetEventRow} from '../../web/native-pet-event-insertion.js';
+import {createNativeBreedStartupValues} from '../../web/petz/native-breed-startup-values.js';
+import {nativeFamilyRoomBackgroundTables} from '../../web/petz/native-family-room-background.js';
+import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
+import {nativePetEventRow} from '../../web/petz/native-pet-event-insertion.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetStateOnLedge} from '../../web/native-pet-state-on-ledge.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {NATIVE_LEDGE_REFERENCE_TABLE} from '../../web/native-alpo-physics-area.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativePetStateOnLedge} from '../../web/petz/native-pet-state-on-ledge.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_LEDGE_REFERENCE_TABLE} from '../../web/petz/native-alpo-physics-area.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution;actor.fudgers={'0x1e0':{field0:0},'0x4c0':{field0:0},'0x578':{field0:0}};s.field0={address:0x5b88c0};s.field4aec=actor;s.field4b8c=64;s.field4900=65535;s.field3ea8=-1;const ledge={fieldc:0,field10:100,field14:500,field2c:0};ledge.field4=ledge;ledge.field8=ledge;s.field4968=ledge;const ref=s.field4bb0;Object.assign(ref,{field0:NATIVE_LEDGE_REFERENCE_TABLE,field4:ref,field8:ref,fieldc:null});for(const ref of[s.field4ba0,s.field4b10])constructNativeSpriteReference(ref);const goal={field4:5,field38:0},events=[],random=[396,396,396],world={...heap.hostServices,global66a820:{field114:0},nextRandom:()=>random.shift()??396,notifyNativeOnLedgeEvent:(...args)=>events.push(['event',...args]),global66acf8:null,invokeNativeOnLedgeManagerVirtual:(_a,_m,_t,slot,...args)=>{events.push(['m',slot,...args]);return goal;},invokeNativeOnLedgeVirtual:(_a,_t,slot,...args)=>{events.push([slot,...args]);if(slot===0x374)return 64;if(slot===0x4a0){args[0].field0=1;return events.filter(e=>e[0]===0x4a0).length===1?0:1;}if(slot===0x28)return{fieldc:120};if(slot===0x328){Object.assign(args[0],{field0:10,field4:20,field8:30,fieldc:40});return args[0];}if(slot===0x18c)return 0;if(slot===0x8f8){args[0].field0=250;args[0].field4=100;}if(slot===0x8b4)return 8;if(slot===0x8bc)return args[0];if(slot===0xe8)return 7;if(slot===0x51c){args[0].field0=123;args[0].field4=456;return 1;}if(slot===0x2c)events.push(['rectangle',args[0].field4,args[0].fieldc]);if(slot===0x340)return null;}};s.field3d50={field0:{address:0x5bf1ec}};return{heap,actor,s,ledge,goal,events,world,random,run:(enter=0,exit=0)=>createNativePetStateOnLedge(world).execute(actor,enter,exit)};}
 test('entry retains ledge occupancy and exit decrements exactly the retained ledge',()=>{const f=fixture();f.run(1,1);assert.equal(f.goal.field38,100);assert.deepEqual([f.s.flag4b88,f.s.flag4b89,f.s.flag4b8a,f.s.flag3ea0,f.s.field4b8c],[0,0,0,1,64]);assert.equal(f.ledge.field2c,0);assert.equal(f.s.field367c,null);assert.equal(f.s.field4bbc,f.ledge);assert.equal(f.events.at(-1)[0],0x600);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('ordinary completion chooses idle action and preserves automatic cleanup',()=>{const f=fixture();f.run();assert.deepEqual(f.events.filter(e=>e[0]===0x8b8),[[0x8b8,421]]);assert.equal(f.s.flag4b89,0);assert.equal(f.actor.fudgers['0x1e0'].field20,64);assert.equal(f.heap.stackDiagnostics().frames,0);});

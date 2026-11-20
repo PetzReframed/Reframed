@@ -8,12 +8,12 @@
 // storage is a record projection or an unaligned view.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeActorStorage, createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
-import { nativeGenomeValues } from '../../web/native-genome-startup.js';
-import * as NEW_WILLING from '../../web/native-personality-willingness.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeActorStorage, createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import { nativeGenomeValues } from '../../web/petz/native-genome-startup.js';
+import * as NEW_WILLING from '../../web/petz/native-personality-willingness.js';
 import * as OLD_WILLING from './native-personality-willingness-fifteenth-reference.js';
-import * as NEW_ADJECTIVE from '../../web/native-adjective-predicate.js';
+import * as NEW_ADJECTIVE from '../../web/petz/native-adjective-predicate.js';
 import * as OLD_ADJECTIVE from './native-adjective-predicate-fifteenth-reference.js';
 
 function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

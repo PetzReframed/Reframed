@@ -1,14 +1,14 @@
-import {NATIVE_GENERAL_OPTIONS_DIALOG} from '../../web/native-general-options.js';
-import {NATIVE_PHOTO_DIALOG} from '../../web/native-photo-dialog.js';
-import {NATIVE_ADOPTION_DIALOGS} from '../../web/native-adoption-dialogs.js';
-import {NATIVE_PETZ_PROFILE_DIALOG,NATIVE_RETURN_PET_DIALOG,NATIVE_SPAY_DIALOG,NATIVE_SPAY_CONFIRM_DIALOG,NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/native-petz-profile.js';
-import {createBrowserNativeResourceLabels} from '../../web/browser-native-resource-labels.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {NATIVE_GENERAL_OPTIONS_DIALOG} from '../../web/petz/native-general-options.js';
+import {NATIVE_PHOTO_DIALOG} from '../../web/petz/native-photo-dialog.js';
+import {NATIVE_ADOPTION_DIALOGS} from '../../web/petz/native-adoption-dialogs.js';
+import {NATIVE_PETZ_PROFILE_DIALOG,NATIVE_RETURN_PET_DIALOG,NATIVE_SPAY_DIALOG,NATIVE_SPAY_CONFIRM_DIALOG,NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/petz/native-petz-profile.js';
+import {createBrowserNativeResourceLabels} from '../../web/petz/browser-native-resource-labels.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createBrowserIntroDialogPlatform} from '../../web/browser-intro-dialog-platform.js';
-import {browserPhotoDialogLayout} from '../../web/browser-photo-format-settings.js';
+import {createBrowserIntroDialogPlatform} from '../../web/petz/browser-intro-dialog-platform.js';
+import {browserPhotoDialogLayout} from '../../web/petz/browser-photo-format-settings.js';
 
 // This is the actual native dialog platform over a small DOM, not a duplicate
 // implementation of label replacement. Browser-native Space activation is
@@ -92,7 +92,7 @@ test('authored label scope requires exact original tuple; initialization-only co
 
 
 test('real General layout override retains visible authored matches without showing hidden sound controls',async()=>{
- const {browserGeneralOptionsLayout}=await import('../../web/browser-general-options-extension.js');
+ const {browserGeneralOptionsLayout}=await import('../../web/petz/browser-general-options-extension.js');
  const f=fixture({templateOverride:({template})=>browserGeneralOptionsLayout(template),resourceLabelFactory:mainModule=>createBrowserNativeResourceLabels({mainModule,i18n:createBrowserI18n({messages:expandedMessages})})});
  assert.equal(f.node(1019).children.find(n=>n.className==='nd-text').textContent,'Burrows closed');
  assert.equal(f.node(1139).textContent,'Reset translated');

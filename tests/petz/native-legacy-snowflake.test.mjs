@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeReferenceHeadDestruction} from '../../web/native-reference-head-destruction.js';
-import {createNativeFilmstripLoading} from '../../web/native-filmstrip-loading.js';
-import {nativeLegacySnowGlobeView} from '../../web/native-legacy-snow-globe.js';
-import {createNativeLegacySnowflake,nativeLegacySnowflakeTables,nativeLegacySnowflakeView} from '../../web/native-legacy-snowflake.js';
-import {createNativeKitchenPropPhases} from '../../web/native-kitchen-prop-phases.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeReferenceHeadDestruction} from '../../web/petz/native-reference-head-destruction.js';
+import {createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
+import {nativeLegacySnowGlobeView} from '../../web/petz/native-legacy-snow-globe.js';
+import {createNativeLegacySnowflake,nativeLegacySnowflakeTables,nativeLegacySnowflakeView} from '../../web/petz/native-legacy-snowflake.js';
+import {createNativeKitchenPropPhases} from '../../web/petz/native-kitchen-prop-phases.js';
 const module={container:'Toyz/Snow Globe.toy',sha256:'a1237fc2ce9ff472d21d91585208c2011d2a4ae966a547ac5b0dc0f645de6284'};
 
 test('canonical Snowflake host +4 executes inherited history followed by original wind drift',()=>{
@@ -65,4 +65,4 @@ test('particle film-constructor native failure frees pending film only and leave
 test('default particle constructor uses the actual inclusive CRT-backed rand2 body',()=>{const f=fixture();f.api.deleteActor(f.a);delete f.world.rand2;const samples=[24,8,12];f.world.nextRandom=()=>samples.shift();const a=f.api.construct(f.world.allocateNativePetConstruction(0x3c94),module);assert.deepEqual([a.execution.field3c78,a.execution.field3c7c,a.execution.field3c80],[3,1,5]);assert.equal(samples.length,0);f.api.deleteActor(a);assert.equal(f.h.diagnostics().heapAllocations,0);});
 
 
-test('actual Snowflake inherits named Alpo drop acceptance and parent exclusion, rejecting cloned roots',async()=>{const{createNativeAlpoDropTargets}=await import('../../web/native-alpo-drop-targets.js'),{NATIVE_AREA_TABLES}=await import('../../web/native-area-construction.js');const f=fixture(),api=createNativeAlpoDropTargets(f.world),s=f.s,root=s.field0;s.field3b64={field0:NATIVE_AREA_TABLES.root};Object.assign(s,{field140:10,field144:20,field148:30,field14c:40});assert.equal(api.invoke(f.a,root,0x1bc,f.a),0);assert.equal(api.invoke(f.a,root,0x1a4,f.a),1);for(const slot of[0x1bc,0x1a4])assert.throws(()=>api.invoke(f.a,{...root},slot,f.a),/invokeUnknown/);s.field3b64=null;f.api.deleteActor(f.a);assert.equal(f.h.diagnostics().heapAllocations,0);assert.deepEqual(f.h.stackDiagnostics(),{frames:0,bytes:0});});
+test('actual Snowflake inherits named Alpo drop acceptance and parent exclusion, rejecting cloned roots',async()=>{const{createNativeAlpoDropTargets}=await import('../../web/petz/native-alpo-drop-targets.js'),{NATIVE_AREA_TABLES}=await import('../../web/petz/native-area-construction.js');const f=fixture(),api=createNativeAlpoDropTargets(f.world),s=f.s,root=s.field0;s.field3b64={field0:NATIVE_AREA_TABLES.root};Object.assign(s,{field140:10,field144:20,field148:30,field14c:40});assert.equal(api.invoke(f.a,root,0x1bc,f.a),0);assert.equal(api.invoke(f.a,root,0x1a4,f.a),1);for(const slot of[0x1bc,0x1a4])assert.throws(()=>api.invoke(f.a,{...root},slot,f.a),/invokeUnknown/);s.field3b64=null;f.api.deleteActor(f.a);assert.equal(f.h.diagnostics().heapAllocations,0);assert.deepEqual(f.h.stackDiagnostics(),{frames:0,bytes:0});});

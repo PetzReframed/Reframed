@@ -1,4 +1,4 @@
-import { createNativeGazeTargets } from "/native-gaze-targets.js";
+import { createNativeGazeTargets } from "/petz/native-gaze-targets.js";
 
 export default async function (test, equal, assert) {
   const fixture = () => {

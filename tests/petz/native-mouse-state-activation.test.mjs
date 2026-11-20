@@ -1,10 +1,10 @@
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeMouseStateActivation} from '../../web/native-mouse-state-activation.js';
-import {NATIVE_MOUSE_SPRITE_TABLES as T} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMouseStateMachine} from '../../web/native-mouse-state-machine.js';
+import {createNativeMouseStateActivation} from '../../web/petz/native-mouse-state-activation.js';
+import {NATIVE_MOUSE_SPRITE_TABLES as T} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMouseStateMachine} from '../../web/petz/native-mouse-state-machine.js';
 function fixture(){const events=[],actor={execution:{field0:T.root,field330c:null,field3d7c:null,field3d9c:null,field3d04:0,field3d4c:{field0:{}},field3d48:{field0:{}}}},world={getShlGlobals:()=>({flag3ef:0}),invokeNativeMouseActivationVirtual:(o,t,s,...a)=>{events.push([o,t,s,...a]);return 0;},changeNativeMouseEmbeddedState4cbbd0:(a,id)=>events.push(['change',id])};return{actor,world,events,api:createNativeMouseStateActivation(world)};}
 test('first entry captures attachment before owner callback and reloads its table afterward',()=>{const f=fixture(),target={field0:{old:true}},replacement={new:true};f.actor.execution.field330c=target;f.world.invokeNativeMouseActivationVirtual=(o,t,s,...a)=>{f.events.push([o,t,s,...a]);if(s===0x3a0){f.actor.execution.field330c=null;target.field0=replacement;}};f.api.execute(f.actor,T.root,0x448,1,0);assert.deepEqual(f.events,[[f.actor,T.root,0x3a0,-1,666],[target,replacement,0x6c,1],['change',1]]);});
 test('second entry stops after targeting and embedded transition; leaving does neither',()=>{const f=fixture(),target={};f.actor.execution.field3d7c=target;f.api.execute(f.actor,T.root,0x44c,1,1);assert.deepEqual(f.events,[[f.actor,T.root,0xdc,1,target,0,2500,0],['change',3]]);f.events.length=0;f.api.execute(f.actor,T.root,0x44c,0,1);assert.deepEqual(f.events,[]);});

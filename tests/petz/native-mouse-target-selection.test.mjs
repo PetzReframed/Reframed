@@ -1,9 +1,9 @@
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeMouseTargetSelection} from '../../web/native-mouse-target-selection.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeMouseTargetSelection} from '../../web/petz/native-mouse-target-selection.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeMouseTargetSelectionStackBytes:()=>new Uint8Array(216).fill(0xa5),nextRandom:()=>0,global66ab54:null,global66a338:null},make=()=>createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),actor=make(),one=make(),two=make();world.resolveReferenceLinkHead=(a,o)=>(a.execution??a)['field'+o.toString(16)];world.global66a820={field0:{},field110:[one,two],field114:2,flag109:0};world.invokeNativeMouseSelectionVirtual=()=>0;return{heap,world,actor,one,two,api:createNativeMouseTargetSelection(world)};}
 test('actual adjective filters choose first eligible category and release random reference and all owned vectors',()=>{for(const [adjective,value]of[[7,7],[12,2],[2,16],[0,6]]){const f=fixture();f.one.execution['field'+(0x3ac4+adjective*4).toString(16)]=value;const before=f.heap.diagnostics().heapAllocations;assert.equal(f.api.select(f.actor),f.one);assert.equal(f.heap.diagnostics().heapAllocations,before);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.one.execution.field3dc0.field4,f.one.execution.field3dc0);}});
 test('random candidate precedes linear scan, captured count and live backing remain observable',()=>{const f=fixture();f.one.execution.field3ae0=7;f.two.execution.field3ae0=7;f.world.nextRandom=()=>4;const seen=[];f.world.invokeNativeMouseSelectionVirtual=(_a,_t,slot,target)=>{assert.equal(slot,0x364);seen.push(target);return target===f.two;};assert.equal(f.api.select(f.actor),f.one);assert.deepEqual(seen,[f.two,f.one]);assert.equal(f.heap.stackDiagnostics().frames,0);});

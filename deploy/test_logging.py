@@ -31,9 +31,9 @@ class LoggingTests(unittest.TestCase):
             for code in (400, 404, 429, 500, 503):
                 handler.log_request(SimpleNamespace(command='GET', path='/api/health'), code)
                 self.assertIn(f'HTTP GET /api/health {code}', stream.getvalue())
-            handler.log_request(SimpleNamespace(command='GET', path='/app.js'), 200)
+            handler.log_request(SimpleNamespace(command='GET', path='/petz/app.js'), 200)
             handler.log_request(SimpleNamespace(command='POST', path='/api/health'), 404)
-            self.assertIn('HTTP GET /app.js 200', stream.getvalue())
+            self.assertIn('HTTP GET /petz/app.js 200', stream.getvalue())
             self.assertIn('HTTP POST /api/health 404', stream.getvalue())
         finally:
             close_logging(state)

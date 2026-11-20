@@ -1,16 +1,16 @@
-import {runNativeSynchronousTask} from '../../web/native-runtime-continuation.js';
-import {createNativeShellStorage} from '../../web/native-shell-construction.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeSpecialBreedBehavior} from '../../web/native-special-breed-behavior.js';
+import {runNativeSynchronousTask} from '../../web/petz/native-runtime-continuation.js';
+import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeSpecialBreedBehavior} from '../../web/petz/native-special-breed-behavior.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { initializeNativeBehaviorRegistries, getNativeGoalRegistry, getNativePlanRegistry, getNativeActionRegistry } from '../../web/native-behavior-registry.js';
-import { createNativeSpecialBreedInitialization } from '../../web/native-special-breed-initialization.js';
-import { createNativeBehaviorRegistration } from '../../web/native-behavior-registration.js';
-import { createNativeBreedConstruction } from '../../web/native-breed-construction.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { initializeNativeBehaviorRegistries, getNativeGoalRegistry, getNativePlanRegistry, getNativeActionRegistry } from '../../web/petz/native-behavior-registry.js';
+import { createNativeSpecialBreedInitialization } from '../../web/petz/native-special-breed-initialization.js';
+import { createNativeBehaviorRegistration } from '../../web/petz/native-behavior-registration.js';
+import { createNativeBreedConstruction } from '../../web/petz/native-breed-construction.js';
 
 function fixture() {
   const memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n).fill(0xa5) });

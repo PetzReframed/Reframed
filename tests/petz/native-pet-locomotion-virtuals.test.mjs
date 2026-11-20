@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {createNativeBreedStartupValues,NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/native-breed-startup-values.js';
-import {createNativePetLocomotionVirtuals} from '../../web/native-pet-locomotion-virtuals.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {createNativeBreedStartupValues,NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
+import {createNativePetLocomotionVirtuals} from '../../web/petz/native-pet-locomotion-virtuals.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 const table={address:0x5b7e28},foreign={};
 
 test('follow-up action queues each opening before publishing the captured request',()=>{
@@ -157,8 +157,8 @@ test('pending locomotion action gates, reload and post-call clearing match the o
  assert.throws(()=>f.api.invoke(f.actor,table,0x568),e=>e===error);assert.equal(f.actor.execution.field3dbc,106);
 });
 
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {constructNativeCursor} from '../../web/native-cursor-construction.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {constructNativeCursor} from '../../web/petz/native-cursor-construction.js';
 test('inherited Pet target tests dispatch actual Mouse and Cursor type bodies without treating them as Pet',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},mouse=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),cursor=constructNativeCursor(heap,world.allocateNativePetConstruction(0x3cdc),world),owner={execution:{field0:table}},api=createNativePetLocomotionVirtuals(world);assert.equal(api.invoke(owner,table,0x26c,mouse),0);assert.equal(api.invoke(owner,table,0x270,mouse),1);assert.equal(api.invoke(owner,table,0x26c,cursor),0);assert.equal(api.invoke(owner,table,0x270,cursor),0);assert.equal(api.invoke(owner,table,0x26c,owner),1);assert.equal(api.invoke(owner,table,0x270,owner),0);assert.equal(heap.stackDiagnostics().frames,0);});
 test('Pet+758 4f6480 looks at +3de4, retargets three fudgers, then calls +3d0',()=>{
  const f=fixture(),target={},keys=['0x408','0x4c0','0x578'];f.actor.execution.field3de4=target;

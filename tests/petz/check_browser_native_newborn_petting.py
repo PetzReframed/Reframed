@@ -31,7 +31,7 @@ REGIONS = {
 }
 # The newborn (mother id +4902), its client rectangle (+328), the mother's goals and a page point over a ball of `balls`.
 PROBE = r"""async(R,C,G,arg)=>{
- const [{createNativePetSocialAwareness},{createNativePettingContact},{isNativeBreedVtable}]=await Promise.all([import('/native-pet-social-awareness.js'),import('/native-petting-contact.js'),import('/native-breed-startup-values.js')]);
+ const [{createNativePetSocialAwareness},{createNativePettingContact},{isNativeBreedVtable}]=await Promise.all([import('/petz/native-pet-social-awareness.js'),import('/petz/native-petting-contact.js'),import('/petz/native-breed-startup-values.js')]);
  const {world,manager,windows}=R.owners,pets=manager.actors.slice(0,manager.actorCount).filter(a=>a&&isNativeBreedVtable(a.execution?.field0)&&!(a.execution.field39a8&0x200));
  const mother=pets.find(a=>(a.execution.field3694&65535)===arg.mother),kids=mother?pets.filter(a=>(a.execution.field4902&65535)===arg.mother&&a!==mother):[];
  const kid=kids.find(a=>(a.execution.field3694&65535)===arg.kid)??kids[0];if(!kid)return{mother:Boolean(mother),kids:0};
@@ -49,7 +49,7 @@ def start(context, origin, runtime, timeout=900):
     page = context.new_page(); errors = []
     page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
     page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'), timeout=timeout * 1000)
-    page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     def poll(expression, arg=None, timeout=timeout):
         until = time.monotonic() + timeout
         while time.monotonic() < until:

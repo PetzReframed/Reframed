@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserModBoot,BROWSER_MODS_ACTIVE_KEY,BROWSER_MODS_BOOT_KEY,BROWSER_MODS_CHANNEL} from '../../web/browser-mod-boot.js';
-import {startBrowserModRuntime} from '../../web/browser-mod-runtime.js';
-import {browserModErrorMessage} from '../../web/browser-mods-panel.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
-import {createBrowserModService} from '../../web/browser-mod-service.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
+import {createBrowserModBoot,BROWSER_MODS_ACTIVE_KEY,BROWSER_MODS_BOOT_KEY,BROWSER_MODS_CHANNEL} from '../../web/petz/browser-mod-boot.js';
+import {startBrowserModRuntime} from '../../web/petz/browser-mod-runtime.js';
+import {browserModErrorMessage} from '../../web/petz/browser-mods-panel.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {createBrowserModService} from '../../web/petz/browser-mod-service.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
 import {idbModel} from '../shared/mod-music-idb-model.mjs';
 import {buildPack,buildArchive,skinBmp,ENGINE} from './mod-pack-fixture.mjs';
 import {lockManager} from './mod-service-fixture.mjs';

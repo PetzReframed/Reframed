@@ -119,7 +119,7 @@ def cleanup_failure(page,poll,out,primary,close_native=close_game):
 
 
 PLACEMENT=r'''async(R,C,G)=>{
- const{world:w}=R.owners,{createNativePetRestoredAdmission}=await import('/native-pet-restored-admission.js');
+ const{world:w}=R.owners,{createNativePetRestoredAdmission}=await import('/petz/native-pet-restored-admission.js');
  const row=G.obstacleHoopTrace.read(),pet=G.obstacleObservation.read().pet,sh=w.getShlGlobals(),a=w.global66a820;
  if(!row.hoop||!pet)throw Error('Exact game hoop and pet required');
  const r=row.hoop.rect,x=(r[0]+r[2])/2,height=pet.rect[3]-pet.rect[1];
@@ -209,8 +209,8 @@ def main():
     args=parser.parse_args();args.out=ROOT/args.evidence_prefix;args.out.mkdir(parents=True,exist_ok=False)
     args.wait_ticks=1200;args.no_help=False;args.reload_outcome=True
     run,generated,install=build_run();(args.out/'generated-run.py').write_text(generated,encoding='utf-8')
-    body=filter_observer((ROOT/'web/native-goal-hoop-filter.js').read_text(encoding='utf-8')).encode('utf-8')
-    plan=plan_observer((ROOT/'web/native-plan-jump-through-hoop.js').read_text(encoding='utf-8')).encode('utf-8')
+    body=filter_observer((ROOT/'web/petz/native-goal-hoop-filter.js').read_text(encoding='utf-8')).encode('utf-8')
+    plan=plan_observer((ROOT/'web/petz/native-plan-jump-through-hoop.js').read_text(encoding='utf-8')).encode('utf-8')
     paths=sorted(p for folder in ('web','build/resources/petz/native-application') for p in (ROOT/folder).rglob('*') if p.is_file())+imported_test_helpers()+[Path(__file__),Path(base.SAVED_PET),ROOT/'build/resources/petz/native-application-fonts.json']
     hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     proof={'before':hashes(),'servedFilterSha256':hashlib.sha256(body).hexdigest(),'servedPlanSha256':hashlib.sha256(plan).hexdigest(),'budget':BUDGET,'requests':0,'planRequests':0}
@@ -219,9 +219,9 @@ def main():
     class Handler(handler):
         def log_message(self,*args):pass
         def do_GET(self):
-            if self.path.split('?')[0]=='/native-plan-jump-through-hoop.js':
+            if self.path.split('?')[0]=='/petz/native-plan-jump-through-hoop.js':
                 proof['planRequests']+=1;self.send_data(200,plan,'text/javascript; charset=utf-8');return
-            if self.path.split('?')[0]=='/native-goal-hoop-filter.js':
+            if self.path.split('?')[0]=='/petz/native-goal-hoop-filter.js':
                 proof['requests']+=1;self.send_data(200,body,'text/javascript; charset=utf-8');return
             super().do_GET()
     server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()

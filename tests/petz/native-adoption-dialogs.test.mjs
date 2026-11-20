@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionDialogs,initializeNativeAdoptionDialogGlobals,NATIVE_ADOPTION_DIALOGS} from '../../web/native-adoption-dialogs.js';
-import {createNativeAdoptionAdoptNow} from '../../web/native-adoption-adopt-now.js';
-import {createNativePetIdentityInfo} from '../../web/native-pet-identity-info.js';
-import {clearNativeRehomingOwner} from '../../web/native-adoption-rehome.js';
-import {initializeNativeErrorMessageGlobals} from '../../web/native-error-message.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionDialogs,initializeNativeAdoptionDialogGlobals,NATIVE_ADOPTION_DIALOGS} from '../../web/petz/native-adoption-dialogs.js';
+import {createNativeAdoptionAdoptNow} from '../../web/petz/native-adoption-adopt-now.js';
+import {createNativePetIdentityInfo} from '../../web/petz/native-pet-identity-info.js';
+import {clearNativeRehomingOwner} from '../../web/petz/native-adoption-rehome.js';
+import {initializeNativeErrorMessageGlobals} from '../../web/petz/native-error-message.js';
 const ansi=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const put=(b,s)=>{for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);b[s.length]=0;};
 const STRINGS={0x1be4:'Female',0x1be5:'Male',0x158b:'Petz 5',0x1589:'Please enter a name.',0x15fb:''};

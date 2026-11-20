@@ -43,7 +43,7 @@ PARENT_TRACE = r"""if(modeTrace){const s=actor.execution;modeTrace.beforeParent=
 
 
 def observed_loader():
-    source = "import {createNativeFilmstripFrames as observeKitchenFrames} from './native-filmstrip-frames.js';\n"+(ROOT/'web/native-host-saved-objects.js').read_text(encoding='utf-8')
+    source = "import {createNativeFilmstripFrames as observeKitchenFrames} from './native-filmstrip-frames.js';\n"+(ROOT/'web/petz/native-host-saved-objects.js').read_text(encoding='utf-8')
     trace = TRACE.replace("text(host.field9)==='Family Room'", "/^(?:Kitchen|Kitchen_Cabinet A 5000|Kitchen_Cabinet B 5001|Kitchen_Cabinet C 5002|Kitchen_Cabinet D 5003|Kitchen_Cabinet E 5004)$/i.test(text(host.field9))")
     trace = trace.replace('module:actor.execution.field0.module.container,saved:', 'host:text(host.field9),module:actor.execution.field0.module.container,saved:')
     trace = trace.replace('familyModeRestore', 'kitchenModeRestore')
@@ -55,7 +55,7 @@ def observed_loader():
 
 
 def observed_geometry():
-    source=(ROOT/'web/native-frame-geometry.js').read_text(encoding='utf-8')
+    source=(ROOT/'web/petz/native-frame-geometry.js').read_text(encoding='utf-8')
     needle='    if (same()) return;\n    resource ??= resources();'
     replacement="""    const kitchenEqual=same(), observation=globalThis.kitchenModeActive;
     if(observation?.actor===actor){const s=execution(),words=offset=>Array.from({length:57},(_,i)=>s['field'+(offset+i*4).toString(16)]);(observation.trace.geometry??=[]).push({equal:kitchenEqual,current:words(CURRENT),reference:words(REFERENCE)});}
@@ -190,7 +190,7 @@ def run(browser,origin,runtime,initial):
         for visit,mode in enumerate((initial,2,2)):
             if visit:
                 installation.set_mode(mode);page.reload(wait_until='domcontentloaded')
-                page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+                page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
                 poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
             if native(page,AREA)!='Kitchen':travel(page,poll,tick,'global66aacc',0x3c90,'Kitchen')
             poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+25)
@@ -220,7 +220,7 @@ def run(browser,origin,runtime,initial):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--initial',type=int,choices=[0,1]);args=parser.parse_args()
-    observers={'/native-host-saved-objects.js':observed_loader(),'/native-frame-geometry.js':observed_geometry()};base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
+    observers={'/petz/native-host-saved-objects.js':observed_loader(),'/petz/native-frame-geometry.js':observed_geometry()};base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
     class Handler(base):
         def do_GET(self):
             if self.path.split('?')[0] in observers:

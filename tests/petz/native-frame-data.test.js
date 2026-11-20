@@ -1,4 +1,4 @@
-import { createNativeFrameData } from "/native-frame-data.js";
+import { createNativeFrameData } from "/petz/native-frame-data.js";
 
 export default async function(test, equal, assert) {
   function fixture() {

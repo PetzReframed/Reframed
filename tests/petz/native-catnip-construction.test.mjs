@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {register} from 'node:module';
 register('./fixtures/catnip-plant-candidate/loader.mjs',import.meta.url);
-const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
-const {nativeLoadInfoStorage}=await import('../../web/native-breed-load-info.js');
-const {createNativeFamilyRoomToyFactory}=await import('../../web/native-family-room-toy-factory.js');
-const {createNativeActorDeletion}=await import('../../web/native-actor-deletion.js');
-const {createNativeCatnipPlant,isNativeCatnipPlantTable}=await import('../../web/native-catnip-plant.js');
-const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/native-family-room-toy-resource-inventory.js');
-const {createNativeFamilyRoomToyInitialization}=await import('../../web/native-family-room-toy-initialization.js');
-const {createNativeSpriteBowl}=await import('../../web/native-sprite-bowl.js');
+const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+const {nativeLoadInfoStorage}=await import('../../web/petz/native-breed-load-info.js');
+const {createNativeFamilyRoomToyFactory}=await import('../../web/petz/native-family-room-toy-factory.js');
+const {createNativeActorDeletion}=await import('../../web/petz/native-actor-deletion.js');
+const {createNativeCatnipPlant,isNativeCatnipPlantTable}=await import('../../web/petz/native-catnip-plant.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
+const {createNativeFamilyRoomToyInitialization}=await import('../../web/petz/native-family-room-toy-initialization.js');
+const {createNativeSpriteBowl}=await import('../../web/petz/native-sprite-bowl.js');
 const module=inventory.find(m=>m.container==='Toyz/Catnip Plant.toy');
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),frames=[],world={...heap.hostServices,nextRandom:()=>644,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2c:0,flag2d:1,field30:1}),getNativeShellGlobalStorage:()=>({global668a84:{flag10:0}}),getNativeCatnipPlantStackBytes:(_a,n)=>{const bytes=new Uint8Array(n).fill(0xa5);frames.push(bytes);return bytes;}};
@@ -32,8 +32,8 @@ test('Catnip default initialization sets regrowth on restore and inherited SetUs
 
 
 test('Catnip publishes both moved heads through the virtual base reloaded after real base and RNG callbacks',async()=>{
- const {createNativeScriptSpriteConstruction}=await import('../../web/native-script-sprite-construction.js');
- const {nativeFamilyRoomToyTables}=await import('../../web/native-family-room-toy-construction.js');
+ const {createNativeScriptSpriteConstruction}=await import('../../web/petz/native-script-sprite-construction.js');
+ const {nativeFamilyRoomToyTables}=await import('../../web/petz/native-family-room-toy-construction.js');
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),reads=[],world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2c:0,flag2d:1,field30:1}),getNativeShellGlobalStorage:()=>({global668a84:{flag10:0}}),getNativeCatnipPlantStackBytes:(_a,n)=>new Uint8Array(n)};
  let actor;
  const replacement=label=>({field0:-0x130,get field4(){reads.push([label,actor.execution.field0?.address??actor.execution.field0?.rva]);return 0x3c88-0x130;}});
@@ -47,7 +47,7 @@ test('Catnip publishes both moved heads through the virtual base reloaded after 
 });
 
 test('Catnip GetSpeed +27c reaches AlpoSprite 420b50 through the toy dispatcher (Foley 1220 asks it off area type 3)',async()=>{
- const {createNativeToyUpdateVirtuals}=await import('../../web/native-toy-update-virtuals.js');
+ const {createNativeToyUpdateVirtuals}=await import('../../web/petz/native-toy-update-virtuals.js');
  const f=fixture(),bytes=f.heap.bytes(f.actor,0x3bd0,8);new DataView(bytes.buffer,bytes.byteOffset,8).setFloat64(0,12.5,true);
  assert.equal(createNativeToyUpdateVirtuals(f.world)(f.actor,f.s.field0,0x27c),12.5);
  // The original Foley: a drop outdoors (Area +b8 type 0) is quiet below speed 10 and asks for no sound.

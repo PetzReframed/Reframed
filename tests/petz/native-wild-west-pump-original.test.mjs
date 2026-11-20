@@ -1,14 +1,14 @@
-import {nativeWildWestAreaTables} from '../../web/native-wild-west-area-construction.js';
+import {nativeWildWestAreaTables} from '../../web/petz/native-wild-west-area-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {initializeNativeFilmstripCache,getNativeFilmstripCache} from '../../web/native-filmstrip-loading.js';
-import {createNativeFilmstripCacheDestruction} from '../../web/native-filmstrip-cache-destruction.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeWorldSceneOrder} from '../../web/native-world-scene-order.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {createNativeWildWestPump} from '../../web/native-wild-west-pump.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {initializeNativeFilmstripCache,getNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeFilmstripCacheDestruction} from '../../web/petz/native-filmstrip-cache-destruction.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeWorldSceneOrder} from '../../web/petz/native-world-scene-order.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {createNativeWildWestPump} from '../../web/petz/native-wild-west-pump.js';
 const module={container:'Area/Wild West.env',sha256:'8b32f3148700a9857a1351760fe33fa1d34d44b1f9f3ec67a3bfc225bac2018c'};
 // Full four-owner assembly and real films. Alpo admission, mouse transport and
 // audio are isolated endpoints; no browser entry or naturally drinking pet claim.

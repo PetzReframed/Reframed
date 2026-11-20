@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeTextureBitmapStorage} from '../../web/native-texture-bitmap.js';
-import {createNativePirateFlag,nativePirateFlagFilmstripTables,isNativePirateFlagFilmstripTable} from '../../web/native-pirate-flag.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeTextureBitmapStorage} from '../../web/petz/native-texture-bitmap.js';
+import {createNativePirateFlag,nativePirateFlagFilmstripTables,isNativePirateFlagFilmstripTable} from '../../web/petz/native-pirate-flag.js';
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},raw=world.allocateNativePetConstruction(0x3c84),actor=createNativeActorStorage(heap,raw,'alpo'),s=actor.execution,views=createNativeHeapRecordViews(heap,raw),calls=[],draws=[],chances=[];
@@ -65,12 +65,12 @@ test('resources load both real-layout strips before choosing the active alias, t
  const tables=nativePirateFlagFilmstripTables(f.s.field0.module);assert.equal(tables.root.rva,0x3804);assert.equal(tables.member.rva,0x37e0);assert.equal(isNativePirateFlagFilmstripTable({...tables.root}),false);
 });
 
-import {createNativeAdoptionBallConstruction,nativeAdoptionBallHeadOffset} from '../../web/native-adoption-ball-construction.js';
-import {createNativeAdoptionBallInitialization} from '../../web/native-adoption-ball-initialization.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeTextureBitmap} from '../../web/native-texture-bitmap.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativeAdoptionBallConstruction,nativeAdoptionBallHeadOffset} from '../../web/petz/native-adoption-ball-construction.js';
+import {createNativeAdoptionBallInitialization} from '../../web/petz/native-adoption-ball-initialization.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeTextureBitmap} from '../../web/petz/native-texture-bitmap.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 function constructed(fill=0){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(fill)}),world={...heap.hostServices},module=NATIVE_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Pirate Flag.toy'),actor=createNativeAdoptionBallConstruction(world).construct(world.allocateNativePetConstruction(0x3c84),'flag',module);return{heap,world,module,actor,s:actor.execution};}
 test('canonical constructor preserves countdown storage and clears only the original flag settings',()=>{
  const f=constructed(0xa5);assert.equal(nativeAdoptionBallHeadOffset(f.s.field0),0x3c78);assert.equal(f.s.field0.rva,0x34e0);assert.equal(f.s.field3430.field0.rva,0x34ac);assert.equal(f.s.field3c68,0);assert.equal(f.s.field3c6c,-1515870811);assert.equal(f.s.field366c,4);
@@ -102,8 +102,8 @@ test('resource constructor native failure frees its unpublished allocation and u
  f.world.constructNativePetz5Filmstrip=()=>{throw Object.assign(Error('construct'),{nativeCode:21});};assert.throws(()=>f.api.resources(f.actor),{nativeCode:21});assert.equal(f.heap.diagnostics().heapAllocations,before);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });
 
-import {createNativeToyDrawing} from '../../web/native-toy-drawing.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
+import {createNativeToyDrawing} from '../../web/petz/native-toy-drawing.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
 test('flag Draw uses its current Filmstrip, and public toy virtuals reach its drop, foley and chance bodies',()=>{
  const f=constructed(),film={fieldc:1,field112:3},clip={},bounds={},surface={};f.s.field3c24=film;
  f.world.drawNativeBitmap=(...args)=>{assert.deepEqual(args,[film,3,surface,bounds,clip,253]);return 17;};assert.equal(createNativeToyDrawing(f.world).invoke(f.actor,f.s.field0,0x74,clip,bounds,surface,1),17);

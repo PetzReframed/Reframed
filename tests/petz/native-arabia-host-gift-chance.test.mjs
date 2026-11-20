@@ -8,7 +8,7 @@ import {readFileSync} from 'node:fs';
 // MakeHostCharacter after its host is in, cut from the room's source as the rooms' goal tests cut it.
 const sprite=()=>({execution:{field130:{field4:0}}}); //its link head resolves to +130 itself
 function hostGoal(file,until,giver,table){
- const source=readFileSync(new URL('../../web/'+file,import.meta.url),'utf8'),start=source.indexOf(' function makeHost(area){'),end=source.indexOf(until,start);assert.ok(start>0&&end>start);
+ const source=readFileSync(new URL('../../web/petz/'+file,import.meta.url),'utf8'),start=source.indexOf(' function makeHost(area){'),end=source.indexOf(until,start);assert.ok(start>0&&end>start);
  const ring=()=>{const r={};r.field4=r;r.field8=r;return r;},host={execution:{field3d50:{field0:{}}}},state={given:[],made:0,goals:0,draws:[]},world={global66acf8:sprite(),global66a338:sprite(),nextRandom:()=>{state.made++;return state.draws.shift()<<2;}};
  const makeHost=Function('invoke','assign','rand',giver,'createNativePetAreaExit','tables','createNativeGoalTokens','createNativeGoalInsertion','assign2','links','call','world',
   `const nil=x=>x===null||x===0,HOST=[],${table.name}=${JSON.stringify(table.rows)},nativeArabiaTables=tables,nativeSouthSeasTables=tables;${source.slice(start,end)};return makeHost;`)(

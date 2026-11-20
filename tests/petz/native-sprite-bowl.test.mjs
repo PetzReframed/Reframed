@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind,nativeFamilyRoomToyTables} from '../../web/native-family-room-toy-construction.js';
-import {createNativeFamilyRoomToyInitialization} from '../../web/native-family-room-toy-initialization.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeSpriteBowl,nativeSpriteBowlEatOffset,NATIVE_SPRITE_BOWL_MODULES} from '../../web/native-sprite-bowl.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {createNativePetState37,NATIVE_STATE37_CAST_TYPES} from '../../web/native-pet-state37.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind,nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeFamilyRoomToyInitialization} from '../../web/petz/native-family-room-toy-initialization.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeSpriteBowl,nativeSpriteBowlEatOffset,NATIVE_SPRITE_BOWL_MODULES} from '../../web/petz/native-sprite-bowl.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativePetState37,NATIVE_STATE37_CAST_TYPES} from '../../web/petz/native-pet-state37.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 
 // Sprite_Bowl 4947f0..49505f over the seven bowl modules, with hooked rand and
 // Filmstrip PushGroup. Expected values are written out from the original bodies.

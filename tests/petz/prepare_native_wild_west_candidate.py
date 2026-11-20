@@ -27,13 +27,13 @@ def family_limits():
     return sum(r['size'] for m in rows for r in m['resources']),sum(len(m['resources']) for m in rows)
 
 def module_overlays():
-    path=ROOT/'web/native-family-room-toy-resource-inventory.js'
+    path=ROOT/'web/petz/native-family-room-toy-resource-inventory.js'
     prefix,_=path.read_text(encoding='utf8').split('export const NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY = ',1)
     total,count=family_limits()
     return {
-      '/native-family-room-toy-resource-inventory.js':(prefix+'export const NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY = '+json.dumps(all_family_rows(),separators=(',',':'))+';\n').encode(),
-      '/native-family-room-toy-resources.js':(ROOT/'web/native-family-room-toy-resources.js').read_bytes().replace(b"scope:'family-room-toy-resources'",f"maxTotalBytes:{total},scope:'family-room-toy-resources'".encode()),
-      '/native-fixed-resources.js':(ROOT/'web/native-fixed-resources.js').read_bytes().replace(b'count>768',f'count>{count}'.encode()),
+      '/petz/native-family-room-toy-resource-inventory.js':(prefix+'export const NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY = '+json.dumps(all_family_rows(),separators=(',',':'))+';\n').encode(),
+      '/petz/native-family-room-toy-resources.js':(ROOT/'web/petz/native-family-room-toy-resources.js').read_bytes().replace(b"scope:'family-room-toy-resources'",f"maxTotalBytes:{total},scope:'family-room-toy-resources'".encode()),
+      '/petz/native-fixed-resources.js':(ROOT/'web/petz/native-fixed-resources.js').read_bytes().replace(b'count>768',f'count>{count}'.encode()),
     }
 
 def served():
@@ -63,7 +63,7 @@ def prepare(destination=DEFAULT_DESTINATION):
     from tools.petz.bundle_jxl import tree_pictures
     destination=Path(destination).resolve()
     if destination==ROOT/'build/resources/petz/native-application' or ROOT/'resources/petz' in destination.parents or ROOT/'build/resources/petz' in destination.parents: raise ValueError('Candidate output must be outside published assets')
-    protected=[ROOT/p for p in ['build/resources/petz/native-application/manifest.json','resources/petz/index.json','web/native-family-room-toy-resource-inventory.js','petz/native_family_room_toy_inventory.py']]
+    protected=[ROOT/p for p in ['build/resources/petz/native-application/manifest.json','resources/petz/index.json','web/petz/native-family-room-toy-resource-inventory.js','petz/native_family_room_toy_inventory.py']]
     before={p:sha256(p.read_bytes()).hexdigest() for p in protected}
     original=list(INVENTORY);keys=bundle.BYTE_KEYS;packet=family.native_fixed_resource_packet;max_count=fixed.MAX_RESOURCES
     total,count=family_limits()

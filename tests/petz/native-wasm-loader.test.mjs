@@ -9,9 +9,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const mode = process.argv[1];
-const source = readFileSync('web/native-wasm-kernels.js', 'utf8');
-const simd = readFileSync('web/native-wasm-kernels.wasm');
-const scalar = readFileSync('web/native-wasm-kernels-scalar.wasm');
+const source = readFileSync('web/petz/native-wasm-kernels.js', 'utf8');
+const simd = readFileSync('web/petz/native-wasm-kernels.wasm');
+const scalar = readFileSync('web/petz/native-wasm-kernels-scalar.wasm');
 const requests = [], attempts = [];
 const wasm = Object.create(WebAssembly);
 wasm.instantiate = async bytes => {

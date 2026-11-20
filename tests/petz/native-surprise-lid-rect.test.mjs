@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {createNativeToySceneMembership} from '../../web/native-toy-scene-membership.js';
-import {createNativeAlpoDrawPoint} from '../../web/native-alpo-draw-point.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {createNativeToySceneMembership} from '../../web/petz/native-toy-scene-membership.js';
+import {createNativeAlpoDrawPoint} from '../../web/petz/native-alpo-draw-point.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 // A closed present does not update its contents (Host::RunUpdate 4c0c20 runs children only
 // in state 3), so its lid and Bubble Maker keep the rectangles they were filled at until the
 // present's own FixRects 4a14b0 moves them. FixRects overwrites its force argument with 1 when

@@ -1,17 +1,17 @@
-import {createNativePetzInfoWriting} from '../../web/native-petz-info-writing.js';
+import {createNativePetzInfoWriting} from '../../web/petz/native-petz-info-writing.js';
 import {fixturePetPath} from './native-fixture-pets.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {createNativePetRegistry} from '../../web/native-pet-registry.js';
-import {copyNativeLoadInfoBytes} from '../../web/native-breed-load-info.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {createNativePetRegistry} from '../../web/petz/native-pet-registry.js';
+import {copyNativeLoadInfoBytes} from '../../web/petz/native-breed-load-info.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {nativePetSaveOutputHostServices} from '../../web/native-pet-save-output.js';
-import {createNativeLnzSaveStreamPlatform} from '../../web/native-lnz-save-stream-platform.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {nativePetSaveOutputHostServices} from '../../web/petz/native-pet-save-output.js';
+import {createNativeLnzSaveStreamPlatform} from '../../web/petz/native-lnz-save-stream-platform.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
 const original=()=>new Uint8Array(fs.readFileSync(fixturePetPath('Pouncer')));
 function bodyEnd(bytes=original()){const position=Buffer.from(bytes).indexOf(Buffer.from('PFMAGICPETZIII\0'));assert.ok(position>0x330,'saved bitmap marker exists');return position;}
 function setup(bytes=original(),constructInfo=true){
@@ -50,9 +50,9 @@ test('valid body shifts elapsed history before thumbnail allocation and retains 
  assert.throws(()=>f.read(false),error=>error===signal);assert.ok(before);assert.equal(view(h,before.data,0).getInt32(0,true),(before.value+2*86400)|0);assert.equal(f.input.position,(bodyEnd()+15));assert.equal(h.readPointer(f.info,0x1404),null);assert.equal(h.stackDiagnostics().frames,0);
 });
 import {createHash} from 'node:crypto';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createBrowserPalettePlatform,installBrowserPalettePlatform} from '../../web/browser-palette-platform.js';
-import {createNativePaletteGlobals,createNativePaletteState,NATIVE_PALETTE_SOURCE} from '../../web/native-palette-state.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserPalettePlatform,installBrowserPalettePlatform} from '../../web/shared/browser-palette-platform.js';
+import {createNativePaletteGlobals,createNativePaletteState,NATIVE_PALETTE_SOURCE} from '../../web/petz/native-palette-state.js';
 function installOriginalBitmapPlatform(f){
  const platformBaseline=f.heap.diagnostics().heapAllocations;
  const h=f.heap,surface=createBrowserSurfacePlatform(h),window={},context={canvas:{width:160,height:160},createImageData:(w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),putImageData(){throw Error('save loading must not publish a frame');}};
@@ -72,7 +72,7 @@ test('complete original Pouncer deserialize validates both checksums and owns it
  const registry=createNativePetRegistry(f.world,h.registerStaticStorage(new Uint8Array(0x1c)));registry.bind();registry.constructDescriptors();registry.constructInfos();copyNativeLoadInfoBytes(registry.appendDescriptor(),f.header,0x430);registry.assignInfo(registry.appendInfo(),f.info);assert.equal(f.world.global66aa04,1);assert.equal(f.world.global66aa14,1);assert.equal(registry.infoRows()[0].fieldc,f.info);assert.equal(f.info.field1408.field4,registry.infoRows()[0]);assert.equal(registry.descriptorRows()[0].field0,new DataView(bytes.buffer,bytes.byteOffset).getInt16(0,true));registry.destroyInfos();registry.destroyDescriptors();assert.equal(f.info.field1408.field4,f.info.field1408);
  retireRestoredInfo(f,f.info,surface);
 });
-import {createNativePetSaveFileLoading} from '../../web/native-pet-save-file-loading.js';
+import {createNativePetSaveFileLoading} from '../../web/petz/native-pet-save-file-loading.js';
 function installReadOnlyFilePlatform(f,mapPath=x=>x){
  const events=[],opened=new Set();f.world.getNativeModulePathBuffer=()=>new Uint8Array(1024);f.world.getNativePetSaveFileOpenProtection=()=>420;
  f.world.constructNativePetSaveFileInput=(path,mode,protection,virtualBase)=>{assert.deepEqual([mode,protection,virtualBase],[0xa1,420,1]);const name=Buffer.from(path.subarray(0,path.indexOf(0))).toString('latin1'),fd=fs.openSync(mapPath(name),'r');opened.add(fd);events.push('open');const input=createNativePetSaveInput(new Uint8Array(fs.readFileSync(fd)));return new Proxy(input,{get(target,name){if(name==='fileDescriptor')return fd;return target[name];}});};
@@ -86,7 +86,7 @@ test('file wrapper header-only read closes the real read-only handle without fst
 test('file-open failure reports native code6 and destroys the failed stream without reading',()=>{
  const f=setup(),events=[],input={fileDescriptor:-1};f.world.getShlGlobals=()=>({field38:new Uint8Array([46,0])});f.world.getNativeModulePathBuffer=()=>new Uint8Array(1024);f.world.getNativePetSaveFileOpenProtection=()=>420;f.world.constructNativePetSaveFileInput=()=>input;f.world.getNativeShellGlobalStorage=()=>({global668a84:{flag10:0}});f.world.reportNativePetSaveFileError=(...args)=>events.push(args);f.world.destroyNativePetSaveFileInput=x=>{assert.equal(x,input);events.push('destroy');};assert.equal(createNativePetSaveFileLoading(f.world).load('missing.pet',f.header,f.info,null,false),false);assert.deepEqual(events,[[6,'missing.pet',0x1597,0x1598,0x84a50000,1],'destroy']);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
-import {createNativePetRegistryLoading} from '../../web/native-pet-registry-loading.js';
+import {createNativePetRegistryLoading} from '../../web/petz/native-pet-registry-loading.js';
 function originalRegistryScan(){
  const originalBytes=original(),f=setup(originalBytes,false),h=f.heap,{surface}=installOriginalBitmapPlatform(f),namespace='C:\\PouncerSnapshot',directory=namespace+'\\Adopted Petz\\';
  const shl={field38:Uint8Array.from(namespace+'\0',x=>x.charCodeAt(0)),field278:2,flag364:0};f.world.getShlGlobals=()=>shl;f.world.getShell=()=>shl;
@@ -128,10 +128,10 @@ function retireRestoredInfo(f,info,surface){
  assert.equal(surface.diagnostics().ownedBitmaps,0);
  assert.equal(h.stackDiagnostics().frames,0);
 }
-import {createNativePetSaveFraming} from '../../web/native-pet-save-framing.js';
-import {createNativePetSaveCoordinator} from '../../web/native-pet-save-coordinator.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/native-pet-construction.js';
+import {createNativePetSaveFraming} from '../../web/petz/native-pet-save-framing.js';
+import {createNativePetSaveCoordinator} from '../../web/petz/native-pet-save-coordinator.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/petz/native-pet-construction.js';
 
 test('native save snapshots registered pets and synchronizes the last matching WORD identity before framing',()=>{
  const f=setup(),{surface}=installOriginalBitmapPlatform(f);f.world.getNativeNullSprite=()=>null;f.world.nextRandom=()=>0;f.world.getNativePetSaveCoordinatorStackBytes=n=>new Uint8Array(n);f.info.field9bc=123;
@@ -161,10 +161,10 @@ test('save coordinator yields genuine retry request and preserves ANSI filename 
  f.heap.bytes(f.header,2,1)[0]=80;assert.equal(dialog.value.args[1][0],0x80);assert.deepEqual(iterator.next(2),{value:false,done:true});assert.deepEqual(f.heap.diagnostics(),before);retireRestoredInfo(f,f.info,surface);
 });
 test('native memory framing reloads original owners with valid checksums and preserved thumbnail without changing source',()=>{const source=original(),f=setup(source),{surface}=installOriginalBitmapPlatform(f);assert.equal(f.read(false),true);const picture=f.heap.readPointer(f.info,0x1404),headerBefore=f.heap.bytes(f.header).slice(),frame=createNativePetSaveFraming(f.world).frame(f.header,f.info);assert.equal(frame.success,true);assert.equal(f.heap.readPointer(f.info,0x1404),picture);assert.deepEqual(f.heap.bytes(f.header),headerBefore);assert.notEqual(frame.bytes.buffer,source.buffer);const g=setup(frame.bytes),other=installOriginalBitmapPlatform(g);assert.equal(g.read(false),true);assert.equal(g.info.field5bb88.field4,f.info.field5bb88.field4);const savedDib=f.heap.readPointer(picture,4),loadedDib=g.heap.readPointer(g.heap.readPointer(g.info,0x1404),4);assert.deepEqual(g.world.globalLock(loadedDib),f.world.globalLock(savedDib));g.world.globalUnlock(loadedDib);f.world.globalUnlock(savedDib);assert.deepEqual(g.heap.bytes(g.info,0x5bc44,64),f.heap.bytes(f.info,0x5bc44,64));assert.equal(g.input.position,frame.bytes.length);assert.deepEqual(original(),source);retireRestoredInfo(g,g.info,other.surface);retireRestoredInfo(f,f.info,surface);});
-import {createNativePetSaveOutput} from '../../web/native-pet-save-output.js';
-import {createNativePetSaveWriting} from '../../web/native-pet-save-writing.js';
-import {createBrowserUuidPlatform} from '../../web/browser-uuid-platform.js';
-import {NativeRandom} from '../../web/goal-selection.js';
+import {createNativePetSaveOutput} from '../../web/petz/native-pet-save-output.js';
+import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
+import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
+import {NativeRandom} from '../../web/petz/goal-selection.js';
 
 function legacyFile({breed='Boxer',bitmap=true,corrupt=false,trailing=false}={}){
  const originalBytes=original(),thumbnail=bitmap?originalBytes.subarray(bodyEnd(originalBytes)+15):new Uint8Array(),bytes=new Uint8Array(0x320+0x81c4+thumbnail.length+(trailing?4:0)),d=new DataView(bytes.buffer),write=(o,s)=>bytes.set(Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),o);
@@ -216,7 +216,7 @@ async function version2File(pregnant){
  const f=setup(),{surface}=installOriginalBitmapPlatform(f);assert.equal(f.read(false),true);
  const h=f.heap,info=f.info;h.bytes(info,0x5bc44,64).fill(0);
  if(pregnant){
-  const {createNativeGenomeCopy}=await import('../../web/native-genome-copy.js'),{createNativeLnzObjectConstruction}=await import('../../web/native-lnz-object-construction.js'),{createNativeLnzObjectCopy}=await import('../../web/native-lnz-object-copy.js'),{createNativeAncestryCopy}=await import('../../web/native-ancestry-copy.js');
+  const {createNativeGenomeCopy}=await import('../../web/petz/native-genome-copy.js'),{createNativeLnzObjectConstruction}=await import('../../web/petz/native-lnz-object-construction.js'),{createNativeLnzObjectCopy}=await import('../../web/petz/native-lnz-object-copy.js'),{createNativeAncestryCopy}=await import('../../web/petz/native-ancestry-copy.js');
   info.field5bb90=createNativeGenomeCopy(f.world).construct(f.world.allocateNativePetConstruction(24),info.field5bb88);
   const unborn=createNativeLnzObjectConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x5a764));createNativeLnzObjectCopy(f.world).assign(unborn,info.field1414);info.field5bba0=unborn;
   info.field5bb94=createNativeAncestryCopy(f.world).clone(info.field5bbb4);info.field5bb8c=1;
@@ -255,7 +255,7 @@ test('version2 rejects a raw-stream checksum when normalized pregnancy count cha
 
 async function missingBreedLoader({exists=true,screensaver=0,shutoff=1,open=true}={}){
  const f=setupLegacy({installed:'Unavailable'}),events=[],shell=f.world.getShlGlobals();shell.field38=Uint8Array.from('C:\\Snapshot\0',c=>c.charCodeAt(0));Object.assign(shell,{flag2b:0,field550:0,field540:{window:true},field518:{module:true}});
- const {nativePlainHeapRecord}=await import('../../web/native-actor-storage.js'),{initializeNativeErrorMessageGlobals}=await import('../../web/native-error-message.js');
+ const {nativePlainHeapRecord}=await import('../../web/petz/native-actor-storage.js'),{initializeNativeErrorMessageGlobals}=await import('../../web/petz/native-error-message.js');
  const options=nativePlainHeapRecord(f.heap,f.heap.registerStaticStorage(new Uint8Array(0x200)),0,0x200);options.flag10=1;f.heap.bytes(options,0x173,1)[0]=shutoff;
  const ssv={flag10:screensaver},input=Object.create(f.input);Object.defineProperty(input,'fileDescriptor',{value:open?7:-1});let closed=false,destroyed=false;
  Object.assign(f.world,{getNativeModulePathBuffer:()=>new Uint8Array(1024),getNativePetSaveFileOpenProtection:()=>420,getNativeApplicationGlobals:()=>options,getNativeShellGlobalStorage:()=>({global668a84:ssv}),getNativeRuntimeMemory:()=>f.heap,
@@ -300,6 +300,6 @@ test('file-open diagnostic uses SSv suppression and yields the existing native E
 });
 
 test('synchronous quarantine boundary exposes one resumable loader without reopening or repeating delete',async()=>{
- const {claimNativeTaskContinuation}=await import('../../web/native-runtime-continuation.js'),f=await missingBreedLoader({shutoff:0});let request;
+ const {claimNativeTaskContinuation}=await import('../../web/petz/native-runtime-continuation.js'),f=await missingBreedLoader({shutoff:0});let request;
  assert.throws(()=>f.api.load(...f.args),e=>{request=e.continuation;return Boolean(request);});const task=claimNativeTaskContinuation(request);assert.equal(task.next().value.kind,'file-delete');assert.equal(task.next(1).value.kind,'file-move');assert.deepEqual(task.next(1),{done:true,value:false});assert.equal(f.events.filter(x=>Array.isArray(x)&&x[0]==='open').length,1);assert.equal(f.events.filter(x=>Array.isArray(x)&&x[0]==='delete').length,1);f.retire();
 });

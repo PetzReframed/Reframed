@@ -23,8 +23,8 @@ from petz.server import handler_for
 class DeploymentTests(unittest.TestCase):
     def test_game_routes_and_research_routes_are_separate(self):
         for path in ('/', '/api/health', '/api/runtime-config', '/api/native-help',
-                     '/browser-native-application-host.js', '/native-wasm-kernels.wasm',
-                     '/browser-voice-recognizer-worker.js', '/content/help.md',
+                     '/petz/browser-native-application-host.js', '/petz/native-wasm-kernels.wasm',
+                     '/petz/browser-voice-recognizer-worker.js', '/content/help.md',
                      '/content/images/intro.png', '/content/images/petz5-reframed-logo.jxl', '/content/images/Logo.2.JXL', '/voice/vosk/model.tar.gz',
                      '/api/native-application/manifest.json', '/api/rehoming/pets', '/api/rehoming/pets/' + 'a1' * 12 + '/preview',
                      '/api/rehoming/name-rules'):
@@ -150,7 +150,7 @@ class DeploymentTests(unittest.TestCase):
             thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
             url=f'http://127.0.0.1:{server.server_port}'
             try:
-                for path in ('/api/health','/api/runtime-config','/','/browser-native-application-worker.js','/native-wasm-kernels.wasm'):
+                for path in ('/api/health','/api/runtime-config','/','/petz/browser-native-application-worker.js','/petz/native-wasm-kernels.wasm'):
                     with urlopen(url+path,timeout=5) as answer:
                         self.assertEqual(answer.status,200)
                         self.assertEqual(answer.headers['Cross-Origin-Opener-Policy'],'same-origin')

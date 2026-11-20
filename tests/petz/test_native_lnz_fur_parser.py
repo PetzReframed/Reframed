@@ -89,8 +89,8 @@ class NativeLnzFurParserTests(unittest.TestCase):
                              "paints": [int(value) for token in tokens if ":" in token for value in token.split(":")]})
         program = r"""
 import fs from "node:fs";
-import {createNativeLnzFurParser} from "./web/native-lnz-fur-parser.js";
-import {createNativeLnzFurLifecycle} from "./web/native-lnz-fur-lifecycle.js";
+import {createNativeLnzFurParser} from "./web/petz/native-lnz-fur-parser.js";
+import {createNativeLnzFurLifecycle} from "./web/petz/native-lnz-fur-lifecycle.js";
 const headers=JSON.parse(fs.readFileSync(0,"utf8")),v=()=>({field0:null,field4:0,field8:0}),owned=new Set();
 const fur={field0:{field8:67},field4:new Int32Array(10),field2c:new Int32Array(15)};
 for(const key of ["field68","field74","field80","field94","fielda0"])fur[key]=v();

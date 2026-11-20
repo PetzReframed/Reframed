@@ -1,4 +1,4 @@
-import { createNativeRawFrameAlignment } from "/native-raw-frame-alignment.js";
+import { createNativeRawFrameAlignment } from "/petz/native-raw-frame-alignment.js";
 
 export default async function runNativeRawFrameAlignmentTests(test, equal) {
   function frame(x, z, species = "cat", bx = 0, bz = 0) {

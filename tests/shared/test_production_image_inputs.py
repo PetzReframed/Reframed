@@ -191,7 +191,7 @@ class ImageInputsTests(unittest.TestCase):
                      'browser-voice-capture-worklet.js': 'export const worklet=1;',
                      'shared.js': 'export const value=' + json.dumps('asset-free compiled data ' * 300) + ';',
                      'style.css': 'body{color:black;}\n' * 300,
-                     'index.html': '<link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script>',
+                     'index.html': '<link rel="stylesheet" href="/petz/style.css"><script type="module" src="/petz/app.js"></script>',
                      'vendor/fflate.js': 'export const codec=1;', 'vendor/fflate.LICENSE': 'fixture license',
                      # The picture keeper's worker and the JPEG XL codec files the compiler also takes (build_web_release.mjs).
                      'browser-picture-keep-worker.js': "import {value} from './shared.js';globalThis.pictureWorker=value;",

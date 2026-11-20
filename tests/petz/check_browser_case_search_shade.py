@@ -33,7 +33,7 @@ OUT = ROOT / 'local' / 'search-dim'
 FIXTURE = '/tests/petz/native-browser-cheat-fixture.js'
 CHEATS = 'R=>R.cheatOptions.snapshot()'
 # The level the game last applied to its picture and the one the search shows, as level indices (8 = full).
-LEVEL = r"""async R=>{const {nativeSurfaceBrightnessIndex,NATIVE_SURFACE_BRIGHTNESS_TRANSFORMS:t}=await import('/native-surface-brightness.js'),w=R.owners.world,i=nativeSurfaceBrightnessIndex(w.global6443bc|0);
+LEVEL = r"""async R=>{const {nativeSurfaceBrightnessIndex,NATIVE_SURFACE_BRIGHTNESS_TRANSFORMS:t}=await import('/petz/native-surface-brightness.js'),w=R.owners.world,i=nativeSurfaceBrightnessIndex(w.global6443bc|0);
  return{game:i,search:w.nativeCaseSearch.level(),table:Array.from(t[i<0?8:i])};}"""
 BUTTON = "()=>{const b=document.querySelector('[data-case-search-button=true]'),r=b.getBoundingClientRect(),root=b.closest('[data-case-search=true]');return{rect:[r.left,r.top,r.right,r.bottom],hidden:root.hidden,filter:getComputedStyle(b).filter};}"
 SKIP = 'R=>{const s=R.owners.world.global66ab54?.execution;return s?[s.field140,s.field144,s.field148,s.field14c]:null;}'
@@ -125,7 +125,7 @@ def run(browser, origin, runtime):
             field = certificate.locator(f'[data-native-control-id="{key}"]')
             if field.count() and field.is_enabled(): field.fill(f'ShadeKit{i + 1}')
         certificate.locator('[data-native-control-id="1"]').click(); certificate.wait_for(state='detached', timeout=60000)
-        wait_native('async R=>{const {nativeSurfaceBrightnessIndex}=await import("/native-surface-brightness.js"),w=R.owners.world;return nativeSurfaceBrightnessIndex(w.global6443bc|0)===8&&w.nativeCaseSearch.level()===8;}', timeout=300)
+        wait_native('async R=>{const {nativeSurfaceBrightnessIndex}=await import("/petz/native-surface-brightness.js"),w=R.owners.world;return nativeSurfaceBrightnessIndex(w.global6443bc|0)===8&&w.nativeCaseSearch.level()===8;}', timeout=300)
         page.wait_for_timeout(1000)
         after = page.evaluate(BUTTON); assert after['filter'] == 'none' and not after['hidden'], after
         # The Case may still have been settling into the Nursery at the dark sample (the world ran on

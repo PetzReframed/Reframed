@@ -1,24 +1,24 @@
-import {createNativeAreaActivation} from '../../web/native-area-activation.js';
-import {createNativeSurfaceDestruction} from '../../web/native-surface-destruction.js';
+import {createNativeAreaActivation} from '../../web/petz/native-area-activation.js';
+import {createNativeSurfaceDestruction} from '../../web/petz/native-surface-destruction.js';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {nativeEditorAreaTables,isNativeEditorDrawPortTable} from '../../web/native-editor-area-construction.js';
-import {createNativeEditorGlobals} from '../../web/native-editor-globals.js';
-import {createNativeEditorBackdrop} from '../../web/native-editor-backdrop.js';
-import {createNativeEditorBitmap} from '../../web/native-editor-bitmap.js';
-import {createNativeTextureBitmap,createNativeTextureBitmapStorage} from '../../web/native-texture-bitmap.js';
-import {createNativeRawMemory} from '../../web/native-raw-memory.js';
-import {createNativeMemoryLoading} from '../../web/native-memory-loading.js';
-import {createNativeMemoryDestruction} from '../../web/native-memory-destruction.js';
-import {createNativeMenuStrings} from '../../web/native-menu-strings.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {constructNativeWorldRenderer} from '../../web/native-world-renderer-construction.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {nativeEditorAreaTables,isNativeEditorDrawPortTable} from '../../web/petz/native-editor-area-construction.js';
+import {createNativeEditorGlobals} from '../../web/petz/native-editor-globals.js';
+import {createNativeEditorBackdrop} from '../../web/petz/native-editor-backdrop.js';
+import {createNativeEditorBitmap} from '../../web/petz/native-editor-bitmap.js';
+import {createNativeTextureBitmap,createNativeTextureBitmapStorage} from '../../web/petz/native-texture-bitmap.js';
+import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
+import {createNativeMemoryLoading} from '../../web/petz/native-memory-loading.js';
+import {createNativeMemoryDestruction} from '../../web/petz/native-memory-destruction.js';
+import {createNativeMenuStrings} from '../../web/petz/native-menu-strings.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {constructNativeWorldRenderer} from '../../web/petz/native-world-renderer-construction.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
 const module={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'},text=p=>Buffer.from(p).toString().split('\0')[0];
 function bmp(w=2,h=2){const stride=(w*3+3)&-4,b=new Uint8Array(54+stride*h),d=new DataView(b.buffer);d.setUint16(0,0x4d42,true);d.setUint32(2,b.length,true);d.setUint32(10,54,true);d.setUint32(14,40,true);d.setInt32(18,w,true);d.setInt32(22,h,true);d.setUint16(26,1,true);d.setUint16(28,24,true);for(let y=0;y<h;y++)for(let x=0;x<w;x++)b.set([9,25,99],54+y*stride+x*3);return b;}
 function fixture(input=bmp()){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),gdi=createBrowserSurfacePlatform(heap),shell={flag18:0,field518:{},field52c:0,field520:0,field298:24,field29c:0,field2a0:0,field2a4:1024,field2a8:768},error={code:0,parameter:'',previousCode:0},events=[],world={...heap.hostServices,...gdi.hostServices,...createNativeEditorGlobals(heap,module).hostServices,getShlGlobals:()=>shell,getShell:()=>shell,updateInitGasGuage(){},getRawMemoryErrorState:()=>error,reportRawMemoryDiagnostic(...a){events.push(['diagnostic',...a]);},getNativeEditorBackdropStackBytes:(_a,n)=>new Uint8Array(n).fill(0x7d),getNativeEditorBitmapStackBytes:(_a,n)=>new Uint8Array(n).fill(0x7d),getNativePictureFrameBitmapStackBytes:(_a,n)=>new Uint8Array(n).fill(0x7d),getNativeSurfaceFillStackBytes:n=>new Uint8Array(n),findResource:()=>input,sizeofResource:()=>input.length,loadResource:()=>input,lockResource:r=>r,freeResource(){},resetNativeAlpoInputCursor:(...a)=>events.push(['cursor',...a]),reportNativeEditorBitmapError401380:(...a)=>events.push(['error',...a])};world.global662cb0=heap.registerStaticStorage(new Uint8Array(1064));const info=new DataView(world.global662cb0.buffer,world.global662cb0.byteOffset,1064);info.setUint32(0,40,true);info.setUint16(12,1,true);world.global662cb0.set([1,2,3,0],40+248*4);world.global662cd8=heap.bytes(world.global662cb0,40,1024);world.global663388=heap.registerStaticStorage(Uint8Array.from({length:256},(_,i)=>i));world.global6626b0=gdi.hostServices.createCompatibleDC(null);world.global6626b4=gdi.hostServices.createCompatibleDC(null);world.global6626b8=gdi.hostServices.createCompatibleDC(null);const area=createNativeAreaStorage(heap,world.allocateNativePetConstruction(0x102c),'editor');area.field0=nativeEditorAreaTables(module).root;heap.bytes(area,0x6aa,256).fill(0);area.fieldcec=5;const views=createNativeHeapRecordViews(heap,area);views.pointers.add(0xce8);const name=views.record(0xce8,4);name.field0=null;createNativeMenuStrings(world).assignText(name,Buffer.from('Backdrop.bmp\0'));createNativeRawMemory(world).construct(heap.bytes(area,0xd9c,32),null);const renderer=constructNativeWorldRenderer(world.allocateNativePetConstruction(0xbc),world),surfaces=createNativeWorldRendererSurfaces(world);world.global668e30=renderer;for(const k of['field8','fieldc'])renderer[k]=surfaces.constructSurface(world.allocateNativePetConstruction(0xac));return{heap,gdi,world,shell,area,name,renderer,events,error,api:createNativeEditorBackdrop(world)};}
@@ -49,7 +49,7 @@ test('the next scene retires the Editor draw-port backdrop through the surface v
 // with one button whose answer nothing reads. The readers are not tasks, so the box is handed to the application's task
 // owner and the reader goes on; the boxes of one run come in their order, each with its own file name.
 test('a failed validation hands its message to the application task owner and goes on',async()=>{
- const {initializeNativeErrorMessageGlobals}=await import('../../web/native-error-message.js'),{claimNativeTaskContinuation,isNativeTaskContinuation}=await import('../../web/native-runtime-continuation.js');
+ const {initializeNativeErrorMessageGlobals}=await import('../../web/petz/native-error-message.js'),{claimNativeTaskContinuation,isNativeTaskContinuation}=await import('../../web/petz/native-runtime-continuation.js');
  const f=fixture(new Uint8Array(8)),w=f.world,queued=[],decode=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));delete w.reportNativeEditorBitmapError401380;
  const shell=w.getShlGlobals();Object.assign(shell,{flag2b:0,field550:0});const app={field34:0};
  Object.assign(w,{getNativeRuntimeMemory:()=>f.heap,getNativeErrorMessageStackBytes:n=>new Uint8Array(n),getNativeShellGlobalStorage:()=>({global668a84:null}),getNativeApplicationGlobals:()=>app,global6587d0:0,

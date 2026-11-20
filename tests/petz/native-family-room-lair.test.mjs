@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES,isNativeLairTable} from '../../web/native-family-room-lair.js';
-import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES,isNativeLairTable} from '../../web/petz/native-family-room-lair.js';
+import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
 test('Lair owns actual Alpo storage and Family Room overrides only module-owned root/member/head',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},api=createNativeFamilyRoomLair(world);
  const base=api.construct(world.allocateNativePetConstruction(0x3c6c));

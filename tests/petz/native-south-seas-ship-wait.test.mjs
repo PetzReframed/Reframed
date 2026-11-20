@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeTextureBitmapStorage} from '../../web/native-texture-bitmap.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativeStackStorage} from '../../web/native-stack-storage.js';
-import {createNativeFilmstripLoading,initializeNativeFilmstripCache} from '../../web/native-filmstrip-loading.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativeSouthSeasProps} from '../../web/native-south-seas-props.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeTextureBitmapStorage} from '../../web/petz/native-texture-bitmap.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeStackStorage} from '../../web/petz/native-stack-storage.js';
+import {createNativeFilmstripLoading,initializeNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativeSouthSeasProps} from '../../web/petz/native-south-seas-props.js';
 // The South Seas ship while it waits (bug-fixes.md, "The South Seas ship jumps back while it waits"). The original
 // Host RunUpdate 10001350 pushes "WaitA" again on a failed 15% draw (1000142d..10001454), so the group's last frame is
 // followed by its first; the port queues the same number of frames as a turn back and out again. Each run below

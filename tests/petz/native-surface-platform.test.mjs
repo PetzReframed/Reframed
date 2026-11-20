@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createNativeSurfacePlatform} from '../../web/native-surface-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createNativeSurfacePlatform} from '../../web/petz/native-surface-platform.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},s=createNativeWorldRendererSurfaces(world).constructSurface(world.allocateNativePetConstruction(0xac)),info=world.allocateNativePetConstruction(1064),shell={field298:24};world.global662cb0=info;world.global6626b0={compatibleDC:true};world.global6626b4={dibDC:true};world.getShell=()=>shell;s.field14=13;s.field18=7;s.field8=24;const ops=createNativeSurfacePlatform(world);return{heap,world,s,info,shell,d:new DataView(heap.bytes(info).buffer),run:(b,c)=>ops.initializeNativeSurfacePlatform43d970(s,0,b,c)};}
 test('compatible bitmap uses actual returned handle and native zero pixel-pointer path',()=>{
  const f=fixture(),handle={bitmap:true};f.world.createCompatibleBitmap=(dc,w,h)=>{assert.equal(dc,f.world.global6626b0);assert.deepEqual([w,h],[13,7]);return handle;};

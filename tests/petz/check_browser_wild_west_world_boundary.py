@@ -27,12 +27,12 @@ from tests.petz.check_browser_vase_send import close_game
 ROOT=Path(__file__).parents[2]
 # How far the room's boundary lies outside the client rectangle: left, top, right, bottom.
 OUTSIDE={'Wild West':(400,1200,400,200),'Back Yard':(200,1200,200,200)}
-BOUNDARY=r"""async R=>{const{createNativeAlpoPhysicsArea}=await import('/native-alpo-physics-area.js');const w=R.owners.world,a=w.global66a820,o={};createNativeAlpoPhysicsArea(w).invoke(a,a.field0,0xf0,o);return[o.field0,o.field4,o.field8,o.fieldc];}"""
+BOUNDARY=r"""async R=>{const{createNativeAlpoPhysicsArea}=await import('/petz/native-alpo-physics-area.js');const w=R.owners.world,a=w.global66a820,o={};createNativeAlpoPhysicsArea(w).invoke(a,a.field0,0xf0,o);return[o.field0,o.field4,o.field8,o.fieldc];}"""
 RECT=r"""async(R,C,G,token)=>{const{world:w,heap:h,manager:m}=R.owners,a=m.actors.slice(0,m.actorCount).filter(Boolean).find(x=>h.token(x)===token);if(!a)return null;const s=a.execution;return{tick:w.getShlGlobals().field368,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:s.field3b64===w.global66a820,held:s.field3c38===w.global66a338&&!!s.field3c38};}"""
 CASE=r"""R=>{const{world:w,heap:h}=R.owners,a=w.global66ab54,s=a.execution,b=h.bytes(a,0x3bb0,16),d=new DataView(b.buffer,b.byteOffset,16);return{handle:[0,4,8,12].map(i=>d.getInt32(i,true)),rect:[s.field140,s.field144,s.field148,s.field14c],held:s.field3c38===w.global66a338};}"""
 centre=lambda r:((r[0]+r[2])//2,(r[1]+r[3])//2)
 # The ball's own SetDrawPt with a point 9,000 outside each edge in turn; the edge it is held at; then back where it lay.
-HELD=r"""async(R,C,G,token)=>{const{createNativeAlpoDrawPoint}=await import('/native-alpo-draw-point.js');const{world:w,heap:h,manager:m}=R.owners,a=m.actors.slice(0,m.actorCount).filter(Boolean).find(x=>h.token(x)===token),s=a.execution,d=createNativeAlpoDrawPoint(a,w);
+HELD=r"""async(R,C,G,token)=>{const{createNativeAlpoDrawPoint}=await import('/petz/native-alpo-draw-point.js');const{world:w,heap:h,manager:m}=R.owners,a=m.actors.slice(0,m.actorCount).filter(Boolean).find(x=>h.token(x)===token),s=a.execution,d=createNativeAlpoDrawPoint(a,w);
  const rect=()=>[s.field140,s.field144,s.field148,s.field14c],home=rect(),cx=(home[0]+home[2])>>1,cy=(home[1]+home[3])>>1,at=(x,y)=>{d.setDrawPoint({},x,y);return rect();};
  const edges=[at(cx-9000,cy)[0],at(cx,cy-9000)[1],at(cx+9000,cy)[2],at(cx,cy+9000)[3]];at(cx,cy);return{edges,home,back:rect(),clips:s.flag3665&255};}"""
 

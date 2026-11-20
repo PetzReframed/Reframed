@@ -1,4 +1,4 @@
-"""Read-only evidence for the Editor's sounds (web/native-editor-sounds.js): Add / Remove Sounds (dialog 208), its
+"""Read-only evidence for the Editor's sounds (web/petz/native-editor-sounds.js): Add / Remove Sounds (dialog 208), its
 list, XSoundPlay 1000ec30 and the saved playscene's sound files."""
 from hashlib import sha256
 from pathlib import Path

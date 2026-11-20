@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {createNativeBreedVocalActions} from '../../web/native-breed-vocal-actions.js';
-import {createNativePetActionMapping} from '../../web/native-pet-action-mapping.js';
-import {createNativeBreedStartupValues,NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/native-breed-startup-values.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativeBreedVocalActions} from '../../web/petz/native-breed-vocal-actions.js';
+import {createNativePetActionMapping} from '../../web/petz/native-pet-action-mapping.js';
+import {createNativeBreedStartupValues,NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 
 const original={skip:!process.env.PETZ_GAME_DIR};
 async function setup(name){

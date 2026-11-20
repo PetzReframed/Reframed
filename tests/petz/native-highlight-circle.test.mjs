@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createNativeHighlightCircle} from '../../web/native-highlight-circle.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createNativeHighlightCircle} from '../../web/petz/native-highlight-circle.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeHighlightCircleStackBytes:n=>new Uint8Array(n).fill(0xa5)};
  const alloc=n=>world.allocateNativePetConstruction(n),s=createNativeWorldRendererSurfaces(world).constructSurface(alloc(0xac)),p=createNativeHeapRecordViews(heap,alloc(96)).record(16,64);

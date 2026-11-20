@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeLegacySkateboardBehavior} from '../../web/native-legacy-skateboard-behavior.js';
-import {createNativeSkateboardBehaviorRegistration,nativeSkateboardBehaviorTables,NATIVE_SKATEBOARD_MODULE_SHA256} from '../../web/native-legacy-skateboard-registration.js';
-import {createNativeDogbedBehaviorRegistration,nativeDogbedBehaviorTables,NATIVE_DOGBED_MODULE_SHA256} from '../../web/native-legacy-dogbed-registration.js';
-import {createNativeSledBehaviorRegistration,nativeSledBehaviorTables,NATIVE_SLED_MODULE_SHA256} from '../../web/native-sled-behavior-registration.js';
-import {createNativeBehaviorRegistration} from '../../web/native-behavior-registration.js';
-import {initializeNativeBehaviorRegistryStorage,getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry,releaseNativeBehaviorRegistries} from '../../web/native-behavior-registry.js';
-import {NATIVE_BEHAVIOR_REGISTRY_DATA} from '../../web/native-behavior-registry-data.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeLegacySkateboardBehavior} from '../../web/petz/native-legacy-skateboard-behavior.js';
+import {createNativeSkateboardBehaviorRegistration,nativeSkateboardBehaviorTables,NATIVE_SKATEBOARD_MODULE_SHA256} from '../../web/petz/native-legacy-skateboard-registration.js';
+import {createNativeDogbedBehaviorRegistration,nativeDogbedBehaviorTables,NATIVE_DOGBED_MODULE_SHA256} from '../../web/petz/native-legacy-dogbed-registration.js';
+import {createNativeSledBehaviorRegistration,nativeSledBehaviorTables,NATIVE_SLED_MODULE_SHA256} from '../../web/petz/native-sled-behavior-registration.js';
+import {createNativeBehaviorRegistration} from '../../web/petz/native-behavior-registration.js';
+import {initializeNativeBehaviorRegistryStorage,getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry,releaseNativeBehaviorRegistries} from '../../web/petz/native-behavior-registry.js';
+import {NATIVE_BEHAVIOR_REGISTRY_DATA} from '../../web/petz/native-behavior-registry-data.js';
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),w={...h.hostServices,getNativeLegacySkateboardBehaviorStackBytes:n=>new Uint8Array(n).fill(0xa5),getRawMemoryErrorState:()=>({}),reportRawMemoryDiagnostic(){}},module={container:'Toyz/Skateboard.toy',sha256:NATIVE_SKATEBOARD_MODULE_SHA256};
  function actor(){const raw=w.allocateNativePetConstruction(0x5000),views=createNativeHeapRecordViews(h,raw);for(const o of[0,0x130,0x3d50,0x4b1c])views.pointers.add(o);for(const offset of[0x3b7c,0x4b10,0x4ba0,0x4fc0])for(const n of[0,4,8,12])views.pointers.add(offset+n);const s=raw.execution=views.record(0,0x5000,{bytes:[0x3c8c]});s.field0={address:0x5b7e28};s.field130={field4:0x4fc0-0x130};raw.field130=s.field130;const head=views.record(0x4fc0,12);Object.assign(head,{field0:NATIVE_REFERENCE_LINK_BASE_VTABLE,field4:head,field8:head});raw.head=head;for(const o of[0x3b7c,0x4b10,0x4ba0])Object.defineProperty(s,'field'+o.toString(16),{value:constructNativeSpriteReference(views.record(o,16))});raw.fudgers={'0x1e0':{field74:0}};return raw;}
  const pet=actor(),board=actor(),empty=actor(),other=actor(),cursor=actor(),s=pet.execution;s.field4900=-1;s.field3e04=11;s.field3d50={field0:{address:0x5bf1ec}};s.field4b1c=board;s.field3cc4=s.field3cc8=100;board.execution.field3c68=7;board.execution.field3c6c=8;Object.defineProperty(board.execution,'flag3c8c',{configurable:true,get:()=>h.bytes(board)[0x3c8c],set:x=>{h.bytes(board)[0x3c8c]=x;}});board.execution.flag3c8c=1;

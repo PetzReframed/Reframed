@@ -1,5 +1,5 @@
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {createNativeFrameConstraints} from '../../web/native-frame-constraints.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {createNativeFrameConstraints} from '../../web/petz/native-frame-constraints.js';
 import {liftPoint} from './native-back-yard-selected-dig-fixture.js';
 export {liftPoint};
 export function install(R,id){

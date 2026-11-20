@@ -1,9 +1,9 @@
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePhenotypeMixHelpers} from '../../web/native-phenotype-mix-helpers.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePhenotypeMixHelpers} from '../../web/petz/native-phenotype-mix-helpers.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {createNativePhenotypeMixGeometry} from '../../web/native-phenotype-mix-geometry.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {createNativePhenotypeMixGeometry} from '../../web/petz/native-phenotype-mix-geometry.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),make=()=>createNativeLnzStorage(heap,heap.hostServices.allocateNativePetConstruction(0x1e274)),receiver=make(),source=make(),calls=[],frames=[];const world={getNativePhenotypeMixGeometryStackBytes:n=>{assert.equal(n,12);const b=new Uint8Array(n).fill(0xcd);frames.push(b);return b;}};receiver.field0={address:0x5aa99c};source.field0={address:0x5aa99c};return{heap,make,receiver,source,calls,frames,world};}
 test('geometry selects balls/moves/projects, copies raw rows, remaps endpoints and delegates lines/clothing',()=>{
  const f=fixture(),r=f.receiver,s=f.source;s.field8=2;s.fieldc=1;r.field8=10;s.field12904=2;s.field12908.set([0,11,12,13,14,1,21,22,23,24]);s.field1b26c=1;s.field1b270.set([2,0,55]);s.field3210=1;

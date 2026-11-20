@@ -9,7 +9,7 @@ from tests.petz.prepare_native_circus_candidate import ROOT,candidate_rows,famil
 
 class CircusCandidateTransport(unittest.TestCase):
     def test_overlay_preserves_existing_common_export_and_exact_prior_rows(self):
-        path=ROOT/'web/native-family-room-toy-resource-inventory.js'
+        path=ROOT/'web/petz/native-family-room-toy-resource-inventory.js'
         before=path.read_bytes()
         prefix,existing=before.decode().split('export const NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY = ',1)
         result=family_inventory_overlay().decode()

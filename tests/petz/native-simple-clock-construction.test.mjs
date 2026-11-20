@@ -1,15 +1,15 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {register} from 'node:module';
 register('./fixtures/simple-clock-candidates/loader.mjs',import.meta.url);
-const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
-const {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyTables}=await import('../../web/native-family-room-toy-construction.js');
-const {createNativeFamilyRoomToyFactory}=await import('../../web/native-family-room-toy-factory.js');
-const {createNativeFamilyRoomToyInitialization}=await import('../../web/native-family-room-toy-initialization.js');
-const {createNativeFamilyRoomToyPhases}=await import('../../web/native-family-room-toy-phases.js');
-const {createNativeToyUpdateVirtuals}=await import('../../web/native-toy-update-virtuals.js');
-const {createNativeActorDeletion}=await import('../../web/native-actor-deletion.js');
-const {isNativeSimpleClockTable,isNativeSimpleClockHostTable}=await import('../../web/native-simple-clock.js');
-const {nativeLoadInfoStorage}=await import('../../web/native-breed-load-info.js');
-const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/native-family-room-toy-resource-inventory.js');
+const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+const {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyTables}=await import('../../web/petz/native-family-room-toy-construction.js');
+const {createNativeFamilyRoomToyFactory}=await import('../../web/petz/native-family-room-toy-factory.js');
+const {createNativeFamilyRoomToyInitialization}=await import('../../web/petz/native-family-room-toy-initialization.js');
+const {createNativeFamilyRoomToyPhases}=await import('../../web/petz/native-family-room-toy-phases.js');
+const {createNativeToyUpdateVirtuals}=await import('../../web/petz/native-toy-update-virtuals.js');
+const {createNativeActorDeletion}=await import('../../web/petz/native-actor-deletion.js');
+const {isNativeSimpleClockTable,isNativeSimpleClockHostTable}=await import('../../web/petz/native-simple-clock.js');
+const {nativeLoadInfoStorage}=await import('../../web/petz/native-breed-load-info.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
 const modules=['Art Deco Clock','School Clock'].map(name=>inventory.find(m=>m.container===`Toyz/${name}.toy`));
 function fixture(module){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),frames=[],world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1}),getNativeSimpleClockStackBytes:(_a,n)=>{const b=new Uint8Array(n).fill(0xa5);frames.push(b);return b;},getNativeClockDestructionStackBytes:(_a,n)=>new Uint8Array(n)},raw=world.allocateNativePetConstruction(0x3c8c),actor=createNativeFamilyRoomToyConstruction(world).construct(raw,module);return{heap,world,raw,actor,s:actor.execution,frames};}
 test('both source constructors preserve small tail padding and canonical displaced head through raw pointer aliases and actual deletion',()=>{

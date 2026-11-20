@@ -68,7 +68,7 @@ def main():
     self.send_data(200,b'{}','application/json');return
    super().do_GET()
   def send_file(self,path,content_type):
-   if urlsplit(self.path).path=='/app.js':self.send_data(200,path.read_bytes()+BEACON.encode('utf-8'),content_type);return
+   if urlsplit(self.path).path=='/petz/app.js':self.send_data(200,path.read_bytes()+BEACON.encode('utf-8'),content_type);return
    super().send_file(path,content_type)
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
  profile=out/'profile';shutil.rmtree(profile,ignore_errors=True);process=None

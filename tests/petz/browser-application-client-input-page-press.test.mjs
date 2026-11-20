@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserApplicationClientInput} from '../../web/browser-application-client-input.js';
-import {createBrowserApplicationInputPlatform} from '../../web/browser-application-input-platform.js';
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createBrowserApplicationClientInput} from '../../web/petz/browser-application-client-input.js';
+import {createBrowserApplicationInputPlatform} from '../../web/petz/browser-application-input-platform.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 // PetzApp::DoWndProc 403590 releases the capture on a button-up only when the other button's flag is clear, and the
 // original popup loops (the Paint Can colours, a picture frame) eat WM_RBUTTONUP, so after such a popup a left drag
 // leaves the game window holding the capture. A press on the page's own controls (File > Save Petz) is then a fresh

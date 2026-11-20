@@ -1,4 +1,4 @@
-"""Port windows under the game's modal dialogs, on the production page (web/browser-port-window-stacking.js).
+"""Port windows under the game's modal dialogs, on the production page (web/petz/browser-port-window-stacking.js).
 
 With a port window open, the game opens a modal dialog by itself. The window covers the menu bar, so the check posts
 the main window the WM_COMMAND the menu would send: Options > Screen Saver Options (0x4e2c; 4b2df0 ends in the

@@ -1,13 +1,13 @@
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeEditorAreaConstruction,nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
-import {createNativeEditorGlobals} from '../../web/native-editor-globals.js';
-import {createNativeEditorOutline} from '../../web/native-editor-outline.js';
-import {createNativeEditorAreaState} from '../../web/native-editor-area-state.js';
-import {createNativeSurfaceMapAllocation} from '../../web/native-surface-map-allocation.js';
-import {createNativeMenuStrings} from '../../web/native-menu-strings.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeEditorAreaConstruction,nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
+import {createNativeEditorGlobals} from '../../web/petz/native-editor-globals.js';
+import {createNativeEditorOutline} from '../../web/petz/native-editor-outline.js';
+import {createNativeEditorAreaState} from '../../web/petz/native-editor-area-state.js';
+import {createNativeSurfaceMapAllocation} from '../../web/petz/native-surface-map-allocation.js';
+import {createNativeMenuStrings} from '../../web/petz/native-menu-strings.js';
 const module={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'},text=p=>Buffer.from(p).toString().split('\0')[0];
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),globals=createNativeEditorGlobals(heap,module),world={...heap.hostServices,...globals.hostServices,updateInitGasGuage(){},getNativeAreaConstructionScratch:()=>new Uint8Array(0x34),getScriptCallbackGlobals:()=>({field4fc:3}),getShlGlobals:()=>({field518:{},flag18:0,flag2d:1}),getNativeEditorConstructionStackBytes:()=>new Uint8Array(0x214),getNativeEditorStringLoadStackBytes:n=>new Uint8Array(n),getNativeEditorAreaStateStackBytes:(_a,n)=>new Uint8Array(n).fill(0x7d),getNativeEditorOutlineStackBytes:(_a,n)=>new Uint8Array(n).fill(0x7d),readNativeEditorOption(){},loadStringA:(_m,_i,out)=>{out[0]=0;return 0;},global66a094:null,global66a810:{field4c:null,field50:0}},area=createNativeEditorAreaConstruction(world).construct(world.allocateNativePetConstruction(0x102c),module),outline=createNativeEditorOutline(world),actor=outline.construct(world.allocateNativePetConstruction(0x3ccc),module,area),map=createNativeSurfaceMapAllocation(world).construct(world.allocateNativePetConstruction(32),128,128,8);map.field0=nativeEditorAreaTables(module).surface;area.fieldc28=map;heap.writePointer(area,0xcf0,actor);const v=createNativeHeapRecordViews(heap,area),vec=o=>{v.pointers.add(o);return v.record(o,12);};return{heap,world,area,actor,map,globals,vec,api:createNativeEditorAreaState(world)};}
 function words(h,p,n){const b=h.bytes(p),d=new DataView(b.buffer,b.byteOffset,b.length);return Array.from({length:n},(_,i)=>d.getInt32(i*4,true));}

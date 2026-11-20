@@ -1,15 +1,15 @@
 // Explicit manual-appearance test setup, never a natural-genotype claim.
 // Original fixture files are not written. Only imported in-memory parent LnZ is edited.
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {createNativeLnzSaveReading} from '../../web/native-lnz-save-reading.js';
-import {createNativeLnzObjectConstruction} from '../../web/native-lnz-object-construction.js';
-import {createNativePetSaveWriting} from '../../web/native-pet-save-writing.js';
-import {openBrowserNativePetStorage} from '../../web/browser-native-pet-storage.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {createNativeLnzInputStream} from '../../web/native-lnz-texture-row.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {createNativeLnzSaveReading} from '../../web/petz/native-lnz-save-reading.js';
+import {createNativeLnzObjectConstruction} from '../../web/petz/native-lnz-object-construction.js';
+import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
+import {openBrowserNativePetStorage} from '../../web/petz/browser-native-pet-storage.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {createNativeLnzInputStream} from '../../web/petz/native-lnz-texture-row.js';
 const nil=x=>x===null||x===undefined||x===0;
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const expected=Object.freeze({Pouncer:{adult:[20,120],juvenile:[21,121]},Jeep:{adult:[110,130],juvenile:[111,131]}});

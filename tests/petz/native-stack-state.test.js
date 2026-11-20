@@ -1,4 +1,4 @@
-import { saveNativeStackState, restoreNativeStackState } from "/native-stack-state.js";
+import { saveNativeStackState, restoreNativeStackState } from "/petz/native-stack-state.js";
 
 export default async function(test, equal, assert) {
   function fixture() {

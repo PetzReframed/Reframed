@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativePetzProfile,NATIVE_PETZ_PROFILE_DIALOG,NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/native-petz-profile.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativePetzProfile,NATIVE_PETZ_PROFILE_DIALOG,NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/petz/native-petz-profile.js';
 const put=(b,s)=>b.set(Uint8Array.from(s+'\0',c=>c.charCodeAt(0))),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 function fixture(count=2){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),rows=heap.hostServices.allocateNativePetConstruction(count*0x430);

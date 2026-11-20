@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {nativeLnzFurAllocationView} from '../../web/native-lnz-fur-storage.js';
-import {createNativePhenotypeColorArea} from '../../web/native-phenotype-color-area.js';
-import {createNativePhenotypeMixHelpers} from '../../web/native-phenotype-mix-helpers.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {nativeLnzFurAllocationView} from '../../web/petz/native-lnz-fur-storage.js';
+import {createNativePhenotypeColorArea} from '../../web/petz/native-phenotype-color-area.js';
+import {createNativePhenotypeMixHelpers} from '../../web/petz/native-phenotype-mix-helpers.js';
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),w={...h.hostServices,getNativePhenotypeColorAreaStackBytes:n=>new Uint8Array(n)},a=w.allocateNativePetConstruction,r=createNativeLnzStorage(h,a(0x1e274)),fur=nativeLnzFurAllocationView(a(0xb0),'fur');fur.field0=r;r.field3214=fur;r.field8=1;fur.field94.field0=nativeLnzFurAllocationView(a(12),'ints');fur.field94.field0.set([16,17,18]);r.fieldf7d4.set([2,3,4]);return{h,w,a,r,fur,api:createNativePhenotypeColorArea(w)};}
 test('5c retains original fur areas across repeated changes and updates added definition only on category change',()=>{const f=fixture();f.api.change(f.r,0,7);assert.deepEqual([...f.fur.field68.field0],[2,0]);assert.equal(f.r.fieldf7d4[0],7);f.api.change(f.r,0,8);assert.equal(f.fur.field68.field4,1);f.api.change(f.r,1,9);assert.deepEqual([...f.fur.field68.field0],[2,0,3,1]);assert.equal(f.r.field15110[7],9);f.r.field15110[7]=55;f.api.change(f.r,1,9);assert.equal(f.r.field15110[7],55);assert.equal(f.h.stackDiagnostics().frames,0);});
 test('negative mapped area skips explicit preservation but still changes live category',()=>{const f=fixture();f.fur.field94.field0[0]=13;f.api.change(f.r,0,5);assert.equal(f.fur.field68.field4,0);assert.equal(f.r.fieldf7d4[0],5);});

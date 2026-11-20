@@ -1,18 +1,18 @@
-import {createNativeBannerGlobals} from '../../web/native-banner-globals.js';
-import {createNativeBannerSpriteConstruction} from '../../web/native-banner-sprite-construction.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
+import {createNativeBannerGlobals} from '../../web/petz/native-banner-globals.js';
+import {createNativeBannerSpriteConstruction} from '../../web/petz/native-banner-sprite-construction.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from '../../web/native-scene-candidate-query.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {NATIVE_WEATHER_PARTICLE_TABLES} from '../../web/native-weather-particles.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES} from '../../web/native-family-room-lair.js';
-import {nativePictureFrameTables,NATIVE_PICTURE_FRAME_MODULES} from '../../web/native-family-room-picture-frame.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from '../../web/petz/native-scene-candidate-query.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {NATIVE_WEATHER_PARTICLE_TABLES} from '../../web/petz/native-weather-particles.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES} from '../../web/petz/native-family-room-lair.js';
+import {nativePictureFrameTables,NATIVE_PICTURE_FRAME_MODULES} from '../../web/petz/native-family-room-picture-frame.js';
 import {familyToyRoots} from './native-family-toy-get-speed.js';
-import {nativeFamilyRoomBackgroundTables} from '../../web/native-family-room-background.js';
-import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
+import {nativeFamilyRoomBackgroundTables} from '../../web/petz/native-family-room-background.js';
+import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},ops=createNativeSceneCandidateQuery(world),output={field0:world.allocateNativePetConstruction(4),field4:0,field8:1},filter={field0:NATIVE_PET_SCENE_PREDICATE,fieldc:0};return{heap,world,ops,output,filter};}
 const actor=(pet=true,flag=0)=>({execution:{field0:{address:pet?0x5b7e28:0x5b5510},flag1c8:flag,field3430:{flag8:0}}});
 
@@ -57,7 +57,7 @@ test('native predicate error frees owned query temporary without destroying borr
  assert.throws(()=>f.ops.query({field110:[foreign],field114:1,flag109:0},f.output,f.filter),e=>e===error);assert.deepEqual(freed,[1,4]);assert.equal(f.heap.bytes(f.output.field0).length,4);assert.equal(f.output.field4,0);
 });
 test('stack predicate mode is raw DWORD even when its reused reference view marks c as pointer',async()=>{
- const {createNativeHeapRecordViews}=await import('../../web/native-actor-storage.js');const f=fixture(),raw=f.world.allocateNativePetConstruction(16),views=createNativeHeapRecordViews(f.heap,raw);views.pointers.add(0);views.pointers.add(12);const filter=views.record(0,16);filter.field0=NATIVE_PET_SCENE_PREDICATE;filter.fieldc=0;
+ const {createNativeHeapRecordViews}=await import('../../web/petz/native-actor-storage.js');const f=fixture(),raw=f.world.allocateNativePetConstruction(16),views=createNativeHeapRecordViews(f.heap,raw);views.pointers.add(0);views.pointers.add(12);const filter=views.record(0,16);filter.field0=NATIVE_PET_SCENE_PREDICATE;filter.fieldc=0;
  assert.equal(filter.fieldc,null);const pet=actor();assert.equal(f.ops.predicate(filter,pet),pet);
  new DataView(f.heap.bytes(raw).buffer).setInt32(12,2,true);assert.equal(f.ops.predicate(filter,pet),null);
 });
@@ -83,12 +83,12 @@ test('kind predicate dispatch reloads predicate and actor tables after unavailab
 });
 
 test('kind predicate filters real canonical ENV and toy actors through unavailable byte and inherited false kind',async()=>{
- const {createNativeAdoptionBackgroundConstruction}=await import('../../web/native-adoption-background-construction.js');
- const {constructNativeAdoptionEnvironmentSprite}=await import('../../web/native-adoption-sprite-construction.js');
- const {createNativeAdoptionDoor}=await import('../../web/native-adoption-door.js');
- const {createNativeAdoptionStarterToyConstruction}=await import('../../web/native-adoption-starter-toy-construction.js');
- const {createNativeAdoptionBallConstruction}=await import('../../web/native-adoption-ball-construction.js');
- const {NATIVE_TOY_RESOURCE_INVENTORY}=await import('../../web/native-toy-resource-inventory.js');
+ const {createNativeAdoptionBackgroundConstruction}=await import('../../web/petz/native-adoption-background-construction.js');
+ const {constructNativeAdoptionEnvironmentSprite}=await import('../../web/petz/native-adoption-sprite-construction.js');
+ const {createNativeAdoptionDoor}=await import('../../web/petz/native-adoption-door.js');
+ const {createNativeAdoptionStarterToyConstruction}=await import('../../web/petz/native-adoption-starter-toy-construction.js');
+ const {createNativeAdoptionBallConstruction}=await import('../../web/petz/native-adoption-ball-construction.js');
+ const {NATIVE_TOY_RESOURCE_INVENTORY}=await import('../../web/petz/native-toy-resource-inventory.js');
  const f=fixture(),alloc=n=>f.world.allocateNativePetConstruction(n),module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'};
  const actors=[constructNativeAdoptionEnvironmentSprite(f.heap,alloc(0x3d2c),f.world,module),createNativeAdoptionDoor(f.world).construct(alloc(0x3ca4))];
  for(const kind of ['background','post'])actors.push(createNativeAdoptionBackgroundConstruction(f.world).construct(alloc(0x3c84),module,kind));
@@ -115,9 +115,9 @@ test('native count scans all direct predicates before recursive children without
 });
 
 test('admission screens canonical Hart and weather owners, rejecting forged tables',async()=>{
- const {createNativeHartConstruction}=await import('../../web/native-hart-construction.js');
- const {createNativeWeatherParticles}=await import('../../web/native-weather-particles.js');
- const {createNativeWeatherSpriteConstruction}=await import('../../web/native-weather-sprite-construction.js');
+ const {createNativeHartConstruction}=await import('../../web/petz/native-hart-construction.js');
+ const {createNativeWeatherParticles}=await import('../../web/petz/native-weather-particles.js');
+ const {createNativeWeatherSpriteConstruction}=await import('../../web/petz/native-weather-sprite-construction.js');
  const f=fixture(),alloc=n=>f.world.allocateNativePetConstruction(n);
  const actors=[createNativeHartConstruction(f.world).construct(alloc(0x3f8c))];
  for(const kind of ['rain','snow']){

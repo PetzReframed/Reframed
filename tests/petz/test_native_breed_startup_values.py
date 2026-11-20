@@ -12,7 +12,7 @@ from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 class NativeBreedStartupValuesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = Path('web/native-breed-startup-values.js').read_text()
+        source = Path('web/petz/native-breed-startup-values.js').read_text()
         cls.rows = json.loads(source.split('Object.freeze(', 1)[1].split('.map(row', 1)[0])
         cls.exe = pefile.PE(str(Path(os.environ['PETZ_GAME_DIR']) / 'Petz 5.exe'))
         assert sha256(cls.exe.__data__).hexdigest() == '908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'

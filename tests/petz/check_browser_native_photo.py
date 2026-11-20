@@ -81,7 +81,7 @@ PHOTO = r"""R=>{const {world,heap}=R.owners,d=world.getNativeApplicationGlobals(
 FILE = r"""(R,C,G,name)=>{const {world}=R.owners,fs=world,f=fs.fopen('C:\\Petz\\PetzPix\\'+name+'\0','rb\0');if(!f)return null;const out=[];const b=new Uint8Array(4096);let n;while((n=fs.fread(b,1,4096,f))>0)out.push(...b.subarray(0,n));fs.fclose(f);return out;}"""
 TICK = "()=>entryModule.applicationSession.snapshot().application.tick"
 POSTCARD = '[data-native-dialog-id="225"]'
-STORED_PHOTOS = r"""async()=>{const {openBrowserNativePhotoStorage}=await import('/browser-native-photo-storage.js'),store=await openBrowserNativePhotoStorage();try{return (await store.loadFiles()).map(f=>({name:f.name,path:f.path,bytes:Array.from(f.bytes)}));}finally{store.close();}}"""
+STORED_PHOTOS = r"""async()=>{const {openBrowserNativePhotoStorage}=await import('/shared/browser-native-photo-storage.js'),store=await openBrowserNativePhotoStorage();try{return (await store.loadFiles()).map(f=>({name:f.name,path:f.path,bytes:Array.from(f.bytes)}));}finally{store.close();}}"""
 # The Postcards state: strip index 6590c0, photo offset 659770/659774, background flag 65976c, the chosen
 # picture's slot in 658acc, and the postcard 659760 (a packed 24-bit DIB) with its first pixels.
 CARD = r"""R=>{const {world,heap}=R.owners,h=world.global659760;let card=null;if(h){const p=world.globalLock(h),b=heap.bytes(p,0,46),v=new DataView(b.buffer,b.byteOffset,40);card={width:v.getInt32(4,true),height:v.getInt32(8,true),bits:v.getUint16(14,true),size:world.globalSize(h),first:[...b.subarray(40,46)]};world.globalUnlock(h);}
@@ -89,7 +89,7 @@ CARD = r"""R=>{const {world,heap}=R.owners,h=world.global659760;let card=null;if
 # Pixels drawn into an owner-drawn choice (its own canvas inside the button).
 CHOICE = "id=>{const c=document.querySelector(`[data-native-dialog-id=\"225\"] [data-native-control-id=\"${id}\"] canvas`);if(!c)return -1;const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,seen=new Set();for(let i=0;i<d.length;i+=4)if(d[i+3])seen.add(d[i]<<16|d[i+1]<<8|d[i+2]);return seen.size;}"
 CWD = "R=>{const b=new Uint8Array(260);R.owners.world.getCurrentDirectoryA(260,b);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));}"
-FREE_NAME = "async R=>{const {createNativePhotoDialog}=await import('/native-photo-dialog.js'),b=new Uint8Array(256);return createNativePhotoDialog(R.owners.world).freeName(b);}"
+FREE_NAME = "async R=>{const {createNativePhotoDialog}=await import('/petz/native-photo-dialog.js'),b=new Uint8Array(256);return createNativePhotoDialog(R.owners.world).freeName(b);}"
 
 
 def picture_bytes(width, height, bgr):

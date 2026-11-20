@@ -3,7 +3,7 @@
 Its own server on a free port with PETZ_SKIP_PREGAME (a fresh profile starts in the Adoption Center). It needs the
 Windows-1252 font packets (asset-layout.md, Fonts): PETZ_ASSETS_DIR selects the asset directory.
 The pet picked here is named through the naming dialog (163), whose two edits have the original WM_CHAR filter:
-- typed, a character becomes the byte an ANSI window receives on an English Windows (web/native-ansi-text.js): an
+- typed, a character becomes the byte an ANSI window receives on an English Windows (web/petz/native-ansi-text.js): an
   accented Latin letter or a Windows-1252 symbol stays, a Latin letter of another code page becomes its best fit
   (C for C with caron), a character with no Windows-1252 byte is the '?' the filter refuses, the same through a
   phone keyboard and a finished IME composition; pasted text is not filtered (as in the original).
@@ -41,7 +41,7 @@ def mounted_path(stem):
 TYPED = [('Zo\u00e9', 'Zo\u00e9'), ('M\u00fc\u00f1\u00df\u00c5\u00f8', 'M\u00fc\u00f1\u00df\u00c5\u00f8'), ('\u0160\u20ac\u0153\u017d', '\u0160\u20ac\u0153\u017d'), ('\u201cQ\u201d\u2026\u2122', '\u201cQ\u201d\u2026\u2122'),
          ('\u010cert\u0142\u0151', 'Certlo'), ('\uff21\uff42', 'Ab'), ('\u05d0\u05d1x\u0416', 'x'), ('a\U0001F600b', 'ab'), ('Ta/b:c&\u00e9', 'Tabc\u00e9')]
 ROSTER_BYTES = "R=>{const w=R.owners.world,h=R.owners.heap;return Array.from({length:w.global66aa04},(_,i)=>{const b=h.bytes(w.global66aa00,i*0x430+2,256);return Array.from(b.subarray(0,b.indexOf(0)));});}"
-STORED = "async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),s=await openBrowserNativePetStorage();try{return(await s.loadFiles()).map(f=>f.path).sort();}finally{s.close();}}"
+STORED = "async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),s=await openBrowserNativePetStorage();try{return(await s.loadFiles()).map(f=>f.path).sort();}finally{s.close();}}"
 # The Case's rectangle on the page (its sprite bounds scaled to the client element).
 CASE_RECT = "R=>{const {world,windows}=R.owners,a=world.global66ab54,r=R.owners.heap.bytes(a,0x140,16),d=new DataView(r.buffer,r.byteOffset,16),c=windows.clientElement(world.getShlGlobals().field540),b=c.getBoundingClientRect(),k=b.width/c.clientWidth;return{x:b.left+d.getInt32(0,true)*k,y:b.top+d.getInt32(4,true)*k,width:(d.getInt32(8,true)-d.getInt32(0,true))*k,height:(d.getInt32(12,true)-d.getInt32(4,true))*k};}"
 TEXT = "e=>e.value??e.textContent"

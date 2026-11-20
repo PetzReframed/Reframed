@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePetStateBounceDock} from '../../web/native-pet-state-bounce-dock.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
+import {createNativePetStateBounceDock} from '../../web/petz/native-pet-state-bounce-dock.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution,calls=[];
@@ -101,7 +101,7 @@ test('a caught MouseSprite keeps Alpo SetUsed 4a88f0, SetHolder 4a86e0 and the R
 // A pounce that lands on the Enchanted or Haunted Box marks it used: both modules' +274 is a bare
 // RET 4 (Enchanted Box 10002300, Haunted Box 10002860), reached from StatePouncing's exit.
 test('the Enchanted and Haunted Box SetUsed (+274) is the modules\' RET 4',async()=>{
- const {nativeEnchantedBoxTables}=await import('../../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../../web/native-enchanted-box-resource-inventory.js');
+ const {nativeEnchantedBoxTables}=await import('../../web/petz/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../../web/petz/native-enchanted-box-resource-inventory.js');
  const api=createNativePetStateBounceDock({});
  for(const container of['Toyz/Enchanted Box.toy','Toyz/Haunted Box.toy']){const {sha256}=NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY.find(r=>r.container===container),table=nativeEnchantedBoxTables(Object.freeze({container,sha256})).root,box={execution:{field0:table}};assert.equal(api.invoke(box,table,0x274,{}),undefined,container);}
 });

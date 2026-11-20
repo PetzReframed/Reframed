@@ -1,19 +1,19 @@
-import {createBrowserWorldCheckpoint} from '../../web/browser-world-checkpoint.js';
-import {createNativeOberonStorage} from '../../web/native-oberon-construction.js';
+import {createBrowserWorldCheckpoint} from '../../web/petz/browser-world-checkpoint.js';
+import {createNativeOberonStorage} from '../../web/petz/native-oberon-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeWildWestAreaConstruction,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web/native-wild-west-area-construction.js';
-import {createNativeWildWestRoomContents} from '../../web/native-wild-west-room-contents.js';
-import {createNativeWildWestFinds} from '../../web/native-wild-west-finds.js';
-import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyTables} from '../../web/native-family-room-toy-construction.js';
-import {createNativeDesertTortoise} from '../../web/native-desert-tortoise.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeHostObjectSaving} from '../../web/native-host-object-saving.js';
-import {createNativeHostSavedObjects} from '../../web/native-host-saved-objects.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
-import {createBrowserOptionFilePlatform} from '../../web/browser-option-file-platform.js';
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeWildWestAreaConstruction,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web/petz/native-wild-west-area-construction.js';
+import {createNativeWildWestRoomContents} from '../../web/petz/native-wild-west-room-contents.js';
+import {createNativeWildWestFinds} from '../../web/petz/native-wild-west-finds.js';
+import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeDesertTortoise} from '../../web/petz/native-desert-tortoise.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeHostObjectSaving} from '../../web/petz/native-host-object-saving.js';
+import {createNativeHostSavedObjects} from '../../web/petz/native-host-saved-objects.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
+import {createBrowserOptionFilePlatform} from '../../web/petz/browser-option-file-platform.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
 const ansi=s=>new TextEncoder().encode(s+'\0');
 // Run with the process-only Wild West candidate loader. Resource/Alpo initialization
 // is deliberately outside this serializer/loader ownership fixture.

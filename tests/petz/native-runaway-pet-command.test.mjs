@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeShellStorage} from '../../web/native-shell-construction.js';
-import {createNativePetRegistry} from '../../web/native-pet-registry.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createNativeRunawayPetCommand,NATIVE_RUNAWAY_PET_DIALOG} from '../../web/native-runaway-pet-command.js';
-import {createBrowserNativePetPersistence} from '../../web/browser-native-pet-persistence.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
+import {createNativePetRegistry} from '../../web/petz/native-pet-registry.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createNativeRunawayPetCommand,NATIVE_RUNAWAY_PET_DIALOG} from '../../web/petz/native-runaway-pet-command.js';
+import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),text=b=>typeof b==='string'?b:String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 function fixture(count=3){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[],shell={field38:ansi('C:\\Petz'),field550:0,field518:{},field540:{}},options={field34:0};

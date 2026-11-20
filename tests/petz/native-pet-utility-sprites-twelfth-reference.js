@@ -1,13 +1,13 @@
-import { isNativeUtilitySpriteTable, NATIVE_UTILITY_SPRITE_ROOT } from '../../web/native-utility-sprite-tables.js';
-import { createNativeAlpoConstruction, NATIVE_ALPO_CONSTRUCTION_VTABLES } from "../../web/native-alpo-construction.js";
-import { createNativeAlpoInitialization } from "../../web/native-alpo-initialization.js";
-import { createNativeAlpoIdAllocation } from "../../web/native-alpo-id-allocation.js";
-import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE } from "../../web/native-reference-link.js";
-import { NATIVE_PET_CONSTRUCTION_VTABLES } from "../../web/native-pet-construction.js";
-import { createNativeSceneMembership } from "../../web/native-scene-membership.js";
-import { nativeRuntimeMemoryFor } from "../../web/native-runtime-memory.js";
-import { createNativeActorStorage } from "../../web/native-actor-storage.js";
-import { nativeOberonSceneReferences } from "../../web/native-oberon-construction.js";
+import { isNativeUtilitySpriteTable, NATIVE_UTILITY_SPRITE_ROOT } from '../../web/petz/native-utility-sprite-tables.js';
+import { createNativeAlpoConstruction, NATIVE_ALPO_CONSTRUCTION_VTABLES } from "../../web/petz/native-alpo-construction.js";
+import { createNativeAlpoInitialization } from "../../web/petz/native-alpo-initialization.js";
+import { createNativeAlpoIdAllocation } from "../../web/petz/native-alpo-id-allocation.js";
+import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE } from "../../web/petz/native-reference-link.js";
+import { NATIVE_PET_CONSTRUCTION_VTABLES } from "../../web/petz/native-pet-construction.js";
+import { createNativeSceneMembership } from "../../web/petz/native-scene-membership.js";
+import { nativeRuntimeMemoryFor } from "../../web/shared/native-runtime-memory.js";
+import { createNativeActorStorage } from "../../web/petz/native-actor-storage.js";
+import { nativeOberonSceneReferences } from "../../web/petz/native-oberon-construction.js";
 
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.

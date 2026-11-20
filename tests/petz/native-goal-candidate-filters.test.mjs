@@ -1,11 +1,11 @@
-import {NATIVE_CURSOR_TABLES} from '../../web/native-cursor-construction.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
+import {NATIVE_CURSOR_TABLES} from '../../web/petz/native-cursor-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGoalCandidateFilters} from '../../web/native-goal-candidate-filters.js';
-import {createNativeGoalChaseFilter} from '../../web/native-goal-chase-filter.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {createNativeGoalCandidateFilters} from '../../web/petz/native-goal-candidate-filters.js';
+import {createNativeGoalChaseFilter} from '../../web/petz/native-goal-chase-filter.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=n=>heap.hostServices.allocateNativePetConstruction(n);
  const actor=createNativeActorStorage(heap,alloc(0x4be4),'pet'),descriptor=createNativeHeapRecordViews(heap,alloc(0x2c)).record(0,0x2c);

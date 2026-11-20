@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {browserCaptionDrag,moveBrowserNativeWindow} from '../../web/browser-caption-drag.js';
-import {createBrowserWindowPlatform} from '../../web/browser-window-platform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {browserCaptionDrag,moveBrowserNativeWindow} from '../../web/shared/browser-caption-drag.js';
+import {createBrowserWindowPlatform} from '../../web/petz/browser-window-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 
 // A DOM element stand-in: a page rectangle, listeners and pointer capture.
 function node({left=0,top=0,width=0,height=0,offsetWidth=width}={}){

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativePetIdentityInfo, NATIVE_EMPTY_IDENTITY_TEXT } from '../../web/native-pet-identity-info.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativePetIdentityInfo, NATIVE_EMPTY_IDENTITY_TEXT } from '../../web/petz/native-pet-identity-info.js';
 function fixture() {
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)});
   const world={...heap.hostServices,nextUnixTime:()=>123};

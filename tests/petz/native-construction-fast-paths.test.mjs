@@ -4,10 +4,10 @@
 // error messages as the mechanism it replaces.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeRuntimeMemory, nativeRuntimePointerWordsAreDirect } from "../../web/native-runtime-memory.js";
+import { createNativeRuntimeMemory, nativeRuntimePointerWordsAreDirect } from "../../web/shared/native-runtime-memory.js";
 import { createNativeActorStorage, nativeActorHasFudgerAlias, nativeActorHasFudgerAliases,
-  tryWriteNativeHeapRecordScalars } from "../../web/native-actor-storage.js";
-import { createNativeAlpoIdAllocation } from "../../web/native-alpo-id-allocation.js";
+  tryWriteNativeHeapRecordScalars } from "../../web/petz/native-actor-storage.js";
+import { createNativeAlpoIdAllocation } from "../../web/petz/native-alpo-id-allocation.js";
 
 const FUDGER_BYTES = [4, 0x34, 0x70, 0x7c];
 const aliasNames = index => Array.from({ length: 46 }, (_, i) => [

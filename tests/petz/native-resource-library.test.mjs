@@ -7,13 +7,13 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { createNativeResourceLibrary, createBorrowedNativeResourceLibrary,
   createNativeResourceLibraryStorage, createNativeResourceLibraryPointerStorage,
-  NATIVE_RESOURCE_LIBRARY_BASE_VTABLE, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE } from "../../web/native-resource-library.js";
-import { createNativeTextureResourcesFromPayload } from "../../web/native-texture-resources.js";
-import { createNativeTextureOwnership, createNativeTextureStorage } from "../../web/native-texture-ownership.js";
-import { createNativeTextureDataStorage } from "../../web/native-texture-images.js";
-import { createNativeTextureCacheStorage } from "../../web/native-texture-sources.js";
-import { createNativeTextureBitmapStorage } from "../../web/native-texture-bitmap.js";
-import { createNativeBitmapPaletteTables } from "../../web/native-texture-codec.js";
+  NATIVE_RESOURCE_LIBRARY_BASE_VTABLE, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE } from "../../web/petz/native-resource-library.js";
+import { createNativeTextureResourcesFromPayload } from "../../web/petz/native-texture-resources.js";
+import { createNativeTextureOwnership, createNativeTextureStorage } from "../../web/petz/native-texture-ownership.js";
+import { createNativeTextureDataStorage } from "../../web/petz/native-texture-images.js";
+import { createNativeTextureCacheStorage } from "../../web/petz/native-texture-sources.js";
+import { createNativeTextureBitmapStorage } from "../../web/petz/native-texture-bitmap.js";
+import { createNativeBitmapPaletteTables } from "../../web/petz/native-texture-codec.js";
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 function fixture() {

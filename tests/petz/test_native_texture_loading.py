@@ -88,8 +88,8 @@ class NativeTextureLoadingTests(unittest.TestCase):
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { createNativeTextureBitmap, createNativeTextureBitmapStorage } from './web/native-texture-bitmap.js';
-import { createNativeRawMemory } from './web/native-raw-memory.js';
+import { createNativeTextureBitmap, createNativeTextureBitmapStorage } from './web/petz/native-texture-bitmap.js';
+import { createNativeRawMemory } from './web/petz/native-raw-memory.js';
 const files = JSON.parse(fs.readFileSync(0, 'utf8')), opened = new Set(), handles = new Set(), seen = [];
 const globals = { flag18: 1, field38: '' };
 let expected;

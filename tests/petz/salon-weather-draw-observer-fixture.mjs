@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {nativeFrameActorDrawingFactory} from '../../web/native-world-frame-actor-drawing.js';
-import {createNativeKitchenPropPhases} from '../../web/native-kitchen-prop-phases.js';
-import {NATIVE_SALON_MODULE_SHA256} from '../../web/native-salon-construction.js';
-import {nativeSalonPropTables} from '../../web/native-salon-props.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {nativeFrameActorDrawingFactory} from '../../web/petz/native-world-frame-actor-drawing.js';
+import {createNativeKitchenPropPhases} from '../../web/petz/native-kitchen-prop-phases.js';
+import {NATIVE_SALON_MODULE_SHA256} from '../../web/petz/native-salon-construction.js';
+import {nativeSalonPropTables} from '../../web/petz/native-salon-props.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 export async function check(observedModule,observedFactoryModule){
  const table=nativeSalonPropTables({container:'Area/Salon.env',sha256:NATIVE_SALON_MODULE_SHA256}).weather;
  assert.equal(nativeFrameActorDrawingFactory(table),createNativeKitchenPropPhases);

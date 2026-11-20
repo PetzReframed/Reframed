@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES,isNativeLairTable} from '../../web/native-family-room-lair.js';
-import {nativeSnowSceneTables,NATIVE_SNOW_SCENE_MODULE_SHA256} from '../../web/native-snow-scene-construction.js';
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES,isNativeLairTable} from '../../web/petz/native-family-room-lair.js';
+import {nativeSnowSceneTables,NATIVE_SNOW_SCENE_MODULE_SHA256} from '../../web/petz/native-snow-scene-construction.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
 
 test('Snow Lair uses original derived tables and inherited physical Host routing',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices};

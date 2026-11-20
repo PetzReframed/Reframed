@@ -1,4 +1,4 @@
-import {nativeRuntimeSpan} from '../../web/native-runtime-memory.js';
+import {nativeRuntimeSpan} from '../../web/shared/native-runtime-memory.js';
 // One explicit selected attempt. No native calls except the forwarded original body.
 export const GIFTS=Object.freeze(['Ruby','Diamond','Emerald','Sapphire','ScarabA','ScarabB']);
 let b=null;const nil=x=>x==null||x===0;

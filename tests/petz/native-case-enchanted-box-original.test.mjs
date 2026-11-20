@@ -4,25 +4,25 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativeEnchantedBoxResourcesFromPayload} from '../../web/native-enchanted-box-resources.js';
-import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY} from '../../web/native-enchanted-box-resource-inventory.js';
-import {createNativeEnchantedBoxFactory} from '../../web/native-enchanted-box-factory.js';
-import {isNativeEnchantedBoxTable,isNativeHauntedBoxTable} from '../../web/native-enchanted-box-construction.js';
-import {createNativeToyModulePlatform} from '../../web/native-starter-toy-module-platform.js';
-import {createNativeDownloadRegistry} from '../../web/native-download-registry.js';
-import {createBorrowedNativeResourceLibrary} from '../../web/native-resource-library.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
-import {createNativeModuleUnloading} from '../../web/native-module-unloading.js';
-import {createNativeHostToyInitialization} from '../../web/native-host-toy-initialization.js';
+import {createNativeEnchantedBoxResourcesFromPayload} from '../../web/petz/native-enchanted-box-resources.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY} from '../../web/petz/native-enchanted-box-resource-inventory.js';
+import {createNativeEnchantedBoxFactory} from '../../web/petz/native-enchanted-box-factory.js';
+import {isNativeEnchantedBoxTable,isNativeHauntedBoxTable} from '../../web/petz/native-enchanted-box-construction.js';
+import {createNativeToyModulePlatform} from '../../web/petz/native-starter-toy-module-platform.js';
+import {createNativeDownloadRegistry} from '../../web/petz/native-download-registry.js';
+import {createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createNativeModuleUnloading} from '../../web/petz/native-module-unloading.js';
+import {createNativeHostToyInitialization} from '../../web/petz/native-host-toy-initialization.js';
 
 // Taking the Enchanted Box and the Haunted Box out of the Case and putting them back, in the saved
 // Family Room world. Pressing a Case row (Case input 4e1a5b, DownloadInfo::Load 463600) casts the
 // box's XDownload to ToySprite (its XDownload is its ToySprite, native-enchanted-box-factory.js), then
 // calls +2d8 InitToy 4eb890, +220 SetHolder 4a86e0 (the cursor) and +2a8 PlayFoleySound 4a8ce0;
 // both classes hold these imported bodies. A box released over the open inventory becomes a Case row first.
-const productionStackNames=[...readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
+const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 for(const container of ['Toyz/Enchanted Box.toy','Toyz/Haunted Box.toy'])
  test(`the ${container.slice(5,-4)} goes into the Case, comes back out on the cursor and drops in the room`,context=>runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,afterLiveTicks:async({world,heap,shell,provider,libraries,area})=>{

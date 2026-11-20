@@ -4,7 +4,7 @@
 // JPEG XL package and is rebuilt in memory, exactly, by the project's picture keeper (browser-picture-keep.js); a
 // filmstrip's FLM frames are then cut out of its sheet and checked against the size and SHA-256 the asset tree records
 // for them. Nothing rebuilt is stored.
-import {browserPictureKeeper} from '../browser-picture-keep.js';
+import {browserPictureKeeper} from '../shared/browser-picture-keep.js';
 import {readOddballzPalette,oddballzColourLookup,readOddballzSheetFilmstrip,readOddballzBitmapFrame} from './art.js';
 import {applyOddballzLnzModel,readOddballzLnz,readOddballzLnzModel} from './lnz.js';
 import {readOddballzBallzHeader} from './ballz.js';

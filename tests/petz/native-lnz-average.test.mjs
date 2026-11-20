@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeLnzAverage } from "../../web/native-lnz-average.js";
-import { createNativePetLnzGeometry } from "../../web/native-pet-lnz-geometry.js";
-import { createNativeCartesianPoseState } from "../../web/native-cartesian-pose-cache.js";
-import { createNativeLnzPaintStorage } from "../../web/native-lnz-lines-paint.js";
-import { NATIVE_REFERENCE_LINK_VTABLE } from "../../web/native-reference-link.js";
+import { createNativeLnzAverage } from "../../web/petz/native-lnz-average.js";
+import { createNativePetLnzGeometry } from "../../web/petz/native-pet-lnz-geometry.js";
+import { createNativeCartesianPoseState } from "../../web/petz/native-cartesian-pose-cache.js";
+import { createNativeLnzPaintStorage } from "../../web/petz/native-lnz-lines-paint.js";
+import { NATIVE_REFERENCE_LINK_VTABLE } from "../../web/petz/native-reference-link.js";
 
 const scalarFields=[0x118d8,0x118dc,0x118e0,0x118e4,0x118e8,0x118ec,0x118f4,0x118fc,0x11900,0x118f0,0x118f8].map(n=>`field${n.toString(16)}`);
 function lnz() {

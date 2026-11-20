@@ -1,9 +1,9 @@
-import {openBrowserNativePhotoStorage} from '../browser-native-photo-storage.js';
-import {createBrowserPictureGallery} from '../browser-picture-gallery.js';
-import {browserPictureKeeper} from '../browser-picture-keep.js';
-import {nativeUnixTime} from '../browser-system-time.js';
-import {browserPictureJxlLayout} from '../browser-picture-jxl.js';
-import {encodePhotoRgbPng} from '../browser-photo-encoding.js';
+import {openBrowserNativePhotoStorage} from '../shared/browser-native-photo-storage.js';
+import {createBrowserPictureGallery} from '../shared/browser-picture-gallery.js';
+import {browserPictureKeeper} from '../shared/browser-picture-keep.js';
+import {nativeUnixTime} from '../shared/browser-system-time.js';
+import {browserPictureJxlLayout} from '../shared/browser-picture-jxl.js';
+import {encodePhotoRgbPng} from '../shared/browser-photo-encoding.js';
 import {ODDBALLZ_GALLERY_DATABASE,listOddballzAutoPhotos,readOddballzAutoPhoto} from './storage.js';
 
 // Old Playpen captures used a bottom-up, 256-color DIB.

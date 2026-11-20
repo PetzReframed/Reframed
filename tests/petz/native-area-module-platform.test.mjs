@@ -1,13 +1,13 @@
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAreaModulePlatform} from '../../web/native-area-module-platform.js';
-import {createNativeResourceModuleRegistry,nativeResourceModuleReferences} from '../../web/native-texture-resources.js';
-import {createNativeFamilyRoomResourcesFromPayload} from '../../web/native-family-room-resources.js';
-import {createNativeAdoptionResourcesFromPayload} from '../../web/native-adoption-resources.js';
-import {createNativeCircusResourcesFromPayload} from '../../web/native-circus-resources.js';
-import {createNativeNurseryResourcesFromPayload} from '../../web/native-nursery-resources.js';
-import {createNativeEditorResourcesFromPayload} from '../../web/native-editor-resources.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAreaModulePlatform} from '../../web/petz/native-area-module-platform.js';
+import {createNativeResourceModuleRegistry,nativeResourceModuleReferences} from '../../web/petz/native-texture-resources.js';
+import {createNativeFamilyRoomResourcesFromPayload} from '../../web/petz/native-family-room-resources.js';
+import {createNativeAdoptionResourcesFromPayload} from '../../web/petz/native-adoption-resources.js';
+import {createNativeCircusResourcesFromPayload} from '../../web/petz/native-circus-resources.js';
+import {createNativeNurseryResourcesFromPayload} from '../../web/petz/native-nursery-resources.js';
+import {createNativeEditorResourcesFromPayload} from '../../web/petz/native-editor-resources.js';
 const r=spawnSync('.venv/Scripts/python.exe',['-c',`import json
 from petz.import_assets import load_project_assets
 from petz.native_family_room_resources import native_family_room_resource_packet

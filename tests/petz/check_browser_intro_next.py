@@ -58,9 +58,9 @@ ROWS="""s=>{const w=document.querySelector(s+' [role=dialog]');return{rows:[...w
 UNAVAILABLE=json.loads((ROOT/'web/content/ui-en.json').read_text(encoding='utf-8'))['localFiles.gameUnavailable']
 # Before Run: a pet (made here by tests/test_rehoming.build_pet) in the pet store and a song of the player's in Local Files.
 SEED="""async([pet,song])=>{const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),now=Math.floor(Date.now()/1000);
- const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),pets=await openBrowserNativePetStorage();
+ const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),pets=await openBrowserNativePetStorage();
  try{await pets.commit({name:'Biscuit.pet',bytes:bytes(pet),stat:{ctime:now,mtime:now},expectedId:null});}finally{pets.close?.();}
- const lf=await import('/browser-local-files-store.js'),store=await lf.openBrowserLocalFilesStore();
+ const lf=await import('/petz/browser-local-files-store.js'),store=await lf.openBrowserLocalFilesStore();
  try{await store.put({folder:'songz',name:'Tune.wav',bytes:bytes(song),stat:{ctime:now,mtime:now}});lf.setBrowserLocalFilesActive(localStorage,(await store.list()).length);}finally{store.close?.();}}"""
 def wav(samples=400):
  data=bytes(128+(i*7)%64 for i in range(samples))
@@ -83,7 +83,7 @@ def welcome(browser,origin,runtime,changelog=None,seed=False,**options):
  if changelog is not None:context.route('**/content/changelog.json',lambda route:route.fulfill(status=200,content_type='application/json',body=changelog,headers={'Cache-Control':'no-store'}))
  page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
  def idle():
-  page.evaluate("async()=>{window.entryModule=await import('/app.js');}");page.wait_for_function("()=>entryModule.applicationSession?.snapshot().phase==='idle'",timeout=30000)
+  page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");page.wait_for_function("()=>entryModule.applicationSession?.snapshot().phase==='idle'",timeout=30000)
  page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));idle()
  if seed:page.evaluate(SEED,[base64.b64encode(build_pet()).decode(),base64.b64encode(wav()).decode()]);page.reload();idle()  # the player's files, stored before Run
  assert page.get_by_role('link').count()==0 and 'Discord' not in page.locator('main').inner_text(),'the Run overlay must not carry the Discord link'

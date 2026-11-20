@@ -1,9 +1,9 @@
-import {createNativePhenotypeMixHelpers} from '../../web/native-phenotype-mix-helpers.js';
+import {createNativePhenotypeMixHelpers} from '../../web/petz/native-phenotype-mix-helpers.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {nativeLnzFurAllocationView} from '../../web/native-lnz-fur-storage.js';
-import {nativePhenotypeFurTraitArea} from '../../web/native-phenotype-fur-trait.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {nativeLnzFurAllocationView} from '../../web/petz/native-lnz-fur-storage.js';
+import {nativePhenotypeFurTraitArea} from '../../web/petz/native-phenotype-fur-trait.js';
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),w=h.hostServices,source=createNativeLnzStorage(h,w.allocateNativePetConstruction(0x1e274));return{h,w,source};}
 test('without fur actual LnZ trait sign selects0 or-1 across signed boundaries',()=>{const f=fixture();for(const value of[-2147483648,-1,0,1,2147483647]){f.source.fieldf7d4[511]=value;assert.equal(nativePhenotypeFurTraitArea(f.source,511),value>=0?0:-1);}});
 test('actual fur vector reads live selected DWORD and wraps subtraction without consulting count or capacity',()=>{const f=fixture(),fur=nativeLnzFurAllocationView(f.w.allocateNativePetConstruction(0xb0),'fur'),raw=f.w.allocateNativePetConstruction(16),data=new DataView(raw.buffer);fur.field94.field0=raw;fur.field94.field4=0;fur.field94.field8=0;f.source.field3214=fur;for(const value of[-2147483648,-1,0,13,14,2147483647]){data.setInt32(12,value,true);assert.equal(nativePhenotypeFurTraitArea(f.source,3),(value-14)|0);}assert.throws(()=>nativePhenotypeFurTraitArea(f.source,4),/allocation|range|bounds/i);f.w.freeNativePetConstruction(raw);assert.throws(()=>nativePhenotypeFurTraitArea(f.source,0),/freed/);});

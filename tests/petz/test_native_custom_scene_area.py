@@ -1,6 +1,6 @@
 """Read-only evidence for what a custom playscene's Area (Editor.env Area_Editor, table 202dc) answers to toys and pets:
 the slots it inherits through import thunks, its own bodies, and its region interface (table 202a4).
-web/native-alpo-event-sound.js, native-area-permissions.js, native-sprite-hole.js, native-sprite-flowers.js and the
+web/petz/native-alpo-event-sound.js, native-area-permissions.js, native-sprite-hole.js, native-sprite-flowers.js and the
 Area dispatchers of native-plan-dig.js, native-pet-state-action.js, native-pet-lnz-libraries.js,
 native-pet-relationship-predicates.js and native-pet-lure-mouse.js."""
 from hashlib import sha256

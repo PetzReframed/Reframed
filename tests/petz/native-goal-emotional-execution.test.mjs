@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeGoalEmotionalExecution} from '../../web/native-goal-emotional-execution.js';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetConstruction} from '../../web/native-pet-construction.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeGoalEmotionalExecution} from '../../web/petz/native-goal-emotional-execution.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetConstruction} from '../../web/petz/native-pet-construction.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[];
  const registry={field0:Array.from({length:26},(_,i)=>({field0:{address:i===24?0x5be268:0},flag14:i===3?1:0})),field4:26};

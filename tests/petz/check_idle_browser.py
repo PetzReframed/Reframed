@@ -193,7 +193,7 @@ with sync_playwright() as p:
                  (1, 2147483647), (-2147483648, 2147483647), (2147483647, -2147483648), (7, 7)]
     cases = [[value, first, last] for first, last in endpoints for value in values]
     mapped_values = page.evaluate("""async cases => {
-        const { map0To100ToRange } = await import('/goal-selection.js');
+        const { map0To100ToRange } = await import('/petz/goal-selection.js');
         return cases.map(args => map0To100ToRange(...args));
     }""", cases)
     assert len(mapped_values) == len(cases) == 3355
@@ -206,7 +206,7 @@ with sync_playwright() as p:
                    for width in [-2147483648, -77, -76, -75, -2, 0, 24, 75, 2147483647]
                    for flag in [0, 1, 255]]
     matches = page.evaluate("""async cases => {
-        const { matchBehaviorTrait } = await import('/goal-selection.js');
+        const { matchBehaviorTrait } = await import('/petz/goal-selection.js');
         return cases.map(([base,field08,flag12]) => {
             try { return matchBehaviorTrait({base,field08,flag12},100,75); }
             catch (error) {

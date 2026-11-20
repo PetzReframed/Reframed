@@ -1,6 +1,6 @@
-import { openBrowserFileLibrary } from "/browser-file-library.js";
-import { inspectPetAppearance, PET_INSPECTION_MAX_BYTES } from "/pet-save.js";
-import { inspectBreedFile, BREED_INSPECTION_MAX_BYTES } from "/breed-file.js";
+import { openBrowserFileLibrary } from "/petz/browser-file-library.js";
+import { inspectPetAppearance, PET_INSPECTION_MAX_BYTES } from "/petz/pet-save.js";
+import { inspectBreedFile, BREED_INSPECTION_MAX_BYTES } from "/petz/breed-file.js";
 
 // The same reconstructed packed layout and PE resource layout used by the
 // pet-save and breed-file regressions; no private files or network fixtures.

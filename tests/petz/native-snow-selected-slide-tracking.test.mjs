@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createProbe,completedEpisode} from './native-snow-selected-slide-observer.mjs';
 import {storedContext,sampleContext,produced,requestProbe} from './native-snow-selected-slide-tracking.mjs';
 test('stored context reads raw physiology and native priorities without eligibility calls or memory writes',()=>{

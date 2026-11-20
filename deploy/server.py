@@ -41,7 +41,7 @@ def allowed_get(path):
         filename = str(STATIC[path][0]).replace('\\', '/')
         return not path.startswith('/tests/') and not filename.startswith('../') and (
             # GAMES_PAGE, ODDBALLZ_PAGE: the game chooser's pages, which the base handler answers only when it is on.
-            path in ('/', '/diagnostics.html', GAMES_PAGE, ODDBALLZ_PAGE) or not filename.endswith('.html'))
+            path in ('/', '/petz/diagnostics.html', GAMES_PAGE, ODDBALLZ_PAGE) or not filename.endswith('.html'))
     return bool(re.fullmatch(r'/api/native-application/(?:manifest|sizes|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin', path)
                 or ODDBALLZ_BUNDLE.fullmatch(path)  # the Oddballz bundle, which the base handler answers only with the game chooser on
                 or re.fullmatch(r'/api/rehoming/pets/[0-9a-f]{24}/preview', path)  # one listed pet, beside the list (petz/rehoming.py preview)
@@ -455,7 +455,7 @@ def main():
             raise ValueError('Release retention requires a versioned browser build')
         releases = WebReleases(args.web_release_dir, args.release_cache_dir) if args.web_release_dir is not None else None
         for name in ('native-wasm-kernels.wasm', 'native-wasm-kernels-scalar.wasm'):
-            if (WEB_ROOT / name).read_bytes()[:8] != b'\x00asm\x01\x00\x00\x00':
+            if (WEB_ROOT / 'petz' / name).read_bytes()[:8] != b'\x00asm\x01\x00\x00\x00':
                 raise ValueError(f'Invalid WebAssembly kernel: {name}')
         compression = []
         if args.engine_compression_dir is not None:

@@ -138,8 +138,8 @@ def box_checks(browser, origins, runtime, out_dir):
 
 # Where the game runs: what the test sets on its cat, and counters on the rule's two seams (the real module answers).
 PREPARE = """async(R,C,G,[name,liveliness,fullness])=>{
- const {createNativeCatMouseFood}=await import('/native-cat-mouse-food.js'),{NATIVE_MOUSE_SPRITE_TABLES}=await import('/native-mouse-sprite-construction.js'),{isNativeBreedVtable}=await import('/native-breed-startup-values.js');
- const {createNativePersonalityStartup}=await import('/native-personality-startup.js'),{createNativeHeapRecordViews}=await import('/native-actor-storage.js'),{createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE}=await import('/native-reference-link.js');
+ const {createNativeCatMouseFood}=await import('/petz/native-cat-mouse-food.js'),{NATIVE_MOUSE_SPRITE_TABLES}=await import('/petz/native-mouse-sprite-construction.js'),{isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');
+ const {createNativePersonalityStartup}=await import('/petz/native-personality-startup.js'),{createNativeHeapRecordViews}=await import('/petz/native-actor-storage.js'),{createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE}=await import('/petz/native-reference-link.js');
  const {world,heap}=R.owners,m=world.global66a810,scene=()=>heap.pointerWords(m.field4c).slice(0,m.field50).filter(Boolean);
  const named=a=>{const t=a.execution.field3696;return String.fromCharCode(...t.slice(0,t.indexOf(0)));};
  const pet=(await R.cheatOptions.snapshot()).pets.find(p=>p.name===name);if(!pet)throw Error('The cat is not out: '+name);
@@ -151,7 +151,7 @@ PREPARE = """async(R,C,G,[name,liveliness,fullness])=>{
  world.isNativeCatMouseFood=(cat,sprite)=>{const answer=food.isMouseFoodFor(cat,sprite);if(cat===seen.actor&&seen.mice.includes(sprite)){seen.asked++;if(answer)seen.yes++;}return answer;};
  world.takeNativeEatenMouseHome=sprite=>{const home=food.eaten(sprite);if(home)seen.meals.push({tick:R.snapshot().tick,mouse:seen.mice.indexOf(sprite),state:sprite.execution.field3d04,outer:sprite.execution.field3d48.field4,inLair:sprite.execution.field3b64!==world.global66a820});return home;};
  return{id:pet.id,mice:mice.length,option:world.nativeCatsEatMice};}"""
-WATCH = """async(R,C,G)=>{const {NATIVE_MOUSE_SPRITE_TABLES}=await import('/native-mouse-sprite-construction.js'),{nativePetzInfoTraits}=await import('/native-petz-info-storage.js');
+WATCH = """async(R,C,G)=>{const {NATIVE_MOUSE_SPRITE_TABLES}=await import('/petz/native-mouse-sprite-construction.js'),{nativePetzInfoTraits}=await import('/petz/native-petz-info-storage.js');
  const {world,heap}=R.owners,seen=G.catMouse,m=world.global66a810,isMouse=a=>a?.execution?.field0===NATIVE_MOUSE_SPRITE_TABLES.root;
  const mice=()=>seen.mice.map(a=>[a.execution.field3d48.field4,a.execution.field3d04,a.execution.field140,a.execution.field144]);
  // A pet may leave the room by the Door on its own; its actor is then gone from the scene.
@@ -161,7 +161,7 @@ WATCH = """async(R,C,G)=>{const {NATIVE_MOUSE_SPRITE_TABLES}=await import('/nati
   mouseSprites:heap.pointerWords(m.field4c).slice(0,m.field50).filter(isMouse).length,mice:mice()};}"""
 
 # One try of the constructed catch (synchronous after its imports): returns whether the cat holds a Mouse.
-CATCH = """async(R,C,G)=>{const seen=G.catMouse,M=seen.modules??={pounce:(await import('/native-pet-state-pouncing.js')).createNativePetStatePouncing,contact:(await import('/native-petting-contact.js')).createNativePettingContact,plan:(await import('/native-plan-stalk-attack-sprite.js')).createNativePlanStalkAttackSprite,mouse:(await import('/native-mouse-sprite-construction.js')).NATIVE_MOUSE_SPRITE_TABLES.root};
+CATCH = """async(R,C,G)=>{const seen=G.catMouse,M=seen.modules??={pounce:(await import('/petz/native-pet-state-pouncing.js')).createNativePetStatePouncing,contact:(await import('/petz/native-petting-contact.js')).createNativePettingContact,plan:(await import('/petz/native-plan-stalk-attack-sprite.js')).createNativePlanStalkAttackSprite,mouse:(await import('/petz/native-mouse-sprite-construction.js')).NATIVE_MOUSE_SPRITE_TABLES.root};
  const {world,heap}=R.owners,m=world.global66a810,actor=seen.actor,isMouse=a=>a?.execution?.field0===M.mouse,out=held=>({held,tries:seen.tries??0,tick:R.snapshot().tick});
  if(!heap.pointerWords(m.field4c).slice(0,m.field50).includes(actor))return{...out(false),gone:true};
  const s=actor.execution;if(isMouse(s.field330c))return out(true);
@@ -172,7 +172,7 @@ CATCH = """async(R,C,G)=>{const seen=G.catMouse,M=seen.modules??={pounce:(await 
  seen.tries=(seen.tries??0)+1;pouncing.invoke(actor,s.field0,0x394,mouse,ball,0,-1,0,1,0);if(s.field330c!==mouse)return out(false);
  pouncing.invoke(mouse,mouse.execution.field0,0x274,actor);const manager=s.field3d50;M.plan(world).managerVirtual(actor,manager,manager.field0,0x68,top.field40,24);return out(true);}"""
 # The eaten Mouse's own biorhythm 1 (fear, +3d4c, 44 bytes each): read through +c, set through +10 when a value is given.
-FEAR = """async(R,C,G,value)=>{const {createNativeHeapRecordViews}=await import('/native-actor-storage.js'),{createNativePetBiorhythmUpdate}=await import('/native-pet-biorhythm-update.js');
+FEAR = """async(R,C,G,value)=>{const {createNativeHeapRecordViews}=await import('/petz/native-actor-storage.js'),{createNativePetBiorhythmUpdate}=await import('/petz/native-pet-biorhythm-update.js');
  const {world,heap}=R.owners,seen=G.catMouse,mouse=seen.mice[seen.meals.at(-1).mouse],views=createNativeHeapRecordViews(heap,heap.readPointer(mouse,0x3d4c));views.pointers.add(44);
  const trait=views.record(44,44),update=createNativePetBiorhythmUpdate(world),before=update.traitVirtual(trait,trait.field0,0xc);if(value!==null)update.traitVirtual(trait,trait.field0,0x10,value);
  return{before,after:update.traitVirtual(trait,trait.field0,0xc),mouse:seen.meals.at(-1).mouse};}"""

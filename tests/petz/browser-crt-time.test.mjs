@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserCrtTime} from '../../web/browser-system-time.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 
 function fixture(now){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),api=createBrowserCrtTime(heap,{now}),time=heap.registerStaticStorage(new Uint8Array(8).fill(0xa5));return{heap,api,time,stamp:new DataView(heap.bytes(time).buffer,heap.bytes(time).byteOffset,8)};}
 test('32-bit time samples once, writes caller storage and wraps modulo 2^32 past the 2038 boundary',()=>{

@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
-import { createNativeActorStorage } from "../../web/native-actor-storage.js";
-import { createNativePetConstruction } from "../../web/native-pet-construction.js";
-import { createNativePetScriptLoading } from "../../web/native-pet-script-loading.js";
-import { createNativeRawMemory } from "../../web/native-raw-memory.js";
-import { nativeBallzDwords } from "../../web/native-ballz-storage.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { createNativeActorStorage } from "../../web/petz/native-actor-storage.js";
+import { createNativePetConstruction } from "../../web/petz/native-pet-construction.js";
+import { createNativePetScriptLoading } from "../../web/petz/native-pet-script-loading.js";
+import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
+import { nativeBallzDwords } from "../../web/petz/native-ballz-storage.js";
 const digest = value => createHash("sha256").update(value).digest("hex");
 function fixture() {
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });

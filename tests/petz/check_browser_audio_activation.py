@@ -6,7 +6,7 @@ if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 parser=argparse.ArgumentParser();parser.add_argument('--runtime',choices=['main','worker'],default='main');args=parser.parse_args();out=Path('local/audio-autoplay-final')/args.runtime;out.mkdir(parents=True,exist_ok=True);result={'runtime':args.runtime};root=Path(__file__).parents[2]
-pinned=['web/native-application-page.js','web/browser-audio-unlock.js','web/content/ui-en.json'];pins={p:hashlib.sha256((root/p).read_bytes()).hexdigest() for p in pinned}
+pinned=['web/petz/native-application-page.js','web/petz/browser-audio-unlock.js','web/content/ui-en.json'];pins={p:hashlib.sha256((root/p).read_bytes()).hexdigest() for p in pinned}
 base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
 class Handler(base):
  def log_message(self,*args):pass
@@ -28,7 +28,7 @@ try:
    print('bare',result['bare'],flush=True);read('probeAudio.close()');ctx.close()
    if result['bare']['state']!='suspended':raise AssertionError('Policy did not suspend bare AudioContext')
    ctx=browser.new_context();page=ctx.new_page();cdp=ctx.new_cdp_session(page);errors=[];console=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('console',lambda m:console.append({'type':m.type,'text':m.text}))
-   page.goto(f'http://127.0.0.1:{server.server_port}/'+('?runtime=main' if args.runtime=='main' else ''));read("import('/app.js').then(m=>{window.entryModule=m;return true;})")
+   page.goto(f'http://127.0.0.1:{server.server_port}/'+('?runtime=main' if args.runtime=='main' else ''));read("import('/petz/app.js').then(m=>{window.entryModule=m;return true;})")
    snapshot='(()=>{const s=entryModule.applicationSession?.snapshot();return{phase:s?.phase,tick:s?.application?.tick,error:s?.error?.stack??String(s?.error??""),loading:s?.loading,application:s?.application??null,activation:navigator.userActivation.hasBeenActive};})()'
    state=read(snapshot);assert state['phase']=='awaiting-audio' and state['application'] is None and not state['activation'],state
    page.wait_for_timeout(1000);assert read(snapshot)==state,'native startup must remain gated';result['waiting']=state;page.screenshot(path=str(out/'waiting.png'))

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserFrameProducer} from '../../web/browser-frame-producer.js';
-import {createBrowserBallzPoseLink} from '../../web/browser-ballz-pose-link.js';
-import {ballzPoseStepArea} from '../../web/browser-ballz-pose-frames.js';
+import {createBrowserFrameProducer} from '../../web/petz/browser-frame-producer.js';
+import {createBrowserBallzPoseLink} from '../../web/petz/browser-ballz-pose-link.js';
+import {ballzPoseStepArea} from '../../web/petz/browser-ballz-pose-frames.js';
 
 test('pausing a bound game stops idle sampling and resume starts one fresh budget clock',()=>{
  const timers=new Map(),originalSet=globalThis.setTimeout,originalClear=globalThis.clearTimeout;

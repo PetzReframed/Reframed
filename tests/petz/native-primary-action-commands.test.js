@@ -1,8 +1,8 @@
-import { createNativePrimaryActionCommands, NATIVE_PRIMARY_ACTION_OPCODES } from "/native-primary-action-commands.js";
-import { createNativeStackScheduling } from "/native-stack-scheduling.js";
-import { createNativeStackOperands } from "/native-stack-operands.js";
-import { createNativeStackRand } from "/native-stack-rand.js";
-import { createNativeScriptQueue } from "/native-script-queue.js";
+import { createNativePrimaryActionCommands, NATIVE_PRIMARY_ACTION_OPCODES } from "/petz/native-primary-action-commands.js";
+import { createNativeStackScheduling } from "/petz/native-stack-scheduling.js";
+import { createNativeStackOperands } from "/petz/native-stack-operands.js";
+import { createNativeStackRand } from "/petz/native-stack-rand.js";
+import { createNativeScriptQueue } from "/petz/native-script-queue.js";
 
 export default async function(test, equal, assert) {
   const END = 0x40000063, RAND = 0x4000002f, DIALOG = 0x4000000d, BEFORE = 0x4000000e;

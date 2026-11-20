@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetEventDispatch} from '../../web/native-pet-event-dispatch.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativePetEventDispatch} from '../../web/petz/native-pet-event-dispatch.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 function fixture(id){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativePetPeerReactionStackBytes:n=>new Uint8Array(n).fill(0xa5),global66acf8:null,getShell:()=>({field274:1})},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution,events=[];s.field0={address:0x5b88c0};s.field4900=-1;s.field3d50={field0:{address:7}};s.field3d54={field0:{address:8}};
  const heads=[];function target(){const raw=world.allocateNativePetConstruction(16),views=createNativeHeapRecordViews(heap,raw);for(let n=0;n<16;n+=4)views.pointers.add(n);const head=views.record(0,16);head.field4=head;head.field8=head;head.field0={address:0x5a76ac};heads.push(head);return{head,field130:{field4:0}};}
  const first=target(),second=target(),event={field4:id,field8:{fieldc:first},field18:{fieldc:second}};world.resolveReferenceLinkHead=t=>t.head;let info;world.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>{events.push(slot);assert.equal(slot,0x760);info=args[1];info.field8=1;};

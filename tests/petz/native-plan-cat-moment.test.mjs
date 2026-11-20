@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePlanCatMoment} from '../../web/native-plan-cat-moment.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetManagers} from '../../web/native-pet-managers.js';
+import {createNativePlanCatMoment} from '../../web/petz/native-plan-cat-moment.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetManagers} from '../../web/petz/native-pet-managers.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,actor=createNativeActorStorage(heap,alloc(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};actor.kind='pet';actor.id=1;actor.guidHex='0'.repeat(32);const world={...heap.hostServices,nextUnixTime:()=>100,global66acf8:null},manager=alloc(0x174),managers=createNativePetManagers(actor,world);managers.constructGoalManager(manager);managers.initGoalManager(manager);actor.execution.field3d50=manager;const plan=createNativeHeapRecordViews(heap,alloc(0x50)).record(0,0x50);plan.field4=12;plan.field34=0;plan.field38=0;return{heap,actor,world,manager,plan,api:createNativePlanCatMoment(world)};}
 test('phase0 starts once and passes exact reset0/5 before native newState51 wrapper',()=>{const f=fixture(),events=[];f.world.resetStack=(a,...args)=>{assert.equal(a,f.actor);events.push(['reset',...args]);};f.world.petStateMachineNewState=(a,state)=>{assert.equal(a,f.actor);events.push(['state',state]);};f.api.execute(f.actor,f.plan);assert.equal(f.plan.field34,1);assert.deepEqual(events,[['reset',0,5],['state',51]]);});
 test('phase0 changed plan ID prevents continuation even when phase now2',()=>{const f=fixture();f.world.invokeNativeCatMomentPlanOwnerVirtual=(a,t,s)=>{assert.equal(s,0x668);f.plan.field4=53;f.plan.field38=2;};f.world.invokeNativeCatMomentPlanManagerVirtual=()=>{throw Error('must not dispatch');};f.api.execute(f.actor,f.plan);assert.equal(f.plan.field34,1);});

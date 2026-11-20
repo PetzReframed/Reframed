@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';import{readFileSync}from'node:fs';
-const raw=readFileSync(new URL('./native-host-save-id-collision-reload-state.js',import.meta.url),'utf8'),anchor="await import('/native-family-room-toy-construction.js')";assert.equal(raw.split(anchor).length,2);
+const raw=readFileSync(new URL('./native-host-save-id-collision-reload-state.js',import.meta.url),'utf8'),anchor="await import('/petz/native-family-room-toy-construction.js')";assert.equal(raw.split(anchor).length,2);
 const tables=new Map(),probe=eval('('+raw.replace(anchor,'({nativeFamilyRoomToyKind:t=>tables.get(t)??null})')+')');
 const text=s=>new TextEncoder().encode(s+'\0');let serial=1;const token=x=>x.token??=serial++;
 function actor(kind,module,selector){const table={module:{container:module}},host={field9:text(''),field114:0,field110:[]},s={field0:table,field3694:serial++,field399c:selector,field140:1,field144:2,field148:11,field14c:22,field3b64:null,field3b58:{fieldc:null},field3430:host,flag366a:1,field39a8:0,flag1c8:0};tables.set(table,kind);for(let i=0;i<37;i++)s['field'+(0x3ac4+i*4).toString(16)]=i;

@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetProximityBiorhythm} from '../../web/native-pet-proximity-biorhythm.js';
-import {createNativePetBiorhythmUpdate} from '../../web/native-pet-biorhythm-update.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {createNativeReferenceLink,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
+import {createNativePetProximityBiorhythm} from '../../web/petz/native-pet-proximity-biorhythm.js';
+import {createNativePetBiorhythmUpdate} from '../../web/petz/native-pet-biorhythm-update.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {createNativeReferenceLink,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction;
  const actor=createNativeActorStorage(heap,alloc(0x4be4),'pet'),peer=createNativeActorStorage(heap,alloc(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};

@@ -1,4 +1,4 @@
-import { createNativeFrameDataDestruction } from "/native-frame-data-destruction.js";
+import { createNativeFrameDataDestruction } from "/petz/native-frame-data-destruction.js";
 
 function fixture() {
   const actor = {}, calls = [], key = "frame:1";

@@ -24,7 +24,7 @@ class ToySceneMembershipEvidence(unittest.TestCase):
         self.assertEqual(struct.unpack('<II', evidence.read(0x5b7124 + 0x1fc, 8)), (0x4a7e70, 0x4a7ef0))
         root=Path(os.environ['PETZ_GAME_DIR']);exe=pefile.PE(str(root/'Petz 5.exe'))
         exports={v.ordinal:v.address+0x400000 for v in exe.DIRECTORY_ENTRY_EXPORT.symbols};count=0
-        for line in (Path(__file__).resolve().parents[2]/'web'/'native-breed-startup-values.js').read_text().splitlines():
+        for line in (Path(__file__).resolve().parents[2]/'web'/'petz' / 'native-breed-startup-values.js').read_text().splitlines():
             if not line.strip().startswith('{"name"'):continue
             value=json.loads(line.strip().rstrip(','));module=pefile.PE(str(root/'Resource'/('Catz' if value['name'].endswith('.cat') else 'Dogz')/value['name']))
             imports={v.address:v.ordinal for d in module.DIRECTORY_ENTRY_IMPORT for v in d.imports};count+=1
@@ -47,7 +47,7 @@ class ToySceneMembershipEvidence(unittest.TestCase):
         self.assertEqual(evidence.read(0x4a6c24, 6).hex(), 'c70610555b00')
         root=Path(os.environ['PETZ_GAME_DIR']);exe=pefile.PE(str(root/'Petz 5.exe'))
         exports={v.ordinal:v.address+0x400000 for v in exe.DIRECTORY_ENTRY_EXPORT.symbols};count=0
-        for line in (Path(__file__).resolve().parents[2]/'web'/'native-breed-startup-values.js').read_text().splitlines():
+        for line in (Path(__file__).resolve().parents[2]/'web'/'petz' / 'native-breed-startup-values.js').read_text().splitlines():
             if not line.strip().startswith('{"name"'):continue
             value=json.loads(line.strip().rstrip(','));module=pefile.PE(str(root/'Resource'/('Catz' if value['name'].endswith('.cat') else 'Dogz')/value['name']))
             imports={v.address:v.ordinal for d in module.DIRECTORY_ENTRY_IMPORT for v in d.imports};count+=1

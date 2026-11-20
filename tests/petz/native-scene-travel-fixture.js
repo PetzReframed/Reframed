@@ -1,32 +1,32 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
-import {createNativeAreaModulePlatform} from '../../web/native-area-module-platform.js';
-import {createNativeBreedLoadInfo,nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {createNativeAreaLookup} from '../../web/native-area-lookup.js';
-import {createNativeOberonInitialization} from '../../web/native-oberon-initialization.js';
-import {createNativeBackYardResourcesFromPayload} from '../../web/native-back-yard-resources.js';
-import {createNativeBackYardInitialization} from '../../web/native-back-yard-initialization.js';
-import {createNativeSnowSceneResourcesFromPayload} from '../../web/native-snow-scene-resources.js';
-import {createNativeSnowSceneInitialization} from '../../web/native-snow-scene-initialization.js';
-import {createNativeHauntedMansionResourcesFromPayload} from '../../web/native-haunted-mansion-resources.js';
-import {createNativeHauntedMansionInitialization} from '../../web/native-haunted-mansion-initialization.js';
-import {createNativeBeachResourcesFromPayload} from '../../web/native-beach-resources.js';
-import {createNativeBeachInitialization} from '../../web/native-beach-initialization.js';
-import {createNativeSouthSeasResourcesFromPayload} from '../../web/native-south-seas-resources.js';
-import {createNativeSouthSeasInitialization} from '../../web/native-south-seas-initialization.js';
-import {createNativeSalonResourcesFromPayload} from '../../web/native-salon-resources.js';
-import {createNativeSalonInitialization} from '../../web/native-salon-initialization.js';
-import {createNativeCircusResourcesFromPayload} from '../../web/native-circus-resources.js';
-import {createNativeCircusAreaInitialization} from '../../web/native-circus-area-initialization.js';
-import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/native-family-room-toy-resources.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {createNativeFamilyRoomToyModulePlatform,createNativeStarterToyModulePlatform} from '../../web/native-starter-toy-module-platform.js';
-import {createNativeToyResourcesFromPayload} from '../../web/native-toy-resources.js';
-import {createNativeStarterToyFactory} from '../../web/native-starter-toy-factory.js';
-import {createNativeDownloadRegistry} from '../../web/native-download-registry.js';
-import {createBorrowedNativeResourceLibrary} from '../../web/native-resource-library.js';
+import {createNativeAreaModulePlatform} from '../../web/petz/native-area-module-platform.js';
+import {createNativeBreedLoadInfo,nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {createNativeAreaLookup} from '../../web/petz/native-area-lookup.js';
+import {createNativeOberonInitialization} from '../../web/petz/native-oberon-initialization.js';
+import {createNativeBackYardResourcesFromPayload} from '../../web/petz/native-back-yard-resources.js';
+import {createNativeBackYardInitialization} from '../../web/petz/native-back-yard-initialization.js';
+import {createNativeSnowSceneResourcesFromPayload} from '../../web/petz/native-snow-scene-resources.js';
+import {createNativeSnowSceneInitialization} from '../../web/petz/native-snow-scene-initialization.js';
+import {createNativeHauntedMansionResourcesFromPayload} from '../../web/petz/native-haunted-mansion-resources.js';
+import {createNativeHauntedMansionInitialization} from '../../web/petz/native-haunted-mansion-initialization.js';
+import {createNativeBeachResourcesFromPayload} from '../../web/petz/native-beach-resources.js';
+import {createNativeBeachInitialization} from '../../web/petz/native-beach-initialization.js';
+import {createNativeSouthSeasResourcesFromPayload} from '../../web/petz/native-south-seas-resources.js';
+import {createNativeSouthSeasInitialization} from '../../web/petz/native-south-seas-initialization.js';
+import {createNativeSalonResourcesFromPayload} from '../../web/petz/native-salon-resources.js';
+import {createNativeSalonInitialization} from '../../web/petz/native-salon-initialization.js';
+import {createNativeCircusResourcesFromPayload} from '../../web/petz/native-circus-resources.js';
+import {createNativeCircusAreaInitialization} from '../../web/petz/native-circus-area-initialization.js';
+import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/petz/native-family-room-toy-resources.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {createNativeFamilyRoomToyModulePlatform,createNativeStarterToyModulePlatform} from '../../web/petz/native-starter-toy-module-platform.js';
+import {createNativeToyResourcesFromPayload} from '../../web/petz/native-toy-resources.js';
+import {createNativeStarterToyFactory} from '../../web/petz/native-starter-toy-factory.js';
+import {createNativeDownloadRegistry} from '../../web/petz/native-download-registry.js';
+import {createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
 
 // Scene travel for the original-resource observations, over the
 // player-interaction fixture. The scene's data packet is loaded, its Area is
@@ -45,7 +45,7 @@ const SCENES={
  salon:{name:'Salon',packet:'native_salon_resources import native_salon_resource_packet as packet',resources:createNativeSalonResourcesFromPayload,initialization:createNativeSalonInitialization},
  circus:{name:'Circus',packet:'native_circus_resources import native_circus_resource_packet as packet',resources:createNativeCircusResourcesFromPayload,initialization:createNativeCircusAreaInitialization},
 };
-const productionStackNames=[...new Set([...readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/world\.getNative(\w+)StackBytes=/g)].map(m=>m[1]))];
+const productionStackNames=[...new Set([...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/world\.getNative(\w+)StackBytes=/g)].map(m=>m[1]))];
 const ansi=value=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).concat(0));
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 export async function installOriginalScene(owners,key,{toys=[]}={}){

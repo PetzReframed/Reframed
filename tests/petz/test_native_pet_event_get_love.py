@@ -6,7 +6,7 @@ game at invokeUnknownNativePetEventDispatchVirtual. The window's input pushes ev
 nonzero adjective 17, HandleEvents asks the event's first sprite for +268, and the port
 answered it only for the Music Box, the pets and the Kitchen props. In 611 of the 612
 AlpoSprite classes +268 is AlpoSprite::GetLove 4b2670 (xor al,al; ret); only the Music Box
-(Sprite_MBox_H1, rva 6598) has its own (rva 12c0). web/native-pet-event-dispatch.js now
+(Sprite_MBox_H1, rva 6598) has its own (rva 12c0). web/petz/native-pet-event-dispatch.js now
 answers 0 for every table in the AlpoSprite inventory after the Music Box arm."""
 from collections import Counter
 import os

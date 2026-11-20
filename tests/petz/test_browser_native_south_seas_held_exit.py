@@ -5,7 +5,7 @@ from tests.petz.check_browser_native_south_seas_held_exit import ROOT,observed_s
 
 class GeneratedExitTests(unittest.TestCase):
  def test_original_draw_precedes_override_and_is_unchanged_in_served_source(self):
-  original=(ROOT/'web/native-south-seas-lifecycle.js').read_text()
+  original=(ROOT/'web/petz/native-south-seas-lifecycle.js').read_text()
   start=original.index('const box=fillBox(area,v),drawn=TOYS[')
   end=original.index('const toy=area.fieldc90.fieldc;',start)
   sequence=original[start:end]
@@ -30,7 +30,7 @@ class GeneratedExitTests(unittest.TestCase):
      def resolve_test(match):
       if match.group(2).startswith("node:"):return match.group(0)
       target=(original.parent/match.group(2)).resolve()
-      if target==ROOT/'web'/(name+'.js'):target=generated
+      if target==ROOT/'web'/'petz'/(name+'.js'):target=generated
       return match.group(1)+target.as_uri()+match.group(3)
      test_source=re.sub(r"(from\s*['\"])((?:\.|/|node:)[^'\"]*)(['\"])",resolve_test,original.read_text())
      test_file=temporary/(name+'.test.mjs');test_file.write_text(test_source,encoding='utf-8')

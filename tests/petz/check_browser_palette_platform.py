@@ -30,10 +30,10 @@ def main():
         page.route(ORIGIN + '/**', route)
         page.goto(ORIGIN)
         result = page.evaluate("""async()=>{
-          const {createBrowserPalettePlatform,installBrowserPalettePlatform,readBrowserSystemColors}=await import('/browser-palette-platform.js');
-          const {createBrowserSurfacePlatform}=await import('/browser-surface-platform.js');
-          const {createNativePaletteState,createNativePaletteGlobals}=await import('/native-palette-state.js');
-          const {createNativeRuntimeMemory}=await import('/native-runtime-memory.js');
+          const {createBrowserPalettePlatform,installBrowserPalettePlatform,readBrowserSystemColors}=await import('/shared/browser-palette-platform.js');
+          const {createBrowserSurfacePlatform}=await import('/petz/browser-surface-platform.js');
+          const {createNativePaletteState,createNativePaletteGlobals}=await import('/petz/native-palette-state.js');
+          const {createNativeRuntimeMemory}=await import('/shared/native-runtime-memory.js');
           const source=new Uint8Array(await(await fetch('/palette.bmp')).arrayBuffer());
           const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),surface=createBrowserSurfacePlatform(heap),hwnd={};
           surface.bindWindow(hwnd,document.querySelector('canvas'));surface.setDesktopWindow(hwnd);

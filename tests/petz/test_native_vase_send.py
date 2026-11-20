@@ -2,7 +2,7 @@
 
 The right press on a Marble Vase and on its flowers is the empty base body in the original, and
 Host::InitFillToyz places a toy in any Area with SetDrawPt then Oberon::MoveAlpoToHost; the port's
-web/native-vase-send.js relies on both."""
+web/petz/native-vase-send.js relies on both."""
 import struct,unittest
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32

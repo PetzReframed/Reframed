@@ -1,16 +1,16 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {unzipSync} from '../../web/vendor/fflate.js';
-import {encodeBackupArchive} from '../../web/browser-file-backup.js';
-import {loadBrowserPictureJxl,browserPictureJxlPixels,BROWSER_PICTURE_JXL_THUMB} from '../../web/browser-picture-jxl.js';
-import {createBrowserPictureKeeper,createBrowserPictureFiles,createBrowserPictureConversion,browserPictureKeepSlots,packBrowserPictureNow,packBrowserPictureTurns,unpackBrowserPictureNow,browserPictureKeptInfo,browserPictureKeptForm,browserPictureKeptCheck,browserPictureKeptBytes,browserPictureKeptSize,BROWSER_PICTURE_KEEP_SLOTS} from '../../web/browser-picture-keep.js';
-import {openBrowserPictureStorage,validateBrowserPicture,browserPictureBackupEntries,browserPictureBackupPath,browserPictureBackupMember,browserPictureUploadMember,browserPictureUploadName,BROWSER_PICTURE_ROOT} from '../../web/browser-picture-storage.js';
-import {openBrowserNativePhotoStorage,createBrowserNativePhotoPersistence,BROWSER_PHOTO_DIRECTORY} from '../../web/browser-native-photo-storage.js';
-import {openBrowserNativeUploadStorage,createBrowserNativeUploadPersistence} from '../../web/browser-native-upload-storage.js';
-import {openBrowserLocalFilesStore,localFileKey} from '../../web/browser-local-files-store.js';
-import {createBrowserLocalFilesRuntime} from '../../web/browser-local-files-runtime.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,BROWSER_PLAYER_BACKUP_FORMAT,BROWSER_PLAYER_BACKUP_VERSION} from '../../web/browser-player-backup.js';
-import {encodePhotoPng,encodePhotoGif} from '../../web/browser-photo-encoding.js';
+import {encodeBackupArchive} from '../../web/shared/browser-file-backup.js';
+import {loadBrowserPictureJxl,browserPictureJxlPixels,BROWSER_PICTURE_JXL_THUMB} from '../../web/shared/browser-picture-jxl.js';
+import {createBrowserPictureKeeper,createBrowserPictureFiles,createBrowserPictureConversion,browserPictureKeepSlots,packBrowserPictureNow,packBrowserPictureTurns,unpackBrowserPictureNow,browserPictureKeptInfo,browserPictureKeptForm,browserPictureKeptCheck,browserPictureKeptBytes,browserPictureKeptSize,BROWSER_PICTURE_KEEP_SLOTS} from '../../web/shared/browser-picture-keep.js';
+import {openBrowserPictureStorage,validateBrowserPicture,browserPictureBackupEntries,browserPictureBackupPath,browserPictureBackupMember,browserPictureUploadMember,browserPictureUploadName,BROWSER_PICTURE_ROOT} from '../../web/petz/browser-picture-storage.js';
+import {openBrowserNativePhotoStorage,createBrowserNativePhotoPersistence,BROWSER_PHOTO_DIRECTORY} from '../../web/shared/browser-native-photo-storage.js';
+import {openBrowserNativeUploadStorage,createBrowserNativeUploadPersistence} from '../../web/petz/browser-native-upload-storage.js';
+import {openBrowserLocalFilesStore,localFileKey} from '../../web/petz/browser-local-files-store.js';
+import {createBrowserLocalFilesRuntime} from '../../web/petz/browser-local-files-runtime.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,BROWSER_PLAYER_BACKUP_FORMAT,BROWSER_PLAYER_BACKUP_VERSION} from '../../web/petz/browser-player-backup.js';
+import {encodePhotoPng,encodePhotoGif} from '../../web/shared/browser-photo-encoding.js';
 import {skinBmp,wav} from './local-files-fixture.mjs';
 // The player's pictures are kept in the browser only as JPEG XL packages (browser-picture-keep.js), packed before they
 // are written, while the game, every download and every backup get the old-format bytes. The four stores run here as
@@ -205,7 +205,7 @@ const keeperTurn=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
 function keeperClock(){let serial=0;const tasks=new Map();return{tasks,setTimeout(fn,ms){const id=++serial;tasks.set(id,{fn,ms});return id;},clearTimeout(id){tasks.delete(id);},expire(ms){for(const [id,task]of [...tasks])if(task.ms===ms){tasks.delete(id);task.fn();}}};}
 test('keeper owns active workers through garbage collection and closes them without external worker references',async()=>{
  const {spawnSync}=await import('node:child_process');
- const script=`import assert from 'node:assert/strict';import {createBrowserPictureKeeper} from ${JSON.stringify(new URL('../../web/browser-picture-keep.js',import.meta.url).href)};
+ const script=`import assert from 'node:assert/strict';import {createBrowserPictureKeeper} from ${JSON.stringify(new URL('../../web/shared/browser-picture-keep.js',import.meta.url).href)};
   let reference,ended=0;class Worker{constructor(){reference=new WeakRef(this);}postMessage(){}terminate(){ended++;}}
   const keeper=createBrowserPictureKeeper({Worker,locks:null,slots:1}),pending=keeper.unpack(Uint8Array.of(1)),stopped=assert.rejects(pending,/closed/i);
   for(let i=0;i<8;i++){await new Promise(resolve=>setImmediate(resolve));globalThis.gc();assert.ok(reference.deref(),'active Worker must remain reachable');}

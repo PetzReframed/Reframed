@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativePetRegistry} from '../../web/native-pet-registry.js';
-import {prepareNativePetzInfoStorage} from '../../web/native-petz-info-storage.js';
-import {createNativePetSaveAll} from '../../web/native-pet-save-all.js';
-import {createNativePetSavePreparation} from '../../web/native-pet-save-preparation.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativePetRegistry} from '../../web/petz/native-pet-registry.js';
+import {prepareNativePetzInfoStorage} from '../../web/petz/native-petz-info-storage.js';
+import {createNativePetSaveAll} from '../../web/petz/native-pet-save-all.js';
+import {createNativePetSavePreparation} from '../../web/petz/native-pet-save-preparation.js';
 function fixture(count=2){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,world={...heap.hostServices,mapNativeLoadInfoId:id=>id},shell={field30:1,flag2c:1};
  const registry=createNativePetRegistry(world,heap.registerStaticStorage(new Uint8Array(28)));registry.bind();registry.constructDescriptors(count+2);registry.constructInfos(count+2);const pets=[];

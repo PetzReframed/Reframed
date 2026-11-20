@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 ROOT=Path(__file__).parents[2]
 SETUP=r'''async()=>{
- const {createBrowserMobileLayout}=await import('/browser-mobile-layout.js'),{classicPortPanel}=await import('/browser-classic-dialog-style.js');
+ const {createBrowserMobileLayout}=await import('/petz/browser-mobile-layout.js'),{classicPortPanel}=await import('/shared/browser-classic-dialog-style.js');
  const page=document.createElement('main'),viewport=document.createElement('div'),workspace=document.createElement('div');
  Object.assign(page.style,{padding:'16px',maxWidth:'1056px',boxSizing:'border-box',margin:'0 auto'});Object.assign(viewport.style,{width:'100%',position:'relative',overflow:'auto'});Object.assign(workspace.style,{position:'relative',width:'1024px',height:'768px',overflow:'hidden'});
  viewport.append(workspace);page.append(viewport);document.body.replaceChildren(page);document.body.style.margin='0';

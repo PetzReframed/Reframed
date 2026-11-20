@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeBitmapSurface, NATIVE_TEXTURE_BITMAP_SURFACE_VTABLE } from "../../web/native-bitmap-surface.js";
-import { createNativeTextureCodec } from "../../web/native-texture-codec.js";
-import { NATIVE_TEXTURE_BITMAP_SURFACE_VTABLE as bitmapVtable } from "../../web/native-texture-bitmap.js";
+import { createNativeBitmapSurface, NATIVE_TEXTURE_BITMAP_SURFACE_VTABLE } from "../../web/petz/native-bitmap-surface.js";
+import { createNativeTextureCodec } from "../../web/petz/native-texture-codec.js";
+import { NATIVE_TEXTURE_BITMAP_SURFACE_VTABLE as bitmapVtable } from "../../web/petz/native-texture-bitmap.js";
 
 function sprite(bits, pixels, first = 0, count = 1, offset = 0) {
   const descriptors = new Uint8Array(24);

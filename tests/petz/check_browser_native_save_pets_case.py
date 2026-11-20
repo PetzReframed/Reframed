@@ -15,7 +15,7 @@ from tests.petz.fixture_pets import FIXTURE_PETS
 TWO_PET='/tests/petz/native-two-pet-persistence-fixture.js'
 SAVE='/tests/petz/native-save-pets-case-fixture.js'
 PETS=[{'id':3004,'filename':'Pouncer.pet'},{'id':3001,'filename':'Jester.pet'}]
-EDITOR="import fs from 'node:fs';import * as p from '../Petz5OnlineEditor/web/pet-save.js';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),old=new Uint8Array(fs.readFileSync(process.argv[1])),a=p.inspectPetHeader(b),o=p.inspectPetHeader(old);for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(a[k],o[k]);assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);"
+EDITOR="import fs from 'node:fs';import * as p from '../Petz5OnlineEditor/web/petz/pet-save.js';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),old=new Uint8Array(fs.readFileSync(process.argv[1])),a=p.inspectPetHeader(b),o=p.inspectPetHeader(old);for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(a[k],o[k]);assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);"
 def main():
  worker='--worker' in sys.argv[1:]
  originals={p['filename']:(FIXTURE_PETS/p['filename']).read_bytes() for p in PETS}
@@ -55,7 +55,7 @@ def main():
       if (nat(expression,arg,fixtures) if where=='native' else evaluate(expression,arg)):return
       page.wait_for_timeout(50)
      raise AssertionError('Timed out: '+expression+' blocked='+json.dumps(offline)+' dialogs='+json.dumps(evaluate("()=>[...document.querySelectorAll('[role=dialog]')].map(d=>[d.getAttribute('data-native-dialog-id'),d.innerText.slice(0,300)])"))+' '+json.dumps(evaluate('()=>entryModule.applicationSession.snapshot()')))
-    def modules():evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    def modules():evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     def start():
      page.get_by_role('button',name='Run',exact=True).click();deadline=time.monotonic()+300;blocked=False;seen=[]
      while time.monotonic()<deadline:
@@ -82,7 +82,7 @@ def main():
     for pet in PETS:
      page.locator('input[type=file]').set_input_files(str(FIXTURE_PETS/pet['filename']))
      page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
-     page.wait_for_function("async name=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).some(file=>file.name===name);}finally{store.close();}}",arg=pet['filename'],timeout=30000)
+     page.wait_for_function("async name=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).some(file=>file.name===name);}finally{store.close();}}",arg=pet['filename'],timeout=30000)
     start()
     # Startup brings one of the two pets out by itself, not always the same one;
     # that pet is the one out, the other stays in the Case.

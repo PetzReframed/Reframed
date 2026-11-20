@@ -1,19 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {recordNativeEyeColorParent} from '../../web/native-eye-pair-inheritance.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeLnzAppearanceInheritance} from '../../web/native-lnz-appearance-inheritance.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzObjectConstruction} from '../../web/native-lnz-object-construction.js';
-import {createNativeLnzOffspringAppearance} from '../../web/native-lnz-offspring-appearance.js';
-import {createNativeLnzAppearanceSelection} from '../../web/native-lnz-appearance-selection.js';
-import {createNativePhenotypeMixHelpers} from '../../web/native-phenotype-mix-helpers.js';
-import {createNativeLnzSaveReading} from '../../web/native-lnz-save-reading.js';
-import {createNativeLnzSaveWriting} from '../../web/native-lnz-save-writing.js';
-import {createNativeLnzSaveStreamPlatform} from '../../web/native-lnz-save-stream-platform.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {createNativeLnzLoading} from '../../web/native-lnz-loading.js';
-import {createNativeLnzBallInfo} from '../../web/native-lnz-ball-info.js';
+import {recordNativeEyeColorParent} from '../../web/petz/native-eye-pair-inheritance.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeLnzAppearanceInheritance} from '../../web/petz/native-lnz-appearance-inheritance.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzObjectConstruction} from '../../web/petz/native-lnz-object-construction.js';
+import {createNativeLnzOffspringAppearance} from '../../web/petz/native-lnz-offspring-appearance.js';
+import {createNativeLnzAppearanceSelection} from '../../web/petz/native-lnz-appearance-selection.js';
+import {createNativePhenotypeMixHelpers} from '../../web/petz/native-phenotype-mix-helpers.js';
+import {createNativeLnzSaveReading} from '../../web/petz/native-lnz-save-reading.js';
+import {createNativeLnzSaveWriting} from '../../web/petz/native-lnz-save-writing.js';
+import {createNativeLnzSaveStreamPlatform} from '../../web/petz/native-lnz-save-stream-platform.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {createNativeLnzLoading} from '../../web/petz/native-lnz-loading.js';
+import {createNativeLnzBallInfo} from '../../web/petz/native-lnz-ball-info.js';
 
 // Real outer offspring coordinator, real trait12 selector, real output setter.
 // Breed resource descriptor/geometry mixing are isolated collaborators, not a browser breeding claim.

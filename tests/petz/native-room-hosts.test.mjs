@@ -1,15 +1,15 @@
-import {nativeRoomHostKey,nativeRoomHostAllowed} from '../../web/native-room-host-policy.js';
+import {nativeRoomHostKey,nativeRoomHostAllowed} from '../../web/petz/native-room-host-policy.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {NATIVE_ROOM_HOSTS,nativeRoomHostInfo} from '../../web/native-room-hosts.js';
-import {createBrowserHostSettings} from '../../web/browser-host-options.js';
-import {createNativeHostCharacter} from '../../web/native-host-character.js';
-import {reconcileNativeRoomHost} from '../../web/native-room-host-reconciliation.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeArabiaConstruction,NATIVE_ARABIA_MODULE_SHA256} from '../../web/native-arabia-construction.js';
-import {NATIVE_ARABIA_HOST_ARGUMENTS} from '../../web/native-arabia-lifecycle.js';
+import {NATIVE_ROOM_HOSTS,nativeRoomHostInfo} from '../../web/petz/native-room-hosts.js';
+import {createBrowserHostSettings} from '../../web/petz/browser-host-options.js';
+import {createNativeHostCharacter} from '../../web/petz/native-host-character.js';
+import {reconcileNativeRoomHost} from '../../web/petz/native-room-host-reconciliation.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeArabiaConstruction,NATIVE_ARABIA_MODULE_SHA256} from '../../web/petz/native-arabia-construction.js';
+import {NATIVE_ARABIA_HOST_ARGUMENTS} from '../../web/petz/native-arabia-lifecycle.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),shell={flag3f0:1,field278:2},settings=createBrowserHostSettings(),world={...heap.hostServices,nativeHostOptions:settings,getNativeAreaConstructionScratch:()=>new Uint8Array(52),getScriptCallbackGlobals:()=>({field4fc:3}),getShlGlobals:()=>shell,getNativeHostCharacterStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)};
  const area=createNativeArabiaConstruction(world).construct(world.allocateNativePetConstruction(0xcb4),{container:'Area/Arabia.env',sha256:NATIVE_ARABIA_MODULE_SHA256});world.global66a820=area;return{heap,world,area,settings,shell};

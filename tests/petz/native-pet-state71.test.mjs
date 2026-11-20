@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePetState71} from '../../web/native-pet-state71.js';
+import {createNativePetState71} from '../../web/petz/native-pet-state71.js';
 
 // State71 4fadf0..4fb1a9: virtual order and completion phases with hooked owners.
 function fixture({rect={field0:10,field4:10,field8:20,fieldc:20},mode=0,expected=33,targetState=33,plan=55,pop=0,mask=0,mine={field0:0,field4:0},theirs={field0:100,field4:0},frames=0}={}){

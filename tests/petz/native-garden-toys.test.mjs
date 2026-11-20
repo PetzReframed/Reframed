@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeSpriteSeed,NATIVE_SPRITE_SEED_GROUPS} from '../../web/native-sprite-seed.js';
-import {createNativeSpriteWateringCan} from '../../web/native-sprite-watering-can.js';
-import {createNativeSpriteFlowers,isNativeFlowersTable} from '../../web/native-sprite-flowers.js';
-import {createNativeSpriteTreatBox,NATIVE_SPRITE_SEED_BOX_MODULES,NATIVE_SPRITE_TREAT_BOX_MODULES} from '../../web/native-sprite-treat-box.js';
-import {createNativeSpriteBowl} from '../../web/native-sprite-bowl.js';
-import {createNativePetDiscipline} from '../../web/native-pet-discipline.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeSpriteSeed,NATIVE_SPRITE_SEED_GROUPS} from '../../web/petz/native-sprite-seed.js';
+import {createNativeSpriteWateringCan} from '../../web/petz/native-sprite-watering-can.js';
+import {createNativeSpriteFlowers,isNativeFlowersTable} from '../../web/petz/native-sprite-flowers.js';
+import {createNativeSpriteTreatBox,NATIVE_SPRITE_SEED_BOX_MODULES,NATIVE_SPRITE_TREAT_BOX_MODULES} from '../../web/petz/native-sprite-treat-box.js';
+import {createNativeSpriteBowl} from '../../web/petz/native-sprite-bowl.js';
+import {createNativePetDiscipline} from '../../web/petz/native-pet-discipline.js';
 
 // The garden toys with hooked rand and Filmstrip PushGroup. Expected values are
 // written out from the original bodies (see tests/petz/test_native_garden_toys.py).
@@ -104,7 +104,7 @@ test('Pet +7c8 EventOverDisciplined stops when the ledge takes the event; emotio
  const actor={execution:{field0:{address:0x5b7e28}}},api=createNativePetDiscipline(world);
  for(const _ of api.eventOverDisciplinedTask(actor,{field4:23},100));
  assert.deepEqual(calls,[0x79c]);
- const {createNativePetEmotionBehavior}=await import('../../web/native-pet-emotion-behavior.js');
+ const {createNativePetEmotionBehavior}=await import('../../web/petz/native-pet-emotion-behavior.js');
  const queries=[],removed=[],emotion=createNativePetEmotionBehavior({invokeNativeEmotionBehaviorManagerVirtual:(o,m,t,slot,...args)=>{if(slot===0x30)removed.push(args[0]);if(slot===8){queries.push(args);return 1;}}});
  const token={field28:0,field2c:95,field8:{fieldc:'first'},field18:{fieldc:'second'}},pet={execution:{field0:{address:0x5b7e28},field3d50:{field0:{address:0x5bf1ec}}}};
  emotion.execute4(pet,token);
@@ -145,11 +145,11 @@ test('Flowers: a butterfly skips a resting Red Toy Car because its module GetSpe
 // 5b0040 and the Enchanted and Haunted Boxes hold the shared AlpoSprite bodies there: +27c 420b50,
 // +18c 4206c0, +3c 4a8180, +28 420c10 (tests/petz/test_native_garden_toys.py).
 test('Flowers: a butterfly can choose the cursor, a dug hole or an Enchanted Box, lands on it while it is still and lifts off when it moves',async()=>{
- const {constructNativeCursor}=await import('../../web/native-cursor-construction.js');
- const {createNativeToyUpdateVirtuals}=await import('../../web/native-toy-update-virtuals.js');
- const {createNativeSpriteHole}=await import('../../web/native-sprite-hole.js');
- const {createNativeEnchantedBoxConstruction}=await import('../../web/native-enchanted-box-construction.js');
- const {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY:boxes}=await import('../../web/native-enchanted-box-resource-inventory.js');
+ const {constructNativeCursor}=await import('../../web/petz/native-cursor-construction.js');
+ const {createNativeToyUpdateVirtuals}=await import('../../web/petz/native-toy-update-virtuals.js');
+ const {createNativeSpriteHole}=await import('../../web/petz/native-sprite-hole.js');
+ const {createNativeEnchantedBoxConstruction}=await import('../../web/petz/native-enchanted-box-construction.js');
+ const {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY:boxes}=await import('../../web/petz/native-enchanted-box-resource-inventory.js');
  const targets={cursor:g=>g.world.global66a338,hole:g=>createNativeSpriteHole(g.world).construct(g.world.allocateNativePetConstruction(0x3c8c)),
   ...Object.fromEntries(boxes.map(row=>[row.container,g=>{g.world.getNativeEnchantedBoxConstructionStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);return createNativeEnchantedBoxConstruction(g.world).construct(g.world.allocateNativePetConstruction(row.container.includes('Haunted')?0x3cec:0x3cfc),row);}])),
   'White Pillow':g=>g.construct('Toyz/White Pillow.toy',false,0x3c74)};

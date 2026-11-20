@@ -1,15 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativePetLifecycle } from "../../web/native-pet-lifecycle.js";
-import { createNativePetUpdate } from "../../web/native-pet-update.js";
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { prepareNativePetzInfoStorage } from '../../web/native-petz-info-storage.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {nativeOberonSceneReferences,createNativeOberonStorage,NATIVE_OBERON_REFERENCE_VTABLE} from '../../web/native-oberon-construction.js';
-import {createNativeGenomeStartup} from '../../web/native-genome-startup.js';
-import {createNativePetIdentityInfo} from '../../web/native-pet-identity-info.js';
-import {createNativeLnzObjectConstruction} from '../../web/native-lnz-object-construction.js';
+import { createNativePetLifecycle } from "../../web/petz/native-pet-lifecycle.js";
+import { createNativePetUpdate } from "../../web/petz/native-pet-update.js";
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { prepareNativePetzInfoStorage } from '../../web/petz/native-petz-info-storage.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {nativeOberonSceneReferences,createNativeOberonStorage,NATIVE_OBERON_REFERENCE_VTABLE} from '../../web/petz/native-oberon-construction.js';
+import {createNativeGenomeStartup} from '../../web/petz/native-genome-startup.js';
+import {createNativePetIdentityInfo} from '../../web/petz/native-pet-identity-info.js';
+import {createNativeLnzObjectConstruction} from '../../web/petz/native-lnz-object-construction.js';
 
 function sharedNurseryFixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},a=world.allocateNativePetConstruction,actor=createNativeActorStorage(heap,a(0x4be4),'pet'),info=prepareNativePetzInfoStorage(heap,a(0x5bc88));

@@ -42,7 +42,7 @@ class ScarabCrunchResources(unittest.TestCase):
         for row in INVENTORY[0]['resources']:
             resource = next(r for r in pe.resources if r.kind == row['type'] and r.name == row['name'])
             self.assertEqual((resource.offset, resource.size, resource.language), (row['offset'], row['size'], row['language']))
-        text = (Path(__file__).parents[2] / 'web/native-scarab-crunch-resource-inventory.js').read_text(encoding='utf-8')
+        text = (Path(__file__).parents[2] / 'web/petz/native-scarab-crunch-resource-inventory.js').read_text(encoding='utf-8')
         self.assertEqual(json.loads(text.split(' = ', 1)[1].rstrip(';\n')), INVENTORY)
 
 if __name__ == '__main__':

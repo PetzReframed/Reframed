@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetStateTurn} from '../../web/native-pet-state-turn.js';
-import {createNativePetStateDispatch} from '../../web/native-pet-state-dispatch.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePetStateTurn} from '../../web/petz/native-pet-state-turn.js';
+import {createNativePetStateDispatch} from '../../web/petz/native-pet-state-dispatch.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');Object.assign(actor,{kind:'pet',id:1,guidHex:'a'.repeat(32)});const s=actor.execution;s.field0={address:0x5b88c0};s.field4b90=17;s.field31fc=0;s.field3200=0;const events=[],world={petStateMachineNewState:(_a,id)=>events.push(['state',id]),invokeNativeTurnStateVirtual:(_a,table,slot,...args)=>{events.push([slot,...args]);if(slot===0x4a0){args[0].field0=1;return 0;}},getNativeActionRegistry:()=>({field0:Array.from({length:7},()=>({field0:{address:0x5bf150}}))})};return{heap,actor,s,world,events,run:(enter=1,exit=0)=>createNativePetStateTurn(world).execute(actor,enter,exit)};}
 test('turn direction thresholds select original four actions after exact queued words',()=>{for(const [angle,action]of[[-65,40],[-64,39],[0,39],[64,37],[65,38],[-2147483648,39]]){const f=fixture();f.s.field4b94=angle;f.s.flag4b88=1;f.run();assert.deepEqual(f.events[0],[0x90,0x40000039,0,1000,0x4000003a,0,17,0x40000063]);assert.deepEqual(f.events[1],[0x8b8,action]);assert.deepEqual(f.events.at(-1),['state',4]);assert.equal(f.s.flag4b88,0);assert.equal(f.heap.stackDiagnostics().frames,0);}});
 test('queue callback preserves selected action but reloads owner table for action dispatch',()=>{const f=fixture();f.s.field4b94=80;const next={address:42},previous=f.world.invokeNativeTurnStateVirtual;f.world.invokeNativeTurnStateVirtual=(a,t,slot,...args)=>{if(slot===0x90){f.s.field4b94=-80;f.s.field0=next;}if(slot===0x8b8)assert.equal(t,next);return previous(a,t,slot,...args);};f.run();assert.deepEqual(f.events[1],[0x8b8,38]);});

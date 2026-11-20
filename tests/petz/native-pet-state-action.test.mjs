@@ -1,18 +1,18 @@
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetStateAction} from '../../web/native-pet-state-action.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference,createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeFamilyRoomToyPhases} from '../../web/native-family-room-toy-phases.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {normalizePetzAngle as normalizeAngle} from '../../web/motion.js';
-import {createNativeAdoptionStarterToyConstruction} from '../../web/native-adoption-starter-toy-construction.js';
-import {createNativeAdoptionBallConstruction} from '../../web/native-adoption-ball-construction.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
-import {createNativeAlpoEventSound} from '../../web/native-alpo-event-sound.js';
+import {createNativePetStateAction} from '../../web/petz/native-pet-state-action.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference,createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeFamilyRoomToyPhases} from '../../web/petz/native-family-room-toy-phases.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {normalizePetzAngle as normalizeAngle} from '../../web/petz/motion.js';
+import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
+import {createNativeAlpoEventSound} from '../../web/petz/native-alpo-event-sound.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution;const events=[];s.field0={address:0x5b88c0};world.invokeNativePetActionStateVirtual=(a,t,slot,...args)=>{events.push([a,slot,...args]);if(slot===0x4a0){args[0].field0=0;return 0;}return 0;};return{heap,world,actor,s,events,api:createNativePetStateAction(world)};}
 test('entry captures request action and flag before state stores, then viewport and actual script callback',()=>{const f=fixture();f.s.field4b30=505;f.s.flag4b88=2;f.s.flag4b89=1;f.s.flag4b6c=1;f.api.execute(f.actor,1,0);assert.deepEqual(f.events.map(x=>x[1]),[0x8b8,0x4e8,0x4a0]);assert.equal(f.events[0][2],505);assert.equal(f.s.flag3ea0,2);assert.equal(f.s.flag4b89,0);assert.equal(f.s.flag4b6c,0);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('playback nonzero low byte returns before event consumers and retains original flags',()=>{const f=fixture();f.s.field3068=-1;f.s.flag4b89=1;f.world.invokeNativePetActionStateVirtual=(a,t,slot)=>slot===0x4a0?257:0;f.api.execute(f.actor,0,0);assert.equal(f.s.flag4b89,1);assert.equal(f.heap.stackDiagnostics().frames,0);});
@@ -210,8 +210,8 @@ test('State1 events 8 and 9 reach each held toy kind\'s own +2a8 and +274 bodies
 // one dropped off a pet falls as a toy (RunClicksDropped 496ef0/4972c0 call the ToySprite body),
 // so a pet can pick it up. More: +2a8 496f80, +274 4a88f0 (the modules import both by ordinal).
 test('State1 events 8 and 9 reach a held garment\'s own +2a8, stock and earlier-game',async()=>{
- const {createNativeGarmentFactory,NATIVE_GARMENT_MODULES,NATIVE_LEGACY_GARMENT_MODULES}=await import('../../web/native-garment-factory.js');
- const {nativeLoadInfoStorage}=await import('../../web/native-breed-load-info.js');
+ const {createNativeGarmentFactory,NATIVE_GARMENT_MODULES,NATIVE_LEGACY_GARMENT_MODULES}=await import('../../web/petz/native-garment-factory.js');
+ const {nativeLoadInfoStorage}=await import('../../web/petz/native-breed-load-info.js');
  const rows=[NATIVE_GARMENT_MODULES.find(r=>r.kind==='flat'),NATIVE_GARMENT_MODULES.find(r=>r.kind==='more'),NATIVE_LEGACY_GARMENT_MODULES.find(r=>r.container==='Clothes/Elf Hat.clo')];
  for(const row of rows){
   const f=targetFixture(),w=f.world,sounds=[];

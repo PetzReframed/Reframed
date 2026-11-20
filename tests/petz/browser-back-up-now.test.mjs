@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {BROWSER_SAVE_NOW,browserSaveNowKeys,browserSaveNowState,BROWSER_BACK_UP_NOW,browserBackUpNowKeys,browserBackUpNowState,applyBrowserFileIcon,browserBackupSize,startBrowserBackupDownload,BROWSER_BACK_UP_NOW_GLYPHS} from '../../web/browser-back-up-now.js';
-import {createBrowserApplicationMenuPlatform,browserPlayerFileKeys} from '../../web/browser-application-menu-platform.js';
-import {createBrowserPlayerTransferPanel} from '../../web/browser-player-transfer-panel.js';
-import {createBrowserMobileControls} from '../../web/browser-mobile-controls.js';
-import {createUiAvailability} from '../../web/ui-availability.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {BROWSER_SAVE_NOW,browserSaveNowKeys,browserSaveNowState,BROWSER_BACK_UP_NOW,browserBackUpNowKeys,browserBackUpNowState,applyBrowserFileIcon,browserBackupSize,startBrowserBackupDownload,BROWSER_BACK_UP_NOW_GLYPHS} from '../../web/shared/browser-back-up-now.js';
+import {createBrowserApplicationMenuPlatform,browserPlayerFileKeys} from '../../web/shared/browser-application-menu-platform.js';
+import {createBrowserPlayerTransferPanel} from '../../web/petz/browser-player-transfer-panel.js';
+import {createBrowserMobileControls} from '../../web/petz/browser-mobile-controls.js';
+import {createUiAvailability} from '../../web/shared/ui-availability.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 
 const {t}=createBrowserI18n(),SAVE=['menu.file','menu.file.save_petz','toolbar.save_pets','command.61402'],BACK_UP=['menu.file','menu.file.back_up','toolbar.back_up','command.61400'];
 const state=(values={},config={})=>browserBackUpNowState({policy:createUiAvailability(config),phase:'playing',...values});
@@ -89,7 +89,7 @@ test('the pictures are 16 by 16 and use the 16-colour palette; each disabled pic
 // The page's saveNow (native-application-page.js), run as the page has it: File > Save Petz's own savePets, once, only
 // when the icon's state allows a press, and the focus given back to the icon when the save took it (a disabled button loses it).
 test('the page save icon press runs the save of File > Save Petz once, gated by the icon state, and gives the focus back',async()=>{
- const source=readFileSync(new URL('../../web/native-application-page.js',import.meta.url),'utf8'),body=source.slice(source.indexOf(' const refocus=('),source.indexOf(' let backingUp=false;'));assert.ok(body.includes('async function saveNow(){'));
+ const source=readFileSync(new URL('../../web/petz/native-application-page.js',import.meta.url),'utf8'),body=source.slice(source.indexOf(' const refocus=('),source.indexOf(' let backingUp=false;'));assert.ok(body.includes('async function saveNow(){'));
  const run=async({phase='playing',config={},lose=false}={})=>{let saves=0,focused=0;const icon={dataset:{portCommand:'save-now'},isConnected:true,focus(){focused++;}},doc={activeElement:icon,body:{}};
   const saveNow=Function('doc','browserSaveNowState','availability','BROWSER_SAVE_NOW','savePets','phase',`let saving=false,importing=false;${body};return saveNow;`)(doc,browserSaveNowState,createUiAvailability(config),BROWSER_SAVE_NOW,async()=>{saves++;if(lose)doc.activeElement=doc.body;},phase);
   await saveNow();return{saves,focused};};

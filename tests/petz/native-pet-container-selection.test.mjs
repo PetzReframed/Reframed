@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetContainerSelection} from '../../web/native-pet-container-selection.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePetContainerSelection} from '../../web/petz/native-pet-container-selection.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},make=()=>{const a=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');a.execution.field0={address:0x5b88c0};return a;};return{heap,world,make,api:createNativePetContainerSelection(world)};}
 test('3f4 preserves borrowed vector reload after child counting and actual predicate ownership',()=>{const f=fixture(),actor=f.make(),first=f.make(),replacement=f.make();let vector;f.world.queryNativePetContainers=(scene,v,p,flags,exclude)=>{assert.equal(flags,0);assert.equal(exclude,0);assert.equal(new DataView(f.heap.bytes(p.field10).buffer,f.heap.bytes(p.field10).byteOffset).getInt32(0,true),2);f.world.freeNativePetConstruction(v.field0);v.field0=f.world.allocateNativePetConstruction(4);v.field4=v.field8=1;f.heap.pointerWords(v.field0)[0]=first;vector=v;return 1;};f.world.countNativePetContainerChildren=(host,p,flags)=>{assert.equal(host,first.execution.field3430);assert.equal(p.field4,p);assert.equal(flags,0);f.heap.pointerWords(vector.field0)[0]=replacement;return 1;};assert.equal(f.api.select(actor),replacement);});
 test('3f4 no candidates uses real empty allocation and no child callback',()=>{const f=fixture(),actor=f.make();f.world.queryNativePetContainers=(scene,v)=>{assert.equal(f.heap.bytes(v.field0).length,1);return 0;};assert.equal(f.api.select(actor),null);});

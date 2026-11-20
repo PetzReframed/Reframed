@@ -28,8 +28,8 @@ def scene_fixture():
 def check_packet_cache(page, origin):
     scene, bodies = scene_fixture()
     requests = Counter()
-    loader = Path(__file__).resolve().parents[2] / 'web' / 'native-application-loader.js'
-    page.route(origin + '/native-application-loader.js',
+    loader = Path(__file__).resolve().parents[2] / 'web' / 'petz' / 'native-application-loader.js'
+    page.route(origin + '/petz/native-application-loader.js',
                lambda route: route.fulfill(path=loader, content_type='text/javascript'))
 
     def serve(route):
@@ -42,7 +42,7 @@ def check_packet_cache(page, origin):
 
     page.route(origin + scene['base'] + '**', serve)
     evidence = page.evaluate("""async scene => {
-      const {loadNativeApplicationScene} = await import('/native-application-loader.js');
+      const {loadNativeApplicationScene} = await import('/petz/native-application-loader.js');
       const sha = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
         byte => byte.toString(16).padStart(2, '0')).join('');
       const writes = [], original = window.Response, controller = new AbortController();

@@ -1,10 +1,10 @@
-import {createNativeWorldSceneChanges} from '../../web/native-world-scene-changes.js';
+import {createNativeWorldSceneChanges} from '../../web/petz/native-world-scene-changes.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {join} from 'node:path';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeBreedConstruction} from '../../web/native-breed-construction.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeTextureBitmap} from '../../web/native-texture-bitmap.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeBreedConstruction} from '../../web/petz/native-breed-construction.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeTextureBitmap} from '../../web/petz/native-texture-bitmap.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 const original={skip:!process.env.PETZ_GAME_DIR};
 async function fixture(name){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>20,getNativeNullSprite:()=>null,getShlGlobals:()=>({flag2c:0,flag2d:1,field2c8:null}),global66a860:0,global66a85c:[],global66aacc:null,global66ab54:null,global66a820:null,global66a810:{field50:0,field4c:[]},resolveReferenceLinkHead:(p,n)=>p.execution['field'+n.toString(16)]},provider=await createNativeBreedConstruction({},readFileSync(join(process.env.PETZ_GAME_DIR,'Resource',name.endsWith('.cat')?'Catz':'Dogz',name)),heap,world),actor=provider.construct();return{heap,world,actor,provider,ops:createNativeActorDeletion(world)};}
 test('all three special breeds release real owned films and displaced reference heads',original,async()=>{for(const name of ['Bunny.cat','Pig.dog','Sheepdog.dog'])for(const flags of [0,1]){const f=await fixture(name),s=f.actor.execution,head=s['field'+f.provider.constructionEvidence.head.toString(16)],ref=constructNativeSpriteReference({});ref.fieldc=f.actor;createNativeReferenceLink(f.world).link(ref,head);if(name!=='Sheepdog.dog'){const first=name==='Bunny.cat'?0x4bdc:0x4bf4;for(let i=0;i<4;i++)s['field'+(first+i*4).toString(16)]=createNativeTextureBitmap(f.world).construct(f.world.allocateNativePetConstruction(0x150),null);}const captured=s.field0;s.field0={address:123};assert.equal(f.ops.invoke(f.actor,captured,0,flags),f.actor);assert.equal(ref.fieldc,null);assert.equal(f.heap.diagnostics().heapAllocations,flags?0:1);if(!flags)f.world.freeNativePetConstruction(f.actor);}});

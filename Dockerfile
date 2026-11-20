@@ -29,7 +29,7 @@ COPY petz/ petz/
 COPY web/ web/
 COPY deploy/server.py deploy/healthcheck.py deploy/compression.py deploy/web_releases.py deploy/
 COPY LICENSE ./
-COPY --from=web-build /build/web/*.wasm web/
+COPY --from=web-build /build/web/petz/*.wasm web/petz/
 COPY --from=web-build /build/web-release/ web-release/
 COPY --from=web-compression /build/web-compression/ web-compression/
 USER 10001:10001

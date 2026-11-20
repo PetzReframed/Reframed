@@ -1,4 +1,4 @@
-"""Read-only evidence for the Editor's Browse hook (web/native-editor-browse-hook.js): 100170c0 -> 10014500, its
+"""Read-only evidence for the Editor's Browse hook (web/petz/native-editor-browse-hook.js): 100170c0 -> 10014500, its
 template 250 and IsJPG 436160."""
 from hashlib import sha256
 from pathlib import Path

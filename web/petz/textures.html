@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Petz 5 Reframed | Coat texture inspector</title>
+  <link rel="stylesheet" href="/petz/style.css">
+  <script type="module" src="/petz/textures.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Petz 5 Reframed home"><span class="brand-mark">p.</span> Petz 5 <span class="brand-light">Reframed</span></a>
+    <span class="edition">COAT TEXTURES <span class="badge">READ-ONLY RESEARCH</span></span>
+    <a href="/">Back to the playroom</a>
+  </header>
+  <main>
+    <section class="intro">
+      <div><p class="eyebrow">ORIGINAL PIXELS, RECOVERED PALETTE RULES</p>
+        <h1>Inside the coat textures.</h1>
+        <p>Original indexed bitmaps beside color-remapped swatches. No browser pet saves are read or changed.</p>
+      </div>
+    </section>
+    <div id="error" role="alert" hidden></div>
+    <section class="card texture-controls">
+      <label for="breed">Breed</label>
+      <select id="breed" disabled></select>
+      <button id="reload" disabled>Reload textures</button>
+      <p id="status" role="status">Loading breed catalog...</p>
+      <p>Texture research previews, not finished pet rendering. Selected anatomical stages are optional;
+        actor adjustments, fuzz, outlines and paintballs remain absent. The playroom renderer is unchanged.</p>
+      <ul id="limitations" class="small-note"></ul>
+    </section>
+    <section class="card texture-placement">
+      <div>
+        <h2>Textured skeleton experiment</h2>
+        <p>The original base balls move together with their raw rotation-driven textures.
+          Breed details, including added-ball ear surfaces, are included by default using recovered parent-relative rotation rules.
+          Disable them only to inspect the incomplete base skeleton.
+          Project Ball applies original breed-specific position adjustments.
+          Native Move rotates breed offsets with each declared reference ball.
+          Head enlargement can adjust head spacing and base sizes before these stages.
+          Body/face extensions use the current pose to lengthen or shorten selected parts before head enlargement.
+          Static leg extension rebuilds limb segments and shifts the torso between body and face extension.
+          Ear extension and feet enlargement then adjust selected points and foot sizes before Move.
+          Native frame sizing can apply animation size changes and added size references at neutral, breed-default or age-dependent scales.
+          World-target head tracking, other anatomical adjustments and some markings are still missing.
+          A separate opt-in eye pass can draw recovered eyelid and iris pixels with native frame sizing.
+          This is not a finished pet.</p>
+        <label for="body-animation">Base-species animation index</label>
+        <input id="body-animation" type="number" min="0" max="4095" step="1" value="1" disabled>
+        <label class="transition-toggle" for="body-extensions">
+          <input id="body-extensions" type="checkbox" disabled> Apply body/face extensions (experimental)
+        </label>
+        <label class="transition-toggle" for="body-legs">
+          <input id="body-legs" type="checkbox" disabled> Apply static leg extension (experimental)
+        </label>
+        <label class="transition-toggle" for="body-head">
+          <input id="body-head" type="checkbox" disabled> Apply head enlargement (experimental)
+        </label>
+        <label class="transition-toggle" for="body-ears">
+          <input id="body-ears" type="checkbox" disabled> Apply ear extension (experimental)
+        </label>
+        <label class="transition-toggle" for="body-feet">
+          <input id="body-feet" type="checkbox" disabled> Apply feet enlargement (experimental)
+        </label>
+        <label class="transition-toggle" for="body-moves">
+          <input id="body-moves" type="checkbox" disabled> Rotate Move offsets (experimental)
+        </label>
+        <label class="transition-toggle" for="body-attachments">
+          <input id="body-attachments" type="checkbox" checked disabled> Include breed details: ears and other added-ball attachments
+        </label>
+        <label class="transition-toggle" for="body-projections">
+          <input id="body-projections" type="checkbox" disabled> Apply Project Ball geometry (experimental)
+        </label>
+        <details>
+          <summary>Explicit body head rotation</summary>
+          <label class="transition-toggle" for="body-head-rotation"><input id="body-head-rotation" type="checkbox"> Rotate head geometry and coat</label>
+          <label for="body-head-yaw">Head yaw (XZ)</label>
+          <input id="body-head-yaw" type="number" min="-128" max="128" step="1" value="0" disabled>
+          <label for="body-head-pitch">Head pitch (YZ)</label>
+          <input id="body-head-pitch" type="number" min="-128" max="128" step="1" value="0" disabled>
+          <label for="body-head-roll">Head roll (XY)</label>
+          <input id="body-head-roll" type="number" min="-128" max="128" step="1" value="0" disabled>
+          <label class="transition-toggle" for="body-head-aim"><input id="body-head-aim" type="checkbox" disabled> Aim from neutral using native head dynamics</label>
+          <p class="small-note">Research angles, 256 units per turn. Optional aiming starts with zero head angles and velocity, advances once per displayed frame, and does not loop or persist. Uses the native neck pivot and head membership, including eligible added balls and whiskers. Runs after projections and before scaling. This is not automatic world-target tracking or eye-expression simulation.</p>
+        </details>
+        <label class="transition-toggle" for="body-sizes">
+          <input id="body-sizes" type="checkbox" disabled> Apply native frame sizing (experimental)
+        </label>
+        <label class="transition-toggle" for="body-fur">
+          <input id="body-fur" type="checkbox" disabled> Native ball fills and fur/fuzz (experimental)
+        </label>
+        <label class="transition-toggle" for="body-paintballs">
+          <input id="body-paintballs" type="checkbox" disabled> Native clipped paintball markings (experimental)
+        </label>
+        <label class="transition-toggle" for="body-shading">
+          <input id="body-shading" type="checkbox" disabled> Prepared native depth shading (contrast 0 probe)
+        </label>
+        <label class="transition-toggle" for="body-order">
+          <input id="body-order" type="checkbox" disabled> Prepared native draw order (reset-once probe)
+        </label>
+        <p class="small-note">Draw ordering requires breed details, native sizing/fur and rendered eyelids/irises.
+          It retains every slot inside the native active prefix while sorting, then draws supported visible surfaces with eye/head and mouth corrections.
+          The first pose uses threshold zero; subsequent poses use four. Scrubbing reuses this fixed timeline,
+          not live game reset triggers. Paintballs, snapshots and shading remain separate options.
+          Turning ordering off restores the previous depth sort after Load skeleton.</p>
+        <p class="small-note">Depth shading requires breed details, native frame sizing and native surfaces.
+          It prepares a fixed shade timeline from Cartesian depth, with unshaded eye/iris/lid colors,
+          averaged connecting-line shades and per-frame coat remaps. Contrast is explicitly zero;
+          this is not live game-state capture. Snapshots, paintballs and eyelids remain separate options.
+          Turning shading off restores the unshaded preview after Load skeleton.</p>
+        <p class="small-note">Requires native frame sizing. Replaces browser ball circles with recovered scanline
+          coverage, breed fuzz, original outline modes, layered nose highlights and original-resolution coat sampling.
+          Connecting lines use native integer widths, scanline fills, fuzz and edge modes.
+          Textured views also sample inherited connecting-line coats at their original resolution;
+          explicit-color lines remain flat unless a snapshot mask forces endpoint inheritance in the shading probe.
+          Separate browser-generated ball and line lookups are retained for this page: scrubbing, playback and reloads do not
+          regenerate fur. It is not the original game's random seed. Eye/lid rendering, when enabled together
+          with native surfaces, retains eye outlines/coats and adds parent-clipped iris outlines and fuzz.
+          Irises do not sample coats in this native path; lids remain zero-fuzz and draw last. Native viewport clipping,
+          live palette changes and exact ball depth ordering are not included.
+          The separate paintball option requires native ball surfaces and supports clipped fills, fuzz, thick outlines
+          and original-resolution coats with stable replay. Static definition colors are the default;
+          an explicit color snapshot can override them, with zero shade unless the depth-shading probe is enabled.
+          Eye-parent markings draw beneath the iris and lid. The separate eyelid pass skips
+          iris-parent markings, matching the native game. Layered-highlight parents,
+          non-neutral cameras and actor yaw are not yet supported and report an error.
+          Off by default; no pet saves are changed.</p>
+        <details>
+          <summary>Native color snapshot (zero-shade probe)</summary>
+          <label class="transition-toggle" for="body-colors">
+            <input id="body-colors" type="checkbox" disabled> Apply selected color snapshot
+          </label>
+          <label for="body-color-file">Native color-state record (2,628 bytes, not a .pet file)</label>
+          <input id="body-color-file" type="file" accept=".bin,.dat" disabled>
+          <button id="body-color-clear" type="button" disabled>Clear color snapshot</button>
+          <p id="body-color-status" class="small-note" role="status">No color snapshot selected.</p>
+          <p class="small-note">Requires native frame sizing and native ball fills/fur. Reads one explicit
+            record locally; the file is not uploaded or saved. Restores masked ball fills, inherited
+            line colors, eye/iris/lid colors and paint groups at zero shade unless the separate depth-shading probe is enabled. Paintballs and eyelids
+            still require their own options. This is not automatic game-state capture or live shading.
+            The record has no verified breed identity: choose a matching breed before selecting it.
+            Changing the breed or reloading its texture catalog clears the selection.
+            Uncheck the option and reload the skeleton to restore ordinary definition colors.</p>
+        </details>
+        <details>
+          <summary>Rendered eyelids and irises</summary>
+          <label class="transition-toggle" for="body-eyelids"><input id="body-eyelids" type="checkbox"> Render recovered eye circles and lids</label>
+          <label for="body-eye-expression">Eye expression (static or aim target)</label>
+          <select id="body-eye-expression" disabled>
+            <option value="normal">Normal</option><option value="closed">Closed</option>
+            <option value="wide">Wide open</option><option value="sad">Sad</option>
+            <option value="mean">Mean</option><option value="pleased">Pleased</option>
+            <option value="tired">Tired</option>
+          </select>
+          <label for="body-eye-gaze">Iris direction mode</label>
+          <select id="body-eye-gaze" disabled>
+            <option value="0">Original animated iris position</option>
+            <option value="1">Add explicit native eye offset</option>
+            <option value="2">Center before eyelid adjustment</option>
+          </select>
+          <label for="body-eye-x">Native iris X offset (right is positive)</label>
+          <input id="body-eye-x" type="number" min="-32767" max="32767" step="1" value="0" disabled>
+          <label for="body-eye-y">Native iris Y offset (down is positive)</label>
+          <input id="body-eye-y" type="number" min="-32767" max="32767" step="1" value="0" disabled>
+          <label class="transition-toggle" for="body-gaze-aim"><input id="body-gaze-aim" type="checkbox" disabled> Aim iris offsets from zero using native eye channels</label>
+          <p class="small-note">Offsets are added to both animated iris positions before radial clamping and eyelid displacement.
+            Center mode discards the animated offset, but a closing lid can still displace the iris.
+            Values are native drawing units, not CSS pixels. Optional aiming treats X/Y as targets, starts with zero offsets
+            and velocity, and advances once per preview frame using rate 1000, acceleration 1, damping 90%, braking 0.
+            This explicit update experiment does not restore live gaze targets, the game scheduler or look commands.</p>
+          <label class="transition-toggle" for="body-eye-aim"><input id="body-eye-aim" type="checkbox" disabled> Advance native eyelid Fudgers (explicit frame order)</label>
+          <p class="small-note">Optional easing starts with normal closure 20 and slant 10 in both eyes and zero velocity.
+            Each preview frame advances the four linear eyelid channels toward the selected expression, then applies
+            the optional blink layer. Closure uses native rate 5000; slant uses 1000. Both use acceleration 3,
+            damping 90%, and braking 0. A blink's output feeds the next frame's controllers; closure can change
+            during the holding phase. This explicit order is not a reconstruction of the complete game scheduler.</p>
+          <label class="transition-toggle" for="body-blink"><input id="body-blink" type="checkbox" disabled> Apply native blink layer (explicit timing)</label>
+          <label for="body-blink-countdown">Initial blink countdown (updates)</label>
+          <input id="body-blink-countdown" type="number" min="0" max="256" step="1" value="4" disabled>
+          <label for="body-blink-close">Raw random sample on closing (repeated)</label>
+          <input id="body-blink-close" type="number" min="0" max="32767" step="1" value="0" disabled>
+          <label for="body-blink-reopen">Raw random sample on reopening (repeated)</label>
+          <input id="body-blink-reopen" type="number" min="0" max="32767" step="1" value="0" disabled>
+          <p class="small-note">The optional blink layer advances once per preview frame. Countdown zero changes state on the next update,
+            not the update that decrements it to zero. Explicit random samples are not a restored game RNG.
+            This sound-free experiment fixes the special flag off and needs below the sound thresholds;
+            without easing, it does not simulate intervening eyelid Fudger updates. Neither mode restores live needs or original actor scheduling.</p>
+          <p class="small-note">Requires native frame sizing. Uses the breed's eye/iris balls and eyelid color,
+            paired raw eye bases, and any explicit head rotation. Iris pixels are clipped inside the eye;
+            lid pixels cover the iris.             Expressions are static values unless the explicit Fudger experiment is enabled, not restored live actor state.
+            No autonomous blinking, eye tracking, fuzz, iris outlines or material adjustments. Both flat and textured views use this eye pass.
+            Closed and wide-open presets start from normal slants. Off by default; no saves are changed.</p>
+        </details>
+        <label for="body-scale">Native sizing scale profile</label>
+        <select id="body-scale" disabled>
+          <option value="neutral">Neutral: points and balls 256/256</option>
+          <option value="breed">Breed defaults from [Default Scales]</option>
+          <option value="growth">Age-dependent breed scales only</option>
+          <option value="anatomy">Age-dependent anatomy (partial)</option>
+        </select>
+        <label for="body-age">Native age value: 0 through 100 (not calendar days)</label>
+        <input id="body-age" type="number" min="0" max="100" step="1" value="100" disabled>
+        <label for="body-fatness">Native fatness: 0 thin, 50 neutral, 100 fat</label>
+        <input id="body-fatness" type="number" min="0" max="100" step="1" value="50" disabled>
+        <button id="body-load" disabled>Load textured skeleton</button>
+        <p class="small-note">Changing geometry options clears the preview; reload to apply them.
+          Without attachments, only base-to-base Project Ball rules apply; excluded rows are counted.
+          Rotated Move replaces the older fixed offsets and runs before Project Ball and attachments.
+          Missing required textures fail explicitly. Bunny's missing COTTONGREY affects added balls;
+          leave attachments off to inspect its base skeleton.
+          Native sizing uses frame-specific integer radii and optional breed Thin/Fat offsets, with no eye-expression size offsets.
+          The profile and fatness control require native sizing. Fatness is a rendering parameter, not a pet's weight or age;
+          feeding and biorhythms are not simulated here. Breed factors are fixed-point units divided by 256, not percentages;
+          missing settings default to points 100 and balls 130.
+          The scale-only age profile retains adult anatomy.
+          The partial anatomy profile also blends base-size offsets and the enabled body/face, leg,
+          head, ear and feet stages. Their checkboxes still control which geometry stages run.
+          It also blends Thin/Fat tables and Move offsets. Unmatched Move rows stay at full strength,
+          including juvenile-only rows at age 100. The Move checkbox still selects rotated versus fixed offsets.
+          Project Ball blends matching row positions; unmatched rows fade toward 100%.
+          Mismatched juvenile endpoints are ignored with a warning, as in the original engine.
+          The Project Ball checkbox still controls both projection passes.
+          The scale-only profile retains adult Move, Thin/Fat and Project Ball data.
+          The partial profile also flattens added parent chains and blends added offsets, own sizes
+          and fuzz when list counts agree; mismatched lists retain adult parameters with a warning.
+          Added styling, groups, size references, coats and whisker connections remain adult.
+          The scale-only profile retains all adult added-ball parameters.
+          Neither is full kitten/puppy rendering or an aging simulation.</p>
+        <label for="body-frame">Scrub body frame (pauses playback)</label>
+        <input id="body-frame" type="range" min="0" max="0" step="1" value="0" disabled>
+        <button id="body-play" disabled>Play once</button>
+        <button id="body-stop" disabled>Pause</button>
+        <label class="transition-toggle" for="body-textures">
+          <input id="body-textures" type="checkbox" checked disabled> Show original textures
+        </label>
+        <p id="body-status" role="status">Choose a breed, then load its skeleton.</p>
+        <ul id="body-limitations" class="small-note"></ul>
+      </div>
+      <div>
+        <canvas id="body-canvas" width="640" height="480" aria-label="Experimental textured skeleton animation"></canvas>
+        <p class="small-note">Fixed neutral camera and 0.75 preview scale. Ball diameters are rounded for
+          texture sampling. Discrete original frames at 15 preview FPS, not verified original timing.
+          Lines remain flat colored; browser circle edges and depth ordering remain approximate.
+          Whiskers use animated endpoints and tip colors; tip circles are hidden.
+          Hidden tabs pause playback. This page does not access pet saves.</p>
+      </div>
+    </section>
+    <section class="card texture-placement">
+      <div>
+        <h2>Single-ball texture placement</h2>
+        <p>Choose a swatch below. This previews the recovered 256-pixel tiling and
+          accumulated-angle scrolling rules, without stretching or spinning the source image.</p>
+        <p id="placement-selection" role="status">No swatch selected.</p>
+        <label for="placement-diameter">Sampling diameter (pixels)</label>
+        <input id="placement-diameter" type="range" min="1" max="128" step="1" value="64" disabled>
+        <label for="placement-horizontal">Horizontal accumulated texture angle</label>
+        <input id="placement-horizontal" type="range" min="-512" max="512" step="1" value="0" disabled>
+        <label for="placement-vertical">Vertical accumulated texture angle</label>
+        <input id="placement-vertical" type="range" min="-512" max="512" step="1" value="0" disabled>
+        <button id="placement-reset" disabled>Reset placement</button>
+        <p id="placement-status" class="small-note" role="status">Load a breed to begin.</p>
+        <h3>Raw animation experiment</h3>
+        <p>Original base-ball rotation bytes, with actor/head adjustments neutral by default.
+          Each trace starts from the native identity basis and zero texture angles.
+          This is not the fully modified pet pose or original draw scheduling.</p>
+        <label for="orientation-ball">Base ball using this swatch</label>
+        <select id="orientation-ball" disabled></select>
+        <label for="orientation-animation">Base-species animation index</label>
+        <input id="orientation-animation" type="number" min="0" max="4095" step="1" value="1" disabled>
+        <details>
+          <summary>Explicit head-rotation experiment</summary>
+          <p class="small-note">Treat the selected ball as a head ball for texture orientation only. No body geometry, automatic membership or eye tracking is applied. Angles use 256 units per turn.</p>
+          <label class="transition-toggle" for="orientation-head"><input id="orientation-head" type="checkbox"> Apply head rotation after raw rotation</label>
+          <label for="orientation-head-yaw">Head yaw (XZ)</label>
+          <input id="orientation-head-yaw" type="number" min="-128" max="128" step="1" value="0" disabled>
+          <label for="orientation-head-pitch">Head pitch (YZ)</label>
+          <input id="orientation-head-pitch" type="number" min="-128" max="128" step="1" value="0" disabled>
+          <label for="orientation-head-roll">Head roll (XY)</label>
+          <input id="orientation-head-roll" type="number" min="-128" max="128" step="1" value="0" disabled>
+        </details>
+        <button id="orientation-load" disabled>Load raw rotation trace</button>
+        <label for="orientation-frame">Scrub original frame</label>
+        <input id="orientation-frame" type="range" min="0" max="0" step="1" value="0" disabled>
+        <p id="orientation-status" class="small-note" role="status">Select a swatch to begin.</p>
+      </div>
+      <div>
+        <canvas id="placement-canvas" width="512" height="256" aria-label="Sampled texture window beside a circular ball preview"></canvas>
+        <p class="small-note">Left: exact sampled pixels. Right: the same pixels through a browser circle mask.
+          Both are enlarged with nearest-neighbor sampling. The circle edge is not the original rasterizer.
+          Manual angles are not pet yaw. Apart from the explicit head-rotation experiment, the optional raw trace excludes anatomical/actor adjustments,
+          fuzz, outlines and paintballs.
+          Reported rebased angles show the native state update; controls retain your requested values for comparison.</p>
+      </div>
+    </section>
+    <section class="card texture-controls">
+      <h2>Native eyelid pose probe</h2>
+      <p>Explicit research inputs for the recovered eye-drawing calculation, not live pet state.
+        Closure is 0 (open) through 100 (closed); slant uses 256 angle units per turn.
+        The output is the adjusted closure and lid-edge angle passed toward the circle renderer,
+        not a percentage of covered pixels. This probe does not render lids, blink, track targets,
+        or change either playroom.</p>
+      <label for="eyelid-expression">Native expression targets</label>
+      <select id="eyelid-expression">
+        <option value="normal">Normal</option><option value="closed">Closed</option>
+        <option value="wide">Wide open</option><option value="sad">Sad</option>
+        <option value="mean">Mean</option><option value="pleased">Pleased</option>
+        <option value="tired">Tired</option>
+      </select>
+      <button id="eyelid-preset">Copy expression targets into inputs</button>
+      <p class="small-note">Native expressions set motion targets, not instantaneous poses.
+        Here they are copied as static research values. Closed and wide open preserve each eye's slant.</p>
+      <label for="eyelid-left-closure">Left closure</label>
+      <input id="eyelid-left-closure" type="number" min="0" max="100" step="1" value="20">
+      <label for="eyelid-right-closure">Right closure</label>
+      <input id="eyelid-right-closure" type="number" min="0" max="100" step="1" value="20">
+      <label for="eyelid-left-slant">Left slant</label>
+      <input id="eyelid-left-slant" type="number" min="-128" max="128" step="1" value="10">
+      <label for="eyelid-right-slant">Right slant</label>
+      <input id="eyelid-right-slant" type="number" min="-128" max="128" step="1" value="10">
+      <details>
+        <summary>Explicit eye and head rotations</summary>
+        <p class="small-note">Raw eye triples are YZ, XZ, XY signed bytes, not degrees.
+          Both eyes' transformed bases contribute to each lid. Head rotation is applied after raw rotation.
+          Global actor rotation is neutral.</p>
+        <label for="eyelid-left-rotation">Left raw eye rotation (three comma-separated integers)</label>
+        <input id="eyelid-left-rotation" value="0, 0, 0">
+        <label for="eyelid-right-rotation">Right raw eye rotation (three comma-separated integers)</label>
+        <input id="eyelid-right-rotation" value="0, 0, 0">
+        <label for="eyelid-head-rotation">Head yaw, pitch, roll (three comma-separated integers)</label>
+        <input id="eyelid-head-rotation" value="0, 0, 0">
+      </details>
+      <button id="eyelid-calculate">Calculate native eyelid pose</button>
+      <p id="eyelid-error" role="alert" hidden></p>
+      <p id="eyelid-status" role="status">No eyelid pose calculated.</p>
+    </section>
+    <section id="textures" class="texture-gallery" aria-label="Original and remapped coat texture swatches"></section>
+  </main>
+</body>
+</html>

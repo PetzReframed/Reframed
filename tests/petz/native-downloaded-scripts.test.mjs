@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeDownloadedScripts} from '../../web/native-downloaded-scripts.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeDownloadedScripts} from '../../web/petz/native-downloaded-scripts.js';
 const magic=Uint8Array.from(Buffer.from('PFM_[V2.001] (c) 1997 PF. Magic, Inc. Lets not talk about me.\0','latin1'));
 function payload(rows=[],words=[],extra=0){const b=new Uint8Array(magic.length*2+24+rows.length*32+words.length*4),d=new DataView(b.buffer);b.set(magic);d.setInt32(magic.length+12,extra,true);d.setInt32(magic.length+16,rows.length,true);rows.forEach((r,i)=>r.forEach((v,j)=>d.setInt32(magic.length+20+i*32+j*4,v,true)));const p=magic.length+20+rows.length*32;d.setInt32(p,words.length,true);words.forEach((v,i)=>d.setInt32(p+4+i*4,v,true));b.set(magic,p+4+words.length*4);return b;}
 function fixture(input=payload()){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),module={},error={code:0,previousCode:0},events=[],world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution;let raw;

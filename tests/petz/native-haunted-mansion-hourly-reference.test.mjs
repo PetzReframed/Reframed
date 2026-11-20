@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {setNativeHauntedHourlyToy,forgetNativeHauntedHourlyToy,nativeHauntedHourlySlotConsumed} from '../../web/native-haunted-mansion-hourly-reference.js';
-import {createNativeHauntedMansionConstruction,NATIVE_HAUNTED_MANSION_MODULE_SHA256} from '../../web/native-haunted-mansion-construction.js';
-import {createNativeAreaHeadDeletion} from '../../web/native-area-head-deletion.js';
-import {createNativeHauntedMansionLifecycle} from '../../web/native-haunted-mansion-lifecycle.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {setNativeHauntedHourlyToy,forgetNativeHauntedHourlyToy,nativeHauntedHourlySlotConsumed} from '../../web/petz/native-haunted-mansion-hourly-reference.js';
+import {createNativeHauntedMansionConstruction,NATIVE_HAUNTED_MANSION_MODULE_SHA256} from '../../web/petz/native-haunted-mansion-construction.js';
+import {createNativeAreaHeadDeletion} from '../../web/petz/native-area-head-deletion.js';
+import {createNativeHauntedMansionLifecycle} from '../../web/petz/native-haunted-mansion-lifecycle.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world=heap.hostServices;

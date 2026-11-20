@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeAreaConstruction, createNativeAreaStorage, NATIVE_AREA_TABLES as T } from '../../web/native-area-construction.js';
-import { createNativeAreaRegistration } from '../../web/native-area-registration.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeAreaConstruction, createNativeAreaStorage, NATIVE_AREA_TABLES as T } from '../../web/petz/native-area-construction.js';
+import { createNativeAreaRegistration } from '../../web/petz/native-area-registration.js';
 import { createNativeOberonStorage, createNativeOberonConstruction, bindNativeOberonGlobals,
-  nativeOberonSceneReferences } from '../../web/native-oberon-construction.js';
-import { createNativePetUtilitySprites } from '../../web/native-pet-utility-sprites.js';
-import { NATIVE_PET_CONSTRUCTION_VTABLES } from '../../web/native-pet-construction.js';
-import { createNativeSceneMembership } from '../../web/native-scene-membership.js';
-import { createNativeReferenceLink } from '../../web/native-reference-link.js';
+  nativeOberonSceneReferences } from '../../web/petz/native-oberon-construction.js';
+import { createNativePetUtilitySprites } from '../../web/petz/native-pet-utility-sprites.js';
+import { NATIVE_PET_CONSTRUCTION_VTABLES } from '../../web/petz/native-pet-construction.js';
+import { createNativeSceneMembership } from '../../web/petz/native-scene-membership.js';
+import { createNativeReferenceLink } from '../../web/petz/native-reference-link.js';
 
 function fixture() {
   const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n).fill(0xa5) });

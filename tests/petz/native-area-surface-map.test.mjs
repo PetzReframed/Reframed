@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeRawMemory} from '../../web/native-raw-memory.js';
-import {createNativeAreaSurfaceMap} from '../../web/native-area-surface-map.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
+import {createNativeAreaSurfaceMap} from '../../web/petz/native-area-surface-map.js';
 function fixture(payload){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getShlGlobals:()=>null};
  world.getNativeAreaSurfaceMapScratch=()=>heap.registerStackStorage(new Uint8Array(32).fill(0x66));
@@ -40,8 +40,8 @@ test('allocation failure retains published cells but unwinds the actual temporar
 
 test('original Adoption SRF loads through verified provider and native XMemory with balanced ownership',async()=>{
  const {spawnSync}=await import('node:child_process'),{fileURLToPath}=await import('node:url');
- const {createNativeAdoptionResourcesFromPayload}=await import('../../web/native-adoption-resources.js');
- const {createNativeResourceLibrary}=await import('../../web/native-resource-library.js');
+ const {createNativeAdoptionResourcesFromPayload}=await import('../../web/petz/native-adoption-resources.js');
+ const {createNativeResourceLibrary}=await import('../../web/petz/native-resource-library.js');
  const root=fileURLToPath(new URL('../..',import.meta.url));
  const packet=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_adoption_resources import native_adoption_resource_packet;print(json.dumps(native_adoption_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:24*1024*1024});
  assert.equal(packet.status,0,packet.stderr);const payload=JSON.parse(packet.stdout),provider=await createNativeAdoptionResourcesFromPayload({payload});

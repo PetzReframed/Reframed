@@ -16,14 +16,14 @@ from tests.petz.check_browser_native_flower_seeds import NAV
 from tests.petz.prepare_native_yellow_cat_dancer_candidate import served
 ROOT=Path(__file__).parents[2]
 FILENAME='Yellow Cat Dancer.toy'
-STATE=r"""async (R,C,G)=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0,f64=(a,o)=>{const r=h.bytes(a);return new DataView(r.buffer,r.byteOffset,r.length).getFloat64(o,true);},group=f=>f?String.fromCharCode(...f.field10).split('\0')[0]:null,adj=s=>Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)]);
+STATE=r"""async (R,C,G)=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0,f64=(a,o)=>{const r=h.bytes(a);return new DataView(r.buffer,r.byteOffset,r.length).getFloat64(o,true);},group=f=>f?String.fromCharCode(...f.field10).split('\0')[0]:null,adj=s=>Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)]);
 return{tick:sh.field368,roster:w.global66aa04,wires:(G.dancerWires??[]).slice(-6),wireCount:G.dancerWireCount??0,wireError:G.dancerWireError??null,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},toys:m.actors.slice(0,m.actorCount).filter(a=>a&&nativeFamilyRoomToyKind(a.execution.field0)==='danc').map(a=>{const s=a.execution,p=s.field3c68,ps=p?p.execution:null;
  return{id:s.field3694&65535,token:tok(a),module:s.field0.module.container,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(w.global66a820),held:tok(s.field3c38)===tok(w.global66a338),group:group(s.field3c24),away:tok(s.field3c60)!==0,hostOpen:s.field3430.field10c,wire:[f64(a,0x3c70),f64(a,0x3c78)],speed:f64(a,0x3c88),phase:f64(a,0x3ca8),adjectives:adj(s),
   pom:ps?{token:tok(p),kind:nativeFamilyRoomToyKind(ps.field0),inWand:tok(ps.field3b64)===tok(s.field3430),rect:[ps.field140,ps.field144,ps.field148,ps.field14c],frame:ps.field3c24?.field112,group:group(ps.field3c24),used:h.bytes(p)[0x3c68],adjectives:adj(ps)}:null};})};}"""
 # Observation only: the stage XDrawPort virtuals XDrawCurveHack calls (+4 bits, +c bounds,
 # +10 stride, +8 close) answer exactly as the default route and count the bytes the wire
 # changed between GetBits and CloseBits during the real Draw.
-OBSERVE=r"""async (R,C,G)=>{const{nativePlainHeapRecord}=await import('/native-actor-storage.js'),w=R.owners.world,h=R.owners.heap;G.dancerWires=[];G.dancerWireCount=0;
+OBSERVE=r"""async (R,C,G)=>{const{nativePlainHeapRecord}=await import('/petz/native-actor-storage.js'),w=R.owners.world,h=R.owners.heap;G.dancerWires=[];G.dancerWireCount=0;
  const port=s=>{const o=h.owner(s),at=h.bytes(s).byteOffset-h.bytes(o).byteOffset;return nativePlainHeapRecord(h,o,at,0xa0,[0,0x94]);};
  w.invokeNativeYellowCatDancerPortVirtual=(surface,table,slot,out)=>{const r=port(surface);if(table?.address!==0x5aa34c){G.dancerWireError='unexpected port table';throw Error('Dancer wire observation requires the stage XDrawPort.');}
   if(slot===4){G.dancerBefore=h.bytes(r.field94).slice();return r.field94;}
@@ -97,7 +97,7 @@ def run(browser,origin,runtime):
   result['use']=shake()
   before=settle();page.screenshot(path=str(ROOT/f'local/yellow-cat-dancer-{runtime}-use.png'))
   print(json.dumps({'stage':'yellow_cat_dancer-before-refresh','runtime':runtime,'before':before}),flush=True)
-  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
+  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
   if native(page,AREA)!='Family Room':
    current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
   native(page,OBSERVE);restored=toy()

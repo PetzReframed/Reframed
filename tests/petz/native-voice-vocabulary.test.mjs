@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';import {existsSync} from 'node:fs';import {createHash} from 'node:crypto';import {fileURLToPath} from 'node:url';
-import {nativeVoiceResourceText,nativeVoiceToken,createNativeVoiceDictionary,parseNativeVoiceVocabulary,nativeVoiceBaseWords,nativeVoiceWordConcept,nativeVoiceDictionaryHasConcept,buildNativeVoiceDictionary,nativeVoiceVocabularySummary,NATIVE_VOICE_CONCEPT_NAMES,NATIVE_VOICE_CONCEPTS} from '../../web/native-voice-vocabulary.js';
+import {nativeVoiceResourceText,nativeVoiceToken,createNativeVoiceDictionary,parseNativeVoiceVocabulary,nativeVoiceBaseWords,nativeVoiceWordConcept,nativeVoiceDictionaryHasConcept,buildNativeVoiceDictionary,nativeVoiceVocabularySummary,NATIVE_VOICE_CONCEPT_NAMES,NATIVE_VOICE_CONCEPTS} from '../../web/petz/native-voice-vocabulary.js';
 // Synthetic files exercise the Petz 4 rules (4b5d30/4b5e70/4b5960/4b6750);
 // the original resources are read from the player's installation and only
 // counted and hashed here, never copied into the repository.

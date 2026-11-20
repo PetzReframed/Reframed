@@ -121,7 +121,7 @@ def run(browser,origin,runtime,out,trace_small=False):
         checkpoint('before-refresh-checkpoint',returned)
         heap_inventory('initial-heap-before-refresh')
         # Abrupt refresh while in Circus: no nativeClose before this boundary.
-        s.page.reload(wait_until='domcontentloaded');s.page.evaluate("async()=>{window.entryModule=await import('/app.js');}");start_reloaded_session(s)
+        s.page.reload(wait_until='domcontentloaded');s.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");start_reloaded_session(s)
         actual='worker' if application_worker(s.page) else 'main';assert actual==runtime
         heap_inventory('fresh-heap-after-startup')
         go('Circus');fresh=native(s.page,DETAIL);layout(fresh)
@@ -154,13 +154,13 @@ def main():
         return {str(p):digest(p) for p in paths}
     proof={'before':hashes()};(out/'provenance.json').write_text(json.dumps(proof,indent=2))
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[]})
-    memory_source=(ROOT/'web/native-runtime-memory.js').read_text(encoding='utf-8');served=instrument_small_allocations(memory_source).encode() if a.trace_small_allocations else None;requests=[]
+    memory_source=(ROOT/'web/shared/native-runtime-memory.js').read_text(encoding='utf-8');served=instrument_small_allocations(memory_source).encode() if a.trace_small_allocations else None;requests=[]
     if served is not None:
         (out/'served-native-runtime-memory.mjs').write_bytes(served);proof['servedMemorySha256']=hashlib.sha256(served).hexdigest()
     class Handler(base):
         def log_message(self,*args):pass
         def do_GET(self):
-            if served is not None and self.path.split('?',1)[0]=='/native-runtime-memory.js':
+            if served is not None and self.path.split('?',1)[0]=='/shared/native-runtime-memory.js':
                 requests.append(self.path);self.send_data(200,served,'text/javascript; charset=utf-8');return
             super().do_GET()
     server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()

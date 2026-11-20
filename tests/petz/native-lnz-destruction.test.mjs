@@ -1,13 +1,13 @@
-import { createNativeHeapRecordViews, nativeActorRetainedView } from '../../web/native-actor-storage.js';
-import { NATIVE_REFERENCE_LINK_VTABLE } from '../../web/native-reference-link.js';
-import { constructNativePetzInfo } from '../../web/native-petz-info-construction.js';
+import { createNativeHeapRecordViews, nativeActorRetainedView } from '../../web/petz/native-actor-storage.js';
+import { NATIVE_REFERENCE_LINK_VTABLE } from '../../web/petz/native-reference-link.js';
+import { constructNativePetzInfo } from '../../web/petz/native-petz-info-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeLnzStorage } from '../../web/native-lnz-storage.js';
-import { createNativeLnzConstruction, NATIVE_LNZ_VTABLES } from '../../web/native-lnz-construction.js';
-import { createNativeLnzDestruction } from '../../web/native-lnz-destruction.js';
-import { createNativeReferenceLink } from '../../web/native-reference-link.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeLnzStorage } from '../../web/petz/native-lnz-storage.js';
+import { createNativeLnzConstruction, NATIVE_LNZ_VTABLES } from '../../web/petz/native-lnz-construction.js';
+import { createNativeLnzDestruction } from '../../web/petz/native-lnz-destruction.js';
+import { createNativeReferenceLink } from '../../web/petz/native-reference-link.js';
 function fixture() {
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),freed=[];
  const world={...heap.hostServices,freeNativePetConstruction:p=>{freed.push(heap.owner(p));heap.hostServices.freeNativePetConstruction(p);}};

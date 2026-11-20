@@ -104,7 +104,7 @@ class BumpNearbyToysEvidence(unittest.TestCase):
 
     def test_set_used_inventory_matches_the_table_driven_route(self):
         """The bump's +274: 541 classes keep SetUsed 4a88f0 (whose +220 is SetGrabbing 4a86e0 in all 612);
-        web/native-alpo-sprite-tables.js lists the other 71 exactly."""
+        web/petz/native-alpo-sprite-tables.js lists the other 71 exactly."""
         import re
         import test_native_alpo_sprite_tables as tables
         exe = pefile.PE(str(GAME / 'Petz 5.exe'))
@@ -122,7 +122,7 @@ class BumpNearbyToysEvidence(unittest.TestCase):
         self.assertEqual(Counter(t[0x220] for _, t in classes.values()), Counter({0x4a86e0: 612}))
         own = {(label, table) for (label, _), (table, t) in classes.items() if t[0x274] != 0x4a88f0}
         self.assertEqual(len(own), 71)
-        source = Path('web/native-alpo-sprite-tables.js').read_text()
+        source = Path('web/petz/native-alpo-sprite-tables.js').read_text()
         exe_own = {('EXE', int(a, 16)) for a in re.search(r'OWN_SET_USED_EXE=new Set\(\[([^\]]*)\]', source).group(1).split(',')}
         modules = re.search(r'const OWN_SET_USED=\{(.*?)\};', source).group(1)
         module_own = {(c, int(r, 16)) for c, rvas in re.findall(r'"([^"]+)":\[([^\]]*)\]', modules) for r in rvas.split(',')}

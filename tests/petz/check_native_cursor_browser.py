@@ -65,13 +65,13 @@ def check_phone_tap(page):
 def check_cursor_profile(context, name, manifest):
     page = context.new_page()
     page.route(f"{ORIGIN}/**", lambda route: route.fulfill(
-        content_type="text/javascript", path=ROOT / "web" / "native-cursor-frame.js")
-        if urlsplit(route.request.url).path == "/native-cursor-frame.js" else
+        content_type="text/javascript", path=ROOT / "web" / "petz" / "native-cursor-frame.js")
+        if urlsplit(route.request.url).path == "/petz/native-cursor-frame.js" else
         route.fulfill(content_type="text/html", body=CURSOR_PAGE))
     page.goto(ORIGIN, timeout=10000)
     result = page.evaluate("""async ({manifest, desktop}) => {
               const {loadOriginalCursorFrames,createBrowserCursorFrameHost,createNativeCursorFrame} =
-                await import('/native-cursor-frame.js');
+                await import('/petz/native-cursor-frame.js');
               const fine = matchMedia('(any-pointer: fine)').matches;
               const coarse = matchMedia('(any-pointer: coarse)').matches;
               let sample = null;
@@ -166,7 +166,7 @@ def main():
             response = page.goto(origin)
             assert response.status == 200
             result = page.evaluate("""async () => {
-              const api = await import('/native-cursor-frame.js');
+              const api = await import('/petz/native-cursor-frame.js');
               const resources = await api.loadOriginalCursorFrames();
               const element = document.querySelector('#world');
               const main = {field274:0,flag28:1,flag29:0,flag2b:0,
@@ -207,8 +207,8 @@ def main():
               try {native.applyPettingCursorFrame(manager,0);}
               catch(error) {failures.mode5=error.message;}
               const mode5Applied=manager.field120;
-              const {createNativeWorldUpdate,NATIVE_WORLD_SCENE_VTABLE}=await import('/native-world-update.js');
-              const {NATIVE_REFERENCE_LINK_VTABLE}=await import('/native-reference-link.js');
+              const {createNativeWorldUpdate,NATIVE_WORLD_SCENE_VTABLE}=await import('/petz/native-world-update.js');
+              const {NATIVE_REFERENCE_LINK_VTABLE}=await import('/petz/native-reference-link.js');
               const reference=(target=null)=>{
                 const value={field0:NATIVE_REFERENCE_LINK_VTABLE,fieldc:target};
                 value.field4=value; value.field8=value; return value;
@@ -267,7 +267,7 @@ def main():
             assert {f"/api/ui/cursor/{frame}" for frame in CURSOR_FRAME_IDS} <= set(requests)
             page.route(f"{origin}/api/ui/cursor/0?retry", lambda route: route.fulfill(status=404, body="missing"))
             fallback = page.evaluate("""async () => {
-              const {loadOriginalCursorFrames,createBrowserCursorFrameHost}=await import('/native-cursor-frame.js');
+              const {loadOriginalCursorFrames,createBrowserCursorFrameHost}=await import('/petz/native-cursor-frame.js');
               const resources=await loadOriginalCursorFrames({imageUrl:f=>`/api/ui/cursor/${f}?retry`});
               const element=document.querySelector('#world'),main={};
               const host=createBrowserCursorFrameHost({resources,clientElement:()=>element,getMainWindow:()=>main});

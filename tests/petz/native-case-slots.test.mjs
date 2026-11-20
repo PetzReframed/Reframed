@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {createNativeCaseSlots,nativeCaseMaxPets} from '../../web/native-case-slots.js';
-import {createNativeCaseRestoredObjects} from '../../web/native-case-restored-objects.js';
-import {createNativeCaseSavedPets} from '../../web/native-case-saved-pets.js';
-import {createNativeCaseSize} from '../../web/native-case-size.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
-import {nativeOberonSceneReferences} from '../../web/native-oberon-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {createNativeCaseSlots,nativeCaseMaxPets} from '../../web/petz/native-case-slots.js';
+import {createNativeCaseRestoredObjects} from '../../web/petz/native-case-restored-objects.js';
+import {createNativeCaseSavedPets} from '../../web/petz/native-case-saved-pets.js';
+import {createNativeCaseSize} from '../../web/petz/native-case-size.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {nativeOberonSceneReferences} from '../../web/petz/native-oberon-construction.js';
 
 // PETZ_MAX_PETS (port addition): the Case's logical slot list. Other Cases stand in
 // for the slot pets: each has a WORD ID (+3694) and a reference head (+43b0).
@@ -140,7 +140,7 @@ test('the arrows draw into a bottom-up 24-bit (BGR) or 8-bit (nearest palette en
  world.getNativeTextureBitDepth=()=>32;rgb.fill(0);slots.draw(actor,surface,{field0:0,field4:0,field8:W,fieldc:H});assert.equal(rgb.some(Boolean),false,'other depths draw nothing');
 });
 // The real Case phases (native-case-phases.js) with the slot list: input, run and history.
-import {createNativeCasePhases} from '../../web/native-case-phases.js';
+import {createNativeCasePhases} from '../../web/petz/native-case-phases.js';
 function phases(max=4,options){
  const f=fixture(max,options),{world,s,heap,actor}=f,calls=[];world.invokeNativeCasePhaseVirtual=(a,t,slot,...args)=>{calls.push([slot,a===actor?'case':a.execution.field3694,...args.filter(x=>typeof x==='number')]);return slot===0x13c?1:undefined;};
  world.getNativeCaseInputStackBytes=n=>new Uint8Array(n);world.getNativeCaseHistoryStackBytes=n=>new Uint8Array(n);world.runNativeCaseBaseInput=()=>{};world.runNativeCaseBaseUpdate=()=>{};world.runNativeCaseBaseHistory=()=>{};

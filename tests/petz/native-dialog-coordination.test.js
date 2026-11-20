@@ -1,7 +1,7 @@
-import { createNativeDialogCoordination } from "/native-dialog-coordination.js";
-import { createNativeScriptQueue } from "/native-script-queue.js";
-import { createNativeStackRand } from "/native-stack-rand.js";
-import { createNativeStackOperands } from "/native-stack-operands.js";
+import { createNativeDialogCoordination } from "/petz/native-dialog-coordination.js";
+import { createNativeScriptQueue } from "/petz/native-script-queue.js";
+import { createNativeStackRand } from "/petz/native-stack-rand.js";
+import { createNativeStackOperands } from "/petz/native-stack-operands.js";
 
 export default async function(test, equal, assert) {
   const BASE = 0x40000000, DONE = BASE + 1, GLUE = BASE + 0x13;

@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomBackground} from '../../web/native-family-room-background.js';
-import {createNativeFamilyRoomBackgroundPhases} from '../../web/native-family-room-background-phases.js';
-import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeSoundBufferPool} from '../../web/native-sound-mixer.js';
-import {nativeSoundCacheStorage} from '../../web/native-sound-cache-storage.js';
-import {nativeStackWords} from '../../web/native-stack-storage.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomBackground} from '../../web/petz/native-family-room-background.js';
+import {createNativeFamilyRoomBackgroundPhases} from '../../web/petz/native-family-room-background-phases.js';
+import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeSoundBufferPool} from '../../web/petz/native-sound-mixer.js';
+import {nativeSoundCacheStorage} from '../../web/petz/native-sound-cache-storage.js';
+import {nativeStackWords} from '../../web/petz/native-stack-storage.js';
 function fixture(kind){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},module={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256},size={background:0x3c9c,foreground:0x3c74,weather:0x3c94,fire:0x3c6c}[kind],actor=createNativeFamilyRoomBackground(world).construct(world.allocateNativePetConstruction(size),module,kind);return {heap,world,actor,api:createNativeFamilyRoomBackgroundPhases(world)};}
 test('Fire draws base first then reloads enabled flag and strip around frame lookup',()=>{
  const {heap,world,actor,api}=fixture('background'),s=actor.execution,old={},fresh={},events=[],destination={};s.flag3c70=0;s.field3c24=old;

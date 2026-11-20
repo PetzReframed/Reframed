@@ -8,11 +8,11 @@
 // failure, the same surface bytes, the same service and accessor log, the same
 // actor bytes and the same heap and stack diagnostics.
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {NATIVE_CASE_BUTTON_NAMES} from '../../web/native-case-button-frames.js';
-import * as NEW from '../../web/native-case-drawing.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_CASE_BUTTON_NAMES} from '../../web/petz/native-case-button-frames.js';
+import * as NEW from '../../web/petz/native-case-drawing.js';
 import * as OLD from './native-case-drawing-overnight-reference.js';
 
 function rng(seed){return()=>{seed=(seed+0x6d2b79f5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}

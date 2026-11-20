@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetStateLookAroundAtToys} from '../../web/native-pet-state-look-around-at-toys.js';
-import {createNativePetStateDispatch} from '../../web/native-pet-state-dispatch.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
+import {createNativePetStateLookAroundAtToys} from '../../web/petz/native-pet-state-look-around-at-toys.js';
+import {createNativePetStateDispatch} from '../../web/petz/native-pet-state-dispatch.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution;s.field0={address:0x5b88c0};s.field4b30=7;const events=[],draws=[],options={busy:0,status:0},world={...heap.hostServices,nextRandom:()=>{assert.ok(draws.length);return draws.shift()*4;},invokeNativeLookAroundAtToysVirtual:(a,t,slot,...args)=>{events.push([slot,...args]);if(slot===0x4a0){args[0].field0=options.status;return options.busy;}if(slot===0x350)return 0;if([0x384,0x3a8,0xdc,0x8b8,0x4e8,0x600,0x790].includes(slot))return;assert.fail('slot '+slot.toString(16));},invokeNativeLookAroundAtToysManagerVirtual:(m,t,slot,arg)=>{events.push(['manager',slot,arg]);if(slot===0xc)return{field38:75};}};s.field3d50={field0:{address:0x5bf1ec}};const rows=values=>{const raw=heap.hostServices.allocateNativePetConstruction(values.length*16);values.forEach((v,i)=>heap.writePointer(raw,i*16+12,v));s.field48e0.field0=raw;s.field48e4=values.length;};return{heap,actor,s,events,draws,options,world,rows,run:(enter=0,exit=0)=>createNativePetStateLookAroundAtToys(world).execute(actor,enter,exit)};}
 test('entry queries the live actor vector before action and gaze, then busy preserves counter',()=>{const f=fixture();f.rows([f.actor]);f.options.busy=1;f.run(1);assert.deepEqual(f.events.map(x=>x[0]),[0x350,0x384,0x8b8,0xdc,0x4e8,0x4a0]);assert.equal(f.events[1][3],f.s.field48e0);assert.equal(f.events[3][2],f.actor);assert.equal(f.s.field4b68,0);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('counter gate skips null rows with one draw, reloads target and resets counter',()=>{const f=fixture();f.rows([f.actor,null,null,f.actor]);f.s.field4b68=8;f.draws.push(9);f.run();assert.equal(f.s.field4b90,3);assert.equal(f.s.field4b68,0);assert.equal(f.events.find(x=>x[0]===0xdc)[2],f.actor);assert.equal(f.draws.length,0);});

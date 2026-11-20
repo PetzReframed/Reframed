@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserPetLimitSetting,BROWSER_PET_LIMIT_KEY} from '../../web/browser-pet-limit-setting.js';
-import {resetBrowserGame} from '../../web/browser-game-reset.js';
+import {createBrowserPetLimitSetting,BROWSER_PET_LIMIT_KEY} from '../../web/shared/browser-pet-limit-setting.js';
+import {resetBrowserGame} from '../../web/petz/browser-game-reset.js';
 function storage(value){const data=new Map(value===undefined?[]:[[BROWSER_PET_LIMIT_KEY,value]]);return {data,getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k),get length(){return data.size;},key:i=>[...data.keys()][i]};}
 test('stored2..10 overrides deployment default, while malformed values fall back',()=>{for(const v of ['2','3','10'])assert.equal(createBrowserPetLimitSetting({storage:storage(v),defaultMaxPets:4}).current,Number(v));for(const v of [undefined,'1','0','3.5','foo','true','03',' 3','-4','10000'])assert.equal(createBrowserPetLimitSetting({storage:storage(v),defaultMaxPets:4}).current,4);assert.equal(createBrowserPetLimitSetting().current,2);});
 // PETZ_MAX_PETS_CAP: the most a player may choose (2..80, absent 10). A stored choice above it gives the cap.

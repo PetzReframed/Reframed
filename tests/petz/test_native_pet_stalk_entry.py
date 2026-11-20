@@ -11,7 +11,7 @@ class StalkEntryEvidence(unittest.TestCase):
   for a,want in {0x4f3f7e:('lea','ecx, [esi + 0x4b10]'),0x4f3fc1:('mov','edx, dword ptr [esi]'),0x4f3fc9:('call','dword ptr [edx + 0x84]'),0x4f3fcf:('push','0x1f'),0x4f3fd3:('call','0x4d32f0')}.items():self.assertEqual(code[a],want)
  def test_all32_breeds_use_original_stalking_entry(self):
   root=Path(os.environ['PETZ_GAME_DIR']);exe=pefile.PE(str(root/'Petz 5.exe'));exports={x.ordinal:x.address+0x400000 for x in exe.DIRECTORY_ENTRY_EXPORT.symbols}
-  catalog=(Path(__file__).parents[2]/'web/native-breed-startup-values.js').read_text();rows=[json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}',catalog)];self.assertEqual(len(rows),32)
+  catalog=(Path(__file__).parents[2]/'web/petz/native-breed-startup-values.js').read_text();rows=[json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}',catalog)];self.assertEqual(len(rows),32)
   for row in rows:
    module=pefile.PE(str(root/'Resource'/('Catz' if row['name'].endswith('.cat') else 'Dogz')/row['name']));imports={x.address:x.ordinal for d in module.DIRECTORY_ENTRY_IMPORT for x in d.imports};pointer=struct.unpack('<I',module.get_data(row['vtableRva']+0x66c,4))[0];code=module.get_data(pointer-0x10000000,6);self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]]],0x4f3f70)
 
@@ -21,6 +21,6 @@ class StalkEntryEvidence(unittest.TestCase):
   for table in [0x5b7e28,0x5b88c0,0x5b92d8]:self.assertEqual(struct.unpack('<I',read(table+0x6ec,4))[0],0x4f5160)
   code={i.address:(i.mnemonic,i.op_str) for i in capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32).disasm(raw,0x4f5160)}
   for a,want in {0x4f516e:('lea','ecx, [esi + 0x4b10]'),0x4f51b1:('mov','edx, dword ptr [esi]'),0x4f51b9:('call','dword ptr [edx + 0x84]'),0x4f51bf:('push','0x1e'),0x4f51c3:('call','0x4d32f0'),0x4f51ca:('ret','4')}.items():self.assertEqual(code[a],want)
-  exports={x.ordinal:x.address+0x400000 for x in exe.DIRECTORY_ENTRY_EXPORT.symbols};catalog=(Path(__file__).parents[2]/'web/native-breed-startup-values.js').read_text();rows=[json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}',catalog)];self.assertEqual(len(rows),32)
+  exports={x.ordinal:x.address+0x400000 for x in exe.DIRECTORY_ENTRY_EXPORT.symbols};catalog=(Path(__file__).parents[2]/'web/petz/native-breed-startup-values.js').read_text();rows=[json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}',catalog)];self.assertEqual(len(rows),32)
   for row in rows:
    module=pefile.PE(str(root/'Resource'/('Catz' if row['name'].endswith('.cat') else 'Dogz')/row['name']));imports={x.address:x.ordinal for d in module.DIRECTORY_ENTRY_IMPORT for x in d.imports};pointer=struct.unpack('<I',module.get_data(row['vtableRva']+0x6ec,4))[0];thunk=module.get_data(pointer-0x10000000,6);self.assertEqual(thunk[:2],bytes([255,37]));self.assertEqual(exports[imports[struct.unpack('<I',thunk[2:])[0]]],0x4f5160)

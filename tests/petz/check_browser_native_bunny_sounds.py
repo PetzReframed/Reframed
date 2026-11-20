@@ -22,9 +22,9 @@ from tests.petz.check_browser_native_pigs_bunnies import CATALOG, SLOTS, press_a
 from tests.petz.native_application_context import native
 
 PLAY = """async (R, C, G, rows) => {
- const {createNativeSoundPlayback} = await import('/native-sound-playback.js');
- const {nativeSoundCacheStorage} = await import('/native-sound-cache-storage.js');
- const {nativePigBunnyBreed} = await import('/native-pigs-bunnies.js');
+ const {createNativeSoundPlayback} = await import('/petz/native-sound-playback.js');
+ const {nativeSoundCacheStorage} = await import('/petz/native-sound-cache-storage.js');
+ const {nativePigBunnyBreed} = await import('/petz/native-pigs-bunnies.js');
  const {world} = R.owners, s = world.global66aacc.execution;
  const pet = [s.field3cf0, s.field3d00].find(p => p && nativePigBunnyBreed(world, p) === 'Bunny.cat');
  if (!pet) throw Error('no bunny in an adoption slot');

@@ -1,6 +1,6 @@
-import {resetBrowserGame} from '/browser-game-reset.js';
-import {openBrowserNativePetStorage} from '/browser-native-pet-storage.js';
-import {openBrowserFileLibrary} from '/browser-file-library.js';
+import {resetBrowserGame} from '/petz/browser-game-reset.js';
+import {openBrowserNativePetStorage} from '/petz/browser-native-pet-storage.js';
+import {openBrowserFileLibrary} from '/petz/browser-file-library.js';
 const check=(v,m)=>{if(!v)throw Error(m);},delay=()=>new Promise(r=>setTimeout(r,40));
 const equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return{promise,resolve};};

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {createNativePetBiorhythmUpdate} from '../../web/native-pet-biorhythm-update.js';
-import {nativeGenomeValueAt} from '../../web/native-genome-startup.js';
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
-import {createNativePersonalityStartup} from '../../web/native-personality-startup.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {createNativePetBiorhythmUpdate} from '../../web/petz/native-pet-biorhythm-update.js';
+import {nativeGenomeValueAt} from '../../web/petz/native-genome-startup.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativePersonalityStartup} from '../../web/petz/native-personality-startup.js';
 
 // Shared by the cats-eat-mice world tests (native-cat-mouse-*-original.test.mjs).
 // The cats are adopted by the tests through the port's own adoption path

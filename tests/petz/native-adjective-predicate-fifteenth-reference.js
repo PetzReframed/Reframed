@@ -1,7 +1,7 @@
-// Reference copy of web/native-adjective-predicate.js before the fifteenth speed pass; compared with the current module by a *-fifteenth-fast.test.mjs.
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
+// Reference copy of web/petz/native-adjective-predicate.js before the fifteenth speed pass; compared with the current module by a *-fifteenth-fast.test.mjs.
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
 export const NATIVE_ADJECTIVE_PREDICATE_TABLE=Object.freeze({address:0x5b1554});
 //4b6510/4cf360 construction,4b9240 append,49e130 destruction,
 //4ca170 predicate and4ca4b0 comparator. Three actual owned DWORD vectors.

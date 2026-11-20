@@ -38,7 +38,7 @@ OUT = Path('local/lost-and-found')
 PANEL = '[data-browser-options="cheat"]'
 # What the Cheat Options panel holds: its summary and error lines, whether it is busy, and each control's value and state.
 CONTROLS = "e=>({summary:[...e.querySelectorAll('p,[role=status]')].map(x=>x.textContent).filter(Boolean).slice(0,4),alert:e.querySelector('[role=alert]')?.textContent??null,busy:e.querySelector('[role=dialog]')?.getAttribute('aria-busy')??null,controls:[...e.querySelectorAll('select,input,button')].map(x=>({label:x.getAttribute('aria-label')??x.textContent.trim().slice(0,30),value:x.value??null,disabled:x.disabled}))})"
-PET = """async(R,C,G,name)=>{const [{nativeLoadInfoRows},{nativePetzInfoTraits}]=await Promise.all([import('/native-breed-load-info.js'),import('/native-petz-info-storage.js')]);const w=R.owners.world,h=R.owners.heap,rows=nativeLoadInfoRows(w.global66aa00);
+PET = """async(R,C,G,name)=>{const [{nativeLoadInfoRows},{nativePetzInfoTraits}]=await Promise.all([import('/petz/native-breed-load-info.js'),import('/petz/native-petz-info-storage.js')]);const w=R.owners.world,h=R.owners.heap,rows=nativeLoadInfoRows(w.global66aa00);
  for(let i=0;i<w.global66aa04;i++){const b=rows[i].field2;if(String.fromCharCode(...b.subarray(0,b.indexOf(0)))!==name)continue;const info=h.readPointer(w.global66aa10,i*16+12),s=h.bytes(info,0x5bc6c,4);
   return{id:rows[i].field0&65535,neglect:nativePetzInfoTraits(info.field9b0.field0)[7].field4,limit:info.field28,history:new DataView(s.buffer,s.byteOffset,4).getInt32(0,true),stamp:[...h.bytes(info,0x5bc70,16)]};}
  return null;}"""
@@ -49,7 +49,7 @@ YESTERDAY = """(R,C,G,name)=>{const w=R.owners.world,h=R.owners.heap;for(let i=0
 # The SmallPost (Area +c74) and its LargePost: listed pets, open state, and page points of
 # their frames (small board frame i; large board frame 0 = the board, i+2 = pet i, moved
 # by the LargePost's +3c6c/+3c70), mapped from the game window's client area.
-BOARD = """async R=>{const {createNativeFilmstripFrames}=await import('/native-filmstrip-frames.js');const {world,heap,windows}=R.owners,small=world.global66a820.fieldc74.execution,large=small.field3c6c.execution,frames=createNativeFilmstripFrames(world);
+BOARD = """async R=>{const {createNativeFilmstripFrames}=await import('/petz/native-filmstrip-frames.js');const {world,heap,windows}=R.owners,small=world.global66a820.fieldc74.execution,large=small.field3c6c.execution,frames=createNativeFilmstripFrames(world);
  const client=windows.clientElement(world.getShlGlobals().field540),r=client.getBoundingClientRect(),sx=r.width/client.clientWidth,sy=r.height/client.clientHeight;
  const frame=(strip,i,dx=0,dy=0)=>{const q=frames.rectangle(strip,{},i),rect=[q.field0+dx,q.field4+dy,q.field8+dx,q.fieldc+dy];return{rect,x:r.left+(rect[0]+rect[2])/2*sx,y:r.top+(rect[1]+rect[3])/2*sy,corner:{x:r.left+(rect[0]+6)*sx,y:r.top+(rect[1]+6)*sy}};};
  const names=[],count=small.field3c64>>>0;for(let i=0;i<count;i++){const info=heap.readPointer(small.field3c60,i*16+12);for(let k=0;k<world.global66aa04;k++)if(heap.readPointer(world.global66aa10,k*16+12)===info){const b=heap.bytes(world.global66aa00,k*0x430+2,256);names.push(String.fromCharCode(...b.subarray(0,b.indexOf(0))));}}

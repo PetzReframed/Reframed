@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readPeerRelationships} from './native-two-pet-relationships.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativePetNewInfo} from '../../web/native-pet-new-info.js';
-import {createNativeRelationshipManager} from '../../web/native-relationship-manager.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativePetNewInfo} from '../../web/petz/native-pet-new-info.js';
+import {createNativeRelationshipManager} from '../../web/petz/native-relationship-manager.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 test('peer observer reads native identity/category intersections without changing manager ownership',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextUnixTime:()=>100},manager=createNativePetNewInfo(null,world).constructRelationships(),api=createNativeRelationshipManager(world),peer={id:1001,guid:new Uint8Array(16).fill(7)},other={id:1001,guid:new Uint8Array(16).fill(8)},dispatch={isPet:()=>true,guid:p=>p.guid,identifier:p=>p.id,equal:(a,b)=>a.every((x,i)=>x===b[i])};
  const add=(target,category,value)=>{const ref=constructNativeSpriteReference({});ref.fieldc=target;api.add(manager,ref,category,value,dispatch);};

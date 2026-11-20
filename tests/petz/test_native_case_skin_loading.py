@@ -11,5 +11,5 @@ class NativeCaseSkinLoadingTests(unittest.TestCase):
    if i.mnemonic=='push':args.append(0 if i.op_str=='ebx' else int(i.op_str,0))
    if i.mnemonic=='call' and i.op_str=='0x438540':
     a=list(reversed(args));self.assertEqual(len(a),8);a[0]=read(a[0],50).split(b'\0')[0].decode('ascii');rows.append(a);args=[]
-  source=(Path(__file__).parents[2]/'web/native-case-skin-loading.js').read_text();actual=[json.loads(line.strip()[14:-2]) for line in source.splitlines() if line.startswith(' Object.freeze([')]
+  source=(Path(__file__).parents[2]/'web/petz/native-case-skin-loading.js').read_text();actual=[json.loads(line.strip()[14:-2]) for line in source.splitlines() if line.startswith(' Object.freeze([')]
   self.assertEqual(len(rows),47);self.assertEqual(actual,rows);self.assertEqual(read(0x63e200,6),b'Skinz\0')

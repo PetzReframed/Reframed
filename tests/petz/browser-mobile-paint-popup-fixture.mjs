@@ -1,6 +1,6 @@
-import {createBrowserNativePopupPlatform} from '/web/browser-native-popup-platform.js';
-import {createBrowserMobileLayout} from '/web/browser-mobile-layout.js';
-import {createNativeApplicationUiResources} from '/web/native-application-ui-resources.js';
+import {createBrowserNativePopupPlatform} from '/web/petz/browser-native-popup-platform.js';
+import {createBrowserMobileLayout} from '/web/petz/browser-mobile-layout.js';
+import {createNativeApplicationUiResources} from '/web/petz/native-application-ui-resources.js';
 export async function createCase(){
  const data=await(await fetch('/paint-source.json')).json(),module={},resources=await createNativeApplicationUiResources({module,payload:data.ui}),menu=resources.hostServices.createPopupMenu();
  // The original Paint Can popup uses these fourteen MENUITEMINFO rows (native-paint-can.js).

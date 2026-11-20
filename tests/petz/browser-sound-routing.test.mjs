@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyBrowserSound,createBrowserSoundRouting} from '../../web/browser-sound-routing.js';
-import {createNativeSoundCache} from '../../web/native-sound-cache.js';
+import {classifyBrowserSound,createBrowserSoundRouting} from '../../web/petz/browser-sound-routing.js';
+import {createNativeSoundCache} from '../../web/petz/native-sound-cache.js';
 import {setupAudio} from './browser-audio-fixture.mjs';
 
 test('source sound directories classify narrowly with slash/case/NUL normalization',()=>{

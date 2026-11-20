@@ -1,5 +1,5 @@
-import { prepareNativeLiveFeetFrames } from "/native-live-feet.js";
-import { decodeRawBallFrame } from "/raw-frame-data.js";
+import { prepareNativeLiveFeetFrames } from "/petz/native-live-feet.js";
+import { decodeRawBallFrame } from "/petz/raw-frame-data.js";
 
 const pairs = {
   cat: [[23, 19], [23, 20], [23, 21], [22, 16], [22, 17], [22, 18],

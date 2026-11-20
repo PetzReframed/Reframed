@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePlanGoToOpenFullscreenArea} from '../../web/native-plan-go-to-open-fullscreen-area.js';
-import {createNativePlanDefendToy} from '../../web/native-plan-defend-toy.js';
-import {createNativePlanScarePet} from '../../web/native-plan-scare-pet.js';
+import {createNativePlanGoToOpenFullscreenArea} from '../../web/petz/native-plan-go-to-open-fullscreen-area.js';
+import {createNativePlanDefendToy} from '../../web/petz/native-plan-defend-toy.js';
+import {createNativePlanScarePet} from '../../web/petz/native-plan-scare-pet.js';
 // Plans 33 goToOpenFullscreenArea (55baf0) and 20 defendToy (557e20): owner and
 // manager virtuals are hooked to observe original call order and phase tails.
 function fixture(create,prefix,phase,options={}){

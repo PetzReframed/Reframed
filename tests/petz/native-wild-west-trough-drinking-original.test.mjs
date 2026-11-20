@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativeWildWestPump} from '../../web/native-wild-west-pump.js';
-import {createNativePetState37} from '../../web/native-pet-state37.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeWildWestPump} from '../../web/petz/native-wild-west-pump.js';
+import {createNativePetState37} from '../../web/petz/native-pet-state37.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 const module={container:'Area/Wild West.env',sha256:'8b32f3148700a9857a1351760fe33fa1d34d44b1f9f3ec67a3bfc225bac2018c'};
 // Selected State37 sip with original Pouncer and original trough artwork.
 // The target/state and sip-event bit after the real PopScript are selected.

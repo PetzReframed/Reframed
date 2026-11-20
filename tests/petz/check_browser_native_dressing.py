@@ -49,7 +49,7 @@ from tests.petz.check_browser_native_goto import SAVED_PET, PET, AREA, SNAPSHOT,
 # Client point -> page point.
 PAGE = "const shell=R.owners.world.getShlGlobals(),client=R.owners.windows.clientElement(shell.field540),box=client.getBoundingClientRect(),page=(x,y)=>({x:box.left+x*box.width/client.clientWidth,y:box.top+y*box.height/client.clientHeight});"
 # The closet's visible cells (5 columns of 3; row = 3*scroll + cell) with each row's module path.
-CLOSET = """async R=>{const {nativeLoadInfoRows}=await import('/native-breed-load-info.js');""" + PAGE + """
+CLOSET = """async R=>{const {nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js');""" + PAGE + """
  const {world,heap}=R.owners,c=world.global66ab98.execution,text=b=>{const e=b.indexOf(0);return String.fromCharCode(...b.subarray(0,e<0?b.length:e));},rows=nativeLoadInfoRows(c.field3ca4.field0);
  // A press counts only inside the shelves' ToysA rectangle (+3cd0) as well as the cell: the outer
  // columns centre on its edges, so press the part of a cell inside it.
@@ -59,7 +59,7 @@ CLOSET = """async R=>{const {nativeLoadInfoRows}=await import('/native-breed-loa
  return{cells,scroll:c.field3ccc,paths:rows.slice(0,c.field3ca4.field4).map(r=>text(r.field202)),buttons:[button(c.field3c60),button(c.field3c70)],inventory:inv,inventoryPoint:page((inv[0]+inv[2])/2,(inv[1]+inv[3])/2),cooldowns:[...Array(15).keys()].map(i=>new DataView(heap.bytes(c.field3d0c.field0).buffer,heap.bytes(c.field3d0c.field0).byteOffset).getInt32(i*4,true))};}"""
 # The pet (the one with a registry id in 3000..3999, the saved cat 3004): its rectangle, its worn clothing (flat rows: bound, masked balls
 # textured from the garment) and the garments (Clothes modules) the manager holds.
-WORN = """async R=>{const {createNativeLnzClothingConstruction,nativeLnzClothingAllocationView,nativeLnzClothingPointerView}=await import('/native-lnz-clothing-construction.js');""" + PAGE + """
+WORN = """async R=>{const {createNativeLnzClothingConstruction,nativeLnzClothingAllocationView,nativeLnzClothingPointerView}=await import('/petz/native-lnz-clothing-construction.js');""" + PAGE + """
  const {world,manager}=R.owners,area=world.global66a820,text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
  const garments=manager.actors.slice(0,manager.actorCount).filter(a=>a&&a.execution.field0?.module?.container?.startsWith('Clothes/')).map(a=>{let deleted=null;try{deleted=a.execution.flag1c8&255;}catch(e){deleted='freed';}const g=a.execution;return{module:g.field0.module.container,deleted,held:(()=>{try{return g.field3c38===world.global66a338;}catch(e){return null;}})(),rect:(()=>{try{return[g.field140,g.field144,g.field148,g.field14c];}catch(e){return null;}})(),inArea:(()=>{try{return g.field3b64===area;}catch(e){return null;}})(),point:(()=>{try{return page(Math.trunc((g.field140+g.field148)/2),Math.trunc((g.field144+g.field14c)/2));}catch(e){return null;}})()};});
  const suitcase=world.global66ab54.execution,caseRect=[suitcase.field140,suitcase.field144,suitcase.field148,suitcase.field14c];
@@ -158,7 +158,7 @@ def run(browser, origin, runtime, screenshot=None, flat_name=None, more_name=Non
 
         def start(import_pet):
             page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-            page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+            page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
             if import_pet:
                 page.locator('input[type=file]').set_input_files(pet)
                 page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
@@ -192,7 +192,7 @@ def run(browser, origin, runtime, screenshot=None, flat_name=None, more_name=Non
                 page.wait_for_timeout(200)
             travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Salon')
             ticks(40)
-            return any(w.url.split('?')[0].endswith('/browser-native-application-worker.js') for w in page.workers)
+            return any(w.url.split('?')[0].endswith('/petz/browser-native-application-worker.js') for w in page.workers)
 
         page_mouse = [0, 0]
 

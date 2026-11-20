@@ -1,30 +1,30 @@
-// Reference copy of web/native-ballz-draw-kernel.js before the typed-array push (Ballz drawing); native-ballz-draw-kernel.test.mjs compares the current module with it.
-import {nativeRuntimeSpan,nativeRuntimeMemoryFor,nativeRuntimeByteDataView,nativeByteDataView} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews,nativePlainHeapRecord} from '../../web/native-actor-storage.js';
-import {nativeBallzAccessorsIntact} from '../../web/native-ballz-storage.js';
-import {NATIVE_HEAD_FLAGS} from '../../web/native-base-ball-sizes.js';
-import {createNativeBallzLineDrawing} from '../../web/native-ballz-line-drawing.js';
-import {createNativeSurfaceLine} from '../../web/native-surface-line.js';
-import {createNativeLineScanlines} from '../../web/native-line-scanlines.js';
-import {createNativeTextureSurfaceVirtuals} from '../../web/native-texture-surface-virtuals.js';
-import {NATIVE_TEXTURE_VTABLE,createNativeTextureImages} from '../../web/native-texture-images.js';
-import {createNativeTextureStorage} from '../../web/native-texture-ownership.js';
-import {createNativeRawMemory,NATIVE_RAW_MEMORY_VTABLE} from '../../web/native-raw-memory.js';
-import {createNativeMemoryDestruction} from '../../web/native-memory-destruction.js';
-import {createNativeBallzPen} from '../../web/native-ballz-pen.js';
-import {createNativeBallzPaint} from '../../web/native-ballz-paint.js';
-import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint} from '../../web/texture-orientation.js';
-import {createNativeSurfaceCircle} from '../../web/native-surface-circle.js';
-import {createNativeFilledCircle} from '../../web/native-filled-circle.js';
-import {createNativeThinCircle} from '../../web/native-thin-circle.js';
-import {createNativeThickCircle} from '../../web/native-thick-circle.js';
-import {createNativeCircleTexture} from '../../web/native-circle-texture.js';
-import {createNativeClippedCircle} from '../../web/native-clipped-circle.js';
-import {createNativeRotatedCircle} from '../../web/native-rotated-circle.js';
-import {createNativeHighlightCircle} from '../../web/native-highlight-circle.js';
-import {fillNativePaletteSpan,copyNativeTextureSpan} from '../../web/native-palette-spans.js';
-import {spanInt,spanByte,spanSetInt,spanSetByte,spanPointer} from '../../web/native-draw-spans.js';
-import {nativeSignedRound} from '../../web/color-state.js';
+// Reference copy of web/petz/native-ballz-draw-kernel.js before the typed-array push (Ballz drawing); native-ballz-draw-kernel.test.mjs compares the current module with it.
+import {nativeRuntimeSpan,nativeRuntimeMemoryFor,nativeRuntimeByteDataView,nativeByteDataView} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews,nativePlainHeapRecord} from '../../web/petz/native-actor-storage.js';
+import {nativeBallzAccessorsIntact} from '../../web/petz/native-ballz-storage.js';
+import {NATIVE_HEAD_FLAGS} from '../../web/petz/native-base-ball-sizes.js';
+import {createNativeBallzLineDrawing} from '../../web/petz/native-ballz-line-drawing.js';
+import {createNativeSurfaceLine} from '../../web/petz/native-surface-line.js';
+import {createNativeLineScanlines} from '../../web/petz/native-line-scanlines.js';
+import {createNativeTextureSurfaceVirtuals} from '../../web/petz/native-texture-surface-virtuals.js';
+import {NATIVE_TEXTURE_VTABLE,createNativeTextureImages} from '../../web/petz/native-texture-images.js';
+import {createNativeTextureStorage} from '../../web/petz/native-texture-ownership.js';
+import {createNativeRawMemory,NATIVE_RAW_MEMORY_VTABLE} from '../../web/petz/native-raw-memory.js';
+import {createNativeMemoryDestruction} from '../../web/petz/native-memory-destruction.js';
+import {createNativeBallzPen} from '../../web/petz/native-ballz-pen.js';
+import {createNativeBallzPaint} from '../../web/petz/native-ballz-paint.js';
+import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint} from '../../web/petz/texture-orientation.js';
+import {createNativeSurfaceCircle} from '../../web/petz/native-surface-circle.js';
+import {createNativeFilledCircle} from '../../web/petz/native-filled-circle.js';
+import {createNativeThinCircle} from '../../web/petz/native-thin-circle.js';
+import {createNativeThickCircle} from '../../web/petz/native-thick-circle.js';
+import {createNativeCircleTexture} from '../../web/petz/native-circle-texture.js';
+import {createNativeClippedCircle} from '../../web/petz/native-clipped-circle.js';
+import {createNativeRotatedCircle} from '../../web/petz/native-rotated-circle.js';
+import {createNativeHighlightCircle} from '../../web/petz/native-highlight-circle.js';
+import {fillNativePaletteSpan,copyNativeTextureSpan} from '../../web/petz/native-palette-spans.js';
+import {spanInt,spanByte,spanSetInt,spanSetByte,spanPointer} from '../../web/petz/native-draw-spans.js';
+import {nativeSignedRound} from '../../web/petz/color-state.js';
 
 // Ballz drawing kernel: the per-ball loop of 459140, the pen 458740, paint
 // 458b70, the line routines 458e30/45a570/4684a0, the circle routines

@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {wrapUpdate} from './native-circus-pet-stool-fixture.mjs';
-import {createNativePetStateDispatch} from '../../web/native-pet-state-dispatch.js';
+import {createNativePetStateDispatch} from '../../web/petz/native-pet-state-dispatch.js';
 function actual(read=()=>({ok:true})){
  const actor={execution:{field0:{address:0x5b88c0}}},machine={field4:7},descriptor={field0:{address:99}},events=[];
  const world={getNativeActionRegistry(){events.push('registry');return {field0:{7:descriptor}};},*executeNativeStateVirtualTask(d,a,enter,exit){assert.equal(d,descriptor);assert.equal(a,actor);events.push(['call',enter,exit]);try{const reply=yield {kind:'save'};events.push(['reply',reply]);return 42;}finally{events.push('finally');}}};

@@ -139,7 +139,7 @@ class ScarabCrunchEvidence(unittest.TestCase):
   # Sprite_Scarab's destructor (587600) never deletes the catch smoke at +3c74.
   self.assertNotIn('0x3c74',' '.join(self.asm(0x587600,51)))
  def test_port_names_its_original_bodies(self):
-  game=(ROOT/'web/native-mini-game-scarab-crunch.js').read_text(encoding='utf-8');kids=(ROOT/'web/native-mini-game-scarab-crunch-children.js').read_text(encoding='utf-8')
+  game=(ROOT/'web/petz/native-mini-game-scarab-crunch.js').read_text(encoding='utf-8');kids=(ROOT/'web/petz/native-mini-game-scarab-crunch-children.js').read_text(encoding='utf-8')
   for token in['592470','592570','5925a0','5926a0','592a00','5929f0','592a40','592a30','592a90','592ad0','592b30','592c60','592ec0','592ef0','592f60','592f70','5930b0','593250','5931f0','5928e0','593c30']:self.assertIn(token,game)
   for token in['5870c0','587210','587470','587640','588000','588160','5882e0','588450','5885b0','588770','588ab0','588c00','588e40','588fa0','587300','5877c0','587870','587940','5888a0','588930','588860','5883b0','589110','5891a0','5891e0','588d10','58cc20','5882b0']:self.assertIn(token,kids)
 

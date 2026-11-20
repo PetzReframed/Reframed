@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserPlayerTransferPanel} from '../../web/browser-player-transfer-panel.js';
+import {createBrowserPlayerTransferPanel} from '../../web/petz/browser-player-transfer-panel.js';
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function dom(){
  const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{navigator:{clipboard:{writeText:async()=>{}}},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};

@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/native-circus-area-construction.js';
-import {createNativeCircusRoomContents} from '../../web/native-circus-room-contents.js';
-import {createNativeCircusProps} from '../../web/native-circus-props.js';
-import {createNativeCircusPump} from '../../web/native-circus-pump.js';
-import {createNativeCircusWagonShelves} from '../../web/native-circus-wagon-shelves.js';
-import {nativeKitchenPropKind} from '../../web/native-kitchen-prop-tables.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/petz/native-circus-area-construction.js';
+import {createNativeCircusRoomContents} from '../../web/petz/native-circus-room-contents.js';
+import {createNativeCircusProps} from '../../web/petz/native-circus-props.js';
+import {createNativeCircusPump} from '../../web/petz/native-circus-pump.js';
+import {createNativeCircusWagonShelves} from '../../web/petz/native-circus-wagon-shelves.js';
+import {nativeKitchenPropKind} from '../../web/petz/native-kitchen-prop-tables.js';
 
 const module={container:'Area/Circus.env',sha256:NATIVE_CIRCUS_MODULE_SHA256};
 function fixture(){

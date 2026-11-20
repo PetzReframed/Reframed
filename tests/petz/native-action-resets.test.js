@@ -1,4 +1,4 @@
-import { createNativeActionResets } from "/native-action-resets.js";
+import { createNativeActionResets } from "/petz/native-action-resets.js";
 
 export default async function(test, equal, assert) {
   const target = { kind: "object", id: 12 };

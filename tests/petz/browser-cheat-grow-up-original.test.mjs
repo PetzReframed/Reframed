@@ -9,19 +9,19 @@ import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {installOriginalNurseryFixture} from './native-nursery-fixture.js';
 import {evolveNaturalFamily} from './native-pet-natural-family-evolution-fixture.js';
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
-import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/browser-system-time.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
-import {createNativePetDestruction} from '../../web/native-pet-destruction.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {createNativePetSaveOutput} from '../../web/native-pet-save-output.js';
-import {createNativePetSaveWriting} from '../../web/native-pet-save-writing.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {createBrowserCheatPets} from '../../web/browser-cheat-pets.js';
-import {inspectPetAppearance,inspectPetHeader} from '../../../Petz5OnlineEditor/web/pet-save.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
+import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createNativePetDestruction} from '../../web/petz/native-pet-destruction.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {createNativePetSaveOutput} from '../../web/petz/native-pet-save-output.js';
+import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {createBrowserCheatPets} from '../../web/petz/browser-cheat-pets.js';
+import {inspectPetAppearance,inspectPetHeader} from '../../../Petz5OnlineEditor/web/petz/pet-save.js';
 
 // A litter born through the Finish current pregnancy cheat is grown up with
 // the Grow up cheat and compared with the same litter grown naturally (four
@@ -37,7 +37,7 @@ const age=info=>nativePetzInfoTraits(info.field9b0.field0)[8].field4;
 const serialized=(world,method,owner)=>{const out=createNativePetSaveOutput();createNativePetSaveWriting(world)[method](owner,out);return out.copyBytes();};
 // The fields of the natural evolution fixture's record (its snapshot()).
 const record=(world,info)=>({name:text(info.field5bbb4.field8),sex:info.flag5bbb0,age:age(info),dependent:info.flag5bbb2,genome:serialized(world,'writeGenome',info.field5bb88),ancestry:serialized(world,'writeAncestry',info.field5bbb4)});
-const productionStackNames=[...readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
+const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 function stacks(world){for(const name of productionStackNames)world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);for(const name of['PetChildFactory','PetChildRestoration','PetDelivery','PetUpdate'])world['getNative'+name+'StackBytes']??=(_actor,n)=>new Uint8Array(n).fill(0xa5);for(const name of['PetSavePreparation','PetRegistryIdentity','PetHistorySnapshot'])world['getNative'+name+'StackBytes']??=n=>new Uint8Array(n).fill(0xa5);}
 function resourcesPacket(){
  const result=spawnSync('.venv/Scripts/python.exe',['-c',`import json

@@ -43,7 +43,7 @@ def parser():
 
 
 def observer_source():
- source=(ROOT/'web/native-family-room-toy-phases.js').read_text(encoding='utf-8')
+ source=(ROOT/'web/petz/native-family-room-toy-phases.js').read_text(encoding='utf-8')
  needle="use('selectNativeFamilyRoomToyFrame',(f,n)=>createNativeFilmstripPlayback(world).selectNamed(f,n),s.field3c24,'UsedA');child(actor,0x2a8,5,-1);"
  assert source.count(needle)==1
  # Observe the existing rects and forwarded calls; do not repeat native queries.
@@ -207,7 +207,7 @@ def run(browser,origin,runtime,out,pet_name='Pouncer'):
   poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>e.textContent==='Saved 1 pet in this browser.')",timeout=120)
   saved=state();assert saved['restore']==precontact
   save('saved',state=saved,inventory=room,savedModules=modules)
-  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   poll("()=>entryModule.applicationSession.snapshot().phase==='playing'",timeout=180);wait(20)
   current=native(page,AREA)
   if current!='Salon':travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Salon')
@@ -246,7 +246,7 @@ def main():
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
  class Handler(base):
   def do_GET(self):
-   if self.path.split('?')[0]=='/native-family-room-toy-phases.js':
+   if self.path.split('?')[0]=='/petz/native-family-room-toy-phases.js':
     self.send_response(200);self.send_header('Content-Type','text/javascript; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(observed)));self.end_headers();self.wfile.write(observed);return
    super().do_GET()
   def log_message(self,*args):pass

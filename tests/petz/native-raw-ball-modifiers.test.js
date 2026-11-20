@@ -1,4 +1,4 @@
-import { createNativeRawBallModifiers } from "/native-raw-ball-modifiers.js";
+import { createNativeRawBallModifiers } from "/petz/native-raw-ball-modifiers.js";
 
 export default async function runNativeRawBallModifiersTests(test, equal) {
   const check = (condition, message = "assertion") => equal(Boolean(condition), true, message);

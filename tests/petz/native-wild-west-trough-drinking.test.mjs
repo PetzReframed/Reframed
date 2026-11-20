@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeWildWestPump,nativeWildWestPumpTables,nativeWildWestTroughDrinkable} from '../../web/native-wild-west-pump.js';
-import {createNativePetState37} from '../../web/native-pet-state37.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeWildWestPump,nativeWildWestPumpTables,nativeWildWestTroughDrinkable} from '../../web/petz/native-wild-west-pump.js';
+import {createNativePetState37} from '../../web/petz/native-pet-state37.js';
 const module={container:'Area/Wild West.env',sha256:'8b32f3148700a9857a1351760fe33fa1d34d44b1f9f3ec67a3bfc225bac2018c'};
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeWildWestPropsStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativeWildWestPumpStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),nextUnixTime:()=>1000,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1}),writeNativeWildWestTroughOption(){}};
  const pump=createNativeWildWestPump(world),trough=pump.construct('trough',world.allocateNativePetConstruction(0x3c84),module),s=trough.execution;

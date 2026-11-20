@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePlanChaseSprite} from '../../web/native-plan-chase-sprite.js';
+import {createNativePlanChaseSprite} from '../../web/petz/native-plan-chase-sprite.js';
 
 // Plan15 chaseSprite556550..5567d3 through its owner/manager hooks.
 function fixture(phase,{status=1,type=1,role=1,peerGoal=81,distance=10,accepts=0,attempts=0,changeId=false}={}){

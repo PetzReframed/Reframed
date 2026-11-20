@@ -203,7 +203,7 @@ def fudger_table() -> str:
 
 
 def pass_record_accessors(files: dict[str, str]) -> None:
-    where = "native-actor-storage.js"
+    where = "petz/native-actor-storage.js"
     text = files[where]
     if text.count(ACCESSOR_BODIES) != 1:
         raise BuildError(f"{where}: accessor bodies changed; update ACCESSOR_BODIES and accessor_table")
@@ -215,7 +215,7 @@ def pass_record_accessors(files: dict[str, str]) -> None:
 
 
 def pass_fudger_aliases(files: dict[str, str]) -> None:
-    where = "native-actor-storage.js"
+    where = "petz/native-actor-storage.js"
     text = files[where]
     text = replace_once(text, FUDGER_LOOP, FUDGER_LOOP_RELEASE, where)
     text = replace_once(text, FUDGER_LOOP_HEAD, fudger_table() + FUDGER_LOOP_HEAD, where)
@@ -235,14 +235,14 @@ def _mutate(where: str, old: str, new: str):
 
 MUTATIONS = {
     # The field1c getter reads the next DWORD.
-    "getter-offset": _mutate("native-actor-storage.js", 'const absolute=s.offset+28;if(kind===BYTE)return',
+    "getter-offset": _mutate("petz/native-actor-storage.js", 'const absolute=s.offset+28;if(kind===BYTE)return',
                              'const absolute=s.offset+32;if(kind===BYTE)return'),
     # Every Fudger alias reads and writes the next Fudger (an off-by-one table).
-    "fudger-index": lambda files: files.__setitem__("native-actor-storage.js", re.sub(
+    "fudger-index": lambda files: files.__setitem__("petz/native-actor-storage.js", re.sub(
         r"fudgerRecords\.get\(s\)\[(\d+)\]", lambda m: f"fudgerRecords.get(s)[{(int(m.group(1)) + 1) % 59}]",
-        files["native-actor-storage.js"])),
+        files["petz/native-actor-storage.js"])),
     # The field3c setter stores one more than asked.
-    "setter-value": _mutate("native-actor-storage.js", 'const absolute=s.offset+60;if(kind===BYTE)s.data.setUint8',
+    "setter-value": _mutate("petz/native-actor-storage.js", 'const absolute=s.offset+60;if(kind===BYTE)s.data.setUint8',
                             'if(typeof value==="number")value+=1;const absolute=s.offset+60;if(kind===BYTE)s.data.setUint8'),
 }
 
@@ -267,7 +267,7 @@ def build_current(web_root: Path = WEB_ROOT, out: Path = RELEASE_ROOT) -> bool:
 def build(web_root: Path = WEB_ROOT, out: Path = RELEASE_ROOT, passes=None) -> dict:
     passes = release_passes if passes is None else passes
     digest = source_digest(web_root)
-    files = {p.name: p.read_text(encoding="utf-8") for p in web_root.glob("*.js")}
+    files = {p.relative_to(web_root).as_posix(): p.read_text(encoding="utf-8") for p in web_root.glob("petz/*.js")}
     original = dict(files)
     for _name, transform in passes:
         transform(files)

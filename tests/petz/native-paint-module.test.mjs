@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePaintModule,NATIVE_PAINT_MODULE,nativePaintFilmTables,isNativePaintFilmTable} from '../../web/native-paint-module.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePaintModule,NATIVE_PAINT_MODULE,nativePaintFilmTables,isNativePaintFilmTable} from '../../web/petz/native-paint-module.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x3c8c),'alpo'),frames=[],events=[],module={...NATIVE_PAINT_MODULE};heap.bytes(actor).fill(0);actor.execution.field0={module};actor.execution.field4=null;actor.execution.field3c24=null;actor.execution.field3c60=null;
  const world={...heap.hostServices,global663324:[module],getNativePaintModuleStackBytes:(_a,n)=>{const b=new Uint8Array(n).fill(0xa5);frames.push(b);return b;},nextRandom:()=>8};
  const dispatch=(a,t,slot,...args)=>{events.push({a,t,slot,args});return world.dispatch?.(a,t,slot,...args);},api=createNativePaintModule(world,dispatch);

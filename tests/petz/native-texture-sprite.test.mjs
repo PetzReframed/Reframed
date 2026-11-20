@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeTextureSprite } from "../../web/native-texture-sprite.js";
-import { createNativeTextureDrawing } from "../../web/native-texture-drawing.js";
-import {createBrowserPalettePlatform, installBrowserPalettePlatform, WINDOWS_SYSTEM_COLORS} from "../../web/browser-palette-platform.js";
+import { createNativeTextureSprite } from "../../web/petz/native-texture-sprite.js";
+import { createNativeTextureDrawing } from "../../web/petz/native-texture-drawing.js";
+import {createBrowserPalettePlatform, installBrowserPalettePlatform, WINDOWS_SYSTEM_COLORS} from "../../web/shared/browser-palette-platform.js";
 
 const rect = (field0, field4, field8, fieldc) => ({ field0, field4, field8, fieldc });
 function sprite(start, frames) {

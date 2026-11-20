@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativePetIdentityInfo} from '../../web/native-pet-identity-info.js';
-import {createNativeAncestryParentAdoption} from '../../web/native-ancestry-parent-adoption.js';
-import {createNativePetzInfoOwnedDestruction} from '../../web/native-petz-info-owned-destruction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativePetIdentityInfo} from '../../web/petz/native-pet-identity-info.js';
+import {createNativeAncestryParentAdoption} from '../../web/petz/native-ancestry-parent-adoption.js';
+import {createNativePetzInfoOwnedDestruction} from '../../web/petz/native-petz-info-owned-destruction.js';
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...h.hostServices},identity=createNativePetIdentityInfo(world),make=(generation=0)=>{const r=identity.constructAncestry(world.allocateNativePetConstruction(52),0,0);r.field2c=generation;return r;};return{h,world,identity,make,api:createNativeAncestryParentAdoption(world),cleanup:createNativePetzInfoOwnedDestruction(null,world)};}
 test('both ancestry adopters transfer ownership and use unsigned maximum plus wrapped increment',()=>{for(const method of['adoptMother','adoptFather']){const f=fixture(),d=f.make(),old=f.make(),child=f.make(),fresh=f.make(-1),other=f.make(9),key=method==='adoptMother'?'field0':'field4',opposite=key==='field0'?'field4':'field0';f.identity.setAncestryName(old,'old');old.field0=child;d[key]=old;d[opposite]=other;f.api[method](d,fresh);assert.equal(d[key],fresh);assert.equal(d[opposite],other);assert.equal(d.field2c,0);assert.throws(()=>f.h.bytes(old),/freed/);assert.throws(()=>f.h.bytes(child),/freed/);f.cleanup.deleteAncestry(d);assert.equal(f.h.diagnostics().heapAllocations,0);}});
 test('adoption reloads other parent after old destruction and publishes newparent before generation read',()=>{const f=fixture(),d=f.make(),old=f.make(),fresh=f.make(2),replacement=f.make(17);d.field0=old;const free=f.world.freeNativePetConstruction;f.world.freeNativePetConstruction=p=>{if(f.h.owner(p)===f.h.owner(old)){assert.equal(d.field0,old);d.field4=replacement;}free(p);};f.api.adoptMother(d,fresh);assert.equal(d.field2c,18);assert.equal(d.field0,fresh);});

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry,clearNativeBehaviorRegistries} from '../../web/native-behavior-registry.js';
+import {getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry,clearNativeBehaviorRegistries} from '../../web/petz/native-behavior-registry.js';
 export function captureFixtureDescriptorOwnership({world,heap,libraries,modules,platform,unloading}) {
  const entries=()=>[getNativeGoalRegistry(world),getNativePlanRegistry(world),getNativeActionRegistry(world)].flatMap(v=>v.field4?v.field0.slice(0,v.field4):[]).filter(row=>modules.includes(row.field0?.module));
  const rows=entries().map(row=>({row,library:row.field4,owner:heap.owner(row.field4),handles:libraries.handles(row.field4)}));

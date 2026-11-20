@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePetEmotionBehavior} from '../../web/native-pet-emotion-behavior.js';
-import {createNativePetEmotions,createNativeEmotionToken} from '../../web/native-pet-emotions.js';
+import {createNativePetEmotionBehavior} from '../../web/petz/native-pet-emotion-behavior.js';
+import {createNativePetEmotions,createNativeEmotionToken} from '../../web/petz/native-pet-emotions.js';
 function fixture(lifetime){const owner={execution:{field0:{address:0x5b88c0},field3d50:{field0:{address:123}},field3ecc:0},stateMachine:{field4:3}},token=createNativeEmotionToken(),events=[];token.field4=5;token.field2c=lifetime;token.field8.fieldc={first:true};token.field18.fieldc={second:true};const world={getPetEmotionTime:()=>100,invokeNativeEmotionBehaviorManagerVirtual:(o,m,t,s,...a)=>{events.push([m,s,...a]);return null;}};return{owner,token,world,events,api:createNativePetEmotionBehavior(world)};}
 test('emotion5 uses strict lifetime thresholds for removal and request before decrement',()=>{
  for(const lifetime of [85,86,90,91]){const f=fixture(lifetime);f.api.execute5(f.owner,f.token);assert.equal(f.token.field28,1);assert.equal(f.token.field2c,lifetime-1);assert.deepEqual(f.events.map(x=>x[1]),lifetime===85?[]:lifetime===91?[0x30,0x30,8,8,0x3c]:[8,8,0x3c]);if(lifetime>85)assert.deepEqual(f.events.at(-1).slice(2),[0,20,f.token.field8.fieldc,f.token.field18.fieldc,0]);}

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePlanRideOnSprite} from '../../web/native-plan-ride-on-sprite.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativePlanRideOnSprite} from '../../web/petz/native-plan-ride-on-sprite.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 
 // Plan72 rideOnSprite565880..565a66 through its owner/manager hooks.
 function fixture(phase,{status=1,lead=-1,distance=9,accepts=0,holder=null,draws=[],attempts=0,changeId=false}={}){

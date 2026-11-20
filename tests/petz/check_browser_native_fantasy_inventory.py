@@ -20,8 +20,8 @@ from tests.petz.native_checkpoint_options import checkpoint_option
 
 ROOT = Path(__file__).parents[2]
 STATE = r"""async(R,C,G,remember)=>{
- const{nativeKitchenPropKind}=await import('/native-kitchen-prop-tables.js');
- const{nativeFantasyCastleTables}=await import('/native-fantasy-castle-construction.js');
+ const{nativeKitchenPropKind}=await import('/petz/native-kitchen-prop-tables.js');
+ const{nativeFantasyCastleTables}=await import('/petz/native-fantasy-castle-construction.js');
  const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,t=nativeFantasyCastleTables(a.field0.module),all=m.actors.slice(0,m.actorCount).filter(Boolean);
  const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
  const row=p=>{if(!p)return null;const s=p.execution;return{token:h.token(p),id:s.field3694&65535,kind:nativeKitchenPropKind(s.field0),rva:s.field0?.rva??null,module:s.field0?.module?.container??null,registered:all.includes(p),inArea:s.field3b64===a,film:!!s.field3c24,group:s.field3c24?text(s.field3c24.field10):null,saveable:!!s.flag366a,rect:[s.field140,s.field144,s.field148,s.field14c]};};
@@ -128,7 +128,7 @@ def run(browser, origin, runtime, species=None):
         result['savedTemporaryRows'] = 0
         print(json.dumps({'stage': 'castle-before-refresh', 'runtime': runtime, 'state': before}), flush=True)
         page.reload(wait_until='domcontentloaded')
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         result['startupAreaAfterRefresh'] = native(page, AREA)
         if result['startupAreaAfterRefresh'] != 'Fantasy Castle':

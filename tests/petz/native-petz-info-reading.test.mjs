@@ -1,18 +1,18 @@
-import {inspectPetAssociations} from '../../../Petz5OnlineEditor/web/pet-save.js';
+import {inspectPetAssociations} from '../../../Petz5OnlineEditor/web/petz/pet-save.js';
 import {fixturePetPath} from './native-fixture-pets.js';
-import {createNativePetzInfoWriting} from '../../web/native-petz-info-writing.js';
-import {createNativePetSaveWriting} from '../../web/native-pet-save-writing.js';
-import {createNativePetSaveOutput,nativePetSaveOutputHostServices} from '../../web/native-pet-save-output.js';
+import {createNativePetzInfoWriting} from '../../web/petz/native-petz-info-writing.js';
+import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
+import {createNativePetSaveOutput,nativePetSaveOutputHostServices} from '../../web/petz/native-pet-save-output.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {createNativeLoadInfoReading} from '../../web/native-load-info-reading.js';
-import {createNativeLnzSaveStreamPlatform} from '../../web/native-lnz-save-stream-platform.js';
-import {createNativePetzInfoReading} from '../../web/native-petz-info-reading.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {createNativeLoadInfoReading} from '../../web/petz/native-load-info-reading.js';
+import {createNativeLnzSaveStreamPlatform} from '../../web/petz/native-lnz-save-stream-platform.js';
+import {createNativePetzInfoReading} from '../../web/petz/native-petz-info-reading.js';
 function fixture(bytes){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,...nativePetSaveInputHostServices,getNativePetSaveStackBytes:n=>new Uint8Array(n).fill(0xa5),global66aa28:0xacb0003,global66a598:null,global66a59c:0};const info=constructNativePetzInfo(world.allocateNativePetConstruction(0x5bc88),world);Object.assign(world,createNativeLnzSaveStreamPlatform(world).hostServices);const stream=createNativePetSaveInput(bytes),header=world.allocateNativePetConstruction(0x430);createNativeLoadInfoReading(world).read(header,stream);return{heap,world,info,stream,header,api:createNativePetzInfoReading(world)};}
 // Pin 2026-11-01 (local/fixture-pets/2026-11-01/Pouncer.pet, re-saved by the original at 00:59:48); was 44782e2… before that re-save.
 const ORIGINAL_SHA='1b76f91feab36c52fb0dbe0e26184c20f4074c34d1f51e15acd3c2fdd6fe2b5f';

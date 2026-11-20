@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,webcrypto} from 'node:crypto';
-import {NATIVE_ASSET_DELIVERY,NATIVE_ASSET_BACKGROUND_KEY,createNativeAssetBackgroundSetting,createNativeRoomDownloads,createNativeAssetPlan,createNativeAssetStore,indexNativeAssetReferences,nativeAssetHeadRow,loadNativeApplicationAssets,withNativeApplicationAssets,takeNativeAssetHeads,deferNativeAssetRows} from '../../web/native-asset-store.js';
-import {openNativeApplicationBundle,takeNativeApplicationBytes} from '../../web/native-application-loader.js';
+import {NATIVE_ASSET_DELIVERY,NATIVE_ASSET_BACKGROUND_KEY,createNativeAssetBackgroundSetting,createNativeRoomDownloads,createNativeAssetPlan,createNativeAssetStore,indexNativeAssetReferences,nativeAssetHeadRow,loadNativeApplicationAssets,withNativeApplicationAssets,takeNativeAssetHeads,deferNativeAssetRows} from '../../web/petz/native-asset-store.js';
+import {openNativeApplicationBundle,takeNativeApplicationBytes} from '../../web/petz/native-application-loader.js';
 
 const files=['Toyz','Area/Family Room.env','Area/Kitchen.env','Area/Arabia.env','Area/Editor.env','Area/Wild West.env','Petz 5 Rez.dll#core','Petz 5 Rez.dll#miniGames','Petz 5 Rez.dll#scarabCrunch','Petz 5 Rez.dll#wildWest','Catz/Tabby.cat','@files'].map(name=>({name}));
 const refers={family:['Area/Family Room.env'],kitchen:['Area/Kitchen.env'],arabia:['Area/Arabia.env'],editor:['Area/Editor.env'],wildWest:['Area/Wild West.env','Petz 5 Rez.dll#wildWest'],miniGames:['Petz 5 Rez.dll#core','Petz 5 Rez.dll#miniGames'],scarabCrunch:['Petz 5 Rez.dll#scarabCrunch'],adoption:['Petz 5 Rez.dll#core'],breeds:['Catz/Tabby.cat','Petz 5 Rez.dll#core'],files:['@files','Area/Kitchen.env','Catz/Tabby.cat']};

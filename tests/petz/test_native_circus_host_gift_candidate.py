@@ -16,7 +16,7 @@ class CandidateTests(unittest.TestCase):
                 target=out/f'{index}.mjs';target.write_text(text,encoding='utf8')
                 proc=subprocess.run(['node','--check',str(target)],capture_output=True,text=True)
                 self.assertEqual(proc.returncode,0,(name,proc.stderr))
-        source=(ROOT/'web/native-circus-host.js').read_text()
+        source=(ROOT/'web/petz/native-circus-host.js').read_text()
         with self.assertRaises(AssertionError):lifecycle(source.replace('function* makeHostTask(area)','function* changed(area)'))
         self.assertEqual(result['native-circus-host.js'].count('yield*giftObserve('),1)
         self.assertIn('if(area.flagc84&&(call(\'nextRandom\')>>2)%100<80)',result['native-circus-host.js'])
@@ -40,10 +40,10 @@ class CandidateTests(unittest.TestCase):
         with self.assertRaises(AssertionError):selected(c)
 
     def test_source_captured_callbacks_and_registry_casing(self):
-        source=(ROOT/'web/native-circus-host.js').read_text();transformed=lifecycle(source)
+        source=(ROOT/'web/petz/native-circus-host.js').read_text();transformed=lifecycle(source)
         for unchanged in ["const random=world.nextRandom;", "host,captured,toy,ball);", "notifications.destroyGoal(completed);retire(temporary,false);"]:
             self.assertEqual(source.count(unchanged),1);self.assertEqual(transformed.count(unchanged),1)
-        registry=(ROOT/'web/native-toy-resource-inventory.js').read_text()
+        registry=(ROOT/'web/petz/native-toy-resource-inventory.js').read_text()
         for name in MODULES.values():self.assertIn('"container": "'+name+'"',registry)
         c=self.control('Red and Yellow Circus Ball');c['attempt']['attachment']['module']='Toyz/Red and Yellow Circus Ball.toy'
         with self.assertRaises(AssertionError):selected(c)

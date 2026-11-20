@@ -1,7 +1,7 @@
-import { createNativeLiveCartesianCache } from "/native-live-cartesian-cache.js";
-import { loadIndividualModel, loadIndividualFrames, individualRenderer, resourceBreed } from "/individual-model.js";
-import { readPetAppearance } from "/pet-save.js";
-import { nativeFrameBounds } from "/texture-body.js";
+import { createNativeLiveCartesianCache } from "/petz/native-live-cartesian-cache.js";
+import { loadIndividualModel, loadIndividualFrames, individualRenderer, resourceBreed } from "/petz/individual-model.js";
+import { readPetAppearance } from "/petz/pet-save.js";
+import { nativeFrameBounds } from "/petz/texture-body.js";
 
 function fixture() {
   const ids = [10, 11, 12, 13, 14, 10];

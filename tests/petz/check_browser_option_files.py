@@ -5,11 +5,11 @@ if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.
 ROOT=Path(__file__).parents[2]
 ORIGIN='http://127.0.0.1:49329'
 
-SETUP=r'''const {createNativeRuntimeMemory}=await import('/native-runtime-memory.js');
-const {createNativeOptionStorage}=await import('/native-option-storage.js');
-const {createNativeOptionWriting}=await import('/native-option-writing.js');
-const {createBrowserOptionPlatform}=await import('/browser-option-platform.js');
-const {createBrowserOptionFilePlatform}=await import('/browser-option-file-platform.js');
+SETUP=r'''const {createNativeRuntimeMemory}=await import('/shared/native-runtime-memory.js');
+const {createNativeOptionStorage}=await import('/petz/native-option-storage.js');
+const {createNativeOptionWriting}=await import('/petz/native-option-writing.js');
+const {createBrowserOptionPlatform}=await import('/petz/browser-option-platform.js');
+const {createBrowserOptionFilePlatform}=await import('/petz/browser-option-file-platform.js');
 const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),registry=createBrowserOptionPlatform({storage:localStorage,namespace:'case-registry'}),files=createBrowserOptionFilePlatform({storage:localStorage,namespace:'case-files',keysDirectory:'C:\\Petz5\\Resource\\Keys'}),buffer=new Uint8Array(260),world={...heap.hostServices,...registry.hostServices,...files.hostServices,getShlGlobals:()=>({field38:'C:\\Petz5'}),getNativeModulePathBuffer:()=>buffer},api=createNativeOptionStorage(world),owner=api.initialize(heap.registerStaticStorage(new Uint8Array(0x3000))),expected=Uint8Array.from({length:2080},(_,i)=>(i*13)&255);'''
 
 def main():

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeCircusWagonShelves,nativeCircusWagonTables,nativeCircusWagonView} from '../../web/native-circus-wagon-shelves.js';
-import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {createNativeHostInitialization} from '../../web/native-host-initialization.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeCircusWagonShelves,nativeCircusWagonTables,nativeCircusWagonView} from '../../web/petz/native-circus-wagon-shelves.js';
+import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativeHostInitialization} from '../../web/petz/native-host-initialization.js';
 const module={container:'Area/Circus.env',sha256:'3e38b03c3bc5c99e71a8027bbc93da3d1759b0eeafd5387427b52cfdcd632768'};
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],randoms=[],shell={flag2d:1,field2f8:-1,field2fc:-1};let rng=0;const world={...heap.hostServices,getNativeCircusWagonStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getRawMemoryErrorState:()=>({}),global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>shell,mapNativeLoadInfoId:n=>n,nextRandom:()=>randoms.length?randoms.shift():rng++*4};const api=createNativeCircusWagonShelves(world),raw=world.allocateNativePetConstruction(0x3cac),actor=api.construct(raw,module);return{heap,world,api,raw,actor,s:actor.execution,events,randoms,shell};}
 function initialized(){const f=fixture();Object.assign(f.world,{initializeNativeCircusWagonAlpo:(a,i,n)=>{assert.equal(n,5);f.events.push('alpo');a.execution.field3694=i.field0;},registerNativeCircusWagon:()=>f.events.push('register'),initializeNativeCircusWagonHost(h,type,enabled,count){f.events.push(['host',type,enabled,count]);h.flag8=1;h.flag109=enabled;h.field10c=type;h.field114=count;h.field110=f.world.allocateNativePetConstruction(count*4);f.heap.bytes(h.field110).fill(0);},loadNativeCircusWagonChildren:()=>f.events.push('load'),moveNativeCircusWagonHere:()=>f.events.push('here')});f.api.initialize(f.actor,3000,{field0:682,field4:130,field8:898,fieldc:230},'Circus_Shelves A',null,4,2);return f;}

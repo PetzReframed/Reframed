@@ -1,8 +1,8 @@
-import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {join} from 'node:path';
-import {createNativeBreedFriendlyExpression,NATIVE_BREED_FRIENDLY_EVIDENCE} from '../../web/native-breed-friendly-expression.js';
-import {createNativeBreedStartupValues} from '../../web/native-breed-startup-values.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativeBreedFriendlyExpression,NATIVE_BREED_FRIENDLY_EVIDENCE} from '../../web/petz/native-breed-friendly-expression.js';
+import {createNativeBreedStartupValues} from '../../web/petz/native-breed-startup-values.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 const original={skip:!process.env.PETZ_GAME_DIR},offsets=['0x6e8','0x630','0x858','0x7a0'];
 async function setup(name){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet'),data=readFileSync(join(process.env.PETZ_GAME_DIR,'Resource',name.endsWith('.cat')?'Catz':'Dogz',name)),binding=await createNativeBreedStartupValues({},data,world);actor.execution.field0=binding.vtable;for(const key of offsets)actor.fudgers[key].field0=0;return{heap,world,actor,binding,api:createNativeBreedFriendlyExpression(world)};}
 test('all32 verified modules retain actual four aim values and Alley tail',original,async()=>{for(const row of NATIVE_BREED_FRIENDLY_EVIDENCE){const f=await setup(row.name),samples=[0,4,8,12];let tail=0,draws=0;f.world.nextRandom=()=>{draws++;return samples.shift();};f.world.invokeNativeBreedFriendlyVirtual=(actor,table,slot,...args)=>{tail++;assert.equal(slot,0x730);assert.deepEqual(args,[actor,2,0]);};f.api.invoke(f.actor,f.binding.vtable,0x3b8);assert.deepEqual(offsets.map(k=>f.actor.fudgers[k].field10),row.aims??[20,21,7,8],row.name);assert.deepEqual(offsets.map(k=>f.actor.fudgers[k].field8),[2,2,2,2]);assert.equal(draws,row.aims?0:4);assert.equal(tail,row.name==='Alley Cat.cat'?1:0);}});

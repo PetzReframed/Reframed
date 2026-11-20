@@ -3,7 +3,7 @@ import {oddballzLocalPreferences} from './storage.js';
 // Use the same Picture Gallery and user-activation-aware download as Petz.
 async function openPanel(options){
  const [{createBrowserPictureGalleryPanel},{startBrowserBackupDownload}]=await Promise.all([
-  import('../browser-picture-gallery-panel.js'),import('../browser-back-up-now.js')
+  import('../shared/browser-picture-gallery-panel.js'),import('../shared/browser-back-up-now.js')
  ]);
  return createBrowserPictureGalleryPanel({...options,download:file=>startBrowserBackupDownload(options.container.ownerDocument.defaultView,file)});
 }

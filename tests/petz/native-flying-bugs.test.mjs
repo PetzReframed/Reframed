@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionBallConstruction,nativeAdoptionBallHeadOffset} from '../../web/native-adoption-ball-construction.js';
-import {createNativeAdoptionBallInitialization} from '../../web/native-adoption-ball-initialization.js';
-import {createNativeToyClassOverrides} from '../../web/native-toy-class-overrides.js';
-import {createNativeAdoptionBallUpdate} from '../../web/native-adoption-ball-update.js';
-import {createNativeSpriteFlyingBug} from '../../web/native-sprite-flying-bug.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionBallConstruction,nativeAdoptionBallHeadOffset} from '../../web/petz/native-adoption-ball-construction.js';
+import {createNativeAdoptionBallInitialization} from '../../web/petz/native-adoption-ball-initialization.js';
+import {createNativeToyClassOverrides} from '../../web/petz/native-toy-class-overrides.js';
+import {createNativeAdoptionBallUpdate} from '../../web/petz/native-adoption-ball-update.js';
+import {createNativeSpriteFlyingBug} from '../../web/petz/native-sprite-flying-bug.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
 const names=['FlyLeft','FlyRight','LeftToFront','RightToFront','FrontToRight','FrontToLeft','Takeoff','Land','FlyFront'];
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 function fixture(name='Beetle'){

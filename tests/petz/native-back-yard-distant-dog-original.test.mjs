@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {createNativeBackYardBehavior} from '../../web/native-back-yard-behavior.js';
-import {createNativeTraitMapping} from '../../web/native-trait-mapping.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {createNativeBackYardBehavior} from '../../web/petz/native-back-yard-behavior.js';
+import {createNativeTraitMapping} from '../../web/petz/native-trait-mapping.js';
 // Back Yard.env GoalDistantDogBarking Filter 100011f0, past the DistantDog name test:
 // 100013c8 calls Pet +414(pet, 3) (GetTraitValue2 530350) and, above 0x4b,
 // 100013d6 calls Pet +410(3, 0, 100) (MapTraitToRange 4b8b40), then rand() % 100.

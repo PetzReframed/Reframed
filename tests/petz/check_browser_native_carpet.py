@@ -21,7 +21,7 @@ from tests.petz.check_browser_native_flower_seeds import NAV
 from tests.petz.prepare_native_carpet_candidate import served
 
 ROOT = Path(__file__).resolve().parents[2]
-STATE = r"""async R=>{const {createNativeOptionStorage}=await import("/native-option-storage.js"),{nativeFamilyRoomToyKind}=await import("/native-family-room-toy-construction.js");const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0;
+STATE = r"""async R=>{const {createNativeOptionStorage}=await import("/petz/native-option-storage.js"),{nativeFamilyRoomToyKind}=await import("/petz/native-family-room-toy-construction.js");const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0;
 return{tick:sh.field368,roster:w.global66aa04,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},toys:m.actors.slice(0,m.actorCount).filter(a=>a&&['Toyz/Blue Carpet.toy','Toyz/Green Carpet.toy','Toyz/Genie Lamp.toy'].includes(a.execution.field0?.module?.container)).map(a=>{const s=a.execution,name=String.fromCharCode(...h.bytes(a,0x3696,256)).split("\0")[0],key=name+" "+((s.field3694<<16)>>16)+"'s rolled",data=new Uint8Array(4),has=createNativeOptionStorage(w).read(w.global6658d0,key,data,4,3,0);return{key,option:has?Array.from(data):null,kind:nativeFamilyRoomToyKind(s.field0),saveable:s.flag366a,flags:s.field39a8,id:s.field3694&65535,token:tok(a),module:s.field0.module.container,rect:[s.field140,s.field144,s.field148,s.field14c],state:s.field3c6c,saved:s.field3c70,rubTimer:s.field0.module.container==='Toyz/Genie Lamp.toy'?s.field3c68:null,rubbing:s.field0.module.container==='Toyz/Genie Lamp.toy'?s.flag3c6c:null,depth:s.field3b6c,grabbable:s.flag3667,inArea:tok(s.field3b64)===tok(w.global66a820),held:tok(s.field3c38)===tok(w.global66a338),frame:s.field3c24?.field112,group:s.field3c24?String.fromCharCode(...s.field3c24.field10).split('\0')[0]:null};})};}"""
 NAMES=['Blue Carpet','Green Carpet']
 
@@ -85,7 +85,7 @@ def run(browser,origin,runtime,lamp=False):
             print(json.dumps({'stage':'carpet-used','runtime':runtime,'toy':toy(name)}),flush=True)
         roll('Green Carpet');wait(12);result['beforeRefresh']=state();print(json.dumps({'stage':'before-refresh','state':result['beforeRefresh']}),flush=True)
         page.screenshot(path=str(ROOT/f'local/carpet-{runtime}-use.png'))
-        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
         if native(page,AREA)!='Family Room':
             current=native(page,AREA);travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Family Room');wait(25)
@@ -100,7 +100,7 @@ def run(browser,origin,runtime,lamp=False):
             for name,point in zip(NAMES,[(820,450),(820,550)]):roll(name);pickup(name);unroll(name,point)
             acquire('Genie Lamp');move(350,400);wait(6);page.mouse.up();wait(25)
             def lamp_points():
-                return native(page,r"""async R=>{const{createNativeFilmstripFrames}=await import('/native-filmstrip-frames.js'),{world:w,manager:m}=R.owners,a=m.actors.slice(0,m.actorCount).find(a=>a.execution.field0?.module?.container==='Toyz/Genie Lamp.toy'),s=a.execution,f=s.field3c24,api=createNativeFilmstripFrames(w),now=api.rectangle(f,{},(f.field112<<16)>>16),handle=api.rectangle(f,{},api.find(f,'HandleLoc')),dx=s.field140-now.field0,dy=s.field144-now.field4;return{rect:[s.field140,s.field144,s.field148,s.field14c],handle:[handle.field0+dx,handle.field4+dy,handle.field8+dx,handle.fieldc+dy]};}""")
+                return native(page,r"""async R=>{const{createNativeFilmstripFrames}=await import('/petz/native-filmstrip-frames.js'),{world:w,manager:m}=R.owners,a=m.actors.slice(0,m.actorCount).find(a=>a.execution.field0?.module?.container==='Toyz/Genie Lamp.toy'),s=a.execution,f=s.field3c24,api=createNativeFilmstripFrames(w),now=api.rectangle(f,{},(f.field112<<16)>>16),handle=api.rectangle(f,{},api.find(f,'HandleLoc')),dx=s.field140-now.field0,dy=s.field144-now.field4;return{rect:[s.field140,s.field144,s.field148,s.field14c],handle:[handle.field0+dx,handle.field4+dy,handle.field8+dx,handle.fieldc+dy]};}""")
             floated=False
             for attempt in range(30):
                 bounds=lamp_points();l,t,r,b=bounds['rect'];hl,ht,hr,hb=bounds['handle']

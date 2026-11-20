@@ -1,10 +1,10 @@
-import {createNativeScriptSpriteConstruction} from '../../web/native-script-sprite-construction.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {createNativePetPickupApproach} from '../../web/native-pet-pickup-approach.js';
+import {createNativeScriptSpriteConstruction} from '../../web/petz/native-script-sprite-construction.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {createNativePetPickupApproach} from '../../web/petz/native-pet-pickup-approach.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetStatePouncing} from '../../web/native-pet-state-pouncing.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePetStatePouncing} from '../../web/petz/native-pet-state-pouncing.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution,target={execution:{field0:{address:9}}},events=[];s.field0={address:0x5b88c0};s.field4b1c=target;s.field3e04=100;s.field3d50={field0:{address:99}};const world={...heap.hostServices,resolveReferenceLinkHead:(a,o)=>a.execution['field'+o.toString(16)],getNativePouncingStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getShlGlobals:()=>({field30:1}),nextRandom:()=>{events.push(['random']);return 0;},callNativePetManagerVirtual:(_m,slot,result)=>events.push(['goal',slot,result]),invokeNativePouncingVirtual(a,t,slot,...args){events.push([slot,...args]);if(slot===0x318){args[0].field0=args[1]===actor?0:100;args[0].field4=0;return args[0];}if(slot===0xe8)return 7;if(slot===0x97c){args[0].field0=100;args[0].field4=0;return args[0];}if(slot===0x3dc){args[0].field0=args[2];args[0].field4=args[3];return args[0];}if(slot===0x4a0){args[0].field0=0;return 0;}if([0x330,0x270,0x18c,0x368,0x37c,0x374].includes(slot))return 0;if([0x4a8,0x90,0x8b8,0x8dc,0x394,0x274].includes(slot))return;if(slot===0x38c)return 1;throw Error('unexpected '+slot.toString(16));}};return{heap,actor,s,target,events,world,api:createNativePetStatePouncing(world)};}
 test('pouncing exit does not pop script or change automatic storage ownership',()=>{const f=fixture();f.api.execute(f.actor,0,1);assert.deepEqual(f.events,[]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('pouncing queues native trajectory words before shared-RNG action and stamina cost',()=>{const f=fixture();f.api.execute(f.actor,1,0);const queue=f.events.find(x=>x[0]===0x90);assert.deepEqual(queue,[0x90,0x40000039,0,2000,0x4000003a,0,0,0x40000004,7,100,0,0x40000063]);assert.ok(f.events.findIndex(x=>x[0]===0x90)<f.events.findIndex(x=>x[0]==='random'));assert.deepEqual(f.events.find(x=>x[0]===0x8b8),[0x8b8,142]);assert.deepEqual(f.events.find(x=>x[0]===0x8dc),[0x8dc,5,1]);assert.equal(f.heap.stackDiagnostics().frames,0);});

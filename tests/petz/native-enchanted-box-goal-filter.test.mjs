@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeEnchantedBoxGoalFilter} from '../../web/native-enchanted-box-goal-filter.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {nativeEnchantedBoxTables} from '../../web/native-enchanted-box-construction.js';
-import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inv} from '../../web/native-enchanted-box-resource-inventory.js';
+import {createNativeEnchantedBoxGoalFilter} from '../../web/petz/native-enchanted-box-goal-filter.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {nativeEnchantedBoxTables} from '../../web/petz/native-enchanted-box-construction.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inv} from '../../web/petz/native-enchanted-box-resource-inventory.js';
 // MusicBox goal filter (Enchanted Box.toy 2610..2a39) with hooked Pet virtuals.
 function fixture({ready=1,infant=0,gate=0,targetReady=1,blocked=0,kind=0x11,second=null,history=[],priority=4,draws=[396],attitude=90}={}){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),heads=new Map(),calls=[];

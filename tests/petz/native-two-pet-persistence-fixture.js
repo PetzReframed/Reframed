@@ -1,14 +1,14 @@
 import {diffPeerRelationships} from '/tests/petz/native-peer-relationship-diff.js';
 export {diffPeerRelationships,persistentPeerRelationshipChanges} from '/tests/petz/native-peer-relationship-diff.js';
 import {readPeerRelationships} from '/tests/petz/native-two-pet-relationships.js';
-import {createNativeApplicationUpdate} from '/native-application-update.js';
-import {openBrowserNativePetStorage} from '/browser-native-pet-storage.js';
-import {createNativePetSaveDeserialization} from '/native-pet-save-deserialization.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '/native-pet-save-input.js';
-import {constructNativePetzInfo} from '/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '/native-petz-info-destruction.js';
-import {createNativePetSaveWriting} from '/native-pet-save-writing.js';
-import {createNativePetSaveOutput} from '/native-pet-save-output.js';
+import {createNativeApplicationUpdate} from '/petz/native-application-update.js';
+import {openBrowserNativePetStorage} from '/petz/browser-native-pet-storage.js';
+import {createNativePetSaveDeserialization} from '/petz/native-pet-save-deserialization.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '/petz/native-pet-save-input.js';
+import {constructNativePetzInfo} from '/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '/petz/native-petz-info-destruction.js';
+import {createNativePetSaveWriting} from '/petz/native-pet-save-writing.js';
+import {createNativePetSaveOutput} from '/petz/native-pet-save-output.js';
 const check=(condition,message)=>{if(!condition)throw Error(message);};
 export function inspectInitialTerritoryStorage(runtime){const {world,heap}=runtime.owners,bytes=heap.bytes(world.global66a250);check(bytes.length===48,'original48-byte territory BSS');check(bytes.every(value=>value===0),'territory BSS starts zeroed before pet admission');return{bytes:bytes.length,zeroed:true,tick:runtime.snapshot().tick};}
 export async function inspectApplicationPersistedPet(runtime,{id,filename}){

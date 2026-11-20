@@ -45,7 +45,7 @@ def run(page, origin, runtime):
     errors = []
     page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
     page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-    page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     snapshot = "()=>{const s=entryModule.applicationSession.snapshot();return{tick:s.application?.tick??null,error:s.error?(s.error.stack??String(s.error)):null};}"
 
     def poll(expression, arg=None, timeout=240):

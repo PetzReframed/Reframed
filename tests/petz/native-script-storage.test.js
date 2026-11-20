@@ -1,4 +1,4 @@
-import { createNativeScriptStorage } from "/native-script-storage.js";
+import { createNativeScriptStorage } from "/petz/native-script-storage.js";
 
 export default async function(test, equal, assert) {
   const throws = (work, text) => {

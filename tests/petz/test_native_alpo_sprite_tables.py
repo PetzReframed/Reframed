@@ -1,4 +1,4 @@
-"""Original facts behind web/native-alpo-sprite-tables.js (tests/petz/native-frame-point-alpo-tables.test.mjs).
+"""Original facts behind web/petz/native-alpo-sprite-tables.js (tests/petz/native-frame-point-alpo-tables.test.mjs).
 
 PopScript 4826c0 asks its look-at target (+3384) and hold target (+3374) for +34, the pet
 itself for +34, +54/+58 (which ask the target's +28), +c0, +c4, +c8 and +d0. In every
@@ -91,7 +91,7 @@ class NativeAlpoSpriteTablesTests(unittest.TestCase):
         self.assertEqual(self.exe.get_data(0x206c0, 14).hex(), '8b4424048b8481c43a0000c20400')
 
     def test_the_inventory_is_exactly_the_audited_tables(self):
-        text = (ROOT / 'web' / 'native-alpo-sprite-tables.js').read_text(encoding='utf-8')
+        text = (ROOT / 'web' / 'petz' / 'native-alpo-sprite-tables.js').read_text(encoding='utf-8')
         exe = {int(x, 16) for x in re.search(r'const EXE=new Set\(\[([^\]]*)\]\)', text).group(1).split(',')}
         modules = {m[0]: (m[1], sorted(int(x, 16) for x in m[2].split(',')))
                    for m in re.findall(r'^"([^"]+)":\[\'([0-9a-f]{64})\',([^\]]*)\],$', text, re.M)}

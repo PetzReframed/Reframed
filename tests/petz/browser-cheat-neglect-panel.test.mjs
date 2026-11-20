@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserOptionsPanels} from '../../web/browser-options-panels.js';
+import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
 // Cheat Options' Neglect, Reset neglect and Restore (browser-cheat-panel.js,
 // browser-cheat-confirm.js) with the DOM double of browser-cheat-panel.test.mjs, plus
 // a <dialog> that records showModal and close. Deleting a pet is File > Local Files' (Petz folder): no button here.

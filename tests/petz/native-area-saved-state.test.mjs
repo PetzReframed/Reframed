@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAreaSavedState} from '../../web/native-area-saved-state.js';
-import {createNativeHartConstruction} from '../../web/native-hart-construction.js';
-import {createNativeSocialCandidateQuery} from '../../web/native-social-candidate-query.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAreaSavedState} from '../../web/petz/native-area-saved-state.js';
+import {createNativeHartConstruction} from '../../web/petz/native-hart-construction.js';
+import {createNativeSocialCandidateQuery} from '../../web/petz/native-social-candidate-query.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(165)}),exits=[],world={...heap.hostServices,registerNativeExitHandler:cb=>exits.push(cb),resolveReferenceLinkHead:(actor,offset)=>actor.execution[`field${offset.toString(16)}`]},raw=heap.registerStaticStorage(new Uint8Array(0x40).fill(165));raw[0]=0;
  const api=createNativeAreaSavedState(world,raw);api.bind();return{heap,world,exits,raw,api};

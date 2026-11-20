@@ -145,13 +145,13 @@ with sync_playwright() as p:
         codes = [key["id"] for key in matrix["goalKeys"]] + [32767]
         queries = [[code, target] for code in codes for target in [None, *matrix["spriteKeys"]]]
         actual = page.evaluate("""async ({matrix, queries}) => {
-            const {lookupGoalAssociation} = await import('/goal-selection.js');
+            const {lookupGoalAssociation} = await import('/petz/goal-selection.js');
             return queries.map(([code,target]) => lookupGoalAssociation(matrix,code,target));
         }""", {"matrix": matrix, "queries": queries})
         expected = [association_reference(matrix, code, target) for code, target in queries]
         assert actual == expected
         attitudes = page.evaluate("""async ({matrix, queries}) => {
-            const {projectGoalAttitude} = await import('/goal-selection.js');
+            const {projectGoalAttitude} = await import('/petz/goal-selection.js');
             return queries.map(([code,target]) => projectGoalAttitude(matrix,code,target));
         }""", {"matrix": matrix, "queries": queries})
         assert attitudes == [attitude_reference(association) for association in expected]

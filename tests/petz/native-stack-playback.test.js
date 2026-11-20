@@ -1,7 +1,7 @@
-import { createNativeStackCommandStep, NATIVE_STACK_COMMAND_SCOPE } from "/native-stack-playback.js";
-import { createNativeScriptQueue } from "/native-script-queue.js";
-import { createNativeStackRand } from "/native-stack-rand.js";
-import { createNativeSpatialCommands } from "/native-spatial-commands.js";
+import { createNativeStackCommandStep, NATIVE_STACK_COMMAND_SCOPE } from "/petz/native-stack-playback.js";
+import { createNativeScriptQueue } from "/petz/native-script-queue.js";
+import { createNativeStackRand } from "/petz/native-stack-rand.js";
+import { createNativeSpatialCommands } from "/petz/native-spatial-commands.js";
 
 export default async function(test, equal, assert) {
   const DONE = 0x40000001, ALIGN = 0x40000003, CANCEL = 0x4000000b;

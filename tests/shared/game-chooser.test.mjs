@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {mountGameChooser} from '../../web/games/chooser.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 
 const read=name=>fs.readFileSync(new URL('../../web/'+name,import.meta.url),'utf8');
 const english=JSON.parse(read('content/ui-en.json')),html=read('games/index.html');
@@ -45,7 +45,7 @@ test('the page needs nothing from outside the site and nothing inline',()=>{
 test('a link preview of the chooser is the site\'s',()=>{
  const preview=source=>source.split(/\r?\n/).filter(line=>/<meta (?:name="(?:description|twitter:card|theme-color)"|property="og:)/.test(line)).map(line=>line.trim());
  assert.equal(preview(html).length,12);
- assert.deepEqual(preview(html),preview(read('index.html')));
+ assert.deepEqual(preview(html),preview(read('petz/index.html')));
 });
 
 test('the texts come from the catalogue, and the page already carries the same English',()=>{

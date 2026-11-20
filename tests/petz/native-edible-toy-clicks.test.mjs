@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionStarterToyConstruction} from '../../web/native-adoption-starter-toy-construction.js';
-import {createNativeEdibleToyClicks,roundNativeEdible} from '../../web/native-edible-toy-clicks.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {createNativeEdibleToyClicks,roundNativeEdible} from '../../web/petz/native-edible-toy-clicks.js';
 
 // EdibleSprite RunClicksDropped 4ec7a0 tail and the +310 placement 4ed740, on a constructed Bone.
 function fixture(kind='bone',speed=0,randoms=[]){

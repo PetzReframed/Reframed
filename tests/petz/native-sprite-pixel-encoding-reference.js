@@ -1,4 +1,4 @@
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
 // XSprite43b420..43b67f. Runs never cross a frame row; black opaque pixels
 // are transparent, like every pixel whose alpha is not255.
 export function createNativeSpritePixelEncoding(world){

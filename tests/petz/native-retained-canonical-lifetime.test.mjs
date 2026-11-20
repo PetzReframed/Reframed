@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeScriptAttachmentCore} from '../../web/native-script-attachment-core.js';
-import {createNativeHeapFrameGeometry} from '../../web/native-heap-frame-geometry.js';
-import {createNativeBallzInitialization} from '../../web/native-ballz-initialization.js';
-import {prepareNativeBallzStorage,nativeBallzFrameStorage} from '../../web/native-ballz-storage.js';
-import {nativeActorRetainedView} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference,nativeReferenceRow,createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {createNativeBallzDestruction} from '../../web/native-ballz-destruction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeScriptAttachmentCore} from '../../web/petz/native-script-attachment-core.js';
+import {createNativeHeapFrameGeometry} from '../../web/petz/native-heap-frame-geometry.js';
+import {createNativeBallzInitialization} from '../../web/petz/native-ballz-initialization.js';
+import {prepareNativeBallzStorage,nativeBallzFrameStorage} from '../../web/petz/native-ballz-storage.js';
+import {nativeActorRetainedView} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference,nativeReferenceRow,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativeBallzDestruction} from '../../web/petz/native-ballz-destruction.js';
 for(const prepublished of [false,true])for(const ball of [0,51])test(`actual retained attach ball${ball} rawFirst${prepublished}, cache copy, clear and destruction`,()=>{
  const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),w={...h.hostServices,getNativeRegionAddStackBytes:n=>new Uint8Array(n)};
  w.resolveReferenceLinkHead=(a,o)=>(a.execution??a)['field'+o.toString(16)];

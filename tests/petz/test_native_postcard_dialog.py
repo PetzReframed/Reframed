@@ -1,4 +1,4 @@
-"""Byte pins for the Postcards dialog (web/native-postcard-dialog.js) and OpenDIB (web/native-open-dib.js)."""
+"""Byte pins for the Postcards dialog (web/petz/native-postcard-dialog.js) and OpenDIB (web/petz/native-open-dib.js)."""
 import hashlib
 import os
 import struct

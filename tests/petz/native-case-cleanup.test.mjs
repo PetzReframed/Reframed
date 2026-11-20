@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeCaseCleanup} from '../../web/native-case-cleanup.js';
-import {registerNativeExeFamilyRoomToy} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeCaseCleanup} from '../../web/petz/native-case-cleanup.js';
+import {registerNativeExeFamilyRoomToy} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
 // Options > Cleanup: CleanUpPlaypen 4e2f70, NukeClot 4e6c20, DestroyAllToys 4e31a0
 // and the 4046b0 arm. Toys use a registered EXE toy table (Sprite_Hole's kind),
 // so the cleanup slots run their real AlpoSprite bodies.
@@ -76,9 +76,9 @@ test('native allocation failure inside a pass frees the cleanup vector',()=>{
  assert.throws(()=>f.api.cleanUpPlaypen(f.caseActor,1),/native/);assert.ok(freed.length>=1);
 });
 
-import {nativeSalonTables,NATIVE_SALON_MODULE_SHA256} from '../../web/native-salon-construction.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
+import {nativeSalonTables,NATIVE_SALON_MODULE_SHA256} from '../../web/petz/native-salon-construction.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 test('explicit Cleanup repairs direct Salon tool duplicates, retaining its exact pair and nested tools',()=>{
  for(const mode of ['salon','other','missing','wrong-kind','cursor-held']){
   const salon=mode!=='other';

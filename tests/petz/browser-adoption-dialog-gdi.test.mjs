@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserAdoptionDialogGdi} from '../../web/browser-adoption-dialog-gdi.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserAdoptionDialogGdi} from '../../web/petz/browser-adoption-dialog-gdi.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[],canvas={width:0,height:0},ctx={measureText:t=>({width:t.length*10,fontBoundingBoxAscent:8,fontBoundingBoxDescent:2}),clearRect(){},fillText:(...a)=>events.push(['text',...a]),getImageData:()=>({data:new Uint8Array(canvas.width*canvas.height*4)})};canvas.getContext=()=>ctx;
  const world={getNativeRuntimeMemory:()=>heap,getDlgItem:(_h,id)=>id,getWindowRect:(_c,out)=>{const d=new DataView(out.buffer,out.byteOffset,16);[10,20,114,64].forEach((v,i)=>d.setInt32(i*4,v,true));},screenToClient:()=>{},createCompatibleDC:()=>{events.push('createDC');return 'source';},getObjectA:(_b,n,out)=>{assert.equal(n,24);const d=new DataView(out.buffer,out.byteOffset,n);d.setInt32(4,40,true);d.setInt32(8,20,true);},selectObject:(...a)=>{events.push(['select',...a]);return 'old';},stretchBlt:(...a)=>events.push(['stretch',...a]),bitBlt:(...a)=>events.push(['blit',...a]),deleteDC:()=>events.push('deleteDC')};
  const surface={textTarget:()=>({width:200,height:100,read:()=>[255,255,255],write(){},commit:()=>events.push('commit')})};return{heap,events,api:createBrowserAdoptionDialogGdi(world,{surface,document:{createElement:()=>canvas}})};}

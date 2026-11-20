@@ -1,9 +1,9 @@
-import {createNativeShellStorage} from '../../web/native-shell-construction.js';
+import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetState65} from '../../web/native-pet-state65.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {map0To100ToRange} from '../../web/goal-selection.js';
+import {createNativePetState65} from '../../web/petz/native-pet-state65.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {map0To100ToRange} from '../../web/petz/goal-selection.js';
 
 // State65 576070..576b28 with hooked Pet virtuals: order, throw, reflection,
 // decay, hit event, drift sway and the uninitialized ground-path floor point.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserRateOverlaySetting,createBrowserRateOverlay,BROWSER_RATE_OVERLAY_KEY} from '../../web/browser-rate-overlay.js';
+import {createBrowserRateOverlaySetting,createBrowserRateOverlay,BROWSER_RATE_OVERLAY_KEY} from '../../web/petz/browser-rate-overlay.js';
 
 const store=(initial={})=>{const m=new Map(Object.entries(initial));return{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),map:m};};
 function dom(){

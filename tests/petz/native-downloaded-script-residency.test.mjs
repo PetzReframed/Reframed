@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeDownloadedScripts} from '../../web/native-downloaded-scripts.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeDownloadedScripts} from '../../web/petz/native-downloaded-scripts.js';
 
 // PopScript's actionDone residency branch (482a29..482b45) for a shared-heap pet: an
 // action still marked in use (+1a) or out of range clears +3388; otherwise the first

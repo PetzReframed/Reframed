@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeAlpoPhysicsArea} from '../../web/native-alpo-physics-area.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeAlpoPhysicsArea} from '../../web/petz/native-alpo-physics-area.js';
 function setup(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeAlpoPhysicsAreaStackBytes:(_a,n)=>new Uint8Array(n)};
  heap.token(Object.freeze({address:0x5b5a3c})); // Already published by another native constructor.
  const record=(n,p=[])=>{const v=createNativeHeapRecordViews(heap,world.allocateNativePetConstruction(n));for(const o of p)v.pointers.add(o);return v.record(0,n);};

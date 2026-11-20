@@ -1,18 +1,18 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction as observePetting,PETTING,relationsOf,relationshipBytesOf} from './native-player-interaction-fixture.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
-import {createNativeGoalTargetTypes} from '../../web/native-goal-target-types.js';
-import {createNativePettingContact} from '../../web/native-petting-contact.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {nativePetEventRow} from '../../web/native-pet-event-insertion.js';
-import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/native-family-room-toy-resources.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {createNativeFamilyRoomToyModulePlatform} from '../../web/native-starter-toy-module-platform.js';
-import {createNativeDownloadRegistry} from '../../web/native-download-registry.js';
-import {createBorrowedNativeResourceLibrary} from '../../web/native-resource-library.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
-import {nativeReinforcementGoalDescriptor} from '../../web/native-personality-reinforcement.js';
+import {createNativeGoalTargetTypes} from '../../web/petz/native-goal-target-types.js';
+import {createNativePettingContact} from '../../web/petz/native-petting-contact.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {nativePetEventRow} from '../../web/petz/native-pet-event-insertion.js';
+import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/petz/native-family-room-toy-resources.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {createNativeFamilyRoomToyModulePlatform} from '../../web/petz/native-starter-toy-module-platform.js';
+import {createNativeDownloadRegistry} from '../../web/petz/native-download-registry.js';
+import {createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {nativeReinforcementGoalDescriptor} from '../../web/petz/native-personality-reinforcement.js';
 
 // Cat contact classes from WhichRegionBeingPet's table (4d5bfc): model balls
 // whose region starts a reaction instead of StatePetting, with the reaction

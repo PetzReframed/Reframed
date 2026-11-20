@@ -14,7 +14,7 @@ from petz.runtime_config import ENV_PATH, load_environment_values
 KEYS = ('PETZ_MODS_ENABLED', 'PETZ_MODS_CATALOG_URL', 'PETZ_MODS_ALLOWED_ORIGINS', 'PETZ_MODS_ALLOW_LOCAL_IMPORT',
         'PETZ_MODS_MAX_DOWNLOAD_BYTES', 'PETZ_MODS_MAX_EXPANDED_BYTES', 'PETZ_MODS_MAX_FILES', 'PETZ_MODS_BREEDS_ENABLED')
 MIB = 1024 * 1024
-# The browser installer's own ceilings (web/browser-mod-pack.js); a deployment can only go lower.
+# The browser installer's own ceilings (web/petz/browser-mod-pack.js); a deployment can only go lower.
 MAX_DOWNLOAD_BYTES, MAX_EXPANDED_BYTES, MAX_FILES, MAX_ORIGINS = 129 * MIB, 128 * MIB, 64, 16
 ORIGIN = re.compile(r'(https)://([a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?)(?::([0-9]{1,5}))?|(http)://(127\.0\.0\.1|localhost)(?::([0-9]{1,5}))?')
 

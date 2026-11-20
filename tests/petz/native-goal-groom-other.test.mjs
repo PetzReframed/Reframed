@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGoalGroomOther} from '../../web/native-goal-groom-other.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativeGoalGroomOther} from '../../web/petz/native-goal-groom-other.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeGroomOtherStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},make=()=>{const a=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');a.execution.field0={address:0x5b7e28};return a;},actor=make(),peer=make();return{heap,world,actor,peer,api:createNativeGoalGroomOther(world)};}
 test('groom goal publishes continuing flag before common coordinator with exact native action ids',()=>{const f=fixture(),token={};f.world.invokeNativeGroomOtherVirtual=(a,t,slot,...args)=>{assert.equal(token.flag139,1);assert.equal(a,f.actor);assert.equal(slot,0x804);assert.deepEqual(args,[token,341,342,-2]);};f.api.execute(f.actor,token);});
 test('paired plan initializes unknown peer twice when both independent checks fail, then publishes initiator actions',()=>{const f=fixture(),token={field18:{},field24:f.peer,field28:1},calls=[];f.world.knowsNativeGroomOtherTarget=()=>0;f.world.queryNativeGroomOtherPair=(p,g,out)=>{assert.deepEqual([out.field0,out.field4],[1,0]);assert.equal(g.byteLength,16);calls.push('pair');return 0;};f.world.invokeNativeGroomOtherVirtual=(a,t,slot,...args)=>{calls.push(slot);if(slot===0x764)assert.equal(args[0],f.peer);else assert.equal(slot,0x2ec);return {};};f.api.coordinatePair(f.actor,token,341,342);assert.deepEqual(calls,[0x2ec,0x764,0x2ec,'pair',0x764]);assert.deepEqual([token.field44,token.field68,token.field6c,token.field70,token.flag138],[50,341,342,0,1]);assert.equal(f.heap.stackDiagnostics().frames,0);});

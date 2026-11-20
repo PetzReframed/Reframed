@@ -1,4 +1,4 @@
-import { createNativeRawFaceHead } from "/native-raw-face-head.js";
+import { createNativeRawFaceHead } from "/petz/native-raw-face-head.js";
 
 export default async function runNativeRawFaceHeadTests(test, equal) {
   const check = (value, message = "assertion") => equal(Boolean(value), true, message);

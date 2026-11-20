@@ -4,7 +4,7 @@
 import fs from 'node:fs/promises';import path from 'node:path';
 import {zipSync} from '../../web/vendor/fflate.js';
 import {buildPack,buildArchive,buildCatalog,skinBmp,tone,png} from './mod-pack-fixture.mjs';
-import {modContentPath} from '../../web/browser-mod-runtime.js';
+import {modContentPath} from '../../web/petz/browser-mod-runtime.js';
 const out=path.resolve(process.argv[2]??'');if(!process.argv[2])throw Error('Usage: node tests/petz/mod-fixture-build.mjs <new folder>');
 const enc=new TextEncoder(),notice=enc.encode('Authored synthetic test data for Petz 5 Reframed checks. MIT.');
 const write=async(name,bytes)=>{const file=path.join(out,name);await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file,bytes,{flag:'wx'});};

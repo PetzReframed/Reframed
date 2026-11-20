@@ -1,6 +1,6 @@
 """Original Editor save, scene stream, header and the reached wizard commands.
 
-Pins the bodies ported in web/native-editor-save.js, native-smart-message-box.js
+Pins the bodies ported in web/petz/native-editor-save.js, native-smart-message-box.js
 and the WM_COMMAND/page rows added to native-editor-dialog.js against the
 verified Editor.env, Petz 5.exe and (when present) the system MSVCIRT.dll.
 """

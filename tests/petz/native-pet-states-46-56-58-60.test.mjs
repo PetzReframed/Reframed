@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetTugEndStates} from '../../web/native-pet-state-tug-ends.js';
-import {createNativePetState46} from '../../web/native-pet-state46.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativePetTugEndStates} from '../../web/petz/native-pet-state-tug-ends.js';
+import {createNativePetState46} from '../../web/petz/native-pet-state46.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 
 // States 56/58/60 after a tug and State46 after a wall drop, with hooked owner
 // virtuals; reference links, state requests and stack frames are real.

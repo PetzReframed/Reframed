@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeGoalManagerSelection} from '../../web/native-goal-manager-selection.js';
-import {createNativePetManagers} from '../../web/native-pet-managers.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeGoalManagerSelection} from '../../web/petz/native-goal-manager-selection.js';
+import {createNativePetManagers} from '../../web/petz/native-pet-managers.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 function fixture(weights,draw=0){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=n=>heap.hostServices.allocateNativePetConstruction(n),raw=alloc(0x24),views=createNativeHeapRecordViews(heap,raw);for(const at of [0,4,0x10])views.pointers.add(at);const manager=views.record(0,0x24),rows=alloc(weights.length*0x3c),data=new DataView(rows.buffer,rows.byteOffset,rows.length),events=[];manager.field0={address:0x5bf1ec};manager.field4=rows;manager.field8=weights.length;manager.field10={};weights.forEach((weight,i)=>{const at=i*0x3c;data.setInt32(at+4,50+i,true);data.setInt32(at+0x34,weight,true);data.setInt32(at+0x38,80+i,true);data.setInt32(at+0x28,-7,true);data.setInt32(at+0x2c,123,true);data.setInt32(at+0x30,456,true);});const world={...heap.hostServices,getNativeGoalManagerSelectionStackBytes:n=>new Uint8Array(n).fill(0xa5),nextRandom:()=>{events.push('rng');return draw*4;},invokeNativeGoalSelectionManagerVirtual:(owner,table,slot,token)=>{assert.equal(owner,manager);assert.equal(table,manager.field0);assert.equal(slot,0x10);events.push(['insert',token.field4,token.field38]);assert.deepEqual([token.field28,token.field2c,token.field30],[-7,123,456]);assert.equal(token.field40.field4,-1);assert.equal(token.field40.field38,-1);assert.equal(token.flag138,0);assert.equal(token.backing[0x139],0xa5);}};return{heap,world,manager,rows,data,events,api:createNativeGoalManagerSelection(world)};}
 test('inclusive native weighted choice skips zero weights and preserves endpoint bias and selected priority',()=>{
  for(const [draw,id,priority] of [[0,51,81],[2,51,81],[3,52,82],[5,52,82]]){const f=fixture([0,2,3],draw);f.api.choose(f.manager,999);assert.deepEqual(f.events,['rng',['insert',id,priority]]);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});}

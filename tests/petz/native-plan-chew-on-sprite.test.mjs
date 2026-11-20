@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePlanChewOnSprite} from '../../web/native-plan-chew-on-sprite.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePlanChewOnSprite} from '../../web/petz/native-plan-chew-on-sprite.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 
 // Plan16 chewOnSprite556850..556e70 with hooked owner and manager virtuals.
 function fixture({phase=0,status=1,owner={},randoms=[],shell30=1}={}){

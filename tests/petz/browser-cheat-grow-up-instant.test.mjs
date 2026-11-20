@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserCheatPets} from '../../web/browser-cheat-pets.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {createBrowserCheatPets} from '../../web/petz/browser-cheat-pets.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 
 // The instant Grow up on native storage: the litter gate, the duplicate GUID
 // repair of the next launch (4d9190) and the order of the family's round trip:

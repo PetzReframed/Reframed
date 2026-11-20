@@ -21,7 +21,7 @@ from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_goto import SAVED_PET, AREA, SNAPSHOT, travel
 
 VIEW = "const {world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),t={left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight};"
-BOX = """async(R)=>{const {isNativeEnchantedBoxTable}=await import('/native-enchanted-box-construction.js');""" + VIEW + """
+BOX = """async(R)=>{const {isNativeEnchantedBoxTable}=await import('/petz/native-enchanted-box-construction.js');""" + VIEW + """
  const nil=x=>x===null||x===0,r=(s,o)=>[s['field'+o.toString(16)],s['field'+(o+4).toString(16)],s['field'+(o+8).toString(16)],s['field'+(o+12).toString(16)]];
  const boxes=m.actors.slice(0,m.actorCount).filter(a=>a&&a.execution?.field0?.module?.container==='Toyz/Haunted Box.toy'&&isNativeEnchantedBoxTable(a.execution.field0)).map(a=>{const s=a.execution;
   return{token:h.token(a),rect:r(s,0x140),grab:r(s,0x3bb0),lid:r(s,0x3c94),grabbable:s.flag3667,open:s.flag3c91,held:s.field3c38===w.global66a338,holder:nil(s.field3c38)?0:h.token(s.field3c38),inArea:s.field3b64===w.global66a820};});
@@ -37,7 +37,7 @@ def run(browser, origin, runtime):
         page.on('worker', lambda wk: wk.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and not m.text.startswith('Failed to load resource:') else None)
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=600):
             until = time.monotonic() + timeout

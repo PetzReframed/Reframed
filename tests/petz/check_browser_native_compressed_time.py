@@ -99,8 +99,8 @@ def run(browser,origin,runtime,out,clock):
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--evidence-prefix',required=True);args=parser.parse_args()
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
-    clock={'value':CLOCKS['day']};source=(ROOT/'web/browser-native-application.js').read_text(encoding='utf-8')
-    media_source=observe_media_source((ROOT/'web/native-area-media-transition.js').read_text(encoding='utf-8')).encode('utf-8')
+    clock={'value':CLOCKS['day']};source=(ROOT/'web/petz/browser-native-application.js').read_text(encoding='utf-8')
+    media_source=observe_media_source((ROOT/'web/petz/native-area-media-transition.js').read_text(encoding='utf-8')).encode('utf-8')
     needle='unixMilliseconds=()=>Date.now(),monotonicMilliseconds=()=>performance.now()';assert source.count(needle)==1
     served=[]
     def body():
@@ -112,9 +112,9 @@ def main():
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
     class Handler(base):
         def do_GET(self):
-            if self.path.split('?')[0]=='/native-area-media-transition.js':
+            if self.path.split('?')[0]=='/petz/native-area-media-transition.js':
                 value=media_source;self.send_response(200);self.send_header('Content-Type','text/javascript; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(value)));self.end_headers();self.wfile.write(value);return
-            if self.path.split('?')[0]=='/browser-native-application.js':
+            if self.path.split('?')[0]=='/petz/browser-native-application.js':
                 value=body();self.send_response(200);self.send_header('Content-Type','text/javascript; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(value)));self.end_headers();self.wfile.write(value);return
             super().do_GET()
         def log_message(self,*args):pass

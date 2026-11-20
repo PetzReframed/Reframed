@@ -1,4 +1,4 @@
-import { createNativeStackOperands } from "/native-stack-operands.js";
+import { createNativeStackOperands } from "/petz/native-stack-operands.js";
 
 export default async function(test, equal, assert) {
   const RAND = 0x4000002f, BASE = 0x40000000;

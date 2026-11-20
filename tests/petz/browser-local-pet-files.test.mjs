@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {identifyLocalPetFile,localPetKind,LOCAL_PET_VERSIONS} from '../../web/browser-local-pet-files.js';
-import {createBrowserLocalFilesPets} from '../../web/browser-local-files-pets.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {LocalFileError} from '../../web/browser-local-files-types.js';
-import {prepareLocalPetImportFiles} from '../../web/browser-local-pet-upload.js';
+import {identifyLocalPetFile,localPetKind,LOCAL_PET_VERSIONS} from '../../web/petz/browser-local-pet-files.js';
+import {createBrowserLocalFilesPets} from '../../web/petz/browser-local-files-pets.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {LocalFileError} from '../../web/petz/browser-local-files-types.js';
+import {prepareLocalPetImportFiles} from '../../web/petz/browser-local-pet-upload.js';
 
 test('legacy import stages the exact Windows-1252 filename and preserves the selected payload',()=>{
  const bytes=Uint8Array.of(0x92,0x80,0xff),file={name:'D’Art€.pet',bytes,mtime:675};

@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePlaybackContext} from '../../web/native-playback-context.js';
-import {createNativeStackControllerCommands} from '../../web/native-stack-controller-commands.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePlaybackContext} from '../../web/petz/native-playback-context.js';
+import {createNativeStackControllerCommands} from '../../web/petz/native-stack-controller-commands.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),raw=heap.hostServices.allocateNativePetConstruction(0x4be4),actor=createNativeActorStorage(heap,raw,'pet');return {heap,raw,actor};}
 test('requested Fudgers are original59 live pointer words and controller selection writes actual receivers',()=>{
  const f=fixture(),context=createNativePlaybackContext(f.actor,{});context.updateRequestedFudgerList(59);

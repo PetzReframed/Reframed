@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
-import {INTRO_PAGES,introPageFile,parseIntroPage,loadIntroPages,decodeIntroPicture,introPictureDib,INTRO_PICTURE_FACE,createIntroPictureDraw,introHowToOrderLayout,introNextLayout,introPageLayout,introHelpLayout,introPageLabels,createIntroWelcomeExtension,introFilesAccess,introLogoLayout,INTRO_WELCOME_LOGO_SCALE,introWelcomeSizeLayout,INTRO_WELCOME_EXTRA_WIDTH,INTRO_WELCOME_EXTRA_HEIGHT,INTRO_DISCORD_URL,INTRO_GAMES_URL,introGamesAddress,INTRO_CHANGELOG_FILE,parseIntroChangelog,loadIntroChangelog,introDateLine,INTRO_CHANGE_TYPES,INTRO_CHANGE_MARKS} from '../../web/browser-intro-pages.js';
-import {createUiAvailability} from '../../web/ui-availability.js';
+import {INTRO_PAGES,introPageFile,parseIntroPage,loadIntroPages,decodeIntroPicture,introPictureDib,INTRO_PICTURE_FACE,createIntroPictureDraw,introHowToOrderLayout,introNextLayout,introPageLayout,introHelpLayout,introPageLabels,createIntroWelcomeExtension,introFilesAccess,introLogoLayout,INTRO_WELCOME_LOGO_SCALE,introWelcomeSizeLayout,INTRO_WELCOME_EXTRA_WIDTH,INTRO_WELCOME_EXTRA_HEIGHT,INTRO_DISCORD_URL,INTRO_GAMES_URL,introGamesAddress,INTRO_CHANGELOG_FILE,parseIntroChangelog,loadIntroChangelog,introDateLine,INTRO_CHANGE_TYPES,INTRO_CHANGE_MARKS} from '../../web/petz/browser-intro-pages.js';
+import {createUiAvailability} from '../../web/shared/ui-availability.js';
 const content=name=>name===INTRO_CHANGELOG_FILE?JSON.stringify({entries:readdirSync(new URL('../../web/content/changelog/',import.meta.url)).filter(n=>n.endsWith('.json')).sort().reverse().map(n=>({date:n.slice(0,-5),...JSON.parse(readFileSync(new URL('../../web/content/changelog/'+n,import.meta.url),'utf8'))}))}):readFileSync(new URL('../../web/content/'+name,import.meta.url),'utf8');
 test('pages are numbered in the Startup Screens order (Intro string 1013)',()=>{
  assert.deepEqual(INTRO_PAGES,{1:2006,2:2007,3:2000});
@@ -55,7 +55,7 @@ test('pages and images load uncached; a missing page is left out; a bad image ke
  await assert.rejects(loadIntroPages(async()=>({ok:false,status:500})),/Cannot load intro-page-/);
 });
 test('an image may be a JPEG XL file: decoded by the picture module, bare or in the container; a damaged or oversized one keeps the original picture',async()=>{
- const {loadBrowserPictureJxl,browserPictureJxlPack,browserPictureJxlPixels,browserPictureJxlFile}=await import('../../web/browser-picture-jxl.js');await loadBrowserPictureJxl({encoder:true});
+ const {loadBrowserPictureJxl,browserPictureJxlPack,browserPictureJxlPixels,browserPictureJxlFile}=await import('../../web/shared/browser-picture-jxl.js');await loadBrowserPictureJxl({encoder:true});
  // A 24-bit BMP made here, its codestream from the project's own encoder, and the same stream in the container format.
  const bmp=(width,height)=>{const stride=(width*3+3)&~3,b=new Uint8Array(54+stride*height),d=new DataView(b.buffer);d.setUint16(0,0x4d42,true);d.setUint32(2,b.length,true);d.setUint32(10,54,true);d.setUint32(14,40,true);d.setInt32(18,width,true);d.setInt32(22,height,true);d.setUint16(26,1,true);d.setUint16(28,24,true);for(let y=0;y<height;y++)for(let x=0;x<width;x++){const o=54+y*stride+x*3;b[o]=x*9&255;b[o+1]=y*20&255;b[o+2]=200;}return b;};
  const bare=browserPictureJxlPack(bmp(24,10)).jxl,box=(type,body)=>{const out=new Uint8Array(8+body.length);new DataView(out.buffer).setUint32(0,out.length);out.set([...type].map(c=>c.charCodeAt(0)),4);out.set(body,8);return out;};
@@ -77,7 +77,7 @@ test('an image may be a JPEG XL file: decoded by the picture module, bare or in 
  const dib=introPictureDib(fifth,360,203,INTRO_PICTURE_FACE);assert.deepEqual([new DataView(dib.buffer).getInt32(4,true),new DataView(dib.buffer).getInt32(8,true)],[360,203]);
 });
 test('the page start does not wait for a JPEG XL picture: its place holds null until the work it is handed has run',async()=>{
- const {loadBrowserPictureJxl,browserPictureJxlPack}=await import('../../web/browser-picture-jxl.js');await loadBrowserPictureJxl({encoder:true});
+ const {loadBrowserPictureJxl,browserPictureJxlPack}=await import('../../web/shared/browser-picture-jxl.js');await loadBrowserPictureJxl({encoder:true});
  const bmp=(width,height)=>{const stride=(width*3+3)&~3,b=new Uint8Array(54+stride*height),d=new DataView(b.buffer);d.setUint16(0,0x4d42,true);d.setUint32(2,b.length,true);d.setUint32(10,54,true);d.setUint32(14,40,true);d.setInt32(18,width,true);d.setInt32(22,height,true);d.setUint16(26,1,true);d.setUint16(28,24,true);for(let y=0;y<height;y++)for(let x=0;x<width;x++)b[54+y*stride+x*3+2]=x*9&255;return b;};
  const files={'/content/intro-page-1.md':'![a](images/a.jxl)','/content/intro-page-2.md':'B\n![b](images/b.png)\n![c](images/c.jxl)','/content/intro-page-3.md':null,'/content/changelog.json':'{"entries":[{"date":"2026-11-16","summary":"S","changes":[{"type":"fix","message":"C"}]}]}',
   '/content/images/a.jxl':browserPictureJxlPack(bmp(24,10)).jxl,'/content/images/b.png':'PNG','/content/images/c.jxl':Uint8Array.of(0xff,0x0a,1,2,3)},seen=[],warnings=[],later=[];
@@ -275,7 +275,7 @@ test('the Welcome page: Files and then Discord in the button row after Play, the
  const empty=mount(createIntroWelcomeExtension(doc,{files:files(true)}),controls());assert.deepEqual(empty.children.map(c=>c.tag),['button','a']);assert.equal(empty.dataset.introLogoScale,'1');
  const without=createIntroWelcomeExtension(doc,{page});without.mount({control:()=>null});assert.deepEqual(without.children,[]);assert.deepEqual(without.focusable(),[]);
  // The Run overlay does not carry the link.
- assert.equal(/discord/i.test(readFileSync(new URL('../../web/native-application-page.js',import.meta.url),'utf8')),false);
+ assert.equal(/discord/i.test(readFileSync(new URL('../../web/petz/native-application-page.js',import.meta.url),'utf8')),false);
 });
 test('the Welcome page: a Games button after Discord only in a deployment with the game chooser on',()=>{
  const element=tag=>({tag,style:{},dataset:{},children:[],listeners:{},appendChild(child){this.children.push(child);return child;},addEventListener(type,fn){this.listeners[type]=fn;}}),doc={createElement:element};

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createMusicPackStore,openMusicPackBackend,sha256} from '../../web/browser-mod-music-storage.js';import {idbModel} from '../shared/mod-music-idb-model.mjs';import {pack} from './mod-music-pack-fixture.mjs';
+import {createMusicPackStore,openMusicPackBackend,sha256} from '../../web/petz/browser-mod-music-storage.js';import {idbModel} from '../shared/mod-music-idb-model.mjs';import {pack} from './mod-music-pack-fixture.mjs';
 const A='git-'+'a'.repeat(40),B='git-'+'b'.repeat(40);
 async function fixture(){const model=idbModel(),backend=await openMusicPackBackend({indexedDB:model.indexedDB}),store=createMusicPackStore(backend);return{model,backend,store};}
 async function install(s,id='one.music',revision=0,engine='*'){const p=await pack(id);if(engine!=='*'){const m=JSON.parse(new TextDecoder().decode(p.manifestBytes));m.compatibility.engine=engine;p.manifestBytes=new TextEncoder().encode(JSON.stringify(m));p.expectedManifestSha256=await sha256(p.manifestBytes);}await s.install(p,{expectedRevision:revision});return p;}

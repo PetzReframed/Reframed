@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeBannerSpriteConstruction,NATIVE_BANNER_SPRITE_TABLES as T} from '../../web/native-banner-sprite-construction.js';
-import {createNativeBannerDrawing} from '../../web/native-banner-drawing.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeBannerSpriteConstruction,NATIVE_BANNER_SPRITE_TABLES as T} from '../../web/petz/native-banner-sprite-construction.js';
+import {createNativeBannerDrawing} from '../../web/petz/native-banner-drawing.js';
 const rect=(l,t,r,b)=>({field0:l,field4:t,field8:r,fieldc:b});
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],palette=new Uint8Array(4096).fill(7),world={...heap.hostServices,getShlGlobals:()=>({flag2d:1,flag1:0,field298:24}),global66a810:{field50:0},global647d28:new Uint8Array(576),getNativeBannerDrawingStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getSysColor:i=>{events.push(['color',i]);return 0x123456;},getNativeBitmapPaletteLookup:()=>{events.push(['palette']);return palette;}};const actor=createNativeBannerSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3ec4));return{heap,world,actor,events,api:createNativeBannerDrawing(world)};}
 test('Banner performs native system lookups even when no banner is selected and retires scratch',()=>{const f=fixture();f.api.invoke(f.actor,T.root,0x74,null,rect(0,0,100,40),null,0);assert.deepEqual(f.events,[['color',10],['palette'],['color',2],['palette'],['palette']]);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});assert.throws(()=>f.api.invoke(f.actor,{...T.root},0x74),/invokeUnknownNativeBannerDrawingVirtual/);});

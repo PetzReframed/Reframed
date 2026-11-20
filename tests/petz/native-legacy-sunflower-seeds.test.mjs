@@ -1,14 +1,14 @@
 import {register} from 'node:module';register('./fixtures/legacy-sunflower-seeds-candidate/loader.mjs',import.meta.url);
 import test from 'node:test';import assert from 'node:assert/strict';
-const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
-const {nativeLoadInfoStorage}=await import('../../web/native-breed-load-info.js');
-const {createNativeFamilyRoomToyFactory}=await import('../../web/native-family-room-toy-factory.js');
-const {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind}=await import('../../web/native-family-room-toy-construction.js');
-const {createNativeSpriteSeed}=await import('../../web/native-sprite-seed.js');
-const {createNativeSpriteTreatBox,nativeTreatFilmstripTables,NATIVE_SPRITE_SEED_BOX_MODULES}=await import('../../web/native-sprite-treat-box.js');
-const {NATIVE_LEGACY_SUNFLOWER_SEEDS,nativeLegacySunflowerSeedProfile}=await import('../../web/native-legacy-sunflower-seeds.js');
-const {nativeLegacyToyLoadInfoId}=await import('../../web/native-legacy-toy-load-info.js');
-const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/native-family-room-toy-resource-inventory.js');
+const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+const {nativeLoadInfoStorage}=await import('../../web/petz/native-breed-load-info.js');
+const {createNativeFamilyRoomToyFactory}=await import('../../web/petz/native-family-room-toy-factory.js');
+const {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind}=await import('../../web/petz/native-family-room-toy-construction.js');
+const {createNativeSpriteSeed}=await import('../../web/petz/native-sprite-seed.js');
+const {createNativeSpriteTreatBox,nativeTreatFilmstripTables,NATIVE_SPRITE_SEED_BOX_MODULES}=await import('../../web/petz/native-sprite-treat-box.js');
+const {NATIVE_LEGACY_SUNFLOWER_SEEDS,nativeLegacySunflowerSeedProfile}=await import('../../web/petz/native-legacy-sunflower-seeds.js');
+const {nativeLegacyToyLoadInfoId}=await import('../../web/petz/native-legacy-toy-load-info.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
 const r=n=>n*4;
 const module=(()=>{const m=inventory.find(x=>x.container==='Toyz/Sunflower Seeds.toy');assert.ok(m,'Use the Sunflower Seeds candidate loader');return{container:m.container,sha256:m.sha256};})();
 function fixture(rolls=[0]){

@@ -23,7 +23,7 @@ def source_hashes():
 def child(a):
     out=ROOT/a.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
     proof={'before':source_hashes()};result={'status':'running','runtime':a.runtime,'rates':[]};s=None
-    source=instrument((ROOT/'web/browser-frame-presenter.js').read_text()).encode();served={'/browser-frame-presenter.js':source};base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'maxPets':10})
+    source=instrument((ROOT/'web/petz/browser-frame-presenter.js').read_text()).encode();served={'/petz/browser-frame-presenter.js':source};base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'maxPets':10})
     class Handler(base):
      def log_message(self,*x):pass
      def do_GET(self):

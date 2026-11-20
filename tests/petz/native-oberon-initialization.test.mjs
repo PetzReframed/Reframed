@@ -1,13 +1,13 @@
-import {nativeSnowSceneTables,NATIVE_SNOW_SCENE_MODULE_SHA256} from '../../web/native-snow-scene-construction.js';
+import {nativeSnowSceneTables,NATIVE_SNOW_SCENE_MODULE_SHA256} from '../../web/petz/native-snow-scene-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeOberonStorage,createNativeOberonConstruction,bindNativeOberonGlobals,nativeOberonSceneReferences} from '../../web/native-oberon-construction.js';
-import {createNativeOberonInitialization} from '../../web/native-oberon-initialization.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {NATIVE_DOWNLOAD_AREA_TABLES} from '../../web/native-download-area-construction.js';
-import {nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
-import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeOberonStorage,createNativeOberonConstruction,bindNativeOberonGlobals,nativeOberonSceneReferences} from '../../web/petz/native-oberon-construction.js';
+import {createNativeOberonInitialization} from '../../web/petz/native-oberon-initialization.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {NATIVE_DOWNLOAD_AREA_TABLES} from '../../web/petz/native-download-area-construction.js';
+import {nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
+import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
 
 const bytes=s=>Uint8Array.from([...s].map(c=>c.charCodeAt(0)).concat(0));
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
@@ -130,4 +130,4 @@ test('download RTTI recovers the actual shared Area owner and rejects foreign ca
  }
  assert.equal(f.ops.castDownload(null),null);assert.throws(()=>f.ops.castDownload({field0:NATIVE_DOWNLOAD_AREA_TABLES.download}),/castUnknownNativeOberonDownloadArea/);
 });
-import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/native-circus-area-construction.js';
+import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/petz/native-circus-area-construction.js';

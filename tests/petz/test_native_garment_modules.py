@@ -1,4 +1,4 @@
-"""The clothing modules behind web/native-garment-factory.js.
+"""The clothing modules behind web/petz/native-garment-factory.js.
 
 Pins every original module (all 187 files of \Resource\Clothes) by its exact bytes: its four exports, the GetFilmstrip
 name table (selector 0 the Sprite_Clot name, 1..4 "XDownload"), the GetSprite allocation and the
@@ -15,7 +15,7 @@ from petz.native_garment_inventory import INVENTORY
 
 BASE = 0x10000000
 GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
-FACTORY = open(os.path.join(os.path.dirname(__file__), '..', '..', 'web', 'native-garment-factory.js'), encoding='utf-8').read()
+FACTORY = open(os.path.join(os.path.dirname(__file__), '..', '..', 'web', 'petz', 'native-garment-factory.js'), encoding='utf-8').read()
 DESCRIPTORS = json.loads(FACTORY[FACTORY.index('NATIVE_GARMENT_MODULES=Object.freeze(') + 37:FACTORY.index('.map(r=>Object.freeze(')])
 ROWS = [(d['container'], d['kind'], ','.join(f'"{p}"' for p in [d['name']] + ['XDownload'] * 4)) for d in DESCRIPTORS]
 # The seven modules without a strip or thumbnail: host garments the closet does not offer.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decodeClothingDefinition } from '../../web/clothing-definition.js';
+import { decodeClothingDefinition } from '../../web/petz/clothing-definition.js';
 const bytes=s=>new TextEncoder().encode(s);
 const source='[Add Clothing]\r\nHat2\r\n\\art\\textures\\missing.bmp 0\r\nend\r\n180 180 65\r\n#2.A\r\n-52 0 0 0 30 35 0 0 -1 24 -1\r\n#1\r\n-24 0 0 0 30 35 0 0 -1 24 -1\r\n##\r\nend\r\nend\r\n';
 test('native parser retains missing unused material and selects both species',()=>{

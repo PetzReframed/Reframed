@@ -12,7 +12,7 @@ from tests.petz.check_browser_native_snow_decoration import close_observed
 CASE="R=>{const s=R.owners.world.global66ab54.execution;return{count:s.field3dcc,putAway:[s.field3de8,s.field3dec,s.field3df0,s.field3df4]};}"
 def main():
  p=argparse.ArgumentParser();p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--out',type=Path,required=True);args=p.parse_args();args.out.mkdir(parents=True,exist_ok=True)
- files=[Path('web')/n for n in ['native-case-host-add.js','native-case-drop-target.js','native-balloon.js','native-circus-pump.js']];pins=lambda:{str(f):hashlib.sha256(f.read_bytes()).hexdigest() for f in files};before=pins();result={'runtime':args.runtime,'pinsBefore':before,'attempts':[]}
+ files=[Path('web')/'petz'/n for n in ['native-case-host-add.js','native-case-drop-target.js','native-balloon.js','native-circus-pump.js']];pins=lambda:{str(f):hashlib.sha256(f.read_bytes()).hexdigest() for f in files};before=pins();result={'runtime':args.runtime,'pinsBefore':before,'attempts':[]}
  def save(): (args.out/'evidence.json').write_text(json.dumps(result,indent=2))
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True,'fps':20})
  class Handler(base):

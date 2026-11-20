@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeCircusProps,nativeCircusPropTables} from '../../web/native-circus-props.js';
-import {createNativeFilmstripLoading} from '../../web/native-filmstrip-loading.js';
-import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeKitchenPropPhases} from '../../web/native-kitchen-prop-phases.js';
-import {createNativeCircusPump} from '../../web/native-circus-pump.js';
-import {createNativeToySceneMembership} from '../../web/native-toy-scene-membership.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeCircusProps,nativeCircusPropTables} from '../../web/petz/native-circus-props.js';
+import {createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeKitchenPropPhases} from '../../web/petz/native-kitchen-prop-phases.js';
+import {createNativeCircusPump} from '../../web/petz/native-circus-pump.js';
+import {createNativeToySceneMembership} from '../../web/petz/native-toy-scene-membership.js';
 const module={container:'Area/Circus.env',sha256:'3e38b03c3bc5c99e71a8027bbc93da3d1759b0eeafd5387427b52cfdcd632768'};
 function fixture(kind='prop'){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),error={},world={...heap.hostServices,getNativeCircusPropsStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getRawMemoryErrorState:()=>error,reportRawMemoryDiagnostic(){},global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1})},api=createNativeCircusProps(world),raw=world.allocateNativePetConstruction(kind==='art'?0x3c7c:0x3c6c),actor=api.construct(kind,raw,module);return{heap,world,api,raw,actor,s:actor.execution,error};}
 function film(){return{fieldc:1,field112:-1,field118:1,field114:{field90:0,field98:0,words:Array(64).fill(0)},field148:{field84:[{field10:new TextEncoder().encode('Dial\0'),field14:7,field1c:3,field18:new Uint8Array(72)}],field88:1}};}

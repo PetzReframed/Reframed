@@ -13,11 +13,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { nativeRuntimeSpan, createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeLineScanlines } from '../../web/native-line-scanlines.js';
-import { createNativeScreenSurface } from '../../web/native-screen-surface.js';
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
-import { NATIVE_TEXTURE_VTABLE } from '../../web/native-texture-images.js';
+import { nativeRuntimeSpan, createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeLineScanlines } from '../../web/petz/native-line-scanlines.js';
+import { createNativeScreenSurface } from '../../web/petz/native-screen-surface.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import { NATIVE_TEXTURE_VTABLE } from '../../web/petz/native-texture-images.js';
 
 const web = new URL('../../web/', import.meta.url).href;
 async function kernelOf(url, countFills = false) {
@@ -34,7 +34,7 @@ async function kernelOf(url, countFills = false) {
   if (source.includes('function frameSpan(')) source += '\nexport {frameSpan,frameRelease,frameError};\n';
   return import('data:text/javascript;base64,' + Buffer.from(source + '\nexport {line,surface,raster,prepareTexture};\n').toString('base64'));
 }
-const OLD = await kernelOf('./native-ballz-draw-kernel-seventeenth-reference.js'), NEW = await kernelOf('../../web/native-ballz-draw-kernel.js');
+const OLD = await kernelOf('./native-ballz-draw-kernel-seventeenth-reference.js'), NEW = await kernelOf('../../web/petz/native-ballz-draw-kernel.js');
 function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const SURFACE = Object.freeze({ address: 0x5aa34c }), TEXTURE = Object.freeze({ address: 0x5ab550 }), OTHER = Object.freeze({ address: 0x5a0000 });
 
@@ -219,7 +219,7 @@ test('a line clamped to one corner releases its frame before surface dispatch', 
 });
 
 test('uniform solid line rows and horizontal outline edges use one fill and preserve edge order and partial writes', async () => {
-  const counted = await kernelOf('../../web/native-ballz-draw-kernel.js', true);
+  const counted = await kernelOf('../../web/petz/native-ballz-draw-kernel.js', true);
   function draw(kernel, variant) {
     const sc = scene(1, { replace: false });
     const destination = sc.alloc(0xac);
@@ -293,7 +293,7 @@ test('uniform solid line rows and horizontal outline edges use one fill and pres
 });
 
 async function checkOutlinePath(path,vertical=false,reversePath=[...path].reverse()){
-  const counted = await kernelOf('../../web/native-ballz-draw-kernel.js', true);
+  const counted = await kernelOf('../../web/petz/native-ballz-draw-kernel.js', true);
   for (const reverse of [false, true]) {
     const visited=reverse?reversePath:path;
     const [x0,y0]=visited[0], [x1,y1]=visited.at(-1);
@@ -361,7 +361,7 @@ test('sloped outline edges sample one private palette entry across shallow and s
 });
 
 test('clipped fuzzy sloped outlines retain native pixels and random draws across unusual strides',async()=>{
-  const counted=await kernelOf('../../web/native-ballz-draw-kernel.js',true);
+  const counted=await kernelOf('../../web/petz/native-ballz-draw-kernel.js',true);
   function draw(kernel,stride,reverse){
     const sc=scene(1,{replace:false}),dst=sc.alloc(0xac),pixels=sc.alloc(448).fill(201);
     const colors=sc.alloc(1024);

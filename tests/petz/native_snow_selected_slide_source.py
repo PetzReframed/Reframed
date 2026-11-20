@@ -4,7 +4,7 @@ ROOT=Path(__file__).resolve().parents[2]
 def sources():
  out={}
  def patch(name,imports,changes):
-  s=(ROOT/'web'/name).read_text(encoding='utf8')
+  s=(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_text(encoding='utf8')
   for old,new in changes:
    assert s.count(old)==1,(name,old,s.count(old));s=s.replace(old,new)
   out[name]="import {"+imports+"} from '/__snow-slide/observer.mjs';\n"+s
@@ -53,5 +53,5 @@ def sources():
   ('    call("pushTransitionToNeutralPos", integer(actionRecord(action).field8, "action.field8"));', '    storedSelection(world,actor,action,reference,source===own,baseFrame,count,variant,offset);\n    call("pushTransitionToNeutralPos", integer(actionRecord(action).field8, "action.field8"));')])
  # Exact-source test graph bridges; served bytes are unchanged for these modules.
  for name in ['native-alpo-destruction.js','native-goal-manager-candidates.js','native-goal-candidate-filters.js']:
-  out[name]=(ROOT/'web'/name).read_text(encoding='utf8')
+  out[name]=(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_text(encoding='utf8')
  return out

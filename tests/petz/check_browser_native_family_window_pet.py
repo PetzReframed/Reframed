@@ -14,7 +14,7 @@ from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_adoption_flow import adopt, WORLD
 from tests.petz.check_browser_native_kitchen_interaction import POINT, centre
 
-WINDOW = f"""async R=>{{const {{isNativeBreedVtable}}=await import('/native-breed-startup-values.js'),w={WORLD},heap=R.owners.heap,area=w.global66a820,win=area.fieldc70,b=heap.bytes(win,0x140,16),d=new DataView(b.buffer,b.byteOffset,16),
+WINDOW = f"""async R=>{{const {{isNativeBreedVtable}}=await import('/petz/native-breed-startup-values.js'),w={WORLD},heap=R.owners.heap,area=w.global66a820,win=area.fieldc70,b=heap.bytes(win,0x140,16),d=new DataView(b.buffer,b.byteOffset,16),
  pets=R.owners.manager.actors.slice(0,R.owners.manager.actorCount).filter(a=>a&&isNativeBreedVtable(a.execution.field0)&&a.execution.field3b64===area).length;
  return{{area:String.fromCharCode(...area.field32a.slice(0,11)),open:heap.bytes(win,0x3c60,1)[0],rect:[0,4,8,12].map(n=>d.getInt32(n,true)),pets}};}}"""
 

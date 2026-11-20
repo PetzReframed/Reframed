@@ -1,7 +1,7 @@
-// Reference copy of web/texture-orientation.js before its allocation-free
+// Reference copy of web/petz/texture-orientation.js before its allocation-free
 // rotation helpers, kept for tests/petz/texture-orientation-fast.test.mjs.
-import { texturePlacement } from "../../web/texture-placement.js";
-import { normalizePetzAngle } from "../../web/motion.js";
+import { texturePlacement } from "../../web/petz/texture-placement.js";
+import { normalizePetzAngle } from "../../web/petz/motion.js";
 
 const identity = () => [[256, 0, 0], [0, 256, 0], [0, 0, 256]];
 const rounded = value => value < 0 ? -Math.floor(-value + .5) : Math.floor(value + .5);

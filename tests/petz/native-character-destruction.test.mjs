@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeAlpoConstruction} from '../../web/native-alpo-construction.js';
-import {NATIVE_PET_VBTABLE,NATIVE_PET_UPDATE_VBTABLE,NATIVE_PET_CONSTRUCTION_VTABLES as T} from '../../web/native-pet-construction.js';
-import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeCharacterDestruction} from '../../web/native-character-destruction.js';
-import {createNativeReferenceHeadDestruction} from '../../web/native-reference-head-destruction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeAlpoConstruction} from '../../web/petz/native-alpo-construction.js';
+import {NATIVE_PET_VBTABLE,NATIVE_PET_UPDATE_VBTABLE,NATIVE_PET_CONSTRUCTION_VTABLES as T} from '../../web/petz/native-pet-construction.js';
+import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeCharacterDestruction} from '../../web/petz/native-character-destruction.js';
+import {createNativeReferenceHeadDestruction} from '../../web/petz/native-reference-head-destruction.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,

@@ -63,20 +63,20 @@ SOUNDS = ['Bird1.wav', 'Loop 01.WAV']  # 8-bit PCM and IMA ADPCM among the Edito
 FILE_AT = r"""(R,C,self,path)=>{const b=R.owners.filesystem.fileBytes(path);return b?Array.from(b):null;}"""
 AREA_FILE = r"""(R,C,self,name)=>{const b=R.owners.filesystem.fileBytes('C:\\Petz\\Resource\\Area\\'+name);return b?Array.from(b):null;}"""
 # Go To's custom scenes as the game holds them: the file list 66a360 and whether an Area of that name is registered.
-SCENES = r"""async R=>{const{createNativeAreaLookup}=await import('/native-area-lookup.js');const{world:w,heap}=R.owners,files=w.global66a360,out=[];
+SCENES = r"""async R=>{const{createNativeAreaLookup}=await import('/petz/native-area-lookup.js');const{world:w,heap}=R.owners,files=w.global66a360,out=[];
  for(let i=0;i<w.global66a368;i++){const b=heap.bytes(heap.readPointer(files,4)).subarray(i*0x208,i*0x208+260);let name=String.fromCharCode(...b.subarray(0,b.indexOf(0)));const dot=name.indexOf('.');if(dot>=0)name=name.slice(0,dot);out.push([name,createNativeAreaLookup(w).find(w.global66a810,name)!==null]);}
  return out;}"""
 # The custom scene the player stands in: its mode (22), and the sounds it carries (+d84).
 INSIDE = r"""R=>{const{world,heap}=R.owners,a=world.global66a820,i32=(p,o)=>{const x=heap.bytes(p);return new DataView(x.buffer,x.byteOffset,x.length).getInt32(o,true);},rows=heap.readPointer(a,0xd84),names=[];
  for(let i=0;i<i32(a,0xd88);i++){const b=heap.bytes(heap.readPointer(rows,i*4));names.push(String.fromCharCode(...b.subarray(0,b.indexOf(0))));}return{mode:a.fielddd4,sounds:names};}"""
 # Oberon::MoveAlpoToHost 4cdf00 of the Music Box to the room of that name (native-vase-send.js moves a Vase this way).
-MOVE = r"""async(R,C,self,[name,move])=>{const{createNativeSceneMembership}=await import('/native-scene-membership.js'),{createNativeAreaLookup}=await import('/native-area-lookup.js'),{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');
+MOVE = r"""async(R,C,self,[name,move])=>{const{createNativeSceneMembership}=await import('/petz/native-scene-membership.js'),{createNativeAreaLookup}=await import('/petz/native-area-lookup.js'),{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');
  const{world:w,manager:m}=R.owners,box=m.actors.slice(0,m.actorCount).find(a=>a&&nativeFamilyRoomToyKind(a.execution?.field0)==='musicbox'),area=createNativeAreaLookup(w).find(w.global66a810,name);
  if(!box||!area)return false;if(move){if(box.execution.field3b64!==w.global66a820)return false;createNativeSceneMembership(w).moveToArea(w.global66a810,box,area,-1);return true;}return box.execution.field3b64===area;}"""
-STORED = r"""async()=>{const m=await import('/browser-native-playscene-storage.js'),s=await m.openBrowserNativePlaysceneStorage();try{return(await s.loadFiles()).map(f=>[f.name,f.bytes.length,f.id]);}finally{s.close();}}"""
-READ = r"""async bytes=>{const m=await import('/browser-playscene-file.js');try{return{ok:true,scene:m.readEditorPlayscene(Uint8Array.from(bytes))};}catch(e){return{ok:false,reason:e.reason??String(e),detail:e.detail??''};}}"""
+STORED = r"""async()=>{const m=await import('/petz/browser-native-playscene-storage.js'),s=await m.openBrowserNativePlaysceneStorage();try{return(await s.loadFiles()).map(f=>[f.name,f.bytes.length,f.id]);}finally{s.close();}}"""
+READ = r"""async bytes=>{const m=await import('/petz/browser-playscene-file.js');try{return{ok:true,scene:m.readEditorPlayscene(Uint8Array.from(bytes))};}catch(e){return{ok:false,reason:e.reason??String(e),detail:e.detail??''};}}"""
 # A backup with one playscene's bytes replaced, written by the page's own archive writer.
-SPOIL = r"""async({zip,member,bytes})=>{const {decodeBackupArchive,encodeBackupArchive}=await import('/browser-file-backup.js');const {manifest,members}=await decodeBackupArchive(new File([Uint8Array.from(zip)],'b.zip'),'backup.json',/^(?:backup\.json|[A-Za-z ]+\/.+)$/);
+SPOIL = r"""async({zip,member,bytes})=>{const {decodeBackupArchive,encodeBackupArchive}=await import('/shared/browser-file-backup.js');const {manifest,members}=await decodeBackupArchive(new File([Uint8Array.from(zip)],'b.zip'),'backup.json',/^(?:backup\.json|[A-Za-z ]+\/.+)$/);
  const data=Uint8Array.from(bytes),id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),x=>x.toString(16).padStart(2,'0')).join(''),path='Resource\\Area\\'+member.slice('Playscenes/'.length),row=manifest.playscenes.find(e=>e.path===path);
  if(!row||!members.has(member))throw Error('no such playscene in the backup');row.id=id;row.size=data.length;members.set(member,data);
  return Array.from(new Uint8Array(await new File([encodeBackupArchive('backup.json',manifest,Object.fromEntries(members))],'b.zip').arrayBuffer()));}"""
@@ -559,7 +559,7 @@ def exercise_room_pack(game, package, editor_bytes, go, go_custom, inside, scene
     player_file = SCENE + '.env'
     expected_player = [[player_file, len(editor_bytes), sha(editor_bytes)]]
     upload_index = """async()=>{
-        const {openBrowserNativeUploadStorage,browserUploadBackupPath}=await import('/browser-native-upload-storage.js');
+        const {openBrowserNativeUploadStorage,browserUploadBackupPath}=await import('/petz/browser-native-upload-storage.js');
         const store=await openBrowserNativeUploadStorage();
         try{return (await store.loadFiles()).map(f=>[browserUploadBackupPath(f.folder,f.name),f.id]).sort();}
         finally{store.close();}

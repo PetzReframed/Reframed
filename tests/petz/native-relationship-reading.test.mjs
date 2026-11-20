@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeRelationshipReading} from '../../web/native-relationship-reading.js';
-import {createNativeRelationshipManager} from '../../web/native-relationship-manager.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeRelationshipReading} from '../../web/petz/native-relationship-reading.js';
+import {createNativeRelationshipManager} from '../../web/petz/native-relationship-manager.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,...nativePetSaveInputHostServices,getNativePetSaveStackBytes:n=>new Uint8Array(n).fill(0xa5),nextUnixTime:()=>123},api=createNativeRelationshipReading(world),owner=api.construct();return{heap,world,api,owner};}
 function payload(count){const out=[];const d=v=>{for(let i=0;i<4;i++)out.push((v>>>(i*8))&255);};d(count);for(let i=0;i<count;i++){d(2);d(i);d(i+10);for(let k=0;k<16;k++)out.push(i+k);out.push(0xe8,3);}d(1);d(1);d(6);out.push(0x34,0x12);d(2);d(7);d(8);d(2);d(90);d(91);d(1);for(let k=0;k<16;k++)out.push(k+20);for(const v of [2,3,4,5])d(v);out.push(1);return Uint8Array.from(out);}
 const get=(h,x,o)=>{const b=h.bytes(x,o,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};

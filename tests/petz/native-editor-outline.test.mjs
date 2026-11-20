@@ -1,15 +1,15 @@
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeEditorOutline,nativeEditorOutlineTables,nativeEditorOutlineKind} from '../../web/native-editor-outline.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeSurfaceMapAllocation} from '../../web/native-surface-map-allocation.js';
-import {createNativeAreaSurfaceMap} from '../../web/native-area-surface-map.js';
-import {nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeUpdateInterfaceConstruction} from '../../web/native-update-interface-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeEditorOutline,nativeEditorOutlineTables,nativeEditorOutlineKind} from '../../web/petz/native-editor-outline.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeSurfaceMapAllocation} from '../../web/petz/native-surface-map-allocation.js';
+import {createNativeAreaSurfaceMap} from '../../web/petz/native-area-surface-map.js';
+import {nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeUpdateInterfaceConstruction} from '../../web/petz/native-update-interface-construction.js';
 const module={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'};
 function fixture(kind='horizon'){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getShlGlobals:()=>({flag2d:1}),global66a810:{field4c:null,field50:0},global66a094:null,getNativeEditorOutlineStackBytes:(_a,n)=>new Uint8Array(n).fill(0x7d)},editor={fieldc28:null},api=createNativeEditorOutline(world),actor=api.construct(world.allocateNativePetConstruction(0x3ccc),module,editor,kind);return{heap,world,editor,api,actor,s:actor.execution};}
 const words=(h,p,n)=>{const b=h.bytes(p),d=new DataView(b.buffer,b.byteOffset,b.length);return Array.from({length:n},(_,i)=>d.getInt32(i*4,true));};

@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {createNativePetState11Actions} from '../../web/native-pet-state11-actions.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {createNativePetState11Actions} from '../../web/petz/native-pet-state11-actions.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet'),target={execution:{field3b64:{field0:NATIVE_AREA_TABLES.root}}},rects=[[0,0,100,100],[10,10,90,100]],events=[],screen={field2ac:{left:0,top:0,right:100,bottom:100}};actor.execution.field0={address:0x5b7e28};Object.assign(world,{getNativeState11ActionsStackBytes:n=>new Uint8Array(n).fill(0xa5),getShlGlobals:()=>{events.push('shell');return screen;},invokeNativeState11ActionsVirtual:(a,t,slot,out,other)=>{assert.equal(slot,0x328);assert.equal(a,actor);events.push(other===actor?'own':'target');const r=rects[other===actor?0:1];for(let i=0;i<4;i++)out['field'+(i*4).toString(16)]=r[i];}});return{heap,world,actor,target,rects,events,screen,api:createNativePetState11Actions(world)};}
 test('suitability requires Area attachment before geometry and returns with balanced automatic storage',()=>{const f=fixture();f.target.execution.field3b64=null;assert.equal(f.api.suitable(f.actor,f.target),0);assert.deepEqual(f.events,[]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('strict rectangle overlap and target-bottom minus owner-top threshold match original gate',()=>{for(const [a,b,want] of [[[0,0,100,100],[100,0,200,100],0],[[0,0,100,100],[10,10,90,50],0],[[0,0,100,100],[10,10,90,51],1],[[0,0,100,60],[10,55,90,100],1]]){const f=fixture();f.rects.splice(0,2,a,b);assert.equal(f.api.suitable(f.actor,f.target),want);assert.equal(f.heap.stackDiagnostics().frames,0);}});

@@ -1,12 +1,12 @@
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzObjectConstruction} from '../../web/native-lnz-object-construction.js';
-import {createNativeLnzDestruction} from '../../web/native-lnz-destruction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzObjectConstruction} from '../../web/petz/native-lnz-object-construction.js';
+import {createNativeLnzDestruction} from '../../web/petz/native-lnz-destruction.js';
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativePetLnzCleanup } from "../../web/native-pet-lnz-cleanup.js";
-import { createNativeLnzConstruction } from "../../web/native-lnz-construction.js";
-import { createNativeResourceLibrary } from "../../web/native-resource-library.js";
-import { createNativeRawMemory } from "../../web/native-raw-memory.js";
+import { createNativePetLnzCleanup } from "../../web/petz/native-pet-lnz-cleanup.js";
+import { createNativeLnzConstruction } from "../../web/petz/native-lnz-construction.js";
+import { createNativeResourceLibrary } from "../../web/petz/native-resource-library.js";
+import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
 
 function member(id) {
   const reference = { fieldc: null };

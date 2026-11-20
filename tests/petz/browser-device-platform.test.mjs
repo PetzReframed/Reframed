@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserDevicePlatform} from '../../web/browser-device-platform.js';
-import {createNativeDeviceControl} from '../../web/native-device-control.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createBrowserDevicePlatform} from '../../web/petz/browser-device-platform.js';
+import {createNativeDeviceControl} from '../../web/petz/native-device-control.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 test('real native MMouse initializer observes unsupported browser namespace and retains no handle',()=>{
  const messages=[],platform=createBrowserDevicePlatform({debug:m=>messages.push(m)}),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(0x20),views=createNativeHeapRecordViews(heap,raw);views.pointers.add(0);const owner=views.record(0,0x20);owner.field4=7;
  const api=createNativeDeviceControl(platform.hostServices);assert.equal(api.initialize(owner,0),0);assert.equal(owner.field0,null);assert.equal(owner.field4,7);assert.equal(platform.hostServices.getLastError(),50);assert.equal(messages.length,1);assert.match(messages[0],/not support DeviceIoControl/);assert.equal(api.setRate(owner,.5),0);assert.equal(api.command7(owner),0);assert.throws(()=>platform.hostServices.deviceIoControl({}),/no acquired device handles/);

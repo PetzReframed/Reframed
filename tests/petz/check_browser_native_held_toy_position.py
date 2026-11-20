@@ -26,7 +26,7 @@ TOYS={'Snow Globe.toy':(300,300),'Feeder.toy':(300,300),'Vacuum.toy':(300,300),'
 # The Confetti Ball's magic y (90) is the bottom row of its frames, so its grip may sit one row below its drawn rectangle.
 STATE=r"""async R=>{const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect();
  return{tick:sh.field368,roster:w.global66aa04,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight}};}"""
-HELD=r"""async R=>{const{createNativeFilmstripFrames}=await import('/native-filmstrip-frames.js'),{createNativeAlpoGrabbed}=await import('/native-alpo-grabbed.js'),{createNativeLightFrameHost}=await import('/native-light-frame-host.js');
+HELD=r"""async R=>{const{createNativeFilmstripFrames}=await import('/petz/native-filmstrip-frames.js'),{createNativeAlpoGrabbed}=await import('/petz/native-alpo-grabbed.js'),{createNativeLightFrameHost}=await import('/petz/native-light-frame-host.js');
  const{world:w,manager:m}=R.owners,sh=w.getShlGlobals(),held=m.actors.slice(0,m.actorCount).filter(a=>a&&a.execution?.field3c38===w.global66a338&&a.execution.field0?.module);
  return held.map(a=>{const s=a.execution,f=s.field3c24,r={};createNativeFilmstripFrames(w).rectangle(f,r,f.field112);const grip={field0:sh.field2f8,field4:sh.field2fc};createNativeAlpoGrabbed(w).adjust(w.global663238,grip);
   const hold=createNativeLightFrameHost(w).invoke(a,s.field0,0x3c,{}); //GetHoldPoint 4a8180 for every class here

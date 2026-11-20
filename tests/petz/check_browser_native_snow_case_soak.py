@@ -26,7 +26,7 @@ PETS=['Pouncer.pet','Jeep.pet','Chip.pet','Lass.pet']
 PROBE_SITE='const r=references.caseReference(reference);owned=true;rect=virtual(r.fieldc,0x28);'
 PROBE_CODE='const r=references.caseReference(reference);owned=true;world.observeSnowCaseRead?.(actor,r);rect=virtual(r.fieldc,0x28);'
 SETUP=r"""async(R,C,G)=>{
- const{isNativeCaseTable}=await import('/native-case-construction.js');
+ const{isNativeCaseTable}=await import('/petz/native-case-construction.js');
  const{world:w,heap:h,manager:m}=R.owners;
  G.snowCaseReads=0;G.snowCaseNullRead=null;
  const safe=f=>{try{return f();}catch(e){return{error:String(e.stack??e)};}},tok=p=>p?h.token(p):0;
@@ -39,7 +39,7 @@ SETUP=r"""async(R,C,G)=>{
  G.snowCaseDiagnostic=()=>safe(()=>capture(null,null));return G.snowCaseDiagnostic();
 }"""
 OBSERVE=r"""async(R,C,G)=>{
- const{isNativeBreedVtable}=await import('/native-breed-startup-values.js');
+ const{isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');
  const{world:w,manager:m,heap:h}=R.owners,a=w.global66a820,text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
  return{tick:w.getShlGlobals().field368,area:text(a.field32a),caseOpen:w.global66ab54?.execution.field3c60??null,
   caseReads:G.snowCaseReads,caseNullRead:G.snowCaseNullRead,caseDiagnostic:G.snowCaseDiagnostic?.(),caseNull:R.snapshot().caseNull??null,
@@ -51,7 +51,7 @@ from tests.petz.native_manual_close import request_close
 
 class SnowSession(Session):
     def __init__(self,browser,origin,log):
-        source=(ROOT/'web/native-pet-state-locomotion.js').read_text()
+        source=(ROOT/'web/petz/native-pet-state-locomotion.js').read_text()
         assert source.count(PROBE_SITE)==1
         def context(**kwargs):
             c=browser.new_context(**kwargs)

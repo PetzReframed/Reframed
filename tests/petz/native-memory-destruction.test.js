@@ -1,8 +1,8 @@
 import {
   createNativeMemoryDestruction,
   NATIVE_MEMORY_DESTRUCTION_EVIDENCE as evidence,
-} from "/native-memory-destruction.js";
-import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "/native-raw-memory.js";
+} from "/petz/native-memory-destruction.js";
+import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "/petz/native-raw-memory.js";
 
 function fixture() {
   const handle = {}, scratch = new Uint8Array([0xa5, 0xcc]), library = {};

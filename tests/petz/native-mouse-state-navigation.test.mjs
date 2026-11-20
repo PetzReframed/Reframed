@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeMouseStateNavigation} from '../../web/native-mouse-state-navigation.js';
-import {createNativeMouseStateActivation} from '../../web/native-mouse-state-activation.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {createNativeMouseStateMachine} from '../../web/native-mouse-state-machine.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeMouseStateNavigation} from '../../web/petz/native-mouse-state-navigation.js';
+import {createNativeMouseStateActivation} from '../../web/petz/native-mouse-state-activation.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativeMouseStateMachine} from '../../web/petz/native-mouse-state-machine.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeMouseNavigationStateStackBytes:(_a,n)=>new Uint8Array(n).fill(165),getNativeMouseNavigationStackBytes:(_a,n)=>new Uint8Array(n).fill(165)},make=()=>createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),actor=make(),target=make(),host=make(),cursor=make(),events=[],shell={field368:1,field274:0,field2ac:{left:0,top:0,right:800,bottom:600}};
  world.global66a338=cursor;world.global66a820={field114:0};world.getShlGlobals=()=>shell;world.nextMilliseconds=()=>100;world.resolveReferenceLinkHead=(a,o)=>a.execution['field'+o.toString(16)];createNativeReferenceLink(world).assign(actor.execution.field3d70,target);

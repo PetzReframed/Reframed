@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews,createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeEnchantedBoxMusicAction} from '../../web/native-enchanted-box-music-action.js';
-import {nativeEnchantedBoxBehaviorTables} from '../../web/native-enchanted-box-behavior-registration.js';
-import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/native-enchanted-box-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews,createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeEnchantedBoxMusicAction} from '../../web/petz/native-enchanted-box-music-action.js';
+import {nativeEnchantedBoxBehaviorTables} from '../../web/petz/native-enchanted-box-behavior-registration.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-enchanted-box-resource-inventory.js';
 const branches=[[81,[0,0,0],0,[0],[0,-1,-1]],[70,[0,50,0],0,[],[-1,-1,-1]],[24,[50,50,0],1,[0,0],[497,1,-1]],[91,[50,50,51],0,[0,0,396],[-1,-1,-1]],[96,[50,50,0],0,[0,396],[-1,-1,-1]],[9,[50,50,0],1,[0,396,0],[-1,-1,-1]],[14,[50,50,0],1,[0,396,396],[-1,-1,-1]]];
 function resource(){const head={};head.field4=head;head.field8=head;return{field130:{field4:0},head};}
 function ring(target){let n=0;for(let r=target.head.field4;r!==target.head;r=r.field4){assert.equal(r.field4.field8,r);assert.ok(++n<20);}return n;}

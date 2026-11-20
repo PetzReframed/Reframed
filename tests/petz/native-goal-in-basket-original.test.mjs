@@ -1,12 +1,12 @@
-import {isNativeLairTable} from '../../web/native-family-room-lair.js';
+import {isNativeLairTable} from '../../web/petz/native-family-room-lair.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens,createNativePettingCleanup} from '../../web/native-petting-cleanup.js';
-import {createNativeGoalInsertion} from '../../web/native-goal-insertion.js';
-import {createNativePetState} from '../../web/native-pet-state.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens,createNativePettingCleanup} from '../../web/petz/native-petting-cleanup.js';
+import {createNativeGoalInsertion} from '../../web/petz/native-goal-insertion.js';
+import {createNativePetState} from '../../web/petz/native-pet-state.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 
 for(const accepted of [false,true])test(`original writable Pouncer Basket ${accepted?'accepts original Case':'rejects original Lair'} through native target gates`,context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,area})=>{
  for(const name of ['EnterBasketState','InBasketState','PetBasketHelpers'])world['getNative'+name+'StackBytes']=(_a,n)=>new Uint8Array(n).fill(0xa5);world.getNativeBasketPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeToyCasePlacement} from '../../web/native-toy-case-placement.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeToyCasePlacement} from '../../web/petz/native-toy-case-placement.js';
 
 // A Petz5Filmstrip with RestingA at 0 and three AwayA frames at 1..3.
 function fixture(frames){

@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativePetCaseKick} from '../../web/native-pet-case-kick.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativePetCaseKick} from '../../web/petz/native-pet-case-kick.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet'),box=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc)),events=[],rolls=[];actor.execution.field0={address:0x5b88c0};world.global66ab54=box;world.resolveReferenceLinkHead=(a,o)=>(a.execution??a)['field'+o.toString(16)];world.getNativePetCaseKickStackBytes=n=>new Uint8Array(n).fill(165);world.nextRandom=()=>{rolls.push(1);return 0;};world.invokeNativePetCaseKickVirtual=(a,t,slot,...args)=>{events.push([a,t,slot,args]);if(slot===0x350)return 1;if(slot===0x374)return 128;if(slot===0x384)return 0;};return{heap,world,actor,box,events,rolls,api:createNativePetCaseKick(world)};}
 function balanced(f,before){assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.box.execution.field43b0.field4,f.box.execution.field43b0);}
 test('native kick preserves linked Case lifetimes, fixed-point velocity, sound choice and empty owning query',()=>{const f=fixture(),before=f.heap.diagnostics(),base=f.world.invokeNativePetCaseKickVirtual;f.world.invokeNativePetCaseKickVirtual=(a,t,s,...args)=>{if(a===f.box){assert.notEqual(f.box.execution.field43b0.field4,f.box.execution.field43b0);if(s===0x298)assert.deepEqual(args.slice(1),[0,-25]);if(s===0x2a4)assert.deepEqual(args.slice(1),[5,0,100,0,0]);}return base(a,t,s,...args);};f.api.execute(f.actor);assert.deepEqual(f.events.map(x=>x[2]),[0x350,0x84,0xbc,0x374,0x374,0x298,0x2a4,0x384]);assert.equal(f.rolls.length,1);balanced(f,before);});

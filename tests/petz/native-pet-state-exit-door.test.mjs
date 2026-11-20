@@ -1,13 +1,13 @@
 import test from 'node:test';
-import {createNativeReferenceLink,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeReferenceLink,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetConstruction} from '../../web/native-pet-construction.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativeAdoptionDoor} from '../../web/native-adoption-door.js';
-import {createNativePetStateExitDoor} from '../../web/native-pet-state-exit-door.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetConstruction} from '../../web/petz/native-pet-construction.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeAdoptionDoor} from '../../web/petz/native-adoption-door.js';
+import {createNativePetStateExitDoor} from '../../web/petz/native-pet-state-exit-door.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={flag2c:0,flag2d:1,field2c8:null,field30:1,field274:0,field368:1},events=[],options={field24:null};

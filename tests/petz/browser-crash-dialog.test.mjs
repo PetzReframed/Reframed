@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBrowserCrashDialog} from '../../web/browser-crash-dialog.js';
+import {createBrowserCrashDialog} from '../../web/petz/browser-crash-dialog.js';
 function dom(){const doc={adoptedStyleSheets:[],defaultView:{CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};doc.createElement=tag=>({tag,style:{},children:[],listeners:{},open:false,checked:false,disabled:false,setAttribute(k,v){this[k]=v;},append(...children){this.children.push(...children);},addEventListener(k,fn){this.listeners[k]=fn;},showModal(){this.open=true;},close(){this.open=false;},focus(){doc.activeElement=this;},select(){this.selected=true;},remove(){this.removed=true;}});doc.body=doc.createElement('body');return doc;}
 const all=node=>[node,...node.children.flatMap(all)];
 test('attachment opt-ins require report feature flags, start unchecked and reset only for a new crash',()=>{
@@ -30,7 +30,7 @@ test('default Reload navigates the current page once',()=>{
  const doc=dom();let reloads=0;doc.defaultView.location={reload:()=>reloads++};const m=createBrowserCrashDialog({document:doc,t:k=>k});m.show({text:'report'},'failure');m.reload.listeners.click();m.reload.listeners.click();assert.equal(reloads,1);
 });
 function callback({allowed=true,confirm=true,pause=async()=>{},state={ready:true,running:true,paused:false,busy:false,canPause:true}}={}){
- const source=readFileSync(new URL('../../web/native-application-page.js',import.meta.url),'utf8'),body=source.slice(source.indexOf(' async function requestTestCrash(){'),source.indexOf(' async function resetGame(')),calls=[];
+ const source=readFileSync(new URL('../../web/petz/native-application-page.js',import.meta.url),'utf8'),body=source.slice(source.indexOf(' async function requestTestCrash(){'),source.indexOf(' async function resetGame(')),calls=[];
  const make=new Function('phase','saving','importing','availability','view','t','optionsPanels','application','failed',body+';return requestTestCrash;');
  return {calls,run:make('playing',false,false,{allowed:()=>allowed},{confirm:()=>{calls.push('confirm');return confirm;}},k=>k,{close:async()=>calls.push('close')},{debugOptions:{status:async()=>{calls.push('status');return state;},pause:async()=>{calls.push('pause');await pause();return{ready:true,paused:true,running:false,busy:false};}}},e=>calls.push(e))};
 }
@@ -47,7 +47,7 @@ test('Debug keeps an existing proper pause without pausing or resuming again',as
 });
 
 test('worker stop exposes its acknowledgement and preserves the existing failure callback',async()=>{
- const source=readFileSync(new URL('../../web/browser-native-application-host.js',import.meta.url),'utf8'),match=source.match(/stop:(\(\)=>command\('stop'\)\.catch\(fail\)),/);assert.ok(match,'worker stop must return acknowledgement');let resolve,reject;const calls=[],command=name=>{calls.push(name);return new Promise((yes,no)=>{resolve=yes;reject=no;});},fail=error=>calls.push(error),stop=new Function('command','fail','return '+match[1])(command,fail);
+ const source=readFileSync(new URL('../../web/petz/browser-native-application-host.js',import.meta.url),'utf8'),match=source.match(/stop:(\(\)=>command\('stop'\)\.catch\(fail\)),/);assert.ok(match,'worker stop must return acknowledgement');let resolve,reject;const calls=[],command=name=>{calls.push(name);return new Promise((yes,no)=>{resolve=yes;reject=no;});},fail=error=>calls.push(error),stop=new Function('command','fail','return '+match[1])(command,fail);
  const ack=stop();assert.equal(typeof ack.then,'function');let done=false;ack.then(()=>done=true);await Promise.resolve();assert.equal(done,false);resolve();await ack;assert.equal(done,true);assert.deepEqual(calls,['stop']);const failed=stop(),error=Error('worker stop failed');reject(error);await failed;assert.equal(calls.at(-1),error);
 });
 

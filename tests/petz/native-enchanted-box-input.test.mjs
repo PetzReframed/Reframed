@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeEnchantedBoxConstruction,nativeEnchantedBoxTables} from '../../web/native-enchanted-box-construction.js';
-import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/native-enchanted-box-resource-inventory.js';
-import {createNativeEnchantedBoxInput} from '../../web/native-enchanted-box-input.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeEnchantedBoxConstruction,nativeEnchantedBoxTables} from '../../web/petz/native-enchanted-box-construction.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-enchanted-box-resource-inventory.js';
+import {createNativeEnchantedBoxInput} from '../../web/petz/native-enchanted-box-input.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeEnchantedBoxConstructionStackBytes:(_a,n)=>new Uint8Array(n),global66a088:{fieldc:null},global66a098:{fieldc:null}},actor=createNativeEnchantedBoxConstruction(world).construct(world.allocateNativePetConstruction(0x3cfc),inventory[0]),shell={flag2da:1,flag2db:0,field2f8:10,field2fc:20,field514:0},seen=[];Object.assign(world,{getShlGlobals:()=>shell,castNativeHost:(a,h,type)=>{assert.equal(type,'Area');return h;},runNativeEnchantedBoxBaseInput:()=>seen.push('base')});const s=actor.execution;s.field3b64={};s.field3c94=10;s.field3c98=20;s.field3c9c=30;s.field3ca0=40;return{heap,world,actor,s,shell,seen,api:createNativeEnchantedBoxInput(world,()=>{})};}
 test('first fifteen calls increment counter without any holder, Shell or base observations',()=>{const f=fixture();f.world.getShlGlobals=()=>assert.fail();f.world.invokeNativeEnchantedBoxInputVirtual=()=>assert.fail();for(let i=1;i<=15;i++){f.api.runClicks(f.actor);assert.equal(f.s.field3ccc,i);}assert.deepEqual(f.seen,[]);});
 test('eligible half-open click publishes request before live Shell store and resets throttle before base',()=>{const f=fixture();f.s.field3ccc=15;let calls=0;f.world.getShlGlobals=()=>{if(++calls===4){assert.equal(f.s.flag3c90,1);assert.equal(f.s.field3ccc,15);}return f.shell;};f.api.runClicks(f.actor);assert.equal(calls,4);assert.equal(f.s.flag3c90,1);assert.equal(f.shell.field514,10);assert.equal(f.s.field3ccc,0);assert.deepEqual(f.seen,['base']);});

@@ -1,12 +1,12 @@
-import {nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
+import {nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeDownloadAreaConstruction} from '../../web/native-download-area-construction.js';
-import {constructNativeAdoptionReference} from '../../web/native-adoption-sprite-construction.js';
-import {createNativeAdoptionAreaLifecycle} from '../../web/native-adoption-area-lifecycle.js';
-import {NATIVE_AREA_TABLES,createNativeAreaStorage} from '../../web/native-area-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeDownloadAreaConstruction} from '../../web/petz/native-download-area-construction.js';
+import {constructNativeAdoptionReference} from '../../web/petz/native-adoption-sprite-construction.js';
+import {createNativeAdoptionAreaLifecycle} from '../../web/petz/native-adoption-area-lifecycle.js';
+import {NATIVE_AREA_TABLES,createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),shell={field4fc:0,flag1d:0,field368:12,field370:9};const world={...heap.hostServices,getScriptCallbackGlobals:()=>shell,getShlGlobals:()=>shell,getNativeAreaConstructionScratch:()=>new Uint8Array(52).fill(0xa5)};constructNativeAdoptionReference(heap,heap.registerStaticStorage(new Uint8Array(16)),world);const module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'},area=createNativeDownloadAreaConstruction(world).constructAdoption(world.allocateNativePetConstruction(0xc84),module);return{world,shell,area,api:createNativeAdoptionAreaLifecycle(world)};}
 test('ENV entry consumes shared RNG then reloads global Adoption sprite around bitmap loading',()=>{const f=fixture(),first={},second={},calls=[];f.world.global66aac0.fieldc=first;let rng=0;f.world.nextRandom=()=>{rng++;return 32767;};f.world.loadNativeAdoptionPetBitmaps4de4b0=actor=>{assert.equal(f.shell.field370,320);calls.push(['load',actor]);f.world.global66aac0.fieldc=second;};f.world.enterNativeAdoptionSprite4ddd70=actor=>calls.push(['sprite',actor]);f.world.enterNativeArea4aefd0=area=>calls.push(['area',area]);f.api.invoke(f.area,f.area.field0,0x70);assert.equal(rng,1);assert.deepEqual(calls,[['load',first],['sprite',second],['area',f.area]]);});
 test('first startup tick sets20 without RNG and retains completed countdown when bitmap load fails',()=>{const f=fixture();f.shell.flag1d=1;f.shell.field368=0;f.world.nextRandom=()=>assert.fail('native startup shortcut consumes no random');const failure=new Error('bitmap');f.world.loadNativeAdoptionPetBitmaps4de4b0=()=>{throw failure;};assert.throws(()=>f.api.invoke(f.area,f.area.field0,0x70),e=>e===failure);assert.equal(f.shell.field370,20);});

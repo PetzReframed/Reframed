@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSurfaceMapAllocation} from '../../web/native-surface-map-allocation.js';
-import {createNativeAreaSurfaceMap} from '../../web/native-area-surface-map.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSurfaceMapAllocation} from '../../web/petz/native-surface-map-allocation.js';
+import {createNativeAreaSurfaceMap} from '../../web/petz/native-area-surface-map.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),sizes=[],world={...heap.hostServices},allocate=world.allocateNativePetConstruction;world.allocateNativePetConstruction=n=>{sizes.push(n);return allocate(n);};return{heap,sizes,world,api:createNativeSurfaceMapAllocation(world)};}
 test('missing-input constructor preserves original allocations and deep copies but releases the three lost temporaries',()=>{const f=fixture(),raw=f.world.allocateNativePetConstruction(32),map=f.api.construct(raw,96,128,8);assert.deepEqual(f.sizes,[32,12288,512,512,12288,512,512]);assert.equal(f.heap.diagnostics().heapAllocations,4);assert.equal(f.heap.diagnostics().allocatedBytes,13344);assert.equal(map.fieldc,96);assert.equal(map.field10,128);assert.equal(map.field14,8);assert.equal(map.field4,-1);for(const p of [map.field8,map.field18,map.field1c])assert.ok(f.heap.bytes(p).every(x=>x===0));});
 test('supplied buffers are deep-copied without extra zero temporaries',()=>{const f=fixture(),raw=f.world.allocateNativePetConstruction(32),pixel=f.world.allocateNativePetConstruction(6),horizon=f.world.allocateNativePetConstruction(8),lowest=f.world.allocateNativePetConstruction(8);pixel.fill(7);horizon.fill(8);lowest.fill(9);f.sizes.length=0;const map=f.api.construct(raw,3,2,8,pixel,horizon,lowest);assert.deepEqual(f.sizes,[6,8,8]);assert.notEqual(map.field8,pixel);pixel.fill(99);assert.ok(f.heap.bytes(map.field8).every(x=>x===7));assert.ok(f.heap.bytes(map.field18).every(x=>x===8));});

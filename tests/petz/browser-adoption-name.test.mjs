@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserAdoptionNameExtension,browserAdoptionNameLayout} from '../../web/browser-adoption-name.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {createBrowserAdoptionNameExtension,browserAdoptionNameLayout} from '../../web/petz/browser-adoption-name.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 
 function fixture(suggest,options={}){
  const doc={createElement:tag=>({tag,style:{},dataset:{},attributes:{},children:[],listeners:{},value:'Typed name',disabled:false,

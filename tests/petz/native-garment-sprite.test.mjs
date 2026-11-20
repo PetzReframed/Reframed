@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,nativeInteriorActorOffset} from '../../web/native-actor-storage.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
-import {createNativeGarmentFactory} from '../../web/native-garment-factory.js';
-import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../../web/native-garment-resource-inventory.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {nativeStarterToyKind,nativeStarterToyHostKind} from '../../web/native-adoption-starter-toy-construction.js';
-import {isNativeGarmentTable,isNativeGarmentSlot,nativeGarmentClot,createNativeGarmentSprite,NATIVE_GARMENT_EXE_TABLES} from '../../web/native-garment-sprite.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,nativeInteriorActorOffset} from '../../web/petz/native-actor-storage.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
+import {createNativeGarmentFactory} from '../../web/petz/native-garment-factory.js';
+import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../../web/petz/native-garment-resource-inventory.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {nativeStarterToyKind,nativeStarterToyHostKind} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {isNativeGarmentTable,isNativeGarmentSlot,nativeGarmentClot,createNativeGarmentSprite,NATIVE_GARMENT_EXE_TABLES} from '../../web/petz/native-garment-sprite.js';
 // Sprite_Clot_Flat (496bb0) through a Flat module's GetSprite (100012a0): the ToySprite at +0x20
 // of the 0x3c94 allocation, behind the Clot base.
 const module=container=>NATIVE_GARMENT_RESOURCE_INVENTORY.find(m=>m.container===container);
@@ -67,7 +67,7 @@ test('a More module builds Sprite_Clot_More: a ToySprite3D at +0x20 routed as a 
 });
 
 test('every original module builds its class with its own tables, slots, rotations, hold point and adjectives',async()=>{
- const {NATIVE_GARMENT_MODULES}=await import('../../web/native-garment-factory.js');
+ const {NATIVE_GARMENT_MODULES}=await import('../../web/petz/native-garment-factory.js');
  assert.equal(NATIVE_GARMENT_MODULES.length,187);
  assert.deepEqual(['flat','more'].map(k=>NATIVE_GARMENT_MODULES.filter(r=>r.kind===k).length),[102,85]);
  assert.equal(NATIVE_GARMENT_MODULES.filter(r=>r.hold).length,16);assert.equal(NATIVE_GARMENT_MODULES.filter(r=>r.rest).length,5);
@@ -90,7 +90,7 @@ test('every original module builds its class with its own tables, slots, rotatio
 });
 
 test('the nine earlier-game garments run as Petz 5 owners of their class with their own tables, hold point and adjectives',async()=>{
- const {NATIVE_LEGACY_GARMENT_MODULES}=await import('../../web/native-garment-factory.js');
+ const {NATIVE_LEGACY_GARMENT_MODULES}=await import('../../web/petz/native-garment-factory.js');
  assert.equal(NATIVE_LEGACY_GARMENT_MODULES.length,9);
  for(const row of NATIVE_LEGACY_GARMENT_MODULES){
   const f=fixture(),m={container:row.container,sha256:row.sha256},g=createNativeGarmentSprite(f.world),more=row.kind==='more';

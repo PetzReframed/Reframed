@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
-import {createBrowserBallzPoseFrames} from '../../web/browser-ballz-pose-frames.js';
-import {createBrowserBallzPoseSource} from '../../web/browser-ballz-pose-source.js';
-import {createBrowserBallzPoseReplica,BallzPoseMissing,ballzPoseMatchesNative} from '../../web/browser-ballz-pose-replica.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createBrowserBallzPoseFrames} from '../../web/petz/browser-ballz-pose-frames.js';
+import {createBrowserBallzPoseSource} from '../../web/petz/browser-ballz-pose-source.js';
+import {createBrowserBallzPoseReplica,BallzPoseMissing,ballzPoseMatchesNative} from '../../web/petz/browser-ballz-pose-replica.js';
 
 // Pixel identity of the pose drawing replica (browser-ballz-pose-replica.js) with today's renderer
 // (browser-ballz-pose-frames.js render()) for the same poses, in one thread. Two pets built by port code run

@@ -1,10 +1,10 @@
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createBrowserWindowPlatform} from '../../web/browser-window-platform.js';
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
-import {createBrowserIntroDialogPlatform} from '../../web/browser-intro-dialog-platform.js';
-import {createBrowserMobileLayout} from '../../web/browser-mobile-layout.js';
-import {browserAdoptionNameLayout,createBrowserAdoptionNameExtension} from '../../web/browser-adoption-name.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserWindowPlatform} from '../../web/petz/browser-window-platform.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
+import {createBrowserIntroDialogPlatform} from '../../web/petz/browser-intro-dialog-platform.js';
+import {createBrowserMobileLayout} from '../../web/petz/browser-mobile-layout.js';
+import {browserAdoptionNameLayout,createBrowserAdoptionNameExtension} from '../../web/petz/browser-adoption-name.js';
 // Original template and real adapter; the observer records native command IDs,
 // not adoption validation or saving, which belong to the full-game checker.
 export function createAdoptionKeyboardCase(raw,{id=163}={}){

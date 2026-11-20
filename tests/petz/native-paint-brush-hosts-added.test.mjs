@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativePaintBrush} from '../../web/native-paint-brush.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {createNativeKitchenCabinet} from '../../web/native-kitchen-cabinet.js';
-import {NATIVE_KITCHEN_MODULE_SHA256} from '../../web/native-kitchen-construction.js';
-import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativePaintBrush} from '../../web/petz/native-paint-brush.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativeKitchenCabinet} from '../../web/petz/native-kitchen-cabinet.js';
+import {NATIVE_KITCHEN_MODULE_SHA256} from '../../web/petz/native-kitchen-construction.js';
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
 
 // The Paint Brush's AddInHostExtraCode 49dc10 screens every Host it enters, cast to AlpoSprite, with AdjMatch
 // (adjective 2 == 20): ManyMatch::ScreenAlpo 4ca170 asks the host's +68 and AdjMatch::Test 4ca4b0 its +18c(2). A Kitchen

@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetState61} from '../../web/native-pet-state61.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePetState61} from '../../web/petz/native-pet-state61.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 
 // State61 57c950 (cursor tug) with Pet+628 57d240 and +8d0 57d660.
 function fixture({pop=0,mask=0,answers={},reach=0,slack=0,lift=0,action=0xcd,latched=0}={}){

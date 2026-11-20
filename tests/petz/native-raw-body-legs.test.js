@@ -1,4 +1,4 @@
-import { createNativeRawBodyLegs } from "/native-raw-body-legs.js";
+import { createNativeRawBodyLegs } from "/petz/native-raw-body-legs.js";
 
 export default async function runNativeRawBodyLegsTests(test, equal) {
   const check = (value, message = "assertion") => equal(Boolean(value), true, message);

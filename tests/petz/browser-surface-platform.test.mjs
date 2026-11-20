@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createBrowserSurfacePlatform,registerBrowserWorkerDisplayContext,UnsupportedBrowserSurfaceError} from '../../web/browser-surface-platform.js';
-import {createBrowserShellBitmapPlatform} from '../../web/browser-shell-bitmap-platform.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createNativeSurfaceFill} from '../../web/native-surface-fill.js';
-import {createNativeSurfaceBlit} from '../../web/native-surface-blit.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createBrowserSurfacePlatform,registerBrowserWorkerDisplayContext,UnsupportedBrowserSurfaceError} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserShellBitmapPlatform} from '../../web/petz/browser-shell-bitmap-platform.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createNativeSurfaceFill} from '../../web/petz/native-surface-fill.js';
+import {createNativeSurfaceBlit} from '../../web/petz/native-surface-blit.js';
 function setup(options,makePlatform=createBrowserSurfacePlatform,allocateBytes=n=>new Uint8Array(n).fill(0x77)){
  const memory=createNativeRuntimeMemory({allocateBytes}),api=makePlatform(memory,options),alloc=n=>memory.hostServices.allocateNativePetConstruction(n);
  const info=alloc(1064);info.fill(0);const d=new DataView(info.buffer,info.byteOffset,info.length);d.setUint32(0,40,true);d.setUint16(12,1,true);
@@ -104,7 +104,7 @@ test('native palette fill repeats solid scanlines in bulk on indexed and BGR sur
  };
  Uint8Array.prototype.copyWithin=observed;
  try{
-  const {createBrowserSurfacePlatform:makePlatform}=await import('../../web/browser-surface-platform.js?solid-scanlines');
+  const {createBrowserSurfacePlatform:makePlatform}=await import('../../web/petz/browser-surface-platform.js?solid-scanlines');
   const f=setup(undefined,makePlatform);f.info.set([0,0,0,0,7,11,23,0],40);
   const world={...f.memory.hostServices,...f.api.hostServices,global662cb0:f.info,global6626b4:f.api.createMemoryContext(),global6626b8:f.api.createMemoryContext(),getShell:()=>({field298:24}),getNativeSurfaceFillStackBytes:n=>new Uint8Array(n)};
   const construction=createNativeWorldRendererSurfaces(world),s=construction.constructSurface(f.alloc(0xac)),w=65,h=48;
@@ -133,7 +133,7 @@ test('solid Rectangle clips top-down padded DIBs and leaves shared or narrow sca
   return copy.call(this,to,from,end);
  };
  try{
-  const {createBrowserSurfacePlatform:makePlatform}=await import('../../web/browser-surface-platform.js?solid-clipping');
+  const {createBrowserSurfacePlatform:makePlatform}=await import('../../web/petz/browser-surface-platform.js?solid-clipping');
   for(const [shared,left,right,first,last,expectedBulk] of [
    [false,-4,15,0,14,5*14*3],[true,-4,15,0,14,0],[false,14,100,14,19,0],
   ]){
@@ -310,7 +310,7 @@ test('shell StretchBlt samples each visible vertical interval once and preserves
 });
 
 test('shell thumbnail scaling uses one private BGR colour row per blit and keeps delegated writes independent',()=>{
-  const original=Uint8Array.prototype.set,source=readFileSync(new URL('../../web/browser-shell-bitmap-platform.js',import.meta.url),'utf8');
+  const original=Uint8Array.prototype.set,source=readFileSync(new URL('../../web/petz/browser-shell-bitmap-platform.js',import.meta.url),'utf8');
   const triple='[255,255,255]';assert.equal(source.split(triple).length,2);
   let seen=[];
   const make=new Function('allocated',source.replace('export function','function').replace(triple,`allocated(${triple})`)+';return createBrowserShellBitmapPlatform;')(value=>{seen.push(value);return value;});
@@ -351,7 +351,7 @@ test('shell thumbnail scaling isolates values given to writers installed before 
   const descriptor=Object.getOwnPropertyDescriptor(proto,'set'),original=proto.set,values=[];let watched;
   try{
    proto.set=function(value,...rest){if(this===watched)values.push(value);return original.call(this,value,...rest);};
-   const {createBrowserShellBitmapPlatform:make}=await import(`../../web/browser-shell-bitmap-platform.js?before-${name}-writer`);
+   const {createBrowserShellBitmapPlatform:make}=await import(`../../web/petz/browser-shell-bitmap-platform.js?before-${name}-writer`);
    const f=setup(),shell=make(f.memory,f.api,{hostServices:{}}).hostServices;
    const a=f.dib(2,-1),b=f.dib(4,-1),s=f.api.createMemoryContext(),d=f.api.createMemoryContext();
    shell.selectObject(s,a);shell.selectObject(d,b);f.api.bitmapPixels(a).set([1,2,3,4,5,6]);watched=f.api.bitmapPixels(b);
@@ -462,7 +462,7 @@ test('packed adoption bitmap import and postcard readback copy matching scanline
   return Reflect.apply(original,this,[data,...args]);
  };
  try{
-  const {createBrowserSurfacePlatform:make}=await import('../../web/browser-surface-platform.js?packedDibScanlines');
+  const {createBrowserSurfacePlatform:make}=await import('../../web/petz/browser-surface-platform.js?packedDibScanlines');
   const f=setup(undefined,make),h=f.api.hostServices,dc=f.api.createDisplayContext();
   const width=16,height=5,rowBytes=width*3;
   f.d.setInt32(4,width,true);f.d.setInt32(8,height,true);f.d.setUint16(14,24,true);
@@ -496,7 +496,7 @@ test('24-bit adoption bitmap import and readback copy each padded row once',asyn
   return Reflect.apply(original,this,[data,...args]);
  };
  try{
-  const {createBrowserSurfacePlatform:make}=await import('../../web/browser-surface-platform.js?dibScanlines');
+  const {createBrowserSurfacePlatform:make}=await import('../../web/petz/browser-surface-platform.js?dibScanlines');
   for(const sign of [1,-1]){
    const f=setup(undefined,make),h=f.api.hostServices,dc=f.api.createDisplayContext();
    const width=17,height=4,stride=52,rowBytes=51;
@@ -602,7 +602,7 @@ test('indexed same-bitmap scrolling skips a full palette scan on every blit',asy
   if(array.length===1024)visits++;return fn.call(thisArg,value,i,array);
  });};
  try{
-  const {createBrowserSurfacePlatform:make}=await import('../../web/browser-surface-platform.js?scrollPalette');
+  const {createBrowserSurfacePlatform:make}=await import('../../web/petz/browser-surface-platform.js?scrollPalette');
   const f=setup(undefined,make),h=f.api.hostServices,dc=f.api.createMemoryContext();
   const bitmap=f.dib(8,3,8,256),other=f.dib(8,3,8,256),otherDC=f.api.createMemoryContext();
   h.selectObject(dc,bitmap);h.selectObject(otherDC,other);

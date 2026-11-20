@@ -1,5 +1,5 @@
 // JPEG XL pictures of the asset tree for tools/petz/assets/pictures.py, through the module and the vendored codec the
-// game itself uses (web/browser-picture-jxl.js, web/vendor/jxl_*): Python has no JPEG XL decoder.
+// game itself uses (web/shared/browser-picture-jxl.js, web/vendor/jxl_*): Python has no JPEG XL decoder.
 //
 //   node --expose-gc tools/petz/picture_jxl.mjs JOB.json
 //
@@ -16,7 +16,7 @@
 // promise still refers to it), so each task is followed by a turn of the loop and a collection (--expose-gc): tasks
 // run in one synchronous pass kept every instance, 1.3 GB after 30 room pictures.
 import {readFileSync,writeFileSync} from 'node:fs';
-import {loadBrowserPictureJxl,browserPictureJxlLayout,browserPictureJxlPack,browserPictureJxlUnpack} from '../../web/browser-picture-jxl.js';
+import {loadBrowserPictureJxl,browserPictureJxlLayout,browserPictureJxlPack,browserPictureJxlUnpack} from '../../web/shared/browser-picture-jxl.js';
 
 const trusted=true,bytes=file=>new Uint8Array(readFileSync(file));
 const same=(a,b)=>a.length===b.length&&Buffer.from(a.buffer,a.byteOffset,a.length).equals(Buffer.from(b.buffer,b.byteOffset,b.length));

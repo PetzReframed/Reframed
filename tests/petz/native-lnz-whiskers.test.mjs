@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeLnzWhiskers } from "../../web/native-lnz-whiskers.js";
+import { createNativeLnzWhiskers } from "../../web/petz/native-lnz-whiskers.js";
 
 const bytes = text => new TextEncoder().encode(`${text}\0`);
 function fixture(rows = [], locale = "C") {

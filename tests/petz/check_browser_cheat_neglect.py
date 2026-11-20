@@ -37,7 +37,7 @@ OUT = Path('local/cheat-neglect')
 PANEL = '[data-browser-options="cheat"]'
 CONFIRM = 'dialog[data-cheat-confirm]'
 PROFILE = '[data-native-dialog-id="183"]'
-PET = """async(R,C,G,name)=>{const [{nativeLoadInfoRows},{nativePetzInfoTraits}]=await Promise.all([import('/native-breed-load-info.js'),import('/native-petz-info-storage.js')]);const w=R.owners.world,h=R.owners.heap,rows=nativeLoadInfoRows(w.global66aa00);
+PET = """async(R,C,G,name)=>{const [{nativeLoadInfoRows},{nativePetzInfoTraits}]=await Promise.all([import('/petz/native-breed-load-info.js'),import('/petz/native-petz-info-storage.js')]);const w=R.owners.world,h=R.owners.heap,rows=nativeLoadInfoRows(w.global66aa00);
  for(let i=0;i<w.global66aa04;i++){const b=rows[i].field2;if(String.fromCharCode(...b.subarray(0,b.indexOf(0)))!==name)continue;const info=h.readPointer(w.global66aa10,i*16+12);
   return{id:rows[i].field0&65535,neglect:nativePetzInfoTraits(info.field9b0.field0)[7].field4,limit:info.field28,care:[info.field30,info.field34,info.field38,info.field3c],stamp:[...h.bytes(info,0x5bc70,16)],now:Math.floor(Date.now()/1000)};}
  return null;}"""

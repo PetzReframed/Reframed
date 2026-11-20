@@ -61,15 +61,15 @@ from tests.petz.native_application_context import native, wait_native
 OFF_KEY = "()=>localStorage.getItem('petz-port.local-files-off')"
 SCENE, TOYS = 'Quiet Corner', 'Toy Corner'
 # The Vase sender's room list as the running game would offer it now (native-vase-send.js rooms()).
-VASE_ROOMS = r"""async R=>{const{createNativeVaseSend}=await import('/native-vase-send.js');const w=R.owners.world;return createNativeVaseSend(w,{policy:w.nativeUiAvailability}).rooms().map(r=>r.label);}"""
+VASE_ROOMS = r"""async R=>{const{createNativeVaseSend}=await import('/petz/native-vase-send.js');const w=R.owners.world;return createNativeVaseSend(w,{policy:w.nativeUiAvailability}).rooms().map(r=>r.label);}"""
 # The Area catalog's rooms and the custom scene files: nothing of them may change when a box does.
-CATALOG = r"""async R=>{const{nativeLoadInfoRows}=await import('/native-breed-load-info.js'),{nativeRuntimeMemoryFor}=await import('/native-runtime-memory.js'),w=R.owners.world,t=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),files=w.global66a360,heap=nativeRuntimeMemoryFor(files),custom=[];
+CATALOG = r"""async R=>{const{nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js'),{nativeRuntimeMemoryFor}=await import('/shared/native-runtime-memory.js'),w=R.owners.world,t=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),files=w.global66a360,heap=nativeRuntimeMemoryFor(files),custom=[];
  for(let i=0;i<w.global66a368;i++)custom.push(t(heap.bytes(heap.readPointer(files,4),Math.imul(i,0x208),260)));
  return{rooms:nativeLoadInfoRows(w.global66a578).slice(0,w.global66a57c).map(r=>t(r.field102)),custom,files:(()=>{const out=new Uint8Array(320),names=[],h=w.findFirstFileA('C:\\Petz\\Resource\\Area\\*.*',out);if(h===-1)return names;do{names.push(t(out.subarray(44,304)));}while(w.findNextFileA(h,out));w.findClose(h);return names.sort();})()};}"""
 
 # The Case's toys: every row it holds (+3dc8), the rows it offers now (the view of browser-case-search.js when there is
 # one) and where the shelf cell of the toy `name` is, if it is shown.
-CASE = r"""async(R,C,G,name)=>{const{nativeLoadInfoRows}=await import('/native-breed-load-info.js');const{world:w,heap}=R.owners,a=w.global66ab54,s=a.execution,view=w.nativeCaseSearch?w.nativeCaseSearch.view(a):null,rows=nativeLoadInfoRows(s.field3dc8),all=[];
+CASE = r"""async(R,C,G,name)=>{const{nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js');const{world:w,heap}=R.owners,a=w.global66ab54,s=a.execution,view=w.nativeCaseSearch?w.nativeCaseSearch.view(a):null,rows=nativeLoadInfoRows(s.field3dc8),all=[];
  for(let i=0;i<s.field3dcc;i++){const b=rows[i].backing.subarray(0x202,0x202+260);all.push(String.fromCharCode(...b.subarray(0,b.indexOf(0))).split('\\').pop());}
  const count=view?view.count:s.field3dcc,first=s.field3dfc*(view?view.row:s.field3de4);let cell=null;
  for(let i=0;i<s.field3e10&&first+i<count;i++){const real=view?view.rows[first+i]:first+i;if(all[real]!==name)continue;const b=heap.bytes(s.field3e0c,i*16,16),d=new DataView(b.buffer,b.byteOffset,16);cell={x:(d.getInt32(0,true)+d.getInt32(8,true))>>1,y:(d.getInt32(4,true)+d.getInt32(12,true))>>1};}
@@ -79,11 +79,11 @@ TOYS_OUT = r"""(R,C,G,name)=>{const{manager:m,heap}=R.owners,want=('\\resource\\
 
 # The breed catalog (66a598) in Pick A Pet's order, how many of its rows the Adoption Center may offer, and what the
 # running game answers for each of them when a breed is drawn (Random, a stray).
-BREEDS = r"""async R=>{const{nativeLoadInfoRows}=await import('/native-breed-load-info.js'),{nativeAdoptionEligibleBreedCount}=await import('/native-adoption-pet-menu.js');const w=R.owners.world,t=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),rows=nativeLoadInfoRows(w.global66a598),n=nativeAdoptionEligibleBreedCount(w),sw=w.nativeContentSwitch;
+BREEDS = r"""async R=>{const{nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js'),{nativeAdoptionEligibleBreedCount}=await import('/petz/native-adoption-pet-menu.js');const w=R.owners.world,t=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),rows=nativeLoadInfoRows(w.global66a598),n=nativeAdoptionEligibleBreedCount(w),sw=w.nativeContentSwitch;
  return{eligible:n,rows:Array.from({length:w.global66a59c},(_,i)=>({path:t(rows[i].field202),name:t(rows[i].field102)})),drawn:Array.from({length:n},(_,i)=>sw?sw.breedOffered(i,n):i)};}"""
 # Breed files as the first breed store kept them (browser-custom-breed-store.js), and what the browser holds afterwards.
-FIRST_STORE = """async files=>{const m=await import('/browser-custom-breed-store.js'),s=await m.openBrowserCustomBreedStore();try{for(const {name,encoded} of files)await s.put({fileName:name,bytes:Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))});const rows=await s.list();m.setBrowserCustomBreedsActive(localStorage,rows.length);return rows.map(r=>r.key);}finally{s.close();}}"""
-MOVED = """async()=>{const m=await import('/browser-local-files-store.js'),s=await m.openBrowserLocalFilesStore();try{return{rows:(await s.list()).map(r=>r.key),first:(await indexedDB.databases()).some(d=>d.name==='petz-custom-breeds.v1'),marker:localStorage.getItem('petz-local-files.breeds-moved'),breeds:localStorage.getItem('petz-custom-breeds.active'),files:localStorage.getItem('petz-local-files.active')};}finally{s.close();}}"""
+FIRST_STORE = """async files=>{const m=await import('/petz/browser-custom-breed-store.js'),s=await m.openBrowserCustomBreedStore();try{for(const {name,encoded} of files)await s.put({fileName:name,bytes:Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))});const rows=await s.list();m.setBrowserCustomBreedsActive(localStorage,rows.length);return rows.map(r=>r.key);}finally{s.close();}}"""
+MOVED = """async()=>{const m=await import('/petz/browser-local-files-store.js'),s=await m.openBrowserLocalFilesStore();try{return{rows:(await s.list()).map(r=>r.key),first:(await indexedDB.databases()).some(d=>d.name==='petz-custom-breeds.v1'),marker:localStorage.getItem('petz-local-files.breeds-moved'),breeds:localStorage.getItem('petz-custom-breeds.active'),files:localStorage.getItem('petz-local-files.active')};}finally{s.close();}}"""
 # The files of a folder of the game, by name.
 NAMES = r"""(R,C,G,path)=>{const w=R.owners.world,out=new Uint8Array(320),names=[];if(!R.owners.filesystem.directoryExists(path))return names;const h=w.findFirstFileA(path+'\\*.*',out);if(h===-1)return names;do{if(!(new DataView(out.buffer).getUint32(0,true)&16))names.push(String.fromCharCode(...out.subarray(44,44+out.subarray(44,304).indexOf(0))));}while(w.findNextFileA(h,out));w.findClose(h);return names.sort();}"""
 # The adoptable pigs and bunnies choice as kept (the box of Breeds: Pigz and Bunnyz, read when the game starts).

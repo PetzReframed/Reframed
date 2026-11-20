@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeCircusAreaConstruction,nativeCircusAreaTables,isNativeCircusAreaTable,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/native-circus-area-construction.js';
-import {createNativeCircusAreaInitialization,NATIVE_CIRCUS_REGIONS} from '../../web/native-circus-area-initialization.js';
-import {nativeSceneOfAreaTable,nativeSceneExtendsWorldTop} from '../../web/native-scene-area-tables.js';
-import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides} from '../../web/native-scene-area-virtuals.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeCircusAreaConstruction,nativeCircusAreaTables,isNativeCircusAreaTable,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/petz/native-circus-area-construction.js';
+import {createNativeCircusAreaInitialization,NATIVE_CIRCUS_REGIONS} from '../../web/petz/native-circus-area-initialization.js';
+import {nativeSceneOfAreaTable,nativeSceneExtendsWorldTop} from '../../web/petz/native-scene-area-tables.js';
+import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides} from '../../web/petz/native-scene-area-virtuals.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)});
@@ -84,7 +84,7 @@ test('Circus automatic region frame retires on native errors and remains availab
  for(const native of[true,false]){const f=fixture(),a=f.construct(),error=native?{nativeCode:2}:Error('host dependency');f.world.appendNativeCircusRegion=()=>{throw error;};assert.throws(()=>f.api.configureRegions(a),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);}
 });
 
-import {createNativeCircusAreaDestruction} from '../../web/native-circus-area-destruction.js';
+import {createNativeCircusAreaDestruction} from '../../web/petz/native-circus-area-destruction.js';
 function destructionFixture(){
  const f=fixture(),a=f.construct(),events=[],offsets=[0xc8c,0xc90,0xc94,0xc88,0xc98,0xc9c,0xca0,0xca4,0xca8,0xcac,0xcb0,0xcb4];
  for(const o of offsets)a['field'+o.toString(16)]={field0:{},offset:o};
@@ -107,9 +107,9 @@ test('Circus diagnostic child failure retains source prefix, while base native f
  const g=destructionFixture(),native={nativeCode:5};let count=0;g.world.destroyNativeAreaDownload4afee0=()=>{count++;throw native;};assert.throws(()=>g.api.destroy(g.a),e=>e===native);assert.equal(count,1);
 });
 
-import {createNativeAreaHeadDeletion} from '../../web/native-area-head-deletion.js';
-import {createNativeAreaRegistration} from '../../web/native-area-registration.js';
-import {NATIVE_OBERON_REFERENCE_VTABLE} from '../../web/native-oberon-construction.js';
+import {createNativeAreaHeadDeletion} from '../../web/petz/native-area-head-deletion.js';
+import {createNativeAreaRegistration} from '../../web/petz/native-area-registration.js';
+import {NATIVE_OBERON_REFERENCE_VTABLE} from '../../web/petz/native-oberon-construction.js';
 test('shared Circus deleting-head route uses exact displaced receiver, clears observers and honors only flag bit zero',()=>{
  for(const flags of[0,1,256]){
   const f=destructionFixture(),a=f.a,table=nativeCircusAreaTables(f.module),ref={field0:NATIVE_OBERON_REFERENCE_VTABLE,fieldc:null};ref.field4=ref.field8=ref;

@@ -1,4 +1,4 @@
-"""Original evidence for the orphaned Surprise lid (see web/native-case-host-add.js).
+"""Original evidence for the orphaned Surprise lid (see web/petz/native-case-host-add.js).
 
 The lid (Sprite_PLid_W1) is caseable but its LoadInfo flags lack bit 1, the bit
 Case Host +14 (Sprite_Case::MoveAlpoInside 4e2560) requires. Cleanup hands every

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserOptionCheckpoint} from '../../web/browser-option-checkpoint.js';
+import {createBrowserOptionCheckpoint} from '../../web/petz/browser-option-checkpoint.js';
 function fixture(){const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)},namespace='game',key='game:80000002:OPTIONS',file='game-files:lkv:test';return{data,storage,namespace,key,file,open:()=>createBrowserOptionCheckpoint({storage,namespace})};}
 test('confirmed Close async transaction rolls back normalization and awaited cleanup failures before final publication',async()=>{
  const f=fixture(),a=f.open();a.storage.setItem(f.key,'complete');a.commit();const before=f.data.get('game:world-checkpoint.v1');

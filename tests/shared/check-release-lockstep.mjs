@@ -80,7 +80,7 @@ async function observe(context,tag,m,source,arrive,summary){
    m.conception.installNativeReproductionFixturePlatform(context,owners);
    // Deterministic UUIDs, one generator per instance.
    let seed=0x2545f491;Object.assign(world,m.uuid.createBrowserUuidPlatform({crypto:{getRandomValues(bytes){for(let i=0;i<bytes.length;i++){seed=Math.imul(seed^(seed>>>15),0x2c1b3c6d)+0x297a2d39|0;bytes[i]=seed>>>24;}return bytes;}}}).hostServices);
-   const stackNames=[...readFileSync(new URL('web/browser-native-application.js',repo),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(x=>x[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
+   const stackNames=[...readFileSync(new URL('web/petz/browser-native-application.js',repo),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(x=>x[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
    for(const name of stackNames)world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
    for(const name of['PetChildFactory','PetChildRestoration','PetDelivery','PetUpdate'])world['getNative'+name+'StackBytes']??=(_actor,n)=>new Uint8Array(n).fill(0xa5);
    for(const name of['PetSavePreparation','PetRegistryIdentity','PetHistorySnapshot'])world['getNative'+name+'StackBytes']??=n=>new Uint8Array(n).fill(0xa5);

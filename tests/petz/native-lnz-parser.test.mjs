@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeLnzParser } from "../../web/native-lnz-parser.js";
-import { createNativeLnzTextureRows } from "../../web/native-lnz-texture-row.js";
+import { createNativeLnzParser } from "../../web/petz/native-lnz-parser.js";
+import { createNativeLnzTextureRows } from "../../web/petz/native-lnz-texture-row.js";
 
 const bytes = text => Uint8Array.from([...text].map(c => c.charCodeAt(0)).concat(0));
 const text = value => String.fromCharCode(...value.subarray(0, value.indexOf(0)));

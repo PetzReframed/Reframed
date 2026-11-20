@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createModCatalog,modCatalogSource,modAllowedOrigins,modReleaseSupport,compareModVersions,MOD_CATALOG_LIMITS} from '../../web/browser-mod-catalog.js';
-import {ModPackError} from '../../web/browser-mod-content-types.js';
-import {sha256} from '../../web/browser-mod-music-storage.js';
+import {createModCatalog,modCatalogSource,modAllowedOrigins,modReleaseSupport,compareModVersions,MOD_CATALOG_LIMITS} from '../../web/petz/browser-mod-catalog.js';
+import {ModPackError} from '../../web/petz/browser-mod-content-types.js';
+import {sha256} from '../../web/petz/browser-mod-music-storage.js';
 import {buildPack,buildCatalog,buildArchive,releaseRow,canonical,ENGINE} from './mod-pack-fixture.mjs';
 import {catalogHost,memoryCache} from './mod-service-fixture.mjs';
 const code=expected=>error=>{assert(error instanceof ModPackError,String(error?.stack??error));assert.equal(error.code,expected,error.message);return true;};

@@ -1,5 +1,5 @@
-import { createCartesianLifecycleHost } from "/cartesian-lifecycle-host.js";
-import { createNativeCartesianPoseState } from "/native-cartesian-pose-cache.js";
+import { createCartesianLifecycleHost } from "/petz/cartesian-lifecycle-host.js";
+import { createNativeCartesianPoseState } from "/petz/native-cartesian-pose-cache.js";
 
 const fixture = () => {
   const host = createCartesianLifecycleHost({

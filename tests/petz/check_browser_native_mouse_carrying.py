@@ -22,7 +22,7 @@ from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 ROOT=Path(__file__).parents[2]
 ORIGINAL=Path('D:/Others/Petz 5/Petz 5.exe')
 OBSERVE="""async(R,C,G)=>{
- const {NATIVE_MOUSE_SPRITE_TABLES}=await import('/native-mouse-sprite-construction.js');
+ const {NATIVE_MOUSE_SPRITE_TABLES}=await import('/petz/native-mouse-sprite-construction.js');
  const {world,heap}=R.owners,original=world.dispatchWorldSpriteUpdateTask;
  if(typeof original!=='function')throw Error('Actual world dispatcher required');
  const observation=G.mouseCarryingObservation={start:R.snapshot().tick,updates:0,carriedBefore:0,carriedAfter:0,completedCarried:0,eligibleCompletedCarried:0,actors:{},samples:[],last:null};
@@ -58,7 +58,7 @@ def run(browser,origin,runtime,ticks):
     if page.evaluate(expression,arg):return
     page.wait_for_timeout(100)
    raise AssertionError({'timeout':expression,'snapshot':page.evaluate(SNAPSHOT),'native':native(page,READ)})
-  page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+  page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
   assert ('worker' if application_worker(page) else 'main')==runtime
   assert native(page,AREA)=='Adoption Center'

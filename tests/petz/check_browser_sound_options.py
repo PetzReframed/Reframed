@@ -19,8 +19,8 @@ def main():
         try:
             page=browser.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.route(ORIGIN+'/**',route);page.goto(ORIGIN)
             cases=page.evaluate('''async()=>{
-              const {createBrowserSoundOutput,BROWSER_SOUND_CHANNELS}=await import('/web/browser-sound-options.js');
-              const {createBrowserRemoteAudioContext}=await import('/web/browser-remote-audio.js');
+              const {createBrowserSoundOutput,BROWSER_SOUND_CHANNELS}=await import('/web/petz/browser-sound-options.js');
+              const {createBrowserRemoteAudioContext}=await import('/web/petz/browser-remote-audio.js');
               const {renderAudioCase}=await import('/tests/petz/browser-audio-fixture.mjs');
               const results=[];
               for(const remoteFacade of [false,true]){

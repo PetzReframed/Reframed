@@ -1,0 +1,225 @@
+import {canEncodeStorageName,nativeStorageName as nativeName,browserStorageName} from '../shared/browser-storage-filename.js';
+import {nativeUnixTime} from '../shared/browser-system-time.js';
+import {NATIVE_RUNTIME_AREA_SIGNATURE} from './native-runtime-area-file-filter.js';
+// Browser-saved Editor playscenes (C:\Petz\Resource\Area\<name>.env), kept
+// apart from the native pet store. Each record holds one file's current bytes,
+// SHA-256 content ID and signed 32-bit file times; ordinals keep the order the
+// virtual directory lists them in. A commit replaces a record only while it
+// still names the content its writer started from, so two tabs cannot silently
+// overwrite each other's newer copy; a failed or conflicting commit keeps the
+// prior record. The ZIP backup uses the file library's container
+// (browser-file-backup.js), loaded only when a backup is made or restored.
+export const BROWSER_PLAYSCENE_DATABASE='petz-native.playscenes.v1';
+export const BROWSER_PLAYSCENE_DIRECTORY='C:\\Petz\\Resource\\Area';
+export const BROWSER_PLAYSCENE_MAX_BYTES=64*1024*1024;
+export const BROWSER_PLAYSCENE_BACKUP_FORMAT='petz-playscenes',BROWSER_PLAYSCENE_BACKUP_VERSION=1;
+const STORE='files',PREFIX='Resource\\Area\\';
+const hash=id=>typeof id==='string'&&/^[0-9a-f]{64}$/.test(id);
+const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+function filename(name){if(typeof name!=='string'||name.length>240||!/^.+\.env$/i.test(name)||/[\x00-\x1f\\/:*?"<>|]/.test(name)||!canEncodeStorageName(name))throw Error('Playscene storage requires a bounded ANSI .env filename.');return name.toLowerCase();}
+function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))throw Error('Playscene storage requires explicit signed32-bit file times.');return{mtime:stat.mtime,ctime:stat.ctime};}
+// UserAreaFindFiles::Accept 4bb290 lists a file as a playscene only when it
+// begins with 0x05000000 and the Playscene Editor signature string.
+function playscene(bytes){const sig=NATIVE_RUNTIME_AREA_SIGNATURE;if(!(bytes instanceof Uint8Array)||bytes.length<8+sig.length||bytes.length>BROWSER_PLAYSCENE_MAX_BYTES)throw Error('Playscene storage requires a saved Editor playscene of at most 64 MiB.');const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);if(d.getUint32(0,true)!==0x05000000||d.getInt32(4,true)!==sig.length||[...sig].some((c,i)=>bytes[8+i]!==c.charCodeAt(0)))throw Error('Playscene storage requires a saved Editor playscene.');}
+function record(row){if(!row||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||filename(row.name)!==row.key||!hash(row.id))throw Error('Invalid playscene storage record.');return{ordinal:row.ordinal,key:row.key,name:row.name,id:row.id,stat:timestamps(row.stat),path:BROWSER_PLAYSCENE_DIRECTORY+'\\'+nativeName(row.name)};}
+async function verified(row,forMount=false){
+ const entry=record(row),bytes=row.bytes;playscene(bytes);
+ if(await digest(bytes)!==entry.id)throw Error('Stored playscene checksum mismatch.');
+ if(!forMount)return {...entry,bytes:new Uint8Array(bytes)};
+ // IndexedDB deserializes a private copy. Compact older subviews before retaining them for the session.
+ const full=bytes.buffer instanceof ArrayBuffer&&bytes.byteLength===bytes.buffer.byteLength;
+ return {...entry,bytes:full?bytes:new Uint8Array(bytes),owned:true};
+}
+const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
+// A backup names each file by its game-relative path; only one Resource\Area
+// component is accepted, so no entry can leave the playscene folder.
+function backupName(path){const name=typeof path==='string'&&path.startsWith(PREFIX)?path.slice(PREFIX.length):null;if(name===null||!/^[^\\/]+\.env$/i.test(name))throw Error('Playscene backup paths must be Resource\\Area\\<name>.env.');return name;}
+// Why a playscene of a backup is left out, from the strict reader's refusal (browser-playscene-file.js), in the
+// words the page has a sentence for (restore.skipped.reason.<reason>): damaged, picture, sound, size, name.
+const SKIPPED=Object.freeze({size:'size',picture:'picture',icon:'picture',sound:'sound','sound-missing':'sound'});
+// Checks a backup's playscene entries and their bytes before anything is
+// written; also used by the player backup (browser-player-backup.js). Answers
+// {entries, skipped}. Two kinds of fault are told apart:
+// - the section does not describe the archive (not a list of exact entries, a file that is not in the archive, a
+//   size, checksum, time or path that is wrong, two entries of one name): the backup is refused, as for every other
+//   section, because an archive that disagrees with its own list is not one Back Up wrote;
+// - the archive is whole but one playscene's content is not something the game can use (the strict reader refuses
+//   it, it lacks the Editor's header, or its name is not one the store can hold): that playscene is left out with
+//   its reason ({name, id, reason} in skipped) and the others are restored.
+export async function browserPlaysceneBackupEntries(list,files){
+ if(!Array.isArray(list))throw Error('Playscene backup has missing or malformed entries.');
+ // A backup is a file the player supplies: each playscene is read whole by the strict reader.
+ const {readEditorPlayscene}=list.length?await import('./browser-playscene-file.js'):{};
+ const entries=[],skipped=[],keys=new Set();
+ for(const entry of list){
+  if(!exactKeys(entry,['id','path','size','ctime','mtime'])||!hash(entry.id)||!files.has(entry.id))throw Error('Playscene backup has missing or malformed entries.');
+  const name=backupName(entry.path),bytes=files.get(entry.id);let key=null;try{key=filename(name);}catch{}
+  if(keys.has(key??name.toLowerCase()))throw Error('Playscene backup has duplicate filenames.');keys.add(key??name.toLowerCase());
+  if(bytes.length!==entry.size)throw Error('Playscene backup size mismatch.');if(await digest(bytes)!==entry.id)throw Error('Playscene backup checksum mismatch.');
+  const stat=timestamps(entry);let reason=key===null?'name':null;
+  if(!reason)try{playscene(bytes);}catch{reason=bytes.length>BROWSER_PLAYSCENE_MAX_BYTES?'size':'damaged';}
+  if(!reason)try{readEditorPlayscene(bytes);}catch(error){reason=SKIPPED[error?.reason]??'damaged';}
+  if(reason)skipped.push({name,id:entry.id,reason});else entries.push({key,name,id:entry.id,bytes:bytes.slice(),stat});
+ }
+ return{entries,skipped};
+}
+export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_DATABASE,indexedDB=globalThis.indexedDB}={}){
+ if(!indexedDB||typeof name!=='string'||!name)throw Error('Playscene storage requires IndexedDB and a database name.');
+ const db=await new Promise((resolve,reject)=>{const request=indexedDB.open(name,1);let failed=false;
+  const fail=e=>{failed=true;reject(e);};request.onblocked=()=>fail(Error('Playscene storage is blocked by another tab.'));request.onerror=()=>fail(request.error);
+  request.onupgradeneeded=()=>{if(failed){request.transaction.abort();return;}request.result.createObjectStore(STORE,{keyPath:'ordinal',autoIncrement:true}).createIndex('key','key',{unique:true});};
+  request.onsuccess=()=>{if(failed)request.result.close();else resolve(request.result);};
+ });
+ let closed=false;const active=new Set();
+ function transaction(mode,work){if(closed)return Promise.reject(Error('Playscene storage is closed.'));return new Promise((resolve,reject)=>{
+  let tx;try{tx=db.transaction(STORE,mode);}catch(e){reject(e);return;}active.add(tx);let result,failure;
+  const abort=e=>{failure=e;try{tx.abort();}catch(cause){if(cause.name!=='InvalidStateError')throw cause;}};
+  const observe=(request,fn)=>{request.onsuccess=()=>{try{fn(request.result);}catch(e){abort(e);}};};
+  tx.oncomplete=()=>{active.delete(tx);resolve(result);};tx.onabort=()=>{active.delete(tx);reject(failure??tx.error??Error('Playscene storage transaction aborted.'));};tx.onerror=()=>{};
+  try{work(tx.objectStore(STORE),v=>{result=v;},observe);}catch(e){abort(e);}
+ });}
+ function close(){if(closed)return;closed=true;for(const tx of active){try{tx.abort();}catch(e){if(e.name!=='InvalidStateError')throw e;}}db.close();}
+ db.onversionchange=close;
+ // Names only: room collision preflight must not load the players' pictures and sounds.
+ function listNames(){return transaction('readonly',(store,done,observe)=>{
+  const names=[];observe(store.index('key').openKeyCursor(),function next(cursor){
+   if(!cursor){done(names);return;}names.push(cursor.key);cursor.continue();
+  });
+ });}
+ const rows=()=>transaction('readonly',(store,done,observe)=>observe(store.getAll(),done));
+ async function loadFiles({budget=null}={}){if(budget){const records=await transaction('readonly',(store,done,observe)=>{const out=[];observe(store.openCursor(),function next(cursor){if(!cursor){done(out);return;}budget.count();budget.reserve(cursor.value.bytes?.byteLength);out.push(cursor.value);cursor.continue();});});const files=[];for(const row of records)files.push(await verified(row));return files;}return Promise.all((await rows()).map(row=>verified(row)));}
+ async function mountFiles(){return Promise.all((await rows()).map(row=>verified(row,true)));}
+ async function commit({name,bytes,stat,expectedId}){
+  if(closed)throw Error('Playscene storage is closed.');
+  const key=filename(name),times=timestamps(stat);if(expectedId!==null&&!hash(expectedId))throw Error('Playscene commit requires its expected prior content ID.');playscene(bytes);
+  const owned=bytes.slice(),id=await digest(owned);
+  return transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),previous=>{
+   const old=previous===undefined?null:record(previous);if((old?.id??null)!==expectedId)throw Error('Playscene save conflicts with a newer browser copy.');
+   const next={key,name,id,bytes:owned,stat:times};if(old)next.ordinal=old.ordinal;
+   observe(store.put(next),ordinal=>done(record({...next,ordinal})));
+  }));
+ }
+ async function remove({name,expectedId}){
+  const key=filename(name);if(!hash(expectedId))throw Error('Playscene removal requires its expected prior content ID.');
+  return transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),previous=>{
+   const old=previous===undefined?null:record(previous);if(!old||old.id!==expectedId)throw Error('Playscene removal conflicts with a newer or missing browser copy.');
+   observe(store.delete(old.ordinal),()=>done(old));
+  }));
+ }
+ async function rename({name,to,expectedId,stat}){
+  const source=filename(name),key=filename(to),times=timestamps(stat);
+  if(!hash(expectedId))throw Error('Playscene rename requires its expected prior content ID.');
+  return transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(source),previous=>{
+   if(!previous||record(previous).id!==expectedId||previous.name!==name)throw Error('Playscene rename conflicts with a newer or missing browser copy.');
+   const next={...previous,name:to,key,stat:times};
+   if(source===key){observe(store.put(next),()=>done(record(next)));return;}
+   // The unique filename index rejects a destination created by another tab.
+   // Both requests roll back together if either fails.
+   delete next.ordinal;
+   observe(store.add(next),ordinal=>observe(store.delete(previous.ordinal),()=>done(record({...next,ordinal}))));
+  }));
+ }
+ async function exportBackup(){
+  const [{encodeFileBackup},files]=await Promise.all([import('../shared/browser-file-backup.js'),loadFiles()]),contents=new Map();
+  for(const file of files)contents.set(file.id,file.bytes);
+  const manifest={format:BROWSER_PLAYSCENE_BACKUP_FORMAT,version:BROWSER_PLAYSCENE_BACKUP_VERSION,playscenes:files.map(f=>({id:f.id,path:PREFIX+f.name,size:f.bytes.length,ctime:f.stat.ctime,mtime:f.stat.mtime}))};
+  const zip=encodeFileBackup(manifest,[...contents].map(([id,bytes])=>({id,bytes})));
+  return new File([zip],'petz-playscenes.zip',{type:'application/zip',lastModified:0});
+ }
+ // Restore validates the whole archive first, then adds every new filename in
+ // one transaction. A stored file with the same name and other content is kept.
+ // A playscene the game cannot use is left out and named in the result's skipped.
+ async function restoreBackup(file){
+  if(closed)throw Error('Playscene storage is closed.');
+  const {decodeFileBackup}=await import('../shared/browser-file-backup.js'),{manifest,files}=await decodeFileBackup(file);
+  if(!exactKeys(manifest,['format','version','playscenes'])||manifest.format!==BROWSER_PLAYSCENE_BACKUP_FORMAT||manifest.version!==BROWSER_PLAYSCENE_BACKUP_VERSION||!Array.isArray(manifest.playscenes))throw Error('Unsupported or malformed playscene backup manifest.');
+  const {entries,skipped}=await browserPlaysceneBackupEntries(manifest.playscenes,files);
+  if(new Set([...entries,...skipped].map(e=>e.id)).size!==files.size)throw Error('Playscene backup has extra file entries.');
+  const restored=await restoreFiles(entries);
+  return skipped.length?{...restored,skipped:skipped.map(({name,reason})=>({name,reason}))}:restored;
+ }
+ // Adds every checked entry whose name is not stored yet, in one transaction.
+ function restoreFiles(entries){
+  return transaction('readwrite',(store,done,observe)=>{let index=0,imported=0,duplicates=0,kept=0;
+   const next=()=>{if(index===entries.length){done({imported,duplicates,kept,total:entries.length});return;}const entry=entries[index++];
+    observe(store.index('key').get(entry.key),previous=>{if(previous===undefined){store.put(entry);imported++;}else if(record(previous).id===entry.id)duplicates++;else kept++;next();});};
+   next();
+  });
+ }
+ return{loadFiles,mountFiles,listNames,commit,remove,rename,exportBackup,restoreBackup,restoreFiles,close};
+}
+// Startup restore and the Editor's ofstream close. Stored playscenes enter the
+// virtual Resource\Area folder before native startup, after the shipped
+// modules. A shipped module is never replaced: the Editor's save refuses to
+// overwrite a file without a playscene header (10010550, answer 7). Closing a
+// binary ofstream on Resource\Area\<name>.env commits its bytes; commits run in
+// close order and settled() resolves once they have completed.
+export async function createBrowserNativePlayscenePersistence({store,filesystem,now=Date.now,onFailure=null}){
+ const heads=new Map();
+ for(const file of await (store.mountFiles?store.mountFiles():store.loadFiles())){if(filesystem.fileExists(file.path))continue;if(!filesystem.directoryExists(BROWSER_PLAYSCENE_DIRECTORY)&&!filesystem.createDirectory(BROWSER_PLAYSCENE_DIRECTORY))throw Error('Playscene restore requires its folder.');filesystem.mountFile(file);heads.set(file.key,file);}
+ const pattern=/^C:\\Petz\\Resource\\Area\\([^\\]+\.env)$/i;let queue=Promise.resolve(),failure=null;
+ function closed({path,bytes}){const match=pattern.exec(path);if(!match)return;
+  const name=browserStorageName(match[1]),key=name.toLowerCase(),seconds=nativeUnixTime(now());
+  queue=queue.then(async()=>{if(failure)return;const prior=heads.get(key);heads.set(key,await store.commit({name,bytes,stat:{ctime:prior?.stat.ctime??seconds,mtime:seconds},expectedId:prior?.id??null}));})
+   .catch(error=>{failure=error;if(typeof onFailure==='function')onFailure(error);});
+ }
+ // Resolve the head only after earlier ofstream commits have completed. Only
+ // files mounted/committed by this persistence owner are eligible, never a
+ // shipped module that startup deliberately left in place.
+ function owns(name){try{const prior=heads.get(filename(name));return !!prior&&filesystem.fileExists(prior.path);}catch{return false;}}
+ // Local Files (port addition, native-playscene-files.js): the stored playscenes this game holds, one of them by name,
+ // and put(), which stores a checked playscene and then adds it to the folder, or with replace takes the place of the
+ // stored one of that name. As for remove(), nothing of the running game changes before the store holds the change.
+ const shown=head=>({name:head.name,id:head.id,path:head.path});
+ const list=()=>[...heads.values()].filter(head=>filesystem.fileExists(head.path)).map(shown);
+ function find(name){try{const head=heads.get(filename(name));return head&&filesystem.fileExists(head.path)?shown(head):null;}catch{return null;}}
+ function put(name,bytes,{replace=false}={}){
+  let key,content;try{key=filename(name);playscene(bytes);content=new Uint8Array(bytes);}catch(error){return Promise.reject(error);}
+  const operation=queue.then(async()=>{
+   if(failure)throw failure;
+   const prior=heads.get(key)??null,path=BROWSER_PLAYSCENE_DIRECTORY+'\\'+nativeName(name);
+   if(prior?!replace:filesystem.fileExists(path))throw Error('A playscene or a file of the game already has that name.');
+   const seconds=nativeUnixTime(now()),head=await store.commit({name,bytes:content,stat:{ctime:prior?.stat.ctime??seconds,mtime:seconds},expectedId:prior?.id??null});
+   if(prior&&prior.path!==head.path)filesystem.removeFile(prior.path);
+   filesystem.mountFile({path:head.path,bytes:content,stat:head.stat});heads.set(key,head);return shown(head);
+  });
+  queue=operation.catch(()=>{});
+  return operation;
+ }
+ function remove(name,{returnFile=true}={}){
+  let key;try{key=filename(name);}catch(error){return Promise.reject(error);}
+  const operation=queue.then(async()=>{
+   if(failure)throw failure;
+   const prior=heads.get(key);if(!prior)throw Error('Only an owned browser-saved playscene can be deleted.');
+   if(!filesystem.fileExists(prior.path))throw Error('The saved playscene is no longer mounted.');
+   let removed=returnFile?prior:undefined;
+   if(returnFile&&prior.owned===true){const {owned,bytes,...entry}=prior;removed={...entry,bytes:new Uint8Array(bytes)};}
+   await store.remove({name:prior.name,expectedId:prior.id});
+   if(filesystem.removeFile(prior.path)!==1)throw Error('The deleted playscene could not be removed from the running game.');
+   heads.delete(key);return removed;
+  });
+  // Keep the queue usable after a rejected delete; the caller receives the
+  // original rejection and no mounted state is removed before durable success.
+  queue=operation.catch(()=>{}); // The explicit Delete caller presents recoverable errors.
+  return operation;
+ }
+ function rename(name,to){
+  const source=filename(name),key=filename(to);
+  const operation=queue.then(async()=>{
+   if(failure)throw failure;
+   const prior=heads.get(source),bytes=prior&&filesystem.fileBytes(prior.path);
+   if(!bytes)throw Error('The saved playscene is no longer mounted.');
+   if(source!==key&&(heads.has(key)||filesystem.fileExists(BROWSER_PLAYSCENE_DIRECTORY+'\\'+nativeName(to))))throw Error('A playscene or a file of the game already has that name.');
+   const seconds=nativeUnixTime(now()),stat={ctime:source===key?prior.stat.ctime:seconds,mtime:seconds};
+   const head=await store.rename({name:prior.name,to,expectedId:prior.id,stat});
+   filesystem.removeFile(prior.path);
+   filesystem.mountFile({path:head.path,bytes,stat:head.stat});
+   if(source!==key)heads.delete(source);
+   heads.set(key,head);return shown(head);
+  });
+  queue=operation.catch(()=>{});
+  return operation;
+ }
+ async function settled(){await queue;if(failure)throw failure;}
+ return{closed,owns,remove,settled,list,find,put,rename};
+}

@@ -5,11 +5,11 @@ import {existsSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {createNativeClothingResourcesFromPayload, loadNativeClothingResources} from "../../web/native-clothing-resources.js";
-import {createNativeTextureResourcesFromPayload, createNativeResourceModuleRegistry} from "../../web/native-texture-resources.js";
-import {createNativeModuleLoading} from "../../web/native-module-loading.js";
-import {createNativeLnzClothingResources} from "../../web/native-lnz-clothing-resources.js";
-import {createNativeModuleUnloading} from "../../web/native-module-unloading.js";
+import {createNativeClothingResourcesFromPayload, loadNativeClothingResources} from "../../web/petz/native-clothing-resources.js";
+import {createNativeTextureResourcesFromPayload, createNativeResourceModuleRegistry} from "../../web/petz/native-texture-resources.js";
+import {createNativeModuleLoading} from "../../web/petz/native-module-loading.js";
+import {createNativeLnzClothingResources} from "../../web/petz/native-lnz-clothing-resources.js";
+import {createNativeModuleUnloading} from "../../web/petz/native-module-unloading.js";
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 const hash = value => createHash("sha256").update(value).digest("hex");

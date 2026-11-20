@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
-import { createNativeWorldFrameOutput, nativeWorldFrameOutputVector, NATIVE_WORLD_OUTPUT_PREDICATE } from '../../web/native-world-frame-output.js';
-import { createNativeOberonStorage } from '../../web/native-oberon-construction.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import { createNativeWorldFrameOutput, nativeWorldFrameOutputVector, NATIVE_WORLD_OUTPUT_PREDICATE } from '../../web/petz/native-world-frame-output.js';
+import { createNativeOberonStorage } from '../../web/petz/native-oberon-construction.js';
 
 function fixture() {
   const memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n).fill(0xa5) });

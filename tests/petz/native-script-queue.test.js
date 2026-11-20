@@ -1,5 +1,5 @@
-import { createNativeScriptQueue, NATIVE_STACK_QUEUE_WORD_LIMIT } from "/native-script-queue.js";
-import { createNativeStackReset } from "/native-stack-reset.js";
+import { createNativeScriptQueue, NATIVE_STACK_QUEUE_WORD_LIMIT } from "/petz/native-script-queue.js";
+import { createNativeStackReset } from "/petz/native-stack-reset.js";
 
 export default async function(test, equal, assert) {
   const END = 0x40000063, RAND = 0x4000002f, RANGE = 0x40000033;

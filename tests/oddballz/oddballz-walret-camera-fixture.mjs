@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {loadBrowserPictureJxl,browserPictureJxlPhotoTurns,browserPictureJxlPixels} from '../../web/browser-picture-jxl.js';
+import {loadBrowserPictureJxl,browserPictureJxlPhotoTurns,browserPictureJxlPixels} from '../../web/shared/browser-picture-jxl.js';
 import {bindOddballzCameraCommand,bindOddballzCameraKey} from '../../web/oddballz/app.js';
 import {bindOddballzPhotoPreview} from '../../web/oddballz/photo-page.js';
 import {oddballzColourLookup,readOddballzPalette} from '../../web/oddballz/art.js';

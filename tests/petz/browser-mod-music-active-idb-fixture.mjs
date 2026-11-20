@@ -1,4 +1,4 @@
-import {createMusicPackStore,openMusicPackBackend,sha256} from '../../web/browser-mod-music-storage.js';
+import {createMusicPackStore,openMusicPackBackend,sha256} from '../../web/petz/browser-mod-music-storage.js';
 import {openMusicPackBackend as openOldBackend} from './mod-music-legacy-v1-storage.mjs';
 import {pcm} from './mod-music-pcm-fixture.mjs';
 const A='git-'+'a'.repeat(40),B='git-'+'b'.repeat(40);let backend,store,name,race=null;

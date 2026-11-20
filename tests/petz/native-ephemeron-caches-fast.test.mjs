@@ -5,25 +5,25 @@
 // requires identical results, failures, object identities and bytes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as NEW_MEMORY from '../../web/native-runtime-memory.js';
+import * as NEW_MEMORY from '../../web/shared/native-runtime-memory.js';
 import * as OLD_MEMORY from './native-runtime-memory-attachments-reference.js';
-import { createNativeRuntimeMemory, nativeRuntimeAttachments } from '../../web/native-runtime-memory.js';
-import { createNativeHeapRecordViews, createNativeActorStorage } from '../../web/native-actor-storage.js';
-import * as NEW_STACK from '../../web/native-stack-storage.js';
+import { createNativeRuntimeMemory, nativeRuntimeAttachments } from '../../web/shared/native-runtime-memory.js';
+import { createNativeHeapRecordViews, createNativeActorStorage } from '../../web/petz/native-actor-storage.js';
+import * as NEW_STACK from '../../web/petz/native-stack-storage.js';
 import * as OLD_STACK from './native-stack-storage-reference.js';
-import * as NEW_BALLZ from '../../web/native-ballz-storage.js';
+import * as NEW_BALLZ from '../../web/petz/native-ballz-storage.js';
 import * as OLD_BALLZ from './native-ballz-storage-reference.js';
-import * as NEW_GROUPS from '../../web/native-raw-frame-groups.js';
+import * as NEW_GROUPS from '../../web/petz/native-raw-frame-groups.js';
 import * as OLD_GROUPS from './native-raw-frame-groups-reference.js';
-import * as NEW_POINTS from '../../web/native-frame-point-virtuals.js';
+import * as NEW_POINTS from '../../web/petz/native-frame-point-virtuals.js';
 import * as OLD_POINTS from './native-frame-point-virtuals-reference.js';
-import * as NEW_PHYSICS from '../../web/native-alpo-physics.js';
+import * as NEW_PHYSICS from '../../web/petz/native-alpo-physics.js';
 import * as OLD_PHYSICS from './native-alpo-physics-reference.js';
-import * as NEW_REGIONS from '../../web/native-region-add.js';
+import * as NEW_REGIONS from '../../web/petz/native-region-add.js';
 import * as OLD_REGIONS from './native-region-add-reference.js';
-import { NATIVE_MOUSE_SPRITE_TABLES } from '../../web/native-mouse-sprite-construction.js';
-import { NATIVE_BANNER_SPRITE_TABLES } from '../../web/native-banner-sprite-construction.js';
-import { NATIVE_UTILITY_SPRITE_VTABLES } from '../../web/native-pet-utility-sprites.js';
+import { NATIVE_MOUSE_SPRITE_TABLES } from '../../web/petz/native-mouse-sprite-construction.js';
+import { NATIVE_BANNER_SPRITE_TABLES } from '../../web/petz/native-banner-sprite-construction.js';
+import { NATIVE_UTILITY_SPRITE_VTABLES } from '../../web/petz/native-pet-utility-sprites.js';
 
 function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 // A trace recorder: objects become first-seen indexes, failures their class and message.

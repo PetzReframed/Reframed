@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,nativeActorRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeFilmstripLoading} from '../../web/native-filmstrip-loading.js';
-import {initializeNativeFilmstripCacheLifetime} from '../../web/native-filmstrip-cache-destruction.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativeTextureBitmap} from '../../web/native-texture-bitmap.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeFleaCircus,NATIVE_FLEA_CIRCUS as D} from '../../web/native-flea-circus.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,nativeActorRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
+import {initializeNativeFilmstripCacheLifetime} from '../../web/petz/native-filmstrip-cache-destruction.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativeTextureBitmap} from '../../web/petz/native-texture-bitmap.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeFleaCircus,NATIVE_FLEA_CIRCUS as D} from '../../web/petz/native-flea-circus.js';
 
 test('original Flea Circus plays both complete 41-frame acts and restores resting grabability',context=>{
  const loaded=spawnSync('.venv/Scripts/python.exe',['-c',"import base64;from pathlib import Path;from petz.assets import PeFile;from tools.petz.assets.source import game_file;print(base64.b64encode(PeFile(game_file('Resource/Toyz/Flea Circus.toy')).get('SPR','FLEA_X1')).decode())"],{encoding:'utf8',maxBuffer:2*1024*1024});assert.equal(loaded.status,0,loaded.stderr);

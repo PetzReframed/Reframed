@@ -33,12 +33,12 @@ STATE = r"""async(R,C,G,scene)=>{
 # Keep borrowed owners only in the harness to inspect lifetime after real travel.
 ARABIA = r"""async(R,C,G)=>{
  const {world:w,heap:h,manager:m}=R.owners,a=w.global66a820;
- const {nativeArabiaTables}=await import('/native-arabia-construction.js');
- const {nativeArabiaVaseLidTables}=await import('/native-arabia-vase-lid.js');
- const {createNativeFilmstripFrames}=await import('/native-filmstrip-frames.js');
+ const {nativeArabiaTables}=await import('/petz/native-arabia-construction.js');
+ const {nativeArabiaVaseLidTables}=await import('/petz/native-arabia-vase-lid.js');
+ const {createNativeFilmstripFrames}=await import('/petz/native-filmstrip-frames.js');
  // Loaded SPR rectangle lookup only: no playback, callback override, RNG or native writes.
  const frames=createNativeFilmstripFrames({});
- const {nativeKitchenPropKind}=await import('/native-kitchen-prop-tables.js');
+ const {nativeKitchenPropKind}=await import('/petz/native-kitchen-prop-tables.js');
  const tables=nativeArabiaTables(a.field0.module),lidTables=nativeArabiaVaseLidTables(a.field0.module);
  const all=m.actors.slice(0,m.actorCount).filter(Boolean),slots=[0xc88,0xc8c,0xc90,0xc94],lids=slots.map(o=>a['field'+o.toString(16)]);
  const ledges=Array.from({length:a.field65c},(_,i)=>h.readPointer(a.field658,i*4));
@@ -72,9 +72,9 @@ def assert_arabia_inventory(state):
 
 BEACH_INVENTORY = r"""async(R,C,G)=>{
  const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820;
- const{nativeBeachTables}=await import('/native-beach-construction.js');
- const{createNativeFilmstripFrames}=await import('/native-filmstrip-frames.js');
- const{createNativeAreaLookup}=await import('/native-area-lookup.js');
+ const{nativeBeachTables}=await import('/petz/native-beach-construction.js');
+ const{createNativeFilmstripFrames}=await import('/petz/native-filmstrip-frames.js');
+ const{createNativeAreaLookup}=await import('/petz/native-area-lookup.js');
  const t=nativeBeachTables(a.field0.module),frames=createNativeFilmstripFrames({}),crib=createNativeAreaLookup(w).find(w.global66a810,'Crib');
  const all=m.actors.slice(0,m.actorCount).filter(Boolean),slots=[0xc94,0xc98,0xc9c,0xca0],parts=slots.map(o=>a['field'+o.toString(16)]),kinds=['cloud','cloud','plane','wave'];
  const groups=[['Cloud1A','Cloud2A'],['Cloud1A','Cloud2A'],['planeright','planeleft'],['PropA']];
@@ -126,7 +126,7 @@ def assert_beach_reentry(first,second):
 
 SOUTH_SEAS_INVENTORY = r"""async(R,C,G)=>{
  const {world:w,heap:h,manager:m}=R.owners,a=w.global66a820;
- const {nativeSouthSeasTables}=await import('/native-south-seas-construction.js');
+ const {nativeSouthSeasTables}=await import('/petz/native-south-seas-construction.js');
  const t=nativeSouthSeasTables(a.field0.module),p=a.fieldc8c,s=p.execution,f=s.field3c24;
  const all=m.actors.slice(0,m.actorCount).filter(Boolean),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
  const parent=s.field3b64,host=parent===a?'South Seas':parent?.field32a?text(parent.field32a):'non-area';
@@ -286,7 +286,7 @@ def run(browser, origin, runtime, scenes, species=None):
                                                'shells': [r['module'] for r in before['toys'] if r['adjective2'] == 26]}
             print(json.dumps({'stage': 'temporary-before-refresh', 'runtime': runtime, **evidence}), flush=True)
             page.reload(wait_until='domcontentloaded')
-            page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+            page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
             poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
             evidence['startupArea'] = native(page, AREA)
             go(scene)

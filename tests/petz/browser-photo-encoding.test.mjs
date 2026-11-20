@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';import {fileURLToPath} from 'node:url';import {spawnSync} from 'node:child_process';
-import {encodePhotoPng,encodePhotoGif,readPhotoDib,validateEncodedPhoto} from '../../web/browser-photo-encoding.js';
+import {encodePhotoPng,encodePhotoGif,readPhotoDib,validateEncodedPhoto} from '../../web/shared/browser-photo-encoding.js';
 function dib(width,height,rgb,topDown=false){const stride=Math.ceil(width*3/4)*4,raw=new Uint8Array(40+stride*height),d=new DataView(raw.buffer);d.setUint32(0,40,true);d.setInt32(4,width,true);d.setInt32(8,topDown?-height:height,true);d.setUint16(12,1,true);d.setUint16(14,24,true);for(let y=0;y<height;y++)for(let x=0;x<width;x++){const p=40+(topDown?y:height-1-y)*stride+x*3,q=(y*width+x)*3;raw.set([rgb[q+2],rgb[q+1],rgb[q]],p);}return raw;}
 test('independent Windows image decoder preserves PNG and <=256-colour GIF pixels, orientation, odd stride and single image',{skip:process.platform!=='win32'&&'Requires Windows PowerShell and System.Drawing'},()=>{
  const folder=mkdtempSync(join(tmpdir(),'petz-camera-')),expect=new Map();try{

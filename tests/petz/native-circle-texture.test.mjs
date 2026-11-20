@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createNativeCircleTexture} from '../../web/native-circle-texture.js';
-import {texturePlacement} from '../../web/texture-placement.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createNativeCircleTexture} from '../../web/petz/native-circle-texture.js';
+import {texturePlacement} from '../../web/petz/texture-placement.js';
 function fixture(width=32,height=64){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeCircleTextureStackBytes:n=>new Uint8Array(n).fill(0xa5)};
  const alloc=n=>world.allocateNativePetConstruction(n),view=(raw,length,pointers=[])=>{const v=createNativeHeapRecordViews(heap,raw);for(const offset of pointers)v.pointers.add(offset);return v.record(0,length);};

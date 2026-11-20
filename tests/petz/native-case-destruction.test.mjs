@@ -1,12 +1,12 @@
-import {createNativeAlpoInitialization} from '../../web/native-alpo-initialization.js';
-import {createNativeTextureBitmap} from '../../web/native-texture-bitmap.js';
-import {createNativeSpriteLoading} from '../../web/native-sprite-loading.js';
+import {createNativeAlpoInitialization} from '../../web/petz/native-alpo-initialization.js';
+import {createNativeTextureBitmap} from '../../web/petz/native-texture-bitmap.js';
+import {createNativeSpriteLoading} from '../../web/petz/native-sprite-loading.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {createNativeCaseDestruction} from '../../web/native-case-destruction.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference,createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {createNativeCaseDestruction} from '../../web/petz/native-case-destruction.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference,createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),writes=[],world={...heap.hostServices,nextRandom:()=>20,getShlGlobals:()=>({flag2d:1}),global66a094:null,global66a810:{field50:0,field4c:null},getNativeCaseDestructionStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},actor=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc));world.global6658d0=heap.registerStaticStorage(new Uint8Array(0x2100));heap.bytes(world.global6658d0)[0x2000]=65;world.regCreateKeyExA=(...args)=>{args[7].field0={};return 0;};world.regSetValueExA=(_h,name,_r,type,bytes,n)=>{writes.push({name,type,bytes:bytes.slice(0,n)});return 0;};world.regCloseKey=()=>0;return{heap,world,actor,writes,api:createNativeCaseDestruction(world)};}
 test('actual Case scalar destruction saves three native values and retires every member/head/allocation',()=>{const f=fixture(),s=f.actor.execution,b=f.heap.bytes(f.actor),d=new DataView(b.buffer,b.byteOffset);[[-7,0x140],[-9,0x144],[4,0x148],[2,0x14c]].forEach(([x,o])=>d.setInt32(o,x,true));b.set([65,66,0],0x3e48);const ref=constructNativeSpriteReference(createNativeHeapRecordViews(f.heap,f.heap.registerStaticStorage(new Uint8Array(16))).record(0,16));ref.fieldc=f.actor;createNativeReferenceLink(f.world).link(ref,s.field43b0);f.api.invoke(f.actor,NATIVE_CASE_TABLES.root,0,1);assert.deepEqual(f.writes.map(x=>[x.name,x.type,x.bytes.length]),[['Case Size',3,4],['Case Spot',3,8],['Case SkinName',3,260]]);const point=new DataView(f.writes[1].bytes.buffer);assert.equal(point.getInt32(0,true),-1);assert.equal(point.getInt32(4,true),-3);assert.deepEqual([...f.writes[2].bytes.subarray(0,3)],[65,66,0]);assert.equal(ref.field4,ref);assert.equal(ref.field8,ref);assert.equal(f.heap.diagnostics().heapAllocations,0);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('Case scalar flag0 retains only outer allocation and captures center before option callbacks',()=>{const f=fixture(),s=f.actor.execution,base=f.world.regSetValueExA;s.field140=10;s.field148=20;s.field144=30;s.field14c=40;f.world.regSetValueExA=(...args)=>{const result=base(...args);s.field140=1000;f.heap.bytes(f.actor)[0x3e48]=90;return result;};f.api.invoke(f.actor,NATIVE_CASE_TABLES.root,0,0);assert.equal(new DataView(f.writes[1].bytes.buffer).getInt32(0,true),15);assert.equal(f.writes[2].bytes[0],90);assert.equal(f.heap.diagnostics().heapAllocations,1);assert.equal(f.heap.bytes(f.actor).length,0x43bc);});

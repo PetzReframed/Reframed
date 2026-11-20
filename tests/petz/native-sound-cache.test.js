@@ -1,4 +1,4 @@
-import { createNativeSoundCache } from "/native-sound-cache.js";
+import { createNativeSoundCache } from "/petz/native-sound-cache.js";
 
 export default async function(test, equal, assert) {
   const empty = [0, 0, 0, 0, 0];

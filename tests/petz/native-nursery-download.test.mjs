@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {createBorrowedNativeResourceLibrary} from '../../web/native-resource-library.js';
-import {createNativeNurseryInitialization} from '../../web/native-nursery-initialization.js';
-import {nativeNurseryTables,NATIVE_NURSERY_MODULE_SHA256} from '../../web/native-nursery-construction.js';
-import {isNativeDownloadAreaBannerTable,isNativeDownloadAreaDownloadTable} from '../../web/native-download-area-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
+import {createNativeNurseryInitialization} from '../../web/petz/native-nursery-initialization.js';
+import {nativeNurseryTables,NATIVE_NURSERY_MODULE_SHA256} from '../../web/petz/native-nursery-construction.js';
+import {isNativeDownloadAreaBannerTable,isNativeDownloadAreaDownloadTable} from '../../web/petz/native-download-area-construction.js';
 
 // Resource consumers and host registration are observed boundaries here.
 // Construction, both download initializers, region union, saved-list framing,

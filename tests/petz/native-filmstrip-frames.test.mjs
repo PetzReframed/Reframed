@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeFilmstripFrames } from '../../web/native-filmstrip-frames.js';
-import { createNativeTextureBitmapStorage } from '../../web/native-texture-bitmap.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeFilmstripFrames } from '../../web/petz/native-filmstrip-frames.js';
+import { createNativeTextureBitmapStorage } from '../../web/petz/native-texture-bitmap.js';
 function fixture() {
   const memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
   const sprite = (name, start, count, x, y, width, height) => {

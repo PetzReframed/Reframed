@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
-import { createNativeAlpoInitialization } from "../../web/native-alpo-initialization.js";
-import { saveNativeStackState, restoreNativeStackState } from "../../web/native-stack-state.js";
-import { createNativeStackDestruction } from "../../web/native-stack-destruction.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { createNativeAlpoInitialization } from "../../web/petz/native-alpo-initialization.js";
+import { saveNativeStackState, restoreNativeStackState } from "../../web/petz/native-stack-state.js";
+import { createNativeStackDestruction } from "../../web/petz/native-stack-destruction.js";
 
 function fixture() {
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });

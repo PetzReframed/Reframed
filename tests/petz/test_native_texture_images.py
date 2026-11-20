@@ -69,8 +69,8 @@ class NativeTextureImageTests(unittest.TestCase):
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createNativeTextureImages, createNativeTextureDataStorage,
-  NATIVE_TEXTURE_REMAP, NATIVE_TEXTURE_BAND_REMAP } from './web/native-texture-images.js';
-import { createNativeTextureStorage } from './web/native-texture-ownership.js';
+  NATIVE_TEXTURE_REMAP, NATIVE_TEXTURE_BAND_REMAP } from './web/petz/native-texture-images.js';
+import { createNativeTextureStorage } from './web/petz/native-texture-ownership.js';
 const tables = JSON.parse(fs.readFileSync(0, 'utf8'));
 assert.deepEqual(NATIVE_TEXTURE_REMAP.flat(), tables.slice(0, 100));
 assert.deepEqual(NATIVE_TEXTURE_BAND_REMAP.flat(), tables.slice(100));

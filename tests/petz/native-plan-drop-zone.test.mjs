@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePlanDropZone} from '../../web/native-plan-drop-zone.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePlanDropZone} from '../../web/petz/native-plan-drop-zone.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[],world={...heap.hostServices,getNativeDropZonePlanStackBytes:n=>new Uint8Array(n)},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution,plan={field4:22,field34:1,field38:0,field28:0,field14:{},field40:0};s.field0={address:0x5b88c0};s.field3d50={field0:{}};world.invokeNativeDropZonePlanVirtual=(a,t,slot,...args)=>{events.push([slot,...args]);return slot===0x33c?actor:1;};world.invokeNativeDropZonePlanManagerVirtual=(a,m,t,slot,...args)=>{events.push(['manager',slot,...args]);return plan;};return{heap,world,actor,s,plan,events,api:createNativePlanDropZone(world)};}
 test('22 initial mode1 publishes running status then jumps4 without movement',()=>{const f=fixture();f.plan.field34=0;f.plan.field28=1;f.api.execute(f.actor,f.plan);assert.equal(f.plan.field34,1);assert.deepEqual(f.events,[['manager',0x68,f.plan,4]]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('22 phase0 captures coordinates and table before movement flag store, signed size divides toward zero',()=>{for(const size of[-100,100]){const f=fixture();f.s.field3e04=size;f.s.field4b70=17;f.s.field4b74=-8;const table=f.s.field0;Object.defineProperty(f.s,'flag3d71',{set(v){assert.equal(v,0);f.s.field0={};f.s.field4b70=99;}});f.world.invokeNativeDropZonePlanVirtual=(a,t,slot,...args)=>{if(slot===0x6b4){assert.equal(t,table);assert.deepEqual(args,[17,-8]);}};f.api.execute(f.actor,f.plan);assert.equal(f.s.field3d5c,Math.trunc(size/3));assert.equal(f.plan.field4c,8);}});

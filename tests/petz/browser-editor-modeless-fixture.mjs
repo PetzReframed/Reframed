@@ -1,12 +1,12 @@
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeApplicationUiResources} from '../../web/native-application-ui-resources.js';
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createBrowserWindowPlatform} from '../../web/browser-window-platform.js';
-import {createBrowserApplicationMenuPlatform} from '../../web/browser-application-menu-platform.js';
-import {createBrowserIntroDialogPlatform} from '../../web/browser-intro-dialog-platform.js';
-import {createNativeEditorPage} from '../../web/native-editor-page.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeApplicationUiResources} from '../../web/petz/native-application-ui-resources.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserWindowPlatform} from '../../web/petz/browser-window-platform.js';
+import {createBrowserApplicationMenuPlatform} from '../../web/shared/browser-application-menu-platform.js';
+import {createBrowserIntroDialogPlatform} from '../../web/petz/browser-intro-dialog-platform.js';
+import {createNativeEditorPage} from '../../web/petz/native-editor-page.js';
 
 // Original templates, menu and recovered ShowPage; the callback is deliberately
 // a platform probe, not a substitute for the Editor's native message handlers.

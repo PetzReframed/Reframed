@@ -1,7 +1,7 @@
 // Browser regression helper: real public adoption constructs the pet. Only the
 // first adult LnZ seed is a controlled input; parsing, textures and genetics run.
-import {createNativeLnzLoading} from '../../web/native-lnz-loading.js';
-import {getNativeBreedVtableEvidence} from '../../web/native-breed-startup-values.js';
+import {createNativeLnzLoading} from '../../web/petz/native-lnz-loading.js';
+import {getNativeBreedVtableEvidence} from '../../web/petz/native-breed-startup-values.js';
 const requireValue=(ok,message)=>{if(!ok)throw Error(message);};
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 export function installSeed(R,{breed,seed}){

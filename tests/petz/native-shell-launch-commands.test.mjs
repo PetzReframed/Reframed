@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeShellStorage,createNativeShellOptionsStorage} from '../../web/native-shell-construction.js';
-import {initializeNativeErrorMessageGlobals} from '../../web/native-error-message.js';
-import {createNativeShellLaunchCommands,NATIVE_WEB_CONFIRMATION_DIALOG} from '../../web/native-shell-launch-commands.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeShellStorage,createNativeShellOptionsStorage} from '../../web/petz/native-shell-construction.js';
+import {initializeNativeErrorMessageGlobals} from '../../web/petz/native-error-message.js';
+import {createNativeShellLaunchCommands,NATIVE_WEB_CONFIRMATION_DIALOG} from '../../web/petz/native-shell-launch-commands.js';
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),text=b=>b===null?null:String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const STRINGS={0x1e78:'Afx:400000:b:1486:6:50cf',0x1e79:'Ubi Soft Entertainment, Inc. Petz Publisher Copyright 2002',0x1eb3:'\\publisher.exe',0x1eaf:'\\Resource\\Online\\pfmpetz.url',
  0x158f:'Error Starting Screen Saver',0x1590:'Sorry: ',0x15a9:'Error Opening Petz Publisher',0x15aa:'Publisher: ',0x15af:'Error Opening Web Fun Pack',0x15b0:'Fun Pack: ',0x1582:'Error Accessing Web Site',0x1581:'Web: '};

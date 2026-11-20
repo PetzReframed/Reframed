@@ -2,13 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { createNativeLnzClothingAdded } from "../../web/native-lnz-clothing-added.js";
+import { createNativeLnzClothingAdded } from "../../web/petz/native-lnz-clothing-added.js";
 import { createNativeLnzClothingConstruction,
-  createNativeLnzClothingStorage } from "../../web/native-lnz-clothing-construction.js";
-import { createNativeTextureStorage } from "../../web/native-texture-ownership.js";
-import { createNativeTextureDataStorage } from "../../web/native-texture-images.js";
-import { createNativeTextureCacheStorage } from "../../web/native-texture-sources.js";
-import { createNativeRawMemory } from "../../web/native-raw-memory.js";
+  createNativeLnzClothingStorage } from "../../web/petz/native-lnz-clothing-construction.js";
+import { createNativeTextureStorage } from "../../web/petz/native-texture-ownership.js";
+import { createNativeTextureDataStorage } from "../../web/petz/native-texture-images.js";
+import { createNativeTextureCacheStorage } from "../../web/petz/native-texture-sources.js";
+import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
 
 const encode = text => new TextEncoder().encode(`${text}\0`);
 const decode = bytes => new TextDecoder().decode(bytes.subarray(0, bytes.indexOf(0)));

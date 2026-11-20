@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativePetUtilitySprites, NATIVE_UTILITY_SPRITE_VTABLES as T,
-  NATIVE_UTILITY_SPRITE_VBTABLE, NATIVE_UTILITY_UPDATE_VBTABLE } from "../../web/native-pet-utility-sprites.js";
-import { NATIVE_PET_CONSTRUCTION_VTABLES } from "../../web/native-pet-construction.js";
-import { NATIVE_REFERENCE_LINK_BASE_VTABLE } from "../../web/native-reference-link.js";
+  NATIVE_UTILITY_SPRITE_VBTABLE, NATIVE_UTILITY_UPDATE_VBTABLE } from "../../web/petz/native-pet-utility-sprites.js";
+import { NATIVE_PET_CONSTRUCTION_VTABLES } from "../../web/petz/native-pet-construction.js";
+import { NATIVE_REFERENCE_LINK_BASE_VTABLE } from "../../web/petz/native-reference-link.js";
 
 function fixture() {
   const actor = { execution: {} }, actors = [], allocations = [], frees = [], events = [];

@@ -31,7 +31,7 @@ ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local' / 'import-from' / 'browser'
 PETZ4_CAT = ROOT / 'local' / 'import-from' / 'pets' / 'Cotton.pet'
 ROSTER = "R=>{const {world,heap}=R.owners;return Array.from({length:world.global66aa04},(_,i)=>{const b=heap.bytes(world.global66aa00,i*0x430+2,256);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));});}"
-STORED = r"""async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return (await store.loadFiles()).map(f=>({path:f.path,version:new DataView(f.bytes.buffer,f.bytes.byteOffset).getInt32(0x318,true)})).sort((a,b)=>a.path<b.path?-1:1);}finally{store.close();}}"""
+STORED = r"""async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return (await store.loadFiles()).map(f=>({path:f.path,version:new DataView(f.bytes.buffer,f.bytes.byteOffset).getInt32(0x318,true)})).sort((a,b)=>a.path<b.path?-1:1);}finally{store.close();}}"""
 CASE_SLOT = """R=>{const {world,heap,windows}=R.owners,actor=world.global66ab54,shell=world.getShlGlobals(),b=heap.bytes(actor,0x3c74,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();return{x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/client.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/client.clientHeight};}"""
 
 

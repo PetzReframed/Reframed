@@ -42,13 +42,13 @@ def main(worker=False):
       route.fulfill(response=response,body=source)
      page.route('**/native-runtime-memory.js',instrument_memory)
     response=page.goto(origin+('/' if worker else '/?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
-    page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     page.evaluate('(value)=>window.nativeMenuExit=value',menu_exit)
     page.evaluate('(value)=>window.populatedClose=value',populated)
     original_path=fixture_pet_path('Pouncer');original=None;admission=None
     if populated:
      original=original_path.read_bytes()
-     page.evaluate("async()=>{window.petStoreModule=await import('/browser-native-pet-storage.js');window.savedPetChecks=await import('/tests/petz/native-application-persistence-fixture.js');}")
+     page.evaluate("async()=>{window.petStoreModule=await import('/petz/browser-native-pet-storage.js');window.savedPetChecks=await import('/tests/petz/native-application-persistence-fixture.js');}")
      page.locator('input[type=file]').set_input_files(str(original_path))
      page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
     def poll(expression,arg=None,timeout=90):
@@ -110,7 +110,7 @@ def main(worker=False):
     assert app['stack']=={'frames':0,'bytes':0} and app['display']['leases']==0,app
     assert app['messages']['timers']==0 and not app['messages']['faulted'],app
     assert intro==['2006','2007'],intro;assert not offline,offline;assert not errors,errors;assert not failures,failures
-    assert not any(url.endswith('/simulation-clock.js') for url in requests),requests
+    assert not any(url.endswith('/petz/simulation-clock.js') for url in requests),requests
     canvas=page.evaluate("()=>{const c=document.querySelector('[role=menubar]').parentElement.querySelector('canvas');const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data,colors=new Set();for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);return{width:c.width,height:c.height,colors:colors.size};}")
     assert canvas['colors']>1,canvas
     durable_before_close=None
@@ -171,7 +171,7 @@ def main(worker=False):
      persisted=page.evaluate("async()=>{const store=await petStoreModule.openBrowserNativePetStorage();try{const f=(await store.loadFiles()).find(f=>f.name==='Pouncer.pet');if(!f)throw Error('Shutdown lost durable Pouncer');return{name:f.name,id:f.id,bytes:f.bytes.length,encoded:btoa(Array.from(f.bytes,b=>String.fromCharCode(b)).join(''))};}finally{store.close();}}")
      encoded=persisted.pop('encoded');saved=base64.b64decode(encoded);assert saved!=original;assert hashlib.sha256(saved).hexdigest()==persisted['id'];assert original_path.read_bytes()==original
      artifact=Path('local')/('native-populated-close-Pouncer.pet' if live_ticks==10 else f'native-populated-close-{live_ticks}-Pouncer.pet');artifact.write_bytes(saved);persisted['artifact']=str(artifact)
-     editor=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--input-type=module','-e',"import * as p from '../Petz5OnlineEditor/web/pet-save.js';import fs from 'node:fs';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),h=p.inspectPetHeader(b),original=p.inspectPetHeader(new Uint8Array(fs.readFileSync('"+original_path.as_posix()+"')));for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(h[k],original[k],k);assert.equal(h.name,'Pouncer');assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);console.log(JSON.stringify({name:h.name,checksum:true}));"],input=encoded,text=True,capture_output=True)
+     editor=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--input-type=module','-e',"import * as p from '../Petz5OnlineEditor/web/petz/pet-save.js';import fs from 'node:fs';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),h=p.inspectPetHeader(b),original=p.inspectPetHeader(new Uint8Array(fs.readFileSync('"+original_path.as_posix()+"')));for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(h[k],original[k],k);assert.equal(h.name,'Pouncer');assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);console.log(JSON.stringify({name:h.name,checksum:true}));"],input=encoded,text=True,capture_output=True)
      assert editor.returncode==0,editor.stderr;persisted['independentEditor']=json.loads(editor.stdout)
      native_env=dict(os.environ,PETZ_CLOSED_PET_FILE=str(artifact.resolve()))
      native=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--test','--test-name-pattern=closed-session durable Pouncer','tests/petz/native-closed-pet-original.test.mjs'],env=native_env,text=True,encoding='utf-8',capture_output=True,timeout=120)

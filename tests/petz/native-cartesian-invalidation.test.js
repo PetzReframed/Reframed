@@ -1,10 +1,10 @@
-import { createNativeCartesianInvalidation } from "/native-cartesian-invalidation.js";
+import { createNativeCartesianInvalidation } from "/petz/native-cartesian-invalidation.js";
 import {
   createNativeCartesianPoseCache,
   createNativeCartesianPoseFrame,
   createNativeCartesianPoseState,
-} from "/native-cartesian-pose-cache.js";
-import { createNativeFatnessOffsets } from "/native-fatness-offsets.js";
+} from "/petz/native-cartesian-pose-cache.js";
+import { createNativeFatnessOffsets } from "/petz/native-fatness-offsets.js";
 
 function fixture() {
   const actor = {}, calls = [];

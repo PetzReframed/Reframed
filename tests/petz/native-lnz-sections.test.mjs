@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeLnzSections, compareNativeLnzSectionNames } from "../../web/native-lnz-sections.js";
-import { createNativeTextureStorage } from "../../web/native-texture-ownership.js";
-import { createNativeTextureDataStorage } from "../../web/native-texture-images.js";
-import { createNativeTextureCacheStorage } from "../../web/native-texture-sources.js";
-import { createNativeRawMemory } from "../../web/native-raw-memory.js";
+import { createNativeLnzSections, compareNativeLnzSectionNames } from "../../web/petz/native-lnz-sections.js";
+import { createNativeTextureStorage } from "../../web/petz/native-texture-ownership.js";
+import { createNativeTextureDataStorage } from "../../web/petz/native-texture-images.js";
+import { createNativeTextureCacheStorage } from "../../web/petz/native-texture-sources.js";
+import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
 
 const bytes = value => Uint8Array.from([...value].map(c => c.charCodeAt(0)).concat(0));
 const item = (name, lines = []) => ({

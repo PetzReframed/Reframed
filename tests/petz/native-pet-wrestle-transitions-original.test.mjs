@@ -1,17 +1,17 @@
-import {createNativePlanPeerCombat} from '../../web/native-plan-peer-combat.js';
-import {createNativePetState} from '../../web/native-pet-state.js';
-import {createNativePetWrestleTransitions} from '../../web/native-pet-wrestle-transitions.js';
+import {createNativePlanPeerCombat} from '../../web/petz/native-plan-peer-combat.js';
+import {createNativePetState} from '../../web/petz/native-pet-state.js';
+import {createNativePetWrestleTransitions} from '../../web/petz/native-pet-wrestle-transitions.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {createNativePetSaveSynchronization} from '../../web/native-pet-save-synchronization.js';
-import {createNativePetSaveFraming} from '../../web/native-pet-save-framing.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {createNativePetSaveWriting} from '../../web/native-pet-save-writing.js';
-import {createNativePetSaveOutput} from '../../web/native-pet-save-output.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {createNativePetSaveSynchronization} from '../../web/petz/native-pet-save-synchronization.js';
+import {createNativePetSaveFraming} from '../../web/petz/native-pet-save-framing.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
+import {createNativePetSaveOutput} from '../../web/petz/native-pet-save-output.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 // Explicit component phases exercise real decisions/handlers. This is not a
 // natural interaction or numeric relationship-change acceptance test.
 test('original Pouncer selected wrestling transitions75 and78 preserve native defaults and compatible saves',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor,descriptor})=>{

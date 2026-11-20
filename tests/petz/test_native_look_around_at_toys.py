@@ -21,7 +21,7 @@ class LookAroundEvidence(unittest.TestCase):
   root=Path(os.environ['PETZ_GAME_DIR']);p=pefile.PE(str(root/'Petz 5.exe'));exports={x.ordinal:x.address+0x400000 for x in p.DIRECTORY_ENTRY_EXPORT.symbols}
   for a,n,d in [(0x5423c0,55,'d5de46e336583a37a41656a3230939642b83842365e0b8a49d4b67f9e07e8463'),(0x55eb10,204,'04953ba3aabbd9433804f23c05515b55ba6fa6220b1b6cb69a971996cb6fa3ea'),(0x4f4a00,38,'01c5254e2c908174ed1d80a55ad178f8e8fe869b27926107703d7218077a800d')]:self.assertEqual(hashlib.sha256(p.get_data(a-0x400000,n)).hexdigest(),d)
   for table,target in [(0x5be5d8,0x5423c0),(0x5bed38,0x55eb10)]:self.assertEqual(struct.unpack('<I',p.get_data(table+4-0x400000,4))[0],target)
-  rows=[json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}',(Path(__file__).parents[2]/'web/native-breed-startup-values.js').read_text())];self.assertEqual(len(rows),32)
+  rows=[json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}',(Path(__file__).parents[2]/'web/petz/native-breed-startup-values.js').read_text())];self.assertEqual(len(rows),32)
   for row in rows:
    m=pefile.PE(str(root/'Resource'/('Catz' if row['name'].endswith('.cat') else 'Dogz')/row['name']));imports={x.address:x.ordinal for d in m.DIRECTORY_ENTRY_IMPORT for x in d.imports}
    for slot,target in [(0x6bc,0x4f4a00),(0x3a8,0x4b7330)]:

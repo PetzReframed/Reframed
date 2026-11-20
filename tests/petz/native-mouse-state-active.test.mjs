@@ -1,11 +1,11 @@
-import {createNativeAreaStorage,NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {createNativePetUtilitySprites} from '../../web/native-pet-utility-sprites.js';
+import {createNativeAreaStorage,NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {createNativePetUtilitySprites} from '../../web/petz/native-pet-utility-sprites.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeMouseStateMachine} from '../../web/native-mouse-state-machine.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativeMouseStateActive} from '../../web/native-mouse-state-active.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeMouseStateMachine} from '../../web/petz/native-mouse-state-machine.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeMouseStateActive} from '../../web/petz/native-mouse-state-active.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeMouseActiveStackBytes:(_a,n)=>new Uint8Array(n).fill(165),getShlGlobals:()=>({field30:1,flag2b:0}),global66a094:null,nextRandom:()=>40,nextMilliseconds:()=>170},actor=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),events=[];actor.execution.flag3d5c=0;world.invokeNativeMouseActivationVirtual=(a,t,slot,...args)=>{events.push([slot,...args]);if(slot===0x4a4)return actor;if(slot===0x34){args[0].field0=15;args[0].field4=25;return args[0];}if(slot===0x4a0)return 1;return 0;};world.popNativeMouseActiveScript=()=>0;world.moveNativeMouseActiveToCurrent=(_m,a,i)=>events.push(['move',a,i]);world.changeNativeMouseEmbeddedState4cbbd0=(a,id)=>events.push(['change',id]);return{heap,world,actor,events,api:createNativeMouseStateActive(world)};}
 test('leave still follows the host target before skipping the update body',()=>{const f=fixture();f.api.execute(f.actor,0,1);assert.deepEqual(f.events.map(x=>x[0]),[0x4a4,0x34,0x38]);assert.deepEqual(f.events[2].slice(2),[15,25]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('ordinary entry resets fields, transfers scene membership, clears contact and queues action22',()=>{const f=fixture(),s=f.actor.execution;s.field3d90.fieldc={};s.field3d7c={};s.field3d68=99;s.field3d6c=99;s.flag3d64=1;f.api.execute(f.actor,1,1);assert.equal(s.field3d68,0);assert.equal(s.field3d6c,20);assert.equal(s.flag3d64,0);assert.equal(s.flag3da3,1);assert.equal(s.field3d9c,null);assert.deepEqual(f.events.map(x=>x[0]),[0x4a4,0x34,0x38,'move',0x350,0xdc,0xac]);assert.deepEqual(f.events.at(-1),[0xac,22,-1,0]);});

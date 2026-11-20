@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeEditorDelete,retireNativeEditorSavedArea,clearNativeEditorSavedHost} from '../../web/native-editor-delete.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
-import {createNativeAreaRegistration} from '../../web/native-area-registration.js';
-import {NATIVE_OBERON_REFERENCE_VTABLE} from '../../web/native-oberon-construction.js';
-import {createNativeHostInitialization} from '../../web/native-host-initialization.js';
+import {createNativeEditorDelete,retireNativeEditorSavedArea,clearNativeEditorSavedHost} from '../../web/petz/native-editor-delete.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
+import {createNativeAreaRegistration} from '../../web/petz/native-area-registration.js';
+import {NATIVE_OBERON_REFERENCE_VTABLE} from '../../web/petz/native-oberon-construction.js';
+import {createNativeHostInitialization} from '../../web/petz/native-host-initialization.js';
 const tables=nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'});
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getShlGlobals:()=>({field378:0})},registration=createNativeAreaRegistration(world);

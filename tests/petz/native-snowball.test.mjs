@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeAlpoConstruction} from '../../web/native-alpo-construction.js';
-import {createNativeSnowball} from '../../web/native-snowball.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeAlpoConstruction} from '../../web/petz/native-alpo-construction.js';
+import {createNativeSnowball} from '../../web/petz/native-snowball.js';
 const module={container:'Toyz/Snowballz.toy'},table={module},rect={field0:-10,field4:100,field8:10,fieldc:120};
 // Shared Alpo storage isolates each selected Snowball state. Full factory and
 // original-resource acceptance follows separately; these cases do not claim

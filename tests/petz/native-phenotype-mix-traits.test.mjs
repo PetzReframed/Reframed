@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {createNativeLnzConstruction} from '../../web/native-lnz-construction.js';
-import {createNativeLnzAppearanceSelection} from '../../web/native-lnz-appearance-selection.js';
-import {createNativePhenotypeConstruction} from '../../web/native-phenotype-construction.js';
-import {createNativePhenotypeAncestors} from '../../web/native-phenotype-ancestors.js';
-import {createNativeLnzDestruction} from '../../web/native-lnz-destruction.js';
-import {createNativePhenotypeMixTraits} from '../../web/native-phenotype-mix-traits.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {createNativeLnzConstruction} from '../../web/petz/native-lnz-construction.js';
+import {createNativeLnzAppearanceSelection} from '../../web/petz/native-lnz-appearance-selection.js';
+import {createNativePhenotypeConstruction} from '../../web/petz/native-phenotype-construction.js';
+import {createNativePhenotypeAncestors} from '../../web/petz/native-phenotype-ancestors.js';
+import {createNativeLnzDestruction} from '../../web/petz/native-lnz-destruction.js';
+import {createNativePhenotypeMixTraits} from '../../web/petz/native-phenotype-mix-traits.js';
 // Virtual actions are explicit unit boundaries; selector, intrusive ancestors,
 // complete LnZ copying and final availability publication use actual defaults.
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});let stack;const w={...h.hostServices,getNativePhenotypeMixTraitsStackBytes:n=>(stack=new Uint8Array(n).fill(0xa5))},a=w.allocateNativePetConstruction,select=createNativeLnzAppearanceSelection(w),construct=createNativePhenotypeConstruction(w),input=construct.construct(a(120)),output=construct.construct(a(120)),owner=input.field70;w.freeNativePetConstruction(owner.field10);owner.field10=a(0x1e274);owner.field18=1;select.constructRows(owner.field10,0,1);owner.field14=1;for(let i=0;i<25;i++)input['field'+(i*4).toString(16)]=0;input.field8=120;input.field5c=13;input.field60=-17;input.field74=123;const source=select.lnz(owner.field10,0),r=createNativeLnzStorage(h,a(0x1ec8c),0,0x1ec8c);createNativeLnzConstruction(w).construct(r,null);r.field1ebfc=output;source.field118e4=5;source.field118e8=-10;source.field118d8=10;source.field118ec=82;source.field118f0=20;source.field118f4=17;source.field118f8=31;const calls=[];w.invokeNativePhenotypeMixHelperVirtual=(receiver,table,slot,...args)=>{calls.push([slot,...args]);return slot===0x30?1:undefined;};return{h,w,r,input,output,source,calls,get stack(){return stack;},run:()=>createNativePhenotypeMixTraits(w).mix(r,input),retire(){createNativeLnzDestruction(w).destroy(r);w.freeNativePetConstruction(r);for(const p of[output,input]){createNativePhenotypeAncestors(w).destroyReference(p.field64);w.freeNativePetConstruction(p);}}};}

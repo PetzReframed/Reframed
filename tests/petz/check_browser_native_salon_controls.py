@@ -22,7 +22,7 @@ from tests.petz.check_browser_native_goto import AREA
 
 ROOT = Path(__file__).resolve().parents[2]
 STATE = r'''async R=>{const{world:w,heap:h,manager:m}=R.owners,c=w.global66ab98,s=c.execution,k=w.global66ab54,ks=k.execution;
- const{createNativeFilmstripFrames}=await import('/native-filmstrip-frames.js'),{nativeLoadInfoRows}=await import('/native-breed-load-info.js');const frames=createNativeFilmstripFrames(w),text=b=>String.fromCharCode(...b).split('\0')[0],rect=r=>[r.field0,r.field4,r.field8,r.fieldc];
+ const{createNativeFilmstripFrames}=await import('/petz/native-filmstrip-frames.js'),{nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js');const frames=createNativeFilmstripFrames(w),text=b=>String.fromCharCode(...b).split('\0')[0],rect=r=>[r.field0,r.field4,r.field8,r.fieldc];
  const tok=x=>x?h.token(x):null,actor=x=>!x?null:{token:tok(x),isCase:x===k,isCloset:x===c,module:x.execution?.field0?.module?.container??null,table:x.execution?.field0?.address??null};
  const vectorBytes=p=>{const b=h.bytes(h.owner(p)),off=h.bytes(p).byteOffset-b.byteOffset;return new DataView(b.buffer,b.byteOffset+off,b.length-off);},cells=vectorBytes(s.field3d00.field0),thumbs=s.field3cbc.field0;
  const rows=nativeLoadInfoRows(s.field3ca4.field0),items=[];
@@ -146,7 +146,7 @@ def run(browser, origin, runtime, out, result):
             save('initial-close', snapshot=result['initialCloseSnapshot'])
         check_closed(result['closedInitial'])
         session.page.reload()
-        session.page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        session.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         session.page.get_by_role('button', name='Run', exact=True).click()
         deadline = time.monotonic() + 120
         while True:

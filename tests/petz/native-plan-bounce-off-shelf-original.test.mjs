@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalInsertion} from '../../web/native-goal-insertion.js';
-import {createNativePetAreaExit} from '../../web/native-pet-area-exit.js';
-import {runNativeSynchronousTask} from '../../web/native-runtime-continuation.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalInsertion} from '../../web/petz/native-goal-insertion.js';
+import {createNativePetAreaExit} from '../../web/petz/native-pet-area-exit.js';
+import {runNativeSynchronousTask} from '../../web/petz/native-runtime-continuation.js';
 
 // Found by the garden browser check (worker runtime): the game stopped with "Native runtime memory
 // requires owned allocation" when a cat bounced off the Case's shelf. GoalInsanity (Goal 46, 5415b0)

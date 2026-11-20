@@ -1,50 +1,50 @@
 import {captureFixtureDescriptorOwnership} from './native-fixture-descriptor-retirement.js';
 import {captureFixtureFailedAdmissionHeap} from './native-fixture-failed-admission-heap.js';
-import {nativePigsBunniesFilePath} from '../../web/native-pigs-bunnies.js';
-import {createNativeShellMenuBitmap} from '../../web/native-shell-menu-bitmap.js';
+import {nativePigsBunniesFilePath} from '../../web/petz/native-pigs-bunnies.js';
+import {createNativeShellMenuBitmap} from '../../web/petz/native-shell-menu-bitmap.js';
 import {loadNativeSavedCatalogForLaunchFixture} from './native-launch-day-fixture.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {NATIVE_DOOR_TABLES} from '../../web/native-adoption-door.js';
-import {createNativeApplicationCaseMessages} from '../../web/native-application-case-messages.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_DOOR_TABLES} from '../../web/petz/native-adoption-door.js';
+import {createNativeApplicationCaseMessages} from '../../web/petz/native-application-case-messages.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
-import {createNativeShellMediaResources} from '../../web/native-shell-media-resources.js';
-import {createBrowserShellBitmapPlatform} from '../../web/browser-shell-bitmap-platform.js';
-import {createNativeCasePetPopup} from '../../web/native-case-pet-popup.js';
-import {createBrowserMenuPlatform} from '../../web/browser-menu-platform.js';
-import {createNativeCaseIconCache} from '../../web/native-case-icon-cache.js';
-import {createNativeShellStartupMedia} from '../../web/native-shell-startup-media.js';
-import {createNativeApplicationConstruction} from '../../web/native-application-construction.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
+import {createNativeShellMediaResources} from '../../web/petz/native-shell-media-resources.js';
+import {createBrowserShellBitmapPlatform} from '../../web/petz/browser-shell-bitmap-platform.js';
+import {createNativeCasePetPopup} from '../../web/petz/native-case-pet-popup.js';
+import {createBrowserMenuPlatform} from '../../web/petz/browser-menu-platform.js';
+import {createNativeCaseIconCache} from '../../web/petz/native-case-icon-cache.js';
+import {createNativeShellStartupMedia} from '../../web/petz/native-shell-startup-media.js';
+import {createNativeApplicationConstruction} from '../../web/petz/native-application-construction.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
 import {runNativeFamilyRoomFixture} from './native-family-room-startup-fixture.js';
-import {createNativeStartupResourcesFromPayload} from '../../web/native-texture-resources.js';
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
-import {createNativeBreedModulePlatform} from '../../web/native-breed-module-platform.js';
-import {createNativeResourceLibrary} from '../../web/native-resource-library.js';
-import {createNativeBreedLoadInfo} from '../../web/native-breed-load-info.js';
-import {createNativePetRegistryLoading} from '../../web/native-pet-registry-loading.js';
-import {nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {nativePetSaveOutputHostServices} from '../../web/native-pet-save-output.js';
-import {createNativeLnzSaveStreamPlatform} from '../../web/native-lnz-save-stream-platform.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
-import {createBrowserCursorPlatform} from '../../web/browser-cursor-platform.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeModuleUnloading} from '../../web/native-module-unloading.js';
+import {createNativeStartupResourcesFromPayload} from '../../web/petz/native-texture-resources.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
+import {createNativeBreedModulePlatform} from '../../web/petz/native-breed-module-platform.js';
+import {createNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
+import {createNativeBreedLoadInfo} from '../../web/petz/native-breed-load-info.js';
+import {createNativePetRegistryLoading} from '../../web/petz/native-pet-registry-loading.js';
+import {nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {nativePetSaveOutputHostServices} from '../../web/petz/native-pet-save-output.js';
+import {createNativeLnzSaveStreamPlatform} from '../../web/petz/native-lnz-save-stream-platform.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createBrowserCursorPlatform} from '../../web/petz/browser-cursor-platform.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeModuleUnloading} from '../../web/petz/native-module-unloading.js';
 import {installNativeWorldFrameScratch} from './native-world-frame-fixture.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createNativeScreenSurface} from '../../web/native-screen-surface.js';
-import {createNativeLineScanlines} from '../../web/native-line-scanlines.js';
-import {createNativeBallzDrawing} from '../../web/native-ballz-drawing.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createNativeBannerGlobals} from '../../web/native-banner-globals.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createNativeScreenSurface} from '../../web/petz/native-screen-surface.js';
+import {createNativeLineScanlines} from '../../web/petz/native-line-scanlines.js';
+import {createNativeBallzDrawing} from '../../web/petz/native-ballz-drawing.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createNativeBannerGlobals} from '../../web/petz/native-banner-globals.js';
 
-import {createBrowserPerformanceCounter} from '../../web/browser-system-time.js';
-import {createBrowserUuidPlatform} from '../../web/browser-uuid-platform.js';
+import {createBrowserPerformanceCounter} from '../../web/shared/browser-system-time.js';
+import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
 import {readFileSync} from 'node:fs';
-import {createNativeMouseResourcesFromPayload} from '../../web/native-mouse-resources.js';
-import {createNativeWorldControllerConstruction} from '../../web/native-world-controller-construction.js';
-import {createNativeApplicationWorldInitialization} from '../../web/native-application-world-initialization.js';
-import {createNativeBannerSpriteConstruction} from '../../web/native-banner-sprite-construction.js';
-import {createNativeAlpoIdAllocation} from '../../web/native-alpo-id-allocation.js';
+import {createNativeMouseResourcesFromPayload} from '../../web/petz/native-mouse-resources.js';
+import {createNativeWorldControllerConstruction} from '../../web/petz/native-world-controller-construction.js';
+import {createNativeApplicationWorldInitialization} from '../../web/petz/native-application-world-initialization.js';
+import {createNativeBannerSpriteConstruction} from '../../web/petz/native-banner-sprite-construction.js';
+import {createNativeAlpoIdAllocation} from '../../web/petz/native-alpo-id-allocation.js';
 
 // Opt-in (mice): the end of production startup before any pet is admitted.
 // Oberon (4ccac0) builds the global banner (4b3d10/4b3f10); then world
@@ -56,7 +56,7 @@ import {createNativeAlpoIdAllocation} from '../../web/native-alpo-id-allocation.
 async function installStartupMice({world,heap,provider,source}){
  await createNativeMouseResourcesFromPayload({payload:source.mouse,moduleRegistry:provider.moduleRegistry});
  // Production's automatic-stack providers (each takes its size last).
- const application=readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8');
+ const application=readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8');
  for(const name of new Set([...[...application.matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1))),...[...application.matchAll(/getNative(\w+)StackBytes[=:]/g)].map(m=>m[1])]))world[`getNative${name}StackBytes`]??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
  world.getNativeApplicationWorldStackBytes??=n=>new Uint8Array(n).fill(0xa5);
  if(world.global66a240===null||world.global66a240===undefined){const raw=world.allocateNativePetConstruction(0x3ec4);heap.bytes(raw).fill(0);const banners=createNativeBannerSpriteConstruction(world);world.global66a240=banners.construct(raw,1);banners.initialize(world.global66a240,createNativeAlpoIdAllocation(null,world).getUniqueId(1000));}

@@ -1,10 +1,10 @@
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePetBiorhythmUpdate} from '../../web/native-pet-biorhythm-update.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {createNativePetBiorhythmUpdate} from '../../web/petz/native-pet-biorhythm-update.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 const heap=()=>createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
 function fixture(){
  const memory=heap(),raw=memory.hostServices.allocateNativePetConstruction(9*44),traits=nativePetzInfoTraits(raw);
@@ -72,7 +72,7 @@ test('periodic retained references really unlink on native exception, with 2520 
 
 test('verified installed breed table uses real trait mapping instead of unknown virtual fallback',async t=>{
  const {readFileSync,existsSync}=await import('node:fs');
- const {createNativeBreedStartupValues}=await import('../../web/native-breed-startup-values.js');
+ const {createNativeBreedStartupValues}=await import('../../web/petz/native-breed-startup-values.js');
  const path=(process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Resource/Catz/Alley Cat.cat';
  if(!existsSync(path)){t.skip('Original Alley module unavailable');return;}
  const {actor,traits}=fixture(),values=await createNativeBreedStartupValues({},new Uint8Array(readFileSync(path)),{});
@@ -102,7 +102,7 @@ test('Trait increase/decrease captures prior value before live setter table and 
 test('periodic request keeps countdown and tail publication ordered across suspension and native failure',()=>{for(const fail of[false,true]){const {actor}=fixture();const s=actor.execution;s.field3e40=0;s.flag4a74=7;s.field3d50={field0:{address:0x5bf1ec}};let requests=0;const world={nextUnixTime:()=>101,getNativeNullSprite:()=>null,getShell:()=>({flag2b:0,field274:1}),invokeNativeBiorhythmVirtual:(_a,_t,slot)=>slot===0x908?null:slot===0x72c?50:0,invokeNativeBiorhythmManagerVirtual:()=>{requests++;return(function*(){yield 'save';if(fail)throw {nativeCode:7};})();}};const task=createNativePetBiorhythmUpdate(world).handleBiorhythmsTask(actor);assert.equal(task.next().value,'save');assert.equal(s.field3e40,200);assert.equal(s.field3e3c,1);assert.equal(s.flag4a74,7);if(fail)assert.throws(()=>task.next(),e=>e.nativeCode===7);else assert.equal(task.next().done,true);assert.equal(s.flag4a74,fail?7:0);assert.equal(s.field3e3c,1);assert.equal(requests,1);}});
 
 test('expired timer pushes idle event 51 through original PushEvent 4ffd90 on Pet, Cat and Dog tables',async()=>{
- const {createNativeActorStorage}=await import('../../web/native-actor-storage.js');const {NATIVE_AREA_TABLES}=await import('../../web/native-area-construction.js');const {nativePetEventRow}=await import('../../web/native-pet-event-insertion.js');
+ const {createNativeActorStorage}=await import('../../web/petz/native-actor-storage.js');const {NATIVE_AREA_TABLES}=await import('../../web/petz/native-area-construction.js');const {nativePetEventRow}=await import('../../web/petz/native-pet-event-insertion.js');
  for(const address of[0x5b7e28,0x5b88c0,0x5b92d8]){
   const memory=heap(),world={...memory.hostServices,nextUnixTime:()=>101,getNativeNullSprite:()=>null,getShell:()=>({flag2b:0,field274:0}),getNativeGoalRegistry:()=>({field4:69,field0:{68:{flag17:0}}}),invokeNativeBiorhythmManagerVirtual:()=>null};
   const draws=[99,99,0];world.nextRandom=()=>draws.shift()*4;

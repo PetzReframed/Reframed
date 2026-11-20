@@ -1,24 +1,24 @@
-import { loadNativeLnzResources } from "/native-texture-resources.js";
-import { createNativeLnzResource, createNativeLnzResourceStorage } from "/native-lnz-resource.js";
-import { createNativeLnzParser } from "/native-lnz-parser.js";
-import { createNativeLnzSections } from "/native-lnz-sections.js";
+import { loadNativeLnzResources } from "/petz/native-texture-resources.js";
+import { createNativeLnzResource, createNativeLnzResourceStorage } from "/petz/native-lnz-resource.js";
+import { createNativeLnzParser } from "/petz/native-lnz-parser.js";
+import { createNativeLnzSections } from "/petz/native-lnz-sections.js";
 import {
   createNativeLnzLoading, createNativeLnzLoadingStorage, NATIVE_LNZ_LOADING_CONSUMERS,
-} from "/native-lnz-loading.js";
-import { updateNativeLnzBallGroups } from "/native-lnz-ball-groups.js";
-import { createNativeCartesianPoseState } from "/native-cartesian-pose-cache.js";
+} from "/petz/native-lnz-loading.js";
+import { updateNativeLnzBallGroups } from "/petz/native-lnz-ball-groups.js";
+import { createNativeCartesianPoseState } from "/petz/native-cartesian-pose-cache.js";
 import {
   createNativeResourceLibraryStorage, createNativeResourceLibraryPointerStorage,
   NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE,
-} from "/native-resource-library.js";
-import { NativeRandom } from "/goal-selection.js";
-import { createNativeLnzPaintStorage } from "/native-lnz-lines-paint.js";
-import { createNativeLnzAddedBalls } from "/native-lnz-added-balls.js";
-import { createNativeLnzFurParser } from "/native-lnz-fur-parser.js";
-import { createNativeLnzFurLifecycle } from "/native-lnz-fur-lifecycle.js";
-import { createNativeLnzFurFinish } from "/native-lnz-fur-finish.js";
-import { nativeLnzFurAllocationOwner } from "/native-lnz-fur-storage.js";
-import { nativeDefinitionColor } from "/color-state.js";
+} from "/petz/native-resource-library.js";
+import { NativeRandom } from "/petz/goal-selection.js";
+import { createNativeLnzPaintStorage } from "/petz/native-lnz-lines-paint.js";
+import { createNativeLnzAddedBalls } from "/petz/native-lnz-added-balls.js";
+import { createNativeLnzFurParser } from "/petz/native-lnz-fur-parser.js";
+import { createNativeLnzFurLifecycle } from "/petz/native-lnz-fur-lifecycle.js";
+import { createNativeLnzFurFinish } from "/petz/native-lnz-fur-finish.js";
+import { nativeLnzFurAllocationOwner } from "/petz/native-lnz-fur-storage.js";
+import { nativeDefinitionColor } from "/petz/color-state.js";
 
 const originalHash = "119bb136506406652cd79715f8ac4d70ffbb11133dd6952d374421e476567f6b";
 const cstring = text => new TextEncoder().encode(`${text}\0`);

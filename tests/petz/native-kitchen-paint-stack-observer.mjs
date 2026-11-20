@@ -1,12 +1,12 @@
-import {createNativeOptionStorage} from '/native-option-storage.js';
-import {NATIVE_DOOR_TABLES} from '/native-adoption-door.js';
-import {nativeFamilyRoomToyKind} from '/native-family-room-toy-construction.js';
-import {createNativeGoalTargetTypes} from '/native-goal-target-types.js';
-import {nativeActorPointers} from '/native-actor-storage.js';
-import {nativeSavedHostReadName} from '/native-saved-toy-read-identity.js';
-import {nativeRuntimeMemoryFor,nativeRuntimeHeldToken} from '/native-runtime-memory.js';
-import {createNativeFilmstripFrames} from '/native-filmstrip-frames.js';
-import {isNativeKitchenCabinetHostTable,isNativeKitchenCabinetTable} from '/native-kitchen-cabinet.js';
+import {createNativeOptionStorage} from '/petz/native-option-storage.js';
+import {NATIVE_DOOR_TABLES} from '/petz/native-adoption-door.js';
+import {nativeFamilyRoomToyKind} from '/petz/native-family-room-toy-construction.js';
+import {createNativeGoalTargetTypes} from '/petz/native-goal-target-types.js';
+import {nativeActorPointers} from '/petz/native-actor-storage.js';
+import {nativeSavedHostReadName} from '/petz/native-saved-toy-read-identity.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeHeldToken} from '/shared/native-runtime-memory.js';
+import {createNativeFilmstripFrames} from '/petz/native-filmstrip-frames.js';
+import {isNativeKitchenCabinetHostTable,isNativeKitchenCabinetTable} from '/petz/native-kitchen-cabinet.js';
 const token=p=>p?nativeRuntimeHeldToken(p)??null:null;
 const text=b=>String.fromCharCode(...b).split('\0')[0];
 export function row(a){const s=a.execution,h=nativeRuntimeMemoryFor(a),rect=[s.field140,s.field144,s.field148,s.field14c];return{token:token(a),module:s.field0?.module?.container,root:s.field0?.rva??s.field0?.address,kind:nativeFamilyRoomToyKind(s.field0),flags:{deleted:s.flag1c8,saveable:s.flag366a,loadFlags:s.field39a8},id:s.field3694&65535,name:text(h.bytes(a,0x3696,256)),selector:s.field399c,properties:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+4*i).toString(16)]),rect,grab:[s.field3bb0,s.field3bb4,s.field3bb8,s.field3bbc],mouth:s.field0?.module?.container==='Toyz/Paint Can.toy'&&s.field0.rva!==0x356c?[s.field3c68,s.field3c6c,s.field3c70,s.field3c74]:null,parent:token(s.field3b64),hostName:text(s.field3430.field9),host:token(s.field3430),hostFlags:{active:s.field3430.flag8,persist:s.field3430.flag10a},color:s.field0?.module?.container==='Toyz/Paint Can.toy'?Array.from(h.bytes(a,s.field0.rva===0x356c?0x3c6c:0x3c7c,4)):null};}

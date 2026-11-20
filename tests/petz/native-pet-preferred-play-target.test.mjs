@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetPreferredPlayTarget} from '../../web/native-pet-preferred-play-target.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeSocialCandidateQuery} from '../../web/native-social-candidate-query.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativePetPreferredPlayTarget} from '../../web/petz/native-pet-preferred-play-target.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeSocialCandidateQuery} from '../../web/petz/native-social-candidate-query.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,heads=new Map(),live=new Set(),events=[];
  const make=()=>{const a=createNativeActorStorage(heap,alloc(0x4be4),'pet');a.execution.field0={address:0x5b88c0};a.field130={field4:0};const h={};h.field4=h;h.field8=h;heads.set(a,h);return a;},owner=make(),favorite=make(),other=make(),personality={};owner.execution.field3d44=personality;
  const world={allocateNativePetConstruction:n=>{events.push('allocate');const p=alloc(n);live.add(p);return p;},freeNativePetConstruction:p=>{assert.ok(live.delete(p));heap.hostServices.freeNativePetConstruction(p);},resolveReferenceLinkHead:a=>heads.get(a),findNativePersonalityPreferredTarget52fe20:(p,kind)=>{assert.equal(p,personality);assert.equal(kind,6);events.push('favorite');return favorite;}};

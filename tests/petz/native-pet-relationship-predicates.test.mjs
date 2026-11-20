@@ -1,11 +1,11 @@
-import {createNativePetBiorhythmUpdate} from '../../web/native-pet-biorhythm-update.js';
+import {createNativePetBiorhythmUpdate} from '../../web/petz/native-pet-biorhythm-update.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetRelationshipPredicates} from '../../web/native-pet-relationship-predicates.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {createBrowserUuidPlatform} from '../../web/browser-uuid-platform.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {createNativePetRelationshipPredicates} from '../../web/petz/native-pet-relationship-predicates.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction;const make=()=>{const actor=createNativeActorStorage(heap,alloc(0x4be4),'pet'),traits=nativePetzInfoTraits(alloc(396)),values=Array.from({length:22},()=>({field4:0,field8:0,fieldc:100,flag10:1,flag11:0,flag12:0,field14:0,field18:60,field1c:0})),ancestry=()=>{const raw=alloc(52),v=createNativeHeapRecordViews(heap,raw);v.pointers.add(0);v.pointers.add(4);return v.record(0,52);},info={field5bb84:{field4:values},field9b0:{field0:traits.backing},field5bbb4:ancestry(),field5bb90:null,field5bbcc:0};for(const t of traits){t.field0={address:0x5a95bc};t.field4=0;}Object.assign(actor.execution,{field0:{address:0x5b88c0},field4b64:info,field3d44:{field14:actor},field4900:65535});return{actor,info,traits,values,ancestry};},a=make(),b=make(),shell={field20:4,field24:0},world={...heap.hostServices,...createBrowserUuidPlatform().hostServices,getNativeRelationshipPredicateStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getShlGlobals:()=>shell,nextUnixTime:()=>0,nextMilliseconds:()=>0,nextRandom:()=>0,global66a820:{field0:NATIVE_AREA_TABLES.root,field674:0}},api=createNativePetRelationshipPredicates(world);return{heap,world,shell,a,b,run:slot=>api.invoke(a.actor,a.actor.execution.field0,slot,b.actor)};}
 test('57c keeps linear decimal divisors and signed digit groups with actual trait reads',()=>{for(const [count,want]of[[0,0],[-1,0],[4,0],[5,1]]){const f=fixture();f.a.values[17].field4=count;f.b.values[17].field4=count;f.a.info.field5bbcc=17;f.b.info.field5bbcc=99;assert.equal(f.run(0x57c),want);assert.equal(f.heap.stackDiagnostics().frames,0);}const f=fixture();f.a.values[17].field4=1;f.b.values[17].field4=0;f.a.info.field5bbcc=-7;f.b.info.field5bbcc=7;assert.equal(f.run(0x57c),0);});
 test('57c captures both info pointers before reading either seed',()=>{const f=fixture();f.a.values[17].field4=1;f.b.values[17].field4=1;f.b.info.field5bbcc=7;Object.defineProperty(f.a.info,'field5bbcc',{get(){f.b.actor.execution.field4b64={field5bbcc:1};return 7;}});assert.equal(f.run(0x57c),1);});
@@ -18,5 +18,5 @@ test('native random failure retires predicate scratch while diagnostic failure r
 
 test('known biorhythm59c dispatch enters real periodic update and explicit callback still wins',()=>{const f=fixture();let storage=0;f.world.getNativePetPeerRelationshipUpdateStackBytes=(a,n)=>{assert.equal(a,f.a.actor);assert.equal(n,112);storage++;return new Uint8Array(n);};f.a.info.field5bbd4=0;const api=createNativePetBiorhythmUpdate(f.world);api.invoke(f.a.actor,f.a.actor.execution.field0,0x59c,f.b.actor,0);assert.equal(storage,1);assert.equal(f.heap.stackDiagnostics().frames,0);f.world.invokeNativeBiorhythmVirtual=(a,t,s,...args)=>{assert.equal(s,0x59c);assert.deepEqual(args,[f.b.actor,0]);return 41;};assert.equal(api.invoke(f.a.actor,f.a.actor.execution.field0,0x59c,f.b.actor,0),41);assert.equal(storage,1);});
 // Two pets in a custom playscene: the Editor Area's +e0 is the import thunk 1001a7f8 to Area::GetLoveMood 4ad570 (+674).
-test('598 reads the love mood of a custom playscene as of any other Area',async()=>{const {nativeEditorAreaTables}=await import('../../web/native-editor-area-construction.js');
+test('598 reads the love mood of a custom playscene as of any other Area',async()=>{const {nativeEditorAreaTables}=await import('../../web/petz/native-editor-area-construction.js');
  const f=fixture();f.world.global66a820={field0:nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}).root,field674:30};f.world.nextRandom=()=>0;assert.equal(f.run(0x598),17);});

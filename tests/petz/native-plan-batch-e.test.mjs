@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePlanActNeglected} from '../../web/native-plan-act-neglected.js';
-import {createNativePlanBringToyInShame} from '../../web/native-plan-bring-toy-in-shame.js';
-import {createNativePlanComfortPet} from '../../web/native-plan-comfort-pet.js';
-import {createNativePlanJumpThroughHoop} from '../../web/native-plan-jump-through-hoop.js';
-import {createNativePlanMothering} from '../../web/native-plan-mothering.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativePlanActNeglected} from '../../web/petz/native-plan-act-neglected.js';
+import {createNativePlanBringToyInShame} from '../../web/petz/native-plan-bring-toy-in-shame.js';
+import {createNativePlanComfortPet} from '../../web/petz/native-plan-comfort-pet.js';
+import {createNativePlanJumpThroughHoop} from '../../web/petz/native-plan-jump-through-hoop.js';
+import {createNativePlanMothering} from '../../web/petz/native-plan-mothering.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 // Plans0/7/19/43/54 with hooked owner/manager virtuals: phase order, argument
 // staging, random branches and each body's tail.
 const kinds={neglected:{id:0,name:'ActNeglected',create:createNativePlanActNeglected},shame:{id:7,name:'BringToyInShame',create:createNativePlanBringToyInShame},comfort:{id:19,name:'ComfortPet',create:createNativePlanComfortPet},hoop:{id:43,name:'JumpThroughHoop',create:createNativePlanJumpThroughHoop},mothering:{id:54,name:'Mothering',create:createNativePlanMothering}};

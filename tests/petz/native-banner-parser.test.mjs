@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeBannerParser} from '../../web/native-banner-parser.js';
-import {createNativeBannerCrt} from '../../web/native-banner-crt.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeBannerParser} from '../../web/petz/native-banner-parser.js';
+import {createNativeBannerCrt} from '../../web/petz/native-banner-crt.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 const encode=s=>new TextEncoder().encode(s+'\0'),string=b=>new TextDecoder().decode(b.subarray(0,b.indexOf(0)));
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xcd)}),alloc=heap.hostServices.allocateNativePetConstruction;
  const raw=alloc(12),views=createNativeHeapRecordViews(heap,raw);views.pointers.add(0);const vector=views.record(0,12);vector.field0=null;vector.field4=0;vector.field8=0;

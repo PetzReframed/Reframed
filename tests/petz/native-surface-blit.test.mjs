@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
-import { createNativeSurfaceBlit } from '../../web/native-surface-blit.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import { createNativeSurfaceBlit } from '../../web/petz/native-surface-blit.js';
 
 function fixture(sourceFlag = 0, destinationFlag = 0) {
   const memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) }), log = [];
@@ -90,6 +90,6 @@ test('platform failures preserve completed selections; native exceptions retire 
     assert.equal(f.log.length, 2); assert.equal(f.memory.stackDiagnostics().frames, native ? 0 : 1);
   }
 });
-import {createNativeBallzDrawing} from '../../web/native-ballz-drawing.js';
+import {createNativeBallzDrawing} from '../../web/petz/native-ballz-drawing.js';
 test('Ballz entrance clipping restores exactly four outside strips through real surface clipping',()=>{const f=fixture(),state=f.world.allocateNativePetConstruction(0x134),v=new DataView(state.buffer,state.byteOffset,state.length);for(const[o,n]of [[0xf0,20],[0xf4,10],[0xf8,70],[0xfc,60]])v.setInt32(o,n,true);f.world.getNativeBallzClipStackBytes=n=>new Uint8Array(n).fill(0xa5);createNativeBallzDrawing(f.world).restoreClip(state,f.rect([0,0,100,80]),f.source,f.destination);assert.deepEqual(f.log.filter(x=>x[0]==='stretch').map(x=>x.slice(2,6)),[[0,0,100,10],[0,60,100,20],[0,10,20,50],[70,10,30,50]]);assert.equal(f.memory.stackDiagnostics().frames,0);});
 test('Ballz outside clipping reloads bounds and clip values after a platform blit',()=>{const f=fixture(),state=f.world.allocateNativePetConstruction(0x134),v=new DataView(state.buffer,state.byteOffset,state.length),bounds=f.rect([0,0,100,80]);for(const[o,n]of [[0xf0,20],[0xf4,10],[0xf8,70],[0xfc,60]])v.setInt32(o,n,true);f.world.getNativeBallzClipStackBytes=n=>new Uint8Array(n);const original=f.world.stretchBlt;let count=0;f.world.stretchBlt=(...args)=>{original(...args);if(++count===1){bounds.field0=3;v.setInt32(0xf4,12,true);}};createNativeBallzDrawing(f.world).restoreClip(state,bounds,f.source,f.destination);assert.deepEqual(f.log.filter(x=>x[0]==='stretch').map(x=>x.slice(2,6)),[[0,0,100,10],[3,60,97,20],[3,12,17,48],[70,12,30,48]]);assert.equal(f.memory.stackDiagnostics().frames,0);});

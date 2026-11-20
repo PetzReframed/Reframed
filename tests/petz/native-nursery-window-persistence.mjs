@@ -1,4 +1,4 @@
-import {isNativeEnchantedBoxTable} from '../../web/native-enchanted-box-construction.js';
+import {isNativeEnchantedBoxTable} from '../../web/petz/native-enchanted-box-construction.js';
 const epoch=crypto.randomUUID(),raw=w=>w?.[Symbol.for('petz.native.scopedWorldTarget')]??w,text=b=>String.fromCharCode(...b).split('\0')[0];let watched=null,committed=null,error=null,loads=[];
 function box(heap,a){const s=a.execution;return{epoch,token:heap.token(a),module:s.field0.module.container,selector:s.field399c,id:s.field3694&65535,rect:[s.field140,s.field144,s.field148,s.field14c],properties:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)])};}
 function safe(fn){try{return fn();}catch(e){error=String(e?.stack??e);return null;}}

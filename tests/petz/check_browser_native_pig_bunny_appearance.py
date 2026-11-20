@@ -31,7 +31,7 @@ from tests.petz.native_application_context import native, wait_native
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = '/tests/petz/native-pig-bunny-appearance-fixture.mjs'
 FREE = "R=>{const s=R.owners.world.global66aacc.execution;return[0,1].find(i=>s['field'+(0x3cf0+i*16).toString(16)]===null)??-1;}"
-PICTURE = """async(R,C,G,slot)=>{const {world,heap}=R.owners,a=world.global66aacc.execution['field'+(0x3cf0+slot*16).toString(16)];const {createNativePetPicture}=await import('/native-pet-picture.js');createNativePetPicture(world).capture(a);const x=heap.readPointer(a.execution.field4b64,0x1404),h=heap.readPointer(x,4),b=Array.from(world.globalLock(h));world.globalUnlock(h);return b;}"""
+PICTURE = """async(R,C,G,slot)=>{const {world,heap}=R.owners,a=world.global66aacc.execution['field'+(0x3cf0+slot*16).toString(16)];const {createNativePetPicture}=await import('/petz/native-pet-picture.js');createNativePetPicture(world).capture(a);const x=heap.readPointer(a.execution.field4b64,0x1404),h=heap.readPointer(x,4),b=Array.from(world.globalLock(h));world.globalUnlock(h);return b;}"""
 ROSTER = """async(R,C,G,name)=>{const {signatureForInfo}=await import('"""+FIXTURE+"""'),{world,heap}=R.owners,r=world.getNativePetRegistry(),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));const i=r.descriptorRows().slice(0,world.global66aa04).findIndex(row=>text(row.field2)===name);return i<0?null:signatureForInfo(r.infoRows()[i].fieldc,heap);} """
 
 
@@ -41,7 +41,7 @@ def start(context,origin,runtime):
  page=context.new_page();errors=[]
  page.on('pageerror',lambda e:errors.append(getattr(e,'stack',None) or str(e)))
  page.goto(origin+('/?runtime=main' if runtime=='main' else '/'))
- page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+ page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
  def poll(expression,arg=None,timeout=180):
   deadline=time.monotonic()+timeout
   while time.monotonic()<deadline:
@@ -217,7 +217,7 @@ def main():
                     assert initial == sample['signature'], {'preview':sample['signature'], 'adopted':initial}
                     save_petz(page)
                     poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved \\d+ pets? in this browser\\.$/.test(e.textContent))", timeout=90)
-                    files = page.evaluate("async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),s=await openBrowserNativePetStorage();try{return(await s.loadFiles()).map(f=>({name:f.name,bytes:Array.from(f.bytes)}));}finally{s.close();}}")
+                    files = page.evaluate("async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),s=await openBrowserNativePetStorage();try{return(await s.loadFiles()).map(f=>({name:f.name,bytes:Array.from(f.bytes)}));}finally{s.close();}}")
                     saved = next(f for f in files if f['name'] == name+'.pet')
                     (out/(name+'.pet')).write_bytes(bytes(saved['bytes']))
                     record('saved', savedFileHash=hashlib.sha256(bytes(saved['bytes'])).hexdigest(), adoptedSignature=initial)

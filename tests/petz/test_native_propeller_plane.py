@@ -61,7 +61,7 @@ class PlaneSource(unittest.TestCase):
   self.assertIn('jmp dword ptr [0x10004350]',self.asm(0x3a50,9));self.assertIn('jmp dword ptr [0x10004354]',self.asm(0x3a59,9))
   self.assertEqual(self.pe.get_data(0x6378,80).split(b'\0')[0],b'\\Art\\NewDownloads\\Toyz\\Plan_B1\\Plan_B1B.spr')
  def test_motion_tables_are_exact_original_initializer_results(self):
-  code=(Path(__file__).parents[2]/'web/native-propeller-plane-motion.js').read_text();rows=json.loads(code.split('const data=',1)[1].split(';',1)[0])
+  code=(Path(__file__).parents[2]/'web/petz/native-propeller-plane-motion.js').read_text();rows=json.loads(code.split('const data=',1)[1].split(';',1)[0])
   self.assertEqual(rows,read_motion_tables(self.pe));self.assertEqual([len(rows[n]) for n in ['BankUpA','BankDownA','LoopA','UTurnA']],[24,24,43,25])
   self.assertNotEqual(rows['BankUpA'][1][0],-rows['BankDownA'][1][0])
  def test_throw_threshold_timer_and_native_sound_capture(self):

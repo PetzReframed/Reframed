@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
-import {createBrowserNativeSaveBoundary} from '../../web/browser-native-save-boundary.js';
-import {createBrowserNativePetPersistence} from '../../web/browser-native-pet-persistence.js';
-import {createBrowserNativeTaskDriver} from '../../web/browser-native-task-driver.js';
-import {runNativeTask} from '../../web/native-runtime-continuation.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
+import {createBrowserNativeSaveBoundary} from '../../web/petz/browser-native-save-boundary.js';
+import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
+import {createBrowserNativeTaskDriver} from '../../web/petz/browser-native-task-driver.js';
+import {runNativeTask} from '../../web/petz/native-runtime-continuation.js';
 async function fixture(){
  const jobs=new Map(),events=[],commits=[];let serial=0,running=true;
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});

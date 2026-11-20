@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
-import { createNativeHeapRecordViews } from "../../web/native-actor-storage.js";
-import { prepareNativeBallzStorage } from "../../web/native-ballz-storage.js";
-import { createNativeGeometryRebuild } from "../../web/native-geometry-rebuild.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { createNativeHeapRecordViews } from "../../web/petz/native-actor-storage.js";
+import { prepareNativeBallzStorage } from "../../web/petz/native-ballz-storage.js";
+import { createNativeGeometryRebuild } from "../../web/petz/native-geometry-rebuild.js";
 function fixture() {
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
   const alloc = heap.hostServices.allocateNativePetConstruction;
@@ -58,9 +58,9 @@ test("raw pointer failure retains preceding native purges and does not assign ne
   f.heap.hostServices.freeNativePetConstruction(f.node);
   assert.throws(()=>f.api.clothesChanged(f.node),/freed/);
 });
-import { createNativeRawMemory } from "../../web/native-raw-memory.js";
-import { createNativeMemoryDestruction } from "../../web/native-memory-destruction.js";
-import { NATIVE_RESOURCE_LIBRARY_BASE_VTABLE } from "../../web/native-resource-library.js";
+import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
+import { createNativeMemoryDestruction } from "../../web/petz/native-memory-destruction.js";
+import { NATIVE_RESOURCE_LIBRARY_BASE_VTABLE } from "../../web/petz/native-resource-library.js";
 test("known XMemory deleting default frees backing, known library and actual heap receiver",()=>{
   const f=fixture(),world={...f.heap.hostServices,getShlGlobals:()=>null};
   world.freeNativeResourceLibraryObject=world.freeNativePetConstruction;

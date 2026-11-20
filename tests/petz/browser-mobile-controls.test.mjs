@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserMobileControls} from '../../web/browser-mobile-controls.js';
+import {createBrowserMobileControls} from '../../web/petz/browser-mobile-controls.js';
 function dom(view){const doc=new EventTarget();Object.assign(doc,{defaultView:view,createElement(){const e=new EventTarget();Object.assign(e,{ownerDocument:doc,style:{},dataset:{},attrs:new Map(),children:[],setAttribute(k,v){this.attrs.set(k,v);},removeAttribute(k){this.attrs.delete(k);},appendChild(child){this.children.push(child);child.parent=this;},remove(){this.parent.children=this.parent.children.filter(c=>c!==this);},contains(node){return node===this||this.children.some(c=>c.contains(node));},closest(){return null;}});return e;}});return{doc,container:doc.createElement(),controls:doc.createElement()};}
 const fire=(doc,type,values={})=>{const e=new Event(type);const {target,...fields}=values;if(target)Object.defineProperty(e,'target',{value:target});Object.assign(e,fields);doc.dispatchEvent(e);};
 const press=(doc,pointerType)=>fire(doc,'pointerdown',{pointerType});

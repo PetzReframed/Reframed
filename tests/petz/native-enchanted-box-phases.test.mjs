@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeEnchantedBoxConstruction,nativeEnchantedBoxTables} from '../../web/native-enchanted-box-construction.js';
-import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/native-enchanted-box-resource-inventory.js';
-import {createNativeEnchantedBoxPhases} from '../../web/native-enchanted-box-phases.js';
-import {createNativeTextureBitmapStorage} from '../../web/native-texture-bitmap.js';
-import {nativeStackStorage} from '../../web/native-stack-storage.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeEnchantedBoxConstruction,nativeEnchantedBoxTables} from '../../web/petz/native-enchanted-box-construction.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-enchanted-box-resource-inventory.js';
+import {createNativeEnchantedBoxPhases} from '../../web/petz/native-enchanted-box-phases.js';
+import {createNativeTextureBitmapStorage} from '../../web/petz/native-texture-bitmap.js';
+import {nativeStackStorage} from '../../web/petz/native-stack-storage.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeEnchantedBoxConstructionStackBytes:(_a,n)=>new Uint8Array(n)},actor=createNativeEnchantedBoxConstruction(world).construct(world.allocateNativePetConstruction(0x3cfc),inventory[0]);return{heap,world,actor,api:createNativeEnchantedBoxPhases(world)};}
 test('actual Toy default and film playback enter Alpo Host mode3 and reset then append genuine OpenA film frames',()=>{const f=fixture(),film=createNativeTextureBitmapStorage(f.world.allocateNativePetConstruction(0x150)),stack=nativeStackStorage(f.world.allocateNativePetConstruction(0xa4));stack.words=f.world.allocateNativePetConstruction(32);stack.field90=2;stack.field98=1;film.field114=stack;film.field112=-1;film.field148={field88:1,field84:[{field10:new TextEncoder().encode('OpenA\0'),field14:0,field1c:3}]};f.actor.execution.field3c24=film;f.actor.execution.flag3c91=1;f.actor.execution.flag3666=0;const host={field10c:3};f.world.castNativeHost=(actor,h,type)=>{assert.equal(actor,f.actor);assert.equal(h,host);assert.equal(type,'AlpoSprite');return {};};f.api.invoke(f.actor,nativeEnchantedBoxTables(inventory[0]).root,0x1fc,host);assert.equal(f.actor.execution.flag3c91,0);assert.equal(film.field118,1);assert.equal(stack.field98,0);assert.equal(stack.field90,3);assert.deepEqual(stack.words.slice(0,3),[0,1,2]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('Alpo cast occurs after base callback and native host mode is read from original host',()=>{const f=fixture(),host={field10c:2},other={field10c:3},seen=[];f.actor.execution.flag3c91=1;f.world.addNativeEnchantedBoxToyBase=(a,h)=>{assert.equal(a,f.actor);assert.equal(h,host);seen.push('base');};f.world.castNativeEnchantedBoxAlpo=h=>{assert.equal(h,host);seen.push('cast');return other;};f.api.added(f.actor,host);assert.deepEqual(seen,['base','cast']);assert.equal(f.actor.execution.flag3c91,0);});
@@ -18,8 +18,8 @@ test('closing binds UserStop and rereads opened flag after sound callback before
 test('live SpinA group forces queue reset, and dirty rectangle forwards original embedded address after refresh',()=>{const f=updateFixture(),s=f.actor.execution;f.film.field10.set(new TextEncoder().encode('SpinA\0'));f.stack.field90=3;f.stack.field98=0;s.flag3c90=1;s.flag3c91=0;f.world.playNativeEnchantedBoxNamedSound=()=>{};let dirty=false;f.world.invokeNativeEnchantedBoxPhaseVirtual=(_a,_t,slot,...args)=>{if(slot===0x1f8)s.field3cbc=4;if(slot===0x48){dirty=true;assert.equal(f.heap.bytes(args[0]).byteOffset-f.heap.bytes(f.actor).byteOffset,0x3ca4);assert.equal(args[1],1);}};f.api.update(f.actor);assert.equal(f.stack.field90,1);assert.equal(f.film.field118,1);assert.ok(dirty);});
 test('base update suspension retains automatic frame and derived body executes exactly once on resume',()=>{const f=updateFixture(),marker={};let entries=0;f.world.runNativeEnchantedBoxBaseUpdate=function*(){entries++;yield marker;};const task=f.api.updateTask(f.actor);assert.deepEqual(task.next(),{value:marker,done:false});assert.equal(f.heap.stackDiagnostics().frames,1);assert.equal(f.events.length,0);assert.equal(task.next().done,true);assert.equal(entries,1);assert.equal(f.events.filter(Array.isArray).length,1);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('opening group is selected before live film getter can change opened flag',()=>{const f=updateFixture(),s=f.actor.execution;let reads=0;s.flag3c90=1;s.flag3c91=0;Object.defineProperty(s,'field3c24',{configurable:true,get(){if(++reads===2)s.flag3c91=0;return f.film;}});f.world.global66a098={fieldc:f.actor};f.api.update(f.actor);assert.equal(f.stack.words[0],0,'captured OpenA survives film getter mutation');assert.equal(s.flag3c91,0);});
-import {createNativeSoundBufferPool} from '../../web/native-sound-mixer.js';
-import {nativeSoundCacheStorage} from '../../web/native-sound-cache-storage.js';
+import {createNativeSoundBufferPool} from '../../web/petz/native-sound-mixer.js';
+import {nativeSoundCacheStorage} from '../../web/petz/native-sound-cache-storage.js';
 // Two (and a third, later) Enchanted Boxes over the real sound cache: the named playback (48c680), the file playback (42f3e0)
 // with its cache hit (42f520) and XSoundStopMine (48c930/4315a0) run as recovered; only the WaveFile load and the cache miss
 // (42f840) are stand-ins that fill the next cache row as the original does (owner word, the creating mixer as identity).

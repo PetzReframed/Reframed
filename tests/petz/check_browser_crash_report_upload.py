@@ -25,7 +25,7 @@ from petz.crash_reports import CrashReportConfig
 from petz.server import PetzHTTPServer, handler_for
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCES = ['web/browser-error-report.js', 'web/native-application-page.js',
+SOURCES = ['web/petz/browser-error-report.js', 'web/petz/native-application-page.js',
            'web/content/ui-en.json', 'petz/crash_reports.py', 'petz/server.py',
            'petz/runtime_config.py', 'tests/petz/check_browser_crash_report_upload.py']
 
@@ -99,7 +99,7 @@ def scenario(browser, output, enabled):
             page.goto(origin + '/__crash_report_fixture')
             result = page.evaluate('''async()=>{
               const configuration=await (await fetch('/api/runtime-config')).json();
-              const {mountNativeApplicationPage}=await import('/native-application-page.js');
+              const {mountNativeApplicationPage}=await import('/petz/native-application-page.js');
               window.AudioContext=class{constructor(){throw Object.assign(Error('Controlled crash acceptance'),{nativeCode:5,cause:Error('Controlled cause')});}};
               window.crashTestPage=mountNativeApplicationPage(document.body,{uiConfiguration:configuration});
               return {configuration,isolated:crossOriginIsolated};
@@ -168,7 +168,7 @@ def scenario(browser, output, enabled):
             for source in ('browser-error-report.js', 'native-application-page.js'):
                 served = context.request.get(origin + '/' + source)
                 assert served.status == 200
-                assert hashlib.sha256(served.body()).hexdigest() == hashlib.sha256((ROOT / 'web' / source).read_bytes()).hexdigest()
+                assert hashlib.sha256(served.body()).hexdigest() == hashlib.sha256((ROOT / 'web'/('shared' if (ROOT/'web'/'shared'/source).is_file() else 'petz')/source).read_bytes()).hexdigest()
             page.screenshot(path=str(output / 'failure-panel.png'), full_page=True)
             evidence = {'status': 'passed', 'layout':layout, 'bodyRoot':True, 'enabled': enabled, 'controlledFailure': 'AudioContext constructor before game loading',
                         'runtimeConfig': result['configuration'], 'reportBytes': len(report.encode('utf-8')),

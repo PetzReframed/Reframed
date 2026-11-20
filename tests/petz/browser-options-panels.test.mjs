@@ -1,10 +1,10 @@
-import {createBrowserI18n} from '../../web/browser-i18n.js';
-import {createBrowserHostSettings} from '../../web/browser-host-options.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {createBrowserHostSettings} from '../../web/petz/browser-host-options.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserOptionsPanels} from '../../web/browser-options-panels.js';
-import {BROWSER_SOUND_CHANNELS} from '../../web/browser-sound-options.js';
-import {createBrowserKeybindSettings,BROWSER_KEYBIND_DEFAULTS} from '../../web/browser-keybind-settings.js';
+import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
+import {BROWSER_SOUND_CHANNELS} from '../../web/petz/browser-sound-options.js';
+import {createBrowserKeybindSettings,BROWSER_KEYBIND_DEFAULTS} from '../../web/petz/browser-keybind-settings.js';
 const categoryDefaults=Object.fromEntries(BROWSER_SOUND_CHANNELS.map(({key})=>[key,100]));
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 test('Keybind Options previews changes, rejects duplicates, restores defaults, and Cancel restores its opening snapshot',async()=>{

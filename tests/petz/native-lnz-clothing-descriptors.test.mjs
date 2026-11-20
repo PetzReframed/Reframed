@@ -4,15 +4,15 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { createNativeLnzClothingDescriptors } from '../../web/native-lnz-clothing-descriptors.js';
-import { createNativeLnzClothingConstruction, createNativeLnzClothingStorage } from '../../web/native-lnz-clothing-construction.js';
-import { createNativeClothingResourcesFromPayload } from '../../web/native-clothing-resources.js';
-import { createNativeResourceModuleRegistry } from '../../web/native-texture-resources.js';
-import { createNativeResourceLibrary } from '../../web/native-resource-library.js';
-import { createNativeModuleUnloading } from '../../web/native-module-unloading.js';
-import { createNativeTextureStorage } from '../../web/native-texture-ownership.js';
-import { createNativeTextureDataStorage } from '../../web/native-texture-images.js';
-import { createNativeTextureCacheStorage } from '../../web/native-texture-sources.js';
+import { createNativeLnzClothingDescriptors } from '../../web/petz/native-lnz-clothing-descriptors.js';
+import { createNativeLnzClothingConstruction, createNativeLnzClothingStorage } from '../../web/petz/native-lnz-clothing-construction.js';
+import { createNativeClothingResourcesFromPayload } from '../../web/petz/native-clothing-resources.js';
+import { createNativeResourceModuleRegistry } from '../../web/petz/native-texture-resources.js';
+import { createNativeResourceLibrary } from '../../web/petz/native-resource-library.js';
+import { createNativeModuleUnloading } from '../../web/petz/native-module-unloading.js';
+import { createNativeTextureStorage } from '../../web/petz/native-texture-ownership.js';
+import { createNativeTextureDataStorage } from '../../web/petz/native-texture-images.js';
+import { createNativeTextureCacheStorage } from '../../web/petz/native-texture-sources.js';
 
 const encode = text => new TextEncoder().encode(`${text}\0`);
 function fixture() {

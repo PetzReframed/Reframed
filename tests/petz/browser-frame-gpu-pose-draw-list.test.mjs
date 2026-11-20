@@ -1,7 +1,7 @@
 // Tiny pure draw-list cases; no GPU context, generated-frame sweep or assets.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {browserFrameGpuPoseDraws} from '../../web/browser-frame-gpu.js';
+import {browserFrameGpuPoseDraws} from '../../web/petz/browser-frame-gpu.js';
 
 function observed(data,phase){
  const original=Array.prototype.map;let lists=0,discarded=0;

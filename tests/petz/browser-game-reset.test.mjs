@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {resetBrowserGame} from '../../web/browser-game-reset.js';
+import {resetBrowserGame} from '../../web/petz/browser-game-reset.js';
 function fixture(){
  const values=new Map([['petz-native.application.v1:80000002:OPTIONS','registry'],['petz-native.application.v1-files:lkv:room.lkv','room'],['petz-native.application.v1:sound-output','sound'],['petz-port.frame-rate','40'],['petz-port.fps-overlay','true'],['petz-port.voice-feedback','false'],['petz-port.background-mute','true'],['petz-port.weather-fast','false'],['petz-port.neglect-offline','true'],['petz-port.neglect-put-away','true'],['unrelated','keep'],['petz-native.application.v10:OPTIONS','keep']]);
  return {values,storage:{get length(){return values.size;},key:i=>[...values.keys()][i],removeItem:key=>values.delete(key)}};

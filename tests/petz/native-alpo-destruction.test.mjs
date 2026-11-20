@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionBackgroundConstruction} from '../../web/native-adoption-background-construction.js';
-import {createNativeAlpoDestruction} from '../../web/native-alpo-destruction.js';
-import {createNativeHeapRecordViews,nativeActorRetainedView} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionBackgroundConstruction} from '../../web/petz/native-adoption-background-construction.js';
+import {createNativeAlpoDestruction} from '../../web/petz/native-alpo-destruction.js';
+import {createNativeHeapRecordViews,nativeActorRetainedView} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 const module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'};
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1})},raw=world.allocateNativePetConstruction(0x3c84),actor=createNativeAdoptionBackgroundConstruction(world).construct(raw,module),freed=[];const free=world.freeNativePetConstruction;world.freeNativePetConstruction=p=>{freed.push(p);free(p);};return{heap,world,actor,freed,api:createNativeAlpoDestruction(world)};}
 test('fresh Alpo base releases owned vectors, poses and regions without deleting derived receiver or virtual head',()=>{
@@ -29,7 +29,7 @@ test('native event error runs member unwind and preserves original failure witho
 });
 
 test('base reference cleanup unlinks actual shared rings while retaining dead payload and external owners',async()=>{
- const {createNativeReferenceLink}=await import('../../web/native-reference-link.js');const f=fixture(),other=createNativeAdoptionBackgroundConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3c84),module),head=other.execution.field3c78,links=createNativeReferenceLink(f.world),refs=[f.actor.execution.field3c4c,f.actor.execution.field3b7c,f.actor.execution.field3324];
+ const {createNativeReferenceLink}=await import('../../web/petz/native-reference-link.js');const f=fixture(),other=createNativeAdoptionBackgroundConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3c84),module),head=other.execution.field3c78,links=createNativeReferenceLink(f.world),refs=[f.actor.execution.field3c4c,f.actor.execution.field3b7c,f.actor.execution.field3324];
  for(const ref of refs){ref.fieldc=other;links.link(ref,head);}assert.notEqual(head.field4,head);
  f.api.destroy(f.actor);assert.equal(head.field4,head);assert.equal(head.field8,head);for(const ref of refs){assert.equal(ref.field4,ref);assert.equal(ref.field8,ref);assert.equal(ref.fieldc,other,'base destructor does not clear dead payload');}assert.equal(f.heap.bytes(other).length,0x3c84);
 });
@@ -77,12 +77,12 @@ test('event snapshot reads actual global backing and reloads it after predicate 
 test('shared Host destruction stores base root before resolving the live displaced head',()=>{const f=fixture(),host=f.actor.execution.field3430,first={field0:null},second={field0:null},events=[];let selected=first;Object.defineProperty(host,'field0',{configurable:true,get:()=>({address:0x5b6930}),set:table=>{events.push(table.address);selected=second;}});host.flag8=0;f.api.destroyHost(null,host,()=>{events.push('head');return selected;});assert.deepEqual(events,[0x5b6930,'head']);assert.equal(first.field0,null);assert.equal(second.field0.address,0x5b6920);});
 
 test('Alpo retires its actual Case-style boundary owner and observers through canonical Ledge deletion',async()=>{
- const {createNativeSpriteBoundary}=await import('../../web/native-sprite-boundary.js'),{createNativeReferenceLink,constructNativeSpriteReference}=await import('../../web/native-reference-link.js');
+ const {createNativeSpriteBoundary}=await import('../../web/petz/native-sprite-boundary.js'),{createNativeReferenceLink,constructNativeSpriteReference}=await import('../../web/petz/native-reference-link.js');
  const f=fixture(),b=createNativeSpriteBoundary(f.world).construct(f.world.allocateNativePetConstruction(48),{field0:1,field4:2,field8:3,fieldc:4},1,0),vector=b.field1c,ref=constructNativeSpriteReference({});ref.fieldc=b;createNativeReferenceLink(f.world).link(ref,b);f.actor.execution.field3678=b;
  f.api.destroy(f.actor);assert.equal(f.actor.execution.field3678,null);assert.equal(ref.fieldc,null);assert.ok(f.freed.includes(vector));assert.ok(f.freed.includes(b));assert.equal(f.heap.diagnostics().heapAllocations,2,'only outer actor and derived allocation remain');
 });
 test('Alpo boundary override retains captured table and only clears ownership after successful deletion',async()=>{
- const {createNativeSpriteBoundary}=await import('../../web/native-sprite-boundary.js');const f=fixture(),b=createNativeSpriteBoundary(f.world).construct(f.world.allocateNativePetConstruction(48),{field0:0,field4:0,field8:0,fieldc:0},0,0),table=b.field0,error=Error('platform unavailable');f.actor.execution.field3678=b;
+ const {createNativeSpriteBoundary}=await import('../../web/petz/native-sprite-boundary.js');const f=fixture(),b=createNativeSpriteBoundary(f.world).construct(f.world.allocateNativePetConstruction(48),{field0:0,field4:0,field8:0,fieldc:0},0,0),table=b.field0,error=Error('platform unavailable');f.actor.execution.field3678=b;
  f.world.invokeNativeAlpoDestructionVirtual=(owner,t,slot,flags)=>{assert.equal(owner,b);assert.equal(t,table);assert.equal(slot,8);assert.equal(flags,1);throw error;};assert.throws(()=>f.api.destroy(f.actor),e=>e===error);assert.equal(f.actor.execution.field3678,b);assert.ok(f.heap.bytes(b).length>0);
 });
 

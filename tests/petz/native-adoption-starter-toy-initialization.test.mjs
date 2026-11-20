@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeAdoptionStarterToyConstruction,nativeStarterToyKind} from '../../web/native-adoption-starter-toy-construction.js';
-import {createNativeAdoptionStarterToyInitialization} from '../../web/native-adoption-starter-toy-initialization.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeAdoptionStarterToyConstruction,nativeStarterToyKind} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {createNativeAdoptionStarterToyInitialization} from '../../web/petz/native-adoption-starter-toy-initialization.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null};const module={container:'Toyz/Bone.toy',sha256:'559076922e909179faf98434b84f7654dc2540aff2dbbb007fe006ba614d4c53'},actor=createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),'bone',module);return{heap,world,actor,module,api:createNativeAdoptionStarterToyInitialization(world)};}
 test('DoInitDownload reloads original WORD after aliased copy and copied ID overwrite',()=>{
  const f=fixture(),s=f.actor.execution,info=f.heap.bytes(f.actor,0x3694,0x430);info.fill(0);info[0]=42;

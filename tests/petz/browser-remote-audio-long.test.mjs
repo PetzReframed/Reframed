@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserRemoteAudioContext,BROWSER_REMOTE_AUDIO_CHUNK} from '../../web/browser-remote-audio.js';
-import {createBrowserRemoteWorkerObjects,createBrowserRemotePageObjects} from '../../web/browser-remote-objects.js';
+import {createBrowserRemoteAudioContext,BROWSER_REMOTE_AUDIO_CHUNK} from '../../web/petz/browser-remote-audio.js';
+import {createBrowserRemoteWorkerObjects,createBrowserRemotePageObjects} from '../../web/petz/browser-remote-objects.js';
 // A long sound in the worker runtime: its samples reach the page in pieces that each fit the shared slot of
 // browser-remote-channel.js (16 MiB of text). A sound of the game's own length still crosses in one call.
 const SLOT=1<<24,CHUNK=BROWSER_REMOTE_AUDIO_CHUNK;

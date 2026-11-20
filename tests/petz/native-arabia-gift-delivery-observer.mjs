@@ -1,4 +1,4 @@
-import {nativeRuntimeMemoryFor,nativeRuntimeSpan} from '../../web/native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeSpan} from '../../web/shared/native-runtime-memory.js';
 const scope=w=>w?.[Symbol.for('petz.native.scopedWorldTarget')]??w;
 let b=null;const CAP=2048;let serial=0;const active=[];
 const safe=f=>{try{return f();}catch(e){if(b)b.fault=String(e?.stack??e);return null;}};

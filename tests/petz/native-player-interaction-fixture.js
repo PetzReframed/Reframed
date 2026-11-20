@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
-import {createNativePetSocialAwareness} from '../../web/native-pet-social-awareness.js';
-import {createNativeBannerSpriteConstruction} from '../../web/native-banner-sprite-construction.js';
-import {createNativeAlpoIdAllocation} from '../../web/native-alpo-id-allocation.js';
-import {createNativePetSaveWriting} from '../../web/native-pet-save-writing.js';
-import {createNativePetSaveOutput} from '../../web/native-pet-save-output.js';
-import {nativePetEventRow} from '../../web/native-pet-event-insertion.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/browser-system-time.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createNativePetSocialAwareness} from '../../web/petz/native-pet-social-awareness.js';
+import {createNativeBannerSpriteConstruction} from '../../web/petz/native-banner-sprite-construction.js';
+import {createNativeAlpoIdAllocation} from '../../web/petz/native-alpo-id-allocation.js';
+import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
+import {createNativePetSaveOutput} from '../../web/petz/native-pet-save-output.js';
+import {nativePetEventRow} from '../../web/petz/native-pet-event-insertion.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
 
 // Production's automatic-stack name lists; each provider takes its size as the last argument.
-const productionStackNames=[...readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
+const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 export const PETTING=[0x34,0x35,0x36,0x37];
 
 // Observation setup shared by the player-interaction tests: the test's pet

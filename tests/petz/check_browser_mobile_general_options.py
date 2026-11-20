@@ -76,7 +76,7 @@ def run(browser, origin, runtime, out):
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--out',type=Path,default=ROOT/'local/mobile-general');args=parser.parse_args()
     out=args.out/args.runtime;out.mkdir(parents=True,exist_ok=True)
-    source=ROOT/'web/browser-mobile-layout.js';pin=hashlib.sha256(source.read_bytes()).hexdigest()
+    source=ROOT/'web/petz/browser-mobile-layout.js';pin=hashlib.sha256(source.read_bytes()).hexdigest()
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
     class Handler(base):
         def log_message(self,*args):pass

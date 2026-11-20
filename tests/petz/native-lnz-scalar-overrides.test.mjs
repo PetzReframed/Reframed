@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeLnzScalarOverrides } from "../../web/native-lnz-scalar-overrides.js";
-import { NATIVE_LNZ_LOADING_CONSUMERS } from "../../web/native-lnz-loading.js";
+import { createNativeLnzScalarOverrides } from "../../web/petz/native-lnz-scalar-overrides.js";
+import { NATIVE_LNZ_LOADING_CONSUMERS } from "../../web/petz/native-lnz-loading.js";
 
 const descriptors = NATIVE_LNZ_LOADING_CONSUMERS.slice(10, 13);
 const bytes = text => Uint8Array.from([...text].map(c => c.charCodeAt(0)).concat(0));

@@ -1,10 +1,10 @@
-import { createNativePetStateDispatch } from '../../web/native-pet-state-dispatch.js';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { initializeNativeBehaviorRegistries } from '../../web/native-behavior-registry.js';
-import { NATIVE_UTILITY_SPRITE_VTABLES } from '../../web/native-pet-utility-sprites.js';
+import { createNativePetStateDispatch } from '../../web/petz/native-pet-state-dispatch.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { initializeNativeBehaviorRegistries } from '../../web/petz/native-behavior-registry.js';
+import { NATIVE_UTILITY_SPRITE_VTABLES } from '../../web/petz/native-pet-utility-sprites.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativePetStateVirtuals } from '../../web/native-pet-state-virtuals.js';
+import { createNativePetStateVirtuals } from '../../web/petz/native-pet-state-virtuals.js';
 const table = { address: 0x5b7e28 };
 
 test('native petting descriptor dispatch reaches all four actual state exit bodies',()=>{
@@ -127,9 +127,9 @@ test('unrouted Pet slot without the unknown hook names the slot and captured tab
 // Pet +3b8 is 4b74d0 EyesNormal only for Pet/Cat/Dog and three breeds; 29 breed modules
 // override it. The captured breed table selects its friendly-expression body.
 test('breed +3b8 runs each captured module override, not the base EyesNormal',{skip:!process.env.PETZ_GAME_DIR},async()=>{
-  const {createNativeBreedStartupValues}=await import('../../web/native-breed-startup-values.js');
-  const {createNativeActorStorage}=await import('../../web/native-actor-storage.js');
-  const {NATIVE_BREED_FRIENDLY_EVIDENCE}=await import('../../web/native-breed-friendly-expression.js');
+  const {createNativeBreedStartupValues}=await import('../../web/petz/native-breed-startup-values.js');
+  const {createNativeActorStorage}=await import('../../web/petz/native-actor-storage.js');
+  const {NATIVE_BREED_FRIENDLY_EVIDENCE}=await import('../../web/petz/native-breed-friendly-expression.js');
   const {readFileSync}=await import('node:fs'),{join}=await import('node:path'),offsets=['0x6e8','0x630','0x858','0x7a0'];
   for(const row of NATIVE_BREED_FRIENDLY_EVIDENCE){
     const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');

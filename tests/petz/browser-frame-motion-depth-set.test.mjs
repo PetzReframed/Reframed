@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {composeBrowserFrameMotion} from '../../web/browser-frame-motion.js';
+import {composeBrowserFrameMotion} from '../../web/petz/browser-frame-motion.js';
 
 // Observe only an authored layer array's actual filter result. Every operation
 // delegates to the native Array method; no global prototype or runtime seam.

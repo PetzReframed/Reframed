@@ -1,6 +1,6 @@
-import { prepareNativeLiveAddedPose } from "/native-live-added-pose.js";
-import { decodeRawBallFrame } from "/raw-frame-data.js";
-import { prepareBodyModel } from "/texture-body.js";
+import { prepareNativeLiveAddedPose } from "/petz/native-live-added-pose.js";
+import { decodeRawBallFrame } from "/petz/raw-frame-data.js";
+import { prepareBodyModel } from "/petz/texture-body.js";
 
 const short = value => Number(BigInt.asIntN(16, BigInt(value)));
 const signed = value => BigInt.asIntN(32, value);

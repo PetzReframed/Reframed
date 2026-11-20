@@ -1,7 +1,7 @@
-import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../../web/browser-runtime-filesystem.js';
-import {createBrowserDirectoryWatchPlatform} from '../../web/browser-directory-watch-platform.js';
+import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../../web/petz/browser-runtime-filesystem.js';
+import {createBrowserDirectoryWatchPlatform} from '../../web/petz/browser-directory-watch-platform.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserNativePetPersistence} from '../../web/browser-native-pet-persistence.js';
+import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
 const prior={key:'pouncer.pet',name:'Pouncer.pet',path:'C:\\Petz\\Adopted Petz\\Pouncer.pet',id:'old',stat:{ctime:10,mtime:20},bytes:Uint8Array.of(1)};
 test('startup mounts each surrendered pet buffer directly and keeps public reads independent',async()=>{
  const filesystem=moveFilesystem(),bytes=Uint8Array.of(1,2,3);

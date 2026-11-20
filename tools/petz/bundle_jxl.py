@@ -1,15 +1,15 @@
 """JPEG XL forms of the application bundle's byte files (docs jpeg-xl-pictures.md, "Shipped pictures"). Layout and
-reader: web/native-application-jxl.js.
+reader: web/petz/native-application-jxl.js.
 
 A byte file of the bundle (petz/native_application_bundle.py) that holds pictures of the game as Windows bitmaps
 (RT_BITMAP and BMP resources of its modules, loose .bmp files) is published only as its JPEG XL form: the byte file
-without those pictures' bytes, and each different picture as a package of web/browser-picture-jxl.js made from the
+without those pictures' bytes, and each different picture as a package of web/shared/browser-picture-jxl.js made from the
 asset tree's .jxl file and recipe, so that the stream the browser decodes is the tree's own. The plain byte file is
 never written. A picture is found at its places in the byte file (the packets' $nativeBytes ranges and the resources of
 every whole module the manifest lists) by its size and SHA-256, against the tree's records. Every form is rebuilt into
 its byte file by Node through the browser's own code (tools/petz/bundle_jxl.mjs) before the manifest names it; a form that
 does not give the byte file back exactly stops the bundle's export. The browser rebuilds the byte file from its form
-when the game needs it (web/native-application-loader.js); a reader on this machine takes rebuilt(), in memory.
+when the game needs it (web/petz/native-application-loader.js); a reader on this machine takes rebuilt(), in memory.
 """
 
 from __future__ import annotations
@@ -108,7 +108,7 @@ def picture_places(files: dict, references: dict, modules: dict, pictures: dict)
 
 
 def package(recipe: dict, jxl: bytes) -> bytes:
-    """A package of web/browser-picture-jxl.js (writeBrowserPictureJxlPackage): 'PZJX', version 1, the recipe's JSON."""
+    """A package of web/shared/browser-picture-jxl.js (writeBrowserPictureJxlPackage): 'PZJX', version 1, the recipe's JSON."""
     text = json.dumps(recipe, separators=(",", ":")).encode("utf-8")
     return PACKAGE + bytes((1, 0, 0, 0)) + struct.pack("<I", len(text)) + text + jxl
 
@@ -143,7 +143,7 @@ def _workers(count: int) -> int:
 
 
 def check_forms(tasks: list) -> None:
-    """Rebuild each form [{form: path, size, sha256, name}] in Node through web/native-application-jxl.js; a form that
+    """Rebuild each form [{form: path, size, sha256, name}] in Node through web/petz/native-application-jxl.js; a form that
     does not give its byte file back exactly raises FormError."""
     if not tasks:
         return
@@ -175,7 +175,7 @@ def help_pictures(packet: bytes, tree: Path) -> bytes:
     """The help packet (petz/native_help_resources.py) as shipped: each picture's BMP ("data", base64) gives way to the
     package of the tree's picture recorded for it ("jxl", base64; tools/petz/assets/pictures.py help_records, which
     python -m tools.petz.assets pictures stores with libjxl's cjxl), checked to rebuild that BMP exactly with the vendored
-    decoder. The help viewer rebuilds the BMP in memory (web/browser-help-viewer.js). A picture the tree does not hold
+    decoder. The help viewer rebuilds the BMP in memory (web/petz/browser-help-viewer.js). A picture the tree does not hold
     stops the build."""
     import base64
     from tools.petz.assets.pictures import help_records, unpack
@@ -200,7 +200,7 @@ def help_pictures(packet: bytes, tree: Path) -> bytes:
 
 
 def rebuilt(path: Path, size: int, sha256_hex: str) -> bytes:
-    """The byte file a form file rebuilds, in memory (Node through web/native-application-jxl.js), checked against its
+    """The byte file a form file rebuilds, in memory (Node through web/petz/native-application-jxl.js), checked against its
     size and SHA-256: for a reader on this machine (tests, tools). Nothing is written."""
     done = subprocess.run([_node(), str(BRIDGE), "--rebuild", str(path), str(size)], capture_output=True)
     if done.returncode:

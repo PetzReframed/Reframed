@@ -1,10 +1,10 @@
-import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE, NATIVE_SPRITE_REFERENCE_LINK_VTABLE } from '../../web/native-reference-link.js';
-import { createNativeRelationshipManager } from '../../web/native-relationship-manager.js';
+import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE, NATIVE_SPRITE_REFERENCE_LINK_VTABLE } from '../../web/petz/native-reference-link.js';
+import { createNativeRelationshipManager } from '../../web/petz/native-relationship-manager.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativePersonalityStartup, copyNativePersonalityDataValue } from '../../web/native-personality-startup.js';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
+import { createNativePersonalityStartup, copyNativePersonalityDataValue } from '../../web/petz/native-personality-startup.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
 function fixture() {
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)});
  const alloc=heap.hostServices.allocateNativePetConstruction;
@@ -265,7 +265,7 @@ test('head unlink failure uses real detach-before-release and only native except
  }
 });
 
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
 test('530170 learns a constructed Mouse through its actual non-Pet identity and deduplicates later sightings',()=>{
  const f=fixture();Object.assign(f.world,f.heap.hostServices);const d=new DataView(f.manager.buffer);for(const offset of[12,24,36,48]){f.heap.writePointer(f.manager,offset,f.alloc(0));d.setInt32(offset+4,0,true);d.setInt32(offset+8,0,true);}f.api.construct(f.raw,{fieldc:f.actor});
  const mouse=createNativeMouseSpriteConstruction(f.world).construct(f.alloc(0x3dd4));mouse.execution.field3692=999;const resolve=f.world.resolveReferenceLinkHead;f.world.resolveReferenceLinkHead=(a,o)=>a===f.actor?resolve(a,o):(a.execution??a)['field'+o.toString(16)];f.world.getNativeNullSprite=()=>null;let frames=0;f.world.getPersonalityLearningScratch=()=>{frames++;return new Uint8Array(0x170).fill(0xa5);};

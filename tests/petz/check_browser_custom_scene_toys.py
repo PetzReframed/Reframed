@@ -41,7 +41,7 @@ ROOT=Path(__file__).parents[2]
 SCENE='Toy Meadow'
 TOYS=['Bone','Red Pillow','Brown Water Bowl','Wicker Basket']
 # Every toy and pet the game holds: where it is, who hosts it, whether the cursor holds it.
-STATE=r"""async R=>{const{isNativeBreedVtable}=await import('/native-breed-startup-values.js'),{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0,all=m.actors.slice(0,m.actorCount).filter(Boolean);
+STATE=r"""async R=>{const{isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js'),{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0,all=m.actors.slice(0,m.actorCount).filter(Boolean);
  const row=a=>{const s=a.execution;return{token:tok(a),module:s.field0.module?.container??null,id:s.field3694&65535,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(w.global66a820),host:tok(s.field3b64),own:tok(s.field3430),held:tok(s.field3c38)===tok(w.global66a338),...(nativeFamilyRoomToyKind(s.field0)==='seed'?{seed:s.flag3c68&255}:{})};};
  const pet=a=>isNativeBreedVtable(a.execution.field0)||a.stateMachine!==undefined;
  return{tick:sh.field368,roster:w.global66aa04,client:[sh.field2ac.left,sh.field2b0,sh.field2b4,sh.field2b8],transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},
@@ -50,9 +50,9 @@ STATE=r"""async R=>{const{isNativeBreedVtable}=await import('/native-breed-start
 # The room's two surface answers under a point: DownloadArea::GetSurfaceAt (+b4) and GetSurfaceAdjAt (+b8).
 # What the playscene's author allowed: the Editor Area's region interface (Editor.env 202a4 +8, 1000e750) for digging (0),
 # growing (2), hanging (3) and rolling (8), and a seed's own question for a point (region 2, +4 1000e4e0).
-REGIONS=r"""async(R,C,G,[x,y])=>{const{createNativeAreaPermissions}=await import('/native-area-permissions.js'),{createNativeSpriteSeed}=await import('/native-sprite-seed.js');const w=R.owners.world,a=w.global66a820,p=createNativeAreaPermissions(w);
+REGIONS=r"""async(R,C,G,[x,y])=>{const{createNativeAreaPermissions}=await import('/petz/native-area-permissions.js'),{createNativeSpriteSeed}=await import('/petz/native-sprite-seed.js');const w=R.owners.world,a=w.global66a820,p=createNativeAreaPermissions(w);
  const any=n=>{const r=p.invoke(a,a.field0,0xb0,n);return r.field2c?p.modifier(r.field2c,r.field2c.field0,8,r.field30):r.field4;};return{dig:any(0),grow:any(2),hang:any(3),roll:any(8),plantable:createNativeSpriteSeed(w).plantable(a,{field0:x,field4:y})};}"""
-SURFACE=r"""async(R,C,G,[x,y])=>{const{createNativeAlpoEventSound}=await import('/native-alpo-event-sound.js');const w=R.owners.world,a=w.global66a820,s=createNativeAlpoEventSound(w),p={field0:x,field4:y};return{at:s.areaVirtual(a,a.field0,0xb4,p),adjective:s.areaVirtual(a,a.field0,0xb8,p),mode:a.fielddd4??null};}"""
+SURFACE=r"""async(R,C,G,[x,y])=>{const{createNativeAlpoEventSound}=await import('/petz/native-alpo-event-sound.js');const w=R.owners.world,a=w.global66a820,s=createNativeAlpoEventSound(w),p={field0:x,field4:y};return{at:s.areaVirtual(a,a.field0,0xb4,p),adjective:s.areaVirtual(a,a.field0,0xb8,p),mode:a.fielddd4??null};}"""
 
 class Player:
  """One page with a running game, and what a player does in it."""

@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeSpriteBask,NATIVE_SPRITE_BASK_SLOTS} from '../../web/native-sprite-bask.js';
-import {isNativePillowFilmstripTable,nativePillowFilmstripTables} from '../../web/native-toy-resource-initialization.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeSpriteBask,NATIVE_SPRITE_BASK_SLOTS} from '../../web/petz/native-sprite-bask.js';
+import {isNativePillowFilmstripTable,nativePillowFilmstripTables} from '../../web/petz/native-toy-resource-initialization.js';
 // EXE Sprite_Bask through Nest Bed.toy: GetSprite 10001440, InitToy 100012e0,
 // +40 10001560, +2a8 10001360; EXE GetDropTest 493450, SetRects 4939c0,
 // GetInBasketPoint 4932c0, GetCenterLipPoint 4932f0, FixRects 493730.

@@ -12,8 +12,8 @@ test('completed inner mapping cannot pass beneath abandoned or foreign-generatio
 
 test('actual species-direct route is diagnostic without any mapped-action event; abandoned plan action rejects',()=>{const p=trace();p.rows[0].kind='script-direct';p.rows[0].input={generation:1,slot:0x8c4,requested:460,resolved:460};p.rows.unshift({id:10,kind:'script-plan-action',completed:true,input:{generation:1,slot:12,action:460}});p.rows[1].parent=10;assert.equal(scriptDiagnostic(p).generation,1);p.rows[0].completed=false;assert.equal(scriptDiagnostic(p),null);});
 
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 test('snapshot copies actual heap stack cursor/words and rejects freed actor before execution reads',()=>{
  const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=h.hostServices.allocateNativePetConstruction(0x4be4),a=createNativeActorStorage(h,raw,'pet'),stack=h.hostServices.allocateNativePetConstruction(0xa4),words=h.hostServices.allocateNativePetConstruction(16),b=h.bytes(stack),v=new DataView(b.buffer,b.byteOffset,b.byteLength);
  v.setInt32(0x90,4,true);v.setInt32(0x98,2,true);h.writePointer(stack,0x9c,words);const wb=h.bytes(words),wv=new DataView(wb.buffer,wb.byteOffset,wb.byteLength);wv.setUint32(8,0x40000003,true);wv.setUint32(12,0x40000063,true);a.stackReset={activeStack:stack};a.execution.field3030=460;a.execution.field302c=61;

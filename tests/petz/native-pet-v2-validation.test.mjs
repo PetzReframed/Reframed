@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createBrowserUuidPlatform} from '../../web/browser-uuid-platform.js';
-import {nativePetSaveOutputHostServices} from '../../web/native-pet-save-output.js';
-import {createNativePetV2Validation} from '../../web/native-pet-v2-validation.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
+import {nativePetSaveOutputHostServices} from '../../web/petz/native-pet-save-output.js';
+import {createNativePetV2Validation} from '../../web/petz/native-pet-v2-validation.js';
 
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),write=(b,s)=>b.set(Uint8Array.from(s+'\0',c=>c.charCodeAt(0)));
 function legacy({species=0,breed='Siamese',version=0x4d3}={}){

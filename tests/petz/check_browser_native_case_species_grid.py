@@ -16,7 +16,7 @@ def main():
  p=argparse.ArgumentParser();p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--group',choices=['all','special','stock'],default='all');p.add_argument('--out',type=Path,required=True);args=p.parse_args();args.out.mkdir(parents=True,exist_ok=True)
  groups=[('special',ROOT/'local/pig-bunny/browser/pets',['Boar.pet','Buck.pet']),('stock',ROOT/'local/fixture-pets/2026-11-01',['Pouncer.pet','Chip.pet'])]
  groups=[g for g in groups if args.group=='all' or g[0]==args.group]
- files=[ROOT/'web/native-case-drawing.js',ROOT/'web/native-pig-bunny-icons.js']+[folder/name for _,folder,names in groups for name in names]
+ files=[ROOT/'web/petz/native-case-drawing.js',ROOT/'web/petz/native-pig-bunny-icons.js']+[folder/name for _,folder,names in groups for name in names]
  pins=lambda:{str(f):hashlib.sha256(f.read_bytes()).hexdigest() for f in files};before=pins();result={'pinsBefore':before,'groups':[]}
  def save(): (args.out/'evidence.json').write_text(json.dumps(result,indent=2))
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'pigsBunnies':True,'fps':20,'frameInterpolation':'pose'})

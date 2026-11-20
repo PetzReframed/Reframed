@@ -9,10 +9,10 @@ class ExactServed(unittest.TestCase):
  def test_actual_component_uses_transformed_source_and_observer(self):
   temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);generated=Path(temporary.name)
   module=generated/'generated-carpet.mjs';test=generated/'generated-component.test.mjs'
-  s=transformed().replace("from './", "from '"+(ROOT/'web').as_uri()+"/").replace("'/tests/petz/native-carpet-ground-hole-observer.mjs'",repr((HERE/'native-carpet-ground-hole-observer.mjs').as_uri()))
+  s=transformed().replace("from './","from '"+(ROOT/'web'/'petz').as_uri()+"/").replace("from '../shared/","from '"+(ROOT/'web'/'shared').as_uri()+"/").replace("'/tests/petz/native-carpet-ground-hole-observer.mjs'",repr((HERE/'native-carpet-ground-hole-observer.mjs').as_uri()))
   module.write_text(s,encoding='utf-8')
   t=(ROOT/'tests/petz/native-carpet-hole-interaction.test.mjs').read_text(encoding='utf-8').replace("from '../../web/", "from '"+(ROOT/'web').as_uri()+"/")
-  t=t.replace((ROOT/'web/native-sprite-carpet.js').as_uri(),module.as_uri())
+  t=t.replace((ROOT/'web/petz/native-sprite-carpet.js').as_uri(),module.as_uri())
   needle=' return{heap,world,carpet,hole,items,host,close()'
   assert t.count(needle)==1
   t=t.replace(needle," globalThis.__carpetHoleProof={world,carpet,hole,rows:[],active:null,snapshot:a=>({token:heap.token(a)})};\n"+needle)

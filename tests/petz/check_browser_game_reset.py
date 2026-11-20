@@ -28,19 +28,19 @@ PORT=DIALOG+' [data-port-general-options]'
 # The last one is Local Files' on/off choices (one song switched off): Reset removes it, so everything is on again.
 MARKERS={'reset-acceptance-unrelated':'keep','petz-native.application.v10:keep':'unrelated-prefix','petz-native.application.v1:reset-fixture':'remove','petz-native.application.v1-files:reset-fixture':'[1,2,3]','petz-port.local-files-off':'{"version":1,"off":["songz\\\\pop.wav"]}'}
 SEED=r"""async data=>{
- const bytes=Uint8Array.from(atob(data.pet),c=>c.charCodeAt(0)),{openBrowserFileLibrary}=await import('/browser-file-library.js'),{openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js');
+ const bytes=Uint8Array.from(atob(data.pet),c=>c.charCodeAt(0)),{openBrowserFileLibrary}=await import('/petz/browser-file-library.js'),{openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js');
  const library=await openBrowserFileLibrary(),store=await openBrowserNativePetStorage();
  try{const breed=await library.importFile(new File([Uint8Array.from(atob(data.breed),c=>c.charCodeAt(0))],'Calico.cat'));const imported=await library.importFile(new File([bytes],'Pouncer.pet'));const head=await store.commit({name:'Pouncer.pet',bytes,stat:{ctime:1700000000,mtime:1700000000},expectedId:null});const archived=await store.move({source:head.path,target:'C:\\Petz\\RunAway Petz\\Pouncer.pet',expectedId:head.id});return{importedId:imported.entry.id,breedId:breed.entry.id,nativeId:archived.id,path:archived.path};}finally{store.close();library.close();}
 }"""
 PETS=r"""async id=>{
- const {openBrowserFileLibrary}=await import('/browser-file-library.js'),{openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),library=await openBrowserFileLibrary(),store=await openBrowserNativePetStorage();
+ const {openBrowserFileLibrary}=await import('/petz/browser-file-library.js'),{openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),library=await openBrowserFileLibrary(),store=await openBrowserNativePetStorage();
  const encode=b=>btoa(Array.from(b,c=>String.fromCharCode(c)).join(''));
  try{const imported=new Uint8Array(await(await library.getFile(id)).arrayBuffer()),files=await store.loadFiles();return{imported:encode(imported),files:files.map(f=>({...f,bytes:encode(f.bytes)}))};}finally{store.close();library.close();}
 }"""
 
 
 AFTER_ALL=r"""async breedId=>{
- const {openBrowserFileLibrary}=await import('/browser-file-library.js'),{openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js');
+ const {openBrowserFileLibrary}=await import('/petz/browser-file-library.js'),{openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js');
  const library=await openBrowserFileLibrary(),blobs=await openBrowserFileLibrary({name:'petz-native.pet-heads.v1.blobs'}),store=await openBrowserNativePetStorage();
  try{const breed=new Uint8Array(await(await library.getFile(breedId)).arrayBuffer());return{imports:await library.listFiles(),nativeFiles:(await store.loadFiles()).length,nativeBlobs:(await blobs.listFiles()).length,breed:btoa(Array.from(breed,c=>String.fromCharCode(c)).join(''))};}finally{store.close();blobs.close();library.close();}
 }"""
@@ -129,7 +129,7 @@ def run(browser,origin,runtime):
         debug.get_by_label('Reset scope',exact=True).select_option('rooms');page.once('dialog',lambda d:confirmation(d,True));debug.get_by_role('button',name='Reset game',exact=True).click()
         alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000)
         confirm_close_reload(alert)
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         restored=native(page,SOUND);assert restored==initial,(initial,restored)
         assert page.evaluate(PETS,retained['importedId'])==pet_before
@@ -148,7 +148,7 @@ def run(browser,origin,runtime):
         page.once('dialog',lambda d:confirmation(d,True,True));debug.get_by_role('button',name='Reset game',exact=True).click()
         alert=page.get_by_role('alertdialog');alert.wait_for(state='visible',timeout=60000)
         confirm_close_reload(alert)
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         cleared=page.evaluate(AFTER_ALL,retained['breedId']);assert cleared['nativeFiles']==0 and cleared['nativeBlobs']==0,cleared
         assert len(cleared['imports'])==1 and cleared['imports'][0]['kind']=='cat' and cleared['imports'][0]['id']==retained['breedId'],cleared['imports']

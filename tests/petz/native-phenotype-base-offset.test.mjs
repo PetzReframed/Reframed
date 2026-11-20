@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {createNativePhenotypeBaseOffset} from '../../web/native-phenotype-base-offset.js';
-import {createNativePhenotypeMixHelpers} from '../../web/native-phenotype-mix-helpers.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {createNativePhenotypeBaseOffset} from '../../web/petz/native-phenotype-base-offset.js';
+import {createNativePhenotypeMixHelpers} from '../../web/petz/native-phenotype-mix-helpers.js';
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),w={...h.hostServices,getNativePhenotypeBaseOffsetStackBytes:n=>new Uint8Array(n)},a=w.allocateNativePetConstruction,source=createNativeLnzStorage(h,a(0x1e274)),raw=a(0x1e274),ancestor=createNativeLnzStorage(h,raw),receiver={field0:{address:0x5aa99c},field1ebfc:{field10:0,field64:{fieldc:{field10:raw}}},field874:0,field12904:0,field12908:new Int32Array(2560)};source.field0={address:0x5aa4a0};source.field3214=null;source.field8=3;source.field74.set([11,12,1]);source.field12904=1;source.field12908.set([0,10,20,30,0]);ancestor.field12904=1;ancestor.field12908.set([0,15,18,40,0]);return{h,w,a,source,ancestor,receiver,api:createNativePhenotypeBaseOffset(w)};}
 test('base offset uses selected real ancestor and appends/reuses native move rows without allocation',()=>{const f=fixture(),before=f.h.diagnostics();assert.equal(f.api.check(f.receiver,f.source,3),0);assert.equal(f.receiver.field12904,2);assert.deepEqual([...f.receiver.field12908.slice(0,10)],[0,5,-2,10,0,1,5,-2,10,0]);f.api.check(f.receiver,f.source,3);assert.equal(f.receiver.field12904,2);assert.deepEqual([...f.receiver.field12908.slice(0,5)],[0,10,-4,20,0]);assert.deepEqual(f.h.diagnostics(),before);});
 test('offset lookup returns live aliased row, captured count and exact second key',()=>{const f=fixture(),row=f.api.lookupOffset(f.source,0,-1);row.field4=77;assert.equal(f.source.field12908[1],77);assert.equal(f.api.lookupOffset(f.source,0,1),null);assert.equal(f.api.lookupOffset(f.source,99,-1),null);});

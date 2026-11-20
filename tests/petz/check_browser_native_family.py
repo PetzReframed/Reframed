@@ -90,8 +90,8 @@ def run(browser,origin,runtime,clock,metadata,independence=False,export_family=F
     command=page.locator(f'[data-native-popup=true] [data-command-id="{mother["id"]}"]');assert command.is_enabled();command.click()
    poll("(R,C,G,name)=>C.inspectFamily(R).actors.some(a=>a.name===name&&!a.preview)",pet_name,where='native')
   def reload():
-   page.reload();page.evaluate("async()=>{window.entryModule=await import('/app.js');}");start()
-  page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+   page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");start()
+  page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   page.locator('input[type=file]').set_input_files(str(ROOT/'local/browser-family-input/Jeep.pet'))
   page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
   start();assert ('worker' if application_worker(page) else 'main')==runtime
@@ -194,8 +194,8 @@ def main():
   def log_message(self,*args):pass
   def do_GET(self):
    path=urlsplit(self.path).path;body=None
-   if path=='/browser-native-application.js':body=("import {createBrowserNativeApplication as create} from '/browser-native-family-production.js';\nexport function createBrowserNativeApplication(options){return create({...options,unixMilliseconds:()=>"+str(clock[0])+"});}\n").encode()
-   elif path=='/browser-native-family-production.js':body=(ROOT/'web/browser-native-application.js').read_bytes()
+   if path=='/petz/browser-native-application.js':body=("import {createBrowserNativeApplication as create} from '/browser-native-family-production.js';\nexport function createBrowserNativeApplication(options){return create({...options,unixMilliseconds:()=>"+str(clock[0])+"});}\n").encode()
+   elif path=='/browser-native-family-production.js':body=(ROOT/'web/petz/browser-native-application.js').read_bytes()
    elif path==FIXTURE:body=(ROOT/'tests/petz/native-browser-family-fixture.js').read_bytes()
    if body is None:return super().do_GET()
    self.send_response(200);self.send_header('Content-Type','text/javascript; charset=utf-8');self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(body)

@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {getNativePlanRegistry} from '../../web/native-behavior-registry.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {getNativePlanRegistry} from '../../web/petz/native-behavior-registry.js';
 // GoalAffectionToCursor536e40 gives a dog (adjective1=1) plan107 on a trait-9 roll;
 // the plan dispatch must route the registered PlanWantAttention table 5bec38.
 test('original saved dog plan 107 wantAttention dispatches every phase through the plan registry',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`,afterLiveTicks:async({world,heap,actor})=>{

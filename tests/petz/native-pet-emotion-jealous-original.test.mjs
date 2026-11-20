@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {constructNativeParameterizedEmotionToken,createNativePetEmotions} from '../../web/native-pet-emotions.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {constructNativeParameterizedEmotionToken,createNativePetEmotions} from '../../web/petz/native-pet-emotions.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 
 // EmotionJealous (Pet +788, 535f60). In the original, the first StatePetting
 // frame (and a 1% roll on later frames) tells another suitable pet through

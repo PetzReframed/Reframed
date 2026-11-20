@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePlanDig} from '../../web/native-plan-dig.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativePlanDig} from '../../web/petz/native-plan-dig.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 
 // Plan21 dig557f50..558952 through its owner/manager hooks.
 function dig(phase,{status=1,role=0,draws=[],buried=null,found=null,peerValue=0,onShelf=1,changeId=false,still=1}={}){

@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetTargetMotion} from '../../web/native-pet-target-motion.js';
-import {createNativePetAreaExit} from '../../web/native-pet-area-exit.js';
-import {createNativeGoalGiftFilter} from '../../web/native-goal-gift-filter.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
+import {createNativePetTargetMotion} from '../../web/petz/native-pet-target-motion.js';
+import {createNativePetAreaExit} from '../../web/petz/native-pet-area-exit.js';
+import {createNativeGoalGiftFilter} from '../../web/petz/native-goal-gift-filter.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
 import {existsSync} from 'node:fs';
 import {GAME,originalGetSpeed,familyToyRoots,familyToyRows} from './native-family-toy-get-speed.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},make=table=>{const a=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');a.execution.field0={address:table};return a;},actor=make(0x5b88c0),cursor=make(0x5b64c8);world.global66a338=cursor;return{heap,world,actor,cursor,make,api:createNativePetTargetMotion(world)};}
@@ -27,7 +27,7 @@ test('324 Family toy target truncates its module GetSpeed (4b5474 call [edx+27c]
  if(existsSync(`${GAME}/Resource/Toyz/Surprise.toy`))assert.deepEqual(own,['Toyz/Flowers.toy','Toyz/Red Toy Car.toy','Toyz/Surprise.toy']);
 });
 test('a pet measuring the Enchanted or Haunted Box reads its imported GetSpeed 420b50 (+27c, FLD +3bd0)',async()=>{
- const {nativeEnchantedBoxTables}=await import('../../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../../web/native-enchanted-box-resource-inventory.js');
+ const {nativeEnchantedBoxTables}=await import('../../web/petz/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../../web/petz/native-enchanted-box-resource-inventory.js');
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},api=createNativePetTargetMotion(world),pet={address:0x5b88c0};
  const actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0=pet;
  for(const container of['Toyz/Enchanted Box.toy','Toyz/Haunted Box.toy']){

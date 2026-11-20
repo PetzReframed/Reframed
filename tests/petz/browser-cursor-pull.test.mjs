@@ -1,16 +1,16 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserApplicationInputPlatform} from '../../web/browser-application-input-platform.js';
-import {createBrowserApplicationClientInput} from '../../web/browser-application-client-input.js';
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
-import {createBrowserWindowPlatform} from '../../web/browser-window-platform.js';
-import {createBrowserCursorFrameHost} from '../../web/native-cursor-frame.js';
-import {followBrowserCursorPull} from '../../web/browser-cursor-pull.js';
-import {createNativeCursorMove} from '../../web/native-cursor-move.js';
-import {createNativeApplicationUpdate} from '../../web/native-application-update.js';
-import {createNativeApplicationStorage} from '../../web/native-application-construction.js';
-import {createNativeShellStorage} from '../../web/native-shell-construction.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createBrowserApplicationInputPlatform} from '../../web/petz/browser-application-input-platform.js';
+import {createBrowserApplicationClientInput} from '../../web/petz/browser-application-client-input.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
+import {createBrowserWindowPlatform} from '../../web/petz/browser-window-platform.js';
+import {createBrowserCursorFrameHost} from '../../web/petz/native-cursor-frame.js';
+import {followBrowserCursorPull} from '../../web/petz/browser-cursor-pull.js';
+import {createNativeCursorMove} from '../../web/petz/native-cursor-move.js';
+import {createNativeApplicationUpdate} from '../../web/petz/native-application-update.js';
+import {createNativeApplicationStorage} from '../../web/petz/native-application-construction.js';
+import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 
 // The pulled pointer (port addition): the original moves the Windows cursor with SetCursorPos (XCursor::SetCursorPosition
 // 45f250, each update of a tug-of-war against the hand) and frees it with ClipCursor(NULL). A page cannot move the real

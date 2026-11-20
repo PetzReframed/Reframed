@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetStateDropSprite} from '../../web/native-pet-state-drop-sprite.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetStateDropSprite} from '../../web/petz/native-pet-state-drop-sprite.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeDropSpriteStateStackBytes:n=>new Uint8Array(n),global66a860:0,nextRandom:()=>24},make=()=>createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet'),actor=make(),s=actor.execution,events=[];s.field0={address:0x5b7e28};s.field4900=-1;s.field4b30=78;s.field3ef4=null;s.field4b2c=null;s.field3d50={field0:{address:7}};world.invokeNativeDropSpriteStateVirtual=(a,t,slot,...args)=>{events.push([slot,...args]);if(slot===0x4a0){args[0].field0=0;return 0;}if(slot===0x73c)return s.field3ef4;if(slot===0x100)return null;return 0;};world.invokeNativeDropSpriteManagerVirtual=(m,t,slot,...args)=>events.push(['manager',slot,...args]);return{heap,world,make,actor,s,events,run:(enter=0,exit=0)=>createNativePetStateDropSprite(world).execute(actor,enter,exit)};}
 test('entry matches signed-short registry IDs, selects79 only for matching carried peer, and still runs on exit',()=>{
  for(const match of[true,false]){const f=fixture(),peer=f.make(),other=f.make(),data=f.world.allocateNativePetConstruction(8);peer.execution.field3694=-32767;other.execution.field3694=7;f.heap.writePointer(data,0,other);f.heap.writePointer(data,4,peer);f.world.global66a85c=data;f.world.global66a860=2;f.s.field4900=-32767;f.s.field3ef4=match?peer:other;f.run(257,1);assert.equal(f.s.field4b30,match?79:78);assert.deepEqual(f.events.map(e=>e[0]),[0x73c,0x8b8]);assert.equal(f.heap.stackDiagnostics().frames,0);}

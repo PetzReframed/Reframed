@@ -1,10 +1,10 @@
-import {createNativePetPlaySelection} from '../../web/native-pet-play-selection.js';
-import {createNativeSocialCandidateQuery} from '../../web/native-social-candidate-query.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativePetPlaySelection} from '../../web/petz/native-pet-play-selection.js';
+import {createNativeSocialCandidateQuery} from '../../web/petz/native-social-candidate-query.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetRideTarget} from '../../web/native-pet-ride-target.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePetRideTarget} from '../../web/petz/native-pet-ride-target.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};return{heap,world,actor,api:createNativePetRideTarget(world)};}
 const balanced=f=>{assert.equal(f.heap.diagnostics().heapAllocations,1);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});};
 test('868 chooses exactly50 or90 by shifted parity after three vector constructors',()=>{for(const[sample,threshold]of[[0,50],[3,50],[4,90],[7,90],[8,50],[32767,90]]){const f=fixture();let calls=0;f.world.nextRandom=()=>{calls++;assert.equal(f.heap.diagnostics().heapAllocations,4);return sample;};f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,p,flag)=>{assert.equal(s,0x83c);assert.equal(flag,0);const read=x=>new DataView(f.heap.bytes(x).buffer,f.heap.bytes(x).byteOffset,4).getInt32(0,true);assert.deepEqual([read(p.field10),read(p.field1c),read(p.field28)],[35,1,threshold]);return a;};assert.equal(f.api.select(f.actor),f.actor);assert.equal(calls,1);balanced(f);}});

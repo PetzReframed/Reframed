@@ -1,6 +1,6 @@
-import { createNativeBallStateConstruction } from "/native-ball-state-construction.js";
-import { createNativeCartesianPoseState } from "/native-cartesian-pose-cache.js";
-import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE } from "/native-reference-link.js";
+import { createNativeBallStateConstruction } from "/petz/native-ball-state-construction.js";
+import { createNativeCartesianPoseState } from "/petz/native-cartesian-pose-cache.js";
+import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE } from "/petz/native-reference-link.js";
 
 function fixture() {
   const backing = new Uint32Array(79).fill(0xa5a5a5a5);

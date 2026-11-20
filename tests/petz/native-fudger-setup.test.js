@@ -1,4 +1,4 @@
-import { createNativeFudgerSetup } from "/native-fudger-setup.js";
+import { createNativeFudgerSetup } from "/petz/native-fudger-setup.js";
 
 export default async function (test, equal, assert) {
   const fixture = () => {

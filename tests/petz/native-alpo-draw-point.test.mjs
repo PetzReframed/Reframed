@@ -1,12 +1,12 @@
-import {nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
+import {nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeAlpoDrawPoint } from '../../web/native-alpo-draw-point.js';
-import { NATIVE_AREA_TABLES } from '../../web/native-area-construction.js';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeActorStorage } from '../../web/native-actor-storage.js';
-import { constructNativeAdoptionSprite } from '../../web/native-adoption-sprite-construction.js';
-import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
+import { createNativeAlpoDrawPoint } from '../../web/petz/native-alpo-draw-point.js';
+import { NATIVE_AREA_TABLES } from '../../web/petz/native-area-construction.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeActorStorage } from '../../web/petz/native-actor-storage.js';
+import { constructNativeAdoptionSprite } from '../../web/petz/native-adoption-sprite-construction.js';
+import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
 function fixture(rect = [0, 0, 20, 10]) {
   const s = { field0: { address: 0x5b7e28 }, field3b64: null, flag13c: 0, flag137: 0, flag3665: 0,
     field3bb0: 0, field3bb4: 0, field3bb8: 0, field3bbc: 0 };
@@ -147,7 +147,7 @@ test('actual child Host RTTI propagates dirty rectangle and owned region into ca
   assert.deepEqual([0,4,8,12].map(n => data.getInt32(n, true)), [10,20,30,40]);
   assert.equal(heap.stackDiagnostics().frames, 0);
 });
-test('physical canonical Case Host receives child dirty rectangle without a cast override',async()=>{const {createNativeCaseConstruction}=await import('../../web/native-case-construction.js');const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0,getNativeRegionAddStackBytes:n=>new Uint8Array(n),getShell:()=>({field288:0,field28c:0,field290:480,field294:640})},parent=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc)),child=constructNativeAdoptionSprite(heap,world.allocateNativePetConstruction(0x3d2c),world);Object.assign(child.execution,{field3b64:parent.execution.field3430,flag13c:1,field140:10,field144:20,field148:30,field14c:40});assert.equal(createNativeAlpoDrawPoint(child,world).dirty(1),1);assert.equal(parent.execution.flag137,1);assert.equal(parent.execution.field164,1);assert.equal(heap.stackDiagnostics().frames,0);});
+test('physical canonical Case Host receives child dirty rectangle without a cast override',async()=>{const {createNativeCaseConstruction}=await import('../../web/petz/native-case-construction.js');const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0,getNativeRegionAddStackBytes:n=>new Uint8Array(n),getShell:()=>({field288:0,field28c:0,field290:480,field294:640})},parent=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc)),child=constructNativeAdoptionSprite(heap,world.allocateNativePetConstruction(0x3d2c),world);Object.assign(child.execution,{field3b64:parent.execution.field3430,flag13c:1,field140:10,field144:20,field148:30,field14c:40});assert.equal(createNativeAlpoDrawPoint(child,world).dirty(1),1);assert.equal(parent.execution.flag137,1);assert.equal(parent.execution.field164,1);assert.equal(heap.stackDiagnostics().frames,0);});
 
 test('canonical Editor attachment has no Alpo parent and its bounds retain native top extension',()=>{
  const table=nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}).root,f=clipped([-300,-1300,-290,-1290]);f.s.field3b64={field0:table};f.world.global66a820=f.s.field3b64;f.world.global66ab54=null;

@@ -1,0 +1,29 @@
+import {createNativeRuntimeAreaFileFilter} from './native-runtime-area-file-filter.js';
+import {NATIVE_RUNTIME_AREA_FILE_LIST_TABLE} from './native-runtime-catalog-storage.js';
+import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {createNativeModuleLoading} from './native-module-loading.js';
+// FileList478420/478450/4784a0/478690/4785a0. Platform directory state is
+// explicit; browser adapters can own a virtual namespace of original files.
+export const NATIVE_PET_SAVE_FILE_LIST_TABLE=Object.freeze({address:0x5aa73c});
+export function createNativePetSaveFileList(world){
+ const fail=n=>{throw Error(`Native pet-save file list requires ${n}.`);},call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;},heap=x=>nativeRuntimeMemoryFor(x)??fail('shared file-list storage'),nil=x=>x===null||x===0;
+ const b=(x,o,n)=>heap(x).bytes(x,o,n),get=(x,o)=>{const a=b(x,o,4);return new DataView(a.buffer,a.byteOffset,4).getInt32(0,true);},set=(x,o,v)=>{const a=b(x,o,4);new DataView(a.buffer,a.byteOffset,4).setInt32(0,v,true);},ptr=(x,o)=>heap(x).readPointer(x,o),put=(x,o,v)=>heap(x).writePointer(x,o,v);
+ const string=x=>{if(typeof x==='string')return x.split('\0')[0];const end=x.indexOf(0);if(end<0)fail('terminated ANSI path');return String.fromCharCode(...x.subarray(0,end));};
+ function copy(out,value){const text=string(value);if(text.length+1>out.length)fail('bounded native ANSI destination');for(let i=0;i<text.length;i++){if(text.charCodeAt(i)>255)fail('ANSI path');out[i]=text.charCodeAt(i);}out[text.length]=0;}
+ function alloc(n){const value=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(value))return value;const error=call('getRawMemoryErrorState');error.parameter=String(n|0);error.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native FileList allocation failed'),{nativeCode:error.code});}
+ function stack(owner,n){const h=heap(owner),bytes=call('getNativePetSaveStackBytes',n);if(!(bytes instanceof Uint8Array)||bytes.length!==n)fail('exact automatic bytes');return h.registerStackStorage(bytes);}
+ function construct(raw){put(raw,4,null);set(raw,8,0);set(raw,12,0);put(raw,4,alloc(0));put(raw,0,NATIVE_PET_SAVE_FILE_LIST_TABLE);return raw;}
+ function destroy(raw){put(raw,0,NATIVE_PET_SAVE_FILE_LIST_TABLE);const owner=ptr(raw,4);if(!nil(owner)){call('freeNativePetConstruction',owner);put(raw,4,null);}}
+ function virtual(raw,slot,...args){const table=ptr(raw,0);if(table===NATIVE_PET_SAVE_FILE_LIST_TABLE||table?.address===0x5aa73c)return true;if(world.invokeNativePetSaveFileListVirtual===undefined&&table===NATIVE_RUNTIME_AREA_FILE_LIST_TABLE)return createNativeRuntimeAreaFileFilter(world).invoke(raw,table,slot,...args);return call('invokeNativePetSaveFileListVirtual',raw,table,slot,...args);}
+ function append(raw,source){const needed=(get(raw,8)+1)|0;if(needed>get(raw,12)){const old=ptr(raw,4),capacity=Math.max(needed,1,get(raw,12)<<1);set(raw,12,capacity);put(raw,4,alloc(Math.imul(capacity,0x208)));let count=get(raw,8);b(ptr(raw,4),0,count*0x208).fill(0);count=get(raw,8);const destination=b(ptr(raw,4),0,count*0x208),original=b(old,0,count*0x208),dv=new DataView(destination.buffer,destination.byteOffset,destination.byteLength),sv=new DataView(original.buffer,original.byteOffset,original.byteLength);for(let i=0;i<count*0x208;i+=4)dv.setUint32(i,sv.getUint32(i,true),true);if(!nil(old))call('freeNativePetConstruction',old);}const count=get(raw,8);set(raw,8,count+1);const destination=b(ptr(raw,4),count*0x208,0x208);destination.fill(0);const dv=new DataView(destination.buffer,destination.byteOffset,0x208),sv=new DataView(source.buffer,source.byteOffset,0x208);for(let i=0;i<0x208;i+=4)dv.setUint32(i,sv.getUint32(i,true),true);}
+ function walk(raw,base,prefix,pattern,depth){const h=heap(raw),s=stack(raw,0x76c),at=(o,n)=>b(s,o,n);try{
+  copy(at(0x154,260),string(base)+string(prefix));let path=at(0x154,260);if(path[0]===92||path[0]===47)path=createNativeModuleLoading(world).resolve(path,at(0x668,260));if(!(Number(virtual(raw,0,path))&255))return false;if(path[0]&&call('setCurrentDirectoryA',path)===0)return true;
+  const found=at(0x14,320);let search=call('findFirstFileA',pattern,found);
+  if(search!==-1){do{copy(at(0x258,260),found.subarray(44));copy(at(0x35c,260),prefix);call('getCurrentDirectoryA',260,at(0x564,260));if(Number(virtual(raw,4,at(0x35c,260),at(0x258,260)))&255)append(raw,at(0x258,0x208));call('setCurrentDirectoryA',at(0x564,260));}while(call('findNextFileA',search,found)!==0);call('findClose',search);}
+  if(depth>0){search=call('findFirstFileA','*.*',found);if(search!==-1){do{if((found[0]&16)&&found[44]!==46){copy(at(0x460,260),string(prefix)+string(found.subarray(44))+'\\');if(!walk(raw,base,at(0x460,260),pattern,depth-1)){call('findClose',search);return false;}}}while(call('findNextFileA',search,found)!==0);}call('findClose',search);}
+  return true;
+ }finally{h.releaseStackStorage(s);}}
+ function enumerate(raw,directory,pattern,depth){copy(b(raw,0x10,260),directory);copy(b(raw,0x114,260),pattern);const h=heap(raw),s=stack(raw,0x124);try{if(call('getCurrentDirectoryA',0x124,b(s,0,0x124))===0)b(s,0,1)[0]=0;set(raw,8,0);const result=walk(raw,directory,'',pattern,depth);if(!result)set(raw,8,0);if(b(s,0,1)[0])call('setCurrentDirectoryA',b(s,0,0x124));return result;}catch(error){if(Number.isInteger(error?.nativeCode)&&b(s,0,1)[0])call('setCurrentDirectoryA',b(s,0,0x124));throw error;}finally{h.releaseStackStorage(s);}}
+ function filename(raw,index,out){const row=b(ptr(raw,4),Math.imul(index,0x208),0x208);copy(out,row.subarray(0x104));copy(out.subarray(string(out).length),row.subarray(0,260));return out;}
+ return{construct,destroy,enumerate,walk,filename,count:raw=>get(raw,8)};
+}

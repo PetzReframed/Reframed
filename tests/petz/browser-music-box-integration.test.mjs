@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
-const text=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8');
+const text=name=>readFileSync(new URL('../../web/petz/'+name,import.meta.url),'utf8');
 test('actual staged worker command table forwards only opaque session/action/index once and preserves rejection',async()=>{
  const source=text('browser-native-application-worker.js'),start=source.indexOf('const commands={'),end=source.indexOf('\n};',start)+3;assert.ok(start>0&&end>start);
  const calls=[],failure=Error('native command failure'),application={jukebox:{snapshot:id=>{calls.push(['snapshot',id]);return Promise.resolve({session:id,available:true});},command:(...args)=>{calls.push(['command',...args]);return Promise.reject(failure);}}};

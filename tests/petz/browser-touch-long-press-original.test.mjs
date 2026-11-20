@@ -1,16 +1,16 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction,PETTING} from './native-player-interaction-fixture.js';
 import {registerToys} from './native-scene-travel-fixture.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
-import {nativeAdoptionBallKind} from '../../web/native-adoption-ball-construction.js';
-import {createNativePettingContact} from '../../web/native-petting-contact.js';
-import {createNativePetPickupAttachment} from '../../web/native-pet-pickup-attachment.js';
-import {createNativePetRelativePoint} from '../../web/native-pet-relative-point.js';
-import {createBrowserCursorFrameHost} from '../../web/native-cursor-frame.js';
-import {createBrowserApplicationInputPlatform} from '../../web/browser-application-input-platform.js';
-import {createBrowserTouchLongPress} from '../../web/browser-touch-long-press.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {nativeAdoptionBallKind} from '../../web/petz/native-adoption-ball-construction.js';
+import {createNativePettingContact} from '../../web/petz/native-petting-contact.js';
+import {createNativePetPickupAttachment} from '../../web/petz/native-pet-pickup-attachment.js';
+import {createNativePetRelativePoint} from '../../web/petz/native-pet-relative-point.js';
+import {createBrowserCursorFrameHost} from '../../web/petz/native-cursor-frame.js';
+import {createBrowserApplicationInputPlatform} from '../../web/petz/browser-application-input-platform.js';
+import {createBrowserTouchLongPress} from '../../web/petz/browser-touch-long-press.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
 // The tests' own pets, adopted through the port's code (native-built-pet-fixture.js); no saved pet file is read. A
 // tug needs a dog (HandleUserTugging 51e910 asks the pet's +18c(1), its species); the rest uses a cat, whose sounds
 // the fixture's audio carries for long runs.

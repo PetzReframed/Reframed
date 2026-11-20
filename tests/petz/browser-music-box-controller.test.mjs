@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createMusicBoxJukeboxController} from '../../web/browser-music-box-controller.js';
+import {createMusicBoxJukeboxController} from '../../web/petz/browser-music-box-controller.js';
 test('commands wait for native boundary and stale session cannot reach native owner',async()=>{
  const pending=[],opened=[],calls=[];let alive=true;
  const control={snapshot:()=>({available:alive,tracks:['Real song'],index:0}),command:(...a)=>{calls.push(a);return{available:true};}};

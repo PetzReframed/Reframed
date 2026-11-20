@@ -1,6 +1,6 @@
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {isNativeBreedHostVtable} from '../../web/native-breed-construction.js';
-import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/native-pet-construction.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {isNativeBreedHostVtable} from '../../web/petz/native-breed-construction.js';
+import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/petz/native-pet-construction.js';
 const WRESTLING=new Set([73,74,75,78]);
 // Pure classification; records and vectors are immutable scalar snapshots from one synchronous read.
 export function classifyWrestlingResidency({rows,expectedToken,expectedId,expectedOwner,area,children}){

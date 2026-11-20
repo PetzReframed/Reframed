@@ -20,7 +20,7 @@ SOURCE = game_file('Resource')
 @unittest.skipUnless((SOURCE / 'Toyz/Menorah.toy').exists(), 'Preserved legacy assets required')
 class LegacyToyLoadInfoSourceTests(unittest.TestCase):
     def mappings(self):
-        text = (ROOT / 'web/native-legacy-toy-load-info.js').read_text()
+        text = (ROOT / 'web/petz/native-legacy-toy-load-info.js').read_text()
         modules = []
         for container, checksum, records in re.findall(
                 r'container:"([^"]+)",sha256:"([0-9a-f]{64})",records:Object.freeze\(\[(.*?)\]\)', text):

@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeWildWestProps,nativeWildWestPropTables,nativeWildWestPropView} from '../../web/native-wild-west-props.js';
-import {createNativeFilmstripLoading} from '../../web/native-filmstrip-loading.js';
-import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeToySceneMembership} from '../../web/native-toy-scene-membership.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeWildWestProps,nativeWildWestPropTables,nativeWildWestPropView} from '../../web/petz/native-wild-west-props.js';
+import {createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeToySceneMembership} from '../../web/petz/native-toy-scene-membership.js';
 const module={container:'Area/Wild West.env',sha256:'8b32f3148700a9857a1351760fe33fa1d34d44b1f9f3ec67a3bfc225bac2018c'};
 function fixture(kind='door'){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),shell={flag2d:1,flag2da:0,flag2db:0,field2f8:10,field2fc:20},events=[],world={...heap.hostServices,mapNativeLoadInfoId:id=>id,getNativeWildWestPropsStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),global66a094:null,global66a810:{field4c:null,field50:0},global66a088:{fieldc:null},global66a098:{fieldc:null},global66acf8:{},getShlGlobals:()=>shell};

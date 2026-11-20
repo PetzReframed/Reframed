@@ -1,5 +1,5 @@
-import { inspectBreedFile, patchBreedLnz, replaceBreedLnz, BREED_INSPECTION_MAX_BYTES } from "/breed-file.js";
-import { PetDocument } from "/pet-document.js";
+import { inspectBreedFile, patchBreedLnz, replaceBreedLnz, BREED_INSPECTION_MAX_BYTES } from "/petz/breed-file.js";
+import { PetDocument } from "/petz/pet-document.js";
 
 const results = [];
 function assert(value, message) {

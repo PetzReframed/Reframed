@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 
 // A worker canvas answers width, height and getContext locally; every other
 // read, write, `in`, key listing, descriptor and delete still reaches the page
 // mirror. Reading the size must not make a page call (it used to, through the
 // proxy invariant check on the mirror target, once per display blit).
 globalThis.OffscreenCanvas??=class{constructor(w,h){this.width=w;this.height=h;}getContext(){return {fillRect(){},getImageData(){return {data:new Uint8ClampedArray(4)};}};}};
-const {createBrowserWorkerCanvases,WORKER_CANVAS}=await import('../../web/browser-worker-canvas.js');
-const {REMOTE_ATTACH}=await import('../../web/browser-remote-objects.js');
+const {createBrowserWorkerCanvases,WORKER_CANVAS}=await import('../../web/petz/browser-worker-canvas.js');
+const {REMOTE_ATTACH}=await import('../../web/petz/browser-remote-objects.js');
 
 function remoteMirror(){
  const calls=[],page={style:{},title:'mirror',id:'game'};

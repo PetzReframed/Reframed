@@ -16,7 +16,7 @@ from petz.import_assets import load_project_assets
 from playwright.sync_api import sync_playwright
 
 def observed_source(state=24):
- source=(ROOT/('web/native-pet-state-pickup-sprite.js' if state==24 else 'web/native-pet-state-pickup.js')).read_text()
+ source=(ROOT/('web/petz/native-pet-state-pickup-sprite.js' if state==24 else 'web/petz/native-pet-state-pickup.js')).read_text()
  original='function invoke(actor,table,slot,...args){';assert source.count(original)==1
  source=source.replace(original,'function __pickupOriginal(actor,table,slot,...args){',1)
  wrapper=f'function invoke(actor,table,slot,...args){{return observePickup(world,__pickupOriginal,actor,table,slot,args,{state});}}\n'
@@ -36,8 +36,8 @@ def child(args):
    p=self.path.split('?')[0]
    if p=='/tests/petz/native-selected-box-pickup-fixture.mjs':self.send_data(200,(ROOT/'tests/petz/native-selected-box-pickup-fixture.mjs').read_text().replace("from '../../web/","from '/").encode(),'text/javascript; charset=utf-8');return
    if p=='/tests/petz/native-logical-residency-fixture.mjs':self.send_data(200,(ROOT/'tests/petz/native-logical-residency-fixture.mjs').read_bytes(),'text/javascript; charset=utf-8');return
-   if p=='/native-pet-state-pickup.js':self.send_data(200,served18,'text/javascript; charset=utf-8');return
-   if p=='/native-pet-state-pickup-sprite.js':self.send_data(200,served,'text/javascript; charset=utf-8');return
+   if p=='/petz/native-pet-state-pickup.js':self.send_data(200,served18,'text/javascript; charset=utf-8');return
+   if p=='/petz/native-pet-state-pickup-sprite.js':self.send_data(200,served,'text/javascript; charset=utf-8');return
    super().do_GET()
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();old=soak.ADOPTED;s=None
  try:

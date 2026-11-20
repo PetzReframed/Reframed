@@ -19,12 +19,12 @@ with sync_playwright() as p:
     print(page.locator("#results").inner_text().splitlines()[-1], flush=True)
     result = page.evaluate("""async () => {
       const {readNativeColorState,nativePaintballColor,applyNativeColorState,NATIVE_COLOR_STATE_BYTES,
-        createNativeShadeState,stepNativeShadeState,nativeShadedColor,nativeSignedRound} = await import('/color-state.js');
+        createNativeShadeState,stepNativeShadeState,nativeShadedColor,nativeSignedRound} = await import('/petz/color-state.js');
       const {prepareBodyModel,bodyTextureRequests,BaseTexturePreview,nativeFrameBounds,nativeShadeFrame,prepareNativeShading,prepareNativeDepthOrder,
-        prepareNativeAddedActivity,prepareNativeGroupTimeline,setNativeAddedGroupGeometry,stepNativeAddedPose,stepNativeFrameRadii,rawAttachmentModel} = await import('/texture-body.js');
-      const {NativeFuzzLookup} = await import('/ball-surface.js');
-      const {NativeLineFuzzLookup} = await import('/line-surface.js');
-      const {createNativeDepthOrder,stepNativeDepthOrder,createNativeDepthOrderState} = await import('/renderer.js');
+        prepareNativeAddedActivity,prepareNativeGroupTimeline,setNativeAddedGroupGeometry,stepNativeAddedPose,stepNativeFrameRadii,rawAttachmentModel} = await import('/petz/texture-body.js');
+      const {NativeFuzzLookup} = await import('/petz/ball-surface.js');
+      const {NativeLineFuzzLookup} = await import('/petz/line-surface.js');
+      const {createNativeDepthOrder,stepNativeDepthOrder,createNativeDepthOrderState} = await import('/petz/renderer.js');
       const get = async url => {
         const response = await fetch(url);
         if (!response.ok) throw Error(`Asset failed: ${response.status} ${url}`);

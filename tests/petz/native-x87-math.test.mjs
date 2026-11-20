@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {x87Atan2,x87SinCos,x87Store,x87Multiply,x87Ftol} from '../../web/native-x87-math.js';
+import {x87Atan2,x87SinCos,x87Store,x87Multiply,x87Ftol} from '../../web/petz/native-x87-math.js';
 
 // Hardware values: an AMD Ryzen 5 2600 running FPATAN/FSIN/FCOS (local/editor-media2/x87/hwloop.py). The full comparison
 // (every direction |dx| <= 1280, |dy| <= 1024 and the 3.2 million angles they give) is local/editor-media2/x87/result-full.json.

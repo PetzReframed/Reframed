@@ -40,7 +40,7 @@ def child(a):
   def log_message(self,*args):pass
   def do_GET(self):
    path=self.path.split('?')[0]
-   if path=='/native-sprite-carpet.js':self.send_data(200,served,'text/javascript');return
+   if path=='/petz/native-sprite-carpet.js':self.send_data(200,served,'text/javascript');return
    if path in [URL+'native-carpet-ground-hole-fixture.mjs',URL+'native-carpet-ground-hole-observer.mjs']:
     self.send_data(200,(HERE/path.rsplit('/',1)[1]).read_text(encoding='utf-8').replace("from '../../web/","from '/").encode(),'text/javascript');return
    if path=='/tests/petz/native-logical-residency-fixture.mjs':self.send_data(200,(ROOT/path[1:]).read_bytes(),'text/javascript');return

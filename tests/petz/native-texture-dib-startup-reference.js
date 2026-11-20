@@ -1,5 +1,5 @@
-// Reference copy of web/native-texture-dib.js before the startup-speed pass (2026-10-31), for startup-speed-fast.test.mjs.
-import { copyNativeTextureBytes } from "../../web/native-texture-images.js";
+// Reference copy of web/petz/native-texture-dib.js before the startup-speed pass (2026-10-31), for startup-speed-fast.test.mjs.
+import { copyNativeTextureBytes } from "../../web/petz/native-texture-images.js";
 
 // Direct file-image loader439c30, palette size460070, conversions439730/
 // 439a00 and row reversal439de0. This is deliberately not a BMP validator:

@@ -1,10 +1,10 @@
-import {createNativeShellStorage} from '../../web/native-shell-construction.js';
+import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeLegacySkateboard} from '../../web/native-legacy-skateboard.js';
-import {NATIVE_LEGACY_SKATEBOARD as D} from '../../web/native-legacy-skateboard-tables.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeLegacySkateboard} from '../../web/petz/native-legacy-skateboard.js';
+import {NATIVE_LEGACY_SKATEBOARD as D} from '../../web/petz/native-legacy-skateboard-tables.js';
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),scratch=[],calls=[],groups=[],world={...h.hostServices,getNativeSkateboardStackBytes:(_a,n)=>{const b=new Uint8Array(n).fill(0xa5);scratch.push(b);return b;},nextRandom:()=>0,global66a810:{field4:{fieldc:{field0:{area:true}}}}},a=createNativeActorStorage(h,world.allocateNativePetConstruction(D.size),'alpo'),s=a.execution;s.field0={module:D};const dispatch=(actor,t,slot,...args)=>{calls.push({actor,t,slot,args});return world.dispatch?.(actor,t,slot,...args);},registration={register(...args){world.register?.(...args);}},api=createNativeLegacySkateboard(world,dispatch,registration);world.selectNativeLegacySkateboardGroup=(film,name)=>groups.push(name);world.resetNativeLegacySkateboardFilm=(film,n)=>groups.push('reset'+n);api.tail(a);return{h,world,a,s,api,calls,scratch,groups};}
 const data=(f,a=f.a)=>{const b=f.h.bytes(a);return new DataView(b.buffer,b.byteOffset,b.length);};
 const balanced=f=>assert.deepEqual(f.h.stackDiagnostics(),{frames:0,bytes:0});

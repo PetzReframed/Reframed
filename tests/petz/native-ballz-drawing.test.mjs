@@ -1,10 +1,10 @@
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {createNativeBallzDrawing} from '../../web/native-ballz-drawing.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativeBallzFrameStorage,prepareNativeBallzStorage} from '../../web/native-ballz-storage.js';
+import {createNativeBallzDrawing} from '../../web/petz/native-ballz-drawing.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeBallzFrameStorage,prepareNativeBallzStorage} from '../../web/petz/native-ballz-storage.js';
 function fixture(count=1){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},alloc=n=>world.allocateNativePetConstruction(n),record=n=>createNativeHeapRecordViews(heap,alloc(n)).record(0,n);
  const ballz=prepareNativeBallzStorage(heap,alloc(0xb220)),model=record(0x1e274),state=record(0x134),frame=record(0x550),shell=record(8),retained=record(0x20);
@@ -177,8 +177,8 @@ test('native Cartesian failure retires only automatic drawing storage; host fail
 test('native raster failure releases automatic storage without publishing the drawn marker',()=>{const f=fixture(),error=Object.assign(Error('raster'),{nativeCode:7});f.word(f.frame,0x144,3);f.world.prepareNativeBallzPen458740=()=>{throw error;};assert.throws(f.run,e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.heap.bytes(f.ballz)[0x9014],0);});
 
 test('native pet draw dispatch reuses its Ballz renderer across clips and honors a late host override',async()=>{
- const file=new URL('../../web/native-pet-drawing.js',import.meta.url);
- const source=readFileSync(file,'utf8').replace(/from '(\.\/[^']+)'/g,(_,path)=>"from '"+new URL(path,file).href+"'");
+ const file=new URL('../../web/petz/native-pet-drawing.js',import.meta.url);
+ const source=readFileSync(file,'utf8').replace(/from '(\.\.?\/[^']+)'/g,(_,path)=>"from '"+new URL(path,file).href+"'");
  const observed=source.replace('import {createNativeBallzDrawing}', 'import {createNativeBallzDrawing as realDrawing}');
  assert.notEqual(observed,source);
  const hook='\nexport let builds=0;function createNativeBallzDrawing(world){builds++;return realDrawing(world);}';

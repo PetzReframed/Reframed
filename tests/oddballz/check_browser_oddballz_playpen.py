@@ -311,8 +311,8 @@ def funnel(page, folder, inputs, looks, out):
 SWITCH_ART = """async ([sx,sy,width,height])=>{
  const {openOddballzBundle}=await import('/oddballz/bundle.js');
  const {readOddballzPalette,oddballzColourLookup,readOddballzBitmapFrame}=await import('/oddballz/art.js');
- const {unpackBrowserPictureNow}=await import('/browser-picture-keep.js');
- const {loadBrowserPictureJxl}=await import('/browser-picture-jxl.js');
+ const {unpackBrowserPictureNow}=await import('/shared/browser-picture-keep.js');
+ const {loadBrowserPictureJxl}=await import('/shared/browser-picture-jxl.js');
  await loadBrowserPictureJxl();
  const bundle=await openOddballzBundle({unpack:unpackBrowserPictureNow});
  const [strip,plain,palette]=await Promise.all([bundle.filmstrip('filmstrips/SHLF'),
@@ -511,7 +511,7 @@ def modern_grub(browser, origin, folder, manifest, out):
         required = {manifest['files'][key]['file'] for key in texture_keys | {
             'filmstrips/SHLF.flh', 'filmstrips/SHLF.flm', 'tips/565', 'tips/566', 'sounds/EC_IRSO1',
             'egg-info/strings/582', 'popup/strings/583', 'popup/strings/588', 'popup/strings/589'}}
-        painter_modules = {origin + '/oddballz/text-tips-canvas.js', origin + '/browser-palette-platform.js'}
+        painter_modules = {origin + '/oddballz/text-tips-canvas.js', origin + '/shared/browser-palette-platform.js'}
         loaded_modules = set()
         def response(reply):
             if reply.ok and reply.url in painter_modules: loaded_modules.add(reply.url)
@@ -1582,7 +1582,7 @@ def dynaroo_album_photo(page, folder, out):
     jxl = download.path().read_bytes()
     stored_digest = page.evaluate("""async key=>{
       const [{openBrowserNativePhotoStorage},{ODDBALLZ_GALLERY_DATABASE}]=await Promise.all([
-        import('/browser-native-photo-storage.js'),import('/oddballz/storage.js')]);
+        import('/shared/browser-native-photo-storage.js'),import('/oddballz/storage.js')]);
       const album=await openBrowserNativePhotoStorage({name:ODDBALLZ_GALLERY_DATABASE,archiveImports:true});
       try{
         const row=await album.read(key,{packed:true});
@@ -1591,7 +1591,7 @@ def dynaroo_album_photo(page, folder, out):
       }finally{album.close();}
     }""", name)
     decoded = page.evaluate("""async encoded=>{
-      const {browserPictureKeeper}=await import('/browser-picture-keep.js');
+      const {browserPictureKeeper}=await import('/shared/browser-picture-keep.js');
       const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
       const {width,height,rgba}=await browserPictureKeeper().pixels(bytes);
       const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',rgba));

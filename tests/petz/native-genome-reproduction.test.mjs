@@ -1,15 +1,15 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {fixturePetPath} from './native-fixture-pets.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeGenomeStartup,nativeGenomeValues} from '../../web/native-genome-startup.js';
-import {createNativeGenomeReproduction} from '../../web/native-genome-reproduction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeGenomeStartup,nativeGenomeValues} from '../../web/petz/native-genome-startup.js';
+import {createNativeGenomeReproduction} from '../../web/petz/native-genome-reproduction.js';
 import fs from 'node:fs';import crypto from 'node:crypto';
-import {NativeRandom} from '../../web/goal-selection.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {createNativeLoadInfoReading} from '../../web/native-load-info-reading.js';
-import {createNativeLnzSaveStreamPlatform} from '../../web/native-lnz-save-stream-platform.js';
-import {createNativePetzInfoReading} from '../../web/native-petz-info-reading.js';
+import {NativeRandom} from '../../web/petz/goal-selection.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {createNativeLoadInfoReading} from '../../web/petz/native-load-info-reading.js';
+import {createNativeLnzSaveStreamPlatform} from '../../web/petz/native-lnz-save-stream-platform.js';
+import {createNativePetzInfoReading} from '../../web/petz/native-petz-info-reading.js';
 function fixture(samples=[]){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeGenomeGameteStackBytes:n=>new Uint8Array(n).fill(0xa5),nextRandom:()=>{assert.ok(samples.length,'unexpected RNG draw');return samples.shift();}},alloc=world.allocateNativePetConstruction,startup=createNativeGenomeStartup(null,world),api=createNativeGenomeReproduction(world);const vector=()=>{const raw=alloc(12),v=api.vector(raw);v.field0=alloc(0);v.field4=0;v.field8=0;return raw;},destroy=v=>{for(let i=0;i<v.field4;i++)startup.deleteChromosome(heap.readPointer(v.field0,i*4));world.freeNativePetConstruction(v.field0);world.freeNativePetConstruction(v);};return{heap,world,alloc,startup,api,vector,destroy,samples};}
 function tag(f,g){for(const [side,key]of ['field0','fieldc'].entries())for(let k=0;k<3;k++){const c=f.heap.readPointer(g[key],k*4),values=nativeGenomeValues(c.field4);for(let i=0;i<c.field8;i++){values[i].field4=1000*side+100*k+i;values[i].flag12=0;values[i].field8=5000*side+i;}}}
 test('gamete crossover uses six shared draws, inclusive endpoints, independent chromosomes and native pointer growth',()=>{const f=fixture([0,8,200,4,0,100]),g=f.startup.construct(f.alloc(24));tag(f,g);const v=f.vector();f.api.createGamete(g,v);assert.equal(f.samples.length,0);assert.deepEqual([v.field4,v.field8],[3,4]);for(let k=0;k<3;k++){const c=f.heap.readPointer(v.field0,k*4),vals=nativeGenomeValues(c.field4),cut=[2,1,25][k],side=[0,1,0][k];assert.notEqual(c,f.heap.readPointer(g.field0,k*4));for(let i=0;i<c.field8;i++)assert.equal(vals[i].field4,100*k+i+1000*(i<cut?side:1-side));}assert.equal(f.heap.stackDiagnostics().frames,0);f.destroy(v);f.startup.deleteGenome(g);assert.equal(f.heap.diagnostics().heapAllocations,0);});

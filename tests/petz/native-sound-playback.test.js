@@ -1,6 +1,6 @@
-import { createNativeSoundPlayback } from "/native-sound-playback.js";
-import { createNativeSoundNames, NativeSoundNameError } from "/native-sound-names.js";
-import { createNativeSoundCache } from "/native-sound-cache.js";
+import { createNativeSoundPlayback } from "/petz/native-sound-playback.js";
+import { createNativeSoundNames, NativeSoundNameError } from "/petz/native-sound-names.js";
+import { createNativeSoundCache } from "/petz/native-sound-cache.js";
 
 export default async function(test, equal, assert) {
   const ZERO = [0, 0, 0, 0, 0], MISS = [4, -3, 0x12345600, -8, 7];

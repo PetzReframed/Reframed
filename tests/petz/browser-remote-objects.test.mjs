@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserRemoteWorkerObjects,createBrowserRemotePageObjects} from '../../web/browser-remote-objects.js';
-import {createBrowserApplicationInputPlatform} from '../../web/browser-application-input-platform.js';
+import {createBrowserRemoteWorkerObjects,createBrowserRemotePageObjects} from '../../web/petz/browser-remote-objects.js';
+import {createBrowserApplicationInputPlatform} from '../../web/petz/browser-application-input-platform.js';
 
 // The two halves joined in one thread: worker calls reach the page handler
 // directly; page calls into worker functions are nested while serving.

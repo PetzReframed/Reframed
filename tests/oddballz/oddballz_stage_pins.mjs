@@ -13,7 +13,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,ODDBALLZ_BUNDLE_ROUTE} from '../../web/oddballz/bundle.js';
 import {createOddballzPlaypen,oddballzSurfaceRgba} from '../../web/oddballz/playpen.js';
-import {createBrowserPictureKeeper} from '../../web/browser-picture-keep.js';
+import {createBrowserPictureKeeper} from '../../web/shared/browser-picture-keep.js';
 import {expectedWalretPixels} from './oddballz-walret-hatch-reference.mjs';
 import {ODDBALLZ_UPDATE_MS} from '../../web/oddballz/creature.js';
 import {trayOneTextPlatform} from './oddballz-stage-pin-text.mjs';

@@ -36,7 +36,7 @@ from tests.petz.check_browser_rehoming import adopt
 ROOT=Path(__file__).parents[2]
 NAME='Mouser'
 # The cat in the room, its goals with their plan and phase, its bait, the room's Lairs and mice, the two settings the goal needs.
-LURE=r"""async R=>{const{getNativeGoalRegistry}=await import('/native-behavior-registry.js'),{isNativeBreedVtable}=await import('/native-breed-startup-values.js'),{NATIVE_MOUSE_SPRITE_TABLES}=await import('/native-mouse-sprite-construction.js'),{createNativeTraitMapping}=await import('/native-trait-mapping.js');
+LURE=r"""async R=>{const{getNativeGoalRegistry}=await import('/petz/native-behavior-registry.js'),{isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js'),{NATIVE_MOUSE_SPRITE_TABLES}=await import('/petz/native-mouse-sprite-construction.js'),{createNativeTraitMapping}=await import('/petz/native-trait-mapping.js');
  const{world:w,heap:h,manager:m}=R.owners,registry=getNativeGoalRegistry(w),area=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean),rect=a=>[a.execution.field140,a.execution.field144,a.execution.field148,a.execution.field14c];
  let lure=-1;for(let i=0;i<registry.field4;i++)if(registry.field0[i]?.field0?.address===0x5be614)lure=i;
  const pet=all.find(a=>isNativeBreedVtable(a.execution.field0)&&a.execution.field3b64===area);if(!pet)return{lure,pet:null};const s=pet.execution;
@@ -44,20 +44,20 @@ LURE=r"""async R=>{const{getNativeGoalRegistry}=await import('/native-behavior-r
   goals:s.field3d50.field14.filter(g=>g.field4>0).map(g=>({id:g.field4,plan:g.field40?.field4??null,phase:g.field40?.field38??null,target:g.field8?.fieldc?.execution?.field0?.module?.container??null})),
   lairs:h.pointerWords(area.field680).slice(0,area.field684).map(rect),mice:all.filter(a=>a.execution.field0===NATIVE_MOUSE_SPRITE_TABLES.root).map(a=>({state:a.execution.field3d04,rect:rect(a),inArea:a.execution.field3b64===area}))};}"""
 # GoalLureMouse (5be614) with the Cheese as its first target, added to the cat's goal manager (GoalManager AddGoal).
-GIVE=r"""async(R,C,G,token)=>{const{getNativeGoalRegistry}=await import('/native-behavior-registry.js'),{isNativeBreedVtable}=await import('/native-breed-startup-values.js'),{createNativeHeapRecordViews}=await import('/native-actor-storage.js'),{createNativePetGoalNotification}=await import('/native-pet-goal-notification.js'),
- {createNativeGoalTokens}=await import('/native-petting-cleanup.js'),{createNativeReferenceLink}=await import('/native-reference-link.js'),{createNativeGoalInsertion}=await import('/native-goal-insertion.js');
+GIVE=r"""async(R,C,G,token)=>{const{getNativeGoalRegistry}=await import('/petz/native-behavior-registry.js'),{isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js'),{createNativeHeapRecordViews}=await import('/petz/native-actor-storage.js'),{createNativePetGoalNotification}=await import('/petz/native-pet-goal-notification.js'),
+ {createNativeGoalTokens}=await import('/petz/native-petting-cleanup.js'),{createNativeReferenceLink}=await import('/petz/native-reference-link.js'),{createNativeGoalInsertion}=await import('/petz/native-goal-insertion.js');
  const{world:w,heap:h,manager:m}=R.owners,area=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean),pet=all.find(a=>isNativeBreedVtable(a.execution.field0)&&a.execution.field3b64===area),cheese=all.find(a=>h.token(a)===token),registry=getNativeGoalRegistry(w);
  let lure=-1;for(let i=0;i<registry.field4;i++)if(registry.field0[i]?.field0?.address===0x5be614)lure=i;if(!pet||!cheese||lure<0)return false;
  const notifications=createNativePetGoalNotification(w),links=createNativeReferenceLink(w),raw=w.allocateNativePetConstruction(320),goal=notifications.projectGoal(createNativeHeapRecordViews(h,raw),0);
  createNativeGoalTokens(pet,w).constructGoal(goal);goal.field4=lure;goal.field38=100;goal.field28=0;goal.field2c=0;goal.field30=-1;links.assign(goal.field8,cheese);links.assign(goal.field18,w.global66acf8);
  createNativeGoalInsertion(pet,w).addGoal(pet.execution.field3d50,goal);notifications.destroyGoal(goal);w.freeNativePetConstruction(raw);return pet.execution.field3d50.field14[0].field4===lure;}"""
 # What GoalLureMouse::Filter 5425c0 tests before it looks for a target, and what it wants of the target.
-GATES=r"""async(R,C,G,token)=>{const{createNativeGoalGiftFilter}=await import('/native-goal-gift-filter.js'),{isNativeBreedVtable}=await import('/native-breed-startup-values.js');
+GATES=r"""async(R,C,G,token)=>{const{createNativeGoalGiftFilter}=await import('/petz/native-goal-gift-filter.js'),{isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');
  const{world:w,heap:h,manager:m}=R.owners,area=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean),pet=all.find(a=>isNativeBreedVtable(a.execution.field0)&&a.execution.field3b64===area),cheese=all.find(a=>h.token(a)===token),child=createNativeGoalGiftFilter(w).child,v=(a,s,...x)=>child(a,a.execution.field0,s,...x),sh=w.getShlGlobals();
  if(!cheese)return null;return{attached:pet.execution.field4900&65535,infant:Number(v(pet,0x47c))&255,child:Number(v(pet,0x480))&255,adjective1:v(pet,0x18c,1),screenSaver:sh.flag2b&255,retail:sh.field30!==0&&sh.field30!==null,ready:Number(v(pet,0x7e8))&255,cat:Number(v(pet,0x14))&255,dog:Number(v(pet,0x18))&255,intelligence:v(pet,0x414,pet,10),
   cheese:{adjective7:v(cheese,0x18c,7),adjective8:v(cheese,0x18c,8),refused:Number(v(pet,0x35c,cheese))&255}};}"""
 # Pet +934 (57fb30) by itself, until it finds a Lair in view: the tries it took, its answer and where the bait is.
-PLACE=r"""async R=>{const{createNativePetLureMouse}=await import('/native-pet-lure-mouse.js'),{isNativeBreedVtable}=await import('/native-breed-startup-values.js');const{world:w,manager:m}=R.owners,area=w.global66a820,pet=m.actors.slice(0,m.actorCount).filter(Boolean).find(a=>isNativeBreedVtable(a.execution.field0)&&a.execution.field3b64===area),lure=createNativePetLureMouse(w);
+PLACE=r"""async R=>{const{createNativePetLureMouse}=await import('/petz/native-pet-lure-mouse.js'),{isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const{world:w,manager:m}=R.owners,area=w.global66a820,pet=m.actors.slice(0,m.actorCount).filter(Boolean).find(a=>isNativeBreedVtable(a.execution.field0)&&a.execution.field3b64===area),lure=createNativePetLureMouse(w);
  let tries=0,answer=0;while(tries<10&&!answer){tries++;answer=lure.chooseLair(pet);}const b=pet.execution.field4aec.execution;return{tries,answer,bait:[b.field140,b.field144,b.field148,b.field14c]};}"""
 centre=lambda r:((r[0]+r[2])//2,(r[1]+r[3])//2)
 

@@ -1,4 +1,4 @@
-import { readRawFrameGroupHeader, decodeRawBallFrame } from "/raw-frame-data.js";
+import { readRawFrameGroupHeader, decodeRawBallFrame } from "/petz/raw-frame-data.js";
 
 export default async function runRawFrameDataTests(test, equal) {
   function throws(work, kind, text) {

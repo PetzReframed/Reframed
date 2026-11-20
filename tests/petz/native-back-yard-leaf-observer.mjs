@@ -1,5 +1,5 @@
-import {nativeRuntimeMemoryFor} from '/native-runtime-memory.js';
-import {nativeBackYardTables} from '/native-back-yard-construction.js';
+import {nativeRuntimeMemoryFor} from '/shared/native-runtime-memory.js';
+import {nativeBackYardTables} from '/petz/native-back-yard-construction.js';
 let active=null;
 const meta=(p,fn)=>{try{return fn();}catch(e){p.error=String(e);return null;}};
 const rect=r=>r&&['field0','field4','field8','fieldc'].every(k=>Number.isFinite(r[k]))?['field0','field4','field8','fieldc'].map(k=>r[k]):r&&['left','top','right','bottom'].every(k=>Number.isFinite(r[k]))?['left','top','right','bottom'].map(k=>r[k]):null;

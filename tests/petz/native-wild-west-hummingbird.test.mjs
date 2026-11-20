@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeWildWestHummingBird,nativeWildWestHummingBirdTables,nativeWildWestHummingBirdView} from '../../web/native-wild-west-hummingbird.js';
-import {createNativeFilmstripLoading} from '../../web/native-filmstrip-loading.js';
-import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeToySceneMembership} from '../../web/native-toy-scene-membership.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeWildWestHummingBird,nativeWildWestHummingBirdTables,nativeWildWestHummingBirdView} from '../../web/petz/native-wild-west-hummingbird.js';
+import {createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeToySceneMembership} from '../../web/petz/native-toy-scene-membership.js';
 const module={container:'Area/Wild West.env',sha256:'8b32f3148700a9857a1351760fe33fa1d34d44b1f9f3ec67a3bfc225bac2018c'};
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],draws=[],chances=[],world={...heap.hostServices,getNativeWildWestHummingBirdStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1}),mapNativeLoadInfoId:x=>x},api=createNativeWildWestHummingBird(world),raw=world.allocateNativePetConstruction(0x3c7c),actor=api.construct(raw,module);return{heap,world,api,raw,actor,s:actor.execution,events,draws,chances};}
 function behavior(f){const strip={field114:{field90:1,field98:0}};f.s.field3c24=strip;f.world.nextRandom=()=>{assert.ok(f.draws.length,'unexpected random');f.events.push('random');return f.draws.shift();};f.world.selectNativeWildWestHummingBirdGroup=(film,name)=>{f.events.push(['group',name]);};f.world.resetNativeWildWestHummingBirdFilm=film=>{assert.equal(film,f.s.field3c24);f.events.push('reset');};f.world.getNativeWildWestHummingBirdBounds=(film,out)=>{assert.equal(film,f.s.field3c24);Object.assign(out,{field0:1,field4:2,field8:3,fieldc:4});return{field0:-2,field4:-3,field8:2,fieldc:3};};f.world.moveNativeWildWestHummingBirdHere=()=>f.events.push('here');f.world.invokeNativeWildWestHummingBirdVirtual=(a,t,slot,...args)=>{assert.equal(a,f.actor);if(slot===0x2b8){f.events.push(['chance',args[0]]);assert.ok(f.chances.length);return f.chances.shift();}if(slot===0x2c)f.events.push(['rect',...['field0','field4','field8','fieldc'].map(k=>args[0][k])]);else f.events.push(['virtual',slot,...args.slice(1)]);};return strip;}

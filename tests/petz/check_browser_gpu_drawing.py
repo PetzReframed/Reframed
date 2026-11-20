@@ -5,7 +5,7 @@ never offers the hardware GPU. Step 1 is a context probe on about:blank: the Web
 browser's GPU feature status must name the software renderer, otherwise the check stops before drawing
 anything. Own server on a free port (PETZ_SKIP_PREGAME, PETZ_FPS 60).
 
-Backends (a page of the game's origin that does not run the game; web/browser-frame-gpu.js and
+Backends (a page of the game's origin that does not run the game; web/petz/browser-frame-gpu.js and
 browser-frame-motion.js as served):
 - generated frames (tests/petz/browser-frame-gpu-fixture.js) and, in the worker runtime, frames recorded from
   the running game, phase by phase (1/3, 2/3 and 1, or 1/2 and 1): the WebGL context's pixels read back
@@ -17,7 +17,7 @@ browser-frame-motion.js as served):
 - failures: no WebGL2 context, a WebGL error, a failed picture check, a throwing call, a frame beyond the
   context's limits, WEBGL_lose_context loss and restoration, dispose. Each must report its state and
   leave the phase to the canvas path.
-- the product's GPU detection (web/browser-gpu-detection.js) as this browser answers it: no GPU.
+- the product's GPU detection (web/petz/browser-gpu-detection.js) as this browser answers it: no GPU.
 The game without a GPU (--runtime main or worker; it makes its own pet in the Adoption Center), with the
 detection as it is: one probe, nothing left of it, no drawing state and no WebGL context; the check box in
 General Options is unticked and disabled; frames are presented by the canvas path and the paused visible
@@ -76,7 +76,7 @@ FIXTURE = (ROOT / 'tests' / 'petz' / 'browser-frame-gpu-fixture.js').read_text(e
 # window.gpuCheck: both backends on the same frames. Evaluated through the debugger, so the page's content
 # security policy (no eval) is not involved.
 LIBRARY = "async()=>{" + FIXTURE + r"""
- const {createBrowserFrameGpu}=await import('/browser-frame-gpu.js'),{composeBrowserFrameMotion,composeBrowserFramePoses}=await import('/browser-frame-motion.js');
+ const {createBrowserFrameGpu}=await import('/petz/browser-frame-gpu.js'),{composeBrowserFrameMotion,composeBrowserFramePoses}=await import('/petz/browser-frame-motion.js');
  const same=(a,b)=>{if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;};
  const surface=(width,height)=>{const c=document.createElement('canvas');c.width=width;c.height=height;return c.getContext('2d',{willReadFrequently:true});};
  const create=options=>{const before=window.gpuTestContexts.length,gpu=createBrowserFrameGpu(window,options);return {gpu,gl:window.gpuTestContexts[before]??null};};
@@ -216,7 +216,7 @@ def backends(context, origin, out, frames):
     """Both backends on generated frames, scaled output and every failure, without the game."""
     page = context.new_page(); errors = []
     page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
-    page.goto(origin + '/browser-frame-gpu.js'); page.evaluate(LIBRARY)
+    page.goto(origin + '/petz/browser-frame-gpu.js'); page.evaluate(LIBRARY)
     result = {'generated': page.evaluate('([n])=>gpuCheck.sequence(gpuCheck.generated(20261111,n,640,480),640,480)', [frames])}
     result['lateReplies'] = late = page.evaluate('()=>gpuCheck.lateReplies()')
     g = result['generated']; out.joinpath('evidence-backends.json').write_text(json.dumps(result, indent=1), encoding='utf-8')
@@ -248,7 +248,7 @@ def backends(context, origin, out, frames):
     assert lost['changes'] == ['canvas:lost', 'gpu:null'], lost
     assert f['disposed'] == {'drawn': False, 'backend': 'canvas', 'reason': 'unavailable', 'picture': True, 'contextReleased': True}, f
     # The product's detection in this browser, whose only WebGL is the software renderer: no GPU, nothing left behind.
-    result['detection'] = d = page.evaluate("""async renderer=>{const {detectBrowserGpu,browserGpuSoftwareRenderer}=await import('/browser-gpu-detection.js'),before=window.gpuProbes.length,started=performance.now(),detected=detectBrowserGpu(window),ms=performance.now()-started;
+    result['detection'] = d = page.evaluate("""async renderer=>{const {detectBrowserGpu,browserGpuSoftwareRenderer}=await import('/petz/browser-gpu-detection.js'),before=window.gpuProbes.length,started=performance.now(),detected=detectBrowserGpu(window),ms=performance.now()-started;
      const made=window.gpuProbes.slice(before);return {detected,ms:Math.round(ms*100)/100,requests:made.length,size:made[0]?.size,created:made.map(p=>p.context!==null),released:made.every(p=>p.context===null||p.context.isContextLost()),softwareName:browserGpuSoftwareRenderer(renderer)};}""", g['renderer'])
     out.joinpath('evidence-backends.json').write_text(json.dumps(result, indent=1), encoding='utf-8')
     assert (d['detected'], d['requests'], d['size'], d['released'], d['softwareName']) == (False, 1, [1, 1], True, True), d

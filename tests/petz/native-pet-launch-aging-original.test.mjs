@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {inspectPetState} from '../../../Petz5OnlineEditor/web/pet-save.js';
+import {inspectPetState} from '../../../Petz5OnlineEditor/web/petz/pet-save.js';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 // A male cat the test adopts through the port's code at age 33 (native-built-pet-fixture.js); no saved pet file is read.
 test('a built cat ages through actual next-day option comparison and registry normalization',context=>{
  const currentMilliseconds=new Date(2026,9,26,12).getTime(),previousMilliseconds=new Date(2026,9,25,12).getTime();

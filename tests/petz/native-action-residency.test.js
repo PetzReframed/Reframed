@@ -1,4 +1,4 @@
-import { createNativeActionResidency } from "/native-action-residency.js";
+import { createNativeActionResidency } from "/petz/native-action-residency.js";
 
 export default async function(test, equal, assert) {
   function throws(work, text) {

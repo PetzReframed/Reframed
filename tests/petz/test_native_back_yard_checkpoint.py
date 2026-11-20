@@ -79,7 +79,7 @@ assert.notEqual(globalThis.__yardCheckpoint,first);assert.equal(globalThis.__yar
 
     def test_hole_load_observer_preserves_real_call_and_rejects_source_drift(self):
         from tests.petz.check_browser_native_back_yard_hole_checkpoint import load_observer,ROOT
-        source=(ROOT/'web/native-host-saved-objects.js').read_text()
+        source=(ROOT/'web/petz/native-host-saved-objects.js').read_text()
         observed=load_observer(source)
         call="use('makeNativeHostSavedHole',(a,p)=>{if(a.field0===NATIVE_AREA_TABLES.root||a.field0===NATIVE_AREA_TABLES.crib)return null;return createNativeSpriteHole(world).makeHoleHere(a,p);},area,point);"
         self.assertEqual(source.count(call),1)

@@ -1,8 +1,8 @@
 import { createNativeCartesianPoseCache, createNativeCartesianPoseFrame,
-  createNativeExecutionCartesianPoseState } from "/native-cartesian-pose-cache.js";
-import { createCartesianLifecycleHost } from "/cartesian-lifecycle-host.js";
-import { createNativeFrameReference } from "/native-frame-reference.js";
-import { createTugLiveCartesianSample, createTugCartesianLifecycleSample, probeTugExecution } from "/tug-execution-probe.js";
+  createNativeExecutionCartesianPoseState } from "/petz/native-cartesian-pose-cache.js";
+import { createCartesianLifecycleHost } from "/petz/cartesian-lifecycle-host.js";
+import { createNativeFrameReference } from "/petz/native-frame-reference.js";
+import { createTugLiveCartesianSample, createTugCartesianLifecycleSample, probeTugExecution } from "/petz/tug-execution-probe.js";
 
 function fixture({ destinationCapacity = 2, destinationRecords = [], sourceRecords = ["toy"] } = {}) {
   const execution = {}, actor = { execution }, calls = [];

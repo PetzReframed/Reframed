@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeCaseConnectedGrid} from '../../web/native-case-drawing.js';
+import {createNativeCaseConnectedGrid} from '../../web/petz/native-case-drawing.js';
 
 const rect=(left,top,right,bottom)=>({field0:left,field4:top,field8:right,fieldc:bottom});
 const cells=[rect(10,10,55,34),rect(55,10,80,34),rect(80,10,99,34),rect(99,10,118,34),rect(10,34,105,56),rect(105,34,118,56),rect(10,56,105,78),rect(105,56,118,78)];

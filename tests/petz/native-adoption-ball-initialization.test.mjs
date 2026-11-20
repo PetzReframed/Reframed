@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionBallConstruction} from '../../web/native-adoption-ball-construction.js';
-import {createNativeAdoptionBallInitialization} from '../../web/native-adoption-ball-initialization.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {createNativeAdoptionBallInitialization} from '../../web/petz/native-adoption-ball-initialization.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
 function fixture(kind){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null},module=NATIVE_TOY_RESOURCE_INVENTORY.find(x=>x.container===`Toyz/${kind==='yarn'?'Yarn Ball':'Rubber Star Ball'}.toy`),actor=createNativeAdoptionBallConstruction(world).construct(world.allocateNativePetConstruction(kind==='yarn'?0x3cdc:0x3c7c),kind,module);return{heap,world,actor,api:createNativeAdoptionBallInitialization(world)};}
 test('Yarn preserves unconditional scale store and exact eleven shared random samples',()=>{const f=fixture('yarn'),s=f.actor.execution;f.api.properties(f.actor,s.field0,0,0);assert.equal(s.field138,1);let count=0;f.world.nextRandom=()=>{count++;return 44;};f.api.properties(f.actor,s.field0,1,0);assert.equal(count,11);for(const [index,value]of[[2,1],[6,2],[7,10],[8,35],[9,35],[10,4],[11,45],[19,75],[23,35],[24,90],[25,90],[26,75],[27,35],[35,50]])assert.equal(s[`field${(0x3ac4+index*4).toString(16)}`],value);});
 test('Rubber chance table and common branch consume different source RNG counts',()=>{for(const chance of [0,1,2,3,4,5]){const f=fixture('star');let count=0;f.world.nextRandom=()=>++count===10?chance*4:4;f.api.properties(f.actor,f.actor.execution.field0,1,0);assert.equal(count,chance<5?10:11);assert.equal(f.actor.execution.field3aec,chance<5?[1,1,33,33,99][chance]:2);}});

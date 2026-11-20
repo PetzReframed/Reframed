@@ -1,19 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory,nativeRuntimeSpan} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createNativeScreenSurface} from '../../web/native-screen-surface.js';
-import {createNativeLineScanlines} from '../../web/native-line-scanlines.js';
-import {createNativeSurfaceCircle} from '../../web/native-surface-circle.js';
-import {createNativeFilledCircle} from '../../web/native-filled-circle.js';
-import {createNativeThinCircle} from '../../web/native-thin-circle.js';
-import {createNativeThickCircle} from '../../web/native-thick-circle.js';
-import {createNativeCircleTexture} from '../../web/native-circle-texture.js';
-import {createNativeSurfaceLine} from '../../web/native-surface-line.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createNativeBallzLineDrawing} from '../../web/native-ballz-line-drawing.js';
-import {prepareNativeBallzStorage} from '../../web/native-ballz-storage.js';
+import {createNativeRuntimeMemory,nativeRuntimeSpan} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createNativeScreenSurface} from '../../web/petz/native-screen-surface.js';
+import {createNativeLineScanlines} from '../../web/petz/native-line-scanlines.js';
+import {createNativeSurfaceCircle} from '../../web/petz/native-surface-circle.js';
+import {createNativeFilledCircle} from '../../web/petz/native-filled-circle.js';
+import {createNativeThinCircle} from '../../web/petz/native-thin-circle.js';
+import {createNativeThickCircle} from '../../web/petz/native-thick-circle.js';
+import {createNativeCircleTexture} from '../../web/petz/native-circle-texture.js';
+import {createNativeSurfaceLine} from '../../web/petz/native-surface-line.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createNativeBallzLineDrawing} from '../../web/petz/native-ballz-line-drawing.js';
+import {prepareNativeBallzStorage} from '../../web/petz/native-ballz-storage.js';
 
 // The Ballz drawing fast paths validate their storage once (native-draw-spans.js)
 // and must equal the checked paths they bypass. The checked mode replaces the

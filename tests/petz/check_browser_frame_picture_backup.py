@@ -35,9 +35,9 @@ from tests.petz.check_browser_native_picture_frames import STATE, PHOTO
 from tests.petz.check_browser_native_picture_selection import picture
 from tests.petz.check_browser_player_backup import back_up, restore, archive, wait_status, file_panel
 
-STORED = """async()=>{const{openBrowserPictureStorage}=await import('/browser-picture-storage.js'),s=await openBrowserPictureStorage();try{return(await s.loadFiles()).map(f=>({path:f.path,time:f.stat.mtime,bytes:Array.from(f.bytes)}));}finally{s.close();}}"""
+STORED = """async()=>{const{openBrowserPictureStorage}=await import('/petz/browser-picture-storage.js'),s=await openBrowserPictureStorage();try{return(await s.loadFiles()).map(f=>({path:f.path,time:f.stat.mtime,bytes:Array.from(f.bytes)}));}finally{s.close();}}"""
 STORAGE = r"""async input=>{
- const [{openBrowserPictureStorage,BROWSER_PICTURE_ROOT},{exportBrowserPlayerBackup,restoreBrowserPlayerBackup},{decodeBackupArchive,encodeBackupArchive}]=await Promise.all(['/browser-picture-storage.js','/browser-player-backup.js','/browser-file-backup.js'].map(m=>import(m)));
+ const [{openBrowserPictureStorage,BROWSER_PICTURE_ROOT},{exportBrowserPlayerBackup,restoreBrowserPlayerBackup},{decodeBackupArchive,encodeBackupArchive}]=await Promise.all(['/petz/browser-picture-storage.js','/petz/browser-player-backup.js','/shared/browser-file-backup.js'].map(m=>import(m)));
  const run=crypto.randomUUID(),check=(v,n)=>{if(!v)throw Error(n);},equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),none={async loadFiles(){return[];},async restoreFiles(entries){return{imported:entries.length,duplicates:0,kept:0,total:entries.length};}},others={pets:none,playscenes:none,photos:none};
  const first=Uint8Array.from(input),second=first.slice();second[60]^=255;
  const source=await openBrowserPictureStorage({name:'frame-backup-'+run}),a=await source.commit(first),b=await source.commit(second),before=await source.loadFiles();
@@ -82,7 +82,7 @@ def without_frame_pictures(data, change=None):
 def storage_check(browser, origin):
     page = browser.new_page(); errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
     try:
-        page.goto(origin + '/browser-player-backup.js'); result = page.evaluate(STORAGE, list(picture()[0])); assert not errors, errors; return result
+        page.goto(origin + '/petz/browser-player-backup.js'); result = page.evaluate(STORAGE, list(picture()[0])); assert not errors, errors; return result
     finally:
         page.close()
 
@@ -110,7 +110,7 @@ class Game:
 
     def reloaded(self, status=None):
         """After a navigation: the game plays again, in the Family Room. Answers the page's notice that has `status`."""
-        self.page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        self.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         self.poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}", timeout=600)
         said = wait_status(self.page, status) if status else None; self.room(); return said
 

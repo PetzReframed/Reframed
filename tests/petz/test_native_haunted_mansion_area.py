@@ -166,7 +166,7 @@ class HauntedMansionAreaEvidence(unittest.TestCase):
                      'call dword ptr [ebx + 0x130]']:
             self.assertIn(line, update)
         self.assertEqual(self.imports[0x100054e0], 0x4c21c0)  # Host::RemAlpo
-        with open(os.path.join(os.path.dirname(__file__), '..', '..', 'web', 'native-haunted-mansion-lifecycle.js'), encoding='utf-8') as f:
+        with open(os.path.join(os.path.dirname(__file__), '..', '..', 'web', 'petz', 'native-haunted-mansion-lifecycle.js'), encoding='utf-8') as f:
             js = f.read()
         for table, count in [(0x921c, 54), (0x9144, 53), (0x92f8, 57)]:
             names = [self.text(self.word(table + 4 * i)) for i in range(count)]

@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetCaseOpen} from '../../web/native-pet-case-open.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetCaseOpen} from '../../web/petz/native-pet-case-open.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),make=()=>createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),actor=make(),box=make(),head={};head.field4=head;head.field8=head;actor.execution.field0={address:0x5b88c0};box.field130={field4:0};box.execution.field3c60=0;const world={global66ab54:box,getNativePetCaseOpenStackBytes:n=>new Uint8Array(n).fill(0xa5),invokeNativeGoalCandidateOwnerVirtual:()=>1,resolveReferenceLinkHead:()=>head};return{heap,actor,box,head,world,run:()=>createNativePetCaseOpen(world).test(actor)};}
 test('false low-byte shelf result skips new reference and scratch acquisition',()=>{const f=fixture();f.world.invokeNativeGoalCandidateOwnerVirtual=()=>256;delete f.world.getNativePetCaseOpenStackBytes;assert.equal(f.run(),false);assert.equal(f.head.field4,f.head);});
 test('actual case stateDWORD zero succeeds and balanced reference leaves original table',()=>{const f=fixture();for(const[state,want]of[[0,true],[1,false],[256,false],[-1,false]]){f.box.execution.field3c60=state;assert.equal(f.run(),want);assert.equal(f.head.field4,f.head);assert.equal(f.head.field8,f.head);assert.equal(f.heap.stackDiagnostics().frames,0);}});

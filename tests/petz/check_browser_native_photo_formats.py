@@ -27,8 +27,8 @@ SLOT_TAKEN="(R,C,G,i)=>R.owners.world.global66aacc.execution['field'+(0x3cf0+i*1
 FORMAT="R=>R.owners.world.getBrowserPhotoFormat()"
 STORED=f"()=>localStorage.getItem('{KEY}')"
 # Before the game starts (a page of the same origin that does not run it): a stored photo and choice.
-SEED=r"""async({bytes,key})=>{const {openBrowserNativePhotoStorage}=await import('/browser-native-photo-storage.js'),s=await openBrowserNativePhotoStorage();try{await s.commit({name:'petz0.bmp',bytes:Uint8Array.from(bytes),stat:{ctime:1700000100,mtime:1700000200},expectedId:null});}finally{s.close();}localStorage.setItem(key,'bmp');}"""
-BACKUP=r"""async()=>{const [{exportBrowserPlayerBackup},{openBrowserNativePetStorage},{openBrowserNativePlaysceneStorage},{openBrowserNativePhotoStorage}]=await Promise.all(['/browser-player-backup.js','/browser-native-pet-storage.js','/browser-native-playscene-storage.js','/browser-native-photo-storage.js'].map(u=>import(u)));
+SEED=r"""async({bytes,key})=>{const {openBrowserNativePhotoStorage}=await import('/shared/browser-native-photo-storage.js'),s=await openBrowserNativePhotoStorage();try{await s.commit({name:'petz0.bmp',bytes:Uint8Array.from(bytes),stat:{ctime:1700000100,mtime:1700000200},expectedId:null});}finally{s.close();}localStorage.setItem(key,'bmp');}"""
+BACKUP=r"""async()=>{const [{exportBrowserPlayerBackup},{openBrowserNativePetStorage},{openBrowserNativePlaysceneStorage},{openBrowserNativePhotoStorage}]=await Promise.all(['/petz/browser-player-backup.js','/petz/browser-native-pet-storage.js','/petz/browser-native-playscene-storage.js','/shared/browser-native-photo-storage.js'].map(u=>import(u)));
  const stores={pets:await openBrowserNativePetStorage(),playscenes:await openBrowserNativePlaysceneStorage(),photos:await openBrowserNativePhotoStorage()};try{const r=await exportBrowserPlayerBackup(stores);return[...new Uint8Array(await r.file.arrayBuffer())];}finally{for(const s of Object.values(stores))s.close();}}"""
 
 
@@ -95,12 +95,12 @@ def stored_photos(page,names):
 
 # Postcards' Browse For Picture (port addition: PNG and JPEG XL too). A movable block's bytes and its handle's token.
 BLOCK=r"""(R,C,G,name)=>{const{world,heap}=R.owners,h=world[name];if(!h)return null;const p=world.globalLock(h);try{return{token:heap.token(h),bytes:[...heap.bytes(p,0,world.globalSize(h))]};}finally{world.globalUnlock(h);}}"""
-CONVERT=r"""async bytes=>{const {browserPngToBmp}=await import('/browser-picture-png.js');return [...browserPngToBmp(Uint8Array.from(bytes))];}"""
-UPLOADED=r"""async name=>{const {openBrowserNativeUploadStorage}=await import('/browser-native-upload-storage.js'),s=await openBrowserNativeUploadStorage();try{const f=(await s.loadFiles()).find(f=>f.name===name);return f?[...f.bytes]:null;}finally{s.close();}}"""
+CONVERT=r"""async bytes=>{const {browserPngToBmp}=await import('/shared/browser-picture-png.js');return [...browserPngToBmp(Uint8Array.from(bytes))];}"""
+UPLOADED=r"""async name=>{const {openBrowserNativeUploadStorage}=await import('/petz/browser-native-upload-storage.js'),s=await openBrowserNativeUploadStorage();try{const f=(await s.loadFiles()).find(f=>f.name===name);return f?[...f.bytes]:null;}finally{s.close();}}"""
 # The photo writer's PNG as a lossless .jxl (the project's own encoder, in the page's codec worker), and a .jxl as the
 # page's reader converts it (decoded in the codec worker, alpha on white).
-MAKE_JXL=r"""async bytes=>{const {browserPictureKeeper}=await import('/browser-picture-keep.js');return [...(await browserPictureKeeper().photo(Uint8Array.from(bytes))).file];}"""
-CONVERT_JXL=r"""async bytes=>{const {browserPictureFromJxl}=await import('/browser-picture-picker.js');return [...await browserPictureFromJxl(Uint8Array.from(bytes),'shot.jxl')];}"""
+MAKE_JXL=r"""async bytes=>{const {browserPictureKeeper}=await import('/shared/browser-picture-keep.js');return [...(await browserPictureKeeper().photo(Uint8Array.from(bytes))).file];}"""
+CONVERT_JXL=r"""async bytes=>{const {browserPictureFromJxl}=await import('/petz/browser-picture-picker.js');return [...await browserPictureFromJxl(Uint8Array.from(bytes),'shot.jxl')];}"""
 UNREADABLE='This file is not a BMP, PNG or JPEG XL picture the game can use.'
 DIMENSIONS='Choose a picture up to 4096 pixels on each side and 4 megapixels.';ANIMATED='Choose a still PNG or JPEG XL picture, not an animated one.'
 def jxl_header(width,height,animated=False):
@@ -211,7 +211,7 @@ def check_png(page,data,dib):
 KEPT='This photo is in your Picture Gallery.\n  Open the gallery to download or delete it.'
 # A JPEG XL photo as the page's codec decodes it, against the photo's pixels: a JPEG XL file, its size, how many pixels are
 # clear and opaque, how many colour samples differ (redStep: one level of red darker, the vendored decoder's own deviation).
-JXL_PIXELS=r"""async({bytes,expected})=>{const [{browserPictureKeeper},{browserPictureJxlFile}]=await Promise.all(['/browser-picture-keep.js','/browser-picture-jxl.js'].map(u=>import(u))),b=Uint8Array.from(bytes),p=await browserPictureKeeper().pixels(b);
+JXL_PIXELS=r"""async({bytes,expected})=>{const [{browserPictureKeeper},{browserPictureJxlFile}]=await Promise.all(['/shared/browser-picture-keep.js','/shared/browser-picture-jxl.js'].map(u=>import(u))),b=Uint8Array.from(bytes),p=await browserPictureKeeper().pixels(b);
  let clear=0,solid=0,wrong=0,redStep=0;for(let i=0;i<p.width*p.height;i++){const a=p.rgba[i*4+3];if(a===0)clear++;else if(a===255)solid++;for(let j=0;j<3;j++){const d=p.rgba[i*4+j]-expected[i*3+j];if(d){if(j===0&&d===-1)redStep++;else wrong++;}}}
  return{file:browserPictureJxlFile(b),width:p.width,height:p.height,clear,solid,wrong,redStep};}"""
 def check_jxl(page,data,dib,clear=0):
@@ -235,7 +235,7 @@ MASK="R=>{const m=R.owners.world.browserPhotoMask;return m?{width:m.width,height
 # game window: every pixel that differs lies on a sprite (a toy that is left out; a pet or a moving thing of the room, which the
 # screen shows as last presented), within MARGIN pixels of its rectangle (a clock's pendulum swings below its own), most of them
 # on toys, and every toy that is in view differs somewhere.
-ROOM=r"""async(R,C,G,margin)=>{const [{createNativePhotoDialog},{createNativeApplicationUpdate},{createNativeHeapRecordViews,createNativeActorStorage}]=await Promise.all(['/native-photo-dialog.js','/native-application-update.js','/native-actor-storage.js'].map(u=>import(u)));
+ROOM=r"""async(R,C,G,margin)=>{const [{createNativePhotoDialog},{createNativeApplicationUpdate},{createNativeHeapRecordViews,createNativeActorStorage}]=await Promise.all(['/petz/native-photo-dialog.js','/petz/native-application-update.js','/petz/native-actor-storage.js'].map(u=>import(u)));
  const {world,heap}=R.owners,api=createNativePhotoDialog(world),shell=world.getShlGlobals(),raw=heap.registerStackStorage(new Uint8Array(0x20)),nil=x=>x===null||x===0||x===undefined;
  try{
   const area=createNativeHeapRecordViews(heap,raw).record(0,16);world.getClientRect(shell.field540,area);
@@ -251,7 +251,7 @@ ROOM=r"""async(R,C,G,margin)=>{const [{createNativePhotoDialog},{createNativeApp
  }finally{heap.releaseStackStorage(raw);}}"""
 # Without background: the sprites the camera gathers around the whole game window, with and without toys, and the photo of the
 # list without toys with its Transparent mask.
-GATHER=r"""async R=>{const [{createNativePhotoDialog},{createNativeHeapRecordViews}]=await Promise.all(['/native-photo-dialog.js','/native-actor-storage.js'].map(u=>import(u)));
+GATHER=r"""async R=>{const [{createNativePhotoDialog},{createNativeHeapRecordViews}]=await Promise.all(['/petz/native-photo-dialog.js','/petz/native-actor-storage.js'].map(u=>import(u)));
  const {world,heap}=R.owners,api=createNativePhotoDialog(world),shell=world.getShlGlobals(),raw=heap.registerStackStorage(new Uint8Array(0x30));
  const names=v=>Array.from({length:v.field4},(_,i)=>String(heap.readPointer(v.field0,i*4).execution.field0?.module?.container??'exe'));
  try{
@@ -326,7 +326,7 @@ def child(a):
     close_dialog(page);record('transparent-jxl')
     # Legacy PNG input remains readable by Postcards, although capture only writes JPEG XL.
     first=take(page,poll);assert kept(page)=='petz4.jxl' and select(page).count()==0
-    png=bytes(page.evaluate("async dib=>{const {encodePhotoPng}=await import('/browser-photo-encoding.js');return [...encodePhotoPng(Uint8Array.from(dib))];}",list(first)))
+    png=bytes(page.evaluate("async dib=>{const {encodePhotoPng}=await import('/shared/browser-photo-encoding.js');return [...encodePhotoPng(Uint8Array.from(dib))];}",list(first)))
     e['pngReader']=check_png(page,png,first);e['postcard']=postcard(page,png,first,out)
     files=stored_photos(page,[*files,'petz4.jxl']);record('postcard-png')
     take(page,poll);assert kept(page)=='petz5.jxl';files=stored_photos(page,[*files,'petz5.jxl'])

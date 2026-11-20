@@ -12,7 +12,7 @@ from tests.petz.check_browser_native_options import start,menu
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--evidence-prefix',required=True);args=parser.parse_args()
 OUT=ROOT/args.evidence_prefix;OUT.mkdir(parents=True,exist_ok=False)
-source=(ROOT/'web/browser-native-application.js').read_text()
+source=(ROOT/'web/petz/browser-native-application.js').read_text()
 anchor=" if(!payload||!container?.ownerDocument"
 assert source.count(anchor)==1
 observed=source.replace(anchor," globalThis.__transportPayloadWeak=new WeakRef(payload);\n"+anchor)
@@ -31,7 +31,7 @@ served=observed.encode()
 class Handler(base):
  def log_message(self,*args):pass
  def do_GET(self):
-  if self.path.split('?')[0]=='/browser-native-application.js':
+  if self.path.split('?')[0]=='/petz/browser-native-application.js':
    self.send_response(200);self.send_header('Content-Type','text/javascript');self.send_header('Content-Length',str(len(served)));self.end_headers();self.wfile.write(served)
   else:super().do_GET()
 server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()

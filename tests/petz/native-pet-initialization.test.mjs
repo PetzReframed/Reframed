@@ -1,15 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativePetInitialization } from "../../web/native-pet-initialization.js";
-import { createNativePetUpdatePhases } from "../../web/native-pet-update-phases.js";
-import { createNativeWorldUpdate } from "../../web/native-world-update.js";
+import { createNativePetInitialization } from "../../web/petz/native-pet-initialization.js";
+import { createNativePetUpdatePhases } from "../../web/petz/native-pet-update-phases.js";
+import { createNativeWorldUpdate } from "../../web/petz/native-world-update.js";
 import {
   constructNativeStateMachine, constructNativeGlobalPetStateMachine, createNativePetState,
   NATIVE_STATE_MACHINE_VTABLE, NATIVE_GLOBAL_PET_STATE_MACHINE_VTABLE,
-} from "../../web/native-pet-state.js";
+} from "../../web/petz/native-pet-state.js";
 import {
   destroyNativeReferenceArray, NATIVE_REFERENCE_LINK_VTABLE, NATIVE_REFERENCE_LINK_BASE_VTABLE,
-} from "../../web/native-reference-link.js";
+} from "../../web/petz/native-reference-link.js";
 
 function reference(target = null, table = NATIVE_REFERENCE_LINK_VTABLE) {
   const link = { field0: table, fieldc: target };

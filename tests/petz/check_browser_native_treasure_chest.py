@@ -21,7 +21,7 @@ from tests.petz.check_browser_native_room_inventory import ORIGINAL
 
 ROOT = Path(__file__).parents[2]
 STATE = """async(R,C,G,remember)=>{
- const {createNativeTreasureChest}=await import('/native-treasure-chest.js');
+ const {createNativeTreasureChest}=await import('/petz/native-treasure-chest.js');
  const {world,heap,manager}=R.owners,area=world.global66a820,a=area.fieldc90.fieldc,s=a.execution;
  const all=manager.actors.slice(0,manager.actorCount).filter(Boolean),r=createNativeTreasureChest(world).frameRect(a,{},'LatchLoc',true),stack=s.field3c24.field114;
  if(remember)G.observedChest=a;
@@ -50,7 +50,7 @@ def run(browser, origin, runtime):
                 page.wait_for_timeout(75)
             raise AssertionError({'timeout':expression,'snapshot':page.evaluate(SNAPSHOT),'chest':native(page,STATE)})
         page.goto(origin+('/?runtime=main' if runtime=='main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         assert ('worker' if application_worker(page) else 'main')==runtime
         native(page,"R=>{R.owners.world.forceNativeSouthSeasThemedToy='Treasure Chest';return true;}")

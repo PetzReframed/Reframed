@@ -115,7 +115,7 @@ def pressed(v,index,expected,original):
     assert [v['rect'],v['buttons'][index]['rect']]==original[:2],v
     assert v['buttons'][index]['enabled'] and v['buttons'][index]['state']==1,v
 
-CASE_ROSTER="""async R=>{const{nativeLoadInfoRows}=await import('/native-breed-load-info.js');const{world,heap}=R.owners,s=world.global66ab54.execution,slots=world.nativeCaseSlots,text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),rows=nativeLoadInfoRows(world.global66aa00);
+CASE_ROSTER="""async R=>{const{nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js');const{world,heap}=R.owners,s=world.global66ab54.execution,slots=world.nativeCaseSlots,text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),rows=nativeLoadInfoRows(world.global66aa00);
 return{descriptors:Array.from({length:world.global66aa04},(_,i)=>({id:rows[i].field0&65535,name:text(rows[i].field2),path:text(rows[i].field202)})),slots:Array.from({length:slots?slots.max:2},(_,i)=>{const p=slots?slots.target(s,i):s[i?'field3da8':'field3d98'].fieldc;if(!p)return null;const x=p.execution;return{slot:i,token:heap.token(p),id:x.field3694&65535,name:text(x.field3696),path:text(x.field3896),state:x.field3d04,flags:x.field39a8,parentArea:x.field3b58?.fieldc?{token:heap.token(x.field3b58.fieldc)}:null,registered:world.global66a810.actors.slice(0,world.global66a810.actorCount).includes(p),inCurrentArea:x.field3b58?.fieldc===world.global66a820};}).filter(Boolean)};}"""
 
 def chip_roster(identity,selected=None):
@@ -242,7 +242,7 @@ def run(browser,origin,out,proof,runtime='worker',gift_index=None):
             saved=accept_checkpoint(capture,out,'before-refresh');assert any(r['id']==gift['id'] and r['rawPath']==gift['rawPath'] for r in saved),saved
             assert not native(s.page,'R=>R.owners.world.acceptNativeHostCharacterRolls===true')
             s.page.reload(wait_until='domcontentloaded');s.limited=False
-            s.page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+            s.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
             result['reloadIntro']=start_reloaded_session(s);result['reloadRuntime']=require_runtime(s.page,runtime)
             s.go('South Seas');entry_tick=s.tick();began=time.monotonic();restored=None
             while True:
@@ -282,7 +282,7 @@ def main():
     def hashes():
         files=[p for base in (ROOT/'web',ROOT/'build/resources/petz/native-application') for p in base.rglob('*') if p.is_file()]+list((ROOT/'build/resources/petz').glob('*fonts*.json'))+list((ROOT/'tests').glob('*.py'))+[ROOT/FIXTURE.lstrip('/')]+list((ROOT/'petz').glob('*.py'))+[FIXTURE_PETS/'Chip.pet']
         return {str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
-    served={'/native-south-seas-lifecycle.js':lifecycle_observer((ROOT/'web/native-south-seas-lifecycle.js').read_text(),args.gift_index).encode(),'/browser-native-application.js':checkpoint_observer((ROOT/'web/browser-native-application.js').read_text()).encode(),FIXTURE:(ROOT/FIXTURE.lstrip('/')).read_text().replace("from '../../web/","from '/").encode()}
+    served={'/petz/native-south-seas-lifecycle.js':lifecycle_observer((ROOT/'web/petz/native-south-seas-lifecycle.js').read_text(),args.gift_index).encode(),'/petz/browser-native-application.js':checkpoint_observer((ROOT/'web/petz/browser-native-application.js').read_text()).encode(),FIXTURE:(ROOT/FIXTURE.lstrip('/')).read_text().replace("from '../../web/","from '/").encode()}
     proof={'harnessPath':str(Path(__file__).resolve()),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'evidencePrefix':args.evidence_prefix,'requestedGiftIndex':args.gift_index,'before':hashes(),'served':{p:hashlib.sha256(b).hexdigest() for p,b in served.items()},'requests':{p:0 for p in served}}
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False})
     class Handler(base):

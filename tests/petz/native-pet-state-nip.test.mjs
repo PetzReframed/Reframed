@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePetStateNip} from '../../web/native-pet-state-nip.js';
+import {createNativePetStateNip} from '../../web/petz/native-pet-state-nip.js';
 
 // Nip States 76/77 (52e940/52edc0) with Pet+5b0/+5b4/+5b8 hooked or direct.
 function fixture({own=0x30,peer=0x4d,returns={},draws=[]}={}){
@@ -65,7 +65,7 @@ test('Pet+5b4 52f4e0 runs once per nip and ends the goal with3 only when asked',
  const g=fixture();g.s.field330c={execution:{field0:{address:0x5b88c0}}};g.world.invokeNativeNipStateVirtual=(a,t,slot,...args)=>{g.events.push([slot,...args]);return slot===0x10?1:0;};g.api.end(g.actor,0);assert.deepEqual(g.events,[[0x10],[0x3a0,-1,0x29a]]);assert.deepEqual(g.manager,[]);
 });
 test('facing away moves the peer off its +3b7c link and links the nipping pet with code2',async()=>{
- const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js'),{createNativeActorStorage}=await import('../../web/native-actor-storage.js'),{constructNativeSpriteReference}=await import('../../web/native-reference-link.js');
+ const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js'),{createNativeActorStorage}=await import('../../web/petz/native-actor-storage.js'),{constructNativeSpriteReference}=await import('../../web/petz/native-reference-link.js');
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),heads=new Map(),make=address=>{const a=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');a.execution.field0={address};a.field130={field4:0};const head={};head.field4=head;head.field8=head;heads.set(a,head);constructNativeSpriteReference(a.execution.field3b7c);return a;};
  const actor=make(0x5b88c0),peer=make(0x5b92d8),s=actor.execution;s.field4b1c=peer;s.field3d00={field0:{address:0x5b87d4},field4:0x30,field8:0x30};peer.execution.field3d00={field0:{address:0x5b87d4},field4:0x4d,field8:0};
  const world={...heap.hostServices,nextRandom:()=>0,resolveReferenceLinkHead:a=>heads.get(a),invokeNativeNipStateVirtual:(a,t,slot,...args)=>{if(slot===0x374)return 100;if(slot===0x4a0)return 1;return 0;}};

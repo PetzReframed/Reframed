@@ -1,4 +1,4 @@
-import {WINDOWS_SYSTEM_COLORS} from '../browser-palette-platform.js';
+import {WINDOWS_SYSTEM_COLORS} from '../shared/browser-palette-platform.js';
 import {oddballzColourKey} from './art.js';
 
 // 1010:4521 indexes DS:0d62 before GetSysColor and the 12-bit RGB lookup.

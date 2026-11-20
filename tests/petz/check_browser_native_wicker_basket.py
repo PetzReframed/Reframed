@@ -93,7 +93,7 @@ def run(browser, origin, runtime):
         page.screenshot(path=str(ROOT/f'local/wicker-basket-{runtime}-use.png'))
 
         page.reload(wait_until='domcontentloaded')
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
         if native(page,AREA)!='Family Room':
             current=native(page,AREA)

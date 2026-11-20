@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeWildWestAreaConstruction,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web/native-wild-west-area-construction.js';
-import {createNativeWildWestRoomContents,NATIVE_WILD_WEST_FOUND_TOYS} from '../../web/native-wild-west-room-contents.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeWildWestAreaConstruction,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web/petz/native-wild-west-area-construction.js';
+import {createNativeWildWestRoomContents,NATIVE_WILD_WEST_FOUND_TOYS} from '../../web/petz/native-wild-west-room-contents.js';
 const text=p=>new TextDecoder().decode(p).split('\0')[0];
 function fixture(draws=[]){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],module={container:'Area/Wild West.env',sha256:NATIVE_WILD_WEST_MODULE_SHA256},frames=[];
  const world={...heap.hostServices,getNativeAreaConstructionScratch:()=>new Uint8Array(52),getScriptCallbackGlobals:()=>({field4fc:3}),getNativeWildWestContentsStackBytes:(_a,n)=>{const p=new Uint8Array(n).fill(0xa5);frames.push(p);return p;},getShlGlobals:()=>({field2ac:{field0:0,field4:0,field8:1024,fieldc:768}}),nextRandom:()=>{assert.ok(draws.length,'unexpected CRT draw');return draws.shift()*4;},mapNativeLoadInfoId:id=>{events.push(['id',id]);return 1234;},getRawMemoryErrorState:()=>({}),reportRawMemoryDiagnostic:()=>{}};

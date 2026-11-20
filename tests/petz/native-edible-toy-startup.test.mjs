@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {runAlley} from './native-lnz-heap.test.mjs';
-import {createNativeToyResourcesFromPayload} from '../../web/native-toy-resources.js';
-import {createNativeStarterToyModulePlatform} from '../../web/native-starter-toy-module-platform.js';
-import {createNativeStarterToyFactory} from '../../web/native-starter-toy-factory.js';
-import {createNativeDownloadRegistry} from '../../web/native-download-registry.js';
-import {createNativeDownloadLoading} from '../../web/native-download-loading.js';
-import {createBorrowedNativeResourceLibrary} from '../../web/native-resource-library.js';
-import {createNativeAdoptionStarterToyInitialization} from '../../web/native-adoption-starter-toy-initialization.js';
+import {createNativeToyResourcesFromPayload} from '../../web/petz/native-toy-resources.js';
+import {createNativeStarterToyModulePlatform} from '../../web/petz/native-starter-toy-module-platform.js';
+import {createNativeStarterToyFactory} from '../../web/petz/native-starter-toy-factory.js';
+import {createNativeDownloadRegistry} from '../../web/petz/native-download-registry.js';
+import {createNativeDownloadLoading} from '../../web/petz/native-download-loading.js';
+import {createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
+import {createNativeAdoptionStarterToyInitialization} from '../../web/petz/native-adoption-starter-toy-initialization.js';
 
 test('original Milk and Bone complete InitToy with real filmstrips, LnZ, BHD, BDT and scripts in the existing world',context=>runAlley(context,true,true,async({world,heap,provider,libraries,shell})=>{
  const root=fileURLToPath(new URL('../..',import.meta.url));

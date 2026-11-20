@@ -1,8 +1,8 @@
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGoalBatEyesExecution} from '../../web/native-goal-bat-eyes-execution.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeGoalBatEyesExecution} from '../../web/petz/native-goal-bat-eyes-execution.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 function fixture(status=0){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),raw=heap.hostServices.allocateNativePetConstruction(0x140),views=createNativeHeapRecordViews(heap,raw),token=views.record(0,0x140,{bytes:[0x138,0x139]});views.pointers.add(0x24);const current={field4:4,field2c:0},manager={field0:{address:0x5bf1ec},field14:[current]},peer={execution:{field3d50:manager}},actor={execution:{field0:{address:0x5b7e28}}},world={};Object.assign(token,{field34:status,field24:peer,field28:111,field2c:0,field30:333});return{heap,raw,token,current,manager,peer,actor,world,api:createNativeGoalBatEyesExecution(world)};}
 test('BattEyes status matrix preserves unrelated bytes and flag138',()=>{for(const status of[-1,1,2,3,4,5]){const f=fixture(status),expected=new Uint8Array(f.raw);expected[0x139]=1;if(status===3||status===4)new DataView(expected.buffer).setInt32(0x34,5,true);f.api.execute(f.actor,f.token);assert.deepEqual(f.raw,expected);}});
 test('BattEyes selects Plan4 and avoids matching peer modes with exact boolean toggle',()=>{for(const[goal,other,own,wanted]of [[4,0,0,1],[4,1,1,0],[4,-7,-7,0],[4,1,0,0],[3,0,0,0]]){const f=fixture();f.current.field4=goal;f.current.field2c=other;f.token.field2c=own;const unchanged=f.token.flag138;f.api.execute(f.actor,f.token);assert.equal(f.token.field44,4);assert.equal(f.token.field2c,wanted);assert.deepEqual([f.token.field68,f.token.field6c,f.token.field70],[111,wanted,333]);assert.equal(f.token.flag138,unchanged);}});

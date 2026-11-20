@@ -2,21 +2,21 @@
 // RTTI facts: tests/petz/test_native_startup_area_host_rtti.py. Owner report RF-C87EA51F.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeCircusCannon} from '../../web/native-circus-cannon.js';
-import {createNativeAlpoDrawPoint} from '../../web/native-alpo-draw-point.js';
-import {createNativeOberonStorage} from '../../web/native-oberon-construction.js';
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
-import {constructNativeCursor} from '../../web/native-cursor-construction.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {NATIVE_UPDATE_INTERFACE_VTABLE} from '../../web/native-update-interface-construction.js';
-import {NATIVE_SPECIAL_AREA_TABLES} from '../../web/native-special-area-construction.js';
-import {castNativeStartupArea,castNativePetUpdateAttachment} from '../../web/native-pet-startup-world-references.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeCircusCannon} from '../../web/petz/native-circus-cannon.js';
+import {createNativeAlpoDrawPoint} from '../../web/petz/native-alpo-draw-point.js';
+import {createNativeOberonStorage} from '../../web/petz/native-oberon-construction.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
+import {constructNativeCursor} from '../../web/petz/native-cursor-construction.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {NATIVE_UPDATE_INTERFACE_VTABLE} from '../../web/petz/native-update-interface-construction.js';
+import {NATIVE_SPECIAL_AREA_TABLES} from '../../web/petz/native-special-area-construction.js';
+import {castNativeStartupArea,castNativePetUpdateAttachment} from '../../web/petz/native-pet-startup-world-references.js';
 
 const module=name=>inventory.find(m=>m.container===`Toyz/${name}.toy`);
 // A production-shaped world: the shared routing is installed and there is no castNativeAreaHost.

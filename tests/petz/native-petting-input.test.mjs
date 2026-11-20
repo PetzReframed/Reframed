@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativePetting } from "../../web/native-petting.js";
-import { createNativePettingContact } from "../../web/native-petting-contact.js";
+import { createNativePetting } from "../../web/petz/native-petting.js";
+import { createNativePettingContact } from "../../web/petz/native-petting-contact.js";
 import { createNativePettingCursor, NATIVE_PETTING_CURSOR_COMMANDS as cursorCommands }
-  from "../../web/native-petting-cursor.js";
+  from "../../web/petz/native-petting-cursor.js";
 import { createNativeCartesianPoseCache, createNativeCartesianPoseState,
-  createNativeCartesianPoseFrame } from "../../web/native-cartesian-pose-cache.js";
+  createNativeCartesianPoseFrame } from "../../web/petz/native-cartesian-pose-cache.js";
 
 test('default petting bounds read live adoption sprite global66aacc and preserve explicit override', () => {
   const target = { execution: { field0: { address: 0x5b9e98 }, field140: 1, field144: 2, field148: 30, field14c: 40 } };
@@ -677,7 +677,7 @@ test("fuzz storage cannot silently truncate native DWORDs to bytes or floats", (
     assert.deepEqual(f.descriptor().field0, { address: 0x5b6888 });
   }
 });
-import { nativeAdoptionAreaTables } from "../../web/native-download-area-construction.js";
+import { nativeAdoptionAreaTables } from "../../web/petz/native-download-area-construction.js";
 test("a slot pet hosted by the Adoption Center Area casts to no AlpoSprite and starts petting (51ed79)", () => {
   const f = fixture(), module = { container: "Area/Adoption Center.env", sha256: "45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6" };
   f.actor.execution.field3b64 = { field0: nativeAdoptionAreaTables(module).root };
@@ -687,8 +687,8 @@ test("a slot pet hosted by the Adoption Center Area casts to no AlpoSprite and s
   assert.equal(f.actor.stateMachine.field4, 0x34);
   assert.equal(f.calls.some(row => JSON.stringify(row) === '["reset",0,5]'), false);
 });
-import { nativeSurpriseTables, NATIVE_SURPRISE_CONTAINER, NATIVE_SURPRISE_SHA256 } from "../../web/native-surprise.js";
-import { NATIVE_AREA_TABLES as AREA_TABLES } from "../../web/native-area-construction.js";
+import { nativeSurpriseTables, NATIVE_SURPRISE_CONTAINER, NATIVE_SURPRISE_SHA256 } from "../../web/petz/native-surprise.js";
+import { NATIVE_AREA_TABLES as AREA_TABLES } from "../../web/petz/native-area-construction.js";
 // 51ed79 casts Host +3b64 to AlpoSprite through the world's castNativeHost; +8 is
 // GetIsAlpo 4cfdb0 (true for every class) and +240 IsBasketLike: Sprite_Bask
 // 4cfdb0, Sprite_Pres 4a0be0 (open and lying in an Area), every other class 4b2670.

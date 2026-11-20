@@ -108,7 +108,7 @@ jobs:
           # The cursor comparison reads the committed tree, whose JPEG XL pictures Node.js decodes (tools/petz/picture_jxl.mjs).
           node_bin=$(dirname "$(readlink -f "$(command -v node)")")
           mkdir -p "$READY_WORK/browser-evidence"
-          docker run -d --init --name "$READY_CONTAINER-browsers" --network host --shm-size=1g \
+          docker run -d --init --name "$READY_CONTAINER-browsers" --network host --ipc=host \
             --user "$(id -u):$(id -g)" --workdir /repo \
             --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
             --mount "type=bind,src=$packages,dst=/ci-packages,readonly" \

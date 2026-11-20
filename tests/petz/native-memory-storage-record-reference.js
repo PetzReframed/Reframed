@@ -1,4 +1,4 @@
-// Frozen copy of web/native-memory-storage.js before the record-layer pass (2026-11-02), for tests/petz/native-record-layer-fast.test.mjs.
+// Frozen copy of web/petz/native-memory-storage.js before the record-layer pass (2026-11-02), for tests/petz/native-record-layer-fast.test.mjs.
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory-record-reference.js";
 
 // XMemory's 32-byte layout over the runtime's actual allocation. Installing

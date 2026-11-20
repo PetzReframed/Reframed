@@ -44,18 +44,18 @@ from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_goto import SNAPSHOT, travel
 from tests.petz.check_browser_rehoming import adopt
 
-GROUPS = r"""async(R,C,G)=>{const {createNativeFilmstripPlayback}=await import('/native-filmstrip-playback.js');const {world,heap}=R.owners,log=G.coinGroups=[];
+GROUPS = r"""async(R,C,G)=>{const {createNativeFilmstripPlayback}=await import('/petz/native-filmstrip-playback.js');const {world,heap}=R.owners,log=G.coinGroups=[];
  for(const key of ['selectNativeToyPickupFilmstrip','selectNativeToyFilmstrip4351a0'])world[key]=(film,name)=>{if(log.length<2000)log.push({tick:world.getShlGlobals().field368,film:heap.token(film),name});return createNativeFilmstripPlayback(world).selectNamed(film,name);};return true;}"""
 # The gift coin (the one a pet holds or the one with a non-empty rectangle; an entry doubloon the room laid out keeps
 # an empty one), the host, the cat.
-PROBE = r"""async R=>{const {isNativeBreedVtable}=await import('/native-breed-startup-values.js');const {world,manager,heap}=R.owners,area=world.global66a820,host=area.fieldc6c?.fieldc??null;
+PROBE = r"""async R=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const {world,manager,heap}=R.owners,area=world.global66a820,host=area.fieldc6c?.fieldc??null;
  const tok=x=>{try{return x?heap.token(x):null;}catch{return null;}},out={tick:world.getShlGlobals().field368,area:(b=>String.fromCharCode(...b.slice(0,b.indexOf(0))))(area.field32a),coins:[],cat:null,host:null};
  for(const a of manager.actors.slice(0,manager.actorCount)){if(!a)continue;try{const s=a.execution;
   if(/^Toyz\/Doubloon[ABC]\.toy$/.test(s.field0?.module?.container??'')){const f=s.field3c24;out.coins.push({token:tok(a),film:tok(f),rect:[s.field140,s.field144,s.field148,s.field14c],inArea:s.field3b64===area,frame:f?.field112,deleting:s.flag1c8&255});}
   else if(isNativeBreedVtable(s.field0)){const g=s.field3d50?.field14?.[0],row={token:tok(a),state:s.field3d04,goal:g?[g.field4,g.field44,g.field38]:null,held:tok(s.field330c),rect:[s.field140,s.field144,s.field148,s.field14c]};if(a===host)out.host=row;else if(s.field3b64===area)out.cat=row;}
  }catch{}}return out;}"""
-GOAL = r"""async(R,C,G,coinToken)=>{const {nativeRuntimeMemoryFor}=await import('/native-runtime-memory.js'),{createNativeHeapRecordViews}=await import('/native-actor-storage.js'),{createNativeReferenceLink,constructNativeSpriteReference}=await import('/native-reference-link.js'),{isNativeBreedVtable}=await import('/native-breed-startup-values.js');
- const {createNativeGoalTokens}=await import('/native-petting-cleanup.js'),{createNativePetGoalNotification}=await import('/native-pet-goal-notification.js'),{createNativeGoalInsertion}=await import('/native-goal-insertion.js'),{runNativeSynchronousTask}=await import('/native-runtime-continuation.js');
+GOAL = r"""async(R,C,G,coinToken)=>{const {nativeRuntimeMemoryFor}=await import('/shared/native-runtime-memory.js'),{createNativeHeapRecordViews}=await import('/petz/native-actor-storage.js'),{createNativeReferenceLink,constructNativeSpriteReference}=await import('/petz/native-reference-link.js'),{isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');
+ const {createNativeGoalTokens}=await import('/petz/native-petting-cleanup.js'),{createNativePetGoalNotification}=await import('/petz/native-pet-goal-notification.js'),{createNativeGoalInsertion}=await import('/petz/native-goal-insertion.js'),{runNativeSynchronousTask}=await import('/petz/native-runtime-continuation.js');
  const {world,manager,heap}=R.owners,area=world.global66a820,host=area.fieldc6c?.fieldc??null,actors=manager.actors.slice(0,manager.actorCount).filter(Boolean);
  const coin=actors.find(a=>{try{return heap.token(a)===coinToken;}catch{return false;}}),cat=actors.find(a=>{try{return a!==host&&isNativeBreedVtable(a.execution.field0)&&a.execution.field3b64===area;}catch{return false;}});
  if(!coin||!cat)return null;const empty='global66acf8' in world?world.global66acf8:world.getNativeNullSprite();

@@ -57,8 +57,8 @@ class Generated(unittest.TestCase):
      return m[1]+p.as_uri()+m[3]
     return re.sub(pattern,sub,s).replace("new URL('../../web/", "new URL('"+(ROOT/'web').as_uri()+"/")
    module=d/'slide.mjs';module.write_text(imports(sources()['native-snow-scene-run-and-slide.js'],ROOT/'web'),encoding='utf8')
-   original=ROOT/'tests/petz/native-snow-scene-run-and-slide.test.mjs';s=imports(original.read_text(),original.parent).replace((ROOT/'web/native-snow-scene-run-and-slide.js').as_uri(),module.as_uri())
-   active=(ACTIVE+(HERE/'native-snow-selected-slide-exit-extra.txt').read_text(encoding='utf8')).replace('OBSERVER_URI',repr((HERE/'native-snow-selected-slide-observer.mjs').as_uri())).replace('TRACKING_URI',repr((HERE/'native-snow-selected-slide-tracking.mjs').as_uri())).replace('ORIGINAL_URI',repr((ROOT/'web/native-snow-scene-run-and-slide.js').as_uri()))
+   original=ROOT/'tests/petz/native-snow-scene-run-and-slide.test.mjs';s=imports(original.read_text(),original.parent).replace((ROOT/'web/petz/native-snow-scene-run-and-slide.js').as_uri(),module.as_uri())
+   active=(ACTIVE+(HERE/'native-snow-selected-slide-exit-extra.txt').read_text(encoding='utf8')).replace('OBSERVER_URI',repr((HERE/'native-snow-selected-slide-observer.mjs').as_uri())).replace('TRACKING_URI',repr((HERE/'native-snow-selected-slide-tracking.mjs').as_uri())).replace('ORIGINAL_URI',repr((ROOT/'web/petz/native-snow-scene-run-and-slide.js').as_uri()))
    test=d/'slide.test.mjs';test.write_text(s+active,encoding='utf8');result=subprocess.run(['node','--test',str(test)],cwd=ROOT,capture_output=True,text=True,encoding='utf8',timeout=30);self.assertEqual(result.returncode,0,result.stdout+result.stderr)
  def test_composed_original_request_queue_lifetimes(self):
   mapping=sources();pattern=r"(from\s*['\"])([^'\"]+)(['\"])"
@@ -89,7 +89,7 @@ class Generated(unittest.TestCase):
     return re.sub(pattern,sub,s).replace("new URL('../../web/", "new URL('"+(ROOT/'web').as_uri()+"/")
    for name,content in mapping.items():(folder/name).write_text(rewrite(content,ROOT/'web'),encoding='utf8')
    original=ROOT/'tests/petz/native-snow-scene-act-cold.test.mjs';base=original.read_text(encoding='utf8').split("test('controlled Snow update queues")[0]
-   base=base.replace("import('../../web/native-trait-mapping.js')","import("+repr((ROOT/'web/native-trait-mapping.js').as_uri())+")")
+   base=base.replace("import('../../web/petz/native-trait-mapping.js')","import("+repr((ROOT/'web/petz/native-trait-mapping.js').as_uri())+")")
    text=rewrite(base,original.parent)+rewrite((HERE/'native-snow-selected-slide-lifecycle-extra.txt').read_text(encoding='utf8'),HERE)
    target=folder/'lifecycle.test.mjs';target.write_text(text,encoding='utf8')
    r=subprocess.run(['node','--test',str(target)],cwd=ROOT,capture_output=True,text=True,encoding='utf8',timeout=30);self.assertEqual(r.returncode,0,r.stdout+r.stderr)

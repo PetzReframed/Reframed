@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   constructNativePetzInfo, NATIVE_PETZ_INFO_VTABLES as T,
-} from "../../web/native-petz-info-construction.js";
-import { createNativePetConstruction } from "../../web/native-pet-construction.js";
-import { createNativeReferenceLink } from "../../web/native-reference-link.js";
+} from "../../web/petz/native-petz-info-construction.js";
+import { createNativePetConstruction } from "../../web/petz/native-pet-construction.js";
+import { createNativeReferenceLink } from "../../web/petz/native-reference-link.js";
 
 // Explicit test doubles for the still-required LnZ/resource bodies. They are
 // witnesses for order and ownership, not fabricated game-ready LnZ resources.

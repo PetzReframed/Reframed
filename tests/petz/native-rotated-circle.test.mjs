@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createNativeScreenSurface} from '../../web/native-screen-surface.js';
-import {createNativeSurfaceCircle} from '../../web/native-surface-circle.js';
-import {createNativeRotatedCircle} from '../../web/native-rotated-circle.js';
-import {eyelidExtentRows} from '../../web/eyelids.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {NativeFuzzLookup} from '../../web/ball-surface.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createNativeScreenSurface} from '../../web/petz/native-screen-surface.js';
+import {createNativeSurfaceCircle} from '../../web/petz/native-surface-circle.js';
+import {createNativeRotatedCircle} from '../../web/petz/native-rotated-circle.js';
+import {eyelidExtentRows} from '../../web/petz/eyelids.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {NativeFuzzLookup} from '../../web/petz/ball-surface.js';
 function fixture(width=160,height=150){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),platform=createBrowserSurfacePlatform(heap);
  const alloc=n=>heap.hostServices.allocateNativePetConstruction(n),info=alloc(1064);info.fill(0);const header=new DataView(info.buffer,info.byteOffset,info.length);header.setUint32(0,40,true);header.setUint16(12,1,true);
@@ -36,8 +36,8 @@ test('default rotated material matches independently decoded eyelid cuts across 
  assert.equal(f.draws(),before);
 });
 test('rotated eyelid service is reused across surface entry paths and late overrides within its world',async()=>{
- const url=new URL('../../web/native-surface-circle.js',import.meta.url);
- const source=readFileSync(url,'utf8').replace(/from '(\.\/[^']+)'/g,(_,path)=>`from '${new URL(path,url).href}'`)
+ const url=new URL('../../web/petz/native-surface-circle.js',import.meta.url);
+ const source=readFileSync(url,'utf8').replace(/from '(\.\.?\/[^']+)'/g,(_,path)=>`from '${new URL(path,url).href}'`)
    .replace('import {createNativeRotatedCircle}', 'import {createNativeRotatedCircle as originalFactory}');
  const counter=`
    export const constructions=[];

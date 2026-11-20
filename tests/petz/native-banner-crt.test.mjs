@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeBannerCrt} from '../../web/native-banner-crt.js';import {NATIVE_BANNER_FORMAT} from '../../web/native-banner-parser.js';
+import {createNativeBannerCrt} from '../../web/petz/native-banner-crt.js';import {NATIVE_BANNER_FORMAT} from '../../web/petz/native-banner-parser.js';
 const crt=createNativeBannerCrt({locale:'C'}),enc=s=>new TextEncoder().encode(s+'\0');
 function outputs(){return [new Uint8Array(256).fill(90),new Uint8Array(256).fill(90),...Array.from({length:14},()=>{const d=new DataView(new ArrayBuffer(4));d.setInt32(0,123,true);return d;})];}
 const numbers=[['2147483648',-2147483648],['4294967295',-1],['4294967296',0],['999999999999999999999',-559939585],['-2147483649',2147483647],['-999999999999999999999',559939585],[' \v-23x',-23]];

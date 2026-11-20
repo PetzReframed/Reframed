@@ -25,7 +25,7 @@ from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
 
-STATE = """async R=>{const {isNativeCircusWagonTable}=await import('/native-circus-wagon-shelves.js'),{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js'),{createNativeFilmstripFrames}=await import('/native-filmstrip-frames.js');
+STATE = """async R=>{const {isNativeCircusWagonTable}=await import('/petz/native-circus-wagon-shelves.js'),{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js'),{createNativeFilmstripFrames}=await import('/petz/native-filmstrip-frames.js');
  const {world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),nil=x=>x===null||x===0,tok=x=>nil(x)?0:h.token(x);
  const all=m.actors.slice(0,m.actorCount).filter(Boolean),rect=s=>[s.field140,s.field144,s.field148,s.field14c],wagon=all.find(a=>isNativeCircusWagonTable(a.execution?.field0));
  const ws=wagon?.execution,cells=ws?Array.from({length:ws.field3c78},(_,i)=>{const d=new DataView(h.bytes(ws.field3c84,i*16,16).buffer,h.bytes(ws.field3c84,i*16,16).byteOffset,16);return[0,4,8,12].map(o=>d.getInt32(o,true));}):[];
@@ -44,7 +44,7 @@ def run(browser, origin, runtime):
         page.on('worker', lambda wk: wk.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and not m.text.startswith('Failed to load resource:') else None)
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=600):
             until = time.monotonic() + timeout

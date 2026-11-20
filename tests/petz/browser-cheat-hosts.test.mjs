@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {browserCheatHostButtons,createBrowserCheatHosts} from '../../web/browser-cheat-hosts.js';
-import {createBrowserCheatRooms} from '../../web/browser-cheat-rooms.js';
-import {createBrowserHostSettings} from '../../web/browser-host-options.js';
-import {createNativeHostCharacter} from '../../web/native-host-character.js';
-import {markNativeRoomHostKind} from '../../web/native-room-host-list.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeArabiaConstruction,NATIVE_ARABIA_MODULE_SHA256} from '../../web/native-arabia-construction.js';
-import {NATIVE_ARABIA_HOST_ARGUMENTS} from '../../web/native-arabia-lifecycle.js';
+import {browserCheatHostButtons,createBrowserCheatHosts} from '../../web/petz/browser-cheat-hosts.js';
+import {createBrowserCheatRooms} from '../../web/petz/browser-cheat-rooms.js';
+import {createBrowserHostSettings} from '../../web/petz/browser-host-options.js';
+import {createNativeHostCharacter} from '../../web/petz/native-host-character.js';
+import {markNativeRoomHostKind} from '../../web/petz/native-room-host-list.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeArabiaConstruction,NATIVE_ARABIA_MODULE_SHA256} from '../../web/petz/native-arabia-construction.js';
+import {NATIVE_ARABIA_HOST_ARGUMENTS} from '../../web/petz/native-arabia-lifecycle.js';
 // Cheat Options > Rooms > Hosts (browser-cheat-hosts.js): what Call and Send back allow and why, and that they reach
 // the room's MakeHostCharacter / CreateHostCharacter and the original leaving steps.
 const ansi=text=>Uint8Array.from(text+'\0',c=>c.charCodeAt(0));
@@ -118,7 +118,7 @@ test('room requests route Call and Send back by the room they were made for',()=
 });
 
 test('Call and Send back have their own control keys and exact arguments; the live line reads outside the boundary',async()=>{
- const {createBrowserCheatOptions,browserCheatControlKey}=await import('../../web/browser-cheat-options.js');
+ const {createBrowserCheatOptions,browserCheatControlKey}=await import('../../web/petz/browser-cheat-options.js');
  assert.equal(browserCheatControlKey('call-host'),'menu.options.cheat_options.host_call');assert.equal(browserCheatControlKey('send-host'),'menu.options.cheat_options.host_send');
  const calls=[],state={state:'initialized',phase:2},denied=new Set(),gate={allowed:true};let entered=0;
  const rooms={snapshot:()=>({id:'arabia'}),apply:request=>{calls.push(request);},hostStatus:()=>({room:{id:'arabia',name:'Arabia'},hosts:{current:null}})};
@@ -126,7 +126,7 @@ test('Call and Send back have their own control keys and exact arguments; the li
  for(const request of [{action:'call-host',roomId:'arabia'},{action:'call-host',roomId:'arabia',hostId:''},{action:'call-host',roomId:'arabia',hostId:'arabia-cat',mode:'day'},{action:'call-host',roomId:'arabia',hostId:'arabia-cat',petId:'p'},{action:'send-host'},{action:'send-host',roomId:'arabia',hostId:''}])assert.throws(()=>api.apply(request),TypeError);
  // Most hosts at once and many pets out are Hosts Options' settings now, not cheat actions.
  for(const request of [{action:'set-host-limit',value:2},{action:'set-host-many-pets',value:true}])assert.throws(()=>api.apply(request),/^TypeError: Unknown cheat action\.$/);
- const {BROWSER_CHEAT_CONTROLS}=await import('../../web/browser-cheat-options.js');assert.equal(['set-host-limit','set-host-many-pets'].some(action=>action in BROWSER_CHEAT_CONTROLS),false);
+ const {BROWSER_CHEAT_CONTROLS}=await import('../../web/petz/browser-cheat-options.js');assert.equal(['set-host-limit','set-host-many-pets'].some(action=>action in BROWSER_CHEAT_CONTROLS),false);
  await api.apply({action:'call-host',roomId:'arabia',hostId:'arabia-cat'});await api.apply({action:'send-host',roomId:'arabia'});
  assert.deepEqual(calls,[{action:'call-host',roomId:'arabia',hostId:'arabia-cat'},{action:'send-host',roomId:'arabia'}]);
  await api.apply({action:'send-host',roomId:'arabia',hostId:'arabia-cat'});

@@ -31,7 +31,7 @@ def main():
     # touch, which must not move the client under that touch.
     page.set_content('<meta name="viewport" content="width=device-width,initial-scale=1"><div id="stage" style="width:600px;height:400px;transform:scale(.5);transform-origin:top left;background:teal"><canvas id="client" width="600" height="400" style="width:600px;height:400px"></canvas></div><div id="controls"></div>')
     page.evaluate('''async()=>{
-     const [{createBrowserApplicationClientInput},{createBrowserApplicationInputPlatform},{createBrowserMobileControls}]=await Promise.all([import('/web/browser-application-client-input.js'),import('/web/browser-application-input-platform.js'),import('/web/browser-mobile-controls.js')]);
+     const [{createBrowserApplicationClientInput},{createBrowserApplicationInputPlatform},{createBrowserMobileControls}]=await Promise.all([import('/web/petz/browser-application-client-input.js'),import('/web/petz/browser-application-input-platform.js'),import('/web/petz/browser-mobile-controls.js')]);
      const stage=document.querySelector('#stage'),client=document.querySelector('#client');window.events=[];window.trusted=[];client.addEventListener('pointerdown',e=>trusted.push(e.isTrusted));window.input=createBrowserApplicationInputPlatform({container:stage});window.bridge=createBrowserApplicationClientInput({container:stage,inputPlatform:input,messagePlatform:{ownsWindow:()=>true,hostServices:{postMessageA:(h,message,wParam,lParam)=>{events.push({message,wParam,x:(lParam<<16)>>16,y:lParam>>16});return true;}}},sendMessage:()=>0});bridge.bindWindow(1,{client,classStyle:8});window.controls=createBrowserMobileControls({container:stage,controls:document.querySelector('#controls')});
     }''')
     if engine=='webkit':

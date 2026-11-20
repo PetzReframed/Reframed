@@ -1,7 +1,7 @@
-import { createNativeRawFrameComposition } from "/native-raw-frame-composition.js";
-import { rotateRawOffset } from "/texture-orientation.js";
-import { decodeRawBallFrame } from "/raw-frame-data.js";
-import { decodeRawFrameSizeChanges } from "/raw-frame-size-data.js";
+import { createNativeRawFrameComposition } from "/petz/native-raw-frame-composition.js";
+import { rotateRawOffset } from "/petz/texture-orientation.js";
+import { decodeRawBallFrame } from "/petz/raw-frame-data.js";
+import { decodeRawFrameSizeChanges } from "/petz/raw-frame-size-data.js";
 
 export default async function(test, equal, assert) {
   const frame = (count = 4) => ({

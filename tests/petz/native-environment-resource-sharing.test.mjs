@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createBrowserRuntimeFilesystem,shareNativeEnvironmentResourceSnapshots} from '../../web/browser-runtime-filesystem.js';
-import {createNativeResourceModuleRegistry,registerNativeResourceModules,shareVerifiedEnvironmentResourceSnapshots} from '../../web/native-texture-resources.js';
+import {createBrowserRuntimeFilesystem,shareNativeEnvironmentResourceSnapshots} from '../../web/petz/browser-runtime-filesystem.js';
+import {createNativeResourceModuleRegistry,registerNativeResourceModules,shareVerifiedEnvironmentResourceSnapshots} from '../../web/petz/native-texture-resources.js';
 const hash=b=>createHash('sha256').update(b).digest('hex'),path='C:/Petz/Resource/Area/Test.env',root='C:/Petz/Resource';
 function setup({deferred=false,badSecond=false,conversion=false}={}){
  const bytes=Uint8Array.of(1,2,3,4),sources=[bytes.slice(0,2),bytes.slice(2)],registry=createNativeResourceModuleRegistry();

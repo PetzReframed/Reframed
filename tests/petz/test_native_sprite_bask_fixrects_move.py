@@ -1,4 +1,4 @@
-"""Original evidence for a moved Wicker Basket or Nest Bed re-clamping its toys (web/native-sprite-bask.js).
+"""Original evidence for a moved Wicker Basket or Nest Bed re-clamping its toys (web/petz/native-sprite-bask.js).
 
 Sprite_Bask::FixRects 493730 (+1ac of both modules' root tables, through the
 EXE Sprite_Bask table 5abcd0) stores 1 in its own bool argument when the basket

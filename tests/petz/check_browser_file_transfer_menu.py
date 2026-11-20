@@ -17,7 +17,7 @@ def file_panel(page, kind):
  panel=page.locator('[data-player-transfer="'+kind+'"]');panel.wait_for(state='visible');return panel
 
 def wait_playing(page):
- page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+ page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
  page.wait_for_function("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}",timeout=240000)
 
 def run(browser, origin, runtime, out, with_editor=False):

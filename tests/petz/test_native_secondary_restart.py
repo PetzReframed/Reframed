@@ -11,7 +11,7 @@ class SecondaryRestartEvidence(unittest.TestCase):
   self.assertEqual(hashlib.sha256(r(0x480690,392)).hexdigest(),'83b5dca0c2470dc49c2d8aaaf4a68e49e1aecebbc31df7676f460d3869ff88a6')
  def test_all32_breeds_use_the_native_layered_installer(self):
   root=Path(os.environ['PETZ_GAME_DIR']);p=pefile.PE(str(root/'Petz 5.exe'));exports={x.ordinal:x.address+0x400000 for x in p.DIRECTORY_ENTRY_EXPORT.symbols}
-  rows=[json.loads(x)for x in re.findall(r'\{"name"[^\n]+\}',(Path(__file__).parents[2]/'web/native-breed-startup-values.js').read_text())];self.assertEqual(len(rows),32)
+  rows=[json.loads(x)for x in re.findall(r'\{"name"[^\n]+\}',(Path(__file__).parents[2]/'web/petz/native-breed-startup-values.js').read_text())];self.assertEqual(len(rows),32)
   for row in rows:
    module=pefile.PE(str(root/'Resource'/('Catz'if row['name'].endswith('.cat')else'Dogz')/row['name']));imports={x.address:x for d in module.DIRECTORY_ENTRY_IMPORT for x in d.imports}
    a=struct.unpack('<I',module.get_data(row['vtableRva']+0xb8,4))[0];code=module.get_data(a-0x10000000,6);self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]].ordinal],0x480690)

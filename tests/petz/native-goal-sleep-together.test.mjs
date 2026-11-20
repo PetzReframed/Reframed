@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
-import {NATIVE_BEHAVIOR_REGISTRY_DATA} from '../../web/native-behavior-registry-data.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
+import {NATIVE_BEHAVIOR_REGISTRY_DATA} from '../../web/petz/native-behavior-registry-data.js';
 function fixture(status=0){const actor={execution:{field0:{address:0x5b88c0}}},registry={field0:[],field4:107},goal={field34:status,field28:1,field2c:-7,flag138:9};registry.field0[87]={field0:{address:NATIVE_BEHAVIOR_REGISTRY_DATA.goal[87].vtable}};return{goal,run:()=>createNativePetGoalDispatch({getNativeGoalRegistry:()=>registry}).dispatchGoal(actor,87,goal)};}
 test('sleep-together descriptor selects Plan81 and copies both captured parameters',()=>{const f=fixture();assert.equal(NATIVE_BEHAVIOR_REGISTRY_DATA.goal[87].vtable,0x5be8a8);Object.defineProperty(f.goal,'flag138',{set(value){assert.equal(value,1);f.goal.field28=99;f.goal.field2c=88;}});f.run();assert.deepEqual([f.goal.flag139,f.goal.field44,f.goal.field68,f.goal.field6c],[0,81,1,-7]);});
 test('sleep-together captures status before publishing flag139 and completes only3/4',()=>{for(const status of[-1,0,1,2,3,4,5,256]){const f=fixture(status);Object.defineProperty(f.goal,'flag139',{set(value){assert.equal(value,0);f.goal.field34=99;}});f.run();assert.equal(f.goal.field34,status===3||status===4?5:99);assert.equal(f.goal.field44,status===0?81:undefined);assert.equal(f.goal.flag138,status===0?1:9);}});

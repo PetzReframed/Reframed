@@ -1,7 +1,7 @@
 """A touch-primary device for the phone checks: the pointer Chromium reports to the page.
 
 A phone reports a coarse pointer steadily, and the page shows its touch bar by that ((pointer: coarse),
-web/browser-mobile-controls.js). A Playwright touch context (has_touch) answers the same from an override that Chromium's
+web/petz/browser-mobile-controls.js). A Playwright touch context (has_touch) answers the same from an override that Chromium's
 touch emulation keeps in the page's renderer. The browser replaces that override with the machine's own pointer (a mouse:
 fine, with hover) whenever it sends its preferences to the page again, and it does so at every system-wide setting
 change (a WM_SETTINGCHANGE broadcast, a theme or colour change). From then on the page sees one touch point and a fine

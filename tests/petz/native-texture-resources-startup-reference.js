@@ -1,9 +1,9 @@
-// Reference copy of web/native-texture-resources.js before the startup-speed pass (2026-10-31), for startup-speed-fast.test.mjs.
+// Reference copy of web/petz/native-texture-resources.js before the startup-speed pass (2026-10-31), for startup-speed-fast.test.mjs.
 import {
   createBorrowedNativeResourceLibrary, createNativeResourceLibrary,
   NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE,
-} from "../../web/native-resource-library.js";
-import { decodeNativeBase64, nativeEncodedLength } from "../../web/native-base64.js";
+} from "../../web/petz/native-resource-library.js";
+import { decodeNativeBase64, nativeEncodedLength } from "../../web/petz/native-base64.js";
 
 // Imported resource bytes only. Await acquisition/verification before XLoad.
 // This is NOT an engine world: compose hostServices with the caller's allocator,

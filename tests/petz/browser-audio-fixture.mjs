@@ -1,5 +1,5 @@
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserAudioPlatform} from '../../web/browser-audio-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserAudioPlatform} from '../../web/petz/browser-audio-platform.js';
 export function setupAudio(context,{channels=1,bits=16,rate=22050,samples=[32767,-32768,16384,-16384]}={}){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),platform=createBrowserAudioPlatform(heap,context),s=platform.hostServices,invoke=(h,slot,...args)=>s.invokeNativeSoundBuffer(h,h.field0,slot,...args),cell=()=>({value:null});
  s.coInitialize(null);const deviceOut=cell();if(s.coCreateInstance([0x46,0xd9,0xd4,0x47,0xe8,0x62,0xcf,0x11,0x93,0xbc,0x44,0x45,0x53,0x54,0,0],null,1,[0x83,0xfa,0x9a,0x27,0x81,0x49,0xce,0x11,0xa5,0x21,0,0x20,0xaf,0x0b,0xe5,0x60],deviceOut)!==0)throw Error('device');
@@ -18,11 +18,11 @@ export async function renderAudioCase(context,options={}){
  const result={decoded,rendered:[...Array(2)].map((_,i)=>Array.from(rendered.getChannelData(i))),playing:platform.inspect(buffer).playing,notification:s.waitForMultipleObjects(1,[event],false,0)};
  invoke(buffer,0x48);invoke(notify.value,8);f.cleanup();s.closeHandle(event);result.diagnostics=platform.diagnostics();return result;
 }
-import {createNativeSoundMixer,createNativeSoundBufferPool} from '../../web/native-sound-mixer.js';
-import {createNativeSoundStartup} from '../../web/native-sound-startup.js';
-import {createNativeSoundWavePlayback} from '../../web/native-sound-wave-playback.js';
-import {createNativeWaveMixer} from '../../web/native-wave-mixer.js';
-import {nativeStackWords} from '../../web/native-stack-storage.js';
+import {createNativeSoundMixer,createNativeSoundBufferPool} from '../../web/petz/native-sound-mixer.js';
+import {createNativeSoundStartup} from '../../web/petz/native-sound-startup.js';
+import {createNativeSoundWavePlayback} from '../../web/petz/native-sound-wave-playback.js';
+import {createNativeWaveMixer} from '../../web/petz/native-wave-mixer.js';
+import {nativeStackWords} from '../../web/petz/native-stack-storage.js';
 export async function renderNativeMixer(context){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=n=>heap.hostServices.allocateNativePetConstruction(n),platform=createBrowserAudioPlatform(heap,context),poolRaw=heap.registerStaticStorage(new Uint8Array(80*0x15c)),g={field662060:0,field65b390:0,field6620b0:null,field662058:null,field662070:{},field65b4c0:createNativeSoundBufferPool(poolRaw)},world={...heap.hostServices,...platform.hostServices,getNativeSoundMixerGlobals:()=>g,getNativeSoundMixerCapsScratch:()=>new Uint8Array(96)},api=createNativeSoundMixer(world),mixer=createNativeSoundStartup({},world).constructMixer(alloc(0x29c));
  if(!api.initialize(mixer,{},2))throw Error('actual mixer initialization');

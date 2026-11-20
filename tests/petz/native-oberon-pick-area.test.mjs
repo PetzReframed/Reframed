@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeApplicationUiResources} from '../../web/native-application-ui-resources.js';import {createNativeGotoMenu} from '../../web/native-goto-menu.js';
-import {createNativeOberonPickArea,NATIVE_DESKTOP_COMMAND} from '../../web/native-oberon-pick-area.js';import {createNativeApplicationMenuCommand} from '../../web/native-application-menu-command.js';
-import {createNativeWinMenuEvents} from '../../web/native-winmenu-events.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeApplicationUiResources} from '../../web/petz/native-application-ui-resources.js';import {createNativeGotoMenu} from '../../web/petz/native-goto-menu.js';
+import {createNativeOberonPickArea,NATIVE_DESKTOP_COMMAND} from '../../web/petz/native-oberon-pick-area.js';import {createNativeApplicationMenuCommand} from '../../web/petz/native-application-menu-command.js';
+import {createNativeWinMenuEvents} from '../../web/petz/native-winmenu-events.js';
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),text=b=>Buffer.from(b).toString().split('\0')[0];
 const original={skip:!process.env.PETZ_GAME_DIR};
 // The Go To menu is built by the original-resource 408db0 path with one home scene.

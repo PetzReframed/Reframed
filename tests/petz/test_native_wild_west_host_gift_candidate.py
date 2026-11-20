@@ -16,7 +16,7 @@ class CandidateTests(unittest.TestCase):
                 target=out/f'{index}.mjs';target.write_text(text,encoding='utf8')
                 proc=subprocess.run(['node','--check',str(target)],capture_output=True,text=True)
                 self.assertEqual(proc.returncode,0,(name,proc.stderr))
-        source=(ROOT/'web/native-wild-west-host.js').read_text()
+        source=(ROOT/'web/petz/native-wild-west-host.js').read_text()
         with self.assertRaises(AssertionError):lifecycle(source.replace('function* makeHostTask(area)','function* changed(area)'))
         self.assertEqual(result['native-wild-west-host.js'].count('yield*giftObserve('),1)
         self.assertIn('if(area.flagc84&&(call(\'nextRandom\')>>2)%100<80)',result['native-wild-west-host.js'])

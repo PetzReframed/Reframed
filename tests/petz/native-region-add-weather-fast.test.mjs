@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeRegionAdd as NEW_REGIONS} from '../../web/native-region-add.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeRegionAdd as NEW_REGIONS} from '../../web/petz/native-region-add.js';
 import {createNativeRegionAdd as OLD_REGIONS} from './native-region-add-weather-reference.js';
 
 // Region add 47b240 (weather pass: falling rain and snow add two dirty

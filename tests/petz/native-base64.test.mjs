@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { decodeNativeBase64, nativeEncodedLength } from "../../web/native-base64.js";
+import { decodeNativeBase64, nativeEncodedLength } from "../../web/petz/native-base64.js";
 
 // The per-loader checks that decodeNativeBase64 replaced, kept verbatim as oracles.
 // Loaders reject `encoded.length !== 4 * ceil(size / 3)` before decoding.

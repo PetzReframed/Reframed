@@ -2,15 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {register} from 'node:module';
 register('./fixtures/flute-candidate/loader.mjs',import.meta.url);
-const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
-const {createNativeActorStorage}=await import('../../web/native-actor-storage.js');
-const {nativeLoadInfoStorage}=await import('../../web/native-breed-load-info.js');
-const {createNativeFamilyRoomToyFactory}=await import('../../web/native-family-room-toy-factory.js');
-const {nativeFamilyRoomToyKind}=await import('../../web/native-family-room-toy-construction.js');
-const {createNativeActorDeletion}=await import('../../web/native-actor-deletion.js');
-const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/native-family-room-toy-resource-inventory.js');
-const {createNativeFlute,NATIVE_FLUTE_SHA256}=await import('../../web/native-flute.js');
-const {createNativeToySnakeBasket}=await import('../../web/native-toy-snake-basket.js');
+const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+const {createNativeActorStorage}=await import('../../web/petz/native-actor-storage.js');
+const {nativeLoadInfoStorage}=await import('../../web/petz/native-breed-load-info.js');
+const {createNativeFamilyRoomToyFactory}=await import('../../web/petz/native-family-room-toy-factory.js');
+const {nativeFamilyRoomToyKind}=await import('../../web/petz/native-family-room-toy-construction.js');
+const {createNativeActorDeletion}=await import('../../web/petz/native-actor-deletion.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
+const {createNativeFlute,NATIVE_FLUTE_SHA256}=await import('../../web/petz/native-flute.js');
+const {createNativeToySnakeBasket}=await import('../../web/petz/native-toy-snake-basket.js');
 // Flute.toy Sprite_Flte_X1: constructor 10001110, InitToyExtraCode 100012d0,
 // RunClicksGrabbed 10001370, LookForNearbySnakeBasket 10001570, Host RunUpdate 10001890.
 const module=inventory.find(m=>m.container==='Toyz/Flute.toy'),basketModule=inventory.find(m=>m.container==='Toyz/Snake Basket.toy');

@@ -1,6 +1,6 @@
 import {
   createNativeRawFrameCache, NativeRawFrameCacheError, NATIVE_RAW_FRAME_SIGNATURE,
-} from "/native-raw-frame-cache.js";
+} from "/petz/native-raw-frame-cache.js";
 
 export async function runNativeRawFrameCacheTests(test, equal) {
   const throws = (work, text) => {

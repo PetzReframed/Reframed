@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePlanLureMouse} from '../../web/native-plan-lure-mouse.js';
-import {createNativePlanPutToBed} from '../../web/native-plan-put-to-bed.js';
-import {createNativePlanTugOnSprite} from '../../web/native-plan-tug-on-sprite.js';
-import {createNativePlanRunAwayFromSprite} from '../../web/native-plan-run-away-from-sprite.js';
-import {createNativePetLureMouse} from '../../web/native-pet-lure-mouse.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {NATIVE_UTILITY_SPRITE_VTABLES} from '../../web/native-pet-utility-sprites.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {NATIVE_LAIR_TABLES} from '../../web/native-family-room-lair.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {createNativePlanLureMouse} from '../../web/petz/native-plan-lure-mouse.js';
+import {createNativePlanPutToBed} from '../../web/petz/native-plan-put-to-bed.js';
+import {createNativePlanTugOnSprite} from '../../web/petz/native-plan-tug-on-sprite.js';
+import {createNativePlanRunAwayFromSprite} from '../../web/petz/native-plan-run-away-from-sprite.js';
+import {createNativePetLureMouse} from '../../web/petz/native-pet-lure-mouse.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_UTILITY_SPRITE_VTABLES} from '../../web/petz/native-pet-utility-sprites.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {NATIVE_LAIR_TABLES} from '../../web/petz/native-family-room-lair.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 
 // Plans49 lureMouse, 70 putToBed, 106 tugOnSprite and 76 runAwayFromSprite
 // through their owner/manager hooks, plus the Pet lure-mouse helpers.

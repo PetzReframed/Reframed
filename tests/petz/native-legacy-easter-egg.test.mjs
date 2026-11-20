@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {NATIVE_LEGACY_EASTER as D} from '../../web/native-legacy-easter-tables.js';
-import {createNativeLegacyEasterEgg} from '../../web/native-legacy-easter-egg.js';
-import {nativeFamilyRoomToyTables} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_LEGACY_EASTER as D} from '../../web/petz/native-legacy-easter-tables.js';
+import {createNativeLegacyEasterEgg} from '../../web/petz/native-legacy-easter-egg.js';
+import {nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),frames=[],world={...heap.hostServices,getNativeEasterEggStackBytes:(_a,n)=>{const b=new Uint8Array(n).fill(0xa5);frames.push(b);return b;},nextRandom:()=>0,global66a810:{field4:{fieldc:{field0:{}}}}},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(D.egg.size),'alpo'),s=actor.execution,calls=[];s.field0={module:D.egg};s.field4=null;const dispatch=(a,t,slot,...args)=>{calls.push({a,t,slot,args});return world.dispatch?.(a,t,slot,...args);};const api=createNativeLegacyEasterEgg(world,dispatch);api.tail(actor);return{heap,world,actor,s,calls,frames,api};}
 const float=(f,o,n)=>new DataView(f.heap.bytes(f.actor).buffer,f.heap.bytes(f.actor).byteOffset).setFloat64(o,n,true);
 test('Egg tail preserves uninitialized fourth DWORD; property roots precede ten captured RNG calls',()=>{const f=fixture();assert.equal(f.s.field3c68,0);assert.equal(f.s.flag3c6c,0);assert.equal(f.s.flag3c6d,0);assert.equal(f.s.field3c70,0);assert.deepEqual([...f.heap.bytes(f.actor,0x3c74,4)],[165,165,165,165]);let n=0;const old=f.s.field0,changed={};f.world.nextRandom=()=>{f.s.field0=changed;f.world.nextRandom=()=>assert.fail('captured import');return ++n*4;};f.api.properties(f.actor,1);assert.equal(n,10);assert.equal(f.calls[3].t,old);assert.ok(f.calls.slice(4).every(x=>x.t===changed));assert.deepEqual(f.calls.map(x=>x.args),[[2,88],[6,0],[7,8],[11,76],[12,87],[8,18],[9,19],[10,8],[19,76],[23,42],[24,43],[26,10],[25,100]]);});

@@ -30,7 +30,7 @@ HOSTILE = 'https://x.example/"><script src=//evil.example/x.js></script><meta co
 
 
 def index_html():
-    return (ROOT / 'web' / 'index.html').read_bytes()
+    return (ROOT / 'web' / 'petz' / 'index.html').read_bytes()
 
 
 def tags(page):
@@ -184,12 +184,12 @@ class DevelopmentServerTests(Served):
     def setUp(self):
         super().setUp()
         self.web = self.root / 'web'
-        self.web.mkdir()
+        (self.web / 'petz').mkdir(parents=True)
         self.html = index_html()
-        (self.web / 'index.html').write_bytes(self.html)
+        (self.web / 'petz' / 'index.html').write_bytes(self.html)
         # Only the entry page is changed, whatever another file contains.
         self.script = b'export const tag=\'<meta property="og:image" content="/icons/icon-512.png">\';'
-        (self.web / 'app.js').write_bytes(self.script)
+        (self.web / 'petz' / 'app.js').write_bytes(self.script)
 
     def test_unset_serves_the_file_and_set_serves_full_addresses(self):
         get = self.serve(self.base(self.web, ''))
@@ -207,7 +207,7 @@ class DevelopmentServerTests(Served):
                          ('https://reframed.example/', 'https://reframed.example/icons/icon-512.png'))
         self.assertNotIn(b'internal-name', body)
         self.assertNotIn(b'attacker.example', body)
-        self.assertEqual(get('/app.js')[2], self.script)
+        self.assertEqual(get('/petz/app.js')[2], self.script)
 
     def test_the_setting_is_read_and_checked_when_the_handler_is_made(self):
         with patch.dict(os.environ, {'PETZ_PUBLIC_URL': 'HTTPS://Process.Example/'}):
@@ -244,8 +244,8 @@ class ProductionServerTests(Served):
         image = self.root / 'image'
         identifier, _, _ = make_image(image, 'compressible' * 1000)
         # The entry page as tools/shared/build_web_release.mjs writes it: the shipped page selecting the release.
-        html = index_html().replace(b'href="/style.css"', f'href="/releases/{identifier}/style.css"'.encode())
-        html = html.replace(b'src="/app.js"', f'src="/releases/{identifier}/app.js"'.encode())
+        html = index_html().replace(b'href="/petz/style.css"', f'href="/releases/{identifier}/style.css"'.encode())
+        html = html.replace(b'src="/petz/app.js"', f'src="/releases/{identifier}/app.js"'.encode())
         (image / 'index.html').write_bytes(html)
         prepare(image, self.root / 'gzip', 'engine')
         return image, identifier, html
@@ -322,9 +322,9 @@ class ProductionServerTests(Served):
 
     def test_plain_web_folder_entry_page_unset_and_set(self):
         web = self.root / 'web'
-        web.mkdir()
+        (web / 'petz').mkdir(parents=True)
         html = index_html()
-        (web / 'index.html').write_bytes(html)
+        (web / 'petz' / 'index.html').write_bytes(html)
         prepare(web, self.root / 'gzip', 'engine')
         before = tree(self.root)
         self.check_unset(self.serve(self.handler(web, '', releases=False), production.GameServer), html)

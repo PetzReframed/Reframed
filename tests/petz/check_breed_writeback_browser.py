@@ -179,8 +179,8 @@ with sync_playwright() as p, tempfile.TemporaryDirectory(prefix="petz-breed-copy
                 struct.pack_into("<I", source, checksum_offset, calculated)
             digest = hashlib.sha256(source).hexdigest()
             result = page.evaluate("""async encoded => {
-                const {inspectBreedFile, patchBreedLnz, replaceBreedLnz} = await import('/breed-file.js');
-                const {PetDocument} = await import('/pet-document.js');
+                const {inspectBreedFile, patchBreedLnz, replaceBreedLnz} = await import('/petz/breed-file.js');
+                const {PetDocument} = await import('/petz/pet-document.js');
                 const bytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
                 const hash = async data => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)),
                     value => value.toString(16).padStart(2, '0')).join('');

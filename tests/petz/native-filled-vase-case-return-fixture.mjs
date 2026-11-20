@@ -1,5 +1,5 @@
-import {nativeFamilyRoomToyKind} from '/native-family-room-toy-construction.js';
-import {nativePersistentRetirement} from '/native-persistent-retirement.js';
+import {nativeFamilyRoomToyKind} from '/petz/native-family-room-toy-construction.js';
+import {nativePersistentRetirement} from '/petz/native-persistent-retirement.js';
 const text=b=>String.fromCharCode(...b).split('\0')[0],rect=s=>[s.field140,s.field144,s.field148,s.field14c];
 const env=R=>R.owners;
 export function setup(R){const{world:w,heap:h,manager:m,windows}=env(R),sh=w.getShlGlobals(),el=windows.clientElement(sh.field540),b=el.getBoundingClientRect(),k=w.global66ab54.execution;

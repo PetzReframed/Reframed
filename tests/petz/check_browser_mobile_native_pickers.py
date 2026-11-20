@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 ROOT=Path(__file__).parents[2]
 SETUP=r"""async()=>{
- const {createBrowserOpenFilePicker}=await import('/browser-open-file-picker.js'),{createBrowserPicturePicker}=await import('/browser-picture-picker.js');
+ const {createBrowserOpenFilePicker}=await import('/petz/browser-open-file-picker.js'),{createBrowserPicturePicker}=await import('/petz/browser-picture-picker.js');
  const previous=document.createElement('button');previous.textContent='Previous focus';document.body.append(previous);window.previous=previous;
  const generic=createBrowserOpenFilePicker({container:document.body}),picture=createBrowserPicturePicker({container:document.body});
  window.openPicker=kind=>{window.result=undefined;previous.focus();void(kind==='file'?generic.open({kind:'open-file',title:'Original native title',filter:'Pets\0*.pet\0\0'}):picture.open({kind:'open-picture'})).then(r=>result=r===null?null:kind==='file'?{name:r.name,bytes:[...r.bytes]}:[...r.picture]);};
@@ -53,7 +53,7 @@ def main():
      page.evaluate('(k)=>openPicker(k)',kind);page.get_by_role('button',name='Cancel',exact=True).tap();assert page.evaluate('result===null');page.evaluate('(k)=>openPicker(k)',kind);page.keyboard.press('Escape');assert page.evaluate('result===null')
      page.evaluate('(k)=>openPicker(k)',kind);page.set_viewport_size({'width':1200,'height':900});m=page.evaluate('measure()');evidence[kind]['desktop']=m;assert m['font']==11 and all(b['height']==23 and b['width']==75 for b in m['buttons']);page.keyboard.press('Escape')
     assert all(row['portrait']['font']>=16 and all(b['height']>=44 and b['font']>=16 for b in row['portrait']['buttons']) for row in evidence.values()),evidence
-    assert errors==[],errors;assert not any('/app.js' in u or 'browser-native-application-worker' in u or '/api/' in u for u in requests),requests;evidence.update(passed=True,errors=errors,requests=requests);(out/'evidence.json').write_text(json.dumps(evidence,indent=2),encoding='utf-8')
+    assert errors==[],errors;assert not any('/petz/app.js' in u or 'browser-native-application-worker' in u or '/api/' in u for u in requests),requests;evidence.update(passed=True,errors=errors,requests=requests);(out/'evidence.json').write_text(json.dumps(evidence,indent=2),encoding='utf-8')
    except BaseException as error:
     evidence.update(error=repr(error),traceback=traceback.format_exc());(out/'failure.json').write_text(json.dumps(evidence,indent=2),encoding='utf-8');raise
    finally:browser.close()

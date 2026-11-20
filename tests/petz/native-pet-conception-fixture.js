@@ -1,15 +1,15 @@
-import {createBrowserUuidPlatform}from'../../web/browser-uuid-platform.js';
+import {createBrowserUuidPlatform}from'../../web/petz/browser-uuid-platform.js';
 import {fixturePetPath} from './native-fixture-pets.js';
-import {createNativeApplicationInitialization}from'../../web/native-application-initialization.js';
-import {readFileSync}from'node:fs';import {createHash}from'node:crypto';import {inspectPetState}from'../../../Petz5OnlineEditor/web/pet-save.js';
+import {createNativeApplicationInitialization}from'../../web/petz/native-application-initialization.js';
+import {readFileSync}from'node:fs';import {createHash}from'node:crypto';import {inspectPetState}from'../../../Petz5OnlineEditor/web/petz/pet-save.js';
 import assert from 'node:assert/strict';import {mkdtemp,mkdir,writeFile,readFile,rm}from'node:fs/promises';import path from'node:path';import {tmpdir}from'node:os';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {createNativePetMating} from '../../web/native-pet-mating.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {createNativePetMating} from '../../web/petz/native-pet-mating.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
 import {inspectLnzFields} from '../../../Petz5OnlineEditor/web/lnz-fields.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 
 export async function verifyNativeOriginalConception(context,{world,heap,actor,companionActor},{onSavedPregnancy=null,savedPets=false}={}){
 

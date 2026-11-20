@@ -9,7 +9,7 @@ lacks or does differently is covered instead by tests/petz/browser-capabilities.
 tests/petz/check_browser_capabilities.py (Chromium with capabilities removed).
 
 With --base-url the check boots the existing production image using the iPhone 13 profile and compares native
-cursor allocations against the committed game's cursor assets. Without --base-url it first opens /diagnostics.html:
+cursor allocations against the committed game's cursor assets. Without --base-url it first opens /petz/diagnostics.html:
 when that build lacks something the game
 requires (the Windows build has no Web Audio) it stops there and names what is missing, instead of failing somewhere
 inside the game's start.
@@ -298,7 +298,7 @@ def missing(browser,origin):
  """What this WebKit build lacks of the game's required capabilities, read from the diagnostics page."""
  context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
  try:
-  page=context.new_page();page.goto(origin+'/diagnostics.html');page.wait_for_selector('#diagnostics-verdict')
+  page=context.new_page();page.goto(origin+'/petz/diagnostics.html');page.wait_for_selector('#diagnostics-verdict')
   return page.evaluate("()=>({runtime:document.getElementById('diagnostics-verdict').dataset.runtime,required:petzBrowserCapabilities.probe(window).missing.required,report:document.getElementById('diagnostics-report').value})")
  finally:context.close()
 def main():

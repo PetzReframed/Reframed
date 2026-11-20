@@ -1,6 +1,6 @@
-import { createNativeBallFrameDestruction } from "/native-ball-frame-destruction.js";
-import { createNativeBallFrameStorage } from "/native-ball-frame-construction.js";
-import { createNativeCartesianRecordStorage } from "/native-cartesian-buffers.js";
+import { createNativeBallFrameDestruction } from "/petz/native-ball-frame-destruction.js";
+import { createNativeBallFrameStorage } from "/petz/native-ball-frame-construction.js";
+import { createNativeCartesianRecordStorage } from "/petz/native-cartesian-buffers.js";
 
 function fixture() {
   const bytes = new Uint8Array(0x554).fill(0xa5);

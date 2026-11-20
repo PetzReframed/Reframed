@@ -74,7 +74,7 @@ LISTED = {'hats': 64, 'glasses': 9, 'face': 6, 'shirts': 50, 'pants': 39, 'socks
 WHERE = {'Jones Knife ArabHost': 'accessories', 'Sheriff Badge': 'accessories', 'Spur Left WestHost': 'accessories', 'Sphinx Beard ArabHost': 'face', 'Santa Beard': 'face',
          'Clown Nose': 'face', 'Mustache WestHost': 'face', 'Eye Patch': 'glasses', 'Blue Mittens': 'socks', 'Lion Mane': 'hats', 'Pink Bow': 'hats', 'Lion Pants': 'pants', 'Red Vest': 'shirts'}
 HEIGHT = 23
-STATE = r"""async(R,C,G)=>{const{nativeLoadInfoRows}=await import('/native-breed-load-info.js'),{clothesClosetCategory,clothesClosetRowClothing,clothesClosetArt}=await import('/browser-clothes-closet-filter.js');
+STATE = r"""async(R,C,G)=>{const{nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js'),{clothesClosetCategory,clothesClosetRowClothing,clothesClosetArt}=await import('/petz/browser-clothes-closet-filter.js');
  const{world:w,heap:h,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect();
  const a=w.global66ab98,s=a.execution,t=x=>String.fromCharCode(...x.subarray(0,x.indexOf(0))),n=s.field3ca4.field4,rows=nativeLoadInfoRows(s.field3ca4.field0),rect=r=>[r.field0,r.field4,r.field8,r.fieldc];
  const words=(p,count,size)=>{const k=h.bytes(p,0,count*size),d=new DataView(k.buffer,k.byteOffset,k.length);return Array.from({length:count*size/4},(_,i)=>d.getInt32(i*4,true));};
@@ -85,7 +85,7 @@ STATE = r"""async(R,C,G)=>{const{nativeLoadInfoRows}=await import('/native-breed
  return{tick:sh.field368,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},names:Array.from({length:n},(_,i)=>t(rows[i].field102)),paths:Array.from({length:n},(_,i)=>t(rows[i].field202)),kinds:G.closetKinds,
   column:s.field3ccc,columns:s.field3cf0,perColumn:s.field3cf4,sizeA:rect(s.field3ce0),inventory:rect(s.field3cd0),buttons:[rect(s.field3c60),rect(s.field3c70)],cells,shown,cooldowns:words(s.field3d0c.field0,s.field3d0c.field4,4),art:clothesClosetArt(w,s.field3ce0),
   wheel:w.nativeMouseWheelDelta|0,filter:f===undefined?null:{text:f.text(),category:f.category(),level:f.level(),view:view&&{column:view.column,last:view.last,count:view.count,rows:[...view.rows]}}};}"""
-LIST = r"""async R=>{const{createNativeOptionStorage}=await import('/native-option-storage.js');const{world:w,heap:h}=R.owners,raw=h.registerStackStorage(new Uint8Array(4));try{createNativeOptionStorage(w).read(w.global6658d0,"Clothes Closet's ListSize",raw,4,3,0);return new DataView(raw.buffer,raw.byteOffset,4).getInt32(0,true);}finally{h.releaseStackStorage(raw);}}"""
+LIST = r"""async R=>{const{createNativeOptionStorage}=await import('/petz/native-option-storage.js');const{world:w,heap:h}=R.owners,raw=h.registerStackStorage(new Uint8Array(4));try{createNativeOptionStorage(w).read(w.global6658d0,"Clothes Closet's ListSize",raw,4,3,0);return new DataView(raw.buffer,raw.byteOffset,4).getInt32(0,true);}finally{h.releaseStackStorage(raw);}}"""
 UI = """()=>{const root=document.querySelector('[data-closet-filter=true]');if(!root)return null;const q=k=>root.querySelector(`[data-closet-filter-${k}=true]`),box=e=>{if(!e||!e.getClientRects().length)return null;const r=e.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom];};
  const size=e=>e&&e.getClientRects().length?parseFloat(getComputedStyle(e).fontSize)*e.getBoundingClientRect().height/e.offsetHeight:null;
  const bar=q('bar'),field=q('field'),edit=field?.querySelector('input')??null,kind=q('kind'),select=kind?.querySelector('select')??null,hint=q('empty'),c=getComputedStyle(bar),look=e=>{const s=getComputedStyle(e);return{background:s.backgroundColor,color:s.color,edges:[s.borderTopColor,s.borderLeftColor,s.borderBottomColor,s.borderRightColor]};};
@@ -106,7 +106,7 @@ BUSY = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')
 NIGHT = "R=>{const{world:w,heap:h}=R.owners,a=w.global66a820;return{night:a.field690?h.bytes(a.field690,0x14,1)[0]:null,backdrop:a.field6a4,pending:a.field9c4,level:w.nativeClothesClosetFilter.level()};}"
 # Every pet in the room (Adopt Now may bring a second one): its rectangle in page pixels and its worn flat garments
 # (file, slot, and each masked ball's page point), and the Case's rectangle.
-PETS = """async R=>{const {createNativeLnzClothingConstruction,nativeLnzClothingAllocationView}=await import('/native-lnz-clothing-construction.js');""" + PAGE + """
+PETS = """async R=>{const {createNativeLnzClothingConstruction,nativeLnzClothingAllocationView}=await import('/petz/native-lnz-clothing-construction.js');""" + PAGE + """
  const {world,manager}=R.owners,area=world.global66a820,text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),k=createNativeLnzClothingConstruction(world),bounds=r=>{const a=page(r[0],r[1]),b=page(r[2],r[3]);return[a.x,a.y,b.x,b.y];};
  const pets=manager.actors.slice(0,manager.actorCount).filter(a=>{try{const id=a.execution.field3694&65535;return id>=3000&&id<4000&&a.execution.field3b64===area;}catch(e){return false;}}).map(p=>{
   const s=p.execution,ballz=s.field3080,c=nativeLnzClothingAllocationView(s.field4b64.field462c),pose=world.getFrameGeometryPose(p,ballz,0x31b8),flat=[];
@@ -115,12 +115,12 @@ PETS = """async R=>{const {createNativeLnzClothingConstruction,nativeLnzClothing
   return{rect:bounds([s.field140,s.field144,s.field148,s.field14c]),flat};});
  const suitcase=world.global66ab54.execution;return{pets,caseRect:bounds([suitcase.field140,suitcase.field144,suitcase.field148,suitcase.field14c])};}"""
 # The held garment's own ClothingInfo slots (Clot +8 the dog's vector, +14 the cat's; ClothingInfo +4).
-HELD_SLOTS = """async R=>{const{nativeGarmentClot,nativeGarmentClothingInfo}=await import('/native-garment-sprite.js'),{nativeRuntimeMemoryFor}=await import('/native-runtime-memory.js');const{world,manager}=R.owners;
+HELD_SLOTS = """async R=>{const{nativeGarmentClot,nativeGarmentClothingInfo}=await import('/petz/native-garment-sprite.js'),{nativeRuntimeMemoryFor}=await import('/shared/native-runtime-memory.js');const{world,manager}=R.owners;
  const g=manager.actors.slice(0,manager.actorCount).find(a=>{try{return a&&a.execution.field0?.module?.container?.startsWith('Clothes/')&&a.execution.field3c38===world.global66a338;}catch(e){return false;}});if(!g)return null;
  const c=nativeGarmentClot(g),slots=[];for(const v of[c.dog,c.cat])for(let i=0;i<v.field4;i++)slots.push(nativeGarmentClothingInfo(nativeRuntimeMemoryFor(v.field0).readPointer(v.field0,i*4)).field4);
  return{module:g.execution.field0.module.container,slots};}"""
 # The closet's scroll sound (CaseButt01, sound 0 of the Case's sound list) in the game's sound cache: is its buffer playing?
-SOUND = r"""async R=>{const{nativeSoundCacheStorage}=await import('/native-sound-cache-storage.js');const{world:w,audio}=R.owners,c=nativeSoundCacheStorage(w.getNativeSoundMixerGlobals()),rows=[];
+SOUND = r"""async R=>{const{nativeSoundCacheStorage}=await import('/petz/native-sound-cache-storage.js');const{world:w,audio}=R.owners,c=nativeSoundCacheStorage(w.getNativeSoundMixerGlobals()),rows=[];
  for(let i=0;i<c.count;i++){const row=c.slots[i],name=String(row.field0).toLowerCase();if(!name.includes('casebutt'))continue;let playing=null;try{playing=audio.inspect(row.field120).playing;}catch(e){}rows.push({name:name.slice(name.lastIndexOf('\\')+1),playing});}
  return rows;}"""
 

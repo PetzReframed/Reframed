@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativeCursorFrame, createBrowserCursorFrameHost, loadOriginalCursorFrames }
-  from "../../web/native-cursor-frame.js";
+  from "../../web/petz/native-cursor-frame.js";
 
 function fixture() {
   const actor = {};

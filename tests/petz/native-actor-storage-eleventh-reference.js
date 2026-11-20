@@ -1,4 +1,4 @@
-import { nativeRuntimeMemoryFor, nativeRuntimeByteAccessIsPure, NativeRuntimeView } from "../../web/native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, nativeRuntimeByteAccessIsPure, NativeRuntimeView } from "../../web/shared/native-runtime-memory.js";
 
 // Storage projections only: no native constructor stores, allocation policy,
 // uninitialized-byte defaults, or resource acquisition happen here.

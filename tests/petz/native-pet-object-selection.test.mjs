@@ -1,10 +1,10 @@
-import {createNativePetNoseTarget} from '../../web/native-pet-nose-target.js';
+import {createNativePetNoseTarget} from '../../web/petz/native-pet-nose-target.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetObjectSelection} from '../../web/native-pet-object-selection.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeSocialCandidateQuery} from '../../web/native-social-candidate-query.js';
-import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
+import {createNativePetObjectSelection} from '../../web/petz/native-pet-object-selection.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeSocialCandidateQuery} from '../../web/petz/native-social-candidate-query.js';
+import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};const make=()=>{const head={field0:NATIVE_REFERENCE_LINK_BASE_VTABLE};head.field4=head;head.field8=head;return{head,field130:{field4:0}};},a=make(),b=make(),rows=createNativeSocialCandidateQuery(world),links=createNativeReferenceLink(world),events=[];world.resolveReferenceLinkHead=x=>x.head;world.nextRandom=()=>0;world.filterNativePetPlayCandidates4c9520=(p,v)=>v.field4;world.invokeNativeGoalCandidateOwnerVirtual=(owner,table,slot,...args)=>{events.push(slot);if(slot===0x768)return a;if(slot===0x358||slot===0x2b8)return 0;if(slot===0x384){for(const target of[a,b])links.assign(rows.appendNull(args[2]),target);return 2;}if(slot===0x968)return args[0].field4;throw Error('unexpected slot');};return{heap,world,actor,a,b,rows,links,events,api:createNativePetObjectSelection(world)};}
 function balanced(f){assert.equal(f.heap.diagnostics().heapAllocations,1);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});for(const a of[f.a,f.b])assert.equal(a.head.field4,a.head);}
 test('840 previous candidate is checked twice before40percent chance and returned without query',()=>{const f=fixture();assert.equal(f.api.select(f.actor,{},1),f.a);assert.deepEqual(f.events,[0x768,0x358,0x358,0x2b8]);balanced(f);});

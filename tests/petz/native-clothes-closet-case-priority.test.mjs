@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeClothesCloset} from '../../web/native-clothes-closet.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativeCasePhases} from '../../web/native-case-phases.js';
-import {createNativeAlpoUpdatePhases} from '../../web/native-alpo-update-phases.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference,bindNativeSpriteReferenceGlobals} from '../../web/native-reference-link.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeClothesCloset} from '../../web/petz/native-clothes-closet.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeCasePhases} from '../../web/petz/native-case-phases.js';
+import {createNativeAlpoUpdatePhases} from '../../web/petz/native-alpo-update-phases.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference,bindNativeSpriteReferenceGlobals} from '../../web/petz/native-reference-link.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={field2f8:50,field2fc:50,flag2da:1,flag2db:0,flag2d0:0},loads=[],phases=[];

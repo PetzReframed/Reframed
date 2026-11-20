@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
-import { createNativeActorStorage } from "../../web/native-actor-storage.js";
-import { createNativeAlpoConstruction } from "../../web/native-alpo-construction.js";
-import { createNativeAlpoInitialization } from "../../web/native-alpo-initialization.js";
-import { createNativeScriptQueue } from "../../web/native-script-queue.js";
-import { createNativeStackScheduling } from "../../web/native-stack-scheduling.js";
-import { nativeStackStorage, nativeStackWords, resolveNativeStack } from "../../web/native-stack-storage.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { createNativeActorStorage } from "../../web/petz/native-actor-storage.js";
+import { createNativeAlpoConstruction } from "../../web/petz/native-alpo-construction.js";
+import { createNativeAlpoInitialization } from "../../web/petz/native-alpo-initialization.js";
+import { createNativeScriptQueue } from "../../web/petz/native-script-queue.js";
+import { createNativeStackScheduling } from "../../web/petz/native-stack-scheduling.js";
+import { nativeStackStorage, nativeStackWords, resolveNativeStack } from "../../web/petz/native-stack-storage.js";
 
 const setup = () => createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
 

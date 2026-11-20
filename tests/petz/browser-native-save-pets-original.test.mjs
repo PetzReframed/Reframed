@@ -1,14 +1,14 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {buildNativePet} from './native-built-pet-fixture.js';
-import {saveBrowserNativePets} from '../../web/browser-native-save-pets.js';
-import {createBrowserNativePetPersistence} from '../../web/browser-native-pet-persistence.js';
-import {createNativePetSaveAll} from '../../web/native-pet-save-all.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {createBrowserCrtTime} from '../../web/browser-system-time.js';
+import {saveBrowserNativePets} from '../../web/petz/browser-native-save-pets.js';
+import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
+import {createNativePetSaveAll} from '../../web/petz/native-pet-save-all.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
 
 // Save pets with a male cat out in the world and a female cat still in the Case;
 // the test adopts both through the port's code (native-built-pet-fixture.js). No
@@ -56,7 +56,7 @@ export async function checkSavePets(context,save){
     assert.equal(createNativePetSaveDeserialization(reader).read(input,header,fresh,false,new Uint8Array(1),new Uint8Array(1)),true);assert.equal(input.position,bytes.length);
     assert.equal(fresh.field48,jeep.info.field48);assert.deepEqual(heap.bytes(fresh,0x5bc44,64),heap.bytes(jeep.info,0x5bc44,64));assert.deepEqual(heap.bytes(fresh.field5bbb4,0x1c,16),heap.bytes(jeep.info.field5bbb4,0x1c,16));
     createNativePetzInfoDestruction(world).invoke(fresh,fresh.field0,0,1);world.freeNativePetConstruction(header);assert.deepEqual(heap.diagnostics(),before);
-    const editor=await import('../../../Petz5OnlineEditor/web/pet-save.js'),original=(await buildNativePet(BUILT_QUEEN,await buildNativePet(BUILT_CAT))).bytes;
+    const editor=await import('../../../Petz5OnlineEditor/web/petz/pet-save.js'),original=(await buildNativePet(BUILT_QUEEN,await buildNativePet(BUILT_CAT))).bytes;
     for(const key of['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(editor.inspectPetHeader(bytes)[key],editor.inspectPetHeader(original)[key]);assert.equal(editor.inspectPetAppearance(bytes).payloadChecksumVerified,true);
     // 4. Retry dialog 401380: a declined retry continues to the next pet (4da0f0 ignores 4d9d20's result).
     commits.length=0;failNext=true;const retried=await save(owners);

@@ -23,7 +23,7 @@ from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_options import start
 from tests.petz.check_browser_native_balloon_pixels import reference_palette
 
-STATE = r"""async R=>{const {createNativeWorldRendererSurfaces}=await import('/native-world-renderer-surfaces.js');
+STATE = r"""async R=>{const {createNativeWorldRendererSurfaces}=await import('/petz/native-world-renderer-surfaces.js');
  const {world:w,heap:h,surface}=R.owners,info=h.bytes(w.global662cb0),palette=w.global662cd8,d=new DataView(info.buffer,info.byteOffset,info.length);
  const header={size:d.getUint32(0,true),planes:d.getUint16(12,true),compression:d.getUint32(16,true),clrUsed:d.getUint32(32,true)};
  const shared=palette.buffer===info.buffer&&palette.byteOffset===info.byteOffset+40&&palette.length===1024;

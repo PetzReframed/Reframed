@@ -193,7 +193,7 @@ test('a queued playpen Space expires when a modal or page suspension intervenes 
 });
 
 test('camera stages top-down indexed colours through the same Petz photo writer as a 24-bit Petz capture',async()=>{
- const {encodePhotoPng}=await import('../../web/browser-photo-encoding.js');
+ const {encodePhotoPng}=await import('../../web/shared/browser-photo-encoding.js');
  const surface={width:3,height:2,pixels:Uint8Array.of(1,2,1,2,2,1)},palette=new Uint8Array(768);
  palette.set([17,34,51,9,8,7],3);
  const dib=new Uint8Array(64),view=new DataView(dib.buffer);

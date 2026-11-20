@@ -66,7 +66,7 @@ def main():
                 page.evaluate(r"""({mode,metrics,ticks,withAudio,interaction,throwDrag,throwOnly,postThrowTicks,petCarry,petCarryInitiated,petCarryTake})=>{
                   window.familyPending=(async()=>{
                     window.familyStage='imports';
-                    const [familyFixture,frameFixture,{fixtureAssert:assert},{readBrowserSystemColors}]=await Promise.all([import('/tests/petz/native-family-room-startup-fixture.js'),import('/tests/petz/native-family-room-frame-fixture.js'),import('/tests/petz/native-fixture-assert.js'),import('/browser-palette-platform.js')]);
+                    const [familyFixture,frameFixture,{fixtureAssert:assert},{readBrowserSystemColors}]=await Promise.all([import('/tests/petz/native-family-room-startup-fixture.js'),import('/tests/petz/native-family-room-frame-fixture.js'),import('/tests/petz/native-fixture-assert.js'),import('/shared/browser-palette-platform.js')]);
                     window.familyStage='resources';
                     const get=async path=>{const r=await fetch(path);if(!r.ok)throw Error(`${path}: ${r.status}`);return r.json();};
                     const [startup,names,adoption,scripts,family,toys,caseResources,caseToys,palette,fonts]=await Promise.all(['/api/native-startup-resources/cat-767cdc04a0d124a6','/api/native-state-name-sources','/api/native-adoption-resources','/api/scripts/cat-767cdc04a0d124a6','/api/native-family-room-resources','/api/native-family-room-toy-resources','/api/native-case-resources','/api/native-case-toy-resources','/api/native-palette-sources','/api/native-font-resources'].map(get));
@@ -77,7 +77,7 @@ def main():
                       interactionFixture=fixture;interactionAudio=createAdoptionAudioFixture(familyAudioContext,await Promise.all(['common','dog','cat'].map(kind=>get('/api/native-sound-resources/'+kind))));
                     }
                     if(withAudio&&!interaction){
-                      const [{createBrowserAudioPlatform},{createBrowserAcmPlatform},{createNativeSoundResourcesFromPayload}]=await Promise.all([import('/web/browser-audio-platform.js'),import('/web/browser-acm-platform.js'),import('/web/native-sound-resources.js')]);
+                      const [{createBrowserAudioPlatform},{createBrowserAcmPlatform},{createNativeSoundResourcesFromPayload}]=await Promise.all([import('/web/petz/browser-audio-platform.js'),import('/web/petz/browser-acm-platform.js'),import('/web/petz/native-sound-resources.js')]);
                       const kinds=['common','dog','cat'],packets=await Promise.all(kinds.map(kind=>get('/api/native-sound-resources/'+kind)));
                       installAudioPlatform=async({world,heap,shell,provider,comCalls})=>{
                         audio=createBrowserAudioPlatform(heap,familyAudioContext);await audio.resume();Object.assign(world,audio.hostServices,createBrowserAcmPlatform(heap).hostServices);

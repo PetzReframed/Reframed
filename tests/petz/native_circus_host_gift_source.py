@@ -24,7 +24,7 @@ def sources():
     # Reuse exact accepted non-room-specific checkpoint/HostLoad/ID remap wrappers.
     result=persistence_sources();del result['native-arabia-lifecycle.js']
     result={name.replace('__arabiaGift','__circusGift'):text.replace('/__arabiaGift/','/__circusGift/') for name,text in result.items()}
-    result['native-circus-host.js']=lifecycle((ROOT/'web/native-circus-host.js').read_text())
+    result['native-circus-host.js']=lifecycle((ROOT/'web/petz/native-circus-host.js').read_text())
     result['__circusGift/control.mjs']=(HERE/'native-circus-host-gift-control.mjs').read_text().replace("'../../web/","'/")
     result['__circusGift/persistence.mjs']=(HERE/'native-circus-host-gift-persistence.mjs').read_text()
     return result

@@ -16,18 +16,18 @@ from tests.petz.native_checkpoint_options import checkpoint_option
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
 
-OBS=r'''async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820;return{area:String.fromCharCode(...a.field32a).split('\0')[0],tick:R.snapshot().tick,actors:m.actors.slice(0,m.actorCount).filter(x=>x?.execution.field0?.module?.container==='Toyz/Tumbleweedz.toy').map(x=>{const s=x.execution;return{token:h.token(x),id:s.field3694&65535,registered:true,kind:nativeFamilyRoomToyKind(s.field0),moduleHash:s.field0.module.sha256,inArea:s.field3b64===a,saveable:s.flag366a,film:!!s.field3c24,rect:[s.field140,s.field144,s.field148,s.field14c]};}),gate:globalThis.__westTumbleGate,runtime:R.snapshot()};}'''
+OBS=r'''async R=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820;return{area:String.fromCharCode(...a.field32a).split('\0')[0],tick:R.snapshot().tick,actors:m.actors.slice(0,m.actorCount).filter(x=>x?.execution.field0?.module?.container==='Toyz/Tumbleweedz.toy').map(x=>{const s=x.execution;return{token:h.token(x),id:s.field3694&65535,registered:true,kind:nativeFamilyRoomToyKind(s.field0),moduleHash:s.field0.module.sha256,inArea:s.field3b64===a,saveable:s.flag366a,film:!!s.field3c24,rect:[s.field140,s.field144,s.field148,s.field14c]};}),gate:globalThis.__westTumbleGate,runtime:R.snapshot()};}'''
 INSTALL=r"""(R,C,G)=>{G.__westTumbleGate={select:true,draws:[]};G.__westCheckpointProbe={before(){if(G.__westCheckpointObservation)return null;const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820;const actors=m.actors.slice(0,m.actorCount).filter(x=>x?.execution.field0?.module?.container==='Toyz/Tumbleweedz.toy'&&x.execution.field3b64===a);if(!actors.length)return null;return{area:String.fromCharCode(...a.field32a).split('\0')[0],tick:R.snapshot().tick,actors:actors.map(x=>({token:h.token(x),id:x.execution.field3694&65535,saveable:x.execution.flag366a,film:!!x.execution.field3c24}))};},after(before,generation){if(before&&generation&&!G.__westCheckpointObservation)G.__westCheckpointObservation={before,generation};}};return true;}"""
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def child(a):
  out=a.out;out.mkdir(parents=True,exist_ok=True);source_paths=list((ROOT/'web').rglob('*.js'))+[Path(__file__)];pins={str(p):digest(p)for p in source_paths};result={'status':'running','scope':__doc__,'sourceBefore':pins}
  def save(stage):result['stage']=stage;(out/'evidence.json').write_text(json.dumps(result,indent=2),encoding='utf-8');print(stage,flush=True)
- source=(ROOT/'web/native-wild-west-room-contents.js').read_text(encoding='utf-8')
+ source=(ROOT/'web/petz/native-wild-west-room-contents.js').read_text(encoding='utf-8')
  needle='if(rand()%100<10)area.fieldc9c='
  assert source.count(needle)==1
  source=source.replace(needle,"if((value=>{const p=globalThis.__westTumbleGate??={select:false,draws:[]};p.draws.push({original:value,selected:p.select});return p.select?0:99;})(rand())%100<10)area.fieldc9c=")
  data=source.encode();result['servedControlledModuleSha256']=hashlib.sha256(data).hexdigest()
- app=(ROOT/'web/browser-native-application.js').read_text(encoding='utf-8')
+ app=(ROOT/'web/petz/browser-native-application.js').read_text(encoding='utf-8')
  anchor=' const unchangedStorage=!optionCheckpoint.dirty;';assert app.count(anchor)==1
  app=app.replace(anchor,' const observedCheckpoint=globalThis.__westCheckpointProbe?.before();\n'+anchor)
  anchor=' if(result.captured)worldCheckpoint.accept();';assert app.count(anchor)==1
@@ -37,8 +37,8 @@ def child(a):
  class Handler(base):
   def log_message(self,*args):pass
   def do_GET(self):
-   if self.path.split('?')[0]=='/native-wild-west-room-contents.js':self.send_data(200,data,'text/javascript; charset=utf-8');return
-   if self.path.split('?')[0]=='/browser-native-application.js':self.send_data(200,app_data,'text/javascript; charset=utf-8');return
+   if self.path.split('?')[0]=='/petz/native-wild-west-room-contents.js':self.send_data(200,data,'text/javascript; charset=utf-8');return
+   if self.path.split('?')[0]=='/petz/browser-native-application.js':self.send_data(200,app_data,'text/javascript; charset=utf-8');return
    super().do_GET()
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
  try:
@@ -76,7 +76,7 @@ def child(a):
     assert any(b'bird feeder.toy'in p for p in row_paths)and not any(b'tumbleweed'in p for p in row_paths),stored
     page.screenshot(path=str(out/'live-tumbleweed.png'));save('live-checkpoint-excluded')
     native(page,'async R=>{await R.debugOptions.resume();return true;}')
-    page.reload();page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
     result['freshStartupScene']=native(page,AREA)
     if result['freshStartupScene']!='Wild West':

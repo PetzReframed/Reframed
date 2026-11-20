@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeMouseProximity} from '../../web/native-mouse-proximity.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeMouseProximity} from '../../web/petz/native-mouse-proximity.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeMouseProximityStackBytes:(_a,n)=>new Uint8Array(n).fill(165),global66a338:null},actor=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4));return{heap,world,actor,api:createNativeMouseProximity(world)};}
 test('distance threshold uses rounded wrapped squared distance and live Trait1 signed integer interpolation',()=>{const f=fixture(),backing=f.actor.execution.field3d4c.field0;let x=124,y=0;f.world.invokeNativeMouseProximityVirtual=(_a,_t,slot,p)=>{p.field0=slot===0x318?x:0;p.field4=slot===0x318?y:0;};for(const [trait,px,py,want]of[[50,124,0,1],[50,125,0,0],[0,99,0,1],[0,100,0,0],[100,149,0,1],[100,150,0,0],[0,99,10,0],[0,50000,0,1],[-2,99,0,0]]){const bytes=f.heap.bytes(backing);new DataView(bytes.buffer,bytes.byteOffset,bytes.length).setInt32(48,trait,true);x=px;y=py;assert.equal(f.api.close(f.actor,{}),want);}assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('actual Mouse relative points and shared frame geometry use default virtuals',()=>{const f=fixture(),other=createNativeMouseSpriteConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3dd4));f.world.getShell=()=>({field274:0,field30:0});f.world.global66aacc=null;f.actor.execution.field3b64=null;other.execution.field3b64=null;assert.equal(f.api.close(f.actor,other),1);assert.equal(f.heap.stackDiagnostics().frames,0);});

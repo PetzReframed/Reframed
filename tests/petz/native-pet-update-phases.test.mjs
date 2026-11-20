@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativePetUpdatePhases } from "../../web/native-pet-update-phases.js";
-import { createNativeWorldUpdate, NATIVE_WORLD_SCENE_VTABLE } from "../../web/native-world-update.js";
-import { NATIVE_REFERENCE_LINK_VTABLE } from "../../web/native-reference-link.js";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
+import { createNativePetUpdatePhases } from "../../web/petz/native-pet-update-phases.js";
+import { createNativeWorldUpdate, NATIVE_WORLD_SCENE_VTABLE } from "../../web/petz/native-world-update.js";
+import { NATIVE_REFERENCE_LINK_VTABLE } from "../../web/petz/native-reference-link.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
 
 function reference(target = null, vtable = NATIVE_REFERENCE_LINK_VTABLE) {
   const value = { field0: vtable, fieldc: target };

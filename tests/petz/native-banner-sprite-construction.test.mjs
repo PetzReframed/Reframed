@@ -1,11 +1,11 @@
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeBannerSpriteConstruction,NATIVE_BANNER_SPRITE_TABLES as T} from '../../web/native-banner-sprite-construction.js';
-import {createNativeAlpoInitialization} from '../../web/native-alpo-initialization.js';
-import {createNativeHostInitialization} from '../../web/native-host-initialization.js';
-import {createNativeBreedLoadInfo} from '../../web/native-breed-load-info.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeBannerSpriteConstruction,NATIVE_BANNER_SPRITE_TABLES as T} from '../../web/petz/native-banner-sprite-construction.js';
+import {createNativeAlpoInitialization} from '../../web/petz/native-alpo-initialization.js';
+import {createNativeHostInitialization} from '../../web/petz/native-host-initialization.js';
+import {createNativeBreedLoadInfo} from '../../web/petz/native-breed-load-info.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getShlGlobals:()=>({flag2d:1}),global66a810:{field50:0},global647d28:new Uint8Array(576)},raw=world.allocateNativePetConstruction(0x3ec4);return{heap,world,raw,api:createNativeBannerSpriteConstruction(world)};}
 test('canonical Banner inherits non-pet identity101 and Host initialization with real option read',()=>{const f=fixture(),a=f.api.construct(f.raw),s=a.execution,info=createNativeBreedLoadInfo(f.world).construct(f.world.allocateNativePetConstruction(0x430),-1,Buffer.from('Banner\0'));info.field0=200;f.world.getScriptCallbackGlobals=()=>({flag2b:0,field278:0});f.world.getAlpoInitializationRegistry=()=>({actors:[],count:0,minimumId:100});createNativeAlpoInitialization(a,f.world).initAlpoSprite(info,4);assert.equal(s.field3692,101);assert.equal(s.field3694,200);assert.equal(s.field3ac4,4);const reads=[];f.world.writeNativeHostOption=(_actor,_key,cell)=>assert.equal(cell.field0,0);f.world.readNativeHostOption=(actor,key,cell)=>{assert.equal(actor,a);reads.push(key);cell.field0=0;};createNativeHostInitialization(a,f.world).init(s.field3430,3,0,0);assert.deepEqual(reads,["Host Banner 200's OnceOnly"]);assert.equal(Buffer.from(s.field3430.field9).toString().split('\0')[0],'Banner 200');const unknown={field0:{...T.host}};assert.throws(()=>createNativeHostInitialization(a,f.world).init(unknown,3,0,0),/unknown RTTI/);});
 test('native base construction failure retires only the constructed virtual head',()=>{const f=fixture(),error=Object.assign(Error('base'),{nativeCode:7});f.world.constructNativeScriptSprite=()=>{throw error;};assert.throws(()=>f.api.construct(f.raw),e=>e===error);assert.equal(f.heap.readPointer(f.raw,0x3eb8).address,0x5a76ac);assert.ok(f.world.global647d28.every(x=>x===0));assert.equal(f.raw[0x3eb0],165);});

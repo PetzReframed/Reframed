@@ -1,16 +1,16 @@
 import {register} from 'node:module';register('./fixtures/legacy-vacuum-candidate/loader.mjs',import.meta.url);
 import test from 'node:test';import assert from 'node:assert/strict';
-const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
-const {createNativeActorStorage}=await import('../../web/native-actor-storage.js');
-const {nativeLoadInfoStorage}=await import('../../web/native-breed-load-info.js');
-const {createNativeFamilyRoomToyFactory}=await import('../../web/native-family-room-toy-factory.js');
-const {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind,createNativeFamilyRoomToyConstruction}=await import('../../web/native-family-room-toy-construction.js');
-const {createNativeActorDeletion}=await import('../../web/native-actor-deletion.js');
-const {createNativeLegacyVacuum}=await import('../../web/native-legacy-vacuum.js');
-const {createNativeFamilyRoomToyPhases}=await import('../../web/native-family-room-toy-phases.js');
-const {createNativeToyUpdateVirtuals}=await import('../../web/native-toy-update-virtuals.js');
-const {createNativeFamilyRoomToyInitialization}=await import('../../web/native-family-room-toy-initialization.js');
-const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/native-family-room-toy-resource-inventory.js');
+const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+const {createNativeActorStorage}=await import('../../web/petz/native-actor-storage.js');
+const {nativeLoadInfoStorage}=await import('../../web/petz/native-breed-load-info.js');
+const {createNativeFamilyRoomToyFactory}=await import('../../web/petz/native-family-room-toy-factory.js');
+const {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind,createNativeFamilyRoomToyConstruction}=await import('../../web/petz/native-family-room-toy-construction.js');
+const {createNativeActorDeletion}=await import('../../web/petz/native-actor-deletion.js');
+const {createNativeLegacyVacuum}=await import('../../web/petz/native-legacy-vacuum.js');
+const {createNativeFamilyRoomToyPhases}=await import('../../web/petz/native-family-room-toy-phases.js');
+const {createNativeToyUpdateVirtuals}=await import('../../web/petz/native-toy-update-virtuals.js');
+const {createNativeFamilyRoomToyInitialization}=await import('../../web/petz/native-family-room-toy-initialization.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
 const module=inventory.find(x=>x.container==='Toyz/Vacuum.toy');
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),sizes=[],world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0,field4:{fieldc:{}}},nextRandom:()=>4,getShlGlobals:()=>({flag2d:1}),getNativeLegacyVacuumStackBytes:(_a,n)=>{sizes.push(n);return new Uint8Array(n).fill(0xa5);}},factory=createNativeFamilyRoomToyFactory(world,heap),info=nativeLoadInfoStorage(world.allocateNativePetConstruction(0x430));heap.bytes(info).fill(0);info.field0=14004;return{heap,world,factory,info,sizes};}
 const retire=(f,a)=>{createNativeActorDeletion(f.world).invoke(a,a.execution.field0,0,1);f.world.freeNativePetConstruction(f.info);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.heap.diagnostics().heapAllocations,0);};
@@ -29,7 +29,7 @@ test('FixRects, hold and properties route to the module bodies through update an
  const draws=[];f.world.nextRandom=()=>{draws.push(f.heap.stackDiagnostics().frames);return 8;};s.field3c38=null;createNativeFamilyRoomToyInitialization(f.world).invoke(a,s.field0,0x2e4,1,null);assert.deepEqual([2,6,7,8,9,10,26].map(i=>s['field'+(0x3ac4+i*4).toString(16)]),[84,0,15,100,100,30,17]);assert.equal(draws.length,2);
  retire(f,a);});
 
-test('Area exit P5 +1b0 reaches the Vacuum inherited FixSound bare RET and changes nothing',async()=>{const{createNativeAreaActivation}=await import('../../web/native-area-activation.js');const{createNativeAreaStorage}=await import('../../web/native-area-construction.js');
+test('Area exit P5 +1b0 reaches the Vacuum inherited FixSound bare RET and changes nothing',async()=>{const{createNativeAreaActivation}=await import('../../web/petz/native-area-activation.js');const{createNativeAreaStorage}=await import('../../web/petz/native-area-construction.js');
  const f=fixture(),a=f.factory.getSprite(module,f.info,null),s=a.execution;s.flag3c78=1;s.flag3c79=1;s.field3c68=11;const before=[...f.heap.bytes(a)];
  const raw=f.world.allocateNativePetConstruction(0xaf4);raw.fill(0);const area=createNativeAreaStorage(f.heap,raw),table={address:123},slots=[];area.field0=table;area.field110=f.world.allocateNativePetConstruction(4);f.heap.pointerWords(area.field110)[0]=a;area.field114=area.field118=1;
  Object.assign(f.world,{getNativeApplicationGlobals:()=>({field24:null,flag30:1}),global66a338:{cursor:true},global66ac48:null,isNativeSceneActorUnavailable:()=>false,invokeNativeAreaActivationVirtual:(_r,captured,slot)=>{assert.equal(captured,table);slots.push(slot);return 0;}});

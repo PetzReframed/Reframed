@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 // Twenty small original goal executes (see test_native_goal_batch_small.py for
 // the pinned bodies). Owner/manager virtuals are recorded through the hooks.
 function fixture(table,{owner47c=0}={}){

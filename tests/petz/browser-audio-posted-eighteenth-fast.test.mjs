@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import * as referencePlatform from './browser-audio-platform-eighteenth-reference.js';
 import * as referenceAudio from './browser-remote-audio-eighteenth-reference.js';
 import * as referenceObjects from './browser-remote-objects-eighteenth-reference.js';
@@ -15,7 +15,7 @@ import * as referenceObjects from './browser-remote-objects-eighteenth-reference
 // the same events, keep the same buffer state and make the same page
 // commands in the same order. PETZ_MUTANT_WEB loads the current modules from
 // another directory (mutation checks).
-const WEB=process.env.PETZ_MUTANT_WEB??new URL('../../web/',import.meta.url).href;
+const WEB=process.env.PETZ_MUTANT_WEB??new URL('../../web/petz/',import.meta.url).href;
 const currentPlatform=await import(WEB+'browser-audio-platform.js');
 const currentAudio=await import(WEB+'browser-remote-audio.js');
 const currentObjects=await import(WEB+'browser-remote-objects.js');

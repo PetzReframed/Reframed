@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createNativePetPickupAttachment} from '../../web/native-pet-pickup-attachment.js';
+import {createNativePetPickupAttachment} from '../../web/petz/native-pet-pickup-attachment.js';
 
 test('South Seas gift uses the original pickup direction, mode and action through the real attachment body',async()=>{
  // Isolate the private gift entry without replacing its call or arguments.
  // Resource/geometry/scene collaborators are synthetic; +394 and its argument
  // effects through the downstream ScriptSprite +fc are the real implementation.
- const source=await readFile(new URL('../../web/native-south-seas-lifecycle.js',import.meta.url),'utf8');
+ const source=await readFile(new URL('../../web/petz/native-south-seas-lifecycle.js',import.meta.url),'utf8');
  const matches=[...source.matchAll(/function giveGift\(host,path\)\{[\s\S]*?return toy;\}/g)];
  assert.equal(matches.length,1);
  const host={execution:{field0:{address:0x5b7e28},field3430:{}}},toy={execution:{field0:{}}},calls=[],world={global66a338:{},global66a810:{}};

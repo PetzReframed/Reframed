@@ -1,4 +1,4 @@
-// Reference copy of web/native-actor-storage.js before the fourteenth speed pass, over the reference runtime memory; native-runtime-memory-fourteenth-fast.test.mjs compares the current pair with it.
+// Reference copy of web/petz/native-actor-storage.js before the fourteenth speed pass, over the reference runtime memory; native-runtime-memory-fourteenth-fast.test.mjs compares the current pair with it.
 import { nativeRuntimeMemoryFor, nativeRuntimeByteAccessIsPure, NativeRuntimeView } from "./native-runtime-memory-fourteenth-reference.js";
 
 // Storage projections only: no native constructor stores, allocation policy,

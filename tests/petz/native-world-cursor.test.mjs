@@ -1,10 +1,10 @@
-import {bindNativeShellGlobals} from '../../web/native-shell-construction.js';
+import {bindNativeShellGlobals} from '../../web/petz/native-shell-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeWorldCursor } from '../../web/native-world-cursor.js';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeActorStorage } from '../../web/native-actor-storage.js';
-import { createNativePettingCursor, NATIVE_PETTING_CURSOR_COMMANDS } from '../../web/native-petting-cursor.js';
+import { createNativeWorldCursor } from '../../web/petz/native-world-cursor.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeActorStorage } from '../../web/petz/native-actor-storage.js';
+import { createNativePettingCursor, NATIVE_PETTING_CURSOR_COMMANDS } from '../../web/petz/native-petting-cursor.js';
 function fixture() {
  const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n).fill(0xa5) });
  const world = { ...heap.hostServices }, ops = createNativeWorldCursor(world);

@@ -1,5 +1,5 @@
-import { createNativeRawFrameOffsets } from "/native-raw-frame-offsets.js";
-import { createNativeFrameGeometry } from "/native-frame-geometry.js";
+import { createNativeRawFrameOffsets } from "/petz/native-raw-frame-offsets.js";
+import { createNativeFrameGeometry } from "/petz/native-frame-geometry.js";
 
 export default async function(test, equal, assert) {
   function fixture(angle = 0) {

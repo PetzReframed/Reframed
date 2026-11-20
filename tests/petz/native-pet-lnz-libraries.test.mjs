@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativePetLnzLibraries } from "../../web/native-pet-lnz-libraries.js";
-import { createNativeResourceLibrary, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE } from "../../web/native-resource-library.js";
+import { createNativePetLnzLibraries } from "../../web/petz/native-pet-lnz-libraries.js";
+import { createNativeResourceLibrary, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE } from "../../web/petz/native-resource-library.js";
 
 const bytes = text => Uint8Array.from([...text].map(c => c.charCodeAt(0)).concat(0));
 function fixture(rows = []) {
@@ -164,17 +164,17 @@ test("long missing text stops at the actual native overflow-copy boundary", () =
   assert.equal(f.state.code, 0);
   assert.equal(f.events.some(e => e[0] === "diagnostic"), false);
 });
-import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
+import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
 test('canonical Family Room contributes its actual area library in writable mode',()=>{const f=fixture(),areaLibrary=createNativeResourceLibrary(f.world).constructSmall({},'family',null),table=nativeFamilyRoomTables({container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256}).root;delete f.world.getPetLnzFallbackLibrary;f.world.getScriptCallbackGlobals=()=>({flag2b:0});f.world.global66a820={field0:table,fieldaec:areaLibrary};const result=f.api.prepare(f.descriptors,f.source);assert.equal(result.field8,2);assert.equal(result.field4[1].field10,'family');assert.notEqual(result.field4[1],areaLibrary);});
 
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 test('descriptor preparation reads real shared eight-byte rows including interior backing and live string pointers',()=>{
  for(const offset of [0,12]){const f=fixture(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),base=heap.hostServices.allocateNativePetConstruction(offset+8),rows=heap.bytes(base,offset,8),name=heap.hostServices.allocateNativePetConstruction(6);name.set(bytes('breed'));new DataView(rows.buffer,rows.byteOffset,8).setUint16(0,0x8123,true);heap.writePointer(base,offset+4,name);f.descriptors.fielddcc={field0:rows,field4:1,field8:1};f.world.findPetLnzBreedResource=(_a,id)=>{assert.equal(id,0x8123);return{field202:bytes('breed.cat')};};const result=f.api.prepare(f.descriptors,null);assert.equal(result.field8,1);assert.ok(f.events.some(e=>e[0]==='load'));assert.ok(f.events.some(e=>e[0]==='deleteSprite'));}
 });
-import {nativeAdoptionAreaTables} from '../../web/native-download-area-construction.js';
+import {nativeAdoptionAreaTables} from '../../web/petz/native-download-area-construction.js';
 test('canonical Adoption Center contributes its DownloadArea library through ENV slot a8',()=>{const f=fixture(),areaLibrary=createNativeResourceLibrary(f.world).constructSmall({},'adoption',null),table=nativeAdoptionAreaTables({container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'}).root;delete f.world.getPetLnzFallbackLibrary;f.world.getScriptCallbackGlobals=()=>({flag2b:0});f.world.global66a820={field0:table,fieldaec:areaLibrary};const result=f.api.prepare(f.descriptors,f.source);assert.equal(result.field8,2);assert.equal(result.field4[1].field10,'adoption');assert.notEqual(result.field4[1],areaLibrary);});
 // A pet built while the player is in a custom playscene: the Editor Area's +a8 is the import thunk 1001a840 to
 // DownloadArea::GetAreaLibraryList 4afe80 (+aec).
-test('a custom playscene contributes its DownloadArea library through the Editor Area slot a8',async()=>{const {nativeEditorAreaTables}=await import('../../web/native-editor-area-construction.js');
+test('a custom playscene contributes its DownloadArea library through the Editor Area slot a8',async()=>{const {nativeEditorAreaTables}=await import('../../web/petz/native-editor-area-construction.js');
  const f=fixture(),areaLibrary=createNativeResourceLibrary(f.world).constructSmall({},'playscene',null),table=nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}).root;delete f.world.getPetLnzFallbackLibrary;f.world.getScriptCallbackGlobals=()=>({flag2b:0});f.world.global66a820={field0:table,fieldaec:areaLibrary};
  const result=f.api.prepare(f.descriptors,f.source);assert.equal(result.field8,2);assert.equal(result.field4[1].field10,'playscene');});

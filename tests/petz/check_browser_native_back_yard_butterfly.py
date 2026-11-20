@@ -20,7 +20,7 @@ ROOT=Path(__file__).parents[2]
 # Dedicated observation: retain EXE Hole actors as well as DLL stock toys.
 def checkpoint_state(source):
     for old,new in [
-        ("const{nativeKitchenPropKind}", "const{isNativeHoleTable}=await import('/native-sprite-hole.js');const{nativeKitchenPropKind}"),
+        ("const{nativeKitchenPropKind}", "const{isNativeHoleTable}=await import('/petz/native-sprite-hole.js');const{nativeKitchenPropKind}"),
         ("name:text(s.field3696),", "name:text(s.field3696),rawPath:text(s.field3896),canonicalHole:isNativeHoleTable(s.field0),"),
         ("props:all.filter", "holes:all.filter(p=>p.execution.field3b64===a&&isNativeHoleTable(p.execution.field0)).map(row),props:all.filter")]:
         assert source.count(old)==1,old
@@ -154,20 +154,20 @@ def run(browser,origin,out,proof):
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--evidence-prefix',required=True);args=parser.parse_args()
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
-    body=observer_source((ROOT/'web/native-back-yard-lifecycle.js').read_text(encoding='utf-8')).encode('utf-8')
+    body=observer_source((ROOT/'web/petz/native-back-yard-lifecycle.js').read_text(encoding='utf-8')).encode('utf-8')
     def hashes():
         paths=sorted((ROOT/'web').rglob('*.js'))+[Path(__file__),ROOT/'tests/petz/check_browser_game_speed.py',ROOT/'tests/petz/check_browser_native_back_yard_inventory.py',ROOT/'tests/petz/check_browser_native_family_mode_upgrade.py',ROOT/'tests/petz/native_back_yard_checkpoint.py',ROOT/'tests/petz/native_checkpoint_options.py']
         return{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
-    app=checkpoint_observer((ROOT/'web/browser-native-application.js').read_text(encoding='utf-8')).encode('utf-8')
+    app=checkpoint_observer((ROOT/'web/petz/browser-native-application.js').read_text(encoding='utf-8')).encode('utf-8')
     proof={'before':hashes(),'servedSha256':hashlib.sha256(body).hexdigest(),'servedCheckpointSha256':hashlib.sha256(app).hexdigest(),'requests':0,'checkpointRequests':0}
     (out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8')
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
     class Handler(base):
         def log_message(self,*args):pass
         def do_GET(self):
-            if self.path.split('?')[0]=='/browser-native-application.js':
+            if self.path.split('?')[0]=='/petz/browser-native-application.js':
                 proof['checkpointRequests']+=1;self.send_data(200,app,'text/javascript; charset=utf-8');return
-            if self.path.split('?')[0]=='/native-back-yard-lifecycle.js':
+            if self.path.split('?')[0]=='/petz/native-back-yard-lifecycle.js':
                 proof['requests']+=1;self.send_data(200,body,'text/javascript; charset=utf-8');return
             super().do_GET()
     server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()

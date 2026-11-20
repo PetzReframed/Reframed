@@ -23,6 +23,6 @@ class NativeLnzTextOutput(unittest.TestCase):
   for value in values:
    b=ctypes.create_string_buffer(128);fn(b,128,b'%.6g',ctypes.c_double(value));cases.append([struct.pack('<d',value).hex(),b.value.decode('ascii')])
   node=ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'
-  script="import {createNativeLnzTextOutput} from './web/native-lnz-text-output.js';let input='';for await(const chunk of process.stdin)input+=chunk;let result='';const out=createNativeLnzTextOutput({writeNativeLnzOutputStream:(_s,b,n)=>result+=String.fromCharCode(...b.subarray(0,n))});for(const[bits,expected]of JSON.parse(input)){result='';out.double({},Buffer.from(bits,'hex').readDoubleLE());if(result!==expected)throw Error(JSON.stringify({bits,result,expected}));}"
+  script="import {createNativeLnzTextOutput} from './web/petz/native-lnz-text-output.js';let input='';for await(const chunk of process.stdin)input+=chunk;let result='';const out=createNativeLnzTextOutput({writeNativeLnzOutputStream:(_s,b,n)=>result+=String.fromCharCode(...b.subarray(0,n))});for(const[bits,expected]of JSON.parse(input)){result='';out.double({},Buffer.from(bits,'hex').readDoubleLE());if(result!==expected)throw Error(JSON.stringify({bits,result,expected}));}"
   completed=subprocess.run([str(node),'--input-type=module','-e',script],input=json.dumps(cases),text=True,encoding='utf8',capture_output=True,cwd=ROOT)
   self.assertEqual(completed.returncode,0,completed.stderr)

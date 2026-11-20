@@ -11,7 +11,7 @@ from urllib.request import urlopen
 from petz.server import PetzHTTPServer, handler_for, STATIC, WEB_ROOT
 
 PETZ5 = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
-ROUTES = ('/native-wasm-kernels.wasm', '/native-wasm-kernels-scalar.wasm')
+ROUTES = ('/petz/native-wasm-kernels.wasm', '/petz/native-wasm-kernels-scalar.wasm')
 
 
 class Store:

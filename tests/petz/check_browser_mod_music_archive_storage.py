@@ -4,7 +4,7 @@ import argparse,hashlib,json,subprocess,sys,time,threading,traceback,uuid
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 ROOT=Path(__file__).resolve().parents[2];HERE=Path(__file__).resolve().parent
-FILES=['web/browser-mod-music-storage.js', 'web/browser-mod-manifest-schema.js', 'web/browser-mod-music-profile.js', 'web/browser-file-backup.js', 'tests/petz/browser-mod-music-archive-idb-fixture.mjs', 'tests/petz/check_browser_mod_music_archive_storage.py', 'web/vendor/fflate.js']
+FILES=['web/petz/browser-mod-music-storage.js', 'web/petz/browser-mod-manifest-schema.js', 'web/petz/browser-mod-music-profile.js', 'web/shared/browser-file-backup.js', 'tests/petz/browser-mod-music-archive-idb-fixture.mjs', 'tests/petz/check_browser_mod_music_archive_storage.py', 'web/vendor/fflate.js']
 def child(out):
  from playwright.sync_api import sync_playwright
  before={str(ROOT/n):hashlib.sha256((ROOT/n).read_bytes()).hexdigest() for n in FILES};extra=ROOT/'tests/petz/mod-music-pcm-fixture.mjs';before[str(extra)]=hashlib.sha256(extra.read_bytes()).hexdigest()

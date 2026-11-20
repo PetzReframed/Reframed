@@ -16,6 +16,6 @@ class PetAlertActionEvidence(unittest.TestCase):
    if ins[0].mnemonic=='mov':base=int(ins[0].op_str.split(', ')[1],0);rows.append([base,base])
    else:
     self.assertEqual([i.mnemonic for i in ins],['neg','sbb','and','add','ret']);mask=int(ins[2].op_str.split(', ')[1],0);base=int(ins[3].op_str.split(', ')[1],0);rows.append([base,base-256+mask])
-  source=(Path(__file__).parents[2]/'web/native-pet-alert-actions.js').read_text();self.assertEqual(json.loads(re.search(r'const actions=(.*);',source).group(1)),rows)
+  source=(Path(__file__).parents[2]/'web/petz/native-pet-alert-actions.js').read_text();self.assertEqual(json.loads(re.search(r'const actions=(.*);',source).group(1)),rows)
   for table in[0x5b7e28,0x5b88c0,0x5b92d8]:
    for slot,a in[(0x820,0x56e230),(0x824,0x56e2b0),(0x6c0,0x4f4a30)]:self.assertEqual(struct.unpack('<I',p.get_data(table+slot-0x400000,4))[0],a)

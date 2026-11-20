@@ -1,4 +1,4 @@
-import { materializeNativeIndividualResources } from "/native-individual-resources.js";
+import { materializeNativeIndividualResources } from "/petz/native-individual-resources.js";
 
   async function payload(bytes, resource, metadata) {
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));

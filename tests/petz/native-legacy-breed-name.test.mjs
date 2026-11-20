@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLegacyBreedName,NATIVE_LEGACY_BREED_NAMES} from '../../web/native-legacy-breed-name.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLegacyBreedName,NATIVE_LEGACY_BREED_NAMES} from '../../web/petz/native-legacy-breed-name.js';
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),calls=[],world={...heap.hostServices,getNativePetSaveStackBytes:n=>new Uint8Array(n).fill(165),stricmp:(a,b)=>{calls.push(text(b));const x=text(a).toLowerCase(),y=text(b).toLowerCase();return x===y?0:x<y?-1:1;}};

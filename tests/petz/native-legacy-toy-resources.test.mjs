@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { createFixedNativeResourceProvider } from '../../web/native-fixed-resources.js';
-import { createNativeResourceModuleRegistry, nativeDeferredResourceRows } from '../../web/native-texture-resources.js';
+import { createFixedNativeResourceProvider } from '../../web/petz/native-fixed-resources.js';
+import { createNativeResourceModuleRegistry, nativeDeferredResourceRows } from '../../web/petz/native-texture-resources.js';
 
 const inventory = JSON.parse(readFileSync('tests/petz/fixtures/legacy-menorah-candidate/inventory.json', 'utf8'));
 const prepared = spawnSync('.venv/Scripts/python.exe', ['-c',

@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
-import { createNativeActorStorage } from "../../web/native-actor-storage.js";
-import { createNativePetConstruction } from "../../web/native-pet-construction.js";
-import { createNativeAlpoInitialization } from "../../web/native-alpo-initialization.js";
-import { createNativeBallzInitialization } from "../../web/native-ballz-initialization.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { createNativeActorStorage } from "../../web/petz/native-actor-storage.js";
+import { createNativePetConstruction } from "../../web/petz/native-pet-construction.js";
+import { createNativeAlpoInitialization } from "../../web/petz/native-alpo-initialization.js";
+import { createNativeBallzInitialization } from "../../web/petz/native-ballz-initialization.js";
 import { prepareNativeBallzStorage, nativeBallzDwords, nativeBallzFrameStorage,
-  nativeBallzCartesianStorage } from "../../web/native-ballz-storage.js";
+  nativeBallzCartesianStorage } from "../../web/petz/native-ballz-storage.js";
 
 function fixture(header) {
   const allocations = [], events = [];

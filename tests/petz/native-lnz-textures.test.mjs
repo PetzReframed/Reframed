@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeLnzTextures } from "../../web/native-lnz-textures.js";
-import { createNativeLnzConstruction } from "../../web/native-lnz-construction.js";
-import { createNativeTextureOwnership, createNativeTextureStorage } from "../../web/native-texture-ownership.js";
-import { createNativeTextureDataStorage } from "../../web/native-texture-images.js";
-import { createNativeTextureCacheStorage } from "../../web/native-texture-sources.js";
-import { createNativeRawMemory } from "../../web/native-raw-memory.js";
-import { createNativeBallzTextures } from "../../web/native-ballz-textures.js";
+import { createNativeLnzTextures } from "../../web/petz/native-lnz-textures.js";
+import { createNativeLnzConstruction } from "../../web/petz/native-lnz-construction.js";
+import { createNativeTextureOwnership, createNativeTextureStorage } from "../../web/petz/native-texture-ownership.js";
+import { createNativeTextureDataStorage } from "../../web/petz/native-texture-images.js";
+import { createNativeTextureCacheStorage } from "../../web/petz/native-texture-sources.js";
+import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
+import { createNativeBallzTextures } from "../../web/petz/native-ballz-textures.js";
 
 const bytes = value => Uint8Array.from([...value].map(c => c.charCodeAt(0)).concat(0));
 const text = value => String.fromCharCode(...value.subarray(0, value.indexOf(0)));

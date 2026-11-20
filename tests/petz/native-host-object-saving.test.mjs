@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeHostObjectSaving} from '../../web/native-host-object-saving.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createNativeOptionWriting} from '../../web/native-option-writing.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeHostObjectSaving} from '../../web/petz/native-host-object-saving.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createNativeOptionWriting} from '../../web/petz/native-option-writing.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 const str=s=>new TextEncoder().encode(s+'\0');
 function fixture(){
  const stored=new Map(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),platform=createBrowserOptionPlatform({namespace:'host-test',storage:{getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,v)}});
@@ -64,9 +64,9 @@ test('constructed Brush saves live inline bounds and all native properties witho
 
 
 test('actual Hole save/load preserves midpoint but recreates ID, surface and default properties',async()=>{
- const {createNativeSpriteHole,isNativeHoleTable}=await import('../../web/native-sprite-hole.js');
- const {createNativeHostSavedObjects}=await import('../../web/native-host-saved-objects.js');
- const {NATIVE_DOWNLOAD_AREA_TABLES}=await import('../../web/native-download-area-construction.js');
+ const {createNativeSpriteHole,isNativeHoleTable}=await import('../../web/petz/native-sprite-hole.js');
+ const {createNativeHostSavedObjects}=await import('../../web/petz/native-host-saved-objects.js');
+ const {NATIVE_DOWNLOAD_AREA_TABLES}=await import('../../web/petz/native-download-area-construction.js');
  const f=fixture(),w=f.world,added=[],filmPaths=[],surfacePoints=[],area=w.allocateNativePetConstruction(16);area.field0=NATIVE_DOWNLOAD_AREA_TABLES.root;let nextId=2000,surface=2;
  delete w.invokeNativeHostSaveVirtual;
  Object.assign(w,{getNativeHoleStackBytes:(_a,n)=>new Uint8Array(n),mapNativeLoadInfoId:id=>id,

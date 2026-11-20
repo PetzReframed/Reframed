@@ -1,9 +1,9 @@
-import {createNativeNeglectProtection} from '../../web/native-neglect-protection.js';
+import {createNativeNeglectProtection} from '../../web/petz/native-neglect-protection.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativePetRegistry} from '../../web/native-pet-registry.js';
-import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {createNativePetRegistryNormalization} from '../../web/native-pet-registry-normalization.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativePetRegistry} from '../../web/petz/native-pet-registry.js';
+import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {createNativePetRegistryNormalization} from '../../web/petz/native-pet-registry-normalization.js';
 function fixture(count=1){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,world={...heap.hostServices,mapNativeLoadInfoId:id=>id,getShell:()=>({flag364:0}),nextUnixTime:()=>400000,global6597e4:null};const registry=createNativePetRegistry(world,alloc(28));registry.constructDescriptors(count);registry.constructInfos(count);registry.bind();const pets=[],traits=[];for(let i=0;i<count;i++){registry.appendDescriptor().field0=3000+i;const info=prepareNativePetzInfoStorage(heap,alloc(0x5bc88));info.field9b0.field0=alloc(396);const ts=nativePetzInfoTraits(info.field9b0.field0);for(const t of ts){t.field0={address:0x5a95bc};t.field4=10;t.field1c=0;}info.field30=0;info.field34=86400;info.field38=0;info.field3c=86400;info.field20=100;info.field24=100;info.fieldc=4;info.field10=7;heap.writePointer(registry.infos.field0,i*16+12,info);registry.infos.field4++;pets.push(info);traits.push(ts);}return{heap,alloc,world,registry,pets,traits,api:createNativePetRegistryNormalization(world)};}
 test('two elapsed deadlines add trait7, publish timestamps and clear flag4 in actual PetzInfo',()=>{const f=fixture();f.pets[0].flag4=255;f.api.run();assert.equal(f.traits[0][7].field4,21);assert.equal(f.pets[0].field30,86400);assert.equal(f.pets[0].field38,86400);assert.equal(f.pets[0].flag4,0);});
 test('strict whole-day gates exclude partial days and capture clock function across callbacks',()=>{const f=fixture();f.pets[0].field34=86399;let n=0;f.world.nextUnixTime=()=>{n++;f.world.nextUnixTime=()=>{throw Error('replacement');};return 172800;};f.api.run();assert.equal(n,1);assert.equal(f.traits[0][7].field4,17);assert.equal(f.pets[0].field30,0);});

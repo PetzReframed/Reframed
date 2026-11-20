@@ -12,6 +12,11 @@ const ENTRIES={app:'app.js',worker:'browser-native-application-worker.js',voiceW
 const COPIES=['native-wasm-kernels.wasm','native-wasm-kernels-scalar.wasm','style.css'];
 // Workers a module starts by URL (new URL('./name.js',import.meta.url)): built as entries of their own, not manifest entries.
 const WORKERS=['browser-picture-keep-worker.js','browser-ballz-pose-worker.js','browser-mod-archive-worker.js'];
+// The source is web/petz (Petz 5's own modules) and web/shared (those Oddballz uses too); a release is one flat folder of
+// their names. SHARED names the entries that live in web/shared.
+// A web root without those folders (a test's small one) holds every file at its top.
+const SHARED=new Set(['browser-picture-keep-worker.js','browser-native-photo-storage.js']);
+async function folders(webRoot){let split=true;try{await fs.access(path.join(webRoot,'petz'));}catch{split=false;}return Object.assign(name=>split?(SHARED.has(name)?'shared/':'petz/')+name:name,{fromPetz:name=>split&&SHARED.has(name)?'../shared/'+name:'./'+name});}
 // The JPEG XL codec (browser-picture-jxl.js looks for it in vendor/ beside itself): a release is one flat folder, so the
 // two WebAssembly files and the notices are copied beside the chunks and the module's paths are rewritten to match.
 const JXL=['jxl_dec.wasm','jxl_enc.wasm','jxl.LICENSE','jxl-third-party.LICENSE'];
@@ -62,7 +67,7 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
  if(typeof engineCommit!=='string'||(engineCommit!==''&&!/^[0-9a-f]{40}$/.test(engineCommit)))throw Error('Invalid engine commit: expected a full Git SHA');
  webRoot=path.resolve(webRoot);outRoot=path.resolve(outRoot);
  if(outRoot===webRoot||outRoot.startsWith(webRoot+path.sep))throw Error('Output must be outside canonical web source');
- const sourceFiles=await walkFiles(webRoot),pins={};
+ const sourceOf=await folders(webRoot),sourceFiles=await walkFiles(webRoot),pins={};
  for(const file of sourceFiles)pins[posix(path.relative(webRoot,file))]=sha(await fs.readFile(file));
  const source={sha256:sha(json(pins)),builder:sha(await fs.readFile(fileURLToPath(import.meta.url))),esbuild:esbuild.version,acorn:acorn.version};
  const transformed=[],dynamicImports=[];
@@ -70,20 +75,20 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
   // fflate derives worker source from function.toString(); keep its lexical scope intact.
   build.onResolve({filter:/vendor\/fflate\.js$/},()=>({path:'./fflate.js',external:true}));
   build.onLoad({filter:/\.js$/},async args=>{
-   let contents=await fs.readFile(args.path,'utf8');const name=posix(path.relative(webRoot,args.path));
+   let contents=await fs.readFile(args.path,'utf8');const name=posix(path.relative(webRoot,args.path)).replace(/^(?:petz|shared)\//,'');
    if(name==='browser-mod-engine.js'&&engineCommit){
     contents=once(contents,'MOD_ENGINE_VERSION = MOD_ENGINE_UNKNOWN','MOD_ENGINE_VERSION = '+JSON.stringify('git-'+engineCommit),name);
     transformed.push(name);
    }
    if(name==='browser-crash-attachments.js'){
-    const modules=['browser-native-pet-storage.js','browser-native-playscene-storage.js','browser-native-photo-storage.js','browser-native-upload-storage.js'];
-    contents='const releaseStorageImports={'+modules.map(m=>JSON.stringify('./'+m)+':()=>import('+JSON.stringify('./'+m)+')').join(',')+'};\n'+once(contents,'import(module)','releaseStorageImports[module]()',name);transformed.push(name);
+    const modules=['browser-native-pet-storage.js','browser-native-playscene-storage.js','browser-native-photo-storage.js','browser-native-upload-storage.js'].map(sourceOf.fromPetz); //as the source names them
+    contents='const releaseStorageImports={'+modules.map(m=>JSON.stringify(m)+':()=>import('+JSON.stringify(m)+')').join(',')+'};\n'+once(contents,'import(module)','releaseStorageImports[module]()',name);transformed.push(name);
    }
    if(name==='browser-voice-capture.js'){
-    contents=once(contents,"new view.Worker('/browser-voice-recognizer-worker.js'","new view.Worker(new URL('./browser-voice-recognizer-worker.js',import.meta.url)",name);transformed.push(name);
-    contents=once(contents,"context.audioWorklet.addModule('/browser-voice-capture-worklet.js')","context.audioWorklet.addModule(new URL('./browser-voice-capture-worklet.js',import.meta.url))",name);
+    contents=once(contents,"new view.Worker('/petz/browser-voice-recognizer-worker.js'","new view.Worker(new URL('./browser-voice-recognizer-worker.js',import.meta.url)",name);transformed.push(name);
+    contents=once(contents,"context.audioWorklet.addModule('/petz/browser-voice-capture-worklet.js')","context.audioWorklet.addModule(new URL('./browser-voice-capture-worklet.js',import.meta.url))",name);
    }
-   if(name==='browser-picture-jxl.js'){for(const file of JXL.filter(f=>f.endsWith('.wasm')))contents=once(contents,"'./vendor/"+file+"'","'./"+file+"'",name);transformed.push(name);}
+   if(name==='browser-picture-jxl.js'){for(const file of JXL.filter(f=>f.endsWith('.wasm')))contents=once(contents,"'../vendor/"+file+"'","'./"+file+"'",name);transformed.push(name);}
    walk(parse(contents),node=>{
     if(node.type!=='ImportExpression'||node.source.type==='Literal')return;
     const expression=contents.slice(node.source.start,node.source.end);dynamicImports.push({file:name,expression});
@@ -94,7 +99,7 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
  }};
  const virtualOut=path.join(webRoot,'__release_output__');
  // Preserving inferred function names injects property writes into per-tick factories.
- const result=await esbuild.build({absWorkingDir:webRoot,entryPoints:[...Object.values(ENTRIES).filter(n=>n.endsWith('.js')),...WORKERS],outdir:virtualOut,write:false,bundle:true,splitting:true,format:'esm',platform:'browser',target:'es2022',entryNames:'[name]',chunkNames:'chunk-[hash]',metafile:true,sourcemap:'linked',sourcesContent:true,minify:false,treeShaking:false,keepNames:false,external:['node:fs/promises'],plugins:[plugin],logLevel:'silent'});
+ const result=await esbuild.build({absWorkingDir:webRoot,entryPoints:[...Object.values(ENTRIES).filter(n=>n.endsWith('.js')),...WORKERS].map(name=>'./'+sourceOf(name)),outdir:virtualOut,write:false,bundle:true,splitting:true,format:'esm',platform:'browser',target:'es2022',entryNames:'[name]',chunkNames:'chunk-[hash]',metafile:true,sourcemap:'linked',sourcesContent:true,minify:false,treeShaking:false,keepNames:false,external:['node:fs/promises'],plugins:[plugin],logLevel:'silent'});
  const outputs=new Map();
  for(const output of result.outputFiles){
   const name=path.basename(output.path);let bytes=Buffer.from(output.contents);
@@ -104,7 +109,7 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
   }
   outputs.set(name,bytes);
  }
- for(const name of COPIES)outputs.set(name,await fs.readFile(path.join(webRoot,name)));
+ for(const name of COPIES)outputs.set(name,await fs.readFile(path.join(webRoot,sourceOf(name))));
  outputs.set('fflate.js',await fs.readFile(path.join(webRoot,'vendor/fflate.js')));
  outputs.set('fflate.LICENSE',await fs.readFile(path.join(webRoot,'vendor/fflate.LICENSE')));
  for(const name of JXL)outputs.set(name,await fs.readFile(path.join(webRoot,'vendor',name)));
@@ -130,9 +135,9 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
   try{for(const [name,bytes]of outputs)await fs.writeFile(path.join(staging,name),bytes);await fs.writeFile(path.join(staging,'manifest.json'),manifestBytes);await fs.chmod(staging,0o755);await fs.rename(staging,destination);}
   catch(error){if(!path.resolve(staging).startsWith(path.resolve(outRoot,'releases')+path.sep))throw Error('Invalid staging cleanup path');await fs.rm(staging,{recursive:true,force:true});throw error;}
  }
- let html=await fs.readFile(path.join(webRoot,'index.html'),'utf8');
- html=once(html,'href="/style.css"',`href="/releases/${release}/style.css"`,'index.html stylesheet');
- html=once(html,'src="/app.js"',`src="/releases/${release}/app.js"`,'index.html script');
+ let html=await fs.readFile(path.join(webRoot,sourceOf('index.html')),'utf8');
+ html=once(html,'href="/petz/style.css"',`href="/releases/${release}/style.css"`,'index.html stylesheet');
+ html=once(html,'src="/petz/app.js"',`src="/releases/${release}/app.js"`,'index.html script');
  await fs.writeFile(path.join(outRoot,'index.html'),html);
  await fs.writeFile(path.join(outRoot,'current.json'),json({format:'petz-web-current-v1',release}));
  const report={release,source,inputs:Object.keys(result.metafile.inputs).length,javascript:files.filter(f=>f.path.endsWith('.js')).length,files:files.length,bytes:files.reduce((sum,f)=>sum+f.size,0),transformed:transformed.sort(),dynamicImports:dynamicImports.sort((a,b)=>a.file.localeCompare(b.file)||a.expression.localeCompare(b.expression)),warnings:result.warnings.map(w=>({text:w.text,location:w.location})),limitations:['English catalog is compiled; live editing integration remains separate','Optional /voice engine assets remain installation-managed']};

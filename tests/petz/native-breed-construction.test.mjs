@@ -1,23 +1,23 @@
-import {createNativeAdoptionBackgroundConstruction} from '../../web/native-adoption-background-construction.js';
-import {createNativeAdoptionDoor,NATIVE_DOOR_TABLES} from '../../web/native-adoption-door.js';
-import {constructNativeAdoptionSprite,constructNativeAdoptionEnvironmentSprite,NATIVE_ADOPTION_SPRITE_TABLES} from '../../web/native-adoption-sprite-construction.js';
-import { createNativeFrameUpdateVirtuals } from "../../web/native-frame-update-virtuals.js";
-import { createNativePetManagers } from "../../web/native-pet-managers.js";
-import { createNativePettingCleanup } from "../../web/native-petting-cleanup.js";
-import { createNativeActionResets } from "../../web/native-action-resets.js";
-import { createNativeReferenceLink } from "../../web/native-reference-link.js";
-import { createNativePetState, constructNativeGlobalPetStateMachine } from "../../web/native-pet-state.js";
+import {createNativeAdoptionBackgroundConstruction} from '../../web/petz/native-adoption-background-construction.js';
+import {createNativeAdoptionDoor,NATIVE_DOOR_TABLES} from '../../web/petz/native-adoption-door.js';
+import {constructNativeAdoptionSprite,constructNativeAdoptionEnvironmentSprite,NATIVE_ADOPTION_SPRITE_TABLES} from '../../web/petz/native-adoption-sprite-construction.js';
+import { createNativeFrameUpdateVirtuals } from "../../web/petz/native-frame-update-virtuals.js";
+import { createNativePetManagers } from "../../web/petz/native-pet-managers.js";
+import { createNativePettingCleanup } from "../../web/petz/native-petting-cleanup.js";
+import { createNativeActionResets } from "../../web/petz/native-action-resets.js";
+import { createNativeReferenceLink } from "../../web/petz/native-reference-link.js";
+import { createNativePetState, constructNativeGlobalPetStateMachine } from "../../web/petz/native-pet-state.js";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createNativeBreedConstruction } from '../../web/native-breed-construction.js';
-import { createNativePetUtilitySprites } from '../../web/native-pet-utility-sprites.js';
-import { createNativeSceneMembership } from '../../web/native-scene-membership.js';
-import { createNativeUpdateInterfaceConstruction } from '../../web/native-update-interface-construction.js';
-import { nativeStackStorage } from '../../web/native-stack-storage.js';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { NATIVE_BREED_CONSTRUCTION_EVIDENCE } from '../../web/native-breed-construction-evidence.js';
+import { createNativeBreedConstruction } from '../../web/petz/native-breed-construction.js';
+import { createNativePetUtilitySprites } from '../../web/petz/native-pet-utility-sprites.js';
+import { createNativeSceneMembership } from '../../web/petz/native-scene-membership.js';
+import { createNativeUpdateInterfaceConstruction } from '../../web/petz/native-update-interface-construction.js';
+import { nativeStackStorage } from '../../web/petz/native-stack-storage.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { NATIVE_BREED_CONSTRUCTION_EVIDENCE } from '../../web/petz/native-breed-construction-evidence.js';
 const original = { skip: !process.env.PETZ_GAME_DIR };
 async function fixture(name = 'Alley Cat.cat', allocateBytes = size => new Uint8Array(size).fill(0xa5), owner = {}, build=createNativeBreedConstruction) {
   const memory = createNativeRuntimeMemory({ allocateBytes });
@@ -30,7 +30,7 @@ async function fixture(name = 'Alley Cat.cat', allocateBytes = size => new Uint8
   return { memory, world, factory, bytes, owner };
 }
 async function countedBreedConstruction(){
-  const file=new URL('../../web/native-breed-construction.js',import.meta.url);
+  const file=new URL('../../web/petz/native-breed-construction.js',import.meta.url);
   const source=readFileSync(file,'utf8').replace(/from (['"])(\.\/[^'"]+)\1/g,(_,quote,path)=>`from '${new URL(path,file).href}'`);
   const observed=source.replace('import { createNativeWorldUpdate }','import { createNativeWorldUpdate as realWorldUpdate }');
   assert.notEqual(observed,source);
@@ -77,7 +77,7 @@ function load(mode = 0) {
   data.setInt16(0, 1234, true); data.setUint32(0x308, mode, true); return bytes;
 }
 test('stock Pig and Bunny keep one pet draw service through two clips and native retirement',original,async()=>{
-  const file=new URL('../../web/native-world-frame-actor-drawing.js',import.meta.url);
+  const file=new URL('../../web/petz/native-world-frame-actor-drawing.js',import.meta.url);
   const source=readFileSync(file,'utf8').replace(/from (['"])(\.\/[^'"]+)\1/g,(_,q,path)=>`from '${new URL(path,file).href}'`);
   const observed=source.replace('import { createNativePetDrawing }','import { createNativePetDrawing as realPetDrawing }');
   assert.notEqual(observed,source);
@@ -311,8 +311,8 @@ test('factory Adoption/Door/background/post Host RTTI uses live ownership while 
  }
 });
 
-import {createNativeDownloadAreaConstruction} from '../../web/native-download-area-construction.js';
-import {constructNativeAdoptionReference} from '../../web/native-adoption-sprite-construction.js';
+import {createNativeDownloadAreaConstruction} from '../../web/petz/native-download-area-construction.js';
+import {constructNativeAdoptionReference} from '../../web/petz/native-adoption-sprite-construction.js';
 test('canonical ENV Area Host casts and captured OnceOnly execute actual toy selection',original,async()=>{
  const f=await fixture(),module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'},frames=[];
  Object.assign(f.world,{getScriptCallbackGlobals:()=>({field4fc:3}),getNativeAreaConstructionScratch:()=>new Uint8Array(52).fill(0xa5),getNativeAdoptionAreaScratch:(_area,n)=>{const raw=f.memory.registerStackStorage(new Uint8Array(n));frames.push(raw);return raw;}});
@@ -326,7 +326,7 @@ test('canonical ENV Area Host casts and captured OnceOnly execute actual toy sel
  for(const raw of frames)f.memory.releaseStackStorage(raw);
 });
 
-import {createNativeHartConstruction,NATIVE_HART_TABLES} from '../../web/native-hart-construction.js';
+import {createNativeHartConstruction,NATIVE_HART_TABLES} from '../../web/petz/native-hart-construction.js';
 
 test('factory background Host phases preserve captured method and reject mismatched physical owner',original,async()=>{
  const {memory,world}=await fixture(),module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'},constructor=createNativeAdoptionBackgroundConstruction(world);

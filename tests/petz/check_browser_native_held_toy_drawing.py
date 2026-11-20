@@ -49,7 +49,7 @@ OBSERVE = """(R,C,G)=>{""" + CAT + """
   return result;};return true;}"""
 READ = "(R,C,G)=>G.heldDrawingObservation"
 # native-pet-state-pickup.js 4fb9xx: Pet +394(target, mouth ball +3cb0, 0, -1, 0, 1, 0), then the toy's +274(pet).
-ATTACH = """async(R,C,G,token)=>{const {createNativePetPickupAttachment}=await import('/native-pet-pickup-attachment.js'),{createNativeToyUpdateVirtuals}=await import('/native-toy-update-virtuals.js');""" + CAT + """
+ATTACH = """async(R,C,G,token)=>{const {createNativePetPickupAttachment}=await import('/petz/native-pet-pickup-attachment.js'),{createNativeToyUpdateVirtuals}=await import('/petz/native-toy-update-virtuals.js');""" + CAT + """
  const toy=m.actors.slice(0,m.actorCount).find(a=>a&&h.token(a)===token),s=cat.execution;
  createNativePetPickupAttachment(w).invoke(cat,s.field0,0x394,toy,s.field3cb0,0,-1,0,1,0);const mouth=s.field330c===toy;if(mouth)createNativeToyUpdateVirtuals(w)(toy,toy.execution.field0,0x274,cat);
  const t=toy.execution;return{mouth,ball:s.field3310,mouthBall:s.field3cb0,catState:s.field3d04,toyHeld:!!t.field3c38,toyHolder:t.field3c38?h.token(t.field3c38):0,toyInArea:t.field3b64===w.global66a820};}"""
@@ -64,7 +64,7 @@ def run(browser, origin, runtime, natural, carry):
         page.on('worker', lambda wk: wk.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and not m.text.startswith('Failed to load resource:') else None)
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=600):
             until = time.monotonic() + timeout

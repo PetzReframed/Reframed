@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserCheatRoomWeather,BROWSER_ROOM_WEATHER_KEY} from '../../web/browser-cheat-room-weather.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {registerNativeSceneAreaTables} from '../../web/native-scene-area-tables.js';
-import {createNativeAreaWeather} from '../../web/native-area-weather.js';
-import {createNativeWeatherSpriteConstruction} from '../../web/native-weather-sprite-construction.js';
-import {createNativeWeatherParticles} from '../../web/native-weather-particles.js';
+import {createBrowserCheatRoomWeather,BROWSER_ROOM_WEATHER_KEY} from '../../web/petz/browser-cheat-room-weather.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {registerNativeSceneAreaTables} from '../../web/petz/native-scene-area-tables.js';
+import {createNativeAreaWeather} from '../../web/petz/native-area-weather.js';
+import {createNativeWeatherSpriteConstruction} from '../../web/petz/native-weather-sprite-construction.js';
+import {createNativeWeatherParticles} from '../../web/petz/native-weather-particles.js';
 
 function fixture({rain=true,snow=true,indoor=false}={}){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),saved=new Map(),shell={field4f8:1};let reads=0,random=0,updates=0;

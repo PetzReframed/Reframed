@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 // GoalSnubSprite54ca50..54cb2a (table5be8f8): Plan86 and both target references.
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),owner={execution:{field0:{address:0x5b88c0}}},targets=()=>{const head={};head.field4=head;head.field8=head;return{field130:{field4:0},head};},target=targets(),empty=targets(),world={...heap.hostServices,global66acf8:empty,resolveReferenceLinkHead:t=>t.head,getNativeGoalRegistry:()=>({field0:Array.from({length:92},(_,i)=>i===91?{field0:{address:0x5be8f8}}:null),field4:92})},raw=world.allocateNativePetConstruction(320),token=createNativePetGoalNotification(world).projectGoal(createNativeHeapRecordViews(heap,raw),0),links=createNativeReferenceLink(world);createNativeGoalTokens(owner,world).constructGoal(token);links.assign(token.field18,target);const api=createNativePetGoalDispatch(world);return{heap,world,owner,target,empty,token,links,run:()=>api.dispatchGoal(owner,91,token)};}
 test('status0 publishes Plan86 with flag138 and copies the goal target into plan and goal references',()=>{

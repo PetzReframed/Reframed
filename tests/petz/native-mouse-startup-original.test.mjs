@@ -1,13 +1,13 @@
-import {createNativeFrameUpdate} from '../../web/native-frame-update.js';
-import {createNativeFramePointVirtuals} from '../../web/native-frame-point-virtuals.js';
-import {createNativeFrameUpdateVirtuals} from '../../web/native-frame-update-virtuals.js';
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
-import {resolveNativeStack,nativeStackWords} from '../../web/native-stack-storage.js';
+import {createNativeFrameUpdate} from '../../web/petz/native-frame-update.js';
+import {createNativeFramePointVirtuals} from '../../web/petz/native-frame-point-virtuals.js';
+import {createNativeFrameUpdateVirtuals} from '../../web/petz/native-frame-update-virtuals.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
+import {resolveNativeStack,nativeStackWords} from '../../web/petz/native-stack-storage.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';import {createHash} from 'node:crypto';
 import {runNativeStartupFixture} from './native-startup-fixture.js';
-import {createNativeMouseResourcesFromPayload} from '../../web/native-mouse-resources.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeMouseSpriteInitialization} from '../../web/native-mouse-sprite-initialization.js';
+import {createNativeMouseResourcesFromPayload} from '../../web/petz/native-mouse-resources.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeMouseSpriteInitialization} from '../../web/petz/native-mouse-sprite-initialization.js';
 const r=spawnSync(process.env.PETZ_TEST_PYTHON??(process.platform==='win32'?'.venv/Scripts/python.exe':'.venv/bin/python'),['-c',`import json
 from dataclasses import asdict
 from petz.scp import ScriptLibrary

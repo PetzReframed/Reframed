@@ -2,14 +2,14 @@ import test from 'node:test';
 import {register} from 'node:module';
 register('./fixtures/tall-stool-candidate/loader.mjs',import.meta.url);
 import assert from 'node:assert/strict';
-const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
-const {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind}=await import('../../web/native-family-room-toy-construction.js');
-const {createNativeFamilyRoomToyPhases}=await import('../../web/native-family-room-toy-phases.js');
-const {createNativeToyUpdateVirtuals}=await import('../../web/native-toy-update-virtuals.js');
-const {createNativeActorDeletion}=await import('../../web/native-actor-deletion.js');
-const {createNativeTextureBitmap}=await import('../../web/native-texture-bitmap.js');
-const {constructNativeSpriteReference,createNativeReferenceLink}=await import('../../web/native-reference-link.js');
-const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY}=await import('../../web/native-family-room-toy-resource-inventory.js');
+const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+const {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind}=await import('../../web/petz/native-family-room-toy-construction.js');
+const {createNativeFamilyRoomToyPhases}=await import('../../web/petz/native-family-room-toy-phases.js');
+const {createNativeToyUpdateVirtuals}=await import('../../web/petz/native-toy-update-virtuals.js');
+const {createNativeActorDeletion}=await import('../../web/petz/native-actor-deletion.js');
+const {createNativeTextureBitmap}=await import('../../web/petz/native-texture-bitmap.js');
+const {constructNativeSpriteReference,createNativeReferenceLink}=await import('../../web/petz/native-reference-link.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
 const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(x=>x.container==='Toyz/Tall Stool.toy');
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1,field2ac:0,field2b0:0,field2b4:1024,field2b8:768}),getNativeStoolStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},raw=world.allocateNativePetConstruction(0x3c84),actor=createNativeFamilyRoomToyConstruction(world).construct(raw,module);return{heap,world,raw,actor,s:actor.execution};}
 test('Tall Stool original constructor installs relocated head and preserves unused scalar/padding bytes',()=>{const f=fixture(),{s,raw}=f;assert.equal(nativeFamilyRoomToyKind(s.field0),'stol');assert.equal(nativeFamilyRoomToyKind({...s.field0}),null);assert.equal(s.field0.rva,0x2490);assert.equal(s.field3430.field0.rva,0x245c);assert.equal(s.field364c.field0.rva,0x244c);assert.equal(s.field3c78.field0.rva,0x243c);assert.equal(s.field130.field4+0x130,0x3c78);assert.equal(s.field3434.field4+0x3434,0x3c78);assert.equal(s.field3c78.field4,s.field3c78);assert.equal(s.field3c78.field8,s.field3c78);assert.equal(s.field3c68,null);assert.equal(s.field3c6c,null);assert.equal(s.flag3c70,0);assert.equal(s.flag365d,1);assert.equal(s.flag366a,1);assert.equal(s.field366c,5);for(const n of[0x365c,0x365e,0x3660])assert.equal(raw[n],0);assert.ok(raw.subarray(0x3c64,0x3c68).every(n=>n===0xa5));assert.ok(raw.subarray(0x3c71,0x3c78).every(n=>n===0xa5));const ledge={};s.field3c68=ledge;assert.equal(f.heap.readPointer(f.actor,0x3c68),ledge);});
@@ -17,7 +17,7 @@ test('captured Stool deleting table retires actual film and relocated intrusive 
 test('canonical Stool phase invokes inherited Alpo then refresh before Stool behavior across suspension',()=>{const f=fixture(),host=f.s.field3430.field0,events=[],intent={kind:'stool-base-child'},error={nativeCode:17};f.world.runNativeFamilyRoomToyBaseUpdate=()=>function*(){events.push('base');yield intent;events.push('resumed');}();f.world.invokeNativeFamilyRoomToyUpdateVirtual=(_a,_t,slot)=>{events.push(slot);assert.equal(slot,0x1f8);throw error;};const task=createNativeFamilyRoomToyPhases(f.world).invokeHostTask(f.actor,host,8);assert.deepEqual(task.next(),{value:intent,done:false});assert.equal(f.heap.stackDiagnostics().bytes,0x120);assert.deepEqual(events,['base']);assert.throws(()=>task.next(),e=>e===error);assert.deepEqual(events,['base','resumed',0x1f8]);assert.equal(f.heap.stackDiagnostics().frames,0);const rect={};createNativeToyUpdateVirtuals(f.world)(f.actor,f.s.field0,0x2ec,rect,{field0:30,field4:40,field8:100,fieldc:200});assert.deepEqual(rect,{field0:35,field4:40,field8:95,fieldc:52});});
 
 test('Tall Stool factory uses its own native class identity and exact auxiliary selectors',async()=>{
- const{createNativeFamilyRoomToyFactory}=await import('../../web/native-family-room-toy-factory.js');const{nativeLoadInfoStorage}=await import('../../web/native-breed-load-info.js');const f=fixture(),factory=createNativeFamilyRoomToyFactory(f.world,f.heap),raw=f.world.allocateNativePetConstruction(0x430),info=nativeLoadInfoStorage(raw);info.backing.fill(0);info.field0=10126;
+ const{createNativeFamilyRoomToyFactory}=await import('../../web/petz/native-family-room-toy-factory.js');const{nativeLoadInfoStorage}=await import('../../web/petz/native-breed-load-info.js');const f=fixture(),factory=createNativeFamilyRoomToyFactory(f.world,f.heap),raw=f.world.allocateNativePetConstruction(0x430),info=nativeLoadInfoStorage(raw);info.backing.fill(0);info.field0=10126;
  const a=factory.getSprite(module,info,null);assert.equal(f.heap.bytes(a).length,0x3c84);assert.equal(a.execution.field0.module,module);assert.equal(a.execution.field3c78.field0.rva,0x243c);assert.equal(factory.castDownload(a),a);
  for(let i=1;i<=4;i++){info.field308=i;const v=factory.getSprite(module,info,null);assert.equal(v.field0.rva,0x2794);assert.equal(f.heap.bytes(v).length,8);assert.equal(factory.castDownload(v),null);f.world.freeNativePetConstruction(v);}
  info.field308=5;assert.equal(factory.getSprite(module,info,null),null);createNativeActorDeletion(f.world).invoke(a,a.execution.field0,0,1);createNativeActorDeletion(f.world).invoke(f.actor,f.s.field0,0,1);f.world.freeNativePetConstruction(raw);assert.equal(f.heap.diagnostics().heapAllocations,0);

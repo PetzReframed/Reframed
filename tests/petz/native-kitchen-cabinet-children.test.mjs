@@ -1,15 +1,15 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {NATIVE_KITCHEN_MODULE_SHA256} from '../../web/native-kitchen-construction.js';
-import {createNativeKitchenCabinet,nativeKitchenCabinetChildBody} from '../../web/native-kitchen-cabinet.js';
-import {initializeNativeFilmstripCache,createNativeFilmstripLoading} from '../../web/native-filmstrip-loading.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
-import {NATIVE_KITCHEN_RESOURCE_INVENTORY} from '../../web/native-kitchen-resource-inventory.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {nativeFamilyRoomToyTables,nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {NATIVE_SURPRISE_CONTAINER,nativeSurpriseKind} from '../../web/native-surprise.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {NATIVE_KITCHEN_MODULE_SHA256} from '../../web/petz/native-kitchen-construction.js';
+import {createNativeKitchenCabinet,nativeKitchenCabinetChildBody} from '../../web/petz/native-kitchen-cabinet.js';
+import {initializeNativeFilmstripCache,createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
+import {NATIVE_KITCHEN_RESOURCE_INVENTORY} from '../../web/petz/native-kitchen-resource-inventory.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {nativeFamilyRoomToyTables,nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {NATIVE_SURPRISE_CONTAINER,nativeSurpriseKind} from '../../web/petz/native-surprise.js';
 import {gameFile} from './game-files.mjs';
 // Owner report RF-1367A169 (worker, Kitchen): "Native Kitchen cabinet requires
 // invokeUnknownNativeKitchenCabinetChildVirtual", from MoveAlpoInside 4dfc00
@@ -122,7 +122,7 @@ const OWN={0x1a8:keys(['Beef Treat Box',0x3870],['Bone Treat Box',0x3870],['Cand
  0x2d4:keys(...['Blue','Brown','Green','Red','Yellow'].map(c=>[c+' Picture Frame',0x249c]))};
 const INHERITED={0x1a8:0x4b2670,0x1cc:0x4098f0,0x2cc:0x4ebbe0,0x2d4:0x4ebd50};
 test('every toy class built from a Petz 5 module answers the audited cabinet child bodies',async()=>{
- const [{existsSync},{nativePictureFrameTables,NATIVE_PICTURE_FRAME_MODULES},{nativeEnchantedBoxTables},{nativeSurpriseTables,NATIVE_SURPRISE_KINDS},{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}]=await Promise.all([import('node:fs'),import('../../web/native-family-room-picture-frame.js'),import('../../web/native-enchanted-box-construction.js'),import('../../web/native-surprise.js'),import('../../web/native-enchanted-box-resource-inventory.js')]);
+ const [{existsSync},{nativePictureFrameTables,NATIVE_PICTURE_FRAME_MODULES},{nativeEnchantedBoxTables},{nativeSurpriseTables,NATIVE_SURPRISE_KINDS},{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}]=await Promise.all([import('node:fs'),import('../../web/petz/native-family-room-picture-frame.js'),import('../../web/petz/native-enchanted-box-construction.js'),import('../../web/petz/native-surprise.js'),import('../../web/petz/native-enchanted-box-resource-inventory.js')]);
  const game=process.env.PETZ_GAME_DIR,seen=new Set();let checked=0;
  for(const r of[...inventory,...NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY]){if(game&&!existsSync(`${game}/Resource/${r.container}`))continue; //the legacy Petz 3/4 candidates are outside the audit
   const tables=[];for(const get of[()=>nativeFamilyRoomToyTables(r).root,()=>nativeFamilyRoomToyTables(r,true).root,()=>nativePictureFrameTables(r).root,()=>nativeEnchantedBoxTables(r).root,...NATIVE_SURPRISE_KINDS.map(k=>()=>nativeSurpriseTables(r)[k].root)]){try{tables.push(get());}catch{}}
@@ -148,7 +148,7 @@ test('a toy put into the fridge by hand plays its drop sound into the frame\'s o
 // GetDropTest (Sprite_PCan, its mouth rect +3c68) asks the dropped toy's +150, which every toy
 // class keeps as AlpoSprite 4205e0 (byte +365f; only the brush sets it).
 test('a Paint Can asks a dropped real brush its +150 through the shared toy route',async()=>{
- const {createNativeToyUpdateVirtuals}=await import('../../web/native-toy-update-virtuals.js');
+ const {createNativeToyUpdateVirtuals}=await import('../../web/petz/native-toy-update-virtuals.js');
  const f=fixture(),can=f.can(),brush=f.brush(),present=f.present(),v=createNativeToyUpdateVirtuals(f.world),s=can.execution;
  Object.assign(s,{field3c68:0,field3c6c:0,field3c70:100,field3c74:100});f.at(brush,0);Object.assign(brush.execution,{field140:10,field144:10,field148:30,field14c:30});Object.assign(present.execution,{field140:10,field144:10,field148:30,field14c:30});
  assert.equal(v(brush,brush.execution.field0,0x150),1);assert.equal(v(present,present.execution.field0,0x150),0);
@@ -159,7 +159,7 @@ test('a Paint Can asks a dropped real brush its +150 through the shared toy rout
 // AlpoSprite 4a7e00, which calls the container's parent's +1ac FixRects(1); the Coal Bag module makes
 // that call through the shared toy route, which must reach Sprite_Cabn FixRects 4e0140.
 test('the shared toy route reaches the cabinet\'s FixRects for a stored container\'s parent call',async()=>{
- const {createNativeToyUpdateVirtuals}=await import('../../web/native-toy-update-virtuals.js');
+ const {createNativeToyUpdateVirtuals}=await import('../../web/petz/native-toy-update-virtuals.js');
  const f=fixture(),present=f.store(f.present(),3);present.execution.field3c60.field112=-1;
  createNativeToyUpdateVirtuals(f.world)(f.cabinet,f.cabinet.execution.field0,0x1ac,1);
  assert.equal(present.execution.field3c60.field112,frame(f,present,'AwayA',3));assert.equal(f.heap.stackDiagnostics().frames,0);

@@ -11,7 +11,7 @@ class ScriptGenerated(unittest.TestCase):
     def sub(m):
      name=m[2]
      if name.startswith('node:'):return m[0]
-     path=HERE/'native-snow-selected-slide-observer.mjs' if name=='/__snow-slide/observer.mjs' else ROOT/'web'/name[1:] if name.startswith('/') else (origin/name).resolve()
+     path=HERE/'native-snow-selected-slide-observer.mjs' if name=='/__snow-slide/observer.mjs' else ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name[1:] if name.startswith('/') else (origin/name).resolve()
      if path.parent==ROOT/'web' and path.name in mapping:path=folder/path.name
      return m[1]+path.as_uri()+m[3]
     return re.sub(pattern,sub,s)

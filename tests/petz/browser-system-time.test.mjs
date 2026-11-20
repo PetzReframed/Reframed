@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserSystemTime,createBrowserPerformanceCounter} from '../../web/browser-system-time.js';
+import {createBrowserSystemTime,createBrowserPerformanceCounter} from '../../web/shared/browser-system-time.js';
 test('GetLocalTime samples once, writes local SYSTEMTIME and respects the output view',()=>{
  const date=new Date(2024,1,29,23,59,58,987);let calls=0;const api=createBrowserSystemTime({now:()=>{calls++;return date.getTime();}}),buffer=new Uint8Array(20).fill(0xa5);
  api.getLocalTime(buffer.subarray(2,18));const d=new DataView(buffer.buffer,2,16);

@@ -1,9 +1,9 @@
 import {runNativeFamilyRoomFixture} from './native-family-room-startup-fixture.js';
-import {createNativeScreenSurface} from '../../web/native-screen-surface.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createNativeLineScanlines} from '../../web/native-line-scanlines.js';
-import {createNativeBallzDrawing} from '../../web/native-ballz-drawing.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
+import {createNativeScreenSurface} from '../../web/petz/native-screen-surface.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createNativeLineScanlines} from '../../web/petz/native-line-scanlines.js';
+import {createNativeBallzDrawing} from '../../web/petz/native-ballz-drawing.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {installNativeWorldFrameScratch} from './native-world-frame-fixture.js';
 
 // The same original room, Case and admitted pet execute all three world phases

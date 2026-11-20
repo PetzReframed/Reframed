@@ -1,15 +1,15 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativeCaseOptions,NATIVE_CASE_DEFAULT_TOYS} from '../../web/native-case-options.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createNativeBreedLoadInfo,nativeLoadInfoRows,nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {createNativeCaseHostAdd} from '../../web/native-case-host-add.js';
-import {createNativeCaseDropTarget} from '../../web/native-case-drop-target.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeCaseOptions,NATIVE_CASE_DEFAULT_TOYS} from '../../web/petz/native-case-options.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createNativeBreedLoadInfo,nativeLoadInfoRows,nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {createNativeCaseHostAdd} from '../../web/petz/native-case-host-add.js';
+import {createNativeCaseDropTarget} from '../../web/petz/native-case-drop-target.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 // Owner-requested deviation (reported 2026-11-06): the Easter Egg, the Xmas
 // ornament and the Xmas light are not caseable (+365d stays 0 from AlpoSprite
 // 4a6700; neither the Egg nor Ornament/Light 10001110 sets it), so the Case drop

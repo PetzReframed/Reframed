@@ -76,7 +76,7 @@ class NativePetStartupInfoEvidence(unittest.TestCase):
         import re
         for first, last, digest in [(0x4db2c0, 0x4db33c, "37ce395910bf369be30ceebe1c0d19886310b6211a732ca1cd47282f14769893"), (0x57a2f0, 0x57a480, "adacc1f2fd36d019e1350af88f4da1d664aab3ba82e1e88a395c06bbb4b6b39b")]:
             self.assertEqual(sha256(self.read(first,last-first)).hexdigest(),digest)
-        source=(Path(__file__).resolve().parents[2]/"web"/"native-pet-trick-selection.js").read_text()
+        source=(Path(__file__).resolve().parents[2]/"web"/"petz" / "native-pet-trick-selection.js").read_text()
         rows=re.findall(r'^  \[(0x[0-9a-f]+), (\[\[.*\]\])\],$',source,re.M)
         self.assertEqual(len(rows),15)
         for address,values in rows:

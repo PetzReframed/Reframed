@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserAudioPlatform} from '../../web/browser-audio-platform.js';
-import {createBrowserRemoteAudioContext,createBrowserPageSound} from '../../web/browser-remote-audio.js';
-import {createBrowserRemoteWorkerObjects,createBrowserRemotePageObjects,browserRemoteCopy} from '../../web/browser-remote-objects.js';
-import {createBrowserSoundOutput} from '../../web/browser-sound-options.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserAudioPlatform} from '../../web/petz/browser-audio-platform.js';
+import {createBrowserRemoteAudioContext,createBrowserPageSound} from '../../web/petz/browser-remote-audio.js';
+import {createBrowserRemoteWorkerObjects,createBrowserRemotePageObjects,browserRemoteCopy} from '../../web/petz/browser-remote-objects.js';
+import {createBrowserSoundOutput} from '../../web/petz/browser-sound-options.js';
 import {createBrowserAudioPlatform as referencePlatform} from './browser-audio-platform-reference.js';
 import {createBrowserRemoteAudioContext as referenceRemoteAudio} from './browser-remote-audio-reference.js';
 

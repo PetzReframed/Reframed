@@ -1,17 +1,17 @@
 import {readFileSync,existsSync} from 'node:fs';
-import {createNativeBreedStartupValues} from '../../web/native-breed-startup-values.js';
+import {createNativeBreedStartupValues} from '../../web/petz/native-breed-startup-values.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativePetConstruction} from '../../web/native-pet-construction.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetDestruction} from '../../web/native-pet-destruction.js';
-import {createNativeCasePetAdmission} from '../../web/native-case-pet-admission.js';
-import {nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
-import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/native-petz-profile.js';
-import {initializeNativeErrorMessageGlobals} from '../../web/native-error-message.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativePetConstruction} from '../../web/petz/native-pet-construction.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetDestruction} from '../../web/petz/native-pet-destruction.js';
+import {createNativeCasePetAdmission} from '../../web/petz/native-case-pet-admission.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/petz/native-petz-profile.js';
+import {initializeNativeErrorMessageGlobals} from '../../web/petz/native-error-message.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[],shell={flag2c:0,flag2d:1,field2c8:null,field278:0,field368:123};
@@ -115,8 +115,8 @@ test('timer reads old-shell timestamp after acquiring the destination shell',()=
 
 test('Scottie actual default admission destructor preserves initialization exception and releases ownership',async context=>{const path=(process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Resource/Dogz/Scottie.dog';if(!existsSync(path)){context.skip('Original Scottie module required');return;}const f=fixture(),breed=await createNativeBreedStartupValues({},new Uint8Array(readFileSync(path)),f.world),error=Object.assign(Error('initialization'),{nativeCode:31});f.pet.execution.field0=breed.vtable;delete f.world.invokeNativeCasePetAdmissionVirtual;f.world.initializeNativeBreedNormal=()=>{throw error;};assert.throws(()=>f.admit(),e=>e===error);assert.equal(f.actor.execution.field3da8.fieldc,null);assert.throws(()=>f.heap.bytes(f.pet),/freed/);assert.throws(()=>f.heap.bytes(f.info),/freed/);assert.equal(f.heap.stackDiagnostics().frames,0);});
 
-import {createNativeBreedConstruction} from '../../web/native-breed-construction.js';
-import {createNativeTextureBitmap} from '../../web/native-texture-bitmap.js';
+import {createNativeBreedConstruction} from '../../web/petz/native-breed-construction.js';
+import {createNativeTextureBitmap} from '../../web/petz/native-texture-bitmap.js';
 async function realFailedBreed(name){
  const f=fixture();createNativePetDestruction(f.world).deletePet(f.pet,1);
  const factory=await createNativeBreedConstruction({},readFileSync(process.env.PETZ_GAME_DIR+'/Resource/'+(name.endsWith('.cat')?'Catz/':'Dogz/')+name),f.heap,f.world),pet=factory.construct();

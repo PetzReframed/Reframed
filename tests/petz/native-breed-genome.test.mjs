@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeGenomeStartup, nativeGenomeValues } from '../../web/native-genome-startup.js';
-import { createNativeBreedGenome } from '../../web/native-breed-genome.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeGenomeStartup, nativeGenomeValues } from '../../web/petz/native-genome-startup.js';
+import { createNativeBreedGenome } from '../../web/petz/native-breed-genome.js';
 function fixture(name, chances=[], samples=[]) {
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)});
   const breed={evidence:{name},vtable:{module:{},rva:123}},actor={execution:{field0:breed.vtable,field4b64:{field5bc84:null}}};

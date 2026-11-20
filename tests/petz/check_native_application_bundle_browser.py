@@ -38,16 +38,16 @@ def main():
                     const container=document.createElement('div');container.id='game';
                     Object.assign(container.style,{width:'1024px',height:'768px',position:'relative'});
                     document.body.append(button,container);
-                    const loader=await import('/native-application-loader.js');
+                    const loader=await import('/petz/native-application-loader.js');
                     window.payload=await loader.loadNativeApplicationPayload();
-                    window.createRuntime=(await import('/browser-native-application.js')).createBrowserNativeApplication;
-                    await import('/native-renderer-margin-initialization.js');
-                    window.nativeUpdate=(await import('/native-application-update.js')).createNativeApplicationUpdate;
-                    window.nativeAreaLookup=(await import('/native-area-lookup.js')).createNativeAreaLookup;
-                    window.nativeDownloadRegistry=(await import('/native-download-registry.js')).createNativeDownloadRegistry;
-                    window.isSnowScene=(await import('/native-snow-scene-construction.js')).isNativeSnowSceneAreaTable;
-                    window.isCircus=(await import('/native-circus-area-construction.js')).isNativeCircusAreaTable;
-                    window.isWildWest=(await import('/native-wild-west-area-construction.js')).isNativeWildWestAreaTable;
+                    window.createRuntime=(await import('/petz/browser-native-application.js')).createBrowserNativeApplication;
+                    await import('/petz/native-renderer-margin-initialization.js');
+                    window.nativeUpdate=(await import('/petz/native-application-update.js')).createNativeApplicationUpdate;
+                    window.nativeAreaLookup=(await import('/petz/native-area-lookup.js')).createNativeAreaLookup;
+                    window.nativeDownloadRegistry=(await import('/petz/native-download-registry.js')).createNativeDownloadRegistry;
+                    window.isSnowScene=(await import('/petz/native-snow-scene-construction.js')).isNativeSnowSceneAreaTable;
+                    window.isCircus=(await import('/petz/native-circus-area-construction.js')).isNativeCircusAreaTable;
+                    window.isWildWest=(await import('/petz/native-wild-west-area-construction.js')).isNativeWildWestAreaTable;
                 }''')
                 count = page.evaluate('payload.breeds.length')
                 print(f'Loaded {count} breed packets through production transport', flush=True)

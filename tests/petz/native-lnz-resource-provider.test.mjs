@@ -7,14 +7,14 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import {
   createNativeLnzResourcesFromPayload, createNativeTextureResourcesFromPayload, loadNativeLnzResources,
-} from "../../web/native-texture-resources.js";
-import { createNativeLnzResource, createNativeLnzResourceStorage } from "../../web/native-lnz-resource.js";
-import { createNativeLnzParser } from "../../web/native-lnz-parser.js";
+} from "../../web/petz/native-texture-resources.js";
+import { createNativeLnzResource, createNativeLnzResourceStorage } from "../../web/petz/native-lnz-resource.js";
+import { createNativeLnzParser } from "../../web/petz/native-lnz-parser.js";
 import {
   createNativeResourceLibraryStorage, createNativeResourceLibraryPointerStorage,
   NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE,
-} from "../../web/native-resource-library.js";
-import { NativeRandom } from "../../web/goal-selection.js";
+} from "../../web/petz/native-resource-library.js";
+import { NativeRandom } from "../../web/petz/goal-selection.js";
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");

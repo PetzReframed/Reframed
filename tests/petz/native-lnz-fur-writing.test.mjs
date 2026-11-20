@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativeLnzFurAllocationView as view} from '../../web/native-lnz-fur-storage.js';
-import {createNativeLnzFurWriting} from '../../web/native-lnz-fur-writing.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativeLnzFurAllocationView as view} from '../../web/petz/native-lnz-fur-storage.js';
+import {createNativeLnzFurWriting} from '../../web/petz/native-lnz-fur-writing.js';
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),stream={},chunks=[],events=[];let automatic,hook=()=>{};
  const world={...h.hostServices,getNativeLnzFurWritingStackBytes(n){assert.equal(n,16);return automatic=new Uint8Array(n).fill(0xa5);},writeNativeLnzOutputStream(s,b,n){assert.equal(s,stream);const text=new TextDecoder().decode(b.subarray(0,n));chunks.push(text);events.push(['write',text]);hook(text);return n;},flushNativeLnzOutputStream(s){assert.equal(s,stream);events.push(['flush']);}};
  const make=()=>{const f=view(world.allocateNativePetConstruction(0xb0),'fur');f.field0={field8:67};f.field4.fill(-1);f.field2c.fill(-1);f.field68.field0=null;f.field68.field4=f.field68.field8=0;f.field74.field0=null;f.field74.field4=f.field74.field8=0;return f;};

@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetConstruction} from '../../web/native-pet-construction.js';
-import {createNativePetManagers} from '../../web/native-pet-managers.js';
-import {constructNativeCursor} from '../../web/native-cursor-construction.js';
-import {createNativePetUpdate} from '../../web/native-pet-update.js';
-import {createNativePetCarryBaby} from '../../web/native-pet-carry-baby.js';
-import {createNativeSpriteDirt} from '../../web/native-sprite-dirt.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetConstruction} from '../../web/petz/native-pet-construction.js';
+import {createNativePetManagers} from '../../web/petz/native-pet-managers.js';
+import {constructNativeCursor} from '../../web/petz/native-cursor-construction.js';
+import {createNativePetUpdate} from '../../web/petz/native-pet-update.js';
+import {createNativePetCarryBaby} from '../../web/petz/native-pet-carry-baby.js';
+import {createNativeSpriteDirt} from '../../web/petz/native-sprite-dirt.js';
 
 // RunUpdate's dependent countdown (+4928, set to 20 by restored admission +91c)
 // reaching 0 with CarryBaby true runs 4d3060..4d315b: goal 10 at 99 toward

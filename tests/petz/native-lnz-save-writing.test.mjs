@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzSaveWriting} from '../../web/native-lnz-save-writing.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzSaveWriting} from '../../web/petz/native-lnz-save-writing.js';
 
 test('live modifier serialization initializes18 descriptors and copies both row families in native order',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},alloc=n=>world.allocateNativePetConstruction(n),modifier=alloc(24),descriptor=alloc(0xdd8),first=alloc(0x220),second=alloc(0x128);

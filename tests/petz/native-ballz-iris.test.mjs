@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeBallzIris} from '../../web/native-ballz-iris.js';
-import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint} from '../../web/texture-orientation.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeBallzIris} from '../../web/petz/native-ballz-iris.js';
+import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint} from '../../web/petz/texture-orientation.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeBallzIrisStackBytes:n=>new Uint8Array(n).fill(0xa5)},alloc=n=>world.allocateNativePetConstruction(n),view=(p,n,ptrs=[])=>{const v=createNativeHeapRecordViews(heap,p);for(const o of ptrs)v.pointers.add(o);return v.record(0,n);},data=p=>{const b=heap.bytes(p);return new DataView(b.buffer,b.byteOffset,b.length);};
  const model=alloc(0x20000),ballz=view(alloc(0x200),0x200,[0x184]),state=alloc(0x100),frame=view(alloc(0x548),0x548,[0x544]),parent=view(alloc(64),64),points=alloc(40);

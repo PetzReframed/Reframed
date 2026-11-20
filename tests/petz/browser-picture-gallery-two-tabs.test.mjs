@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {loadBrowserPictureJxl} from '../../web/browser-picture-jxl.js';
-import {createBrowserPictureKeeper,packBrowserPictureNow,browserPictureKeptForm} from '../../web/browser-picture-keep.js';
-import {openBrowserPictureStorage,BROWSER_PICTURE_ROOT} from '../../web/browser-picture-storage.js';
-import {openBrowserNativePhotoStorage,createBrowserNativePhotoPersistence,BROWSER_PHOTO_DIRECTORY} from '../../web/browser-native-photo-storage.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createBrowserPictureGallery} from '../../web/browser-picture-gallery.js';
+import {loadBrowserPictureJxl} from '../../web/shared/browser-picture-jxl.js';
+import {createBrowserPictureKeeper,packBrowserPictureNow,browserPictureKeptForm} from '../../web/shared/browser-picture-keep.js';
+import {openBrowserPictureStorage,BROWSER_PICTURE_ROOT} from '../../web/petz/browser-picture-storage.js';
+import {openBrowserNativePhotoStorage,createBrowserNativePhotoPersistence,BROWSER_PHOTO_DIRECTORY} from '../../web/shared/browser-native-photo-storage.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createBrowserPictureGallery} from '../../web/shared/browser-picture-gallery.js';
 // The Picture Gallery with the stored pictures open in two tabs: the real frame picture and photo stores and the
 // gallery's data (browser-picture-gallery.js), one set per tab, over one in-memory IndexedDB that both tabs share. Its
 // transactions run one at a time in the order they were made, as IndexedDB orders the transactions of one store, and

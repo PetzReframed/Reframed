@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeShellStartupMedia} from '../../web/native-shell-startup-media.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeShellStartupMedia} from '../../web/petz/native-shell-startup-media.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xcc)}),world={...heap.hostServices},alloc=n=>world.allocateNativePetConstruction(n),raw=alloc(16);raw.fill(0);const views=createNativeHeapRecordViews(heap,raw);for(let i=0;i<16;i+=4)views.pointers.add(i);const cell=i=>views.record(i*4,4),text=s=>{const b=alloc(s.length+1);b.set(Buffer.from(s+'\0','latin1'));return b;};return{heap,world,raw,cell,text,api:createNativeShellStartupMedia(world)};}
 test('startup label pairs own four independent copies and replace old strings only after copying',()=>{
  const f=fixture(),first=f.text('old'),module={},events=[];f.cell(0).field0=first;f.world.getShlGlobals=()=>({field518:module});f.world.getNativeShellStartupMediaStackBytes=n=>new Uint8Array(n).fill(0xa5);f.world.loadNativeShellString441950=(m,id,out,n)=>{assert.equal(m,module);assert.equal(n,256);events.push(id);out.set(Buffer.from((id===0x1bf5?'Cat':'Dog')+'\0'));};

@@ -1,8 +1,8 @@
-import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {browserVoiceFeedbackText,createBrowserVoiceFeedback} from '../../web/browser-voice-feedback.js';
-import {createBrowserVoiceCommands} from '../../web/browser-voice-capture.js';
+import {browserVoiceFeedbackText,createBrowserVoiceFeedback} from '../../web/petz/browser-voice-feedback.js';
+import {createBrowserVoiceCommands} from '../../web/petz/browser-voice-capture.js';
 
 // Concepts and texts as the game's vocabulary summary reports them (synthetic ids).
 const words=[{id:0,concept:'sit',text:'sit'},{id:1,concept:'sit',text:'sit down'},{id:2,concept:'positiveFeedback',text:'good'},{id:3,concept:'comeHere',text:'come'},{id:4,concept:'comeHere',text:'here'},{id:5,concept:'ball',text:'get the ball'}];

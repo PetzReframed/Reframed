@@ -103,7 +103,7 @@ def run(browser, origin, runtime, out):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--out',type=Path,required=True);args=parser.parse_args();args.out.mkdir(parents=True,exist_ok=True)
-    files=list(Path('web').glob('*host*.js'))+[Path('web/browser-options-panels.js'),Path('web/native-application-page.js'),Path('web/browser-native-application.js')]
+    files=list(Path('web').glob('*host*.js'))+[Path('web/petz/browser-options-panels.js'),Path('web/petz/native-application-page.js'),Path('web/petz/browser-native-application.js')]
     pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     before=pins();(args.out/'pins-before.json').write_text(json.dumps(before,indent=2))
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True,'fps':20})

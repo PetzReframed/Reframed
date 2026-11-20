@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativeGoalInsertion} from '../../web/native-goal-insertion.js';
-import {createNativePlanNaughtyMetascript} from '../../web/native-plan-naughty-metascript.js';
-import {createNativePlanNaughtyMakeAMess} from '../../web/native-plan-naughty-make-a-mess.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativeGoalInsertion} from '../../web/petz/native-goal-insertion.js';
+import {createNativePlanNaughtyMetascript} from '../../web/petz/native-plan-naughty-metascript.js';
+import {createNativePlanNaughtyMakeAMess} from '../../web/petz/native-plan-naughty-make-a-mess.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 
 for(const selected of [57,58])test(`original writable Pouncer naughty Plan${selected} executes actual native children`,context=>runSavedPetWorldOriginal(true,context,{tickCount:10,afterLiveTicks:async({world,heap,actor})=>{
  world.getNativeNaughtyMessPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);

@@ -1,28 +1,28 @@
-import {initializeNativeBehaviorRegistryStorage,getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry} from '../../web/native-behavior-registry.js';
-import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {createNativeAdoptionBackgroundConstruction} from '../../web/native-adoption-background-construction.js';
-import {createNativeAdoptionDoor,NATIVE_DOOR_TABLES} from '../../web/native-adoption-door.js';
-import {constructNativeAdoptionSprite,constructNativeAdoptionEnvironmentSprite,NATIVE_ADOPTION_SPRITE_TABLES} from '../../web/native-adoption-sprite-construction.js';
+import {initializeNativeBehaviorRegistryStorage,getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry} from '../../web/petz/native-behavior-registry.js';
+import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {createNativeAdoptionBackgroundConstruction} from '../../web/petz/native-adoption-background-construction.js';
+import {createNativeAdoptionDoor,NATIVE_DOOR_TABLES} from '../../web/petz/native-adoption-door.js';
+import {constructNativeAdoptionSprite,constructNativeAdoptionEnvironmentSprite,NATIVE_ADOPTION_SPRITE_TABLES} from '../../web/petz/native-adoption-sprite-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeSharedWorldRouting } from '../../web/native-shared-world-routing.js';
-import { createNativeStartupResourcesFromPayload } from '../../web/native-texture-resources.js';
-import { loadNativeStateNameResources } from '../../web/native-state-name-resources.js';
-import { createNativeGenomeStartup, nativeGenomeValues } from '../../web/native-genome-startup.js';
-import { createNativePetUtilitySprites } from '../../web/native-pet-utility-sprites.js';
-import { createNativeAreaConstruction } from '../../web/native-area-construction.js';
-import { constructNativeCursor } from '../../web/native-cursor-construction.js';
-import { NATIVE_CURSOR_TABLES } from '../../web/native-cursor-construction.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeSharedWorldRouting } from '../../web/petz/native-shared-world-routing.js';
+import { createNativeStartupResourcesFromPayload } from '../../web/petz/native-texture-resources.js';
+import { loadNativeStateNameResources } from '../../web/petz/native-state-name-resources.js';
+import { createNativeGenomeStartup, nativeGenomeValues } from '../../web/petz/native-genome-startup.js';
+import { createNativePetUtilitySprites } from '../../web/petz/native-pet-utility-sprites.js';
+import { createNativeAreaConstruction } from '../../web/petz/native-area-construction.js';
+import { constructNativeCursor } from '../../web/petz/native-cursor-construction.js';
+import { NATIVE_CURSOR_TABLES } from '../../web/petz/native-cursor-construction.js';
 
 const original = { skip: !process.env.PETZ_GAME_DIR };
 
 test('shared stored action queues a constructed Mouse script through the registered world ABI',original,async()=>{
  const {world}=await fixture();
- const {createNativeMouseSpriteConstruction}=await import('../../web/native-mouse-sprite-construction.js');
- const {nativeStackStorage,nativeStackWords}=await import('../../web/native-stack-storage.js');
- const {nativeScriptActionRecords}=await import('../../web/native-script-action-storage.js');
+ const {createNativeMouseSpriteConstruction}=await import('../../web/petz/native-mouse-sprite-construction.js');
+ const {nativeStackStorage,nativeStackWords}=await import('../../web/petz/native-stack-storage.js');
+ const {nativeScriptActionRecords}=await import('../../web/petz/native-script-action-storage.js');
  const allocate=world.allocateNativePetConstruction,actor=createNativeMouseSpriteConstruction(world).construct(allocate(0x3dd4)),s=actor.execution;
  Object.assign(s,{field33a4:1,field3028:0,field301e:0,field301a:0,flag3015:0});
  s.field33a0=allocate(32);Object.assign(nativeScriptActionRecords(s.field33a0)[0],{field4:1,field8:0,fieldc:0,field1a:0,field1c:0});
@@ -284,11 +284,11 @@ test('Adoption/Door/background/post Host RTTI uses live ownership while OnceOnly
  }
 });
 
-test('shared-world Hart needs no breed factory registration for canonical identity and Host RTTI',async()=>{const {createNativeHartConstruction,NATIVE_HART_TABLES}=await import('../../web/native-hart-construction.js');const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...memory.hostServices,nextRandom:()=>0,nextUnixTime:()=>123,getNativeNullSprite:()=>null},router=createNativeSharedWorldRouting(world,memory);router.install();const hart=createNativeHartConstruction(world).construct(world.allocateNativePetConstruction(0x3f8c)),host=hart.execution.field3430;assert.equal(world.isAlpoInitializationPet(hart),false);assert.equal(world.getAlpoInitializationId(hart),206);world.setAdjValue(hart,0,6);assert.equal(hart.execution.field3ac4,6);hart.execution.field0={address:1};assert.equal(world.castNativeHost(hart,host,'AlpoSprite'),hart);assert.equal(world.castNativeHost(hart,host,'Area'),null);assert.throws(()=>world.getAlpoInitializationId(hart),/registered|canonical/);world.setNativeHostOnceOnly(hart,host,1,0,NATIVE_HART_TABLES.host);host.field0={module:{},rva:0x1bb3a4};assert.throws(()=>world.castNativeHost(hart,host,'AlpoSprite'),/registered|canonical/);});
+test('shared-world Hart needs no breed factory registration for canonical identity and Host RTTI',async()=>{const {createNativeHartConstruction,NATIVE_HART_TABLES}=await import('../../web/petz/native-hart-construction.js');const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...memory.hostServices,nextRandom:()=>0,nextUnixTime:()=>123,getNativeNullSprite:()=>null},router=createNativeSharedWorldRouting(world,memory);router.install();const hart=createNativeHartConstruction(world).construct(world.allocateNativePetConstruction(0x3f8c)),host=hart.execution.field3430;assert.equal(world.isAlpoInitializationPet(hart),false);assert.equal(world.getAlpoInitializationId(hart),206);world.setAdjValue(hart,0,6);assert.equal(hart.execution.field3ac4,6);hart.execution.field0={address:1};assert.equal(world.castNativeHost(hart,host,'AlpoSprite'),hart);assert.equal(world.castNativeHost(hart,host,'Area'),null);assert.throws(()=>world.getAlpoInitializationId(hart),/registered|canonical/);world.setNativeHostOnceOnly(hart,host,1,0,NATIVE_HART_TABLES.host);host.field0={module:{},rva:0x1bb3a4};assert.throws(()=>world.castNativeHost(hart,host,'AlpoSprite'),/registered|canonical/);});
 
 
 test('existing canonical breed actor joins shared routing without reconstructing its owned state',original,async()=>{
- const {createNativeBreedConstruction}=await import('../../web/native-breed-construction.js');
+ const {createNativeBreedConstruction}=await import('../../web/petz/native-breed-construction.js');
  const {memory,world,routing,breeds}=await fixture(),{provider}=breeds[0];
  const independent=await createNativeBreedConstruction(provider.modules[0],provider.breedModuleBytes,memory,world),actor=independent.getSprite(new Uint8Array(0x430),provider.library),info=actor.execution.field4b64,host=actor.execution.field3430;
  assert.throws(()=>routing.factoryFor(actor),/registered actor/);const before=memory.diagnostics().heapAllocations;
@@ -299,7 +299,7 @@ test('existing canonical breed actor joins shared routing without reconstructing
 
 
 test('breed module platform acquires original owners and dispatches only their captured GetSprite exports',original,async()=>{
- const {createNativeBreedModulePlatform}=await import('../../web/native-breed-module-platform.js');
+ const {createNativeBreedModulePlatform}=await import('../../web/petz/native-breed-module-platform.js');
  const {memory,routing,breeds}=await fixture(),platform=createNativeBreedModulePlatform({moduleRegistry:routing.moduleRegistry,resourceRoot:'C:\\Petz\\Resource',breeds}),api=platform.hostServices;
  const first=api.loadLibraryA('C:\\Petz\\Resource\\'+breeds[0].provider.modules[0].container.replaceAll('/','\\'));
  assert.equal(first,breeds[0].provider.modules[0]);assert.equal(platform.diagnostics().outstandingModules,1);
@@ -314,7 +314,7 @@ test('breed module platform acquires original owners and dispatches only their c
 
 
 test('shared routing runs actual Milk and Bone history growth through canonical Host phase4',async()=>{
- const {createNativeAdoptionStarterToyConstruction}=await import('../../web/native-adoption-starter-toy-construction.js');
+ const {createNativeAdoptionStarterToyConstruction}=await import('../../web/petz/native-adoption-starter-toy-construction.js');
  for(const kind of ['milk','bone']){const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...memory.hostServices};createNativeSharedWorldRouting(world,memory).install();
  const actor=createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),kind),s=actor.execution;[1,2,3,4].forEach((v,i)=>s['field'+(0x140+i*4).toString(16)]=v);
  world.dispatchWorldSpriteUpdate(actor,s.field3430,4);assert.equal(s.field3ba4,1);const b=memory.bytes(s.field3ba0,0,16),d=new DataView(b.buffer,b.byteOffset,16);assert.deepEqual([0,4,8,12].map(o=>d.getInt32(o,true)),[1,2,3,4]);assert.equal(s.flag3666,1);const fudger=actor.fudgers['0xe18'];Object.assign(fudger,{field8:0,field4:0,field20:6,field14:-1000,field18:1000});assert.equal(world.internalUpdateFudger(actor,0xe18,37),37);assert.equal(fudger.field1c,6);}
@@ -322,7 +322,7 @@ test('shared routing runs actual Milk and Bone history growth through canonical 
 
 
 test('shared routing recognizes actual ENV Area RTTI without treating its children as owner',async()=>{
- const {createNativeDownloadAreaConstruction}=await import('../../web/native-download-area-construction.js');const {constructNativeAdoptionReference}=await import('../../web/native-adoption-sprite-construction.js');
+ const {createNativeDownloadAreaConstruction}=await import('../../web/petz/native-download-area-construction.js');const {constructNativeAdoptionReference}=await import('../../web/petz/native-adoption-sprite-construction.js');
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...memory.hostServices,getNativeAreaConstructionScratch:()=>new Uint8Array(0x34),getScriptCallbackGlobals:()=>({field4fc:3})};constructNativeAdoptionReference(memory,memory.registerStaticStorage(new Uint8Array(16)),world);createNativeSharedWorldRouting(world,memory).install();
  const module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'},area=createNativeDownloadAreaConstruction(world).constructAdoption(world.allocateNativePetConstruction(0xc84),module),child=constructNativeCursor(memory,world.allocateNativePetConstruction(0x3cdc),world);
  assert.equal(world.castNativeHost(child,area,'Area'),area);assert.equal(world.castNativeHost(child,area,'AlpoSprite'),null);area.field0={...area.field0};assert.throws(()=>world.castNativeHost(child,area,'Area'),/registered embedded Host/);
@@ -330,7 +330,7 @@ test('shared routing recognizes actual ENV Area RTTI without treating its childr
 
 
 test('only explicitly shared native kernels accept canonical nonpet actors after breed registration',original,async()=>{
- const {createNativeAdoptionStarterToyConstruction}=await import('../../web/native-adoption-starter-toy-construction.js'),{world,memory}=await fixture();
+ const {createNativeAdoptionStarterToyConstruction}=await import('../../web/petz/native-adoption-starter-toy-construction.js'),{world,memory}=await fixture();
  const actor=createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),'milk');
  const rect=world.getFrameUpdateDrawRect(actor);rect.left=17;assert.equal(actor.execution.field140,17);actor.execution.field14c=91;assert.equal(rect.bottom,91);
  assert.throws(()=>world.getPetStartupSpecies(actor,0),/registered actor/);
@@ -349,9 +349,9 @@ test('Case captured Host dispatch enters its actual run body and rejects a diffe
 
 
 test('Application Banner and Mouse canonical Alpo identities and embedded Hosts enter shared routing',async()=>{
- const {createNativeBannerSpriteConstruction,NATIVE_BANNER_SPRITE_TABLES:B}=await import('../../web/native-banner-sprite-construction.js');
- const {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES:M}=await import('../../web/native-mouse-sprite-construction.js');
- const {createNativeHostInitialization}=await import('../../web/native-host-initialization.js');
+ const {createNativeBannerSpriteConstruction,NATIVE_BANNER_SPRITE_TABLES:B}=await import('../../web/petz/native-banner-sprite-construction.js');
+ const {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES:M}=await import('../../web/petz/native-mouse-sprite-construction.js');
+ const {createNativeHostInitialization}=await import('../../web/petz/native-host-initialization.js');
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),reads=[],world={...memory.hostServices,
    global647d28:new Uint8Array(576),getShlGlobals:()=>({flag2d:1}),getScriptCallbackGlobals:()=>({flag2b:0,field278:0}),global66a810:{field50:0},
    readNativeHostOption:(_actor,key,cell)=>{reads.push(key);cell.field0=0;},writeNativeHostOption(){}};
@@ -381,7 +381,7 @@ test('shared factory proxies borrow canonical world registries without implicit 
 });
 
 test('constructed UtilitySprite Host RTTI retains actual owner for Application startup saving',async()=>{
- const {createNativePetUtilitySprites}=await import('../../web/native-pet-utility-sprites.js');
+ const {createNativePetUtilitySprites}=await import('../../web/petz/native-pet-utility-sprites.js');
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices};createNativeSharedWorldRouting(world,heap).install();
  const utility=createNativePetUtilitySprites(null,world).construct(world.allocateNativePetConstruction(0x3c6c),1),host=utility.execution.field3430;
  assert.equal(world.castNativeHost(utility,host,'AlpoSprite'),utility);assert.equal(world.castNativeHost(utility,host,'Area'),null);
@@ -389,7 +389,7 @@ test('constructed UtilitySprite Host RTTI retains actual owner for Application s
 });
 
 test('Milk and Bone embedded Host RTTI retains canonical kind and owner',async()=>{
- const {createNativeAdoptionStarterToyConstruction}=await import('../../web/native-adoption-starter-toy-construction.js');
+ const {createNativeAdoptionStarterToyConstruction}=await import('../../web/petz/native-adoption-starter-toy-construction.js');
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices};createNativeSharedWorldRouting(world,heap).install();
  const factory=createNativeAdoptionStarterToyConstruction(world),milk=factory.construct(world.allocateNativePetConstruction(0x3cb4),'milk'),bone=factory.construct(world.allocateNativePetConstruction(0x3cb4),'bone');
  for(const actor of [milk,bone])assert.equal(world.castNativeHost(actor,actor.execution.field3430,'AlpoSprite'),actor);
@@ -397,7 +397,7 @@ test('Milk and Bone embedded Host RTTI retains canonical kind and owner',async()
 });
 
 test('canonical Yarn and Rubber Star Ball Hosts retain module identity for startup saving',async()=>{
- const {createNativeAdoptionBallConstruction}=await import('../../web/native-adoption-ball-construction.js');const {NATIVE_TOY_RESOURCE_INVENTORY}=await import('../../web/native-toy-resource-inventory.js');
+ const {createNativeAdoptionBallConstruction}=await import('../../web/petz/native-adoption-ball-construction.js');const {NATIVE_TOY_RESOURCE_INVENTORY}=await import('../../web/petz/native-toy-resource-inventory.js');
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices};createNativeSharedWorldRouting(world,heap).install();
  for(const [kind,size,name]of [['star',0x3c7c,'Rubber Star Ball'],['yarn',0x3cdc,'Yarn Ball']]){
   const source=NATIVE_TOY_RESOURCE_INVENTORY.find(m=>m.container===`Toyz/${name}.toy`),module={container:source.container,sha256:source.sha256},factory=createNativeAdoptionBallConstruction(world),actor=factory.construct(world.allocateNativePetConstruction(size),kind,module),host=actor.execution.field3430;
@@ -407,7 +407,7 @@ test('canonical Yarn and Rubber Star Ball Hosts retain module identity for start
 
 
 test('Mouse attachment RTTI projects the actual Lair Host owner while rejecting shifted and foreign pointers',async()=>{
- const {createNativeMouseSpriteConstruction}=await import('../../web/native-mouse-sprite-construction.js'),{createNativeFamilyRoomLair,NATIVE_LAIR_TABLES}=await import('../../web/native-family-room-lair.js'),{castNativePetUpdateAttachment}=await import('../../web/native-pet-startup-world-references.js'),{createNativeHeapRecordViews}=await import('../../web/native-actor-storage.js');
+ const {createNativeMouseSpriteConstruction}=await import('../../web/petz/native-mouse-sprite-construction.js'),{createNativeFamilyRoomLair,NATIVE_LAIR_TABLES}=await import('../../web/petz/native-family-room-lair.js'),{castNativePetUpdateAttachment}=await import('../../web/petz/native-pet-startup-world-references.js'),{createNativeHeapRecordViews}=await import('../../web/petz/native-actor-storage.js');
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices};createNativeSharedWorldRouting(world,heap).install();const mouse=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),lair=createNativeFamilyRoomLair(world).construct(world.allocateNativePetConstruction(0x3c6c)),host=lair.execution.field3430;
  assert.equal(castNativePetUpdateAttachment(mouse,host,world),null);assert.equal(world.castNativeHost(mouse,host,'AlpoSprite'),lair);assert.equal(world.castNativeHost(null,host,'AlpoSprite'),lair);
  const shifted=createNativeHeapRecordViews(heap,lair).record(0x342c,4);shifted.field0=NATIVE_LAIR_TABLES.host;assert.throws(()=>world.castNativeHost(mouse,shifted,'AlpoSprite'),/registered embedded Host owner/);
@@ -419,7 +419,7 @@ test('Mouse attachment RTTI projects the actual Lair Host owner while rejecting 
 // (event 11); a pet's +358 (4b5b60) then casts a target's Host to AlpoSprite. The COL under 5b54dc
 // names AlpoSprite at +3430, so the cast still finds the dying sprite.
 test('a Host in the AlpoSprite destructor state casts to its dying sprite, a bare Host to nothing', original, async () => {
-  const { NATIVE_ALPO_CONSTRUCTION_VTABLES: alpo } = await import('../../web/native-alpo-construction.js');
+  const { NATIVE_ALPO_CONSTRUCTION_VTABLES: alpo } = await import('../../web/petz/native-alpo-construction.js');
   const { world, actors: [first, second] } = await fixture();
   const host = second.execution.field3430, root = second.execution.field0, table = host.field0;
   second.execution.field0 = alpo.root; host.field0 = alpo.update;
@@ -436,8 +436,8 @@ test('a Host in the AlpoSprite destructor state casts to its dying sprite, a bar
 });
 
 test('Rain and Snow embedded Hosts retain actual RTTI ownership through startup Host saving',async()=>{
- const {createNativeWeatherParticles,NATIVE_WEATHER_PARTICLE_TABLES:T}=await import('../../web/native-weather-particles.js');
- const {createNativeHostObjectSaving}=await import('../../web/native-host-object-saving.js');
+ const {createNativeWeatherParticles,NATIVE_WEATHER_PARTICLE_TABLES:T}=await import('../../web/petz/native-weather-particles.js');
+ const {createNativeHostObjectSaving}=await import('../../web/petz/native-host-object-saving.js');
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeHostSaveStackBytes:n=>new Uint8Array(n)};
  createNativeSharedWorldRouting(world,heap).install();const factory=createNativeWeatherParticles(world),actors=['rain','snow'].map(k=>factory.construct(world.allocateNativePetConstruction(0x3c84),k));
  for(const [i,actor]of actors.entries()){

@@ -172,13 +172,13 @@ def run(browser,origin,runtime,out,species=1):
    old=original[row['root']]
    for k in ['selector','properties','color']:assert row[k]==old[k],(k,old,row)
   save('reentered',reentered=returned,loadRows=records)
-  before,expected,colors=durable('before-refresh');page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}");poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}");go('Kitchen');restored=snapshot();boundary('after-refresh',restored,list(set(expected)|set(restored['hosts'])),list(colors));records=verify_load(expected,restored['trace']);can,brush=graph(restored)
+  before,expected,colors=durable('before-refresh');page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}");go('Kitchen');restored=snapshot();boundary('after-refresh',restored,list(set(expected)|set(restored['hosts'])),list(colors));records=verify_load(expected,restored['trace']);can,brush=graph(restored)
   original={r['root']:r for r in before['paint']}
   for row in [can,brush]:
    old=original[row['root']]
    for k in ['selector','properties','color']:assert row[k]==old[k],(k,old,row)
   assert ('worker' if application_worker(page) else 'main')==runtime
-  save('restored',restored=restored,restoredLoadRows=records);durable('restored-durable');page.screenshot(path=str(out/'restored.png'));close();assert not errors,errors;assert served.get('/native-host-saved-objects.js',{}).get('count',0)>=2,served;save('accepted',status='passed',served=served)
+  save('restored',restored=restored,restoredLoadRows=records);durable('restored-durable');page.screenshot(path=str(out/'restored.png'));close();assert not errors,errors;assert served.get('/petz/native-host-saved-objects.js',{}).get('count',0)>=2,served;save('accepted',status='passed',served=served)
  except BaseException as error:
   save('failed',status='failed',error=repr(error))
   if page:
@@ -194,8 +194,8 @@ def run(browser,origin,runtime,out,species=1):
 
 if __name__=='__main__':
  overrides={
-  '/native-host-saved-objects.js':instrument((ROOT/'web/native-host-saved-objects.js').read_text()).encode('utf-8'),
-  '/native-alpo-destruction.js':instrument_retirement((ROOT/'web/native-alpo-destruction.js').read_text()).replace('\n','\r\n').encode('utf-8'),
+  '/petz/native-host-saved-objects.js':instrument((ROOT/'web/petz/native-host-saved-objects.js').read_text()).encode('utf-8'),
+  '/petz/native-alpo-destruction.js':instrument_retirement((ROOT/'web/petz/native-alpo-destruction.js').read_text()).replace('\n','\r\n').encode('utf-8'),
   '/tests/kitchen-paint-stack-observer.mjs':(HERE/'native-kitchen-paint-stack-observer.mjs').read_bytes(),
  }
  original=base.handler_for

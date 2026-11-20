@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {zlibSync} from '../../web/vendor/fflate.js';
-import {browserPngToBmp,browserPictureKind,BROWSER_PICTURE_PNG_MAX_BYTES} from '../../web/browser-picture-png.js';
-import {encodePhotoPng} from '../../web/browser-photo-encoding.js';
-import {browserPictureGalleryPngPixels} from '../../web/browser-picture-gallery.js';
+import {browserPngToBmp,browserPictureKind,BROWSER_PICTURE_PNG_MAX_BYTES} from '../../web/shared/browser-picture-png.js';
+import {encodePhotoPng} from '../../web/shared/browser-photo-encoding.js';
+import {browserPictureGalleryPngPixels} from '../../web/shared/browser-picture-gallery.js';
 const crcTable=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0;});
 function chunk(type,data=[]){data=Uint8Array.from(data);const out=new Uint8Array(data.length+12),v=new DataView(out.buffer);v.setUint32(0,data.length);for(let i=0;i<4;i++)out[4+i]=type.charCodeAt(i);out.set(data,8);let crc=0xffffffff;for(let i=4;i<out.length-4;i++)crc=crcTable[(crc^out[i])&255]^(crc>>>8);v.setUint32(out.length-4,(crc^0xffffffff)>>>0);return out;}
 const ihdr=(w,h,depth,color,interlace=0)=>{const b=new Uint8Array(13),v=new DataView(b.buffer);v.setUint32(0,w);v.setUint32(4,h);b[8]=depth;b[9]=color;b[12]=interlace;return chunk('IHDR',b);};
@@ -83,7 +83,7 @@ test('broken, hostile, oversized and animated PNGs are refused with a reason',()
  assert.equal(browserPictureKind(good),'png');assert.equal(browserPictureKind(Uint8Array.of(0x47,0x49,0x46,0x38)),null);
 });
 test('the pickers convert only a PNG named .png and refuse a mismatched name with their own messages',async()=>{
- const {browserPictureFromPng}=await import('../../web/browser-picture-picker.js'),{createBrowserI18n}=await import('../../web/browser-i18n.js'),i18n=createBrowserI18n(),good=image(1,1,8,2,[[1,2,3]],3),bmp=browserPngToBmp(good);
+ const {browserPictureFromPng}=await import('../../web/petz/browser-picture-picker.js'),{createBrowserI18n}=await import('../../web/shared/browser-i18n.js'),i18n=createBrowserI18n(),good=image(1,1,8,2,[[1,2,3]],3),bmp=browserPngToBmp(good);
  assert.deepEqual(browserPictureFromPng(good,'photo.PNG',i18n),bmp);assert.equal(browserPictureFromPng(bmp,'photo.bmp',i18n),null,'a BMP is left to the BMP path');assert.equal(browserPictureFromPng(Uint8Array.of(1,2,3),'notes.bmp',i18n),null);
  const message=(bytes,name,key)=>assert.throws(()=>browserPictureFromPng(bytes,name,i18n),{message:i18n.t(key)});
  message(good,'photo.bmp','picturePicker.unreadable');message(bmp,'photo.png','picturePicker.unreadable');message(new TextEncoder().encode('hello'),'photo.png','picturePicker.unreadable');message(good.subarray(0,40),'cut.png','picturePicker.unreadable');
@@ -166,7 +166,7 @@ test('the largest interlaced pictures decode within the same bounds',()=>{
  const wide=new Uint8Array(size(4096,1024,64)),mark=browserPngToBmp(png(ihdr(4096,1024,16,6,1),chunk('IDAT',zlibSync(wide)),chunk('IEND')));assert.equal(mark.length,54+12288*1024);assert.ok(mark.subarray(54).every(v=>v===255),'alpha 0 everywhere: white');
 });
 test('the pickers and Local Files take an interlaced PNG as they take the same picture not interlaced',async()=>{
- const {browserPictureFromPng}=await import('../../web/browser-picture-picker.js'),{createBrowserI18n}=await import('../../web/browser-i18n.js'),{identifyLocalFile}=await import('../../web/browser-local-files-types.js'),i18n=createBrowserI18n();
+ const {browserPictureFromPng}=await import('../../web/petz/browser-picture-picker.js'),{createBrowserI18n}=await import('../../web/shared/browser-i18n.js'),{identifyLocalFile}=await import('../../web/petz/browser-local-files-types.js'),i18n=createBrowserI18n();
  const px=picture(32,24,8,2,5),laced=adam7Png(px,8,2,[4,1]),flat=plainPng(px,8,2);same(browserPictureFromPng(laced,'photo.png',i18n),browserPictureFromPng(flat,'photo.png',i18n),'picker');
  // A Case skin is an 800 by 600 picture (File > Local Files converts a PNG through the same reader).
  const skin=picture(800,600,8,2,9),a=identifyLocalFile('Lace.png',adam7Png(skin,8,2,[1])),b=identifyLocalFile('Lace.png',plainPng(skin,8,2,[1]));

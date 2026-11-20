@@ -1,19 +1,19 @@
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {createNativeBreedLoadInfo,nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
-import {createNativeAdoptionStarterToyInitialization} from '../../web/native-adoption-starter-toy-initialization.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {createNativeBreedLoadInfo,nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {createNativeAdoptionStarterToyInitialization} from '../../web/petz/native-adoption-starter-toy-initialization.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
 import {loadNativeFamilyRoomToyPacket} from './native-family-room-toy-packet.js';
 import {runAlley} from './native-lnz-heap.test.mjs';
-import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/native-family-room-toy-resources.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {createNativeToyResourceInitialization,nativePillowFilmstripTables} from '../../web/native-toy-resource-initialization.js';
-import {createBorrowedNativeResourceLibrary} from '../../web/native-resource-library.js';
-import {createNativePictureFrameBitmap} from '../../web/native-picture-frame-bitmap.js';
-import {createNativeTextureBitmap} from '../../web/native-texture-bitmap.js';
-import {createNativeFamilyRoomToyPhases} from '../../web/native-family-room-toy-phases.js';
-import {createNativeAlpoDrawPoint} from '../../web/native-alpo-draw-point.js';
-import {createNativeFamilyRoomPictureFrame} from '../../web/native-family-room-picture-frame.js';
+import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/petz/native-family-room-toy-resources.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeToyResourceInitialization,nativePillowFilmstripTables} from '../../web/petz/native-toy-resource-initialization.js';
+import {createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
+import {createNativePictureFrameBitmap} from '../../web/petz/native-picture-frame-bitmap.js';
+import {createNativeTextureBitmap} from '../../web/petz/native-texture-bitmap.js';
+import {createNativeFamilyRoomToyPhases} from '../../web/petz/native-family-room-toy-phases.js';
+import {createNativeAlpoDrawPoint} from '../../web/petz/native-alpo-draw-point.js';
+import {createNativeFamilyRoomPictureFrame} from '../../web/petz/native-family-room-picture-frame.js';
 const payload=loadNativeFamilyRoomToyPacket();
 test('original PictureFrame completes descriptor assets settings and fallback bitmap through InitToy',async context=>{
  await runAlley(context,'active',true,async({world,heap,provider,libraries})=>{

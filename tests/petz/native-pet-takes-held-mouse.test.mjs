@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {createNativePetPickupAttachment} from '../../web/native-pet-pickup-attachment.js';
-import {setNativeAlpoHolder} from '../../web/native-toy-update-virtuals.js';
-import {createNativeSceneMembership} from '../../web/native-scene-membership.js';
-import {createNativeAreaConstruction} from '../../web/native-area-construction.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativePetPickupAttachment} from '../../web/petz/native-pet-pickup-attachment.js';
+import {setNativeAlpoHolder} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativeSceneMembership} from '../../web/petz/native-scene-membership.js';
+import {createNativeAreaConstruction} from '../../web/petz/native-area-construction.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 
 // A Mouse the player holds has the cursor as its holder (+3c38) and stays in its
 // Area; every AlpoSprite::RunClicks (4a7070) also copies the holder into the

@@ -50,7 +50,7 @@ def run(browser, origin, runtime):
     errors = []
     page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
     page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-    page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     snapshot = "()=>{const s=entryModule.applicationSession.snapshot();return{tick:s.application?.tick??null,error:s.error?(s.error.stack??String(s.error)):null};}"
 
     def poll(expression, arg=None, timeout=240):
@@ -135,7 +135,7 @@ def run(browser, origin, runtime):
         return adopted, alerts
 
     def adoption_center():
-        native(page, """async R=>{const {createNativeOberonInitialization}=await import('/native-oberon-initialization.js'),w=R.owners.world;
+        native(page, """async R=>{const {createNativeOberonInitialization}=await import('/petz/native-oberon-initialization.js'),w=R.owners.world;
             createNativeOberonInitialization(w).request(w.global66a810,Uint8Array.from([...'Adoption Center\\0'].map(c=>c.charCodeAt(0))));return true;}""")
         until = time.monotonic() + 120
         while area() != 'Adoption Center':
@@ -188,7 +188,7 @@ def run(browser, origin, runtime):
     assert decisions[0] == '2' and '1' in decisions and third == ['Delta'], (decisions, third)
     assert native(page, "R=>R.owners.world.global66aa04") == 4
     wait(20)
-    heads = page.evaluate("async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}")
+    heads = page.evaluate("async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}")
     assert heads == sorted(n + '.pet' for n in NAMES), heads
     assert not errors, errors
     result = {'alert': details, 'alerts': len(alerts), 'decisions': decisions, 'adopted': first + second + third, 'heads': heads, 'tick': tick()}

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeRuntimeMemory, nativeByteDataView, nativeRuntimeByteDataView, nativeRuntimePointerWordsAreDirect } from "../../web/native-runtime-memory.js";
-import { createNativeActorStorage, createNativeHeapRecordViews, nativeActorHasFudgerAlias, nativeHeapRecordHasDirectFields } from "../../web/native-actor-storage.js";
+import { createNativeRuntimeMemory, nativeByteDataView, nativeRuntimeByteDataView, nativeRuntimePointerWordsAreDirect } from "../../web/shared/native-runtime-memory.js";
+import { createNativeActorStorage, createNativeHeapRecordViews, nativeActorHasFudgerAlias, nativeHeapRecordHasDirectFields } from "../../web/petz/native-actor-storage.js";
 
 // Differential checks for the update-cost fast paths: each path must give the
 // same values, bytes and error messages as the mechanism it replaces.
@@ -163,7 +163,7 @@ test("projection byte access repeats bytes(projection) for each backing and fail
 // the owner's span while the heap's methods are its own; a replaced bytes
 // method, interior storage and freed owners keep the former subview path.
 test("stack word arrays match the checked subview path", async () => {
-  const { nativeStackWords } = await import("../../web/native-stack-storage.js");
+  const { nativeStackWords } = await import("../../web/petz/native-stack-storage.js");
   const run = wrap => {
     const memory = heap(), raw = memory.hostServices.allocateNativePetConstruction(40), calls = [];
     if (wrap) { const bytes = memory.bytes; memory.bytes = function (...args) { calls.push(args.length); return bytes.apply(this, args); }; }
@@ -186,8 +186,8 @@ test("stack word arrays match the checked subview path", async () => {
 // fail exactly as the checked byte access does, for heap and stack owners,
 // for records and spans made before and after other owners are freed.
 test("lifetime flags give the same values and failures as the checked access", async () => {
-  const { nativeRuntimeSpan } = await import("../../web/native-runtime-memory.js");
-  const { spanInt, spanSetInt, spanByte, spanPointer } = await import("../../web/native-draw-spans.js");
+  const { nativeRuntimeSpan } = await import("../../web/shared/native-runtime-memory.js");
+  const { spanInt, spanSetInt, spanByte, spanPointer } = await import("../../web/petz/native-draw-spans.js");
   for (const kind of ["heap", "stack"]) {
     const memory = heap(), host = memory.hostServices;
     const make = n => kind === "heap" ? host.allocateNativePetConstruction(n) : memory.registerStackStorage(pattern(n));

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativePetTrickSelection, NATIVE_STARTUP_TRICK_TABLES } from "../../web/native-pet-trick-selection.js";
+import { createNativePetTrickSelection, NATIVE_STARTUP_TRICK_TABLES } from "../../web/petz/native-pet-trick-selection.js";
 function fixture() {
   const traits = Array.from({length:9}, () => ({field0:{address:0x5a95bc},field4:30}));
   const actor = { execution: { field0:{address:0x5b7e28}, flag3e14:0, field3ac8:1,

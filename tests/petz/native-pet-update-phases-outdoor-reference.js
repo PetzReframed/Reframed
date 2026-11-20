@@ -1,16 +1,16 @@
-// Reference copy of web/native-pet-update-phases.js before the outdoor-scene speed pass (2026-11-01); native-outdoor-scenes-fast.test.mjs compares the current module with it.
-import {createNativeAreaLookup} from '../../web/native-area-lookup.js';
-import { createNativeSceneMembership } from "../../web/native-scene-membership.js";
-import { randomSample } from "../../web/goal-selection.js";
-import { nativeBallScreenPoint } from "../../web/eyelids.js";
-import { createNativePetState } from "../../web/native-pet-state.js";
-import { createNativePettingContact } from "../../web/native-petting-contact.js";
-import { createNativeReferenceLink } from "../../web/native-reference-link.js";
-import { castNativePetUpdateAttachment } from '../../web/native-pet-startup-world-references.js';
-import { nativeRuntimeMemoryFor, nativeRuntimeSpan } from '../../web/native-runtime-memory.js';
-import { isNativeBreedVtable } from '../../web/native-breed-startup-values.js';
-import { setNativeAlpoHolder } from '../../web/native-toy-update-virtuals.js';
-import { createNativeGarmentSprite, isNativeGarmentTable, NATIVE_GARMENT_ACCESSORY_SERVICES } from '../../web/native-garment-sprite.js';
+// Reference copy of web/petz/native-pet-update-phases.js before the outdoor-scene speed pass (2026-11-01); native-outdoor-scenes-fast.test.mjs compares the current module with it.
+import {createNativeAreaLookup} from '../../web/petz/native-area-lookup.js';
+import { createNativeSceneMembership } from "../../web/petz/native-scene-membership.js";
+import { randomSample } from "../../web/petz/goal-selection.js";
+import { nativeBallScreenPoint } from "../../web/petz/eyelids.js";
+import { createNativePetState } from "../../web/petz/native-pet-state.js";
+import { createNativePettingContact } from "../../web/petz/native-petting-contact.js";
+import { createNativeReferenceLink } from "../../web/petz/native-reference-link.js";
+import { castNativePetUpdateAttachment } from '../../web/petz/native-pet-startup-world-references.js';
+import { nativeRuntimeMemoryFor, nativeRuntimeSpan } from '../../web/shared/native-runtime-memory.js';
+import { isNativeBreedVtable } from '../../web/petz/native-breed-startup-values.js';
+import { setNativeAlpoHolder } from '../../web/petz/native-toy-update-virtuals.js';
+import { createNativeGarmentSprite, isNativeGarmentTable, NATIVE_GARMENT_ACCESSORY_SERVICES } from '../../web/petz/native-garment-sprite.js';
 
 // Pet +3430 interface slots 0/4, NOT additional RunUpdate calls:
 // 4d2860..4d2d89 input; 4a7500..4a7669 history. Original-body hashes and

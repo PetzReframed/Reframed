@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRawFrameStorage,nativeRawFrameStorageData} from '../../web/native-raw-frame-storage.js';
+import {createNativeRawFrameStorage,nativeRawFrameStorageData} from '../../web/petz/native-raw-frame-storage.js';
 import {createNativeRawFrameStorage as referenceStorage,nativeRawFrameStorageData as referenceData} from './native-raw-frame-storage-reference.js';
 
 // Raw frame storage with shared element accessors (state in private fields)

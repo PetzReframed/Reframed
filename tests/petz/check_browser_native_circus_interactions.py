@@ -27,9 +27,9 @@ from tests.petz.native_candidate_bundle import SHARED_BUNDLE, require_complete
 
 
 INSTALL = """async(R,C,G)=>{
- const {nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');
- const {nativeKitchenPropKind}=await import('/native-kitchen-prop-tables.js');
- const {createNativeCircusCannon}=await import('/native-circus-cannon.js');
+ const {nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');
+ const {nativeKitchenPropKind}=await import('/petz/native-kitchen-prop-tables.js');
+ const {createNativeCircusCannon}=await import('/petz/native-circus-cannon.js');
  const {world:w,heap:h,manager:m}=R.owners,phase=w.dispatchWorldSpriteUpdateTask,audio=w.invokeNativeSoundBuffer;
  if(G.circusInteractionObservation)throw Error('Circus observer already installed');
  const o=G.circusInteractionObservation={rows:new Map(),active:null,phase,audio};
@@ -193,7 +193,7 @@ def run(browser, origin, runtime, attempt, published=False):
             root = Path(__file__).resolve().parents[2]
             provenance = {}
             for url, path in [('/api/native-application/manifest.json', root/'build/resources/petz/native-application/manifest.json'),
-                              ('/native-family-room-toy-resource-inventory.js', root/'web/native-family-room-toy-resource-inventory.js')]:
+                              ('/petz/native-family-room-toy-resource-inventory.js', root/'web/petz/native-family-room-toy-resource-inventory.js')]:
                 response = context.request.get(origin+url)
                 assert response.ok and response.body() == path.read_bytes(), f'Published resource was overridden: {url}'
                 provenance[url] = hashlib.sha256(response.body()).hexdigest()
@@ -244,7 +244,7 @@ def main():
     class Handler(base):
         def log_message(self, *args): pass
         def do_GET(self):
-            if overlay is not None and self.path == '/native-family-room-toy-resource-inventory.js':
+            if overlay is not None and self.path == '/petz/native-family-room-toy-resource-inventory.js':
                 self.send_data(200, overlay, 'text/javascript; charset=utf-8'); return
             super().do_GET()
     server = PetzHTTPServer(('127.0.0.1', 0), Handler)

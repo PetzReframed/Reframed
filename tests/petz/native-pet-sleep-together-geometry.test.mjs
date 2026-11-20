@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetSleepTogetherGeometry} from '../../web/native-pet-sleep-together-geometry.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetSleepTogetherGeometry} from '../../web/petz/native-pet-sleep-together-geometry.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};const world={getNativePetSleepTogetherGeometryStackBytes:(a,n)=>{assert.equal(a,actor);assert.equal(n,16);return new Uint8Array(n).fill(0xa5);}},api=createNativePetSleepTogetherGeometry(world);return{heap,actor,world,api};}
 test('default geometry translates perpendicular then forward and applies native direction limits',()=>{const f=fixture(),out={};assert.equal(f.api.invoke(f.actor,f.actor.execution.field0,0x3e0,out,100,200,0,10,20,1),out);assert.deepEqual(out,{field0:90,field4:220});assert.deepEqual([f.actor.execution.field3d60,f.actor.execution.field3d64],[115,-77]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('zero distances preserve point and low-byte flag suppresses type query',()=>{const f=fixture(),out={},calls=[];f.world.invokeNativePetSleepTogetherGeometryVirtual=(a,t,s,p,original)=>{calls.push(s);assert.equal(s,0x37c);assert.deepEqual([p.field0,p.field4,original.field0,original.field4],[7,8,7,8]);return 0x7fff;};f.api.point(f.actor,out,7,8,0,0,0,256);assert.deepEqual(out,{field0:7,field4:8});assert.deepEqual(calls,[0x37c]);assert.equal(f.heap.stackDiagnostics().frames,0);});

@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {loadNativeFamilyRoomToyPacket} from './native-family-room-toy-packet.js';
 import {runAlley} from './native-lnz-heap.test.mjs';
-import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/native-family-room-toy-resources.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {createNativeToyResourceInitialization,nativePillowFilmstripTables} from '../../web/native-toy-resource-initialization.js';
-import {createBorrowedNativeResourceLibrary} from '../../web/native-resource-library.js';
+import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/petz/native-family-room-toy-resources.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeToyResourceInitialization,nativePillowFilmstripTables} from '../../web/petz/native-toy-resource-initialization.js';
+import {createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
 const payload=loadNativeFamilyRoomToyPacket();
 test('original Family Room Pillow pair, Post and Brush load real main/away sprites and Banner with shared ownership',async context=>{
  await runAlley(context,'active',true,async({world,heap,provider,libraries})=>{

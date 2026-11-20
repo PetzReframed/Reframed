@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 // GoalChaseSprite53a420..53a571 (table5be330): Plan15, both target references, +68 target type.
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),owner={execution:{field0:{address:0x5b88c0}}},targets=()=>{const head={};head.field4=head;head.field8=head;return{field130:{field4:0},head};},target=targets(),empty=targets(),calls=[],world={...heap.hostServices,global66acf8:empty,resolveReferenceLinkHead:t=>t.head,getNativeGoalRegistry:()=>({field0:Array.from({length:15},(_,i)=>i===14?{field0:{address:0x5be330}}:null),field4:15}),callNativePetGoalOwnerVirtual:(o,slot,...args)=>{if(slot===0x454)return args[0];calls.push([slot,...args.map(x=>x===target?'T':x===empty?'E':x)]);return world.answers?.[slot]??0;},callNativePetManagerVirtual:(m,slot,...args)=>{calls.push(['m',slot]);return slot===0xc?world.current:undefined;}},raw=world.allocateNativePetConstruction(320),token=createNativePetGoalNotification(world).projectGoal(createNativeHeapRecordViews(heap,raw),0),links=createNativeReferenceLink(world);owner.execution.field3d50={field0:{address:0x1}};createNativeGoalTokens(owner,world).constructGoal(token);links.assign(token.field18,target);const api=createNativePetGoalDispatch(world);return{heap,world,owner,target,empty,token,links,calls,run:()=>api.dispatchGoal(owner,14,token)};}
 test('status0 publishes Plan15, copies the target into both references and stores the +26c type byte',()=>{

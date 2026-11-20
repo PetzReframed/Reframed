@@ -111,7 +111,7 @@ def run(browser,origin,args):
   for name,row in before.items():assert row['id']==used[name]['id']and row['adjectives']==used[name]['adjectives'],(used[name],row)
   print(json.dumps({'stage':'wild-west-toy-before-refresh','runtime':runtime,'before':before}),flush=True)
   page.screenshot(path=str(ROOT/f'local/wild-west-toys-{runtime}-use.png'))
-  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
+  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
   family_room()
   restored={}
   for name in NAMES:

@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
-import {createNativePlanSnagHangFromSprite} from '../../web/native-plan-snag-hang-from-sprite.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativePlanSnagHangFromSprite} from '../../web/petz/native-plan-snag-hang-from-sprite.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution,head={field0:{address:0x5a76d0}},target={execution:{field0:{address:7}},field130:{field4:0}},events=[];Object.assign(actor,{kind:'pet',id:1,guidHex:'a'.repeat(32)});head.field4=head;head.field8=head;s.field0={address:0x5b7e28};constructNativeSpriteReference(s.field4b10);s.field4b10.field0=NATIVE_CHARACTER_REFERENCE_LINK_VTABLE;const world={resolveReferenceLinkHead:()=>head,invokeNativePickUpPlanOwnerVirtual:(a,t,slot,...args)=>{assert.equal(s.field4b1c,target);events.push([t,slot,...args]);},petStateMachineNewState:(_a,state)=>events.push(['state',state])};return{heap,actor,s,target,head,world,events,api:{enter:(a,target)=>createNativePlanSnagHangFromSprite(world).ownerVirtual(a,a.execution.field0,0x700,target)}};}
 test('snagging wrapper retains target before captured stack reset and enters33',()=>{const f=fixture(),table=f.s.field0;f.api.enter(f.actor,f.target);assert.equal(f.head.field4,f.s.field4b10);assert.equal(f.head.field8,f.s.field4b10);assert.deepEqual(f.events,[[table,0x84,0,5],['state',33]]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('snagging reset captures table after link callback and same target skips relinking',()=>{const f=fixture(),next={address:0x5b88c0};let links=0;f.world.resolveReferenceLinkHead=()=>{links++;f.s.field0=next;return f.head;};f.api.enter(f.actor,f.target);assert.equal(f.events[0][0],next);f.api.enter(f.actor,f.target);assert.equal(links,1);assert.equal(f.head.field4,f.s.field4b10);});

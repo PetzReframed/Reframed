@@ -1,7 +1,7 @@
-// Reference copy of web/native-sound-mixer.js before the startup-speed pass (2026-10-31), for startup-speed-fast.test.mjs.
-import { NativeSoundNameError } from "../../web/native-sound-names.js";
-import { nativeRuntimeMemoryFor } from '../../web/native-runtime-memory.js';
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
+// Reference copy of web/petz/native-sound-mixer.js before the startup-speed pass (2026-10-31), for startup-speed-fast.test.mjs.
+import { NativeSoundNameError } from "../../web/petz/native-sound-names.js";
+import { nativeRuntimeMemoryFor } from '../../web/shared/native-runtime-memory.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
 
 // Mixer storage42ec40; stop42ed80; destruction42ece0 and deleting wrappers
 //42ecc0/48bd20. Device/thread/COM calls remain explicit synchronous services.

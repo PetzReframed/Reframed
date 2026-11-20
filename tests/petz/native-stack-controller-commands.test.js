@@ -1,7 +1,7 @@
-import { createNativeStackControllerCommands, NATIVE_STACK_CONTROLLER_OPCODES } from "/native-stack-controller-commands.js";
-import { createNativePlaybackContext, NATIVE_REQUESTED_FUDGER_OFFSETS } from "/native-playback-context.js";
-import { createNativeFudgerControls } from "/native-fudger-controls.js";
-import { createNativeFudgerSetup } from "/native-fudger-setup.js";
+import { createNativeStackControllerCommands, NATIVE_STACK_CONTROLLER_OPCODES } from "/petz/native-stack-controller-commands.js";
+import { createNativePlaybackContext, NATIVE_REQUESTED_FUDGER_OFFSETS } from "/petz/native-playback-context.js";
+import { createNativeFudgerControls } from "/petz/native-fudger-controls.js";
+import { createNativeFudgerSetup } from "/petz/native-fudger-setup.js";
 
 export default async function(test, equal, assert) {
   const key = index => `0x${NATIVE_REQUESTED_FUDGER_OFFSETS[index].toString(16)}`;

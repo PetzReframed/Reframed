@@ -1,4 +1,4 @@
-import { createNativePetState, NATIVE_PET_STATE_TRANSITION_LIMIT } from "/native-pet-state.js";
+import { createNativePetState, NATIVE_PET_STATE_TRANSITION_LIMIT } from "/petz/native-pet-state.js";
 
 export default async function(test, equal, assert) {
   const historyKeys = Array.from({ length: 10 }, (_, i) => `field${(0xc + i * 4).toString(16)}`);

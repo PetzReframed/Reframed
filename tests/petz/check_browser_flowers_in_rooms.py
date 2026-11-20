@@ -21,7 +21,7 @@ from tests.petz.check_browser_vase_send import close_game
 ROOT=Path(__file__).parents[2]
 INDOORS={'Kitchen':True,'Back Yard':False}
 # The flower's frame (2 small, 1 and 0 full grown), its growth and butterfly timers, and the butterflies the game holds.
-FLOWER=r"""async(R,C,G,token)=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m}=R.owners,all=m.actors.slice(0,m.actorCount).filter(Boolean),f=all.find(a=>h.token(a)===token);if(!f)return null;const s=f.execution;
+FLOWER=r"""async(R,C,G,token)=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m}=R.owners,all=m.actors.slice(0,m.actorCount).filter(Boolean),f=all.find(a=>h.token(a)===token);if(!f)return null;const s=f.execution;
  return{frame:s.field3c70,grow:s.field3c7c,butterfly:s.field3c88,inArea:s.field3b64===w.global66a820,butterflies:all.filter(a=>nativeFamilyRoomToyKind(a.execution.field0)==='bfly').length};}"""
 
 def run(browser,origin,runtime,out,rooms,limit):

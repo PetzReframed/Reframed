@@ -1,4 +1,4 @@
-import { createNativeDockingActions } from "/native-docking-actions.js";
+import { createNativeDockingActions } from "/petz/native-docking-actions.js";
 
 export default async function(test, equal, assert) {
   const object = id => ({ kind: "object", id });

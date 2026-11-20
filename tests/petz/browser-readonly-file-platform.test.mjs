@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserReadonlyFilePlatform} from '../../web/browser-readonly-file-platform.js';
+import {createBrowserReadonlyFilePlatform} from '../../web/petz/browser-readonly-file-platform.js';
 test('mounted binary files own immutable contents and independent FILE positions',()=>{
  const bytes=Uint8Array.of(1,2,3,4,5),platform=createBrowserReadonlyFilePlatform({files:[{path:'C:\\Petz\\Skinz\\Default.bmp',bytes}]}),s=platform.hostServices;
  bytes.fill(9);const a=s.fopen('c:/petz/skinz/default.bmp','rb'),b=s.fopen('C:\\Petz\\Skinz\\DEFAULT.BMP','rb'),out=new Uint8Array(8).fill(0xa5);

@@ -1,13 +1,13 @@
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeAreaSavedPets} from '../../web/native-area-saved-pets.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
-import {nativeOberonSceneReferences} from '../../web/native-oberon-construction.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {createNativeSocialCandidateQuery} from '../../web/native-social-candidate-query.js';
+import {createNativeAreaSavedPets} from '../../web/petz/native-area-saved-pets.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
+import {nativeOberonSceneReferences} from '../../web/petz/native-oberon-construction.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {createNativeSocialCandidateQuery} from '../../web/petz/native-social-candidate-query.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,global66a0e8:null,global66a0ec:0,global66a0f0:0,global66aacc:null,global66ab54:null};world.global66a0e8=world.allocateNativePetConstruction(1);world.resolveReferenceLinkHead=a=>a.head;return{heap,world,api:createNativeAreaSavedPets(world)};}
 function pet(){const head={field0:NATIVE_REFERENCE_LINK_BASE_VTABLE};head.field4=head;head.field8=head;return{head,field130:{field4:0},execution:{field0:{address:0x5b7e28},flag1c8:0,field3430:{flag8:0}}};}
 test('empty native pet count preserves previous saved vector without reading missing globals',()=>{

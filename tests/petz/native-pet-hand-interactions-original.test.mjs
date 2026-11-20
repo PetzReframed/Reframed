@@ -1,23 +1,23 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction,relationsOf,relationshipBytesOf} from './native-player-interaction-fixture.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
-import {createNativePettingContact} from '../../web/native-petting-contact.js';
-import {createNativePetState9} from '../../web/native-pet-state9.js';
-import {createNativeDoorSelection} from '../../web/native-door-selection.js';
-import {createNativePetRelativePoint} from '../../web/native-pet-relative-point.js';
-import {nativePetEventRow} from '../../web/native-pet-event-insertion.js';
-import {createNativePetStateLocomotion} from '../../web/native-pet-state-locomotion.js';
+import {createNativePettingContact} from '../../web/petz/native-petting-contact.js';
+import {createNativePetState9} from '../../web/petz/native-pet-state9.js';
+import {createNativeDoorSelection} from '../../web/petz/native-door-selection.js';
+import {createNativePetRelativePoint} from '../../web/petz/native-pet-relative-point.js';
+import {nativePetEventRow} from '../../web/petz/native-pet-event-insertion.js';
+import {createNativePetStateLocomotion} from '../../web/petz/native-pet-state-locomotion.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
-import {createNativeHostToyInitialization} from '../../web/native-host-toy-initialization.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/native-family-room-toy-resources.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {createNativeDownloadRegistry} from '../../web/native-download-registry.js';
-import {createBorrowedNativeResourceLibrary} from '../../web/native-resource-library.js';
-import {createNativeFamilyRoomToyModulePlatform} from '../../web/native-starter-toy-module-platform.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativeFramePointVirtuals} from '../../web/native-frame-point-virtuals.js';
-import {createNativePetRestoredAdmission} from '../../web/native-pet-restored-admission.js';
+import {createNativeHostToyInitialization} from '../../web/petz/native-host-toy-initialization.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {createNativeFamilyRoomToyResourcesFromPayload} from '../../web/petz/native-family-room-toy-resources.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {createNativeDownloadRegistry} from '../../web/petz/native-download-registry.js';
+import {createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
+import {createNativeFamilyRoomToyModulePlatform} from '../../web/petz/native-starter-toy-module-platform.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeFramePointVirtuals} from '../../web/petz/native-frame-point-virtuals.js';
+import {createNativePetRestoredAdmission} from '../../web/petz/native-pet-restored-admission.js';
 
 // A point over the topmost projected ball among `balls` (native picker 457d00), or null.
 function pointOver(world,actor,rect,balls){

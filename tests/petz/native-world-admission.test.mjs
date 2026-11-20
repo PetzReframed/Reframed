@@ -1,9 +1,9 @@
-import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeWorldAdmission} from '../../web/native-world-admission.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeWorldAdmission} from '../../web/petz/native-world-admission.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={flag2b:1,field348:42,field34a:0},world={...heap.hostServices,getShell:()=>shell,global66aa04:2};
  const actor=id=>{const a=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');a.execution.field0={address:0x5b88c0};a.execution.field3694=id;a.execution.field4b64={flag5bbb2:0};return a;};
@@ -123,15 +123,15 @@ test('populated native failure unwinds candidate then actor vectors; host bounda
 });
 
 test('already-loaded unavailable PetzInfo suppresses realization using live registry backing',async()=>{
- const {createNativeWorldAdmissionRealization}=await import('../../web/native-world-admission-realization.js');
+ const {createNativeWorldAdmissionRealization}=await import('../../web/petz/native-world-admission-realization.js');
  const f=populatedFixture();f.world.global66a860=1;f.first.execution.field4b64=f.infos[0];f.first.execution.flag1c8=1;f.heap.pointerWords(f.world.global66a85c)[0]=f.first;
  assert.equal(createNativeWorldAdmissionRealization(f.world).unavailableLoaded(0),true);
  f.first.execution.flag1c8=0;assert.equal(createNativeWorldAdmissionRealization(f.world).unavailableLoaded(0),false);
 });
 
 test('realization snapshot preserves borrowed actor pointers and source unavailable filtering',async()=>{
- const {createNativeWorldAdmissionRealization}=await import('../../web/native-world-admission-realization.js');
- const {nativeLoadInfoRows}=await import('../../web/native-breed-load-info.js');
+ const {createNativeWorldAdmissionRealization}=await import('../../web/petz/native-world-admission-realization.js');
+ const {nativeLoadInfoRows}=await import('../../web/petz/native-breed-load-info.js');
  const f=populatedFixture();f.world.global66a85c=f.world.allocateNativePetConstruction(8);f.world.global66a860=2;
  f.heap.pointerWords(f.world.global66a85c)[0]=f.first;f.heap.pointerWords(f.world.global66a85c)[1]=f.second;
  f.first.execution.field3e16=43;f.second.execution.field3e16=43;f.second.execution.flag1c8=1;
@@ -142,7 +142,7 @@ test('realization snapshot preserves borrowed actor pointers and source unavaila
 });
 
 test('non-adoption realization forwards signed breed identifier and startup flag to actual insertion boundary',async()=>{
- const {createNativeWorldAdmissionRealization}=await import('../../web/native-world-admission-realization.js');
+ const {createNativeWorldAdmissionRealization}=await import('../../web/petz/native-world-admission-realization.js');
  const f=populatedFixture(),target={};Object.assign(f.shell,{flag2b:0,field274:0});f.world.global66aacc=target;
  f.world.getNativeApplicationGlobals=()=>({flag10:0});const calls=[];f.world.insertNativeAdoptionPet4ddfe0=(...args)=>calls.push(args);
  createNativeWorldAdmissionRealization(f.world).admit(40000,{field0:0});
@@ -150,8 +150,8 @@ test('non-adoption realization forwards signed breed identifier and startup flag
 });
 
 test('new actor realization uses actual download library, rebinds PetzInfo ring, and initializes before flag publication',async()=>{
- const {createNativeWorldAdmissionRealization}=await import('../../web/native-world-admission-realization.js');
- const {nativeLoadInfoRows}=await import('../../web/native-breed-load-info.js');
+ const {createNativeWorldAdmissionRealization}=await import('../../web/petz/native-world-admission-realization.js');
+ const {nativeLoadInfoRows}=await import('../../web/petz/native-breed-load-info.js');
  const f=populatedFixture();f.shell.flag11=0;
  const row=nativeLoadInfoRows(f.world.global66aa00)[0];row.field202.set(Buffer.from('\\Resource\\Catz\\Fixture.cat\0'));row.field308=0;row.field310=0;
  Object.assign(f.world,{global66a598:f.world.global66aa00,global66a59c:2,global66a5a0:2,getShlGlobals:()=>null,getNativeWorldAdmissionStackBytes:n=>new Uint8Array(n).fill(0xa5)});
@@ -167,9 +167,9 @@ test('new actor realization uses actual download library, rebinds PetzInfo ring,
 });
 
 test('selected native actor initialization failure dispatches actor deletion and transfers native error globals',async()=>{
- const {createNativeWorldAdmissionRealization}=await import('../../web/native-world-admission-realization.js');
- const {nativeLoadInfoRows}=await import('../../web/native-breed-load-info.js');
- const {createNativeReferenceLink}=await import('../../web/native-reference-link.js');
+ const {createNativeWorldAdmissionRealization}=await import('../../web/petz/native-world-admission-realization.js');
+ const {nativeLoadInfoRows}=await import('../../web/petz/native-breed-load-info.js');
+ const {createNativeReferenceLink}=await import('../../web/petz/native-reference-link.js');
  const f=populatedFixture();f.shell.flag11=0;const row=nativeLoadInfoRows(f.world.global66aa00)[0];row.field202.set(Buffer.from('Fixture.cat\0'));
  Object.assign(f.world,{global66a598:f.world.global66aa00,global66a59c:2,global66a5a0:2,getShlGlobals:()=>null,getNativeWorldAdmissionStackBytes:n=>new Uint8Array(n).fill(0xa5),global6696c0:7,global6696c4:0,loadLibraryA:()=>({}),getProcAddress:()=>({})});
  const actor=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution,r=s.field4b58;s.field0={address:0x5b88c0};r.field0={address:0x5a79ec};r.field4=r;r.field8=r;r.fieldc=null;
@@ -180,7 +180,7 @@ test('selected native actor initialization failure dispatches actor deletion and
 });
 
 test('admission snapshot captures inversion before actor callback and reloads predicate index afterward',async()=>{
- const {createNativeWorldAdmissionRealization}=await import('../../web/native-world-admission-realization.js');
+ const {createNativeWorldAdmissionRealization}=await import('../../web/petz/native-world-admission-realization.js');
  const f=populatedFixture(),a={execution:{field0:{address:123}}};f.world.global66a860=1;f.heap.pointerWords(f.world.global66a85c)[0]=a;
  let scratch;f.world.getNativeWorldAdmissionStackBytes=n=>(scratch=new Uint8Array(n).fill(0xa5));
  const calls=[];f.world.invokeNativeSceneCandidateActorVirtual=(actor,table,slot)=>{calls.push(slot);if(slot===0x68){new DataView(scratch.buffer).setInt32(12,2,true);return 0;}return 1;};

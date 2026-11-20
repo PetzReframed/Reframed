@@ -35,7 +35,7 @@ OUT = ROOT / 'local/dog-dance'
 # The Music Box in the room (flags 3c70..3c72, lid 3c78.., button 3c88.., plan id 3c68,
 # state id 3c6c, patched pet 3ce0) and the dog (state +3d04, downloaded actions +338c,
 # downloaded frames on its resource +3080 +17c, current frame +3084 and action +3030).
-MUSIC = """async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js'),{isNativeBreedVtable}=await import('/native-breed-startup-values.js'),{createNativePetSocialAwareness}=await import('/native-pet-social-awareness.js');
+MUSIC = """async R=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js'),{isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js'),{createNativePetSocialAwareness}=await import('/petz/native-pet-social-awareness.js');
  const{world:w,heap:h,manager:m}=R.owners,area=w.global66a820,cursor=w.global66a338,all=m.actors.slice(0,m.actorCount).filter(Boolean),tok=x=>x?h.token(x):0;
  const box=all.find(a=>{try{return nativeFamilyRoomToyKind(a.execution.field0)==='musicbox';}catch{return false;}}),dog=all.find(a=>{try{return isNativeBreedVtable(a.execution.field0)&&a.execution.field3b58?.fieldc===area;}catch{return false;}});
  let b=null;if(box){const s=box.execution;b={inArea:s.field3b64===area,held:s.field3c38===cursor,toggle:s.flag3c70,open:s.flag3c71,playing:s.flag3c72,lid:[s.field3c78,s.field3c7c,s.field3c80,s.field3c84],button:[s.field3c88,s.field3c8c,s.field3c90,s.field3c94],rect:[s.field140,s.field144,s.field148,s.field14c],plan:s.field3c68,state:s.field3c6c,patched:tok(s.field3ce0)===tok(dog)&&!!dog};}

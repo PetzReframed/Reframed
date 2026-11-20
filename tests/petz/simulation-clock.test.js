@@ -1,4 +1,4 @@
-import { SimulationClock } from "/simulation-clock.js";
+import { SimulationClock } from "/petz/simulation-clock.js";
 
 export default async function runSimulationClockTests(test, equal, assert) {
   await test("simulation clock preserves bounded 1x deltas, including a zero timestamp", () => {

@@ -1,11 +1,11 @@
-import {NATIVE_CURSOR_TABLES} from '../../web/native-cursor-construction.js';
-import {nativePictureFrameTables} from '../../web/native-family-room-picture-frame.js';
-import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
+import {NATIVE_CURSOR_TABLES} from '../../web/petz/native-cursor-construction.js';
+import {nativePictureFrameTables} from '../../web/petz/native-family-room-picture-frame.js';
+import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetStateLocomotion} from '../../web/native-pet-state-locomotion.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetStateLocomotion} from '../../web/petz/native-pet-state-locomotion.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import {existsSync} from 'node:fs';
 import {GAME,originalGetSpeed,familyToyRoots,familyToyRows} from './native-family-toy-get-speed.js';
 
@@ -233,10 +233,10 @@ test('Case avoidance native failure retires the temporary and retains the publis
  assert.throws(()=>f.api.execute(f.actor,0,0),e=>e===failure);assert.equal(f.s.flag3dc4,1);assert.equal(head.field4,head);assert.equal(head.field8,head);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
-import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {NATIVE_DOOR_TABLES} from '../../web/native-adoption-door.js';
-import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {NATIVE_LAIR_TABLES} from '../../web/native-family-room-lair.js';
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {NATIVE_DOOR_TABLES} from '../../web/petz/native-adoption-door.js';
+import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {NATIVE_LAIR_TABLES} from '../../web/petz/native-family-room-lair.js';
 test('verified Mouse, Door, Case and Lair inherit exact live binary64 target speed',()=>{
  const f=fixture(),bytes=f.heap.bytes(f.actor,0x3bd0,8),data=new DataView(bytes.buffer,bytes.byteOffset,8);
  for(const table of[NATIVE_MOUSE_SPRITE_TABLES.root,NATIVE_DOOR_TABLES.root,NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root]){for(const speed of[-25.5,-0,0,Infinity,-Infinity,NaN]){data.setFloat64(0,speed,true);assert.ok(Object.is(f.api.invoke(f.actor,table,0x27c),speed));}assert.throws(()=>f.api.invoke(f.actor,{...table},0x27c),/invokeUnknownNativePetLocomotionVirtual.*slot0x27c/);}
@@ -316,7 +316,7 @@ test('5252b6 offsets the utility target from the target through +374, +318 and s
  const at=calls.findIndex(c=>c[0]===0x374);assert.ok(at>=0);assert.deepEqual(calls.slice(at,at+4),[[0x374],[0x318],[0x3e0,30,40,96,7,-9,1],['helper',55,66]]);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 test('5253c0 moving-target lead projects the last two +97c points and stores a reachable lead point',async()=>{
- const {createNativeReferenceLink}=await import('../../web/native-reference-link.js');
+ const {createNativeReferenceLink}=await import('../../web/petz/native-reference-link.js');
  for(const [size,accepted] of [[20,true],[10,false]]){
   const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual,head={},target={execution:{field0:{address:0x5b92d8}},field130:{field4:0}},calls=[];head.field4=head;head.field8=head;
   f.s.field3dd4=target;f.s.field3d84=3;f.s.field302c=77;f.s.field3e04=size;f.s.field3d8c=-1;
@@ -341,7 +341,7 @@ test('5253c0 moving-target lead projects the last two +97c points and stores a r
 });
 
 test('a reached Enchanted Box or Haunted Box answers its inherited speed (+27c, 420b50)',async()=>{
- const {nativeEnchantedBoxTables}=await import('../../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../../web/native-enchanted-box-resource-inventory.js');
+ const {nativeEnchantedBoxTables}=await import('../../web/petz/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../../web/petz/native-enchanted-box-resource-inventory.js');
  const f=fixture(),bytes=f.heap.bytes(f.actor,0x3bd0,8),data=new DataView(bytes.buffer,bytes.byteOffset,8);
  for(const row of NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY){const table=nativeEnchantedBoxTables({container:row.container,sha256:row.sha256}).root;
   for(const speed of[-25.5,-0,0,50,NaN]){data.setFloat64(0,speed,true);assert.ok(Object.is(f.api.invoke(f.actor,table,0x27c),speed));}
@@ -351,7 +351,7 @@ test('a reached Enchanted Box or Haunted Box answers its inherited speed (+27c, 
 
 test('scene props, Kitchen cabinets and module lairs expose their stored binary64 speed (+27c GetSpeed 420b50)',async()=>{
  // Scene soak: a cat in the Kitchen walked to a window and asked its +27c.
- const {registerNativeKitchenPropTables}=await import('../../web/native-kitchen-prop-tables.js'),{NATIVE_KITCHEN_CABINET_TABLES}=await import('../../web/native-kitchen-cabinet.js');
+ const {registerNativeKitchenPropTables}=await import('../../web/petz/native-kitchen-prop-tables.js'),{NATIVE_KITCHEN_CABINET_TABLES}=await import('../../web/petz/native-kitchen-cabinet.js');
  const module={container:'Area/Kitchen.env'},t=rva=>Object.freeze({module,rva}),row={window:{root:t(0x56b0),host:t(0x567c)},sink:{root:t(0x5a2c),host:t(0x59f8)},film:t(0x59cc)};registerNativeKitchenPropTables(row);
  const f=fixture(),bytes=f.heap.bytes(f.actor,0x3bd0,8),data=new DataView(bytes.buffer,bytes.byteOffset,8);
  for(const table of[row.window.root,row.sink.root,NATIVE_KITCHEN_CABINET_TABLES.root])for(const speed of[-3,0,12.5]){data.setFloat64(0,speed,true);assert.equal(f.api.invoke(f.actor,table,0x27c),speed);}

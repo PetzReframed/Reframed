@@ -1,7 +1,7 @@
 """Interlaced (Adam7) PNG pictures: the port's reader against the browser's own decoder, and in a picture frame.
 
 1. No game. Interlaced PNGs made here (8-bit RGB, grey of 1, 2, 4 and 8 bits, palettes of 1, 2, 4 and 8 bits; every
-   width and height from 1 to 9, and two larger pictures) are converted by web/browser-picture-png.js and decoded by
+   width and height from 1 to 9, and two larger pictures) are converted by web/shared/browser-picture-png.js and decoded by
    the browser itself (createImageBitmap onto a canvas): every pixel must be the same. The browser's decoder is an
    independent Adam7 implementation, so this also checks the pictures made here. Opaque pictures without colour
    chunks only: there the two must agree exactly.
@@ -26,7 +26,7 @@ from tests.petz.check_browser_frame_picture_backup import Game, STORED
 
 ADAM7 = [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)]
 KINDS = [(2, 8), (0, 1), (0, 2), (0, 4), (0, 8), (3, 1), (3, 2), (3, 4), (3, 8)]
-COMPARE = r"""async files=>{const {browserPngToBmp}=await import('/browser-picture-png.js');let pixels=0;
+COMPARE = r"""async files=>{const {browserPngToBmp}=await import('/shared/browser-picture-png.js');let pixels=0;
  for(const [name,bytes]of files){const png=Uint8Array.from(bytes),bmp=browserPngToBmp(png),d=new DataView(bmp.buffer),w=d.getInt32(18,true),h=d.getInt32(22,true),stride=(w*3+3)&~3;
   const image=await createImageBitmap(new Blob([png],{type:'image/png'}),{colorSpaceConversion:'none',premultiplyAlpha:'none'});if(image.width!==w||image.height!==h)throw Error(name+': size '+image.width+' x '+image.height);
   const context=new OffscreenCanvas(w,h).getContext('2d',{willReadFrequently:true});context.drawImage(image,0,0);const rgba=context.getImageData(0,0,w,h).data;image.close();
@@ -76,7 +76,7 @@ def run(browser, origin, runtime, out):
     result = {'runtime': runtime}
     page = browser.new_page(); errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
     try:
-        page.goto(origin + '/browser-picture-png.js'); result['browserDecoder'] = page.evaluate(COMPARE, cases()); assert not errors, errors
+        page.goto(origin + '/shared/browser-picture-png.js'); result['browserDecoder'] = page.evaluate(COMPARE, cases()); assert not errors, errors
     finally:
         page.close()
     print(json.dumps({'stage': 'interlaced-png-decoder', 'result': result['browserDecoder']}), flush=True)

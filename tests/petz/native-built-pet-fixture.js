@@ -2,22 +2,22 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';import {fileURLToPath} from 'node:url';import {createHash} from 'node:crypto';import {existsSync,readFileSync} from 'node:fs';
 import {createAdoptionAudioFixture,createAdoptionTestAudioContext} from './native-adoption-audio-fixture.js';
 import {runNativeSavedPetWorldFixture} from './native-saved-pet-world-fixture.js';
-import {createNativeAdoptionPetInsertion} from '../../web/native-adoption-pet-insertion.js';
-import {createNativeAdoptionAdoptNow} from '../../web/native-adoption-adopt-now.js';
-import {createNativePetNewInfo} from '../../web/native-pet-new-info.js';
-import {createNativePetBiorhythmUpdate} from '../../web/native-pet-biorhythm-update.js';
-import {createNativePetLnzGeometry} from '../../web/native-pet-lnz-geometry.js';
-import {createNativePetSaveCoordinator} from '../../web/native-pet-save-coordinator.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
-import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/browser-system-time.js';
-import {createNativeScreenSurface} from '../../web/native-screen-surface.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {createNativeLineScanlines} from '../../web/native-line-scanlines.js';
-import {createNativeBallzDrawing} from '../../web/native-ballz-drawing.js';
+import {createNativeAdoptionPetInsertion} from '../../web/petz/native-adoption-pet-insertion.js';
+import {createNativeAdoptionAdoptNow} from '../../web/petz/native-adoption-adopt-now.js';
+import {createNativePetNewInfo} from '../../web/petz/native-pet-new-info.js';
+import {createNativePetBiorhythmUpdate} from '../../web/petz/native-pet-biorhythm-update.js';
+import {createNativePetLnzGeometry} from '../../web/petz/native-pet-lnz-geometry.js';
+import {createNativePetSaveCoordinator} from '../../web/petz/native-pet-save-coordinator.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
+import {createNativeScreenSurface} from '../../web/petz/native-screen-surface.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {createNativeLineScanlines} from '../../web/petz/native-line-scanlines.js';
+import {createNativeBallzDrawing} from '../../web/petz/native-ballz-drawing.js';
 import {installNativeWorldFrameScratch} from './native-world-frame-fixture.js';
-import {createNativeLnzLoading} from '../../web/native-lnz-loading.js';
-import {nativePigsBunniesFilePath} from '../../web/native-pigs-bunnies.js';
+import {createNativeLnzLoading} from '../../web/petz/native-lnz-loading.js';
+import {nativePigsBunniesFilePath} from '../../web/petz/native-pigs-bunnies.js';
 
 const root=fileURLToPath(new URL('../..',import.meta.url));
 export const nativeSavedPetWorldPython=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;
@@ -59,7 +59,7 @@ async function adopt({name,species='cat',breed,sex,age=null,traits={},lnzSeed=nu
   for(const n of['AdoptionPetInsertion','AdoptionAdoptNow','PetSaveCoordinator','PetPicture','SurfaceDibExport','PetRegistryIdentity'])world['getNative'+n+'StackBytes']=(...a)=>new Uint8Array(a.at(-1)).fill(0xa5);
   world.getNativeBallzBitmapStackBytes=(_actor,n)=>new Uint8Array(n).fill(0xa5);world.getNativeRuntimeMemory=()=>heap;
   // Production's other automatic-stack providers (each takes its size last), as the startup Mice install them.
-  const application=readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8');
+  const application=readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8');
   for(const n of new Set([...[...application.matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1))),...[...application.matchAll(/getNative(\w+)StackBytes[=:]/g)].map(m=>m[1])]))world[`getNative${n}StackBytes`]??=(...a)=>new Uint8Array(a.at(-1)).fill(0xa5);
   // The drawing globals the saved-pet world sets after its admission; Adopt Now draws the pet's picture.
   world.global663328=createNativeScreenSurface(world).constructGlobals(heap.registerStaticStorage(new Uint8Array(96)));world.global663530=heap.registerStaticStorage(new Uint8Array(8385));world.global66561c=0;world.global668e20=128;world.global6443bc=0x3f800000;

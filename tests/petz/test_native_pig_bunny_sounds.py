@@ -1,6 +1,6 @@
 """The pig and bunny sound row tables against the installed sound lists.
 
-web/native-pig-bunny-sounds.js maps a pig's or bunny's young rows (newborn, infant
+web/petz/native-pig-bunny-sounds.js maps a pig's or bunny's young rows (newborn, infant
 and the puppy/kitten bands, which name sharedsnd puppy, kitten, high and med
 recordings) and the pig's dog-voice rows (sharedsnd\\low) to rows of its own list.
 Every source row must name such a recording, every target row a Pig.dog recording
@@ -21,7 +21,7 @@ RESOURCE = Path(r"D:\Others\Petz 5\Resource")
 PIG, BUNNY = RESOURCE / "Dogz" / "Pig.dog", RESOURCE / "Catz" / "Bunny.cat"
 ROOT = Path(__file__).parents[2]
 NODE = r"C:\Program Files\nodejs\node.exe"
-DUMP = ("import('./web/native-pig-bunny-sounds.js').then(m=>console.log(JSON.stringify({...Object.fromEntries("
+DUMP = ("import('./web/petz/native-pig-bunny-sounds.js').then(m=>console.log(JSON.stringify({...Object.fromEntries("
         "Object.entries(m.NATIVE_PIG_BUNNY_SOUND_ROWS).map(([k,v])=>[k,[...v]])),files:m.NATIVE_BUNNY_SOUND_FILES})))")
 
 

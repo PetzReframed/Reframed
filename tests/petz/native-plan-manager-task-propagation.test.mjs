@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {claimNativeTaskContinuation} from '../../web/native-runtime-continuation.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {claimNativeTaskContinuation} from '../../web/petz/native-runtime-continuation.js';
 const names='sleep-on-sprite play-with-captured-sprite peer-combat adoption-kit-faceoff push-with-nose snag-hang-from-sprite hairball giving-gifts naughty-make-a-mess naughty-metascript malto-script cursor-affection bat-eyes in-basket'.split(' ');
 const factories=await Promise.all(names.map(async name=>Object.values(await import(`../../web/native-plan-${name}.js`)).find(x=>typeof x==='function')));
 function fixture(index){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),manager={field0:{address:0x5bf1ec},field10:actor},plan={field4:index+1,field34:1,field38:3},events=[],intent={kind:'durable-save'},services={...heap.hostServices,invokeNativePickUpPlanManagerVirtual:function*(a,m,t,slot){assert.equal(this,world);assert.equal(a,actor);assert.equal(m,manager);assert.equal(t,manager.field0);assert.equal(slot,0x58);events.push('begin');yield intent;events.push('end');}};services.invokeNativeCatMomentPlanManagerVirtual=function*(m,t,slot){return yield* services.invokeNativePickUpPlanManagerVirtual.call(this,actor,m,t,slot);};actor.execution.field0={address:0x5b88c0};actor.execution.field3d50=manager;const world=new Proxy(services,{get(o,k){return typeof k==='string'&&/^getNative.*StackBytes$/.test(k)?n=>new Uint8Array(n):o[k];}}),api=factories[index](world);return{heap,actor,plan,manager,world,api,events,intent,args:[actor,plan,...(names[index]==='peer-combat'?[11]:[])]};}

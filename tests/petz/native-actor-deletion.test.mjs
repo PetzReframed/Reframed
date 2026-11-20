@@ -1,16 +1,16 @@
-import {createNativeHartConstruction} from '../../web/native-hart-construction.js';
-import {createNativeFamilyRoomLair} from '../../web/native-family-room-lair.js';
-import {createNativePetUtilitySprites} from '../../web/native-pet-utility-sprites.js';
+import {createNativeHartConstruction} from '../../web/petz/native-hart-construction.js';
+import {createNativeFamilyRoomLair} from '../../web/petz/native-family-room-lair.js';
+import {createNativePetUtilitySprites} from '../../web/petz/native-pet-utility-sprites.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeBreedStartupValues,NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/native-breed-startup-values.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetConstruction} from '../../web/native-pet-construction.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeBreedStartupValues,NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetConstruction} from '../../web/petz/native-pet-construction.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 const original={skip:!process.env.PETZ_GAME_DIR};
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={flag2c:0,flag2d:1,field2c8:null};

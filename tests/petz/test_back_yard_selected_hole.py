@@ -4,7 +4,7 @@ from tests.petz.check_browser_native_back_yard_selected_hole import (
 
 class SelectedHole(unittest.TestCase):
     def test_load_observer_copies_initial_defaults_after_one_original_call(self):
-        source=(ROOT/'web/native-host-saved-objects.js').read_text()
+        source=(ROOT/'web/petz/native-host-saved-objects.js').read_text()
         observed=load_observer(source)
         start=observed.index('const restored=')
         end=observed.index('});}',start)+4
@@ -36,7 +36,7 @@ console.log(JSON.stringify(row));
         with self.assertRaises(AssertionError):load_observer(source.replace("use('makeNativeHostSavedHole'","use('changed'"))
 
     def test_capture_selection_is_inside_successful_same_generation_record(self):
-        source=(ROOT/'web/browser-native-application.js').read_text()
+        source=(ROOT/'web/petz/browser-native-application.js').read_text()
         observed=checkpoint_observer(source)
         self.assertIn('...rows,selected:globalThis.__yardSelectedObserve?.()??null,storageKey:storageNamespace+":world-checkpoint.v1",checkpoint:optionStorage.getItem',observed)
         self.assertEqual(observed.count('selected:globalThis.__yardSelectedObserve'),1)

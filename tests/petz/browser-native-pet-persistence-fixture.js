@@ -1,12 +1,12 @@
-import {openBrowserNativePetStorage} from '../../web/browser-native-pet-storage.js';
-import {openBrowserFileLibrary} from '../../web/browser-file-library.js';
-import {createBrowserNativePetPersistence} from '../../web/browser-native-pet-persistence.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createNativePetSaveCoordinator} from '../../web/native-pet-save-coordinator.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
+import {openBrowserNativePetStorage} from '../../web/petz/browser-native-pet-storage.js';
+import {openBrowserFileLibrary} from '../../web/petz/browser-file-library.js';
+import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createNativePetSaveCoordinator} from '../../web/petz/native-pet-save-coordinator.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 export async function verifyBrowserNativePetPersistence({world,heap,actor,descriptor,info,original,assert}){
  const unique=crypto.randomUUID(),name='native-live-heads-'+unique,library=await openBrowserFileLibrary({name:'native-live-blobs-'+unique});let store=await openBrowserNativePetStorage({library,name});
  const before=heap.diagnostics(),frames=heap.stackDiagnostics().frames,priorScratch=world.getNativePetSaveCoordinatorStackBytes,priorFlag=world.global6587d0;

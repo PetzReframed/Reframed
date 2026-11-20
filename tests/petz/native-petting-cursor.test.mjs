@@ -1,9 +1,9 @@
-import {nativeFamilyRoomToyTables} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
+import {nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativePettingCursor, NATIVE_PETTING_CURSOR_COMMANDS as commands }
-  from "../../web/native-petting-cursor.js";
+  from "../../web/petz/native-petting-cursor.js";
 
 function fixture() {
   const actor = {}, cursor = { execution: { flag18: 0 } }, events = [];

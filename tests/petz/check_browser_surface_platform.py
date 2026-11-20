@@ -18,14 +18,14 @@ def main():
   browser=p.chromium.launch(channel='msedge',headless=True)
   page=browser.new_page();page.route(ORIGIN+'/**',route);page.goto(ORIGIN)
   result=page.evaluate("""async()=>{
-   const {createBrowserSurfacePlatform}=await import('/browser-surface-platform.js');
-   const {createNativeRuntimeMemory}=await import('/native-runtime-memory.js');
-   const {createNativeSurfaceFill}=await import('/native-surface-fill.js');
-   const {createNativeSurfaceBlit}=await import('/native-surface-blit.js');
-   const {createNativeSurfaceCircle}=await import('/native-surface-circle.js');
-   const {createNativeScreenSurface}=await import('/native-screen-surface.js');
-   const {createNativeWorldRendererSurfaces}=await import('/native-world-renderer-surfaces.js');
-   const {createNativeHeapRecordViews}=await import('/native-actor-storage.js');
+   const {createBrowserSurfacePlatform}=await import('/petz/browser-surface-platform.js');
+   const {createNativeRuntimeMemory}=await import('/shared/native-runtime-memory.js');
+   const {createNativeSurfaceFill}=await import('/petz/native-surface-fill.js');
+   const {createNativeSurfaceBlit}=await import('/petz/native-surface-blit.js');
+   const {createNativeSurfaceCircle}=await import('/petz/native-surface-circle.js');
+   const {createNativeScreenSurface}=await import('/petz/native-screen-surface.js');
+   const {createNativeWorldRendererSurfaces}=await import('/petz/native-world-renderer-surfaces.js');
+   const {createNativeHeapRecordViews}=await import('/petz/native-actor-storage.js');
    const m=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),a=createBrowserSurfacePlatform(m),alloc=n=>m.hostServices.allocateNativePetConstruction(n);
    const info=alloc(1064),d=new DataView(info.buffer),out=alloc(4),surface=alloc(0xac);
    d.setUint32(0,40,true);d.setInt32(4,2,true);d.setInt32(8,2,true);d.setUint16(12,1,true);d.setUint16(14,24,true);

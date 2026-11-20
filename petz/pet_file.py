@@ -1,7 +1,7 @@
 """Strict reader for one Petz 5 adopted-pet file (.pet, version 0xacb0003).
 
 Rehoming (petz/rehoming.py) treats every uploaded pet as hostile input. The
-native loader (web/native-pet-save-deserialization.js and the readers it
+native loader (web/petz/native-pet-save-deserialization.js and the readers it
 composes) trusts its counts and lengths: a file with valid checksums but a
 huge or negative count makes it allocate or loop without bound. This reader
 walks the whole file in the native StreamIn order and accepts only what the
@@ -9,7 +9,7 @@ game's own writer produces for a standalone adopted pet: the exact fixed
 counts, bounded variable counts and strings, the three section markers, both
 checksums, the picture marker, one 108x80 24-bit picture and nothing after it.
 A dependent newborn, or a mother whose newborns are stored in her file, is
-refused (the game never lets either be returned). web/browser-rehoming-pet-file.js
+refused (the game never lets either be returned). web/petz/browser-rehoming-pet-file.js
 is the same reader for the browser; tests keep the two in step.
 
 sanitize() rewrites the text the previous owner typed: the owner name (Petz

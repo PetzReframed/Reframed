@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserPetAutosave} from '../../web/browser-pet-autosave.js';
-import {createBrowserPetAutosaveSettings} from '../../web/browser-pet-autosave-settings.js';
+import {createBrowserPetAutosave} from '../../web/petz/browser-pet-autosave.js';
+import {createBrowserPetAutosaveSettings} from '../../web/petz/browser-pet-autosave-settings.js';
 
 function fixture(options={}){
  let time=0,safe=true,calls=0,ticks=42;const events=[],settings=createBrowserPetAutosaveSettings();

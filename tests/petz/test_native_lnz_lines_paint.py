@@ -108,7 +108,7 @@ class NativeLnzLinesPaintTests(unittest.TestCase):
         node = root / ".venv" / "Lib" / "site-packages" / "playwright" / "driver" / "node.exe"
         program = r"""
 import fs from "node:fs";
-import {createNativeLnzLinesPaint,createNativeLnzPaintStorage} from "./web/native-lnz-lines-paint.js";
+import {createNativeLnzLinesPaint,createNativeLnzPaintStorage} from "./web/petz/native-lnz-lines-paint.js";
 const input=JSON.parse(fs.readFileSync(0,"utf8"));
 const lnz={field3220:0,field14:2,field37d4:new Int32Array(5120),field87d4:new Int32Array(5120),field35cc:new Uint8Array(512),
  field8dc:Array.from({length:512},()=>({field0:-1,field8:{field0:null,field4:0,field8:0}}))};
@@ -178,7 +178,7 @@ console.log(JSON.stringify({lines:Array.from({length:lnz.field37cc},(_,i)=>[...l
         node = root / ".venv" / "Lib" / "site-packages" / "playwright" / "driver" / "node.exe"
         program = r"""
 import fs from "node:fs";
-import {createNativeLnzLinesPaint,createNativeLnzPaintStorage} from "./web/native-lnz-lines-paint.js";
+import {createNativeLnzLinesPaint,createNativeLnzPaintStorage} from "./web/petz/native-lnz-lines-paint.js";
 const cases=JSON.parse(fs.readFileSync(0,"utf8"));
 const result=cases.map(values=>{
  const lnz={field14:2,field8dc:Array.from({length:512},()=>({field8:{field0:null,field4:0,field8:0}}))};

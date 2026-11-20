@@ -19,7 +19,7 @@ LEGACY_SHA='d03540547e2705c4fc989b70d614604508c34033c9c1c21afb0dac8e8a4e43fe'
 KEY='petz-native.application.v1:world-checkpoint.v1'
 MODULES=['Toyz/Sponge.toy','Toyz/Towel.toy']
 STATE="""async R=>{const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820;
-const{isNativeSalonAreaTable}=await import('/native-salon-construction.js');
+const{isNativeSalonAreaTable}=await import('/petz/native-salon-construction.js');
 const live=m.actors.slice(0,m.actorCount).filter(Boolean),row=p=>({token:h.token(p),id:p.execution.field3694&65535,module:p.execution.field0?.module?.container,deleted:p.execution.flag1c8,direct:p.execution.field3b64===a});
 return{tick:R.snapshot().tick,salon:isNativeSalonAreaTable(a.field0),canonical:[a.fieldc6c,a.fieldc70].filter(Boolean).map(row),tools:live.filter(p=>['Toyz/Sponge.toy','Toyz/Towel.toy'].includes(p.execution.field0?.module?.container)).map(row),allTokens:live.map(p=>h.token(p))};}"""
 def one_pair(row):
@@ -60,7 +60,7 @@ def run(browser,origin,runtime,out,legacy):
         go('Family Room');s.wait(10);checkpoint('after-exit-checkpoint')
         go('Salon');s.wait(20);returned=state();save('reentry',state=returned);one_pair(returned)
         save('first-close',closed=strict_close());closed=True;checkpoint('after-close-checkpoint')
-        s.page.reload(wait_until='domcontentloaded');s.page.evaluate("async()=>{window.entryModule=await import('/app.js');}");closed=False
+        s.page.reload(wait_until='domcontentloaded');s.page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");closed=False
         start_reloaded_session(s);actual='worker' if application_worker(s.page) else 'main';assert actual==runtime
         go('Salon');s.wait(20);restored=state();save('reload',state=restored,actualRuntime=actual);one_pair(restored)
         save('final-close',closed=strict_close());closed=True;checkpoint('final-checkpoint')

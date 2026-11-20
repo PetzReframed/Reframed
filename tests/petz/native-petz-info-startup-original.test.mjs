@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';import {createHash} from 'node:crypto';
 import {runNativeStartupFixture} from './native-startup-fixture.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 
 test('sole-owned original Alley PetzInfo deletes its loaded native members and invalidates the pet reference',async context=>{
  const root=fileURLToPath(new URL('../..',import.meta.url)),python=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;

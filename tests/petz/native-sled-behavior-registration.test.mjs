@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeSledBehaviorRegistration,nativeSledBehaviorTables,NATIVE_SLED_MODULE_SHA256,isNativeSledBehaviorTable} from '../../web/native-sled-behavior-registration.js';
-import {initializeNativeBehaviorRegistryStorage,getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry,releaseNativeBehaviorRegistries} from '../../web/native-behavior-registry.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeSledBehaviorRegistration,nativeSledBehaviorTables,NATIVE_SLED_MODULE_SHA256,isNativeSledBehaviorTable} from '../../web/petz/native-sled-behavior-registration.js';
+import {initializeNativeBehaviorRegistryStorage,getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry,releaseNativeBehaviorRegistries} from '../../web/petz/native-behavior-registry.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeSledBehaviorStackBytes:n=>new Uint8Array(n).fill(0xa5)},module={container:'Toyz/Sled.toy',sha256:NATIVE_SLED_MODULE_SHA256},api=createNativeSledBehaviorRegistration(world),actor={execution:{field0:{module},field4:null,field3c68:-99,field3c6c:-99}},raw=heap.registerStackStorage(new Uint8Array(0x4c).fill(0xa5));const args=[actor,heap.bytes(raw,0x20,44),heap.bytes(raw,0x20,24),heap.bytes(raw,0xc,20),module];initializeNativeBehaviorRegistryStorage(world);return{heap,world,module,api,actor,raw,args};}
 const text=b=>new TextDecoder().decode(b.subarray(0,b.indexOf(0)));
 test('Sled descriptor constructors preserve goal/state padding, flags, codes and pointer-stable names',()=>{

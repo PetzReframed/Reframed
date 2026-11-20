@@ -1,9 +1,9 @@
-import {createNativeAdoptionDoor} from '../../web/native-adoption-door.js';
+import {createNativeAdoptionDoor} from '../../web/petz/native-adoption-door.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativeCaseGeometry} from '../../web/native-case-geometry.js';
-import {NATIVE_CASE_BUTTON_NAMES} from '../../web/native-case-button-frames.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeCaseGeometry} from '../../web/petz/native-case-geometry.js';
+import {NATIVE_CASE_BUTTON_NAMES} from '../../web/petz/native-case-button-frames.js';
 function setup(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0,getNativeCaseGeometryStackBytes:n=>new Uint8Array(n)},actor=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc)),s=actor.execution,raw=heap.bytes(s),dv=new DataView(raw.buffer,raw.byteOffset);for(const[o,n]of[[0x140,100],[0x144,200],[0x148,300],[0x14c,320]])dv.setInt32(o,n,true);raw[0x3bcc]=1;const names=['SizeBA',...NATIVE_CASE_BUTTON_NAMES,'ToyzA'],rows=names.map((name,index)=>{const bytes=new Uint8Array(24),d=new DataView(bytes.buffer);d.setInt16(0,10,true);d.setInt16(2,20,true);d.setUint16(8,120,true);d.setUint16(10,200,true);return{field10:name,field14:index,field1c:1,field18:bytes};});s.field3c24={fieldc:1,field112:0,field148:{field88:rows.length,field84:rows}};s.field3e04=50;s.field3e08=30;return{heap,world,actor,s,raw,dv,api:createNativeCaseGeometry(world)};}
 test('Case geometry updates ten buttons, nine grid cells and shared auxiliary bounds without geometry stubs',()=>{const f=setup(),before=f.heap.diagnostics();f.api.update(f.actor,0);assert.equal(f.s.flag3bcc,0);assert.deepEqual([f.s.field3c74,f.s.field3c78,f.s.field3c7c,f.s.field3c80],[89,320,889,440]);assert.deepEqual([f.s.field3de8,f.s.field3dec,f.s.field3df0,f.s.field3df4],[100,200,300,320]);const d=new DataView(f.heap.bytes(f.s.field3e0c).buffer,f.heap.bytes(f.s.field3e0c).byteOffset);assert.deepEqual([0,4,8,12].map(o=>d.getInt32(8*16+o,true)),[200,260,250,290]);assert.deepEqual([0,4,8,12].map(o=>f.dv.getInt32(0x3bb0+o,true)),[160,200,240,225]);assert.equal(f.heap.diagnostics().heapAllocations,before.heapAllocations);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('clean closed Case still recomputes narrow bounds and leaves button bytes untouched',()=>{const f=setup();f.raw[0x3bcc]=0;f.s.field3c60=2;f.s.field3c74=987;f.api.update(f.actor,0);assert.equal(f.s.field3c74,987);assert.deepEqual([0,4,8,12].map(o=>f.dv.getInt32(0x3bb0+o,true)),[100,247,122,273]);});

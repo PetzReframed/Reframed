@@ -1,9 +1,9 @@
 import {
   createNativeBallFrameConstruction,
   createNativeBallFrameStorage,
-} from "/native-ball-frame-construction.js";
-import { createNativeCartesianRecordStorage } from "/native-cartesian-buffers.js";
-import { NATIVE_REFERENCE_LINK_VTABLE } from "/native-reference-link.js";
+} from "/petz/native-ball-frame-construction.js";
+import { createNativeCartesianRecordStorage } from "/petz/native-cartesian-buffers.js";
+import { NATIVE_REFERENCE_LINK_VTABLE } from "/petz/native-reference-link.js";
 
 function fixture() {
   const bytes = new Uint8Array(0x554).fill(0xa5);

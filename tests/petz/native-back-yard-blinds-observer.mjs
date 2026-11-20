@@ -1,5 +1,5 @@
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {nativeBackYardTables} from '../../web/native-back-yard-construction.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {nativeBackYardTables} from '../../web/petz/native-back-yard-construction.js';
 let active=null;
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const meta=(p,fn)=>{try{return fn();}catch(e){p.error=String(e);return null;}};

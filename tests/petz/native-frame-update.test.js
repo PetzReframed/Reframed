@@ -1,7 +1,7 @@
-import { createNativeFrameUpdate, NATIVE_FRAME_UPDATE_SCOPE } from "/native-frame-update.js";
-import { createNativeStackCommandStep } from "/native-stack-playback.js";
-import { createNativeScriptQueue } from "/native-script-queue.js";
-import { createNativeStackBlocks } from "/native-stack-blocks.js";
+import { createNativeFrameUpdate, NATIVE_FRAME_UPDATE_SCOPE } from "/petz/native-frame-update.js";
+import { createNativeStackCommandStep } from "/petz/native-stack-playback.js";
+import { createNativeScriptQueue } from "/petz/native-script-queue.js";
+import { createNativeStackBlocks } from "/petz/native-stack-blocks.js";
 
 export default async function(test, equal, assert) {
   const ALIGN = 0x40000003, END = 0x40000063;

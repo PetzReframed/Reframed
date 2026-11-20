@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {mountNativeApplicationPage} from '../../web/native-application-page.js';
-import {createUiAvailability} from '../../web/ui-availability.js';
+import {mountNativeApplicationPage} from '../../web/petz/native-application-page.js';
+import {createUiAvailability} from '../../web/shared/ui-availability.js';
 // Reuse the existing minimal page DOM without importing its test registrations.
 const fixtureSource=readFileSync(new URL('./ui-availability.test.mjs',import.meta.url),'utf8');
 const fixtureStart=fixtureSource.indexOf('function dom(view={}){'),fixtureEnd=fixtureSource.indexOf('// Every button',fixtureStart);
 assert.ok(fixtureStart>=0&&fixtureEnd>fixtureStart);
 const dom=Function(fixtureSource.slice(fixtureStart,fixtureEnd)+';return dom;')();
-const source=readFileSync(new URL('../../web/native-application-page.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../web/petz/native-application-page.js',import.meta.url),'utf8');
 const descendants=node=>(node.children??[]).flatMap(child=>[child,...descendants(child)]);
 function mounted(){const f=dom({matchMedia:query=>({matches:query==='(pointer: coarse)',addEventListener(){},removeEventListener(){}})});f.session=mountNativeApplicationPage(f.root);f.page=f.root.children[0];f.layer=descendants(f.root).find(n=>n.dataset.gameControls==='true');f.viewport=f.layer.parentElement;f.workspace=f.viewport.children.find(n=>n['aria-label']==='Game area')??f.viewport.children[0];[f.nav]=f.layer.children;f.touch=f.page.children.find(n=>n.dataset.touchBar==='true');return f;}
 test('actual page owns the File menu over the game and the touch bar outside it, across native workspace replacement',()=>{

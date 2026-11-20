@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMenuStrings} from '../../web/native-menu-strings.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMenuStrings} from '../../web/petz/native-menu-strings.js';
 const text=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xcc)}),world={...heap.hostServices},api=createNativeMenuStrings(world);return{heap,world,api,str:r=>Buffer.from(heap.bytes(r.field0)).toString().split('\0')[0]};}
 test('CString self-assignment copies before freeing and captures the source pointer before allocation',()=>{const f=fixture(),r={field0:null};f.api.assignText(r,text('same'));const old=r.field0;f.api.assign(r,r);assert.equal(f.str(r),'same');assert.notEqual(r.field0,old);assert.throws(()=>f.heap.bytes(old),/freed/);const source={field0:r.field0},target={field0:null},alloc=f.world.allocateNativePetConstruction;f.world.allocateNativePetConstruction=n=>{source.field0=null;return alloc(n);};f.api.assign(target,source);assert.equal(f.str(target),'same');});

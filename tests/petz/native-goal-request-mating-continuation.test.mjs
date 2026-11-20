@@ -1,13 +1,13 @@
-import {createNativePetEmotions,createNativeEmotionManager} from '../../web/native-pet-emotions.js';
-import {createNativeGoalEmotionalExecution} from '../../web/native-goal-emotional-execution.js';
+import {createNativePetEmotions,createNativeEmotionManager} from '../../web/petz/native-pet-emotions.js';
+import {createNativeGoalEmotionalExecution} from '../../web/petz/native-goal-emotional-execution.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {composedFixture} from './native-mating-continuation-fixture.js';
-import {createNativePetManagers} from '../../web/native-pet-managers.js';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {createNativeGoalManagerRequest} from '../../web/native-goal-manager-request.js';
-import {createNativeGoalManagerCandidates,nativeGoalRequestRow} from '../../web/native-goal-manager-candidates.js';
-import {createNativePetBiorhythmGoals} from '../../web/native-pet-biorhythm-goals.js';
+import {createNativePetManagers} from '../../web/petz/native-pet-managers.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {createNativeGoalManagerRequest} from '../../web/petz/native-goal-manager-request.js';
+import {createNativeGoalManagerCandidates,nativeGoalRequestRow} from '../../web/petz/native-goal-manager-candidates.js';
+import {createNativePetBiorhythmGoals} from '../../web/petz/native-pet-biorhythm-goals.js';
 for(const entry of ['request','biorhythm','emotion'])for(const fail of[false,true])test(entry+' actual selection/insertion retains caller across queued Mate '+(fail?'failure':'success'),()=>{
  const f=composedFixture(),w=f.world,a=f.mother,s=a.execution,make=()=>createNativePetManagers(a,w).constructGoalManager(w.allocateNativePetConstruction(0x174)),gm=make();gm.field10=a;gm.flag20=1;s.field3d50=gm;s.field338c=0;s.field3ce4=0;
  const head=constructNativeSpriteReference({});Object.defineProperty(f.father,'field130',{value:{field4:0},configurable:true});w.resolveReferenceLinkHead=()=>head;

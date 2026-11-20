@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativePetCaseZSort } from '../../web/native-pet-case-z-sort.js';
-import { NATIVE_AREA_TABLES } from '../../web/native-area-construction.js';
-import { constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE } from '../../web/native-reference-link.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
+import { createNativePetCaseZSort } from '../../web/petz/native-pet-case-z-sort.js';
+import { NATIVE_AREA_TABLES } from '../../web/petz/native-area-construction.js';
+import { constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE } from '../../web/petz/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
 
 test('Case z-sort reads actual Case bounds live and returns native midpoint',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0},actor=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc)),api=createNativePetCaseZSort(world),s=actor.execution;

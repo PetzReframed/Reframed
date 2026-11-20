@@ -6,18 +6,18 @@
 // checks (tests/petz/check_browser_vase_send.py) run the transfer in the game.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {createNativeMarbleVase} from '../../web/native-marble-vase.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
-import {createBrowserOptionFilePlatform} from '../../web/browser-option-file-platform.js';
-import {createNativeFamilyRoomToyInitialization} from '../../web/native-family-room-toy-initialization.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createUiAvailability} from '../../web/ui-availability.js';
-import {createNativeVaseSend,nativeVaseSendPoint,nativeVaseSendOrder,NATIVE_VASE_SEND_CONTROL} from '../../web/native-vase-send.js';
-import {browserVaseSendRows} from '../../web/browser-vase-send.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {createNativeMarbleVase} from '../../web/petz/native-marble-vase.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
+import {createBrowserOptionFilePlatform} from '../../web/petz/browser-option-file-platform.js';
+import {createNativeFamilyRoomToyInitialization} from '../../web/petz/native-family-room-toy-initialization.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createUiAvailability} from '../../web/shared/ui-availability.js';
+import {createNativeVaseSend,nativeVaseSendPoint,nativeVaseSendOrder,NATIVE_VASE_SEND_CONTROL} from '../../web/petz/native-vase-send.js';
+import {browserVaseSendRows} from '../../web/petz/browser-vase-send.js';
 
 const ansi=s=>new TextEncoder().encode(s+'\0'),text=b=>new TextDecoder().decode(b).split('\0')[0];
 const module=name=>inventory.find(r=>r.container===`Toyz/${name}.toy`);

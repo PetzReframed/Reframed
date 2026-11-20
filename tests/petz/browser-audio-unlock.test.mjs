@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserAudioUnlock} from '../../web/browser-audio-unlock.js';
+import {createBrowserAudioUnlock} from '../../web/petz/browser-audio-unlock.js';
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 test('failed audio activation retries on later gestures and recovers subsequent interruptions',async()=>{
  const target=new EventTarget();let calls=0;const audio={state:'suspended',resume(){calls++;if(calls===1)return Promise.reject(Error('denied'));this.state='running';return Promise.resolve();}},unlock=createBrowserAudioUnlock({audio,target});

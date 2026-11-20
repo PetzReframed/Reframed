@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeClothesCloset} from '../../web/native-clothes-closet.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeClothesCloset} from '../../web/petz/native-clothes-closet.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 
 // Captured first-entry Salon geometry. The native cell centers lie outside ToysA.
 function fixture(){

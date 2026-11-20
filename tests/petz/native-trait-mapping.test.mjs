@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeTraitMapping } from '../../web/native-trait-mapping.js';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativePetTrickSelection } from '../../web/native-pet-trick-selection.js';
+import { createNativeTraitMapping } from '../../web/petz/native-trait-mapping.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativePetTrickSelection } from '../../web/petz/native-pet-trick-selection.js';
 
 const value = (extra = {}) => ({ field4: 40, field8: 7, fieldc: 100, flag10: 1,
   flag11: 0, flag12: 0, field14: 20, field18: 1, field1c: 100, ...extra });

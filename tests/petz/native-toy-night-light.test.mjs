@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {nativeStackStorage} from '../../web/native-stack-storage.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {createNativeToyNightLight,isNativeNightLightTable,isNativeNightLightHostTable,nativeNightLightName,NATIVE_NIGHT_LIGHT_MODULES} from '../../web/native-toy-night-light.js';
-import {nativePillowFilmstripTables,isNativePillowFilmstripTable} from '../../web/native-toy-resource-initialization.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {nativeStackStorage} from '../../web/petz/native-stack-storage.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {createNativeToyNightLight,isNativeNightLightTable,isNativeNightLightHostTable,nativeNightLightName,NATIVE_NIGHT_LIGHT_MODULES} from '../../web/petz/native-toy-night-light.js';
+import {nativePillowFilmstripTables,isNativePillowFilmstripTable} from '../../web/petz/native-toy-resource-initialization.js';
 // Cat Night Light.toy and Paw Night Light.toy: Sprite_Cloc 495be0 with the module bodies
 // +40 100011f0, +198 100014b0, +19c 10001790, +1ac 10001b40 and Host +8 100015d0.
 const find=name=>NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container===name);
@@ -106,7 +106,7 @@ test('SetHoldPoint centres the draw rectangle on the point and FixRects follows 
 test('the drop query matches its Match table by address after the drop-target search used the same table',async()=>{
  // Browser real-input drop: the drop-target search (4a7070) writes the world output predicate
  // (Match 5a79b8) into the heap first, so the light's Match record reads back that object.
- const {NATIVE_WORLD_OUTPUT_PREDICATE}=await import('../../web/native-world-frame-output.js');
+ const {NATIVE_WORLD_OUTPUT_PREDICATE}=await import('../../web/petz/native-world-frame-output.js');
  const f=fixture(),slot=f.world.allocateNativePetConstruction(4);f.heap.writePointer(slot,0,NATIVE_WORLD_OUTPUT_PREDICATE);
  const list=f.world.allocateNativePetConstruction(4);f.heap.writePointer(list,0,f.light);Object.assign(f.world.global66a820,{field110:list,field114:1,flag109:0,field10c:0});
  f.api.dropped(f.light,null,null);

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {createNativeCasePhases} from '../../web/native-case-phases.js';
-import {createNativeXmasTree} from '../../web/native-xmas-tree.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {createNativeCasePhases} from '../../web/petz/native-case-phases.js';
+import {createNativeXmasTree} from '../../web/petz/native-xmas-tree.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 
 for(const inside of [true,false])test(`actual Tree drop test rejects Case ${inside?'inside':'outside'} decoration area`,()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});

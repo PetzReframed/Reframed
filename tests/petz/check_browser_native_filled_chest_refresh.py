@@ -137,7 +137,7 @@ def child(a):
     committed(capture);e['committed']=capture;page.screenshot(path=str(out/'before-refresh.png'));save('committed')
     # Abrupt full navigation in the same context. No Close on discarded runtime.
     assert not errors,errors
-    page.reload();page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
     e['actualFreshRuntime']='worker'if application_worker(page)else'main';assert e['actualFreshRuntime']==a.runtime
     e['freshStartup']=native(page,"(R)=>({area:String.fromCharCode(...R.owners.world.global66a820.field32a).split('\\0')[0],registryCount:R.owners.world.global66aa04})")

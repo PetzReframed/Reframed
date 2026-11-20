@@ -41,7 +41,7 @@ def layout():
 @unittest.skipUnless(sys.platform == 'win32' and NODE.is_file(), 'needs Windows kbdus.dll and the Playwright Node runtime')
 class BrowserPcKeysKbdusTest(unittest.TestCase):
     def test_every_row_matches_the_windows_us_layout(self):
-        script = "import {BROWSER_PC_KEYS} from './web/browser-application-client-input.js';process.stdout.write(JSON.stringify(BROWSER_PC_KEYS));"
+        script = "import {BROWSER_PC_KEYS} from './web/petz/browser-application-client-input.js';process.stdout.write(JSON.stringify(BROWSER_PC_KEYS));"
         result = subprocess.run([str(NODE), '--input-type=module', '-e', script], text=True, capture_output=True, cwd=ROOT)
         self.assertEqual(result.returncode, 0, result.stderr)
         keys = json.loads(result.stdout)

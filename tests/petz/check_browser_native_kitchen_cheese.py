@@ -32,7 +32,7 @@ def run(browser, origin, runtime):
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
         page.on('worker', lambda w: w.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         notices = []
 
         def poll(expression, arg=None, timeout=240):
@@ -56,7 +56,7 @@ def run(browser, origin, runtime):
         def mouse(point):
             p = native(page, POINT, point); page.mouse.move(p['x'], p['y'])
 
-        out = {'runtime': 'worker' if any(w.url.split('?')[0].endswith('/browser-native-application-worker.js') for w in page.workers) else 'main'}
+        out = {'runtime': 'worker' if any(w.url.split('?')[0].endswith('/petz/browser-native-application-worker.js') for w in page.workers) else 'main'}
         before = native(page, STATE)
         assert len(before['cheese']) == 1 and before['cheese'][0]['inCabinet'] and before['cheese'][0]['cell'] == 2, before
         # Cabinet A opens.

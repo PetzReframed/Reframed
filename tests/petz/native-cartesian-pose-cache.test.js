@@ -2,8 +2,8 @@ import {
   createNativeCartesianPoseCache,
   createNativeCartesianPoseFrame,
   createNativeCartesianPoseState,
-} from "/native-cartesian-pose-cache.js";
-import { createNativeFrameBounds } from "/native-frame-bounds.js";
+} from "/petz/native-cartesian-pose-cache.js";
+import { createNativeFrameBounds } from "/petz/native-frame-bounds.js";
 
 function publish(state, frame, [x0, y0, z0, x1, y1, z1]) {
   const rect = [(x0 - 5) | 0, (y0 - 5) | 0, (x1 + 5) | 0, (y1 + 5) | 0];

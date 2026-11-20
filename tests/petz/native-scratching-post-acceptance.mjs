@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
-import {createNativeGoalManagerCandidates} from '../../web/native-goal-manager-candidates.js';
-import {createNativeGoalInsertion} from '../../web/native-goal-insertion.js';
-import {createNativeGoalTokens,createNativeInteractionTokens} from '../../web/native-petting-cleanup.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativePlanSharpenClaws} from '../../web/native-plan-sharpen-claws.js';
-import {createNativeHostObjectSaving} from '../../web/native-host-object-saving.js';
-import {createNativeHostSavedObjects} from '../../web/native-host-saved-objects.js';
-import {createNativeOptionWriting} from '../../web/native-option-writing.js';
-import {createNativeActorRemoval} from '../../web/native-actor-removal.js';
-import {createNativePetLocomotionVirtuals} from '../../web/native-pet-locomotion-virtuals.js';
-import {createNativePetRestoredAdmission} from '../../web/native-pet-restored-admission.js';
+import {createNativeGoalManagerCandidates} from '../../web/petz/native-goal-manager-candidates.js';
+import {createNativeGoalInsertion} from '../../web/petz/native-goal-insertion.js';
+import {createNativeGoalTokens,createNativeInteractionTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativePlanSharpenClaws} from '../../web/petz/native-plan-sharpen-claws.js';
+import {createNativeHostObjectSaving} from '../../web/petz/native-host-object-saving.js';
+import {createNativeHostSavedObjects} from '../../web/petz/native-host-saved-objects.js';
+import {createNativeOptionWriting} from '../../web/petz/native-option-writing.js';
+import {createNativeActorRemoval} from '../../web/petz/native-actor-removal.js';
+import {createNativePetLocomotionVirtuals} from '../../web/petz/native-pet-locomotion-virtuals.js';
+import {createNativePetRestoredAdmission} from '../../web/petz/native-pet-restored-admission.js';
 
 
 // Optional isolated-cat diagnostic. The existing sound allocator is called only

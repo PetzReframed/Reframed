@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { createNativeLnzAddBallSections } from "../../web/native-lnz-add-ball-sections.js";
+import { createNativeLnzAddBallSections } from "../../web/petz/native-lnz-add-ball-sections.js";
 
 const bytes = text => Uint8Array.from([...text].map(c => c.charCodeAt(0)).concat(0));
 const defaults = [-1, 0, 0, 0, 248, -1, 0, -1, -1, 0, 0, 0, -1, -1];

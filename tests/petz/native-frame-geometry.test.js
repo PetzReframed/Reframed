@@ -1,5 +1,5 @@
-import { createNativeFrameGeometry } from "/native-frame-geometry.js";
-import { createNativeStackCommandStep } from "/native-stack-playback.js";
+import { createNativeFrameGeometry } from "/petz/native-frame-geometry.js";
+import { createNativeStackCommandStep } from "/petz/native-stack-playback.js";
 
 export default async function(test, equal, assert) {
   const CURRENT = 0x31b8, REFERENCE = 0x3084;

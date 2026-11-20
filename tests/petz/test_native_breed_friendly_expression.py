@@ -5,7 +5,7 @@ class FriendlyEvidence(unittest.TestCase):
  def test_all32_complete_bodies_and_imports(self):
   from tests.petz.test_native_breed_startup_values import NativeBreedStartupValuesTests
   NativeBreedStartupValuesTests.setUpClass();audit=NativeBreedStartupValuesTests()
-  source=(Path(__file__).parents[2]/'web/native-breed-friendly-expression.js').read_text()
+  source=(Path(__file__).parents[2]/'web/petz/native-breed-friendly-expression.js').read_text()
   rows=json.loads(re.search(r'Object.freeze\((\[.*?\])\.map',source).group(1))
   for row,p,_ in audit.modules():
    expected=next(x for x in rows if x['name']==row['name']);target=struct.unpack('<I',p.get_data(row['vtableRva']+0x3b8,4))[0];self.assertEqual(target-0x10000000,expected['rva']);body=p.get_data(expected['rva'],expected['size']);self.assertEqual(hashlib.sha256(body).hexdigest(),expected['sha256'])

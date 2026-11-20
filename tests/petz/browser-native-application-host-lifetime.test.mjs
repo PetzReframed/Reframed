@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {MessageChannel,receiveMessageOnPort} from 'node:worker_threads';
-import {mirrorBrowserAudioState} from '../../web/browser-remote-audio.js';
-import {createBrowserFrameRateSetting} from '../../web/browser-frame-rate-setting.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
+import {mirrorBrowserAudioState} from '../../web/petz/browser-remote-audio.js';
+import {createBrowserFrameRateSetting} from '../../web/petz/browser-frame-rate-setting.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
 
 // Exercise the production page-side factory with inert transport/presenter
 // boundaries. No browser, actual Worker, native application or resource load.
-const source=readFileSync(new URL('../../web/browser-native-application-host.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../web/petz/browser-native-application-host.js',import.meta.url),'utf8');
 const body=source.slice(source.indexOf('export async function createBrowserNativeApplicationWorker')).replace('export async function','async function').replace("new URL('./browser-native-application-worker.js',import.meta.url)","'worker.js'");
 function fixture({createError=null,workerError=null,bridgeError=null,disposeError=null,heldCommand=null,closeResults=[true],slotPolicy,navigator}={}){
  let worker,receive,poseStops=0,bridgeDisposals=0,prevented=0,subscriptions=0;
@@ -33,7 +33,7 @@ test('Local Files worker transfers only the downloaded '+method+' bytes and pres
  const f=fixture({heldCommand:command}),app=await f.factory(f.options);
  const path='C:/Game/example',expected=Uint8Array.of(0,255,127,128);
  const fs=createBrowserRuntimeFilesystem({currentDirectory:'C:/Game',files:[{path,bytes:expected}]});
- const source=readFileSync(new URL('../../web/browser-native-application-worker.js',import.meta.url),'utf8');
+ const source=readFileSync(new URL('../../web/petz/browser-native-application-worker.js',import.meta.url),'utf8');
  const handler=source.slice(source.indexOf('const commands='),source.indexOf("self.addEventListener('error'"));
  let bytes,transfer,backing;
  const application={localFiles:{[method](action){
@@ -63,8 +63,8 @@ test('Local Files worker transfers only the downloaded '+method+' bytes and pres
 });
 
 test('Apple touch desktop UA shares the page picture codec limit with the game worker before asset startup',async()=>{
- const {browserPictureKeepSlots}=await import('../../web/browser-picture-keep.js');
- const workerSource=readFileSync(new URL('../../web/browser-native-application-worker.js',import.meta.url),'utf8');
+ const {browserPictureKeepSlots}=await import('../../web/shared/browser-picture-keep.js');
+ const workerSource=readFileSync(new URL('../../web/petz/browser-native-application-worker.js',import.meta.url),'utf8');
  // Stop after synchronous worker setup, before any native assets are loaded.
  const prefix=workerSource.slice(workerSource.indexOf('async function create('),workerSource.indexOf(' bridge=connectBrowserWorkerPage('));
  const workerNavigator={platform:'MacIntel',hardwareConcurrency:8,userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X) Safari/605.1'};
@@ -73,7 +73,7 @@ test('Apple touch desktop UA shares the page picture codec limit with the game w
   assert.equal(browserPictureKeepSlots(navigator),expected);
   const f=fixture({slotPolicy:browserPictureKeepSlots,navigator}),app=await f.factory(f.options);
   const payload=f.messages.find(m=>m.name==='create').args[0];
-  const workerPolicy=await import('../../web/browser-picture-codec-slots.js?worker='+touch);
+  const workerPolicy=await import('../../web/shared/browser-picture-codec-slots.js?worker='+touch);
   assert.equal(workerPolicy.browserPictureKeepSlots(workerNavigator),2,'worker alone lacks touch points');
   const receive=new Function('limitBrowserPictureCodecSlots',prefix+'};return create;')(workerPolicy.limitBrowserPictureCodecSlots);
   await receive(payload);
@@ -127,7 +127,7 @@ test('healthy worker snapshots cross the message port once without JSON and pres
  const f=fixture(),app=await f.factory(f.options);
  const {port1,port2}=new MessageChannel();
  t.after(async()=>{port1.close();port2.close();await app.close();});
- const workerSource=readFileSync(new URL('../../web/browser-native-application-worker.js',import.meta.url),'utf8');
+ const workerSource=readFileSync(new URL('../../web/petz/browser-native-application-worker.js',import.meta.url),'utf8');
  const body=workerSource.slice(workerSource.indexOf('function publishSnapshot('),workerSource.indexOf('let failureReported='));
  const calls={stringify:0,parse:0},countedJSON={
   stringify(value){calls.stringify++;return JSON.stringify(value);},

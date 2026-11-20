@@ -115,7 +115,7 @@ class Evidence:
 class NativeBehaviorRegistryTests(unittest.TestCase):
     def test_every_constructor_store_and_registration_order(self):
         evidence = Evidence()
-        source = Path('web/native-behavior-registry-data.js').read_text()
+        source = Path('web/petz/native-behavior-registry-data.js').read_text()
         actual = json.loads(source.split('Object.freeze(', 1)[1].split(');', 1)[0])
         expected = {kind: evidence.rows(kind) for kind in ('goal', 'plan', 'action')}
         self.assertEqual(actual, expected)

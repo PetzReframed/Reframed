@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetFetchTarget} from '../../web/native-pet-fetch-target.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePetFetchTarget} from '../../web/petz/native-pet-fetch-target.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};const read=p=>{const w=x=>new Int32Array(heap.bytes(x).buffer,heap.bytes(x).byteOffset,p.field14);return Array.from(w(p.field10),(a,i)=>[a,w(p.field1c)[i],w(p.field28)[i]]);};return{heap,world,actor,read,api:createNativePetFetchTarget(world)};}
 const balanced=f=>{assert.equal(f.heap.diagnostics().heapAllocations,1);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});};
 test('864 initial25percent choice precedes all predicate allocations and returns its null result directly',()=>{const f=fixture();let calls=0;f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,...args)=>{if(s===0x2b8){assert.deepEqual(args,[25]);assert.equal(f.heap.diagnostics().heapAllocations,1);return 0x101;}calls++;assert.equal(s,0x83c);assert.deepEqual(f.read(args[0]),[[8,2,99]]);return null;};assert.equal(f.api.select(f.actor),null);assert.equal(calls,1);balanced(f);});

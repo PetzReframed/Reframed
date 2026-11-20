@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {nativeWildWestAreaTables,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web/native-wild-west-area-construction.js';
-import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/native-circus-area-construction.js';
-import {createNativeWildWestHost} from '../../web/native-wild-west-host.js';
-import {createNativeCircusHost} from '../../web/native-circus-host.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {nativeWildWestAreaTables,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web/petz/native-wild-west-area-construction.js';
+import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/petz/native-circus-area-construction.js';
+import {createNativeWildWestHost} from '../../web/petz/native-wild-west-host.js';
+import {createNativeCircusHost} from '../../web/petz/native-circus-host.js';
 
 // Source host creation/download/goal scheduling are isolated here. Both actual
 // constructed CharacterSprite receivers execute the inherited attachment body,
@@ -26,9 +26,9 @@ for(const circus of[false,true])test(`${circus?'Circus':'Wild West'} gift defaul
 // no replacement of the attachment or its reciprocal ownership operations.
 test('Arabia original gift wrapper preserves GetBall RET4 and all seven attachment arguments',async()=>{
  const {readFileSync}=await import('node:fs');
- const {nativeRuntimeMemoryFor}=await import('../../web/native-runtime-memory.js');
- const {createNativePetPickupAttachment}=await import('../../web/native-pet-pickup-attachment.js');
- const source=readFileSync(new URL('../../web/native-arabia-lifecycle.js',import.meta.url),'utf8');
+ const {nativeRuntimeMemoryFor}=await import('../../web/shared/native-runtime-memory.js');
+ const {createNativePetPickupAttachment}=await import('../../web/petz/native-pet-pickup-attachment.js');
+ const source=readFileSync(new URL('../../web/petz/native-arabia-lifecycle.js',import.meta.url),'utf8');
  const start=source.indexOf(' function giveGem(host,name){'),end=source.indexOf(' function assign2(',start);assert.ok(start>=0&&end>start);
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeRegionAddStackBytes:n=>new Uint8Array(n),global66ab54:null,global66a810:{field4:{fieldc:null}},global66a820:{field114:0,field110:[]}};
  const make=()=>createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),host=make(),toy=make(),cursor=make();world.global66a338=cursor;world.global66acf8=cursor;world.resolveReferenceLinkHead=(a,o)=>(a.execution??a)['field'+o.toString(16)];toy.execution.flag3667=1;toy.execution.field3d00.field4=0;

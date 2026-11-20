@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeLegacyMenorah,NATIVE_LEGACY_MENORAH as D} from '../../web/native-legacy-menorah.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeLegacyMenorah,NATIVE_LEGACY_MENORAH as D} from '../../web/petz/native-legacy-menorah.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeMenorahStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},module={container:D.container,sha256:D.sha256},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(D.size),'alpo'),s=actor.execution,calls=[];
  s.field0={module};world.nextRandom=()=>4;

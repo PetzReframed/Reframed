@@ -4,7 +4,7 @@ A ported module reaches its host through one shared object, `world`: `world.name
 small helper that throws "... requires <name>." when `world[name]` is missing. A name nothing defines stops the
 game the first time that line runs, while the module's own unit test passes because the test supplies a function
 of that name. This scan reads every `web/*.js` module (no browser, no assets) and lists each name that a module
-reachable from `web/app.js` requires and no host provides. Every such name has a reviewed entry in
+reachable from `web/petz/app.js` requires and no host provides. Every such name has a reviewed entry in
 `tools/petz/world_services_baseline.json`: its status, a one-line reason, and the modules that require it.
 
   python tools/petz/world_services.py            compare the scan with the baseline; exit 1 on any difference
@@ -53,7 +53,7 @@ ASSIGN = ('=', '||=', '??=', '&&=')
 PUNCT_AT = re.compile('|'.join(map(re.escape, PUNCT)) + r'|[^\sA-Za-z0-9_$\'"`/]|/')
 BLANK = re.compile(r'[ \t\r\f\v\x00﻿]+')
 DATA = re.compile(r'^(global|field|flag|byte|word|dword)[0-9a-f]{2,}')
-MODULE_REFERENCE = re.compile(r'[\'"`](?:\./|/)?([A-Za-z0-9_.-]+\.js)[\'"`]')
+MODULE_REFERENCE = re.compile(r'[\'"`](?:\./|\.\./shared/|\.\./petz/|/petz/|/shared/|/)?([A-Za-z0-9_.-]+\.js)[\'"`]')
 
 
 def tokenize(text):
@@ -385,7 +385,8 @@ def analyse(text):
 def scan(web=ROOT / 'web'):
     """{name: {module: [lines]}} for every name a live module requires and no host provides."""
     web = Path(web); requested = defaultdict(list); defined = defaultdict(list); templates = []; texts = {}
-    for p in sorted(web.glob('*.js')):
+    # The modules are in web/petz and web/shared (a test's small folder holds them at its top); names are unique.
+    for p in sorted([*web.glob('*.js'), *web.glob('petz/*.js'), *web.glob('shared/*.js')], key=lambda p: p.name):
         text = p.read_bytes().decode('latin-1'); texts[p.name] = text
         if SKIP.search(p.name): continue
         reqs, defs, tpls = analyse(text)

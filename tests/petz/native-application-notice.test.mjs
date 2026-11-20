@@ -1,8 +1,8 @@
-import {createNativeApplicationConstruction} from '../../web/native-application-construction.js';
+import {createNativeApplicationConstruction} from '../../web/petz/native-application-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeApplicationNotice} from '../../web/native-application-notice.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeApplicationNotice} from '../../web/petz/native-application-notice.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},alloc=n=>world.allocateNativePetConstruction(n),raw=alloc(12);heap.bytes(raw).fill(0);const v=createNativeHeapRecordViews(heap,raw).record(0,12),source=alloc(20),d=new DataView(heap.bytes(source).buffer,heap.bytes(source).byteOffset,20);[5,0xdeadbeef,17,18,19].forEach((n,i)=>d.setUint32(i*4,n,true));v.field0=null;return{heap,world,alloc,v,source,d,api:createNativeApplicationNotice(world)};}
 const words=(heap,p,n=5)=>{const b=heap.bytes(p),d=new DataView(b.buffer,b.byteOffset);return Array.from({length:n},(_,i)=>d.getUint32(i*4,true));};
 test('notice allocates real cleared storage and replaces pending row without growing count',()=>{const f=fixture();f.api.queue(f.v,f.source);assert.equal(f.v.field4,1);assert.equal(f.v.field8,1);const p=f.v.field0;assert.deepEqual(words(f.heap,p),[5,0xdeadbeef,17,18,19]);f.d.setUint32(0,14,true);f.api.queue(f.v,f.source);assert.equal(f.v.field0,p);assert.equal(f.v.field4,1);assert.equal(words(f.heap,p)[0],14);});

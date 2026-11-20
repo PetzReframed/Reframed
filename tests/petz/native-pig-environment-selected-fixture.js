@@ -1,9 +1,9 @@
 // SELECTED real-runtime native-body integration; not an ordinary behavioral trigger.
-import {getNativeBreedVtableEvidence} from '../../web/native-breed-startup-values.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {createNativePetUpdateEnvironment} from '../../web/native-pet-update-environment.js';
-import {createNativePetEmotions} from '../../web/native-pet-emotions.js';
+import {getNativeBreedVtableEvidence} from '../../web/petz/native-breed-startup-values.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {createNativePetUpdateEnvironment} from '../../web/petz/native-pet-update-environment.js';
+import {createNativePetEmotions} from '../../web/petz/native-pet-emotions.js';
 const check=(ok,message)=>{if(!ok)throw Error(message);};
 export function exercise(R,G){
  check(R.debugOptions.status().paused,'Public Debug pause required');check(!G.__pigSelectedDone,'Selected fixture runs once');G.__pigSelectedDone=true;

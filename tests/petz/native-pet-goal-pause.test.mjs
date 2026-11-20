@@ -1,8 +1,8 @@
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetGoalPause} from '../../web/native-pet-goal-pause.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePetGoalPause} from '../../web/petz/native-pet-goal-pause.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');
  actor.execution.field0={address:0x5b88c0};actor.execution.field3310=5;actor.execution.field3e04=100;

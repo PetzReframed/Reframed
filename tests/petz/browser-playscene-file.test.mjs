@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
-import {readEditorPlayscene,editorPlaysceneFileName,EditorPlaysceneError,EDITOR_PLAYSCENE_LIMITS} from '../../web/browser-playscene-file.js';
+import {readEditorPlayscene,editorPlaysceneFileName,EditorPlaysceneError,EDITOR_PLAYSCENE_LIMITS} from '../../web/petz/browser-playscene-file.js';
 import {buildEditorPlayscene,fullEditorPlayscene,playsceneBox as box,playsceneBmp as bmp,playsceneIcon as icon,playsceneWave as wave,playsceneImaWave as ima,playsceneMsWave as ms,playsceneRiff as riff,playsceneWaveFormat as format} from './playscene-fixture.mjs';
 
 const REASONS=new Set(['size','header','truncated','trailing','text','count','value','outline','horizon','picture','icon','sound','sound-missing']);

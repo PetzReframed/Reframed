@@ -32,7 +32,7 @@ def child(a):
   def log_message(self,*args):pass
   def do_GET(self):
    path=self.path.split('?')[0]
-   if path=='/native-bird-feeder.js':self.send_data(200,served['native-bird-feeder.js'],'text/javascript');return
+   if path=='/petz/native-bird-feeder.js':self.send_data(200,served['native-bird-feeder.js'],'text/javascript');return
    if path in ['/__feeder/fixture.mjs','/__feeder/observer.mjs','/__feeder/placement.mjs']:self.send_data(200,served[path.rsplit('/',1)[1]],'text/javascript');return
    super().do_GET()
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()

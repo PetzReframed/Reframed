@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserOptionsPanels} from '../../web/browser-options-panels.js';
+import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
 // Cheat Options > Rooms > Room items (browser-cheat-room-items-panel.js): the drop-down of the room's items, Bring with
 // the reason it is off, the request it sends, the worded refusals and the control key. The DOM double is the one of
 // browser-cheat-hosts-panel.test.mjs.

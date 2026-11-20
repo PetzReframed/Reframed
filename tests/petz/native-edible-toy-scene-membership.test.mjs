@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeEdibleToySceneMembership} from '../../web/native-edible-toy-scene-membership.js';
+import {createNativeEdibleToySceneMembership} from '../../web/petz/native-edible-toy-scene-membership.js';
 
 test('Edible removal retires Case reference before rotation, retains root110 and reloads later getters',()=>{
  // 4edbe0 compares the Host with g_Case +0xc then +3430: the Case sprite's embedded Host (execution.field3430).

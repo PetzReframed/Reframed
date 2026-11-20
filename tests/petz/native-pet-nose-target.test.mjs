@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetNoseTarget} from '../../web/native-pet-nose-target.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePetNoseTarget} from '../../web/petz/native-pet-nose-target.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};world.getNativePetNoseTargetStackBytes=n=>new Uint8Array(n).fill(0xa5);const api=createNativePetNoseTarget(world),read=p=>{const w=x=>new DataView(heap.bytes(x).buffer,heap.bytes(x).byteOffset,4).getInt32(0,true);return[w(p.field10),w(p.field1c),w(p.field28)];};return{heap,world,actor,api,read};}
 function balanced(f){assert.equal(f.heap.diagnostics().heapAllocations,1);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});}
 test('85c selects using actual restrictive predicate and preserves result through retirement',()=>{const f=fixture(),result=f.actor;let calls=0;f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,p,flag)=>{calls++;assert.equal(a,f.actor);assert.equal(s,0x840);assert.equal(flag,0);assert.deepEqual(f.read(p),[8,2,40]);return result;};assert.equal(f.api.select(f.actor),result);assert.equal(calls,1);balanced(f);});

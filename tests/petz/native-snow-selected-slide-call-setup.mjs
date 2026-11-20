@@ -1,7 +1,7 @@
 import {readSettledAdmission} from './native-snow-selected-slide-settled-admission.mjs';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {nativePetEventRow} from '../../web/native-pet-event-insertion.js';
-import {createNativePetRestoredAdmission} from '../../web/native-pet-restored-admission.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {nativePetEventRow} from '../../web/petz/native-pet-event-insertion.js';
+import {createNativePetRestoredAdmission} from '../../web/petz/native-pet-restored-admission.js';
 import {caseClear} from './native-snow-selected-slide-call-oracle.mjs';
 let active=null;
 export function wrapCallingUpdates(original,pet,before,after,onFault){return function*(actor,receiver,phase,...args){

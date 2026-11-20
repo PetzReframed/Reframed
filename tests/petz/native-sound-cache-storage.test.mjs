@@ -1,10 +1,10 @@
-import {createNativeSoundPlayback} from '../../web/native-sound-playback.js';
+import {createNativeSoundPlayback} from '../../web/petz/native-sound-playback.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeSoundBufferPool} from '../../web/native-sound-mixer.js';
-import {nativeSoundCacheStorage} from '../../web/native-sound-cache-storage.js';
-import {createNativeSoundCache} from '../../web/native-sound-cache.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeSoundBufferPool} from '../../web/petz/native-sound-mixer.js';
+import {nativeSoundCacheStorage} from '../../web/petz/native-sound-cache-storage.js';
+import {createNativeSoundCache} from '../../web/petz/native-sound-cache.js';
 function setup(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},raw=heap.registerStaticStorage(new Uint8Array(80*0x15c)),globals={field65b390:0,field65b4c0:createNativeSoundBufferPool(raw),field662070:{}},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');world.getNativeSoundMixerGlobals=()=>globals;return{heap,world,raw,globals,actor};}
 test('cache and mixer lifecycle share buffer, age, flags and full five-DWORD handle bytes',()=>{
  const f=setup(),cache=nativeSoundCacheStorage(f.globals),slot=cache.slots[0],buffer={field0:{}};f.globals.field65b390=1;

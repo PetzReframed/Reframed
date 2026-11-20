@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';import {createNativePhenotypeMixWhiskers} from '../../web/native-phenotype-mix-whiskers.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';import {createNativePhenotypeMixWhiskers} from '../../web/petz/native-phenotype-mix-whiskers.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),make=()=>createNativeLnzStorage(heap,heap.hostServices.allocateNativePetConstruction(0x1e274)),receiver=make(),source=make(),frames=[],world={getNativePhenotypeMixWhiskersStackBytes:n=>{assert.equal(n,8);const b=new Uint8Array(n).fill(0xcd);frames.push(b);return b;}};receiver.field0={address:0x5aa99c};source.field54=1;return{heap,make,receiver,source,frames,world};}
 test('whiskers copies bounded triples, maps both endpoints and appends packed BYTE adjacency',()=>{
  const f=fixture(),r=f.receiver,s=f.source;s.field10014.set([1,2,99,3,4,88,5,5,77]);const calls=[];

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {NATIVE_PRAIRIE_DOG_CHILD_TABLES as T,nativePrairieDogChildView} from '../../web/native-mini-game-prairie-dog-children-storage.js';
-import {createNativePrairieDogChildBehavior} from '../../web/native-mini-game-prairie-dog-child-behavior.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {NATIVE_PRAIRIE_DOG_CHILD_TABLES as T,nativePrairieDogChildView} from '../../web/petz/native-mini-game-prairie-dog-children-storage.js';
+import {createNativePrairieDogChildBehavior} from '../../web/petz/native-mini-game-prairie-dog-child-behavior.js';
 function fixture(kind='gopher'){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativePrairieDogChildBehaviorStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},actor=nativePrairieDogChildView(world.allocateNativePetConstruction(T[kind].size),kind),s=actor.execution,events=[];s.field0=T[kind].root;s.field3c24={field112:3};
  world.resetNativePrairieDogChildFilm=f=>events.push(['reset',f]);world.selectNativePrairieDogChildGroup=(f,n)=>events.push(['select',f,n]);world.getNativePrairieDogChildNamedBounds=(f,r,n)=>{events.push(['named',f,n]);Object.assign(r,{field0:10,field4:20,field8:30,fieldc:40});return{wrong:true};};world.getNativePrairieDogChildFrameBounds=(f,r,n)=>{events.push(['bounds',f,n]);Object.assign(r,{field0:n,field4:2,field8:3,fieldc:4});};world.drawNativePrairieDogChild=(a,...args)=>events.push(['draw',...args]);

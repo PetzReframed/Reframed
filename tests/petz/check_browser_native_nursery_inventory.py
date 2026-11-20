@@ -31,7 +31,7 @@ from tests.petz.check_browser_native_family import FIXTURE, STATE as FAMILY
 
 ROOT = Path(__file__).parents[2]
 STATE = r"""async(R,C,G,capture)=>{
- const {nativeNurseryPropKind}=await import('/native-nursery-prop-construction.js');
+ const {nativeNurseryPropKind}=await import('/petz/native-nursery-prop-construction.js');
  const {world:w,heap:h,manager:m}=R.owners,a=w.global66a820;
  const all=m.actors.slice(0,m.actorCount).filter(Boolean),slots=h.pointerWords(a.field110).slice(0,a.field114);
  const row=p=>{const s=p.execution;return{token:h.token(p),kind:nativeNurseryPropKind(s.field0),module:s.field0?.module?.container,id:s.field3694&65535,selector:s.field399c,properties:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)]),rect:[s.field140,s.field144,s.field148,s.field14c],registered:all.includes(p),inArea:s.field3b64===a,hostCount:slots.filter(x=>x===p).length,film:!!s.field3c24};};
@@ -115,7 +115,7 @@ def run(browser, origin, runtime, metadata):
         def capture(stage):
             s=nat(STATE,True);check_inventory(s,metadata)
             (AUDIT_OUT/(stage+'.json')).write_text(json.dumps(s,indent=2),encoding='utf8');print(stage,flush=True);return s
-        page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.goto(origin+('/?runtime=main' if runtime=='main' else '/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         page.locator('input[type=file]').set_input_files({'name':'Jeep.pet','mimeType':'application/octet-stream','buffer':payload})
         page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
         start();assert ('worker' if application_worker(page) else 'main')==runtime
@@ -137,7 +137,7 @@ def run(browser, origin, runtime, metadata):
         assert saved['module']=='Toyz/Enchanted Box.toy',saved
         assert {k:second['toys'][0][k] for k in saved}==saved,(second['toys'][0],saved)
         print(json.dumps({'stage':'nursery-before-refresh','savedBox':saved,'familyFiles':saved_family}),flush=True)
-        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         start()  # The disclosed family workflow retains the public pregame Run step.
         enter();restored=capture('nursery-restored')
         assert {k:restored['toys'][0][k] for k in saved}==saved,(saved,restored['toys'])
@@ -184,8 +184,8 @@ def scenario_main():
         def log_message(self,*args):pass
         def do_GET(self):
             path=urlsplit(self.path).path;body=None
-            if path=='/browser-native-application.js':body=("import {createBrowserNativeApplication as create} from '/browser-native-family-production.js';export function createBrowserNativeApplication(options){return create({...options,unixMilliseconds:()=>"+str(metadata['clock'])+"});}").encode()
-            elif path=='/browser-native-family-production.js':body=(ROOT/'web/browser-native-application.js').read_bytes()
+            if path=='/petz/browser-native-application.js':body=("import {createBrowserNativeApplication as create} from '/browser-native-family-production.js';export function createBrowserNativeApplication(options){return create({...options,unixMilliseconds:()=>"+str(metadata['clock'])+"});}").encode()
+            elif path=='/browser-native-family-production.js':body=(ROOT/'web/petz/browser-native-application.js').read_bytes()
             elif path==FIXTURE:body=(ROOT/'tests/petz/native-browser-family-fixture.js').read_bytes()
             if body is None:return super().do_GET()
             self.send_response(200);self.send_header('Content-Type','text/javascript; charset=utf-8');self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(body)

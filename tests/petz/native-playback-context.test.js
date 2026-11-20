@@ -1,5 +1,5 @@
-import { createNativePlaybackContext, NATIVE_REQUESTED_FUDGER_OFFSETS } from "/native-playback-context.js";
-import { createNativeStackCommandStep } from "/native-stack-playback.js";
+import { createNativePlaybackContext, NATIVE_REQUESTED_FUDGER_OFFSETS } from "/petz/native-playback-context.js";
+import { createNativeStackCommandStep } from "/petz/native-stack-playback.js";
 
 export default async function(test, equal, assert) {
   const offsets = [

@@ -37,9 +37,9 @@ ROOT = Path(__file__).parents[2]
 OUT = ROOT / 'local' / 'happy-pet-certificate'
 PETS = ['Pouncer', 'Jeep', 'Jester']
 DIALOG = '[data-native-dialog-id="235"]'
-STORED_NAMES = r"""async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return (await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}"""
+STORED_NAMES = r"""async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return (await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}"""
 # Every adopted pet: roster name, +5bc80, and the brain +134/+160 values the branch reads.
-ROSTER = r"""async R=>{const {world,heap}=R.owners,{getNativePetUpdateBrainValue}=await import('/native-pet-update.js'),rows=[];
+ROSTER = r"""async R=>{const {world,heap}=R.owners,{getNativePetUpdateBrainValue}=await import('/petz/native-pet-update.js'),rows=[];
  for(let i=0;i<world.global66aa04;i++){const b=heap.bytes(world.global66aa00,i*0x430+2,256),info=heap.readPointer(world.global66aa10,i*16+12);
   const brain=info.field9b0,value=o=>getNativePetUpdateBrainValue(null,brain,o,world);
   rows.push({name:String.fromCharCode(...b.subarray(0,b.indexOf(0))),id:heap.bytes(world.global66aa00,i*0x430,2)[0]|heap.bytes(world.global66aa00,i*0x430,2)[1]<<8,certificate:heap.bytes(info,0x5bc80,1)[0],b134:value(0x134),b160:value(0x160)});}

@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
-import { createNativeActorStorage } from "../../web/native-actor-storage.js";
-import { createNativePetConstruction } from "../../web/native-pet-construction.js";
-import { createNativePetStartupInfo } from "../../web/native-pet-startup-info.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { createNativeActorStorage } from "../../web/petz/native-actor-storage.js";
+import { createNativePetConstruction } from "../../web/petz/native-pet-construction.js";
+import { createNativePetStartupInfo } from "../../web/petz/native-pet-startup-info.js";
 function fixture() {
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
   const world = { ...heap.hostServices, nextUnixTime: () => 123, nextRandom: () => 20,

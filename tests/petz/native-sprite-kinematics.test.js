@@ -1,4 +1,4 @@
-import { createNativeSpriteKinematics } from "/native-sprite-kinematics.js";
+import { createNativeSpriteKinematics } from "/petz/native-sprite-kinematics.js";
 
 export default async function (test, equal, assert) {
   const fixture = () => {

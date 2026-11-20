@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePlanSnubSprite} from '../../web/native-plan-snub-sprite.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativePlanSnubSprite} from '../../web/petz/native-plan-snub-sprite.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 
 // Plan86 snubSprite569520..5698ab with hooked owner and manager virtuals.
 function fixture({phase=0,status=1,owner={},randoms=[],goalId=23}={}){

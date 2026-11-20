@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
-import {createBrowserPalettePlatform,installBrowserPalettePlatform,WINDOWS_SYSTEM_COLORS} from '../../web/browser-palette-platform.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativePaletteState,createNativePaletteGlobals} from '../../web/native-palette-state.js';
-import {createNativeTextureSpritePixels} from '../../web/native-texture-sprite-pixels.js';
-import {createNativeTextureDibDrawing} from '../../web/native-texture-dib-drawing.js';
+import {createBrowserPalettePlatform,installBrowserPalettePlatform,WINDOWS_SYSTEM_COLORS} from '../../web/shared/browser-palette-platform.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativePaletteState,createNativePaletteGlobals} from '../../web/petz/native-palette-state.js';
+import {createNativeTextureSpritePixels} from '../../web/petz/native-texture-sprite-pixels.js';
+import {createNativeTextureDibDrawing} from '../../web/petz/native-texture-dib-drawing.js';
 
 // XAbstractDraw::CreatePetzPalette (450320) on a truecolor display writes
 // GetSysColor(0..19) into palette entries 8, 9, 229-243, 246, 247 and 255,

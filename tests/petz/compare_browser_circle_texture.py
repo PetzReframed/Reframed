@@ -14,7 +14,7 @@ from pathlib import Path
 from tests.petz.fixture_pets import fixture_pet_path, fixture_pet_saved_stat
 
 ROOT = Path(__file__).resolve().parents[2]
-CIRCLE = '/web/native-circle-texture.js'
+CIRCLE = '/web/petz/native-circle-texture.js'
 FIXTURE = '/tests/petz/browser-application-startup-fixture.mjs'
 
 
@@ -48,7 +48,7 @@ def baseline_circle(source):
 
 
 def instrument_fixture(source):
-    source="import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';\n"+source
+    source="import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';\n"+source
     source=replace_once(source,' const runtime=await createBrowserNativeApplication(', " const filesystem=createBrowserRuntimeFilesystem({files:payload.files.map(f=>({path:f.path,bytes:Uint8Array.from(atob(f.encoded),c=>c.charCodeAt(0)),stat:f.stat})),directories:['C:/Petz','C:/Petz/Skinz','C:/Petz/Adopted Petz','C:/Petz/Resource/Clothes'],currentDirectory:'C:/Petz'});\n const runtime=await createBrowserNativeApplication(")
     source=replace_once(source,'{payload,container,optionStorage,','{payload,container,filesystem,optionStorage,')
     source = replace_once(source, ' const runtime=await createBrowserNativeApplication(', ' let comparisonTick=0,comparisonClockReads=0;const comparison={rngCalls:0,rngHash:2166136261,petUpdates:0,circleCalls:0,frames:[]};\n const runtime=await createBrowserNativeApplication(')
@@ -98,7 +98,7 @@ def run_loaded_case(page, update_count, artifact):
     page.evaluate('''async ()=>{
         window.startupPacket=await (await fetch('/payload.json')).json();
         window.startupModule=await import('/tests/petz/browser-application-startup-fixture.mjs');
-        await import('/web/native-renderer-margin-initialization.js');
+        await import('/web/petz/native-renderer-margin-initialization.js');
     }''')
     requests=[]
     def block(route):

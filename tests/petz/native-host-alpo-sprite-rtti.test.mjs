@@ -3,26 +3,26 @@
 // the scene-membership Host notifications. RTTI facts: tests/petz/test_native_startup_area_host_rtti.py.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeCircusWagonShelves} from '../../web/native-circus-wagon-shelves.js';
-import {NATIVE_CIRCUS_MODULE_SHA256} from '../../web/native-circus-area-construction.js';
-import {createNativeKitchenCabinet} from '../../web/native-kitchen-cabinet.js';
-import {NATIVE_KITCHEN_MODULE_SHA256} from '../../web/native-kitchen-construction.js';
-import {createNativeGarmentFactory} from '../../web/native-garment-factory.js';
-import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../../web/native-garment-resource-inventory.js';
-import {NATIVE_ALPO_CONSTRUCTION_VTABLES as alpo} from '../../web/native-alpo-construction.js';
-import {createNativeAlpoDrawPoint} from '../../web/native-alpo-draw-point.js';
-import {createNativeOberonStorage} from '../../web/native-oberon-construction.js';
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
-import {createNativeSceneMembership} from '../../web/native-scene-membership.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {NATIVE_UPDATE_INTERFACE_VTABLE} from '../../web/native-update-interface-construction.js';
-import {NATIVE_SPECIAL_AREA_TABLES} from '../../web/native-special-area-construction.js';
-import {castNativeStartupAlpoSprite} from '../../web/native-pet-startup-world-references.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeCircusWagonShelves} from '../../web/petz/native-circus-wagon-shelves.js';
+import {NATIVE_CIRCUS_MODULE_SHA256} from '../../web/petz/native-circus-area-construction.js';
+import {createNativeKitchenCabinet} from '../../web/petz/native-kitchen-cabinet.js';
+import {NATIVE_KITCHEN_MODULE_SHA256} from '../../web/petz/native-kitchen-construction.js';
+import {createNativeGarmentFactory} from '../../web/petz/native-garment-factory.js';
+import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../../web/petz/native-garment-resource-inventory.js';
+import {NATIVE_ALPO_CONSTRUCTION_VTABLES as alpo} from '../../web/petz/native-alpo-construction.js';
+import {createNativeAlpoDrawPoint} from '../../web/petz/native-alpo-draw-point.js';
+import {createNativeOberonStorage} from '../../web/petz/native-oberon-construction.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
+import {createNativeSceneMembership} from '../../web/petz/native-scene-membership.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {NATIVE_UPDATE_INTERFACE_VTABLE} from '../../web/petz/native-update-interface-construction.js';
+import {NATIVE_SPECIAL_AREA_TABLES} from '../../web/petz/native-special-area-construction.js';
+import {castNativeStartupAlpoSprite} from '../../web/petz/native-pet-startup-world-references.js';
 
 const toy=name=>inventory.find(m=>m.container===`Toyz/${name}.toy`);
 // A production-shaped world: the shared routing is installed and no cast is stubbed.

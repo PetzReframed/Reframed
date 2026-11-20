@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {register} from 'node:module';
 register('./fixtures/propeller-plane-candidate/loader.mjs',import.meta.url);
-const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
-const {createNativeFamilyRoomToyFactory}=await import('../../web/native-family-room-toy-factory.js');
-const {nativeFamilyRoomToyKind}=await import('../../web/native-family-room-toy-construction.js');
-const {createNativeActorDeletion}=await import('../../web/native-actor-deletion.js');
-const {createNativeToyUpdateVirtuals}=await import('../../web/native-toy-update-virtuals.js');
-const {nativeLoadInfoStorage}=await import('../../web/native-breed-load-info.js');
-const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/native-family-room-toy-resource-inventory.js');
+const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+const {createNativeFamilyRoomToyFactory}=await import('../../web/petz/native-family-room-toy-factory.js');
+const {nativeFamilyRoomToyKind}=await import('../../web/petz/native-family-room-toy-construction.js');
+const {createNativeActorDeletion}=await import('../../web/petz/native-actor-deletion.js');
+const {createNativeToyUpdateVirtuals}=await import('../../web/petz/native-toy-update-virtuals.js');
+const {nativeLoadInfoStorage}=await import('../../web/petz/native-breed-load-info.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
 const module=inventory.find(r=>r.container==='Toyz/Propeller Plane.toy');
 assert.ok(module);
 test('original Plane factory owns its moved head, exact flags and selector auxiliaries; native teardown balances owners',()=>{
@@ -20,7 +20,7 @@ test('original Plane factory owns its moved head, exact flags and selector auxil
  for(let selector=1;selector<=4;selector++){info.field308=selector;const aux=factory.getSprite(module,info,null);assert.equal(heap.bytes(aux).length,8);assert.equal(aux.field0.rva,0x4884);assert.equal(factory.castDownload(aux),null);world.freeNativePetConstruction(aux);}info.field308=5;assert.equal(factory.getSprite(module,info,null),null);
  createNativeActorDeletion(world).invoke(actor,t,0,1);world.freeNativePetConstruction(info);assert.deepEqual(frames,[8,4]);assert.equal(heap.diagnostics().heapAllocations,0);assert.equal(heap.stackDiagnostics().frames,0);
 });
-const {createNativeFamilyRoomToyConstruction}=await import('../../web/native-family-room-toy-construction.js');
+const {createNativeFamilyRoomToyConstruction}=await import('../../web/petz/native-family-room-toy-construction.js');
 test('Plane construction keeps the exact actor slot and mask through native base failure then unwinds its moved head',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),error=Object.assign(Error('base construction'),{nativeCode:41});let automatic,seen;
  const world={...heap.hostServices,getNativePropellerPlaneStackBytes:(_a,n)=>{assert.equal(n,8);automatic=new Uint8Array(n).fill(0xa5);return automatic;},constructNativeScriptSprite:actor=>{seen=actor;assert.equal(heap.stackDiagnostics().frames,1);assert.equal(new DataView(automatic.buffer).getUint32(0,true),1);assert.equal(new DataView(automatic.buffer).getUint32(4,true),heap.token(actor));assert.equal(heap.readPointer(automatic,4),actor,'saved this resolves to canonical actor during base construction, before Plane tail');throw error;}},raw=world.allocateNativePetConstruction(0x3c9c);

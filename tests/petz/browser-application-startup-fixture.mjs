@@ -1,13 +1,13 @@
-import {createNativeAreaLookup} from '../../web/native-area-lookup.js';
-import {isNativeSnowSceneAreaTable} from '../../web/native-snow-scene-construction.js';
-import {isNativeCircusAreaTable} from '../../web/native-circus-area-construction.js';
-import {createBrowserNativeApplication} from '../../web/browser-native-application.js';
-import {createNativeApplicationUpdate} from '../../web/native-application-update.js';
-import {createNativeWorldFramePublication} from '../../web/native-world-frame-publication.js';
-import {nativeStarterToyKind} from '../../web/native-adoption-starter-toy-construction.js';
-import {resolveNativeStack} from '../../web/native-stack-storage.js';
-import {createNativeOberonInitialization} from '../../web/native-oberon-initialization.js';
-import {createBrowserUuidPlatform} from '../../web/browser-uuid-platform.js';
+import {createNativeAreaLookup} from '../../web/petz/native-area-lookup.js';
+import {isNativeSnowSceneAreaTable} from '../../web/petz/native-snow-scene-construction.js';
+import {isNativeCircusAreaTable} from '../../web/petz/native-circus-area-construction.js';
+import {createBrowserNativeApplication} from '../../web/petz/browser-native-application.js';
+import {createNativeApplicationUpdate} from '../../web/petz/native-application-update.js';
+import {createNativeWorldFramePublication} from '../../web/petz/native-world-frame-publication.js';
+import {nativeStarterToyKind} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {resolveNativeStack} from '../../web/petz/native-stack-storage.js';
+import {createNativeOberonInitialization} from '../../web/petz/native-oberon-initialization.js';
+import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
 // Regression observations stay outside production Application composition.
 // virtualTime: the monotonic clock advances only to each armed timer deadline and
 // system time is a fixed date plus that clock, so frames do not depend on host speed.

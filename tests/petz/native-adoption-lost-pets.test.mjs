@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
-import {createNativeAdoptionBackgroundConstruction} from '../../web/native-adoption-background-construction.js';
-import {createNativeAdoptionLostPets} from '../../web/native-adoption-lost-pets.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeAdoptionBackgroundConstruction} from '../../web/petz/native-adoption-background-construction.js';
+import {createNativeAdoptionLostPets} from '../../web/petz/native-adoption-lost-pets.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'},actor=createNativeAdoptionBackgroundConstruction(world).construct(world.allocateNativePetConstruction(0x3c84),module),table=actor.execution.field0,draws=[];
  world.getNativeBackgroundLostPetsStackBytes=()=>new Uint8Array(48).fill(0xa5);world.isNativeBackgroundPetRunaway=()=>1;world.getSystemTime=bytes=>new Uint16Array(bytes.buffer,bytes.byteOffset,8).set([2026,10,5,23,9,0,0,0]);
  world.getNativeBackgroundFrameBounds=(_strip,out,index)=>{Object.assign(out,{field0:index,field4:2,field8:index+10,fieldc:12});actor.execution.field0={address:1};return out;};world.invokeUnknownNativeAdoptionBackgroundUpdateVirtual=(_a,_t,slot,value)=>draws.push([slot,slot===0x2c?[value.field0,value.field4,value.field8,value.fieldc]:value]);

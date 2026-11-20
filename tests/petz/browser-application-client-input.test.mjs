@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserApplicationClientInput} from '../../web/browser-application-client-input.js';
-import {createBrowserApplicationInputPlatform} from '../../web/browser-application-input-platform.js';
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserKeybindSettings,BROWSER_KEYBIND_DEFAULTS,BROWSER_KEYBINDS_KEY} from '../../web/browser-keybind-settings.js';
+import {createBrowserApplicationClientInput} from '../../web/petz/browser-application-client-input.js';
+import {createBrowserApplicationInputPlatform} from '../../web/petz/browser-application-input-platform.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserKeybindSettings,BROWSER_KEYBIND_DEFAULTS,BROWSER_KEYBINDS_KEY} from '../../web/petz/browser-keybind-settings.js';
 test('key bindings persist independently, reject conflicts and corrupt data, and keep the old state if storage fails',()=>{
  const saved=new Map(),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)},settings=createBrowserKeybindSettings({storage});let changed=0;settings.subscribe(()=>changed++);
  const custom={...BROWSER_KEYBIND_DEFAULTS,photo:'KeyP',up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD'};

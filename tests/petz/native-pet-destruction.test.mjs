@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetConstruction,NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/native-pet-construction.js';
-import {createNativePetDestruction} from '../../web/native-pet-destruction.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {nativePetEventRow,NATIVE_PET_EVENT_TABLE} from '../../web/native-pet-event-insertion.js';
-import {createNativeAreaRestoredPets} from '../../web/native-area-restored-pets.js';
-import {nativeOberonSceneReferences} from '../../web/native-oberon-construction.js';
-import {createNativeWorldSceneChanges} from '../../web/native-world-scene-changes.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetConstruction,NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/petz/native-pet-construction.js';
+import {createNativePetDestruction} from '../../web/petz/native-pet-destruction.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {nativePetEventRow,NATIVE_PET_EVENT_TABLE} from '../../web/petz/native-pet-event-insertion.js';
+import {createNativeAreaRestoredPets} from '../../web/petz/native-area-restored-pets.js';
+import {nativeOberonSceneReferences} from '../../web/petz/native-oberon-construction.js';
+import {createNativeWorldSceneChanges} from '../../web/petz/native-world-scene-changes.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={flag2c:0,flag2d:1,field2c8:null};
  const world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>20,getNativeNullSprite:()=>null,getShlGlobals:()=>shell,

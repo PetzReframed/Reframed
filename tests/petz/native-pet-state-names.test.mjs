@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativePetStateNames } from "../../web/native-pet-state-names.js";
-import { createNativeRawMemory } from "../../web/native-raw-memory.js";
+import { createNativePetStateNames } from "../../web/petz/native-pet-state-names.js";
+import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
 
 function fixture(input = "first\0second\0third\0\0") {
   const source = typeof input === "string" ? new TextEncoder().encode(input) : input;

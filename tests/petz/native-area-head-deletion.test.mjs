@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAreaStorage,NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {NATIVE_SPECIAL_AREA_TABLES} from '../../web/native-special-area-construction.js';
-import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
-import {nativeAdoptionAreaTables} from '../../web/native-download-area-construction.js';
-import {nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
-import {createNativeAreaRegistration} from '../../web/native-area-registration.js';
-import {NATIVE_OBERON_REFERENCE_VTABLE} from '../../web/native-oberon-construction.js';
-import {createNativeAreaHeadDeletion} from '../../web/native-area-head-deletion.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAreaStorage,NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {NATIVE_SPECIAL_AREA_TABLES} from '../../web/petz/native-special-area-construction.js';
+import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
+import {nativeAdoptionAreaTables} from '../../web/petz/native-download-area-construction.js';
+import {nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
+import {createNativeAreaRegistration} from '../../web/petz/native-area-registration.js';
+import {NATIVE_OBERON_REFERENCE_VTABLE} from '../../web/petz/native-oberon-construction.js';
+import {createNativeAreaHeadDeletion} from '../../web/petz/native-area-head-deletion.js';
 function fixture(layout='area',t=NATIVE_AREA_TABLES){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},sizes={area:0xaf4,screenSaver:0xb34,transitory:0xb08,familyRoom:0xc8c,adoption:0xc84,editor:0x102c},offsets={area:0xae8,screenSaver:0xb28,transitory:0xafc,familyRoom:0xc80,adoption:0xc78,editor:0x1020},raw=world.allocateNativePetConstruction(sizes[layout]),area=createNativeAreaStorage(heap,raw,layout),head=area['field'+offsets[layout].toString(16)];area.field4=t.vb??t.vbtable??{field4:offsets[layout]-4};area.field0=t.root;head.field0=t.head;head.field4=head;head.field8=head;if(['screenSaver','transitory'].includes(layout)){const r=area.fieldae8;r.field0=NATIVE_OBERON_REFERENCE_VTABLE;r.field4=r;r.field8=r;r.fieldc=null;}return{heap,world,raw,area,head,api:createNativeAreaHeadDeletion(world)};}
 test('base and Crib deleting heads run actual empty Area body, retire retained refs and honor low flag bit',()=>{for(const table of[NATIVE_AREA_TABLES.head,NATIVE_AREA_TABLES.cribHead])for(const flag of[0,1,256]){const f=fixture(),ref={field0:NATIVE_OBERON_REFERENCE_VTABLE};ref.field4=ref;ref.field8=ref;ref.fieldc=null;createNativeAreaRegistration(f.world).assign(ref,f.area);assert.equal(f.api.invoke(f.area,f.head,table,8,flag),f.area);assert.equal(ref.fieldc,null);assert.equal(ref.field4,ref);if(flag&1)assert.throws(()=>f.heap.bytes(f.raw),/freed/);else assert.equal(f.heap.bytes(f.raw).length,0xaf4);}});
 test('ScreenSaver and Transitory retire their embedded reference before actual Area body/head deletion',()=>{for(const [layout,table]of[['screenSaver',NATIVE_SPECIAL_AREA_TABLES.screenSaverHead],['transitory',NATIVE_SPECIAL_AREA_TABLES.transitoryHead]]){const f=fixture(layout),peer={area:{field4:{field4:100}},head:{}};peer.area.field68=peer.head;peer.head.field4=peer.head;peer.head.field8=peer.head;createNativeAreaRegistration(f.world).assign(f.area.fieldae8,peer.area);f.api.invoke(f.area,f.head,table,8,0);assert.equal(peer.head.field4,peer.head);assert.equal(f.area.fieldae8.fieldc,peer.area);assert.equal(f.area.fieldae8.field4,f.area.fieldae8);}});

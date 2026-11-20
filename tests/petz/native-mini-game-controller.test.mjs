@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeMiniGameController,nativeMiniGameControllerView,NATIVE_MINI_GAME_FACTORIES} from '../../web/native-mini-game-controller.js';
-import {createNativeFootprint} from '../../web/native-footprint.js';
-import {createNativeMiniGameBase} from '../../web/native-mini-game-base.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeMiniGameController,nativeMiniGameControllerView,NATIVE_MINI_GAME_FACTORIES} from '../../web/petz/native-mini-game-controller.js';
+import {createNativeFootprint} from '../../web/petz/native-footprint.js';
+import {createNativeMiniGameBase} from '../../web/petz/native-mini-game-base.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeMiniGameControllerStackBytes:(_c,n)=>new Uint8Array(n)},api=createNativeMiniGameController(world),area=world.allocateNativePetConstruction(8),raw=world.allocateNativePetConstruction(24),controller=api.construct(raw,area);return{heap,world,api,area,raw,controller};}
 const receiver=(f,raw,table)=>{const v=createNativeHeapRecordViews(f.heap,raw);v.pointers.add(0);const r=v.record(0,4);r.field0=table;if(raw!==r)Object.defineProperty(raw,'field0',{configurable:true,get:()=>r.field0,set:x=>{r.field0=x;}});return raw;};
 test('constructor owns exact fields, preserves padding and survives raw pointer roundtrip',()=>{const f=fixture(),c=f.controller;assert.equal(c.field0,f.area);assert.equal(c.field4,null);assert.deepEqual([c.field8,c.fieldc,c.field10,c.flag14],[0,0,0,0]);assert.deepEqual([...f.heap.bytes(c,21,3)],[165,165,165]);const cell=f.world.allocateNativePetConstruction(4);f.heap.writePointer(cell,0,f.raw);const reread=f.heap.readPointer(cell,0);assert.equal(nativeMiniGameControllerView(reread),c);assert.equal(reread.field0,f.area);});

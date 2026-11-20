@@ -4,7 +4,7 @@ from tests.petz.native_south_seas_gift_completion_oracle import selected
 from tests.petz.test_native_arabia_host_gift_oracle import control
 class Source(unittest.TestCase):
  def test_original_gift_order_and_unique_forwarding(self):
-  original=(source.ROOT/'web/native-south-seas-lifecycle.js').read_text(encoding='utf8')
+  original=(source.ROOT/'web/petz/native-south-seas-lifecycle.js').read_text(encoding='utf8')
   names=json.loads(re.search(r"const GIFTS=(\[[^;]+?\])\.map",original).group(1).replace("'",'"'))
   self.assertEqual(tuple(names),source.GIFTS)
   out=source.lifecycle(original);self.assertEqual(out.count('const goalRoll=rand()%100'),1);self.assertEqual(out.count('const giftRoll=rand()%100'),1)

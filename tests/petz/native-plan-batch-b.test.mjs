@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePlanSprayed} from '../../web/native-plan-sprayed.js';
-import {createNativePlanWatchClouds} from '../../web/native-plan-watch-clouds.js';
-import {createNativePlanSuckleSprite} from '../../web/native-plan-suckle-sprite.js';
-import {createNativePlanRollOnGround} from '../../web/native-plan-roll-on-ground.js';
-import {createNativePlanFierceInfant} from '../../web/native-plan-fierce-infant.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePlanSprayed} from '../../web/petz/native-plan-sprayed.js';
+import {createNativePlanWatchClouds} from '../../web/petz/native-plan-watch-clouds.js';
+import {createNativePlanSuckleSprite} from '../../web/petz/native-plan-suckle-sprite.js';
+import {createNativePlanRollOnGround} from '../../web/petz/native-plan-roll-on-ground.js';
+import {createNativePlanFierceInfant} from '../../web/petz/native-plan-fierce-infant.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 // Plans88/108/94/73/28 with hooked owner/manager virtuals: phase order, tail
 // completion and the retained native quirks of each body.
 function fixture(kind,{plan:fields={},returns={},heap=false}={}){

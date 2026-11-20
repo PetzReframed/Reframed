@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserNativePopupLook,customRowSize,gotoRowSize,placeCustomMenu,pictureLeft,ditherBlack,CLASSIC_MENU_METRICS as M,CLASSIC_MENU_COLORS as C} from '../../web/browser-native-popup-look.js';
+import {createBrowserNativePopupLook,customRowSize,gotoRowSize,placeCustomMenu,pictureLeft,ditherBlack,CLASSIC_MENU_METRICS as M,CLASSIC_MENU_COLORS as C} from '../../web/petz/browser-native-popup-look.js';
 // Values come from WinMenu in Petz 5.exe (pinned by tests/petz/test_browser_native_popup_look.py)
 // and the Windows Classic metrics at 96 DPI (SM_CYMENU 19, SM_CXMENUCHECK 13).
 globalThis.ImageData??=class{constructor(data,width,height){Object.assign(this,{data,width,height});}};

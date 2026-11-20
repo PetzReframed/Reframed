@@ -1,10 +1,10 @@
-import {openBrowserNativePetStorage} from '/browser-native-pet-storage.js';
-import {createNativePetSaveDeserialization} from '/native-pet-save-deserialization.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '/native-pet-save-input.js';
-import {constructNativePetzInfo} from '/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '/native-petz-info-destruction.js';
-import {createNativePetSaveWriting} from '/native-pet-save-writing.js';
-import {createNativePetSaveOutput} from '/native-pet-save-output.js';
+import {openBrowserNativePetStorage} from '/petz/browser-native-pet-storage.js';
+import {createNativePetSaveDeserialization} from '/petz/native-pet-save-deserialization.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '/petz/native-pet-save-input.js';
+import {constructNativePetzInfo} from '/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '/petz/native-petz-info-destruction.js';
+import {createNativePetSaveWriting} from '/petz/native-pet-save-writing.js';
+import {createNativePetSaveOutput} from '/petz/native-pet-save-output.js';
 const check=(condition,message)=>{if(!condition)throw Error(message);};
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const encode=bytes=>btoa(Array.from(bytes,b=>String.fromCharCode(b)).join(''));

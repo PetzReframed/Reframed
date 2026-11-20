@@ -7,14 +7,14 @@ from tests.petz.check_browser_debug_crash_report import ROOT, runtime_fault_sour
 
 class RuntimeFaultSource(unittest.TestCase):
  def test_exact_boundary_and_original_bytes(self):
-  raw=(ROOT/'web/native-shell-timer.js').read_bytes();served=runtime_fault_source(raw)
+  raw=(ROOT/'web/petz/native-shell-timer.js').read_bytes();served=runtime_fault_source(raw)
   marker=b"\n  if(globalThis.__petzCrashAcceptanceArmed===true){delete globalThis.__petzCrashAcceptanceArmed;throw Error('Controlled native runtime timer failure');}"
   self.assertEqual(served.count(marker),1);self.assertEqual(served.replace(marker,b''),raw)
   for invalid in (b'',raw+raw):
    with self.assertRaises(AssertionError):runtime_fault_source(invalid)
 
  def test_real_timer_unarmed_once_armed_fault_and_resume(self):
-  raw=(ROOT/'web/native-shell-timer.js').read_bytes()
+  raw=(ROOT/'web/petz/native-shell-timer.js').read_bytes()
   def url(source):
    text=source.decode('utf8')
    text=re.sub(r"from '([^']+)'",lambda m:"from '"+(ROOT/'web'/m[1]).resolve().as_uri()+"'",text)

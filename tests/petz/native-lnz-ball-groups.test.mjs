@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { updateNativeLnzBallGroups } from "../../web/native-lnz-ball-groups.js";
+import { updateNativeLnzBallGroups } from "../../web/petz/native-lnz-ball-groups.js";
 
 const key = offset => `field${offset.toString(16)}`;
 const counts = lnz => Array.from({ length: 21 }, (_, i) => lnz[key(0x1c + i * 4)]);

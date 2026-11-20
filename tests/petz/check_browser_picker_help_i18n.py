@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 ROOT=Path(__file__).parents[2]
 SETUP=r"""async()=>{
- const {createBrowserHelpViewer}=await import('/browser-help-viewer.js'),{createBrowserOpenFilePicker}=await import('/browser-open-file-picker.js'),{createBrowserI18n}=await import('/browser-i18n.js');
+ const {createBrowserHelpViewer}=await import('/petz/browser-help-viewer.js'),{createBrowserOpenFilePicker}=await import('/petz/browser-open-file-picker.js'),{createBrowserI18n}=await import('/shared/browser-i18n.js');
  const workspace=document.createElement('main');Object.assign(workspace.style,{position:'relative',width:'1024px',height:'768px'});document.body.append(workspace);
  const topic=title=>({title,nonScroll:[],body:[],prev:null,next:null});
  window.viewer=createBrowserHelpViewer({container:workspace,load:async()=>({title:'Authored {title}',defaultTopic:0,fonts:[],topics:[topic('Alpha'),topic('Beta')],contents:[{level:1,text:'Alpha',topic:0}],keywords:[{text:'Shared keyword',topics:[0,1]}]})});
@@ -40,7 +40,7 @@ def main():
     assert page.get_by_role('dialog',name='Native {title}',exact=True).is_visible()
     assert page.locator('input[type=file]').get_attribute('accept')=='.pet'
     page.locator('input[type=file]').set_input_files({'name':'Mimi.pet','mimeType':'application/octet-stream','buffer':bytes([1,2,255])});page.get_by_role('button',name='Choose test',exact=True).click();assert page.evaluate('fileResult')=={'name':'Mimi.pet','bytes':[1,2,255]}
-    page.evaluate("window.fileResult=undefined;void picker.open({kind:'open-file'}).then(r=>fileResult=r)");page.keyboard.press('Escape');assert page.evaluate('fileResult===null');assert errors==[],errors;assert not any('/app.js' in u or 'browser-native-application-worker' in u or '/api/' in u for u in requests),requests
+    page.evaluate("window.fileResult=undefined;void picker.open({kind:'open-file'}).then(r=>fileResult=r)");page.keyboard.press('Escape');assert page.evaluate('fileResult===null');assert errors==[],errors;assert not any('/petz/app.js' in u or 'browser-native-application-worker' in u or '/api/' in u for u in requests),requests
     page.evaluate("viewer.request({file:'Missing {file}.hlp',command:3})");assert page.locator('[data-help-viewer]').get_attribute('aria-label')=='Petz 5 Help';assert page.get_by_text('Cannot find the Missing {file}.hlp file.',exact=True).is_visible()
     (out/'evidence.json').write_text(json.dumps({'passed':True,'errors':errors,'prints':page.evaluate('prints'),'requests':requests,'scope':'Isolated real DOM; no native engine or worker startup'}),encoding='utf-8');print('PASS isolated Help and picker')
    except BaseException as error:

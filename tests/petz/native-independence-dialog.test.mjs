@@ -1,12 +1,12 @@
-import {createNativeIndependenceDialog,initializeNativeIndependenceDialogGlobals,NATIVE_INDEPENDENCE_DIALOG} from '../../web/native-independence-dialog.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
+import {createNativeIndependenceDialog,initializeNativeIndependenceDialogGlobals,NATIVE_INDEPENDENCE_DIALOG} from '../../web/petz/native-independence-dialog.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeBirthDialog,initializeNativeBirthDialogGlobals,NATIVE_BIRTH_DIALOG} from '../../web/native-birth-dialog.js';
-import {initializeNativeAdoptionDialogGlobals,NATIVE_ADOPTION_DIALOGS} from '../../web/native-adoption-dialogs.js';
-import {initializeNativeErrorMessageGlobals} from '../../web/native-error-message.js';
-import {createNativeShellStorage,createNativeShellOptionsStorage,bindNativeShellGlobals} from '../../web/native-shell-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeBirthDialog,initializeNativeBirthDialogGlobals,NATIVE_BIRTH_DIALOG} from '../../web/petz/native-birth-dialog.js';
+import {initializeNativeAdoptionDialogGlobals,NATIVE_ADOPTION_DIALOGS} from '../../web/petz/native-adoption-dialogs.js';
+import {initializeNativeErrorMessageGlobals} from '../../web/petz/native-error-message.js';
+import {createNativeShellStorage,createNativeShellOptionsStorage,bindNativeShellGlobals} from '../../web/petz/native-shell-construction.js';
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),put=(b,s)=>{b.set(Uint8Array.from(s+'\0',c=>c.charCodeAt(0)));};
 function fixture(count=4){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[],controls=new Map(),longs=new Map(),dc={kind:'paint-dc'},bitmap={kind:'birth-background'};

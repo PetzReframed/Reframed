@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeMousePetProximity} from '../../web/native-mouse-pet-proximity.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeMousePetProximity} from '../../web/petz/native-mouse-pet-proximity.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(165)}),world={...heap.hostServices,getNativeMousePetProximityStackBytes:(_a,n)=>new Uint8Array(n).fill(165),nextRandom:()=>196},actor=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),peer={execution:{field0:{},field4b64:{field9b0:{field0:Array.from({length:9},()=>({field0:{}}))}}}},events=[],config={initial:90,near:200,petTrait:20,petBusy:0,half:0};let vector;
  world.queryNativeMouseProximityPets=(_area,v)=>{world.freeNativePetConstruction(v.field0);v.field0=world.allocateNativePetConstruction(4);heap.writePointer(v.field0,0,peer);v.field4=1;v.field8=1;vector=v;return 1;};
  world.invokeNativeMouseProximityVirtual=(a,t,slot,...args)=>{events.push([a,t,slot,...args]);if(slot===0x34){args[0].field0=0;args[0].field4=0;}else if(slot===0xc)return a===peer.execution.field4b64.field9b0.field0[8]?config.petTrait:config.initial;else if(slot===0x318){args[0].field0=config.near;args[0].field4=0;}else if(slot===0x4b4)return config.half;else if(slot===0x310)return config.petBusy;else if(slot===0x10)config.written=args[0];else assert.fail(String(slot));};

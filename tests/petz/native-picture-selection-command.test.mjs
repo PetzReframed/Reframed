@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePictureSelectionCommand} from '../../web/native-picture-selection-command.js';
-import {createNativeApplicationCommands} from '../../web/native-application-commands.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
-import {claimNativeTaskContinuation} from '../../web/native-runtime-continuation.js';
+import {createNativePictureSelectionCommand} from '../../web/petz/native-picture-selection-command.js';
+import {createNativeApplicationCommands} from '../../web/petz/native-application-commands.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
+import {claimNativeTaskContinuation} from '../../web/petz/native-runtime-continuation.js';
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),shell={field550:0,field38:ansi('C:\\Petz\\'),field540:{}},options={field34:0},head={},table={},actor={execution:{field0:table},field130:{field4:0}},reference={field0:{address:0x5a76bc},fieldc:actor,field4:head,field8:head},frames=[],calls=[];head.field4=reference;head.field8=reference;
  const world={...heap.hostServices,...createNativeApplicationSplashCrt().hostServices,getNativeRuntimeMemory:()=>heap,getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>options,global658824:heap.registerStaticStorage(new Uint8Array(1)),global659658:heap.registerStaticStorage(new Uint8Array(512)),global6587ec:1,global6587ed:1,getNativePictureSelectionStackBytes:n=>{const b=new Uint8Array(n).fill(0xa5);frames.push(b);return b;},invokeNativePictureSelectionVirtual:(a,t,slot,...args)=>{calls.push([a,t,slot,...args]);if(slot===0x2f0)return ansi('');}};

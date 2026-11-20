@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeLnzMovement } from "../../web/native-lnz-movement.js";
+import { createNativeLnzMovement } from "../../web/petz/native-lnz-movement.js";
 
 const bytes = text => Uint8Array.from([...Buffer.from(text), 0]);
 function fixture(lines = []) {

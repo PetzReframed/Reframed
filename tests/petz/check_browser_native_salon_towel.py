@@ -32,7 +32,7 @@ STATE="async R=>{const base=await ("+PAINT_STATE+")(R);"+r"""
 CONTACT_STATE=STATE.replace('return{...base,towels,','return{...base,towels,identity:pet?{id:pet.execution.field3694&65535,token:h.token(pet),module:pet.execution.field0.module.container}:null,')
 
 def observer_source():
- source=(ROOT/'web/native-salon-toys.js').read_text(encoding='utf-8')
+ source=(ROOT/'web/petz/native-salon-toys.js').read_text(encoding='utf-8')
  needle="if(index!==count){if(world.restoreNativeTowelPetColor===undefined)createNativePetColorRestore(world).restore(index);else call('restoreNativeTowelPetColor',index);}"
  assert source.count(needle)==1
  # Logs existing branches and candidate storage, plus a read-only Shell tick;
@@ -155,7 +155,7 @@ def run(browser,origin,runtime,out,pet_name='Pouncer'):
   save_petz(page)
   poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>e.textContent==='Saved 1 pet in this browser.')",timeout=120)
   saved=state();restored(saved['restore']);save('saved',state=saved)
-  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   poll("()=>entryModule.applicationSession.snapshot().phase==='playing'",timeout=180);wait(20)
   current=native(page,AREA)
   if current!='Family Room':travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Family Room')
@@ -232,7 +232,7 @@ def activated_start(context, origin, runtime):
     page.on('pageerror', lambda error: errors.append(getattr(error, 'stack', None) or str(error)))
     page.on('console', lambda message: console.append(message.text) if message.type == 'error' else None)
     page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-    page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     # app.js publishes its session only after its own awaited loads: until then it is null, and it stays null when
     # the bootstrap failed (app.js then leaves its status line as an alert and logs the error).
     session_or_failure = "()=>entryModule.applicationSession?.snapshot()??(document.getElementById('bootstrap-status')?.getAttribute('role')==='alert'?{bootstrap:document.getElementById('bootstrap-status').textContent}:null)"
@@ -301,7 +301,7 @@ def child(args):
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
     class Handler(base):
         def do_GET(self):
-            if self.path.split('?')[0] == '/native-salon-toys.js':
+            if self.path.split('?')[0] == '/petz/native-salon-toys.js':
                 self.send_response(200)
                 self.send_header('Content-Type', 'text/javascript; charset=utf-8')
                 self.send_header('Cache-Control', 'no-store')

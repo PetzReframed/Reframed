@@ -1,13 +1,13 @@
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {createNativeBreedStartupValues} from '../../web/native-breed-startup-values.js';
-import {createNativeSpriteBoundary} from '../../web/native-sprite-boundary.js';
+import {createNativeBreedStartupValues} from '../../web/petz/native-breed-startup-values.js';
+import {createNativeSpriteBoundary} from '../../web/petz/native-sprite-boundary.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetLedgeActions} from '../../web/native-pet-ledge-actions.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
-import {NATIVE_LEDGE_REFERENCE_TABLE} from '../../web/native-alpo-physics-area.js';
+import {createNativePetLedgeActions} from '../../web/petz/native-pet-ledge-actions.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
+import {NATIVE_LEDGE_REFERENCE_TABLE} from '../../web/petz/native-alpo-physics-area.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution;Object.assign(actor,{kind:'pet',id:1,guidHex:'a'.repeat(32),field130:{field4:0}});s.field0={address:0x5b88c0};s.field31fc=0;s.field3200=0;s.field4aec=actor;constructNativeSpriteReference(s.field4b10);const ref=s.field495c;ref.field0=NATIVE_LEDGE_REFERENCE_TABLE;ref.field4=ref;ref.field8=ref;ref.fieldc=null;const head={field0:NATIVE_REFERENCE_LINK_BASE_VTABLE};head.field4=head;head.field8=head;const raw=heap.hostServices.allocateNativePetConstruction(48),views=createNativeHeapRecordViews(heap,raw);for(const n of[0,4,8,28])views.pointers.add(n);const ledge=views.record(0,48);ledge.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;ledge.field4=ledge;ledge.field8=ledge;ledge.fieldc=100;ledge.field10=200;ledge.field14=300;ledge.field18=250;ledge.field1c=null;ledge.field20=0;ledge.field24=0;const target={field130:{field4:0},execution:{field3678:ledge}},events=[],world={...heap.hostServices,resolveReferenceLinkHead:()=>head,petStateMachineNewState:(_a,id)=>events.push(['state',id]),invokeNativeLedgeActionVirtual:(_a,_t,slot,...args)=>events.push([slot,...args])};return{actor,s,heap,ledge,target,head,events,world,run:(slot,targetArg=target,direction=6)=>createNativePetLedgeActions(world).action(actor,slot,targetArg,direction)};}
 test('sprite entry retains ledge and adds real occupant exactly once before state43',()=>{const f=fixture();f.run(0x6ac);assert.equal(f.s.field4b1c,f.target);assert.equal(f.s.field4968,f.ledge);assert.equal(f.ledge.field20,1);assert.ok(f.heap.readPointer(f.ledge.field1c,12)===f.actor);assert.deepEqual(f.events.map(e=>e[0]),[0x52c,0x84,'state']);assert.equal(f.s.field4958,6);assert.deepEqual(f.events.at(-1),['state',43]);f.run(0x6ac);assert.equal(f.ledge.field20,1);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('empty rectangles retain bindings but skip transition, and direct exit clears sprite',()=>{const f=fixture();f.ledge.field10=251;f.run(0x6f8);assert.equal(f.s.field4968,f.ledge);assert.deepEqual(f.events,[]);f.run(0x640,{fieldc:f.ledge});assert.equal(f.s.field4b1c,null);assert.deepEqual(f.events.at(-1),['state',48]);});

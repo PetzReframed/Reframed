@@ -14,7 +14,7 @@ import {ODDBALLZ_SYSTEM_COLOURS,readOddballzPalette,oddballzColourKey,oddballzCo
 import {ODDBALLZ_MIN_STAGE,ODDBALLZ_ZOOM_STAGE,ODDBALLZ_SHELF_STRIP,ODDBALLZ_SHELF_TOYS,oddballzStageLayout,createOddballzSurface,drawOddballzFrame,oddballzPattern,drawOddballzBackground,oddballzShelfPlace,oddballzShelfKeptInside,drawOddballzShelf,drawOddballzPlaypen,createOddballzPlaypen,oddballzSurfaceRgba} from '../../web/oddballz/playpen.js';
 import {ODDBALLZ_BUNDLE_FORMAT,ODDBALLZ_BUNDLE_ROUTE,checkOddballzManifest,openOddballzBundle,namedResource,loadOddballzPlaypen,loadOddballzCursors} from '../../web/oddballz/bundle.js';
 import {openStockOddballzPictures} from './oddballz-stock-pictures-fixture.mjs';
-import {createBrowserPictureKeeper} from '../../web/browser-picture-keep.js';
+import {createBrowserPictureKeeper} from '../../web/shared/browser-picture-keep.js';
 
 const root=fileURLToPath(new URL('../..',import.meta.url)),sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const ascii=text=>Uint8Array.from(text,c=>c.charCodeAt(0));

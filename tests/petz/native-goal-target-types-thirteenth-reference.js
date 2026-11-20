@@ -1,26 +1,26 @@
-// Reference copy of web/native-goal-target-types.js before the thirteenth speed pass; native-goal-scoring-fast.test.mjs compares the current module with it.
-import {isNativeUtilitySpriteSubclass} from '../../web/native-utility-sprite-tables.js';
-import {nativeKitchenPropKind} from '../../web/native-kitchen-prop-tables.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {nativeNurseryPropKind} from '../../web/native-nursery-prop-construction.js';
-import {isNativeEnchantedBoxTable} from '../../web/native-enchanted-box-construction.js';
-import {isNativeFootprintTable} from '../../web/native-footprint.js';
-import {NATIVE_BANNER_SPRITE_TABLES} from '../../web/native-banner-sprite-construction.js';
-import {NATIVE_HART_TABLES} from '../../web/native-hart-construction.js';
-import {NATIVE_DOOR_TABLES} from '../../web/native-adoption-door.js';
-import {isNativeAdoptionSpriteTable} from '../../web/native-adoption-sprite-construction.js';
-import {nativeAdoptionBackgroundKind} from '../../web/native-adoption-background-construction.js';
-import {nativeWeatherParticleKind} from '../../web/native-weather-particles.js';
-import {nativeWeatherSpriteKind} from '../../web/native-weather-sprite-construction.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {isNativePictureFrameTable} from '../../web/native-family-room-picture-frame.js';
-import {nativeFamilyRoomBackgroundKind} from '../../web/native-family-room-background.js';
-import {isNativeLairTable} from '../../web/native-family-room-lair.js';
-import {isNativeCaseTable} from '../../web/native-case-construction.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {nativeStarterToyKind} from '../../web/native-adoption-starter-toy-construction.js';
-import {nativeAdoptionBallKind} from '../../web/native-adoption-ball-construction.js';
-import {isNativeKitchenCabinetTable} from '../../web/native-kitchen-cabinet.js';
+// Reference copy of web/petz/native-goal-target-types.js before the thirteenth speed pass; native-goal-scoring-fast.test.mjs compares the current module with it.
+import {isNativeUtilitySpriteSubclass} from '../../web/petz/native-utility-sprite-tables.js';
+import {nativeKitchenPropKind} from '../../web/petz/native-kitchen-prop-tables.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {nativeNurseryPropKind} from '../../web/petz/native-nursery-prop-construction.js';
+import {isNativeEnchantedBoxTable} from '../../web/petz/native-enchanted-box-construction.js';
+import {isNativeFootprintTable} from '../../web/petz/native-footprint.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from '../../web/petz/native-banner-sprite-construction.js';
+import {NATIVE_HART_TABLES} from '../../web/petz/native-hart-construction.js';
+import {NATIVE_DOOR_TABLES} from '../../web/petz/native-adoption-door.js';
+import {isNativeAdoptionSpriteTable} from '../../web/petz/native-adoption-sprite-construction.js';
+import {nativeAdoptionBackgroundKind} from '../../web/petz/native-adoption-background-construction.js';
+import {nativeWeatherParticleKind} from '../../web/petz/native-weather-particles.js';
+import {nativeWeatherSpriteKind} from '../../web/petz/native-weather-sprite-construction.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {isNativePictureFrameTable} from '../../web/petz/native-family-room-picture-frame.js';
+import {nativeFamilyRoomBackgroundKind} from '../../web/petz/native-family-room-background.js';
+import {isNativeLairTable} from '../../web/petz/native-family-room-lair.js';
+import {isNativeCaseTable} from '../../web/petz/native-case-construction.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {nativeStarterToyKind} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {nativeAdoptionBallKind} from '../../web/petz/native-adoption-ball-construction.js';
+import {isNativeKitchenCabinetTable} from '../../web/petz/native-kitchen-cabinet.js';
 // Alpo+26c420b10 forwards to the target's live+10, preserving its byte return.
 // Native boolean bodies4cfdb0/4b2670 are mapped per verified class slot.
 // The table predicates read only module registries, so they are shared; a

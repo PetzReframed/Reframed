@@ -1,13 +1,13 @@
-// The start-up capability check (web/browser-capabilities.js): what counts as required, what only the worker runtime
+// The start-up capability check (web/petz/browser-capabilities.js): what counts as required, what only the worker runtime
 // needs, the one-line summary for reports, and the record of where a start in this tab ended.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import '../../web/browser-capabilities.js';
-import {createBrowserErrorReport} from '../../web/browser-error-report.js';
+import '../../web/petz/browser-capabilities.js';
+import {createBrowserErrorReport} from '../../web/petz/browser-error-report.js';
 const api=globalThis.petzBrowserCapabilities;
-const bootstrapSource=readFileSync(new URL('../../web/browser-capabilities.js',import.meta.url),'utf8');
+const bootstrapSource=readFileSync(new URL('../../web/petz/browser-capabilities.js',import.meta.url),'utf8');
 test('a diagnostics refresh keeps one active memory test and reports its final result in the visible controls',()=>{
  const nodes=new Map(),steps=[],storage=new Map();
  function element(){
@@ -28,7 +28,7 @@ test('a diagnostics refresh keeps one active memory test and reports its final r
   if(++allocations===3)throw new RangeError('simulated tab limit');
   this.length=1;
  }
- runInNewContext(readFileSync(new URL('../../web/diagnostics.js',import.meta.url),'utf8'),
+ runInNewContext(readFileSync(new URL('../../web/petz/diagnostics.js',import.meta.url),'utf8'),
   {window:view,document:doc,navigator:view.navigator,Uint8Array:MemoryBlock});
  const button=()=>nodes.get('diagnostics-memory'),report=()=>nodes.get('diagnostics-report').value;
  const first=button();first.listeners.click();assert.equal(allocations,1);
@@ -41,7 +41,7 @@ test('a diagnostics refresh keeps one active memory test and reports its final r
  assert.match(report(),/refused more memory at 128 MB/);
  assert.deepEqual(JSON.parse(storage.get('petz-port.memory-test')),{mb:128,state:'refused'});
 });
-function bootstrap(entryPath='/app.js'){
+function bootstrap(entryPath='/petz/app.js'){
  const status={role:'status',textContent:'Loading Petz 5 Reframed…',getAttribute(k){return this[k];},setAttribute(k,v){this[k]=v;},appendChild(){}},entry={tagName:'SCRIPT',src:'https://game.test'+entryPath};
  let mounted=false;const listeners={},view=fullView();view.document={...view.document,getElementById:id=>id==='game-entry'?entry:id==='bootstrap-status'&&!mounted?status:null,createElement:()=>({set href(value){this.url=new URL(value,'https://game.test');},get href(){return this.url.href;},get protocol(){return this.url.protocol;},get host(){return this.url.host;},get pathname(){return this.url.pathname;}})};
  view.addEventListener=(name,fn)=>{listeners[name]=fn;};view.fetch=()=>Promise.resolve({ok:false});runInNewContext(bootstrapSource,{self:view});
@@ -49,7 +49,7 @@ function bootstrap(entryPath='/app.js'){
 }
 
 test('a slow successful bootstrap never becomes a compatibility alert for unrelated scripts or extension errors',()=>{
- for(const path of ['/app.js','/releases/abc123/app.js']){
+ for(const path of ['/petz/app.js','/releases/abc123/app.js']){
   const f=bootstrap(path);assert.equal(f.status.role,'status');
   f.error({target:{tagName:'SCRIPT',src:'https://analytics.test/beacon.js'}});
   f.error({target:{tagName:'SCRIPT',src:'https://game.test/cdn-cgi/scripts/beacon.js'}});
@@ -59,7 +59,7 @@ test('a slow successful bootstrap never becomes a compatibility alert for unrela
 });
 
 test('actual entry fetch and same-directory game module syntax failures keep the startup alert',()=>{
- for(const path of ['/app.js','/releases/abc123/app.js']){
+ for(const path of ['/petz/app.js','/releases/abc123/app.js']){
   for(const kind of ['fetch','syntax']){
    const f=bootstrap(path);f.error(kind==='fetch'?{target:f.entry}:{target:f.view,message:'SyntaxError: Unexpected token',filename:f.entry.src.replace('app.js','chunk.js')});
    assert.equal(f.status.role,'alert');assert.match(f.status.textContent,/scripts did not load/);

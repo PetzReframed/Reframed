@@ -15,7 +15,7 @@ from petz.native_font_transport import load_native_font_packet
 
 FORMAT = 'petz-native-application-v2'
 # Packets whose resource loaders accept transported bytes in place of their
-# canonical base64 `encoded` text (web/native-base64.js). The pictures of 'ui',
+# canonical base64 `encoded` text (web/petz/native-base64.js). The pictures of 'ui',
 # 'splash', 'media', 'palette' and 'bunnyLooks' travel so too: in byte files, which
 # their JPEG XL forms replace (tools/petz/bundle_jxl.py), not as text in the strings.
 BYTE_KEYS = frozenset({'breeds', 'case', 'family', 'adoption', 'nursery', 'kitchen', 'arabia', 'backYard', 'asianTemple', 'fantasyCastle', 'beach', 'salon', 'hauntedMansion', 'southSeas', 'snowScene', 'circus', 'miniGames', 'scarabCrunch', 'mrBonez', 'mrKnight', 'obstacleCourse', 'garments', 'enchantedBox', 'wildWest', 'familyToys',
@@ -40,7 +40,7 @@ DELIVERY = {'segments': {'Petz 5 Rez.dll': {'default': 'core', 'rows': {}, 'pack
                          'fantasyCastle', 'wildWest', 'mrBonez')}}}}
 
 
-# Head rows (load on demand, web/native-asset-store.js): what every start reads of a room whose byte files it does
+# Head rows (load on demand, web/petz/native-asset-store.js): what every start reads of a room whose byte files it does
 # not load (its surface map, text lists and Go To icon; the Salon's closet buttons, the Editor's icons), and the same
 # kinds of rows in the planned segments. Each is published a second time as a `files` row under HEADS_ROOT, so the
 # copies share the small byte file '@heads' of the start set; the rows themselves stay where they are. The browser

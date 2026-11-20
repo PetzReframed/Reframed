@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeEditorMedia} from '../../web/native-editor-media.js';
-import {createNativeRawMemory} from '../../web/native-raw-memory.js';
-import {nativeMemoryStorage} from '../../web/native-memory-storage.js';
-import {nativeEditorOutlineTables,nativeEditorOutlineKind,nativeEditorOutlineHead} from '../../web/native-editor-outline.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeEditorMedia} from '../../web/petz/native-editor-media.js';
+import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
+import {nativeMemoryStorage} from '../../web/petz/native-memory-storage.js';
+import {nativeEditorOutlineTables,nativeEditorOutlineKind,nativeEditorOutlineHead} from '../../web/petz/native-editor-outline.js';
 
 // Real heap, raw memory and Editor media bodies.
 const module={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'};
@@ -49,7 +49,7 @@ test('XDibInfo 45ffc0 fills a zero image size and colour count; XResizeDib 46029
  for(let y=0;y<32;y++)for(let x=0;x<32;x++){const sx=Math.trunc(x*W/32),sy=Math.trunc(y*H/32);assert.deepEqual([...q.subarray(40+y*96+x*3,40+y*96+x*3+3)],[sx,sy,sx^sy]);}
  raw.unlock(m);assert.equal(m.fieldc,0);});
 
-test('GetRGBDialogProc 10007750 shows the colour, accepts three 0..255 values as 0x80RRGGBB and cancels to the initial value',async()=>{const f=fixture(),{nativeEditorAreaTables}=await import('../../web/native-editor-area-construction.js'),{createNativeEditorGlobals}=await import('../../web/native-editor-globals.js');
+test('GetRGBDialogProc 10007750 shows the colour, accepts three 0..255 values as 0x80RRGGBB and cancels to the initial value',async()=>{const f=fixture(),{nativeEditorAreaTables}=await import('../../web/petz/native-editor-area-construction.js'),{createNativeEditorGlobals}=await import('../../web/petz/native-editor-globals.js');
  Object.assign(f.world,createNativeEditorGlobals(f.heap,module).hostServices);f.world.global66a820={field0:nativeEditorAreaTables(module).root};
  const palette=new Uint8Array(1024);palette.set([3,2,1,0],7*4);f.world.global662cd8=palette;const texts=new Map(),calls=[];
  Object.assign(f.world,{setDlgItemTextA:(h,id,t)=>texts.set(id,String.fromCharCode(...t.subarray(0,t.indexOf(0)))),getDlgItemInt:(h,id,ok)=>{const v=Number(texts.get(id));new DataView(ok.buffer).setInt32(0,Number.isInteger(v)?1:0,true);return v|0;},endDialog:(h,r)=>calls.push(['end',r]),messageBeep:n=>calls.push(['beep',n])});
@@ -59,7 +59,7 @@ test('GetRGBDialogProc 10007750 shows the colour, accepts three 0..255 values as
  texts.set(0x514,'200');f.media.rgbProcedure(1,0x111,1,0);assert.deepEqual(calls.at(-1),['end',(0x80000000|(1<<16)|(200<<8)|3)|0]);
  f.media.rgbProcedure(1,0x111,2,0);assert.deepEqual(calls.at(-1),['end',7]);});
 
-test('deleting an Editor filmstrip (tables 1f130/1f10c) through its +0 is ~Petz5Filmstrip and PetzDelete (100056d0)',async()=>{const f=fixture(),{createNativeTextureBitmap}=await import('../../web/native-texture-bitmap.js'),{createNativeActorDeletion}=await import('../../web/native-actor-deletion.js'),{nativeEditorAreaTables}=await import('../../web/native-editor-area-construction.js');
+test('deleting an Editor filmstrip (tables 1f130/1f10c) through its +0 is ~Petz5Filmstrip and PetzDelete (100056d0)',async()=>{const f=fixture(),{createNativeTextureBitmap}=await import('../../web/petz/native-texture-bitmap.js'),{createNativeActorDeletion}=await import('../../web/petz/native-actor-deletion.js'),{nativeEditorAreaTables}=await import('../../web/petz/native-editor-area-construction.js');
  const raw=f.world.allocateNativePetConstruction(0x150),strip=createNativeTextureBitmap(f.world).construct(raw,null),t=nativeEditorAreaTables(module);f.heap.writePointer(strip,0,t.icons);f.heap.writePointer(strip,8,t.iconsDrawing);
  const before=f.heap.diagnostics().heapAllocations;createNativeActorDeletion(f.world).invoke(strip,t.icons,0,1);assert.equal(f.heap.diagnostics().heapAllocations,before-1);});
 test('Copy From Background (page 18, 0x4fc, 10016990) makes the backdrop the icon, shows its name, reloads the preview and invalidates it',()=>{const f=fixture(),{world,heap}=f,calls=[];
@@ -73,7 +73,7 @@ test('Copy From Background (page 18, 0x4fc, 10016990) makes the backdrop the ico
  assert.deepEqual(calls.slice(0,2),[['text','page18',0x55e,'C:\Uploads\backdrop.bmp'],['load','C:\Uploads\backdrop.bmp',0,1,1]]);assert.ok(area.fieldd3c);assert.equal(calls.at(-1)[0],'invalidate');});
 
 // Pages 5 and 6: an Editor with real heap fields, the module's static data and recording dialog services.
-async function spriteFixture(page){const f=fixture(),{world,heap}=f,calls=[],{createNativeEditorGlobals}=await import('../../web/native-editor-globals.js');Object.assign(world,createNativeEditorGlobals(heap,module).hostServices);
+async function spriteFixture(page){const f=fixture(),{world,heap}=f,calls=[],{createNativeEditorGlobals}=await import('../../web/petz/native-editor-globals.js');Object.assign(world,createNativeEditorGlobals(heap,module).hostServices);
  const raw=world.allocateNativePetConstruction(0x1020),v=createNativeHeapRecordViews(heap,raw);for(const o of[0xd3c,0xfc8,0xfd4,0xf60])v.pointers.add(o);const area=v.record(0,0x1020);area.field0={module};area.fielddd4=page;
  const ansi=t=>{const p=world.allocateNativePetConstruction(t.length+1);heap.bytes(p).set([...t].map(c=>c.charCodeAt(0)).concat(0));return p;},text=p=>{const b=p instanceof Uint8Array?p:heap.bytes(p);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));};
  const rows=(o,names)=>{const data=world.allocateNativePetConstruction(names.length*4);names.forEach((n,i)=>heap.writePointer(data,i*4,ansi(n)));heap.writePointer(raw,o,data);};

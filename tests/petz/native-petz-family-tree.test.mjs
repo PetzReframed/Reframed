@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativePetIdentityInfo} from '../../web/native-pet-identity-info.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createBrowserUuidPlatform} from '../../web/browser-uuid-platform.js';
-import {createNativeFamilyTree,initializeNativeFamilyTreeGlobals,NATIVE_FAMILY_TREE_WINDOW,NATIVE_FAMILY_TREE_CLASS} from '../../web/native-petz-family-tree.js';
-import {createNativePetzProfile,initializeNativePetzProfileGlobals} from '../../web/native-petz-profile.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativePetIdentityInfo} from '../../web/petz/native-pet-identity-info.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
+import {createNativeFamilyTree,initializeNativeFamilyTreeGlobals,NATIVE_FAMILY_TREE_WINDOW,NATIVE_FAMILY_TREE_CLASS} from '../../web/petz/native-petz-family-tree.js';
+import {createNativePetzProfile,initializeNativePetzProfileGlobals} from '../../web/petz/native-petz-profile.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 // The Petz Profile's Family Tree window 413dc0/4137b0 and its drawing 4135b0/413260/413430 against the
 // recovered instruction order: every GDI call with its arguments, the scroll arithmetic and the loop's end.
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));

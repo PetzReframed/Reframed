@@ -1,15 +1,15 @@
-import {createNativeLoadStringA} from '../../web/native-load-string.js';
+import {createNativeLoadStringA} from '../../web/petz/native-load-string.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';import {fileURLToPath} from 'node:url';
 import {runAlley} from './native-lnz-heap.test.mjs';
-import {createNativeAdoptionThumbnails} from '../../web/native-adoption-thumbnails.js';
-import {createNativeBreedLoadInfo} from '../../web/native-breed-load-info.js';
-import {createNativeResourceDataModulePlatform} from '../../web/native-resource-data-module-platform.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeModuleUnloading} from '../../web/native-module-unloading.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createBrowserPalettePlatform,installBrowserPalettePlatform} from '../../web/browser-palette-platform.js';
-import {loadNativePaletteResources} from '../../web/native-palette-resources.js';
-import {createNativePaletteGlobals,createNativePaletteState,installNativePaletteServices} from '../../web/native-palette-state.js';
+import {createNativeAdoptionThumbnails} from '../../web/petz/native-adoption-thumbnails.js';
+import {createNativeBreedLoadInfo} from '../../web/petz/native-breed-load-info.js';
+import {createNativeResourceDataModulePlatform} from '../../web/petz/native-resource-data-module-platform.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeModuleUnloading} from '../../web/petz/native-module-unloading.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserPalettePlatform,installBrowserPalettePlatform} from '../../web/shared/browser-palette-platform.js';
+import {loadNativePaletteResources} from '../../web/petz/native-palette-resources.js';
+import {createNativePaletteGlobals,createNativePaletteState,installNativePaletteServices} from '../../web/petz/native-palette-state.js';
 test('original breed thumbnail matches source pixels, replaces old bitmap ownership and balances module leases',context=>runAlley(context,true,true,async({world,heap,shell,provider,libraries})=>{
  const root=fileURLToPath(new URL('../..',import.meta.url)),result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c',"import ctypes,json;from petz.import_assets import load_project_assets;from petz.native_palette_resources import native_palette_sources;print(json.dumps({'packet':native_palette_sources(load_project_assets()),'colors':[ctypes.windll.user32.GetSysColor(i) for i in range(20)]}))"],{cwd:root,encoding:'utf8'});assert.equal(result.status,0,result.stderr);const data=JSON.parse(result.stdout),resources=await loadNativePaletteResources({fetchImpl:async()=>({ok:true,json:async()=>data.packet})}),surface=createBrowserSurfacePlatform(heap),window={};surface.bindWindow(window,{canvas:{width:640,height:480},createImageData:(w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),putImageData:()=>{throw Error('thumbnail never presents');}});surface.setDesktopWindow(window);
  Object.assign(world,surface.hostServices,resources.hostServices,createNativePaletteGlobals());installBrowserPalettePlatform(world,createBrowserPalettePlatform({surface,systemColors:data.colors}));const palette=createNativePaletteState(world,world);installNativePaletteServices(world,palette);palette.ensurePalette();palette.initializeTables();

@@ -7,12 +7,12 @@ class ExactServed(unittest.TestCase):
  def test_original_suites_and_active_actual_owner_paths(self):
   with tempfile.TemporaryDirectory()as directory:
    out=Path(directory);module=out/'generated.mjs'
-   s=transformed().replace("from './","from '"+(ROOT/'web').as_uri()+"/").replace("'/__feeder/observer.mjs'",repr((HERE/'native-bird-feeder-departure-observer.mjs').as_uri()))
+   s=transformed().replace("from './","from '"+(ROOT/'web'/'petz').as_uri()+"/").replace("from '../shared/","from '"+(ROOT/'web'/'shared').as_uri()+"/").replace("'/__feeder/observer.mjs'",repr((HERE/'native-bird-feeder-departure-observer.mjs').as_uri()))
    module.write_text(s,encoding='utf8')
    loader=out/'loader.mjs'
-   loader.write_text("import {readFile} from 'node:fs/promises'; export async function load(url,context,next){if(url==="+repr((ROOT/'web/native-bird-feeder.js').as_uri())+"){return{format:'module',shortCircuit:true,source:await readFile("+repr(str(module).replace('\\','/'))+",'utf8')};}return next(url,context);}",encoding='utf8')
+   loader.write_text("import {readFile} from 'node:fs/promises'; export async function load(url,context,next){if(url==="+repr((ROOT/'web/petz/native-bird-feeder.js').as_uri())+"){return{format:'module',shortCircuit:true,source:await readFile("+repr(str(module).replace('\\','/'))+",'utf8')};}return next(url,context);}",encoding='utf8')
    for name in ['native-bird-feeder.test.mjs','native-bird-feeder-construction.test.mjs']:
-    t=(ROOT/'tests'/name).read_text(encoding='utf8').replace("'../../web/","'"+(ROOT/'web').as_uri()+"/")
+    t=(ROOT/'tests'/'petz'/name).read_text(encoding='utf8').replace("'../../web/","'"+(ROOT/'web').as_uri()+"/")
     t=t.replace("'./fixtures/bird-feeder-candidate/loader.mjs'",repr((ROOT/'tests/petz/fixtures/bird-feeder-candidate/loader.mjs').as_uri()))
     if 'construction' in name:t+=(HERE/'native-bird-feeder-departure-active-fixture.txt').read_text(encoding='utf8')
     target=out/name;target.write_text(t,encoding='utf8')

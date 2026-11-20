@@ -1,10 +1,10 @@
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {createNativePetEventDispatch} from '../../web/native-pet-event-dispatch.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativePetEventDispatch} from '../../web/petz/native-pet-event-dispatch.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetEventInsertion,nativePetEventRow} from '../../web/native-pet-event-insertion.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {createNativePetEventInsertion,nativePetEventRow} from '../../web/petz/native-pet-event-insertion.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeNullSprite:()=>null},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};actor.execution.field3b64={field0:NATIVE_AREA_TABLES.root};const vector=actor.execution.field4b48;vector.field0=world.allocateNativePetConstruction(1);vector.field4=0;vector.field8=0;const raw=world.allocateNativePetConstruction(16),views=createNativeHeapRecordViews(heap,raw);for(const n of[0,4,8,12])views.pointers.add(n);const head=views.record(0,16);head.field0={address:0x5a76ac};head.field4=head;head.field8=head;const target={field130:{field4:0},head};world.resolveReferenceLinkHead=t=>t.head;return{heap,world,actor,vector,target,head,api:createNativePetEventInsertion(world)};}
 function ring(h){let n=0;for(let r=h.field4;r!==h;r=r.field4){assert.equal(r.field4.field8,r);assert.ok(++n<25);}return n;}
 
@@ -272,7 +272,7 @@ for(const fail of[false,true])test(`task peer reaction suspends with live Goal r
  f.world.invokeNativePetUpdateGoalManagerVirtual=()=> (function*(){calls++;yield 'peer';if(fail)throw error;})();const task=api.peerReactionTask(f.actor,event,100);assert.equal(task.next().value,'peer');assert.equal(ring(f.head),1);assert.equal(f.heap.stackDiagnostics().frames,1);if(fail)assert.throws(()=>task.next(),e=>e===error);else assert.equal(task.next().done,true);assert.equal(calls,1);assert.equal(ring(f.head),0);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
-import {createNativePetManagers} from '../../web/native-pet-managers.js';
+import {createNativePetManagers} from '../../web/petz/native-pet-managers.js';
 test('event insertion defaults reach real GoalManager update and retain input until downstream task settles',()=>{const f=dispatchFixture(),w=f.world,s=f.actor.execution;w.nextUnixTime=()=>123;const gm=createNativePetManagers(f.actor,w).constructGoalManager(w.allocateNativePetConstruction(0x174));gm.field10=f.actor;gm.flag20=1;s.field3d50=gm;s.field338c=0;s.field3ce4=0;s.field3ef4=null;w.getPettingGoalTime=()=>123;f.api.insert(f.actor,20,f.target,f.target);w.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>slot===0x18c?(args[0]===0?6:18):1;let calls=0;const error=Object.assign(Error('downstream task'),{nativeCode:7});w.dispatchPettingGoalTask=function*(a,id,g){assert.equal(a,f.actor);assert.equal(id,98);assert.equal(g,gm.field14[0]);calls++;yield 'goal';throw error;};const task=f.dispatch.handleTask(f.actor);assert.equal(task.next().value,'goal');assert.equal(calls,1);assert.equal(gm.field14[0].field4,98);assert.equal(f.vector.field4,1);assert.equal(ring(f.head),8);assert.throws(()=>task.next(),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(ring(f.head),6);assert.equal(f.vector.field4,1);assert.equal(calls,1);});
 
 // Pet +7d4 5035a0: the goal-building branch 50361f.
@@ -298,7 +298,7 @@ test('familiar reaction keeps a reachable eat goal and ignores events the pet se
 });
 test('event 17 love query (+268, 500263) answers AlpoSprite false 4b2670 for pets, scene props and Kitchen cabinets',async()=>{
  // Scene soak: a Salon window (Sprite_SalonDoor) as event 17's first target reached +268 with no route.
- const {registerNativeScenePropTables}=await import('../../web/native-kitchen-prop-tables.js'),{NATIVE_KITCHEN_CABINET_TABLES}=await import('../../web/native-kitchen-cabinet.js');
+ const {registerNativeScenePropTables}=await import('../../web/petz/native-kitchen-prop-tables.js'),{NATIVE_KITCHEN_CABINET_TABLES}=await import('../../web/petz/native-kitchen-cabinet.js');
  const module={container:'Area/Salon.env'},door=Object.freeze({module,rva:0x79e4});registerNativeScenePropTables('salondoor',door,Object.freeze({module,rva:0x79b0}));
  const f=fixture(),api=createNativePetEventDispatch(f.world);
  for(const table of[door,NATIVE_KITCHEN_CABINET_TABLES.root,{address:0x5b88c0}])assert.equal(api.child(f.actor,table,0x268),0);

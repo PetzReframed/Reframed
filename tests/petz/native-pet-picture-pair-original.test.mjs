@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativePetPicture} from '../../web/native-pet-picture.js';
+import {createNativePetPicture} from '../../web/petz/native-pet-picture.js';
 // CreateHeadShot 4d3620 on two live original cats. theirIdealBitmap 662cb0 is a
 // 40-byte header followed by the game palette 662cd8 (one memory, as on the page).
 // The Snapshot background is palette index 4 (43f230 fill) and the composite

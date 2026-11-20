@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeLnzClothingAttachment } from "../../web/native-lnz-clothing-attachment.js";
+import { createNativeLnzClothingAttachment } from "../../web/petz/native-lnz-clothing-attachment.js";
 import { createNativeLnzClothingConstruction, nativeLnzClothingPointerView,
-  NATIVE_CLOTHING_VTABLES } from "../../web/native-lnz-clothing-construction.js";
-import { createNativeTextureStorage, NATIVE_TEXTURE_VTABLE, NATIVE_TEXTURE_LINK_VTABLE } from "../../web/native-texture-ownership.js";
+  NATIVE_CLOTHING_VTABLES } from "../../web/petz/native-lnz-clothing-construction.js";
+import { createNativeTextureStorage, NATIVE_TEXTURE_VTABLE, NATIVE_TEXTURE_LINK_VTABLE } from "../../web/petz/native-texture-ownership.js";
 
 function texture(value) {
   const t = createNativeTextureStorage(new Uint8Array(0x144)); t.field0 = NATIVE_TEXTURE_VTABLE;

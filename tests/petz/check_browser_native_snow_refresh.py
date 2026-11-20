@@ -33,7 +33,7 @@ STORED = """name=>{""" + EFFECTIVE_STORAGE + r"""
  const count=read(`Host ${name}'s ListSize`),data=read(`Host ${name}'s AlpoInfo`);
  return {checkpoint:checkpoint!==null,count,data};
 }"""
-EXTRA = """async R=>{const {nativeKitchenPropKind}=await import('/native-kitchen-prop-tables.js');
+EXTRA = """async R=>{const {nativeKitchenPropKind}=await import('/petz/native-kitchen-prop-tables.js');
  const {world:w,manager:m}=R.owners,a=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean),text=b=>String.fromCharCode(...b).split('\\0')[0];
  return {hostName:text(a.field9),propCounts:Object.fromEntries(['snowground','snowlights','snowsmoke'].map(kind=>[kind,all.filter(x=>x.execution.field3b64===a&&nativeKitchenPropKind(x.execution.field0)===kind).length]))};}"""
 
@@ -122,7 +122,7 @@ def run(browser, origin, runtime, species=None):
         print(json.dumps({'stage': 'snow-before-abrupt-refresh', 'runtime': runtime, **before}), flush=True)
         # Actual browser reload: no native exit, save request, RNG or actor writes.
         page.reload()
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         if native(page, AREA) != 'Snow Scene':
             travel(page, poll, tick, 'global66aacc', 0x3c90, 'Snow Scene')
@@ -197,14 +197,14 @@ def main():
     candidate = None
     if args.candidate_family_row:
         row = json.loads(args.candidate_family_row.read_text(encoding='utf-8'))
-        original = (ROOT/'web/native-family-room-toy-resource-inventory.js').read_text(encoding='utf-8')
+        original = (ROOT/'web/petz/native-family-room-toy-resource-inventory.js').read_text(encoding='utf-8')
         assert row['container'] not in original, row['container']
         index = original.rfind('];'); assert index >= 0
         candidate = (original[:index]+','+json.dumps(row, separators=(',', ':'))+original[index:]).encode()
     class Handler(base):
         def log_message(self, *args): pass
         def do_GET(self):
-            if candidate is not None and self.path == '/native-family-room-toy-resource-inventory.js':
+            if candidate is not None and self.path == '/petz/native-family-room-toy-resource-inventory.js':
                 self.send_data(200, candidate, 'text/javascript; charset=utf-8'); return
             super().do_GET()
     server = PetzHTTPServer(('127.0.0.1', 0), Handler)

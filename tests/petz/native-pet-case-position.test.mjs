@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePetCasePosition} from '../../web/native-pet-case-position.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {createNativePetCasePosition} from '../../web/petz/native-pet-case-position.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 function fixture(rect={left:10,top:10,right:30,bottom:30}){
  const owner={execution:{field0:{address:0x5b7e28}}},area={field0:NATIVE_AREA_TABLES.root},head={};head.field4=head;head.field8=head;
  const shelf={field130:{field4:0},execution:{field0:{address:1},field3b64:area}},target={execution:{field0:{address:2}}};

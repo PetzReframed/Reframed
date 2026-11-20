@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory,nativeRuntimeByteDataView} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativeDrawRecordSpan} from '../../web/native-draw-spans.js';
-import {createNativeLineScanlines} from '../../web/native-line-scanlines.js';
-import {createNativeSurfaceLine} from '../../web/native-surface-line.js';
-import {rasterNativeLine,NativeLineFuzzLookup} from '../../web/line-surface.js';
+import {createNativeRuntimeMemory,nativeRuntimeByteDataView} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeDrawRecordSpan} from '../../web/petz/native-draw-spans.js';
+import {createNativeLineScanlines} from '../../web/petz/native-line-scanlines.js';
+import {createNativeSurfaceLine} from '../../web/petz/native-surface-line.js';
+import {rasterNativeLine,NativeLineFuzzLookup} from '../../web/petz/line-surface.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},alloc=n=>{const p=world.allocateNativePetConstruction(n);heap.bytes(p).fill(0);return p;},record=(n,pointers=[])=>{const p=alloc(n),v=createNativeHeapRecordViews(heap,p);for(const o of pointers)v.pointers.add(o);return v.record(0,n);};
  const scan=createNativeLineScanlines(world);scan.constructGlobals(alloc(12),alloc(96));

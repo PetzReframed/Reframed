@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
-import { createNativeHeapRecordViews } from "../../web/native-actor-storage.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { createNativeHeapRecordViews } from "../../web/petz/native-actor-storage.js";
 import { createProxyHeapRecordViews } from "./native-heap-record-proxy-reference.js";
 
 // Differential checks: the per-layout accessor records and the former Proxy

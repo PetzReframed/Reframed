@@ -1,23 +1,23 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
-import {identifyLocalFile,checkLocalFile,localFileName,LocalFileError,LOCAL_FILE_FOLDERS,LOCAL_FILE_LIMITS,LOCAL_FILE_KINDS,localFilesOff,localFileOffKey,localFileKept,loadLocalBreedTools,localFileNeedsBreedTools,localFolderNeedsBreedTools} from '../../web/browser-local-files-types.js';
-import {browserLocalFileBackupEntries,browserLocalFileBackupPath,localFileKey,setBrowserLocalFilesActive,BROWSER_LOCAL_FILES_ACTIVE_KEY,BROWSER_LOCAL_FILES_OFF_KEY,readBrowserLocalFilesOff,writeBrowserLocalFilesOff,setBrowserLocalBreedsActive,BROWSER_LOCAL_BREEDS_ACTIVE_KEY,loadBrowserLocalBreedFiles} from '../../web/browser-local-files-store.js';
+import {identifyLocalFile,checkLocalFile,localFileName,LocalFileError,LOCAL_FILE_FOLDERS,LOCAL_FILE_LIMITS,LOCAL_FILE_KINDS,localFilesOff,localFileOffKey,localFileKept,loadLocalBreedTools,localFileNeedsBreedTools,localFolderNeedsBreedTools} from '../../web/petz/browser-local-files-types.js';
+import {browserLocalFileBackupEntries,browserLocalFileBackupPath,localFileKey,setBrowserLocalFilesActive,BROWSER_LOCAL_FILES_ACTIVE_KEY,BROWSER_LOCAL_FILES_OFF_KEY,readBrowserLocalFilesOff,writeBrowserLocalFilesOff,setBrowserLocalBreedsActive,BROWSER_LOCAL_BREEDS_ACTIVE_KEY,loadBrowserLocalBreedFiles} from '../../web/petz/browser-local-files-store.js';
 import {makeHexedBreed,paletteBitmap,CHECK_PALETTE} from './custom-breed-fixture.mjs';
-import {createBrowserLocalFilesRuntime,listLocalFilesFolder} from '../../web/browser-local-files-runtime.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createNativeSoundWavePlayback} from '../../web/native-sound-wave-playback.js';
-import {createNativeWaveFileLoading} from '../../web/native-wave-file-loading.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserNativeReadFilePlatform} from '../../web/browser-native-read-file-platform.js';
-import {createBrowserAcmPlatform} from '../../web/browser-acm-platform.js';
-import {MOD_FILE_TYPES} from '../../web/browser-mod-content-types.js';
+import {createBrowserLocalFilesRuntime,listLocalFilesFolder} from '../../web/petz/browser-local-files-runtime.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createNativeSoundWavePlayback} from '../../web/petz/native-sound-wave-playback.js';
+import {createNativeWaveFileLoading} from '../../web/petz/native-wave-file-loading.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserNativeReadFilePlatform} from '../../web/petz/browser-native-read-file-platform.js';
+import {createBrowserAcmPlatform} from '../../web/petz/browser-acm-platform.js';
+import {MOD_FILE_TYPES} from '../../web/petz/browser-mod-content-types.js';
 import {skinBmp,png,wav,refused} from './local-files-fixture.mjs';
 import {buildEditorPlayscene,fullEditorPlayscene,playsceneBmp,playsceneIcon} from './playscene-fixture.mjs';
-import {browserLocalFileRefusal,BROWSER_LOCAL_FILE_REFUSALS} from '../../web/browser-local-files-panel.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {browserLocalFileRefusal,BROWSER_LOCAL_FILE_REFUSALS} from '../../web/petz/browser-local-files-panel.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {unzipSync} from '../../web/vendor/fflate.js';
-import {encodeBackupArchive,crc32} from '../../web/browser-file-backup.js';
-import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,browserRestoreNotice} from '../../web/browser-player-backup.js';
+import {encodeBackupArchive,crc32} from '../../web/shared/browser-file-backup.js';
+import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,browserRestoreNotice} from '../../web/petz/browser-player-backup.js';
 import {gameFile,gameFilesAvailable} from './game-files.mjs';
 // The durable store is real IndexedDB in tests/petz/check_browser_local_files.py; here: what a file is and where it
 // goes, the names, the start-up mount over the real virtual filesystem with a recording store, and backup entries.

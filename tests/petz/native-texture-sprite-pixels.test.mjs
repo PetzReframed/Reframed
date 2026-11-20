@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeTextureSprite } from "../../web/native-texture-sprite.js";
-import { createNativeTextureSpritePixels } from "../../web/native-texture-sprite-pixels.js";
+import { createNativeTextureSprite } from "../../web/petz/native-texture-sprite.js";
+import { createNativeTextureSpritePixels } from "../../web/petz/native-texture-sprite-pixels.js";
 
 const rect = (field0, field4, field8, fieldc) => ({ field0, field4, field8, fieldc });
 function fixture(mode = 2, payload = [2,10,20,30,40,50,60,2,70,80,90,100,110,120], width = 2, height = 2) {

@@ -9,7 +9,7 @@ test('preexisting host hook rejected and tail access never performed',async()=>{
 test('metadata failure before original makeHost still forwards and preserves native throw',async()=>{const c=await fresh(),f=setup(),e=Error('native body');c.arm(f.R,'ScarabA');f.R.owners.heap.owner=()=>{throw Error('metadata')};let n=0;assert.throws(()=>c.observe(f.world,f.area,()=>{n++;throw e}),x=>x===e);assert.equal(n,1);assert.match(c.read().fault,/metadata/);assert.equal(c.read().removed,true);});
 
 test('real allocation lifetime distinguishes pending removal from freed owner without reading freed actor',async()=>{
- const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),c=await fresh();
+ const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),c=await fresh();
  const make=s=>{const raw=h.hostServices.allocateNativePetConstruction(64),a={execution:s};h.bindView(a,raw);return a;};
  const area=make({}),host=make({}),gift=make({});area.fieldc6c={fieldc:host};const m={actors:[host,gift],actorCount:2},w={global66a810:m,global66a820:area},R={owners:{world:w,heap:h,manager:m}};
  const refs=h.hostServices.allocateNativePetConstruction(16);h.writePointer(refs,12,gift);

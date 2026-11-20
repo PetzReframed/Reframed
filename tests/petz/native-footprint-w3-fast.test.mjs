@@ -9,15 +9,15 @@
 // bytes and count, the same next pointer token and the same heap diagnostics.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeOberonStorage } from '../../web/native-oberon-construction.js';
-import * as NEW_DESTRUCTION from '../../web/native-alpo-destruction.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeOberonStorage } from '../../web/petz/native-oberon-construction.js';
+import * as NEW_DESTRUCTION from '../../web/petz/native-alpo-destruction.js';
 import * as OLD_DESTRUCTION from './native-alpo-destruction-w3-reference.js';
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
-import * as NEW_IDS from '../../web/native-alpo-id-allocation.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import * as NEW_IDS from '../../web/petz/native-alpo-id-allocation.js';
 import * as OLD_IDS from './native-alpo-id-allocation-w3-reference.js';
-import { NATIVE_FOOTPRINT_TABLES } from '../../web/native-footprint.js';
-import { NATIVE_WEATHER_PARTICLE_TABLES } from '../../web/native-weather-particles.js';
+import { NATIVE_FOOTPRINT_TABLES } from '../../web/petz/native-footprint.js';
+import { NATIVE_WEATHER_PARTICLE_TABLES } from '../../web/petz/native-weather-particles.js';
 
 function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const outcome = run => { try { return { value: run() }; } catch (error) { return { error: `${error.constructor.name}: ${error.message}` }; } };

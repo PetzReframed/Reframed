@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {runNativeTask,isNativeTaskContinuation,claimNativeTaskContinuation} from '../../web/native-runtime-continuation.js';
-import {createNativeImportAnyPetz,initializeNativeImportAnyPetzGlobals,NATIVE_IMPORT_PETZ_DIALOGS,NATIVE_IMPORT_FIND_FILES_TABLE,NATIVE_IMPORT_PETZ_4_COMMAND,NATIVE_IMPORT_AUTO_SEARCH_CONTROL} from '../../web/native-import-any-petz.js';
-import {createUiAvailability} from '../../web/ui-availability.js';
-import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/native-petz-profile.js';
-import {NATIVE_ADOPTION_DIALOGS} from '../../web/native-adoption-dialogs.js';
-import {browserOpenFileFilter} from '../../web/browser-open-file-picker.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {runNativeTask,isNativeTaskContinuation,claimNativeTaskContinuation} from '../../web/petz/native-runtime-continuation.js';
+import {createNativeImportAnyPetz,initializeNativeImportAnyPetzGlobals,NATIVE_IMPORT_PETZ_DIALOGS,NATIVE_IMPORT_FIND_FILES_TABLE,NATIVE_IMPORT_PETZ_4_COMMAND,NATIVE_IMPORT_AUTO_SEARCH_CONTROL} from '../../web/petz/native-import-any-petz.js';
+import {createUiAvailability} from '../../web/shared/ui-availability.js';
+import {NATIVE_IMPORT_CONFIRM_DIALOG} from '../../web/petz/native-petz-profile.js';
+import {NATIVE_ADOPTION_DIALOGS} from '../../web/petz/native-adoption-dialogs.js';
+import {browserOpenFileFilter} from '../../web/petz/browser-open-file-picker.js';
 // ImportAnyPetz 4c4ed0, its importers 4c46e0/4c4b70, the dialog procedures
 // 4c3590/4c3770/4c5bb0/4c5d80/410f80 and the 0x4e46/0x4e47 arms (404b4b/404c05)
 // over a scripted platform. Strings are the original string table's texts.

@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createBrowserNativePhotoPersistence,createBrowserPhotoOutputClose,BROWSER_PHOTO_DIRECTORY} from '../../web/browser-native-photo-storage.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createBrowserNativePhotoPersistence,createBrowserPhotoOutputClose,BROWSER_PHOTO_DIRECTORY} from '../../web/shared/browser-native-photo-storage.js';
 // The durable store is real IndexedDB in tests/petz/check_browser_native_photo.py
 // (a reload keeps the photo and the next one takes the next number); here a
 // recording store checks the startup restore and the fclose commit driver.
@@ -46,8 +46,8 @@ test('a failed commit is reported once and stops later commits; settled() reject
  await assert.rejects(persistence.settled(),/conflicts/);
  assert.deepEqual(failures,['Photo save conflicts with a newer browser copy.']);assert.equal(s.commits.length,0);
 });
-import {browserPhotoBackupEntries} from '../../web/browser-native-photo-storage.js';
-import {encodePhotoPng,encodePhotoGif} from '../../web/browser-photo-encoding.js';
+import {browserPhotoBackupEntries} from '../../web/shared/browser-native-photo-storage.js';
+import {encodePhotoPng,encodePhotoGif} from '../../web/shared/browser-photo-encoding.js';
 const photoDib=()=>{const b=new Uint8Array(44),v=new DataView(b.buffer);v.setUint32(0,40,true);v.setInt32(4,1,true);v.setInt32(8,1,true);v.setUint16(12,1,true);v.setUint16(14,24,true);b.set([19,87,233],40);return b;};
 test('PNG/GIF backup validation retains exact encoded bytes and rejects extension spoofing, corruption and duplicate heads',async()=>{
  for(const[extension,encode]of[['png',encodePhotoPng],['gif',encodePhotoGif]]){
@@ -63,7 +63,7 @@ test('encoded formats use ordinary persistence close ordering and restore alongs
  const png=encodePhotoPng(photoDib()),gif=encodePhotoGif(photoDib());write(fs.hostServices,'petz0.png',png);write(fs.hostServices,'petz0.gif',gif);await p.settled();assert.deepEqual(s.commits.map(x=>x.name),['petz0.png','petz0.gif']);assert.deepEqual(s.commits.map(x=>x.bytes),[png,gif]);
  const restored=filesystem();await createBrowserNativePhotoPersistence({store:store([stored('petz0.png',png,'a'),stored('petz0.gif',gif,'b')]),filesystem:restored});assert.deepEqual(restored.fileBytes(BROWSER_PHOTO_DIRECTORY+'\\petz0.png'),png);assert.deepEqual(restored.fileBytes(BROWSER_PHOTO_DIRECTORY+'\\petz0.gif'),gif);assert.equal(freeName(restored.hostServices),0,'other formats do not consume BMP filenames');
 });
-import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup} from '../../web/browser-player-backup.js';
+import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup} from '../../web/petz/browser-player-backup.js';
 test('actual player ZIP export/restore preserves BMP, PNG and GIF files without pet changes',async()=>{
  const values=[['legacy.bmp',bmp([1,2,3])],['camera.png',encodePhotoPng(photoDib())],['postcard.gif',encodePhotoGif(photoDib())]],rows=[];
  for(const[name,bytes]of values)rows.push({name,bytes,id:Buffer.from(await crypto.subtle.digest('SHA-256',bytes)).toString('hex'),stat:{ctime:123,mtime:456}});

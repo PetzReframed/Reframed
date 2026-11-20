@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
-import { nativeMemoryStorage } from "../../web/native-memory-storage.js";
-import { createNativeRawMemory } from "../../web/native-raw-memory.js";
-import { createNativeTextureStorage, createNativeTextureOwnership } from "../../web/native-texture-ownership.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { nativeMemoryStorage } from "../../web/petz/native-memory-storage.js";
+import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
+import { createNativeTextureStorage, createNativeTextureOwnership } from "../../web/petz/native-texture-ownership.js";
 import { createNativeLnzClothingConstruction, createNativeLnzClothingRecordStorage,
-  nativeLnzClothingPointerView, nativeLnzClothingPointerOwner } from "../../web/native-lnz-clothing-construction.js";
+  nativeLnzClothingPointerView, nativeLnzClothingPointerOwner } from "../../web/petz/native-lnz-clothing-construction.js";
 
 const setup = () => createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
 

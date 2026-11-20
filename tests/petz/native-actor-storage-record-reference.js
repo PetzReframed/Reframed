@@ -1,4 +1,4 @@
-// Frozen copy of web/native-actor-storage.js before the record-layer pass (2026-11-02), for tests/petz/native-record-layer-fast.test.mjs.
+// Frozen copy of web/petz/native-actor-storage.js before the record-layer pass (2026-11-02), for tests/petz/native-record-layer-fast.test.mjs.
 import { nativeRuntimeMemoryFor, nativeRuntimeByteAccessIsPure, NativeRuntimeView } from "./native-runtime-memory-record-reference.js";
 
 // Storage projections only: no native constructor stores, allocation policy,

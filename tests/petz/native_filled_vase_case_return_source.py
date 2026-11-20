@@ -10,7 +10,7 @@ ANCHORS={
 def transformed():
  result={}
  for name,(old,new)in ANCHORS.items():
-  s=(ROOT/'web'/name).read_text(encoding='utf8');assert s.count(old)==1,name
+  s=(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_text(encoding='utf8');assert s.count(old)==1,name
   if name=='native-host-object-saving.js':
    oldRemove=" const remove=name=>(caseOptions??=createNativeCaseOptions(world)).removeOption(world.global6658d0,name);"
    newRemove=" const remove=name=>observeOption(world,name,()=>(caseOptions??=createNativeCaseOptions(world)).removeOption(world.global6658d0,name));"

@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeMouseObjectDeletion} from '../../web/native-mouse-object-deletion.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeMouseObjectDeletion} from '../../web/petz/native-mouse-object-deletion.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4));return{heap,world,actor,api:createNativeMouseObjectDeletion(world)};}
 test('unrelated deletion leaves a constructed Mouse and native heap unchanged',()=>{const f=fixture(),before=f.heap.bytes(f.actor).slice(),allocations=f.heap.diagnostics();f.api.notify(f.actor,{});assert.deepEqual(f.heap.bytes(f.actor),before);assert.deepEqual(f.heap.diagnostics(),allocations);});
 test('Mouse deletion reloads later targets after dropping and updates actual reference before gaze clearing',()=>{const f=fixture(),removed={},s=f.actor.execution,calls=[];s.field330c=removed;s.field3d70.fieldc=removed;f.world.invokeNativeMouseDeletionVirtual=(actor,table,slot,...args)=>{assert.equal(actor,f.actor);assert.equal(table,s.field0);calls.push([slot,...args]);if(slot===0x3a0){s.field3384=removed;return;}if(slot===0x49c)return null;if(slot===0xdc)assert.equal(s.field3d70.fieldc,null);};f.api.notify(f.actor,removed);assert.deepEqual(calls,[[0x3a0,-1,666],[0x49c],[0xdc,0,0,0,2500,0]]);assert.equal(s.field3d70.field4,s.field3d70);assert.equal(s.field3d70.field8,s.field3d70);});

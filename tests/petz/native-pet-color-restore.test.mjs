@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativePetRegistry} from '../../web/native-pet-registry.js';
-import {createNativePetColorRestore} from '../../web/native-pet-color-restore.js';
-import {prepareNativeBallzStorage} from '../../web/native-ballz-storage.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativePetRegistry} from '../../web/petz/native-pet-registry.js';
+import {createNativePetColorRestore} from '../../web/petz/native-pet-color-restore.js';
+import {prepareNativeBallzStorage} from '../../web/petz/native-ballz-storage.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeRuntimeMemory:()=>heap,getNativePetColorRestoreStackBytes:n=>new Uint8Array(n).fill(0xa5)},registry=createNativePetRegistry(world,heap.registerStaticStorage(new Uint8Array(0x1c)));registry.bind();registry.constructDescriptors();registry.constructInfos();registry.appendDescriptor().field0=3000;registry.appendInfo();const scene={field110:[],field114:0,flag109:0};world.global66a820=scene;return{heap,world,registry,scene,api:createNativePetColorRestore(world)};}
 function actor(f,id=3000,mouse=false){const ballz=prepareNativeBallzStorage(f.heap,f.world.allocateNativePetConstruction(0xb220)),raw=f.world.allocateNativePetConstruction(0x1e274),lnz=createNativeLnzStorage(f.heap,raw);ballz.field184=lnz;ballz.field78e9.fill(7);for(let i=0;i<15;i++)ballz.field7aec[i]=90;for(let i=0;i<512;i++){lnz.fieldd7d4[i]=-77;lnz.fielddfd4[i]=i-250;}lnz.field35c0=12;lnz.field35c4=34;const info={field1408:{}};info.field1408.field4=info.field1408.field8=info.field1408;const a={execution:{field0:mouse?NATIVE_MOUSE_SPRITE_TABLES.root:{address:0x5b7e28},field3694:id,flag1c8:0,field3430:{flag8:0},field3080:ballz,field4b64:info}};return{a,ballz,lnz,raw,info};}
 function install(f,...actors){f.scene.field110=actors.map(x=>x.a);f.scene.field114=actors.length;}

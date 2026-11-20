@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePlanBatchJ} from '../../web/native-plan-batch-j.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativePlanBatchJ} from '../../web/petz/native-plan-batch-j.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 
 // Plans 23/32/35/36/38/39/44/68/71/93 through the batch owner/manager hooks.
 function fixture(id,phase,{status=1,returns={},draws=[],shell={field2ac:0,field2b0:0,field2b4:640,field2b8:480},actorFields={},plan:planFields={}}={}){
@@ -104,12 +104,12 @@ test('Pet+40c maps a trait onto [lo,hi] (inverted when hi<=lo) and +6c4 aims thr
  assert.deepEqual([actor.execution.field303c,actor.execution.field3240,actor.execution.field3230],[4,2,0]);
 });
 test('Pet+944 57fe10 rounds the distance from an unsigned32-bit sum of squares',async()=>{
- const {nativePetDistance944}=await import('../../web/native-pet-hoard-target.js');
+ const {nativePetDistance944}=await import('../../web/petz/native-pet-hoard-target.js');
  assert.equal(nativePetDistance944(0,0,3,4),5);assert.equal(nativePetDistance944(0,0,1,1),1);assert.equal(nativePetDistance944(0,0,2,1),2);
  assert.equal(nativePetDistance944(5,5,5,5),0);assert.equal(nativePetDistance944(0,0,40000,40000),56569);
 });
 test('Pet+940 57fed0 checks shelf then roll, searches the empty Case host and scene, and frees its storage',async()=>{
- const {createNativePetHoardTarget}=await import('../../web/native-pet-hoard-target.js');
+ const {createNativePetHoardTarget}=await import('../../web/petz/native-pet-hoard-target.js');
  for(const [shelf,roll] of [[0,1],[1,0],[1,1]]){
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};
   const order=[],caseActor={execution:{field3430:{field114:0}},field130:{field4:0}},head={};head.field4=head;head.field8=head;

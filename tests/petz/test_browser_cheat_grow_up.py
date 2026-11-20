@@ -1,4 +1,4 @@
-"""Read-only original evidence for the Grow up cheat (web/browser-cheat-pets.js).
+"""Read-only original evidence for the Grow up cheat (web/petz/browser-cheat-pets.js).
 
 The age stages, the launch-day age step it stands in for, the size rebuild
 that sees a new growth on the next update, and the restoration branch that
@@ -38,7 +38,7 @@ class GrowUpEvidence(unittest.TestCase):
             self.assertEqual((code[0], code[5]), (0xb8, 0xc3))
             stages.append(struct.unpack_from("<i", code, 1)[0])
         self.assertEqual(stages, [0, 6, 12, 30])
-        source = (ROOT / "web/browser-cheat-pets.js").read_text(encoding="utf-8")
+        source = (ROOT / "web/petz/browser-cheat-pets.js").read_text(encoding="utf-8")
         self.assertIn("BROWSER_CHEAT_GROWTH_STAGES=Object.freeze([%s])" % ",".join(map(str, stages)), source)
         self.assertRegex(source, re.escape("t.value<=12") )
 
@@ -90,7 +90,7 @@ class GrowUpEvidence(unittest.TestCase):
         # PetSprite::RunUpdate 4d2d90: AlpoSprite::RunUpdate (4a7670), then the lifecycle step 4d1270.
         self.call(0x4d2db1, 0x4a7670)
         self.call(0x4d2dbe, 0x4d1270)
-        source = (ROOT / "web/browser-cheat-pets.js").read_text(encoding="utf-8")
+        source = (ROOT / "web/petz/browser-cheat-pets.js").read_text(encoding="utf-8")
         self.assertIn("box.execution.field3dc0=slot;", source)
         self.assertIn("dispatchTask(world.global66a810,shell.field540,0x111,motherId,0,out)", source)
 

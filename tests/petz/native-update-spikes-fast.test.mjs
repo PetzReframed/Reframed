@@ -1,15 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeRuntimeMemory, nativeRuntimeMemoryFor, nativeRuntimeSpan } from "../../web/native-runtime-memory.js";
-import { createNativeActorStorage } from "../../web/native-actor-storage.js";
-import { nativeStackWords, nativeStackWordsSpan } from "../../web/native-stack-storage.js";
-import { nativeScriptActionRecords } from "../../web/native-script-action-storage.js";
-import { createNativeActionTransitions } from "../../web/native-action-transitions.js";
-import { createNativeSoundBufferPool } from "../../web/native-sound-mixer.js";
-import { nativeSoundCacheStorage } from "../../web/native-sound-cache-storage.js";
-import { createNativeSoundCache } from "../../web/native-sound-cache.js";
-import { createNativeSoundWavePlayback } from "../../web/native-sound-wave-playback.js";
-import { createNativeWaveConversion } from "../../web/native-wave-conversion.js";
+import { createNativeRuntimeMemory, nativeRuntimeMemoryFor, nativeRuntimeSpan } from "../../web/shared/native-runtime-memory.js";
+import { createNativeActorStorage } from "../../web/petz/native-actor-storage.js";
+import { nativeStackWords, nativeStackWordsSpan } from "../../web/petz/native-stack-storage.js";
+import { nativeScriptActionRecords } from "../../web/petz/native-script-action-storage.js";
+import { createNativeActionTransitions } from "../../web/petz/native-action-transitions.js";
+import { createNativeSoundBufferPool } from "../../web/petz/native-sound-mixer.js";
+import { nativeSoundCacheStorage } from "../../web/petz/native-sound-cache-storage.js";
+import { createNativeSoundCache } from "../../web/petz/native-sound-cache.js";
+import { createNativeSoundWavePlayback } from "../../web/petz/native-sound-wave-playback.js";
+import { createNativeWaveConversion } from "../../web/petz/native-wave-conversion.js";
 
 // Differential checks for the update-spike fast paths (2026-10-30): each must
 // give the same values, identities, bytes and error messages as the code it

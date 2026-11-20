@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetState64} from '../../web/native-pet-state64.js';
-import {createNativePetState66} from '../../web/native-pet-state66.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativePetState64} from '../../web/petz/native-pet-state64.js';
+import {createNativePetState66} from '../../web/petz/native-pet-state66.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 
 // State64 575cc0 (sprayed) and State66 575f00 (painted): virtual order, manager
 // enable/end phases, the float32 fuzz ramp and the completed-script counters.

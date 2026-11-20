@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {createNativeSocialCandidateQuery} from '../../web/native-social-candidate-query.js';
-import {createNativePlanGivingGifts} from '../../web/native-plan-giving-gifts.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativeSocialCandidateQuery} from '../../web/petz/native-social-candidate-query.js';
+import {createNativePlanGivingGifts} from '../../web/petz/native-plan-giving-gifts.js';
 function fixture(phase=0){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,heads=new Map(),make=()=>{const a=createNativeActorStorage(heap,alloc(0x4be4),'pet');a.execution.field0={address:0x5b88c0};a.field130={field4:0};const h={};h.field4=h;h.field8=h;heads.set(a,h);return a;},actor=make(),peer=make(),target=make(),helper=make(),otherHelper=make(),s=actor.execution,events=[],draws=[],goal={field14:target,field44:31,field78:0},peerGoal={field44:31,field78:0},manager={field0:{address:0x5bf1ec}},peerManager={field0:{address:0x5bf1ec}};s.field3d50=manager;peer.execution.field3d50=peerManager;s.field4aec=helper;peer.execution.field4aec=otherHelper;
  const raw=alloc(128),views=createNativeHeapRecordViews(heap,raw),plan=views.record(0,128);for(const offset of[8,24]){for(const n of[0,4,8,12])views.pointers.add(offset+n);views.embed(plan,'field'+offset.toString(16),constructNativeSpriteReference(views.record(offset,16)));}plan.field4=31;plan.field34=1;plan.field38=phase;plan.field28=1;
  const world={...heap.hostServices,resolveReferenceLinkHead:a=>heads.get(a),global66acf8:null,getNativeGivingGiftsPlanStackBytes:n=>new Uint8Array(n).fill(0xa5),nextRandom:()=>{assert.ok(draws.length);return draws.shift()*4;},invokeNativeGivingGiftsOwnerVirtual:(a,t,slot,...args)=>{events.push({kind:'owner',a,t,slot,args});if(slot===0x374)return -37;if(slot===0xe8)return 10;if(slot===0xf8||slot===0x318){args[0].field0=a===peer?100:30;args[0].field4=a===peer?200:40;return args[0];}if(slot===0x384)return s.field48e0.field4;if(slot===0x398)return 1;if(slot===0x358||slot===0x330)return 0;},invokeNativeGivingGiftsManagerVirtual:(a,m,t,slot,...args)=>{events.push({kind:'manager',a,m,t,slot,args});if(slot===0xc)return m===peerManager?peerGoal:goal;}};

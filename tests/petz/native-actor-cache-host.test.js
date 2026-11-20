@@ -1,5 +1,5 @@
-import { createCartesianLifecycleHost } from "/cartesian-lifecycle-host.js";
-import { NATIVE_RAW_MEMORY_VTABLE } from "/native-raw-memory.js";
+import { createCartesianLifecycleHost } from "/petz/cartesian-lifecycle-host.js";
+import { NATIVE_RAW_MEMORY_VTABLE } from "/petz/native-raw-memory.js";
 
 function fixture() {
   const config = {

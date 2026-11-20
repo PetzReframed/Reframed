@@ -1,4 +1,4 @@
-"""Read-only evidence for the path's flying bitmap (web/native-editor-path-sprite.js and web/native-x87-math.js):
+"""Read-only evidence for the path's flying bitmap (web/petz/native-editor-path-sprite.js and web/petz/native-x87-math.js):
 Sprite_StaticBMP, Sprite_Path::UpdateBMPSprite 100069c0 and InsertPtAt's sprite branch."""
 from hashlib import sha256
 from pathlib import Path

@@ -1,8 +1,8 @@
-// Reference copy of web/native-frame-reference.js before the outdoor-scene speed pass (2026-11-01); native-outdoor-scenes-fast.test.mjs compares the current module with it.
-import { nativeRuntimeMemoryFor } from '../../web/native-runtime-memory.js';
-import { createNativeHeapRecordViews, tryCopyNativeHeapRecordDwords, tryEqualNativeHeapRecordDwords } from '../../web/native-actor-storage.js';
-import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE } from "../../web/native-reference-link.js";
-import { createNativeRetainedVector, nativeBallStateCapacity } from '../../web/native-retained-vector.js';
+// Reference copy of web/petz/native-frame-reference.js before the outdoor-scene speed pass (2026-11-01); native-outdoor-scenes-fast.test.mjs compares the current module with it.
+import { nativeRuntimeMemoryFor } from '../../web/shared/native-runtime-memory.js';
+import { createNativeHeapRecordViews, tryCopyNativeHeapRecordDwords, tryEqualNativeHeapRecordDwords } from '../../web/petz/native-actor-storage.js';
+import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE } from "../../web/petz/native-reference-link.js";
+import { createNativeRetainedVector, nativeBallStateCapacity } from '../../web/petz/native-retained-vector.js';
 
 // Original Petz 5.exe (8679424 bytes), SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.

@@ -13,10 +13,10 @@ import {fileURLToPath} from 'node:url';
 import {readOddballzBallzHeader,readOddballzBallzFrames,createOddballzBallz,poseOddballzFrame,oddballzAngleOf} from '../../web/oddballz/ballz.js';
 import {readOddballzLnzModel,emptyOddballzLnzModel} from '../../web/oddballz/lnz.js';
 import {shapeOddballzFrames,oddballzFrameFacing} from '../../web/oddballz/shape.js';
-import {createNativeRawBodyLegs} from '../../web/native-raw-body-legs.js';
-import {createNativeRawFaceHead} from '../../web/native-raw-face-head.js';
-import {createNativeRawEarsFeet} from '../../web/native-raw-ears-feet.js';
-import {createNativeRawBallModifiers} from '../../web/native-raw-ball-modifiers.js';
+import {createNativeRawBodyLegs} from '../../web/petz/native-raw-body-legs.js';
+import {createNativeRawFaceHead} from '../../web/petz/native-raw-face-head.js';
+import {createNativeRawEarsFeet} from '../../web/petz/native-raw-ears-feet.js';
+import {createNativeRawBallModifiers} from '../../web/petz/native-raw-ball-modifiers.js';
 
 const root=fileURLToPath(new URL('../..',import.meta.url)),ascii=text=>Uint8Array.from(text,c=>c.charCodeAt(0));
 function rng(seed){return()=>{seed=(seed+0x6d2b79f5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {NATIVE_ANSI_CHARACTERS,nativeAnsiByte,nativeAnsiDisplay,nativeAnsiText} from '../../web/native-ansi-text.js';
+import {NATIVE_ANSI_CHARACTERS,nativeAnsiByte,nativeAnsiDisplay,nativeAnsiText} from '../../web/petz/native-ansi-text.js';
 
 const bytes=text=>Array.from({length:text.length},(_,i)=>nativeAnsiByte(text.charCodeAt(i)));
 test('every byte has its Windows-1252 character and comes back from it',()=>{

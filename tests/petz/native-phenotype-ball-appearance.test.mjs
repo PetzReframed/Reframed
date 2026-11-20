@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePhenotypeBallAppearance} from '../../web/native-phenotype-ball-appearance.js';
-import {createNativePhenotypeMixHelpers} from '../../web/native-phenotype-mix-helpers.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePhenotypeBallAppearance} from '../../web/petz/native-phenotype-ball-appearance.js';
+import {createNativePhenotypeMixHelpers} from '../../web/petz/native-phenotype-mix-helpers.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativePhenotypeBallAppearanceStackBytes:n=>new Uint8Array(n).fill(0xa5)},raw=world.allocateNativePetConstruction(0x1ec8c),context=createNativeHeapRecordViews(heap,raw),receiver=createNativeLnzStorage(heap,raw,0,0x1ec8c,context),source=createNativeLnzStorage(heap,world.allocateNativePetConstruction(0x1e274));context.embed(receiver,'field1e274',{field188:new Int32Array(512)});receiver.field0={address:0x5aa99c};receiver.field18=1;Object.assign(source,{field118ec:150,field118f0:10,field118f4:200,field118f8:-10,field11900:130,field118fc:100});const helpers=createNativePhenotypeMixHelpers(world);return{heap,world,receiver,source,api:createNativePhenotypeBallAppearance(world,helpers.invoke)};}
 test('size uses original head, leg and ordinary scale branches with signed truncation',()=>{const f=fixture();f.receiver.field1e274.field188.set([11,11,11]);f.source.field74.set([11,6,0]);assert.equal(f.api.size(f.receiver,0,0,f.source),11);assert.equal(f.api.size(f.receiver,1,0,f.source),15);assert.equal(f.api.size(f.receiver,2,-20,f.source),-22);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('nonpositive tongue size uses actual existing1c lookup while ordinary categories reset both operands',()=>{const f=fixture();f.source.field74[55]=16;f.source.field74[56]=1;f.receiver.field1e274.field188[55]=-1;f.receiver.field1e274.field188[56]=-1;assert.equal(f.api.size(f.receiver,55,0,f.source),3);assert.equal(f.api.size(f.receiver,56,10,f.source),13);assert.equal(f.heap.stackDiagnostics().frames,0);});

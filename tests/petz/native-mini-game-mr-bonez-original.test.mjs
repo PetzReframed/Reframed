@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createOriginalMrBonezFixture} from './native-mini-game-mr-bonez-original-fixture.mjs';
-import {NATIVE_MR_BONEZ_CHILD_TABLES as C} from '../../web/native-mini-game-mr-bonez-children.js';
+import {NATIVE_MR_BONEZ_CHILD_TABLES as C} from '../../web/petz/native-mini-game-mr-bonez-children.js';
 // Game/film integration with the original art. The pet's rectangle is the only player
 // input (the original reads the one pet's centre point on the tiles); RNG, the shown
 // sequence, the entered colours, the comparison and the outcome are never assigned.

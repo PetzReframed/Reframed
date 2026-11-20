@@ -6,26 +6,26 @@
 // code (*-twelfth-reference.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeActorStorage } from '../../web/native-actor-storage.js';
-import { nativeGenomeValues } from '../../web/native-genome-startup.js';
-import * as NEW_TYPES from '../../web/native-goal-target-types.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeActorStorage } from '../../web/petz/native-actor-storage.js';
+import { nativeGenomeValues } from '../../web/petz/native-genome-startup.js';
+import * as NEW_TYPES from '../../web/petz/native-goal-target-types.js';
 import * as OLD_TYPES from './native-goal-target-types-twelfth-reference.js';
-import * as NEW_SOCIAL from '../../web/native-pet-social-objects.js';
+import * as NEW_SOCIAL from '../../web/petz/native-pet-social-objects.js';
 import * as OLD_SOCIAL from './native-pet-social-objects-twelfth-reference.js';
-import * as NEW_TARGET from '../../web/native-personality-preferred-target.js';
+import * as NEW_TARGET from '../../web/petz/native-personality-preferred-target.js';
 import * as OLD_TARGET from './native-personality-preferred-target-twelfth-reference.js';
-import { NATIVE_WEATHER_SPRITE_TABLES, nativeWeatherSpriteKind } from '../../web/native-weather-sprite-construction.js';
-import { NATIVE_WEATHER_PARTICLE_TABLES, nativeWeatherParticleKind } from '../../web/native-weather-particles.js';
-import { NATIVE_FOOTPRINT_TABLES } from '../../web/native-footprint.js';
-import { NATIVE_CASE_TABLES } from '../../web/native-case-construction.js';
-import { NATIVE_MOUSE_SPRITE_TABLES } from '../../web/native-mouse-sprite-construction.js';
-import { NATIVE_BANNER_SPRITE_TABLES } from '../../web/native-banner-sprite-construction.js';
-import { NATIVE_HART_TABLES } from '../../web/native-hart-construction.js';
-import { NATIVE_DOOR_TABLES } from '../../web/native-adoption-door.js';
-import { registerNativeExeFamilyRoomToy } from '../../web/native-family-room-toy-construction.js';
-import { registerNativeScenePropTables } from '../../web/native-kitchen-prop-tables.js';
-import { registerNativeUtilitySpriteSubclass } from '../../web/native-utility-sprite-tables.js';
+import { NATIVE_WEATHER_SPRITE_TABLES, nativeWeatherSpriteKind } from '../../web/petz/native-weather-sprite-construction.js';
+import { NATIVE_WEATHER_PARTICLE_TABLES, nativeWeatherParticleKind } from '../../web/petz/native-weather-particles.js';
+import { NATIVE_FOOTPRINT_TABLES } from '../../web/petz/native-footprint.js';
+import { NATIVE_CASE_TABLES } from '../../web/petz/native-case-construction.js';
+import { NATIVE_MOUSE_SPRITE_TABLES } from '../../web/petz/native-mouse-sprite-construction.js';
+import { NATIVE_BANNER_SPRITE_TABLES } from '../../web/petz/native-banner-sprite-construction.js';
+import { NATIVE_HART_TABLES } from '../../web/petz/native-hart-construction.js';
+import { NATIVE_DOOR_TABLES } from '../../web/petz/native-adoption-door.js';
+import { registerNativeExeFamilyRoomToy } from '../../web/petz/native-family-room-toy-construction.js';
+import { registerNativeScenePropTables } from '../../web/petz/native-kitchen-prop-tables.js';
+import { registerNativeUtilitySpriteSubclass } from '../../web/petz/native-utility-sprite-tables.js';
 
 function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 

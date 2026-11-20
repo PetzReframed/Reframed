@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetState21} from '../../web/native-pet-state21.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativePetState21} from '../../web/petz/native-pet-state21.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution,events=[],world={getNativeState21StackBytes:(a,n)=>{assert.equal(a,actor);return new Uint8Array(n).fill(0xa5);}},controls={shelf:0,outside:0,skip:1,status:0};
  Object.assign(s,{field0:{address:0x5b88c0},field3c78:20,field3c7c:16,field3c80:-999,field4b30:224,field4b1c:actor,field3d50:{field0:{address:7}}});

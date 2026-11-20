@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePlanPainted} from '../../web/native-plan-painted.js';
-import {createNativePlanSniffSprite} from '../../web/native-plan-sniff-sprite.js';
-import {createNativePlanSunYourself} from '../../web/native-plan-sun-yourself.js';
-import {createNativePlanClimbWall} from '../../web/native-plan-climb-wall.js';
-import {createNativePlanRunAround} from '../../web/native-plan-run-around.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativePlanPainted} from '../../web/petz/native-plan-painted.js';
+import {createNativePlanSniffSprite} from '../../web/petz/native-plan-sniff-sprite.js';
+import {createNativePlanSunYourself} from '../../web/petz/native-plan-sun-yourself.js';
+import {createNativePlanClimbWall} from '../../web/petz/native-plan-climb-wall.js';
+import {createNativePlanRunAround} from '../../web/petz/native-plan-run-around.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 // Plans63/85/95/18/74 with owner/manager hooks: phase handlers, signed tails and
 // saved-ID guards. Draws are CRT rand values; plans consume rand>>2.
 function fixture(create,name,{phase=0,status=1,draws=[],owner=()=>0}={}){

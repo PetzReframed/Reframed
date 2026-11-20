@@ -178,7 +178,7 @@ class RouteTableTests(unittest.TestCase):
                 self.assertEqual(route, '/' + (name.removesuffix('index.html') if name.endswith('/index.html') else name))
                 self.assertTrue(allowed_get(route))
         # Petz 5's page has one address, the root, and no file of web/ outside the two folders belongs to the chooser.
-        self.assertEqual([route for route, (name, _) in STATIC.items() if str(name) == 'index.html'], ['/'])
+        self.assertEqual([route for route, (name, _) in STATIC.items() if str(name) == 'petz/index.html'], ['/'])
         self.assertEqual(list(WEB_ROOT.glob('chooser.*')), [])
 
 
@@ -194,7 +194,7 @@ class OffTests(unittest.TestCase):
                     self.assertEqual(get(route, Accept_Encoding='gzip', If_None_Match='*'), absent, route)
 
     def test_the_root_is_petz_5_and_the_configuration_does_not_name_the_chooser(self):
-        index = (WEB_ROOT / 'index.html').read_bytes()
+        index = (WEB_ROOT / 'petz' / 'index.html').read_bytes()
         for variant in VARIANTS:
             with self.subTest(variant=variant):
                 get, root = served(variant, False)
@@ -206,7 +206,7 @@ class OffTests(unittest.TestCase):
         # Every kind of route that is not JavaScript, the root with its queries, and the first JavaScript modules.
         scripts = [route for route in STATIC if route.endswith('.js') and route not in CHOOSER_STATIC][:40]
         routes = [route for route in STATIC if not route.endswith('.js') and route not in CHOOSER_STATIC]
-        routes += [*scripts, '/browser-i18n.js', '/api/health', '/content/help.md', ABSENT, '/index.html', *NOWHERE,
+        routes += [*scripts, '/shared/browser-i18n.js', '/api/health', '/content/help.md', ABSENT, '/petz/index.html', *NOWHERE,
                    '/?runtime=main', '/?assets=all', '/?runtime=prototype', '/?view=workbench']
         self.assertIn('/', routes)
         for variant in VARIANTS:
@@ -220,7 +220,7 @@ class OffTests(unittest.TestCase):
                 self.assertGreater(found, 80)
                 for headers in ({'Accept_Encoding': 'gzip'}, {'If_None_Match': '*'}):
                     self.assertEqual(on('/', **headers), off('/', **headers), headers)
-                self.assertEqual(off('/browser-i18n.js')[2], browser_i18n_module(WEB_ROOT))
+                self.assertEqual(off('/shared/browser-i18n.js')[2], browser_i18n_module(WEB_ROOT))
                 # The configuration: the same answer with one more key.
                 (status, headers, body), (on_status, on_headers, on_body) = off('/api/runtime-config'), on('/api/runtime-config')
                 self.assertEqual((status, on_status), (200, 200))
@@ -240,7 +240,7 @@ class OnTests(unittest.TestCase):
                     self.assert_isolated(headers)
 
     def test_the_root_stays_petz_5(self):
-        index = (WEB_ROOT / 'index.html').read_bytes()
+        index = (WEB_ROOT / 'petz' / 'index.html').read_bytes()
         for variant in VARIANTS:
             with self.subTest(variant=variant):
                 get, root = served(variant, True)
@@ -254,7 +254,7 @@ class OnTests(unittest.TestCase):
                     self.assertEqual(get('/', If_None_Match=headers['ETag'])[0], 304)
 
     def test_the_public_address_names_each_page_by_its_own_address(self):
-        index, chooser = (WEB_ROOT / 'index.html').read_bytes(), (WEB_ROOT / 'games/index.html').read_bytes()
+        index, chooser = (WEB_ROOT / 'petz' / 'index.html').read_bytes(), (WEB_ROOT / 'games/index.html').read_bytes()
         for variant in ('development', 'production', 'production-prepared'):
             with self.subTest(variant=variant):
                 off, on = served(variant, False, PUBLIC)[0], served(variant, True, PUBLIC)[0]

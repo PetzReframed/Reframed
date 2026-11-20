@@ -1,10 +1,10 @@
-import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyTables} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGoalChaseFilter} from '../../web/native-goal-chase-filter.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeGoalChaseFilter} from '../../web/petz/native-goal-chase-filter.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,heads=new Map(),events=[];
  const make=()=>{const actor=createNativeActorStorage(heap,alloc(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};actor.execution.field4900=-1;actor.field130={field4:0};const head={};head.field4=head;head.field8=head;heads.set(actor,head);return actor;},owner=make(),peer=make();
  const ref=()=>{const c=createNativeHeapRecordViews(heap,alloc(16));for(const p of[0,4,8,12])c.pointers.add(p);return constructNativeSpriteReference(c.record(0,16));};const first=ref(),second=ref();
@@ -38,7 +38,7 @@ test('Pet/Cat/Dog240 is false without receiver access; special identities remain
 
 test('all32 original breed240 bindings include B+W Shorthair and retain canonical identity',{skip:!process.env.PETZ_GAME_DIR},async()=>{
  const {readFile}=await import('node:fs/promises'),{join}=await import('node:path');
- const {NATIVE_BREED_STARTUP_EVIDENCE,createNativeBreedStartupValues}=await import('../../web/native-breed-startup-values.js');
+ const {NATIVE_BREED_STARTUP_EVIDENCE,createNativeBreedStartupValues}=await import('../../web/petz/native-breed-startup-values.js');
  const api=createNativeGoalChaseFilter({});let count=0;
  for(const row of NATIVE_BREED_STARTUP_EVIDENCE){const bytes=new Uint8Array(await readFile(join(process.env.PETZ_GAME_DIR,'Resource',row.name.endsWith('.cat')?'Catz':'Dogz',row.name))),startup=await createNativeBreedStartupValues({},bytes,{}),table=startup.vtable;assert.equal(api.child(null,table,0x240),0,row.name);assert.throws(()=>api.child(null,{...table},0x240),/invokeUnknownNativeGoalCandidateOwnerVirtual/);count++;}
  assert.equal(count,32);
@@ -54,7 +54,7 @@ test('Pet +8cc reached from the runaway alert runs 57d620: a dog pushes the laye
  }
 });
 test('picture-frame240 is the imported Alpo4b2670 false for all five original frames',async()=>{
- const {NATIVE_PICTURE_FRAME_MODULES,nativePictureFrameTables}=await import('../../web/native-family-room-picture-frame.js');
+ const {NATIVE_PICTURE_FRAME_MODULES,nativePictureFrameTables}=await import('../../web/petz/native-family-room-picture-frame.js');
  const api=createNativeGoalChaseFilter({});let count=0;
  for(const [container,{sha256}]of Object.entries(NATIVE_PICTURE_FRAME_MODULES)){const tables=nativePictureFrameTables(Object.freeze({container,sha256}));assert.equal(api.child(null,tables.root,0x240),0,container);assert.throws(()=>api.child(null,{...tables.root},0x240),/invokeUnknownNativeGoalCandidateOwnerVirtual/);count++;}
  assert.equal(count,5);
@@ -64,7 +64,7 @@ test('watchObject pet +364 runs IsSpriteAboveHorizon1 4b5e80 for every pet table
  assert.throws(()=>api.child(null,{address:0x123456},0x364,null),/invokeUnknownNativeGoalCandidateOwnerVirtual/);
 });
 test('Enchanted and Haunted Box240 is the imported IsBasketLike 4b2670 false',async()=>{
- const {nativeEnchantedBoxTables}=await import('../../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../../web/native-enchanted-box-resource-inventory.js');
+ const {nativeEnchantedBoxTables}=await import('../../web/petz/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../../web/petz/native-enchanted-box-resource-inventory.js');
  const api=createNativeGoalChaseFilter({});
  for(const container of['Toyz/Enchanted Box.toy','Toyz/Haunted Box.toy']){const {sha256}=NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY.find(r=>r.container===container),table=nativeEnchantedBoxTables(Object.freeze({container,sha256})).root;assert.equal(api.child(null,table,0x240),0,container);}
 });

@@ -3,16 +3,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { createNativeLnzClothingFlat } from "../../web/native-lnz-clothing-flat.js";
+import { createNativeLnzClothingFlat } from "../../web/petz/native-lnz-clothing-flat.js";
 import { createNativeLnzClothingConstruction, createNativeLnzClothingRecordStorage,
-  nativeLnzClothingPointerView } from "../../web/native-lnz-clothing-construction.js";
-import { createNativeTextureStorage } from "../../web/native-texture-ownership.js";
-import { createNativeTextureDataStorage } from "../../web/native-texture-images.js";
-import { createNativeTextureCacheStorage } from "../../web/native-texture-sources.js";
-import { createNativeLnzParser } from "../../web/native-lnz-parser.js";
-import { createNativeLnzSections } from "../../web/native-lnz-sections.js";
-import { createNativeMemoryLoading } from "../../web/native-memory-loading.js";
-import { createNativeRawMemory } from "../../web/native-raw-memory.js";
+  nativeLnzClothingPointerView } from "../../web/petz/native-lnz-clothing-construction.js";
+import { createNativeTextureStorage } from "../../web/petz/native-texture-ownership.js";
+import { createNativeTextureDataStorage } from "../../web/petz/native-texture-images.js";
+import { createNativeTextureCacheStorage } from "../../web/petz/native-texture-sources.js";
+import { createNativeLnzParser } from "../../web/petz/native-lnz-parser.js";
+import { createNativeLnzSections } from "../../web/petz/native-lnz-sections.js";
+import { createNativeMemoryLoading } from "../../web/petz/native-memory-loading.js";
+import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
 
 const encoded = text => new TextEncoder().encode(`${text}\0`);
 const text = bytes => String.fromCharCode(...bytes.subarray(0, bytes.indexOf(0)));

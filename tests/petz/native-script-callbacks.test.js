@@ -1,4 +1,4 @@
-import { createNativeScriptCallbacks } from "/native-script-callbacks.js";
+import { createNativeScriptCallbacks } from "/petz/native-script-callbacks.js";
 
 export default async function(test, equal, assert) {
   const throws = (work, text) => {

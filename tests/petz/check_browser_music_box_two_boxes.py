@@ -1,6 +1,6 @@
 """Two Music Boxes: each box stops its own song, also on the same track, and the Jukebox drives one box at a time.
 
-Original defect fixed (web/native-music-box.js playSong): the sound cache replays a row with the same owner word,
+Original defect fixed (web/petz/native-music-box.js playSong): the sound cache replays a row with the same owner word,
 effects and file name whichever sprite's mixer made it (CDxSound::PlayCachedSound 42f520), while a box stops only the
 rows its own mixer made (StopMySounds 4315a0). With the original's owner word 0 a box that played a song another Music
 Box had loaded, or a box since put away, could not stop it: the song looped on with the lid shut and with the box back
@@ -36,7 +36,7 @@ from tests.petz.check_browser_native_family_mode_upgrade import close_game
 
 HOLES = "R=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3ef,1)[0]===1"
 # Every Music Box in the room (keyed by its mixer) and every Songz sound in the game's sound cache.
-BOXES = r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{nativeSoundCacheStorage}=await import('/native-sound-cache-storage.js');const{world:w,heap:h,manager:m,audio}=R.owners;
+BOXES = r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{nativeSoundCacheStorage}=await import('/petz/native-sound-cache-storage.js');const{world:w,heap:h,manager:m,audio}=R.owners;
  const boxes=m.actors.slice(0,m.actorCount).filter(a=>a&&nativeFamilyRoomToyKind(a.execution?.field0)==='musicbox').map(a=>{const s=a.execution,b=h.bytes(s.field3cb4,s.field3ca8*256,256),path=String.fromCharCode(...b.subarray(0,b.indexOf(0)));
   return{mixer:h.token(s.field28)>>>0,index:s.field3ca8,song:path.slice(path.lastIndexOf('\\')+1,-4),playing:s.flag3c72,sound:s.flag3c74,open:s.flag3c71,inArea:s.field3b64===w.global66a820,lid:[s.field3c78,s.field3c7c,s.field3c80,s.field3c84],button:[s.field3c88,s.field3c8c,s.field3c90,s.field3c94],rect:[s.field140,s.field144,s.field148,s.field14c]};});
  const c=nativeSoundCacheStorage(w.getNativeSoundMixerGlobals()),songs=[];for(let i=0;i<c.count;i++){const row=c.slots[i],name=String(row.field0);if(!name.toLowerCase().includes('\\songz\\'))continue;const handle=Array.from(row.handle);songs.push({slot:i,name:name.slice(name.lastIndexOf('\\')+1,-4),owner:handle[3]>>>0,identity:handle[4]>>>0,playing:!!audio.inspect(row.field120).playing});}

@@ -1,8 +1,8 @@
-import {createNativeShellStartup} from '../../web/native-shell-startup.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
-import {createBrowserCrtTime} from '../../web/browser-system-time.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createNativeOptionWriting} from '../../web/native-option-writing.js';
+import {createNativeShellStartup} from '../../web/petz/native-shell-startup.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
+import {createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createNativeOptionWriting} from '../../web/petz/native-option-writing.js';
 export function loadNativeSavedCatalogForLaunchFixture({world,heap,shell,petRegistry,launchDay,assert}){
  const records=new Map(),options=createBrowserOptionPlatform({namespace:'original-launch-day',storage:{getItem:k=>records.get(k)??null,setItem:(k,v)=>records.set(k,v)}});
  Object.assign(world,options.hostServices,createBrowserCrtTime(heap,{now:()=>launchDay.currentMilliseconds}).hostServices);

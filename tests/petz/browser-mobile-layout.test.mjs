@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {browserMobileFit,browserMobileDialogFit,browserMobileViewport,browserMobilePlacement,browserMobileZoomView,BROWSER_MOBILE_ZOOM_STEP,BROWSER_TOUCH_COLUMN} from '../../web/browser-mobile-layout.js';
-import {BROWSER_GAME_TOP} from '../../web/browser-game-area.js';
+import {browserMobileFit,browserMobileDialogFit,browserMobileViewport,browserMobilePlacement,browserMobileZoomView,BROWSER_MOBILE_ZOOM_STEP,BROWSER_TOUCH_COLUMN} from '../../web/petz/browser-mobile-layout.js';
+import {BROWSER_GAME_TOP} from '../../web/shared/browser-game-area.js';
 test('native fit preserves aspect ratio and logical point mapping in both orientations',()=>{
  // The fitted box is the shown game: 1024 by 742, the game area without its top 26 rows (the main window's caption strip).
  assert.equal(BROWSER_GAME_TOP,26);

@@ -26,9 +26,9 @@ from deploy import server as production
 class HTTPTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
-        root = Path(self.temp.name); self.web = root / 'web'; self.web.mkdir()
+        root = Path(self.temp.name); self.web = root / 'web'; (self.web / 'petz').mkdir(parents=True)
         self.raw = b'export const content="' + b'code' * 1000 + b'";'
-        (self.web / 'app.js').write_bytes(self.raw)
+        (self.web/'petz'/'app.js').write_bytes(self.raw)
         prepare(self.web, root / 'gzip', 'engine')
         index = compression.CompressionIndex(self.web, root / 'gzip', 'engine')
         bundle = root / 'native-application'; bundle.mkdir()
@@ -53,7 +53,7 @@ class HTTPTests(unittest.TestCase):
     def close(self):
         self.server.shutdown(); self.server.server_close(); self.thread.join(2)
 
-    def get(self, path='/app.js', **headers):
+    def get(self, path='/petz/app.js', **headers):
         connection = HTTPConnection('127.0.0.1', self.server.server_port, timeout=5)
         try:
             connection.request('GET', path, headers=headers)
@@ -88,9 +88,9 @@ class HTTPTests(unittest.TestCase):
         status, headers, body = self.get(**{'Accept-Encoding':'*;q=0'})
         self.assertEqual(status, 406); self.assertEqual(headers['Cache-Control'], 'no-store')
         self.assertEqual(headers['Vary'], 'Accept-Encoding')
-        stamp = (self.web/'app.js').stat()
-        changed = b'x' * len(self.raw); (self.web/'app.js').write_bytes(changed)
-        os.utime(self.web/'app.js', ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        stamp = (self.web/'petz'/'app.js').stat()
+        changed = b'x' * len(self.raw); (self.web/'petz'/'app.js').write_bytes(changed)
+        os.utime(self.web/'petz'/'app.js', ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
         status, headers, body = self.get(**{'Accept-Encoding':'gzip'})
         self.assertEqual(status, 200); self.assertEqual(body, changed); self.assertNotIn('Content-Encoding', headers)
         self.assertEqual(self.get(**{'Accept-Encoding':'gzip,identity;q=0'})[0], 406)

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionStarterToyConstruction} from '../../web/native-adoption-starter-toy-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null};return{heap,world,api:createNativeAdoptionStarterToyConstruction(world)};}
 for(const kind of ['milk','bone'])test(`${kind} constructs actual Alpo/Edible storage and preserves unwritten tail padding`,()=>{
  const f=fixture(),raw=f.world.allocateNativePetConstruction(0x3cb4),actor=f.api.construct(raw,kind),s=actor.execution;

@@ -5,7 +5,7 @@ import pefile
 EXE_SHA256='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'
 MODULE_SHA256='6a20731506cbcf6009b419d76918a159bf1fc8fe7f5ca40e1f4eb0cf1f116516'
 BASE=0x10000000
-# Module bodies ported in web/native-auto-rolling-ball.js and the starter construction/initialization.
+# Module bodies ported in web/petz/native-auto-rolling-ball.js and the starter construction/initialization.
 MODULE_BODIES={(0x10001110,0x10001314):'3ad65f71c45336319f4baf7d3c0f7fe829c7ba720e45e77ac841688fd6dcaacd', #constructor
  (0x10001360,0x100014eb):'38a4dbe260643737d5db602cd9987519406d96e19d7024037f05563d3060ba8c', #+2e4 properties
  (0x100014f0,0x100018e7):'5836472da4422b014ec7c1037fd0ba4c1dbf6db3c654713fae3116c39662834f', #Host +8 RunUpdate

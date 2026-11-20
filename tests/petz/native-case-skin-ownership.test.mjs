@@ -2,16 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../../web/browser-runtime-filesystem.js';
-import {mountNativeCaseSkin} from '../../web/native-case-resources.js';
+import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../../web/petz/browser-runtime-filesystem.js';
+import {mountNativeCaseSkin} from '../../web/petz/native-case-resources.js';
 
 // Exercise the provider and its real digest, registry and decoding paths with
 // a five-byte manifest. The stock skin is 1,440,056 bytes.
 const original=Uint8Array.of(66,77,1,2,3),sha=createHash('sha256').update(original).digest('hex');
-const url=new URL('../../web/native-case-resources.js',import.meta.url);
+const url=new URL('../../web/petz/native-case-resources.js',import.meta.url);
 const source=readFileSync(url,'utf8')
  .replace(/^import .* as inventory.*$/m,'const inventory=[];')
- .replace(/from '(\.\/[^']+)'/g,(_,name)=>`from '${new URL(name,url).href}'`)
+ .replace(/from '(\.\.?\/[^']+)'/g,(_,name)=>`from '${new URL(name,url).href}'`)
  .replace(/const size=1440056,sha256='[0-9a-f]+';/,`const size=5,sha256='${sha}';`);
 const {createNativeCaseResourcesFromPayload:create}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const packet=encoded=>({version:1,scope:'case-startup-resources',modules:[],files:[{path:'Skinz/Default.bmp',size:5,sha256:sha,encoded}]});

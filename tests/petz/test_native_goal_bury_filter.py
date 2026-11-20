@@ -9,7 +9,7 @@ class BuryEvidence(unittest.TestCase):
   self.assertEqual(struct.unpack('<I',p.get_data(0x1be3a0,4))[0],0x537da0)
  def test_find_bury_toy_body_and_pet_slots(self):
   # PetSprite::FindBuryToy 571e50..57239c, Pet +844 on all three pet tables
-  # (web/native-pet-play-selection.js bury): the 50/75/50 rolls (push 0x32/0x4b),
+  # (web/petz/native-pet-play-selection.js bury): the 50/75/50 rolls (push 0x32/0x4b),
   # AdjMatch 8<=99, 2==29, 2==4 and 8<=99 with 15/16/18/30<=0 through +83c.
   p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
   body=p.get_data(0x171e50,0x54d)

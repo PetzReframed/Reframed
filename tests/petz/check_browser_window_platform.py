@@ -18,9 +18,9 @@ def main():
   try:
    page=browser.new_page();page.route(ORIGIN+'/**',route);page.goto(ORIGIN)
    result=page.evaluate("""async()=>{
-    const {createBrowserWindowPlatform}=await import('/browser-window-platform.js');
-    const {createNativeRuntimeMemory}=await import('/native-runtime-memory.js');
-    const {createNativeAreaActivation}=await import('/native-area-activation.js');
+    const {createBrowserWindowPlatform}=await import('/petz/browser-window-platform.js');
+    const {createNativeRuntimeMemory}=await import('/shared/native-runtime-memory.js');
+    const {createNativeAreaActivation}=await import('/petz/native-area-activation.js');
     const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),platform=createBrowserWindowPlatform(heap),main={},splash={},element=document.querySelector('#game'),canvas=element.querySelector('canvas'),viewport=()=>({left:0,top:0,right:800,bottom:600});let paints=0;
     platform.bindWindow(main,{element,rect:{left:10,top:20,right:310,bottom:220},viewport,repaint:()=>{paints++;const ctx=canvas.getContext('2d');ctx.fillStyle='rgb(8,16,32)';ctx.fillRect(0,0,4,4);}});
     platform.bindWindow(splash,{element:document.querySelector('#splash'),rect:{left:0,top:0,right:100,bottom:50},viewport,repaint:()=>{throw Error('Splash was not invalidated');}});

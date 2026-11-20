@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativeGenomeValues} from '../../web/native-genome-startup.js';
-import {createNativeAttitudeReading} from '../../web/native-attitude-reading.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativeGenomeValues} from '../../web/petz/native-genome-startup.js';
+import {createNativeAttitudeReading} from '../../web/petz/native-attitude-reading.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,...nativePetSaveInputHostServices,getNativePetSaveStackBytes:n=>new Uint8Array(n).fill(0xa5)},api=createNativeAttitudeReading(world),owner=api.construct(world.allocateNativePetConstruction(16),'sprite');return{heap,world,api,owner,rows:()=>nativeGenomeValues(heap.readPointer(owner,4),32)};}
 function payload(rows){const bytes=new Uint8Array(4+rows.length*23),d=new DataView(bytes.buffer);d.setInt32(0,rows.length,true);rows.forEach((r,i)=>{const o=4+i*23;d.setInt32(o,r.base,true);d.setInt32(o+4,r.other??77,true);bytes[o+8]=r.bit??0;d.setInt32(o+9,100,true);bytes[o+13]=1;d.setInt32(o+15,r.modifier??0,true);d.setInt32(o+19,1,true);});return bytes;}
 test('saved DataValue assignment keeps destination timestamp/padding and skips bitfield secondary DWORD',()=>{const f=fixture();f.rows()[0].field1c=123;f.rows()[0].field8=88;f.heap.bytes(f.heap.readPointer(f.owner,4),19,1)[0]=0x7f;const input=createNativePetSaveInput(payload([{base:5,bit:1},{base:7}]));f.api.read(f.owner,input);assert.equal(input.failed,false);assert.equal(input.position,50);assert.equal(f.rows()[0].field4,5);assert.equal(f.rows()[0].field8,88);assert.equal(f.rows()[0].field1c,123);assert.equal(f.rows()[1].field8,77);assert.equal(f.heap.bytes(f.heap.readPointer(f.owner,4),19,1)[0],0x7f);assert.equal(f.heap.stackDiagnostics().frames,0);});

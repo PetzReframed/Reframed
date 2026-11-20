@@ -1,12 +1,12 @@
-import {createNativeApplicationScalarOptions} from '../../web/native-application-scalar-options.js';
+import {createNativeApplicationScalarOptions} from '../../web/petz/native-application-scalar-options.js';
 // Original-resource fixture helper; no test auto-registration or synthetic download/InitToy hooks.
 import assert from 'node:assert/strict';
 import {runSavedDogWorldOriginal} from './native-saved-dog-world-original-fixture.js';
 import {installOriginalScene} from './native-scene-travel-fixture.js';
-import {createNativeHostSavedObjects} from '../../web/native-host-saved-objects.js';
-import {createNativeHostObjectSaving} from '../../web/native-host-object-saving.js';
-import {createNativeHostToyInitialization} from '../../web/native-host-toy-initialization.js';
-import {createNativeSouthSeasLifecycle} from '../../web/native-south-seas-lifecycle.js';
+import {createNativeHostSavedObjects} from '../../web/petz/native-host-saved-objects.js';
+import {createNativeHostObjectSaving} from '../../web/petz/native-host-object-saving.js';
+import {createNativeHostToyInitialization} from '../../web/petz/native-host-toy-initialization.js';
+import {createNativeSouthSeasLifecycle} from '../../web/petz/native-south-seas-lifecycle.js';
 
 // The existing single saved-dog fixture supplies actual resource provider, native
 // world/routing/registry/storage and outer cleanup without importing a .test file.

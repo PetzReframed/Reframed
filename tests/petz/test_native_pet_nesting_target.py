@@ -21,7 +21,7 @@ class NativePetNestingTargetTests(unittest.TestCase):
             self.assertEqual(struct.unpack('<I', read(table + 0x8e0, 4))[0], 0x57d8b0)
         exports = {entry.ordinal: entry.address + 0x400000
                    for entry in image.DIRECTORY_ENTRY_EXPORT.symbols}
-        source = (Path(__file__).parents[2] / 'web/native-breed-startup-values.js').read_text()
+        source = (Path(__file__).parents[2] / 'web/petz/native-breed-startup-values.js').read_text()
         rows = [json.loads(row) for row in re.findall(r'\{"name"[^\n]+\}', source)]
         self.assertEqual(len(rows), 32)
         for row in rows:

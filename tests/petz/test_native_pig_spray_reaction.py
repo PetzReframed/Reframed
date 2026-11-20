@@ -1,6 +1,6 @@
 """Pig.dog's own Pet +7b4 (EventDisciplineToy override, 10002a30..10002bd9).
 
-Byte evidence for web/native-pet-discipline.js: Pig's root table (RVA 0x8e94)
+Byte evidence for web/petz/native-pet-discipline.js: Pig's root table (RVA 0x8e94)
 slot +7b4 holds 10002a30, whose body passes other events to the imported
 PetSprite::EventDisciplineToy (501de0, ordinal 3555) and for event 14 pauses,
 adds goal 92 at priority 100 without +8ac or +79c, and copies banner row 14
@@ -49,7 +49,7 @@ class PigSprayReaction(unittest.TestCase):
         self.assertIn('0x8ac', text); self.assertIn('0x79c', text); self.assertIn('0x21c0', text)
 
     def test_port_branches_on_the_pig_module(self):
-        source = (Path(__file__).parents[2] / 'web' / 'native-pet-discipline.js').read_text(encoding='utf-8')
+        source = (Path(__file__).parents[2] / 'web' / 'petz' / 'native-pet-discipline.js').read_text(encoding='utf-8')
         self.assertIn("const pig=getNativeBreedVtableEvidence(actor?.execution?.field0)?.name==='Pig.dog';", source)
         self.assertIn("if(!pig){child(actor,0x8ac,event.field8.fieldc,event.field18.fieldc,0);", source)
         self.assertIn("bytes(banner,pig?0x1f80:0x21c0,576)", source)

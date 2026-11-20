@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeMouseStateMachine} from '../../web/native-mouse-state-machine.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeMouseUpdate} from '../../web/native-mouse-update.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeMouseStateMachine} from '../../web/petz/native-mouse-state-machine.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeMouseUpdate} from '../../web/petz/native-mouse-update.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},make=()=>createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),actor=make(),target=make(),s=actor.execution,events=[];
  s.field3d48=createNativeMouseStateMachine(world).construct(world.allocateNativePetConstruction(0x48));s.field3d48.field44=actor;s.field3d04=0;s.field3d58=null;s.flag3d5c=0;

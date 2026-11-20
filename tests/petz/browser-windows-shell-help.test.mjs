@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserWindowsShellPlatform} from '../../web/browser-windows-shell-platform.js';
+import {createBrowserWindowsShellPlatform} from '../../web/petz/browser-windows-shell-platform.js';
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 
 test('WinHelpA hands DoHelpThing requests to the page help viewer and succeeds once delivered',()=>{

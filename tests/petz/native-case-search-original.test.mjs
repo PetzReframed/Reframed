@@ -3,16 +3,16 @@ import {spawnSync} from 'node:child_process';import {existsSync,readFileSync} fr
 import {createAdoptionAudioFixture,createAdoptionTestAudioContext} from './native-adoption-audio-fixture.js';
 import {buildNativePet} from './native-built-pet-fixture.js';
 import {runNativeSavedPetWorldFixture} from './native-saved-pet-world-fixture.js';
-import {createNativeCaseSearch,createBrowserCaseSearch} from '../../web/browser-case-search.js';
-import {createBrowserCheatInventory} from '../../web/browser-cheat-inventory.js';
-import {createNativeCasePhases} from '../../web/native-case-phases.js';
-import {createNativeCaseDrawing} from '../../web/native-case-drawing.js';
-import {createNativeCaseGeometry} from '../../web/native-case-geometry.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
-import {nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
-import {createNativeCaseHostAdd} from '../../web/native-case-host-add.js';
+import {createNativeCaseSearch,createBrowserCaseSearch} from '../../web/petz/browser-case-search.js';
+import {createBrowserCheatInventory} from '../../web/petz/browser-cheat-inventory.js';
+import {createNativeCasePhases} from '../../web/petz/native-case-phases.js';
+import {createNativeCaseDrawing} from '../../web/petz/native-case-drawing.js';
+import {createNativeCaseGeometry} from '../../web/petz/native-case-geometry.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {createNativeCaseHostAdd} from '../../web/petz/native-case-host-add.js';
 
 // Port addition (owner request): the Case name search (browser-case-search.js) is a
 // view over the Case's row indices. In the saved Family Room world with every
@@ -20,7 +20,7 @@ import {createNativeCaseHostAdd} from '../../web/native-case-host-add.js';
 // press 4e1952..4e1ae7, the slider 4e4880 and the wheel run the same bodies with an
 // empty search as without one, and with text they draw, press and scroll only the
 // matching rows while the Case's own rows, scroll row, range, knob and options stay.
-const productionStackNames=[...readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
+const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 
 async function savedFamilyRoom(context,body){

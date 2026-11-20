@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionBallConstruction} from '../../web/native-adoption-ball-construction.js';
-import {createNativeToySceneMembership} from '../../web/native-toy-scene-membership.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativeAdoptionDoor} from '../../web/native-adoption-door.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {createNativeToySceneMembership} from '../../web/petz/native-toy-scene-membership.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeAdoptionDoor} from '../../web/petz/native-adoption-door.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null},module=NATIVE_TOY_RESOURCE_INVENTORY[1],actor=createNativeAdoptionBallConstruction(world).construct(world.allocateNativePetConstruction(0x3cdc),'yarn',module);return{world,actor,api:createNativeToySceneMembership(world)};}
 test('film refresh projects canonical Case and Door parent owners before RTTI',()=>{
  for(const door of[false,true]){const f=fixture(),parent=door?createNativeAdoptionDoor(f.world).construct(f.world.allocateNativePetConstruction(0x3ca4)):createNativeCaseConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x43bc)),s=f.actor.execution;let casts=0;
@@ -51,8 +51,8 @@ test('Alpo scene notification excludes other Areas but still retires the tempora
  f.api.removed(f.actor,{},0,0);assert.equal(queries,1);assert.equal(next.field8,previous);assert.equal(previous.field4,next);
  s.field3c38=null;f.api.removed(f.actor,{},0,0);assert.equal(queries,1);
 });
-test('refresh treats canonical Area parent as negative Alpo RTTI and preserves its own geometry update',async()=>{const {NATIVE_AREA_TABLES}=await import('../../web/native-area-construction.js');const f=fixture(),s=f.actor.execution,calls=[];s.flag3690=1;s.field3c24={};s.field3b64={field0:NATIVE_AREA_TABLES.crib};f.world.invokeNativeToySceneVirtual=(a,_t,slot,...args)=>{calls.push([a,slot,...args]);if(slot===0x28)return{field0:1,field4:2,field8:3,fieldc:4};};f.world.stepNativeToyFilmstrip435da0=()=>1;f.api.refresh(f.actor);assert.deepEqual(calls.map(row=>row[1]),[0x28,0x2c,0x1ac]);assert.equal(calls[2][2],0);s.flag3690=1;s.field3b64={field0:{...NATIVE_AREA_TABLES.crib}};assert.throws(()=>f.api.refresh(f.actor),/castNativeHost/);});
-import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
+test('refresh treats canonical Area parent as negative Alpo RTTI and preserves its own geometry update',async()=>{const {NATIVE_AREA_TABLES}=await import('../../web/petz/native-area-construction.js');const f=fixture(),s=f.actor.execution,calls=[];s.flag3690=1;s.field3c24={};s.field3b64={field0:NATIVE_AREA_TABLES.crib};f.world.invokeNativeToySceneVirtual=(a,_t,slot,...args)=>{calls.push([a,slot,...args]);if(slot===0x28)return{field0:1,field4:2,field8:3,fieldc:4};};f.world.stepNativeToyFilmstrip435da0=()=>1;f.api.refresh(f.actor);assert.deepEqual(calls.map(row=>row[1]),[0x28,0x2c,0x1ac]);assert.equal(calls[2][2],0);s.flag3690=1;s.field3b64={field0:{...NATIVE_AREA_TABLES.crib}};assert.throws(()=>f.api.refresh(f.actor),/castNativeHost/);});
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
 test('film refresh of a toy carried by an actual Mouse reaches MouseSprite FixRects 4ad580 RET4',()=>{
  const f=fixture(),mouse=createNativeMouseSpriteConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3dd4)),before=JSON.stringify([mouse.execution.field140,mouse.execution.field144,mouse.execution.field148,mouse.execution.field14c]);
  assert.equal(f.api.invokeGeometry(mouse,NATIVE_MOUSE_SPRITE_TABLES.root,0x1ac,1),undefined);

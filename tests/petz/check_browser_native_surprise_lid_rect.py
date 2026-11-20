@@ -20,7 +20,7 @@ from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_held_toy_position import STATE as VIEW
 from tests.petz.check_browser_native_garden import CASE_ROW,centre
 from tests.petz.check_browser_native_flower_seeds import NAV
-TOYS=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m}=R.owners,tok=x=>x?h.token(x):0,all=[];
+TOYS=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m}=R.owners,tok=x=>x?h.token(x):0,all=[];
  const visit=list=>{for(const a of list){if(!a||all.includes(a))continue;if(a.execution?.field0?.module?.container==='Toyz/Surprise.toy')all.push(a);const host=a.execution?.field3430;if(host?.field114>0)visit(h.pointerWords(host.field110).slice(0,host.field114));}};
  visit(m.actors.slice(0,m.actorCount));
  return all.map(a=>{const s=a.execution,host=s.field3430;return{kind:nativeFamilyRoomToyKind(s.field0),token:tok(a),hostToken:tok(host),inHost:tok(s.field3b64),inArea:tok(s.field3b64)===tok(w.global66a820),held:tok(s.field3c38)===tok(w.global66a338),state:host.field10c,children:host.field114>0?h.pointerWords(host.field110).slice(0,host.field114).map(tok):[],rect:[s.field140,s.field144,s.field148,s.field14c],band:nativeFamilyRoomToyKind(s.field0)==='surprise'?[s.field3c68,s.field3c6c,s.field3c70,s.field3c74]:null};});}"""

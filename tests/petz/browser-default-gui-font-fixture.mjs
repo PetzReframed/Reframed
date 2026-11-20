@@ -1,6 +1,6 @@
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createBrowserFontPlatform,installBrowserFontPlatform} from '../../web/browser-font-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserFontPlatform,installBrowserFontPlatform} from '../../web/petz/browser-font-platform.js';
 export function renderDefaultGui(packet,options){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),surface=createBrowserSurfacePlatform(heap),world={...surface.hostServices};const platform=createBrowserFontPlatform({surface,payload:packet});installBrowserFontPlatform(world,platform);
  const header=heap.registerStaticStorage(new Uint8Array(40)),d=new DataView(header.buffer,header.byteOffset,40);d.setUint32(0,40,true);d.setInt32(4,160,true);d.setInt32(8,-48,true);d.setUint16(12,1,true);d.setUint16(14,24,true);const out=heap.registerStaticStorage(new Uint8Array(4)),bitmap=world.createDIBSection(null,header,0,out,null,0),dc=world.createCompatibleDC(null),oldBitmap=world.selectObject(dc,bitmap);surface.bitmapPixels(bitmap).fill(255);

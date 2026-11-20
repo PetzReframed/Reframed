@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createBrowserProcessPlatform} from '../../web/browser-process-platform.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createBrowserNativeReadFilePlatform} from '../../web/browser-native-read-file-platform.js';
-import {createBrowserPalettePlatform,installBrowserPalettePlatform} from '../../web/browser-palette-platform.js';
-import {createBrowserDirectoryWatchPlatform} from '../../web/browser-directory-watch-platform.js';
-import {createBrowserDevicePlatform} from '../../web/browser-device-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserProcessPlatform} from '../../web/petz/browser-process-platform.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createBrowserNativeReadFilePlatform} from '../../web/petz/browser-native-read-file-platform.js';
+import {createBrowserPalettePlatform,installBrowserPalettePlatform} from '../../web/shared/browser-palette-platform.js';
+import {createBrowserDirectoryWatchPlatform} from '../../web/petz/browser-directory-watch-platform.js';
+import {createBrowserDevicePlatform} from '../../web/petz/browser-device-platform.js';
 // Win32 keeps one last-error value per thread. The world is assembled with the
 // same platforms in the same Object.assign order as browser-native-application.js,
 // so whichever platform's getLastError wins must read the value the last failing

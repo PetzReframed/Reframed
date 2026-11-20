@@ -1,16 +1,16 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {createNativeCaseOptions,NATIVE_CASE_DEFAULT_TOYS} from '../../web/native-case-options.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createNativeBreedLoadInfo,nativeLoadInfoRows,nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {createNativeCaseDropTarget} from '../../web/native-case-drop-target.js';
-import {createNativeCaseHostAdd} from '../../web/native-case-host-add.js';
-import {createNativeCaseCleanup} from '../../web/native-case-cleanup.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {createNativeCaseOptions,NATIVE_CASE_DEFAULT_TOYS} from '../../web/petz/native-case-options.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createNativeBreedLoadInfo,nativeLoadInfoRows,nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {createNativeCaseDropTarget} from '../../web/petz/native-case-drop-target.js';
+import {createNativeCaseHostAdd} from '../../web/petz/native-case-host-add.js';
+import {createNativeCaseCleanup} from '../../web/petz/native-case-cleanup.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 // Actual Paint Can factory selector 1: ID10035/flags1; the original Case gate rejects it.
 const module=inventory.find(x=>x.container==='Toyz/Paint Can.toy');
 function setup(){

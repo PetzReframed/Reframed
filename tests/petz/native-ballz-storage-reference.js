@@ -1,7 +1,7 @@
-import { createNativeHeapRecordViews, nativeActorRetainedView } from "../../web/native-actor-storage.js";
-import { nativeRuntimeMemoryFor } from "../../web/native-runtime-memory.js";
-import { createNativeBallFrameStorage } from "../../web/native-ball-frame-construction.js";
-import { createNativeCartesianRecordStorage } from "../../web/native-cartesian-buffers.js";
+import { createNativeHeapRecordViews, nativeActorRetainedView } from "../../web/petz/native-actor-storage.js";
+import { nativeRuntimeMemoryFor } from "../../web/shared/native-runtime-memory.js";
+import { createNativeBallFrameStorage } from "../../web/petz/native-ball-frame-construction.js";
+import { createNativeCartesianRecordStorage } from "../../web/petz/native-cartesian-buffers.js";
 
 // Projections of453920/4542e0 storage only. Decorating the original allocation
 // preserves the constructor's SAME receiver, intrusive links and free identity.

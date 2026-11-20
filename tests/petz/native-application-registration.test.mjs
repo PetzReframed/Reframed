@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeShellStorage,createNativeShellOptionsStorage} from '../../web/native-shell-construction.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
-import {createNativePetIdentityInfo} from '../../web/native-pet-identity-info.js';
-import {initializeNativeApplicationRegistrationGlobals,createNativeApplicationRegistration,NATIVE_REGISTRATION_DIALOG} from '../../web/native-application-registration.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeShellStorage,createNativeShellOptionsStorage} from '../../web/petz/native-shell-construction.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
+import {createNativePetIdentityInfo} from '../../web/petz/native-pet-identity-info.js';
+import {initializeNativeApplicationRegistrationGlobals,createNativeApplicationRegistration,NATIVE_REGISTRATION_DIALOG} from '../../web/petz/native-application-registration.js';
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),records=new Map(),platform=createBrowserOptionPlatform({storage:{getItem:k=>records.get(k)??null,setItem:(k,v)=>records.set(k,v)},namespace:'registration-test'}),world={...heap.hostServices,...platform.hostServices};

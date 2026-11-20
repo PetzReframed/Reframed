@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
-import {createNativePlanMaltoScript} from '../../web/native-plan-malto-script.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
+import {createNativePlanMaltoScript} from '../../web/petz/native-plan-malto-script.js';
 test('original Pouncer groom-other selects own and peer actions then enters native paired action state',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor})=>{
  world.getNativeGroomOtherStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);
  world.getNativePetSocialPairStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);world.getNativePersonalityPairWriteStackBytes=n=>new Uint8Array(n).fill(0xa5);

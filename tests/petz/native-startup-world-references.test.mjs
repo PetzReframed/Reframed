@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { constructNativeCursor, NATIVE_CURSOR_TABLES } from '../../web/native-cursor-construction.js';
-import { createNativePetStartupWorldReferences, nativeStartupNonpetId } from '../../web/native-pet-startup-world-references.js';
-import { NATIVE_AREA_TABLES } from '../../web/native-area-construction.js';
-import { createNativeReferenceLink, constructNativeSpriteReference, bindNativeSpriteReferenceGlobals } from '../../web/native-reference-link.js';
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { constructNativeCursor, NATIVE_CURSOR_TABLES } from '../../web/petz/native-cursor-construction.js';
+import { createNativePetStartupWorldReferences, nativeStartupNonpetId } from '../../web/petz/native-pet-startup-world-references.js';
+import { NATIVE_AREA_TABLES } from '../../web/petz/native-area-construction.js';
+import { createNativeReferenceLink, constructNativeSpriteReference, bindNativeSpriteReferenceGlobals } from '../../web/petz/native-reference-link.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
 function fixture() {
   const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n).fill(0xa5) });
   const world = { ...heap.hostServices, nextUnixTime: () => 123, nextRandom: () => 0,
@@ -118,12 +118,12 @@ test('second case constructor native failure destroys its temporary then the she
   assert.equal(partial.field0.address,0x5a76ac);assert.equal(partial.field4,partial);
   assert.equal(head.field4,head);assert.equal(head.field8,head);
 });
-import {castNativeStartupArea} from '../../web/native-pet-startup-world-references.js';
-import {createNativeAdoptionDoor,NATIVE_DOOR_TABLES} from '../../web/native-adoption-door.js';
-import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
+import {castNativeStartupArea} from '../../web/petz/native-pet-startup-world-references.js';
+import {createNativeAdoptionDoor,NATIVE_DOOR_TABLES} from '../../web/petz/native-adoption-door.js';
+import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
 test('actual Door and Case embedded Hosts have negative Area RTTI while copied tables remain explicit',()=>{const f=fixture(),door=createNativeAdoptionDoor(f.world).construct(f.world.allocateNativePetConstruction(0x3ca4)),caseActor=createNativeCaseConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x43bc));for(const actor of[door,caseActor])assert.equal(castNativeStartupArea(actor.execution.field3430,f.world),null);assert.throws(()=>castNativeStartupArea({field0:{...NATIVE_DOOR_TABLES.update}},f.world),/unknown Host RTTI/);});
-import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeAlpoDrawPoint} from '../../web/native-alpo-draw-point.js';
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeAlpoDrawPoint} from '../../web/petz/native-alpo-draw-point.js';
 test('a sprite carried by an actual Mouse clips nothing: MouseSprite Host has negative Area RTTI',()=>{
  // Mouse +108 -> carried +10c -> +40 SetHold -> Clip4a83a0 casts the carried sprite's +3b64 (the Mouse Host) to Area.
  const f=fixture(),make=()=>createNativeMouseSpriteConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3dd4)),mouse=make(),carried=make(),c=carried.execution;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserFrameMotionCapture} from '../../web/browser-frame-motion.js';
+import {createBrowserFrameMotionCapture} from '../../web/petz/browser-frame-motion.js';
 const rect=(l,t,r,b)=>({field0:l,field4:t,field8:r,fieldc:b});
 function film(l,t,r,b){const bytes=new Uint8Array(24),d=new DataView(bytes.buffer);d.setInt16(0,l,true);d.setInt16(2,t,true);d.setUint16(8,b-t,true);d.setUint16(10,r-l,true);return{fieldc:1,field112:0,field148:{field88:1,field84:[{field14:0,field1c:1,field18:bytes}]}};}
 function fixture(){

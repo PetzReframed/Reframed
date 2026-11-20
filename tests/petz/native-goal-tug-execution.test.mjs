@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeGoalTugExecution} from '../../web/native-goal-tug-execution.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeGoalTugExecution} from '../../web/petz/native-goal-tug-execution.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(32),actor={execution:createNativeHeapRecordViews(heap,raw).record(0,32)},world={getNativeTugGoalStackBytes:n=>new Uint8Array(n).fill(0xa5)};actor.execution.field0={address:0x5b7e28};return{heap,actor,world,api:createNativeGoalTugExecution(world)};}
 test('tug goal captures relation before pair callbacks and preserves native selection order',()=>{
  for(const [relation,first,second,sample,actions,slots] of [[1,1,0,0,[349,350],[0x760,0x920,0x804]],[1,0,1,0,[350,349],[0x760,0x920,0x924,0x804]],[0,0,0,196,[315,316],[0x760,0x920,0x924,0x804]],[0,0,0,200,[317,318],[0x760,0x920,0x924,0x804]],[1,0,0,0,[307,308],[0x760,0x920,0x924,0x804]]]){

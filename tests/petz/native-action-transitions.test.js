@@ -1,4 +1,4 @@
-import { createNativeActionTransitions } from "/native-action-transitions.js";
+import { createNativeActionTransitions } from "/petz/native-action-transitions.js";
 
 export default async function(test, equal, assert) {
   function fixture(count = 7) {

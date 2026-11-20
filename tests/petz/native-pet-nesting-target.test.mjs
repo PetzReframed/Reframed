@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetNestingTarget} from '../../web/native-pet-nesting-target.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativePetNestingTarget} from '../../web/petz/native-pet-nesting-target.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,owner={execution:{field0:{address:0x5b88c0}}},targets=Array.from({length:4},()=>({execution:{field0:{address:0x1234}}})),raw=alloc(16);targets.forEach((t,i)=>heap.writePointer(raw,i*4,t));const vector={field0:raw,field4:4,field8:4},events=[];
  const world={invokeNativeGoalCandidateOwnerVirtual:(a,t,s,...args)=>{events.push([a,t,s,...args]);return 0;}},api=createNativePetNestingTarget(world);return{heap,alloc,owner,targets,raw,vector,events,world,api};}
 test('original empty-vector nesting call returns null without querying a target',()=>{const f=fixture();for(const n of[0,-1,-2147483648]){f.vector.field4=n;assert.equal(f.api.invoke(f.owner,f.owner.execution.field0,0x8e0,f.vector),null);}assert.equal(f.events.length,0);});

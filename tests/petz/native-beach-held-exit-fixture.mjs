@@ -1,17 +1,17 @@
-import {isNativeBeachAreaTable} from '../../web/native-beach-construction.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {nativeAdoptionBallKind} from '../../web/native-adoption-ball-construction.js';
-import {nativeStarterToyKind} from '../../web/native-adoption-starter-toy-construction.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {createNativePetTargetGate} from '../../web/native-pet-target-gate.js';
-import {createNativePlanPickUpSprite} from '../../web/native-plan-pick-up-sprite.js';
-import {createNativeSpriteHolderQuery} from '../../web/native-sprite-holder-query.js';
-import {getNativeGoalRegistry} from '../../web/native-behavior-registry.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativeGoalInsertion} from '../../web/native-goal-insertion.js';
+import {isNativeBeachAreaTable} from '../../web/petz/native-beach-construction.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {nativeAdoptionBallKind} from '../../web/petz/native-adoption-ball-construction.js';
+import {nativeStarterToyKind} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {createNativePetTargetGate} from '../../web/petz/native-pet-target-gate.js';
+import {createNativePlanPickUpSprite} from '../../web/petz/native-plan-pick-up-sprite.js';
+import {createNativeSpriteHolderQuery} from '../../web/petz/native-sprite-holder-query.js';
+import {getNativeGoalRegistry} from '../../web/petz/native-behavior-registry.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativeGoalInsertion} from '../../web/petz/native-goal-insertion.js';
 
 export function inspect(R,petId){
  const {world:w,heap:h,manager:m}=R.owners,area=w.global66a820;

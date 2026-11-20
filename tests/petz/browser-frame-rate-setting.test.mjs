@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserFrameRateSetting,BROWSER_FRAME_RATE_KEY} from '../../web/browser-frame-rate-setting.js';
+import {createBrowserFrameRateSetting,BROWSER_FRAME_RATE_KEY} from '../../web/petz/browser-frame-rate-setting.js';
 
 // The presented frame rate (port setting, chosen in General Options' browser
 // settings panel): live, kept per browser, PETZ_FPS until a player chooses.

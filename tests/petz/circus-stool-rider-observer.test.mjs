@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {execFileSync} from 'node:child_process';import {fileURLToPath} from 'node:url';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 const root=fileURLToPath(new URL('../../',import.meta.url)),python=fileURLToPath(new URL('../../.venv/Scripts/python.exe',import.meta.url));
 const source=JSON.parse(execFileSync(python,['-c',String.raw`
 import json,sys
 from pathlib import Path
 from tests.petz.check_browser_native_circus_stool_rider import instrument_physics,project_sequence,project_sequence_steps,queued_frames
-s=Path('web/native-alpo-physics.js').read_text()
+s=Path('web/petz/native-alpo-physics.js').read_text()
 def body(s):
  a=s.index('function releaseState(){');b=s.index('  function recoverOffscreen()',a)
  out={'release':s[a:b].strip()}
@@ -39,10 +39,10 @@ function run(which,opt={}){
 }
 for(const [label,options]of Object.entries({clear:{},firstObstruction:{collision:true,overlap:true},secondObstruction:{secondOnly:true,overlap:true},flagOff:{flag:0},fast:{speed:15},belowHorizon:{floor:300},noLedges:{noLedges:true},nativeThrow:{error:'native'},hostThrow:{error:'host'},wrongActor:{wrong:true}}))test(`full release decision tree keeps original calls/results: ${label}`,()=>{const a=run('before',options),b=run('after',options);for(const key of['calls','state','mounted','thrown'])assert.deepEqual(b[key],a[key]);if(label==='clear'){assert.equal(b.mounted,true);assert.deepEqual(b.trace.rows.map(r=>r.kind),['release','obstruction','obstruction','ledges','mount']);assert.deepEqual(b.trace.rows.filter(r=>r.kind==='obstruction').map(r=>[r.offset,r.result]),[[0x1c0,false],[0x1d0,false]]);const list=b.trace.rows.find(r=>r.kind==='ledges');assert.equal(list.count,2);assert.deepEqual(list.candidates.map(r=>r.flag29),[0,1]);assert.ok(b.calls.some(x=>x[0]==='area'&&x[3]===1));}if(label==='firstObstruction')assert.deepEqual(b.trace.rows.map(r=>r.kind),['release','obstruction']);if(label==='secondObstruction')assert.deepEqual(b.trace.rows.map(r=>r.kind),['release','obstruction','obstruction']);if(label==='wrongActor')assert.deepEqual(b.trace.rows,[]);});
 
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativeToyPickup} from '../../web/native-toy-pickup.js';
-import {createNativeTextureBitmapStorage} from '../../web/native-texture-bitmap.js';
-import {nativeStackStorage} from '../../web/native-stack-storage.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativeToyPickup} from '../../web/petz/native-toy-pickup.js';
+import {createNativeTextureBitmapStorage} from '../../web/petz/native-texture-bitmap.js';
+import {nativeStackStorage} from '../../web/petz/native-stack-storage.js';
 test('current projection matches actual ToyPickup release queue and native playback, including missing DroppedA',()=>{
  for(const row of source.vectors){
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,notifyNativeToyPickup(){}},alloc=world.allocateNativePetConstruction,film=createNativeTextureBitmapStorage(alloc(0x150)),stack=nativeStackStorage(alloc(0xa4));stack.words=alloc(64);film.field114=stack;film.field112=0;film.field118=1;film.fieldc=1;

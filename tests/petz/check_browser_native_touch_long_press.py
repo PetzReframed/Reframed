@@ -35,7 +35,7 @@ PET = "(R,C,G,id)=>{" + ACTOR + """if(!a)return null;const s=a.execution,sh=worl
   hand:hand===null?null:hand===a?'dog':(hand.execution?.field0?.module?.container??'other'),left:sh.flag2da,right:sh.flag2d0,tick:sh.field368};}"""
 # A page point over the dog's scruff: the topmost projected ball is model ball 2 there (native picker 457d00), away
 # from the Case (a touch there is the Case's: a name tag, Go To; the long press is never taken there either).
-SCRUFF = "async(R,C,G,id)=>{const {createNativePettingContact}=await import('/native-petting-contact.js');" + ACTOR + """if(!a)return null;
+SCRUFF = "async(R,C,G,id)=>{const {createNativePettingContact}=await import('/petz/native-petting-contact.js');" + ACTOR + """if(!a)return null;
  const client=windows.clientElement(world.getShlGlobals().field540),box=client.getBoundingClientRect(),s=a.execution,contact=createNativePettingContact(a,world),ball=contact.getModelBall(2),hits=[],c=world.global66ab54.execution;
  const onCase=(x,y)=>x>=c.field140-20&&x<c.field148+20&&y>=c.field144-20&&y<c.field14c+20;
  for(let y=Math.max(40,s.field144);y<Math.min(client.clientHeight-10,s.field14c);y+=2)for(let x=Math.max(10,s.field140);x<Math.min(client.clientWidth-10,s.field148);x+=2)if(!onCase(x,y)&&contact.pickCartesianBall(s.field3080,{x:s.field140,y:s.field144},{x,y})===ball)hits.push([x,y]);
@@ -58,7 +58,7 @@ def run(browser, origin, runtime, out, record):
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
         page.on('worker', lambda w: w.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         cdp = context.new_cdp_session(page)
 
         def poll(expression, arg=None, timeout=240):

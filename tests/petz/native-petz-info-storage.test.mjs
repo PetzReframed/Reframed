@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
-import { createNativeActorStorage } from "../../web/native-actor-storage.js";
-import { createNativePetConstruction } from "../../web/native-pet-construction.js";
-import { constructNativePetzInfo } from "../../web/native-petz-info-construction.js";
-import { createNativeLnzConstruction } from "../../web/native-lnz-construction.js";
-import { nativePetzInfoTraits } from "../../web/native-petz-info-storage.js";
-import { createNativePetLnzGeometry } from "../../web/native-pet-lnz-geometry.js";
-import { createNativeLnzAverage } from "../../web/native-lnz-average.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { createNativeActorStorage } from "../../web/petz/native-actor-storage.js";
+import { createNativePetConstruction } from "../../web/petz/native-pet-construction.js";
+import { constructNativePetzInfo } from "../../web/petz/native-petz-info-construction.js";
+import { createNativeLnzConstruction } from "../../web/petz/native-lnz-construction.js";
+import { nativePetzInfoTraits } from "../../web/petz/native-petz-info-storage.js";
+import { createNativePetLnzGeometry } from "../../web/petz/native-pet-lnz-geometry.js";
+import { createNativeLnzAverage } from "../../web/petz/native-lnz-average.js";
 
 function fixture() {
   const allocations = [];

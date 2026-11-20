@@ -31,7 +31,7 @@ class PickupApproachEvidence(unittest.TestCase):
         for table in [0x5b7e28, 0x5b88c0, 0x5b92d8]:
             for slot, target in slots:
                 self.assertEqual(struct.unpack('<I', exe.get_data(table + slot - 0x400000, 4))[0], target)
-        catalog = (Path(__file__).parents[2] / 'web/native-breed-startup-values.js').read_text()
+        catalog = (Path(__file__).parents[2] / 'web/petz/native-breed-startup-values.js').read_text()
         rows = [json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}', catalog)]
         self.assertEqual(len(rows), 32)
         for row in rows:

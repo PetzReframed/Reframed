@@ -160,7 +160,7 @@ def run(browser,origin,runtime,out,clock):
         (out/'before-checkpoint.json').write_text(checkpoint,encoding='utf-8')
         saved=saved_box(checkpoint);save('checkpoint-row',savedBox=saved);assert saved=={k:box[k] for k in FIELDS},(saved,box)
         save('before-refresh',savedBox=saved)
-        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         assert native(page,'(R,C,G)=>G.roomDayNightMarker===undefined'),'runtime must be fresh'
         go();acknowledge_area_notice();await_idle_checkpoint();restored=sample();after=validate(restored['inventory'])
@@ -181,9 +181,9 @@ def run(browser,origin,runtime,out,clock):
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--evidence-prefix',required=True);args=parser.parse_args()
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
-    clock={'value':CLOCKS['day']};source=(ROOT/'web/browser-native-application.js').read_text(encoding='utf-8')
-    media_source=observe_media_source((ROOT/'web/native-area-media-transition.js').read_text(encoding='utf-8')).encode('utf-8')
-    draw_source=observe_weather_draw_source((ROOT/'web/native-toy-drawing.js').read_text(encoding='utf-8')).encode('utf-8')
+    clock={'value':CLOCKS['day']};source=(ROOT/'web/petz/browser-native-application.js').read_text(encoding='utf-8')
+    media_source=observe_media_source((ROOT/'web/petz/native-area-media-transition.js').read_text(encoding='utf-8')).encode('utf-8')
+    draw_source=observe_weather_draw_source((ROOT/'web/petz/native-toy-drawing.js').read_text(encoding='utf-8')).encode('utf-8')
     needle='unixMilliseconds=()=>Date.now(),monotonicMilliseconds=()=>performance.now()';assert source.count(needle)==1
     served=[]
     def body():
@@ -196,12 +196,12 @@ def main():
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
     class Handler(base):
         def do_GET(self):
-            if self.path.split('?')[0]=='/native-toy-drawing.js':
+            if self.path.split('?')[0]=='/petz/native-toy-drawing.js':
                 proof['weatherDrawRequests']=proof.get('weatherDrawRequests',0)+1
                 value=draw_source;self.send_response(200);self.send_header('Content-Type','text/javascript; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(value)));self.end_headers();self.wfile.write(value);return
-            if self.path.split('?')[0]=='/native-area-media-transition.js':
+            if self.path.split('?')[0]=='/petz/native-area-media-transition.js':
                 value=media_source;self.send_response(200);self.send_header('Content-Type','text/javascript; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(value)));self.end_headers();self.wfile.write(value);return
-            if self.path.split('?')[0]=='/browser-native-application.js':
+            if self.path.split('?')[0]=='/petz/browser-native-application.js':
                 value=body();self.send_response(200);self.send_header('Content-Type','text/javascript; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(value)));self.end_headers();self.wfile.write(value);return
             super().do_GET()
         def log_message(self,*args):pass

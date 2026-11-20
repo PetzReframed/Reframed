@@ -186,7 +186,7 @@ def phases(browser, origin, runtime):
     try:
         capture = None
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         if browser.headed:
             page.bring_to_front()
             geo = page.evaluate("()=>{const w=document.querySelector('[aria-label=\"Petz game\"]').getBoundingClientRect();return{sx:screenX,sy:screenY,ow:outerWidth,oh:outerHeight,iw:innerWidth,ih:innerHeight,dpr:devicePixelRatio,x:w.left,y:w.top,w:w.width,h:w.height};}")
@@ -199,7 +199,7 @@ def phases(browser, origin, runtime):
         traced_from = page.evaluate('performance.now()') if trace else None
         until_playing(page, errors)
         startup = page.evaluate('loadingStates')
-        worker = any(w.url.split('?')[0].endswith('/browser-native-application-worker.js') for w in page.workers)
+        worker = any(w.url.split('?')[0].endswith('/petz/browser-native-application-worker.js') for w in page.workers)
         assert worker == (runtime == 'worker'), runtime
         mark = len(startup)
 
@@ -291,7 +291,7 @@ def hidden(browser, origin, runtime):
     context, page, errors = open_page(browser, origin, runtime)
     try:
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         trace = trace_late_loading(page) if runtime == 'main' else None
         traced_from = page.evaluate('performance.now()') if trace else None
         until_playing(page, errors)
@@ -315,7 +315,7 @@ def error_building(browser, origin, runtime):
     context, page, errors = open_page(browser, origin, runtime, init='window.failOnBuilding=true;')
     try:
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         page.wait_for_function("()=>entryModule.applicationSession.snapshot().phase==='failed'", timeout=400000)
         states = page.evaluate('loadingStates'); at = next(i for i, s in enumerate(states) if (s['text'] or '').startswith('Building '))
         assert states[at]['ring'] and len(states) == at + 2 and states[at + 1]['text'] is None, states[at:]
@@ -330,13 +330,13 @@ def error_loading(browser, origin, runtime):
     context, page, errors = open_page(browser, origin, runtime, reduced=True)
     aborted = []
     def abort(route):
-        # The loader tries a failed transfer three times (web/native-application-loader.js): the same file fails each time.
+        # The loader tries a failed transfer three times (web/petz/native-application-loader.js): the same file fails each time.
         if not aborted or route.request.url == aborted[0]: aborted.append(route.request.url); route.abort(); return
         route.continue_()
     try:
         context.route(lambda url: '/native-application/' in url and not url.endswith('manifest.json'), abort)
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         page.wait_for_function("()=>entryModule.applicationSession.snapshot().phase==='failed'", timeout=200000)
         states = page.evaluate('loadingStates')
         shown = [s for s in states if s['text'] is not None]

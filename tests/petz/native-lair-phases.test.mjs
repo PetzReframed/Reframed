@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES} from '../../web/native-family-room-lair.js';
-import {createNativeLairPhases} from '../../web/native-lair-phases.js';
-import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES} from '../../web/petz/native-family-room-lair.js';
+import {createNativeLairPhases} from '../../web/petz/native-lair-phases.js';
+import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
 function fixture(derived=false){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},raw=world.allocateNativePetConstruction(0x3c6c);heap.bytes(raw).fill(0);const module=derived?{container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256}:null,actor=createNativeFamilyRoomLair(world).construct(raw,module);return{heap,world,actor,api:createNativeLairPhases(world)};}
 test('both Lair variants enumerate real empty Host and retain balanced vector/scratch ownership',()=>{for(const derived of[false,true]){const {heap,world,actor,api}=fixture(derived),alloc=[],freed=[];const allocate=world.allocateNativePetConstruction,free=world.freeNativePetConstruction;world.allocateNativePetConstruction=n=>{alloc.push(n);return allocate(n);};world.freeNativePetConstruction=p=>{freed.push(heap.bytes(p).length);return free(p);};api.geometry(actor,0);assert.deepEqual(alloc,[1]);assert.deepEqual(freed,[1]);assert.equal(heap.stackDiagnostics().frames,0);assert.throws(()=>api.invoke(actor,{...actor.execution.field0},0x74),/UnknownNativeLairPhase/);}});
 test('captured Host RunUpdate reloads root only after base callback',()=>{const {world,actor,api}=fixture(true),next={},events=[];world.runNativeLairBaseUpdate=()=>{actor.execution.field0=next;events.push('base');};world.invokeNativeLairPhaseVirtual=(a,t,slot,force)=>{assert.equal(a,actor);assert.equal(t,next);assert.equal(slot,0x1ac);assert.equal(force,0);events.push('geometry');};api.invokeHost(actor,NATIVE_LAIR_TABLES.host,8);assert.deepEqual(events,['base','geometry']);assert.throws(()=>api.invokeHost(actor,{...NATIVE_LAIR_TABLES.host},8),/UnknownNativeLairHost/);});

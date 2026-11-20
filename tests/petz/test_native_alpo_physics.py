@@ -34,7 +34,7 @@ class AlpoPhysicsEvidence(unittest.TestCase):
  def test_all_breed_collision_import_thunks(self):
   root=Path(os.environ['PETZ_GAME_DIR']);e=pefile.PE(str(root/'Petz 5.exe'))
   exports={v.ordinal:v.address+0x400000 for v in e.DIRECTORY_ENTRY_EXPORT.symbols};count=0
-  for line in (Path(__file__).resolve().parents[2]/'web'/'native-breed-startup-values.js').read_text().splitlines():
+  for line in (Path(__file__).resolve().parents[2]/'web'/'petz' / 'native-breed-startup-values.js').read_text().splitlines():
    if not line.strip().startswith('{"name"'):continue
    value=json.loads(line.strip().rstrip(','));p=pefile.PE(str(root/'Resource'/('Catz' if value['name'].endswith('.cat') else 'Dogz')/value['name']))
    imports={v.address:v.ordinal for d in p.DIRECTORY_ENTRY_IMPORT for v in d.imports};count+=1

@@ -13,11 +13,11 @@ class BrowserI18nRoutesTests(unittest.TestCase):
         thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         try:
             base='http://127.0.0.1:'+str(server.server_port)
-            for path,mime in [('/browser-i18n.js','text/javascript'),('/content/ui-en.json','application/json'),
-                              *[('/'+name,'text/javascript') for name in ('browser-native-resource-labels.js','browser-language-settings.js','browser-mobile-controls.js','browser-mobile-layout.js','browser-audio-unlock.js','browser-player-transfer-panel.js')]]:
+            for path,mime in [('/shared/browser-i18n.js','text/javascript'),('/content/ui-en.json','application/json'),
+                              *[('/petz/'+name,'text/javascript') for name in ('browser-native-resource-labels.js','browser-language-settings.js','browser-mobile-controls.js','browser-mobile-layout.js','browser-audio-unlock.js','browser-player-transfer-panel.js')]]:
                 with urlopen(base+path) as response:
                     self.assertEqual(response.headers.get_content_type(),mime)
-                    self.assertEqual(response.read(), browser_i18n_module(WEB_ROOT) if path == '/browser-i18n.js' else (WEB_ROOT/path.lstrip('/')).read_bytes())
+                    self.assertEqual(response.read(), browser_i18n_module(WEB_ROOT) if path == '/shared/browser-i18n.js' else (WEB_ROOT/path.lstrip('/')).read_bytes())
             with urlopen(base+'/content/ui-en.json') as response:
                 self.assertEqual(json.load(response)['action.run'],'Run')
             for path in ('/content/ui-fr.json','/content/not-a-catalog.json','/content/../server.py'):

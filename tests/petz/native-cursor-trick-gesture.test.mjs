@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeCursor} from '../../web/native-cursor-construction.js';
-import {createNativeWorldCursor} from '../../web/native-world-cursor.js';
-import {createNativeCursorUpdate} from '../../web/native-cursor-update.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeCursor} from '../../web/petz/native-cursor-construction.js';
+import {createNativeWorldCursor} from '../../web/petz/native-world-cursor.js';
+import {createNativeCursorUpdate} from '../../web/petz/native-cursor-update.js';
 
 // Cursor+2e0 4baa00, shaken-cursor branch 4baa96..4bad9e: trick sessions from
 // a held treat, with real Area pet enumeration and hooked Pet virtuals.

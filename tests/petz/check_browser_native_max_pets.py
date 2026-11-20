@@ -36,7 +36,7 @@ STATE = r"""R=>{const {world:w,heap:h,windows,manager}=R.owners,sh=w.getShlGloba
   slots:s?Array.from({length:count},(_,k)=>id(slots?slots.target(s,k):k?s.field3da8.fieldc:s.field3d98.fieldc)):null,indices:s?Array.from({length:count},(_,k)=>slots?slots.index(s,k):k?s.field3dbc:s.field3db8):null,
   length:slots&&s?slots.length(s):2,page:slots&&s?slots.page(s):0,buttons:s?[rect(0x3c74),rect(0x3c84)]:null,size5:s?rect(0x3cc4):null,
   arrows:slots&&s?[-1,1].map(k=>{const r=slots.arrow(s,k);return{rect:[r.field0,r.field4,r.field8,r.fieldc],enabled:slots.enabled(s,k)};}):null,roster,pets};}"""
-PUT_BACK = r"""async (R,C,G,id)=>{const {createNativeActorRemoval}=await import('/native-actor-removal.js'),{world:w,manager}=R.owners,a=manager.actors.slice(0,manager.actorCount).find(x=>x&&(x.execution.field3694&65535)===id);createNativeActorRemoval(w).invoke(a,a.execution.field0,0x6c,1);return true;}"""
+PUT_BACK = r"""async (R,C,G,id)=>{const {createNativeActorRemoval}=await import('/petz/native-actor-removal.js'),{world:w,manager}=R.owners,a=manager.actors.slice(0,manager.actorCount).find(x=>x&&(x.execution.field3694&65535)===id);createNativeActorRemoval(w).invoke(a,a.execution.field0,0x6c,1);return true;}"""
 
 
 def run(browser, origin, runtime, most, shots):
@@ -46,7 +46,7 @@ def run(browser, origin, runtime, most, shots):
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=240):
             until = time.monotonic() + timeout
@@ -128,7 +128,7 @@ def run(browser, origin, runtime, most, shots):
             return named
 
         def adoption_center():
-            native(page, """async R=>{const {createNativeOberonInitialization}=await import('/native-oberon-initialization.js'),w=R.owners.world;
+            native(page, """async R=>{const {createNativeOberonInitialization}=await import('/petz/native-oberon-initialization.js'),w=R.owners.world;
                 createNativeOberonInitialization(w).request(w.global66a810,Uint8Array.from([...'Adoption Center\\0'].map(c=>c.charCodeAt(0))));return true;}""")
             until = time.monotonic() + 120
             while area() != 'Adoption Center':
@@ -193,7 +193,7 @@ def run(browser, origin, runtime, most, shots):
         roster = sorted(state()['roster'])
         save_petz(page)
         page.get_by_role('status').filter(has_text='saved').first.wait_for(timeout=120000)
-        page.reload(); page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.reload(); page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         s = state(); out['reloaded'] = {k: s[k] for k in ('area', 'slots', 'length', 'pets', 'roster')}
         assert sorted(s['roster']) == roster, out['reloaded']

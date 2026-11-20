@@ -5,8 +5,8 @@ import {
   createNativeLnzClothingRecordStorage, createNativeLnzClothingConstruction,
   NATIVE_CLOTHING_VTABLES,
   nativeLnzClothingPointerView, nativeLnzClothingPointerOwner,
-} from "../../web/native-lnz-clothing-construction.js";
-import { createNativeTextureStorage, NATIVE_TEXTURE_VTABLE, NATIVE_TEXTURE_LINK_VTABLE } from "../../web/native-texture-ownership.js";
+} from "../../web/petz/native-lnz-clothing-construction.js";
+import { createNativeTextureStorage, NATIVE_TEXTURE_VTABLE, NATIVE_TEXTURE_LINK_VTABLE } from "../../web/petz/native-texture-ownership.js";
 
 function recordCopyFixture(kind) {
   const live = new Set(), events = [], stride = kind === "flat" ? 0x110 : 0x128;

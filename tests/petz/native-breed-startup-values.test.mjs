@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createNativeBreedStartupValues, NATIVE_BREED_STARTUP_EVIDENCE } from '../../web/native-breed-startup-values.js';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
+import { createNativeBreedStartupValues, NATIVE_BREED_STARTUP_EVIDENCE } from '../../web/petz/native-breed-startup-values.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 const original = { skip: !process.env.PETZ_GAME_DIR };
 const bytes = name => readFileSync(join(process.env.PETZ_GAME_DIR, 'Resource', name.endsWith('.cat') ? 'Catz' : 'Dogz', name));
 async function binding(name, samples) {

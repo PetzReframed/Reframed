@@ -103,7 +103,7 @@ def native_texture_resource_packet(assets: AssetStore, breed_id: str, *, allow_m
 
 
 def native_bunny_look_resources(assets: AssetStore) -> dict:
-    """The Petz 5 Rez.dll textures of Bunny's three extra looks (web/native-bunny-looks.js).
+    """The Petz 5 Rez.dll textures of Bunny's three extra looks (web/petz/native-bunny-looks.js).
 
     BN.lnz names none of them, so the Bunny packet leaves them out. They travel
     in their own small packet, used only with the pigs and bunnies switch on.

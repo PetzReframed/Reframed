@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBrowserNativeSaveBoundary} from '../../web/browser-native-save-boundary.js';
+import {createBrowserNativeSaveBoundary} from '../../web/petz/browser-native-save-boundary.js';
 
 // Local Files after its Reload game (native-application-page.js reopenLocalFiles): the window opens again once the
 // game is ready, which the page reads in both runtimes from two things: the game tick has moved since the start
 // (an update has run) and the game area is not inert (the save boundary makes it inert while a task of the game's
 // runs, as a start's first update is). The page's own code is run here over a frame queue and a clock of the test's.
-const source=readFileSync(new URL('../../web/native-application-page.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../web/petz/native-application-page.js',import.meta.url),'utf8');
 const begin=source.indexOf(' const LOCAL_FILES_REOPEN_WAIT_MS='),end=source.indexOf(' function openLocalFiles(place=null){',begin);
 function fixture({tick=0}={}){
  const frames=[],opened=[],state={tick,now:5000,modules:0},workspace={inert:false};

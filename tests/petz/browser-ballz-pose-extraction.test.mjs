@@ -5,11 +5,11 @@ import {readFileSync} from 'node:fs';
 // Real replica storage/interpolation/restoration; replace only native drawing.
 // The private bitmap is 80 bytes. Observe its own subarray method, never a
 // global intrinsic; this counts extraction views rather than wall-clock speed.
-const source=readFileSync(new URL('../../web/browser-ballz-pose-replica.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../web/petz/browser-ballz-pose-replica.js',import.meta.url),'utf8');
 const names=[],values=[];
 for(const match of source.matchAll(/^import \{([^}]+)\} from '([^']+)';\r?$/gm)){
  if(match[1]==='createNativeBallzDrawing')continue;
- const module=await import(new URL(match[2],new URL('../../web/browser-ballz-pose-replica.js',import.meta.url)));
+ const module=await import(new URL(match[2],new URL('../../web/petz/browser-ballz-pose-replica.js',import.meta.url)));
  for(const name of match[1].split(',').map(name=>name.trim())){names.push(name);values.push(module[name]);}
 }
 const create=new Function('createNativeBallzDrawing',...names,

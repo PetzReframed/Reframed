@@ -1,16 +1,16 @@
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {createNativeFamilyRoomPictureFrame} from '../../web/native-family-room-picture-frame.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativeFamilyRoomPictureFrame} from '../../web/petz/native-family-room-picture-frame.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeFamilyRoomToyPhases} from '../../web/native-family-room-toy-phases.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeFamilyRoomToyPhases} from '../../web/petz/native-family-room-toy-phases.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 test('Clock hands reuse the phase owner raster and respect an override installed by the minute hand',async()=>{
  const {registerHooks}=await import('node:module');
- const subject=new URL('../../web/native-family-room-toy-phases.js?clock-raster-count',import.meta.url);
- const original=new URL('../../web/native-ballz-whiskers.js',import.meta.url);
+ const subject=new URL('../../web/petz/native-family-room-toy-phases.js?clock-raster-count',import.meta.url);
+ const original=new URL('../../web/petz/native-ballz-whiskers.js',import.meta.url);
  const wrapper='data:text/javascript,'+encodeURIComponent(`import {createNativeBallzWhiskers as create} from ${JSON.stringify(original.href)};
  export let constructions=0;
  export function createNativeBallzWhiskers(world){constructions++;return create(world);}`);

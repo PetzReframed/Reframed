@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeBallzHeaderData } from "../../web/native-ballz-header-data.js";
-import { NATIVE_RAW_MEMORY_VTABLE } from "../../web/native-raw-memory.js";
+import { createNativeBallzHeaderData } from "../../web/petz/native-ballz-header-data.js";
+import { NATIVE_RAW_MEMORY_VTABLE } from "../../web/petz/native-raw-memory.js";
 
 function fixture() {
   const actor={},header={},data=new DataView(new ArrayBuffer(0x4a2)),events=[],objects=new Map();

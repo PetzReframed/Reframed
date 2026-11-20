@@ -3,18 +3,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { createNativeLnzAddedClothingAttachment } from '../../web/native-lnz-clothing-added-attachment.js';
-import { createNativeLnzAddedClothingGeometry, nativeLnzAddedClothingScale } from '../../web/native-lnz-clothing-added-geometry.js';
-import { createNativeLnzClothingAdded } from '../../web/native-lnz-clothing-added.js';
-import { createNativeLnzClothingConstruction, createNativeLnzClothingRecordStorage, nativeLnzClothingPointerView } from '../../web/native-lnz-clothing-construction.js';
-import { createNativeTextureStorage } from '../../web/native-texture-ownership.js';
-import { createNativeTextureDataStorage } from '../../web/native-texture-images.js';
-import { createNativeTextureCacheStorage } from '../../web/native-texture-sources.js';
-import { createNativeLnzParser } from '../../web/native-lnz-parser.js';
-import { createNativeLnzSections } from '../../web/native-lnz-sections.js';
-import { createNativeRawMemory } from '../../web/native-raw-memory.js';
-import { createNativeMemoryLoading } from '../../web/native-memory-loading.js';
-import { updateNativeLnzBallGroups } from '../../web/native-lnz-ball-groups.js';
+import { createNativeLnzAddedClothingAttachment } from '../../web/petz/native-lnz-clothing-added-attachment.js';
+import { createNativeLnzAddedClothingGeometry, nativeLnzAddedClothingScale } from '../../web/petz/native-lnz-clothing-added-geometry.js';
+import { createNativeLnzClothingAdded } from '../../web/petz/native-lnz-clothing-added.js';
+import { createNativeLnzClothingConstruction, createNativeLnzClothingRecordStorage, nativeLnzClothingPointerView } from '../../web/petz/native-lnz-clothing-construction.js';
+import { createNativeTextureStorage } from '../../web/petz/native-texture-ownership.js';
+import { createNativeTextureDataStorage } from '../../web/petz/native-texture-images.js';
+import { createNativeTextureCacheStorage } from '../../web/petz/native-texture-sources.js';
+import { createNativeLnzParser } from '../../web/petz/native-lnz-parser.js';
+import { createNativeLnzSections } from '../../web/petz/native-lnz-sections.js';
+import { createNativeRawMemory } from '../../web/petz/native-raw-memory.js';
+import { createNativeMemoryLoading } from '../../web/petz/native-memory-loading.js';
+import { updateNativeLnzBallGroups } from '../../web/petz/native-lnz-ball-groups.js';
 
 function fixture() {
   const allocations = [], freed = [], world = {

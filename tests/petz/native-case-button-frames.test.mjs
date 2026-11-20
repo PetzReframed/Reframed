@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativeCaseButtonFrames,NATIVE_CASE_BUTTON_NAMES} from '../../web/native-case-button-frames.js';
-import {NATIVE_ALPO_CONSTRUCTION_VTABLES} from '../../web/native-alpo-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeCaseButtonFrames,NATIVE_CASE_BUTTON_NAMES} from '../../web/petz/native-case-button-frames.js';
+import {NATIVE_ALPO_CONSTRUCTION_VTABLES} from '../../web/petz/native-alpo-construction.js';
 import {readFileSync} from 'node:fs';import {join} from 'node:path';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeBreedStartupValues,NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/native-breed-startup-values.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeBreedStartupValues,NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
 function setup(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0},actor=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc));actor.execution.field3c24={field148:{field88:10,field84:NATIVE_CASE_BUTTON_NAMES.map((name,i)=>({field10:name,field14:i}))}};return{heap,world,actor,api:createNativeCaseButtonFrames(world)};}
 test('actual Case storage and original frame names preserve full DWORD offset arithmetic',()=>{const f=setup(),s=f.actor.execution;for(let i=0;i<10;i++)s[`field${(0x3d3c+i*4).toString(16)}`]=65536;assert.equal(f.api.frame(f.actor,2),65538);assert.equal(f.api.frame(f.actor,5),65543);s.field3d98.fieldc={};assert.equal(f.api.frame(f.actor,0),65538);});
 test('species callback captures table but icon reloads live target info and offset',()=>{const f=setup(),s=f.actor.execution,table={address:123},first={execution:{field0:table}},second={execution:{field4b64:{flag5bbb0:0}}};s.field3d98.fieldc=first;f.world.invokeNativeCaseButtonTargetVirtual=(a,t,slot)=>{assert.equal(a,first);assert.equal(t,table);assert.equal(slot,20);s.field3d98.fieldc=second;s.field3d5c=100;return 256;};assert.equal(f.api.frame(f.actor,8),114);});

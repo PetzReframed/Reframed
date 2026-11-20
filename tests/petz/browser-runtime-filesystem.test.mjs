@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../../web/browser-runtime-filesystem.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {createBrowserRuntimeFilesystem,isRuntimeFilesystemSnapshot} from '../../web/petz/browser-runtime-filesystem.js';
 const str=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 
 test('authenticated filesystem ifstreams do not copy whole files on each open',()=>{

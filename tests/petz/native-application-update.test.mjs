@@ -1,9 +1,9 @@
-import {createNativeShellTimer} from '../../web/native-shell-timer.js';
-import {claimNativeTaskContinuation,isNativeTaskContinuation} from '../../web/native-runtime-continuation.js';
+import {createNativeShellTimer} from '../../web/petz/native-shell-timer.js';
+import {claimNativeTaskContinuation,isNativeTaskContinuation} from '../../web/petz/native-runtime-continuation.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeApplicationUpdate} from '../../web/native-application-update.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeShellStorage} from '../../web/native-shell-construction.js';
+import {createNativeApplicationUpdate} from '../../web/petz/native-application-update.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),s=createNativeShellStorage(heap.hostServices.allocateNativePetConstruction(0x764));s.field540={window:true};s.flag28=1;s.flag29=1;s.field298=32;
  const app={flag10:0,flag2c:1,flag2d:2,flag2e:3,flag2f:4,field1c:s},events=[],scratch=new Uint8Array(32),dc={},oldPalette={},palette={};
  const world={getShlGlobals:()=>s,getNativeApplicationInputScratch:()=>scratch,getCursorPos:p=>{p.x=50;p.y=60;return true;},clientToScreen:(h,p)=>{p.x=10;p.y=20;},getClientRect:(h,r)=>{r.right=100;r.bottom=100;},offsetRect:(r,x,y)=>{r.left+=x;r.right+=x;r.top+=y;r.bottom+=y;},global6626a8:palette,global6626ac:0,global6626b0:0,global663500:{fieldc:0,field10:0},isWindow:()=>true,getDC:()=>{events.push('getDC');return dc;},getDeviceCaps:(h,index)=>index===8?1024:768,getForegroundWindow:()=>s.field540,isIconic:()=>false,selectPalette:(...a)=>{events.push(['select',...a]);return oldPalette;},realizePalette:h=>events.push(['realize',h]),releaseDC:(...a)=>events.push(['release',...a]),nativeApplicationDiagnostic:a=>events.push(['log',a]),getCursorSprite:()=>({}),updateWorldCursorPosition:()=>events.push('world'),global66a810:{field14:{fieldc:null},field4:{fieldc:null}}};

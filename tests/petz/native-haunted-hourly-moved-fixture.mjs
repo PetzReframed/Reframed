@@ -1,9 +1,9 @@
-import {nativeAdoptionBallKind} from '/native-adoption-ball-construction.js';
-import {isNativeEnchantedBoxTable} from '/native-enchanted-box-construction.js';
-import {nativeFamilyRoomToyKind} from '/native-family-room-toy-construction.js';
+import {nativeAdoptionBallKind} from '/petz/native-adoption-ball-construction.js';
+import {isNativeEnchantedBoxTable} from '/petz/native-enchanted-box-construction.js';
+import {nativeFamilyRoomToyKind} from '/petz/native-family-room-toy-construction.js';
 import {observe,raw} from '/__gift/observer.mjs';
 import {getMinute,setMinute} from '/__gift/calendar.mjs';
-import {isNativeHauntedMansionAreaTable} from '/native-haunted-mansion-construction.js';
+import {isNativeHauntedMansionAreaTable} from '/petz/native-haunted-mansion-construction.js';
 const epoch=crypto.randomUUID(),text=b=>String.fromCharCode(...b).split('\0')[0];let p=null,committed=null;
 const ownerIds=new WeakMap();let nextOwnerId=1;function ownerId(h,a){const o=h.owner(a);if(!ownerIds.has(o))ownerIds.set(o,nextOwnerId++);return ownerIds.get(o);}
 function grabRect(h,a){const b=h.bytes(a,0x3bb0,16),v=new DataView(b.buffer,b.byteOffset,16);return[0,4,8,12].map(o=>v.getInt32(o,true));}

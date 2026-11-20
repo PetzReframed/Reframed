@@ -3,18 +3,18 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { createNativeLnzFlatClothingAttachment } from "../../web/native-lnz-clothing-flat-attachment.js";
-import { createNativeLnzClothingConstruction, createNativeLnzClothingRecordStorage } from "../../web/native-lnz-clothing-construction.js";
-import { createNativeLnzLinesPaint } from "../../web/native-lnz-lines-paint.js";
-import { createNativeLnzClothingFlat } from "../../web/native-lnz-clothing-flat.js";
-import { createNativeTextureStorage } from "../../web/native-texture-ownership.js";
-import { createNativeTextureDataStorage } from "../../web/native-texture-images.js";
-import { createNativeTextureCacheStorage } from "../../web/native-texture-sources.js";
-import { createNativeLnzParser } from "../../web/native-lnz-parser.js";
-import { createNativeLnzSections } from "../../web/native-lnz-sections.js";
-import { createNativeMemoryLoading } from "../../web/native-memory-loading.js";
-import { createNativeRawMemory } from "../../web/native-raw-memory.js";
-import { nativeLnzAddedDefinition } from "../../web/native-lnz-added-storage.js";
+import { createNativeLnzFlatClothingAttachment } from "../../web/petz/native-lnz-clothing-flat-attachment.js";
+import { createNativeLnzClothingConstruction, createNativeLnzClothingRecordStorage } from "../../web/petz/native-lnz-clothing-construction.js";
+import { createNativeLnzLinesPaint } from "../../web/petz/native-lnz-lines-paint.js";
+import { createNativeLnzClothingFlat } from "../../web/petz/native-lnz-clothing-flat.js";
+import { createNativeTextureStorage } from "../../web/petz/native-texture-ownership.js";
+import { createNativeTextureDataStorage } from "../../web/petz/native-texture-images.js";
+import { createNativeTextureCacheStorage } from "../../web/petz/native-texture-sources.js";
+import { createNativeLnzParser } from "../../web/petz/native-lnz-parser.js";
+import { createNativeLnzSections } from "../../web/petz/native-lnz-sections.js";
+import { createNativeMemoryLoading } from "../../web/petz/native-memory-loading.js";
+import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
+import { nativeLnzAddedDefinition } from "../../web/petz/native-lnz-added-storage.js";
 
 function fixture() {
   const live=new Set(),events=[];
@@ -231,11 +231,11 @@ for(const [name,offset,size,digest,resource,counts] of [
   assert.equal(parserOwners.size,0);text.release();
 });
 
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
-import { createNativeLnzStorage } from "../../web/native-lnz-storage.js";
-import { prepareNativeBallzStorage } from "../../web/native-ballz-storage.js";
-import { nativeLnzClothingAllocationView } from "../../web/native-lnz-clothing-construction.js";
-import { createNativeLnzClothingAttachment } from "../../web/native-lnz-clothing-attachment.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { createNativeLnzStorage } from "../../web/petz/native-lnz-storage.js";
+import { prepareNativeBallzStorage } from "../../web/petz/native-ballz-storage.js";
+import { nativeLnzClothingAllocationView } from "../../web/petz/native-lnz-clothing-construction.js";
+import { createNativeLnzClothingAttachment } from "../../web/petz/native-lnz-clothing-attachment.js";
 test("shared-heap Ballz binding is its decorated allocation through flat attach, detach and 454570",()=>{
   const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),initial=h.diagnostics(),world={...h.hostServices},alloc=n=>world.allocateNativePetConstruction(n);
   const lnzRaw=alloc(0x1e274),lnz=createNativeLnzStorage(h,lnzRaw);

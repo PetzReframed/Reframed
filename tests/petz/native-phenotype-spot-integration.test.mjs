@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {nativeLnzFurAllocationView} from '../../web/native-lnz-fur-storage.js';
-import {createNativePhenotypeMixHelpers} from '../../web/native-phenotype-mix-helpers.js';
-import {createNativePhenotypeMixPaint} from '../../web/native-phenotype-mix-paint.js';
-import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE,NATIVE_TEXTURE_LINK_VTABLE} from '../../web/native-texture-ownership.js';
-import {NativeRandom} from '../../web/goal-selection.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {nativeLnzFurAllocationView} from '../../web/petz/native-lnz-fur-storage.js';
+import {createNativePhenotypeMixHelpers} from '../../web/petz/native-phenotype-mix-helpers.js';
+import {createNativePhenotypeMixPaint} from '../../web/petz/native-phenotype-mix-paint.js';
+import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE,NATIVE_TEXTURE_LINK_VTABLE} from '../../web/petz/native-texture-ownership.js';
+import {NativeRandom} from '../../web/petz/goal-selection.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),random=new NativeRandom(1),seeds=[],world={...heap.hostServices,getNativePhenotypeMixSpotStackBytes:n=>new Uint8Array(n),getNativePhenotypeColorAreaStackBytes:n=>new Uint8Array(n),getNativePhenotypeMixPaintStackBytes:n=>new Uint8Array(n),getNativePhenotypeTextureLookupStackBytes:n=>new Uint8Array(n),srand:n=>{seeds.push(n);random.reseed(n);},nextRandom:()=>random.next(),timeGetTime:()=>1700},allocate=world.allocateNativePetConstruction,make=()=>createNativeLnzStorage(heap,allocate(0x1ec8c),0,0x1ec8c),receiver=make(),source=make(),helper=createNativePhenotypeMixHelpers(world),paint=createNativePhenotypeMixPaint(world,helper.invoke);
  receiver.field0={address:0x5aa99c};receiver.field1ebfc={field4c:100,field50:100,field74:19};receiver.field8=source.field8=2;

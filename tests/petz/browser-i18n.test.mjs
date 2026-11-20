@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserI18n,BROWSER_LOCALES} from '../../web/browser-i18n.js';
+import {createBrowserI18n,BROWSER_LOCALES} from '../../web/shared/browser-i18n.js';
 test('English shell defaults and unsupported locale fallback preserve current labels',()=>{const en=createBrowserI18n(),fallback=createBrowserI18n({locale:'fr'});assert.deepEqual(BROWSER_LOCALES,['en']);assert.equal(en.locale,'en');assert.equal(fallback.locale,'en');assert.equal(en.t('action.run'),'Run');assert.equal(fallback.t('action.run'),'Run');});
 test('plural messages preserve zero, singular and multiple save wording',()=>{const {t}=createBrowserI18n();for(const [count,word]of [[0,'pets'],[1,'pet'],[2,'pets']]){assert.equal(t('save.complete',{count}),`Saved ${count} ${word} in this browser.`);assert.equal(t('save.cancelled',{count,cancelled:2}),`Saved ${count} ${word}; 2 could not be saved.`);}});
 test('named values are literal text, not recursively interpolated or interpreted as markup',()=>{const {t}=createBrowserI18n();assert.equal(t('progress.buildScene',{scene:'<b>{scene}</b>'}),'Building <b>{scene}</b>…');assert.throws(()=>t('progress.buildScene'),/scene/);assert.throws(()=>t('not.a.message'),/Unknown/);});

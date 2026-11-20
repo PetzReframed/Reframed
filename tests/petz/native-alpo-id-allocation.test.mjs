@@ -1,9 +1,9 @@
-import {NATIVE_CURSOR_TABLES} from '../../web/native-cursor-construction.js';
-import {NATIVE_HART_TABLES} from '../../web/native-hart-construction.js';
+import {NATIVE_CURSOR_TABLES} from '../../web/petz/native-cursor-construction.js';
+import {NATIVE_HART_TABLES} from '../../web/petz/native-hart-construction.js';
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeAlpoIdAllocation } from "../../web/native-alpo-id-allocation.js";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
+import { createNativeAlpoIdAllocation } from "../../web/petz/native-alpo-id-allocation.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
 
 const actor = (id, unavailable = 0) => ({
   execution: { field0: { address: 0x5b7e28 }, field3694: id, flag1c8: unavailable },
@@ -148,7 +148,7 @@ test("exhausted WORD namespace reports the native nonterminating case explicitly
 test('canonical breed and Adoption/Door screening use live native unavailable bytes', {skip:!process.env.PETZ_GAME_DIR}, async()=>{
   const {readFileSync}=await import('node:fs');
   const {join}=await import('node:path');
-  const {createNativeBreedStartupValues}=await import('../../web/native-breed-startup-values.js');
+  const {createNativeBreedStartupValues}=await import('../../web/petz/native-breed-startup-values.js');
   const binding=await createNativeBreedStartupValues({},readFileSync(join(process.env.PETZ_GAME_DIR,'Resource/Catz/Alley Cat.cat')),{});
   const targets=[actor(100),actor(101),actor(102)];
   targets[0].execution.field0=binding.vtable;targets[1].execution.field0={address:0x5b9e98};targets[2].execution.field0={address:0x5bad18};
@@ -173,7 +173,7 @@ test('canonical Cursor participates in ID screening without accepting forged roo
  const cursor=actor(100);cursor.execution.field0=NATIVE_CURSOR_TABLES.root;const f=fixture([cursor]);assert.equal(f.api.getUniqueId(100),101);cursor.execution.flag1c8=1;assert.equal(f.api.getUniqueId(100),100);cursor.execution.field0={address:0x5b64c8};assert.throws(()=>f.api.getUniqueId(100),/isAlpoRegistryActorUnavailable/);
 });
 
-test('canonical Banner ID screening reads live unavailable flag',async()=>{const {NATIVE_BANNER_SPRITE_TABLES:T}=await import('../../web/native-banner-sprite-construction.js');const banner=actor(100);banner.execution.field0=T.root;const f=fixture([banner]);assert.equal(f.api.getUniqueId(100),101);banner.execution.flag1c8=1;assert.equal(f.api.getUniqueId(100),100);banner.execution.field0={address:T.root.address};assert.throws(()=>f.api.getUniqueId(100),/isAlpoRegistryActorUnavailable/);});
+test('canonical Banner ID screening reads live unavailable flag',async()=>{const {NATIVE_BANNER_SPRITE_TABLES:T}=await import('../../web/petz/native-banner-sprite-construction.js');const banner=actor(100);banner.execution.field0=T.root;const f=fixture([banner]);assert.equal(f.api.getUniqueId(100),101);banner.execution.flag1c8=1;assert.equal(f.api.getUniqueId(100),100);banner.execution.field0={address:T.root.address};assert.throws(()=>f.api.getUniqueId(100),/isAlpoRegistryActorUnavailable/);});
 
 
 test('availability classification captures the original single virtual table load',()=>{
@@ -188,7 +188,7 @@ test('native snapshot reserve and screening failures unwind the live vector whil
 });
 
 test('Editor outlines participate in ID screening through the shared GetShouldIBeDeleted body (Editor.env import 4883)',async()=>{
- const {nativeEditorOutlineTables}=await import('../../web/native-editor-outline.js'),tables=nativeEditorOutlineTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'});
+ const {nativeEditorOutlineTables}=await import('../../web/petz/native-editor-outline.js'),tables=nativeEditorOutlineTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'});
  for(const kind of['outline','horizon','above','mousehole']){const hole=actor(100);hole.execution.field0=tables[kind].root;const f=fixture([hole]);assert.equal(f.api.getUniqueId(100),101);hole.execution.flag1c8=1;assert.equal(f.api.getUniqueId(100),100);}
  const forged=actor(100);forged.execution.field0={module:{},rva:0x1ede4};assert.throws(()=>fixture([forged]).api.getUniqueId(100),/isAlpoRegistryActorUnavailable/);
 });

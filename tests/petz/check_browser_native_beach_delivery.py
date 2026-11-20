@@ -46,7 +46,7 @@ STATE = r"""(R,C,G)=>{const {world:w,manager:m,heap:h}=R.owners,a=w.global66a820
 
 
 def observer_source():
-    source=(ROOT/'web/native-beach-props.js').read_bytes()
+    source=(ROOT/'web/petz/native-beach-props.js').read_bytes()
     replacements=[
         ("const count=list.length,c=n=>Number(invoke(actor,s.field0,0x2b8,n))&255;",
          "const count=list.length,c=n=>{const result=Number(invoke(actor,s.field0,0x2b8,n))&255;world.observeBeachDelivery?.(actor,null,null,count,'decision',n,result);return result;};world.observeBeachDelivery?.(actor,null,null,count,'crest');"),
@@ -79,7 +79,7 @@ def run(browser,origin,runtime,out,source):
             raise AssertionError({'timeout':expression,'snapshot':snapshot})
         tick=lambda:page.evaluate(SNAPSHOT)['tick']
         page.goto(origin+('/?runtime=main' if runtime=='main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>entryModule.applicationSession.snapshot().phase==='playing'&&entryModule.applicationSession.snapshot().application.tick>=20")
         assert ('worker' if application_worker(page) else 'main')==runtime
         native(page,INSTALL)

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBrowserFramePresenter} from '../../web/browser-frame-presenter.js';
-import {createBrowserBallzPoseLink} from '../../web/browser-ballz-pose-link.js';
+import {createBrowserFramePresenter} from '../../web/petz/browser-frame-presenter.js';
+import {createBrowserBallzPoseLink} from '../../web/petz/browser-ballz-pose-link.js';
 
 function fixture(){
  const frames=[];let next=1;
@@ -235,7 +235,7 @@ test('dispose invalidates a real producer snapshot and closes its bitmap when it
 test('dispose unbinds the lazy producer and stops only its own requested pose worker',()=>{
  // Exercise the actual presenter and pose-link lifecycle with a tiny producer:
  // native pose capture and worker scheduling thresholds are tested separately.
- const source=readFileSync(new URL('../../web/browser-frame-presenter.js',import.meta.url),'utf8');
+ const source=readFileSync(new URL('../../web/petz/browser-frame-presenter.js',import.meta.url),'utf8');
  const body=source.slice(source.indexOf('export function createBrowserFramePresenter')).replace('export function','function');
  for(const request of [false,true]){
   const {view,canvas}=fixture();view.performance={now:()=>0};let options,starts=0,stops=0;const bound=new Map(),unbound=[],listeners=new Map();

@@ -44,7 +44,7 @@ from tests.petz.check_browser_native_family_mode_upgrade import close_game
 ROWS = """R=>{const {world:w,heap:h}=R.owners,out={};for(let i=0;i<w.global66a59c;i++){const b=h.bytes(w.global66a598,i*0x430+0x202,0x100),t=String.fromCharCode(...b.subarray(0,b.indexOf(0)));
  const m=/\\\\Resource\\\\(Catz|Dogz)\\\\/i.exec(t);if(m&&out[m[1].toLowerCase()]===undefined)out[m[1].toLowerCase()]=i;}return out;}"""
 # Read-only timing where the game runs: the update (402f30) and the capture rule's decision at every publication.
-HOOK = r"""async(R,C,G)=>{const w=R.owners.world,U=await import('/native-application-update.js');
+HOOK = r"""async(R,C,G)=>{const w=R.owners.world,U=await import('/petz/native-application-update.js');
  if(!G.pw){const u=U.createNativeApplicationUpdate(w),P=w.nativeBallzPoseFrames,pw=G.pw={rows:[],on:[],pets:{},rendered:0,cur:null,live:false},now=()=>performance.now(),last=new WeakMap();
   w.updateNativeApplication402f30Task=function*(app){const t=now();if(pw.live)pw.cur={start:t,capture:0};yield* u.updateNativeApplication402f30Task(app);if(pw.live&&pw.cur){pw.cur.duration=now()-t;pw.rows.push(pw.cur);pw.cur=null;}};
   if(P){const observe=P.observe,drawn=P.drawn,set=P.setCapturing,render=P.render;
@@ -70,15 +70,15 @@ BREED = r"""(R,C,G,name)=>{const {world:w,heap:h}=R.owners;for(let i=0;i<w.globa
  if(t.toLowerCase().endsWith('\\catz\\'+name.toLowerCase()+'.cat'))return i;}return null;}"""
 # check_browser_many_pets' INSERT with the first slot's pet given LnZ seed 18 at its load (470390's argument): that
 # Chinchilla Persian wears the breed's bow.
-SEEDED = """async(R,C,G,[slot,row])=>{const {createNativeLnzLoading}=await import('/native-lnz-loading.js'),w=R.owners.world,a=w.global66aacc,s=a.execution;if(s['field'+(0x3cf0+slot*16).toString(16)]!==null)return false;s.field3d04=slot;
+SEEDED = """async(R,C,G,[slot,row])=>{const {createNativeLnzLoading}=await import('/petz/native-lnz-loading.js'),w=R.owners.world,a=w.global66aacc,s=a.execution;if(s['field'+(0x3cf0+slot*16).toString(16)]!==null)return false;s.field3d04=slot;
  let first=slot===0;if(first)w.loadPetLnzMember=(_pet,lnz,path,reference,seed)=>{createNativeLnzLoading(w).load(lnz,path,reference,first?18:seed);first=false;};
  try{return w.insertNativeAdoptionPet4ddfe0(a,3000+row,1,1);}finally{delete w.loadPetLnzMember;}}"""
 # The clothing of every pet out: flat rows (textures on the pet's own balls) and added rows (balls of their own).
-CLOTHES = """async R=>{const {nativeLnzClothingAllocationView}=await import('/native-lnz-clothing-construction.js'),{manager}=R.owners,out={};
+CLOTHES = """async R=>{const {nativeLnzClothingAllocationView}=await import('/petz/native-lnz-clothing-construction.js'),{manager}=R.owners,out={};
  for(const a of manager.actors.slice(0,manager.actorCount)){try{const s=a.execution,id=s.field3694&65535;if(id<3000||id>=4000)continue;const c=nativeLnzClothingAllocationView(s.field4b64.field462c);out[id]={flat:c.field4,added:c.field10};}catch{}}
  return out;}"""
 # Clothing::RemoveItemFromPet 42a650 for the first ball of the pet's last added row.
-TAKE_OFF = """async(R,C,G,id)=>{const {createNativeClothingSlots}=await import('/native-clothing-slots.js'),{nativeLnzClothingAllocationView,createNativeLnzClothingConstruction}=await import('/native-lnz-clothing-construction.js'),{world,manager}=R.owners;
+TAKE_OFF = """async(R,C,G,id)=>{const {createNativeClothingSlots}=await import('/petz/native-clothing-slots.js'),{nativeLnzClothingAllocationView,createNativeLnzClothingConstruction}=await import('/petz/native-lnz-clothing-construction.js'),{world,manager}=R.owners;
  const pet=manager.actors.slice(0,manager.actorCount).find(a=>a&&(a.execution.field3694&65535)===id),s=pet.execution,c=nativeLnzClothingAllocationView(s.field4b64.field462c),row=createNativeLnzClothingConstruction(world).vectorEntry(c,0xc,'added',c.field10-1);
  return createNativeClothingSlots(world).removeItemFromPet(s.field4b64.field462c,pet,s.field3080.fieldc.field184.field8+row.field10c,new Uint8Array(0xc4));}"""
 

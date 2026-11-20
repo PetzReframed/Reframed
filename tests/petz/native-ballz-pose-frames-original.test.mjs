@@ -4,11 +4,11 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
-import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/browser-system-time.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
-import {createNativePetSaveCoordinator} from '../../web/native-pet-save-coordinator.js';
-import {createBrowserBallzPoseFrames} from '../../web/browser-ballz-pose-frames.js';
-import {createNativePetPickupAttachment} from '../../web/native-pet-pickup-attachment.js';
+import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createNativePetSaveCoordinator} from '../../web/petz/native-pet-save-coordinator.js';
+import {createBrowserBallzPoseFrames} from '../../web/petz/browser-ballz-pose-frames.js';
+import {createNativePetPickupAttachment} from '../../web/petz/native-pet-pickup-attachment.js';
 
 // Gate for presentation-only pose frames. The original cat pair runs the same
 // ordinary updates twice; the second run renders in-between poses for both pets
@@ -18,7 +18,7 @@ import {createNativePetPickupAttachment} from '../../web/native-pet-pickup-attac
 // pixels the native Ballz draw produced, exactly (both pets share one breed
 // model, so this also checks the model-level state replay).
 const updates=Number(process.env.PETZ_POSE_FRAME_UPDATES??60),stepMs=100;
-const productionStackNames=[...readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
+const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 
 async function run(context,renderPoses){

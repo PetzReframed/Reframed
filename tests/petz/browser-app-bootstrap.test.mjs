@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBrowserLanguageSettings} from '../../web/browser-language-settings.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
-const source=readFileSync(new URL('../../web/app.js',import.meta.url),'utf8');
+import {createBrowserLanguageSettings} from '../../web/petz/browser-language-settings.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+const source=readFileSync(new URL('../../web/petz/app.js',import.meta.url),'utf8');
 // Execute the actual entry body, replacing only its module bindings with deferred services.
 const body=source.replace(/^import .*;\r?\n/gm,'').replace('export let applicationSession','let applicationSession').replace("import('./native-application-page.js')",'loadPage()');
 const execute=new (Object.getPrototypeOf(async function(){}).constructor)('document','console','createBrowserLanguageSettings','createBrowserI18n','loadUiConfiguration','loadBrowserHelpMenu','loadIntroPages','loadPage',body+'\nreturn applicationSession;');
@@ -17,9 +17,9 @@ function fixture(){
  return{status,root,document,gates,calls,errors,result,ready(){for(let i=0;i<3;i++)gates[i].resolve(i===0?{hidden:['toolbar.start']}:i===1?{topics:[]}:{pages:[]});}};
 }
 test('HTML provides a visible accessible fallback even before entry imports finish',()=>{
- const html=readFileSync(new URL('../../web/index.html',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../../web/petz/index.html',import.meta.url),'utf8');
  assert.match(html,/<p id="bootstrap-status" role="status" aria-live="polite">Loading Petz 5 Reframed…<\/p>/);
- assert.match(html,/<script id="game-entry" type="module" src="\/app.js"><\/script>/);
+ assert.match(html,/<script id="game-entry" type="module" src="\/petz\/app.js"><\/script>/);
  assert.doesNotMatch(html,/<body[^>]*hidden|<button|<input/);
 });
 test('slow configuration keeps localized status visible and does not import or expose controls',async()=>{

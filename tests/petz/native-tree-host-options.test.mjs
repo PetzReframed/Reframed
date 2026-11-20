@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createBrowserOptionCheckpoint} from '../../web/browser-option-checkpoint.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
-import {createBrowserOptionFilePlatform} from '../../web/browser-option-file-platform.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createNativeOptionWriting} from '../../web/native-option-writing.js';
-import {readBlob,writeBlob,removeBlob,treeHostKey,claimsKey,verifyTreeHostRows} from '../../web/native-tree-host-options.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createBrowserOptionCheckpoint} from '../../web/petz/browser-option-checkpoint.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
+import {createBrowserOptionFilePlatform} from '../../web/petz/browser-option-file-platform.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createNativeOptionWriting} from '../../web/petz/native-option-writing.js';
+import {readBlob,writeBlob,removeBlob,treeHostKey,claimsKey,verifyTreeHostRows} from '../../web/petz/native-tree-host-options.js';
 // Compose the codec/adapter inside the actual journal; Host integration has its own tests.
 function publishTreeHost(world,name,raw,entries){const key=treeHostKey(name);if(!entries.length){removeBlob(world,key);return;}const payload=encodeTreeHostPayload(raw,entries),old=decodeLegacyClaims(readBlob(world,claimsKey));writeBlob(world,key,payload);writeBlob(world,claimsKey,encodeLegacyClaims(claimsForPublishedTrees(old,entries.map(e=>e.actor))));}
-import {encodeTreeHostPayload,treePayloadForRow,rememberLegacyOrdinal,decodeLegacyClaims,encodeLegacyClaims,claimsForPublishedTrees} from '../../web/native-tree-host-payload.js';
+import {encodeTreeHostPayload,treePayloadForRow,rememberLegacyOrdinal,decodeLegacyClaims,encodeLegacyClaims,claimsForPublishedTrees} from '../../web/petz/native-tree-host-payload.js';
 function fixture(saved=new Map()){const storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,String(v)),removeItem:k=>saved.delete(k)},journal=createBrowserOptionCheckpoint({storage,namespace:'tree-options'}),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),platform=createBrowserOptionPlatform({storage:journal.storage,namespace:'tree-options'}),files=createBrowserOptionFilePlatform({storage:journal.storage,namespace:'tree-options-files',keysDirectory:'C:\\Petz\\Resource\\Keys'}),world={...heap.hostServices,...platform.hostServices,...files.hostServices,...createNativeApplicationSplashCrt().hostServices,getNativeModulePathBuffer:()=>new Uint8Array(260),getShlGlobals:()=>({field38:'C:\\Petz'})};world.global6658d0=createNativeOptionStorage(world).initialize(heap.registerStaticStorage(new Uint8Array(0x3000)));return{saved,storage,journal,heap,platform,files,world,commit:body=>journal.transaction(()=>{body();journal.commit();}),fresh:()=>fixture(saved)};}
 const word=n=>{const b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,n,true);return b;};
 function data(f,count=0){const raw=new Uint8Array(0x2b4*2);raw.fill(13,0,0x2b4);raw.fill(29,0x2b4);const actor=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x3d84)),entry={index:1,actor,count,state:new Uint8Array(257).fill(4),rows:new Uint8Array(count*24).fill(7)};return{raw,entry};}

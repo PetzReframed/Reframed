@@ -23,8 +23,8 @@ from tests.petz.native_application_context import native, application_worker
 ROOT=Path(__file__).parents[2]
 TOYS=['Cuckoo Clock','Yellow Picture Frame','White Pillow','Wool Scratching Post','Blue Pillow','Blue Dog Brush']
 STATE=r"""async(R,C,G)=>{
- const {nativeFamilyRoomBackgroundKind}=await import('/native-family-room-background.js');
- const {isNativeLairTable}=await import('/native-family-room-lair.js');
+ const {nativeFamilyRoomBackgroundKind}=await import('/petz/native-family-room-background.js');
+ const {isNativeLairTable}=await import('/petz/native-family-room-lair.js');
  const {world,heap,manager}=R.owners,area=world.global66a820;
  const text=b=>typeof b==='string'?b.split('\0')[0]:String.fromCharCode(...b.subarray(0,b.indexOf(0)<0?b.length:b.indexOf(0)));
  const rect=(p,o)=>{const b=heap.bytes(p,o,16),d=new DataView(b.buffer,b.byteOffset,16);return[0,4,8,12].map(i=>d.getInt32(i,true));};

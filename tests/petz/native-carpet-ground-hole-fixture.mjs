@@ -1,7 +1,7 @@
-import {createNativeSpriteHole,isNativeHoleTable} from '../../web/native-sprite-hole.js';
-import {createNativePetRestoredAdmission} from '../../web/native-pet-restored-admission.js';
-import {createNativeAlpoEventSound} from '../../web/native-alpo-event-sound.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
+import {createNativeSpriteHole,isNativeHoleTable} from '../../web/petz/native-sprite-hole.js';
+import {createNativePetRestoredAdmission} from '../../web/petz/native-pet-restored-admission.js';
+import {createNativeAlpoEventSound} from '../../web/petz/native-alpo-event-sound.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
 const rect=a=>{const s=a.execution;return[s.field140,s.field144,s.field148,s.field14c];};
 const live=R=>R.owners.manager.actors.slice(0,R.owners.manager.actorCount).filter(Boolean);
 function snapshot(R,a){const{heap:h,world:w}=R.owners,s=a.execution;return{token:h.token(a),id:s.field3694&65535,table:s.field0.address??s.field0.rva,module:s.field0.module?.container??null,rect:rect(a),inArea:s.field3b64===w.global66a820,held:s.field3c38===w.global66a338,holder:s.field3c4c.fieldc?h.token(s.field3c4c.fieldc):0,state:a===globalThis.__carpetHoleProof?.carpet?s.field3c6c:null};}

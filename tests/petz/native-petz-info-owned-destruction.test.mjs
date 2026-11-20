@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
-import { createNativeGenomeStartup } from '../../web/native-genome-startup.js';
-import { createNativePetzInfoOwnedDestruction } from '../../web/native-petz-info-owned-destruction.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import { createNativeGenomeStartup } from '../../web/petz/native-genome-startup.js';
+import { createNativePetzInfoOwnedDestruction } from '../../web/petz/native-petz-info-owned-destruction.js';
 function fixture() {
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),freed=[];
  const world={...heap.hostServices,nextRandom:()=>0,freeNativePetConstruction:p=>{freed.push(p);heap.hostServices.freeNativePetConstruction(p);}};

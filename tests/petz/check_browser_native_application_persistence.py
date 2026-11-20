@@ -25,7 +25,7 @@ def save_cpu_profile(session,artifact):
  print('Gameplay CPU profile:',str(artifact),'samples:',len(profile.get('samples',[])),flush=True)
 
 def validate_editor(encoded):
- editor=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--input-type=module','-e',"""import * as p from '../Petz5OnlineEditor/web/pet-save.js';import fs from 'node:fs';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),old=new Uint8Array(fs.readFileSync('"""+fixture_pet_path('Pouncer').as_posix()+"""')),a=p.inspectPetHeader(b),o=p.inspectPetHeader(old);for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(a[k],o[k],k);assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);console.log(JSON.stringify({name:a.name,characterId:a.characterId,checksum:true}));"""],input=encoded,text=True,capture_output=True)
+ editor=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--input-type=module','-e',"""import * as p from '../Petz5OnlineEditor/web/petz/pet-save.js';import fs from 'node:fs';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),old=new Uint8Array(fs.readFileSync('"""+fixture_pet_path('Pouncer').as_posix()+"""')),a=p.inspectPetHeader(b),o=p.inspectPetHeader(old);for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(a[k],o[k],k);assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);console.log(JSON.stringify({name:a.name,characterId:a.characterId,checksum:true}));"""],input=encoded,text=True,capture_output=True)
  assert editor.returncode==0,editor.stderr;return json.loads(editor.stdout)
 
 def main(worker=False):
@@ -47,7 +47,7 @@ def main(worker=False):
    try:
     page=browser.new_page(viewport={'width':1200,'height':900});requests=[];errors=[];failures=[];page.on('request',lambda r:requests.append(r.url));page.on('pageerror',lambda e:errors.append(getattr(e,'stack',str(e))));page.on('console',lambda e:errors.append(e.text) if e.type=='error' and not e.text.startswith('Failed to load resource:') else None);page.on('requestfailed',lambda r:None if r.url.endswith('/icons/favicon-32.png') else (failures.append([r.url,r.failure]),print('Request failed:',r.url,r.failure,flush=True)));page.on('response',lambda r:print('HTTP failure:',r.status,r.url,flush=True) if r.status>=400 else None)
     response=page.goto(origin+('/' if worker else '/?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
-    page.evaluate("async()=>{window.entryModule=await import('/app.js');window.savedPetChecks=await import('/tests/petz/native-application-persistence-fixture.js');}")
+    page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');window.savedPetChecks=await import('/tests/petz/native-application-persistence-fixture.js');}")
     original=fixture_pet_path('Pouncer').read_bytes()
     page.locator('input[type=file]').set_input_files(str(fixture_pet_path('Pouncer')))
     page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
@@ -157,14 +157,14 @@ def main(worker=False):
     assert app['stack']=={'frames':0,'bytes':0} and app['display']['leases']==0,app
     assert app['messages']['timers']==0 and not app['messages']['faulted'],app
     assert intro==['2006','2007'],intro;assert not offline,offline;assert not errors,errors;assert not failures,failures
-    assert not any(url.endswith('/simulation-clock.js') for url in requests),requests
+    assert not any(url.endswith('/petz/simulation-clock.js') for url in requests),requests
     canvas=page.evaluate("()=>{const c=document.querySelector('[role=menubar]').parentElement.querySelector('canvas');const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data,colors=new Set();for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);return{width:c.width,height:c.height,colors:colors.size};}")
     assert canvas['colors']>1,canvas
     assert fixture_pet_path('Pouncer').read_bytes()==original,'Original Pouncer must remain unchanged'
     Path('local').mkdir(exist_ok=True);page.screenshot(path='local/native-application-persistence.png',full_page=True)
     # A second document in the same context must mount the committed head without import.
     page.context.unroute('**/*',block);page.context.set_offline(False)
-    page.reload();page.evaluate("async()=>{window.entryModule=await import('/app.js');window.savedPetChecks=await import('/tests/petz/native-application-persistence-fixture.js');}")
+    page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');window.savedPetChecks=await import('/tests/petz/native-application-persistence-fixture.js');}")
     kept=page.evaluate("()=>savedPetChecks.readApplicationDurablePet()");assert kept['encoded']==encoded and kept['id']==persisted['id'],'Reload must keep the exact committed PET bytes'
     page.get_by_role('button',name='Run',exact=True).click()
     reload_deadline=time.monotonic()+240;reload_blocked=False;reload_intro=[];reload_ready=False;mounted=None

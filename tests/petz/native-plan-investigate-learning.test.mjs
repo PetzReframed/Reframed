@@ -1,16 +1,16 @@
-import {createBrowserUuidPlatform} from '../../web/browser-uuid-platform.js';
+import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {createNativePersonalityStartup} from '../../web/native-personality-startup.js';
-import {createNativeRelationshipManager} from '../../web/native-relationship-manager.js';
-import {createNativePlanInvestigateSprite} from '../../web/native-plan-investigate-sprite.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {createNativePetEventInsertion,nativePetEventRow} from '../../web/native-pet-event-insertion.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativePersonalityStartup} from '../../web/petz/native-personality-startup.js';
+import {createNativeRelationshipManager} from '../../web/petz/native-relationship-manager.js';
+import {createNativePlanInvestigateSprite} from '../../web/petz/native-plan-investigate-sprite.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativePetEventInsertion,nativePetEventRow} from '../../web/petz/native-pet-event-insertion.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 
 test('Plan42 phase20 learns a constructed Mouse and emits real event/goal reinforcement with balanced temporary ownership',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,head={},world={...heap.hostServices,global66acf8:null,nextUnixTime:()=>1234,nextRandom:()=>396};Object.assign(world,createBrowserUuidPlatform().hostServices);head.field4=head;head.field8=head;world.getNativeNullSprite=()=>world.global66acf8;

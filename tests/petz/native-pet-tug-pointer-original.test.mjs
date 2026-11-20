@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
 import {registerToys} from './native-scene-travel-fixture.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
-import {nativeAdoptionBallKind} from '../../web/native-adoption-ball-construction.js';
-import {createNativePetPickupAttachment} from '../../web/native-pet-pickup-attachment.js';
-import {createNativePetRelativePoint} from '../../web/native-pet-relative-point.js';
-import {createBrowserCursorFrameHost} from '../../web/native-cursor-frame.js';
-import {createBrowserApplicationInputPlatform} from '../../web/browser-application-input-platform.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {nativeAdoptionBallKind} from '../../web/petz/native-adoption-ball-construction.js';
+import {createNativePetPickupAttachment} from '../../web/petz/native-pet-pickup-attachment.js';
+import {createNativePetRelativePoint} from '../../web/petz/native-pet-relative-point.js';
+import {createBrowserCursorFrameHost} from '../../web/petz/native-cursor-frame.js';
+import {createBrowserApplicationInputPlatform} from '../../web/petz/browser-application-input-platform.js';
 // The test's own dog, adopted through the port's code (native-built-pet-fixture.js); no saved pet file is read.
 const DOG={name:'Tugger',species:'dog',breed:'Scottie',sex:'male',age:51};
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));

@@ -273,7 +273,7 @@ class PublishChangelogDiscordTests(unittest.TestCase):
         self.assertNotIn('git push',build)
 
     def test_marks_match_the_welcome_screen(self):
-        source=(ROOT/'web/browser-intro-pages.js').read_text(encoding='utf-8')
+        source=(ROOT/'web/petz/browser-intro-pages.js').read_text(encoding='utf-8')
         marks=re.search(r'INTRO_CHANGE_MARKS=Object.freeze\(\{(.*?)\}\);',source)[1]
         unescape=lambda s:re.sub(r'\\u\{([0-9A-Fa-f]+)\}|\\u([0-9A-Fa-f]{4})',lambda m:chr(int(m[1] or m[2],16)),s)
         self.assertEqual({k:unescape(v) for k,v in re.findall(r"(\w+):'([^']*)'",marks)},tool.MARKS)

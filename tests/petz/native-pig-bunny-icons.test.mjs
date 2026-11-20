@@ -1,9 +1,9 @@
-// Pig and bunny icons (port addition; web/native-pig-bunny-icons.js): port-drawn bitmap
+// Pig and bunny icons (port addition; web/petz/native-pig-bunny-icons.js): port-drawn bitmap
 // 1050 and icon sprites stand in for Petz 4's star in the Pig.dog and Bunny.cat modules.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {NATIVE_PIG_BUNNY_ICONS} from '../../web/native-pig-bunny-icons.js';
-import {createNativeResourceModuleRegistry,registerNativeResourceModules,retainNativeResourceModule} from '../../web/native-texture-resources.js';
+import {NATIVE_PIG_BUNNY_ICONS} from '../../web/petz/native-pig-bunny-icons.js';
+import {createNativeResourceModuleRegistry,registerNativeResourceModules,retainNativeResourceModule} from '../../web/petz/native-texture-resources.js';
 
 const PIG='be9ef0311d2a7bea351b88704f6e7d54b755f94a323e281e4751ae8589ccd6e8',BUNNY='8b41c1f2082bd1412e63945f289c2eca797df7cdf7fcb602faab90c3efdb243a';
 // The sprite layout of the cat and dog icon sprites: two frames (NormA, PushA), 18 rows of 19 literal pixels.

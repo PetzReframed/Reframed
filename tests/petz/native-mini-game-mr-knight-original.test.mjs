@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createOriginalMrKnightFixture,ROCK,PAPER,SCISSORS} from './native-mini-game-mr-knight-original-fixture.mjs';
-import {NATIVE_MR_KNIGHT_CHILD_TABLES as C} from '../../web/native-mini-game-mr-knight-children.js';
+import {NATIVE_MR_KNIGHT_CHILD_TABLES as C} from '../../web/petz/native-mini-game-mr-knight-children.js';
 // Game/film integration with the original art. A press on a button sprite is the only player
 // input; RNG, the knight's choice, the round marks, the outcome and the statistics are never assigned.
 // A player who does not see the knight's choice: press the same button whenever the hand loops.

@@ -1,14 +1,14 @@
-import {createNativeToySceneMembership} from '../../web/native-toy-scene-membership.js';
+import {createNativeToySceneMembership} from '../../web/petz/native-toy-scene-membership.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeSnowSceneProps} from '../../web/native-snow-scene-props.js';
-import {createNativeSnowSprite} from '../../web/native-snow-sprite.js';
-import {createNativeAlpoDropTargets} from '../../web/native-alpo-drop-targets.js';
-import {createNativeAreaActivation} from '../../web/native-area-activation.js';
-import {createNativeAreaStorage,NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeSnowSceneProps} from '../../web/petz/native-snow-scene-props.js';
+import {createNativeSnowSprite} from '../../web/petz/native-snow-sprite.js';
+import {createNativeAlpoDropTargets} from '../../web/petz/native-alpo-drop-targets.js';
+import {createNativeAreaActivation} from '../../web/petz/native-area-activation.js';
+import {createNativeAreaStorage,NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
 const module={container:'Area/Snow Scene.env',sha256:'3648acbad9c0cf02f4ebc93ca745dd267264668358a227c9cf9988a8210d0d63'};
 function fixture(kind){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1,field2f8:-1,field2fc:-1})},raw=world.allocateNativePetConstruction(0x3c74);

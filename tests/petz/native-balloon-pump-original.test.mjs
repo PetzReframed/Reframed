@@ -1,15 +1,15 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyTables} from '../../web/native-family-room-toy-construction.js';
-import {createNativeFamilyRoomToyDestruction} from '../../web/native-family-room-toy-destruction.js';
-import {createNativeBalloon,nativeBalloonInterface} from '../../web/native-balloon.js';
-import {createNativeCircusPump,nativeCircusPumpInterface} from '../../web/native-circus-pump.js';
-import {createNativeCircusProps} from '../../web/native-circus-props.js';
-import {initializeNativeFilmstripCache} from '../../web/native-filmstrip-loading.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeFamilyRoomToyDestruction} from '../../web/petz/native-family-room-toy-destruction.js';
+import {createNativeBalloon,nativeBalloonInterface} from '../../web/petz/native-balloon.js';
+import {createNativeCircusPump,nativeCircusPumpInterface} from '../../web/petz/native-circus-pump.js';
+import {createNativeCircusProps} from '../../web/petz/native-circus-props.js';
+import {initializeNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 const circus={container:'Area/Circus.env',sha256:'3e38b03c3bc5c99e71a8027bbc93da3d1759b0eeafd5387427b52cfdcd632768'};
 // Actual original SPR/RT_STRING, complete native actors/interfaces/playback and
 // retirement. Scene admission, base physics and audio endpoints are isolated;

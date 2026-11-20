@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {buildNativePet,nativeBuiltPetAvailable} from './native-built-pet-fixture.js';
 import {zipSync,unzipSync} from '../../web/vendor/fflate.js';
-import {encodeBackupArchive} from '../../web/browser-file-backup.js';
+import {encodeBackupArchive} from '../../web/shared/browser-file-backup.js';
 import {buildEditorPlayscene,playsceneBmp} from './playscene-fixture.mjs';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
-import {browserRestoreModIssues} from '../../web/browser-player-backup.js';
-import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,browserRestoreNotice,browserRestoreQuestion,createBrowserSettingsBackupStore,BROWSER_PLAYER_BACKUP_FORMAT,BROWSER_PLAYER_BACKUP_VERSION,BROWSER_SETTINGS_BACKUP_MEMBER,BROWSER_SETTINGS_BACKUP_FORMAT} from '../../web/browser-player-backup.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {browserRestoreModIssues} from '../../web/petz/browser-player-backup.js';
+import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup,browserRestoreNotice,browserRestoreQuestion,createBrowserSettingsBackupStore,BROWSER_PLAYER_BACKUP_FORMAT,BROWSER_PLAYER_BACKUP_VERSION,BROWSER_SETTINGS_BACKUP_MEMBER,BROWSER_SETTINGS_BACKUP_FORMAT} from '../../web/petz/browser-player-backup.js';
 // The archive layout (Pets/<name>.pet, Pets/<folder>/<name>.pet, Playscenes/<name>.env,
 // Photos/<name>.bmp and backup.json), its whole-archive validation and the restore order, with
 // recording stores. Real IndexedDB stores (duplicates, kept names, exact bytes

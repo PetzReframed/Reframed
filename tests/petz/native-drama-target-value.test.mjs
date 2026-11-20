@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeDramaTargetValue} from '../../web/native-drama-target-value.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativePetTokenArray,bindNativePetManagerStorage} from '../../web/native-pet-manager-storage.js';
-import {constructNativeEmotionToken,NATIVE_EMOTION_MANAGER_VTABLE} from '../../web/native-pet-emotions.js';
+import {createNativeDramaTargetValue} from '../../web/petz/native-drama-target-value.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativePetTokenArray,bindNativePetManagerStorage} from '../../web/petz/native-pet-manager-storage.js';
+import {constructNativeEmotionToken,NATIVE_EMOTION_MANAGER_VTABLE} from '../../web/petz/native-pet-emotions.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,manager=alloc(24),raw=alloc(30*48),rows=nativePetTokenArray(raw,'emotion');bindNativePetManagerStorage(manager,'emotion');manager.field0=NATIVE_EMOTION_MANAGER_VTABLE;heap.writePointer(manager,4,raw);manager.field8=0;manager.fieldc=0;for(const r of rows)constructNativeEmotionToken(r);return{heap,manager,raw,rows,api:createNativeDramaTargetValue({})};}
 test('actual heap query returns signed first matching lifetime ignoring count/capacity and second target',()=>{const f=fixture(),target={};for(let i=0;i<30;i++){f.rows[i].field4=2;f.rows[i].field8.fieldc={};}f.rows[29].field8.fieldc=target;f.rows[29].field18.fieldc={};f.rows[29].field2c=-7;const before=f.raw.slice();assert.equal(f.api.invoke(f.manager,NATIVE_EMOTION_MANAGER_VTABLE,0x1c,2,target),-7);assert.deepEqual(f.raw,before);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('minus-one stops scan; zero id is a real entry and zero lifetime is not replaced',()=>{const f=fixture(),target={};f.rows[0].field4=0;f.rows[0].field8.fieldc=target;f.rows[0].field2c=53;f.rows[2].field4=2;f.rows[2].field8.fieldc=target;f.rows[2].field2c=99;assert.equal(f.api.value(f.manager,0,target),53);assert.equal(f.api.value(f.manager,2,target),0);f.rows[0].field2c=0;assert.equal(f.api.value(f.manager,0,target),0);});

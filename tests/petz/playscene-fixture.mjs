@@ -1,5 +1,5 @@
 // Test fixture: writes a Playscene Editor file in the layout of the Editor's writer 1000cd50 (native-editor-save.js),
-// independently of the reader under test (web/browser-playscene-file.js). It writes whatever it is given, valid or
+// independently of the reader under test (web/petz/browser-playscene-file.js). It writes whatever it is given, valid or
 // not; overrides replaces a labelled int32 (a count, a length, an embedding signature) after the content is laid out.
 const SIGNATURE='Playscene Editor (c) 2002 Ubi Soft Inc.',FOLDER='\\resource\\playscene editor\\';
 const box=(l,t,r,b)=>[[l,t],[r,t],[r,b],[l,b],[l,t]];

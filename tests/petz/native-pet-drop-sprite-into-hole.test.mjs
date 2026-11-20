@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeSpriteHole,NATIVE_HOLE_TABLES} from '../../web/native-sprite-hole.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativePetStateDropSprite} from '../../web/native-pet-state-drop-sprite.js';
-import {createNativePetBasketHelpers} from '../../web/native-pet-basket-helpers.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeSpriteHole,NATIVE_HOLE_TABLES} from '../../web/petz/native-sprite-hole.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativePetStateDropSprite} from '../../web/petz/native-pet-state-drop-sprite.js';
+import {createNativePetBasketHelpers} from '../../web/petz/native-pet-basket-helpers.js';
 
 // A dog burying its toy: GoalBurySprite (538440) runs Plan 21 in role 1, whose phase 16
 // calls DropSprite2 (Pet +678, 4f4120) with action 276 and the hole as the drop target.

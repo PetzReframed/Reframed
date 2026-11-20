@@ -1,9 +1,9 @@
-import {nativeStackStorage} from '../../web/native-stack-storage.js';
+import {nativeStackStorage} from '../../web/petz/native-stack-storage.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeLightFrameHost} from '../../web/native-light-frame-host.js';
-import {createNativeFrameUpdate} from '../../web/native-frame-update.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeLightFrameHost} from '../../web/petz/native-light-frame-host.js';
+import {createNativeFrameUpdate} from '../../web/petz/native-frame-update.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextMilliseconds:()=>170},make=()=>createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),actor=make(),peer=make();Object.assign(peer.execution,{field140:10,field148:30,field144:20,field14c:60});Object.assign(actor.execution,{field3364:peer,field3080:{field9a1c:2},flag2d3a:1,field2d3c:5,field2d40:0,field2d44:0x3fe00000,field140:0,field148:40,field144:0,field14c:100});return{heap,world,actor,peer};}
 test('actual Mouse swing composes canonical target center and live rectangle into real Fudgers',()=>{const f=fixture();createNativeLightFrameHost(f.world).hostServices.updateSwing(f.actor);assert.equal(f.actor.execution.field2d3c,50);assert.equal(f.actor.fudgers['0x298'].field10,-20);assert.equal(f.actor.fudgers['0x350'].field10,-20);assert.equal(f.actor.fudgers['0x298'].fielda8,50);assert.equal(f.actor.fudgers['0x350'].fieldb4,0x3fe00000);});
 test('PopScript reaches Mouse swing default before later frame update without overriding the recovered swing',()=>{const f=fixture(),stop=Error('next frame stage');f.actor.execution.flag2d49=1;const stack=nativeStackStorage(f.world.allocateNativePetConstruction(0xa4));stack.words=f.world.allocateNativePetConstruction(4);stack.field90=0;stack.field94=1;stack.field98=0;f.actor.stackReset.activeStack=stack;f.world.getFrameUpdateDrawRect=()=>({left:0,top:0,right:40,bottom:100});f.world.stepStackCommands=()=>({kind:'empty',continuation:0x484a86});f.world.updateFrameUpdateFrame=()=>{throw stop;};assert.throws(()=>createNativeFrameUpdate(f.actor,f.world).popScript(),e=>e===stop);assert.equal(f.actor.fudgers['0x298'].field10,-20);assert.equal(f.actor.fudgers['0x350'].field10,-20);});

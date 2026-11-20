@@ -1,16 +1,16 @@
 import {captureFixtureDescriptorOwnership} from './native-fixture-descriptor-retirement.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {spawnSync} from 'node:child_process';import {createHash} from 'node:crypto';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeBreedConstruction} from '../../web/native-breed-construction.js';
-import {createNativeBreedModulePlatform} from '../../web/native-breed-module-platform.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeSpecialBreedInitialization} from '../../web/native-special-breed-initialization.js';
-import {initializeNativeBehaviorRegistries,clearNativeBehaviorRegistries,getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry} from '../../web/native-behavior-registry.js';
-import {createNativeResourceModuleRegistry,registerNativeResourceModules,retainNativeResourceModule,releaseNativeResourceModule} from '../../web/native-texture-resources.js';
-import {createNativeResourceLibrary} from '../../web/native-resource-library.js';
-import {createNativeModuleUnloading} from '../../web/native-module-unloading.js';
-import {initializeNativeFilmstripCache} from '../../web/native-filmstrip-loading.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeBreedConstruction} from '../../web/petz/native-breed-construction.js';
+import {createNativeBreedModulePlatform} from '../../web/petz/native-breed-module-platform.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeSpecialBreedInitialization} from '../../web/petz/native-special-breed-initialization.js';
+import {initializeNativeBehaviorRegistries,clearNativeBehaviorRegistries,getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry} from '../../web/petz/native-behavior-registry.js';
+import {createNativeResourceModuleRegistry,registerNativeResourceModules,retainNativeResourceModule,releaseNativeResourceModule} from '../../web/petz/native-texture-resources.js';
+import {createNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
+import {createNativeModuleUnloading} from '../../web/petz/native-module-unloading.js';
+import {initializeNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 test('actual Pig descriptor libraries retain module after actor deletion until native global clear and deferred flush',{skip:!process.env.PETZ_GAME_DIR&&'set PETZ_GAME_DIR to original assets'},async()=>{
  assert.ok(process.env.PETZ_GAME_DIR,'explicit original assets');

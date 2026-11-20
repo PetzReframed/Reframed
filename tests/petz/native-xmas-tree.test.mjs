@@ -1,12 +1,12 @@
-import {withTreeRestore,legacyOrdinalFor,encodeLegacyClaims} from '../../web/native-tree-host-payload.js';
-import {claimsKey} from '../../web/native-tree-host-options.js';
+import {withTreeRestore,legacyOrdinalFor,encodeLegacyClaims} from '../../web/petz/native-tree-host-payload.js';
+import {claimsKey} from '../../web/petz/native-tree-host-options.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeXmasTree,nativeXmasTreeView} from '../../web/native-xmas-tree.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeXmasTree,nativeXmasTreeView} from '../../web/petz/native-xmas-tree.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeXmasTreeStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),nextRandom:()=>0},owned=[],calls=[];

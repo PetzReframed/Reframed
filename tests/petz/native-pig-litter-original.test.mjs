@@ -7,15 +7,15 @@ import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {signatureForInfo} from './native-pig-bunny-appearance-fixture.mjs';
-import {createNativePetMating} from '../../web/native-pet-mating.js';
-import {createNativeLnzOffspringAppearance} from '../../web/native-lnz-offspring-appearance.js';
-import {createNativeLnzObjectConstruction} from '../../web/native-lnz-object-construction.js';
-import {createNativeLnzDestruction} from '../../web/native-lnz-destruction.js';
-import {createNativePetLnzLoading} from '../../web/native-pet-lnz-loading.js';
-import {constructNativePetzInfo} from '../../web/native-petz-info-construction.js';
-import {createNativePetzInfoDestruction} from '../../web/native-petz-info-destruction.js';
-import {createNativePetSaveDeserialization} from '../../web/native-pet-save-deserialization.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
+import {createNativePetMating} from '../../web/petz/native-pet-mating.js';
+import {createNativeLnzOffspringAppearance} from '../../web/petz/native-lnz-offspring-appearance.js';
+import {createNativeLnzObjectConstruction} from '../../web/petz/native-lnz-object-construction.js';
+import {createNativeLnzDestruction} from '../../web/petz/native-lnz-destruction.js';
+import {createNativePetLnzLoading} from '../../web/petz/native-pet-lnz-loading.js';
+import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
+import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
+import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
 
 // PG.lnz by seed: 18 is the white pig (scales 140, eyelid 19) with a curled tail, 68 a large pink one (scales 190,
 // eyelid 79) with a straight tail; their spots differ.

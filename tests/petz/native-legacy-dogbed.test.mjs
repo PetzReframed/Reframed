@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeLegacyDogbed} from '../../web/native-legacy-dogbed.js';
-import {NATIVE_LEGACY_DOGBED as D} from '../../web/native-legacy-dogbed-tables.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeLegacyDogbed} from '../../web/petz/native-legacy-dogbed.js';
+import {NATIVE_LEGACY_DOGBED as D} from '../../web/petz/native-legacy-dogbed-tables.js';
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),scratch=[],calls=[],world={...h.hostServices,getNativeDogbedStackBytes:(_a,n)=>{const b=new Uint8Array(n).fill(0xa5);scratch.push(b);return b;},nextRandom:()=>0,global66a810:{field4:{fieldc:{}}}},a=createNativeActorStorage(h,world.allocateNativePetConstruction(D.size),'alpo'),s=a.execution;s.field0={module:D};const dispatch=(actor,t,slot,...args)=>{calls.push({actor,t,slot,args});return world.dispatch?.(actor,t,slot,...args);},registration={register(...args){world.register?.(...args);}},api=createNativeLegacyDogbed(world,dispatch,registration);api.tail(a);return{h,world,a,s,api,calls,scratch};}
 function rows(f,items){f.world.enumerateNativeDogbedScene=(_scene,out)=>{f.world.freeNativePetConstruction(out.field0);out.field0=f.world.allocateNativePetConstruction(Math.max(1,items.length*4));out.field4=out.field8=items.length;items.forEach((a,i)=>f.h.writePointer(out.field0,i*4,a));};}
 

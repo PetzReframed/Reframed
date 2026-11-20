@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGoalNaughtyExecution} from '../../web/native-goal-naughty-execution.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeGoalNaughtyExecution} from '../../web/petz/native-goal-naughty-execution.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),raw=heap.hostServices.allocateNativePetConstruction(320),token=createNativeHeapRecordViews(heap,raw).record(0,320),samples=[],calls=[],world={nextRandom:()=>{calls.push([token.field44,token.field68]);return samples.shift()??0;}};token.field34=0;token.field44=90;token.field68=123;return{heap,raw,token,samples,calls,world,run:()=>createNativeGoalNaughtyExecution(world).execute(null,token)};}
 test('terminal statuses publish only flag139 and complete exactly statuses3/4',()=>{for(const status of [-2147483648,-1,1,2,3,4,5,2147483647]){const f=fixture();f.token.field34=status;const expected=f.raw.slice();expected[0x139]=1;if(status===3||status===4)new DataView(expected.buffer).setInt32(0x34,5,true);f.run();assert.deepEqual(f.raw,expected);assert.equal(f.calls.length,0);}});
 test('strict80percent gate and four-way shifted chooser modify only recovered bytes',()=>{for(const first of [0,316,319,320,396,400])for(const choice of [0,4,8,12]){const f=fixture();f.samples.push(first,choice);const expected=f.raw.slice(),d=new DataView(expected.buffer),action=((first>>2)%100)<80;expected[0x138]=1;expected[0x139]=1;d.setInt32(0x44,action?57:58,true);if(action)d.setInt32(0x68,575+(choice>>2)%4,true);f.run();assert.deepEqual(f.raw,expected);assert.equal(f.calls.length,action?2:1);if(action)assert.equal(f.calls[1][0],57);}});

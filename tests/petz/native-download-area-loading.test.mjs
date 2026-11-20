@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeDownloadAreaConstruction } from '../../web/native-download-area-construction.js';
-import { createNativeDownloadAreaLoading } from '../../web/native-download-area-loading.js';
-import { createBorrowedNativeResourceLibrary } from '../../web/native-resource-library.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeDownloadAreaConstruction } from '../../web/petz/native-download-area-construction.js';
+import { createNativeDownloadAreaLoading } from '../../web/petz/native-download-area-loading.js';
+import { createBorrowedNativeResourceLibrary } from '../../web/petz/native-resource-library.js';
 
 function fixture() {
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}), module={}, calls=[];

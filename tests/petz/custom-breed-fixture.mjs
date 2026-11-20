@@ -10,8 +10,8 @@
 //   node tests/petz/custom-breed-fixture.mjs <parent file> <out file> <name> <id> [ball colour] [palette name]
 //   node tests/petz/custom-breed-fixture.mjs --palette <out file>      (CHECK_PALETTE)
 import {readFileSync,writeFileSync} from 'node:fs';
-import {readBreedModule} from '../../web/custom-breed-file.js';
-import {replaceBreedLnz} from '../../web/breed-file.js';
+import {readBreedModule} from '../../web/petz/custom-breed-file.js';
+import {replaceBreedLnz} from '../../web/petz/breed-file.js';
 
 const ascii=text=>Uint8Array.from(text,c=>c.charCodeAt(0)),wide=text=>Uint8Array.from([...text].flatMap(c=>[c.charCodeAt(0),0]));
 function replaceAll(bytes,from,to){

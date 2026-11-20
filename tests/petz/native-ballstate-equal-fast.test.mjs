@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews,tryEqualNativeHeapRecordDwords} from '../../web/native-actor-storage.js';
-import {nativeBallStatesEqualRaw,createNativeFrameReference} from '../../web/native-frame-reference.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews,tryEqualNativeHeapRecordDwords} from '../../web/petz/native-actor-storage.js';
+import {nativeBallStatesEqualRaw,createNativeFrameReference} from '../../web/petz/native-frame-reference.js';
 
 // Differential gate for the BallState comparison kernel: nativeBallStatesEqualRaw
 // must give the same result, or the same failure, as the former loop of 57

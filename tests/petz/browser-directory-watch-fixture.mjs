@@ -1,7 +1,7 @@
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {createBrowserDirectoryWatchPlatform} from '../../web/browser-directory-watch-platform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeDirectoryWatchers,initializeNativeDirectoryWatcherGlobals,NATIVE_DIRECTORY_WATCH_THREAD} from '../../web/native-directory-watchers.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createBrowserDirectoryWatchPlatform} from '../../web/petz/browser-directory-watch-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeDirectoryWatchers,initializeNativeDirectoryWatcherGlobals,NATIVE_DIRECTORY_WATCH_THREAD} from '../../web/petz/native-directory-watchers.js';
 export async function runDirectoryWatchBrowserCase(){
  const check=(condition,message)=>{if(!condition)throw Error(message);},sleep=()=>new Promise(resolve=>setTimeout(resolve,0));
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),filesystem=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Game','C:\\Game\\Resource'],currentDirectory:'C:\\Game'}),messages=[],tag='native-directory-watch-proof';

@@ -1,5 +1,5 @@
 """Original Salon.env bytes behind web/native-salon-*.js and the EXE clothes closet behind
-web/native-clothes-closet.js.
+web/petz/native-clothes-closet.js.
 
 Pins the module identity and resource closure, every ported Area and sprite body, the root
 table's own and inherited slots (it ends at +134: no host, no mini-game), the constructor's

@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePlanPickUpSprite} from '../../web/native-plan-pick-up-sprite.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativePlanPickUpSprite} from '../../web/petz/native-plan-pick-up-sprite.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),heads=new Map(),world={...heap.hostServices,getNativePickUpPlanStackBytes:n=>new Uint8Array(n).fill(0xa5),resolveReferenceLinkHead:a=>heads.get(a)},make=()=>{const a=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');a.execution.field0={address:0x5b88c0};a.field130={field4:0};const h={};h.field4=h;h.field8=h;heads.set(a,h);return a;},actor=make(),target=make(),empty=make();world.global66acf8=empty;actor.execution.field3d50={field0:{address:0x5bf1ec}};const views=createNativeHeapRecordViews(heap,world.allocateNativePetConstruction(320)),goal=createNativePetGoalNotification(world).projectGoal(views,0);createNativeGoalTokens(actor,world).constructGoal(goal);const plan=goal.field40;plan.field4=64;plan.field34=1;plan.field38=0;const links=createNativeReferenceLink(world);links.assign(plan.field8,target);const events=[];world.nextRandom=()=>{events.push('random');return 36;};world.invokeNativePickUpPlanOwnerVirtual=(a,t,s,...args)=>{events.push([s,...args]);if(s===0x39c)return 1;if(s===0x36c||s===0x310)return 0;};world.invokeNativePickUpPlanManagerVirtual=(a,m,t,s,...args)=>{events.push(['manager',s,...args]);if(s===0xc)return goal;};return{heap,world,actor,target,empty,heads,plan,goal,events,links,api:createNativePlanPickUpSprite(world)};}
 test('phase0 writes original locomotion controls and calls real target ABI after one random draw',()=>{const f=fixture();f.plan.field34=0;f.plan.field2c=0;f.api.execute(f.actor,f.plan);assert.equal(f.plan.field34,1);assert.equal(f.plan.flag6c,0);assert.equal(f.actor.execution.flag3d70,1);assert.equal(f.actor.execution.field3d84,1);assert.equal(f.actor.execution.field3da4,1);assert.equal(f.actor.execution.field3d6c,2);assert.deepEqual(f.events.at(-1),[0x6b8,f.target]);assert.equal(f.events.filter(x=>x==='random').length,1);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('phase0 empty target fails manager without consuming randomness',()=>{const f=fixture();f.links.assign(f.plan.field8,f.empty);f.api.execute(f.actor,f.plan);assert.deepEqual(f.events,[['manager',0x58]]);});

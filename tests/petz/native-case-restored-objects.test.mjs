@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {createNativeCaseRestoredObjects} from '../../web/native-case-restored-objects.js';
-import {nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {createNativeCaseRestoredObjects} from '../../web/petz/native-case-restored-objects.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0,resolveReferenceLinkHead:(a,o)=>a.execution['field'+o.toString(16)]};const make=()=>createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc));const actor=make(),a=make(),b=make();a.execution.field3694=3004;b.execution.field3694=65535;world.global66aa00=world.allocateNativePetConstruction(0x860);world.global66aa04=2;const rows=nativeLoadInfoRows(world.global66aa00);rows[0].field0=3;rows[1].field0=3004;return{world,heap,actor,a,b,api:createNativeCaseRestoredObjects(world)};}
 test('Case restore retains actual target rings and scans WORD IDs, including not-found count',()=>{const f=fixture(),v={field4:2,field0:[{fieldc:f.a},{fieldc:f.b}]};f.api.invoke(f.actor,NATIVE_CASE_TABLES.root,0x2e4,v);const s=f.actor.execution;assert.equal(s.field3d98.fieldc,f.a);assert.equal(s.field3da8.fieldc,f.b);assert.equal(f.a.execution.field43b0.field4,s.field3d98);assert.equal(s.field3db8,1);assert.equal(s.field3dbc,2);f.api.restore(f.actor,{field4:2,field0:[{fieldc:null},{fieldc:f.a}]});assert.equal(f.b.execution.field43b0.field4,f.b.execution.field43b0);assert.equal(s.field3db8,-1);assert.equal(s.field3dbc,1);});
 test('empty count reads no rows and leaves both slots unchanged',()=>{const f=fixture();f.actor.execution.field3db8=77;f.api.restore(f.actor,{field4:0,get field0(){throw Error('unexpected');}});assert.equal(f.actor.execution.field3db8,77);});

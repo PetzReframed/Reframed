@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
 import {HUNTER,LAZY,WORLD,POINTER,catMouseWorld,isMouse} from './native-cat-mouse-fixture.js';
-import {createNativeCatMouseFood} from '../../web/native-cat-mouse-food.js';
-import {createNativePetStatePouncing} from '../../web/native-pet-state-pouncing.js';
-import {createNativePlanStalkAttackSprite} from '../../web/native-plan-stalk-attack-sprite.js';
-import {createNativePettingContact} from '../../web/native-petting-contact.js';
-import {createNativeMouseTarget} from '../../web/native-mouse-target.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {createNativePetBiorhythmUpdate} from '../../web/native-pet-biorhythm-update.js';
+import {createNativeCatMouseFood} from '../../web/petz/native-cat-mouse-food.js';
+import {createNativePetStatePouncing} from '../../web/petz/native-pet-state-pouncing.js';
+import {createNativePlanStalkAttackSprite} from '../../web/petz/native-plan-stalk-attack-sprite.js';
+import {createNativePettingContact} from '../../web/petz/native-petting-contact.js';
+import {createNativeMouseTarget} from '../../web/petz/native-mouse-target.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {createNativePetBiorhythmUpdate} from '../../web/petz/native-pet-biorhythm-update.js';
 
 // Cats eat mice (port addition, off by default) in a whole world: the Family
 // Room with its two Lairs and the start-up Mice on the game's 1024 by 768

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
-import {createNativeBallzDrawOrder} from '../../web/native-ballz-draw-order.js';
-import {allocateNativeAutomaticBytes,createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {prepareNativeBallzStorage} from '../../web/native-ballz-storage.js';
-import {decodeRawFrameDirectory} from '../../web/raw-frame-directory.js';
+import {createNativeBallzDrawOrder} from '../../web/petz/native-ballz-draw-order.js';
+import {allocateNativeAutomaticBytes,createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {prepareNativeBallzStorage} from '../../web/petz/native-ballz-storage.js';
+import {decodeRawFrameDirectory} from '../../web/petz/raw-frame-directory.js';
 function fixture(z,shared=false) {
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(shared?new SharedArrayBuffer(n):n)}), raw=heap.hostServices.allocateNativePetConstruction(0xb220), ballz=prepareNativeBallzStorage(heap,raw);
  const points=heap.hostServices.allocateNativePetConstruction(z.length*10), d=new DataView(points.buffer,points.byteOffset,points.byteLength);z.forEach((v,i)=>d.setInt16(i*10+4,v,true));
@@ -109,8 +109,8 @@ test('failed draw-order constraint retains native failure and the next provider 
 // built the same way, but its heap's bytes method is a pass-through wrapper,
 // which keeps the checked loops. Both must leave the same order, shading,
 // hysteresis and inverse-map bytes, and fail with the same errors.
-import {nativeBallzFrameStorage} from '../../web/native-ballz-storage.js';
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
+import {nativeBallzFrameStorage} from '../../web/petz/native-ballz-storage.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
 function sides(z,shared=false){
  const build=fast=>{
   const f=fixture(z,shared),heap=nativeRuntimeMemoryFor(f.frame.field544),frame=nativeBallzFrameStorage(heap.hostServices.allocateNativePetConstruction(0x550));

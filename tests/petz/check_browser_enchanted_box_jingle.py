@@ -1,6 +1,6 @@
 """Enchanted Boxes: a box always stops its own jingle, also after another box loaded it.
 
-Original defect fixed (web/native-enchanted-box-phases.js), the same as the Music Box's (web/native-music-box.js playSong):
+Original defect fixed (web/petz/native-enchanted-box-phases.js), the same as the Music Box's (web/petz/native-music-box.js playSong):
 the sound cache replays a row with the same owner word, effects and file name whichever sprite's mixer made it
 (CDxSound::PlayCachedSound 42f520), while a box stops only the rows its own mixer made (StopMySounds 4315a0). The
 Enchanted Box started its looping jingle with owner 0, so a second box, or a box taken out after another was put away,
@@ -33,7 +33,7 @@ TOY = 'Enchanted Box.toy'
 HOLES = "R=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3ef,1)[0]===1"
 BUSY = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
 # The Enchanted Boxes in the room (keyed by their mixer) and every jingle playing from the game's sound cache.
-BOXES = r"""async R=>{const{isNativeEnchantedBoxTable,isNativeHauntedBoxTable}=await import('/native-enchanted-box-construction.js');const{nativeSoundCacheStorage}=await import('/native-sound-cache-storage.js');const{world:w,heap:h,manager:m,audio}=R.owners;
+BOXES = r"""async R=>{const{isNativeEnchantedBoxTable,isNativeHauntedBoxTable}=await import('/petz/native-enchanted-box-construction.js');const{nativeSoundCacheStorage}=await import('/petz/native-sound-cache-storage.js');const{world:w,heap:h,manager:m,audio}=R.owners;
  const boxes=m.actors.slice(0,m.actorCount).filter(a=>a&&isNativeEnchantedBoxTable(a.execution?.field0)&&!isNativeHauntedBoxTable(a.execution.field0)&&a.execution.field3b64===w.global66a820).map(a=>{const s=a.execution;return{mixer:h.token(s.field28)>>>0,open:s.flag3c91,request:s.flag3c90,press:[s.field3c94,s.field3c98,s.field3c9c,s.field3ca0],rect:[s.field140,s.field144,s.field148,s.field14c]};});
  const c=nativeSoundCacheStorage(w.getNativeSoundMixerGlobals()),jingles=[];for(let i=0;i<c.count;i++){const row=c.slots[i],name=String(row.field0).toLowerCase(),handle=Array.from(row.handle);if(name.endsWith('\\tyenchbx_jingle.wav')&&audio.inspect(row.field120).playing)jingles.push({slot:i,owner:handle[3]>>>0,identity:handle[4]>>>0});}
  return{boxes,jingles};}"""

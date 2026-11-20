@@ -1,19 +1,19 @@
-// Frozen copy of web/native-case-drawing.js as it was before the overnight pass of 2026-11-11 (Case row composition
+// Frozen copy of web/petz/native-case-drawing.js as it was before the overnight pass of 2026-11-11 (Case row composition
 // by whole row segments); only the import paths differ. native-case-drawing-overnight-fast.test.mjs compares it with the
 // current module.
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {createNativeCaseGeometry} from '../../web/native-case-geometry.js';
-import {createNativeCaseButtonFrames} from '../../web/native-case-button-frames.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
-import {createNativeTextureDrawing} from '../../web/native-texture-drawing.js';
-import {createNativeSurfaceText} from '../../web/native-surface-text.js';
-import {translateNativeShellLabel} from '../../web/native-shell-labels.js';
-import {NATIVE_DOOR_TABLES} from '../../web/native-adoption-door.js';
-import {createNativeAdoptionDoorDrawing} from '../../web/native-adoption-door-drawing.js';
-import {createNativePetDrawing} from '../../web/native-pet-drawing.js';
-import {createNativeFrameReference} from '../../web/native-frame-reference.js';
-import {nativeRuntimeMemoryFor,nativeRuntimeSpan} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews,nativeHeapRecordHasDirectFields} from '../../web/native-actor-storage.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {createNativeCaseGeometry} from '../../web/petz/native-case-geometry.js';
+import {createNativeCaseButtonFrames} from '../../web/petz/native-case-button-frames.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
+import {createNativeTextureDrawing} from '../../web/petz/native-texture-drawing.js';
+import {createNativeSurfaceText} from '../../web/petz/native-surface-text.js';
+import {translateNativeShellLabel} from '../../web/petz/native-shell-labels.js';
+import {NATIVE_DOOR_TABLES} from '../../web/petz/native-adoption-door.js';
+import {createNativeAdoptionDoorDrawing} from '../../web/petz/native-adoption-door-drawing.js';
+import {createNativePetDrawing} from '../../web/petz/native-pet-drawing.js';
+import {createNativeFrameReference} from '../../web/petz/native-frame-reference.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeSpan} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews,nativeHeapRecordHasDirectFields} from '../../web/petz/native-actor-storage.js';
 
 // Case4e40e0..4e4851. The unused zero-capacity vector is still an owned
 // calloc(1) allocation; thumbnail and button rectangles remain live heap views.

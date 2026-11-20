@@ -25,7 +25,7 @@ from tests.petz.prepare_native_prairie_dog_candidate import module_overlays,serv
 
 INSTALL="""async(R,C,G)=>{
  const{world:w,heap:h,manager:m}=R.owners,area=w.global66a820,old=w.dispatchWorldSpriteUpdateTask,oldLoad=w.loadNativeHostToyDownload;
- const{createNativeDownloadLoading}=await import('/native-download-loading.js');
+ const{createNativeDownloadLoading}=await import('/petz/native-download-loading.js');
  const o=G.prairieObservation={history:[],owned:[],prizes:[],last:null};let loadDepth=0;
  const pet=()=>m.actors.slice(0,m.actorCount).find(a=>a&&(a.execution.field3694&65535)===3004);
  const rect=s=>[s.field140,s.field144,s.field148,s.field14c];
@@ -44,12 +44,12 @@ INSTALL="""async(R,C,G)=>{
  return o.read();
 }"""
 READ='(R,C,G)=>G.prairieObservation.read()'
-# Where the original grab takes a press (pet input 4d2860, web/native-pet-update-phases.js): a fresh right press over
+# Where the original grab takes a press (pet input 4d2860, web/petz/native-pet-update-phases.js): a fresh right press over
 # one of the pet's balls (the topmost-ball picker 457d00) inside the square around model ball 2, the scruff, whose side
 # is the pet's size x 150 / its scale. A sitting pet's scruff is often under its head, so of the square's pixels over a
 # ball and outside `exclude` (the Case's rectangle) the one nearest the scruff's own point is pressed: a central one, as
 # an edge pixel can move out from under queued real input.
-SCRUFF = """async(R,C,G,exclude)=>{const {createNativePettingContact}=await import('/native-petting-contact.js');"""+ACTOR+PAGE+"""
+SCRUFF = """async(R,C,G,exclude)=>{const {createNativePettingContact}=await import('/petz/native-petting-contact.js');"""+ACTOR+PAGE+"""
  if(!a)return null;const s=a.execution,contact=createNativePettingContact(a,world),ball=contact.getModelBall(2),frame=world.getPettingCartesianPose(a,s.field3080,0x31b8),p=frame.field544.points[ball];
  const cx=(p[0]-frame.field0+s.field140)|0,cy=(p[1]-frame.field2+s.field144)|0,side=Math.trunc(Math.imul(s.field31cc,150)/s.field4b64.field12d10),left=(cx-Math.trunc(side/2))|0,top=(cy-Math.trunc(side/2))|0;let best=null;
  for(let y=Math.max(0,s.field144,top);y<Math.min(client.clientHeight,s.field14c,top+side);y++)for(let x=Math.max(0,s.field140,left);x<Math.min(client.clientWidth,s.field148,left+side);x++){
@@ -60,7 +60,7 @@ SCRUFF = """async(R,C,G,exclude)=>{const {createNativePettingContact}=await impo
 
 
 READ_GAME_SAVED=r"""async R=>{
- const [{openBrowserNativePetStorage},{createNativePetSaveDeserialization},{createNativePetSaveInput,nativePetSaveInputHostServices},{constructNativePetzInfo},{createNativePetzInfoDestruction}]=await Promise.all([import('/browser-native-pet-storage.js'),import('/native-pet-save-deserialization.js'),import('/native-pet-save-input.js'),import('/native-petz-info-construction.js'),import('/native-petz-info-destruction.js')]);
+ const [{openBrowserNativePetStorage},{createNativePetSaveDeserialization},{createNativePetSaveInput,nativePetSaveInputHostServices},{constructNativePetzInfo},{createNativePetzInfoDestruction}]=await Promise.all([import('/petz/browser-native-pet-storage.js'),import('/petz/native-pet-save-deserialization.js'),import('/petz/native-pet-save-input.js'),import('/petz/native-petz-info-construction.js'),import('/petz/native-petz-info-destruction.js')]);
  const{world,heap}=R.owners,store=await openBrowserNativePetStorage();let file;try{file=(await store.loadFiles()).find(f=>f.name==='Pouncer.pet');}finally{store.close();}if(!file)throw Error('No durable Pouncer head');
  const before=JSON.stringify(heap.diagnostics()),stack=JSON.stringify(heap.stackDiagnostics()),info=constructNativePetzInfo(world.allocateNativePetConstruction(0x5bc88),world),header=world.allocateNativePetConstruction(0x430),input=createNativePetSaveInput(file.bytes),reader=Object.assign(Object.create(world),nativePetSaveInputHostServices);let result;
  try{if(!createNativePetSaveDeserialization(reader).read(input,header,info,false,new Uint8Array(1),new Uint8Array(1)))throw Error('Native saved read failed');if(input.position!==file.bytes.length)throw Error('Native saved bytes not consumed');const b=heap.bytes(info,0x5bc5c,8),d=new DataView(b.buffer,b.byteOffset,8);result={id:file.id,bytes:file.bytes.length,name:file.name,statistics:{wins:d.getInt32(0,true),played:d.getInt32(4,true)}};}finally{createNativePetzInfoDestruction(world).invoke(info,info.field0,0,1);world.freeNativePetConstruction(header);}

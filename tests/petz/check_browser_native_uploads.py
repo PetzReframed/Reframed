@@ -1,4 +1,4 @@
-"""Uploads kept in this browser (web/browser-native-upload-storage.js) against real IndexedDB, in either runtime.
+"""Uploads kept in this browser (web/petz/browser-native-upload-storage.js) against real IndexedDB, in either runtime.
 
 1. A fresh profile keeps a bitmap for C:\\Uploads and two .wav files for <root>\\Resource\\Playscene Editor (one of
    them named like a shipped sound) in the uploads store, as the page file picker's files are kept. Run: the bitmap
@@ -50,8 +50,8 @@ def wav(n, rate=11025):
 
 FILES = {('Uploads', 'kept.bmp'): bmp(20, 10), ('Uploads', 'gone.bmp'): bmp(8, 8), ('Playscene Editor', 'tone.wav'): wav(900),
          ('Playscene Editor', 'Bird1.wav'): wav(300)}
-KEEP = r"""async rows=>{const m=await import('/browser-native-upload-storage.js'),s=await m.openBrowserNativeUploadStorage();try{for(const [folder,name,bytes,ctime,mtime]of rows)await s.commit({folder,name,bytes:Uint8Array.from(bytes),stat:{ctime,mtime},expectedId:null});return(await s.loadFiles()).length;}finally{s.close();}}"""
-LIST = r"""async()=>{const m=await import('/browser-native-upload-storage.js'),s=await m.openBrowserNativeUploadStorage();try{return(await s.loadFiles()).map(f=>({folder:f.folder,name:f.name,path:f.path,stat:f.stat,bytes:Array.from(f.bytes)}));}finally{s.close();}}"""
+KEEP = r"""async rows=>{const m=await import('/petz/browser-native-upload-storage.js'),s=await m.openBrowserNativeUploadStorage();try{for(const [folder,name,bytes,ctime,mtime]of rows)await s.commit({folder,name,bytes:Uint8Array.from(bytes),stat:{ctime,mtime},expectedId:null});return(await s.loadFiles()).length;}finally{s.close();}}"""
+LIST = r"""async()=>{const m=await import('/petz/browser-native-upload-storage.js'),s=await m.openBrowserNativeUploadStorage();try{return(await s.loadFiles()).map(f=>({folder:f.folder,name:f.name,path:f.path,stat:f.stat,bytes:Array.from(f.bytes)}));}finally{s.close();}}"""
 BYTES = r"""(R,C,G,path)=>{const b=R.owners.filesystem.fileBytes(path);return b?Array.from(b):null;}"""
 DELETE = r"""(R,C,G,path)=>R.owners.world.deleteFileA(Uint8Array.from(path+'\0',c=>c.charCodeAt(0)))"""
 SETTLED = r"""async(R)=>{await new Promise(r=>setTimeout(r,500));return true;}"""
@@ -66,7 +66,7 @@ def run(browser, origin, idle_origin, runtime):
     context = browser.new_context(viewport={'width': 1200, 'height': 900}, accept_downloads=True)
     try:
         page, errors, poll = session(context)
-        page.goto(origin + '/browser-native-upload-storage.js')
+        page.goto(origin + '/petz/browser-native-upload-storage.js')
         out['kept'] = page.evaluate(KEEP, [[f, n, list(b), 100 + i, 200 + i] for i, ((f, n), b) in enumerate(FILES.items())])
         assert out['kept'] == 4, out
         play(page, poll, runtime, origin)
@@ -93,12 +93,12 @@ def run(browser, origin, idle_origin, runtime):
     context = browser.new_context(viewport={'width': 1200, 'height': 900}, accept_downloads=True)
     try:
         page, errors, poll = session(context)
-        page.goto(idle_origin + ('/?runtime=main' if runtime == 'main' else '/')); page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.goto(idle_origin + ('/?runtime=main' if runtime == 'main' else '/')); page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         page.get_by_role('button', name='Run', exact=True).wait_for()
         asked = []; page.on('dialog', lambda d: (asked.append([d.type, d.message]), d.dismiss()))
         restore(page, data); out['restoreReloaded'] = page.evaluate("entryModule.applicationSession.snapshot().phase") == 'idle'
         assert out['restoreReloaded'] and len(asked) == 1 and asked[0][0] == 'confirm', (out, asked)
-        page.goto(idle_origin + '/browser-native-upload-storage.js'); rows = page.evaluate(LIST)
+        page.goto(idle_origin + '/petz/browser-native-upload-storage.js'); rows = page.evaluate(LIST)
         out['restored'] = sorted((r['folder'], r['name'], r['stat']['ctime'], r['stat']['mtime']) for r in rows)
         assert out['restored'] == [('Playscene Editor', 'Bird1.wav', 103, 203), ('Playscene Editor', 'tone.wav', 102, 202), ('Uploads', 'kept.bmp', 100, 200)], out
         assert all(bytes(r['bytes']) == FILES[(r['folder'], r['name'])] for r in rows) and not errors, (out, errors)

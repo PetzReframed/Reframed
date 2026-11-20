@@ -19,7 +19,7 @@ class GoalManagerCandidatesEvidence(unittest.TestCase):
   self.assertEqual(struct.unpack('<2I',p.get_data(0x1bf1b4,8)),(0x4cfc70,0x51ad20))
   self.assertEqual(struct.unpack('<d',p.get_data(0x1a9588,8))[0],0.02);self.assertEqual(struct.unpack('<d',p.get_data(0x1a9540,8))[0],1.0)
  def test_all31_zero_filters_are_exact_original_descriptor_slots(self):
-  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'));text=(ROOT/'web/native-behavior-registry-data.js').read_text();rows=json.JSONDecoder().raw_decode(text[text.index('{'):])[0]['goal']
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'));text=(ROOT/'web/petz/native-behavior-registry-data.js').read_text();rows=json.JSONDecoder().raw_decode(text[text.index('{'):])[0]['goal']
   actual={row['vtable'] for row in rows if struct.unpack('<I',p.get_data(row['vtable']-0x400000+12,4))[0]==0x53ccf0}
-  source=(ROOT/'web/native-goal-manager-candidates.js').read_text();literal=re.search(r'zeroFilters=new Set\(\[([^]]+)\]',source).group(1);implemented={int(value,16) for value in literal.split(',')}
+  source=(ROOT/'web/petz/native-goal-manager-candidates.js').read_text();literal=re.search(r'zeroFilters=new Set\(\[([^]]+)\]',source).group(1);implemented={int(value,16) for value in literal.split(',')}
   self.assertEqual(len(actual),31);self.assertEqual(implemented,actual)

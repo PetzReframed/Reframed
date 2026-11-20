@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeDownloadAreaConstruction} from '../../web/native-download-area-construction.js';
-import {constructNativeAdoptionReference} from '../../web/native-adoption-sprite-construction.js';
-import {createNativeAdoptionBackgroundConstruction} from '../../web/native-adoption-background-construction.js';
-import {createNativeAdoptionAreaUpdate} from '../../web/native-adoption-area-update.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeSceneMembership} from '../../web/native-scene-membership.js';
-import {createNativeSpriteFlowers} from '../../web/native-sprite-flowers.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeDownloadAreaConstruction} from '../../web/petz/native-download-area-construction.js';
+import {constructNativeAdoptionReference} from '../../web/petz/native-adoption-sprite-construction.js';
+import {createNativeAdoptionBackgroundConstruction} from '../../web/petz/native-adoption-background-construction.js';
+import {createNativeAdoptionAreaUpdate} from '../../web/petz/native-adoption-area-update.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeSceneMembership} from '../../web/petz/native-scene-membership.js';
+import {createNativeSpriteFlowers} from '../../web/petz/native-sprite-flowers.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeAreaConstructionScratch:()=>new Uint8Array(0x34),getScriptCallbackGlobals:()=>({field4fc:3})};constructNativeAdoptionReference(heap,heap.registerStaticStorage(new Uint8Array(16)),world);const module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'},area=createNativeDownloadAreaConstruction(world).constructAdoption(world.allocateNativePetConstruction(0xc84),module),background=createNativeAdoptionBackgroundConstruction(world).construct(world.allocateNativePetConstruction(0x3c84),module),media=world.allocateNativePetConstruction(24),shell={flag1:1,field368:1};heap.writePointer(area,0xc74,background);heap.writePointer(area,0x690,media);const raw=heap.bytes(area),d=new DataView(raw.buffer,raw.byteOffset,raw.length);world.getNativeAdoptionAreaUpdateStackBytes=()=>new Uint8Array(96).fill(0xa5);world.getShlGlobals=()=>shell;world.runNativeAdoptionBaseAreaUpdate=()=>assert.equal(shell.flag1,0);return{heap,world,area,background,media,shell,d,api:createNativeAdoptionAreaUpdate(world)};}
 test('non20 tick performs actual state synchronization after inherited update without RNG',()=>{const f=fixture();f.media[20]=1;f.background.execution.field0={};const calls=[];f.world.invokeNativeAdoptionAreaUpdateVirtual=(a,t,s,value)=>calls.push([a,s,value]);f.api.run(f.area);assert.deepEqual(calls,[[f.background,0x4c,1]]);assert.equal(f.heap.bytes(f.background)[0x3c71],1);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('twentieth tick uses captured RNG and updates native background sound state',()=>{const f=fixture();f.shell.field368=0;let n=0;f.world.nextRandom=()=>{n++;return 8;};f.api.run(f.area);assert.equal(n,1);assert.equal(f.d.getUint8(0xc6c),1);assert.equal(f.d.getInt32(0xc70,true),0);});

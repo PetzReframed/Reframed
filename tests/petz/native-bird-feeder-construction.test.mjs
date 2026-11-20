@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {register} from 'node:module';
 register('./fixtures/bird-feeder-candidate/loader.mjs',import.meta.url);
-const {createNativeRuntimeMemory}=await import('../../web/native-runtime-memory.js');
-const {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyTables}=await import('../../web/native-family-room-toy-construction.js');
-const {createNativeFamilyRoomToyPhases}=await import('../../web/native-family-room-toy-phases.js');
-const {createNativeActorDeletion}=await import('../../web/native-actor-deletion.js');
-const {createNativeBirdFeeder}=await import('../../web/native-bird-feeder.js');
-const {createNativeFamilyRoomToyFactory}=await import('../../web/native-family-room-toy-factory.js');
-const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/native-family-room-toy-resource-inventory.js');
+const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+const {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyTables}=await import('../../web/petz/native-family-room-toy-construction.js');
+const {createNativeFamilyRoomToyPhases}=await import('../../web/petz/native-family-room-toy-phases.js');
+const {createNativeActorDeletion}=await import('../../web/petz/native-actor-deletion.js');
+const {createNativeBirdFeeder}=await import('../../web/petz/native-bird-feeder.js');
+const {createNativeFamilyRoomToyFactory}=await import('../../web/petz/native-family-room-toy-factory.js');
+const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:inventory}=await import('../../web/petz/native-family-room-toy-resource-inventory.js');
 const module=inventory.find(x=>x.container==='Toyz/Bird Feeder.toy');
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1}),getNativeBirdFeederStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativeClockDestructionStackBytes:(_a,n)=>new Uint8Array(n)},raw=world.allocateNativePetConstruction(0x3cb4),actor=createNativeFamilyRoomToyConstruction(world).construct(raw,module);return{heap,world,raw,actor,s:actor.execution};}
 test('actual primary Clock constructor uses moved3ca8 head and borrowed bird pointers, leaving padding unchanged',()=>{const f=fixture(),t=nativeFamilyRoomToyTables(module);assert.equal(f.s.field0,t.root);assert.equal(t.root.rva,0x38b0);assert.equal(f.s.field3ca8.field0,t.head);assert.equal(f.s.field3c9c,null);assert.equal(f.s.field3ca0,null);assert.equal(f.s.field3ca8.field8,f.s.field3ca8);assert.equal(f.s.field130.field4+0x130,0x3ca8);assert.ok(f.raw.subarray(0x3ca4,0x3ca8).every(x=>x===0xa5));createNativeActorDeletion(f.world).invoke(f.actor,t.root,0,1);assert.equal(f.heap.diagnostics().heapAllocations,0);});

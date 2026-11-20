@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {parse} from 'acorn';
-import {allocateNativeAutomaticBytes} from '../../web/native-runtime-memory.js';
+import {allocateNativeAutomaticBytes} from '../../web/shared/native-runtime-memory.js';
 
 const hooks = ['RegionAdd', 'SurfaceLine', 'BallzDrawOrder', 'FilledCircle', 'ThinCircle', 'ThickCircle'];
-const source = readFileSync(new URL('../../web/browser-native-application.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../../web/petz/browser-native-application.js', import.meta.url), 'utf8');
 const module = parse(source, {ecmaVersion:'latest', sourceType:'module'});
 const startup = module.body.find(node => node.declaration?.id?.name === 'createBrowserNativeApplication').declaration;
 const automatic = startup.params[0].left.properties.find(property => property.key.name === 'automaticBytes').value;

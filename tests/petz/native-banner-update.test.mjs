@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeBannerSpriteConstruction} from '../../web/native-banner-sprite-construction.js';
-import {createNativeBannerUpdate} from '../../web/native-banner-update.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeBannerSpriteConstruction} from '../../web/petz/native-banner-sprite-construction.js';
+import {createNativeBannerUpdate} from '../../web/petz/native-banner-update.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],shell={field2ac:{left:10,top:20,right:310,bottom:220},field274:2},cursor={};
  const world={...heap.hostServices,global647d28:new Uint8Array(576),global66a820:{field32a:new TextEncoder().encode('Family Room\0')},getShlGlobals:()=>shell,getCursorSprite:()=>cursor,getNativeBannerUpdateStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)};

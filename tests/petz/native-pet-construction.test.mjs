@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import {
   createNativePetConstruction, NATIVE_PET_CONSTRUCTION_VTABLES as T,
   NATIVE_PET_VBTABLE, NATIVE_PET_UPDATE_VBTABLE,
-} from "../../web/native-pet-construction.js";
+} from "../../web/petz/native-pet-construction.js";
 import {
   createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE,
   NATIVE_SPRITE_REFERENCE_LINK_VTABLE, NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,
-} from "../../web/native-reference-link.js";
+} from "../../web/petz/native-reference-link.js";
 
 function head() {
   const value = {};

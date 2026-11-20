@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGoalCircleTogether} from '../../web/native-goal-circle-together.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativeGoalCircleTogether} from '../../web/petz/native-goal-circle-together.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),goal={field34:0,field28:1,field2c:-1,field30:7,field98:99},world={nextRandom:()=>0,invokeNativeCircleTogetherGoalVirtual(a,t,slot){assert.equal(a,actor);assert.equal(t,actor.execution.field0);assert.equal(slot,0x3cc);}};actor.execution.field0={address:0x5b88c0};return{actor,goal,world,run:()=>createNativeGoalCircleTogether(world).execute(actor,goal)};}
 test('circle goal draws inclusive8..12 only for sentinel and preserves supplied counts',()=>{for(const [draw,count,want]of[[0,-1,8],[16,-1,12],[20,-1,8],[32767,-1,9],[0,0,0],[0,15,15]]){const f=fixture();let calls=0;f.goal.field2c=count;f.world.nextRandom=()=>{calls++;return draw;};f.run();assert.deepEqual([f.goal.field44,f.goal.field68,f.goal.field6c,f.goal.field70,f.goal.field98,f.goal.flag138,f.goal.flag139],[17,1,want,7,0,0,1]);assert.equal(calls,count===-1?1:0);}});
 test('circle goal captures status before flag and role after expression; mode remains live across RNG',()=>{const f=fixture();Object.defineProperty(f.goal,'flag139',{set(){f.goal.field34=4;}});f.world.invokeNativeCircleTogetherGoalVirtual=()=>{f.goal.field28=8;};f.world.nextRandom=()=>{assert.equal(f.goal.field44,17);assert.equal(f.goal.field68,8);f.goal.field30=22;return 0;};f.run();assert.equal(f.goal.field70,22);assert.equal(f.goal.field34,4);});

@@ -1,4 +1,4 @@
-// Reference copy of web/native-runtime-memory.js before the tenth speed pass (released tokens in
+// Reference copy of web/shared/native-runtime-memory.js before the tenth speed pass (released tokens in
 // one Set). native-released-tokens-fast.test.mjs compares the current module with it.
 // Browser ownership of the platform heap and HGLOBAL storage. This is not a
 // recovered CRT allocator: the caller supplies actual byte storage, including

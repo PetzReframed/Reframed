@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {createNativePetHistorySnapshot} from '../../web/native-pet-history-snapshot.js';
-import {createNativePetzInfoOwnedDestruction} from '../../web/native-petz-info-owned-destruction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {createNativePetHistorySnapshot} from '../../web/petz/native-pet-history-snapshot.js';
+import {createNativePetzInfoOwnedDestruction} from '../../web/petz/native-petz-info-owned-destruction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,history=alloc(24),world={...heap.hostServices,getNativePetHistorySnapshotStackBytes:n=>new Uint8Array(n).fill(0xa5)},info=prepareNativePetzInfoStorage(heap,alloc(0x5bc88));heap.writePointer(history,0,alloc(1));heap.writePointer(history,12,alloc(1));info.field9b0.field0=alloc(396);const traits=nativePetzInfoTraits(info.field9b0.field0);traits.forEach((t,i)=>{t.field0={address:0x5a95bc};t.field4=10+i;});world.nextUnixTime=()=>86400;world.localtime=bytes=>({field1c:Math.floor(new DataView(bytes.buffer,bytes.byteOffset,4).getInt32(0,true)/86400)%365});return{heap,alloc,world,info,history,traits,run:()=>createNativePetHistorySnapshot(world).snapshot(history,info)};}
 const words=(h,x)=>new DataView(h.bytes(x).buffer,h.bytes(x).byteOffset,h.bytes(x).byteLength);
 test('daily snapshot reads all nine actual traits and same day returns without allocation',()=>{const f=fixture();f.run();const d=words(f.heap,f.history);assert.equal(d.getInt32(16,true),1);const sample=f.heap.readPointer(f.heap.readPointer(f.history,12),0);assert.deepEqual(Array.from(new Int32Array(f.heap.bytes(sample).buffer,f.heap.bytes(sample).byteOffset,10)),[86400,10,11,12,13,14,15,16,17,18]);const before=f.heap.diagnostics();f.run();assert.deepEqual(f.heap.diagnostics(),before);assert.equal(d.getInt32(16,true),1);});

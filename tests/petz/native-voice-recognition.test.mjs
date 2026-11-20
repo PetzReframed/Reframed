@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeVoiceRecognition,NATIVE_VOICE_TOY_CLASSES,NATIVE_VOICE_GOALS,NATIVE_VOICE_PLANS,NATIVE_VOICE_NAME_HOLD_UPDATES} from '../../web/native-voice-recognition.js';
-import {createNativeVoiceDictionary,parseNativeVoiceVocabulary,nativeVoiceResourceText,NATIVE_VOICE_CONCEPTS as C} from '../../web/native-voice-vocabulary.js';
-import {runNativeSynchronousTask} from '../../web/native-runtime-continuation.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {NATIVE_BEHAVIOR_REGISTRY_DATA} from '../../web/native-behavior-registry-data.js';
+import {createNativeVoiceRecognition,NATIVE_VOICE_TOY_CLASSES,NATIVE_VOICE_GOALS,NATIVE_VOICE_PLANS,NATIVE_VOICE_NAME_HOLD_UPDATES} from '../../web/petz/native-voice-recognition.js';
+import {createNativeVoiceDictionary,parseNativeVoiceVocabulary,nativeVoiceResourceText,NATIVE_VOICE_CONCEPTS as C} from '../../web/petz/native-voice-vocabulary.js';
+import {runNativeSynchronousTask} from '../../web/petz/native-runtime-continuation.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_BEHAVIOR_REGISTRY_DATA} from '../../web/petz/native-behavior-registry-data.js';
 // Petz 4 HandleEvents/HandleVoiceRecognition/ReactToVoiceInterpretation rules
 // with hooked GoalManager and pet virtuals (tests/petz/test_native_voice_petz4.py pins
 // the bytes). Goals record [id, first, second, +28, +2c, +30].

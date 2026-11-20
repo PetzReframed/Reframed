@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeFilmstripLoading,initializeNativeFilmstripCache} from '../../web/native-filmstrip-loading.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {nativeFamilyRoomToyTables} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_LEGACY_EASTER as D} from '../../web/native-legacy-easter-tables.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeFilmstripLoading,initializeNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_LEGACY_EASTER as D} from '../../web/petz/native-legacy-easter-tables.js';
 // Decode the preserved original resource; no generated SPR fixture is checked in.
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const decoded=spawnSync(join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python'),['-c',`
@@ -38,12 +38,12 @@ function fixture(){
  return{heap,world,actor,film,events};
 }
 
-import {createNativeHostSavedObjects} from '../../web/native-host-saved-objects.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeAlpoDrawPoint} from '../../web/native-alpo-draw-point.js';
-import {createNativeLegacyEasterBasket} from '../../web/native-legacy-easter-basket.js';
-import {createNativeToyUse} from '../../web/native-toy-use.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
+import {createNativeHostSavedObjects} from '../../web/petz/native-host-saved-objects.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeAlpoDrawPoint} from '../../web/petz/native-alpo-draw-point.js';
+import {createNativeLegacyEasterBasket} from '../../web/petz/native-legacy-easter-basket.js';
+import {createNativeToyUse} from '../../web/petz/native-toy-use.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
 // This selected component composes actual HostLoad/rectangle restoration/playback.
 // Resource loading starts at the original main frame0; actual Basket HostStuff
 // and ToyUse run, with selected egg construction/admission and notification

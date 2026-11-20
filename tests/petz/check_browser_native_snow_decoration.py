@@ -22,8 +22,8 @@ from tests.petz.native_species_installation import SpeciesInstallation
 from tests.petz.check_browser_native_pig_environment import strict_close
 
 STATE = r"""async(R,C,G)=>{
- const {nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');
- const {createNativeAreaPermissions}=await import('/native-area-permissions.js');
+ const {nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');
+ const {createNativeAreaPermissions}=await import('/petz/native-area-permissions.js');
  const {world:w,heap:h,manager:m}=R.owners,a=w.global66a820;
  const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
  const all=m.actors.slice(0,m.actorCount).filter(Boolean);
@@ -62,7 +62,7 @@ def observers():
         ('native-coal.js', 'coal', "else{virtual(actor,0x174,0);virtual(actor,0x17c,1);"),
         ('native-carrot-seed.js', 'carrot', "}else{\n     virtual(actor,0x174,0);virtual(actor,0x17c,1);"),
     ]:
-        source = (ROOT/'web'/name).read_bytes()
+        source = (ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_bytes()
         old = needle.replace('\n', '\r\n' if b'\r\n' in source else '\n').encode()
         assert source.count(old) == 1, name
         # Observation immediately inside the existing successful branch. It
@@ -75,7 +75,7 @@ def observers():
             assert observed.count(release)==1
             observed=observed.replace(release,release+b"world.observeSnowDecoration?.(actor,'carrot','released');")
         result[name] = observed
-    source=(ROOT/'web/native-host-saved-objects.js').read_bytes()
+    source=(ROOT/'web/petz/native-host-saved-objects.js').read_bytes()
     needle=b'toy(actor,0x2d8,0,receiver);'
     assert source.count(needle)==1
     trace=r"""const snowKind=nativeFamilyRoomToyKind(actor.execution.field0),snowCarrot=actor.execution.field0.module?.container==='Toyz/Carrot Seeds.toy'&&snowKind==='seed';
@@ -139,7 +139,7 @@ def run(browser, origin, runtime, out, served, mode=2):
         def ready():
             nonlocal native_closed
             native_closed = False
-            page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+            page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
             poll("()=>entryModule.applicationSession.snapshot().phase==='playing'&&entryModule.applicationSession.snapshot().application.tick>=20")
             actual_runtime='worker' if application_worker(page) else 'main'
             actual_mode=native(page,'(R,C,G)=>R.owners.world.getShlGlobals().field278')

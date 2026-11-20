@@ -1,13 +1,13 @@
-import {createNativeSecondaryPlayback} from '../../web/native-secondary-playback.js';
-import {createNativeLayeredActions} from '../../web/native-layered-actions.js';
-import {nativeScriptActionRecords} from '../../web/native-script-action-storage.js';
-import {createNativePrimaryActionCommands} from '../../web/native-primary-action-commands.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {nativeStackStorage,nativeStackWords} from '../../web/native-stack-storage.js';
+import {createNativeSecondaryPlayback} from '../../web/petz/native-secondary-playback.js';
+import {createNativeLayeredActions} from '../../web/petz/native-layered-actions.js';
+import {nativeScriptActionRecords} from '../../web/petz/native-script-action-storage.js';
+import {createNativePrimaryActionCommands} from '../../web/petz/native-primary-action-commands.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {nativeStackStorage,nativeStackWords} from '../../web/petz/native-stack-storage.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeStackCommandStep} from '../../web/native-stack-playback.js';
-import {createNativeReferenceLink,constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
+import {createNativeStackCommandStep} from '../../web/petz/native-stack-playback.js';
+import {createNativeReferenceLink,constructNativeSpriteReference,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
 function fixture(words){const reference=constructNativeSpriteReference({}),stack={words,field90:words.length,field98:0},actor={execution:{field0:{address:0x5b7e28},field3368:reference,field2d64:0,flag2d60:0,field305c:77,field3060:88,field3064:99},stackReset:{activeStack:'main',stacks:{main:stack}}},world={resolveReferenceLinkHead:a=>a.head};Object.defineProperty(actor.execution,'field3374',{get:()=>reference.fieldc});const api=createNativeStackCommandStep(actor,world);return{reference,stack,actor,world,api};}
 function target(){const head={field0:NATIVE_REFERENCE_LINK_BASE_VTABLE};head.field4=head;head.field8=head;return{field130:{field4:0},head};}
 test('zero target detaches real linked owner before three ignored operands, including live RAND execution',()=>{const f=fixture([0x40000061,0,0x4000002f,5,6,7,20]),owner=target();createNativeReferenceLink(f.world).assign(f.reference,owner);f.world.resolveStackRand=(_a,s)=>{assert.equal(owner.head.field4,owner.head);assert.equal(f.reference.fieldc,null);s.field98+=2;return 123;};assert.equal(f.api.stepCommands().frame,20);assert.equal(f.stack.field98,7);assert.deepEqual([f.actor.execution.field305c,f.actor.execution.field3060,f.actor.execution.field3064],[77,88,99]);});

@@ -23,8 +23,8 @@ LOCAL=Path(__file__).resolve().parent
 class Incomplete(Exception):pass
 SNAP=r"""R=>{const{world:w,heap:h,manager:m}=R.owners,tok=x=>x?h.token(x):0,rows=m.actors.slice(0,m.actorCount).filter(Boolean),pet=rows.find(a=>(a.execution.field3694&65535)===3002),bed=rows.find(a=>a.execution.field0?.module?.container==='Toyz/Nest Bed.toy'),held=w.global66a088===undefined?w.global66a094:w.global66a088.fieldc;return{tick:w.getShlGlobals().field368,held:tok(held),pet:pet?{id:3002,token:tok(pet),state:pet.execution.field3d04,baskable:(pet.execution.flag365c&255)!==0,host:tok(pet.execution.field3b58.fieldc),target:tok(pet.execution.field4b1c),rect:[pet.execution.field140,pet.execution.field144,pet.execution.field148,pet.execution.field14c],held:held===pet}:null,bed:bed?{token:tok(bed),host:tok(bed.execution.field3430),held:held===bed||bed.execution.field3c38===w.global66a338,inArea:bed.execution.field3b58.fieldc===w.global66a820,band:[bed.execution.field3c68,bed.execution.field3c6c,bed.execution.field3c70,bed.execution.field3c74],rect:[bed.execution.field140,bed.execution.field144,bed.execution.field148,bed.execution.field14c]}:null};}"""
 def child(a):
- out=a.out;out.mkdir(parents=True,exist_ok=True);files=[*ROOT.glob('web/*.js'),*(ROOT/'web').rglob('*.wasm'),*ROOT.glob('web/content/**/*.json'),*ROOT.glob('tests/*.py'),*ROOT.glob('petz/*.py'),*LOCAL.glob('*.py'),*LOCAL.glob('*.mjs'),input_pet('Jeep'),ROOT.parent/'Petz5OnlineEditor/web/pet-save.js']
- hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in files};served={'/browser-native-application.js':source().encode('utf8'),'/__nested/probe.mjs':(LOCAL/'native-nested-pet-save-fixture.mjs').read_bytes()};proof={'before':hashes(),'served':{k:hashlib.sha256(v).hexdigest()for k,v in served.items()}};e={'status':'running','scope':__doc__,'runtime':a.runtime};s=None
+ out=a.out;out.mkdir(parents=True,exist_ok=True);files=[*ROOT.glob('web/*.js'),*(ROOT/'web').rglob('*.wasm'),*ROOT.glob('web/content/**/*.json'),*ROOT.glob('tests/*.py'),*ROOT.glob('petz/*.py'),*LOCAL.glob('*.py'),*LOCAL.glob('*.mjs'),input_pet('Jeep'),ROOT.parent/'Petz5OnlineEditor/web/petz/pet-save.js']
+ hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in files};served={'/petz/browser-native-application.js':source().encode('utf8'),'/__nested/probe.mjs':(LOCAL/'native-nested-pet-save-fixture.mjs').read_bytes()};proof={'before':hashes(),'served':{k:hashlib.sha256(v).hexdigest()for k,v in served.items()}};e={'status':'running','scope':__doc__,'runtime':a.runtime};s=None
  def save(stage):e['stage']=stage;(out/'evidence.json').write_text(json.dumps(e,indent=2,default=str),encoding='utf8');(out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf8');print(stage,flush=True)
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'pigsBunnies':True,'fps':20})
  class Handler(base):
@@ -35,7 +35,7 @@ def child(a):
    super().do_GET()
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
  for name in ['check_browser_native_nested_pet_save.py','native_nested_pet_save_source.py','native-nested-pet-save-fixture.mjs']:(out/name).write_bytes((LOCAL/name).read_bytes())
- (out/'served-browser-native-application.mjs').write_bytes(served['/browser-native-application.js'])
+ (out/'served-browser-native-application.mjs').write_bytes(served['/petz/browser-native-application.js'])
  try:
   with sync_playwright()as pw:
    browser=pw.chromium.launch(channel='msedge',headless=True)

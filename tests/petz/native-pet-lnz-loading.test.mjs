@@ -1,12 +1,12 @@
-import {createNativeLnzObjectConstruction} from '../../web/native-lnz-object-construction.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeLnzObjectConstruction} from '../../web/petz/native-lnz-object-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativePetLnzLoading } from "../../web/native-pet-lnz-loading.js";
-import { createNativeResourceLibrary, createBorrowedNativeResourceLibrary } from "../../web/native-resource-library.js";
-import { createNativeLnzConstruction } from "../../web/native-lnz-construction.js";
-import { createNativeLnzLoadingStorage, createNativeLnzLoadingSectionStorage } from "../../web/native-lnz-loading.js";
-import { createNativeLnzClothingConstruction } from "../../web/native-lnz-clothing-construction.js";
+import { createNativePetLnzLoading } from "../../web/petz/native-pet-lnz-loading.js";
+import { createNativeResourceLibrary, createBorrowedNativeResourceLibrary } from "../../web/petz/native-resource-library.js";
+import { createNativeLnzConstruction } from "../../web/petz/native-lnz-construction.js";
+import { createNativeLnzLoadingStorage, createNativeLnzLoadingSectionStorage } from "../../web/petz/native-lnz-loading.js";
+import { createNativeLnzClothingConstruction } from "../../web/petz/native-lnz-clothing-construction.js";
 
 const bytes = text => Uint8Array.from([...text].map(c => c.charCodeAt(0)).concat(0));
 const text = value => String.fromCharCode(...value.subarray(0, value.indexOf(0)));

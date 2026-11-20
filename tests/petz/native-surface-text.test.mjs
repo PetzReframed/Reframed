@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeSurfaceText} from '../../web/native-surface-text.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeSurfaceText} from '../../web/petz/native-surface-text.js';
 
 const rect=(l,t,r,b)=>({field0:l,field4:t,field8:r,fieldc:b});
 const ansi=(s,capacity=64)=>{const b=new Uint8Array(capacity);b.set([...s].map(c=>c.charCodeAt(0)));return b;};

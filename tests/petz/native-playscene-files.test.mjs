@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-import {openBrowserNativePlaysceneStorage,createBrowserNativePlayscenePersistence,BROWSER_PLAYSCENE_DIRECTORY} from '../../web/browser-native-playscene-storage.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {openBrowserNativePlaysceneStorage,createBrowserNativePlayscenePersistence,BROWSER_PLAYSCENE_DIRECTORY} from '../../web/petz/browser-native-playscene-storage.js';
 import {sharedIndexedDB} from '../shared/shared-tab-idb-model.mjs';
-import {createNativePlaysceneFiles,editorPlaysceneCompanions,mountedPlaysceneReferences} from '../../web/native-playscene-files.js';
-import {nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {readEditorPlayscene} from '../../web/browser-playscene-file.js';
+import {createNativePlaysceneFiles,editorPlaysceneCompanions,mountedPlaysceneReferences} from '../../web/petz/native-playscene-files.js';
+import {nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {readEditorPlayscene} from '../../web/petz/browser-playscene-file.js';
 import {buildEditorPlayscene,fullEditorPlayscene,playsceneBmp,playsceneIcon,playsceneWave,playsceneImaWave,playsceneMsWave} from './playscene-fixture.mjs';
 // The Local Files Playscenes folder on the game's side: the real store owner over the real virtual filesystem, with
 // a recording store (the durable one is IndexedDB in the browser checks) and a recording game side. What the game

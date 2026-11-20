@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetBasketHelpers} from '../../web/native-pet-basket-helpers.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {NATIVE_PETZ_INFO_VTABLES} from '../../web/native-petz-info-construction.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {createNativeFamilyRoomLair} from '../../web/native-family-room-lair.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativePetBasketHelpers} from '../../web/petz/native-pet-basket-helpers.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {NATIVE_PETZ_INFO_VTABLES} from '../../web/petz/native-petz-info-construction.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {createNativeFamilyRoomLair} from '../../web/petz/native-family-room-lair.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[],world={...heap.hostServices,getNativePetBasketHelpersStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getShlGlobals:()=>({field30:1}),resolveReferenceLinkHead:(a,offset)=>a.execution['field'+offset.toString(16)]};function pet(age){const actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet'),info=world.allocateNativePetConstruction(0x9bc),traits=world.allocateNativePetConstruction(396);heap.writePointer(info,0x9b0,traits);const row=nativePetzInfoTraits(traits)[8];row.field0=NATIVE_PETZ_INFO_VTABLES.trait;row.field4=age;actor.execution.field4b64=info;actor.execution.field0={address:0x5b88c0};return actor;}const actor=pet(20),target={},api=createNativePetBasketHelpers(world);world.invokeNativeBasketHelperVirtual=(a,t,slot,...args)=>{events.push([slot,...args]);if(slot===0x4b0)return null;if(slot===0x318){args[0].field0=0;args[0].field4=args[1]===actor?10:20;return args[0];}if(slot===0x2b8)return 0;throw Error('unexpected '+slot.toString(16));};return{heap,events,world,actor,target,pet,api};}
 test('basket type reads actual44-byte Trait8 and applies peer age and vertical gates',()=>{const f=fixture();assert.equal(f.api.type(f.actor,f.target),2);const info=f.actor.execution.field4b64,row=nativePetzInfoTraits(f.heap.readPointer(info,0x9b0))[8];row.field4=31;assert.equal(f.api.type(f.actor,f.target),1);const other=f.pet(31),base=f.world.invokeNativeBasketHelperVirtual;f.world.invokeNativeBasketHelperVirtual=(a,t,s,...args)=>s===0x4b0?other:base(a,t,s,...args);row.field4=20;assert.equal(f.api.type(f.actor,f.target),0);nativePetzInfoTraits(f.heap.readPointer(other.execution.field4b64,0x9b0))[8].field4=30;assert.equal(f.api.type(f.actor,f.target),2);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('inactive Shell bypasses trait access while preserving automatic allocation',()=>{const f=fixture();f.world.getShlGlobals=()=>({field30:null});f.actor.execution.field4b64=null;assert.equal(f.api.type(f.actor,f.target),1);assert.deepEqual(f.events,[]);assert.equal(f.heap.stackDiagnostics().frames,0);});

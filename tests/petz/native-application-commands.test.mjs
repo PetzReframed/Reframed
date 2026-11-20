@@ -1,9 +1,9 @@
-import {createNativeShellTimer} from '../../web/native-shell-timer.js';
+import {createNativeShellTimer} from '../../web/petz/native-shell-timer.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeApplicationCommands} from '../../web/native-application-commands.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
+import {createNativeApplicationCommands} from '../../web/petz/native-application-commands.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
 function fixture(kinds){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},raw=world.allocateNativePetConstruction(48),views=createNativeHeapRecordViews(heap,raw);views.pointers.add(0x20);const app=views.record(0,48),storage=world.allocateNativePetConstruction(kinds.length*20),d=new DataView(storage.buffer,storage.byteOffset,storage.length);app.field20=storage;app.field24=kinds.length;app.field28=kinds.length;for(let i=0;i<kinds.length;i++){d.setInt32(i*20,kinds[i],true);d.setInt32(i*20+8,i+100,true);d.setInt32(i*20+12,0,true);d.setInt32(i*20+16,i+200,true);}
  const events=[],options={flag30:0,field24:0,flag28:0,flag29:0},shell={field540:{}};
  Object.assign(world,{getPetLifecycleGlobals:()=>options,getShlGlobals:()=>shell,global66aacc:{pet:true},global6587c0:app,invokeNativeApplicationCommand:(address,...args)=>events.push([address,...args])});

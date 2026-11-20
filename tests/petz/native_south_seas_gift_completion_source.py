@@ -17,7 +17,7 @@ def lifecycle(text):
 
 def sources():
  result=base_sources();del result['native-arabia-lifecycle.js']
- result['native-south-seas-lifecycle.js']=lifecycle((ROOT/'web/native-south-seas-lifecycle.js').read_text(encoding='utf8'))
+ result['native-south-seas-lifecycle.js']=lifecycle((ROOT/'web/petz/native-south-seas-lifecycle.js').read_text(encoding='utf8'))
  original="['Ruby','Diamond','Emerald','Sapphire','ScarabA','ScarabB']"
  assert result['__arabiaGift/control.mjs'].count(original)==1
  result['__arabiaGift/control.mjs']=result['__arabiaGift/control.mjs'].replace(original,repr(list(GIFTS)))

@@ -1,9 +1,9 @@
-import {nativeEditorAreaTables} from '../../web/native-editor-area-construction.js';
+import {nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
-import { createNativeWorldFrameDrawing } from '../../web/native-world-frame-drawing.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import { createNativeWorldFrameDrawing } from '../../web/petz/native-world-frame-drawing.js';
 
 const rect = (l, t, r, b) => ({ field0: l, field4: t, field8: r, fieldc: b });
 const tuple = r => [r.field0, r.field4, r.field8, r.fieldc];

@@ -15,7 +15,7 @@ class NativeBreedDispatchTests(unittest.TestCase):
     def setUpClass(cls):
         breed_evidence.NativeBreedStartupValuesTests.setUpClass()
         cls.audit = breed_evidence.NativeBreedStartupValuesTests()
-        source = Path('web/native-breed-dispatch.js').read_text().split('Object.freeze({',1)[1].split('});',1)[0]
+        source = Path('web/petz/native-breed-dispatch.js').read_text().split('Object.freeze({',1)[1].split('});',1)[0]
         cls.slots = {int(a,16):int(b,16) for a,b in re.findall(r'(0x[0-9a-f]+): (0x[0-9a-f]+)',source)}
     def test_all32_concrete_module_startup_slot_imports(self):
         self.assertEqual(len(self.slots),29)

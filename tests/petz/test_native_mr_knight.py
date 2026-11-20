@@ -189,7 +189,7 @@ class MrKnightEvidence(unittest.TestCase):
   for row in['mov eax, dword ptr [ecx + 0x4284]','mov eax, dword ptr [ecx + 0x42b0]','mov eax, dword ptr [ecx + 0x4278]','mov al, byte ptr [ecx + 0x427c]','call dword ptr [eax + 0x31c]']:self.assertIn(row,nine)
   stop=self.asm(0x5910d0,45);self.assertIn('mov ecx, dword ptr [eax + 0x21c]',stop);self.assertIn('call dword ptr [edx + 0x2d8]',stop);self.assertIn('call 0x593570',stop)
  def test_port_names_its_original_bodies(self):
-  game=(ROOT/'web/native-mini-game-mr-knight.js').read_text(encoding='utf-8');kids=(ROOT/'web/native-mini-game-mr-knight-children.js').read_text(encoding='utf-8')
+  game=(ROOT/'web/petz/native-mini-game-mr-knight.js').read_text(encoding='utf-8');kids=(ROOT/'web/petz/native-mini-game-mr-knight-children.js').read_text(encoding='utf-8')
   for token in['58e940','58ea70','58eaa0','58ec40','58efd0','58f160','58f1c0','58f1d0','58f230','58f310','58f4a0','58f630','58f680','58f7f0','58f960','58f0d0','5910d0']:self.assertIn(token,game)
   for kind,bodies in BODIES.items():
    for address in bodies:self.assertIn(f'{address:x}',kids,kind)

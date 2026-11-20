@@ -32,14 +32,14 @@ CONFIG = {'hidden': ['toolbar.import_pet', 'menu.web', 'menu.options.hosts_optio
 # made with the page's own modules. The menus follow the original's File (Import From, Select Skinz..., Exit), Options,
 # Web and Help; what a row or an icon asks of the page (playerFiles, Local Files, an Options window) is only recorded.
 WINDOW = r'''async()=>{
- const {createNativeRuntimeMemory}=await import('/native-runtime-memory.js');
- const {createBrowserWindowPlatform}=await import('/browser-window-platform.js');
- const {createBrowserMessagePlatform}=await import('/browser-message-platform.js');
- const {createBrowserApplicationWindowPlatform}=await import('/browser-application-window-platform.js');
- const {createBrowserApplicationMenuPlatform}=await import('/browser-application-menu-platform.js');
- const {createNativeApplicationHiddenWindow,NATIVE_APPLICATION_WINDOW_CLASS}=await import('/native-application-hidden-window.js');
- const {createNativeApplicationStorage}=await import('/native-application-construction.js');
- const {guardUiCommands}=await import('/ui-availability.js');
+ const {createNativeRuntimeMemory}=await import('/shared/native-runtime-memory.js');
+ const {createBrowserWindowPlatform}=await import('/petz/browser-window-platform.js');
+ const {createBrowserMessagePlatform}=await import('/petz/browser-message-platform.js');
+ const {createBrowserApplicationWindowPlatform}=await import('/petz/browser-application-window-platform.js');
+ const {createBrowserApplicationMenuPlatform}=await import('/shared/browser-application-menu-platform.js');
+ const {createNativeApplicationHiddenWindow,NATIVE_APPLICATION_WINDOW_CLASS}=await import('/petz/native-application-hidden-window.js');
+ const {createNativeApplicationStorage}=await import('/petz/native-application-construction.js');
+ const {guardUiCommands}=await import('/shared/ui-availability.js');
  const config=await(await fetch('/api/runtime-config')).json(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  const box=name=>{const e=document.createElement('div');e.dataset.check=name;Object.assign(e.style,{position:'relative',height:'420px'});document.body.append(e);return e;};
  const container=box('served'),openBar=box('open').appendChild(document.createElement('div'));
@@ -89,7 +89,7 @@ def main():
                     origin = f'http://127.0.0.1:{server.server_port}'
                     page.goto(origin)
                     expect(page.get_by_role('button', name='Run', exact=True)).to_be_disabled(timeout=LOAD)
-                    session = page.evaluate("async()=>(await import('/app.js')).applicationSession.snapshot()")
+                    session = page.evaluate("async()=>(await import('/petz/app.js')).applicationSession.snapshot()")
                     assert session['phase'] == 'idle' and session['loading'] is None and session['application'] is None, session
                     expect(page.locator('h1')).to_have_count(0)
                     expect(page.get_by_role('button', name='Import pet')).to_have_count(0)
@@ -148,7 +148,7 @@ def main():
                     page.goto(origin)
                     status = page.get_by_role('alert')
                     expect(status).to_have_text('The game could not load. Check the server configuration and reload. Browser diagnostics', timeout=LOAD)
-                    expect(status.get_by_role('link', name='Browser diagnostics')).to_have_attribute('href', '/diagnostics.html')
+                    expect(status.get_by_role('link', name='Browser diagnostics')).to_have_attribute('href', '/petz/diagnostics.html')
                     expect(page.get_by_role('button')).to_have_count(0)
                     print('PASS: Run disabled without a start, command and system command guard, restore button, menu bar, '
                           'Options, File and icons under the served settings and without any, fail-closed entry')

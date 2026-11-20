@@ -33,7 +33,7 @@ STATE = """(R,C,G,id)=>{""" + ACTORS + """const sh=world.getShlGlobals(),view={}
  return{state:dog?dog.stateMachine.field4:null,dog:dog?[dog.execution.field140,dog.execution.field144,dog.execution.field148,dog.execution.field14c]:null,held:!!dog&&!!ball&&dog.execution.field32fc===ball,hand:!!ball&&world.global66a088.fieldc===ball,
   ball:centre(ball),view:world.getCursorPos(view)?[view.x,view.y]:null,input:[sh.field2f8,sh.field2fc],warps:G.tugWarps??0,frame:world.global663238.field120,tick:sh.field368};}"""
 COUNT_WARPS = """(R,C,G)=>{const w=R.owners.world,set=w.setCursorPos;if(G.tugWarps===undefined){G.tugWarps=0;w.setCursorPos=(...a)=>{G.tugWarps++;return set.apply(w,a);};}return true;}"""
-PICKUP = """async(R,C,G,id)=>{const {createNativePetPickupAttachment}=await import('/native-pet-pickup-attachment.js');""" + ACTORS + """
+PICKUP = """async(R,C,G,id)=>{const {createNativePetPickupAttachment}=await import('/petz/native-pet-pickup-attachment.js');""" + ACTORS + """
  if(!dog||!ball)return{dog:!!dog,ball:!!ball};const s=dog.execution;createNativePetPickupAttachment(world).invoke(dog,s.field0,0x394,ball,s.field3cb0,0,-1,0,1,0);return{held:s.field32fc===ball};}"""
 # The page side: the drawn hand, the main client's cursor, and a ring at the real pointer (only for the screenshots).
 DRAWN = """(real)=>{const i=document.querySelector('img[data-cursor-pull]'),c=document.querySelector('[data-native-window-class] > [role=menubar] + div'),r=i?.getBoundingClientRect(),w=i?.parentElement,b=w?.getBoundingClientRect();
@@ -49,7 +49,7 @@ def run(browser, origin, runtime, out):
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
         page.on('worker', lambda w: w.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=240):
             until = time.monotonic() + timeout

@@ -38,7 +38,7 @@ from tests.petz.check_browser_native_import_legacy import CAT_FILE, SAVED_LNZ, D
 from tests.petz.check_browser_native_goto import AREA
 
 PANEL = '[data-browser-options=local-files]'
-STORED = r"""async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>({path:f.path,size:f.bytes.length,version:new DataView(f.bytes.buffer,f.bytes.byteOffset).getInt32(0x318,true),sha:null})).sort((a,b)=>a.path<b.path?-1:1);}finally{store.close();}}"""
+STORED = r"""async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>({path:f.path,size:f.bytes.length,version:new DataView(f.bytes.buffer,f.bytes.byteOffset).getInt32(0x318,true),sha:null})).sort((a,b)=>a.path<b.path?-1:1);}finally{store.close();}}"""
 SCENE = """R=>{const w=R.owners.world,h=R.owners.heap,ids=[];for(let i=0;i<(w.global66a860|0);i++){const p=h.readPointer(w.global66a85c,i*4);if(p)ids.push(p.execution.field3694&65535);}return ids;}"""
 FILE_MENU = """()=>[...document.querySelectorAll('[role=menubar] [role=menu] [role^=menuitem]')].map(e=>e.textContent)"""
 ROWS = """()=>[...document.querySelectorAll('[data-browser-options=local-files] [data-local-files-row]')].map(r=>({file:r.dataset.localFilesRow,status:r.dataset.status,waiting:r.dataset.waiting,title:r.title,check:r.querySelector('[data-local-files-check]')!==null,height:Math.round(r.getBoundingClientRect().height*2)/2,cells:[...r.children].filter(c=>c.dataset.column!=='check').map(c=>c.textContent),wrapped:[...r.children].some(c=>c.getClientRects().length>1)}))"""
@@ -277,7 +277,7 @@ def run(browser, server, handlers, origin, runtime, out):
         yes = page.get_by_role('alertdialog').get_by_role('button', name='Yes', exact=True); yes.wait_for(state='visible', timeout=60000)
         with page.expect_navigation(timeout=180000):
             yes.click()
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         panel.wait_for(state='visible', timeout=60000); settle()
         page.wait_for_function("()=>!document.querySelector('[data-browser-options=local-files] [data-local-files-list]').textContent.includes('Reading')", timeout=30000)
@@ -306,7 +306,7 @@ def run(browser, server, handlers, origin, runtime, out):
 
         # 9. A deployment restricting Import From > Petz II... and Catz 1.0... and the former Delete pet... key.
         server.RequestHandlerClass = handlers[1]
-        page.reload(); page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.reload(); page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         open_window()
         upload([paths['Legacy.pet'], paths['Cleo.cat']]); settle()
@@ -320,7 +320,7 @@ def run(browser, server, handlers, origin, runtime, out):
 
         # 10. Where Local Files cannot be opened, File > Import From is in the File menu again.
         server.RequestHandlerClass = handlers[2]
-        page.reload(); page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.reload(); page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         result['fileMenuWithoutWindow'] = file_menu()
         assert 'Import From' in result['fileMenuWithoutWindow'] and 'Local Files...' not in result['fileMenuWithoutWindow'], result['fileMenuWithoutWindow']

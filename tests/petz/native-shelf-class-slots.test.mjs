@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeCaseGeometry} from '../../web/native-case-geometry.js';
-import {createNativeCircusWagonShelves} from '../../web/native-circus-wagon-shelves.js';
-import {initializeNativeFilmstripCache,createNativeFilmstripLoading} from '../../web/native-filmstrip-loading.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeFamilyRoomToyFactory} from '../../web/native-family-room-toy-factory.js';
-import {nativeLoadInfoStorage} from '../../web/native-breed-load-info.js';
-import {NATIVE_SURPRISE_CONTAINER} from '../../web/native-surprise.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeCaseGeometry} from '../../web/petz/native-case-geometry.js';
+import {createNativeCircusWagonShelves} from '../../web/petz/native-circus-wagon-shelves.js';
+import {initializeNativeFilmstripCache,createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {NATIVE_SURPRISE_CONTAINER} from '../../web/petz/native-surprise.js';
 import {gameFile} from './game-files.mjs';
 // The Case FixRects 4e26c0 and the Circus Wagon shelves (Circus.env MoveAlpoInside
 // 100018f0, FixRects 10001e30, Draw 10002040) ask a stored toy's +1a8, +1cc, +2cc

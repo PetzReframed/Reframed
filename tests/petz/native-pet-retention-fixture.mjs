@@ -1,7 +1,7 @@
 import {races} from '/races.mjs';
-import {openBrowserNativePetStorage} from '/browser-native-pet-storage.js';
+import {openBrowserNativePetStorage} from '/petz/browser-native-pet-storage.js';
 import {openBrowserNativePetStorage as openOld} from '/old-native-pet-storage.js';
-import {openBrowserFileLibrary} from '/browser-file-library.js';
+import {openBrowserFileLibrary} from '/petz/browser-file-library.js';
 import {petFixture} from '/tests/petz/browser-file-library.test.js';
 const check=(ok,label)=>{if(!ok)throw Error(label);};
 const bytes=petFixture(),changed=bytes.slice();changed[changed.length-1]^=1;

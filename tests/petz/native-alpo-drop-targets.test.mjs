@@ -1,10 +1,10 @@
-import {NATIVE_BANNER_SPRITE_TABLES} from '../../web/native-banner-sprite-construction.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from '../../web/petz/native-banner-sprite-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeAlpoDropTargets} from '../../web/native-alpo-drop-targets.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {NATIVE_DOOR_TABLES} from '../../web/native-adoption-door.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {createNativeAlpoDropTargets} from '../../web/petz/native-alpo-drop-targets.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_DOOR_TABLES} from '../../web/petz/native-adoption-door.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x3ca4),'alpo');actor.execution.field0=NATIVE_DOOR_TABLES.root;return{heap,world,actor};}
 test('direct Area parent excludes no drop target and null root preserves original null-call boundary',()=>{const{actor,world}=fixture(),api=createNativeAlpoDropTargets(world);actor.execution.field3b64={field0:NATIVE_AREA_TABLES.root};assert.equal(api.invoke(actor,actor.execution.field0,0x1bc,actor),0);actor.execution.field3b64=null;assert.equal(api.invoke(actor,actor.execution.field0,0x1bc,null),1);assert.throws(()=>api.invoke(actor,actor.execution.field0,0x1bc,actor),/original null parent/);});
 test('drop geometry accepts target midpoint or current pointer only within inclusive-left exclusive-right Area bounds',()=>{const{heap,actor,world}=fixture(),target={},api=createNativeAlpoDropTargets(world);actor.execution.field3b64={field0:NATIVE_AREA_TABLES.root};let x=10;world.getShlGlobals=()=>({field2f8:30,field2fc:30});world.invokeNativeAlpoDropTargetVirtual=(a,t,slot,out)=>{if(slot===0x34){out.field0=x;out.field4=20;return out;}if(slot===0x28)return{field0:10,field4:20,field8:30,fieldc:40};throw Error('unexpected');};target.execution={field0:{}};assert.equal(api.accept(actor,target),1);x=30;assert.equal(api.accept(actor,target),0);world.getShlGlobals=()=>({field2f8:29,field2fc:39});assert.equal(api.accept(actor,target),1);actor.execution.field3b64=null;assert.equal(api.accept(actor,target),0);assert.equal(heap.stackDiagnostics().frames,0);});
@@ -16,7 +16,7 @@ test('Pillow saves receiver bounds before target callback mutates the source rec
 test('canonical Banner inherits Area parent exclusion and rejects forged identity',()=>{const {actor,world}=fixture(),api=createNativeAlpoDropTargets(world);actor.execution.field0=NATIVE_BANNER_SPRITE_TABLES.root;actor.execution.field3b64={field0:NATIVE_AREA_TABLES.root};assert.equal(api.invoke(actor,NATIVE_BANNER_SPRITE_TABLES.root,0x1bc,actor),0);assert.throws(()=>api.invoke(actor,{...NATIVE_BANNER_SPRITE_TABLES.root},0x1bc,actor),/invokeUnknown/);});
 test('Arabia vase lids (EXE 5c53f0 and the module root 474c) inherit Alpo +1bc parent exclusion',async()=>{
  // Scene soak: a pet carrying a toy in Arabia asked a lid's +1bc.
- const {NATIVE_STATIC_VASE_LID_TABLES,nativeArabiaVaseLidTables}=await import('../../web/native-arabia-vase-lid.js');
+ const {NATIVE_STATIC_VASE_LID_TABLES,nativeArabiaVaseLidTables}=await import('../../web/petz/native-arabia-vase-lid.js');
  const roots=[NATIVE_STATIC_VASE_LID_TABLES.root,nativeArabiaVaseLidTables({container:'Area/Arabia.env'}).root];
  for(const root of roots){const {actor,world}=fixture(),api=createNativeAlpoDropTargets(world);actor.execution.field0=root;actor.execution.field3b64={field0:NATIVE_AREA_TABLES.root};assert.equal(api.invoke(actor,root,0x1bc,actor),0);}
  const {actor,world}=fixture();actor.execution.field3b64={field0:NATIVE_AREA_TABLES.root};
@@ -24,13 +24,13 @@ test('Arabia vase lids (EXE 5c53f0 and the module root 474c) inherit Alpo +1bc p
 });
 test('Kitchen windows and sinks (roots 56b0, 5a2c) inherit Alpo +1bc parent exclusion',async()=>{
  // Scene soak: a cat carrying a toy in the Kitchen asked a window's +1bc.
- const {registerNativeKitchenPropTables}=await import('../../web/native-kitchen-prop-tables.js');
+ const {registerNativeKitchenPropTables}=await import('../../web/petz/native-kitchen-prop-tables.js');
  const module={container:'Area/Kitchen.env'},t=rva=>Object.freeze({module,rva}),row={window:{root:t(0x56b0),host:t(0x567c)},sink:{root:t(0x5a2c),host:t(0x59f8)},film:t(0x59cc)};registerNativeKitchenPropTables(row);
  for(const root of[row.window.root,row.sink.root]){const {actor,world}=fixture(),api=createNativeAlpoDropTargets(world);actor.execution.field0=root;actor.execution.field3b64={field0:NATIVE_AREA_TABLES.root};assert.equal(api.invoke(actor,root,0x1bc,actor),0);}
 });
 
 test('remaining Wild West prop roots retain source Alpo exclusion with actual Gopher ownership',async()=>{
- const [{createNativeWildWestGopher},{nativeWildWestPropTables},{nativeWildWestPosterTables},{nativeWildWestHummingBirdTables}]=await Promise.all([import('../../web/native-wild-west-gopher.js'),import('../../web/native-wild-west-props.js'),import('../../web/native-wild-west-poster.js'),import('../../web/native-wild-west-hummingbird.js')]);
+ const [{createNativeWildWestGopher},{nativeWildWestPropTables},{nativeWildWestPosterTables},{nativeWildWestHummingBirdTables}]=await Promise.all([import('../../web/petz/native-wild-west-gopher.js'),import('../../web/petz/native-wild-west-props.js'),import('../../web/petz/native-wild-west-poster.js'),import('../../web/petz/native-wild-west-hummingbird.js')]);
  const module={container:'Area/Wild West.env',sha256:'8b32f3148700a9857a1351760fe33fa1d34d44b1f9f3ec67a3bfc225bac2018c'},heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeWildWestGopherStackBytes:(_a,n)=>new Uint8Array(n),getShlGlobals:()=>({flag2d:1,field2f8:100,field2fc:100}),global66a094:null,global66a810:{field4c:null,field50:0}},gopher=createNativeWildWestGopher(world),actor=gopher.construct(world.allocateNativePetConstruction(0x3c74),module),original=actor.execution.field0,s=actor.execution,api=createNativeAlpoDropTargets(world),props=nativeWildWestPropTables(module);
  const roots=[original,props.prop.root,props.door.root,nativeWildWestPosterTables(module).root,nativeWildWestHummingBirdTables(module).root];s.field3b64={field0:NATIVE_AREA_TABLES.root};Object.assign(s,{field140:10,field144:20,field148:30,field14c:40});
  for(const root of roots){s.field0=root;assert.equal(api.invoke(actor,root,0x1bc,actor),0);assert.equal(api.invoke(actor,root,0x1a4,actor),1);assert.throws(()=>api.invoke(actor,{...root},0x1bc,actor),/invokeUnknown/);assert.throws(()=>api.invoke(actor,{...root},0x1a4,actor),/invokeUnknown/);}
@@ -39,7 +39,7 @@ test('remaining Wild West prop roots retain source Alpo exclusion with actual Go
 test('the South Seas ship and the Beach clouds, plane and wave inherit Alpo +1bc/+1a4 (4a7bb0, 4a7890)',async()=>{
  // Scene observation: a Treasure Chest dropped in the South Seas asked the ship's +1bc. Each root's
  // +1a4 and +1bc are import thunks to AlpoSprite::GetDropTest 4a7890 and GetIsInside 4a7bb0.
- const {registerNativeScenePropTables}=await import('../../web/native-kitchen-prop-tables.js');
+ const {registerNativeScenePropTables}=await import('../../web/petz/native-kitchen-prop-tables.js');
  const t=(container,rva)=>Object.freeze({module:{container},rva}),rows=[['ssship','Area/South Seas.env',0x4640,0x460c],['bhcloud','Area/Beach.env',0x668c,0x6658],['bhplane','Area/Beach.env',0x6a18,0x69e4],['bhwave','Area/Beach.env',0x6ee8,0x6eb4]];
  for(const[kind,container,root,host]of rows){const r=t(container,root);registerNativeScenePropTables(kind,r,t(container,host));
   const {actor,world}=fixture(),api=createNativeAlpoDropTargets(world);actor.execution.field0=r;actor.execution.field3b64={field0:NATIVE_AREA_TABLES.root};assert.equal(api.invoke(actor,r,0x1bc,actor),0,kind);}
@@ -54,7 +54,7 @@ function assertAlpoDropSlots(root,label){
  assert.throws(()=>api.invoke(actor,{...root},0x1bc,actor),/invokeUnknown/,`${label} forged +1bc`);
 }
 test('AsianTemple, Fantasy Castle and Haunted Mansion props and the Haunted Box ghost inherit Alpo +1bc/+1a4',async()=>{
- const {registerNativeScenePropTables}=await import('../../web/native-kitchen-prop-tables.js');
+ const {registerNativeScenePropTables}=await import('../../web/petz/native-kitchen-prop-tables.js');
  const t=(container,rva)=>Object.freeze({module:{container},rva});
  const rows=[['atmonkey','Area/AsianTemple.env',0x45f0],['atweather','Area/AsianTemple.env',0x496c],['atcloudy','Area/AsianTemple.env',0x4cb0],
   ['fcknight','Area/Fantasy Castle.env',0x4600],['fcarm','Area/Fantasy Castle.env',0x4978],['fcarmor','Area/Fantasy Castle.env',0x4cc0],['fcbook','Area/Fantasy Castle.env',0x500c],
@@ -64,7 +64,7 @@ test('AsianTemple, Fantasy Castle and Haunted Mansion props and the Haunted Box 
  for(const[kind,container,root]of rows){const r=t(container,root);registerNativeScenePropTables(kind,r,t(container,root-0x34));assertAlpoDropSlots(r,kind);}
 });
 test('the Nursery window and mobile inherit Alpo +1bc/+1a4',async()=>{
- const [{nativeNurseryPropTables},{NATIVE_NURSERY_MODULE_SHA256}]=await Promise.all([import('../../web/native-nursery-prop-construction.js'),import('../../web/native-nursery-construction.js')]);
+ const [{nativeNurseryPropTables},{NATIVE_NURSERY_MODULE_SHA256}]=await Promise.all([import('../../web/petz/native-nursery-prop-construction.js'),import('../../web/petz/native-nursery-construction.js')]);
  const t=nativeNurseryPropTables({container:'Area/Nursery.env',sha256:NATIVE_NURSERY_MODULE_SHA256});
  for(const kind of['window','mobile'])assertAlpoDropSlots(t[kind].root,kind);
 });
@@ -78,7 +78,7 @@ test('every mini-game host and child table inherits Alpo +1bc/+1a4',async()=>{
 test('an obstacle course child answers +1a4 for a dropped toy through the toy\'s own +34 (GetDropTest 4a7890)',async()=>{
  // The toy dispatcher hands obstacle course children to their module, which asks AlpoSprite's
  // GetDropTest; that body reads the dropped toy's midpoint through the toy's own table.
- const [{NATIVE_OBSTACLE_COURSE_CHILD_TABLES,nativeObstacleCourseChildView},{createNativeToyUpdateVirtuals},{registerNativeExeFamilyRoomToy}]=await Promise.all([import('../../web/native-mini-game-obstacle-course-children.js'),import('../../web/native-toy-update-virtuals.js'),import('../../web/native-family-room-toy-construction.js')]);
+ const [{NATIVE_OBSTACLE_COURSE_CHILD_TABLES,nativeObstacleCourseChildView},{createNativeToyUpdateVirtuals},{registerNativeExeFamilyRoomToy}]=await Promise.all([import('../../web/petz/native-mini-game-obstacle-course-children.js'),import('../../web/petz/native-toy-update-virtuals.js'),import('../../web/petz/native-family-room-toy-construction.js')]);
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getShlGlobals:()=>({field2f8:500,field2fc:500})},T=NATIVE_OBSTACLE_COURSE_CHILD_TABLES.button;
  const button=nativeObstacleCourseChildView(world.allocateNativePetConstruction(T.size),'button');Object.assign(button.execution,{field0:T.root,field3b64:{field0:NATIVE_AREA_TABLES.root},field140:10,field144:20,field148:30,field14c:40});
  const toyTables={root:Object.freeze({address:0x7f0000}),host:Object.freeze({address:0x7f0010}),member:Object.freeze({address:0x7f0020})};registerNativeExeFamilyRoomToy(toyTables,'ball');
@@ -90,13 +90,13 @@ test('an obstacle course child answers +1a4 for a dropped toy through the toy\'s
 });
 test('the Enchanted Box and the Haunted Box (roots 65a8, 696c) inherit Alpo +1bc/+1a4',async()=>{
  // Browser real-input drop in the Haunted Mansion: a dropped toy asked the Haunted Box's +1bc.
- const [{nativeEnchantedBoxTables},{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}]=await Promise.all([import('../../web/native-enchanted-box-construction.js'),import('../../web/native-enchanted-box-resource-inventory.js')]);
+ const [{nativeEnchantedBoxTables},{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}]=await Promise.all([import('../../web/petz/native-enchanted-box-construction.js'),import('../../web/petz/native-enchanted-box-resource-inventory.js')]);
  for(const container of['Toyz/Enchanted Box.toy','Toyz/Haunted Box.toy']){const row=NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY.find(r=>r.container===container);assertAlpoDropSlots(nativeEnchantedBoxTables({container,sha256:row.sha256}).root,container);}
 });
 test('the Adoption Center\'s Sprite_Adpt (EXE 5b9e98, ENV 5e34) and its board managers (ENV 5638, 59a8) inherit Alpo +1bc/+1a4',async()=>{
  // Browser real-input drop in the Adoption Center: a released Rubber Star Ball asked the
  // BigBoardManager's +1bc. Each root keeps GetIsInside 4a7bb0 and GetDropTest 4a7890.
- const [{createNativeAdoptionBackgroundConstruction},{constructNativeAdoptionEnvironmentSprite,NATIVE_ADOPTION_SPRITE_TABLES}]=await Promise.all([import('../../web/native-adoption-background-construction.js'),import('../../web/native-adoption-sprite-construction.js')]);
+ const [{createNativeAdoptionBackgroundConstruction},{constructNativeAdoptionEnvironmentSprite,NATIVE_ADOPTION_SPRITE_TABLES}]=await Promise.all([import('../../web/petz/native-adoption-background-construction.js'),import('../../web/petz/native-adoption-sprite-construction.js')]);
  const {heap,world}=fixture(),alloc=n=>world.allocateNativePetConstruction(n),module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'};
  const rows=[['Sprite_Adpt EXE',NATIVE_ADOPTION_SPRITE_TABLES.root],['Sprite_Adpt ENV',constructNativeAdoptionEnvironmentSprite(heap,alloc(0x3d2c),world,module).execution.field0]];
  for(const kind of['post','background'])rows.push([kind,createNativeAdoptionBackgroundConstruction(world).construct(alloc(0x3c84),module,kind).execution.field0]);

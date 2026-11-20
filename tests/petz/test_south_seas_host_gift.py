@@ -14,14 +14,14 @@ class SelectedGift(unittest.TestCase):
                 with self.assertRaises(AssertionError):require_runtime(page,'worker' if actual=='main' else 'main')
 
     def test_default_gift_selection_preserves_observer_code(self):
-     source=(ROOT/'web/native-south-seas-lifecycle.js').read_text()
+     source=(ROOT/'web/petz/native-south-seas-lifecycle.js').read_text()
      observed=lifecycle_observer(source)
      self.assertEqual(observed,lifecycle_observer(source,None))
      self.assertIn('const giftDraw=rand()>>>0,index=giftDraw%7;',observed)
      self.assertNotIn('rolledGiftIndex',observed)
      self.assertNotIn('selectedGiftIndex',observed)
     def test_selected_index_consumes_real_draw_and_unselected_remains_native(self):
-     source=lifecycle_observer((ROOT/'web/native-south-seas-lifecycle.js').read_text(),4)
+     source=lifecycle_observer((ROOT/'web/petz/native-south-seas-lifecycle.js').read_text(),4)
      start=source.index('function makeHost(area){');end=source.index('  const s=host.execution,manager=',start);body=source[start:end]+'return toy;}'
      script=r'''
    import assert from 'node:assert/strict';
@@ -53,7 +53,7 @@ class SelectedGift(unittest.TestCase):
         return result.stdout
 
     def test_selection_consumes_reached_draws_once_and_preserves_seven_way(self):
-        source=(ROOT/'web/native-south-seas-lifecycle.js').read_text();observed=lifecycle_observer(source)
+        source=(ROOT/'web/petz/native-south-seas-lifecycle.js').read_text();observed=lifecycle_observer(source)
         start=observed.index('function makeHost(area){');end=observed.index('  const s=host.execution,manager=',start)
         body=observed[start:end]+'return toy;}'
         self.node(r"""
@@ -96,7 +96,7 @@ result.captured=false;checkpoint();assert.equal(calls,1);
         with self.assertRaises(AssertionError):accept_attachment(bad)
 
     def test_goal_request_reads_live_token_before_insertion_not_retired_arguments(self):
-        observed=lifecycle_observer((ROOT/'web/native-south-seas-lifecycle.js').read_text())
+        observed=lifecycle_observer((ROOT/'web/petz/native-south-seas-lifecycle.js').read_text())
         start=observed.index('if(select)selected.goal=');end=observed.index('  const plan=goal.field40;',start)
         body=observed[start:end]
         self.node(r"""
@@ -170,10 +170,10 @@ assert.equal(saveEligible(world,area,actor,{execution:{field3b64:area}}),true);
     def test_retained_reference_observer_uses_real_allocation_not_row_zero_view(self):
         self.node(r"""
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from './web/native-runtime-memory.js';
-import {createNativeActorStorage} from './web/native-actor-storage.js';
-import {createNativeScriptSpriteConstruction} from './web/native-script-sprite-construction.js';
-import {createNativeScriptAttachmentCore} from './web/native-script-attachment-core.js';
+import {createNativeRuntimeMemory} from './web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from './web/petz/native-actor-storage.js';
+import {createNativeScriptSpriteConstruction} from './web/petz/native-script-sprite-construction.js';
+import {createNativeScriptAttachmentCore} from './web/petz/native-script-attachment-core.js';
 import {retainedTarget} from './tests/petz/native-south-seas-host-gift-fixture.js';
 const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices};
 const make=()=>{const a=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x343c),'script');createNativeScriptSpriteConstruction(a,world).construct(1);a.execution.field3080={};return a;};

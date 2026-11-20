@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativeBallzQuick} from '../../web/native-ballz-quick.js';
+import {createNativeBallzQuick} from '../../web/petz/native-ballz-quick.js';
 test('original Pouncer BallzQuick loads actual BHD in interior automatic storage and retires independent owners',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor})=>{
  const before=heap.diagnostics(),stack=heap.stackDiagnostics(),raw=heap.registerStackStorage(new Uint8Array(2504).fill(0xa5)),api=createNativeBallzQuick(world),source=actor.execution.field3080,quick=api.construct(heap.bytes(raw,32,2440),source);assert.equal(quick.field150,source.field150);assert.ok(quick.field150>0);assert.notEqual(quick.field10,source.field10);assert.notEqual(quick.field164,source.field164);assert.equal(quick.field164.fieldc,0);assert.ok(quick.field188.slice(0,quick.field150).some(n=>n!==0));assert.ok(raw.slice(0,32).every(n=>n===0xa5));assert.ok(raw.slice(2472).every(n=>n===0xa5));context.diagnostic(`actual original Quick BHD ${quick.field150} balls; independent library/header and automatic interior receiver`);api.destroy(quick);heap.releaseStackStorage(raw);assert.deepEqual(heap.diagnostics(),before);assert.deepEqual(heap.stackDiagnostics(),stack);
 }}));

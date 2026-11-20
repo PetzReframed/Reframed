@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionBackgroundConstruction} from '../../web/native-adoption-background-construction.js';
-import {createNativeAdoptionBackgroundUpdate} from '../../web/native-adoption-background-update.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionBackgroundConstruction} from '../../web/petz/native-adoption-background-construction.js';
+import {createNativeAdoptionBackgroundUpdate} from '../../web/petz/native-adoption-background-update.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'},ctor=createNativeAdoptionBackgroundConstruction(world),parent=ctor.construct(world.allocateNativePetConstruction(0x3c84),module),post=ctor.construct(world.allocateNativePetConstruction(0x3c84),module,'post');post.execution.field3c74=parent;parent.execution.field3c6c=post;return{heap,world,parent,post,api:createNativeAdoptionBackgroundUpdate(world)};}
 test('captured local input method obeys live button gates and rejects foreign Host identity',()=>{
  const f=fixture(),host=f.post.execution.field3430.field0;let calls=0;f.world.getShlGlobals=()=>{calls++;return{flag2da:0};};f.post.execution.field0={address:1};f.api.invoke(f.post,host,0);assert.equal(calls,1);assert.equal(f.heap.stackDiagnostics().frames,0);

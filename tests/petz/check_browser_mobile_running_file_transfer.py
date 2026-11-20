@@ -37,7 +37,7 @@ def zero(s):
 
 def wait_mobile_playing(page,errors,activations):
  # Await module import separately; all readiness sampling is synchronous.
- page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+ page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
  deadline=time.monotonic()+240;attempts=0;last_attempt=-1e9
  while time.monotonic()<deadline:
   current=page.evaluate('entryModule.applicationSession.snapshot()')

@@ -15,7 +15,7 @@ from tests.petz.check_browser_native_room_inventory import (
 SOUND = "const sound=(actor,index)=>scratch(actor,20,(h,raw,v)=>invoke(actor,actor.execution.field0,0x2a4,v.record(0,20),index,0,100,0,0));"
 OBSERVED_SOUND = "const sound=(actor,index)=>scratch(actor,20,(h,raw,v)=>{const out=v.record(0,20),result=invoke(actor,actor.execution.field0,0x2a4,out,index,0,100,0,0);world.observeSalonShowerSound?.(actor,out,index,0,100,0,0);return result;});"
 INSTALL = """async(R,C,G)=>{
- const {createNativeSoundCache}=await import('/native-sound-cache.js');
+ const {createNativeSoundCache}=await import('/petz/native-sound-cache.js');
  const {world,heap}=R.owners;G.showerSounds=[];
  world.observeSalonShowerSound=(actor,out,index,loop,volume,pan,frequency)=>{
   const area=world.global66a820,sh=area.fieldc90;
@@ -37,7 +37,7 @@ def run(browser, origin, runtime, evidence):
         paths = list((ROOT/'web').rglob('*.js')) + [Path(__file__), ROOT/'tests/petz/check_browser_native_room_inventory.py', ORIGINAL]
         return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     before = hashes()
-    source = (ROOT/'web/native-salon-props.js').read_bytes()
+    source = (ROOT/'web/petz/native-salon-props.js').read_bytes()
     assert source.count(SOUND.encode()) == 1
     observed = source.replace(SOUND.encode(), OBSERVED_SOUND.encode())
     proof = {'runtime': runtime, 'before': before, 'servedObserverSha256': hashlib.sha256(observed).hexdigest(), 'requests': 0}
@@ -61,7 +61,7 @@ def run(browser, origin, runtime, evidence):
                 page.wait_for_timeout(75)
             raise AssertionError({'timeout':expression,'status':status})
         def ready():
-            page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+            page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
             poll("()=>entryModule.applicationSession.snapshot().phase==='playing'&&entryModule.applicationSession.snapshot().application.tick>=20")
             native(page,OBSERVE)
             native(page,INSTALL)

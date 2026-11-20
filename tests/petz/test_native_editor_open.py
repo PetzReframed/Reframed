@@ -1,6 +1,6 @@
 """Original Editor opening a playscene and the wizard state kept between entries.
 
-Pins the bodies ported in web/native-editor-open.js (1000fc80, 100101a0 with its
+Pins the bodies ported in web/petz/native-editor-open.js (1000fc80, 100101a0 with its
 catch, 1000d910, Restore's 1000cc1e..1000ccdb with its catch, 1000ca80) and the
 Outline StreamIn 100013d0 in native-editor-outline.js against the verified
 Editor.env and (when present) the system MSVCIRT.dll.

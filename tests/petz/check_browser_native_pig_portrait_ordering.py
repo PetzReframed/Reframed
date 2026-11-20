@@ -21,14 +21,14 @@ MENU_PICTURE = MENU_PICTURE.replace('canvas[data-menu-picture]', '[data-menu-hig
 LIVE_METADATA = r'''(R,C,G)=>{const {heap,world,manager}=R.owners;return manager.actors.slice(0,manager.actorCount).flatMap(a=>{try{const s=a.execution,info=s.field4b64,b=heap.bytes(info.field5bbb4.field8);return[{name:String.fromCharCode(...b.subarray(0,b.indexOf(0))),id:s.field3694&65535,partner:(s.field4900<<16)>>16,mother:(s.field4902<<16)>>16,state:s.field3d04,inCurrentArea:s.field3b58?.fieldc===world.global66a820,hostToken:heap.token(s.field3b64),rect:[s.field140,s.field144,s.field148,s.field14c]}];}catch{return [];}});}'''
 LIVE_NAME = '''(R,C,G,name)=>{const {heap,manager}=R.owners;return manager.actors.slice(0,manager.actorCount).some(a=>{try{const b=heap.bytes(a.execution.field4b64.field5bbb4.field8);return String.fromCharCode(...b.subarray(0,b.indexOf(0)))===name;}catch{return false;}});}'''
 INSTALL = r'''async R=>{
- const {createNativeBallzDrawing}=await import('/native-ballz-drawing.js');
+ const {createNativeBallzDrawing}=await import('/petz/native-ballz-drawing.js');
  const {world,heap}=R.owners, old=world.drawNativeBallz459140,had=Object.hasOwn(world,'drawNativeBallz459140'),draw=createNativeBallzDrawing(world).draw,rows=[];
  world.drawNativeBallz459140=(actor,model,...args)=>{const bytes=heap.bytes(model,0x78e8,1),n=model.field150+model.field10c0,b=heap.bytes(actor.execution.field4b64.field5bbb4.field8),pose=args[2],row={name:String.fromCharCode(...b.subarray(0,b.indexOf(0))),id:actor.execution.field3694&65535,partner:(actor.execution.field4900<<16)>>16,mother:(actor.execution.field4902<<16)>>16,fitScale:[pose.field14,pose.field3c],snapshotSize:[args[0].field14-32,args[0].field18-32],before:bytes[0],orderBefore:Array.from(model.field9a20.slice(0,n))};
  try{return old?old(actor,model,...args):draw(actor,model,...args);}finally{row.after=bytes[0];row.orderAfter=Array.from(model.field9a20.slice(0,n));rows.push(row);}};
  R.owners.world.portraitOrderCheck={rows,restore(){if(had)world.drawNativeBallz459140=old;else delete world.drawNativeBallz459140;}};
 }'''
 ORDER_CHECK = r"""async(R,C,G,names)=>{
- const {world,heap,manager}=R.owners,{createNativePetPicture}=await import('/native-pet-picture.js'),capture=createNativePetPicture(world).capture,record=[];const {createNativeBallzDrawing}=await import('/native-ballz-drawing.js');
+ const {world,heap,manager}=R.owners,{createNativePetPicture}=await import('/petz/native-pet-picture.js'),capture=createNativePetPicture(world).capture,record=[];const {createNativeBallzDrawing}=await import('/petz/native-ballz-drawing.js');
  const captured=[46, 45, 24, 36, 44, 40, 43, 35, 34, 60, 61, 59, 33, 37, 62, 47, 58, 57, 31, 49, 42, 84, 48, 20, 19, 12, 0, 22, 21, 16, 50, 54, 96, 93, 30, 6, 79, 91, 7, 23, 88, 94, 97, 53, 18, 86, 98, 52, 92, 13, 4, 85, 95, 89, 51, 9, 28, 81, 87, 90, 5, 80, 29, 3, 11, 10, 27, 25, 63, 1, 2, 26, 78, 77, 32, 56, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 65, 8, 82, 83, 39, 14, 15, 38, 64, 17, 41, 55];
  for(const name of names){const actor=manager.actors.slice(0,manager.actorCount).find(a=>{try{const b=heap.bytes(a.execution.field4b64.field5bbb4.field8);return String.fromCharCode(...b.subarray(0,b.indexOf(0)))===name;}catch{return false;}});if(!actor)throw Error('Missing actual pet '+name);
   const info=actor.execution.field4b64,ballz=actor.execution.field3080,total=ballz.field150+ballz.field10c0,initial=Array.from(ballz.field9a20.slice(0,total)),pose=Array.from(heap.bytes(info,0x44f0,0x134));
@@ -55,7 +55,7 @@ def main():
  if not 1<=len(args.names)<=2:parser.error('--names requires one or two names')
  out=args.out/args.runtime;out.mkdir(parents=True,exist_ok=True)
  paths=[args.pets/(n+'.pet') for n in args.names]
- sources=[ROOT/'web'/n for n in ['native-pet-picture.js','native-ballz-drawing.js','native-ballz-storage.js','native-ballz-draw-order.js']]
+ sources=[ROOT/'web'/('shared' if (ROOT/'web'/'shared'/n).is_file() else 'petz')/n for n in ['native-pet-picture.js','native-ballz-drawing.js','native-ballz-storage.js','native-ballz-draw-order.js']]
  pin=lambda files:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
  before=pin(paths+sources);result={'runtime':args.runtime,'pinsBefore':before};session=None
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'pigsBunnies':True})
@@ -132,7 +132,7 @@ def main():
     for name in args.names:
      stored=native(page,STORED,name+'.pet');assert stored and stored['picture'];dib=stored['picture'];save_png(dib,out/(name+'-stored.png'))
      # Inspect the native menu without returning a pet (which retakes its picture).
-     native(page,"async R=>{const {createNativeCasePetPopup}=await import('/native-case-pet-popup.js');createNativeCasePetPopup(R.owners.world).show(R.owners.world.global66ab54,0);}")
+     native(page,"async R=>{const {createNativeCasePetPopup}=await import('/petz/native-case-pet-popup.js');createNativeCasePetPopup(R.owners.world).show(R.owners.world.global66ab54,0);}")
      session.poll("()=>document.querySelector('[data-native-popup=true]')!==null",timeout=60)
      row=named_row(page.locator('[data-native-popup=true]'),name);box=row.bounding_box();page.mouse.move(box['x']+box['width']/2,box['y']+min(8,box['height']/2));session.poll("()=>document.querySelector('[data-native-popup=true] [data-menu-highlight=true] canvas[data-menu-picture]')!==null",timeout=60)
      shown=page.evaluate(MENU_PICTURE);converted=list(dib);converted[1012:1016]=palette;converted[40:25960]=[243 if v==253 else v for v in converted[40:25960]]

@@ -6,12 +6,12 @@
 // (*-twelfth-reference.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRawFrameStorage } from '../../web/native-raw-frame-storage.js';
-import * as NEW_EARS from '../../web/native-raw-ears-feet.js';
+import { createNativeRawFrameStorage } from '../../web/petz/native-raw-frame-storage.js';
+import * as NEW_EARS from '../../web/petz/native-raw-ears-feet.js';
 import * as OLD_EARS from './native-raw-ears-feet-twelfth-reference.js';
-import * as NEW_FACE from '../../web/native-raw-face-head.js';
+import * as NEW_FACE from '../../web/petz/native-raw-face-head.js';
 import * as OLD_FACE from './native-raw-face-head-twelfth-reference.js';
-import * as NEW_ALIGN from '../../web/native-raw-frame-alignment.js';
+import * as NEW_ALIGN from '../../web/petz/native-raw-frame-alignment.js';
 import * as OLD_ALIGN from './native-raw-frame-alignment-twelfth-reference.js';
 
 function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFilmstripLoading} from '../../web/native-filmstrip-loading.js';
-import {createNativeFilmstripBuildDib} from '../../web/native-filmstrip-build-dib.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeFilmstripBuildDib} from '../../web/petz/native-filmstrip-build-dib.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},strip=createNativeFilmstripLoading(world).construct(world.allocateNativePetConstruction(0x150),null),locks=[];world.globalLock=h=>{locks.push(h);return h;};return{heap,world,strip,locks,api:createNativeFilmstripBuildDib(world)};}
 function dib(width,height,rows){const stride=(width*3+3)&~3,raw=new Uint8Array(40+stride*Math.abs(height)),v=new DataView(raw.buffer);v.setUint32(0,40,true);v.setInt32(4,width,true);v.setInt32(8,height,true);v.setUint16(14,24,true);rows.forEach((r,i)=>raw.set(r,40+i*stride));return raw;}
 test('BuildFromDib copies padded original rows, reverses requested rows and retains global lock',()=>{const f=fixture(),input=dib(1,2,[[1,2,3],[4,5,6]]);assert.equal(f.api.build(f.strip,input,1),true);assert.deepEqual([...f.heap.bytes(f.strip.field11c.fieldc)],[4,5,6,1,2,3]);assert.equal(f.strip.fieldc,2);assert.equal(f.strip.field11c.field20,1);assert.deepEqual(f.locks,[input]);input.fill(0);assert.deepEqual([...f.heap.bytes(f.strip.field11c.fieldc)],[4,5,6,1,2,3]);});

@@ -1,4 +1,4 @@
-import { createNativeLocomotionAction } from "/native-locomotion-action.js";
+import { createNativeLocomotionAction } from "/petz/native-locomotion-action.js";
 
 export default async function (test, equal, assert) {
   const fixture = () => {

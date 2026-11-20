@@ -99,12 +99,12 @@ with sync_playwright() as p:
     print("PASS fur controls, required sizing, fixed lookup, texture toggle, scrubbing and exact opt-out", flush=True)
 
     result = page.evaluate("""async () => {
-      const {NativeFuzzLookup} = await import('/ball-surface.js');
-      const {NativeLineFuzzLookup} = await import('/line-surface.js');
-      const {preparePaintballFrames} = await import('/paintball-geometry.js');
-      const {rasterNativePaintball,paintballClipGeometry} = await import('/paintball-surface.js');
-      const {rasterEye,rasterNativeEye} = await import('/eyelids.js');
-      const {prepareBodyModel, BaseTexturePreview, bodyTextureRequests} = await import('/texture-body.js');
+      const {NativeFuzzLookup} = await import('/petz/ball-surface.js');
+      const {NativeLineFuzzLookup} = await import('/petz/line-surface.js');
+      const {preparePaintballFrames} = await import('/petz/paintball-geometry.js');
+      const {rasterNativePaintball,paintballClipGeometry} = await import('/petz/paintball-surface.js');
+      const {rasterEye,rasterNativeEye} = await import('/petz/eyelids.js');
+      const {prepareBodyModel, BaseTexturePreview, bodyTextureRequests} = await import('/petz/texture-body.js');
       const get = async url => {
         const response = await fetch(url);
         if (!response.ok) throw Error(`Asset failed: ${response.status} ${url}`);

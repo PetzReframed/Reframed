@@ -12,15 +12,15 @@ from petz.server import handler_for,PetzHTTPServer
 
 # Valid 2x2, 24-bit PetzPix BMP; generated fixture, no external photo.
 PHOTO=bytes([0x42,0x4d,70,0,0,0,0,0,0,0,54,0,0,0,40,0,0,0,2,0,0,0,2,0,0,0,1,0,24,0,0,0,0,0,16,0,0,0])+bytes(16)+bytes([9,8,7,6,5,4,0,0,3,2,1,0,1,2,0,0])
-SEED="""async bytes=>{const {openBrowserNativePhotoStorage}=await import('/browser-native-photo-storage.js'),s=await openBrowserNativePhotoStorage();try{await s.commit({name:'petz0.bmp',bytes:Uint8Array.from(bytes),stat:{ctime:1700000100,mtime:1700000200},expectedId:null});}finally{s.close();}}"""
-READ="""async()=>{const {openBrowserNativePhotoStorage}=await import('/browser-native-photo-storage.js'),s=await openBrowserNativePhotoStorage();try{return(await s.loadFiles()).map(f=>({path:f.path,id:f.id,stat:f.stat,bytes:Array.from(f.bytes)}));}finally{s.close();}}"""
+SEED="""async bytes=>{const {openBrowserNativePhotoStorage}=await import('/shared/browser-native-photo-storage.js'),s=await openBrowserNativePhotoStorage();try{await s.commit({name:'petz0.bmp',bytes:Uint8Array.from(bytes),stat:{ctime:1700000100,mtime:1700000200},expectedId:null});}finally{s.close();}}"""
+READ="""async()=>{const {openBrowserNativePhotoStorage}=await import('/shared/browser-native-photo-storage.js'),s=await openBrowserNativePhotoStorage();try{return(await s.loadFiles()).map(f=>({path:f.path,id:f.id,stat:f.stat,bytes:Array.from(f.bytes)}));}finally{s.close();}}"""
 def idle(page):
- page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+ page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
  page.wait_for_function("()=>entryModule.applicationSession?.snapshot().phase==='idle'",timeout=30000)
  state=page.evaluate('entryModule.applicationSession.snapshot()');assert state['phase']=='idle' and state['application'] is None,state
  # No engine worker; the picture codec's worker (browser-picture-keep-worker.js), started for a photo's JPEG XL package
  # and ended a few seconds after its last job, is not the engine.
- assert not [w.url for w in page.workers if not w.url.endswith('/browser-picture-keep-worker.js')],[w.url for w in page.workers]
+ assert not [w.url for w in page.workers if not w.url.endswith('/shared/browser-picture-keep-worker.js')],[w.url for w in page.workers]
  assert page.get_by_role('button',name='Run',exact=True).is_visible()
  return state
 
@@ -70,7 +70,7 @@ def run(browser,origin,out):
 
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,default=Path('local/idle-file-transfer'));a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True)
- paths=[Path('web')/n for n in ['native-application-page.js','browser-application-menu-platform.js','browser-player-transfer-panel.js','browser-player-backup.js','browser-native-photo-storage.js']];pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths};before=pins()
+ paths=[Path('web')/'petz'/n for n in ['native-application-page.js','browser-application-menu-platform.js','browser-player-transfer-panel.js','browser-player-backup.js','browser-native-photo-storage.js']];pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths};before=pins()
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False})
  class Handler(base):
   def log_message(self,*args):pass

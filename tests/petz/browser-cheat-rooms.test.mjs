@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserCheatRooms} from '../../web/browser-cheat-rooms.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {registerNativeSceneAreaTables} from '../../web/native-scene-area-tables.js';
+import {createBrowserCheatRooms} from '../../web/petz/browser-cheat-rooms.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {registerNativeSceneAreaTables} from '../../web/petz/native-scene-area-tables.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},saved=new Map();let reads=0;
  const storage={getItem:k=>{reads++;return saved.get(k)??null;},setItem:(k,v)=>saved.set(k,v)};
  const room=key=>{const area=createNativeAreaStorage(heap,world.allocateNativePetConstruction(0xaf4)),root={};registerNativeSceneAreaTables(key,{root,download:{},banner:{}});area.field0=root;heap.bytes(area,0x694,1)[0]=1;area.field690=world.allocateNativePetConstruction(36);return area;};

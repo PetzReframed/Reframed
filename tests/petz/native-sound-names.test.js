@@ -1,4 +1,4 @@
-import { createNativeSoundNames, NativeSoundNameError } from "/native-sound-names.js";
+import { createNativeSoundNames, NativeSoundNameError } from "/petz/native-sound-names.js";
 
 export default async function(test, equal, assert) {
   function fixture(lines = ["header\n", "bark.wav\n", "purr.wav\n"], fields = {}) {

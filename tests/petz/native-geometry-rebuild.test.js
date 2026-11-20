@@ -1,5 +1,5 @@
-import { createNativeGeometryRebuild } from "/native-geometry-rebuild.js";
-import { createNativeCartesianPoseFrame } from "/native-cartesian-pose-cache.js";
+import { createNativeGeometryRebuild } from "/petz/native-geometry-rebuild.js";
+import { createNativeCartesianPoseFrame } from "/petz/native-cartesian-pose-cache.js";
 
 function fixture() {
   const actor = {}, calls = [], master = {}, clothing = { name: "root clothes" };

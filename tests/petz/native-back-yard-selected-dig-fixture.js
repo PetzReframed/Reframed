@@ -1,17 +1,17 @@
-import {createNativePetCasePosition} from '../../web/native-pet-case-position.js';
-import {createNativePettingContact} from '../../web/native-petting-contact.js';
-import {nativeBallScreenPoint} from '../../web/eyelids.js';
+import {createNativePetCasePosition} from '../../web/petz/native-pet-case-position.js';
+import {createNativePettingContact} from '../../web/petz/native-petting-contact.js';
+import {nativeBallScreenPoint} from '../../web/petz/eyelids.js';
 // Explicit selected-goal integration fixture. Never a public/natural-goal claim.
-import {createNativePetRestoredAdmission} from '../../web/native-pet-restored-admission.js';
-import {createNativeAlpoEventSound} from '../../web/native-alpo-event-sound.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {createNativeGoalInsertion} from '../../web/native-goal-insertion.js';
-import {getNativeGoalRegistry} from '../../web/native-behavior-registry.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {isNativeHoleTable,createNativeSpriteHole} from '../../web/native-sprite-hole.js';
+import {createNativePetRestoredAdmission} from '../../web/petz/native-pet-restored-admission.js';
+import {createNativeAlpoEventSound} from '../../web/petz/native-alpo-event-sound.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativeGoalInsertion} from '../../web/petz/native-goal-insertion.js';
+import {getNativeGoalRegistry} from '../../web/petz/native-behavior-registry.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {isNativeHoleTable,createNativeSpriteHole} from '../../web/petz/native-sprite-hole.js';
 
 export function observe(R,id){
  const {world,manager}=R.owners,area=world.global66a820;

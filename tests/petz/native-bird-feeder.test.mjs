@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeBirdFeeder,nativeBirdFeederTables,nativeBirdFeederBirdView} from '../../web/native-bird-feeder.js';
-import {createNativeFilmstripLoading} from '../../web/native-filmstrip-loading.js';
-import {createNativeAlpoDropTargets} from '../../web/native-alpo-drop-targets.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeBirdFeeder,nativeBirdFeederTables,nativeBirdFeederBirdView} from '../../web/petz/native-bird-feeder.js';
+import {createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeAlpoDropTargets} from '../../web/petz/native-alpo-drop-targets.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
 const module={container:'Toyz/Bird Feeder.toy',sha256:'4ad969267f0caf633fec07b37a08ba7159d06f33785fef48b84578c0e25c6699'};
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),error={},world={...heap.hostServices,getNativeBirdFeederStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getRawMemoryErrorState:()=>error,reportRawMemoryDiagnostic(){},global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1,field368:0})},api=createNativeBirdFeeder(world),raw=world.allocateNativePetConstruction(0x3c8c),actor=api.constructBird(raw,module);return{heap,world,api,raw,actor,s:actor.execution};}
 test('BirdFeederBird actual constructor, canonical raw roundtrip and destructor preserve untouched center/padding',()=>{const f=fixture(),t=nativeBirdFeederTables(module).bird;assert.equal(f.s.field0,t.root);assert.equal(f.s.field3430.field0,t.host);assert.equal(f.s.field3c80.field0,t.head);assert.equal(nativeBirdFeederBirdView(f.raw),f.actor);assert.ok(f.raw.subarray(0x3c70,0x3c78).every(x=>x===0xa5));assert.ok(f.raw.subarray(0x3c7e,0x3c80).every(x=>x===0xa5));for(const n of[0x3665,0x3667,0x3668,0x3669,0x366a,0x3c6c,0x3c7c,0x3c7d])assert.equal(f.raw[n],0);f.api.deleteActor(f.actor,1);assert.equal(f.heap.diagnostics().heapAllocations,0);assert.equal(f.heap.stackDiagnostics().frames,0);});

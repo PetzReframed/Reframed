@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {mirrorBrowserAudioState} from '../../web/browser-remote-audio.js';
-import {createBrowserBallzPoseFrames} from '../../web/browser-ballz-pose-frames.js';
-import {createBrowserFrameMotionCapture} from '../../web/browser-frame-motion.js';
-const read=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8');
+import {mirrorBrowserAudioState} from '../../web/petz/browser-remote-audio.js';
+import {createBrowserBallzPoseFrames} from '../../web/petz/browser-ballz-pose-frames.js';
+import {createBrowserFrameMotionCapture} from '../../web/petz/browser-frame-motion.js';
+const read=name=>readFileSync(new URL('../../web/petz/'+name,import.meta.url),'utf8');
 const applicationSource=read('browser-native-application.js'),hostSource=read('browser-native-application-host.js');
 const closeBody=applicationSource.slice(applicationSource.indexOf('function closeReady('),applicationSource.indexOf('// The requested (else current) scene name'));
 

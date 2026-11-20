@@ -2,7 +2,7 @@
 
 A pet keeps its name when another player adopts it, so the name one player typed is shown to
 strangers. NameFilter.blocked(text) says whether a name contains a word of the blocked lists in
-name_filter_words.py. web/browser-rehoming-name-filter.js is the same check for the browser, given
+name_filter_words.py. web/petz/browser-rehoming-name-filter.js is the same check for the browser, given
 the same rules by the server (rules()); tests run both over the same samples. The server's answer is
 the one that counts.
 

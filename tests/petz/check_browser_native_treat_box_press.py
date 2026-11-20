@@ -28,7 +28,7 @@ PILE = {'Olive Treat Dish': 17, 'Popcorn Treat Box': 14, 'Cotton Candy Treat Box
 BODY = {'Olive Treat Dish': 39, 'Popcorn Treat Box': 57, 'Cotton Candy Treat Box': 57}
 # Floor spots in client pixels, clear of the Case: four per row.
 SPOTS = [(480 + 130 * (i % 4), 470 + 150 * (i // 4)) for i in range(12)]
-STATE = r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m}=R.owners,all=m.actors.slice(0,m.actorCount).filter(Boolean),kind=x=>nativeFamilyRoomToyKind(x.execution.field0),rect=s=>[s.field140,s.field144,s.field148,s.field14c];
+STATE = r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{world:w,heap:h,manager:m}=R.owners,all=m.actors.slice(0,m.actorCount).filter(Boolean),kind=x=>nativeFamilyRoomToyKind(x.execution.field0),rect=s=>[s.field140,s.field144,s.field148,s.field14c];
  const boxes=all.filter(x=>kind(x)==='tbox'&&x.execution.field3b64===w.global66a820).map(x=>{const s=x.execution,host=s.field3430,inside=Array.from({length:host.field114},(_,i)=>h.readPointer(host.field110,i*4)).filter(Boolean);
   return{module:s.field0.module.container.slice(5,-4),token:h.token(x),rect:rect(s),inner:[s.field3c68,s.field3c6c,s.field3c70,s.field3c74],treats:inside.map(t=>({token:h.token(t),rect:rect(t.execution),grab:[t.execution.field3bb0,t.execution.field3bb4,t.execution.field3bb8,t.execution.field3bbc]}))};});
  const held=w.global66a088.fieldc;

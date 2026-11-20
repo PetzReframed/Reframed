@@ -41,7 +41,7 @@ STATE = r"""R=>{const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlob
   toys:all.filter(a=>['Toyz/Hermit Crab.toy','Toyz/Wicker Basket.toy'].includes(a.execution.field0?.module?.container)).map(toy),
   cat:cat?{state:cat.stateMachine.field4,rect:[cat.execution.field140,cat.execution.field144,cat.execution.field148,cat.execution.field14c],host:tok(cat.execution.field3b64),held:cat.execution.field3c38===w.global66a338,deferred:cat.execution.flag4a7c}:null};}"""
 # The cat's own +318 point and its +328 rectangle of the basket (as StateDropped tests them).
-FIT = r"""async(R,C,G,token)=>{const{createNativePetState10}=await import('/native-pet-state10.js'),{createNativePetRelativePoint}=await import('/native-pet-relative-point.js');
+FIT = r"""async(R,C,G,token)=>{const{createNativePetState10}=await import('/petz/native-pet-state10.js'),{createNativePetRelativePoint}=await import('/petz/native-pet-relative-point.js');
  const{world:w,heap:h,manager:m}=R.owners,all=m.actors.slice(0,m.actorCount).filter(Boolean),cat=all.find(a=>(a.execution.field3694&65535)===3004),basket=all.find(a=>h.token(a)===token);
  const p=createNativePetRelativePoint(w).relativePoint(cat,{},cat),r=createNativePetState10(w).invoke(cat,cat.execution.field0,0x328,{},basket);
  return{p:[p.field0,p.field4],r:[r.field0,r.field4,r.field8,r.fieldc]};}"""
@@ -57,7 +57,7 @@ def run(browser, origin, runtime):
         page.on('pageerror', lambda error: errors.append(getattr(error, 'stack', None) or str(error)))
         page.on('worker', lambda worker: worker.on('console', lambda message: errors.append(message.text) if message.type == 'error' else None))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=240):
             until = time.monotonic() + timeout

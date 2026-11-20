@@ -7,7 +7,7 @@ class PairedGoalEvidence(unittest.TestCase):
  def test_complete_bodies_registry_tables_and_call_arguments(self):
   exe=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
   read=lambda a,n:exe.get_data(a-0x400000,n)
-  source=(Path(__file__).parents[2]/'web/native-behavior-registry-data.js').read_text(encoding='utf-8')
+  source=(Path(__file__).parents[2]/'web/petz/native-behavior-registry-data.js').read_text(encoding='utf-8')
   registry=json.JSONDecoder().raw_decode(source.split('Object.freeze(',1)[1])[0]['goal']
   decoder=capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32)
   rows=[

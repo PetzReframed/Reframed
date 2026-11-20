@@ -26,7 +26,7 @@ ACTOR=CAT_ACTOR.replace('===3004','>=3000&&(a.execution.field3694&65535)<4000')
 PET=CAT_PET.replace('===3004','>=3000&&(a.execution.field3694&65535)<4000')
 STATE=FEED_STATE.replace(FEED_BOX,BOX).replace(CAT_ACTOR,ACTOR)
 TABLE="R=>{"+ACTOR+"if(!a)return null;const b=R.owners.heap.bytes(a.execution.field4b64,0x50,0x960),d=new DataView(b.buffer,b.byteOffset,b.length);return Array.from({length:120},(_,r)=>[0,4,8,12,16].map(o=>d.getInt32(r*20+o,true)));}"
-LESSON=r"""async R=>{const {createNativePetStateLocomotion}=await import('/native-pet-state-locomotion.js'),{createNativePetRestoredAdmission}=await import('/native-pet-restored-admission.js');"""+ACTOR+r"""
+LESSON=r"""async R=>{const {createNativePetStateLocomotion}=await import('/petz/native-pet-state-locomotion.js'),{createNativePetRestoredAdmission}=await import('/petz/native-pet-restored-admission.js');"""+ACTOR+r"""
  if(!a)return null;const s=a.execution,g=s.field3d50.field14[0],facing=createNativePetStateLocomotion(world).invoke(a,s.field0,0x374,a)>0,x=facing?s.field148+60:s.field140-60;
  return{goals:s.field3d50.field14.filter(g=>g.field4>0).map(g=>[g.field4,g.field38]),tick:world.getShlGlobals().field368,goal:g.field4,step:g.field3c,plan:g.field40?.field4,phase:g.field40?.field38,attempt:g.field134,session:world.global66a338.execution.field3cc0,row:[s.field3e24,s.field3e28,s.field3e2c],spot:[x,Math.max(s.field144+10,createNativePetRestoredAdmission(world).floor(world.global66a820,world.global66a820.field0,{field0:x,field4:s.field144})+15)]};}"""
 LIVE="(R,C,G)=>{"+ACTOR+"const s=a.execution,g=s.field3d50.field14[0],o=G.healthyLesson,held=world.global66a088.fieldc;return{updates:o.updates,held:held?R.owners.heap.token(held):null,goal:g.field4,step:g.field3c,plan:g.field40?.field4,phase:g.field40?.field38,session:world.global66a338.execution.field3cc0,row:[s.field3e24,s.field3e28,s.field3e2c],performed:o.performed.length};}"
@@ -54,7 +54,7 @@ def run(browser,origin,runtime):
   page=context.new_page();errors=[]
   page.on('pageerror',lambda e:errors.append(getattr(e,'stack',None)or str(e)))
   page.on('worker',lambda w:w.on('console',lambda m:errors.append(m.text)if m.type=='error'else None))
-  page.goto(origin+('/?runtime=main'if runtime=='main'else'/'));page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+  page.goto(origin+('/?runtime=main'if runtime=='main'else'/'));page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   def poll(expression,arg=None,timeout=240):
    until=time.monotonic()+timeout
    while time.monotonic()<until:
@@ -202,7 +202,7 @@ def run(browser,origin,runtime):
   save_petz(page)
   poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>!e.hidden&&e.textContent==='Saved 1 pet in this browser.')",timeout=60)
   print(json.dumps({'stage':'saved','rows':len(learned),'runtime':runtime}),flush=True)
-  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+  page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   start_game()
   print(json.dumps({'stage':'restarted','runtime':runtime}),flush=True)
   if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')

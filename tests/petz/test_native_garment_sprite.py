@@ -1,5 +1,5 @@
-"""Byte evidence for the garment sprites (web/native-garment-sprite.js) and the Salon's
-dressing and undressing (web/native-clothing-slots.js, the pet input phase 4d2860).
+"""Byte evidence for the garment sprites (web/petz/native-garment-sprite.js) and the Salon's
+dressing and undressing (web/petz/native-clothing-slots.js, the pet input phase 4d2860).
 
 Pins the Sprite_Clot_Flat constructor (496bb0), its EXE tables against ToySprite's, each
 bundled Flat module's GetSprite stores and table overrides, InitToy 496e40, InitClot 4968d0,

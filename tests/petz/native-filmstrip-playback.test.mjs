@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeTextureBitmapStorage} from '../../web/native-texture-bitmap.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {nativeStackStorage} from '../../web/native-stack-storage.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeTextureBitmapStorage} from '../../web/petz/native-texture-bitmap.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativeStackStorage} from '../../web/petz/native-stack-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},alloc=world.allocateNativePetConstruction,film=createNativeTextureBitmapStorage(alloc(0x150)),stack=nativeStackStorage(alloc(0xa4));stack.words=alloc(32);film.field114=stack;film.field112=-1;
  const shared={field84:alloc(8),field88:2};const sprites=[['RestingA',0,2],['GrabbedA',2,3]].map(([name,start,count])=>{const v=createNativeHeapRecordViews(heap,alloc(32));v.pointers.add(16);const row=v.record(0,32);row.field10=heap.registerStaticStorage(new TextEncoder().encode(name+'\0'));row.field14=start;row.field1c=count;return row;});heap.pointerWords(shared.field84).forEach((_,i)=>{heap.pointerWords(shared.field84)[i]=sprites[i];});film.field148=shared;
  return {heap,world,film,stack,sprites,api:createNativeFilmstripPlayback(world)};}

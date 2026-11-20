@@ -28,7 +28,7 @@ from tests.petz.test_native_kitchen_cabinet_door_edges import sequences, door_ed
 GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
 CABINET = 3  # D, Kitchen +c78
 CELL = 2  # lower-left
-FILL = """async(R,C,G,[name,cell])=>{const {createNativeKitchenCabinet}=await import('/native-kitchen-cabinet.js');const {world,heap}=R.owners,cabinet=world.global66a820.fieldc78,api=createNativeKitchenCabinet(world);
+FILL = """async(R,C,G,[name,cell])=>{const {createNativeKitchenCabinet}=await import('/petz/native-kitchen-cabinet.js');const {world,heap}=R.owners,cabinet=world.global66a820.fieldc78,api=createNativeKitchenCabinet(world);
  const rect=(a,o)=>{const b=heap.bytes(a,o,16),d=new DataView(b.buffer,b.byteOffset,16);return[0,4,8,12].map(n=>d.getInt32(n,true));};
  const toy=api.fillToy(cabinet.execution.field3430,name,0,cell);api.fixRects(cabinet,1);
  return{module:toy.execution.field0?.module?.container??null,rect:rect(toy,0x140),cabinet:rect(cabinet,0x140),toyz:rect(cabinet,0x3c80),state:cabinet.execution.field353c};}"""
@@ -77,7 +77,7 @@ def run(browser, origin, runtime, out_dir, label):
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=400):
             until = time.monotonic() + timeout
@@ -132,7 +132,7 @@ def run(browser, origin, runtime, out_dir, label):
                     shown += 1
         page.screenshot(path=str(out_dir / f'{label}-page.png'))
         assert not errors, errors
-        return {'runtime': 'worker' if any(w.url.split('?')[0].endswith('/browser-native-application-worker.js') for w in page.workers) else 'main',
+        return {'runtime': 'worker' if any(w.url.split('?')[0].endswith('/petz/browser-native-application-worker.js') for w in page.workers) else 'main',
                 'filled': filled, 'doorPixelsCovered': covered, 'boxPixelsShown': shown, 'tick': tick()}
     finally:
         context.close()

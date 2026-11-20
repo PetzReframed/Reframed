@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHartConstruction,NATIVE_HART_TABLES} from '../../web/native-hart-construction.js';
-import {createNativeHartMating} from '../../web/native-hart-mating.js';
-import {createNativeHartUpdate} from '../../web/native-hart-update.js';
-import {NATIVE_CURSOR_TABLES} from '../../web/native-cursor-construction.js';
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
-import {createNativePetStateBounceDock} from '../../web/native-pet-state-bounce-dock.js';
-import {NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHartConstruction,NATIVE_HART_TABLES} from '../../web/petz/native-hart-construction.js';
+import {createNativeHartMating} from '../../web/petz/native-hart-mating.js';
+import {createNativeHartUpdate} from '../../web/petz/native-hart-update.js';
+import {NATIVE_CURSOR_TABLES} from '../../web/petz/native-cursor-construction.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
+import {createNativePetStateBounceDock} from '../../web/petz/native-pet-state-bounce-dock.js';
+import {NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
 const ansi=s=>new TextEncoder().encode(s+'\0');
 // Sprite_Hart Host 5bb3a4: RunClicks 4e8740, RunAlways 4a7500, RunUpdate 4e8a80, on the
 // real Hart construction and announcement (Start 4e8c00 sets the counter +3c7c to 100).

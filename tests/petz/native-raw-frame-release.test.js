@@ -1,4 +1,4 @@
-import { createNativeRawFrameRelease } from "/native-raw-frame-release.js";
+import { createNativeRawFrameRelease } from "/petz/native-raw-frame-release.js";
 
 function fixture() {
   const actor = {}, calls = [], errorState = { parameter: "", code: 0 };

@@ -1,14 +1,14 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAreaStorage} from '../../web/native-area-construction.js';
-import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/native-circus-area-construction.js';
-import {createNativeCircusRoomContents,NATIVE_CIRCUS_BAND_PARTS} from '../../web/native-circus-room-contents.js';
-import {createNativeCircusProps} from '../../web/native-circus-props.js';
-import {createNativeCircusPump} from '../../web/native-circus-pump.js';
-import {initializeNativeFilmstripCache} from '../../web/native-filmstrip-loading.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {nativeKitchenPropKind} from '../../web/native-kitchen-prop-tables.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/petz/native-circus-area-construction.js';
+import {createNativeCircusRoomContents,NATIVE_CIRCUS_BAND_PARTS} from '../../web/petz/native-circus-room-contents.js';
+import {createNativeCircusProps} from '../../web/petz/native-circus-props.js';
+import {createNativeCircusPump} from '../../web/petz/native-circus-pump.js';
+import {initializeNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {nativeKitchenPropKind} from '../../web/petz/native-kitchen-prop-tables.js';
 const module={container:'Area/Circus.env',sha256:NATIVE_CIRCUS_MODULE_SHA256};
 // Source composition with all real original SPR groups and real owner/link
 // teardown. Area admission, base physics and sound loading are isolated here;

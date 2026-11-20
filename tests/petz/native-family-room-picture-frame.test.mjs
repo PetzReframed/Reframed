@@ -1,16 +1,16 @@
-import {markNativePersistentRetirement} from '../../web/native-persistent-retirement.js';
-import {withNativeSavedToyReadIdentity} from '../../web/native-saved-toy-read-identity.js';
-import {createNativeActorRemoval} from '../../web/native-actor-removal.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {markNativePersistentRetirement} from '../../web/petz/native-persistent-retirement.js';
+import {withNativeSavedToyReadIdentity} from '../../web/petz/native-saved-toy-read-identity.js';
+import {createNativeActorRemoval} from '../../web/petz/native-actor-removal.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomPictureFrame,NATIVE_PICTURE_FRAME_MODULES,nativePictureFrameTables,isNativePictureFrameTable,isNativePictureFrameHostTable,isNativePictureFrameBannerTable} from '../../web/native-family-room-picture-frame.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeTextureBitmap,NATIVE_TEXTURE_BITMAP_VTABLE} from '../../web/native-texture-bitmap.js';
-import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomPictureFrame,NATIVE_PICTURE_FRAME_MODULES,nativePictureFrameTables,isNativePictureFrameTable,isNativePictureFrameHostTable,isNativePictureFrameBannerTable} from '../../web/petz/native-family-room-picture-frame.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeTextureBitmap,NATIVE_TEXTURE_BITMAP_VTABLE} from '../../web/petz/native-texture-bitmap.js';
+import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY[1],text=b=>Buffer.from(b.subarray(0,b.indexOf(0))).toString('latin1');
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1}),getNativePictureFrameStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},api=createNativeFamilyRoomPictureFrame(world),raw=world.allocateNativePetConstruction(0x402c);return{heap,world,api,raw};}
 test('SetPicture parent RTTI is Host to AlpoSprite: a canonical Area never receives sprite geometry slots',()=>{const f=fixture(),actor=f.api.construct(f.raw,module),s=actor.execution,events=[];s.field3b64={field0:NATIVE_AREA_TABLES.root};f.world.loadNativePictureFrameBitmap=bitmap=>{bitmap.fieldc=2;return 1;};f.world.invokeNativePictureFrameVirtual=(_a,_t,slot,...args)=>events.push([slot,...args]);f.world.invokeNativePictureFrameSceneVirtual=()=>assert.fail('Area is not AlpoSprite');f.api.setPicture(actor,Buffer.from('Photo.bmp\0'),1);assert.equal(text(f.heap.bytes(actor,0x3c78,260)),'Photo.bmp');assert.deepEqual(events,[[0x4c,1],[0x1ac,1],[0x2f8]]);});

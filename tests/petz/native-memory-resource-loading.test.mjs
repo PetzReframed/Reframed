@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeMemoryResourceLoading } from "../../web/native-memory-resource-loading.js";
-import { NATIVE_RAW_MEMORY_VTABLE } from "../../web/native-raw-memory.js";
+import { createNativeMemoryResourceLoading } from "../../web/petz/native-memory-resource-loading.js";
+import { NATIVE_RAW_MEMORY_VTABLE } from "../../web/petz/native-raw-memory.js";
 
 function fixture(input = [65, 13, 10, 0, 66, 0, 255]) {
   const source = Uint8Array.from(input), events = [], base = {}, first = {}, second = {};

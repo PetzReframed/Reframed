@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';import {createNativeMouseSpriteInitialization} from '../../web/native-mouse-sprite-initialization.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';import {createNativeMouseSpriteInitialization} from '../../web/petz/native-mouse-sprite-initialization.js';
 // Explicit LNZ/script/resource initialization children. Real Mouse/Utility constructors,
 // LoadInfo, traits, Fudgers, references and automatic storage are exercised.
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));

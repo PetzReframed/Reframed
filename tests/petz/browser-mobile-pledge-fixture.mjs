@@ -1,11 +1,11 @@
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createBrowserWindowPlatform} from '../../web/browser-window-platform.js';
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
-import {createBrowserIntroDialogPlatform} from '../../web/browser-intro-dialog-platform.js';
-import {createBrowserMobileLayout} from '../../web/browser-mobile-layout.js';
-import {createBrowserAdoptionDialogGdi} from '../../web/browser-adoption-dialog-gdi.js';
-import {createNativeAdoptionDialogs,initializeNativeAdoptionDialogGlobals,NATIVE_ADOPTION_DIALOGS} from '../../web/native-adoption-dialogs.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserWindowPlatform} from '../../web/petz/browser-window-platform.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
+import {createBrowserIntroDialogPlatform} from '../../web/petz/browser-intro-dialog-platform.js';
+import {createBrowserMobileLayout} from '../../web/petz/browser-mobile-layout.js';
+import {createBrowserAdoptionDialogGdi} from '../../web/petz/browser-adoption-dialog-gdi.js';
+import {createNativeAdoptionDialogs,initializeNativeAdoptionDialogGlobals,NATIVE_ADOPTION_DIALOGS} from '../../web/petz/native-adoption-dialogs.js';
 export function createPledgeCase(raw,dib){
  const page=document.createElement('main'),viewport=document.createElement('div'),container=document.createElement('div');
  Object.assign(page.style,{padding:'16px',maxWidth:'1056px',boxSizing:'border-box',margin:'0 auto'});Object.assign(viewport.style,{position:'relative',width:'100%'});Object.assign(container.style,{position:'relative',width:'1024px',height:'768px'});viewport.append(container);page.append(viewport);document.body.replaceChildren(page);document.body.style.margin='0';

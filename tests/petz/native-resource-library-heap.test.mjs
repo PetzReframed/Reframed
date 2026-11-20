@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 import { createNativeResourceLibrary, createBorrowedNativeResourceLibrary,
-  nativeResourceLibraryStorage } from '../../web/native-resource-library.js';
-import { createNativePetLnzLibraries } from '../../web/native-pet-lnz-libraries.js';
+  nativeResourceLibraryStorage } from '../../web/petz/native-resource-library.js';
+import { createNativePetLnzLibraries } from '../../web/petz/native-pet-lnz-libraries.js';
 
 function fixture() {
   const allocated = [], queued = [];

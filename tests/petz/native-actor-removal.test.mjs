@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeActorRemoval} from '../../web/native-actor-removal.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativeActorRemoval} from '../../web/petz/native-actor-removal.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet'),events=[];actor.execution.field0={address:0x5b88c0};actor.execution.flag1c8=7;world.global66a810={};world.getShell=()=>null;world.findNativeArea4ced30=(manager,name,index)=>{events.push(['find',manager,name,index]);return target;};const target={};world.moveNativeActorToArea=(manager,a,t)=>{assert.equal(a,actor);assert.equal(t,target);events.push(['move',manager]);};return{heap,world,actor,events,api:createNativeActorRemoval(world)};}
 test('zero low byte clears unavailable without shell or virtual calls',()=>{const f=fixture();f.world.getShell=()=>assert.fail();assert.equal(f.api.invoke(f.actor,f.actor.execution.field0,0x6c,256),0);assert.equal(f.heap.bytes(f.actor,0x1c8,1)[0],0);assert.deepEqual(f.events,[]);});
 test('screensaver redirect preserves unavailable and reloads manager after lookup',()=>{const f=fixture(),first=f.world.global66a810,second={};let calls=0;f.world.getShell=()=>++calls===1?{}:{flag2b:1};f.world.findNativeArea4ced30=(m,n,i)=>{assert.equal(m,first);assert.equal(n,'Crib');assert.equal(i,-1);f.world.global66a810=second;return 42;};f.world.moveNativeActorToArea=(m,a,t)=>{assert.equal(m,second);assert.equal(t,42);};assert.equal(f.api.removePet(f.actor,257),1);assert.equal(calls,2);assert.equal(f.actor.execution.flag1c8,7);});

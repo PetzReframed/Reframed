@@ -1,9 +1,9 @@
-async R=>{const{world,heap}=R.owners;const {createNativeHostToyInitialization}=await import('/native-host-toy-initialization.js');
-const {createNativeToyUpdateVirtuals}=await import('/native-toy-update-virtuals.js');
-const {createNativeHostObjectSaving}=await import('/native-host-object-saving.js');
-const {createNativeHostSavedObjects}=await import('/native-host-saved-objects.js');
-const {createNativeOptionWriting}=await import('/native-option-writing.js');
-const {nativeActorPointers}=await import('/native-actor-storage.js');
+async R=>{const{world,heap}=R.owners;const {createNativeHostToyInitialization}=await import('/petz/native-host-toy-initialization.js');
+const {createNativeToyUpdateVirtuals}=await import('/petz/native-toy-update-virtuals.js');
+const {createNativeHostObjectSaving}=await import('/petz/native-host-object-saving.js');
+const {createNativeHostSavedObjects}=await import('/petz/native-host-saved-objects.js');
+const {createNativeOptionWriting}=await import('/petz/native-option-writing.js');
+const {nativeActorPointers}=await import('/petz/native-actor-storage.js');
 const target=world.global66a820,trace=[],read=world.regQueryValueExA;world.regQueryValueExA=function(...args){if(trace.length>=256)throw Error('bounded read trace');const record={kind:'registry-read',key:String(args[1])};trace.push(record);const status=Reflect.apply(read,this,args);record.status=status;if(record.key.endsWith("'s Paint Color")&&status===0)record.bytes=Array.from(args[4].slice(0,4));return status};try{ const can=createNativeHostToyInitialization(world).initialize(target,new TextEncoder().encode('Paint Can\0'),0,{field0:320,field4:400});
  const str=x=>String.fromCharCode(...x).split('\0')[0],kids=a=>{const h=a.execution.field3430;return Array.from({length:h.field114},(_,i)=>heap.readPointer(h.field110,i*4)).filter(Boolean)};
  const naturalBrushCount=kids(can).length;if(naturalBrushCount!==1)throw Error('one natural brush required');const brush=kids(can)[0],invoke=createNativeToyUpdateVirtuals(world);

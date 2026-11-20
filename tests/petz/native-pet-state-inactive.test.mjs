@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetConstruction} from '../../web/native-pet-construction.js';
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativeAdoptionDoor} from '../../web/native-adoption-door.js';
-import {createNativePetStateInactive} from '../../web/native-pet-state-inactive.js';
-import {createNativeScriptSpriteSelection} from '../../web/native-script-sprite-selection.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetConstruction} from '../../web/petz/native-pet-construction.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeAdoptionDoor} from '../../web/petz/native-adoption-door.js';
+import {createNativePetStateInactive} from '../../web/petz/native-pet-state-inactive.js';
+import {createNativeScriptSpriteSelection} from '../../web/petz/native-script-sprite-selection.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={flag2c:0,flag2d:1,field2c8:null,field30:1,field274:0,field368:1},events=[];

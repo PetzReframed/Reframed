@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { prepareNativeBallzStorage } from '../../web/native-ballz-storage.js';
-import { createNativeActorStorage } from '../../web/native-actor-storage.js';
-import { createNativeFudgerPass } from '../../web/native-fudger-pass.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { prepareNativeBallzStorage } from '../../web/petz/native-ballz-storage.js';
+import { createNativeActorStorage } from '../../web/petz/native-actor-storage.js';
+import { createNativeFudgerPass } from '../../web/petz/native-fudger-pass.js';
 
 test('Fudger pass reads the same actual Ballz activity cells that morphology writes', () => {
   const memory = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size) });

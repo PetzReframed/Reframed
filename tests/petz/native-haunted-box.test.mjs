@@ -1,14 +1,14 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeEnchantedBoxConstruction,nativeEnchantedBoxTables,nativeEnchantedBoxLayout,isNativeEnchantedBoxTable,isNativeHauntedBoxTable} from '../../web/native-enchanted-box-construction.js';
-import {nativeEnchantedBoxBehaviorTables,isNativeEnchantedBoxBehaviorTable} from '../../web/native-enchanted-box-behavior-registration.js';
-import {isNativeMusicBoxBehaviorTable} from '../../web/native-music-box-behavior.js';
-import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/native-enchanted-box-resource-inventory.js';
-import {createNativeHauntedBox} from '../../web/native-haunted-box.js';
-import {createNativeHauntedBoxGhost,nativeHauntedBoxGhostTables} from '../../web/native-haunted-box-ghost.js';
-import {createNativeEnchantedBoxInput} from '../../web/native-enchanted-box-input.js';
-import {nativeKitchenPropKind,nativeScenePropModule} from '../../web/native-kitchen-prop-tables.js';
-import {runNativeSynchronousTask} from '../../web/native-runtime-continuation.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeEnchantedBoxConstruction,nativeEnchantedBoxTables,nativeEnchantedBoxLayout,isNativeEnchantedBoxTable,isNativeHauntedBoxTable} from '../../web/petz/native-enchanted-box-construction.js';
+import {nativeEnchantedBoxBehaviorTables,isNativeEnchantedBoxBehaviorTable} from '../../web/petz/native-enchanted-box-behavior-registration.js';
+import {isNativeMusicBoxBehaviorTable} from '../../web/petz/native-music-box-behavior.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-enchanted-box-resource-inventory.js';
+import {createNativeHauntedBox} from '../../web/petz/native-haunted-box.js';
+import {createNativeHauntedBoxGhost,nativeHauntedBoxGhostTables} from '../../web/petz/native-haunted-box-ghost.js';
+import {createNativeEnchantedBoxInput} from '../../web/petz/native-enchanted-box-input.js';
+import {nativeKitchenPropKind,nativeScenePropModule} from '../../web/petz/native-kitchen-prop-tables.js';
+import {runNativeSynchronousTask} from '../../web/petz/native-runtime-continuation.js';
 // Haunted Box.toy (Sprite_HBox_A1): constructor 100016e0, Host RunClicks 100021f0, Host RunUpdate
 // 100022f0, +19c 10002630 and its Sprite_Ghost (constructor 10001110, Host +8 10001400).
 const box=inventory.find(r=>r.container==='Toyz/Haunted Box.toy'),enchanted=inventory.find(r=>r.container==='Toyz/Enchanted Box.toy');

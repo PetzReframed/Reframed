@@ -3,16 +3,16 @@ import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {runNativeOriginalPregnancyReload} from './native-pet-pregnancy-fixture.js';
 import {installOriginalNurseryFixture} from './native-nursery-fixture.js';
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
-import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/browser-system-time.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
-import {createNativePetDestruction} from '../../web/native-pet-destruction.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {createNativeBannerSpriteConstruction} from '../../web/native-banner-sprite-construction.js';
-import {createNativeAlpoIdAllocation} from '../../web/native-alpo-id-allocation.js';
-import {createNativePetSocialAwareness} from '../../web/native-pet-social-awareness.js';
-import {createNativePettingContact} from '../../web/native-petting-contact.js';
-import {createNativePetGoalPause} from '../../web/native-pet-goal-pause.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
+import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createNativePetDestruction} from '../../web/petz/native-pet-destruction.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {createNativeBannerSpriteConstruction} from '../../web/petz/native-banner-sprite-construction.js';
+import {createNativeAlpoIdAllocation} from '../../web/petz/native-alpo-id-allocation.js';
+import {createNativePetSocialAwareness} from '../../web/petz/native-pet-social-awareness.js';
+import {createNativePettingContact} from '../../web/petz/native-petting-contact.js';
+import {createNativePetGoalPause} from '../../web/petz/native-pet-goal-pause.js';
 
 // Owner report RF-92AC547F: petting a newborn kitten in the Nursery stopped the
 // game with "Native petting requires mapAndPlayPetSound". HandlePetting
@@ -23,7 +23,7 @@ import {createNativePetGoalPause} from '../../web/native-pet-goal-pause.js';
 // turns her gaze to the newborn (+6c0). The family comes from the saved test
 // cats' generated pregnancy, delivered in the original Nursery; only Shell
 // mouse fields and platform time change afterwards.
-const productionStackNames=[...readFileSync(new URL('../../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
+const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 const NURSERY_SOURCES=['import json','from petz.import_assets import load_project_assets','from petz.native_nursery_resources import native_nursery_resource_packet','from petz.native_enchanted_box_resources import native_enchanted_box_resource_packet,native_enchanted_box_file_sources','a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_packet(a),box=native_enchanted_box_resource_packet(a),boxFiles=native_enchanted_box_file_sources(a))))'].join('\n');
 const PETTING=[0x34,0x35,0x36,0x37];
 // Cat region 1/2 (stroke) and 3/4/5 (reaction) balls of WhichRegionBeingPet's table 4d5bfc.

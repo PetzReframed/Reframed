@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeRelationshipManager} from '../../web/native-relationship-manager.js';
-import {createNativeRelationshipIdentityRows} from '../../web/native-relationship-identity-rows.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeRelationshipManager} from '../../web/petz/native-relationship-manager.js';
+import {createNativeRelationshipIdentityRows} from '../../web/petz/native-relationship-identity-rows.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},rows=createNativeRelationshipManager(world),api=createNativeRelationshipIdentityRows(world),alloc=n=>world.allocateNativePetConstruction(n);return{heap,world,rows,api,alloc};}
 const word=(heap,p,i)=>{const b=heap.bytes(p,i*4,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};
 test('identity copy writes18 bytes preserving padding; UUID comparison precedes live WORD checks',()=>{

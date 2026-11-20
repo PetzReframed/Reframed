@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionStarterToyConstruction} from '../../web/native-adoption-starter-toy-construction.js';
-import {createNativeEdibleToyClicks} from '../../web/native-edible-toy-clicks.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {createNativeEdibleToyClicks} from '../../web/petz/native-edible-toy-clicks.js';
 
 // EdibleSprite held update 4ec930, drinking-pet branch 4ec970: with the cursor
 // holding the toy and a pet stored at 3ca0, the aim targets come from 3c84,

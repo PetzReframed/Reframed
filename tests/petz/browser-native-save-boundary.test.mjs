@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserNativeSaveBoundary} from '../../web/browser-native-save-boundary.js';
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createBrowserNativeSaveBoundary} from '../../web/petz/browser-native-save-boundary.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 for(const initiallyRunning of [true,false])for(const fails of [true,false])test(`save awaits commit and restores running=${initiallyRunning}, failure=${fails}`,async()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),jobs=new Map(),received=[];let serial=0,running=initiallyRunning,inputSuspended=false;
  const messages=createBrowserMessagePlatform(heap,{now:()=>0,getCursorPosition:()=>({x:0,y:0}),schedule:fn=>{jobs.set(++serial,fn);return serial;},cancel:id=>jobs.delete(id)}),hwnd=messages.createWindow(m=>received.push(m.wParam));let refocused=0;const focused={isConnected:true,focus:()=>{assert.equal(inputSuspended,true);refocused++;}},container={inert:false,ownerDocument:{activeElement:focused},contains:element=>element===focused};

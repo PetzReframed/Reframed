@@ -21,7 +21,7 @@ class EditorResourceEvidence(unittest.TestCase):
         for source, expected in zip(pe.resources,INVENTORY[0]['resources']):
             self.assertEqual((source.kind,source.name,source.language,source.offset,source.size),(expected['type'],expected['name'],expected['language'],expected['offset'],expected['size']))
             self.assertEqual(sha256(pe.data[source.offset:source.offset+source.size]).hexdigest(),expected['sha256'])
-        js = (Path(__file__).parents[2]/'web/native-editor-resource-inventory.js').read_text()
+        js = (Path(__file__).parents[2]/'web/petz/native-editor-resource-inventory.js').read_text()
         self.assertEqual(json.loads(js.split(' = ',1)[1].rstrip(';\n')),INVENTORY)
 
     def test_packet_contains_only_the_verified_data_inventory(self):

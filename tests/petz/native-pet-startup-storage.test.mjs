@@ -1,21 +1,21 @@
-import { createNativePetScriptLoading } from "../../web/native-pet-script-loading.js";
-import { createNativeScriptQueue } from "../../web/native-script-queue.js";
-import { createNativeFudgerSetup } from "../../web/native-fudger-setup.js";
+import { createNativePetScriptLoading } from "../../web/petz/native-pet-script-loading.js";
+import { createNativeScriptQueue } from "../../web/petz/native-script-queue.js";
+import { createNativeFudgerSetup } from "../../web/petz/native-fudger-setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
-import { createNativeActorStorage } from "../../web/native-actor-storage.js";
-import { createNativePetConstruction } from "../../web/native-pet-construction.js";
-import { createNativePetStartup } from "../../web/native-pet-startup.js";
-import { constructNativeGlobalPetStateMachine } from "../../web/native-pet-state.js";
-import { createNativePetLnzCleanup } from "../../web/native-pet-lnz-cleanup.js";
-import { createNativePetLnzClothing } from "../../web/native-pet-lnz-clothing.js";
-import { createNativePetLnzLibraries } from "../../web/native-pet-lnz-libraries.js";
-import { createNativePetLnzLoading } from "../../web/native-pet-lnz-loading.js";
-import { loadNativeStateNameResources } from "../../web/native-state-name-resources.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { createNativeActorStorage } from "../../web/petz/native-actor-storage.js";
+import { createNativePetConstruction } from "../../web/petz/native-pet-construction.js";
+import { createNativePetStartup } from "../../web/petz/native-pet-startup.js";
+import { constructNativeGlobalPetStateMachine } from "../../web/petz/native-pet-state.js";
+import { createNativePetLnzCleanup } from "../../web/petz/native-pet-lnz-cleanup.js";
+import { createNativePetLnzClothing } from "../../web/petz/native-pet-lnz-clothing.js";
+import { createNativePetLnzLibraries } from "../../web/petz/native-pet-lnz-libraries.js";
+import { createNativePetLnzLoading } from "../../web/petz/native-pet-lnz-loading.js";
+import { loadNativeStateNameResources } from "../../web/petz/native-state-name-resources.js";
 
 function fixture() {
   const allocations = [];

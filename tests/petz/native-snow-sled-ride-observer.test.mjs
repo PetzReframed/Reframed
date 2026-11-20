@@ -1,8 +1,8 @@
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {observeState,observeApproach,recordCurrent} from './native-snow-sled-ride-fixture.mjs';
-import {createNativeRuntimeMemory,nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
+import {createNativeRuntimeMemory,nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
 function fixture(){
  const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),sled=h.hostServices.allocateNativePetConstruction(0x3c80),world={getShlGlobals:()=>({field368:4})};
  sled.execution={field3c24:{field112:2}};

@@ -74,7 +74,7 @@ OBJECTS = {'Kitchen': [0xc6c, 0xc70, 0xc74, 0xc78, 0xc7c, 0xc80, 0xc84, 0xc88, 0
 HOST_LINKS = {'Arabia': 0xc6c, 'Back Yard': 0xcb8, 'South Seas': 0xc6c}
 # Back Yard: the blinds, the DistantDog Sprite_Util (+cb0), the registered GoalDistantDogBarking (0x4e91)
 # and the toys lying in the scene (the first visit's Watering Can).
-BACK_YARD = """async R=>{const {getNativeGoalRegistry}=await import('/native-behavior-registry.js');const w=R.owners.world,area=w.global66a820,b=area.fieldc6c,u=area.fieldcb0,name=a=>{const x=a.execution.field3696;let s='';for(const c of x){if(!c)break;s+=String.fromCharCode(c);}return s;};
+BACK_YARD = """async R=>{const {getNativeGoalRegistry}=await import('/petz/native-behavior-registry.js');const w=R.owners.world,area=w.global66a820,b=area.fieldc6c,u=area.fieldcb0,name=a=>{const x=a.execution.field3696;let s='';for(const c of x){if(!c)break;s+=String.fromCharCode(c);}return s;};
  const reg=getNativeGoalRegistry(w);let goal=null;if(reg)for(let i=0;i<reg.field4;i++){const g=reg.field0[i];if(g&&(g.field28&65535)===0x4e91)goal={index:i,library:g.field24};}
  const m=R.owners.manager,toys=m.actors.slice(0,m.actorCount).filter(a=>a&&a.execution.field3b64===area&&a.execution.field0?.module?.container?.startsWith('Toyz/')).map(a=>a.execution.field0.module.container);
  return{blinds:b?{inScene:b.execution.field3b64===area,host:b.execution.field3b64?.field32a?String.fromCharCode(...b.execution.field3b64.field32a.subarray(0,b.execution.field3b64.field32a.indexOf(0))):null}:null,util:u?{name:name(u),adjective0:u.execution.field3ac4}:null,goal,toys};}"""
@@ -89,7 +89,7 @@ TOY = """(R,C,G,o)=>{const area=R.owners.world.global66a820,t=area['field'+o.toS
 # 4275a0 masks each part's ball and points it at the garment's textures) and
 # whether it is current and on screen.
 HOST = """async(R,C,G,link)=>{
- const {createNativeLnzClothingConstruction,nativeLnzClothingAllocationView,nativeLnzClothingPointerView}=await import('/native-lnz-clothing-construction.js');
+ const {createNativeLnzClothingConstruction,nativeLnzClothingAllocationView,nativeLnzClothingPointerView}=await import('/petz/native-lnz-clothing-construction.js');
  const w=R.owners.world,area=w.global66a820,p=area['field'+link.toString(16)]?.fieldc;if(!p)return null;G.nativeSceneHost=p;
  const s=p.execution,ballz=s.field3080,root=ballz.fieldc.field184,c=nativeLnzClothingAllocationView(root.field3218),k=createNativeLnzClothingConstruction(w),textures=nativeLnzClothingPointerView(ballz.field10dc),flat=[],added=[];
  const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
@@ -141,7 +141,7 @@ SOUTH_SEAS = """R=>{const w=R.owners.world,area=w.global66a820,s=area.fieldc8c;r
 # check sets it to record which scene was current and whether Pet Area exit made the call, then does
 # the same move (addToCurrent, 4cdec0).
 HOLD = """async(R,C,G,prefer)=>{const {world,manager}=R.owners,area=world.global66a820,actors=manager.actors.slice(0,manager.actorCount).filter(Boolean);
- const {createNativePetPickupAttachment}=await import('/native-pet-pickup-attachment.js'),{createNativeFrameConstraints}=await import('/native-frame-constraints.js'),{createNativeSceneMembership}=await import('/native-scene-membership.js');
+ const {createNativePetPickupAttachment}=await import('/petz/native-pet-pickup-attachment.js'),{createNativeFrameConstraints}=await import('/petz/native-frame-constraints.js'),{createNativeSceneMembership}=await import('/petz/native-scene-membership.js');
  const pet=actors.find(a=>(a.execution.field3694&65535)===3004),table=pet.execution.field0,live=a=>{try{return a.execution.field3b64;}catch{return null;}},toys=actors.filter(a=>live(a)===area&&a.execution.field0?.module?.container?.startsWith('Toyz/')).sort((a,b)=>(b.execution.field0.module.container===prefer)-(a.execution.field0.module.container===prefer));
  for(const toy of toys){const ball=createNativeFrameConstraints(world).invoke(pet,table,0xe8,3,0);createNativePetPickupAttachment(world).invoke(pet,table,0x394,toy,ball,-1,0,1,0);
   if(pet.execution.field32fc===toy){G.nativeHeldToy=toy;G.nativeHeldToyDrops=[];
@@ -178,7 +178,7 @@ def run(browser, origin, runtime, scene, with_pet, screenshot=None, host=False, 
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         notices = []
 
@@ -215,7 +215,7 @@ def run(browser, origin, runtime, scene, with_pet, screenshot=None, host=False, 
                             if button.count() and button.is_enabled(): button.click(); break
                 page.wait_for_timeout(100)
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
-        worker = any(w.url.split('?')[0].endswith('/browser-native-application-worker.js') for w in page.workers)
+        worker = any(w.url.split('?')[0].endswith('/petz/browser-native-application-worker.js') for w in page.workers)
         out = {'runtime': 'worker' if worker else 'main', 'startArea': native(page, AREA)}
         if host:
             native(page, "R=>{R.owners.world.acceptNativeHostCharacterRolls=true;return true;}")

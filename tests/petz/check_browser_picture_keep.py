@@ -1,4 +1,4 @@
-"""The player's pictures kept as JPEG XL (web/browser-picture-keep.js), in Edge with real IndexedDB, Web Locks and
+"""The player's pictures kept as JPEG XL (web/shared/browser-picture-keep.js), in Edge with real IndexedDB, Web Locks and
 the codec worker, on a page served by the project's own handler (its routes, COOP, COEP and CSP).
 
 It needs no game, no assets and no original installation: every picture is made in the page. Checked: the worker
@@ -23,7 +23,7 @@ from petz.server import PetzHTTPServer, handler_for
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = r"""async phone=>{
- const [keep,pictures,photos,uploads,local,backup,fs,jxl,fixture,encoding]=await Promise.all(['/browser-picture-keep.js','/browser-picture-storage.js','/browser-native-photo-storage.js','/browser-native-upload-storage.js','/browser-local-files-store.js','/browser-player-backup.js','/browser-runtime-filesystem.js','/browser-picture-jxl.js','/browser-file-backup.js','/browser-photo-encoding.js'].map(m=>import(m)));
+ const [keep,pictures,photos,uploads,local,backup,fs,jxl,fixture,encoding]=await Promise.all(['/shared/browser-picture-keep.js','/petz/browser-picture-storage.js','/shared/browser-native-photo-storage.js','/petz/browser-native-upload-storage.js','/petz/browser-local-files-store.js','/petz/browser-player-backup.js','/petz/browser-runtime-filesystem.js','/shared/browser-picture-jxl.js','/shared/browser-file-backup.js','/shared/browser-photo-encoding.js'].map(m=>import(m)));
  const check=(v,m)=>{if(!v)throw Error(m);},same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]),run=crypto.randomUUID();
  const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
  const bmp=(width,height,seed=0,tail=0)=>{const stride=(width*3+3)&~3,b=new Uint8Array(54+stride*height+tail),d=new DataView(b.buffer);d.setUint16(0,0x4d42,true);d.setUint32(2,b.length,true);d.setUint32(10,54,true);d.setUint32(14,40,true);d.setInt32(18,width,true);d.setInt32(22,height,true);d.setUint16(26,1,true);d.setUint16(28,24,true);d.setUint32(34,stride*height,true);
@@ -123,7 +123,7 @@ def main():
                         try:
                             page = context.new_page(); errors = []
                             page.on('pageerror', lambda e: errors.append(str(e)))
-                            page.goto(f'http://127.0.0.1:{server.server_port}/browser-picture-keep.js')
+                            page.goto(f'http://127.0.0.1:{server.server_port}/shared/browser-picture-keep.js')
                             result = page.evaluate(PAGE, phone); assert not errors, errors
                             assert result['isolated'] and result['locks'], result
                             results.append(result); print(json.dumps(result), flush=True)

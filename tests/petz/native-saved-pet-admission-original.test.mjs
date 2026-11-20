@@ -1,27 +1,27 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';import {readFileSync,existsSync} from 'node:fs';import {fileURLToPath} from 'node:url';import {createHash} from 'node:crypto';
 import {runNativeStartupFixture} from './native-startup-fixture.js';
-import {createNativeStartupResourcesFromPayload} from '../../web/native-texture-resources.js';
-import {createNativeSharedWorldRouting} from '../../web/native-shared-world-routing.js';
-import {createNativeBreedModulePlatform} from '../../web/native-breed-module-platform.js';
-import {createNativeResourceLibrary} from '../../web/native-resource-library.js';
-import {createNativeBreedLoadInfo} from '../../web/native-breed-load-info.js';
-import {createNativePetRegistryLoading} from '../../web/native-pet-registry-loading.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {nativePetSaveOutputHostServices} from '../../web/native-pet-save-output.js';
-import {createNativeLnzSaveStreamPlatform} from '../../web/native-lnz-save-stream-platform.js';
+import {createNativeStartupResourcesFromPayload} from '../../web/petz/native-texture-resources.js';
+import {createNativeSharedWorldRouting} from '../../web/petz/native-shared-world-routing.js';
+import {createNativeBreedModulePlatform} from '../../web/petz/native-breed-module-platform.js';
+import {createNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
+import {createNativeBreedLoadInfo} from '../../web/petz/native-breed-load-info.js';
+import {createNativePetRegistryLoading} from '../../web/petz/native-pet-registry-loading.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {nativePetSaveOutputHostServices} from '../../web/petz/native-pet-save-output.js';
+import {createNativeLnzSaveStreamPlatform} from '../../web/petz/native-lnz-save-stream-platform.js';
 import {openSync,closeSync} from 'node:fs';
 import {fixturePetPath,fixturePetBytes,fixturePetStat} from './native-fixture-pets.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createBrowserPalettePlatform,installBrowserPalettePlatform} from '../../web/browser-palette-platform.js';
-import {createNativePaletteGlobals,createNativePaletteState,NATIVE_PALETTE_SOURCE} from '../../web/native-palette-state.js';
-import {createNativeWorldUpdate} from '../../web/native-world-update.js';
-import {createBrowserCursorPlatform} from '../../web/browser-cursor-platform.js';
-import {createNativePetDestruction} from '../../web/native-pet-destruction.js';
-import {constructNativeWorldRenderer} from '../../web/native-world-renderer-construction.js';
-import {createBrowserOptionPlatform} from '../../web/browser-option-platform.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createNativeModuleUnloading} from '../../web/native-module-unloading.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserPalettePlatform,installBrowserPalettePlatform} from '../../web/shared/browser-palette-platform.js';
+import {createNativePaletteGlobals,createNativePaletteState,NATIVE_PALETTE_SOURCE} from '../../web/petz/native-palette-state.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createBrowserCursorPlatform} from '../../web/petz/browser-cursor-platform.js';
+import {createNativePetDestruction} from '../../web/petz/native-pet-destruction.js';
+import {constructNativeWorldRenderer} from '../../web/petz/native-world-renderer-construction.js';
+import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createNativeModuleUnloading} from '../../web/petz/native-module-unloading.js';
 
 
 test('original Pouncer roster info initializes an actual verified B+W actor without replacing saved identity',async context=>{

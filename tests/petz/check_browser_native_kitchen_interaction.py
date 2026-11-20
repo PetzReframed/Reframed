@@ -32,7 +32,7 @@ STATE = """R=>{const {world,heap}=R.owners,area=world.global66a820,byte=(a,o)=>h
  const sprite=o=>{const a=area['field'+o.toString(16)];return{offset:o,open:byte(a,0x3c60),handle:byte(a,0x3c6c),draw:rect(a,0x140)};};
  const sink=area.fieldc80;return{cabinets,windows:[sprite(0xc84),sprite(0xc88)],handles:[sprite(0xc8c),sprite(0xc90)],sink:{warm:byte(sink,0x3c60),cold:byte(sink,0x3c61)}};}"""
 # The window's handle strips (+3c64, +3c68): their ClosedA frames, which the window's RunClicks ignores.
-HANDLE_FRAMES = """async(R,C,G,offset)=>{const {createNativeFilmstripFrames}=await import('/native-filmstrip-frames.js'),{createNativeHeapRecordViews}=await import('/native-actor-storage.js');const {world,heap}=R.owners,w=world.global66a820['field'+offset.toString(16)],frames=createNativeFilmstripFrames(world);
+HANDLE_FRAMES = """async(R,C,G,offset)=>{const {createNativeFilmstripFrames}=await import('/petz/native-filmstrip-frames.js'),{createNativeHeapRecordViews}=await import('/petz/native-actor-storage.js');const {world,heap}=R.owners,w=world.global66a820['field'+offset.toString(16)],frames=createNativeFilmstripFrames(world);
  const out=[];for(const o of[0x3c64,0x3c68]){const strip=heap.readPointer(w,o);if(!strip)continue;const raw=heap.registerStackStorage(new Uint8Array(16));try{const r=frames.namedRectangle(strip,createNativeHeapRecordViews(heap,raw).record(0,16),'ClosedA');out.push([r.field0,r.field4,r.field8,r.fieldc]);}finally{heap.releaseStackStorage(raw);}}return out;}"""
 
 
@@ -50,7 +50,7 @@ def run(browser, origin, runtime):
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         notices = []
 
         def poll(expression, arg=None, timeout=240):
@@ -84,7 +84,7 @@ def run(browser, origin, runtime):
                 page.wait_for_timeout(100)
             return native(page, STATE)
 
-        out = {'runtime': 'worker' if any(w.url.split('?')[0].endswith('/browser-native-application-worker.js') for w in page.workers) else 'main'}
+        out = {'runtime': 'worker' if any(w.url.split('?')[0].endswith('/petz/browser-native-application-worker.js') for w in page.workers) else 'main'}
         before = native(page, STATE)
         # A cabinet (B, the first one under the counter) opens.
         cabinet = before['cabinets'][1]

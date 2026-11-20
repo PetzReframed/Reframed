@@ -25,12 +25,12 @@ from tests.petz.check_browser_native_calling import POINT
 from tests.petz.check_browser_native_garden import CASE_ROW
 from tests.petz.check_browser_native_goto import BUTTON
 
-STATE = """async(R,C,G)=>{const {nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');""" + ACTOR + PAGE + """
+STATE = """async(R,C,G)=>{const {nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');""" + ACTOR + PAGE + """
  const actors=manager.actors.slice(0,manager.actorCount),bottle=actors.find(b=>b&&nativeFamilyRoomToyKind(b.execution.field0)==='spra'&&b.execution.field0.module.container==='Toyz/Water Spray Bottle.toy'),c=world.global66ab54.execution,rect=s=>[s.field140,s.field144,s.field148,s.field14c];
  const b=bottle?.execution,m=b?.field3c68?.execution;
  return{pet:a?{rect:rect(a.execution),state:a.stateMachine.field4,inArea:a.execution.field3b64===world.global66a820}:null,caseRect:rect(c),caseSize:c.field3c60,width:client.clientWidth,height:client.clientHeight,
   bottle:b?{rect:rect(b),held:b.field3c38===world.global66a338,inArea:b.field3b64===world.global66a820,adjective18:b.field3b0c,mistLinked:!!m&&m.field3c68===bottle,mistOffsets:m?[m.field3c70,m.field3c74]:null,mistInArea:m?.field3b64===world.global66a820}:null};}"""
-OBSERVE = """async(R,C,G)=>{const {nativePetEventRow}=await import('/native-pet-event-insertion.js');""" + ACTOR + """
+OBSERVE = """async(R,C,G)=>{const {nativePetEventRow}=await import('/petz/native-pet-event-insertion.js');""" + ACTOR + """
  G.Error.stackTraceLimit=Infinity;G.sprayBottle=null;G.sprayObservation={events:[],goals:[],plans:[],states:[],updates:0,hit:false};
  const original=world.dispatchWorldSpriteUpdateTask;
  world.dispatchWorldSpriteUpdateTask=function*(actor,receiver,phase,...args){
@@ -43,7 +43,7 @@ OBSERVE = """async(R,C,G)=>{const {nativePetEventRow}=await import('/native-pet-
   }
   return result;
  };return true;}"""
-CAPTURE = """async(R,C,G)=>{const {nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');const {world,manager}=R.owners;
+CAPTURE = """async(R,C,G)=>{const {nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const {world,manager}=R.owners;
  G.sprayBottle=manager.actors.slice(0,manager.actorCount).find(b=>b&&nativeFamilyRoomToyKind(b.execution.field0)==='spra'&&b.execution.field0.module.container==='Toyz/Water Spray Bottle.toy'&&b.execution.field3c38===world.global66a338);return!!G.sprayBottle;}"""
 
 
@@ -56,7 +56,7 @@ def run(browser, origin, runtime):
         page.on('pageerror', lambda error: errors.append(getattr(error, 'stack', None) or str(error)))
         page.on('worker', lambda worker: worker.on('console', lambda message: errors.append(message.text) if message.type == 'error' else None))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=240):
             until = time.monotonic() + timeout

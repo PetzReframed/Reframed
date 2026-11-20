@@ -1,30 +1,30 @@
-// Reference copy of web/native-alpo-id-allocation.js before the footstep pass; compared with the current module by native-footstep-fast.test.mjs.
-import {isNativeUtilitySpriteSubclass} from '../../web/native-utility-sprite-tables.js';
-import {nativeKitchenPropKind} from '../../web/native-kitchen-prop-tables.js';
-import {isNativeEnchantedBoxTable} from '../../web/native-enchanted-box-construction.js';
-import {nativeNurseryPropKind} from '../../web/native-nursery-prop-construction.js';
-import {isNativeFootprintTable} from '../../web/native-footprint.js';
-import {NATIVE_BANNER_SPRITE_TABLES} from '../../web/native-banner-sprite-construction.js';
-import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {nativeFamilyRoomToyKind} from '../../web/native-family-room-toy-construction.js';
-import {isNativePictureFrameTable} from '../../web/native-family-room-picture-frame.js';
-import {isNativeCaseTable} from '../../web/native-case-construction.js';
-import {nativeFamilyRoomBackgroundKind} from '../../web/native-family-room-background.js';
-import {isNativeLairTable} from '../../web/native-family-room-lair.js';
-import {NATIVE_CURSOR_TABLES} from '../../web/native-cursor-construction.js';
-import {NATIVE_HART_TABLES} from '../../web/native-hart-construction.js';
-import {nativeWeatherSpriteKind} from '../../web/native-weather-sprite-construction.js';
-import {nativeWeatherParticleKind} from '../../web/native-weather-particles.js';
-import {isNativeAdoptionBackgroundTable} from '../../web/native-adoption-background-construction.js';
-import {nativeStarterToyKind} from '../../web/native-adoption-starter-toy-construction.js';
-import {nativeAdoptionBallKind} from '../../web/native-adoption-ball-construction.js';
-import { isNativeAdoptionSpriteTable } from "../../web/native-adoption-sprite-construction.js";
-import { isNativeBreedVtable } from "../../web/native-breed-startup-values.js";
-import { createNativeScriptStorage } from "../../web/native-script-storage.js";
-import { nativeActorPointers } from "../../web/native-actor-storage.js";
-import { nativeRuntimeMemoryFor, nativeRuntimePointerWordsAreDirect } from "../../web/native-runtime-memory.js";
-import {isNativeKitchenCabinetTable} from '../../web/native-kitchen-cabinet.js';
-import { nativeEditorOutlineKind } from '../../web/native-editor-outline.js';
+// Reference copy of web/petz/native-alpo-id-allocation.js before the footstep pass; compared with the current module by native-footstep-fast.test.mjs.
+import {isNativeUtilitySpriteSubclass} from '../../web/petz/native-utility-sprite-tables.js';
+import {nativeKitchenPropKind} from '../../web/petz/native-kitchen-prop-tables.js';
+import {isNativeEnchantedBoxTable} from '../../web/petz/native-enchanted-box-construction.js';
+import {nativeNurseryPropKind} from '../../web/petz/native-nursery-prop-construction.js';
+import {isNativeFootprintTable} from '../../web/petz/native-footprint.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from '../../web/petz/native-banner-sprite-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {isNativePictureFrameTable} from '../../web/petz/native-family-room-picture-frame.js';
+import {isNativeCaseTable} from '../../web/petz/native-case-construction.js';
+import {nativeFamilyRoomBackgroundKind} from '../../web/petz/native-family-room-background.js';
+import {isNativeLairTable} from '../../web/petz/native-family-room-lair.js';
+import {NATIVE_CURSOR_TABLES} from '../../web/petz/native-cursor-construction.js';
+import {NATIVE_HART_TABLES} from '../../web/petz/native-hart-construction.js';
+import {nativeWeatherSpriteKind} from '../../web/petz/native-weather-sprite-construction.js';
+import {nativeWeatherParticleKind} from '../../web/petz/native-weather-particles.js';
+import {isNativeAdoptionBackgroundTable} from '../../web/petz/native-adoption-background-construction.js';
+import {nativeStarterToyKind} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {nativeAdoptionBallKind} from '../../web/petz/native-adoption-ball-construction.js';
+import { isNativeAdoptionSpriteTable } from "../../web/petz/native-adoption-sprite-construction.js";
+import { isNativeBreedVtable } from "../../web/petz/native-breed-startup-values.js";
+import { createNativeScriptStorage } from "../../web/petz/native-script-storage.js";
+import { nativeActorPointers } from "../../web/petz/native-actor-storage.js";
+import { nativeRuntimeMemoryFor, nativeRuntimePointerWordsAreDirect } from "../../web/shared/native-runtime-memory.js";
+import {isNativeKitchenCabinetTable} from '../../web/petz/native-kitchen-cabinet.js';
+import { nativeEditorOutlineKind } from '../../web/petz/native-editor-outline.js';
 
 // GetUniqueID 4ac930..4aca53: snapshot screened actor pointers, then repeatedly
 // scan live WORD IDs and the reserved LoadInfo records. This is not a GUID.

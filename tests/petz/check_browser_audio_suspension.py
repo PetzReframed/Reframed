@@ -7,7 +7,7 @@ ROOT=Path(__file__).parents[2]
 ORIGIN='http://127.0.0.1:49328'
 def main():
  out=ROOT/'local/audio-suspension';out.mkdir(parents=True,exist_ok=True)
- files=['web/browser-audio-platform.js','tests/petz/browser-audio-fixture.mjs']
+ files=['web/petz/browser-audio-platform.js','tests/petz/browser-audio-fixture.mjs']
  pins={p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in files}
  def route(r):
   path=r.request.url.removeprefix(ORIGIN).split('?')[0]

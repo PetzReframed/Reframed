@@ -26,7 +26,7 @@ def main():
                 kind, body = 'text/html', b'<!doctype html><title>Owner draw list contract</title>'
             elif re.fullmatch(r'/(web|tests)/[a-z0-9-]+\.(js|mjs)', path) and (ROOT / path[1:]).is_file():
                 kind, body = 'text/javascript', (ROOT / path[1:]).read_bytes()
-                if path == '/web/browser-intro-dialog-platform.js' and os.environ.get('PETZ_LIST_BASELINE'):
+                if path == '/web/petz/browser-intro-dialog-platform.js' and os.environ.get('PETZ_LIST_BASELINE'):
                     source = 'hidden-scroll-candidate.js' if os.environ['PETZ_LIST_BASELINE'] == 'font' else 'baseline.js'
                     body = (ROOT / 'local/more-scenes-platform' / source).read_bytes()
             else:

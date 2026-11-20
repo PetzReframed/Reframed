@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {isNativeBreedVtable} from '../../web/native-breed-startup-values.js';
-import {createNativePlanStalkAttackSprite} from '../../web/native-plan-stalk-attack-sprite.js';
-import {createNativePetStateCatStalking} from '../../web/native-pet-state-cat-stalking.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
+import {createNativePlanStalkAttackSprite} from '../../web/petz/native-plan-stalk-attack-sprite.js';
+import {createNativePetStateCatStalking} from '../../web/petz/native-pet-state-cat-stalking.js';
 test('original Pouncer stalk wrapper enters State31 and releases look reference through actual exit',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor})=>{
  world.getNativeCatStalkingStateStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);
  const registry=world.global66a810,peer=heap.pointerWords(registry.field4c).slice(0,registry.field50).find(a=>a&&a!==actor&&isNativeBreedVtable(a.execution?.field0));assert.ok(peer);const baseline=heap.stackDiagnostics();

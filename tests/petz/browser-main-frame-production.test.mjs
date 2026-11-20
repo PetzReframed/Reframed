@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserFramePresenter} from '../../web/browser-frame-presenter.js';
+import {createBrowserFramePresenter} from '../../web/petz/browser-frame-presenter.js';
 
 function fixture(interpolation='translation'){
  const callbacks=new Map(),snapshots=[],draws=[],compositions=[];let next=0;

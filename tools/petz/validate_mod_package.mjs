@@ -1,8 +1,8 @@
 // Run from a verified, extracted engine artifact. Reads one package as data using the browser installer.
 import {openAsBlob} from 'node:fs';
 import {readFile,stat} from 'node:fs/promises';
-import {readModPackageFile,MOD_PACK_LIMITS} from '../../web/browser-mod-pack.js';
-import {ModPackError} from '../../web/browser-mod-content-types.js';
+import {readModPackageFile,MOD_PACK_LIMITS} from '../../web/petz/browser-mod-pack.js';
+import {ModPackError} from '../../web/petz/browser-mod-content-types.js';
 
 const allowBreedPacks=process.argv[2]==='--allow-breeds';
 const resultVersion=allowBreedPacks?2:1;

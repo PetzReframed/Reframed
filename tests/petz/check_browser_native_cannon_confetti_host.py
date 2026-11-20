@@ -21,8 +21,8 @@ from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_goto import SNAPSHOT, AREA, travel
 
 ADMIT = """async(R,C,G)=>{
- const {createNativeCircusCannon}=await import('/native-circus-cannon.js');
- const {createNativeAlpoDrawPoint}=await import('/native-alpo-draw-point.js');
+ const {createNativeCircusCannon}=await import('/petz/native-circus-cannon.js');
+ const {createNativeAlpoDrawPoint}=await import('/petz/native-alpo-draw-point.js');
  const {world:w,heap:h,manager:m}=R.owners,area=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean);
  const module=x=>x.execution.field0?.module?.container??null,wagon=area.fieldcb8.execution.field3430;
  const cannon=all.find(x=>module(x)==='Toyz/Circus Cannon.toy'&&x.execution.field3b64===area);
@@ -42,7 +42,7 @@ def run(browser, origin, runtime, expect_fault):
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=400):
             until = time.monotonic() + timeout

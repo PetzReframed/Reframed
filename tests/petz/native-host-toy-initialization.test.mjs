@@ -1,9 +1,9 @@
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHostToyInitialization} from '../../web/native-host-toy-initialization.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHostToyInitialization} from '../../web/petz/native-host-toy-initialization.js';
 const name=Uint8Array.from([...Buffer.from('Milk Bottle'),0]);
 test('Host toy limit preserves source comparison and captures count before callback',()=>{
  const host={flag109:1,field114:3};const api=createNativeHostToyInitialization({getNativeHostToyLimit:mode=>{assert.equal(mode,0);host.field114=99;return 3;}});

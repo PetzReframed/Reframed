@@ -19,7 +19,7 @@ class SnagPlanEvidence(unittest.TestCase):
  def test_all32_breed_snag_entry_bindings(self):
   root=Path(os.environ['PETZ_GAME_DIR']);exe=pefile.PE(str(root/'Petz 5.exe'))
   exports={entry.ordinal:entry.address+exe.OPTIONAL_HEADER.ImageBase for entry in exe.DIRECTORY_ENTRY_EXPORT.symbols}
-  source=(Path(__file__).parents[2]/'web/native-breed-startup-values.js').read_text(encoding='utf-8')
+  source=(Path(__file__).parents[2]/'web/petz/native-breed-startup-values.js').read_text(encoding='utf-8')
   rows=[json.loads(row) for row in re.findall(r'\{"name"[^\n]+\}',source)];self.assertEqual(len(rows),32)
   for row in rows:
    with self.subTest(breed=row['name']):

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeShellStorage,createNativeShellOptionsStorage} from '../../web/native-shell-construction.js';
-import {initializeNativeApplicationRegistrationGlobals} from '../../web/native-application-registration.js';
-import {initializeNativeApplicationIntroGlobals,NATIVE_INTRO_DIALOG} from '../../web/native-application-intro-sequence.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeApplicationHelp,NATIVE_HELP_UNAVAILABLE_DIALOG} from '../../web/native-application-help.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeShellStorage,createNativeShellOptionsStorage} from '../../web/petz/native-shell-construction.js';
+import {initializeNativeApplicationRegistrationGlobals} from '../../web/petz/native-application-registration.js';
+import {initializeNativeApplicationIntroGlobals,NATIVE_INTRO_DIALOG} from '../../web/petz/native-application-intro-sequence.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeApplicationHelp,NATIVE_HELP_UNAVAILABLE_DIALOG} from '../../web/petz/native-application-help.js';
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=n=>heap.registerStaticStorage(new Uint8Array(n)),shell=createNativeShellStorage(alloc(0x764)),options=createNativeShellOptionsStorage(alloc(0x18c)),events=[],world={...createNativeApplicationSplashCrt().hostServices};

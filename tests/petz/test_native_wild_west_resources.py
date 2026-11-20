@@ -29,7 +29,7 @@ class WildWestResourceEvidence(unittest.TestCase):
                  'sha256': sha256(pe.data[r.offset:r.offset+r.size]).hexdigest()}
                 for r in pe.resources]
         self.assertEqual(INVENTORY[0]['resources'], rows)
-        js = (Path(__file__).parents[2] / 'web/native-wild-west-resource-inventory.js').read_text('utf-8')
+        js = (Path(__file__).parents[2] / 'web/petz/native-wild-west-resource-inventory.js').read_text('utf-8')
         self.assertEqual(json.loads(js.split(' = ', 1)[1].rstrip(';\n')), INVENTORY)
 
     def test_packet_contains_exact_data_and_all_seven_prop_films(self):

@@ -13,7 +13,7 @@ class SourceParity(unittest.TestCase):
      name=m[2]
      if name.startswith('node:'):return m[0]
      path=HERE/'native-nursery-window-observer.mjs' if name=='/__nursery-window/observer.mjs' else (base/name).resolve()
-     if tests and path==ROOT/'web/native-nursery-prop-phases.js':path=target
+     if tests and path==ROOT/'web/petz/native-nursery-prop-phases.js':path=target
      return m[1]+path.as_uri()+m[3]
     return re.sub(pattern,sub,text)
    target.write_text(rewrite(source(),ROOT/'web'),encoding='utf8')

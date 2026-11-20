@@ -1,10 +1,10 @@
-import {createNativeKitchenPropPhases} from '../../web/native-kitchen-prop-phases.js';
-import {createNativeWildWestProps} from '../../web/native-wild-west-props.js';
-import {createNativeToySceneMembership} from '../../web/native-toy-scene-membership.js';
+import {createNativeKitchenPropPhases} from '../../web/petz/native-kitchen-prop-phases.js';
+import {createNativeWildWestProps} from '../../web/petz/native-wild-west-props.js';
+import {createNativeToySceneMembership} from '../../web/petz/native-toy-scene-membership.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeWildWestPump,nativeWildWestPumpTables,nativeWildWestPumpView} from '../../web/native-wild-west-pump.js';
-import {createNativeFilmstripLoading} from '../../web/native-filmstrip-loading.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeWildWestPump,nativeWildWestPumpTables,nativeWildWestPumpView} from '../../web/petz/native-wild-west-pump.js';
+import {createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
 const module={container:'Area/Wild West.env',sha256:'8b32f3148700a9857a1351760fe33fa1d34d44b1f9f3ec67a3bfc225bac2018c'};
 function fixture(kind='pump'){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],shell={field368:1,flag2d:1,flag2da:0,flag2db:0,field2f8:10,field2fc:20},draws=[],times=[1000],world={...heap.hostServices,getNativeWildWestPropsStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativeWildWestPumpStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),nextUnixTime:()=>times.length>1?times.shift():times[0],nextRandom:()=>{assert.ok(draws.length,'unexpected native RNG');return draws.shift()*4;},mapNativeLoadInfoId:id=>id,global66a094:null,global66a810:{field4c:null,field50:0},global66a088:{fieldc:null},global66a098:{fieldc:null},global66acf8:{},getShlGlobals:()=>shell,writeNativeWildWestTroughOption:(k,b)=>events.push(['write',new TextDecoder().decode(k).split('\0')[0],new Uint8Array(b)]),readNativeWildWestTroughOption:()=>false};
@@ -48,7 +48,7 @@ test('shared Trough drawing executes captured custom bounds body before inherite
 test('Pump rejects cloned captured class tables while Drinkable preserves its canonical body after root replacement',()=>{const f=fixture('trough'),table=f.s.field0,drink=nativeWildWestPumpTables(module).drinkable;f.s.field3c24=film();assert.throws(()=>f.api.invoke(f.actor,{...table},0x188),/canonical/);assert.throws(()=>f.api.deleteActor(f.actor,1,{...table}),/canonical/);f.s.field0={};assert.equal(f.api.drinkable(f.s.field3c60,drink,4),1);f.api.drinkable(f.s.field3c60,drink,0,{});assert.equal(f.s.flag3c70,1);assert.equal(f.s.field3c24.field114.words[0],8*12);assert.throws(()=>f.api.drinkable(f.s.field3c60,{...drink},4),/canonical/);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});});
 
 test('all four constructed Pump owners retain inherited parent exclusion and half-open drop geometry',async()=>{
- const {createNativeAlpoDropTargets}=await import('../../web/native-alpo-drop-targets.js'),{NATIVE_AREA_TABLES}=await import('../../web/native-area-construction.js');
+ const {createNativeAlpoDropTargets}=await import('../../web/petz/native-alpo-drop-targets.js'),{NATIVE_AREA_TABLES}=await import('../../web/petz/native-area-construction.js');
  for(const kind of ['pump','handle','trough','water']){
   const f=fixture(kind),table=f.s.field0,area={field0:NATIVE_AREA_TABLES.root},api=createNativeAlpoDropTargets(f.world);f.s.field3b64=area;
   Object.assign(f.s,{field140:10,field144:20,field148:30,field14c:40});

@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createBrowserApplicationMenuPlatform,BROWSER_LOCAL_FILES_COMMAND,BROWSER_IMPORT_FROM,BROWSER_LOCAL_PET_DELETE_KEY,browserLocalFilesKeys,browserSelectSkinzKeys,browserImportFromKeys,browserImportPetKeys} from '../../web/browser-application-menu-platform.js';
-import {LOCAL_PET_VERSIONS} from '../../web/browser-local-pet-files.js';
+import {createBrowserApplicationMenuPlatform,BROWSER_LOCAL_FILES_COMMAND,BROWSER_IMPORT_FROM,BROWSER_LOCAL_PET_DELETE_KEY,browserLocalFilesKeys,browserSelectSkinzKeys,browserImportFromKeys,browserImportPetKeys} from '../../web/shared/browser-application-menu-platform.js';
+import {LOCAL_PET_VERSIONS} from '../../web/petz/browser-local-pet-files.js';
 // File > Local Files... (port addition): the row in Select Skinz...'s place, its control keys, and the cases in
 // which Select Skinz... itself stays. File > Import From follows the same rule (its Petz folder imports pets).
 function target(){const listeners=new Map();return{listeners,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},fire(type,event={}){for(const fn of [...listeners.get(type)??[]])fn(event);}};}

@@ -66,7 +66,7 @@ def run(browser,origin,args):
             new=selected-observed;observed.update(selected)
             if new:
                 page.screenshot(path=f'local/wild-west-optional-{args.runtime}-{visit}.png')
-                page.reload();page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+                page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
                 poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
                 fresh=inventory.enter(page,poll,tick);fresh_rows=saved_rows(page,fresh)
                 # A fresh document may naturally select a new temporary owner.

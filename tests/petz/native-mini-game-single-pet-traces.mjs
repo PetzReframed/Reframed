@@ -4,11 +4,11 @@ import {createOriginalMrBonezFixture} from './native-mini-game-mr-bonez-original
 import {createOriginalMrKnightFixture,ROCK} from './native-mini-game-mr-knight-original-fixture.mjs';
 import {createOriginalObstacleCourseFixture,BRIDGE,SLALOM,TABLE,HOOP} from './native-mini-game-obstacle-course-original-fixture.mjs';
 import {createOriginalPrairieDogFixture} from './native-mini-game-prairie-dog-original-fixture.mjs';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {NativeRandom} from '../../web/goal-selection.js';
-import {createNativeWildWestGopher} from '../../web/native-wild-west-gopher.js';
-import {createBrowserSystemTime} from '../../web/browser-system-time.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {NativeRandom} from '../../web/petz/goal-selection.js';
+import {createNativeWildWestGopher} from '../../web/petz/native-wild-west-gopher.js';
+import {createBrowserSystemTime} from '../../web/shared/browser-system-time.js';
 // One-pet mini-game sessions recorded update by update: the game state, every raw CRT draw, the
 // game record's bytes, the heap's allocation counts, the sounds, the prizes and the pet's five
 // PetzInfo +5bc44 result pairs. The multi-pet port addition must leave every one-pet session

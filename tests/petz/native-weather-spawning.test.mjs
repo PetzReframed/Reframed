@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeWeatherSpriteConstruction} from '../../web/native-weather-sprite-construction.js';
-import {createNativeWeatherParticles} from '../../web/native-weather-particles.js';
-import {createNativeWeatherSpawning} from '../../web/native-weather-spawning.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeWeatherSpriteConstruction} from '../../web/petz/native-weather-sprite-construction.js';
+import {createNativeWeatherParticles} from '../../web/petz/native-weather-particles.js';
+import {createNativeWeatherSpawning} from '../../web/petz/native-weather-spawning.js';
 function fixture(kind='rain'){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeWeatherSpawnStackBytes:n=>new Uint8Array(n).fill(0xa5)},maker=createNativeWeatherSpriteConstruction(world).construct(world.allocateNativePetConstruction(kind==='rain'?0x3c9c:0x3c94),kind),particles=[0,1].map(()=>createNativeWeatherParticles(world).construct(world.allocateNativePetConstruction(0x3c84),kind,100,100)),backing=world.allocateNativePetConstruction(8),events=[];
  particles.forEach((p,i)=>heap.writePointer(backing,i*4,p));Object.assign(maker.execution,{field3c60:backing,field3c64:2,field3c68:2,field3c78:2});
@@ -31,7 +31,7 @@ test('rain reset retains film captured before activation while later sequence lo
  Object.defineProperty(state,'flag3c74',{configurable:true,get:descriptor.get,set(value){descriptor.set(value);state.field3c24=replacement;}});
  f.api.spawn(f.maker);assert.equal(f.events[0][1],old);assert.equal(f.events[1][1],replacement);assert.equal(f.events[2][1],replacement);
 });
-import {createNativeToySceneMembership} from '../../web/native-toy-scene-membership.js';
+import {createNativeToySceneMembership} from '../../web/petz/native-toy-scene-membership.js';
 test('rain and snow refresh (4a7f70) read their own 420c10 bounds through the default scene route',()=>{
  for(const kind of ['rain','snow']){const f=fixture(kind),p=f.particles[0];Object.assign(p.execution,{field140:3,field144:4,field148:13,field14c:24,flag3690:0});
   assert.doesNotThrow(()=>createNativeToySceneMembership(f.world).refresh(p));assert.equal(p.execution.flag3690,0);}

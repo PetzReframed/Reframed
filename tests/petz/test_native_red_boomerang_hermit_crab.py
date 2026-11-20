@@ -1,5 +1,5 @@
 """Original Red Boomerang.toy and Hermit Crab.toy bytes, and the EXE Sprite_Crab, behind
-web/native-toy-boomerang.js, web/native-sprite-crab.js and their table rows.
+web/petz/native-toy-boomerang.js, web/petz/native-sprite-crab.js and their table rows.
 
 Pins each module's identity, the ported bodies, the root tables' own and inherited slots (the
 boomerang's table ends at +2e8, without Sprite_Toss's SetFlyingLoop +2ec), GetSprite sizes and

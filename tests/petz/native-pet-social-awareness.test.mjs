@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeActorStorage, createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
-import { constructNativeSpriteReference } from '../../web/native-reference-link.js';
-import { createNativePetSocialAwareness } from '../../web/native-pet-social-awareness.js';
-import { createNativeSceneCandidateQuery } from '../../web/native-scene-candidate-query.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeActorStorage, createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import { constructNativeSpriteReference } from '../../web/petz/native-reference-link.js';
+import { createNativePetSocialAwareness } from '../../web/petz/native-pet-social-awareness.js';
+import { createNativeSceneCandidateQuery } from '../../web/petz/native-scene-candidate-query.js';
 
 function fixture() {
   const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });

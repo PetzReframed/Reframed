@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeRawFrameStorage} from '../../web/native-raw-frame-storage.js';
-import {createNativeRawFrameComposition} from '../../web/native-raw-frame-composition.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeRawFrameStorage} from '../../web/petz/native-raw-frame-storage.js';
+import {createNativeRawFrameComposition} from '../../web/petz/native-raw-frame-composition.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size)}),allocate=heap.hostServices.allocateNativePetConstruction;

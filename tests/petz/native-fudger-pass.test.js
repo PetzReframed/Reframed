@@ -1,4 +1,4 @@
-import { createNativeFudgerPass } from "/native-fudger-pass.js";
+import { createNativeFudgerPass } from "/petz/native-fudger-pass.js";
 
 // Complete union of the native pass's reachable controller/destination offsets.
 const always = [[0x1e0, 0x31f8], [0x298, 0x3200], [0x350, 0x31fc],

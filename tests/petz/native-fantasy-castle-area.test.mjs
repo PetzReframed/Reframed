@@ -1,15 +1,15 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory}from'../../web/native-runtime-memory.js';
-import {createNativeFantasyCastleConstruction,nativeFantasyCastleTables,NATIVE_FANTASY_CASTLE_MODULE_SHA256,isNativeFantasyCastleAreaTable}from'../../web/native-fantasy-castle-construction.js';
-import {createNativeFantasyCastleInitialization,NATIVE_FANTASY_CASTLE_REGION}from'../../web/native-fantasy-castle-initialization.js';
-import {createNativeFantasyCastleLifecycle,NATIVE_FANTASY_CASTLE_MINI_GAME_RECT}from'../../web/native-fantasy-castle-lifecycle.js';
-import {nativeFantasyCastlePropTables,NATIVE_FANTASY_CASTLE_BOOK_GROUPS}from'../../web/native-fantasy-castle-props.js';
-import {nativeKitchenPropKind,nativeKitchenPropHostKind,isNativeKitchenFilmTable}from'../../web/native-kitchen-prop-tables.js';
-import {isNativeSceneAreaTable,nativeSceneOfAreaTable,nativeSceneExtendsWorldTop}from'../../web/native-scene-area-tables.js';
-import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides}from'../../web/native-scene-area-virtuals.js';
-import {isNativeModuleReleasingReferenceTable,NATIVE_REFERENCE_LINK_BASE_VTABLE}from'../../web/native-reference-link.js';
-import {runNativeSynchronousTask}from'../../web/native-runtime-continuation.js';
-import {createNativeAreaHeadDeletion}from'../../web/native-area-head-deletion.js';
+import {createNativeRuntimeMemory}from'../../web/shared/native-runtime-memory.js';
+import {createNativeFantasyCastleConstruction,nativeFantasyCastleTables,NATIVE_FANTASY_CASTLE_MODULE_SHA256,isNativeFantasyCastleAreaTable}from'../../web/petz/native-fantasy-castle-construction.js';
+import {createNativeFantasyCastleInitialization,NATIVE_FANTASY_CASTLE_REGION}from'../../web/petz/native-fantasy-castle-initialization.js';
+import {createNativeFantasyCastleLifecycle,NATIVE_FANTASY_CASTLE_MINI_GAME_RECT}from'../../web/petz/native-fantasy-castle-lifecycle.js';
+import {nativeFantasyCastlePropTables,NATIVE_FANTASY_CASTLE_BOOK_GROUPS}from'../../web/petz/native-fantasy-castle-props.js';
+import {nativeKitchenPropKind,nativeKitchenPropHostKind,isNativeKitchenFilmTable}from'../../web/petz/native-kitchen-prop-tables.js';
+import {isNativeSceneAreaTable,nativeSceneOfAreaTable,nativeSceneExtendsWorldTop}from'../../web/petz/native-scene-area-tables.js';
+import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides}from'../../web/petz/native-scene-area-virtuals.js';
+import {isNativeModuleReleasingReferenceTable,NATIVE_REFERENCE_LINK_BASE_VTABLE}from'../../web/petz/native-reference-link.js';
+import {runNativeSynchronousTask}from'../../web/petz/native-runtime-continuation.js';
+import {createNativeAreaHeadDeletion}from'../../web/petz/native-area-head-deletion.js';
 // Fantasy Castle.env Area_FantasyCastle: constructor 100021a0, GetSprite 10002f00, SetAdjRegion
 // 10002a00, InitTempAlpo 10002400, RunUpdate 10002cd0, the deleting head 100031e0 -> 100022d0.
 const bytes=(_a,n)=>new Uint8Array(n).fill(0xa5);

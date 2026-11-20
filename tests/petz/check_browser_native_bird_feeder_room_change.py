@@ -28,7 +28,7 @@ from tests.petz.check_browser_native_carpet_ground_hole import filtered_case_poi
 VIEW = ("R=>{const {world:w,windows}=R.owners,sh=w.getShlGlobals(),el=windows.clientElement(sh.field540),b=el.getBoundingClientRect();"
         "return{left:b.left,top:b.top,sx:b.width/el.clientWidth,sy:b.height/el.clientHeight,caseSize:w.global66ab54.execution.field3c60};}")
 # The feeder the hand took out of the Case (kept from the press on), its birds and whether they are in the current room.
-FEEDER = ("async R=>{const {isNativeBirdFeederTable,isNativeBirdFeederBirdTable}=await import('/native-bird-feeder.js');const {world:w,manager:m,heap:h}=R.owners;"
+FEEDER = ("async R=>{const {isNativeBirdFeederTable,isNativeBirdFeederBirdTable}=await import('/petz/native-bird-feeder.js');const {world:w,manager:m,heap:h}=R.owners;"
           "const live=m.actors.slice(0,m.actorCount).filter(Boolean),area=w.global66a820,inRoom=[...Array(area.field114).keys()].map(i=>h.readPointer(area.field110,i*4));"
           "const f=globalThis.__roomChangeFeeder??(globalThis.__roomChangeFeeder=(x=>x&&isNativeBirdFeederTable(x.execution.field0)?x:null)(w.global66a088.fieldc));"
           "const birds=f?[f.execution.field3c9c,f.execution.field3ca0].filter(b=>b&&isNativeBirdFeederBirdTable(b.execution.field0)&&live.includes(b)):[];"

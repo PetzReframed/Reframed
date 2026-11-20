@@ -1,10 +1,10 @@
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as familyInventory} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as familyInventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionBallConstruction} from '../../web/native-adoption-ball-construction.js';
-import {createNativeToyResourceInitialization} from '../../web/native-toy-resource-initialization.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {createNativeToyResourceInitialization} from '../../web/petz/native-toy-resource-initialization.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
 function fixture(kind){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null},module=NATIVE_TOY_RESOURCE_INVENTORY.find(x=>x.container===`Toyz/${kind==='yarn'?'Yarn Ball':'Rubber Star Ball'}.toy`),actor=createNativeAdoptionBallConstruction(world).construct(world.allocateNativePetConstruction(kind==='yarn'?0x3cdc:0x3c7c),kind,module);return{heap,world,actor,api:createNativeToyResourceInitialization(world)};}
 test('Ball assets publish and load both actual Filmstrip slots before sounds and Banner',()=>{const f=fixture('yarn'),events=[],name=Buffer.from('Ball_Y1\0');f.world.global663324=[{}];Object.assign(f.world,{getNativeStarterToyAssetsScratch:(_a,n)=>f.heap.registerStackStorage(new Uint8Array(n).fill(0xa5)),loadNativeStarterToyString:(_m,_id,out)=>out.set(name),constructNativePetz5Filmstrip:raw=>{raw.field112=7;return raw;},loadNativePetz5Filmstrip:(strip,path)=>{assert.ok(f.actor.execution.field3c24===strip||f.actor.execution.field3c60===strip);events.push(Buffer.from(path.subarray(0,path.indexOf(0))).toString());},loadNativeStarterToySounds:(_a,path)=>events.push(Buffer.from(path.subarray(0,path.indexOf(0))).toString()),loadNativeStarterToyBanner:(_a,_m,_t,path)=>events.push(Buffer.from(path.subarray(0,path.indexOf(0))).toString())});f.api.assets(f.actor);assert.deepEqual(events,['\\Art\\Sprites\\Toyz\\Ball_Y1\\Ball_Y1.spr','\\Art\\Sprites\\Toyz\\Ball_Y1\\Ball_Y1_Away.spr','\\Art\\Sprites\\Toyz\\Ball_Y1\\Sounds_Ball_Y1.txt','\\Art\\Sprites\\Toyz\\Ball_Y1\\BEvent_Ball_Y1.txt']);assert.equal(f.actor.execution.field3c24.field112,0);assert.equal(f.actor.execution.field3c60.field112,0);});
 

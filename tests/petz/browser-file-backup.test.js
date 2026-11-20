@@ -1,6 +1,6 @@
-import { openBrowserFileLibrary } from "/browser-file-library.js";
+import { openBrowserFileLibrary } from "/petz/browser-file-library.js";
 import { encodeFileBackup, decodeFileBackup, FILE_BACKUP_FORMAT, FILE_BACKUP_VERSION,
-  FILE_BACKUP_LIMITS } from "/browser-file-backup.js";
+  FILE_BACKUP_LIMITS } from "/shared/browser-file-backup.js";
 import { zipSync } from "/vendor/fflate.js";
 import { petFixture, breedFixture, requestResult, rawDatabase, rawWrite } from "./browser-file-library.test.js";
 

@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativePetRegistryRefresh} from '../../web/native-pet-registry-refresh.js';
-import {nativeLoadInfoRows} from '../../web/native-breed-load-info.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativePetRegistryRefresh} from '../../web/petz/native-pet-registry-refresh.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
 function fixture(flags=0){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},events=[];
  world.global66aa04=1;world.global66aa00=heap.registerStaticStorage(new Uint8Array(0x430));world.global66aa10=heap.registerStaticStorage(new Uint8Array(16));
@@ -35,7 +35,7 @@ test('durable deletion keeps frame and captured flags until resume, then reloads
 });
 
 test('synchronous wrapper exposes the owned continuation without replaying initialization',async()=>{
- const {claimNativeTaskContinuation}=await import('../../web/native-runtime-continuation.js'),f=fixture();
+ const {claimNativeTaskContinuation}=await import('../../web/petz/native-runtime-continuation.js'),f=fixture();
  f.world.invokeNativeRegistryRefreshPetVirtual=(_a,_t,slot)=>{f.events.push(slot);if(slot===0)return(function*(){yield{kind:'write'};})();};
  let continuation;assert.throws(()=>f.api.run(0),e=>{continuation=e.continuation;return Boolean(continuation);});
  assert.equal(f.row.field318,0);assert.equal(f.heap.stackDiagnostics().frames,1);
@@ -54,13 +54,13 @@ test('failure during suspended deletion preserves source unwind and never publis
 
 
 test('default dispatcher captures a real portrait and deletes actual constructed owners through a live save intent',{skip:!process.env.PETZ_GAME_DIR},async()=>{
- const {createNativeHeapRecordViews}=await import('../../web/native-actor-storage.js');
- const {createNativeBreedConstruction}=await import('../../web/native-breed-construction.js'),{prepareNativeBallzStorage}=await import('../../web/native-ballz-storage.js');
+ const {createNativeHeapRecordViews}=await import('../../web/petz/native-actor-storage.js');
+ const {createNativeBreedConstruction}=await import('../../web/petz/native-breed-construction.js'),{prepareNativeBallzStorage}=await import('../../web/petz/native-ballz-storage.js');
  const {readFileSync}=await import('node:fs'),{join}=await import('node:path');
- const {constructNativePetzInfo}=await import('../../web/native-petz-info-construction.js');
- const {createNativePetzInfoDestruction}=await import('../../web/native-petz-info-destruction.js');
- const {createNativePetIdentityInfo}=await import('../../web/native-pet-identity-info.js');
- const {createNativeReferenceLink,NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE}=await import('../../web/native-reference-link.js');
+ const {constructNativePetzInfo}=await import('../../web/petz/native-petz-info-construction.js');
+ const {createNativePetzInfoDestruction}=await import('../../web/petz/native-petz-info-destruction.js');
+ const {createNativePetIdentityInfo}=await import('../../web/petz/native-pet-identity-info.js');
+ const {createNativeReferenceLink,NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE}=await import('../../web/petz/native-reference-link.js');
  for(const mark of[0,1]){
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={flag2c:1,flag2d:1,field30:1,field2c8:null},events=[];
   const world={...heap.hostServices,nextUnixTime:()=>77,nextRandom:()=>20,getNativeNullSprite:()=>null,getShlGlobals:()=>shell,

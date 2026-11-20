@@ -1,12 +1,12 @@
-import {markNativePersistentRetirement} from '../../web/native-persistent-retirement.js';
-import {nativePillowFilmstripTables,isNativePillowFilmstripTable} from '../../web/native-toy-resource-initialization.js';
+import {markNativePersistentRetirement} from '../../web/petz/native-persistent-retirement.js';
+import {nativePillowFilmstripTables,isNativePillowFilmstripTable} from '../../web/petz/native-toy-resource-initialization.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFamilyRoomToyConstruction} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/native-family-room-toy-resource-inventory.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeTextureBitmap} from '../../web/native-texture-bitmap.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFamilyRoomToyConstruction} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeTextureBitmap} from '../../web/petz/native-texture-bitmap.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(index=0){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(165)}),shell={flag2c:0,flag2d:1,field30:1},world={...heap.hostServices,getShlGlobals:()=>shell,getNativeShellGlobalStorage:()=>({global668a84:{flag10:0}}),getNativeClockDestructionStackBytes:(_a,n)=>new Uint8Array(n).fill(165),global66a094:null,global66a810:{field4c:null,field50:0}},actor=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(index===0?0x3cac:0x3c74),inventory[index]);return{heap,world,shell,actor,api:createNativeActorDeletion(world)};}
 test('five canonical toys retire actual film, inherited resources and displaced heads',()=>{for(const index of [0,2,3,4,5]){const f=fixture(index),s=f.actor.execution,ref=constructNativeSpriteReference({});ref.fieldc=f.actor;createNativeReferenceLink(f.world).link(ref,s[index===0?'field3ca0':'field3c68']);s.field3c60=createNativeTextureBitmap(f.world).construct(f.world.allocateNativePetConstruction(0x150),null);f.api.invoke(f.actor,s.field0,0,1);assert.equal(ref.fieldc,null);assert.equal(f.heap.diagnostics().heapAllocations,0);assert.equal(f.heap.stackDiagnostics().frames,0);}});
 test('clock persistence formats exact name and signed id, writes one byte or removes option',()=>{for(const [mode,marked] of [[0,false],[1,false],[0,true]]){const f=fixture(),s=f.actor.execution,seen=[];f.shell.flag2c=1;f.shell.flag2d=mode;if(marked)markNativePersistentRetirement(f.actor);f.world.destroyNativeFamilyToyAlpo=()=>{};s.flag366a=1;s.flag3669=7;s.field39a8=0;s.field3694=-12;f.heap.bytes(f.actor).set(Buffer.from('Cuckoo Clock\0'),0x3696);const text=p=>Buffer.from(p).toString().split('\0')[0];f.world.writeNativeClockOption=(_o,key,value,n,type)=>seen.push([text(key),[...value],n,type]);f.world.removeNativeClockOption=(_o,key)=>seen.push([text(key),'remove']);f.api.invoke(f.actor,s.field0,0,1);assert.deepEqual(seen,(mode||marked)?[["Cuckoo Clock -12's Physical",[7],1,3]]:[["Cuckoo Clock -12's Physical",'remove']]);assert.equal(f.heap.stackDiagnostics().frames,0);}});

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createBrowserBallzPoseSource} from '../../web/browser-ballz-pose-source.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserBallzPoseSource} from '../../web/petz/browser-ballz-pose-source.js';
 
 function fixture({resolvePointer}={}){
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),surface=createBrowserSurfacePlatform(memory,{wasm:null}),h=memory.hostServices,alloc=n=>h.allocateNativePetConstruction(n);

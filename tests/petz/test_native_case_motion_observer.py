@@ -55,7 +55,7 @@ class CaseMotionObserver(unittest.TestCase):
             with self.assertRaises(AssertionError):accept_native20(bad)
 
     def test_direct_frame_observation_follows_latest_overlay_placement(self):
-        source=(Path(__file__).resolve().parents[2]/'web/browser-frame-presenter.js').read_text()
+        source=(Path(__file__).resolve().parents[2]/'web/petz/browser-frame-presenter.js').read_text()
         source=instrument(source)
         body=source[source.index(' let __caseLastOverlay='):source.index(' function draw(visible,source){')]
         script=r"""
@@ -74,7 +74,7 @@ disposed=true;pending.add(backing);present(100);assert.deepEqual(seen,[1]);asser
         self.assertEqual(result.returncode,0,result.stderr)
 
     def test_served_observer_rejects_changed_or_duplicate_anchors(self):
-        source=(Path(__file__).resolve().parents[2]/'web/browser-frame-presenter.js').read_text()
+        source=(Path(__file__).resolve().parents[2]/'web/petz/browser-frame-presenter.js').read_text()
         observed=instrument(source)
         with self.assertRaises(AssertionError):instrument(observed)
         with self.assertRaises(AssertionError):instrument(source.replace('if(t>=1)motions.delete(visible);','if(t>1)motions.delete(visible);'))

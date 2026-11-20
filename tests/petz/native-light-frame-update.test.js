@@ -1,4 +1,4 @@
-import { createNativeLightFrameUpdate } from "/native-light-frame-update.js";
+import { createNativeLightFrameUpdate } from "/petz/native-light-frame-update.js";
 
 export default async function (test, equal, assert) {
   const fails = (work, text) => {

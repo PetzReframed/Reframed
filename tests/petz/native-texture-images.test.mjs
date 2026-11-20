@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeTextureImages, createNativeTextureDataStorage, NATIVE_TEXTURE_DATA_VTABLE } from "../../web/native-texture-images.js";
+import { createNativeTextureImages, createNativeTextureDataStorage, NATIVE_TEXTURE_DATA_VTABLE } from "../../web/petz/native-texture-images.js";
 import { createNativeTextureStorage, createNativeTextureOwnership, NATIVE_TEXTURE_VTABLE,
-  NATIVE_TEXTURE_LINK_VTABLE } from "../../web/native-texture-ownership.js";
-import { createNativeRawMemory } from "../../web/native-raw-memory.js";
+  NATIVE_TEXTURE_LINK_VTABLE } from "../../web/petz/native-texture-ownership.js";
+import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
 
 function fixture(input = [9, 10, 19, 20, 149, 150, 255]) {
   const events = [], state = { code: 0, parameter: "" }, pixels = Uint8Array.from(input);

@@ -1,4 +1,4 @@
-// Reference copy of web/browser-remote-audio.js before the eighteenth speed pass (every graph start and
+// Reference copy of web/petz/browser-remote-audio.js before the eighteenth speed pass (every graph start and
 // teardown, page buffer and state read waits for the page).
 // The page AudioContext seen from the game worker. Graph nodes, parameters,
 // state and currentTime are the live page objects (synchronous remote calls).

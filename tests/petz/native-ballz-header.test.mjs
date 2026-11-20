@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeBallzHeader } from "../../web/native-ballz-header.js";
-import { createNativeRawMemory } from "../../web/native-raw-memory.js";
-import { createNativeGeometryRebuild } from "../../web/native-geometry-rebuild.js";
+import { createNativeBallzHeader } from "../../web/petz/native-ballz-header.js";
+import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
+import { createNativeGeometryRebuild } from "../../web/petz/native-geometry-rebuild.js";
 
 function fixture() {
   const actor = {}, events = [], header = new Uint8Array(0xc66);

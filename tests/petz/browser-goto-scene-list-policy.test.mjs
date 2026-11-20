@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserGotoSceneListPolicy} from '../../web/browser-goto-scene-list-policy.js';
+import {createBrowserGotoSceneListPolicy} from '../../web/petz/browser-goto-scene-list-policy.js';
 
 const row=(text,param=0x2cea)=>({dialogId:215,controlId:1256,param,text});
 test('overflow lists retain popup label keys and inherit deployment restrictions',()=>{

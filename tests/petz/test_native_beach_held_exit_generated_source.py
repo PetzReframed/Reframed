@@ -21,7 +21,7 @@ class GeneratedExitTests(unittest.TestCase):
      def resolve_test(match):
       if match.group(2).startswith("node:"):return match.group(0)
       target=(original.parent/match.group(2)).resolve()
-      if target==ROOT/'web'/(name+'.js'):target=generated
+      if target==ROOT/'web'/'petz'/(name+'.js'):target=generated
       return match.group(1)+target.as_uri()+match.group(3)
      test_source=re.sub(r"(from\s*['\"])([^'\"]+)(['\"])",resolve_test,original.read_text())
      test_file=temporary/(name+'.test.mjs');test_file.write_text(test_source,encoding='utf-8')

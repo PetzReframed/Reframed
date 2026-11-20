@@ -1,8 +1,8 @@
-import {NATIVE_GENERAL_OPTIONS_DIALOG} from '../../web/native-general-options.js';
+import {NATIVE_GENERAL_OPTIONS_DIALOG} from '../../web/petz/native-general-options.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserNativeResourceLabels} from '../../web/browser-native-resource-labels.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
+import {createBrowserNativeResourceLabels} from '../../web/petz/browser-native-resource-labels.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 const values={'native.main.dialog.128.title':'Options translated','native.main.dialog.128.control.1':'Accept','native.main.dialog.128.control.2':'Discard','native.main.dialog.128.control.9':'Tips && details'};
 test('General labels require the canonical module and complete resource/procedure/control identity',()=>{
  const mainModule={name:'Petz5.exe'},calls=[],resolve=createBrowserNativeResourceLabels({mainModule,i18n:{t:key=>{calls.push(key);return values[key];}}}),base={module:mainModule,resourceType:5,id:128,entry:NATIVE_GENERAL_OPTIONS_DIALOG};

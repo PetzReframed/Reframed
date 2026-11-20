@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {expectedBunnyPalette,assertBunnyPalette} from './native-pig-bunny-appearance-fixture.mjs';
-import {createNativeBitmapPaletteTables} from '../../web/native-texture-codec.js';
+import {createNativeBitmapPaletteTables} from '../../web/petz/native-texture-codec.js';
 function fixture(){
  const authored=new Uint8Array(1020),palette=new Uint8Array(1024);
  authored.set([136,138,210,0],221*4);authored.set([239,239,239,0],65*4);

@@ -13,7 +13,7 @@ from tests.petz.native_application_context import native,application_worker
 from tests.petz.check_browser_native_snow_decoration import close_observed
 from tests.petz.check_browser_native_pig_environment import strict_close
 TARGET='Delete Me Garden';KEEP='Keep Me Garden'
-ELIGIBILITY="""async(R,C,G,name)=>{const{world,heap}=R.owners,{nativeOberonSceneReferences}=await import('/native-oberon-construction.js'),m=world.global66a810,a=world.global66a820,nil=x=>x===null||x===0||x===undefined,text=x=>{if(nil(x))return null;const b=x instanceof Uint8Array?x:heap.bytes(x),n=b.indexOf(0);return String.fromCharCode(...b.subarray(0,n<0?b.length:n));},rows=nativeOberonSceneReferences(m.field34).slice(0,m.field38),describe=t=>nil(t)?null:({name:text(t.field32a),page:t.fielddd4,initialized:t.flag8,module:t.field0?.module,rva:t.field0?.rva,authoring:t===a,current:t===m.field4.fieldc,pending:t===m.field14.fieldc,previous:t===m.field24.fieldc});return{selectedName:text(heap.readPointer(a,0xdbc)),authoringIsCurrent:a===world.global66a800,authoring:describe(a),current:describe(m.field4.fieldc),pending:describe(m.field14.fieldc),previous:describe(m.field24.fieldc),targets:rows.map(r=>r.fieldc).filter(t=>!nil(t)&&text(t.field32a)===name).map(describe)};}"""
+ELIGIBILITY="""async(R,C,G,name)=>{const{world,heap}=R.owners,{nativeOberonSceneReferences}=await import('/petz/native-oberon-construction.js'),m=world.global66a810,a=world.global66a820,nil=x=>x===null||x===0||x===undefined,text=x=>{if(nil(x))return null;const b=x instanceof Uint8Array?x:heap.bytes(x),n=b.indexOf(0);return String.fromCharCode(...b.subarray(0,n<0?b.length:n));},rows=nativeOberonSceneReferences(m.field34).slice(0,m.field38),describe=t=>nil(t)?null:({name:text(t.field32a),page:t.fielddd4,initialized:t.flag8,module:t.field0?.module,rva:t.field0?.rva,authoring:t===a,current:t===m.field4.fieldc,pending:t===m.field14.fieldc,previous:t===m.field24.fieldc});return{selectedName:text(heap.readPointer(a,0xdbc)),authoringIsCurrent:a===world.global66a800,authoring:describe(a),current:describe(m.field4.fieldc),pending:describe(m.field14.fieldc),previous:describe(m.field24.fieldc),targets:rows.map(r=>r.fieldc).filter(t=>!nil(t)&&text(t.field32a)===name).map(describe)};}"""
 
 def pins():
  paths=list((ROOT/'web').glob('*.js'))+list((ROOT/'web').glob('*.wasm'))+list((ROOT/'web/content').rglob('*.json'))+list((ROOT/'petz').rglob('*.py'))+list((ROOT/'tests').glob('*.py'))+[Path(__file__)]
@@ -71,7 +71,7 @@ def child(a):
     page.screenshot(path=str(out/'reloaded.png'));record('reloaded',catalogReload=names)
     assert not errors,errors
     # Actual page refresh after deletion: third Application, same persistent profile.
-    page.reload();page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
     assert ('worker' if application_worker(page) else 'main')==a.runtime
     assert page.evaluate(STORE,['list',None])==[kept]

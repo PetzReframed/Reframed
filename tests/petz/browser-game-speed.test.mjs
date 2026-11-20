@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
-import {createBrowserGameSpeed,browserFramePhaseRate,BROWSER_GAME_SPEED_MENU} from '../../web/browser-game-speed.js';
-import {createBrowserMessagePlatform} from '../../web/browser-message-platform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserApplicationMenuPlatform} from '../../web/browser-application-menu-platform.js';
-import {browserFramePhases} from '../../web/browser-frame-motion.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {createBrowserGameSpeed,browserFramePhaseRate,BROWSER_GAME_SPEED_MENU} from '../../web/shared/browser-game-speed.js';
+import {createBrowserMessagePlatform} from '../../web/petz/browser-message-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserApplicationMenuPlatform} from '../../web/shared/browser-application-menu-platform.js';
+import {browserFramePhases} from '../../web/petz/browser-frame-motion.js';
 
 test('Normal speed is the host clock itself until a speed is chosen',()=>{
  let t=1234.5678;const speed=createBrowserGameSpeed({now:()=>t});

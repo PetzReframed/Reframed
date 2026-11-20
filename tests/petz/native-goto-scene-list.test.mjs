@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeGotoSceneList,NATIVE_GOTO_SCENE_LIST_DIALOG,initializeNativeGotoSceneListGlobals} from '../../web/native-goto-scene-list.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeGotoSceneList,NATIVE_GOTO_SCENE_LIST_DIALOG,initializeNativeGotoSceneListGlobals} from '../../web/petz/native-goto-scene-list.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={field550:0,field518:'module',field540:'parent'},globals={field34:0},rows=[],deleted=[],requested=[],calls=[],titles=[];

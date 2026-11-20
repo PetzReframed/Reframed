@@ -1,14 +1,14 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeWildWestAreaConstruction,nativeWildWestAreaTables,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web/native-wild-west-area-construction.js';
-import {createNativeWildWestAreaInitialization} from '../../web/native-wild-west-area-initialization.js';
-import {createNativeAreaModulePlatform} from '../../web/native-area-module-platform.js';
-import {createNativeResourceModuleRegistry,registerNativeResourceModules,nativeResourceModuleReferences} from '../../web/native-texture-resources.js';
-import {createNativeOberonInitialization} from '../../web/native-oberon-initialization.js';
-import {createNativeAreaHeadDeletion} from '../../web/native-area-head-deletion.js';
-import {createNativeSceneAreaVirtuals} from '../../web/native-scene-area-virtuals.js';
-import {nativeScenePropModule} from '../../web/native-kitchen-prop-tables.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeWildWestAreaConstruction,nativeWildWestAreaTables,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web/petz/native-wild-west-area-construction.js';
+import {createNativeWildWestAreaInitialization} from '../../web/petz/native-wild-west-area-initialization.js';
+import {createNativeAreaModulePlatform} from '../../web/petz/native-area-module-platform.js';
+import {createNativeResourceModuleRegistry,registerNativeResourceModules,nativeResourceModuleReferences} from '../../web/petz/native-texture-resources.js';
+import {createNativeOberonInitialization} from '../../web/petz/native-oberon-initialization.js';
+import {createNativeAreaHeadDeletion} from '../../web/petz/native-area-head-deletion.js';
+import {createNativeSceneAreaVirtuals} from '../../web/petz/native-scene-area-virtuals.js';
+import {nativeScenePropModule} from '../../web/petz/native-kitchen-prop-tables.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeAreaConstructionScratch:()=>new Uint8Array(52),getScriptCallbackGlobals:()=>({field4fc:3}),getNativeWildWestInitializationStackBytes:(_a,n)=>new Uint8Array(n),getNativeWildWestLifecycleStackBytes:(_a,n)=>new Uint8Array(n),getNativeRegionAddStackBytes:n=>new Uint8Array(n)},module={container:'Area/Wild West.env',sha256:NATIVE_WILD_WEST_MODULE_SHA256,size:16222940};const area=createNativeWildWestAreaConstruction(world).construct(world.allocateNativePetConstruction(0xcb0),module);return{heap,world,module,area};}
 test('staged module exports retain canonical module and real Area/auxiliary owners',()=>{const f=fixture(),registry=createNativeResourceModuleRegistry();registerNativeResourceModules(registry,[{module:f.module,resources:[]}]);const provider={modules:[f.module],moduleRegistry:registry},h=createNativeAreaModulePlatform({provider,world:f.world,resourceRoot:'C:\\Petz\\Resource'}).hostServices,before=nativeResourceModuleReferences(registry,f.module),library=f.world.allocateNativePetConstruction(12);let initialized;f.world.initializeNativeWildWestDownload=(a,i,l)=>{assert.equal(l,library);initialized=a;};assert.equal(h.loadLibraryA('C:\\Petz\\Resource\\Area\\Wild West.env'),f.module);const entry=h.getProcAddress(f.module,'GetSprite');const download=h.invokeNativeDownloadExport(f.module,entry,{field308:0},library);assert.equal(download,initialized.fieldae8);assert.equal(h.invokeNativeDownloadExport(f.module,h.getProcAddress(f.module,'GetDLLVersion')),0x44000004);for(let selector=1;selector<=4;selector++){const p=h.invokeNativeDownloadExport(f.module,entry,{field308:selector},library);assert.equal(f.heap.bytes(p).length,8);assert.equal(p.field4,library);f.world.freeNativePetConstruction(p);}assert.equal(h.invokeNativeDownloadExport(f.module,entry,{field308:5},library),null);assert.throws(()=>h.invokeNativeDownloadExport(f.module,{...entry},{field308:0},library),/canonical/);h.freeLibrary(f.module);assert.equal(nativeResourceModuleReferences(registry,f.module),before);});
 test('Oberon recovers exact cb0 Area from embedded Download and rejects cloned tables',()=>{const f=fixture(),api=createNativeOberonInitialization(f.world);assert.equal(api.castDownload(f.area.fieldae8),f.area);f.area.fieldae8.field0={...f.area.fieldae8.field0};assert.throws(()=>api.castDownload(f.area.fieldae8),/castUnknownNativeOberonDownloadArea/);});

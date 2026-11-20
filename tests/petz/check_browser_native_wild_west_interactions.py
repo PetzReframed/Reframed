@@ -12,7 +12,7 @@ from tests.petz.check_browser_native_kitchen_interaction import POINT, centre
 from tests.petz.native_application_context import native
 
 INSTALL="""async(R,C,G)=>{
- const {createNativeFilmstripFrames}=await import('/native-filmstrip-frames.js');
+ const {createNativeFilmstripFrames}=await import('/petz/native-filmstrip-frames.js');
  const {world:w,heap:h}=R.owners,area=w.global66a820,pump=area.fieldc88,handle=pump.execution.field3c60,trough=pump.execution.field3c64,water=pump.execution.field3c68,door=area.fieldc8c;
  const owners={pump,handle,trough,water,door},phase=w.dispatchWorldSpriteUpdateTask,audio=w.invokeNativeSoundBuffer,route=w.routeNativeSoundBuffer,frames=createNativeFilmstripFrames(w);
  if(G.westInteractionObservation)throw Error('Duplicate observer');const o=G.westInteractionObservation={events:[],sounds:[],active:null,names:new Map()};

@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeDeviceControl} from '../../web/native-device-control.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeDeviceControl} from '../../web/petz/native-device-control.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),raw=heap.hostServices.allocateNativePetConstruction(32),v=createNativeHeapRecordViews(heap,raw);v.pointers.add(0);const controller=v.record(0,32),world={},api=createNativeDeviceControl(world);return{heap,raw,controller,world,api};}
 const rateBits=bits=>{const b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,bits,true);return b;};
 test('null controller handle returns before touching rate or requiring a device backend',()=>{const f=fixture();f.controller.field0=null;const before=f.raw.slice();assert.equal(f.api.setRate(f.controller,undefined),0);assert.equal(f.api.command7(f.controller),0);assert.deepEqual(f.raw,before);});

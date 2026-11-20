@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionBallConstruction,nativeAdoptionBallKind,nativeAdoptionBallHeadOffset} from '../../web/native-adoption-ball-construction.js';
-import {createNativeAdoptionBallInitialization} from '../../web/native-adoption-ball-initialization.js';
-import {isNativeToyClassOverride} from '../../web/native-toy-class-overrides.js';
-import {createNativeSpriteBttl,NATIVE_SPRITE_BTTL_SLOTS} from '../../web/native-sprite-bttl.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionBallConstruction,nativeAdoptionBallKind,nativeAdoptionBallHeadOffset} from '../../web/petz/native-adoption-ball-construction.js';
+import {createNativeAdoptionBallInitialization} from '../../web/petz/native-adoption-ball-initialization.js';
+import {isNativeToyClassOverride} from '../../web/petz/native-toy-class-overrides.js';
+import {createNativeSpriteBttl,NATIVE_SPRITE_BTTL_SLOTS} from '../../web/petz/native-sprite-bttl.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
 // EXE Sprite_Bttl 4955c0 (InitToyResources 495770, RunClicksGrabbed 4957a0) behind the three
 // message bottles: InitToy 10001110, PlayFoleySound 100011b0, SetUsed 10001240.
 const property=(actor,index)=>actor.execution[`field${(0x3ac4+index*4).toString(16)}`];

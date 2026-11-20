@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 ROOT=Path(__file__).parents[2]
 SETUP=r"""async()=>{
- const {createBrowserHelpViewer}=await import('/browser-help-viewer.js');
+ const {createBrowserHelpViewer}=await import('/petz/browser-help-viewer.js');
  const workspace=document.createElement('div');Object.assign(workspace.style,{position:'relative',width:'1024px',height:'768px'});document.body.replaceChildren(workspace);
  window.commands=[];
  const overlay=z=>{const o=document.createElement('div');Object.assign(o.style,{position:'absolute',inset:'0',zIndex:String(z),pointerEvents:'auto'});const d=document.createElement('div');d.dataset.nativeDialogId=String(z===100?128:129);const b=document.createElement('button');b.textContent=z===100?'General command':'Nested command';b.onclick=()=>commands.push(z);d.append(b);o.append(d);workspace.append(o);return o;};

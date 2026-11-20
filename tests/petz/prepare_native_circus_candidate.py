@@ -21,10 +21,10 @@ def candidate_rows():
 def served():
     """(bundle, overlays) for the browser checks: the shared bundle once it carries this candidate (tests/petz/native_candidate_bundle.py)."""
     from tests.petz.native_candidate_bundle import served as decide
-    return decide(DEFAULT_DESTINATION,lambda:{'/native-family-room-toy-resource-inventory.js':family_inventory_overlay()},'python -m tests.petz.prepare_native_circus_candidate',[ROWS],('circus',))
+    return decide(DEFAULT_DESTINATION,lambda:{'/petz/native-family-room-toy-resource-inventory.js':family_inventory_overlay()},'python -m tests.petz.prepare_native_circus_candidate',[ROWS],('circus',))
 
 def family_inventory_overlay():
-    source=(ROOT/'web/native-family-room-toy-resource-inventory.js').read_bytes().decode()
+    source=(ROOT/'web/petz/native-family-room-toy-resource-inventory.js').read_bytes().decode()
     prefix,encoded=source.split('export const NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY = ',1)
     inventory=json.loads(encoded.strip().removesuffix(';'))
     for row in candidate_rows():
@@ -67,7 +67,7 @@ def prepare(destination=DEFAULT_DESTINATION):
     if destination==ROOT/'build/resources/petz/native-application' or ROOT/'resources/petz' in destination.parents or ROOT/'build/resources/petz' in destination.parents:
         raise ValueError('Circus candidate must be outside published assets')
     protected=[ROOT/'build/resources/petz/native-application/manifest.json',ROOT/'resources/petz/index.json',
-               ROOT/'web/native-family-room-toy-resource-inventory.js',ROOT/'petz/native_family_room_toy_inventory.py']
+               ROOT/'web/petz/native-family-room-toy-resource-inventory.js',ROOT/'petz/native_family_room_toy_inventory.py']
     before={p:sha256(p.read_bytes()).hexdigest() for p in protected}
     original=list(INVENTORY)
     original_byte_keys=bundle.BYTE_KEYS

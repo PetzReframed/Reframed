@@ -8,19 +8,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync,readFileSync} from 'node:fs';
-import {decodeRawFrameDirectory} from '../../web/raw-frame-directory.js';
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
+import {decodeRawFrameDirectory} from '../../web/petz/raw-frame-directory.js';
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
 import { prepareNativeBallzStorage, nativeBallzFrameStorage, nativeBallzCartesianStorage,
-  nativeBallzAccessorsIntact } from "../../web/native-ballz-storage.js";
-import { nativeCartesianRecordData } from "../../web/native-cartesian-buffers.js";
-import { createNativeLnzStorage } from "../../web/native-lnz-storage.js";
-import { createNativeCartesianPoseState } from "../../web/native-cartesian-pose-cache.js";
-import { createNativeRawFrameStorage, nativeRawFrameStorageData } from "../../web/native-raw-frame-storage.js";
-import { createNativeInitialFrameSizing } from "../../web/native-initial-frame-sizing.js";
-import { createNativeFrameBounds } from "../../web/native-frame-bounds.js";
-import { createNativeFramePose } from "../../web/native-frame-pose.js";
-import {updateNativeLnzBallGroups} from '../../web/native-lnz-ball-groups.js';
-import { createNativeRawFrameComposition } from "../../web/native-raw-frame-composition.js";
+  nativeBallzAccessorsIntact } from "../../web/petz/native-ballz-storage.js";
+import { nativeCartesianRecordData } from "../../web/petz/native-cartesian-buffers.js";
+import { createNativeLnzStorage } from "../../web/petz/native-lnz-storage.js";
+import { createNativeCartesianPoseState } from "../../web/petz/native-cartesian-pose-cache.js";
+import { createNativeRawFrameStorage, nativeRawFrameStorageData } from "../../web/petz/native-raw-frame-storage.js";
+import { createNativeInitialFrameSizing } from "../../web/petz/native-initial-frame-sizing.js";
+import { createNativeFrameBounds } from "../../web/petz/native-frame-bounds.js";
+import { createNativeFramePose } from "../../web/petz/native-frame-pose.js";
+import {updateNativeLnzBallGroups} from '../../web/petz/native-lnz-ball-groups.js';
+import { createNativeRawFrameComposition } from "../../web/petz/native-raw-frame-composition.js";
 
 function random(seed) {
   return () => {
@@ -114,7 +114,7 @@ test('native Pig walk bounds validate complete Cartesian capacity without a seco
   const section=name=>lnz.split('['+name+']')[1].split(/\r?\n\[/)[0].split(/\r?\n/).filter(line=>/^\s*-?\d/.test(line));
   const omissions=section('Omissions').map(line=>parseInt(line,10));
   const balls=section('Ballz Info');
-  const module=new URL('../../web/native-frame-bounds.js',import.meta.url);
+  const module=new URL('../../web/petz/native-frame-bounds.js',import.meta.url);
   const source=readFileSync(module,'utf8').replace(/from "(\.\/[^"\n]+)"/g,(_,name)=>`from "${new URL(name,module)}"`)
     .replace('ball < count; ball++) {','ball < count; ball++) { visits.validation++;')
     .replace('ball < capturedCount; ball++) {','ball < capturedCount; ball++) { visits.bounds++;');

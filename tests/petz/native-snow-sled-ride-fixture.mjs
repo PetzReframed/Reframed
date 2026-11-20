@@ -1,12 +1,12 @@
-import {nativeSledBehaviorTables} from '../../web/native-sled-behavior-registration.js';
-import {createNativeSledBehavior} from '../../web/native-sled-behavior.js';
-import {getNativeGoalRegistry} from '../../web/native-behavior-registry.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativeGoalInsertion} from '../../web/native-goal-insertion.js';
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
+import {nativeSledBehaviorTables} from '../../web/petz/native-sled-behavior-registration.js';
+import {createNativeSledBehavior} from '../../web/petz/native-sled-behavior.js';
+import {getNativeGoalRegistry} from '../../web/petz/native-behavior-registry.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativeGoalInsertion} from '../../web/petz/native-goal-insertion.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
 const rect=s=>[s.field140,s.field144,s.field148,s.field14c];
 export function setup(R,id){
  const {world:w,heap:h,manager:m}=R.owners,area=w.global66a820,all=m.actors.slice(0,m.actorCount).filter(Boolean);

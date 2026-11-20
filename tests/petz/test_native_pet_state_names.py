@@ -81,7 +81,7 @@ class NativePetStateNamesTests(unittest.TestCase):
                              "owned": 2, "released": 1, "lookup": [resource_id, "STBL"]})
         program = r"""
 import fs from "node:fs";
-import { createNativePetStateNames } from "./web/native-pet-state-names.js";
+import { createNativePetStateNames } from "./web/petz/native-pet-state-names.js";
 const rows = JSON.parse(fs.readFileSync(0, "utf8"));
 console.log(JSON.stringify(rows.map(row => {
   const source = new Uint8Array(Buffer.from(row.encoded, "base64"));

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,BROWSER_NEGLECT_OFFLINE_KEY,BROWSER_NEGLECT_PUT_AWAY_KEY} from '../../web/browser-general-options-extension.js';
+import {createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,BROWSER_NEGLECT_OFFLINE_KEY,BROWSER_NEGLECT_PUT_AWAY_KEY} from '../../web/petz/browser-general-options-extension.js';
 
 for(const [name,createSetting,key] of [['offline',createBrowserNeglectOfflineSetting,BROWSER_NEGLECT_OFFLINE_KEY],['put away',createBrowserNeglectPutAwaySetting,BROWSER_NEGLECT_PUT_AWAY_KEY]]){
 test(name+' neglect protection defaults off; a saved choice overrides the deployment default without writing on read',()=>{

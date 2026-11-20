@@ -1,15 +1,15 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
 import {installOriginalScene} from './native-scene-travel-fixture.js';
-import {createNativeHauntedMansionLifecycle,NATIVE_HAUNTED_MANSION_HOURLY_TOYS} from '../../web/native-haunted-mansion-lifecycle.js';
-import {createNativeHostToyInitialization} from '../../web/native-host-toy-initialization.js';
-import {createNativeSceneMembership} from '../../web/native-scene-membership.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {runNativeSynchronousTask} from '../../web/native-runtime-continuation.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeApplicationScalarOptions} from '../../web/native-application-scalar-options.js';
-import {createNativeWorldControllerConstruction} from '../../web/native-world-controller-construction.js';
-import {createNativeBallStaticGlobals} from '../../web/native-adoption-ball-update.js';
+import {createNativeHauntedMansionLifecycle,NATIVE_HAUNTED_MANSION_HOURLY_TOYS} from '../../web/petz/native-haunted-mansion-lifecycle.js';
+import {createNativeHostToyInitialization} from '../../web/petz/native-host-toy-initialization.js';
+import {createNativeSceneMembership} from '../../web/petz/native-scene-membership.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {runNativeSynchronousTask} from '../../web/petz/native-runtime-continuation.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeApplicationScalarOptions} from '../../web/petz/native-application-scalar-options.js';
+import {createNativeWorldControllerConstruction} from '../../web/petz/native-world-controller-construction.js';
+import {createNativeBallStaticGlobals} from '../../web/petz/native-adoption-ball-update.js';
 
 // The Haunted Mansion's hourly toy (RunUpdate 10003be0) over the original
 // resources: every name of the three Shell +278 lists (Catz 1000921c, Dogz

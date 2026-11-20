@@ -89,7 +89,7 @@ class NativePrairieDogConstructionEvidence(unittest.TestCase):
     def test_complete_class_and_child_bodies_with_all_ownership_eh_metadata(self):
         for a,(n,digest) in BODIES.items():self.assertEqual(sha256(self.pe.get_data(a-0x400000,n)).hexdigest(),digest,hex(a))
     def test_exact_all_borrowed_string_tables_and_resource_names(self):
-        source=(Path(__file__).parents[2]/'web/native-mini-game-prairie-dog-child-data.js').read_text()
+        source=(Path(__file__).parents[2]/'web/petz/native-mini-game-prairie-dog-child-data.js').read_text()
         rows=json.loads(source.split('Object.freeze(',1)[1].rsplit(');',1)[0])
         self.assertEqual({k:len(v) for k,v in rows.items()},{'0x655f30':8,'0x656154':18,'0x6563ec':2,'0x65658c':9,'0x6565b0':9,'0x65684c':9})
         for a,items in rows.items():

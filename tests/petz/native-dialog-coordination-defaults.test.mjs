@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeDialogCoordination} from '../../web/native-dialog-coordination.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
+import {createNativeDialogCoordination} from '../../web/petz/native-dialog-coordination.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 
 // Primary doneTalking 482dfc/482e25 on a shared-heap actor without projected
 // callbacks: Pet+118(3) selects the peer, +1d8 clears, then the peer's +a0.

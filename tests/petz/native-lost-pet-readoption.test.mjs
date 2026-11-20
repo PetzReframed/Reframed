@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
-import {createNativeAdoptionBackgroundConstruction} from '../../web/native-adoption-background-construction.js';
-import {createNativeAdoptionBackgroundUpdate} from '../../web/native-adoption-background-update.js';
-import {createNativeApplicationCommands} from '../../web/native-application-commands.js';
-import {createNativeWorldAdmission} from '../../web/native-world-admission.js';
-import {claimNativeTaskContinuation} from '../../web/native-runtime-continuation.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {createNativeAdoptionBackgroundConstruction} from '../../web/petz/native-adoption-background-construction.js';
+import {createNativeAdoptionBackgroundUpdate} from '../../web/petz/native-adoption-background-update.js';
+import {createNativeApplicationCommands} from '../../web/petz/native-application-commands.js';
+import {createNativeWorldAdmission} from '../../web/petz/native-world-admission.js';
+import {claimNativeTaskContinuation} from '../../web/petz/native-runtime-continuation.js';
 
 // The Lost and Found board's LargePost with one runaway on it, the Application
 // whose +20 vector is CommandList 6587e0, and the pet's PetzInfo with neglect

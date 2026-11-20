@@ -21,7 +21,7 @@ class HeldHoopObserver(unittest.TestCase):
                          'native_case_admission_browser.py'}<=names,names)
 
     def test_guarded_real_source_and_unchanged_workflow(self):
-        source=(ROOT/'web/native-goal-hoop-filter.js').read_text(encoding='utf-8')
+        source=(ROOT/'web/petz/native-goal-hoop-filter.js').read_text(encoding='utf-8')
         observed=filter_observer(source)
         self.assertIn('if(v(first.fieldc,0x18c,2)!==40||!low(v(actor,0x330,first.fieldc))',observed)
         with self.assertRaises(AssertionError):filter_observer(observed)
@@ -33,7 +33,7 @@ class HeldHoopObserver(unittest.TestCase):
         self.assertIn('assert won',generated)
         self.assertEqual(BUDGET,{'updates':3600,'wallSeconds':600})
         self.assertIn('const result=yield*previous.apply(this,args);',install)
-        plan=(ROOT/'web/native-plan-jump-through-hoop.js').read_text(encoding='utf-8')
+        plan=(ROOT/'web/petz/native-plan-jump-through-hoop.js').read_text(encoding='utf-8')
         observed_plan=plan_observer(plan)
         call='yield* ownerTask(actor,s.field0,0x6e0,0x20e,0,plan.field14,plan.field24,1);'
         self.assertEqual(observed_plan.count(call),1)
@@ -73,7 +73,7 @@ assert.equal(childCalls,523);assert.equal(filterCalls,523);
         node=ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'
         result=subprocess.run([str(node),'--input-type=module'],input=js,text=True,encoding='utf-8',capture_output=True)
         self.assertEqual(result.returncode,0,result.stderr)
-        plan=plan_observer((ROOT/'web/native-plan-jump-through-hoop.js').read_text(encoding='utf-8'))
+        plan=plan_observer((ROOT/'web/petz/native-plan-jump-through-hoop.js').read_text(encoding='utf-8'))
         result=subprocess.run([str(node),'--input-type=module','--check'],input=plan,text=True,encoding='utf-8',capture_output=True)
         self.assertEqual(result.returncode,0,result.stderr)
 
@@ -180,7 +180,7 @@ client.clientHeight=0;assert.throws(()=>bounds(R),/Positive game client dimensio
 
     def test_generated_javascript_syntax(self):
         node=ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'
-        observed=filter_observer((ROOT/'web/native-goal-hoop-filter.js').read_text(encoding='utf-8'))
+        observed=filter_observer((ROOT/'web/petz/native-goal-hoop-filter.js').read_text(encoding='utf-8'))
         _,_,install=build_run()
         js=observed+'\n;('+install+');\n;('+PLACEMENT+');'
         result=subprocess.run([str(node),'--input-type=module','--check'],input=js,text=True,encoding='utf-8',capture_output=True)

@@ -1,4 +1,4 @@
-import {openBrowserNativePetStorage} from '/browser-native-pet-storage.js';
+import {openBrowserNativePetStorage} from '/petz/browser-native-pet-storage.js';
 self.onmessage=async({data})=>{
  let storage;
  try{storage=await openBrowserNativePetStorage({name:data.name});postMessage({phase:'ready',locks:typeof navigator.locks?.request==='function'});

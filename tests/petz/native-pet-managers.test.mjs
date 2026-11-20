@@ -1,15 +1,15 @@
-import { setNativeGoalHistory } from "../../web/native-goal-history.js";
-import { createNativeRuntimeMemory } from "../../web/native-runtime-memory.js";
+import { setNativeGoalHistory } from "../../web/petz/native-goal-history.js";
+import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createNativePetManagers, NATIVE_GOAL_MANAGER_VTABLE, NATIVE_STOCHASTICS_MANAGER_VTABLE,
   NATIVE_CHARACTER_DEBUG_MANAGER_VTABLE,
-} from "../../web/native-pet-managers.js";
-import { createNativePetStartup } from "../../web/native-pet-startup.js";
-import { createNativePetEmotions, NATIVE_EMOTION_MANAGER_VTABLE } from "../../web/native-pet-emotions.js";
-import { createNativeGoalTokens, createNativePettingCleanup } from "../../web/native-petting-cleanup.js";
-import { createNativePetConstruction, NATIVE_PET_UPDATE_VBTABLE } from "../../web/native-pet-construction.js";
+} from "../../web/petz/native-pet-managers.js";
+import { createNativePetStartup } from "../../web/petz/native-pet-startup.js";
+import { createNativePetEmotions, NATIVE_EMOTION_MANAGER_VTABLE } from "../../web/petz/native-pet-emotions.js";
+import { createNativeGoalTokens, createNativePettingCleanup } from "../../web/petz/native-petting-cleanup.js";
+import { createNativePetConstruction, NATIVE_PET_UPDATE_VBTABLE } from "../../web/petz/native-pet-construction.js";
 
 function fixture() {
   const events = [], allocations = [];

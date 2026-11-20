@@ -1,7 +1,7 @@
-import { createNativeStackScheduling } from "/native-stack-scheduling.js";
-import { createNativePlaybackContext } from "/native-playback-context.js";
-import { createNativeStackOperands } from "/native-stack-operands.js";
-import { createNativeStackRand } from "/native-stack-rand.js";
+import { createNativeStackScheduling } from "/petz/native-stack-scheduling.js";
+import { createNativePlaybackContext } from "/petz/native-playback-context.js";
+import { createNativeStackOperands } from "/petz/native-stack-operands.js";
+import { createNativeStackRand } from "/petz/native-stack-rand.js";
 
 export default async function(test, equal, assert) {
   const RAND = 0x4000002f, BASE = 0x40000000, END = BASE + 1;

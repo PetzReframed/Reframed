@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetLocomotionAdjustment} from '../../web/native-pet-locomotion-adjustment.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetLocomotionAdjustment} from '../../web/petz/native-pet-locomotion-adjustment.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution,world={getNativePetLocomotionAdjustmentStackBytes:()=>new Uint8Array(0x54).fill(0xa5),getShlGlobals:()=>({field2ac:0,field2b0:0,field2b4:100,field2b8:100})};s.field0={address:0x5b7e28};s.field3e20=1;s.field3d84=2;s.field3ac8=1;return{heap,actor,s,world,api:createNativePetLocomotionAdjustment(world)};}
 test('actual zero-count and state gates need no scratch or child services',()=>{const f=fixture();delete f.world.getNativePetLocomotionAdjustmentStackBytes;f.s.field3e20=0;assert.equal(f.api.adjust(f.actor),false);f.s.field3e20=1;f.s.field3d84=1;assert.equal(f.api.adjust(f.actor),false);});
 test('two passes retain first table and pending coordinates with separate transform/start outputs',()=>{

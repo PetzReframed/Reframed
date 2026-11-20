@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeTextureDrawing } from "../../web/native-texture-drawing.js";
-import { createNativeTextureStorage, NATIVE_TEXTURE_VTABLE } from "../../web/native-texture-ownership.js";
-import { createNativeRawMemory } from "../../web/native-raw-memory.js";
+import { createNativeTextureDrawing } from "../../web/petz/native-texture-drawing.js";
+import { createNativeTextureStorage, NATIVE_TEXTURE_VTABLE } from "../../web/petz/native-texture-ownership.js";
+import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
 
 const rect = (x, y, right, bottom) => ({ field0: x, field4: y, field8: right, fieldc: bottom });
 function fixture(depth = 24, width = 2, height = 2) {

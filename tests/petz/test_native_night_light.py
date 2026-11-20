@@ -1,4 +1,4 @@
-"""Original Cat Night Light.toy and Paw Night Light.toy bytes behind web/native-toy-night-light.js.
+"""Original Cat Night Light.toy and Paw Night Light.toy bytes behind web/petz/native-toy-night-light.js.
 
 Both modules build the EXE Sprite_Cloc (the Cuckoo Clock's class) with the same code; only the
 strip name and the light groups differ, and the Paw Night Light's bodies from +2a8 on sit 0x10

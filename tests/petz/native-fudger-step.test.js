@@ -1,6 +1,6 @@
-import { createNativeFudgerStep } from "/native-fudger-step.js";
-import { createNativeFudgerSetup } from "/native-fudger-setup.js";
-import { advanceAim, stepNativeFudger } from "/motion.js";
+import { createNativeFudgerStep } from "/petz/native-fudger-step.js";
+import { createNativeFudgerSetup } from "/petz/native-fudger-setup.js";
+import { advanceAim, stepNativeFudger } from "/petz/motion.js";
 
 export default async function (test, equal, assert) {
   const put = (s, low, high, value) => {

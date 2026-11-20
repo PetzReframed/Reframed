@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runAlley} from './native-lnz-heap.test.mjs';
-import {createBorrowedNativeResourceLibrary} from '../../web/native-resource-library.js';
-import {createNativeAdoptionBackgroundConstruction,nativeAdoptionBackgroundKind} from '../../web/native-adoption-background-construction.js';
-import {createNativeAdoptionBackgroundInitialization} from '../../web/native-adoption-background-initialization.js';
+import {createBorrowedNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
+import {createNativeAdoptionBackgroundConstruction,nativeAdoptionBackgroundKind} from '../../web/petz/native-adoption-background-construction.js';
+import {createNativeAdoptionBackgroundInitialization} from '../../web/petz/native-adoption-background-initialization.js';
 
 test('original ENV background and nested post load original SPRs and join the real current scene',context=>runAlley(context,true,true,async({world,heap,adoption,libraries})=>{
  world.getNativeBackgroundLoadInfoStackBytes=()=>new Uint8Array(0x430).fill(0xa5);

@@ -1,15 +1,15 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {observePlayerInteraction} from './native-player-interaction-fixture.js';
 import {installOriginalScene} from './native-scene-travel-fixture.js';
-import {createNativeHostToyInitialization} from '../../web/native-host-toy-initialization.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {createNativeGoalInsertion} from '../../web/native-goal-insertion.js';
-import {getNativeGoalRegistry} from '../../web/native-behavior-registry.js';
-import {isNativeLairTable} from '../../web/native-family-room-lair.js';
-import {createNativePetLureMouse} from '../../web/native-pet-lure-mouse.js';
+import {createNativeHostToyInitialization} from '../../web/petz/native-host-toy-initialization.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativeGoalInsertion} from '../../web/petz/native-goal-insertion.js';
+import {getNativeGoalRegistry} from '../../web/petz/native-behavior-registry.js';
+import {isNativeLairTable} from '../../web/petz/native-family-room-lair.js';
+import {createNativePetLureMouse} from '../../web/petz/native-pet-lure-mouse.js';
 
 // A cat is given the lureMouse goal in the Back Yard. GoalLureMouse (5be614, execute 542b10) starts with Plan 49
 // (lureMouse, 55ef50), whose phase 0 asks Pet +934 (57fb30) for a place for its bait: a random Lair of the room's

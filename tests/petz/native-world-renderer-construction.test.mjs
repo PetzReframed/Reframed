@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {constructNativeWorldRenderer,NATIVE_WORLD_RENDERER_VTABLE} from '../../web/native-world-renderer-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {constructNativeWorldRenderer,NATIVE_WORLD_RENDERER_VTABLE} from '../../web/petz/native-world-renderer-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),raw=heap.hostServices.allocateNativePetConstruction(0xbc),events=[];const world={allocateNativePetConstruction:n=>{events.push(['allocate',n]);return heap.hostServices.allocateNativePetConstruction(n);},freeNativePetConstruction:p=>{events.push(['free',heap.bytes(p).length]);heap.hostServices.freeNativePetConstruction(p);}};return{heap,raw,world,events};}
 test('real renderer ctor owns six allocations and preserves untouched padding and third bounds',()=>{
  const f=fixture(),r=constructNativeWorldRenderer(f.raw,f.world),d=new DataView(f.heap.bytes(f.raw).buffer);

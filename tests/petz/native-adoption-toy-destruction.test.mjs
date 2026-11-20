@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeAdoptionStarterToyConstruction} from '../../web/native-adoption-starter-toy-construction.js';
-import {createNativeAdoptionBallConstruction} from '../../web/native-adoption-ball-construction.js';
-import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/native-toy-resource-inventory.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
-import {createNativeTextureBitmap} from '../../web/native-texture-bitmap.js';
-import {createNativeLnzConstruction} from '../../web/native-lnz-construction.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
+import {createNativeAdoptionBallConstruction} from '../../web/petz/native-adoption-ball-construction.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
+import {createNativeTextureBitmap} from '../../web/petz/native-texture-bitmap.js';
+import {createNativeLnzConstruction} from '../../web/petz/native-lnz-construction.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(kind,module=true){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(165)}),world={...heap.hostServices,nextRandom:()=>12345,getShlGlobals:()=>({flag2d:1}),global66a094:null,global66a810:{field4c:null,field50:0}},name={milk:'Milk Bottle',bone:'Bone',star:'Rubber Star Ball',yarn:'Yarn Ball',autoroll:'Auto-Rolling Ball'}[kind],source=NATIVE_TOY_RESOURCE_INVENTORY.find(x=>x.container==='Toyz/'+name+'.toy'),actor=kind==='milk'||kind==='bone'||kind==='autoroll'?createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(kind==='autoroll'?0x3d1c:0x3cb4),kind,module?source:null):createNativeAdoptionBallConstruction(world).construct(world.allocateNativePetConstruction(kind==='star'?0x3c7c:0x3cdc),kind,source);return{heap,world,actor,api:createNativeActorDeletion(world)};}
 test('four starter toys delete actual owned resources and observers using captured canonical roots',()=>{for(const kind of['milk','bone','star','yarn'])for(const flags of[0,1]){const f=fixture(kind),s=f.actor.execution,ref=constructNativeSpriteReference({});ref.fieldc=f.actor;createNativeReferenceLink(f.world).link(ref,s[kind==='star'?'field3c70':kind==='yarn'?'field3cd0':'field3ca8']);s.field3c60=createNativeTextureBitmap(f.world).construct(f.world.allocateNativePetConstruction(0x150),null);assert.equal(f.heap.readPointer(f.actor,0x3c60),s.field3c60);if(kind==='milk'||kind==='bone'){s.field3c9c=createNativeLnzConstruction(f.world).construct(createNativeLnzStorage(f.heap,f.world.allocateNativePetConstruction(0x1e274)),null);assert.equal(f.heap.readPointer(f.actor,0x3c9c),s.field3c9c);}const table=s.field0;s.field0={};assert.equal(f.api.invoke(f.actor,table,0,flags),f.actor);assert.equal(ref.fieldc,null);assert.equal(f.heap.diagnostics().heapAllocations,flags?0:1);assert.equal(f.heap.stackDiagnostics().frames,0);}});
 test('EXE starter roots share edible ownership while forged table copies remain rejected',()=>{for(const kind of['milk','bone']){const f=fixture(kind,false),table=f.actor.execution.field0;assert.throws(()=>f.api.invoke(f.actor,{...table},0,1),/recovered captured table/);f.api.invoke(f.actor,table,0,1);assert.equal(f.heap.diagnostics().heapAllocations,0);}});
@@ -19,8 +19,8 @@ test('Auto-Rolling Ball deletes through Edible and releases its own reference he
 
 
 test('deleting dug Dirt clears the live Pet +4ac0 reference without freeing its owner',async()=>{
- const {createNativeHeapRecordViews}=await import('../../web/native-actor-storage.js');
- const {NATIVE_PET_CONSTRUCTION_VTABLES}=await import('../../web/native-pet-construction.js');
+ const {createNativeHeapRecordViews}=await import('../../web/petz/native-actor-storage.js');
+ const {NATIVE_PET_CONSTRUCTION_VTABLES}=await import('../../web/petz/native-pet-construction.js');
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>12345,getShlGlobals:()=>({flag2d:1}),global66a094:null,global66a810:{field4c:null,field50:0}};
  const dirt=createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),'dirt');
  const pet=world.allocateNativePetConstruction(0x4bfc),views=createNativeHeapRecordViews(heap,pet);

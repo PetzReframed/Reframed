@@ -38,13 +38,13 @@ def debug(browser,out,runtime,trigger='debug'):
   base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True,'testCrash':True},crash_report_config=config)
   fault_source=None
   if trigger=='runtime':
-   original=(ROOT/'web/native-shell-timer.js').read_bytes();fault_source=runtime_fault_source(original)
+   original=(ROOT/'web/petz/native-shell-timer.js').read_bytes();fault_source=runtime_fault_source(original)
    (out/'native-shell-timer.original.js').write_bytes(original);(out/'native-shell-timer.served.js').write_bytes(fault_source)
-   e['injection']={'path':'/native-shell-timer.js','originalSha256':hashlib.sha256(original).hexdigest(),'servedSha256':hashlib.sha256(fault_source).hexdigest(),'replacements':1}
+   e['injection']={'path':'/petz/native-shell-timer.js','originalSha256':hashlib.sha256(original).hexdigest(),'servedSha256':hashlib.sha256(fault_source).hexdigest(),'replacements':1}
   class Handler(base):
    def log_message(self,*args):pass
    def do_GET(self):
-    if fault_source is not None and self.path.split('?',1)[0]=='/native-shell-timer.js':self.send_data(200,fault_source,'text/javascript');return
+    if fault_source is not None and self.path.split('?',1)[0]=='/petz/native-shell-timer.js':self.send_data(200,fault_source,'text/javascript');return
     super().do_GET()
   server=PetzHTTPServer(('127.0.0.1',0),Handler);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start();context=browser.new_context(viewport={'width':1200,'height':900},accept_downloads=True,has_touch=True);page=None
   try:
@@ -108,7 +108,7 @@ def debug(browser,out,runtime,trigger='debug'):
    page.evaluate("()=>{globalThis.__crashReloadSentinel=true;}")
    with page.expect_navigation(wait_until='domcontentloaded'):
     panel.get_by_role('button',name='Reload game',exact=True).click()
-   page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+   page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
    page.wait_for_function("()=>entryModule.applicationSession && ['idle','awaiting-audio','playing'].includes(entryModule.applicationSession.snapshot().phase)",timeout=60000)
    assert page.evaluate("()=>globalThis.__crashReloadSentinel===undefined")
    assert not page.locator('dialog.petz-crash-dialog[open]').count()

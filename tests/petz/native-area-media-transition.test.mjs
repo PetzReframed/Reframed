@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {updateNativeAreaMediaTransition} from '../../web/native-area-media-transition.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {updateNativeAreaMediaTransition} from '../../web/petz/native-area-media-transition.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),area=heap.hostServices.allocateNativePetConstruction(0xaf4),renderer=heap.hostServices.allocateNativePetConstruction(0xbc),d=new DataView(heap.bytes(area).buffer),r=new DataView(heap.bytes(renderer).buffer),world={global668e30:renderer};return{heap,area,renderer,d,r,world,run:()=>updateNativeAreaMediaTransition(area,world)};}
 test('inactive request and unsupported transition mode leave renderer untouched',()=>{
  const f=fixture();f.r.setFloat32(0xb8,.8,true);f.run();assert.equal(f.r.getFloat32(0xb8,true),Math.fround(.8));

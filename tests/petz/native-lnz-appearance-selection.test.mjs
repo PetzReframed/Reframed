@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeLnzAppearanceSelection} from '../../web/native-lnz-appearance-selection.js';
-import {createNativeLnzDestruction} from '../../web/native-lnz-destruction.js';
-import {createNativeLnzAppearanceLoading} from '../../web/native-lnz-appearance-loading.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeLnzAppearanceSelection} from '../../web/petz/native-lnz-appearance-selection.js';
+import {createNativeLnzDestruction} from '../../web/petz/native-lnz-destruction.js';
+import {createNativeLnzAppearanceLoading} from '../../web/petz/native-lnz-appearance-loading.js';
 function fixture(samples=[]){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,global6413d8:-1,getNativeLnzAppearanceSelectionStackBytes:n=>new Uint8Array(n).fill(0xa5),nextRandom:()=>{assert.ok(samples.length);return samples.shift();}},raw=world.allocateNativePetConstruction(0x74),views=createNativeHeapRecordViews(heap,raw);views.pointers.add(0x70);const receiver=views.record(0,0x74),container={field10:null,field14:0,field18:0};receiver.field70=container;return{heap,world,receiver,container,api:createNativeLnzAppearanceSelection(world)};}
 test('complete selector ranges distinguish resource indices from numeric phenotype limits',()=>{const f=fixture();f.container.field14=6;const expected={2:[75,160,100],12:[0,92,46],13:[0,17,8],14:[0,9,0],15:[0,9,5],16:[0,9,2],17:[0,9,7],18:[0,9,1],19:[0,100,100],20:[0,100,100],23:[-20,20,0],24:[-50,30,0]};for(let i=0;i<=25;i++){const min={},max={},initial={},resource=i===1||(i>=3&&i<=11)||i===21||i===22;assert.equal(f.api.getRange(f.receiver,i,min,max,initial),Number(resource));assert.deepEqual([min.field0,max.field0,initial.field0],resource?[0,5,0]:(expected[i]??[0,-32768,0]));}f.container.field14=0;const a={},b={},c={};f.api.getRange(f.receiver,1,a,b,c);assert.equal(b.field0,0);});
 test('range aliases and live phenotype-table values retain original store ordering',()=>{const f=fixture(),cell={};f.api.fixedRange(12,cell,cell,cell);assert.equal(cell.field0,92);const tables=new Uint8Array(0x74);new DataView(tables.buffer).setInt32(0x60,8,true);f.world.nativeGenomePhenotypeTables=tables;const a={},b={},c={};f.api.getRange(f.receiver,14,a,b,c);assert.equal(c.field0,8);});

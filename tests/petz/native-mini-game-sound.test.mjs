@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeMiniGameSound} from '../../web/native-mini-game-sound.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeRawMemory} from '../../web/native-raw-memory.js';
-import {NATIVE_SPRITE_CONSTRUCTION_VTABLES} from '../../web/native-sprite-construction.js';
+import {createNativeMiniGameSound} from '../../web/petz/native-mini-game-sound.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
+import {NATIVE_SPRITE_CONSTRUCTION_VTABLES} from '../../web/petz/native-sprite-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),exits=[],world={...heap.hostServices,registerNativeExitHandler:fn=>exits.push(fn),getNativeMiniGameSoundStackBytes:n=>new Uint8Array(n).fill(165)},api=createNativeMiniGameSound(world),raw=heap.registerStaticStorage(new Uint8Array(0x144).fill(165));raw[0]=2;raw[0x140]=0;const sound=api.initialize(raw),out=createNativeHeapRecordViews(heap,heap.registerStaticStorage(new Uint8Array(24).fill(165))).record(0,24);return{heap,world,api,raw,sound,out,exits};}
 
 test('static XSound construction aliases original bytes, preserves adjacent constants and registers guarded teardown',()=>{

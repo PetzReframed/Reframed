@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserModsPanel} from '../../web/browser-mods-panel.js';
+import {createBrowserModsPanel} from '../../web/petz/browser-mods-panel.js';
 
 class Element extends EventTarget{
  constructor(doc){super();this.ownerDocument=doc;this.children=[];this.style={};this.dataset={};this.attrs={};this.classList={toggle(){}};this.value='';this.textContent='';}

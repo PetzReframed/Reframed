@@ -1,15 +1,15 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory}from'../../web/native-runtime-memory.js';
-import {createNativeSalonConstruction,nativeSalonTables,NATIVE_SALON_MODULE_SHA256,isNativeSalonAreaTable}from'../../web/native-salon-construction.js';
-import {createNativeSalonInitialization}from'../../web/native-salon-initialization.js';
-import {createNativeSalonLifecycle}from'../../web/native-salon-lifecycle.js';
-import {nativeSalonPropTables,NATIVE_SALON_GROUPS}from'../../web/native-salon-props.js';
-import {createNativeClothesCloset,NATIVE_CLOTHES_CLOSET_TABLES,isNativeClothesClosetTable,registerNativeSalonClosetTables}from'../../web/native-clothes-closet.js';
-import {nativeKitchenPropKind,nativeKitchenPropHostKind,isNativeKitchenFilmTable}from'../../web/native-kitchen-prop-tables.js';
-import {isNativeSceneAreaTable,nativeSceneOfAreaTable,nativeSceneExtendsWorldTop,isNativeSceneLedgeTable}from'../../web/native-scene-area-tables.js';
-import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides}from'../../web/native-scene-area-virtuals.js';
-import {createNativeAreaHeadDeletion}from'../../web/native-area-head-deletion.js';
-import {createNativeKitchenPropPhases}from'../../web/native-kitchen-prop-phases.js';
+import {createNativeRuntimeMemory}from'../../web/shared/native-runtime-memory.js';
+import {createNativeSalonConstruction,nativeSalonTables,NATIVE_SALON_MODULE_SHA256,isNativeSalonAreaTable}from'../../web/petz/native-salon-construction.js';
+import {createNativeSalonInitialization}from'../../web/petz/native-salon-initialization.js';
+import {createNativeSalonLifecycle}from'../../web/petz/native-salon-lifecycle.js';
+import {nativeSalonPropTables,NATIVE_SALON_GROUPS}from'../../web/petz/native-salon-props.js';
+import {createNativeClothesCloset,NATIVE_CLOTHES_CLOSET_TABLES,isNativeClothesClosetTable,registerNativeSalonClosetTables}from'../../web/petz/native-clothes-closet.js';
+import {nativeKitchenPropKind,nativeKitchenPropHostKind,isNativeKitchenFilmTable}from'../../web/petz/native-kitchen-prop-tables.js';
+import {isNativeSceneAreaTable,nativeSceneOfAreaTable,nativeSceneExtendsWorldTop,isNativeSceneLedgeTable}from'../../web/petz/native-scene-area-tables.js';
+import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides}from'../../web/petz/native-scene-area-virtuals.js';
+import {createNativeAreaHeadDeletion}from'../../web/petz/native-area-head-deletion.js';
+import {createNativeKitchenPropPhases}from'../../web/petz/native-kitchen-prop-phases.js';
 // Salon.env Area_Salon: constructor 100042c0, GetSprite 100051e0, the deleting head 10005860 ->
 // 100043f0/10004430; the EXE closet Sprite_CClo constructor 4e54a0.
 const bytes=(_a,n)=>new Uint8Array(n).fill(0xa5);

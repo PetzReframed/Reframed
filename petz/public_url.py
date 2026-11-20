@@ -14,7 +14,7 @@ KEYS = ('PETZ_PUBLIC_URL',)
 # scheme://host[:port]: an ASCII host name (an international one in its xn-- form) or an IPv4 address.
 LABEL = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
 ADDRESS = re.compile(rf'https?://((?:{LABEL}\.)*{LABEL})(?::([0-9]{{1,5}}))?')
-# The link-preview pictures of web/index.html that are site-relative paths, and where og:url goes (before og:image).
+# The link-preview pictures of web/petz/index.html that are site-relative paths, and where og:url goes (before og:image).
 IMAGE = re.compile(rb'(<meta (?:property|name)="(?:og|twitter):image" content=")(/(?!/)[^"]*")')
 IMAGE_TAG = re.compile(rb'(\s*)(<meta property="og:image" )')
 
@@ -26,7 +26,7 @@ def load_public_url(path=ENV_PATH, environ=None):
         return ''
     value = value.lower().removesuffix('/')
     match = ADDRESS.fullmatch(value)
-    # No path: the game asks for /app.js, /api/... and so can only be served from the root of its host.
+    # No path: the game asks for /petz/app.js, /api/... and so can only be served from the root of its host.
     if not match or len(match[1]) > 253 or (match[2] is not None and not 0 < int(match[2]) < 65536):
         raise ValueError('PETZ_PUBLIC_URL must be the site\'s public address, http://host[:port] or https://host[:port], '
                          'with no path, user name, query or fragment')

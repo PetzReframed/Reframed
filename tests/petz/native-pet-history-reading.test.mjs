@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/native-pet-save-input.js';
-import {createNativePetHistoryReading} from '../../web/native-pet-history-reading.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {createNativePetHistoryReading} from '../../web/petz/native-pet-history-reading.js';
 const encode=words=>{const bytes=new Uint8Array(words.length*4),d=new DataView(bytes.buffer);words.forEach((v,i)=>d.setInt32(i*4,v,true));return bytes;};
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),calls=[],world={...heap.hostServices,...nativePetSaveInputHostServices,getNativePetSaveStackBytes:n=>new Uint8Array(n).fill(0xa5),nextUnixTime(arg){assert.equal(arg,null);calls.push('time');return 123;}},api=createNativePetHistoryReading(world),history=api.construct();return{heap,world,api,history,calls};}
 test('saved history builds real rows and timestamp vectors before overwriting constructor timestamps',()=>{

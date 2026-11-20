@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeBallzInitialization} from '../../web/native-ballz-initialization.js';
-import {prepareNativeBallzStorage,nativeBallzFrameStorage} from '../../web/native-ballz-storage.js';
-import {createNativeBallzDestruction} from '../../web/native-ballz-destruction.js';
-import {createNativeHeapRecordViews,nativeActorRetainedView} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeBallzInitialization} from '../../web/petz/native-ballz-initialization.js';
+import {prepareNativeBallzStorage,nativeBallzFrameStorage} from '../../web/petz/native-ballz-storage.js';
+import {createNativeBallzDestruction} from '../../web/petz/native-ballz-destruction.js';
+import {createNativeHeapRecordViews,nativeActorRetainedView} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},node=prepareNativeBallzStorage(heap,world.allocateNativePetConstruction(0xb220));createNativeBallzInitialization(null,world).construct(node,null);return{heap,world,node,api:createNativeBallzDestruction(world)};}
 test('complete constructed Ballz scalar deletion balances all native owners; mode zero leaves only receiver',()=>{

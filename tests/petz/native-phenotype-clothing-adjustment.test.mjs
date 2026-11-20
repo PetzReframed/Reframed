@@ -1,9 +1,9 @@
-import {createNativePhenotypeMixHelpers} from '../../web/native-phenotype-mix-helpers.js';
+import {createNativePhenotypeMixHelpers} from '../../web/petz/native-phenotype-mix-helpers.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {nativeLnzAdjustmentAllocationOwner} from '../../web/native-lnz-clothing-loading.js';
-import {createNativePhenotypeClothingAdjustment} from '../../web/native-phenotype-clothing-adjustment.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {nativeLnzAdjustmentAllocationOwner} from '../../web/petz/native-lnz-clothing-loading.js';
+import {createNativePhenotypeClothingAdjustment} from '../../web/petz/native-phenotype-clothing-adjustment.js';
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),w={...h.hostServices,getNativePhenotypeClothingAdjustmentStackBytes:n=>new Uint8Array(n).fill(0xa5)},make=()=>{const p=w.allocateNativePetConstruction(0x1e274),r=createNativeLnzStorage(h,p);r.field0={address:0x5aa99c};return r;},receiver=make(),source=make(),input=w.allocateNativePetConstruction(432);source.field3210=input;const view=new DataView(input.buffer,input.byteOffset,input.length),api=createNativePhenotypeClothingAdjustment(w);return{h,w,receiver,source,input,view,api,activate(i,seed=i){for(let j=0;j<6;j++)view.setInt32(i*24+j*4,(seed*100+j)|0,true);view.setUint8(i*24,1);},data(p){const b=h.bytes(nativeLnzAdjustmentAllocationOwner(p));return new DataView(b.buffer,b.byteOffset,b.length);}};}
 test('all17 actual clothing categories match only their native trait and reject unknown categories',()=>{const f=fixture(),expected=[9,9,6,6,6,6,8,4,4,4,4,4,3,3,3,3,9];for(let kind=1;kind<=17;kind++)for(let trait=-1;trait<=11;trait++)assert.equal(f.api.match(kind,trait),Number(expected[kind-1]===trait));for(const k of[-2147483648,-1,0,18,2147483647])assert.equal(f.api.match(k,9),0);});
 test('inactive and mismatched records never allocate destination adjustment',()=>{const f=fixture(),before=f.h.diagnostics();f.activate(3);f.api.mix(f.receiver,f.source,9);assert.equal(f.receiver.field3210,null);assert.deepEqual(f.h.diagnostics(),before);assert.equal(f.h.stackDiagnostics().frames,0);});

@@ -1,9 +1,9 @@
-"""web/native-ansi-text.js against Windows' own Windows-1252 conversions, for every byte and UTF-16 code unit."""
+"""web/petz/native-ansi-text.js against Windows' own Windows-1252 conversions, for every byte and UTF-16 code unit."""
 import ctypes, json, os, subprocess, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).parents[2]; NODE = ROOT / '.venv/Lib/site-packages/playwright/driver/node.exe'
-SCRIPT = ("import{NATIVE_ANSI_CHARACTERS,nativeAnsiByte}from'./web/native-ansi-text.js';"
+SCRIPT = ("import{NATIVE_ANSI_CHARACTERS,nativeAnsiByte}from'./web/petz/native-ansi-text.js';"
           "process.stdout.write(JSON.stringify({characters:NATIVE_ANSI_CHARACTERS.map(c=>c.charCodeAt(0)),bytes:Array.from({length:65536},(_,u)=>nativeAnsiByte(u))}));")
 
 

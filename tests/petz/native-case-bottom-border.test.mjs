@@ -1,17 +1,17 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';import {fileURLToPath} from 'node:url';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeFilmstripLoading,initializeNativeFilmstripCache} from '../../web/native-filmstrip-loading.js';
-import {createNativeCaseResourcesFromPayload} from '../../web/native-case-resources.js';
-import {createBrowserReadonlyFilePlatform} from '../../web/browser-readonly-file-platform.js';
-import {createNativeCaseSkinLoading} from '../../web/native-case-skin-loading.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeFilmstripLoading,initializeNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeCaseResourcesFromPayload} from '../../web/petz/native-case-resources.js';
+import {createBrowserReadonlyFilePlatform} from '../../web/petz/browser-readonly-file-platform.js';
+import {createNativeCaseSkinLoading} from '../../web/petz/native-case-skin-loading.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
 const root=fileURLToPath(new URL('../..',import.meta.url)),r=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_case_resources import native_case_resource_packet;from petz.native_palette_resources import native_palette_sources;a=load_project_assets();print(json.dumps(dict(case=native_case_resource_packet(a),palette=native_palette_sources(a))))'],{cwd:root,encoding:'utf8',maxBuffer:5*1024*1024});assert.equal(r.status,0,r.stderr);const packets=JSON.parse(r.stdout);
 async function setup(){const resources=await createNativeCaseResourcesFromPayload({payload:packets.case}),bmp=resources.getFileBytes('Skinz/Default.bmp'),files=createBrowserReadonlyFilePlatform({files:[{path:'C:\\Petz\\Skinz\\Default.bmp',bytes:bmp}]}),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),palette=Buffer.from(packets.palette.resources.find(x=>x.kind==='BMP').encoded,'base64').subarray(54,1078);let progress=0;const world={...heap.hostServices,...files.hostServices,getShlGlobals:()=>({flag18:1,field38:'C:\\Petz'}),updateInitGasGuage(){progress++;},getNativeBitmapDibPalette:()=>palette,getNativeCaseSkinLoadingStackBytes:n=>new Uint8Array(n),getNativeCaseSkinFrameStackBytes:n=>new Uint8Array(n)};initializeNativeFilmstripCache(world,heap);const strip=createNativeFilmstripLoading(world).construct(world.allocateNativePetConstruction(0x150),null);return{heap,world,strip,files,bmp,progress:()=>progress,api:createNativeCaseSkinLoading(world)};}
 
-import {createNativeCaseConstruction} from '../../web/native-case-construction.js';
-import {createNativeCaseGeometry} from '../../web/native-case-geometry.js';
-import {createNativeCaseDrawing} from '../../web/native-case-drawing.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
+import {createNativeCaseGeometry} from '../../web/petz/native-case-geometry.js';
+import {createNativeCaseDrawing} from '../../web/petz/native-case-drawing.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 for(const size of [0,1])test('actual skin leaves no old blue strip below the joined bottom border; size '+size,async()=>{
   const f=await setup();f.api.load(f.strip,'\\Skinz\\default.bmp');
   const w=f.world,width=400,height=300,pixels=new Uint8Array(width*height*3),surface={};

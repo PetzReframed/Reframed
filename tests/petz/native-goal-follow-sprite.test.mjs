@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetGoalDispatch} from '../../web/native-pet-goal-dispatch.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativePetGoalDispatch} from '../../web/petz/native-pet-goal-dispatch.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),owner={execution:{field0:{address:0x5b88c0}}},targets=()=>{const head={};head.field4=head;head.field8=head;return{field130:{field4:0},head};},target=targets(),empty=targets(),world={...heap.hostServices,global66acf8:empty,resolveReferenceLinkHead:t=>t.head,getNativeGoalRegistry:()=>({field0:Array.from({length:29},(_,i)=>i===28?{field0:{address:0x5be218}}:null),field4:29})},raw=world.allocateNativePetConstruction(320),token=createNativePetGoalNotification(world).projectGoal(createNativeHeapRecordViews(heap,raw),0),links=createNativeReferenceLink(world);createNativeGoalTokens(owner,world).constructGoal(token);links.assign(token.field18,target);token.field28=123;token.field2c=27;token.field30=0;const api=createNativePetGoalDispatch(world);return{heap,world,owner,target,empty,token,links,run:()=>api.dispatchGoal(owner,28,token)};}
 test('FollowSprite publishes Plan29 and copies captured target into real plan/goal references',()=>{const f=fixture();f.run();assert.equal(f.token.field40.field4,29);assert.equal(f.token.field40.field14,f.target);assert.equal(f.token.field14,f.target);assert.deepEqual([f.token.field68,f.token.field6c,f.token.field70],[123,27,0]);assert.equal(f.token.flag139,1);let count=0;for(let p=f.target.head.field4;p!==f.target.head;p=p.field4)assert.ok(++count<=3);assert.equal(count,3);createNativePetGoalNotification(f.world).destroyGoal(f.token);assert.equal(f.target.head.field4,f.target.head);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('Empty second target preserves both existing references but still copies scalar plan arguments',()=>{const f=fixture();f.links.assign(f.token.field18,f.empty);f.links.assign(f.token.field8,f.target);f.links.assign(f.token.field40.field8,f.target);f.run();assert.equal(f.token.field14,f.target);assert.equal(f.token.field40.field14,f.target);assert.deepEqual([f.token.field68,f.token.field6c,f.token.field70],[123,27,0]);});

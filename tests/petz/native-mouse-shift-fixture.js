@@ -1,12 +1,12 @@
 // Shared Node/module-worker component fixture. These explicitly arranged owners
 // exercise native Mouse +108; this does not claim natural Mouse carrying behavior.
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeTextureBitmapStorage} from '../../web/native-texture-bitmap.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeMouseUpdate} from '../../web/native-mouse-update.js';
-import {createNativeRegionAdd} from '../../web/native-region-add.js';
-import {createNativeShiftSpriteUpdate} from '../../web/native-shift-sprite-update.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeTextureBitmapStorage} from '../../web/petz/native-texture-bitmap.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeMouseUpdate} from '../../web/petz/native-mouse-update.js';
+import {createNativeRegionAdd} from '../../web/petz/native-region-add.js';
+import {createNativeShiftSpriteUpdate} from '../../web/petz/native-shift-sprite-update.js';
 export function runMouseShiftFixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeRegionAddStackBytes:n=>new Uint8Array(n),getShell:()=>({field288:0,field28c:0,field290:1024,field294:768})},make=()=>createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),actor=make(),child=make(),s=actor.execution,c=child.execution;
  const film=createNativeTextureBitmapStorage(world.allocateNativePetConstruction(0x150));film.fieldc=2;film.field11c.field4=100;film.field11c.field0=80;film.field112=0;

@@ -13,7 +13,7 @@ class GoToPlanEvidence(unittest.TestCase):
   self.assertEqual(list(p.get_data(0x15c1f0,15)),[0,1,2,6,3,6,6,6,4,6,3,6,5,6,3])
  def test_all32_inherit_rotation_and_screen_gate(self):
   root=Path(os.environ['PETZ_GAME_DIR']);p=pefile.PE(str(root/'Petz 5.exe'));exports={x.ordinal:x.address+0x400000 for x in p.DIRECTORY_ENTRY_EXPORT.symbols}
-  rows=[json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}',(Path(__file__).parents[2]/'web/native-breed-startup-values.js').read_text())];self.assertEqual(len(rows),32)
+  rows=[json.loads(x) for x in re.findall(r'\{"name"[^\n]+\}',(Path(__file__).parents[2]/'web/petz/native-breed-startup-values.js').read_text())];self.assertEqual(len(rows),32)
   for row in rows:
    module=pefile.PE(str(root/'Resource'/('Catz' if row['name'].endswith('.cat') else 'Dogz')/row['name']));imports={x.address:x for d in module.DIRECTORY_ENTRY_IMPORT for x in d.imports}
    for slot,target in[(0x65c,0x4f3e30),(0x930,0x4cfe90)]:

@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeLnzResource, createNativeLnzResourceStorage } from "../../web/native-lnz-resource.js";
-import { NATIVE_RAW_MEMORY_VTABLE } from "../../web/native-raw-memory.js";
-import { createNativeLnzParser } from "../../web/native-lnz-parser.js";
+import { createNativeLnzResource, createNativeLnzResourceStorage } from "../../web/petz/native-lnz-resource.js";
+import { NATIVE_RAW_MEMORY_VTABLE } from "../../web/petz/native-raw-memory.js";
+import { createNativeLnzParser } from "../../web/petz/native-lnz-parser.js";
 import {
   createNativeResourceLibrary, createBorrowedNativeResourceLibrary,
   createNativeResourceLibraryStorage, createNativeResourceLibraryPointerStorage,
-} from "../../web/native-resource-library.js";
+} from "../../web/petz/native-resource-library.js";
 
 const bytes = text => Uint8Array.from([...text].map(c => c.charCodeAt(0)).concat(0));
 const nativeError = code => Object.assign(new Error("native"), { nativeCode: code });

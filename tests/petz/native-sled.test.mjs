@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeSled} from '../../web/native-sled.js';
-import {NATIVE_SLED_MODULE_SHA256} from '../../web/native-sled-behavior-registration.js';
-import {initializeNativeBehaviorRegistryStorage,getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry,releaseNativeBehaviorRegistries} from '../../web/native-behavior-registry.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeSled} from '../../web/petz/native-sled.js';
+import {NATIVE_SLED_MODULE_SHA256} from '../../web/petz/native-sled-behavior-registration.js';
+import {initializeNativeBehaviorRegistryStorage,getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry,releaseNativeBehaviorRegistries} from '../../web/petz/native-behavior-registry.js';
 const rect=(x,y,right,bottom)=>({field0:x,field4:y,field8:right,fieldc:bottom});
 // Selected component states use real shared bytes; public/native actor creation
 // is tested separately once all module behavior executors are integrated.

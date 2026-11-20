@@ -1,19 +1,19 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
-import {materializedBunnyLook,repairMaterializedBunnyTail} from '../../web/native-bunny-looks.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {createNativeLnzBallInfo} from '../../web/native-lnz-ball-info.js';
-import {createNativeLnzLoading} from '../../web/native-lnz-loading.js';
-import {createNativeLnzAddBallSections} from '../../web/native-lnz-add-ball-sections.js';
-import {createNativeLnzAddedBalls} from '../../web/native-lnz-added-balls.js';
-import {createNativeLnzLinesPaint} from '../../web/native-lnz-lines-paint.js';
-import {createNativeLnzMaterializedWriting} from '../../web/native-lnz-materialized-writing.js';
-import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE} from '../../web/native-texture-ownership.js';
-import {createNativeBunnyLooks} from '../../web/native-bunny-looks.js';
-import {createNativeBitmapPaletteTables} from '../../web/native-texture-codec.js';
-import {createNativeLnzSections} from '../../web/native-lnz-sections.js';
-import {NativeRandom} from '../../web/goal-selection.js';
-import {createNativeLnzParser} from '../../web/native-lnz-parser.js';
+import {materializedBunnyLook,repairMaterializedBunnyTail} from '../../web/petz/native-bunny-looks.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {createNativeLnzBallInfo} from '../../web/petz/native-lnz-ball-info.js';
+import {createNativeLnzLoading} from '../../web/petz/native-lnz-loading.js';
+import {createNativeLnzAddBallSections} from '../../web/petz/native-lnz-add-ball-sections.js';
+import {createNativeLnzAddedBalls} from '../../web/petz/native-lnz-added-balls.js';
+import {createNativeLnzLinesPaint} from '../../web/petz/native-lnz-lines-paint.js';
+import {createNativeLnzMaterializedWriting} from '../../web/petz/native-lnz-materialized-writing.js';
+import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE} from '../../web/petz/native-texture-ownership.js';
+import {createNativeBunnyLooks} from '../../web/petz/native-bunny-looks.js';
+import {createNativeBitmapPaletteTables} from '../../web/petz/native-texture-codec.js';
+import {createNativeLnzSections} from '../../web/petz/native-lnz-sections.js';
+import {NativeRandom} from '../../web/petz/goal-selection.js';
+import {createNativeLnzParser} from '../../web/petz/native-lnz-parser.js';
 const z=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))),decode=s=>Uint8Array.from(Buffer.from(s,'base64'));
 function selected(source,letter){const section={field104:13,field194:0,field108:new Int32Array(26),field198:{field0:[],field4:0,field8:0},field17c:{field0:Array(8),field4:0,field8:8,fieldc:0,field10:null,field14:-1}},world={getNativeLnzParserLocale:()=>'C',seedNativeLnzSectionRandom(){},nextNativeLnzSectionRandom:()=>20,allocateNativePetConstruction:n=>Array(n/4),freeNativePetConstruction(){},reportNativeLnzParserWarning(){}};section.field108[0]=letter;createNativeLnzParser(world).parse(section,source.slice());return new Map(section.field17c.field0.slice(0,section.field17c.field4).map(e=>[text(e.field0),e.field4.slice(0,e.field8).map(text).filter(s=>s.trim())]));}
 function materialize(rows,resources){

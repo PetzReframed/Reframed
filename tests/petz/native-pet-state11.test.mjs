@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativePetState11} from '../../web/native-pet-state11.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativePetState11} from '../../web/petz/native-pet-state11.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,actor=createNativeActorStorage(heap,alloc(0x4be4),'pet'),s=actor.execution,events=[];s.field0={address:0x5b88c0};s.field3d50={field0:{address:0x5bf1ec},flag20:1};constructNativeSpriteReference(s.field3f18);constructNativeSpriteReference(s.field3f08);const world={...heap.hostServices,getNativeState11StackBytes:n=>new Uint8Array(n).fill(0xa5),queryNativeState11Candidates:()=>0,invokeNativeState11Virtual:(a,t,slot,...args)=>{events.push([slot,...args]);if(slot===0x420)return 0;if(slot===0x4a0)return 1;return 0;},pushNativeState11Transition:(a,id)=>events.push(['transition',id]),resolveReferenceLinkHead:a=>a.head};return{heap,alloc,actor,s,world,events,api:createNativePetState11(world)};}
 function target(){const head={};head.field4=head;head.field8=head;return{field130:{field4:0},head};}
 test('state11 empty entry releases both actual vectors before the first playback callback',()=>{

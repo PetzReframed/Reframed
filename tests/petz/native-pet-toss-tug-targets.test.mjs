@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativePetTossTugTargets} from '../../web/native-pet-toss-tug-targets.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativePetPlaySelection} from '../../web/native-pet-play-selection.js';
-import {createNativeSocialCandidateQuery} from '../../web/native-social-candidate-query.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativePetTossTugTargets} from '../../web/petz/native-pet-toss-tug-targets.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativePetPlaySelection} from '../../web/petz/native-pet-play-selection.js';
+import {createNativeSocialCandidateQuery} from '../../web/petz/native-social-candidate-query.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};const read=p=>{const w=x=>new DataView(heap.bytes(x).buffer,heap.bytes(x).byteOffset,4).getInt32(0,true);return[w(p.field10),w(p.field1c),w(p.field28)];};return{heap,world,actor,read,api:createNativePetTossTugTargets(world)};}
 const balanced=f=>{assert.equal(f.heap.diagnostics().heapAllocations,1);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});};
 test('878/87c prefer exact first predicate without any fallback or random call',()=>{for(const slot of[0x878,0x87c]){const f=fixture();let calls=0;f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,p,flag)=>{calls++;assert.equal(s,0x83c);assert.equal(flag,0);assert.deepEqual(f.read(p),slot===0x878?[8,2,40]:[2,0,35]);return a;};assert.equal(f.api.select(f.actor,slot),f.actor);assert.equal(calls,1);balanced(f);}});

@@ -6,11 +6,11 @@ import {createOriginalMrBonezFixture} from './native-mini-game-mr-bonez-original
 import {createOriginalMrKnightFixture,ROCK} from './native-mini-game-mr-knight-original-fixture.mjs';
 import {createOriginalObstacleCourseFixture,BRIDGE,SLALOM,TABLE,HOOP} from './native-mini-game-obstacle-course-original-fixture.mjs';
 import {createOriginalPrairieDogFixture} from './native-mini-game-prairie-dog-original-fixture.mjs';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {NativeRandom} from '../../web/goal-selection.js';
-import {createNativeWildWestGopher} from '../../web/native-wild-west-gopher.js';
-import {createBrowserSystemTime} from '../../web/browser-system-time.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {NativeRandom} from '../../web/petz/goal-selection.js';
+import {createNativeWildWestGopher} from '../../web/petz/native-wild-west-gopher.js';
+import {createBrowserSystemTime} from '../../web/shared/browser-system-time.js';
 // Port addition (mini-games with several pets): every pet in the room is counted a game played and,
 // on a win, a win; another pet arriving or leaving never ends, wins or loses a game; only an empty
 // room keeps the original's ending. Real game modules and original art (the original-art fixtures),

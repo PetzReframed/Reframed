@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeSocialCandidateQuery} from '../../web/native-social-candidate-query.js';
-import {createNativeReferenceCandidateFilter} from '../../web/native-reference-candidate-filter.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {createNativePetPlayTargets} from '../../web/native-pet-play-targets.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeSocialCandidateQuery} from '../../web/petz/native-social-candidate-query.js';
+import {createNativeReferenceCandidateFilter} from '../../web/petz/native-reference-candidate-filter.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativePetPlayTargets} from '../../web/petz/native-pet-play-targets.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,heads=new Map(),make=()=>{const a=createNativeActorStorage(heap,alloc(0x4be4),'pet');a.execution.field0={address:0x5b88c0};a.field130={field4:0};const head={};head.field4=head;head.field8=head;heads.set(a,head);return a;},actor=make(),a=make(),b=make(),c=make(),world={...heap.hostServices,getNativePetPlayTargetsStackBytes:n=>new Uint8Array(n).fill(0xa5),resolveReferenceLinkHead:t=>heads.get(t)},views=createNativeHeapRecordViews(heap,alloc(12));views.pointers.add(0);const vector=views.record(0,12);vector.field0=alloc(1);vector.field4=0;vector.field8=0;const rows=createNativeSocialCandidateQuery(world),links=createNativeReferenceLink(world);for(const target of[a,b,c])links.assign(rows.appendNull(vector),target);world.resizeNativeReferenceCandidates4ca810=(...args)=>createNativeReferenceCandidateFilter(world).resize(...args);return{heap,alloc,actor,a,b,c,world,vector,rows,heads,run:s=>createNativePetPlayTargets(world).invoke(actor,actor.execution.field0,s,vector)};}
 test('968 compacts retained refs with low-byte260 and removes rejected owner links',()=>{const f=fixture(),raw=f.vector.field0;f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s)=>{assert.equal(s,0x260);return a===f.b?1:256;};assert.equal(f.run(0x968),2);assert.equal(f.vector.field0,raw);assert.deepEqual([0,1].map(i=>f.rows.refAt(raw,i).fieldc),[f.a,f.c]);assert.equal(f.heads.get(f.b).field4,f.heads.get(f.b));assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('all-kept input does not resize or rewrite original rows',()=>{const f=fixture(),raw=f.vector.field0;f.world.knowsNativePlayTarget5300d0=()=>1;f.world.resizeNativeReferenceCandidates4ca810=()=>{throw Error('unexpected resize');};assert.equal(f.run(0x964),3);assert.equal(f.vector.field0,raw);assert.equal(f.heap.stackDiagnostics().frames,0);});

@@ -1,5 +1,5 @@
 """Rules of the name check for pets shared through rehoming (petz/name_filter.py reads a name by them, and so
-does the browser, web/browser-rehoming-name-filter.js, which is given them by the server).
+does the browser, web/petz/browser-rehoming-name-filter.js, which is given them by the server).
 
 RULES: maxLength (the longest pet name), cp1252 (the characters of bytes 0x80-0x9f in Windows-1252, the pet
 file's text encoding), letters (accented letters and their base letters), symbols (look-alike digits and

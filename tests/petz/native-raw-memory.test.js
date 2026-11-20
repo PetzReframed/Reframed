@@ -1,7 +1,7 @@
 import {
   createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE,
   NATIVE_RAW_MEMORY_EVIDENCE as evidence,
-} from "/native-raw-memory.js";
+} from "/petz/native-raw-memory.js";
 
 function fixture() {
   const memory = { field0: "stale", field4: "oldPointer", field8: 77, fieldc: 0,

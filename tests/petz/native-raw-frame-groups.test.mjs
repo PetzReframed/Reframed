@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeRawFrameHost,createNativeRawFrameGroups,nativeRawFrameDirectoryHeader,nativeRawFrameGroupHeader,nativeRawFrameGroupPointer,NATIVE_RAW_FRAME_GROUP_VTABLE} from '../../web/native-raw-frame-groups.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeRawFrameHost,createNativeRawFrameGroups,nativeRawFrameDirectoryHeader,nativeRawFrameGroupHeader,nativeRawFrameGroupPointer,NATIVE_RAW_FRAME_GROUP_VTABLE} from '../../web/petz/native-raw-frame-groups.js';
 
 function fixture(){
   const heap=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size).fill(0xa5)});
@@ -70,10 +70,10 @@ test('packed BHD cache pointers and frame offsets alias the original shared allo
 
 
 test('actual raw cache acquires original bytes through packed BHD then balances native locks',async()=>{
-  const {prepareNativeBallzStorage,nativeBallzDwords}=await import('../../web/native-ballz-storage.js');
-  const {createNativeRawMemory}=await import('../../web/native-raw-memory.js');
-  const {createNativeBallzHeader}=await import('../../web/native-ballz-header.js');
-  const {createNativeBallGroupMaster}=await import('../../web/native-ball-group-master.js');
+  const {prepareNativeBallzStorage,nativeBallzDwords}=await import('../../web/petz/native-ballz-storage.js');
+  const {createNativeRawMemory}=await import('../../web/petz/native-raw-memory.js');
+  const {createNativeBallzHeader}=await import('../../web/petz/native-ballz-header.js');
+  const {createNativeBallGroupMaster}=await import('../../web/petz/native-ball-group-master.js');
   const f=fixture(),alloc=f.world.allocateNativePetConstruction;
   const node=prepareNativeBallzStorage(f.heap,alloc(0xb220));
   node.field4=node;node.fieldc=node;
@@ -146,7 +146,7 @@ test('constructor captures manager before native callbacks and frees only classi
 
 
 test('generic lifecycle selects original base/group tables and unknown virtuals without recursion',async()=>{
-  const {createNativeRawMemory}=await import('../../web/native-raw-memory.js');
+  const {createNativeRawMemory}=await import('../../web/petz/native-raw-memory.js');
   const f=fixture(),host=createNativeRawFrameHost(f.world);Object.assign(f.world,host.hostServices);
   const base=createNativeRawMemory(f.world).construct(f.world.allocateNativePetConstruction(32));
   f.world.allocateRawMemory(base,9,0);assert.equal(base.field8,9);f.world.freeRawMemory(base);

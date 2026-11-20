@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeModuleUnloading} from '../../web/native-module-unloading.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeModuleUnloading} from '../../web/petz/native-module-unloading.js';
 import {captureFixtureFailedAdmissionHeap} from './native-fixture-failed-admission-heap.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),queue={shutdownFlags:0},world={...heap.hostServices,getNativeResourceLibraryModuleQueue:()=>queue,registerNativeExitHandler:()=>{},freeLibrary:()=>true},api=createNativeModuleUnloading(world);api.initialize();return{heap,queue,world,api};}
 test('actual original first append and flush retain exactly one DWORD; existing capacity needs no allowance',()=>{

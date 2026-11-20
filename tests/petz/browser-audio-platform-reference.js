@@ -1,8 +1,8 @@
 // Intentional policy update: open suspended/interrupted contexts can schedule
 // real sound graphs. Historical optimization/state-read behavior below remains unchanged.
-// Reference copy of web/browser-audio-platform.js before the tenth speed pass (one-call page sound
+// Reference copy of web/petz/browser-audio-platform.js before the tenth speed pass (one-call page sound
 // graph). browser-audio-graph-fast.test.mjs compares the current module with it.
-import {resumeSoundContext} from '../../web/audio.js';
+import {resumeSoundContext} from '../../web/petz/audio.js';
 const INVALID=0x80070057|0,NO_INTERFACE=0x80004002|0;
 const DEVICE_CLSID=[0x46,0xd9,0xd4,0x47,0xe8,0x62,0xcf,0x11,0x93,0xbc,0x44,0x45,0x53,0x54,0,0];
 const DEVICE_IID=[0x83,0xfa,0x9a,0x27,0x81,0x49,0xce,0x11,0xa5,0x21,0,0x20,0xaf,0x0b,0xe5,0x60];

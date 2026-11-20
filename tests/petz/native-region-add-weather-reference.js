@@ -1,5 +1,5 @@
-import { nativeRuntimeMemoryFor } from '../../web/native-runtime-memory.js';
-import { createNativeHeapRecordViews } from '../../web/native-actor-storage.js';
+import { nativeRuntimeMemoryFor } from '../../web/shared/native-runtime-memory.js';
+import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
 
 // Complete47b240..47b61e, with rectangle/vector children47b620/47b6b0,
 // 47b740/47b960/47bac0 and4b9240/4efa00. Signed x86 arithmetic is intentional.

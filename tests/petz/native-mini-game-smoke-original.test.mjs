@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {initializeNativeFilmstripCache} from '../../web/native-filmstrip-loading.js';
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
-import {createNativeFilmstripPlayback} from '../../web/native-filmstrip-playback.js';
-import {createNativeMiniGameBase} from '../../web/native-mini-game-base.js';
-import {createNativeMiniGameInitialization,initializeNativeMiniGamePrizeNames} from '../../web/native-mini-game-initialization.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {initializeNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
+import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
+import {createNativeMiniGameBase} from '../../web/petz/native-mini-game-base.js';
+import {createNativeMiniGameInitialization,initializeNativeMiniGamePrizeNames} from '../../web/petz/native-mini-game-initialization.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 // Actual common owners/SPR playback. Admission and abstract game virtuals are
 // isolated endpoints; this does not claim an initialized individual mini-game.
 test('original ScarbSmoke resource loads through common initialization, animates and retires with its MiniGame owner',{skip:!process.env.PETZ_GAME_DIR},context=>{

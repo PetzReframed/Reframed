@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-import{createNativeRuntimeMemory}from'../../web/native-runtime-memory.js';
-import{createNativeFilmstripLoading,initializeNativeFilmstripCache}from'../../web/native-filmstrip-loading.js';
-import{createNativeFilmstripFrames}from'../../web/native-filmstrip-frames.js';
-import{createNativeToyDrawing}from'../../web/native-toy-drawing.js';
-import{createBrowserFrameMotionCapture}from'../../web/browser-frame-motion.js';
+import{createNativeRuntimeMemory}from'../../web/shared/native-runtime-memory.js';
+import{createNativeFilmstripLoading,initializeNativeFilmstripCache}from'../../web/petz/native-filmstrip-loading.js';
+import{createNativeFilmstripFrames}from'../../web/petz/native-filmstrip-frames.js';
+import{createNativeToyDrawing}from'../../web/petz/native-toy-drawing.js';
+import{createBrowserFrameMotionCapture}from'../../web/petz/browser-frame-motion.js';
 // Decode the preserved original resource; no generated SPR fixture is checked in.
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const decoded=spawnSync(join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python'),['-c',`

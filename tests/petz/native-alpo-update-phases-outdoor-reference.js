@@ -1,29 +1,29 @@
-// Reference copy of web/native-alpo-update-phases.js before the outdoor-scene speed pass (2026-11-01); native-outdoor-scenes-fast.test.mjs compares the current module with it.
-import {createNativePaintCan} from '../../web/native-paint-can.js';
-import {createNativeMarbleVase} from '../../web/native-marble-vase.js';
-import {createNativeToyUpdateVirtuals} from '../../web/native-toy-update-virtuals.js';
-import {createNativeXmasBox} from '../../web/native-xmas-box.js';
-import {createNativeLegacyEasterBasket} from '../../web/native-legacy-easter-basket.js';
-import {createNativeCircusCannon} from '../../web/native-circus-cannon.js';
-import {createNativeCircusWagonShelves} from '../../web/native-circus-wagon-shelves.js';
-import {createNativeCoalBag} from '../../web/native-coal-bag.js';
-import {createNativeTreasureChest} from '../../web/native-treasure-chest.js';
-import {createNativeSpriteBask} from '../../web/native-sprite-bask.js';
-import {createNativeSurprise} from '../../web/native-surprise.js';
-import {createNativeSceneCandidateQuery} from '../../web/native-scene-candidate-query.js';
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews,nativeActorPointers} from '../../web/native-actor-storage.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
-import {castNativeStartupArea} from '../../web/native-pet-startup-world-references.js';
-import {createNativeWorldFrameOutput} from '../../web/native-world-frame-output.js';
-import {createNativeSceneMembership} from '../../web/native-scene-membership.js';
-import {nativeFamilyRoomToyHostKind} from '../../web/native-family-room-toy-construction.js';
-import {createNativeSpriteTreatBox} from '../../web/native-sprite-treat-box.js';
-import {NATIVE_CASE_TABLES} from '../../web/native-case-construction.js';
-import {createNativeCaseHostAdd} from '../../web/native-case-host-add.js';
-import {createNativeKitchenCabinet,isNativeKitchenCabinetHostTable} from '../../web/native-kitchen-cabinet.js';
-import {nativeKitchenPropHostKind} from '../../web/native-kitchen-prop-tables.js';
-import {createNativeKitchenProp} from '../../web/native-kitchen-props.js';
+// Reference copy of web/petz/native-alpo-update-phases.js before the outdoor-scene speed pass (2026-11-01); native-outdoor-scenes-fast.test.mjs compares the current module with it.
+import {createNativePaintCan} from '../../web/petz/native-paint-can.js';
+import {createNativeMarbleVase} from '../../web/petz/native-marble-vase.js';
+import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
+import {createNativeXmasBox} from '../../web/petz/native-xmas-box.js';
+import {createNativeLegacyEasterBasket} from '../../web/petz/native-legacy-easter-basket.js';
+import {createNativeCircusCannon} from '../../web/petz/native-circus-cannon.js';
+import {createNativeCircusWagonShelves} from '../../web/petz/native-circus-wagon-shelves.js';
+import {createNativeCoalBag} from '../../web/petz/native-coal-bag.js';
+import {createNativeTreasureChest} from '../../web/petz/native-treasure-chest.js';
+import {createNativeSpriteBask} from '../../web/petz/native-sprite-bask.js';
+import {createNativeSurprise} from '../../web/petz/native-surprise.js';
+import {createNativeSceneCandidateQuery} from '../../web/petz/native-scene-candidate-query.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews,nativeActorPointers} from '../../web/petz/native-actor-storage.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {castNativeStartupArea} from '../../web/petz/native-pet-startup-world-references.js';
+import {createNativeWorldFrameOutput} from '../../web/petz/native-world-frame-output.js';
+import {createNativeSceneMembership} from '../../web/petz/native-scene-membership.js';
+import {nativeFamilyRoomToyHostKind} from '../../web/petz/native-family-room-toy-construction.js';
+import {createNativeSpriteTreatBox} from '../../web/petz/native-sprite-treat-box.js';
+import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
+import {createNativeCaseHostAdd} from '../../web/petz/native-case-host-add.js';
+import {createNativeKitchenCabinet,isNativeKitchenCabinetHostTable} from '../../web/petz/native-kitchen-cabinet.js';
+import {nativeKitchenPropHostKind} from '../../web/petz/native-kitchen-prop-tables.js';
+import {createNativeKitchenProp} from '../../web/petz/native-kitchen-props.js';
 
 // Alpo Host input4a7070..4a74fe,1166bytes SHA256
 // a1f6cd9f6a386d0065fd6875a94d1f1b293d03441cc4fbb9199e593ac7536c25.

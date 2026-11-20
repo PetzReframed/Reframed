@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createBrowserWorkerCanvases} from '../../web/browser-worker-canvas.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createBrowserWorkerCanvases} from '../../web/petz/browser-worker-canvas.js';
 
 // Differential check of the display copy in stretchBlt: the RGBA words written
 // on little-endian hosts must equal the byte-by-byte conversion, which also

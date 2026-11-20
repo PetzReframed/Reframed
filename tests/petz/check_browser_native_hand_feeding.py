@@ -42,7 +42,7 @@ EAT_UPDATES = 2400
 BOX = 'Toyz/Beef Treat Box.toy'
 
 # The cat, the treat box on the floor and the treats still inside it.
-STATE = """async R=>{const {nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js'),{createNativePetStateLocomotion}=await import('/native-pet-state-locomotion.js');""" + ACTOR + PAGE + """
+STATE = """async R=>{const {nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js'),{createNativePetStateLocomotion}=await import('/petz/native-pet-state-locomotion.js');""" + ACTOR + PAGE + """
  const heap=R.owners.heap,all=manager.actors.slice(0,manager.actorCount).filter(Boolean),kind=x=>nativeFamilyRoomToyKind(x.execution.field0),rect=s=>[s.field140,s.field144,s.field148,s.field14c];
  const tbox=all.find(x=>kind(x)==='tbox'&&x.execution.field0.module?.container==='""" + BOX + """'&&x.execution.field3b64===world.global66a820);
  const host=tbox?.execution.field3430,inside=host?Array.from({length:host.field114},(_,i)=>heap.readPointer(host.field110,i*4)).filter(x=>x&&kind(x)==='treat'):[];
@@ -53,9 +53,9 @@ STATE = """async R=>{const {nativeFamilyRoomToyKind}=await import('/native-famil
   held:held?{token:heap.token(held),kind:kind(held),rect:rect(held.execution)}:null,cursor:[world.getShlGlobals().field2f8,world.getShlGlobals().field2fc],caseRect:rect(world.global66ab54.execution),width:client.clientWidth,height:client.clientHeight};}"""
 POINT = "(R,C,G,[x,y])=>{" + ACTOR + PAGE + "return page(x,y);}"
 # Synthetic setup: lower the fullness trait so the cat wants food.
-HUNGRY = """async R=>{const {nativePetzInfoTraits}=await import('/native-petz-info-storage.js');""" + ACTOR + """const t=nativePetzInfoTraits(a.execution.field4b64.field9b0.field0);const before=t[1].field4;t[1].field4=5;return{before,after:t[1].field4};}"""
+HUNGRY = """async R=>{const {nativePetzInfoTraits}=await import('/petz/native-petz-info-storage.js');""" + ACTOR + """const t=nativePetzInfoTraits(a.execution.field4b64.field9b0.field0);const before=t[1].field4;t[1].field4=5;return{before,after:t[1].field4};}"""
 # Per-update passive reads of the cat once the cursor holds the treat.
-OBSERVE = """async(R,C,G)=>{const {nativePetzInfoTraits}=await import('/native-petz-info-storage.js');""" + ACTOR + """
+OBSERVE = """async(R,C,G)=>{const {nativePetzInfoTraits}=await import('/petz/native-petz-info-storage.js');""" + ACTOR + """
  G.Error.stackTraceLimit=Infinity;
  const s=a.execution,traits=nativePetzInfoTraits(s.field4b64.field9b0.field0),treat=world.global66a088.fieldc;
  const o=G.feedObservation={phase:'offer',fullness:[traits[1].field4,traits[1].field4],interaction:false,beforeInteraction:s.field4b64.field30,goals:[],states:[],eatTarget:null,mouth:null,ateAt:null,offerUpdates:0,eatUpdates:0,heldUpdates:0,treatLive:true,treatRects:[],log:[],lastKey:null,treatToken:R.owners.heap.token(treat),area:R.owners.heap.token(world.global66a820)};
@@ -86,7 +86,7 @@ def run(browser, origin, runtime):
         page.on('pageerror', lambda error: errors.append(getattr(error, 'stack', None) or str(error)))
         page.on('worker', lambda worker: worker.on('console', lambda message: errors.append(message.text) if message.type == 'error' else None))
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
 
         def poll(expression, arg=None, timeout=240):
             until = time.monotonic() + timeout

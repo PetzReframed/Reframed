@@ -3,9 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {composeBrowserFrameMotion,composeBrowserFramePoses} from '../../web/browser-frame-motion.js';
-import {browserGpuSoftwareRenderer} from '../../web/browser-gpu-detection.js';
-const source=readFileSync(new URL('../../web/browser-frame-gpu.js',import.meta.url),'utf8');
+import {composeBrowserFrameMotion,composeBrowserFramePoses} from '../../web/petz/browser-frame-motion.js';
+import {browserGpuSoftwareRenderer} from '../../web/petz/browser-gpu-detection.js';
+const source=readFileSync(new URL('../../web/petz/browser-frame-gpu.js',import.meta.url),'utf8');
 assert.equal(source.split('return Object.freeze({').length,2);
 const body=source.replace(/^import .*;\r?$/gm,'').replace(/^export /gm,'').replace('return Object.freeze({','inspectLoaded(()=>loaded);return Object.freeze({');
 function factory(inspectLoaded=()=>{},ByteArray=Uint8Array){

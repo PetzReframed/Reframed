@@ -45,7 +45,7 @@ INIT_TRACE = r"""if(modeTrace){const s=actor.execution;modeTrace.beforeInit={id:
 from tests.petz.native_manual_close import request_close
 
 def observed_loader():
-    source = (ROOT/'web/native-host-saved-objects.js').read_text(encoding='utf-8')
+    source = (ROOT/'web/petz/native-host-saved-objects.js').read_text(encoding='utf-8')
     for needle, replacement in ((ENSURE, TRACE), (INIT, INIT_TRACE)):
         assert source.count(needle) == 1, needle
         source = source.replace(needle, replacement)
@@ -155,7 +155,7 @@ def run(browser, origin, runtime, initial):
             if visit:
                 installation.set_mode(mode)
                 page.reload(wait_until='domcontentloaded')
-                page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+                page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
                 poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
             if native(page, AREA) != 'Family Room':
                 travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
@@ -206,7 +206,7 @@ def main():
 
     class Handler(base):
         def do_GET(self):
-            if self.path.split('?')[0] == '/native-host-saved-objects.js':
+            if self.path.split('?')[0] == '/petz/native-host-saved-objects.js':
                 self.send_response(200)
                 self.send_header('Content-Type','text/javascript; charset=utf-8')
                 self.send_header('Content-Length',str(len(observer)))

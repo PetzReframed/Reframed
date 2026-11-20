@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeSpriteStool} from '../../web/native-sprite-stool.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeSpriteStool} from '../../web/petz/native-sprite-stool.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
 const rect=(a,b,c,d)=>({field0:a,field4:b,field8:c,fieldc:d}),values=b=>[b.fieldc,b.field10,b.field14,b.field18];
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(165)}),world={...heap.hostServices,getNativeAreaLedgeStackBytes:n=>new Uint8Array(n).fill(165),getNativeStoolStackBytes:(_a,n)=>new Uint8Array(n).fill(165),nextRandom:()=>0,getRawMemoryErrorState:()=>({}),reportRawMemoryDiagnostic(){}},raw=world.allocateNativePetConstruction(0x3c84),actor=raw,views=createNativeHeapRecordViews(heap,raw),s=views.record(0,0x3c84);actor.execution=s;for(const n of[0,0x130,0x3c24,0x3c68,0x3c6c,0x3c78])views.pointers.add(n);s.field0={test:'stool'};s.field3c68=null;s.field3c6c=null;s.flag3c70=0;s.field130={field4:0x3b48};const head={};head.field4=head.field8=head;s.field3c78=head;
  const areaRaw=world.allocateNativePetConstruction(0x680),av=createNativeHeapRecordViews(heap,areaRaw);av.pointers.add(0x658);const area=av.record(0,0x680);area.field658=null;area.field65c=area.field660=0;world.castNativeStoolHost=()=>area;world.global66a820=area;world.getShlGlobals=()=>({field2ac:0,field2b0:0,field2b4:1024,field2b8:768});world.addNativeStoolBase=()=>{};world.removeNativeStoolBase=()=>{};world.resolveReferenceLinkHead=a=>a.execution.field3c78;

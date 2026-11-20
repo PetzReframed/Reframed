@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeLnzFurFinish } from "../../web/native-lnz-fur-finish.js";
+import { createNativeLnzFurFinish } from "../../web/petz/native-lnz-fur-finish.js";
 
 const vector = (values = [], width = 1, capacity = values.length / width) => ({
   field0: Int32Array.from([...values, ...Array(capacity * width - values.length).fill(77)]),

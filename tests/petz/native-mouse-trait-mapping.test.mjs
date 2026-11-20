@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeMouseSpriteConstruction} from '../../web/native-mouse-sprite-construction.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeMouseTraitMapping} from '../../web/native-mouse-trait-mapping.js';
-import {createNativeMouseIdleState} from '../../web/native-mouse-idle-state.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeMouseTraitMapping} from '../../web/petz/native-mouse-trait-mapping.js';
+import {createNativeMouseIdleState} from '../../web/petz/native-mouse-idle-state.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),api=createNativeMouseTraitMapping(world),backing=actor.execution.field3d4c.field0,views=createNativeHeapRecordViews(heap,backing);for(let i=0;i<4;i++)views.pointers.add(i*44);return{heap,world,actor,api,row:i=>views.record(i*44,44)};}
 test('actual Mouse trait rows map ascending, descending and equal signed endpoints',()=>{const f=fixture();for(const [value,a,b,want]of[[0,10,90,10],[100,10,90,90],[25,10,90,30],[25,90,10,70],[0,90,10,90],[100,90,10,10],[50,-20,40,10],[100,7,7,7]]){f.row(2).field4=value;assert.equal(f.api.map(f.actor,2,a,b),want);}assert.equal(f.row(0).field4,50);assert.equal(f.row(3).field4,50);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('mapping preserves binary64 multiplication then FTOL truncation rather than rounded percentage',()=>{const f=fixture();f.row(0).field4=29;assert.equal(f.api.map(f.actor,0,0,100),28);f.row(0).field4=58;assert.equal(f.api.map(f.actor,0,0,100),57);f.row(0).field4=1;assert.equal(f.api.map(f.actor,0,-10,1),-10);});

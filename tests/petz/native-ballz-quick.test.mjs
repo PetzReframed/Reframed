@@ -1,11 +1,11 @@
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {createNativeLnzConstruction} from '../../web/native-lnz-construction.js';
-import {createNativeLnzDestruction} from '../../web/native-lnz-destruction.js';
-import {createNativeLnzCopy} from '../../web/native-lnz-copy.js';
-import {constructNativeSpriteReference,createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/native-reference-link.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {createNativeLnzConstruction} from '../../web/petz/native-lnz-construction.js';
+import {createNativeLnzDestruction} from '../../web/petz/native-lnz-destruction.js';
+import {createNativeLnzCopy} from '../../web/petz/native-lnz-copy.js';
+import {constructNativeSpriteReference,createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../../web/petz/native-reference-link.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeBallzQuick} from '../../web/native-ballz-quick.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeBallzQuick} from '../../web/petz/native-ballz-quick.js';
 function fixture(){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],w={...h.hostServices},api=createNativeBallzQuick(w),raw=h.registerStackStorage(new Uint8Array(2504).fill(0xa5)),inside=h.bytes(raw,32,2440),source={field10:null,field14:Buffer.from('Resource\\Catz\\\0'),field118:Buffer.from('BW\0')},header=new Uint8Array(64),dv=new DataView(header.buffer);dv.setInt16(0x26,-5,true);dv.setInt16(0x28,127,true);w.loadNativeBallzHeader=(_actor,node)=>{events.push('load');node.field150=2;};w.lockNativeBallzHeader=()=>{events.push('lock');return header;};w.unlockNativeBallzHeader=()=>events.push('unlock');const master={};w.getGlobalBallGroupMaster=()=>{events.push('master');return master;};return{h,w,api,raw,inside,source,header,events,master};}
 test('Quick constructs in shared interior storage, copies names and signed BHD sizes, then retires all owned vectors',()=>{const f=fixture(),before=f.h.diagnostics(),node=f.api.construct(f.inside,f.source);assert.equal(node.field0.address,0x5a950c);assert.equal(node.field168.field0.address,0x5a9520);assert.equal(node.fieldc,node);assert.equal(node.field180,f.master);assert.deepEqual([...node.field188.slice(0,2)],[-5,127]);assert.equal(Buffer.from(node.field118).toString('latin1').split('\0')[0],'BW');assert.deepEqual(f.events,['load','lock','unlock','master']);assert.ok(f.raw.slice(0,32).every(x=>x===0xa5));assert.ok(f.raw.slice(2472).every(x=>x===0xa5));f.api.destroy(node);assert.deepEqual(f.h.diagnostics(),before);f.h.releaseStackStorage(f.raw);});
 test('base constructor allocation failure retires only completed vector and reference base',()=>{const f=fixture(),allocate=f.w.allocateNativePetConstruction,error={nativeCode:8};let count=0;f.w.allocateNativePetConstruction=n=>{if(++count===2)throw error;return allocate(n);};const before=f.h.diagnostics();assert.throws(()=>f.api.construct(f.inside,f.source),e=>e===error);assert.equal(f.api.view(f.inside).field0.address,0x5a76ac);assert.deepEqual(f.h.diagnostics(),before);});

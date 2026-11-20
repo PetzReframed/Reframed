@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeWeatherSpriteConstruction} from '../../web/native-weather-sprite-construction.js';
-import {createNativeWeatherSpriteInitialization} from '../../web/native-weather-sprite-initialization.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeWeatherSpriteConstruction} from '../../web/petz/native-weather-sprite-construction.js';
+import {createNativeWeatherSpriteInitialization} from '../../web/petz/native-weather-sprite-initialization.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,mapNativeLoadInfoId:id=>id+1,getNativeWeatherMakerInitializationScratch:(_a,n)=>new Uint8Array(n).fill(0xa5)},actor=createNativeWeatherSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3c94),'snow');world.initializeNativeWeatherMakerAlpo=(a,table,info)=>{assert.equal(a,actor);assert.equal(table,actor.execution.field0);assert.equal(info.field0,4002);};return{heap,world,actor,api:createNativeWeatherSpriteInitialization(world)};}
 test('native disabled particle flag still performs descriptor initialization and retains empty owned vector',()=>{const f=fixture(),s=f.actor.execution,old=s.field3c60;assert.equal(f.api.initialize(f.actor,4001,1),true);assert.equal(s.flag3c7c,1);assert.equal(s.field3c60,old);assert.equal(s.field3c64,0);});
 test('maker grows native pointer vector and retains every initialized real particle',()=>{

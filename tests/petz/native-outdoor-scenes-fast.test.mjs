@@ -21,28 +21,28 @@
 //  - the weather Host kind without lookup rows.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews,nativePlainHeapRecord,tryCopyNativeHeapRecordDwords,tryEqualNativeHeapRecordDwords} from '../../web/native-actor-storage.js';
-import {NATIVE_AREA_TABLES} from '../../web/native-area-construction.js';
-import {createNativeWorldSceneOrder as NEW_ORDER} from '../../web/native-world-scene-order.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews,nativePlainHeapRecord,tryCopyNativeHeapRecordDwords,tryEqualNativeHeapRecordDwords} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
+import {createNativeWorldSceneOrder as NEW_ORDER} from '../../web/petz/native-world-scene-order.js';
 import {createNativeWorldSceneOrder as OLD_ORDER} from './native-world-scene-order-outdoor-reference.js';
-import {createNativePetDrawing as NEW_DRAWING} from '../../web/native-pet-drawing.js';
+import {createNativePetDrawing as NEW_DRAWING} from '../../web/petz/native-pet-drawing.js';
 import {createNativePetDrawing as OLD_DRAWING} from './native-pet-drawing-outdoor-reference.js';
-import {createNativeFrameReference as NEW_FRAMES} from '../../web/native-frame-reference.js';
+import {createNativeFrameReference as NEW_FRAMES} from '../../web/petz/native-frame-reference.js';
 import {createNativeFrameReference as OLD_FRAMES} from './native-frame-reference-outdoor-reference.js';
-import {createNativeWorldFrameActorDrawing as NEW_ACTOR_DRAWING} from '../../web/native-world-frame-actor-drawing.js';
+import {createNativeWorldFrameActorDrawing as NEW_ACTOR_DRAWING} from '../../web/petz/native-world-frame-actor-drawing.js';
 import {createNativeWorldFrameActorDrawing as OLD_ACTOR_DRAWING} from './native-world-frame-actor-drawing-outdoor-reference.js';
-import {createNativePetUpdatePhases as NEW_PHASES} from '../../web/native-pet-update-phases.js';
+import {createNativePetUpdatePhases as NEW_PHASES} from '../../web/petz/native-pet-update-phases.js';
 import {createNativePetUpdatePhases as OLD_PHASES} from './native-pet-update-phases-outdoor-reference.js';
-import {createNativeAlpoPhysics as NEW_PHYSICS} from '../../web/native-alpo-physics.js';
+import {createNativeAlpoPhysics as NEW_PHYSICS} from '../../web/petz/native-alpo-physics.js';
 import {createNativeAlpoPhysics as OLD_PHYSICS} from './native-alpo-physics-outdoor-reference.js';
-import {nativeWeatherUpdateHostKind,createNativeWeatherUpdate as NEW_WEATHER} from '../../web/native-weather-update.js';
+import {nativeWeatherUpdateHostKind,createNativeWeatherUpdate as NEW_WEATHER} from '../../web/petz/native-weather-update.js';
 import {createNativeWeatherUpdate as OLD_WEATHER} from './native-weather-update-outdoor-reference.js';
-import {createNativeAlpoUpdatePhases as NEW_INPUT} from '../../web/native-alpo-update-phases.js';
+import {createNativeAlpoUpdatePhases as NEW_INPUT} from '../../web/petz/native-alpo-update-phases.js';
 import {createNativeAlpoUpdatePhases as OLD_INPUT} from './native-alpo-update-phases-outdoor-reference.js';
-import {constructNativeSpriteReference} from '../../web/native-reference-link.js';
-import {NATIVE_WEATHER_PARTICLE_TABLES} from '../../web/native-weather-particles.js';
-import {NATIVE_WEATHER_SPRITE_TABLES} from '../../web/native-weather-sprite-construction.js';
+import {constructNativeSpriteReference} from '../../web/petz/native-reference-link.js';
+import {NATIVE_WEATHER_PARTICLE_TABLES} from '../../web/petz/native-weather-particles.js';
+import {NATIVE_WEATHER_SPRITE_TABLES} from '../../web/petz/native-weather-sprite-construction.js';
 
 function rng(seed){let s=seed>>>0;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/2**32;};}
 const fnv=b=>{let h=0x811c9dc5;for(let i=0;i<b.length;i++)h=Math.imul(h^b[i],16777619);return (h>>>0).toString(16)+':'+b.length;};

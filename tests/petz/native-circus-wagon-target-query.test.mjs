@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeCircusWagonShelves} from '../../web/native-circus-wagon-shelves.js';
-import {createNativeGoalTargetClassQueries,supportsNativeGoalTargetClassQuery} from '../../web/native-goal-target-class-queries.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeCircusWagonShelves} from '../../web/petz/native-circus-wagon-shelves.js';
+import {createNativeGoalTargetClassQueries,supportsNativeGoalTargetClassQuery} from '../../web/petz/native-goal-target-class-queries.js';
 const module={container:'Area/Circus.env',sha256:'3e38b03c3bc5c99e71a8027bbc93da3d1759b0eeafd5387427b52cfdcd632768'};
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeCircusWagonStackBytes:(_a,n)=>new Uint8Array(n),global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1})};const actor=createNativeCircusWagonShelves(world).construct(world.allocateNativePetConstruction(0x3cac),module);return {heap,world,actor,query:createNativeGoalTargetClassQueries(world)};}
 test('actual constructed Circus Wagon supplies original false +1e4 to State48 class query',()=>{

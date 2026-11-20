@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeAreaLookup} from '../../web/native-area-lookup.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativeOberonSceneReferences} from '../../web/native-oberon-construction.js';
+import {createNativeAreaLookup} from '../../web/petz/native-area-lookup.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativeOberonSceneReferences} from '../../web/petz/native-oberon-construction.js';
 test('translated lookup scans actual reference backing with exact case and null holes',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(48),rows=nativeOberonSceneReferences(raw),wrong={field32a:'crib'},right={field32a:'Crib'};
  rows[0].fieldc=null;rows[1].fieldc=wrong;rows[2].fieldc=right;

@@ -20,10 +20,10 @@ def main():
             page.goto(args.url.rstrip("/") + "/tests/renderer")
             result = page.evaluate(r"""async () => {
               const [namesModule, resourcesModule, memoryModule, stateModule, heapModule] = await Promise.all([
-                import('/native-pet-state-names.js'), import('/native-state-name-resources.js'),
-                import('/native-memory-destruction.js'), import('/native-pet-state.js'), import('/native-runtime-memory.js'),
-                import('/native-pet-bootstrap.js'), import('/native-breed-dispatch.js'),
-                import('/native-download-area-loading.js'), import('/native-adoption-area-initialization.js'),
+                import('/petz/native-pet-state-names.js'), import('/petz/native-state-name-resources.js'),
+                import('/petz/native-memory-destruction.js'), import('/petz/native-pet-state.js'), import('/shared/native-runtime-memory.js'),
+                import('/petz/native-pet-bootstrap.js'), import('/petz/native-breed-dispatch.js'),
+                import('/petz/native-download-area-loading.js'), import('/petz/native-adoption-area-initialization.js'),
               ]);
               const check = (condition, message) => { if (!condition) throw new Error(message); };
               const provider = await resourcesModule.loadNativeStateNameResources();
@@ -65,10 +65,10 @@ def main():
               check(bannerLength > 0 && banner[bannerLength] === 0, 'original application banner string');
               check(new TextDecoder().decode(banner.subarray(0, bannerLength)).startsWith('Alley Catz move in like they own the place'), 'application RT_STRING owner');
               const [actors, pets, managers, areas, utilities] = await Promise.all([
-                import('/native-actor-storage.js'), import('/native-pet-construction.js'),
-                import('/native-oberon-construction.js'),
-                import('/native-area-construction.js'), import('/native-pet-utility-sprites.js'),
-                import('/native-shell-construction.js'), import('/native-stack-destruction.js'),
+                import('/petz/native-actor-storage.js'), import('/petz/native-pet-construction.js'),
+                import('/petz/native-oberon-construction.js'),
+                import('/petz/native-area-construction.js'), import('/petz/native-pet-utility-sprites.js'),
+                import('/petz/native-shell-construction.js'), import('/petz/native-stack-destruction.js'),
               ]);
               const runtimeWorld = { ...heap.hostServices, nextUnixTime: () => 123,
                 nextRandom: () => 20, getNativeNullSprite: () => null, getPettingScene: () => null };
@@ -119,7 +119,7 @@ def main():
               // Actor destruction remains separate work. This isolated browser
               // context ends with a live constructed actor, not simulated cleanup.
               const [startupResources, breedConstruction] = await Promise.all([
-                import('/native-texture-resources.js'), import('/native-breed-construction.js'),
+                import('/petz/native-texture-resources.js'), import('/petz/native-breed-construction.js'),
               ]);
               const startup = await startupResources.loadNativeStartupResources({breedId: 'cat-767cdc04a0d124a6'});
               const breedHeap = heapModule.createNativeRuntimeMemory({allocateBytes: size => new Uint8Array(size).fill(0xa5)});
@@ -144,21 +144,21 @@ def main():
               }
               check(startup.diagnostics().outstandingLoads === 0, 'startup resource leases released');
               const [adoptionResources, filmstrips, filmFrames, adoptionSprites, adoptionDoors, adoptionGeometry] = await Promise.all([
-                import('/native-adoption-resources.js'), import('/native-filmstrip-loading.js'),
-                import('/native-filmstrip-frames.js'), import('/native-adoption-sprite-construction.js'),
-                import('/native-adoption-door.js'), import('/native-adoption-geometry.js'),
-                import('/native-adoption-sprite-initialization.js'),
+                import('/petz/native-adoption-resources.js'), import('/petz/native-filmstrip-loading.js'),
+                import('/petz/native-filmstrip-frames.js'), import('/petz/native-adoption-sprite-construction.js'),
+                import('/petz/native-adoption-door.js'), import('/petz/native-adoption-geometry.js'),
+                import('/petz/native-adoption-sprite-initialization.js'),
               ]);
               const common = startup.modules.find(module => module.container === 'Petz 5 Rez.dll');
               check(common !== undefined, 'original common module owner');
               const adoption = await adoptionResources.loadNativeAdoptionResources({moduleRegistry: startup.moduleRegistry});
               check(adoption.modules[1] === common, 'adoption preserves startup common owner');
-              const toyResources = await import('/native-toy-resources.js');
+              const toyResources = await import('/petz/native-toy-resources.js');
               const toys = await toyResources.loadNativeToyResources({moduleRegistry: startup.moduleRegistry});
               const toyNames = [];
               check(toys.modules[4] === common, 'toy models preserve canonical common owner');
               for (const owner of toys.modules.slice(0,4)) {
-                const output = new Uint8Array(80), loadString = (await import('/native-load-string.js')).createNativeLoadStringA(toys.hostServices);
+                const output = new Uint8Array(80), loadString = (await import('/petz/native-load-string.js')).createNativeLoadStringA(toys.hostServices);
                 const count = loadString.loadStringA(owner, 1002, output, output.length);
                 toyNames.push(new TextDecoder().decode(output.subarray(0, count)));
                 const descriptor = toys.hostServices.findResource(owner, 1003, '10');

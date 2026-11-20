@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {pathToFileURL} from 'node:url';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeGoalTokens} from '../../web/native-petting-cleanup.js';
-import {createNativePetGoalNotification} from '../../web/native-pet-goal-notification.js';
-import {createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeGoalTokens} from '../../web/petz/native-petting-cleanup.js';
+import {createNativePetGoalNotification} from '../../web/petz/native-pet-goal-notification.js';
+import {createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 import {installPeerReinforcementTrace} from './native-peer-reinforcement-trace.js';
 import {createPeerReinforcementTrace} from './native-peer-reinforcement-trace.js';
 const root=path.resolve(import.meta.dirname,'../..'),rules=JSON.parse(fs.readFileSync(path.join(root,'tests/petz/native-peer-reinforcement-trace-rules.json'),'utf8')),local=path.join(root,'local');fs.mkdirSync(local,{recursive:true});

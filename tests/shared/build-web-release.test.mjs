@@ -12,7 +12,7 @@ async function fixture(t){
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'petz-web-build-'));
  t.after(async()=>{assert.ok(path.resolve(root).startsWith(path.resolve(os.tmpdir())+path.sep));await fs.rm(root,{recursive:true,force:true});});
  const web=path.join(root,'web');await fs.mkdir(path.join(web,'vendor'),{recursive:true});
- const files={'app.js':"import {value} from './shared.js'; export {value}; export const later=()=>import('./lazy.js');",'shared.js':'export const value=42;', 'lazy.js':'export const lazy=7;', 'browser-native-application-worker.js':"import {value} from './shared.js'; globalThis.workerValue=value;", 'browser-voice-recognizer-worker.js':'globalThis.voiceReady=true;', 'style.css':'body{color:black}', 'index.html':'<link rel="stylesheet" href="/style.css"><script id="game-entry" type="module" src="/app.js"></script>', 'vendor/fflate.js':'export const untouched=()=>42;', 'vendor/fflate.LICENSE':'fixture licence', 'native-wasm-kernels.wasm':'wasm fixture', 'native-wasm-kernels-scalar.wasm':'scalar fixture', 'browser-picture-keep-worker.js':"import {value} from './shared.js'; globalThis.pictureWorker=value;", 'browser-ballz-pose-worker.js':"import {value} from './shared.js'; globalThis.poseWorker=value;", 'vendor/jxl_dec.wasm':'decoder fixture', 'vendor/jxl_enc.wasm':'encoder fixture', 'vendor/jxl.LICENSE':'codec licence', 'vendor/jxl-third-party.LICENSE':'codec notices'};
+ const files={'app.js':"import {value} from './shared.js'; export {value}; export const later=()=>import('./lazy.js');",'shared.js':'export const value=42;', 'lazy.js':'export const lazy=7;', 'browser-native-application-worker.js':"import {value} from './shared.js'; globalThis.workerValue=value;", 'browser-voice-recognizer-worker.js':'globalThis.voiceReady=true;', 'style.css':'body{color:black}', 'index.html':'<link rel="stylesheet" href="/petz/style.css"><script id="game-entry" type="module" src="/petz/app.js"></script>', 'vendor/fflate.js':'export const untouched=()=>42;', 'vendor/fflate.LICENSE':'fixture licence', 'native-wasm-kernels.wasm':'wasm fixture', 'native-wasm-kernels-scalar.wasm':'scalar fixture', 'browser-picture-keep-worker.js':"import {value} from './shared.js'; globalThis.pictureWorker=value;", 'browser-ballz-pose-worker.js':"import {value} from './shared.js'; globalThis.poseWorker=value;", 'vendor/jxl_dec.wasm':'decoder fixture', 'vendor/jxl_enc.wasm':'encoder fixture', 'vendor/jxl.LICENSE':'codec licence', 'vendor/jxl-third-party.LICENSE':'codec notices'};
  files['browser-mod-archive-worker.js']="import {value} from './shared.js';globalThis.fixtureModWorker=value;";
  files['browser-voice-capture-worklet.js']="registerProcessor('fixture',class {});";
  for(const [name,body]of Object.entries(files))await fs.writeFile(path.join(web,name),body);
@@ -40,8 +40,8 @@ test('complete versioned graph is deterministic across output directories and bi
 test('an immutable release keeps the mod engine commit it was built with across deployments',async t=>{
  const {root,web}=await fixture(t),outRoot=path.join(root,'out');
  // Both entry points use the same immutable module, as the installer and runtime do.
- await fs.copyFile(new URL('../../web/browser-mod-engine.js',import.meta.url),path.join(web,'browser-mod-engine.js'));
- await fs.copyFile(new URL('../../web/browser-mod-archive-client.js',import.meta.url),path.join(web,'browser-mod-archive-client.js'));
+ await fs.copyFile(new URL('../../web/petz/browser-mod-engine.js',import.meta.url),path.join(web,'browser-mod-engine.js'));
+ await fs.copyFile(new URL('../../web/petz/browser-mod-archive-client.js',import.meta.url),path.join(web,'browser-mod-archive-client.js'));
  await fs.writeFile(path.join(web,'shared.js'),"export {MOD_ENGINE_VERSION as value} from './browser-mod-engine.js';");
  // The production lazy client constructs its own module-relative URL. A tiny decoder
  // identifies the build that supplied it, on both the worker and page paths.
@@ -132,7 +132,7 @@ test('unknown dynamic module imports fail before publication',async t=>{
 });
 
 test('output graph audit rejects raw source and traversal imports',()=>{
- for(const specifier of ['./missing.js','/app.js','../other.js'])assert.throws(()=>auditOutput(new Map([['app.js',Buffer.from(`import '${specifier}';`)]])),/escapes release/);
+ for(const specifier of ['./missing.js','/petz/app.js','../other.js'])assert.throws(()=>auditOutput(new Map([['app.js',Buffer.from(`import '${specifier}';`)]])),/escapes release/);
  assert.throws(()=>auditOutput(new Map([['app.js',Buffer.from('import(window.module);')]])),/dynamic import/);
  assert.throws(()=>auditOutput(new Map([['app.js',Buffer.from("new Worker('/unversioned-worker.js');")]])),/URL escapes release/);
  assert.throws(()=>auditOutput(new Map([['app.js',Buffer.from("new URL('./missing-worker.js',import.meta.url);")]])),/URL escapes release/);
@@ -145,7 +145,7 @@ test('build-only transforms resolve crash-store imports and version the optional
  await fs.writeFile(path.join(web,'browser-crash-attachments.js'),"export async function open(module){return import(module);}");
  const names=['pet','playscene','photo','upload'];
  for(const name of names)await fs.writeFile(path.join(web,'browser-native-'+name+'-storage.js'),'export const storage=true;');
- await fs.writeFile(path.join(web,'browser-voice-capture.js'),"export function start(view,context){context.audioWorklet.addModule('/browser-voice-capture-worklet.js');return new view.Worker('/browser-voice-recognizer-worker.js',{type:'module'});}");
+ await fs.writeFile(path.join(web,'browser-voice-capture.js'),"export function start(view,context){context.audioWorklet.addModule('/petz/browser-voice-capture-worklet.js');return new view.Worker('/petz/browser-voice-recognizer-worker.js',{type:'module'});}");
  const result=await buildWebRelease({webRoot:web,outRoot:path.join(root,'out')});
  assert.deepEqual(result.transformed,['browser-crash-attachments.js','browser-voice-capture.js']);
  assert.match(await fs.readFile(path.join(web,'browser-crash-attachments.js'),'utf8'),/import\(module\)/);

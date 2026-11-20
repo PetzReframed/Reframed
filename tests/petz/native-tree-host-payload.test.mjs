@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeHeapRecordViews,createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {encodeTreeHostPayload,snapshotTree,treePayloadForRow,withTreeRestore,treeRestoreFor,rememberLegacyOrdinal,legacyOrdinalFor,claimsForPublishedTrees,encodeLegacyClaims,decodeLegacyClaims,nextUnclaimedOrdinal} from '../../web/native-tree-host-payload.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews,createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {encodeTreeHostPayload,snapshotTree,treePayloadForRow,withTreeRestore,treeRestoreFor,rememberLegacyOrdinal,legacyOrdinalFor,claimsForPublishedTrees,encodeLegacyClaims,decodeLegacyClaims,nextUnclaimedOrdinal} from '../../web/petz/native-tree-host-payload.js';
 const ROW=0x2b4;
 function fixture(){const rows=new Uint8Array(ROW*3);rows.fill(17,0,ROW);rows.fill(29,ROW,ROW*2);rows.fill(41,ROW*2);const first={index:0,count:2,state:new Uint8Array(257).fill(3),rows:new Uint8Array(48).fill(7)},empty={index:2,count:0,state:new Uint8Array(257).fill(4),rows:new Uint8Array(0)};return{rows,first,empty,payload:encodeTreeHostPayload(rows,[first,empty])};}
 test('per-row exact binding restores distinct positive and explicit-zero states without reading unrelated saved rows',()=>{const f=fixture();assert.deepEqual(treePayloadForRow(f.payload,0,f.rows.subarray(0,ROW),3),{count:2,state:f.first.state,rows:f.first.rows});assert.deepEqual(treePayloadForRow(f.payload,2,f.rows.subarray(ROW*2),3),{count:0,state:f.empty.state,rows:f.empty.rows});f.rows[ROW+10]^=1;assert.equal(treePayloadForRow(f.payload,0,f.rows.subarray(0,ROW),3).count,2);f.rows[10]^=1;assert.throws(()=>treePayloadForRow(f.payload,0,f.rows.subarray(0,ROW),3),/binding/);assert.throws(()=>treePayloadForRow(f.payload,1,f.rows.subarray(ROW,ROW*2),3),/missing Tree/);assert.equal(treePayloadForRow(null,0,f.rows.subarray(0,ROW),3),null);});
@@ -16,7 +16,7 @@ test('interior native records cannot impersonate actor restore or migration cont
 
 test('asynchronous restore callbacks fail and release the scoped binding',()=>{const a=actor();assert.throws(()=>withTreeRestore(a.actor,null,()=>Promise.resolve()),/synchronous/);assert.equal(treeRestoreFor(a.actor),undefined);});
 
-import {createNativeXmasTree} from '../../web/native-xmas-tree.js';
-import {nativeFamilyRoomToyTables} from '../../web/native-family-room-toy-construction.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/native-family-room-toy-resource-inventory.js';
+import {createNativeXmasTree} from '../../web/petz/native-xmas-tree.js';
+import {nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 test('actual Tree tail empty allocation and null zero-capacity vector snapshot without pointer reads',()=>{const a=actor(),world={...a.heap.hostServices};a.actor.execution.field0=nativeFamilyRoomToyTables(NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(x=>x.container==='Toyz/Xmas Tree.toy')).root;createNativeXmasTree(world).tail(a.actor);assert.equal(snapshotTree(a.actor).count,0);world.freeNativePetConstruction(a.actor.execution.field3c68);a.actor.execution.field3c68=null;const empty=snapshotTree(a.actor);assert.equal(empty.rows.length,0);assert.equal(empty.state.length,257);a.actor.execution.field3c6c=1;a.actor.execution.field3c70=1;assert.throws(()=>snapshotTree(a.actor));world.freeNativePetConstruction(a.raw);});

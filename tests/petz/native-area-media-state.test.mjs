@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {updateNativeAreaMediaState} from '../../web/native-area-media-state.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {updateNativeAreaMediaState} from '../../web/petz/native-area-media-state.js';
 
 function fixture() {
   const heap = createNativeRuntimeMemory({allocateBytes: n => new Uint8Array(n)});

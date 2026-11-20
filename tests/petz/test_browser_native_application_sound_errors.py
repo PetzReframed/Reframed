@@ -3,7 +3,7 @@
 from pathlib import Path
 import unittest
 
-SOURCE = (Path(__file__).resolve().parents[2] / "web" / "browser-native-application.js").read_text(encoding="utf-8")
+SOURCE = (Path(__file__).resolve().parents[2] / "web" / "petz" / "browser-native-application.js").read_text(encoding="utf-8")
 
 
 class BrowserNativeApplicationSoundErrorTests(unittest.TestCase):

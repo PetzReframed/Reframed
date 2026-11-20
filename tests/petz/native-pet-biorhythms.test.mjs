@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativePetBiorhythms } from '../../web/native-pet-biorhythms.js';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { nativePetzInfoTraits } from '../../web/native-petz-info-storage.js';
+import { createNativePetBiorhythms } from '../../web/petz/native-pet-biorhythms.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { nativePetzInfoTraits } from '../../web/petz/native-petz-info-storage.js';
 
 function fixture(raw = false) {
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });

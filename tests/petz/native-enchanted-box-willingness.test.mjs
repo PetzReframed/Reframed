@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeEnchantedBoxWillingness} from '../../web/native-enchanted-box-willingness.js';
-import {createNativeEnchantedBoxBehaviorRegistration,nativeEnchantedBoxBehaviorTables} from '../../web/native-enchanted-box-behavior-registration.js';
-import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/native-enchanted-box-resource-inventory.js';
+import {createNativeEnchantedBoxWillingness} from '../../web/petz/native-enchanted-box-willingness.js';
+import {createNativeEnchantedBoxBehaviorRegistration,nativeEnchantedBoxBehaviorTables} from '../../web/petz/native-enchanted-box-behavior-registration.js';
+import {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-enchanted-box-resource-inventory.js';
 function setup(values,sleep=1,sample=0){const actor={execution:{field0:{id:0}}},seen=[],world={invokeNativeMusicBoxWillingnessVirtual:(a,t,slot,target,index)=>{assert.equal(a,actor);seen.push(slot===0x414?index:'sleep');if(slot===0x310)return sleep;assert.equal(target,actor);return values[index];},nextRandom:()=>{seen.push('random');return sample;}};return{actor,world,seen,api:createNativeEnchantedBoxWillingness(world)};}
 test('native threshold precedence and strict boundaries use exactly one sleep RNG draw',()=>{for(const[traits,cutoff]of[[[50,50,50,50],10],[[76,24,76,50],100],[[76,24,76,49],75],[[24,76,24,49],2],[[75,24,76,50],10],[[76,25,76,50],10]])for(const sample of[(cutoff-1)*4,cutoff*4]){const f=setup(traits,1,sample);assert.equal(f.api.evaluate(f.actor),(sample/4)%100<cutoff);assert.equal(f.seen.filter(x=>x==='random').length,1);}});
 test('awake lowbyte-zero bypasses RNG after all required shortcircuited trait reads',()=>{const f=setup([50,50,50,50],256);f.world.nextRandom=()=>assert.fail();assert.equal(f.api.evaluate(f.actor),true);assert.deepEqual(f.seen,[0,3,0,'sleep']);});

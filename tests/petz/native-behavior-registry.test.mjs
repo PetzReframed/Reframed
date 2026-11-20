@@ -1,9 +1,9 @@
-import {initializeNativeBehaviorRegistryStorage,initializeNativeBehaviorRegistryEntries} from '../../web/native-behavior-registry.js';
+import {initializeNativeBehaviorRegistryStorage,initializeNativeBehaviorRegistryEntries} from '../../web/petz/native-behavior-registry.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 import { initializeNativeBehaviorRegistries, getNativeGoalRegistry, getNativePlanRegistry,
-  getNativeActionRegistry, clearNativeBehaviorRegistries, releaseNativeBehaviorRegistries } from '../../web/native-behavior-registry.js';
+  getNativeActionRegistry, clearNativeBehaviorRegistries, releaseNativeBehaviorRegistries } from '../../web/petz/native-behavior-registry.js';
 
 function fixture(sample = 0) {
   const events = [];
@@ -97,7 +97,7 @@ test('getters never seed isolated entries or reinitialize world ownership', () =
 });
 
 test('CRT registry storage and Application50bc70 entries have separate actual allocation lifetimes',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),sizes=[],world={...heap.hostServices,nextRandom:()=>1},allocate=world.allocateNativePetConstruction;world.allocateNativePetConstruction=n=>{sizes.push(n);return allocate(n);};initializeNativeBehaviorRegistryStorage(world);assert.deepEqual(sizes,[0,0,0]);assert.equal(getNativeGoalRegistry(world).field4,0);const before=sizes.length;initializeNativeBehaviorRegistryEntries(world);assert.deepEqual(sizes.slice(before,before+3),[400,400,400]);assert.ok(getNativeGoalRegistry(world).field4>0);assert.throws(()=>initializeNativeBehaviorRegistryEntries({...heap.hostServices}),/static registry storage/);});
-import {initializeNativeBehaviorRegistryLifetime,retireNativeBehaviorRegistryStorage} from '../../web/native-behavior-registry.js';
+import {initializeNativeBehaviorRegistryLifetime,retireNativeBehaviorRegistryStorage} from '../../web/petz/native-behavior-registry.js';
 test('real behavior CRT callbacks retire backing after descriptor Clear and guard repeated exit',()=>{const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),exits=[],world={...memory.hostServices,nextRandom:()=>0,registerNativeExitHandler:fn=>exits.push(fn)};initializeNativeBehaviorRegistryLifetime(world,memory);initializeNativeBehaviorRegistryEntries(world);clearNativeBehaviorRegistries(world);assert.equal(memory.diagnostics().heapAllocations,3);for(const exit of exits.toReversed())exit();assert.equal(memory.diagnostics().heapAllocations,0);assert.equal(world.global66b0b8,7);for(const exit of exits)exit();assert.equal(memory.diagnostics().heapAllocations,0);});
 test('behavior exit publishes its guard before failed free and retains failed owner without retry',()=>{const f=fixture(),error=Error('free'),goal=getNativeGoalRegistry(f.world),old=goal.field0;f.world.global66b0b8=0;let calls=0;f.world.freeNativePetConstruction=p=>{assert.equal(p,old);assert.equal(f.world.global66b0b8,1);calls++;throw error;};assert.throws(()=>retireNativeBehaviorRegistryStorage(f.world,'goal'),e=>e===error);assert.equal(goal.field0,old);retireNativeBehaviorRegistryStorage(f.world,'goal');assert.equal(calls,1);});
 test('behavior exit captures vector backing before guard setter can replace it',()=>{const f=fixture(),goal=getNativeGoalRegistry(f.world),old=goal.field0,replacement=f.world.allocateNativePetConstruction(4),freed=[];let guard=0;Object.defineProperty(f.world,'global66b0b8',{get:()=>guard,set:n=>{guard=n;goal.field0=replacement;}});f.world.freeNativePetConstruction=p=>freed.push(p);retireNativeBehaviorRegistryStorage(f.world,'goal');assert.deepEqual(freed,[old]);assert.equal(goal.field0,null);});

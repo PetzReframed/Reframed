@@ -1,5 +1,5 @@
 // Local passive continuous observation; no native selection, clock or biology writes.
-import {nativeRuntimeMemoryFor} from '../../web/native-runtime-memory.js';
+import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
 const base=w=>w?.[Symbol.for('petz.native.scopedWorldTarget')]??w;
 const probe=(w,a)=>{const p=globalThis.__snowSlideProbe;return p&&base(w)===p.world&&a===p.pet?p:null;};
 const delegate=(p,f)=>{try{return f();}catch(e){p.nativeFault=String(e?.stack??e);throw e;}};

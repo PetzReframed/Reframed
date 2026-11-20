@@ -20,8 +20,8 @@ from tests.petz.native_checkpoint_options import checkpoint_option
 
 ROOT = Path(__file__).parents[2]
 STATE = r"""async(R,C,G,remember)=>{
- const{nativeKitchenPropKind}=await import('/native-kitchen-prop-tables.js');
- const{nativeAsianTempleTables}=await import('/native-asian-temple-construction.js');
+ const{nativeKitchenPropKind}=await import('/petz/native-kitchen-prop-tables.js');
+ const{nativeAsianTempleTables}=await import('/petz/native-asian-temple-construction.js');
  const{world:w,heap:h,manager:m}=R.owners,a=w.global66a820,t=nativeAsianTempleTables(a.field0.module),all=m.actors.slice(0,m.actorCount).filter(Boolean);
  const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
  const row=p=>{const s=p.execution,parent=all.find(x=>x.execution.field3430===s.field3b64);return{token:h.token(p),id:s.field3694&65535,kind:nativeKitchenPropKind(s.field0),rva:s.field0?.rva??null,module:s.field0?.module?.container??null,registered:all.includes(p),inArea:s.field3b64===a,parentId:parent?parent.execution.field3694&65535:null,film:!!s.field3c24,group:s.field3c24?text(s.field3c24.field10):null,saveable:!!s.flag366a,selector:s.field399c,properties:Array.from({length:37},(_,i)=>s['field'+(0x3ac4+i*4).toString(16)]),rect:[s.field140,s.field144,s.field148,s.field14c]};};
@@ -129,7 +129,7 @@ def run(browser, origin, runtime):
         result['savedBox'] = saved
         print(json.dumps({'stage': 'temple-before-refresh', 'runtime': runtime, 'state': before}), flush=True)
         page.reload(wait_until='domcontentloaded')
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         result['startupAreaAfterRefresh'] = native(page, AREA)
         if result['startupAreaAfterRefresh'] != 'AsianTemple':

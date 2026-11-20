@@ -28,7 +28,7 @@ from tests.petz.prepare_native_garment_candidate import DEFAULT_DESTINATION, sav
 from tests.petz.native_candidate_bundle import SHARED_BUNDLE, require_complete
 
 ROOT = Path(__file__).resolve().parents[2]
-GARMENTS = """async R=>{const g=await import('/native-garment-sprite.js'),L=await import('/native-lnz-clothing-construction.js');""" + PAGE + """
+GARMENTS = """async R=>{const g=await import('/petz/native-garment-sprite.js'),L=await import('/petz/native-lnz-clothing-construction.js');""" + PAGE + """
  const {world,manager}=R.owners,area=world.global66a820;
  return manager.actors.slice(0,manager.actorCount).filter(a=>{try{return a&&a.execution.field0?.module?.container?.startsWith('Clothes/');}catch(e){return false;}}).map(a=>{
   const s=a.execution,module=s.field0.module.container;let deleted;try{deleted=s.flag1c8&255;}catch(e){return{module,freed:true};}
@@ -69,7 +69,7 @@ def run(browser, origin, runtime):
         tick = lambda: page.evaluate(SNAPSHOT)['tick']
         ticks = lambda n: poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + n)
         page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
-        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+        page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         page.get_by_role('button', name='Run', exact=True).click()
         intro, until = [], time.monotonic() + 240
         while time.monotonic() < until:

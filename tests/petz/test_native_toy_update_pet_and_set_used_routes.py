@@ -57,7 +57,7 @@ class BrushPetAndClocSetUsedEvidence(unittest.TestCase):
     def test_every_breed_class_is_an_alpo_sprite_with_the_shared_getters(self):
         import json
         import test_native_alpo_sprite_tables as tables
-        source = Path('web/native-breed-startup-values.js').read_text()
+        source = Path('web/petz/native-breed-startup-values.js').read_text()
         rows = json.loads(source.split('Object.freeze(', 1)[1].split('.map(row', 1)[0])
         self.assertEqual(len(rows), 32)
         saved, tables.SHARED = tables.SHARED, {0x68: 0, 0x18c: 0}
@@ -80,7 +80,7 @@ class BrushPetAndClocSetUsedEvidence(unittest.TestCase):
         self.assertEqual(contact[0x5794af], ('call', 'dword ptr [eax + 0x274]'))
         self.assertEqual(contact[0x5794bb], ('push', '2'))
         self.assertEqual(contact[0x5794bf], ('call', 'dword ptr [edx + 0x18c]'))
-        # AlpoSprite::SetUsed 4a88f0..4a898c (web/native-toy-use.js use): UsedA/RestingA and +2a8(1,-1), else
+        # AlpoSprite::SetUsed 4a88f0..4a898c (web/petz/native-toy-use.js use): UsedA/RestingA and +2a8(1,-1), else
         # +220(0, user) and +2a8(1,-1) at speed 30 or more.
         self.assertEqual(self.ordinals[6290], 0x4a88f0)
         self.assertEqual(sha256(self.exe.get_data(0xa88f0, 0x9c)).hexdigest(), 'b2c5460660b3233a9de6a9b6e88abf1df9f159b66aa65837c98a914aaf5962db')

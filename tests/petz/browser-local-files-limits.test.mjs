@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {LOCAL_FILE_LIMITS,localFileLimits,identifyLocalFile,LocalFileError} from '../../web/browser-local-files-types.js';
-import {openBrowserLocalFilesStore,localFileKey} from '../../web/browser-local-files-store.js';
-import {browserLocalFileRefusal} from '../../web/browser-local-files-panel.js';
-import {createBrowserI18n} from '../../web/browser-i18n.js';
-import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup} from '../../web/browser-player-backup.js';
+import {LOCAL_FILE_LIMITS,localFileLimits,identifyLocalFile,LocalFileError} from '../../web/petz/browser-local-files-types.js';
+import {openBrowserLocalFilesStore,localFileKey} from '../../web/petz/browser-local-files-store.js';
+import {browserLocalFileRefusal} from '../../web/petz/browser-local-files-panel.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {exportBrowserPlayerBackup,restoreBrowserPlayerBackup} from '../../web/petz/browser-player-backup.js';
 import {skinBmp,wav} from './local-files-fixture.mjs';
 import {memoryIndexedDB} from './local-files-idb-model.mjs';
 // The deployment's Local Files bounds (PETZ_LOCAL_FILES_MAX_MB and PETZ_LOCAL_FILES_MAX_FILES, which the page's

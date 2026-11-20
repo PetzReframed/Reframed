@@ -1,8 +1,8 @@
-import {createBrowserI18n} from '../../web/browser-i18n.js';
-import {createBrowserBackupReminderSetting,BROWSER_BACKUP_REMINDERS_CONTROL} from '../../web/browser-general-options-extension.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {createBrowserBackupReminderSetting,BROWSER_BACKUP_REMINDERS_CONTROL} from '../../web/petz/browser-general-options-extension.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserGeneralOptionsExtension,createBrowserVoiceFeedbackSetting,browserGeneralOptionsLayout,BROWSER_FPS_OVERLAY_CONTROL,BROWSER_VOICE_FEEDBACK_CONTROL,BROWSER_VOICE_FEEDBACK_KEY} from '../../web/browser-general-options-extension.js';
+import {createBrowserGeneralOptionsExtension,createBrowserVoiceFeedbackSetting,browserGeneralOptionsLayout,BROWSER_FPS_OVERLAY_CONTROL,BROWSER_VOICE_FEEDBACK_CONTROL,BROWSER_VOICE_FEEDBACK_KEY} from '../../web/petz/browser-general-options-extension.js';
 
 const doc={createElement:tag=>({tag,style:{},dataset:{},attributes:{},children:[],listeners:{},disabled:false,checked:false,value:'',textContent:'',
  setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},appendChild(c){this.children.push(c);return c;},addEventListener(k,f){this.listeners[k]=f;},fire(k){this.listeners[k]();}})};
@@ -145,7 +145,7 @@ test('the General Options port layout drops the logo and the Sound Effects group
 });
 
 test('the fast weather switch (default on) has its own key and storage, and applies at once',async()=>{
- const {BROWSER_WEATHER_FAST_CONTROL,BROWSER_WEATHER_FAST_KEY,createBrowserWeatherFastSetting}=await import('../../web/browser-general-options-extension.js');
+ const {BROWSER_WEATHER_FAST_CONTROL,BROWSER_WEATHER_FAST_KEY,createBrowserWeatherFastSetting}=await import('../../web/petz/browser-general-options-extension.js');
  assert.equal(BROWSER_WEATHER_FAST_CONTROL,'menu.options.general_options.weather_fast');assert.equal(BROWSER_WEATHER_FAST_KEY,'petz-port.weather-fast');
  const calls=[],weatherFast={enabled:true,set:v=>{calls.push(v);weatherFast.enabled=v;}};
  const make=(ui={})=>createBrowserGeneralOptionsExtension({uiConfiguration:ui,weatherFast})(doc);
@@ -182,7 +182,7 @@ test('Pets groups neglect protection, with rollback and policy; adoptable pigs a
 });
 
 test('pet autosave controls preview both fields and Cancel restores one complete preference',async()=>{
- const {createBrowserPetAutosaveSettings}=await import('../../web/browser-pet-autosave-settings.js');
+ const {createBrowserPetAutosaveSettings}=await import('../../web/petz/browser-pet-autosave-settings.js');
  const s=createBrowserPetAutosaveSettings(),node=createBrowserGeneralOptionsExtension({petAutosave:s})(doc),box=find(node,'Automatically save active pets'),select=find(node,'Save every');
  assert.equal(box.checked,true);assert.equal(select.value,'60');assert.deepEqual(select.children.map(o=>[o.value,o.textContent]),[['30','30 seconds'],['60','1 minute'],['120','2 minutes'],['300','5 minutes']]);
  select.value='120';select.fire('change');box.checked=false;box.fire('change');assert.deepEqual(s.snapshot(),{enabled:false,intervalSeconds:120});assert.equal(select.disabled,true);select.value='300';select.fire('change');assert.equal(s.snapshot().intervalSeconds,120);
@@ -191,7 +191,7 @@ test('pet autosave controls preview both fields and Cancel restores one complete
  const failure=createBrowserGeneralOptionsExtension({petAutosave:s})(doc);find(failure,'Automatically save active pets').checked=false;find(failure,'Automatically save active pets').fire('change');failure.finish(0,Error('closed'),{commandId:1});assert.deepEqual(s.snapshot(),{enabled:true,intervalSeconds:300});
 });
 test('autosave policy and subscription preserve stable native control identity',async()=>{
- const {createBrowserPetAutosaveSettings}=await import('../../web/browser-pet-autosave-settings.js');const s=createBrowserPetAutosaveSettings(),keys=['menu.options.general_options.pet_autosave','menu.options.general_options.pet_autosave_interval'];assert.equal(createBrowserGeneralOptionsExtension({petAutosave:s,uiConfiguration:{hidden:keys}})(doc),null);
+ const {createBrowserPetAutosaveSettings}=await import('../../web/petz/browser-pet-autosave-settings.js');const s=createBrowserPetAutosaveSettings(),keys=['menu.options.general_options.pet_autosave','menu.options.general_options.pet_autosave_interval'];assert.equal(createBrowserGeneralOptionsExtension({petAutosave:s,uiConfiguration:{hidden:keys}})(doc),null);
  const node=createBrowserGeneralOptionsExtension({petAutosave:s,uiConfiguration:{disabled:keys}})(doc),box=find(node,'Automatically save active pets'),select=find(node,'Save every');assert.ok(box.disabled&&select.disabled);box.checked=false;box.fire('change');select.value='30';select.fire('change');assert.deepEqual(s.snapshot(),{enabled:true,intervalSeconds:60});s.update({enabled:false,intervalSeconds:120});assert.equal(box.checked,false);assert.equal(select.value,'120');node.finish(0,null,{commandId:1});s.update({enabled:true});assert.equal(box.checked,false,'subscription removed on close');
 });
 
@@ -226,7 +226,7 @@ test('General translated labels cannot bypass hidden and disabled stable policy 
 });
 
 test('General translated existing group titles preserve English dataset identities and fallback',async()=>{
- const {createBrowserPetAutosaveSettings}=await import('../../web/browser-pet-autosave-settings.js');
+ const {createBrowserPetAutosaveSettings}=await import('../../web/petz/browser-pet-autosave-settings.js');
  const i18n=createBrowserI18n({messages:{'general.language.title':'Locale choices','general.autosave.title':'Scheduled saving','general.display.title':'Screen'}}),language={locale:'en',set(){}};
  const node=createBrowserGeneralOptionsExtension({i18n,language,petAutosave:createBrowserPetAutosaveSettings(),frameRate:{fps:20,set(){}}})(doc);
  const groups=node.children.filter(c=>c.getAttribute('role')==='group').map(c=>[c.dataset.optionsGroup,c.getAttribute('aria-label')]);assert.deepEqual(groups,[['display','Screen'],['language','Locale choices'],['pet autosave','Scheduled saving']]);

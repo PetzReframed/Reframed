@@ -12,7 +12,7 @@ class NativeBreedConstructionTests(unittest.TestCase):
     def setUpClass(cls):
         breed.NativeBreedStartupValuesTests.setUpClass()
         cls.audit = breed.NativeBreedStartupValuesTests()
-        text = Path('web/native-breed-construction-evidence.js').read_text()
+        text = Path('web/petz/native-breed-construction-evidence.js').read_text()
         cls.rows = json.loads(text.split('Object.freeze(', 1)[1].split('.map(row', 1)[0])
 
     def test_all32_factory_constructors_tables_allocations_and_rtti(self):

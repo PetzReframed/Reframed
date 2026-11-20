@@ -1,17 +1,17 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {nativePlainHeapRecord} from '../../web/native-actor-storage.js';
-import {createNativeShellOptionsStorage} from '../../web/native-shell-construction.js';
-import {createNativeShellTimer} from '../../web/native-shell-timer.js';
-import {createNativeApplicationCommands} from '../../web/native-application-commands.js';
-import {initializeNativeErrorMessageGlobals} from '../../web/native-error-message.js';
-import {claimNativeTaskContinuation,isNativeTaskContinuation} from '../../web/native-runtime-continuation.js';
-import {createBrowserSurfacePlatform} from '../../web/browser-surface-platform.js';
-import {createNativeWorldRendererSurfaces} from '../../web/native-world-renderer-surfaces.js';
-import {invokeNativeFramePublicationVirtual} from '../../web/native-surface-virtuals.js';
-import {createNativePhotoDialog,NATIVE_PHOTO_DIALOG} from '../../web/native-photo-dialog.js';
-import {createBrowserRuntimeFilesystem} from '../../web/browser-runtime-filesystem.js';
-// Petz Photo (web/native-photo-dialog.js) with the real timer, command list,
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativePlainHeapRecord} from '../../web/petz/native-actor-storage.js';
+import {createNativeShellOptionsStorage} from '../../web/petz/native-shell-construction.js';
+import {createNativeShellTimer} from '../../web/petz/native-shell-timer.js';
+import {createNativeApplicationCommands} from '../../web/petz/native-application-commands.js';
+import {initializeNativeErrorMessageGlobals} from '../../web/petz/native-error-message.js';
+import {claimNativeTaskContinuation,isNativeTaskContinuation} from '../../web/petz/native-runtime-continuation.js';
+import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
+import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
+import {invokeNativeFramePublicationVirtual} from '../../web/petz/native-surface-virtuals.js';
+import {createNativePhotoDialog,NATIVE_PHOTO_DIALOG} from '../../web/petz/native-photo-dialog.js';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+// Petz Photo (web/petz/native-photo-dialog.js) with the real timer, command list,
 // heap, surfaces, browser GDI and runtime filesystem.
 const STRINGS={0x158c:'Petz 5 Photo',0x1589:'Sorry:  ',0x15ff:'There are no Petz out to photograph. Please bring one out before you start taking pictures.',0x1626:'There are Petz out to photograph but they are all behind the door or hidden inside something. At least one Petz must be not hidden before you start taking pictures.',0x1b5e:'Do you want to save this photo?\n  It will take %dK of disk space.'};
 const ansi=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
@@ -228,7 +228,7 @@ test('Transparent (port addition): the sprites drawn a second time on colour 0 t
  assert.deepEqual([g.buffer.fieldc,g.buffer.field10],[128,128]);
  api.capture(g.renderer,list,area,0);assert.equal(f.world.browserPhotoMask,null,'the next photo without the box has none');assert.equal(f.heap.stackDiagnostics().frames,0);
 });
-import {encodePhoto,validateEncodedPhoto} from '../../web/browser-photo-encoding.js';
+import {encodePhoto,validateEncodedPhoto} from '../../web/shared/browser-photo-encoding.js';
 test('a photo is kept quietly; the dialog has no Save or Cancel: its boxes are stored as they are marked and closing writes nothing (port change)',()=>{
  for(const format of ['bmp','png','gif','jxl']){
   const f=formatFixture(format),name=new Uint8Array(256),seen=[];
@@ -281,5 +281,5 @@ test('JPEG XL photos: their own numbering up to the same 256, the save filter, a
 });
 import {readFileSync} from 'node:fs';
 test('retained browser FREE_NAME helper returns actual native index, not the destination buffer',async()=>{
- const f=formatFixture('gif'),python=readFileSync(new URL('./check_browser_native_photo.py',import.meta.url),'utf8'),line=python.split(/\r?\n/).find(x=>x.startsWith('FREE_NAME = '));assert.ok(line);const source=JSON.parse(line.slice('FREE_NAME = '.length)).replace("'/native-photo-dialog.js'",JSON.stringify(new URL('../../web/native-photo-dialog.js',import.meta.url).href));const probe=new Function('return ('+source+');')();const value=await probe({owners:{world:f.world}});assert.equal(typeof value,'number');assert.equal(value,1);assert.equal(f.heap.stackDiagnostics().frames,0);
+ const f=formatFixture('gif'),python=readFileSync(new URL('./check_browser_native_photo.py',import.meta.url),'utf8'),line=python.split(/\r?\n/).find(x=>x.startsWith('FREE_NAME = '));assert.ok(line);const source=JSON.parse(line.slice('FREE_NAME = '.length)).replace("'/petz/native-photo-dialog.js'",JSON.stringify(new URL('../../web/petz/native-photo-dialog.js',import.meta.url).href));const probe=new Function('return ('+source+');')();const value=await probe({owners:{world:f.world}});assert.equal(typeof value,'number');assert.equal(value,1);assert.equal(f.heap.stackDiagnostics().frames,0);
 });

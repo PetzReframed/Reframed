@@ -1,6 +1,6 @@
-import {createNativeFramePointVirtuals} from '../../web/native-frame-point-virtuals.js';
-import {createNativePetRestoredAdmission} from '../../web/native-pet-restored-admission.js';
-import {isNativeSceneAreaTable} from '../../web/native-scene-area-tables.js';
+import {createNativeFramePointVirtuals} from '../../web/petz/native-frame-point-virtuals.js';
+import {createNativePetRestoredAdmission} from '../../web/petz/native-pet-restored-admission.js';
+import {isNativeSceneAreaTable} from '../../web/petz/native-scene-area-tables.js';
 
 export function admissionCriteria(row){
  if(!row.sameAllocation||!row.registered)return 'actor-identity';

@@ -143,10 +143,10 @@ class MrBonezEvidence(unittest.TestCase):
    self.assertEqual(self.data(divisor,7),bytes.fromhex('b905000000f7f9'))
   for address,bound in[(0x58e198,'cmp ebx, 5'),(0x58e299,'cmp ebx, 5'),(0x589915,'cmp eax, 5'),(0x4e9603,'cmp eax, 5')]:self.assertEqual(self.asm(address,3),[bound],hex(address))
   # The port fixes it: both draws are %6, the same one rand call per draw.
-  game=(ROOT/'web/native-mini-game-mr-bonez.js').read_text(encoding='utf-8');case=game[game.index('case 1:'):game.index('case 2:')]
+  game=(ROOT/'web/petz/native-mini-game-mr-bonez.js').read_text(encoding='utf-8');case=game[game.index('case 1:'):game.index('case 2:')]
   self.assertEqual(case.count('(random()>>2)%6'),2);self.assertEqual(case.count('random()'),2);self.assertNotIn('%5',case);self.assertIn('58ddc0',case)
  def test_port_names_its_original_bodies(self):
-  game=(ROOT/'web/native-mini-game-mr-bonez.js').read_text(encoding='utf-8');kids=(ROOT/'web/native-mini-game-mr-bonez-children.js').read_text(encoding='utf-8')
+  game=(ROOT/'web/petz/native-mini-game-mr-bonez.js').read_text(encoding='utf-8');kids=(ROOT/'web/petz/native-mini-game-mr-bonez-children.js').read_text(encoding='utf-8')
   for token in['58d820','58d990','58d9c0','58dae0','58dc40','58dd00','58dd30','58ddc0','58df00','58e000','58e390','58e470','58e4b0','58e600','58e750','58e7b0','5910d0','48fae0','439490']:self.assertIn(token,game)
   for token in['589340','589410','589440','589480','5895c0','589620','584b20','589780','589880','5898b0','5898f0','588590','5891e0','4e9250','4e9330','4e9360','4e93a0','4e9490','4e95c0','588d10']:self.assertIn(token,kids)
 

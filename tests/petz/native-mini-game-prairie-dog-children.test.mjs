@@ -1,10 +1,10 @@
-import {createNativeKitchenPropPhases} from '../../web/native-kitchen-prop-phases.js';
+import {createNativeKitchenPropPhases} from '../../web/petz/native-kitchen-prop-phases.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativePrairieDogChildren,initializeNativePrairieDogChildNames} from '../../web/native-mini-game-prairie-dog-children.js';
-import {NATIVE_PRAIRIE_DOG_CHILD_TABLES as T,nativePrairieDogChildView} from '../../web/native-mini-game-prairie-dog-children-storage.js';
-import {createNativeApplicationSplashCrt} from '../../web/native-application-splash-crt.js';
-import {createNativeActorDeletion} from '../../web/native-actor-deletion.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativePrairieDogChildren,initializeNativePrairieDogChildNames} from '../../web/petz/native-mini-game-prairie-dog-children.js';
+import {NATIVE_PRAIRIE_DOG_CHILD_TABLES as T,nativePrairieDogChildView} from '../../web/petz/native-mini-game-prairie-dog-children-storage.js';
+import {createNativeApplicationSplashCrt} from '../../web/petz/native-application-splash-crt.js';
+import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
 const text=b=>typeof b==='string'?b:String.fromCharCode(...b).split('\0')[0];
 function fixture(kind='tile',index=2){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(165)}),events=[],world={...heap.hostServices,...createNativeApplicationSplashCrt().hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1}),getNativePrairieDogChildStackBytes:(_a,n)=>new Uint8Array(n).fill(165),getNativePrairieDogChildBehaviorStackBytes:(_a,n)=>new Uint8Array(n).fill(165),mapNativeLoadInfoId:id=>id,getRawMemoryErrorState:()=>({}),reportRawMemoryDiagnostic(){}};initializeNativePrairieDogChildNames(world,heap);const api=createNativePrairieDogChildren(world),raw=world.allocateNativePetConstruction(T[kind].size),actor=api.construct(kind,raw,kind==='grid'?{game:true}:index),s=actor.execution;return{heap,world,api,raw,actor,s,events};}
 function isolateInit(f){const{world,s,events}=f;world.invokeNativePrairieDogChildVirtual=(a,t,slot,...args)=>{events.push(['virtual',slot,t]);if(slot===0x1f4)events.push(['name',text(args[0].field2)]);};world.cloneNativePrairieDogChildLibrary=l=>{events.push(['clone',l]);return l;};world.constructNativePrairieDogChildFilm=r=>{events.push(['film']);return r;};world.loadNativePrairieDogChildFilm=(v,p)=>events.push(['load',text(p)]);world.registerNativePrairieDogChild=()=>events.push(['register']);world.moveNativePrairieDogChildHere=()=>events.push(['here']);world.resetNativePrairieDogChildFilm=()=>events.push(['reset']);world.selectNativePrairieDogChildGroup=(v,g)=>events.push(['select',text(g)]);world.boundsNativePrairieDogChildGroup=(v,r,g)=>{events.push(['bounds',text(g)]);Object.assign(r,{field0:1,field4:2,field8:3,fieldc:4});};return()=>{if(s.field3c24){world.freeNativePetConstruction(s.field3c24);s.field3c24=null;}s.field4=null;delete world.invokeNativePrairieDogChildVirtual;f.api.deleteActor(f.actor);};}

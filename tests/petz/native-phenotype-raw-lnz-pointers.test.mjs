@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeLnzStorage} from '../../web/native-lnz-storage.js';
-import {nativeLnzPointerView} from '../../web/native-lnz-pointer-view.js';
-import {createNativePhenotypeMixTongue} from '../../web/native-phenotype-mix-tongue.js';
-import {createNativePhenotypeClothingAdjustment} from '../../web/native-phenotype-clothing-adjustment.js';
-import {createNativePhenotypeMixWhiskers} from '../../web/native-phenotype-mix-whiskers.js';
-import {createNativePhenotypeCopyBall} from '../../web/native-phenotype-copy-ball.js';
-import {createNativePhenotypeMixSpot} from '../../web/native-phenotype-mix-spot.js';
-import {nativeLnzFurAllocationView} from '../../web/native-lnz-fur-storage.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {nativeLnzPointerView} from '../../web/petz/native-lnz-pointer-view.js';
+import {createNativePhenotypeMixTongue} from '../../web/petz/native-phenotype-mix-tongue.js';
+import {createNativePhenotypeClothingAdjustment} from '../../web/petz/native-phenotype-clothing-adjustment.js';
+import {createNativePhenotypeMixWhiskers} from '../../web/petz/native-phenotype-mix-whiskers.js';
+import {createNativePhenotypeCopyBall} from '../../web/petz/native-phenotype-copy-ball.js';
+import {createNativePhenotypeMixSpot} from '../../web/petz/native-phenotype-mix-spot.js';
+import {nativeLnzFurAllocationView} from '../../web/petz/native-lnz-fur-storage.js';
 function fixture(offset=0){const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),w={...h.hostServices};for(const n of['MixTongue','ClothingAdjustment','MixWhiskers','FurMark','MixSpot'])w['getNativePhenotype'+n+'StackBytes']=n=>new Uint8Array(n).fill(0xa5);const make=()=>{const raw=w.allocateNativePetConstruction(offset+0x1ec8c),p=h.bytes(raw,offset,0x1ec8c);h.token(p);return createNativeLnzStorage(h,raw,offset,0x1ec8c);};return{h,w,make,r:make(),s:make()};}
 test('raw-first base and interior LnZ projections preserve same address and live bytes',()=>{for(const offset of[0,4]){const f=fixture(offset),p=f.h.resolvePointer(f.h.token(f.s));assert.ok(p instanceof Uint8Array);const view=nativeLnzPointerView(p);assert.equal(f.h.token(view),f.h.token(f.s));view.field8=17;assert.equal(f.s.field8,17);assert.equal(nativeLnzPointerView(p),view);assert.equal(nativeLnzPointerView(f.s),f.s);}});
 test('tongue reload keeps canonical raw source usable for subsequent textures and line bounds',()=>{for(const offset of[0,4]){const f=fixture(offset);f.r.field8=2;f.s.field8=1;f.r.field74.set([16,16]);f.s.field74[0]=16;f.s.fielddfd4[0]=31;const calls=[];createNativePhenotypeMixTongue(f.w,(r,t,slot,out,index,source)=>{assert.equal(source.field74[0],16);assert.equal(f.h.token(source),f.h.token(f.s));out.field0=0;calls.push(index);}).mix(f.r,f.s);assert.deepEqual(calls,[0,0]);assert.deepEqual([...f.r.fieldd7d4.slice(0,2)],[31,31]);assert.equal(f.h.stackDiagnostics().frames,0);}});

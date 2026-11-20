@@ -22,11 +22,11 @@ from tests.petz.check_browser_south_seas_ship import install_ship_observer, obse
 
 ROOT = Path(__file__).parents[2]
 STATE = """async(R,C,G,remember)=>{
- const {nativeSouthSeasTables,isNativeSouthSeasAreaTable}=await import('/native-south-seas-construction.js');
- const {nativeFamilyRoomToyKind}=await import('/native-family-room-toy-construction.js');
- const {nativeAdoptionBallKind}=await import('/native-adoption-ball-construction.js');
- const {nativeStarterToyKind}=await import('/native-adoption-starter-toy-construction.js');
- const {NATIVE_SOUTH_SEAS_THEMED_TOYS}=await import('/native-south-seas-lifecycle.js');
+ const {nativeSouthSeasTables,isNativeSouthSeasAreaTable}=await import('/petz/native-south-seas-construction.js');
+ const {nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');
+ const {nativeAdoptionBallKind}=await import('/petz/native-adoption-ball-construction.js');
+ const {nativeStarterToyKind}=await import('/petz/native-adoption-starter-toy-construction.js');
+ const {NATIVE_SOUTH_SEAS_THEMED_TOYS}=await import('/petz/native-south-seas-lifecycle.js');
  const {world:w,heap:h,manager:m}=R.owners,a=w.global66a820,t=nativeSouthSeasTables(a.field0.module);
  const all=m.actors.slice(0,m.actorCount).filter(Boolean),text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
  const kind=table=>nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||nativeStarterToyKind(table);

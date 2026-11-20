@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createNativePetStateBounceDock} from '../../web/native-pet-state-bounce-dock.js';
-import {createNativePlanNudged} from '../../web/native-plan-nudged.js';
+import {createNativePetStateBounceDock} from '../../web/petz/native-pet-state-bounce-dock.js';
+import {createNativePlanNudged} from '../../web/petz/native-plan-nudged.js';
 
 // Pet +bc is SupressNextAutoTransition (480a60: flag3015 = 1), not
 // ResetAllLayeredActions (480620, Pet +b0). Callers reset the stack with
@@ -25,7 +25,7 @@ test('nudged plan +bc suppresses the next automatic transition and leaves layere
 test('action state peer reset routes Pet +bc to SupressNextAutoTransition',()=>{
  // 527ef9..527f2c: peer +84(2,5), +bc, +8b8(0x1fe). The route sits inside the
  // state body's private dispatcher, so the binding is checked at its source.
- const source=readFileSync(new URL('../../web/native-pet-state-action.js',import.meta.url),'utf8');
+ const source=readFileSync(new URL('../../web/petz/native-pet-state-action.js',import.meta.url),'utf8');
  assert.match(source,/if\(slot===0xbc\)return createNativeStoredActions\(owner,world\)\.suppressNextAutoTransition\(\);/);
  assert.doesNotMatch(source,/resetAllLayeredActions/);
 });

@@ -1,8 +1,8 @@
-import {createNativeStackOperands} from '../../web/native-stack-operands.js';
+import {createNativeStackOperands} from '../../web/petz/native-stack-operands.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage} from '../../web/native-actor-storage.js';
-import {createNativeStackCommandStep} from '../../web/native-stack-playback.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeStackCommandStep} from '../../web/petz/native-stack-playback.js';
 function fixture(words){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),stack={field98:0,field90:words.length,words},world={...heap.hostServices};actor.stackReset={activeStack:'main',stacks:{main:stack},resources:{}};return{heap,actor,stack,world,api:createNativeStackCommandStep(actor,world)};}
 test('primary sound4 consumes actual candidate operands and one random sample without extended-command opt-in',()=>{const f=fixture([0x40000049,10,-1,30,40]);f.world.nextRandom=()=>4;let calls=0;f.world.playStackSound=(actor,result,id,fx,flag)=>{assert.equal(actor,f.actor);assert.equal(fx,f.actor.execution);assert.equal(id,30);assert.equal(flag,0);assert.equal(result.length,5);calls++;};f.api.stepCommands();assert.equal(calls,1);assert.equal(f.stack.field98,5);assert.equal(f.world.field668b38,0);});
 test('sound failure keeps consumed opcode and four operands but preserves pending global pan flag',()=>{const f=fixture([0x40000049,10,20,30,40]);f.world.field668b38=1;f.world.nextRandom=()=>0;f.world.playStackSound=()=>{throw {nativeCode:5};};assert.throws(()=>f.api.stepCommands(),e=>e.nativeCode===5);assert.equal(f.stack.field98,5);assert.equal(f.world.field668b38,1);});

@@ -1,5 +1,5 @@
-import { createNativeGazeCommands, NATIVE_GAZE_OPCODES } from "/native-gaze-commands.js";
-import { createNativeStackRand } from "/native-stack-rand.js";
+import { createNativeGazeCommands, NATIVE_GAZE_OPCODES } from "/petz/native-gaze-commands.js";
+import { createNativeStackRand } from "/petz/native-stack-rand.js";
 
 export default async function(test, equal, assert) {
   const op = low => 0x40000000 + low;

@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeTextureSurfaceVirtuals} from '../../web/native-texture-surface-virtuals.js';
-import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE} from '../../web/native-texture-ownership.js';
-import {createNativeTextureImages,createNativeTextureDataStorage} from '../../web/native-texture-images.js';
-import {createNativeRawMemory} from '../../web/native-raw-memory.js';
-import {createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeTextureSurfaceVirtuals} from '../../web/petz/native-texture-surface-virtuals.js';
+import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE} from '../../web/petz/native-texture-ownership.js';
+import {createNativeTextureImages,createNativeTextureDataStorage} from '../../web/petz/native-texture-images.js';
+import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getShlGlobals:()=>null},alloc=world.allocateNativePetConstruction,texture=createNativeTextureStorage(alloc(0x144));texture.field0=NATIVE_TEXTURE_VTABLE;return {heap,world,texture,alloc,api:createNativeTextureSurfaceVirtuals(world)};}
 test('canonical texture virtuals use actual cold variant pixels and balanced XMemory leases',()=>{
  const f=fixture();Object.assign(f.texture,{field8:0,fieldc:7,field10:1,field14:7,field13c:0,field140:0,field11c:0,field120:-1});

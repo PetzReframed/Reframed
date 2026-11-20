@@ -8,17 +8,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, webcrypto } from 'node:crypto';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import * as NEW_MIXER from '../../web/native-sound-mixer.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import * as NEW_MIXER from '../../web/petz/native-sound-mixer.js';
 import * as OLD_MIXER from './native-sound-mixer-startup-reference.js';
-import * as NEW_TEXTURE from '../../web/native-texture-resources.js';
+import * as NEW_TEXTURE from '../../web/petz/native-texture-resources.js';
 import * as OLD_TEXTURE from './native-texture-resources-startup-reference.js';
-import * as NEW_LOADING from '../../web/native-memory-loading.js';
+import * as NEW_LOADING from '../../web/petz/native-memory-loading.js';
 import * as OLD_LOADING from './native-memory-loading-startup-reference.js';
-import { NATIVE_RAW_MEMORY_VTABLE } from '../../web/native-raw-memory.js';
-import * as NEW_FIXED from '../../web/native-fixed-resources.js';
+import { NATIVE_RAW_MEMORY_VTABLE } from '../../web/petz/native-raw-memory.js';
+import * as NEW_FIXED from '../../web/petz/native-fixed-resources.js';
 import * as OLD_FIXED from './native-fixed-resources-startup-reference.js';
-import * as NEW_DIB from '../../web/native-texture-dib.js';
+import * as NEW_DIB from '../../web/petz/native-texture-dib.js';
 import * as OLD_DIB from './native-texture-dib-startup-reference.js';
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;

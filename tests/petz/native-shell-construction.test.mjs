@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/native-runtime-memory.js';
-import { createNativeShellConstruction, createNativeShellStorage, bindNativeShellGlobals } from '../../web/native-shell-construction.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeShellConstruction, createNativeShellStorage, bindNativeShellGlobals } from '../../web/petz/native-shell-construction.js';
 const text = bytes => new TextDecoder().decode(bytes.subarray(0, bytes.indexOf(0)));
 const put = (bytes, value) => bytes.set(new TextEncoder().encode(value + '\0'));
 test('application and lifecycle getters read the same live original668a88 owner',()=>{
@@ -97,7 +97,7 @@ test('native destructor exception unwinds member vectors without clearing or fre
 
 test('actual shell defaults compose with actual Oberon, Crib Host and utility actor admission',async()=>{
  const [{createNativeAreaConstruction},{createNativeOberonStorage,createNativeOberonConstruction,bindNativeOberonGlobals},{createNativePetUtilitySprites},{NATIVE_PET_CONSTRUCTION_VTABLES}]=await Promise.all([
- import('../../web/native-area-construction.js'),import('../../web/native-oberon-construction.js'),import('../../web/native-pet-utility-sprites.js'),import('../../web/native-pet-construction.js')]);
+ import('../../web/petz/native-area-construction.js'),import('../../web/petz/native-oberon-construction.js'),import('../../web/petz/native-pet-utility-sprites.js'),import('../../web/petz/native-pet-construction.js')]);
  const f=fixture(),options=new Map();f.ops.initialize(f.module);const shell=f.world.getShlGlobals();
  Object.assign(f.world,{
   getScriptCallbackGlobals(){return this.getShlGlobals();},getPettingScene:()=>null,
@@ -126,7 +126,7 @@ test('actual shell defaults compose with actual Oberon, Crib Host and utility ac
 });
 
 test('shell WORD gates and client rectangle share bytes with actual admission and haul-point consumers',async()=>{
- const [{createNativeWorldUpdate},{createNativePetStartup}]=await Promise.all([import('../../web/native-world-update.js'),import('../../web/native-pet-startup.js')]);
+ const [{createNativeWorldUpdate},{createNativePetStartup}]=await Promise.all([import('../../web/petz/native-world-update.js'),import('../../web/petz/native-pet-startup.js')]);
  const f=fixture();f.ops.initialize(f.module);const shell=f.world.getShlGlobals(),d=new DataView(shell.buffer,shell.byteOffset,shell.length);
  assert.equal(shell.field348,0);assert.equal(shell.field34a,0);d.setUint32(0x348,0x1234ffee,true);
  assert.equal(shell.field348,0xffee);assert.equal(shell.field34a,0x1234);shell.field348=1;assert.equal(d.getUint32(0x348,true),0x12340001);
@@ -142,7 +142,7 @@ test('shell WORD gates and client rectangle share bytes with actual admission an
 });
 
 test('random gaze retains scalar-shell behavior and accepts the shared shell rectangle without changing sample/read order',async()=>{
- const {createNativeGazeCommands}=await import('../../web/native-gaze-commands.js');
+ const {createNativeGazeCommands}=await import('../../web/petz/native-gaze-commands.js');
  for(const raw of [false,true]){
   const f=fixture();f.ops.initialize(f.module);const actual=f.world.getShlGlobals();actual.field2ac.left=-10;actual.field2b0=20;actual.field2b4=90;actual.field2b8=70;
   const shell=raw?actual:{field2ac:-10,field2b0:20,field2b4:90,field2b8:70},events=[];

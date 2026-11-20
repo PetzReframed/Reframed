@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeTextureDib, nativeDibPaletteSize } from "../../web/native-texture-dib.js";
-import { createNativeTextureBitmap, createNativeTextureBitmapStorage } from "../../web/native-texture-bitmap.js";
+import { createNativeTextureDib, nativeDibPaletteSize } from "../../web/petz/native-texture-dib.js";
+import { createNativeTextureBitmap, createNativeTextureBitmapStorage } from "../../web/petz/native-texture-bitmap.js";
 
 function fixture() {
   const events = [], dib = { field0: 91, field4: 92, field8: 93, fieldc: null };

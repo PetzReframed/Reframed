@@ -1,9 +1,9 @@
-import {createNativeFilmstripFrames} from '../../web/native-filmstrip-frames.js';
+import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
 import {runAlley} from './native-lnz-heap.test.mjs';
-import {createNativeFamilyRoomResourcesFromPayload} from '../../web/native-family-room-resources.js';
-import {createNativeOptionStorage} from '../../web/native-option-storage.js';
-import {createNativeFamilyRoomBackground} from '../../web/native-family-room-background.js';
+import {createNativeFamilyRoomResourcesFromPayload} from '../../web/petz/native-family-room-resources.js';
+import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js';
+import {createNativeFamilyRoomBackground} from '../../web/petz/native-family-room-background.js';
 const r=spawnSync('.venv/Scripts/python.exe',['-c','import json;from petz.import_assets import load_project_assets;from petz.native_family_room_resources import native_family_room_resource_packet;print(json.dumps(native_family_room_resource_packet(load_project_assets())))'],{encoding:'utf8',maxBuffer:24*1024*1024});assert.equal(r.status,0,r.stderr);const payload=JSON.parse(r.stdout);
 test('original Family Room initializes all five backgrounds with real shared resources and observed settings',async context=>{
  await runAlley(context,'active',true,async({world,heap,provider,libraries})=>{

@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeFamilyRoomLifecycle} from '../../web/native-family-room-lifecycle.js';
-import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/native-family-room-construction.js';
+import {createNativeFamilyRoomLifecycle} from '../../web/petz/native-family-room-lifecycle.js';
+import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
 const module=()=>({container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256});
 test('Family Room inherits genuine play-scene mode and live GoTo/Exit dispatch',()=>{
  const root=nativeFamilyRoomTables(module()).root,area={field0:root,fieldae8:{}},events=[],world={enterNativeArea4aefd0:a=>{assert.equal(a,area);events.push('enter');},stopNativeDownloadAreaSound48c920:s=>{assert.equal(s,area.fieldae8);events.push('stop');},exitNativeArea4af3c0:a=>{assert.equal(a,area);events.push('exit');}},api=createNativeFamilyRoomLifecycle(world);
@@ -16,7 +16,7 @@ test('DownloadArea exit preserves sound failure prefix and receiver across child
  world.stopNativeDownloadAreaSound48c920=()=>{area.field0={};area.fieldae8=null;};world.exitNativeArea4af3c0=a=>{assert.equal(a,area);exited=true;};api.exit(area);assert.equal(exited,true);
 });
 
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 test('Family Room update reloads media flags and retains captured reset callback across weather changes',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},alloc=n=>world.allocateNativePetConstruction(n),shell=alloc(8),media=alloc(24),weather=alloc(16),rain=alloc(0x3c94),snow=alloc(0x3c94),rainFilm={},snowFilm={},trace=[];
  rain.execution={field3c24:rainFilm};snow.execution={field3c24:snowFilm};const area={field690:media,field9b8:weather,fieldc78:rain,fieldc74:snow,field9c0:4};heap.bytes(weather)[12]=1;heap.bytes(weather)[13]=1;

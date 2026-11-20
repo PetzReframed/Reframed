@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,webcrypto} from 'node:crypto';
-import {loadNativeApplicationPayload,loadNativeApplicationScene,takeNativeApplicationBytes,nativeApplicationBytesProof,openNativeApplicationBundle,spendNativeApplicationPacket,nativeApplicationPacketSpent} from '../../web/native-application-loader.js';
-import {createFixedNativeResourceProvider} from '../../web/native-fixed-resources.js';
+import {loadNativeApplicationPayload,loadNativeApplicationScene,takeNativeApplicationBytes,nativeApplicationBytesProof,openNativeApplicationBundle,spendNativeApplicationPacket,nativeApplicationPacketSpent} from '../../web/petz/native-application-loader.js';
+import {createFixedNativeResourceProvider} from '../../web/petz/native-fixed-resources.js';
 import {readFileSync} from 'node:fs';
 const keys=['breeds','case','family','adoption','nursery','enchantedBox','commands','familyToys','adoptionToys','sounds','application','media','files','gotoIcons','intro','editor','suitcase','mouse','icon','ui','splash','palette','fonts','cursor','clothes'];
 test('prepared UI retires unique byte rows at payload release and isolates cross-packet aliases',async()=>{
  const inputs=[Uint8Array.of(0,0,0,0,128,0,1,0,65,0,0,0),Uint8Array.of(128,0,65,0,7,0,0,0),Uint8Array.of(66,77,1)];
  const manifest=inputs.map((bytes,i)=>({kind:['4','9','2'][i],name:['120','125','507'][i],offset:0,size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')}));
- const file=new URL('../../web/native-application-ui-resources.js',import.meta.url);
+ const file=new URL('../../web/petz/native-application-ui-resources.js',import.meta.url);
  const source=readFileSync(file,'utf8')
   .replace(/Object\.freeze\(\[[\s\S]*?\]\.map\(Object\.freeze\)\)/,JSON.stringify(manifest))
-  .replace(/from '(\.\/[^']+)'/g,(_,name)=>`from '${new URL(name,file).href}'`);
+  .replace(/from '(\.\.?\/[^']+)'/g,(_,name)=>`from '${new URL(name,file).href}'`);
  const {createNativeApplicationUiResources:create}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
  for(const owned of [false,true]){
   const f=setupV2(Object.fromEntries(inputs.map((b,i)=>['row'+i+'.bin',Buffer.from(b)])));
@@ -65,9 +65,9 @@ test('prepared splash hands off private art at retirement and keeps native lock 
  const names=['501','502','503','174','petzsplash.txt','catzsplash.txt','dogzsplash.txt'];
  const art=names.map((_,i)=>Uint8Array.of(66,77,i)),digest=b=>createHash('sha256').update(b).digest('hex');
  const manifest=names.map((name,i)=>({kind:i<3?'2':i===3?'5':'file',name,offset:0,size:3,sha256:digest(art[i]),path:i<4?name:'Resource/'+name}));
- const file=new URL('../../web/native-application-splash-resources.js',import.meta.url);
+ const file=new URL('../../web/petz/native-application-splash-resources.js',import.meta.url);
  const source=readFileSync(file,'utf8').replace(/Object\.freeze\(\[[^\n]+?\]\.map\(Object\.freeze\)\)/,JSON.stringify(manifest))
-  .replace(/from '(\.\/[^']+)'/g,(_,name)=>`from '${new URL(name,file).href}'`);
+  .replace(/from '(\.\.?\/[^']+)'/g,(_,name)=>`from '${new URL(name,file).href}'`);
  const {createNativeApplicationSplashResources:create}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
  for(const owned of [false,true]){
   const f=setupV2(Object.fromEntries(art.map((b,i)=>['splash'+i+'.bin',Buffer.from(b)])));
@@ -686,9 +686,9 @@ test('startup reference collection rejects extra JSON keys including an own __pr
 
 test('startup hands off the verified Case skin only from a spent single-owner suitcase',async t=>{
  const bytes=Buffer.from([66,77,1,2,3]),sha=createHash('sha256').update(bytes).digest('hex');
- const url=new URL('../../web/native-case-resources.js',import.meta.url);
+ const url=new URL('../../web/petz/native-case-resources.js',import.meta.url);
  const source=readFileSync(url,'utf8').replace(/^import .* as inventory.*$/m,'const inventory=[];')
-  .replace(/from '(\.\/[^']+)'/g,(_,file)=>`from '${new URL(file,url).href}'`)
+  .replace(/from '(\.\.?\/[^']+)'/g,(_,file)=>`from '${new URL(file,url).href}'`)
   .replace(/const size=1440056,sha256='[0-9a-f]+';/,`const size=5,sha256='${sha}';`);
  const {createNativeCaseResourcesFromPayload:create}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
  let watched=null,copies=0;
@@ -1115,7 +1115,7 @@ test('a reader of a spent packet takes the arrays referred to once and copies th
 });
 
 test('application sound preparation transfers only singly owned nested resources and preserves borrowed packets',async()=>{
- const {prepareNativeApplicationSounds}=await import('../../web/native-sound-resources.js');
+ const {prepareNativeApplicationSounds}=await import('../../web/petz/native-sound-resources.js');
  const data=Buffer.from([11,22,33]),digest=bytes=>createHash('sha256').update(bytes).digest('hex');
  const row=(name,offset)=>({type:'WAV',name,language:'1033',size:1,offset,sha256:digest(data.subarray(offset,offset+1))});
  const shared=row('SHARED',1),privateRow=row('PRIVATE',0),last=row('LAST',2);
@@ -1154,7 +1154,7 @@ test('application sound preparation transfers only singly owned nested resources
 });
 
 test('application sound preparation leaves unread siblings intact on reader failure',async()=>{
- const {prepareNativeApplicationSounds}=await import('../../web/native-sound-resources.js');
+ const {prepareNativeApplicationSounds}=await import('../../web/petz/native-sound-resources.js');
  const failure=Error('sound verification failed');
  for(const owned of [false,true]){
   const first={},failed={},last={},children={common:first,dog:failed,cat:last},payload={sounds:children},order=[];

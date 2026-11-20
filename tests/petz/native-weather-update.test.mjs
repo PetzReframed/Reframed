@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeWeatherParticles,NATIVE_WEATHER_PARTICLE_TABLES} from '../../web/native-weather-particles.js';
-import {createNativeWeatherSpriteConstruction,NATIVE_WEATHER_SPRITE_TABLES} from '../../web/native-weather-sprite-construction.js';
-import {createNativeWeatherUpdate} from '../../web/native-weather-update.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeWeatherParticles,NATIVE_WEATHER_PARTICLE_TABLES} from '../../web/petz/native-weather-particles.js';
+import {createNativeWeatherSpriteConstruction,NATIVE_WEATHER_SPRITE_TABLES} from '../../web/petz/native-weather-sprite-construction.js';
+import {createNativeWeatherUpdate} from '../../web/petz/native-weather-update.js';
 function fixture(kind='particle'){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=kind==='particle'?createNativeWeatherParticles(world).construct(world.allocateNativePetConstruction(0x3c84),'rain',100,100):createNativeWeatherSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3c9c),'rain'),log=[];world.runNativeWeatherAlpoUpdate=()=>log.push('base');return{heap,world,actor,log,api:createNativeWeatherUpdate(world)};}
 test('inactive particle still performs inherited Alpo update without consuming random or publishing geometry',()=>{const f=fixture();f.actor.execution.flag3c75=0;f.api.invoke(f.actor,NATIVE_WEATHER_PARTICLE_TABLES.rain.host,8);assert.deepEqual(f.log,['base']);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('active particle increments live Y, consumes chance and drift RNG separately, then reloads root',()=>{const f=fixture(),s=f.actor.execution,foreign={};Object.assign(s,{flag3c75:1,field3c60:3,field3c68:100,field3c70:10,field3c6c:9});const calls=[];let n=0;f.world.nextRandom=()=>{s.field0=foreign;return n++===0?0:4;};f.world.invokeUnknownNativeWeatherUpdateVirtual=(a,t,slot,...args)=>{assert.equal(t,foreign);calls.push([slot,...args.slice(1)]);};f.api.runParticle(f.actor);assert.equal(n,2);assert.equal(s.field3c70,13);assert.equal(s.field3c6c,10);assert.deepEqual(calls,[[0x38,10,13],[0x1f8]]);});

@@ -1,6 +1,6 @@
-import { createNativeSpatialCommands, NATIVE_SPATIAL_OPCODES } from "/native-spatial-commands.js";
-import { createNativeGazeCommands } from "/native-gaze-commands.js";
-import { createNativeRawFrameOffsets } from "/native-raw-frame-offsets.js";
+import { createNativeSpatialCommands, NATIVE_SPATIAL_OPCODES } from "/petz/native-spatial-commands.js";
+import { createNativeGazeCommands } from "/petz/native-gaze-commands.js";
+import { createNativeRawFrameOffsets } from "/petz/native-raw-frame-offsets.js";
 
 export default async function(test, equal, assert) {
   const throws = (work, text) => {

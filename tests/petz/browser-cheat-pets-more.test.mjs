@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserCheatPets} from '../../web/browser-cheat-pets.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/native-petz-info-storage.js';
+import {createBrowserCheatPets} from '../../web/petz/browser-cheat-pets.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 // Needs, personality, spay, certificate, mini-game, pregnancy-speed and pair
 // cheats on native PetzInfo storage (the original-resource checks of Love and
 // Make pregnant are in browser-cheat-pairs-original.test.mjs).

@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/native-actor-storage.js';
-import {createNativeCircusPump,nativeCircusPumpTables,nativeCircusPumpView,nativeCircusPumpInterface,invokeNativeCircusPumpInterface} from '../../web/native-circus-pump.js';
-import {createNativeBalloon,nativeBalloonInterface,nativeBalloonInterfaceTable} from '../../web/native-balloon.js';
-import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/native-reference-link.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeCircusPump,nativeCircusPumpTables,nativeCircusPumpView,nativeCircusPumpInterface,invokeNativeCircusPumpInterface} from '../../web/petz/native-circus-pump.js';
+import {createNativeBalloon,nativeBalloonInterface,nativeBalloonInterfaceTable} from '../../web/petz/native-balloon.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 const module={container:'Area/Circus.env',sha256:'3e38b03c3bc5c99e71a8027bbc93da3d1759b0eeafd5387427b52cfdcd632768'},red={container:'Toyz/Red Balloon.toy',sha256:'c44cf9c1906271b067ceebe42b38528718e13b86f85b0321a6685ab215ba9cb1'};
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeCircusPumpStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativeCircusPropsStackBytes:(_a,n)=>new Uint8Array(n),getNativeBalloonStackBytes:(_a,n)=>new Uint8Array(n),global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1})},api=createNativeCircusPump(world),actor=api.construct(world.allocateNativePetConstruction(0x3c84),module),s=actor.execution;return{heap,world,api,actor,s};}
 function balloon(f){const actor=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x3c84),'alpo'),api=createNativeBalloon(f.world,()=>{});actor.execution.field0={module:red};actor.execution.field130={field4:0x3b48};const views=createNativeHeapRecordViews(f.heap,actor);for(const o of[0x3c78,0x3c7c,0x3c80])views.pointers.add(o);Object.defineProperty(actor.execution,'field3c78',{value:views.record(0x3c78,12),configurable:true});api.constructTail(actor);actor.execution.field0={module:red};const member=nativeBalloonInterface(actor);member.field0=nativeBalloonInterfaceTable(red);actor.execution.field3c24={};return{actor,api,member};}

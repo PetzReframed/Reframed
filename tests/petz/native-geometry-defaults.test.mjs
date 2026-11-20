@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNativeGeometryRebuild } from "../../web/native-geometry-rebuild.js";
-import { createNativeCartesianPoseFrame } from "../../web/native-cartesian-pose-cache.js";
-import { nativeLnzClothingPointerView, createNativeLnzClothingConstruction } from "../../web/native-lnz-clothing-construction.js";
-import { NATIVE_RAW_MEMORY_VTABLE } from "../../web/native-raw-memory.js";
+import { createNativeGeometryRebuild } from "../../web/petz/native-geometry-rebuild.js";
+import { createNativeCartesianPoseFrame } from "../../web/petz/native-cartesian-pose-cache.js";
+import { nativeLnzClothingPointerView, createNativeLnzClothingConstruction } from "../../web/petz/native-lnz-clothing-construction.js";
+import { NATIVE_RAW_MEMORY_VTABLE } from "../../web/petz/native-raw-memory.js";
 
 test("geometry defaults compose BHD purge, counted link, sizes, modifiers, flat added definitions, textures and invalidation",()=>{
   const actor={},events=[],head={},master={},header={},data=new DataView(new ArrayBuffer(0x49a));

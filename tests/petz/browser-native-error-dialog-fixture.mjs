@@ -1,7 +1,7 @@
-import {loadNativeStateNameResources} from '../../web/native-state-name-resources.js';
-import {createNativeRuntimeMemory} from '../../web/native-runtime-memory.js';
-import {initializeNativeErrorMessageGlobals,createNativeErrorMessage} from '../../web/native-error-message.js';
-import {createBrowserNativeErrorDialog} from '../../web/browser-native-error-dialog.js';
+import {loadNativeStateNameResources} from '../../web/petz/native-state-name-resources.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {initializeNativeErrorMessageGlobals,createNativeErrorMessage} from '../../web/petz/native-error-message.js';
+import {createBrowserNativeErrorDialog} from '../../web/petz/browser-native-error-dialog.js';
 
 export async function createNativeErrorDialogBrowserCase(payload){
  const resources=await loadNativeStateNameResources({fetchImpl:async()=>({ok:true,json:async()=>payload})});
