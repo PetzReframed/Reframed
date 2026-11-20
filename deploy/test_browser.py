@@ -107,20 +107,20 @@ class StartActionTests(unittest.TestCase):
     def test_success_uses_public_click_without_force_or_runtime_mutation(self):
         page=Mock()
         self.assertEqual(request_start(page), {'clicked':True})
-        page.get_by_role.assert_called_once_with('button',name='Start game',exact=True)
-        page.get_by_role.return_value.click.assert_called_once_with()
+        page.locator.assert_called_once_with('button[data-ui-control="toolbar.start"]')
+        page.locator.return_value.click.assert_called_once_with(timeout=5000)
         page.evaluate.assert_not_called()
 
     def test_timeout_requires_observed_forward_phase(self):
         for phase in ('loading','initializing','playing'):
             with self.subTest(phase=phase):
                 page=Mock();error=PlaywrightTimeoutError('Start disappeared during activation')
-                page.get_by_role.return_value.click.side_effect=error
+                page.locator.return_value.click.side_effect=error
                 state={'phase':phase,'error':None};page.evaluate.return_value=state
                 observer=Mock();result=request_start(page,on_timeout=observer)
                 self.assertFalse(result['clicked']);self.assertEqual(result['progressedSnapshot'],state)
                 observer.assert_called_once_with(state,error)
-                page.get_by_role.return_value.click.assert_called_once_with()
+                page.locator.return_value.click.assert_called_once_with(timeout=5000)
                 page.evaluate.assert_called_once_with('entryModule.applicationSession.snapshot()')
 
     def test_timeout_with_stalled_failed_missing_or_error_state_remains_failure(self):
@@ -128,20 +128,33 @@ class StartActionTests(unittest.TestCase):
                       {'phase':'playing','error':'broken'}, {'phase':'closed'}):
             with self.subTest(state=state):
                 page=Mock();error=PlaywrightTimeoutError('blocked')
-                page.get_by_role.return_value.click.side_effect=error;page.evaluate.return_value=state
+                page.locator.return_value.click.side_effect=error;page.evaluate.return_value=state
                 observer=Mock()
                 with self.assertRaises(PlaywrightTimeoutError) as raised:request_start(page,on_timeout=observer)
                 self.assertIs(raised.exception,error);observer.assert_called_once_with(state,error)
 
     def test_other_click_errors_are_never_suppressed(self):
-        page=Mock();page.get_by_role.return_value.click.side_effect=RuntimeError('browser gone')
+        page=Mock();page.locator.return_value.click.side_effect=RuntimeError('browser gone')
         with self.assertRaisesRegex(RuntimeError,'browser gone'):request_start(page)
         page.evaluate.assert_not_called()
 
     def test_failed_state_probe_is_not_treated_as_start_success(self):
-        page=Mock();page.get_by_role.return_value.click.side_effect=PlaywrightTimeoutError('timeout')
+        page=Mock();page.locator.return_value.click.side_effect=PlaywrightTimeoutError('timeout')
         page.evaluate.side_effect=RuntimeError('snapshot unavailable')
         with self.assertRaisesRegex(RuntimeError,'snapshot unavailable'):request_start(page)
+
+    def test_mobile_start_uses_touch_and_requires_progress_if_control_disappears(self):
+        page=Mock()
+        self.assertEqual(request_start(page,touch=True),{'clicked':True})
+        button=page.locator.return_value
+        button.tap.assert_called_once_with(timeout=5000)
+        button.click.assert_not_called()
+        button.tap.side_effect=PlaywrightTimeoutError('Start disappeared before tap')
+        page.evaluate.return_value={'phase':'initializing','error':None}
+        self.assertEqual(request_start(page,touch=True)['progressedSnapshot'],page.evaluate.return_value)
+        page.evaluate.return_value={'phase':'awaiting-audio'}
+        with self.assertRaises(PlaywrightTimeoutError):
+            request_start(page,touch=True)
 
 class LicenceActionTests(unittest.TestCase):
     def test_child_uses_licence_readiness_gate(self):

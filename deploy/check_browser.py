@@ -5,10 +5,14 @@ from urllib.parse import urlsplit
 ROOT=Path(__file__).resolve().parents[1]
 from playwright.sync_api import sync_playwright, expect, TimeoutError as PlaywrightTimeoutError
 
-def request_start(page, on_timeout=None):
-    """Use public Start once; accept a click timeout only after proven startup progress."""
+def request_start(page, on_timeout=None, *, touch=False):
+    """Activate the public Start control once; audio may unlock between observation and input."""
+    button = page.locator('button[data-ui-control="toolbar.start"]')
     try:
-        page.get_by_role('button', name='Start game', exact=True).click()
+        if touch:
+            button.tap(timeout=5000)
+        else:
+            button.click(timeout=5000)
     except PlaywrightTimeoutError as error:
         state = page.evaluate('entryModule.applicationSession.snapshot()')
         if on_timeout is not None:

@@ -55,7 +55,7 @@ def phone_input_profile(page):
 def run_hosted(browser, device, origin, out, manifest, *, force_main=False):
     """Exercise the shipped page. Observe browser allocations without substituting game assets."""
     from playwright.sync_api import expect
-    from deploy.check_browser import wait_for_licence
+    from deploy.check_browser import failure_snapshot, request_start, wait_for_licence
     from petz.cursor import CURSOR_FRAME_IDS
 
     frames = manifest['frames']
@@ -105,7 +105,7 @@ def run_hosted(browser, device, origin, out, manifest, *, force_main=False):
             state = page.evaluate(state_expr)
             assert not errors and not state.get('error') and state['phase'] != 'failed', (state, errors)
             if state['phase'] == 'awaiting-audio' and not tapped_start:
-                page.get_by_role('button', name='Start game', exact=True).tap()
+                evidence['startAction'] = request_start(page, touch=True)
                 tapped_start = True
             if state['phase'] == 'playing' and state['application']['tick'] >= 20:
                 break
@@ -140,6 +140,14 @@ def run_hosted(browser, device, origin, out, manifest, *, force_main=False):
         return runtime
     except Exception:
         evidence.update(status='failed', error=traceback.format_exc())
+        if 'page' in locals() and not page.is_closed():
+            try:
+                evidence['failureSnapshot'] = failure_snapshot(page)
+                evidence['startControl'] = page.locator('button[data-ui-control="toolbar.start"]').evaluate_all(
+                    """buttons => buttons.map(b => ({text: b.textContent, hidden: b.hidden, disabled: b.disabled,
+                        visibility: getComputedStyle(b).visibility, hasLayout: b.getClientRects().length > 0}))""")
+            except Exception as diagnostic_error:
+                evidence['diagnosticError'] = str(diagnostic_error)
         raise
     finally:
         summary = json.dumps(evidence, indent=2)
