@@ -5,8 +5,8 @@ ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 import argparse,hashlib,json,subprocess,threading,time,traceback
 from types import SimpleNamespace
 from playwright.sync_api import sync_playwright
-from server.server import handler_for,PetzHTTPServer
-from petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
 from tests.petz.check_browser_native_salon_towel import activated_start
 from tests.petz.check_browser_native_active_pet_autosave import HEADS,public_autosave
 from tests.petz.check_browser_native_options import open_general,DIALOG,menu
@@ -30,7 +30,7 @@ def assert_pregnancy(rows,initial):
  return {k:mother[k] for k in ['guid','pregnant','offspringCount','conceptionTime','pregnancyMother','pregnancyFather','offspringLnz']}
 
 def child(args):
- out=args.out;inputs=pinned_inputs();served=source().encode('utf8');files=sorted(set([*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('web').rglob('*.json'),*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('tests').glob('*.py'),*ROOT.joinpath('tests').glob('*.js'),*ROOT.joinpath('tests').glob('*.mjs'),*ROOT.joinpath('petz').rglob('*.py'),*[LOCAL/'check_browser_native_natural_dog_conception.py',LOCAL/'native_natural_dog_workflow.py',LOCAL/'native_natural_dog_observer_source.py',LOCAL/'test_browser_native_natural_dog_conception.py'],*[Path(x['path'])for x in inputs.values()]]))
+ out=args.out;inputs=pinned_inputs();served=source().encode('utf8');files=sorted(set([*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('web').rglob('*.json'),*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('tests').glob('*.py'),*ROOT.joinpath('tests').glob('*.js'),*ROOT.joinpath('tests').glob('*.mjs'),*ROOT.joinpath('server').rglob('*.py'),*[LOCAL/'check_browser_native_natural_dog_conception.py',LOCAL/'native_natural_dog_workflow.py',LOCAL/'native_natural_dog_observer_source.py',LOCAL/'test_browser_native_natural_dog_conception.py'],*[Path(x['path'])for x in inputs.values()]]))
  hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
  proof={'before':hashes(),'observerSha256':hashlib.sha256(served).hexdigest()};e={'status':'running','scope':__doc__,'runtime':args.runtime,'inputs':inputs,'trace':[]};page=poll=context=browser=None
  def save(stage):

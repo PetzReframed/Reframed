@@ -5,7 +5,7 @@ from pathlib import Path
 import struct
 import unittest
 
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 
 
 @unittest.skipUnless(os.environ.get("PETZ_GAME_DIR"), "Set PETZ_GAME_DIR for original evidence")
@@ -79,7 +79,7 @@ class NativeApplicationStartupBindingsTests(unittest.TestCase):
             address = struct.unpack("<I", thunk[2:])[0]
             imported = next(i for d in pe.DIRECTORY_ENTRY_IMPORT for i in d.imports if i.address == address)
             self.assertEqual(exports[imported.ordinal], 0x4c18d0)
-        from petz.native_toy_inventory import INVENTORY
+        from server.petz.native_toy_inventory import INVENTORY
         for name, host in [("Yarn Ball.toy", 0x346c), ("Rubber Star Ball.toy", 0x2468)]:
             path = Path(os.environ["PETZ_GAME_DIR"]) / "Resource/Toyz" / name
             expected = next(m for m in INVENTORY if m["container"] == "Toyz/" + name)

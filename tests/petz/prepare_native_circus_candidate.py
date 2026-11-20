@@ -38,8 +38,8 @@ def family_inventory_overlay():
 
 def candidate_payload(assets, fonts):
     """Expose exact Circus module bytes and its host clothes only in this build."""
-    import petz.native_application_resources as resources
-    from petz.native_circus_resources import native_circus_resource_packet
+    import server.petz.native_application_resources as resources
+    from server.petz.native_circus_resources import native_circus_resource_packet
     original_scenes=resources.HOST_SCENES
     try:
         resources.HOST_SCENES=tuple(dict.fromkeys((*original_scenes, 'Area/Circus.env')))
@@ -57,17 +57,17 @@ def candidate_payload(assets, fonts):
     return payload
 
 def prepare(destination=DEFAULT_DESTINATION):
-    from petz.import_assets import load_project_assets
-    import petz.native_application_bundle as bundle
+    from server.petz.import_assets import load_project_assets
+    import server.petz.native_application_bundle as bundle
     from tools.petz.bundle_jxl import tree_pictures
-    from petz.native_family_room_toy_inventory import INVENTORY
-    from petz.native_font_transport import load_native_font_packet
+    from server.petz.native_family_room_toy_inventory import INVENTORY
+    from server.petz.native_font_transport import load_native_font_packet
     destination=Path(destination).resolve()
     # Publishing is deliberately outside this test helper's contract.
     if destination==ROOT/'build/resources/petz/native-application' or ROOT/'resources/petz' in destination.parents or ROOT/'build/resources/petz' in destination.parents:
         raise ValueError('Circus candidate must be outside published assets')
     protected=[ROOT/'build/resources/petz/native-application/manifest.json',ROOT/'resources/petz/index.json',
-               ROOT/'web/petz/native-family-room-toy-resource-inventory.js',ROOT/'petz/native_family_room_toy_inventory.py']
+               ROOT/'web/petz/native-family-room-toy-resource-inventory.js',ROOT/'server/petz/native_family_room_toy_inventory.py']
     before={p:sha256(p.read_bytes()).hexdigest() for p in protected}
     original=list(INVENTORY)
     original_byte_keys=bundle.BYTE_KEYS

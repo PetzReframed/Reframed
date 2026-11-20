@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib,json,os,struct,unittest
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 ROWS={'Burlap Scratching Post': ('c63bcd9108b1e6f644683d87dc4edce4a4ce7ecdd865c46ebbe3d577bb1e0a7b',
                             'Post_B1',
                             'Wool Scratching Post',

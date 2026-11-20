@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {createNativeAdoptionResourcesFromPayload as create} from '../../web/petz/native-adoption-resources.js';
 import {createNativeResourceModuleRegistry,registerNativeResourceModules} from '../../web/petz/native-texture-resources.js';
 const root=fileURLToPath(new URL('../..',import.meta.url));
-const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_adoption_resources import native_adoption_resource_packet;print(json.dumps(native_adoption_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:24*1024*1024});
+const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from server.petz.import_assets import load_project_assets;from server.petz.native_adoption_resources import native_adoption_resource_packet;print(json.dumps(native_adoption_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:24*1024*1024});
 assert.equal(result.status,0,result.stderr);
 const payload=JSON.parse(result.stdout);
 test('exact data joins canonical common owner without replacing existing handles or leases',async()=>{

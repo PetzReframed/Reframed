@@ -1,8 +1,8 @@
 import os,struct,tempfile,unittest
 from types import SimpleNamespace
 from pathlib import Path
-from petz.assets import AssetStore,AssetError
-from petz.native_application_icon_resources import APPLICATION_ICON_BUNDLE_FILE,extract_application_icon_resources,decode_application_icon_resources,native_application_icon_sources
+from server.petz.assets import AssetStore,AssetError
+from server.petz.native_application_icon_resources import APPLICATION_ICON_BUNDLE_FILE,extract_application_icon_resources,decode_application_icon_resources,native_application_icon_sources
 class ApplicationIconTests(unittest.TestCase):
  def test_original_group_and_complete_members(self):
   root=os.environ.get('PETZ_GAME_DIR')

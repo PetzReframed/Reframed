@@ -6,8 +6,8 @@ import struct
 import unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
-from petz.import_assets import load_project_assets
-from petz.native_toy_inventory import INVENTORY
+from server.petz.import_assets import load_project_assets
+from server.petz.native_toy_inventory import INVENTORY
 
 
 class HoopEvidence(unittest.TestCase):

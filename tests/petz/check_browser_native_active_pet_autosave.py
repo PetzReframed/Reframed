@@ -4,8 +4,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 import argparse,hashlib,json,subprocess,threading,time,traceback
 from playwright.sync_api import sync_playwright
-from server.server import handler_for,PetzHTTPServer
-from petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
 from tests.petz import check_browser_native_scene_soak as soak
 from tests.petz.native_application_context import native,application_worker
 from tests.petz.native_selected_box_helpers import ready,ready_group,capture_failure,OBS

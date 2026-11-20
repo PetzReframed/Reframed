@@ -38,18 +38,18 @@ import wave
 from types import SimpleNamespace
 from unittest.mock import patch
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
-os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the check (server/runtime_config.py)
+os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the check (server/shared/runtime_config.py)
 from tests.shared.browser_gallery_replacement import verify_replaced_thumbnail
 from deploy.check_oddballz_image import VISIBLE_CAT_POINT
 from deploy.server import GameServer, production_handler
-from server.crash_reports import CrashReportConfig
-from server.server import PetzHTTPServer, handler_for
+from server.shared.crash_reports import CrashReportConfig
+from server.shared.server import PetzHTTPServer, handler_for
 from tools.oddballz.assets.bundle import INSTALLABLE_EGGS, bundle
 from tools.oddballz.assets.egg_pack import egg_pack
 from tools.oddballz.assets.apply_egg_pack import apply_egg_pack
 from tools.oddballz.assets.tree import TREE_ROOT
 from tools.petz.assets.kinds._graphics import png
-from oddballz import ballz as original_ballz
+from server.oddballz import ballz as original_ballz
 
 SIZES = {'desktop': dict(viewport={'width': 1280, 'height': 800}),
          'small': dict(viewport={'width': 400, 'height': 320}),
@@ -138,7 +138,7 @@ def pins(folder, runs):
 
 
 def serve(root, folder, production):
-    with patch('server.server.report_build_id', return_value='check-build'):
+    with patch('server.shared.server.report_build_id', return_value='check-build'):
         base = handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), root / 'audio', root / 'textures', font_packet_path=root / 'fonts.json',
                            application_bundle_root=root / 'bundle', voice_root=root / 'voice', runtime_config={'hidden': [], 'disabled': []}, game_chooser=True,
                            crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'), oddballz_bundle_root=folder)

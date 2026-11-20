@@ -14,9 +14,9 @@ import json
 from pathlib import Path
 import struct
 
-from oddballz import tables
-from oddballz.disk import Disk, Installed
-from oddballz.downloads import ENVIRONMENT as DOWNLOADS, INFO, Downloads, info
+from server.oddballz import tables
+from server.oddballz.disk import Disk, Installed
+from server.oddballz.downloads import ENVIRONMENT as DOWNLOADS, INFO, Downloads, info
 from tools.petz.assets import pictures
 from tools.petz.assets.extract import asset_row, convert, module_json, put
 from tools.oddballz.assets import module as ne_module

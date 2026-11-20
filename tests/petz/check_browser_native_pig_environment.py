@@ -5,8 +5,8 @@ emotion seed and chance draw. One runtime per invocation, 600s owned watchdog.
 import argparse,hashlib,json,os,subprocess,sys,threading,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz import check_browser_native_scene_soak as soak
 from tests.petz.check_browser_native_back_yard_selected_hole import debug
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
@@ -18,7 +18,7 @@ PET_HASH='f1503670255a4e5c4121ed359bc41e05595fb4ea19812f810f8877efda8b40f7'
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def hashes():
     paths=[p for base in [ROOT/'web',ROOT/'build/resources/petz/native-application'] for p in base.rglob('*') if p.is_file()]
-    paths+=list((ROOT/'petz').glob('*.py'))+list((ROOT/'tests').glob('*.py'))+[ROOT/FIXTURE.lstrip('/'),PETS/'Boar.pet']
+    paths+=list((ROOT/'server').rglob('*.py'))+list((ROOT/'tests').rglob('*.py'))+[ROOT/FIXTURE.lstrip('/'),PETS/'Boar.pet']
     return {str(p.relative_to(ROOT)):digest(p) for p in paths}
 def strict_close(c):
     assert c['state']=='closed',c

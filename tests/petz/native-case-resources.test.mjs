@@ -9,7 +9,7 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
 import {createNativeMemoryLoading} from '../../web/petz/native-memory-loading.js';
 const root=fileURLToPath(new URL('../..',import.meta.url));
-const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_case_resources import native_case_resource_packet;print(json.dumps(native_case_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:4*1024*1024});
+const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from server.petz.import_assets import load_project_assets;from server.petz.native_case_resources import native_case_resource_packet;print(json.dumps(native_case_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:4*1024*1024});
 assert.equal(result.status,0,result.stderr);const payload=JSON.parse(result.stdout);
 test('Case original common owner and independent file bytes retain actual source contents',async()=>{
  const moduleRegistry=createNativeResourceModuleRegistry(),a=await create({payload,moduleRegistry}),b=await create({payload,moduleRegistry});

@@ -1,7 +1,7 @@
 """JPEG XL forms of the application bundle's byte files (docs jpeg-xl-pictures.md, "Shipped pictures"). Layout and
 reader: web/petz/native-application-jxl.js.
 
-A byte file of the bundle (petz/native_application_bundle.py) that holds pictures of the game as Windows bitmaps
+A byte file of the bundle (server/petz/native_application_bundle.py) that holds pictures of the game as Windows bitmaps
 (RT_BITMAP and BMP resources of its modules, loose .bmp files) is published only as its JPEG XL form: the byte file
 without those pictures' bytes, and each different picture as a package of web/shared/browser-picture-jxl.js made from the
 asset tree's .jxl file and recipe, so that the stream the browser decodes is the tree's own. The plain byte file is
@@ -172,7 +172,7 @@ def check_forms(tasks: list) -> None:
 
 
 def help_pictures(packet: bytes, tree: Path) -> bytes:
-    """The help packet (petz/native_help_resources.py) as shipped: each picture's BMP ("data", base64) gives way to the
+    """The help packet (server/petz/native_help_resources.py) as shipped: each picture's BMP ("data", base64) gives way to the
     package of the tree's picture recorded for it ("jxl", base64; tools/petz/assets/pictures.py help_records, which
     python -m tools.petz.assets pictures stores with libjxl's cjxl), checked to rebuild that BMP exactly with the vendored
     decoder. The help viewer rebuilds the BMP in memory (web/petz/browser-help-viewer.js). A picture the tree does not hold

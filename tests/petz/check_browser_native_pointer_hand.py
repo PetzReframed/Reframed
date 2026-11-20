@@ -27,11 +27,11 @@ main-thread runtime; the default is the page's worker runtime."""
 import argparse, json, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
-from petz.assets import AssetStore
-from petz.cursor import CursorAssets
+from server.petz.assets import AssetStore
+from server.petz.cursor import CursorAssets
 
 GAME_DIR = Path('D:/Others/Petz 5')
 # Frame 0 (resource group 1000), the pointing hand, decoded from the installed executable.
@@ -58,7 +58,7 @@ AT = """([x,y])=>{const e=document.elementFromPoint(x,y);if(!e)return null;const
  return{tag:e.tagName,cursor:c,popup:!!e.closest('[data-native-track-popup]'),role:e.getAttribute('role')??e.closest('[role]')?.getAttribute('role')??null};}"""
 # Pixels of the cursor image the page itself loads from the CSS url (an <img>,
 # as the CSS cursor loads it), against the RGBA of the original resource decoded
-# here from the installed game's executable (petz.cursor; the page's CSP has no data: images).
+# here from the installed game's executable (server.petz.cursor; the page's CSP has no data: images).
 PIXELS = """async([url,original])=>{const i=new Image();i.src=url;try{await i.decode();}catch(e){return{failed:url.slice(0,40)};}const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0);const d=x.getImageData(0,0,c.width,c.height).data;
  return{size:[c.width,c.height],equal:d.length===original.length&&original.every((v,k)=>v===d[k]),opaque:original.filter((v,k)=>k%4===3&&v>0).length};}"""
 # Evidence overlay: the computed cursor image at the pointer, removed after the shot.

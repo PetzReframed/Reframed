@@ -21,9 +21,9 @@ const skip=existsSync('resources/petz/index.json')?false:'the built asset direct
 const original=skip?[]:JSON.parse(execFileSync('.venv/Scripts/python.exe',['-c',`
 from pathlib import Path
 import json,base64,hashlib
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 from tools.petz.assets.source import game_file
-from petz.additional_assets import load_identity
+from server.petz.additional_assets import load_identity
 from tests.petz.legacy_downloads import legacy_downloads
 names=[Path(r['destination']).name for r in legacy_downloads() if r['destination'].endswith('.toy')]
 names += ['Scarecrow Ragdoll.toy','Nest Bed.toy','Surprise.toy','Unicorn.toy','Bug Barn.toy']

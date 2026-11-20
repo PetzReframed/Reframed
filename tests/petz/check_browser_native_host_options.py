@@ -3,8 +3,8 @@ visit even with many pets out (their lines, preview, Cancel, Escape, OK and relo
 import argparse, hashlib, json, re, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import start, menu, open_general, DIALOG
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.native_application_context import native, wait_native
@@ -103,7 +103,7 @@ def run(browser, origin, runtime, out):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--out',type=Path,required=True);args=parser.parse_args();args.out.mkdir(parents=True,exist_ok=True)
-    files=list(Path('web').glob('*host*.js'))+[Path('web/petz/browser-options-panels.js'),Path('web/petz/native-application-page.js'),Path('web/petz/browser-native-application.js')]
+    files=list(Path('web').rglob('*host*.js'))+[Path('web/petz/browser-options-panels.js'),Path('web/petz/native-application-page.js'),Path('web/petz/browser-native-application.js')]
     pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     before=pins();(args.out/'pins-before.json').write_text(json.dumps(before,indent=2))
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True,'fps':20})

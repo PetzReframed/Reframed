@@ -8,8 +8,8 @@ import struct
 import unittest
 from pathlib import Path
 import pefile
-from petz.assets import AssetError
-from petz.ballz_version_conversion import ballz_version15, V15_TEXT
+from server.petz.assets import AssetError
+from server.petz.ballz_version_conversion import ballz_version15, V15_TEXT
 
 P3 = Path(r'D:\Others\Petz 3\Resource\Petz 3 Rez.dll')
 P5 = Path(r'D:\Others\Petz 5\Resource\Petz 5 Rez.dll')

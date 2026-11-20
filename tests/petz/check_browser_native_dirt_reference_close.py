@@ -9,8 +9,8 @@ from tests.petz.check_browser_native_back_yard_selected_hole import debug
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.native_application_context import native
 from tests.petz.fixture_pets import FIXTURE_PETS
-from server.server import handler_for,PetzHTTPServer
-from petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
 from playwright.sync_api import sync_playwright
 
 CREATE=r'''async(R,C,G,id)=>{
@@ -44,7 +44,7 @@ def main():
    subprocess.run(['taskkill','/PID',str(child.pid),'/T','/F'],check=False);raise
   raise SystemExit(code)
  out=ROOT/args.out;out.mkdir(parents=True,exist_ok=False)
- files=list((ROOT/'web').glob('*.js'))+list((ROOT/'tests').glob('*.py'))+list((ROOT/'petz').glob('*.py'))+[Path(__file__),FIXTURE_PETS/'Chip.pet']
+ files=list((ROOT/'web').rglob('*.js'))+list((ROOT/'tests').rglob('*.py'))+list((ROOT/'server').rglob('*.py'))+[Path(__file__),FIXTURE_PETS/'Chip.pet']
  hashes=lambda:{str(x):hashlib.sha256(x.read_bytes()).hexdigest() for x in files}
  proof={'before':hashes()};e={'status':'running','runtime':args.runtime,'scope':__doc__};session=None;closed=False
  def save():

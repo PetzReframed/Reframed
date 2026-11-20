@@ -2,9 +2,9 @@
 
 A recipe is the packet's bytes as a list of parts: literal bytes ({"hex"} / {"zeros"}), a resource of program/
 ({"resource": [type, name, language]}), a table of program/ ({"table": name}) or a plain file of the tree
-({"file": tree path}). Recipes are derived once from the packets petz.import_assets wrote (tools/petz/assets/packets.json)
+({"file": tree path}). Recipes are derived once from the packets server.petz.import_assets wrote (tools/petz/assets/packets.json)
 and the build checks each made packet with the runtime's own decoder. When petz changes a packet format, write the
-new packet with petz.import_assets from the installation and derive its recipe again (python -m tools.petz.assets recipes).
+new packet with server.petz.import_assets from the installation and derive its recipe again (python -m tools.petz.assets recipes).
 """
 
 from __future__ import annotations

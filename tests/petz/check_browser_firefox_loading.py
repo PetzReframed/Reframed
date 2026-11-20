@@ -12,8 +12,8 @@ import threading
 import time
 from pathlib import Path
 from playwright.async_api import async_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 
 PACKET=re.compile(r'/api/native-application/[a-f0-9]{64}\.(?:bin|json)(?:\?|$)')
 OBSERVE="""window.loadingProbe={images:false,lastImage:null};new MutationObserver(()=>{

@@ -5,11 +5,11 @@ import json
 import os
 from pathlib import Path
 import unittest
-from petz.assets import PeFile
-from petz.import_assets import load_project_assets
-from petz.native_scarab_crunch_inventory import INVENTORY
-from petz.native_scarab_crunch_resources import native_scarab_crunch_resource_packet
-from petz.native_mini_game_inventory import INVENTORY as COMMON
+from server.petz.assets import PeFile
+from server.petz.import_assets import load_project_assets
+from server.petz.native_scarab_crunch_inventory import INVENTORY
+from server.petz.native_scarab_crunch_resources import native_scarab_crunch_resource_packet
+from server.petz.native_mini_game_inventory import INVENTORY as COMMON
 
 class ScarabCrunchResources(unittest.TestCase):
     def test_packet_carries_exact_cobra_scarab_display_and_vase_art(self):

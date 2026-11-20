@@ -4,7 +4,7 @@ from contextlib import ExitStack
 import pefile
 from ctypes import wintypes as w
 from pathlib import Path
-from petz.native_font_resources import native_font_resource_packet,native_goto_dialog_font,GOTO_DIALOG_FONT
+from server.petz.native_font_resources import native_font_resource_packet,native_goto_dialog_font,GOTO_DIALOG_FONT
 ROOT=Path(__file__).parents[2];NODE=ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'
 @unittest.skipUnless(os.name=='nt' and NODE.exists() and os.environ.get('PETZ_GAME_DIR'),'Windows GDI and Node required')
 class DefaultGuiFont(unittest.TestCase):

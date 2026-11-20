@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import struct
 
-from oddballz import ballz, ne, scp, tables, win16
+from server.oddballz import ballz, ne, scp, tables, win16
 from tools.petz.assets.kinds import RAW, animations, cursors, lnz, scripts, state_names
 from tools.petz.assets.kinds._graphics import pixels_offset
 from tools.petz.assets.kinds.filmstrips import blocks

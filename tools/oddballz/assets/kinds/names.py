@@ -1,14 +1,14 @@
 """The NAMETABLE resource (type 15) as JSON: names/<id>.json, {"names": [[type id, resource id, "TYPE", "NAME"], ...]}.
 
 It is the list that gives the module's numbered custom resources their type names and resource names
-(oddballz/ne.py). The same names are in module.json; this file is what rebuilds the resource itself.
+(server/oddballz/ne.py). The same names are in module.json; this file is what rebuilds the resource itself.
 """
 
 from __future__ import annotations
 
 import json
 
-from oddballz import ne
+from server.oddballz import ne
 from tools.petz.assets.kinds import _json_or_raw
 
 KIND = "names"

@@ -4,8 +4,8 @@ import json, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 LINES="""()=>{const p=document.querySelector('[data-browser-options=hosts]'),box=p.querySelector('input[aria-label="Disable all hosts"]'),most=p.querySelector('select[aria-label="Most hosts at once"]'),many=p.querySelector('input[aria-label="Hosts visit even with many pets out"]');
  const line=e=>e.closest('label'),r=e=>e.getBoundingClientRect(),text=e=>line(e).querySelector('span'),level=(a,b)=>Math.max(r(a).top,r(b).top)<Math.min(r(a).bottom,r(b).bottom);
  return{order:[line(box).nextElementSibling===line(most),line(most).nextElementSibling===line(many)],mostBeside:level(text(most),most)&&r(text(most)).right<=r(most).left,manyBeside:level(text(many),many)&&r(many).right<=r(text(many)).left,manyVisible:r(many).top>=0&&r(many).bottom<=innerHeight};}"""

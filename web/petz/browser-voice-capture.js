@@ -4,7 +4,7 @@
 // earlier. The microphone opens only from the Mic On button and closes on Mic
 // Off, Disable, page hide and close; it is off at every page load, as in Petz 4.
 // Audio is never stored or sent anywhere; only word ids reach the game.
-// Two speech engines (petz/voice_engine.py): Vosk decodes against the game's
+// Two speech engines (server/petz/voice_engine.py): Vosk decodes against the game's
 // vocabulary (the default when installed) and Moonshine transcribes freely;
 // the chosen one is stored with the option. web/content/voice-aliases.json
 // (owner-editable) is reread each time voice commands are enabled.

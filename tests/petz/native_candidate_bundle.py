@@ -58,7 +58,7 @@ def shared_carries(row_files=(), keys=(), packet='familyToys'):
     rows = [row for path in row_files for row in json.loads(Path(path).read_text(encoding='utf8'))]
     if not rows: return True
     if packet == 'familyToys':
-        from petz.native_family_room_toy_inventory import INVENTORY
+        from server.petz.native_family_room_toy_inventory import INVENTORY
         published = {row['container']: row for row in INVENTORY}
         if any(published.get(row['container']) != row for row in rows): return False
     carried = entries.get(packet); text = (SHARED_BUNDLE / carried['file']).read_text(encoding='utf8') if carried and (SHARED_BUNDLE / carried['file']).is_file() else ''
@@ -68,5 +68,5 @@ def shared_carries(row_files=(), keys=(), packet='familyToys'):
 def served(private, overlays, refresh, row_files=(), keys=(), packet='familyToys'):
     """(bundle folder, module overlays) for a check: see the module text. `overlays` is the candidate's own overlay
     reader, called only when the private bundle is served; `refresh` is the command that prepares the private bundle."""
-    if shared_carries(row_files, keys, packet): return require_complete(SHARED_BUNDLE, 'python -m petz.native_application_bundle'), {}
+    if shared_carries(row_files, keys, packet): return require_complete(SHARED_BUNDLE, 'python -m server.petz.native_application_bundle'), {}
     return require_complete(private, refresh), (overlays() if overlays else {})

@@ -30,7 +30,7 @@ class FishFoodSource(unittest.TestCase):
   # Both outer query and inner snapshot unwind use1900: free before NULL.
   # Normal inline retirement in the complete bodies above retains the token.
  def test_actual_feeding_literals_and_original_sprite_groups(self):
-  from petz.assets import PeFile
+  from server.petz.assets import PeFile
   for rva,value in {0x5198:b'RestingA\0',0x51a4:b'DroppedA\0',0x51b0:b'FeedStop\0',0x51bc:b'GrabbedA\0',0x51c8:b'FeedStart\0',0x51d4:b'Feed\0'}.items():self.assertEqual(self.p.get_data(rva,len(value)),value)
   for rva,target in {0x15fa:0x51b0,0x1618:0x51a4,0x1625:0x5198,0x16d1:0x51d4,0x1710:0x51c8,0x1734:0x51b0,0x1741:0x51bc}.items():self.assertEqual(self.p.get_data(rva,5),b'\x68'+struct.pack('<I',0x10000000+target))
   sprite=PeFile(self.path).get('SPR','FOOD_F1');count=struct.unpack_from('<I',sprite)[0];base=4+count*4;groups=[]

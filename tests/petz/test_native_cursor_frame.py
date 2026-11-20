@@ -12,10 +12,10 @@ from unittest.mock import patch
 from uuid import uuid4
 import zlib
 
-from petz.assets import AssetError, AssetStore
-from petz.cursor import (CURSOR_BUNDLE_FILE, CURSOR_FRAME_IDS, ORIGINAL_SHA256, CursorAssets,
+from server.petz.assets import AssetError, AssetStore
+from server.petz.cursor import (CURSOR_BUNDLE_FILE, CURSOR_FRAME_IDS, ORIGINAL_SHA256, CursorAssets,
                          decode_cursor, decode_cursor_resources, extract_cursor_resources)
-from petz.scp import command_table
+from server.petz.scp import command_table
 
 
 def mono_cursor():
@@ -168,7 +168,7 @@ class NativeCursorFrameEvidenceTests(unittest.TestCase):
             return original_open(path, *args, **kwargs)
 
         with patch("io.open", project_only), \
-                patch("petz.assets.PeFile", side_effect=AssertionError("No executable loading in bundled mode")):
+                patch("server.petz.assets.PeFile", side_effect=AssertionError("No executable loading in bundled mode")):
             local = CursorAssets(AssetStore(source, command_file=source / "scp-commands.bin"))  # the packets, no executable
             self.assertEqual(len(local.manifest()["frames"]), 98)
             for frame, image in expected.items():

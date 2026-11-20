@@ -3,8 +3,8 @@ from pathlib import Path
 from hashlib import sha256
 import unittest
 import pefile
-from petz.assets import PeFile
-from petz.import_assets import load_project_assets
+from server.petz.assets import PeFile
+from server.petz.import_assets import load_project_assets
 from tools.petz.assets.source import game_file
 
 

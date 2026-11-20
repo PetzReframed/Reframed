@@ -172,7 +172,7 @@ class OriginalSoundTests(unittest.TestCase):
         self.assertEqual((totals["sounds"], totals["as is"], totals["corrected"]), (4302, 1589, 2713))
 
     def test_loose_sounds_are_playable_wave_files(self):
-        from petz.audio import decode_wave
+        from server.petz.audio import decode_wave
         game = Path(os.environ["PETZ_GAME_DIR"])
         paths = [*sorted([*(game / "Resource/Songz").glob("*"), *(game / "Resource/Playscene Editor").glob("*")]),
                  *game_file("bunny-sounds").glob("*.wav")]

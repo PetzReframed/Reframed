@@ -7,9 +7,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from petz.assets import AssetError, PeFile, Resource
-from petz.import_assets import load_project_assets
-from petz.native_clothing_resources import native_clothing_catalog, native_clothing_resource_packet
+from server.petz.assets import AssetError, PeFile, Resource
+from server.petz.import_assets import load_project_assets
+from server.petz.native_clothing_resources import native_clothing_catalog, native_clothing_resource_packet
 from tests.petz.test_assets import synthetic_pe
 from tests.petz.test_native_texture_resources import bitmap_fixture
 from tools.petz.assets.source import game_file
@@ -112,7 +112,7 @@ class NativeClothingResourcesTests(unittest.TestCase):
         path = directory / "CottonGreen.bmp"
         path.write_bytes(self.store.bitmap)
         base_size = sum(row["size"] for module in self.packet()["modules"] for row in module["resources"])
-        with patch("petz.native_clothing_resources.MAX_TOTAL_BYTES", base_size):
+        with patch("server.petz.native_clothing_resources.MAX_TOTAL_BYTES", base_size):
             with self.assertRaisesRegex(AssetError, "budget"):
                 self.packet()
         original = Path.is_symlink
@@ -179,7 +179,7 @@ class NativeClothingResourcesTests(unittest.TestCase):
     def test_budgets_and_escaped_common_container_are_explicit(self):
         for constant, limit in [("MAX_RESOURCE_BYTES", 1), ("MAX_TOTAL_BYTES", 1), ("MAX_MODULE_BYTES", 1),
                                 ("MAX_RESOURCES", 0), ("MAX_CLOTHING_MODULES", 0)]:
-            with self.subTest(constant=constant), patch(f"petz.native_clothing_resources.{constant}", limit):
+            with self.subTest(constant=constant), patch(f"server.petz.native_clothing_resources.{constant}", limit):
                 with self.assertRaises(AssetError):
                     self.packet()
         with patch.object(Path, "is_symlink", return_value=True):

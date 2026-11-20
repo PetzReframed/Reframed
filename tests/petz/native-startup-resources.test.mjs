@@ -126,7 +126,7 @@ test('imported cat/dog, Bunny and Poodle packets preserve original entries, abse
     context.skip('Imported resources or project Python unavailable');return;
   }
   const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c',
-    "import json;from petz.import_assets import load_project_assets;from petz.native_texture_resources import native_startup_resource_packet;s=load_project_assets();print(json.dumps([native_startup_resource_packet(s,i) for i,(species,p) in s.breeds.items() if p.name in ('Alley Cat.cat','Great Dane.dog','Bunny.cat','Poodle.dog')]))"],
+    "import json;from server.petz.import_assets import load_project_assets;from server.petz.native_texture_resources import native_startup_resource_packet;s=load_project_assets();print(json.dumps([native_startup_resource_packet(s,i) for i,(species,p) in s.breeds.items() if p.name in ('Alley Cat.cat','Great Dane.dog','Bunny.cat','Poodle.dog')]))"],
     {cwd:root,encoding:'utf8',maxBuffer:96*1024*1024});
   assert.equal(result.status,0,result.stderr);
   const packets=JSON.parse(result.stdout);assert.equal(packets.length,4);

@@ -83,7 +83,7 @@ class RelayoutTests(unittest.TestCase):
         self.assertGreater(again.overlay, module.overlay)
         self.assertTrue(_debug_in_overlay(again))
         self.assertEqual(again.patch, [])
-        from petz.assets import PeFile
+        from server.petz.assets import PeFile
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "Kitchen.env"
             path.write_bytes(made)

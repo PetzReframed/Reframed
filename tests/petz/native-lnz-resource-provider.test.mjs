@@ -217,7 +217,7 @@ test("real imported Alley Cat and Bulldog bytes reach 433120 and the native pars
     context.skip("Imported resources or project Python unavailable"); return;
   }
   const result = spawnSync(python, ["-c",
-    "import json; from petz.import_assets import load_project_assets; from petz.native_texture_resources import native_lnz_resource_packet; a=load_project_assets(); print(json.dumps([native_lnz_resource_packet(a,k) for k in ('cat-767cdc04a0d124a6','dog-64e67c6150fb4a17')]))"],
+    "import json; from server.petz.import_assets import load_project_assets; from server.petz.native_texture_resources import native_lnz_resource_packet; a=load_project_assets(); print(json.dumps([native_lnz_resource_packet(a,k) for k in ('cat-767cdc04a0d124a6','dog-64e67c6150fb4a17')]))"],
   { cwd: root, encoding: "utf8", maxBuffer: 24 * 1024 * 1024 });
   assert.equal(result.status, 0, result.stderr);
   for (const payload of JSON.parse(result.stdout)) {

@@ -8,7 +8,7 @@ import argparse,json,tempfile,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parent))
 from native_application_startup_payload import application_startup_payload
-from petz.native_application_bundle import export_application_bundle
+from server.petz.native_application_bundle import export_application_bundle
 from check_browser_application_startup import run_startup
 
 

@@ -3,9 +3,9 @@ from hashlib import sha256
 import unittest
 from unittest.mock import patch
 
-from petz.assets import AssetError, Resource
-from petz.import_assets import load_project_assets
-from petz.native_texture_resources import native_startup_resource_packet, native_lnz_resource_packet
+from server.petz.assets import AssetError, Resource
+from server.petz.import_assets import load_project_assets
+from server.petz.native_texture_resources import native_startup_resource_packet, native_lnz_resource_packet
 from tests.petz.test_native_lnz_resource_provider import Store
 from tools.petz.assets.source import game_file
 
@@ -57,12 +57,12 @@ class NativeStartupResourcesTests(unittest.TestCase):
         store = fixture()
         packet = native_lnz_resource_packet(store, store.breed_id)
         store.modules['Catz/Test.cat'].data += b'changed'
-        with patch('petz.native_texture_resources.native_lnz_resource_packet', return_value=packet):
+        with patch('server.petz.native_texture_resources.native_lnz_resource_packet', return_value=packet):
             with self.assertRaisesRegex(AssetError, 'changed during acquisition'):
                 native_startup_resource_packet(store, store.breed_id)
         for constant in ('MAX_RESOURCE_BYTES', 'MAX_TOTAL_BYTES', 'MAX_RESOURCES'):
             store = fixture()
-            with self.subTest(constant=constant), patch(f'petz.native_texture_resources.{constant}', 1):
+            with self.subTest(constant=constant), patch(f'server.petz.native_texture_resources.{constant}', 1):
                 with self.assertRaises(AssetError):
                     native_startup_resource_packet(store, store.breed_id)
 

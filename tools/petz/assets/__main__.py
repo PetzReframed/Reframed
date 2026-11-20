@@ -41,7 +41,7 @@ def main() -> int:
     six = commands.add_parser("pins", help="which code checks the original bytes of tree files")
     six.add_argument("paths", nargs="*", type=Path, help="tree files or module folders (default: a summary of all)")
     six.add_argument("--game", type=Path, default=GAME_ROOT)
-    seven = commands.add_parser("fonts", help="take newly converted font packets (petz.native_font_resources) into resources/petz/fonts/")
+    seven = commands.add_parser("fonts", help="take newly converted font packets (server.petz.native_font_resources) into resources/petz/fonts/")
     seven.add_argument("--packets", type=Path, required=True, help="the folder holding the three converted packets")
     seven.add_argument("--game", type=Path, default=GAME_ROOT)
     eight = commands.add_parser("pictures", help="store the bitmaps resources/petz/ still holds as .bmp files as JPEG XL (jpeg-xl-pictures.md)")
@@ -65,7 +65,7 @@ def main() -> int:
         return 0
     if args.command == "build":
         if args.out is None:
-            from petz.asset_root import ASSET_ROOT
+            from server.petz.asset_root import ASSET_ROOT
             args.out = ASSET_ROOT
         stamp = build(args.game, args.out, bundle=not args.no_bundle, media=args.media)
         print(f"Built {len(stamp['files'])} files into {args.out} ({time.time() - started:.0f} s)")

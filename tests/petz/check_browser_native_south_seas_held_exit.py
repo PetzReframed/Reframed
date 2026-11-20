@@ -11,8 +11,8 @@ from tests.petz.check_browser_native_goto import AREA,travel
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
-from server.server import handler_for,PetzHTTPServer
-from petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
 from playwright.sync_api import sync_playwright
 
 class Incomplete(Exception):pass
@@ -33,7 +33,7 @@ def observed_source(kind):
 
 def child(args):
  PET=args.pet_file;out=args.out;out.mkdir(parents=True,exist_ok=True)
- files=list((ROOT/'web').glob('*.js'))+list((ROOT/'tests').glob('*.py'))+list((ROOT/'petz').glob('*.py'))+[ROOT/'tests/petz/native-logical-residency-fixture.mjs',Path(__file__).with_name('native-south-seas-held-exit-fixture.mjs'),Path(__file__),PET]
+ files=list((ROOT/'web').rglob('*.js'))+list((ROOT/'tests').rglob('*.py'))+list((ROOT/'server').rglob('*.py'))+[ROOT/'tests/petz/native-logical-residency-fixture.mjs',Path(__file__).with_name('native-south-seas-held-exit-fixture.mjs'),Path(__file__),PET]
  hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in files}
  served=observed_source('kill');served18=observed_source('drop');proof={'before':hashes(),'servedKillSha256':hashlib.sha256(served).hexdigest(),'servedDropSha256':hashlib.sha256(served18).hexdigest()};e={'status':'running','scope':__doc__,'budget':{'seconds':60,'updates':1200},'runtime':args.runtime}
  def save(stage):e['stage']=stage;(out/'evidence.json').write_text(json.dumps(e,indent=2,default=str));(out/'provenance.json').write_text(json.dumps(proof,indent=2));print(stage,flush=True)

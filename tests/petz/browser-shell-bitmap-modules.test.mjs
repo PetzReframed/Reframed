@@ -6,7 +6,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {spa
 // NULL (code 5, line 0xf0, caught inside 4d6bf0) is reached instead of an EXE-owner failure.
 test('shell LoadBitmapA serves a breed module from its own resources and keeps the EXE media',async t=>{
  if(!process.env.PETZ_GAME_DIR)return t.skip('PETZ_GAME_DIR required');
- const run=spawnSync('.venv/Scripts/python.exe',['-c',"import os,json;from pathlib import Path;from petz.assets import AssetStore;from petz.native_shell_media_resources import native_shell_media_sources;print(json.dumps(native_shell_media_sources(AssetStore(Path(os.environ['PETZ_GAME_DIR'])))))"],{encoding:'utf8'});assert.equal(run.status,0,run.stderr);
+ const run=spawnSync('.venv/Scripts/python.exe',['-c',"import os,json;from pathlib import Path;from server.petz.assets import AssetStore;from server.petz.native_shell_media_resources import native_shell_media_sources;print(json.dumps(native_shell_media_sources(AssetStore(Path(os.environ['PETZ_GAME_DIR'])))))"],{encoding:'utf8'});assert.equal(run.status,0,run.stderr);
  const exe={},media=await createNativeShellMediaResources({payload:JSON.parse(run.stdout),module:exe}),registry=createNativeResourceModuleRegistry();
  // Pig.dog and Bunny.cat answer the port-drawn 16x16 icon (native-pig-bunny-icons.js).
  const module=name=>{const file=readFileSync(path.join(process.env.PETZ_GAME_DIR,'Resource',...name.split('/')));const [m]=registerNativeResourceModules(registry,[{module:{container:name,size:file.length,sha256:createHash('sha256').update(file).digest('hex')},resources:[]}]);retainNativeResourceModule(registry,m);return m;};

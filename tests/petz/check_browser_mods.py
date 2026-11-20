@@ -41,8 +41,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from petz.mods import ModsConfig
-from server.server import handler_for, PetzHTTPServer
+from server.petz.mods import ModsConfig
+from server.shared.server import handler_for, PetzHTTPServer
 
 SONGS = r"""R=>{const w=R.owners.world,out=new Uint8Array(320),names=[],h=w.findFirstFileA('C:\\Petz\\Resource\\Songz\\*.wav',out);if(h===-1)return names;do{names.push(String.fromCharCode(...out.subarray(44,44+out.subarray(44,304).indexOf(0))));}while(w.findNextFileA(h,out));w.findClose(h);return names.sort();}"""
 SKINS = r"""R=>{const w=R.owners.world,out=new Uint8Array(320),names=[],h=w.findFirstFileA('C:\\Petz\\Skinz\\*.bmp',out);if(h===-1)return names;do{names.push(String.fromCharCode(...out.subarray(44,44+out.subarray(44,304).indexOf(0))));}while(w.findNextFileA(h,out));w.findClose(h);return names.sort();}"""
@@ -948,7 +948,7 @@ def checker_store(recovery_only):
     if recovery_only:
         from tests.petz.test_server import TestStore
         return TestStore()
-    from petz.import_assets import load_project_assets
+    from server.petz.import_assets import load_project_assets
     return load_project_assets()
 
 

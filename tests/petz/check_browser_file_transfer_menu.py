@@ -2,8 +2,8 @@
 import argparse, io, json, threading, time, traceback, zipfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import start
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.native_manual_close import GAME_FILE_MENU

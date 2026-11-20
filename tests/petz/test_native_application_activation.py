@@ -2,7 +2,7 @@ from hashlib import sha256
 import os
 from pathlib import Path
 import unittest
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 
 
 class NativeApplicationActivationTests(unittest.TestCase):

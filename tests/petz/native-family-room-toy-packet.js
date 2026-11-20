@@ -18,5 +18,5 @@ export function loadNativePythonPacket(source){
 }
 
 export function loadNativeFamilyRoomToyPacket(){
- return loadNativePythonPacket('from petz.import_assets import load_project_assets;from petz.native_family_room_toy_resources import native_family_room_toy_resource_packet;packet=native_family_room_toy_resource_packet(load_project_assets())');
+ return loadNativePythonPacket('from server.petz.import_assets import load_project_assets;from server.petz.native_family_room_toy_resources import native_family_room_toy_resource_packet;packet=native_family_room_toy_resource_packet(load_project_assets())');
 }

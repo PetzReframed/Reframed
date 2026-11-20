@@ -6,8 +6,8 @@ import argparse,json,hashlib,threading,time,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_options import start,menu
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--evidence-prefix',required=True);args=parser.parse_args()
@@ -17,7 +17,7 @@ anchor=" if(!payload||!container?.ownerDocument"
 assert source.count(anchor)==1
 observed=source.replace(anchor," globalThis.__transportPayloadWeak=new WeakRef(payload);\n"+anchor)
 paths=sorted(p for d in ('web','build/resources/petz/native-application') for p in (ROOT/d).rglob('*') if p.is_file())
-paths += [ROOT/p for p in ('tests/petz/check_browser_native_options.py','tests/petz/check_browser_native_family_mode_upgrade.py','tests/petz/check_browser_native_goto.py','tests/petz/native_application_context.py','server/server.py')]+[Path(__file__)]
+paths += [ROOT/p for p in ('tests/petz/check_browser_native_options.py','tests/petz/check_browser_native_family_mode_upgrade.py','tests/petz/check_browser_native_goto.py','tests/petz/native_application_context.py','server/shared/server.py')]+[Path(__file__)]
 def hashes():return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 proof={'before':hashes(),'servedObserverSha256':hashlib.sha256(observed.encode()).hexdigest(),'explicitGC':True,'pets':[]}
 (OUT/'served-observer.js').write_text(observed)

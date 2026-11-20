@@ -14,8 +14,8 @@ from tests.petz.check_browser_native_options import menu
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
-from server.server import handler_for,PetzHTTPServer
-from petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
 from playwright.sync_api import sync_playwright
 HERE=Path(__file__).resolve().parent
 URL='/tests/'
@@ -29,7 +29,7 @@ def filtered_case_point(state, filename):
  return matches[0]
 
 def child(a):
- paths=[*(p for p in ROOT.joinpath('web').rglob('*') if p.is_file() and p.suffix in ('.js','.wasm','.json')),*ROOT.joinpath('tests').glob('*.py'),*ROOT.joinpath('petz').glob('*.py'),*HERE.glob('*.mjs'),*HERE.glob('*.py'),ROOT/'tests/petz/native-logical-residency-fixture.mjs']
+ paths=[*(p for p in ROOT.joinpath('web').rglob('*') if p.is_file() and p.suffix in ('.js','.wasm','.json')),*ROOT.joinpath('tests').glob('*.py'),*ROOT.joinpath('server').rglob('*.py'),*HERE.glob('*.mjs'),*HERE.glob('*.py'),ROOT/'tests/petz/native-logical-residency-fixture.mjs']
  hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in paths}
  served=transformed().encode();proof={'before':hashes(),'servedSha256':hashlib.sha256(served).hexdigest()};e={'status':'running','scope':__doc__};s=None
  def save(stage):e['stage']=stage;(a.out/'evidence.json').write_text(json.dumps(e,indent=2,default=str),encoding='utf-8');(a.out/'provenance.json').write_text(json.dumps(proof,indent=2),encoding='utf-8');print(stage,flush=True)

@@ -1,6 +1,6 @@
 import unittest,os,hashlib,struct
 from pathlib import Path
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'original EXE required')
 class PlanSSBringPropEvidence(unittest.TestCase):
  def test_complete_body_phase_tables_and_descriptor(self):

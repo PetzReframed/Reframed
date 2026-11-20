@@ -12,12 +12,12 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (server/runtime_config.py)
+os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (server/shared/runtime_config.py)
 from deploy.web_releases import WebReleases, load_release
 from deploy.compression import CompressionIndex
 from deploy.server import GameServer, production_handler
-from server.crash_reports import CrashReportConfig
-from server.server import handler_for
+from server.shared.crash_reports import CrashReportConfig
+from server.shared.server import handler_for
 from tools.shared.prepare_http_compression import prepare
 
 

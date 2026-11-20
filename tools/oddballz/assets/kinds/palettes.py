@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 
-from oddballz import tables
+from server.oddballz import tables
 from tools.petz.assets.kinds import _json_or_raw
 
 KIND = "palettes"

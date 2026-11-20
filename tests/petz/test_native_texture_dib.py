@@ -8,7 +8,7 @@ import unittest
 
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 
 
 @unittest.skipUnless(os.environ.get("PETZ_GAME_DIR"), "Set PETZ_GAME_DIR for native evidence")

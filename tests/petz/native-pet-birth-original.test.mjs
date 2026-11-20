@@ -19,9 +19,9 @@ test('original saved pregnancy delivers children through native world updates an
  const{world,heap,shell,area,filesystem,petRegistry,companionActor:mother}=owners,info=mother.execution.field4b64;
  const ansi=value=>{const bytes=value instanceof Uint8Array?value:heap.bytes(value);return String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));};
  const result=spawnSync('.venv/Scripts/python.exe',['-c',`import json
-from petz.import_assets import load_project_assets
-from petz.native_nursery_resources import native_nursery_resource_packet
-from petz.native_enchanted_box_resources import native_enchanted_box_resource_packet,native_enchanted_box_file_sources
+from server.petz.import_assets import load_project_assets
+from server.petz.native_nursery_resources import native_nursery_resource_packet
+from server.petz.native_enchanted_box_resources import native_enchanted_box_resource_packet,native_enchanted_box_file_sources
 a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_packet(a),box=native_enchanted_box_resource_packet(a),boxFiles=native_enchanted_box_file_sources(a))))`],{encoding:'utf8',maxBuffer:64*1024*1024});assert.equal(result.status,0,result.stderr);
  resources=JSON.parse(result.stdout);const nursery=await installOriginalNurseryFixture({...owners,source:resources,assert});
  for(const breed of['B+W Shorthair.cat','Siamese.cat']){const module=world.loadLibraryA('C:\\Petz5\\Resource\\Catz\\'+breed);assert.ok(module,'Nursery installation retains original breed module dispatch');world.freeLibrary(module);}

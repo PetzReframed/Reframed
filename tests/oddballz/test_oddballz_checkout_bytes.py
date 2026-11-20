@@ -36,14 +36,14 @@ class OddballzCheckoutBytesTests(unittest.TestCase):
                     git(source, 'init', '-q')
                     git(source, 'config', 'core.autocrlf', add_crlf)
                     git(source, 'config', 'core.eol', 'lf')
-                    for name, data in {'.gitattributes': attributes, 'oddballz/fixture.py': code, **assets}.items():
+                    for name, data in {'.gitattributes': attributes, 'server/oddballz/fixture.py': code, **assets}.items():
                         path = source / name
                         path.parent.mkdir(parents=True, exist_ok=True)
                         path.write_bytes(data)
                     git(source, 'add', '.')
                     for name, data in assets.items():
                         self.assertEqual(git(source, 'show', ':' + name), data, name)
-                    self.assertEqual(git(source, 'show', ':oddballz/fixture.py'), code.replace(b'\r\n', b'\n'))
+                    self.assertEqual(git(source, 'show', ':server/oddballz/fixture.py'), code.replace(b'\r\n', b'\n'))
                     git(source, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
                         '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Synthetic checkout fixtures')
 

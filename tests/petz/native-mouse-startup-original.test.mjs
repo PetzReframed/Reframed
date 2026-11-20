@@ -10,12 +10,12 @@ import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-s
 import {createNativeMouseSpriteInitialization} from '../../web/petz/native-mouse-sprite-initialization.js';
 const r=spawnSync(process.env.PETZ_TEST_PYTHON??(process.platform==='win32'?'.venv/Scripts/python.exe':'.venv/bin/python'),['-c',`import json
 from dataclasses import asdict
-from petz.scp import ScriptLibrary
-from petz.import_assets import load_project_assets
-from petz.native_texture_resources import native_startup_resource_packet
-from petz.native_state_name_resources import native_state_name_sources
-from petz.native_adoption_resources import native_adoption_resource_packet
-from petz.native_mouse_resources import native_mouse_resource_packet
+from server.petz.scp import ScriptLibrary
+from server.petz.import_assets import load_project_assets
+from server.petz.native_texture_resources import native_startup_resource_packet
+from server.petz.native_state_name_resources import native_state_name_sources
+from server.petz.native_adoption_resources import native_adoption_resource_packet
+from server.petz.native_mouse_resources import native_mouse_resource_packet
 s=load_project_assets()
 print(json.dumps(dict(startup=native_startup_resource_packet(s,'cat-767cdc04a0d124a6'),names=native_state_name_sources(s),commands=[asdict(v) for v in ScriptLibrary(s).specs()],adoption=native_adoption_resource_packet(s),mouse=native_mouse_resource_packet(s))))`],{encoding:'utf8',maxBuffer:48*1024*1024});assert.equal(r.status,0,r.stderr);const source=JSON.parse(r.stdout);
 test('all five original Mouse/Cockroach initializers load real resources and publish registered scene owners',async()=>{

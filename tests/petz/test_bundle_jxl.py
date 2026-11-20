@@ -1,5 +1,5 @@
 """JPEG XL forms of the application bundle's byte files (tools/petz/bundle_jxl.py, written by the bundle's export,
-petz/native_application_bundle.py; docs jpeg-xl-pictures.md, "Shipped pictures"). A small tree and payload of the
+server/petz/native_application_bundle.py; docs jpeg-xl-pictures.md, "Shipped pictures"). A small tree and payload of the
 test's own: the pictures are packed with the vendored encoder (tools/petz/picture_jxl.mjs), every byte file that holds one is
 published only as its form (even where the form is not smaller), each form is rebuilt in Node through the browser's
 code before the manifest names it, and readers rebuild it in memory. Needs Node.js, no original asset."""
@@ -14,9 +14,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from petz import runtime_assets as runtime
-from petz.assets import AssetError
-from petz.native_application_bundle import byte_file, export_application_bundle, manifest_files, read_reference
+from server.petz import runtime_assets as runtime
+from server.petz.assets import AssetError
+from server.petz.native_application_bundle import byte_file, export_application_bundle, manifest_files, read_reference
 
 sha = lambda data: hashlib.sha256(data).hexdigest()
 enc = lambda data: base64.b64encode(data).decode('ascii')

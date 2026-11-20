@@ -7,8 +7,8 @@ import argparse,hashlib,io,json,threading,zipfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
-from petz.import_assets import load_project_assets
-from server.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
 
 # Valid 2x2, 24-bit PetzPix BMP; generated fixture, no external photo.
 PHOTO=bytes([0x42,0x4d,70,0,0,0,0,0,0,0,54,0,0,0,40,0,0,0,2,0,0,0,2,0,0,0,1,0,24,0,0,0,0,0,16,0,0,0])+bytes(16)+bytes([9,8,7,6,5,4,0,0,3,2,1,0,1,2,0,0])

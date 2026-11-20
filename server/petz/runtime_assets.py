@@ -1,0 +1,322 @@
+"""Offline runtime-only export and startup integrity validation; no simulation work."""
+from __future__ import annotations
+import argparse
+import base64
+from dataclasses import dataclass
+import hashlib
+import json
+from pathlib import Path, PurePosixPath
+import re
+import shutil
+import stat
+
+FORMAT = 'petz-prepared-runtime-v1'
+DESCRIPTOR = 'runtime-manifest.json'
+HELP = 'help/petz5-help.json'
+VOCABULARY = 'voice-vocabulary.json'
+HASH_FILE = re.compile(r'[a-f0-9]{64}\.(?:json|bin)')
+MAX_FILE = 256 * 1024 * 1024
+MAX_TOTAL = 4 * 1024 * 1024 * 1024
+BUNNY_NOTICE = 'notices/bunny-sounds-LICENSE.md'
+ODDBALLZ_PREFIX = 'oddballz/bundle/'
+ODDBALLZ_MANIFEST = ODDBALLZ_PREFIX + 'manifest.json'
+ODDBALLZ_FILE_LIMIT = 2048
+ODDBALLZ_MANIFEST_LIMIT = 4 * 1024 * 1024
+
+
+def is_link(path):
+    if path.is_symlink() or getattr(path, 'is_junction', lambda: False)():
+        return True
+    try:
+        return bool(getattr(path.lstat(), 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+    except FileNotFoundError:
+        return False
+
+
+def canonical(value):
+    return (json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True)+'\n').encode()
+
+
+def checked_path(root, name):
+    if not isinstance(name, str) or not name or '\\' in name or ':' in name:
+        raise ValueError('Invalid runtime path')
+    relative = PurePosixPath(name)
+    if relative.is_absolute() or '..' in relative.parts or relative.as_posix() != name:
+        raise ValueError('Invalid runtime path')
+    current = Path(root)
+    if is_link(current):
+        raise ValueError('Runtime root is a symlink')
+    for part in relative.parts:
+        current = current / part
+        if is_link(current):
+            raise ValueError('Runtime path is a symlink')
+    if not current.resolve().is_relative_to(Path(root).resolve()):
+        raise ValueError('Runtime path escaped root')
+    return current
+
+
+def digest_file(path):
+    checksum = hashlib.sha256()
+    with path.open('rb') as source:
+        while block := source.read(1024 * 1024):
+            checksum.update(block)
+    return checksum.hexdigest()
+
+
+def parse_json_bytes(raw):
+    def pairs(rows):
+        result = {}
+        for key, value in rows:
+            if key in result:
+                raise ValueError('Duplicate runtime JSON key')
+            result[key] = value
+        return result
+    return json.loads(raw.decode('utf8'), object_pairs_hook=pairs,
+                      parse_constant=lambda value: (_ for _ in ()).throw(ValueError('Invalid JSON constant')))
+
+
+def read_json_bytes(path, maximum):
+    size = path.stat().st_size
+    if size > maximum:
+        raise ValueError('Runtime JSON exceeds limit')
+    with path.open('rb') as stream:
+        raw = stream.read(size + 1)
+    if len(raw) != size:
+        raise ValueError('Runtime JSON changed size during read')
+    return raw
+
+
+def read_json(path, maximum=1024*1024):
+    return parse_json_bytes(read_json_bytes(path, maximum))
+
+
+def verify_payload(root, name, size, digest, verified):
+    if verified is not None:
+        # Startup has checked each descriptor row against the bytes on disk.
+        return verified.get(name) == (size, digest)
+    target = checked_path(root, name)
+    return target.is_file() and target.stat().st_size == size and digest_file(target) == digest
+
+
+def native_inventory(root, verified=None):
+    """Return only files referenced by the native manifest, including deferred scenes."""
+    manifest_path = checked_path(root, 'native-application/manifest.json')
+    manifest = read_json(manifest_path)
+    if not isinstance(manifest, dict) or manifest.get('format') not in ('petz-native-application-v1', 'petz-native-application-v2'):
+        raise ValueError('Invalid native runtime manifest')
+    entries, scenes = manifest.get('entries'), manifest.get('scenes', [])
+    if not isinstance(entries, list) or not 1 <= len(entries) <= 256 or not isinstance(scenes, list) or len(scenes) > 256:
+        raise ValueError('Invalid native runtime entries')
+    rows = [manifest.get('strings'), *entries]
+    table = manifest.get('bytes')
+    if table is not None:
+        if not isinstance(table, dict):
+            raise ValueError('Invalid native byte table')
+        # v2 lists one byte file per module (`files`); v1 the parts of one table.
+        listed = 'files' if manifest['format'].endswith('-v2') else 'parts'
+        if listed in table:
+            parts = table[listed]
+            if not isinstance(parts, list) or not 1 <= len(parts) <= 4096:
+                raise ValueError('Invalid native byte parts')
+            if any(not isinstance(p, dict) or type(p.get('size')) is not int for p in parts) or sum(p['size'] for p in parts) != table.get('size'):
+                raise ValueError('Native byte table size mismatch')
+            # A byte file that holds pictures travels only as its JPEG XL form (tools/petz/bundle_jxl.py): its row names
+            # the form and no plain file.
+            if any('jxl' in p and 'file' in p for p in parts):
+                raise ValueError('Invalid native byte file row')
+            rows.extend(p.get('jxl', p) for p in parts)
+        else:
+            rows.append(table)
+    for scene in scenes:
+        if not isinstance(scene, dict):
+            raise ValueError('Invalid deferred scene')
+        rows.extend([scene.get('packet'), scene.get('bytes')])
+    names = {'native-application/manifest.json'}
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError('Invalid native file descriptor')
+        name, size, digest = row.get('file'), row.get('size'), row.get('sha256')
+        if not isinstance(name, str) or not HASH_FILE.fullmatch(name) or digest != name.split('.')[0] or type(size) is not int or not 0 < size <= MAX_FILE:
+            raise ValueError('Invalid native file descriptor')
+        key = 'native-application/'+name
+        if not verify_payload(root, key, size, digest, verified):
+            raise ValueError('Native payload integrity mismatch: '+name)
+        names.add(key)
+    return names
+
+
+def oddballz_file_records(bundle):
+    """Physical blob names, sizes and hashes. Nested resource/part hashes describe decoded data."""
+    return oddballz_manifest_records(read_json(checked_path(bundle, 'manifest.json'), ODDBALLZ_MANIFEST_LIMIT))
+
+
+def oddballz_manifest_records(manifest):
+    if (not isinstance(manifest, dict) or manifest.get('format') != 'oddballz-bundle-v1'
+            or not isinstance(manifest.get('eggs'), list) or not isinstance(manifest.get('playpens'), list)
+            or not isinstance(manifest.get('files'), dict) or not manifest['files']):
+        raise ValueError('Invalid Oddballz bundle manifest')
+    blobs = {}
+    for key, row in manifest['files'].items():
+        if not re.fullmatch(r'[A-Za-z0-9_]+(?:[/.-][A-Za-z0-9_]+)*', key) or not isinstance(row, dict):
+            raise ValueError('Invalid Oddballz bundle file row')
+        name, size, digest = row.get('file'), row.get('size'), row.get('sha256')
+        if (not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{64}', digest)
+                or name != digest + '.bin' or type(size) is not int or not 0 < size <= 16 * 1024 * 1024):
+            raise ValueError('Invalid Oddballz payload descriptor')
+        if name in blobs and blobs[name] != (size, digest):
+            raise ValueError('Conflicting Oddballz payload descriptor: ' + name)
+        blobs[name] = (size, digest)
+    if len(blobs) + 1 > ODDBALLZ_FILE_LIMIT:
+        raise ValueError('Invalid Oddballz file count')
+    return blobs
+
+
+def oddballz_inventory(bundle, verified=None):
+    blobs = oddballz_file_records(bundle)
+    for name, (size, digest) in blobs.items():
+        if not verify_payload(bundle, name, size, digest, verified):
+            raise ValueError('Oddballz payload integrity mismatch: ' + name)
+    return {'manifest.json', *blobs}
+
+
+def native_notices(root):
+    manifest = read_json(checked_path(root, 'native-application/manifest.json'))
+    candidates = [manifest['strings'], *(entry for entry in manifest['entries'] if entry.get('key') == 'breeds')]
+    marker = b'bunny-sounds/LICENSE.md'
+    if any(marker in checked_path(root, 'native-application/'+entry['file']).read_bytes() for entry in candidates):
+        return {BUNNY_NOTICE}
+    return set()
+
+
+def voice_inventory(root):
+    """The optional Moonshine engine, complete with its notices, when it is installed; no downloaded archives or
+    incidental files. The Vosk files and the dictionary table are never exported: a browser keeps them itself and
+    the server offers them from its own voice folder (server/petz/voice_engine.py, PETZ_VOICE_ENGINE_DIR)."""
+    from server.petz import voice_engine as v
+    names, engines = set(), []
+    voice = root / 'voice'
+    if v.voice_engine_available(voice):
+        engines.append('moonshine')
+        names.update('voice/engine/'+n for n in (*v.ENGINE_FILES, *v.MOONSHINE_LICENSE_FILES))
+        names.update('voice/model/'+v.MODEL_NAME+'/'+n for n in v.MODEL_FILES)
+    return names, {'engines': engines}
+
+
+def validate_vocabulary(value):
+    from server.petz.native_voice_resources import VOICE_RESOURCES
+    if not isinstance(value, dict) or set(value) != {'resources'} or not isinstance(value['resources'], list) or not 1 <= len(value['resources']) <= len(VOICE_RESOURCES):
+        raise ValueError('Invalid prepared voice vocabulary')
+    for row, expected in zip(value['resources'], VOICE_RESOURCES):
+        if not isinstance(row, dict) or set(row) != {'module', 'resource', 'bytes'} or (row['module'], row['resource']) != expected or not isinstance(row['bytes'], str):
+            raise ValueError('Invalid prepared voice vocabulary row')
+        try:
+            data = base64.b64decode(row['bytes'], validate=True)
+        except ValueError as error:
+            raise ValueError('Invalid prepared voice bytes') from error
+        if not data or len(data) > 1024*1024:
+            raise ValueError('Invalid prepared voice size')
+    return value['resources']
+
+
+@dataclass(frozen=True)
+class RuntimeAssets:
+    root: Path
+    manifest: dict
+    voice_vocabulary: list
+    oddballz_bundle_root: Path | None = None
+
+    @property
+    def application_bundle_root(self): return self.root / 'native-application'
+    @property
+    def help_packet(self): return self.root / HELP
+    @property
+    def voice_root(self): return self.root / 'voice'
+
+
+def load_runtime_assets(root):
+    root = Path(root).absolute()
+    manifest = read_json(checked_path(root, DESCRIPTOR), 2 * 1024 * 1024)
+    if not isinstance(manifest, dict) or set(manifest) != {'format', 'files', 'voice'} or manifest['format'] != FORMAT:
+        raise ValueError('Invalid prepared runtime descriptor')
+    rows = manifest['files']
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 2048 + ODDBALLZ_FILE_LIMIT:
+        raise ValueError('Invalid prepared runtime file list')
+    verified, total = {}, 0
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {'path', 'size', 'sha256'}:
+            raise ValueError('Invalid runtime file row')
+        name, size, digest = row['path'], row['size'], row['sha256']
+        target = checked_path(root, name)
+        if name in verified or type(size) is not int or not 0 < size <= MAX_FILE or not isinstance(digest, str) or not re.fullmatch('[a-f0-9]{64}', digest):
+            raise ValueError('Invalid runtime file metadata')
+        total += size
+        if total > MAX_TOTAL or not target.is_file() or target.stat().st_size != size or digest_file(target) != digest:
+            raise ValueError('Runtime payload integrity mismatch: '+name)
+        verified[name] = (size, digest)
+    names = set(verified)
+    voices, voice = voice_inventory(root)
+    expected = native_inventory(root, verified) | native_notices(root) | voices | {HELP, VOCABULARY}
+    if len(expected) > 2048:
+        raise ValueError('Invalid prepared runtime file list')
+    oddballz = None
+    if ODDBALLZ_MANIFEST in names:
+        oddballz = checked_path(root, ODDBALLZ_MANIFEST).parent
+        odd_rows = {name[len(ODDBALLZ_PREFIX):]: metadata for name, metadata in verified.items()
+                    if name.startswith(ODDBALLZ_PREFIX)}
+        expected.update(ODDBALLZ_PREFIX + name for name in oddballz_inventory(oddballz, odd_rows))
+    if names != expected or manifest['voice'] != voice:
+        raise ValueError('Runtime inventory is not the exact served inventory')
+    actual = set()
+    for target in root.rglob('*'):
+        if is_link(target): raise ValueError('Runtime tree contains symlink or reparse point')
+        if target.is_file(): actual.add(target.relative_to(root).as_posix())
+    if actual != names | {DESCRIPTOR}:
+        raise ValueError('Runtime tree contains unlisted files')
+    vocabulary = validate_vocabulary(read_json(checked_path(root, VOCABULARY), 3*1024*1024))
+    return RuntimeAssets(root, manifest, vocabulary, oddballz)
+
+
+def export_runtime_assets(imported_root, destination, oddballz_bundle=None):
+    """Copies exactly the files the runtime serves from an asset directory a build made (python -m tools.petz.assets
+    build), which needs neither the asset tree nor the game's files: the bundle, the help, the voice vocabulary and the
+    bunny sounds' notice, each as its build record (build.json) lists it (the approval/integrity boundary; offline
+    only). The bundle's byte files that hold pictures are already JPEG XL forms there (tools/petz/bundle_jxl.py): the export
+    copies the forms and never a plain copy of those byte files."""
+    imported_root, destination = Path(imported_root).absolute(), Path(destination).absolute()
+    if destination.resolve().is_relative_to(imported_root.resolve()):
+        raise ValueError('Export destination must be outside imported assets')
+    names = native_inventory(imported_root) | {HELP, VOCABULARY}
+    notices = native_notices(imported_root); names |= notices
+    built = read_json(checked_path(imported_root, 'build.json')).get('files', {})
+    for name in sorted(names):
+        if built.get(name) is None or built[name] != digest_file(checked_path(imported_root, name)):
+            raise ValueError('Not the file its build recorded (python -m tools.petz.assets build): '+name)
+    validate_vocabulary(read_json(checked_path(imported_root, VOCABULARY), 3*1024*1024))
+    voices, voice = voice_inventory(imported_root); names |= voices
+    sources = {name: checked_path(imported_root, name) for name in names}
+    if oddballz_bundle is not None:
+        bundle = Path(oddballz_bundle).absolute()
+        if destination.resolve().is_relative_to(bundle.resolve()):
+            raise ValueError('Export destination must be outside the Oddballz bundle')
+        for filename in oddballz_inventory(bundle):
+            sources[ODDBALLZ_PREFIX + filename] = checked_path(bundle, filename)
+    destination.mkdir(parents=True, exist_ok=False)
+    rows = []
+    for name, source in sorted(sources.items()):
+        target = checked_path(destination, name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+        rows.append({'path': name, 'size': target.stat().st_size, 'sha256': digest_file(target)})
+    descriptor = {'format': FORMAT, 'files': sorted(rows, key=lambda row: row['path']), 'voice': voice}
+    checked_path(destination, DESCRIPTOR).write_bytes(canonical(descriptor))
+    return load_runtime_assets(destination)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--assets-dir', type=Path, required=True)
+    parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--oddballz-bundle', type=Path, help='Also export this prepared Oddballz bundle')
+    args = parser.parse_args()
+    assets = export_runtime_assets(args.assets_dir, args.out, oddballz_bundle=args.oddballz_bundle)
+    print(json.dumps({'format': FORMAT, 'files': len(assets.manifest['files']), 'bytes': sum(r['size'] for r in assets.manifest['files']), 'voice': assets.manifest['voice']}))

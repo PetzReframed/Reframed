@@ -18,7 +18,7 @@ command and the restore button of a minimized window; it also asks the page to s
 - A runtime configuration the server cannot give leaves the bootstrap error with its diagnostics link, and no button."""
 import threading
 from playwright.sync_api import sync_playwright, expect
-from server.server import handler_for, PetzHTTPServer
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.test_server import TestStore
 
 # Run shows once the page has loaded its modules (about 1,260): 9-10 s on a busy machine, over a minute when it is also

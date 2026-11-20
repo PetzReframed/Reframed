@@ -2,7 +2,7 @@
 import ctypes,json,os,struct,subprocess,unittest,itertools
 from ctypes import wintypes as w
 from pathlib import Path
-from petz.native_font_resources import native_font_resource_packet
+from server.petz.native_font_resources import native_font_resource_packet
 ROOT=Path(__file__).parents[2];NODE=ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'
 @unittest.skipUnless(os.name=='nt' and NODE.exists(),'Windows GDI and Node required')
 class BrowserFontGdi(unittest.TestCase):

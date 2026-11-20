@@ -12,7 +12,7 @@ on:
       - 'web/petz/browser-mod*.js'
       - 'web/shared/browser-file-backup.js'
       - 'web/content/ui-en.json'
-      - 'server/server.py'
+      - 'server/shared/server.py'
       - 'tests/petz/check_browser_mods.py'
       - 'tests/petz/check_browser_local_files_playscenes.py'
       - 'tests/petz/test_mods_config.py'
@@ -31,7 +31,6 @@ jobs:
           filter: blob:none
           sparse-checkout: |
             deploy
-            petz
             server
             tests
             tools
@@ -61,7 +60,6 @@ jobs:
           sparse-checkout: |
             resources/petz
             deploy
-            petz
             server
             tests
             tools

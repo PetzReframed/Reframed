@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from petz.assets import AssetError, AssetStore
-from petz.native_palette_resources import (
+from server.petz.assets import AssetError, AssetStore
+from server.petz.native_palette_resources import (
     PALETTE_BUNDLE_FILE, decode_palette_resources, extract_palette_resources, native_palette_sources,
 )
 

@@ -1,4 +1,4 @@
-"""The name check of shared pets (petz/name_filter.py, web/petz/browser-rehoming-name-filter.js) on the production page.
+"""The name check of shared pets (server/petz/name_filter.py, web/petz/browser-rehoming-name-filter.js) on the production page.
 
 Its own server on a free port with rehoming enabled on a temporary private directory and the name check at its
 default (on). Player A adopts three pets through Pick A Pet, Adopt Now, the naming dialog and the pledge: two under
@@ -26,10 +26,10 @@ Evidence (screenshots, result.json) goes to --out (default local/profanity/brows
 import argparse, base64, json, struct, tempfile, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from petz.pet_file import read_pet, shared_texts
-from petz.rehoming import RehomingConfig
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.petz.pet_file import read_pet, shared_texts
+from server.petz.rehoming import RehomingConfig
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_goto import BUTTON, press as press_native
 from tests.petz.check_browser_rehoming import (CASE_SLOT, FILES, PROFILE, ROSTER, adopt, adopt_visitor, hold, meet, open_rehome, return_pet, server_pets, start,

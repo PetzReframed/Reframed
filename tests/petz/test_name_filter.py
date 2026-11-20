@@ -1,4 +1,4 @@
-"""The name check of shared pets (petz/name_filter.py): the rules file, the disguises it sees through, the
+"""The name check of shared pets (server/petz/name_filter.py): the rules file, the disguises it sees through, the
 innocent names it lets pass, the owner's word files and its bounded cost.
 
 tests/petz/fixtures/rehoming-name-samples.json holds the names; tests/petz/browser-rehoming-name-filter.test.mjs runs the
@@ -10,8 +10,8 @@ import time
 import unicodedata
 import unittest
 
-from petz.name_filter import MAX_FILE_BYTES, MAX_FILE_WORDS, NameFilter, load_name_filter
-from petz.name_filter_words import RULES
+from server.petz.name_filter import MAX_FILE_BYTES, MAX_FILE_WORDS, NameFilter, load_name_filter
+from server.petz.name_filter_words import RULES
 
 ROOT = Path(__file__).resolve().parents[2]
 SAMPLES = json.loads((ROOT / 'tests' / 'petz' / 'fixtures' / 'rehoming-name-samples.json').read_text(encoding='ascii'))
@@ -22,7 +22,7 @@ class RulesTests(unittest.TestCase):
 
     def test_rules_are_the_seven_tables_and_plain_ascii_source(self):
         self.assertEqual(list(self.rules), ['maxLength', 'cp1252', 'letters', 'symbols', 'anywhere', 'word', 'allowed'])
-        source = (ROOT / 'petz' / 'name_filter_words.py').read_bytes()
+        source = (ROOT / 'server' / 'petz' / 'name_filter_words.py').read_bytes()
         self.assertTrue(source.isascii())
         for notice in (b'Copyright (c) 2016 Titus Wormer', b'Copyright (c) 2025 Joseph Liu', b'cuss 2.2.0', b'obscenity 0.4.6'):
             self.assertIn(notice, source)
@@ -34,7 +34,7 @@ class RulesTests(unittest.TestCase):
                 self.assertTrue(word.isascii() and word.isalpha() and word.islower() and 2 <= len(word) <= 32, key)
                 self.assertNotIn(word, seen, key)
                 seen.add(word)
-        self.assertEqual(self.rules['maxLength'], 64)  # petz/pet_file.py: the longest pet name
+        self.assertEqual(self.rules['maxLength'], 64)  # server/petz/pet_file.py: the longest pet name
 
     def test_letter_table_is_the_base_letter_of_every_windows_1252_letter(self):
         special = {'\xc6': 'ae', '\xe6': 'ae', '\xd0': 'd', '\xf0': 'd', '\xd8': 'o', '\xf8': 'o', '\xde': 'th', '\xfe': 'th', '\xdf': 'ss',

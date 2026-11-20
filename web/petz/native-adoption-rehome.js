@@ -274,7 +274,7 @@ export function createNativeRehomingOperations(world,{manager,filesystem,run}){
  // ten mini-game numbers. The same template is filled here, with a blank for the owner, MatchStatus and the certificate, and the
  // lines 1 to 5 and 7 (breed, gender, adopted or born, age, spayed or neutered, pregnant) are returned as [label, value] rows.
  // pet: {id} for a roster pet (its PetzInfo, as the profile reads it), or {species, breed, facts} with the facts a server's
- // strict reader found in a listed pet's file (petz/pet_file.py); those are checked here, being another computer's answer.
+ // strict reader found in a listed pet's file (server/petz/pet_file.py); those are checked here, being another computer's answer.
  const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
  function describe(pet){
   let index=-1,species,breed,f;

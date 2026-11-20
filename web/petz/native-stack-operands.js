@@ -6,7 +6,7 @@
 // LEA opcode*3; SHL 4; MOV [00641ae0+offset] reads the descriptor's DWORD
 // argument_count, NOT its name suffix or type-signature length (see ordinal 55).
 // world.stackCommands is the existing /api/scripts/... summary.commands array
-// (petz/scp.py CommandSpec), in native ordinal order: {opcode, name,
+// (server/petz/scp.py CommandSpec), in native ordinal order: {opcode, name,
 // argument_count, type_signature, file_offset}. Only reached argument_count is
 // read; all other descriptor fields are informational. No separate arity table.
 // Stack words are signed DWORDs, with the mutable native-stack-reset.js schema.

@@ -56,8 +56,8 @@ def main():
  if sys.platform!='win32' or edge is None:
   result.update(status='skipped',reason='the process counters are read through Windows psapi and the browser is Edge at its usual place');(out/'evidence.json').write_text(json.dumps(result,indent=1),encoding='utf-8');print('SKIPPED: '+result['reason']);return
  from urllib.parse import urlsplit,parse_qs
- from petz.import_assets import load_project_assets
- from server.server import handler_for,PetzHTTPServer
+ from server.petz.import_assets import load_project_assets
+ from server.shared.server import handler_for,PetzHTTPServer
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True});began={}
  class Handler(base):
   def log_message(self,*a):pass

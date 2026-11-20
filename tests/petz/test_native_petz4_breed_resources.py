@@ -11,13 +11,13 @@ import struct
 import tempfile
 import unittest
 
-from petz.assets import AssetError, PeFile
-from petz.import_assets import load_project_assets
-from petz.native_petz4_breed_resources import (
+from server.petz.assets import AssetError, PeFile
+from server.petz.import_assets import load_project_assets
+from server.petz.native_petz4_breed_resources import (
     PETZ4_BREED_BUNDLE_FILE, PETZ4_BREED_SOURCES, decode_petz4_breed_resources,
     extract_petz4_breed_resources, petz4_restored_rows,
 )
-from petz.native_texture_resources import native_startup_resource_packet, native_texture_resource_packet
+from server.petz.native_texture_resources import native_startup_resource_packet, native_texture_resource_packet
 from tools.petz.assets.source import game_file
 
 PETZ4 = Path(r"D:\Others\Petz 4")

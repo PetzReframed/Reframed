@@ -34,14 +34,12 @@ jobs:
           filter: blob:none
           sparse-checkout: |
             web
-            petz
             server
             tools
             tests
             wasm
             deploy
             resources/petz
-            oddballz
             resources/oddballz
       - name: Validate dated player changelog
         run: python3 tools/shared/check_changelog.py
@@ -135,7 +133,7 @@ jobs:
           import {checkOddballzManifest} from './web/oddballz/bundle.js';
           checkOddballzManifest(JSON.parse(readFileSync(process.argv[2], 'utf8')));
           JS
-          "$READY_WORK/venv/bin/python" -m petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets" --oddballz-bundle "$READY_WORK/oddballz"
+          "$READY_WORK/venv/bin/python" -m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets" --oddballz-bundle "$READY_WORK/oddballz"
           "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind bundle --root "$READY_WORK/context/assets/native-application" --out "$READY_WORK/context/http-compression" --brotli node
           "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind help --root "$READY_WORK/context/assets/help" --out "$READY_WORK/context/http-compression/help" --brotli node
           "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind oddballz --root "$READY_WORK/context/assets/oddballz/bundle" --out "$READY_WORK/context/http-compression/oddballz" --brotli node
@@ -158,7 +156,7 @@ jobs:
             --label "org.petzreframed.assets.sha256=$READY_ASSET_SHA" \
             -t "$READY_IMAGE" .
           test "$(docker image inspect --format '{{.Config.User}}' "$READY_IMAGE")" = '10001:10001'
-          docker run --rm --network none --entrypoint python "$READY_IMAGE" -c "from pathlib import Path; from petz.runtime_assets import load_runtime_assets; load_runtime_assets(Path('/app/assets')); assert not any(Path(p).exists() for p in ['/app/assets/source', '/app/.env', '/app/local', '/app/.git'])"
+          docker run --rm --network none --entrypoint python "$READY_IMAGE" -c "from pathlib import Path; from server.petz.runtime_assets import load_runtime_assets; load_runtime_assets(Path('/app/assets')); assert not any(Path(p).exists() for p in ['/app/assets/source', '/app/.env', '/app/local', '/app/.git'])"
       - name: Start the image and verify Oddballz and HTTP readiness
         id: ready
         run: |

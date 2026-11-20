@@ -5,7 +5,7 @@ and the puppy/kitten bands, which name sharedsnd puppy, kitten, high and med
 recordings) and the pig's dog-voice rows (sharedsnd\\low) to rows of its own list.
 Every source row must name such a recording, every target row a Pig.dog recording
 (pig), and no never-shipped row is mapped. A bunny's rows play its port rabbit
-recordings (resources/petz/sounds/bunny, pinned in petz/native_bunny_sounds.py) or,
+recordings (resources/petz/sounds/bunny, pinned in server/petz/native_bunny_sounds.py) or,
 for burp and hiccup, an adult row of Bunny.cat's list.
 """
 import json
@@ -13,8 +13,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from petz.assets import PeFile
-from petz.native_bunny_sounds import BUNNY_SOUND_FILES, BUNNY_SOUND_MODULE_SHA256
+from server.petz.assets import PeFile
+from server.petz.native_bunny_sounds import BUNNY_SOUND_FILES, BUNNY_SOUND_MODULE_SHA256
 from tools.petz.assets.source import game_file
 
 RESOURCE = Path(r"D:\Others\Petz 5\Resource")
@@ -94,7 +94,7 @@ class PigBunnySoundRows(unittest.TestCase):
 
     def test_bunny_recordings(self):
         from hashlib import sha256
-        from petz.audio import decode_wave
+        from server.petz.audio import decode_wave
         folder = game_file("bunny-sounds")
         self.assertEqual({p.stem for p in folder.glob("*.wav")}, {name for name, _, _ in BUNNY_SOUND_FILES})
         for name, size, digest in BUNNY_SOUND_FILES:
@@ -106,8 +106,8 @@ class PigBunnySoundRows(unittest.TestCase):
 
     def test_bunny_startup_packet_carries_the_recordings(self):
         import base64
-        from petz.import_assets import load_project_assets
-        from petz.native_texture_resources import native_startup_resource_packet
+        from server.petz.import_assets import load_project_assets
+        from server.petz.native_texture_resources import native_startup_resource_packet
         store = load_project_assets()
         ids = {path.name: breed_id for breed_id, (_, path) in store.breeds.items()}
         packet = native_startup_resource_packet(store, ids["Bunny.cat"])

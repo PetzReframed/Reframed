@@ -13,8 +13,8 @@ import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.petz.check_browser_native_options import start
@@ -383,9 +383,9 @@ def main():
 
     proof=None
     if upgrade_out is not None:
-        paths=[p for base in [ROOT/'web',ROOT/'build/resources/petz/native-application'] for p in base.rglob('*') if p.is_file()]+list((ROOT/'tests').glob('*.py'))+list((ROOT/'petz').glob('*.py'))
+        paths=[p for base in [ROOT/'web',ROOT/'build/resources/petz/native-application'] for p in base.rglob('*') if p.is_file()]+list((ROOT/'tests').rglob('*.py'))+list((ROOT/'server').rglob('*.py'))
         original=Path(os.environ.get('PETZ_GAME_DIR','D:/Others/Petz 5'))
-        paths += list((ROOT/'tests').glob('*.js'))+list((ROOT/'tests').glob('*.mjs'))+[original/'Petz 5.exe',original/'Resource/Area/Back Yard.env',original/'Resource/Toyz/Watering Can.toy',original/'Resource/Toyz/Stick.toy']
+        paths += list((ROOT/'tests').rglob('*.js'))+list((ROOT/'tests').rglob('*.mjs'))+[original/'Petz 5.exe',original/'Resource/Area/Back Yard.env',original/'Resource/Toyz/Watering Can.toy',original/'Resource/Toyz/Stick.toy']
         hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
         proof={'before':hashes(),'served':{name:hashlib.sha256(body.encode()).hexdigest() for name,body in upgrade_sources((ROOT/'web/petz/native-host-saved-objects.js').read_text(encoding='utf-8')).items()}}
         (upgrade_out/'provenance.json').write_text(json.dumps(proof,indent=2))

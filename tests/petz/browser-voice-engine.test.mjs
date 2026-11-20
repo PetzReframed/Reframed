@@ -18,7 +18,7 @@ async function worklet(){
 function vocabulary(){
  const python=`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`,game=process.env.PETZ_GAME_DIR??'D:/Others/Petz 5';
  if(!existsSync(python)||!existsSync(`${game}/Resource/Petz 5 Rez.dll`))return null;
- const result=spawnSync(python,['-c','import json,sys;from pathlib import Path;from petz.native_voice_resources import native_voice_resources;print(json.dumps(native_voice_resources(Path(sys.argv[1])/"Resource")))',game],{cwd:root,encoding:'utf8'});assert.equal(result.status,0,result.stderr);
+ const result=spawnSync(python,['-c','import json,sys;from pathlib import Path;from server.petz.native_voice_resources import native_voice_resources;print(json.dumps(native_voice_resources(Path(sys.argv[1])/"Resource")))',game],{cwd:root,encoding:'utf8'});assert.equal(result.status,0,result.stderr);
  return nativeVoiceVocabularySummary(buildNativeVoiceDictionary(JSON.parse(result.stdout).map(r=>Uint8Array.from(Buffer.from(r.bytes,'base64')))));
 }
 test('fixtures: segmentation, Moonshine transcription and matching to Petz 4 concepts',async context=>{

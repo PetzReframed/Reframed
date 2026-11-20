@@ -4,14 +4,14 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 import argparse,hashlib,json,subprocess,threading,time,traceback
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_salon_towel import activated_start,finish_page,close_context
 from tests.petz.native_application_context import application_worker
 from tests.petz.native_manual_save import save_petz
 GEOMETRY="""()=>{const n=document.querySelector('[data-game-status]'),v=n.parentElement,w=document.querySelector('[aria-label="Petz game"]'),r=n.getBoundingClientRect(),g=v.getBoundingClientRect(),s=getComputedStyle(n);return{text:n.textContent,hidden:n.hidden,role:n.getAttribute('role'),live:n.getAttribute('aria-live'),rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom},game:{left:g.left,top:g.top,right:g.right,bottom:g.bottom},viewport:{width:innerWidth,height:innerHeight},style:{background:s.backgroundColor,color:s.color,borderRadius:s.borderRadius,fontSize:s.fontSize,pointerEvents:s.pointerEvents},workspacePresent:!!w,workspaceSibling:w?.parentElement===v,insideNativeWorkspace:!!w?.contains(n),canvas:[...v.querySelectorAll('canvas')].map(c=>[c.width,c.height])};}"""
 def child(a):
- out=a.out;result={'status':'running','scope':__doc__,'runtime':a.runtime};paths=[*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('web/content').rglob('*.json'),*ROOT.joinpath('petz').rglob('*.py'),*ROOT.joinpath('tests').glob('*.py'),Path(__file__).resolve()]
+ out=a.out;result={'status':'running','scope':__doc__,'runtime':a.runtime};paths=[*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('web/content').rglob('*.json'),*ROOT.joinpath('server').rglob('*.py'),*ROOT.joinpath('tests').glob('*.py'),Path(__file__).resolve()]
  pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in paths};proof={'before':pins()};(out/'checker.py').write_bytes(Path(__file__).read_bytes())
  def save():
   (out/'evidence.json').write_text(json.dumps(result,indent=2,default=str),encoding='utf8');(out/'pins.json').write_text(json.dumps(proof,indent=2),encoding='utf8')

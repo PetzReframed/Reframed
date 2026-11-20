@@ -16,7 +16,7 @@ const WORKERS=['browser-picture-keep-worker.js','browser-ballz-pose-worker.js','
 // their names. SHARED names the entries that live in web/shared.
 // A web root without those folders (a test's small one) holds every file at its top.
 const SHARED=new Set(['browser-picture-keep-worker.js','browser-native-photo-storage.js']);
-async function folders(webRoot){let split=true;try{await fs.access(path.join(webRoot,'petz'));}catch{split=false;}return Object.assign(name=>split?(SHARED.has(name)?'shared/':'petz/')+name:name,{fromPetz:name=>split&&SHARED.has(name)?'./'+name:'./'+name});}
+async function folders(webRoot){let split=true;try{await fs.access(path.join(webRoot,'petz'));}catch{split=false;}return Object.assign(name=>split?(SHARED.has(name)?'shared/':'petz/')+name:name,{fromPetz:name=>split&&SHARED.has(name)?['..','shared',name].join('/'):'./'+name});}
 // The JPEG XL codec (browser-picture-jxl.js looks for it in vendor/ beside itself): a release is one flat folder, so the
 // two WebAssembly files and the notices are copied beside the chunks and the module's paths are rewritten to match.
 const JXL=['jxl_dec.wasm','jxl_enc.wasm','jxl.LICENSE','jxl-third-party.LICENSE'];
@@ -105,7 +105,7 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
   const name=path.basename(output.path);let bytes=Buffer.from(output.contents);
   if(name.endsWith('.map')){
    const map=JSON.parse(bytes.toString('utf8'));
-   map.sources=map.sources.map(s=>'web/petz/'+posix(path.relative(webRoot,path.resolve(path.dirname(output.path),s))));map.sourceRoot='petz-source:///';bytes=Buffer.from(json(map));
+   map.sources=map.sources.map(s=>'web/'+posix(path.relative(webRoot,path.resolve(path.dirname(output.path),s))));map.sourceRoot='petz-source:///';bytes=Buffer.from(json(map));
   }
   outputs.set(name,bytes);
  }

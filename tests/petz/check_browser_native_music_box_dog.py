@@ -2,7 +2,7 @@
 
 In the original, dogs never dance: the Music Box's dog dance frames are version
 14 and the game refuses them (see toys.md, "The Music Box in the port"). The
-port converts them to version 15 at import (petz/ballz_version_conversion.py).
+port converts them to version 15 at import (server/petz/ballz_version_conversion.py).
 
 Fresh browser storage, a read-only copy of the saved dog, the original Intro,
 and the dog admitted from the Case into the Family Room. Then the player only
@@ -21,8 +21,8 @@ error may occur.
 import argparse, json, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets, ASSET_ROOT
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets, ASSET_ROOT
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_scene_soak import Session
 from tests.petz.check_browser_native_garden import CASE_ROW, centre

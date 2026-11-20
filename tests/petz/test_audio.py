@@ -7,8 +7,8 @@ import unittest
 from unittest.mock import patch
 import wave
 
-from petz.assets import AssetError, AssetStore
-from petz.audio import MAX_SAMPLES, AudioAssets, SoundLibrary, decode_wave
+from server.petz.assets import AssetError, AssetStore
+from server.petz.audio import MAX_SAMPLES, AudioAssets, SoundLibrary, decode_wave
 
 
 def chunk(name, body):
@@ -110,7 +110,7 @@ class AudioTests(unittest.TestCase):
             root = Path(directory)
             first = AudioAssets(root).convert(Path("Example.dll"), raw, "SNIFF")
             self.assertEqual((root / first[0]["assetFile"]).read_bytes(), first[1])
-            with patch("petz.audio.decode_wave", side_effect=AssertionError("Cache was not reused")):
+            with patch("server.petz.audio.decode_wave", side_effect=AssertionError("Cache was not reused")):
                 self.assertEqual(AudioAssets(root).convert(Path("Example.dll"), raw, "SNIFF"), first)
 
     def test_changed_or_corrupt_cache_is_regenerated_explicitly(self):

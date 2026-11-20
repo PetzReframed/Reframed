@@ -2,8 +2,8 @@ import os,tempfile,unittest
 from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
-from petz.assets import AssetStore,AssetError
-from petz.native_application_ui_resources import APPLICATION_UI_BUNDLE_FILE,extract_application_ui_resources,decode_application_ui_resources,native_application_ui_sources,_SOURCES
+from server.petz.assets import AssetStore,AssetError
+from server.petz.native_application_ui_resources import APPLICATION_UI_BUNDLE_FILE,extract_application_ui_resources,decode_application_ui_resources,native_application_ui_sources,_SOURCES
 SIZES=[742, 96, 1648, 238, 570, 1256, 2194, 259606, 766, 1938, 24106, 376, 296, 1172, 562, 773866, 466, 886, 1164, 710, 886, 1190, 1588, 1000, 668, 1154, 720, 724, 666, 998, 1100, 1054, 856, 732, 1432, 1030, 708, 448, 930, 916, 190, 630, 316, 442, 1076, 236, 804, 434, 416, 154, 773866, 104, 120, 486, 554, 626, 9702, 1424, 224, 1100, 172, 486, 696, 738, 5418, 578, 396618, 396618, 396618, 396618, 5418,532,212,236,432,212,396,658,332,424]
 class ApplicationUiTests(unittest.TestCase):
  def test_original_resources_and_portable_bundle(self):

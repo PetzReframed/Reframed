@@ -6,10 +6,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from petz.assets import AssetError, AssetStore, animation_directory, animation_frames
-from petz.audio import SoundLibrary
-from petz.import_assets import bundle_path, installation_packets, load_project_assets
-from petz.scp import ScriptLibrary
+from server.petz.assets import AssetError, AssetStore, animation_directory, animation_frames
+from server.petz.audio import SoundLibrary
+from server.petz.import_assets import bundle_path, installation_packets, load_project_assets
+from server.petz.scp import ScriptLibrary
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -115,7 +115,7 @@ class ProjectAssetTests(unittest.TestCase):
             self.assertEqual(pcm[:4], b"RIFF")
             with self.assertRaisesRegex(AssetError, "no matching"):
                 sounds.clip(bulldog, 429)
-            from petz.textures import TextureLibrary
+            from server.petz.textures import TextureLibrary
             textures = TextureLibrary(store, root / "textures")
             for key in store.breeds:
                 self.assertGreater(len(textures.describe(key)["textures"]), 0)

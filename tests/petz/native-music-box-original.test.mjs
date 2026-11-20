@@ -37,7 +37,7 @@ const observeMusicBox=(context,pet={})=>observePlayerInteraction(context,async o
  {const prior=world.castNativeHostToyDownload;world.castNativeHostToyDownload=(value,...rest)=>nativeFamilyRoomToyKind(value?.execution?.field0)==='musicbox'?factory.castDownload(value,...rest):prior.call(world,value,...rest);}
  const root=fileURLToPath(new URL('../..',import.meta.url)),base=text(shell.field38);
  // Production mounts every Resource\Songz WAV (native_enchanted_box_file_sources) beside the modules.
- const songFiles=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_enchanted_box_resources import native_enchanted_box_file_sources;print(json.dumps(native_enchanted_box_file_sources(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:64*1024*1024});assert.equal(songFiles.status,0,songFiles.stderr);
+ const songFiles=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from server.petz.import_assets import load_project_assets;from server.petz.native_enchanted_box_resources import native_enchanted_box_file_sources;print(json.dumps(native_enchanted_box_file_sources(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:64*1024*1024});assert.equal(songFiles.status,0,songFiles.stderr);
  for(const row of JSON.parse(songFiles.stdout)){const file={path:base+'\\Resource\\'+row.relativePath.replaceAll('/','\\'),bytes:new Uint8Array(Buffer.from(row.encoded,'base64'))},parent=file.path.slice(0,file.path.lastIndexOf('\\'));for(const directory of[base+'\\Resource',parent])if(!filesystem.directoryExists(directory))assert.equal(filesystem.createDirectory(directory),1);filesystem.mountFile(file);}
  Object.assign(world,createBrowserNativeReadFilePlatform({filesystem,fallback:{...world}}).hostServices);
  world.getNativeSoundFilePlaybackStackBytes??=n=>new Uint8Array(n).fill(0xa5);world.getNativeDownloadedScriptsStackBytes??=(_actor,n)=>new Uint8Array(n).fill(0xa5); //production: automaticBytes
@@ -117,7 +117,7 @@ const observeMusicBox=(context,pet={})=>observePlayerInteraction(context,async o
  assert.ok(chosen>=0,'the pet chooses the registered Music Box goal');
  // Bug fix (owner decision 2026-11-03): the dog's dance frames (_DOG_MBOX_H1) are version 14,
  // which _LoadBallzHeader refuses (451ae5); the original dog never dances. They now travel
- // converted to version 15 (petz/ballz_version_conversion.py), so the dog loads them as well.
+ // converted to version 15 (server/petz/ballz_version_conversion.py), so the dog loads them as well.
  assert.deepEqual(corrupt,[],'no frame file is refused');
  assert.equal(b.field3ce0,actor,'the goal loads the box downloaded scripts into the pet (+1ec)');
  assert.equal(loaded,dog?18:14,'the downloaded actions of the pet script');assert.equal(frames,dog,'only the dog loads downloaded frames');

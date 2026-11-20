@@ -30,9 +30,9 @@ test('Skateboard initialization routes its own resources and registering propert
 test('original Skateboard and Away films load with module tables and play every direction group',()=>{const result=spawnSync('.venv/Scripts/python.exe',['-c',String.raw`
 import base64,json
 from pathlib import Path
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 from tools.petz.assets.source import game_file
-from petz.legacy_filmstrip import legacy_filmstrip_sprite
+from server.petz.legacy_filmstrip import legacy_filmstrip_sprite
 p=PeFile(game_file('Resource/Toyz/Skateboard.toy'));out={}
 for r in p.resources:
  if r.kind=='FLH':out['SPR:'+r.name]=base64.b64encode(legacy_filmstrip_sprite(p.get('FLH',r.name),p.get('FLM',r.name))).decode()

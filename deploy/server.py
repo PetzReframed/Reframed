@@ -22,12 +22,12 @@ from urllib.parse import urlsplit
 
 from deploy.compression import CompressionIndex, negotiate_encoding
 from deploy.web_releases import WebReleases
-from petz.import_assets import load_project_assets
-from petz.runtime_assets import load_runtime_assets
-from server.crash_reports import load_crash_report_config, warn_crash_report_storage
-from server.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
-from server.server import PetzHTTPServer, STATIC, WEB_ROOT, handler_for
-from petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
+from server.petz.import_assets import load_project_assets
+from server.petz.runtime_assets import load_runtime_assets
+from server.shared.crash_reports import load_crash_report_config, warn_crash_report_storage
+from server.shared.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
+from server.shared.server import PetzHTTPServer, STATIC, WEB_ROOT, handler_for
+from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 
 # Only routes needed by the game, not the server-side research renderers.
 GAME_APIS = frozenset(('/api/health', '/api/runtime-config', '/api/native-help',
@@ -44,7 +44,7 @@ def allowed_get(path):
             path in ('/', '/petz/diagnostics.html', GAMES_PAGE, ODDBALLZ_PAGE) or not filename.endswith('.html'))
     return bool(re.fullmatch(r'/api/native-application/(?:manifest|sizes|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin', path)
                 or ODDBALLZ_BUNDLE.fullmatch(path)  # the Oddballz bundle, which the base handler answers only with the game chooser on
-                or re.fullmatch(r'/api/rehoming/pets/[0-9a-f]{24}/preview', path)  # one listed pet, beside the list (petz/rehoming.py preview)
+                or re.fullmatch(r'/api/rehoming/pets/[0-9a-f]{24}/preview', path)  # one listed pet, beside the list (server/petz/rehoming.py preview)
                 or re.fullmatch(r'/content/[a-z0-9]+(?:-[a-z0-9]+)*\.md', path)
                 or re.fullmatch(r'/content/images/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:png|jpe?g|gif|jxl)', path, re.I)
                 or (path.startswith('/voice/') and '..' not in path and '\\' not in path))
@@ -235,7 +235,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
 
         def send_entry_page(self, path, raw):
             """index.html. Without PETZ_PUBLIC_URL it is the prepared file. With it the page sent carries the public
-            address (server/public_url.py), so it is no longer the bytes the offline representations were made from:
+            address (server/shared/public_url.py), so it is no longer the bytes the offline representations were made from:
             gzip is then made here, once per content, and nothing of the release or its sidecars is rewritten."""
             page = self.entry_page(raw)
             if page == raw:

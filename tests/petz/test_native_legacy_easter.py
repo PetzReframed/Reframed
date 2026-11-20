@@ -2,8 +2,8 @@
 import hashlib,struct,unittest,json
 from pathlib import Path
 import pefile
-from petz.assets import PeFile
-from petz.legacy_filmstrip import decode_legacy_filmstrip,legacy_filmstrip_sprite
+from server.petz.assets import PeFile
+from server.petz.legacy_filmstrip import decode_legacy_filmstrip,legacy_filmstrip_sprite
 from tools.petz.assets.source import game_file
 ROOT=Path(__file__).resolve().parents[2]
 P4=Path(r'D:\Others\Petz 4\Petz 4.exe')

@@ -1,7 +1,7 @@
 """Bounded original-resource catalog for the Application regression."""
-from petz.import_assets import load_project_assets
-from petz.native_application_resources import application_startup_payload as build_payload
-from petz.native_font_resources import native_font_resource_packet
+from server.petz.import_assets import load_project_assets
+from server.petz.native_application_resources import application_startup_payload as build_payload
+from server.petz.native_font_resources import native_font_resource_packet
 
 
 def application_startup_payload():

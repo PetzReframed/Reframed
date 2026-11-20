@@ -26,9 +26,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 from playwright.sync_api import sync_playwright
-from server.crash_reports import CrashReportConfig
-from petz.import_assets import load_project_assets
-from server.server import PetzHTTPServer, handler_for
+from server.shared.crash_reports import CrashReportConfig
+from server.petz.import_assets import load_project_assets
+from server.shared.server import PetzHTTPServer, handler_for
 from tests.petz.check_browser_native_pig_bunny_appearance import start
 from tests.petz.check_browser_mobile_file_transfer import PHOTO, SEED
 from tests.petz.native_application_context import native

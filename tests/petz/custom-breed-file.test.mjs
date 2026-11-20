@@ -22,7 +22,7 @@ const available=existsSync(`${root}/.venv/Scripts/python.exe`)&&existsSync(`${ro
 const stocks=new Map(),stock=name=>{if(!stocks.size){const names=JSON.parse(readFileSync(`${root}/resources/petz/index.json`,'utf8')).modules.map(r=>r.install).filter(n=>/^Resource\/(Catz|Dogz)\//.test(n));gameFiles(...names).forEach((bytes,i)=>stocks.set(names[i].split('/').pop(),bytes));}return stocks.get(name).slice();};
 const refusal=(run,code)=>assert.throws(run,error=>error instanceof CustomBreedError&&error.code===code,code);
 const python=(script,maxBuffer)=>{const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c',script],{cwd:root,encoding:'utf8',maxBuffer});assert.equal(result.status,0,result.stderr);return JSON.parse(result.stdout);};
-const HEAD='import json\nfrom petz.import_assets import load_project_assets\nfrom petz.native_texture_resources import native_startup_resource_packet\ns=load_project_assets()\n';
+const HEAD='import json\nfrom server.petz.import_assets import load_project_assets\nfrom server.petz.native_texture_resources import native_startup_resource_packet\ns=load_project_assets()\n';
 // The server's packets for every shipped breed, each row without its bytes except the shared definitions the builder reads.
 let reference=null;
 const serverPackets=()=>reference??=python(HEAD+"out=[]\nfor i in s.breeds:\n p=native_startup_resource_packet(s,i)\n p['breedModule']={}\n for k,m in enumerate(p['modules']):\n  for r in m['resources']:\n   if not (k and r['type']=='LNZ'): del r['encoded']\n for key in ('restored','port'):\n  for r in p.get(key,[]): del r['encoded']\n out.append(p)\nprint(json.dumps(out))",256*1024*1024);

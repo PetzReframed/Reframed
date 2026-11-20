@@ -5,11 +5,11 @@ import re
 import unittest
 from hashlib import sha256
 from pathlib import Path
-from petz.assets import PeFile
-from petz.import_assets import load_project_assets
-from petz.native_snow_scene_inventory import INVENTORY
-from petz.native_snow_scene_resources import native_snow_scene_resource_packet
-from petz.native_clothing_resources import native_clothing_resource_packet
+from server.petz.assets import PeFile
+from server.petz.import_assets import load_project_assets
+from server.petz.native_snow_scene_inventory import INVENTORY
+from server.petz.native_snow_scene_resources import native_snow_scene_resource_packet
+from server.petz.native_clothing_resources import native_clothing_resource_packet
 
 
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR')

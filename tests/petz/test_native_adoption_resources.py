@@ -1,10 +1,10 @@
 import base64
 from hashlib import sha256
 import unittest
-from petz.import_assets import load_project_assets
-from petz.native_adoption_resources import native_adoption_resource_packet
-from petz.native_adoption_inventory import INVENTORY
-from petz.assets import AssetError
+from server.petz.import_assets import load_project_assets
+from server.petz.native_adoption_resources import native_adoption_resource_packet
+from server.petz.native_adoption_inventory import INVENTORY
+from server.petz.assets import AssetError
 from unittest.mock import patch
 
 class AdoptionResourcesTests(unittest.TestCase):

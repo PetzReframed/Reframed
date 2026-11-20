@@ -130,7 +130,7 @@ class SpriteShelEvidence(unittest.TestCase):
         self.assertEqual(code(0x420713, 0x1b), ['mov eax, dword ptr [esi]', 'call dword ptr [eax + 0x21c]', 'test eax, eax', 'je 0x420730', 'mov eax, dword ptr [esi + 0x3c48]',
                                                 'test eax, eax', 'jne 0x420730', 'mov eax, 1'])
         from pathlib import Path
-        from petz.assets import PeFile
+        from server.petz.assets import PeFile
         for name in ('Ruby', 'Diamond', 'Emerald', 'Sapphire'):  # no "UsedA": a holder's SetUsed leaves a pending drop (4a88f0)
             self.assertNotIn(b'UsedA', PeFile(Path(GAME, 'Resource', 'Toyz', name + '.toy')).get('SPR', 'SHEL_' + GEMS[name][2]), name)
 

@@ -6,7 +6,7 @@ from pathlib import Path
 import struct
 import sys
 import unittest
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 
 
 class NativeDeviceControlTests(unittest.TestCase):

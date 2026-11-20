@@ -21,17 +21,17 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
-from server.crash_reports import CrashReportConfig
-from server.server import PetzHTTPServer, handler_for
+from server.shared.crash_reports import CrashReportConfig
+from server.shared.server import PetzHTTPServer, handler_for
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = ['web/petz/browser-error-report.js', 'web/petz/native-application-page.js',
-           'web/content/ui-en.json', 'server/crash_reports.py', 'server/server.py',
-           'server/runtime_config.py', 'tests/petz/check_browser_crash_report_upload.py']
+           'web/content/ui-en.json', 'server/shared/crash_reports.py', 'server/shared/server.py',
+           'server/shared/runtime_config.py', 'tests/petz/check_browser_crash_report_upload.py']
 
 
 def pins():
-    paths=list((ROOT/'web').glob('*.js'))+list((ROOT/'web/content').rglob('*.json'))+list((ROOT/'petz').rglob('*.py'))+list((ROOT/'tests').glob('*.py'))
+    paths=list((ROOT/'web').rglob('*.js'))+list((ROOT/'web/content').rglob('*.json'))+list((ROOT/'server').rglob('*.py'))+list((ROOT/'tests').rglob('*.py'))
     return {str(path.relative_to(ROOT)):hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(set(paths))}
 
 

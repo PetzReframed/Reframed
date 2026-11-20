@@ -271,7 +271,7 @@ def extract(game_dir: Path, out: Path = GAME_ROOT, tree: Path | None = None) -> 
     index["pictures"] = {"format": pictures.FORMAT, "palettes": dict(sorted(placer.palettes.items()))}
     for name, payload in write_index(index, registered).items():
         put(out / name, payload, written)
-    from petz.import_assets import installation_packets
+    from server.petz.import_assets import installation_packets
     recipes = derive_recipes(installation_packets(game_dir), modules["program"], out)
     stale = {path for path in previous if path not in written}
     stale |= {path for path in tree_files(out) if is_preview(path.name) and path not in written}

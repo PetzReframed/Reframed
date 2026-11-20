@@ -12,7 +12,7 @@ from __future__ import annotations
 from hashlib import sha256
 import re
 
-from oddballz.ne import Module
+from server.oddballz.ne import Module
 from tools.petz.assets.kinds import Entry
 from tools.oddballz.assets.kinds import true_sizes
 

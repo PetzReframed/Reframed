@@ -22,17 +22,17 @@ def served():
  from tests.petz.native_candidate_bundle import served as decide
  return decide(DEFAULT_DESTINATION,module_overlays,'python -m tests.petz.prepare_native_pillow_post_candidate',[ROOT/'tests/petz/fixtures/pillow-post-candidates/inventory.json'])
 def prepare(destination=DEFAULT_DESTINATION):
- from petz.import_assets import load_project_assets
- from petz.native_font_transport import load_native_font_packet
- from petz.native_family_room_toy_inventory import INVENTORY
- from petz.native_application_resources import application_startup_payload
- import petz.native_family_room_toy_resources as family
- import petz.native_fixed_resources as fixed
- from petz.native_application_bundle import export_application_bundle
+ from server.petz.import_assets import load_project_assets
+ from server.petz.native_font_transport import load_native_font_packet
+ from server.petz.native_family_room_toy_inventory import INVENTORY
+ from server.petz.native_application_resources import application_startup_payload
+ import server.petz.native_family_room_toy_resources as family
+ import server.petz.native_fixed_resources as fixed
+ from server.petz.native_application_bundle import export_application_bundle
  from tools.petz.bundle_jxl import tree_pictures
  destination=Path(destination).resolve()
  if destination!=DEFAULT_DESTINATION.resolve():raise ValueError('Use the isolated pillow-post-candidates destination')
- protected=[ROOT/p for p in ['build/resources/petz/native-application/manifest.json','resources/petz/index.json','web/petz/native-family-room-toy-resource-inventory.js','petz/native_family_room_toy_inventory.py']]
+ protected=[ROOT/p for p in ['build/resources/petz/native-application/manifest.json','resources/petz/index.json','web/petz/native-family-room-toy-resource-inventory.js','server/petz/native_family_room_toy_inventory.py']]
  before={p:sha256(p.read_bytes()).hexdigest()for p in protected}
  old=list(INVENTORY);packet=family.native_fixed_resource_packet;maximum=fixed.MAX_RESOURCES
  try:

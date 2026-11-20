@@ -158,9 +158,9 @@ def run_loaded_case(page, update_count, artifact):
 
 def main():
     from playwright.sync_api import sync_playwright
-    from petz.import_assets import load_project_assets
-    from petz.native_application_resources import application_startup_payload
-    from petz.native_font_resources import native_font_resource_packet
+    from server.petz.import_assets import load_project_assets
+    from server.petz.native_application_resources import application_startup_payload
+    from server.petz.native_font_resources import native_font_resource_packet
     parser = argparse.ArgumentParser()
     parser.add_argument('--updates', type=int, default=100, choices=range(20, 101))
     parser.add_argument('--output', type=Path, default=ROOT/'local/circle-texture-browser-comparison.json')

@@ -1,7 +1,7 @@
 import hashlib,os,struct,unittest
 from pathlib import Path
 import pefile
-from petz.import_assets import load_project_assets
+from server.petz.import_assets import load_project_assets
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'requires original executable')
 class EnchantedBoxConstructionEvidence(unittest.TestCase):
  @classmethod

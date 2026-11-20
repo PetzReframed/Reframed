@@ -37,9 +37,9 @@ class LegacyFeederSource(unittest.TestCase):
   self.assertEqual(p.get_data(0x2340,30).hex(),'8b45ec83e00185c00f840f0000008b4df081c1903c0000ff2514330010c3')
   self.assertEqual(p.get_data(0x2370,9).hex(),'8b4df0ff2528330010')
  def test_actual_full_empty_art_and_intentional_missing_overlay(self):
-  from petz.import_assets import load_project_assets
-  from petz.legacy_filmstrip import legacy_filmstrip_sprite
-  from petz.ui_assets import decode_ui_sprite
+  from server.petz.import_assets import load_project_assets
+  from server.petz.legacy_filmstrip import legacy_filmstrip_sprite
+  from server.petz.ui_assets import decode_ui_sprite
   a=load_project_assets();p=a.pe(a.resource_root/'Toyz/Feeder.toy');g=decode_ui_sprite(legacy_filmstrip_sprite(p.get('FLH','FEEDER_X1'),p.get('FLM','FEEDER_X1')))
   self.assertEqual({k:len(v)for k,v in g.items()},{'DroppedEmpty':17,'DroppedFull':17,'GrabbedEmpty':1,'GrabbedFull':1,'RestingEmpty':1,'RestingFull':1,'NudgeEF':26,'NudgeEE':19})
   self.assertEqual(self.pe.get_string_at_rva(0x463c),b'FrontA');self.assertEqual(self.pe.get_string_at_rva(0x4630),b'RestingA');self.assertNotIn('FrontA',g);self.assertNotIn('RestingA',g)

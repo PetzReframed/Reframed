@@ -1,10 +1,10 @@
-"""16-bit menu templates as JSON item trees that rebuild byte-exactly: menus/<id>.json (oddballz/win16.py)."""
+"""16-bit menu templates as JSON item trees that rebuild byte-exactly: menus/<id>.json (server/oddballz/win16.py)."""
 
 from __future__ import annotations
 
 import json
 
-from oddballz import win16
+from server.oddballz import win16
 from tools.petz.assets.kinds import _json_or_raw
 
 KIND = "menus"

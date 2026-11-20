@@ -1,13 +1,13 @@
 """16-bit dialog templates as readable JSON that rebuilds byte-exactly: dialogs/<id> <caption>.json.
 
-Decoded field by field (oddballz/win16.py): position and size, style as hex, menu, class, caption, font and every
+Decoded field by field (server/oddballz/win16.py): position and size, style as hex, menu, class, caption, font and every
 control with its class (a predefined class by name), text or resource number, style and creation data. A template
 that does not rebuild exactly from its JSON keeps its original bytes.
 """
 
 from __future__ import annotations
 
-from oddballz import win16
+from server.oddballz import win16
 from tools.petz.assets.kinds import _json_or_raw
 from tools.petz.assets.kinds.dialogs import dump
 

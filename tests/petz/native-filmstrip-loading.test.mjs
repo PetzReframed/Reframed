@@ -82,7 +82,7 @@ test('native allocation unwind destroys XMemory and stack; ordinary host errors 
 });
 test('all eight installed Bunny/Pig icons load through real cache and constructed actor tails', { skip: !process.env.PETZ_GAME_DIR }, async () => {
   const result = spawnSync('.venv/Scripts/python.exe', ['-c',
-    "import json,base64,os; from pathlib import Path; from petz.assets import PeFile; out=[];root=Path(os.environ['PETZ_GAME_DIR'])/'Resource'\nfor kind,name,stem in [('Catz','Bunny.cat','NewBreed'),('Dogz','Pig.dog','pg')]:\n p=PeFile(root/kind/name)\n for prefix in ['CaseIcon_','AdptIcon_']:\n  for sex in ['F','M']:\n   key=prefix+stem+sex; out.append([key,base64.b64encode(p.get('SPR',key.upper())).decode()])\nheaders={name:base64.b64encode(PeFile(root/path).get('BHD',name)).decode() for name,path in [('CAT','Catz 5 Rez.dll'),('BN','Catz/Bunny.cat')]}\nprint(json.dumps({'sprites':out,'headers':headers}))"],
+    "import json,base64,os; from pathlib import Path; from server.petz.assets import PeFile; out=[];root=Path(os.environ['PETZ_GAME_DIR'])/'Resource'\nfor kind,name,stem in [('Catz','Bunny.cat','NewBreed'),('Dogz','Pig.dog','pg')]:\n p=PeFile(root/kind/name)\n for prefix in ['CaseIcon_','AdptIcon_']:\n  for sex in ['F','M']:\n   key=prefix+stem+sex; out.append([key,base64.b64encode(p.get('SPR',key.upper())).decode()])\nheaders={name:base64.b64encode(PeFile(root/path).get('BHD',name)).decode() for name,path in [('CAT','Catz 5 Rez.dll'),('BN','Catz/Bunny.cat')]}\nprint(json.dumps({'sprites':out,'headers':headers}))"],
   { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   assert.equal(result.status, 0, result.stderr);
   const payload = JSON.parse(result.stdout), resources = payload.sprites;

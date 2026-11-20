@@ -2,7 +2,7 @@ import os,unittest,struct
 from pathlib import Path
 from hashlib import sha256
 import pefile
-from petz.native_family_room_toy_inventory import INVENTORY
+from server.petz.native_family_room_toy_inventory import INVENTORY
 
 # Sprite_Food 49b1a0..49b383 and Sprite_Crum 49afd0..49b19c as built by the
 # Cheese module, and GetNewCrum's one caller (the Mouse's state 4).

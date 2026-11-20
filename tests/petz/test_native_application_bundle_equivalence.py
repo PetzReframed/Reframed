@@ -19,10 +19,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from petz.asset_root import ASSET_ROOT
-from petz import native_application_bundle
-from petz.native_application_bundle import BYTE_KEYS, byte_files, canonical_bytes, export_application_bundle
-from petz.native_font_transport import load_native_font_packet
+from server.petz.asset_root import ASSET_ROOT
+from server.petz import native_application_bundle
+from server.petz.native_application_bundle import BYTE_KEYS, byte_files, canonical_bytes, export_application_bundle
+from server.petz.native_font_transport import load_native_font_packet
 
 ROOT = Path(__file__).resolve().parents[2]
 enc = lambda data: base64.b64encode(data).decode()

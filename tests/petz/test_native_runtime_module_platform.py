@@ -1,6 +1,6 @@
 import struct,unittest
 from pathlib import Path
-from petz.import_assets import load_project_assets
+from server.petz.import_assets import load_project_assets
 import pefile
 class RuntimeCatalogModuleEvidence(unittest.TestCase):
  def test_all_breeds_and_supported_areas_forward_loadinfo_and_return_original_version(self):

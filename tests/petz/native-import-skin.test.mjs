@@ -16,7 +16,7 @@ import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frame
 
 let packets;
 async function caseFixture(size=1){
- if(!packets){const root=fileURLToPath(new URL('../..',import.meta.url)),result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_case_resources import native_case_resource_packet;from petz.native_palette_resources import native_palette_sources;a=load_project_assets();print(json.dumps(dict(case=native_case_resource_packet(a),palette=native_palette_sources(a))))'],{cwd:root,encoding:'utf8',maxBuffer:5*1024*1024});assert.equal(result.status,0,result.stderr);packets=JSON.parse(result.stdout);}
+ if(!packets){const root=fileURLToPath(new URL('../..',import.meta.url)),result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from server.petz.import_assets import load_project_assets;from server.petz.native_case_resources import native_case_resource_packet;from server.petz.native_palette_resources import native_palette_sources;a=load_project_assets();print(json.dumps(dict(case=native_case_resource_packet(a),palette=native_palette_sources(a))))'],{cwd:root,encoding:'utf8',maxBuffer:5*1024*1024});assert.equal(result.status,0,result.stderr);packets=JSON.parse(result.stdout);}
  const resources=await createNativeCaseResourcesFromPayload({payload:packets.case}),original=resources.getFileBytes('Skinz/Default.bmp'),changed=original.slice(),invalid=original.slice();
  // Keep the original bitmap and alter one real cropped pixel in the candidate.
  const [,left,top]=NATIVE_CASE_SKIN_CROPS[0],pixel=54+((599-top)*800+left)*3;changed.set([31,73,119],pixel);

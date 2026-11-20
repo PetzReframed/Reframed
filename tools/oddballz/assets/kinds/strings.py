@@ -1,6 +1,6 @@
 """16-bit string tables as one readable JSON file per module: strings.json, {"<string id>": "text"}.
 
-Block N holds ids (N-1)*16 to N*16-1, each string a length byte and Windows-1252 bytes (oddballz/win16.py); an
+Block N holds ids (N-1)*16 to N*16-1, each string a length byte and Windows-1252 bytes (server/oddballz/win16.py); an
 empty string is left out. A string that is not Windows-1252 text is written as {"hex": "..."}.
 """
 
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 
-from oddballz import win16
+from server.oddballz import win16
 
 KIND = "strings"
 TYPES = (6,)

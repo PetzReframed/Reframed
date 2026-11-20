@@ -1,4 +1,4 @@
-"""tools/petz/assets/add.py and petz.additional_assets on a generated asset directory: a legacy download lands in the named
+"""tools/petz/assets/add.py and server.petz.additional_assets on a generated asset directory: a legacy download lands in the named
 tree (resources/petz/) where extract would put it, marked as a legacy download, and the build makes it like any other file."""
 
 import json
@@ -85,7 +85,7 @@ class AddToTreeTests(unittest.TestCase):
 
 
 class ImportIntoTreeTests(unittest.TestCase):
-    """petz.additional_assets on a generated directory: add to the tree, build; a failed build takes the tree back."""
+    """server.petz.additional_assets on a generated directory: add to the tree, build; a failed build takes the tree back."""
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -97,7 +97,7 @@ class ImportIntoTreeTests(unittest.TestCase):
         (self.tree / "index.json").write_text("{}", encoding="utf-8")
 
     def test_rows_go_to_the_tree_as_legacy_downloads_and_a_failed_build_is_undone(self):
-        from petz.additional_assets import _import_into_tree
+        from server.petz.additional_assets import _import_into_tree
         entry = {"size": 3, "sha256": "x", "source": "C:\\d\\New.toy", "provenance": "reviewed",
                  "loadIdentity": {"numericId": 2, "internalName": "Sprite_New"}}
         calls = []
@@ -115,8 +115,8 @@ class ImportIntoTreeTests(unittest.TestCase):
         self.assertFalse((self.tree / ".importing").exists())
 
     def test_a_second_importer_is_refused(self):
-        from petz.additional_assets import _import_into_tree
-        from petz.assets import AssetError
+        from server.petz.additional_assets import _import_into_tree
+        from server.petz.assets import AssetError
         (self.tree / ".importing").write_text("other")
         with self.assertRaisesRegex(AssetError, "Another asset import"):
             _import_into_tree([], self.root, self.tree)

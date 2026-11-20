@@ -2,8 +2,8 @@
 from pathlib import Path
 import argparse,hashlib,json,subprocess,sys,time,threading,traceback
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
-from server.server import PetzHTTPServer,handler_for
-from petz.import_assets import load_project_assets
+from server.shared.server import PetzHTTPServer,handler_for
+from server.petz.import_assets import load_project_assets
 from tests.petz.check_browser_native_scene_soak import Session
 from tests.petz.native_application_context import native,application_worker
 from tests.petz.check_browser_native_options import menu

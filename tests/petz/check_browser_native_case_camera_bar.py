@@ -6,8 +6,8 @@ shows disabled paging arrows without a three-pet paging acceptance claim. Own pr
 import argparse,hashlib,json,os,subprocess,sys,threading,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_scene_soak import Session
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
@@ -20,7 +20,7 @@ PHOTO_OWNER="""R=>{const{world,heap}=R.owners,d=world.getNativeApplicationGlobal
 def centre(r):return((r[0]+r[2])/2,(r[1]+r[3])/2)
 def overlap(a,b):return a[0]<b[2] and b[0]<a[2] and a[1]<b[3] and b[1]<a[3]
 def hashes():
-    paths=[p for base in [ROOT/'web',ROOT/'build/resources/petz/native-application'] for p in base.rglob('*') if p.is_file()]+list((ROOT/'petz').glob('*.py'))+list((ROOT/'tests').glob('*.py'))+[fixture_pet_path('Pouncer')]
+    paths=[p for base in [ROOT/'web',ROOT/'build/resources/petz/native-application'] for p in base.rglob('*') if p.is_file()]+list((ROOT/'server').rglob('*.py'))+list((ROOT/'tests').rglob('*.py'))+[fixture_pet_path('Pouncer')]
     return{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 def child(args,out):
     out.mkdir(parents=True,exist_ok=False);result={'status':'running','runtime':args.runtime,'scope':__doc__,'stages':[]};proof={'before':hashes()};s=None;closed=False

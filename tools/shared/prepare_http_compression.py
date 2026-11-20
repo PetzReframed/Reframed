@@ -155,9 +155,9 @@ def engine_inventory(root):
 
 def voice_inventory(root):
     """The Vosk engine module and model files of a voice folder (served under /voice/vosk/), when that engine is
-    installed: the files of petz/voice_engine_files.py, each of its size and SHA-256. The dictionary is gzip
+    installed: the files of server/petz/voice_engine_files.py, each of its size and SHA-256. The dictionary is gzip
     already and the optional Moonshine files stay plain."""
-    from petz import voice_engine
+    from server.petz import voice_engine
     if not voice_engine.vosk_engine_available(root):
         return {}
     return {name: row for name, row in voice_engine.kept_files().items() if name.startswith('vosk/')}
@@ -216,7 +216,7 @@ def prepare(root, out, kind, brotli=None, cache=None):
     if kind == 'bundle':
         inventory, manifest_hash = bundle_inventory(root)
     elif kind == 'oddballz':
-        from petz.runtime_assets import oddballz_file_records
+        from server.petz.runtime_assets import oddballz_file_records
         manifest = checked_path(root, 'manifest.json')
         manifest_hash = file_digest(manifest)
         inventory = oddballz_file_records(root)

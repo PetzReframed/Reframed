@@ -1,10 +1,10 @@
 // Port addition (rehoming, browser-rehoming.js): the name check of shared pets, in this browser. A pet keeps its
-// name when another player adopts it, so the server (petz/name_filter.py) refuses a shared pet whose name contains
+// name when another player adopts it, so the server (server/petz/name_filter.py) refuses a shared pet whose name contains
 // a blocked word. This is the same check, step for step, on the same rules: the page asks the server for them
 // (/api/rehoming/name-rules, the built-in lists with the deployment's own words) when a player may share a pet,
 // so the Return dialog can say before any upload that a name cannot be shared. It is a convenience: the server
 // decides, and while the rules are not here (check off, no answer, an answer that is not rules) nothing is blocked.
-// How a name is read (petz/name_filter.py has the full account): letters are A-Z in either case, accented letters
+// How a name is read (server/petz/name_filter.py has the full account): letters are A-Z in either case, accented letters
 // as their base letter (bytes 0x80-0x9f as Windows-1252), and look-alike digits and symbols as the letter they
 // stand for, each reading tried when there are two; everything else separates words. An "anywhere" word is blocked
 // wherever it appears inside one word, with any letter repeated; a "word" entry only as a whole word (also with

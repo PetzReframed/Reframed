@@ -6,13 +6,13 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from petz.assets import AssetError
-from petz.additional_assets import import_additional_assets, load_identity
-from petz.import_assets import digest
+from server.petz.assets import AssetError
+from server.petz.additional_assets import import_additional_assets, load_identity
+from server.petz.import_assets import digest
 
 
 class AdditionalAssetsTests(unittest.TestCase):
-    """The checks petz.additional_assets makes on a generated asset directory, against the game's files as the tree
+    """The checks server.petz.additional_assets makes on a generated asset directory, against the game's files as the tree
     makes them (tools/petz/assets/source.py; here a folder of fixture files in their place), before anything goes into the
     tree. Adding to the tree and building is tests/petz/test_assets_add.py's."""
 
@@ -35,10 +35,10 @@ class AdditionalAssetsTests(unittest.TestCase):
         self.manifest_path.write_text(json.dumps(self.manifest))
         self.original_manifest = self.manifest_path.read_bytes()
         self.plan_path = self.base / 'plan.json'
-        patch('petz.additional_assets.load_identity', side_effect=self.identity).start()
+        patch('server.petz.additional_assets.load_identity', side_effect=self.identity).start()
         patch('tools.petz.assets.build.ensure_built').start()
         patch('tools.petz.assets.source.store', return_value=SimpleNamespace(root=self.source)).start()
-        self.into_tree = patch('petz.additional_assets._import_into_tree', side_effect=self.added).start()
+        self.into_tree = patch('server.petz.additional_assets._import_into_tree', side_effect=self.added).start()
         self.addCleanup(patch.stopall)
 
     def identity(self, path, expected_sha256=None):
@@ -193,7 +193,7 @@ class AdditionalAssetsTests(unittest.TestCase):
 
     def test_external_clothing_texture_destination(self):
         row = self.row(destination='Resource/Downloaded_Textures/custom.bmp')
-        with patch('petz.additional_assets.indexed_bitmap') as decode:
+        with patch('server.petz.additional_assets.indexed_bitmap') as decode:
             result = self.run_plan(row)
         decode.assert_called_once_with(b'New')
         self.assertIn(row['destination'], result['files'])
@@ -206,7 +206,7 @@ class LoadIdentityTests(unittest.TestCase):
         payload = struct.pack('<I', 2) + b''.join(records)
         resource = SimpleNamespace(kind='10', name='1003', size=len(payload), offset=0)
         pe = SimpleNamespace(resources=[resource], data=payload)
-        with patch('petz.additional_assets.PeFile', return_value=pe):
+        with patch('server.petz.additional_assets.PeFile', return_value=pe):
             identity = load_identity(Path('test.toy'), digest(payload))
             self.assertEqual([r['numericId'] for r in identity['records']], [10001, 10002])
             self.assertEqual(identity['internalName'], 'Sprite_Box')

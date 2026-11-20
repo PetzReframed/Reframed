@@ -14,8 +14,8 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from oddballz.disk import Disk
-from oddballz.downloads import Downloads
+from server.oddballz.disk import Disk
+from server.oddballz.downloads import Downloads
 from tools.petz.assets import pictures
 from tools.petz.assets.build import write
 from tools.petz.assets.kinds import Entry

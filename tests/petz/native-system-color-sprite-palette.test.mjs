@@ -27,7 +27,7 @@ function resources(){
  const script=String.raw`
 import json,os
 from pathlib import Path
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 game=Path(os.environ['PETZ_GAME_DIR']);r=game/'Resource'
 files=[*sorted(r.glob('Toyz/*.toy')),*sorted(r.glob('Clothes/*.clo')),*sorted(r.glob('Area/*.env')),*sorted(r.glob('Dogz/*.dog')),*sorted(r.glob('Catz/*.cat')),*sorted(r.glob('*.dll')),game/'Petz 5.exe']
 out=[]

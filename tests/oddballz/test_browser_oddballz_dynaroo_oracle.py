@@ -377,7 +377,7 @@ class WalretGrubRewardTests(unittest.TestCase):
                       [35, 258, 10], [35, 259, 10], [35, 257, 10]]
 
     def test_source_agrees_with_the_first_retained_grub_rows(self):
-        from oddballz.tables import brain_table
+        from server.oddballz.tables import brain_table
         from tools.oddballz.assets.tree import TREE_ROOT
         source = TREE_ROOT / 'eggs/WALRET/odx/text/WA.rdb'
         if not source.is_file():

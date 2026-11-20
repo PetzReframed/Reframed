@@ -12,8 +12,8 @@ from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
 from tests.petz.fixture_pets import fixture_pet_path
-from server.server import handler_for,PetzHTTPServer
-from petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
 from playwright.sync_api import sync_playwright
 
 class Incomplete(Exception):pass
@@ -51,7 +51,7 @@ def accepted_ride(trace):
 
 def child(args):
  pet=fixture_pet_path('Pouncer');out=args.out;out.mkdir(parents=True,exist_ok=True)
- files=list((ROOT/'web').glob('*.js'))+list((ROOT/'tests').glob('*.py'))+list((ROOT/'petz').glob('*.py'))+[Path(__file__),Path(__file__).with_name('native-snow-sled-ride-fixture.mjs'),Path(__file__).with_name('native-snow-sled-ride-observer.test.mjs'),Path(__file__).with_name('test_native_snow_sled_ride_generated_source.py'),pet]
+ files=list((ROOT/'web').rglob('*.js'))+list((ROOT/'tests').rglob('*.py'))+list((ROOT/'server').rglob('*.py'))+[Path(__file__),Path(__file__).with_name('native-snow-sled-ride-fixture.mjs'),Path(__file__).with_name('native-snow-sled-ride-observer.test.mjs'),Path(__file__).with_name('test_native_snow_sled_ride_generated_source.py'),pet]
  hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in files}
  served=observed_source();proof={'before':hashes(),'servedSha256':hashlib.sha256(served).hexdigest()}
  e={'status':'running','scope':__doc__,'runtime':args.runtime,'budget':{'updates':1200,'seconds':60}}

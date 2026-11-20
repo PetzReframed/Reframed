@@ -15,7 +15,7 @@ import {validateBrowserModBackupLock} from './browser-mod-backup-lock.js';
 import {ModPackError} from './browser-mod-content-types.js';
 const reject=(code,detail)=>{throw new ModPackError(code,detail);};
 const STORE_LOCK='petz-mods.store';
-// The deployment's settings as /api/runtime-config gives them (petz/mods.py), checked again here.
+// The deployment's settings as /api/runtime-config gives them (server/petz/mods.py), checked again here.
 export function modServiceConfiguration(config={}){
  const limits=modPackLimits({archiveBytes:config.maxDownloadBytes,expandedBytes:config.maxExpandedBytes,files:config.maxFiles});
  const engineVersion=config.engineVersion??MOD_ENGINE_VERSION;if(typeof engineVersion!=='string'||!/^git-[a-f0-9]{40}$/.test(engineVersion))reject('engine-identity');

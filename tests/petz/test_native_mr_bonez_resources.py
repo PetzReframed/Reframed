@@ -5,12 +5,12 @@ import json
 import os
 from pathlib import Path
 import unittest
-from petz.assets import PeFile
-from petz.import_assets import load_project_assets
-from petz.native_mr_bonez_inventory import INVENTORY
-from petz.native_mr_bonez_resources import native_mr_bonez_resource_packet
-from petz.native_mini_game_inventory import INVENTORY as COMMON
-from petz.native_haunted_mansion_inventory import INVENTORY as HAUNTED
+from server.petz.assets import PeFile
+from server.petz.import_assets import load_project_assets
+from server.petz.native_mr_bonez_inventory import INVENTORY
+from server.petz.native_mr_bonez_resources import native_mr_bonez_resource_packet
+from server.petz.native_mini_game_inventory import INVENTORY as COMMON
+from server.petz.native_haunted_mansion_inventory import INVENTORY as HAUNTED
 
 class MrBonezResources(unittest.TestCase):
     def test_packet_carries_exact_tile_and_note_art(self):

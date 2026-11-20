@@ -1,7 +1,7 @@
 """BHD and BDT resources, the ballz animations, byte for byte under their own names: animations/<NAME>.bhd, .bdt.
 
 A BHD resource is an animation header (ball sizes and the directory of every animation's frames); the BDT
-resources it names (<NAME>0.bdt, <NAME>1.bdt, ...) hold the frame data. XBallzData reads them; petz/assets.py
+resources it names (<NAME>0.bdt, <NAME>1.bdt, ...) hold the frame data. XBallzData reads them; server/petz/assets.py
 decodes the directory and frames. Binary, kept exactly as shipped.
 """
 

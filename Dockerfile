@@ -25,7 +25,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app
 WORKDIR /app
 RUN groupadd --gid 10001 petz && useradd --uid 10001 --gid petz --no-create-home petz \
     && mkdir -p /data/reports /app/assets /var/log/petz && chown -R petz:petz /data /var/log/petz
-COPY petz/ petz/
 COPY server/ server/
 COPY web/ web/
 COPY deploy/server.py deploy/healthcheck.py deploy/compression.py deploy/web_releases.py deploy/
@@ -56,7 +55,7 @@ FROM runtime AS ready
 COPY --link --from=runtime_assets /assets/ /app/assets/
 COPY --link --from=runtime_assets /http-compression/ /app/asset-compression/
 COPY --from=asset-brotli-check /check/brotli-verified /app/asset-compression-brotli-verified
-RUN python -c "from pathlib import Path; from petz.runtime_assets import load_runtime_assets; from deploy.compression import CompressionIndex; load_runtime_assets(Path('/app/assets')); CompressionIndex(Path('/app/assets/native-application'), Path('/app/asset-compression'), 'bundle'); CompressionIndex(Path('/app/assets/help'), Path('/app/asset-compression/help'), 'help'); odd=Path('/app/asset-compression/oddballz'); CompressionIndex(Path('/app/assets/oddballz/bundle'), odd, 'oddballz') if odd.exists() else None"
+RUN python -c "from pathlib import Path; from server.petz.runtime_assets import load_runtime_assets; from deploy.compression import CompressionIndex; load_runtime_assets(Path('/app/assets')); CompressionIndex(Path('/app/assets/native-application'), Path('/app/asset-compression'), 'bundle'); CompressionIndex(Path('/app/assets/help'), Path('/app/asset-compression/help'), 'help'); odd=Path('/app/asset-compression/oddballz'); CompressionIndex(Path('/app/assets/oddballz/bundle'), odd, 'oddballz') if odd.exists() else None"
 CMD ["python", "-m", "deploy.server", "--assets-dir", "/app/assets", "--web-release-dir", "/app/web-release", "--engine-compression-dir", "/app/web-compression", "--release-cache-dir", "/data/engine-releases", "--asset-compression-dir", "/app/asset-compression", "--bind", "0.0.0.0", "--port", "8081"]
 
 # The published game includes its validated runtime assets.

@@ -1,8 +1,8 @@
 from types import SimpleNamespace
 import os,tempfile,unittest
 from pathlib import Path
-from petz.assets import AssetStore,AssetError
-from petz.native_application_splash_resources import extract_application_splash_resources,decode_application_splash_resources,native_application_splash_sources,APPLICATION_SPLASH_BUNDLE_FILE
+from server.petz.assets import AssetStore,AssetError
+from server.petz.native_application_splash_resources import extract_application_splash_resources,decode_application_splash_resources,native_application_splash_sources,APPLICATION_SPLASH_BUNDLE_FILE
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'original game required')
 class ApplicationSplashResources(unittest.TestCase):
  def test_original_and_portable_graph(self):

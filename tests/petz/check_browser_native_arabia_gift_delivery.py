@@ -8,8 +8,8 @@ from tests.petz.native_arabia_host_gift_oracle import GIFTS
 from tests.petz.native_arabia_host_gift_diagnostics import dumps
 from tests.petz.native_arabia_gift_delivery_gameplay import run
 from playwright.sync_api import sync_playwright
-from server.server import handler_for,PetzHTTPServer
-from petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
 from tests.petz.check_browser_native_salon_towel import activated_start
 from tests.petz.check_browser_native_goto import AREA
 from tests.petz.native_back_yard_blinds_travel import travel_room
@@ -20,7 +20,7 @@ from tests.petz.check_browser_native_photo import wait_ticks
 INPUTS=sorted(HERE/name for name in ['check_browser_native_arabia_gift_delivery.py', 'native_arabia_gift_delivery_gameplay.py', 'native_arabia_gift_delivery_source.py', 'native_arabia_gift_delivery_oracle.py', 'native-arabia-gift-delivery-observer.mjs', 'native-arabia-gift-delivery-observer.test.mjs', 'test_native_arabia_gift_delivery_oracle.py', 'test_native_arabia_gift_delivery_source.py', 'native_arabia_host_gift_source.py', 'native_arabia_host_gift_oracle.py', 'native_arabia_host_gift_diagnostics.py', 'native-arabia-host-gift-control.mjs', 'native-arabia-host-gift-persistence.mjs'])
 
 def pins():
-    paths=[*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('web/content').rglob('*.*'),*ROOT.joinpath('petz').rglob('*.py'),*ROOT.joinpath('tests').glob('*.py'),*INPUTS]
+    paths=[*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('web/content').rglob('*.*'),*ROOT.joinpath('server').rglob('*.py'),*ROOT.joinpath('tests').glob('*.py'),*INPUTS]
     return{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(set(paths))}
 def child(a):
     out=a.out;before=pins();(out/'pins-before.json').write_text(json.dumps(before,indent=2));body=sources()

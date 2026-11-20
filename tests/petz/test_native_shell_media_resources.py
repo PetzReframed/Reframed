@@ -2,8 +2,8 @@ import unittest
 from pathlib import Path
 import os
 from hashlib import sha256
-from petz.assets import AssetStore,AssetError
-from petz.native_shell_media_resources import extract_shell_media_resources,decode_shell_media_resources,native_shell_media_sources,_SOURCES
+from server.petz.assets import AssetStore,AssetError
+from server.petz.native_shell_media_resources import extract_shell_media_resources,decode_shell_media_resources,native_shell_media_sources,_SOURCES
 class ShellMediaTests(unittest.TestCase):
  def test_original_resources_and_corruption(self):
   root=os.environ.get('PETZ_GAME_DIR')

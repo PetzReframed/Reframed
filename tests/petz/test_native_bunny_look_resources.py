@@ -3,9 +3,9 @@ import base64
 from hashlib import sha256
 import unittest
 
-from petz.assets import AssetError
-from petz.import_assets import load_project_assets
-from petz.native_texture_resources import BUNNY_LOOK_TEXTURES, native_bunny_look_resources, native_startup_resource_packet
+from server.petz.assets import AssetError
+from server.petz.import_assets import load_project_assets
+from server.petz.native_texture_resources import BUNNY_LOOK_TEXTURES, native_bunny_look_resources, native_startup_resource_packet
 
 
 class NativeBunnyLookResources(unittest.TestCase):

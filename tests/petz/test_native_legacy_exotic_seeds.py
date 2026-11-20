@@ -76,9 +76,9 @@ class LegacyExoticSeedsSource(unittest.TestCase):
   self.assertEqual(self.ins(0x100014df),'xor edi, edi');self.assertEqual(self.ins(0x100014ed),'mov ebx, 1');self.assertEqual(self.ins(0x10001558),'mov eax, 2')
   calls=[i for i in MD.disasm(self.p.get_data(0x14c0,310),0x100014c0)if i.mnemonic=='call'];self.assertEqual([i.op_str for i in calls],['dword ptr [0x1000336c]','dword ptr [0x10003014]'])
  def test_module_tables_name_existing_groups_in_both_original_films(self):
-  from petz.assets import PeFile
-  from petz.legacy_filmstrip import legacy_filmstrip_sprite
-  from petz.ui_assets import decode_ui_sprite
+  from server.petz.assets import PeFile
+  from server.petz.legacy_filmstrip import legacy_filmstrip_sprite
+  from server.petz.ui_assets import decode_ui_sprite
   strings=lambda start:[self.p.get_string_at_rva(self.word(start+4*k)-0x10000000).decode()for k in range(3)]
   tables={'used':strings(0x5144),'bloom':strings(0x5150),'planted':strings(0x515c)}
   self.assertEqual(tables,{'used':['UsedAA','UsedAB','UsedAC'],'bloom':['BloomAA','UsedAB','UsedAC'],'planted':['PlantedAA','PlantedAB','PlantedAC']})
@@ -150,8 +150,8 @@ class LegacyExoticSeedsSource(unittest.TestCase):
  def test_candidate_preserves_original_rows_and_derives_exact_sprites(self):
   path=ROOT/'tests/petz/fixtures/legacy-exotic-seeds-candidate/inventory.json'
   if not path.exists():self.skipTest('Exotic Seeds candidate inventory has not been prepared')
-  from petz.assets import PeFile
-  from petz.legacy_filmstrip import legacy_filmstrip_sprite
+  from server.petz.assets import PeFile
+  from server.petz.legacy_filmstrip import legacy_filmstrip_sprite
   rows={r['container']:r for r in json.loads(path.read_text())};self.assertEqual(set(rows),{'Toyz/'+n for n in MODULES})
   for name,(sha,code,_)in MODULES.items():
    row=rows['Toyz/'+name];pe=PeFile(TOYZ/name);self.assertEqual(row['sha256'],sha);self.assertEqual(row['size'],(TOYZ/name).stat().st_size)

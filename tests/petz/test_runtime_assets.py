@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from petz import runtime_assets as runtime
+from server.petz import runtime_assets as runtime
 
 
 class RuntimeAssetsTests(unittest.TestCase):
@@ -186,7 +186,7 @@ class RuntimeAssetsTests(unittest.TestCase):
     def test_the_voice_files_a_browser_keeps_are_never_exported(self):
         # Vosk and the dictionary table are served from the server's own voice folder (PETZ_VOICE_ENGINE_DIR), not
         # from the export: installed and listed in the source, they still stay out, and so does their folder.
-        from petz import voice_engine
+        from server.petz import voice_engine
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); source=root/'input'; self.fixture(source)
             names=[*voice_engine.kept_file_names(),*voice_engine.kept_licence_files()]
@@ -204,7 +204,7 @@ class RuntimeAssetsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'unlisted'):runtime.load_runtime_assets(exported.root)
 
     def test_the_optional_moonshine_engine_is_exported_when_installed(self):
-        from petz import voice_engine
+        from server.petz import voice_engine
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); source=root/'input'; self.fixture(source)
             for name in (*voice_engine.ENGINE_FILES,*voice_engine.MOONSHINE_LICENSE_FILES):

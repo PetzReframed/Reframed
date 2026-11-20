@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from server.crash_reports import (CrashReportConfig, CrashReportStore, ReportRejected, crash_report_storage_problem,
+from server.shared.crash_reports import (CrashReportConfig, CrashReportStore, ReportRejected, crash_report_storage_problem,
                                 load_crash_report_config, warn_crash_report_storage)
 
 
@@ -84,7 +84,7 @@ class CrashReportTests(unittest.TestCase):
         self.assertEqual(len(list(self.directory.glob('*.log'))), 1)
 
     def test_no_overwrite_on_generated_name_collision(self):
-        with patch('server.crash_reports.secrets.token_hex', return_value='a'*24), patch('server.crash_reports.datetime') as date:
+        with patch('server.shared.crash_reports.secrets.token_hex', return_value='a'*24), patch('server.shared.crash_reports.datetime') as date:
             date.now.return_value.strftime.return_value = '20261107T212154.000000Z'
             receipt = self.store.save(self.report())
             before = (self.directory / (receipt + '.log')).read_bytes()
@@ -94,7 +94,7 @@ class CrashReportTests(unittest.TestCase):
 
     def test_write_failure_removes_only_new_file_and_releases_lock(self):
         first = self.store.save(self.report())
-        with patch('server.crash_reports.os.fdopen', side_effect=OSError('disk failure')):
+        with patch('server.shared.crash_reports.os.fdopen', side_effect=OSError('disk failure')):
             with self.assertLogs('petz', 'WARNING'), self.assertRaises(OSError):
                 self.store.save(self.report('different'))
         self.assertEqual([p.stem for p in self.directory.glob('*.log')], [first])
@@ -121,7 +121,7 @@ class CrashReportTests(unittest.TestCase):
         one('not a directory', lambda: self.assertRaises(OSError, self.store.save, self.report('secret words')))
         self.directory.unlink()
         self.directory.mkdir()
-        with patch('server.crash_reports.os.fdopen', side_effect=PermissionError(13, 'Permission denied')):
+        with patch('server.shared.crash_reports.os.fdopen', side_effect=PermissionError(13, 'Permission denied')):
             one('Permission denied', lambda: self.assertRaises(PermissionError, self.store.save, self.report('secret words')))
         bundle = self.directory / ('20261107T212154.000000Z-RF-00000000-' + 'a' * 24)  # an earlier report's folder
         (bundle / 'stray').mkdir(parents=True)
@@ -146,7 +146,7 @@ class CrashReportTests(unittest.TestCase):
         self.assertEqual(crash_report_storage_problem(self.config), 'it is not a directory')
         self.directory.unlink()
         self.directory.mkdir()
-        with patch('server.crash_reports.os.access', return_value=False):
+        with patch('server.shared.crash_reports.os.access', return_value=False):
             self.assertEqual(crash_report_storage_problem(self.config), 'this process may not write to it')
         with self.assertNoLogs('petz', 'WARNING'):
             self.assertIsNone(warn_crash_report_storage(self.config))

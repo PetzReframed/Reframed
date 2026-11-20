@@ -8,7 +8,7 @@ test('sole-owned original Alley PetzInfo deletes its loaded native members and i
  const root=fileURLToPath(new URL('../..',import.meta.url)),python=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;
  if(!existsSync(python)||!existsSync(`${root}/resources/petz/index.json`)){context.skip('Imported original resources and project Python required');return;}
  const run=spawnSync(python,['-c',
-  "import json;from dataclasses import asdict;from petz.import_assets import load_project_assets;from petz.scp import ScriptLibrary;from petz.native_texture_resources import native_startup_resource_packet;from petz.native_state_name_resources import native_state_name_sources;s=load_project_assets();print(json.dumps(dict(startup=native_startup_resource_packet(s,'cat-767cdc04a0d124a6'),names=native_state_name_sources(s),commands=[asdict(v) for v in ScriptLibrary(s).specs()],adoption=None)))"
+  "import json;from dataclasses import asdict;from server.petz.import_assets import load_project_assets;from server.petz.scp import ScriptLibrary;from server.petz.native_texture_resources import native_startup_resource_packet;from server.petz.native_state_name_resources import native_state_name_sources;s=load_project_assets();print(json.dumps(dict(startup=native_startup_resource_packet(s,'cat-767cdc04a0d124a6'),names=native_state_name_sources(s),commands=[asdict(v) for v in ScriptLibrary(s).specs()],adoption=None)))"
  ],{cwd:root,encoding:'utf8',maxBuffer:48*1024*1024});assert.equal(run.status,0,run.stderr);
  await runNativeStartupFixture({source:JSON.parse(run.stdout),assert,digest:b=>createHash('sha256').update(b).digest('hex')},'inactive',false,
   async({world,heap,actor,provider})=>{

@@ -47,9 +47,9 @@ class LegacySnowGlobeSource(unittest.TestCase):
   # The cdecl argument remains pushed during the load: -4+1c = saved-this18.
   self.assertEqual(-4+0x1c,0x18);self.assertNotEqual(-4+0x1c,0x1c)
  def test_all_original_group_counts_and_particles_decode(self):
-  from petz.import_assets import load_project_assets
-  from petz.legacy_filmstrip import legacy_filmstrip_sprite
-  from petz.ui_assets import decode_ui_sprite
+  from server.petz.import_assets import load_project_assets
+  from server.petz.legacy_filmstrip import legacy_filmstrip_sprite
+  from server.petz.ui_assets import decode_ui_sprite
   a=load_project_assets();p=a.pe(a.resource_root/'Toyz/Snow Globe.toy')
   expected={'SNOW_GLOBE_X1':{'DroppedA':66,'GrabbedA':1,'RestingA':1,'HoldToShake':30,'ShakeCycle':14,'ShakeToHold':22},'SNOW_GLOBE_X1_AWAY':{'AwayA':5}}
   for i,n in enumerate([8,7,7,7,5,6],1):expected['SNOWFLAKE_X'+str(i)]={'Dropping':60,'Melting':n}

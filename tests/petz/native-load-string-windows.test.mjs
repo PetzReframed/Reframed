@@ -12,8 +12,8 @@ test('shared LoadStringA matches live Windows for missing, empty, wide IDs and c
 import ctypes,json,os
 from pathlib import Path
 from ctypes import wintypes
-from petz.assets import AssetStore
-from petz.native_state_name_resources import native_state_name_sources
+from server.petz.assets import AssetStore
+from server.petz.native_state_name_resources import native_state_name_sources
 root=Path(os.environ['PETZ_GAME_DIR'])
 k=ctypes.WinDLL('kernel32',use_last_error=True);u=ctypes.WinDLL('user32',use_last_error=True)
 k.LoadLibraryExW.argtypes=[wintypes.LPCWSTR,wintypes.HANDLE,wintypes.DWORD];k.LoadLibraryExW.restype=wintypes.HMODULE

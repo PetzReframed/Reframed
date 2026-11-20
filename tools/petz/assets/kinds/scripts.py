@@ -1,7 +1,7 @@
 """SCP resources, the behaviour scripts, byte for byte under their own names: scripts/<NAME>.scp.
 
 A binary script library (header "PFM_[V2.001]..."): the actions and their compiled scripts that ScriptSprite loads
-and petz/scp.py decodes. Kept exactly as shipped; it is not a text format.
+and server/petz/scp.py decodes. Kept exactly as shipped; it is not a text format.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from tools.petz.assets.kinds import _named_files
 KIND = "scripts"
 EXTENSIONS = {"SCP": ".scp"}
 TYPES = tuple(EXTENSIONS)
-README = "scripts/<NAME>.scp: compiled behaviour script libraries (SCP), binary, byte for byte (decoder: petz/scp.py)."
+README = "scripts/<NAME>.scp: compiled behaviour script libraries (SCP), binary, byte for byte (decoder: server/petz/scp.py)."
 
 
 def to_files(entries: list) -> dict:

@@ -1,9 +1,9 @@
 import base64
 import unittest
-from petz.import_assets import load_project_assets
-from petz.native_family_room_toy_resources import native_family_room_toy_resource_packet
-from petz.legacy_filmstrip import legacy_filmstrip_sprite
-from petz.ballz_version_conversion import ballz_version15
+from server.petz.import_assets import load_project_assets
+from server.petz.native_family_room_toy_resources import native_family_room_toy_resource_packet
+from server.petz.legacy_filmstrip import legacy_filmstrip_sprite
+from server.petz.ballz_version_conversion import ballz_version15
 
 class FamilyRoomToyResourceTests(unittest.TestCase):
     def test_all_original_resource_modules(self):

@@ -3,7 +3,7 @@ from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
-import petz.native_application_bundle as C
+import server.petz.native_application_bundle as C
 
 ROOT=Path(__file__).resolve().parents[2]
 enc=lambda b:base64.b64encode(b).decode()

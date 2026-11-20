@@ -5,8 +5,8 @@ observer only; no native state writes. Owned600-second process watchdog.
 import argparse,base64,hashlib,json,os,subprocess,sys,threading,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from server.server import handler_for,PetzHTTPServer
-from petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
 from tests.petz.native_case_motion_observer import instrument,accept,accept_native20,PANEL
 from tests.petz.check_browser_native_scene_soak import Session
 from tests.petz.check_browser_native_case_camera_bar import STATE,centre,hashes

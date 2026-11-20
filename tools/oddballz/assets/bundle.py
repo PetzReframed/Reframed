@@ -19,7 +19,7 @@ row's "parts" are the tree's records of each), and its texture as a picture; the
 animations serve every creature. "hatchable" lists the creatures that hatch (milestone 6), each with its LNZ (padded),
 its egg's script library (creatures/<code>/...) and the textures it names; "cursors" the program's cursor resources by
 number, the item "cursors" their .cur files one after another ("parts": the size and SHA-256 of each). The server sends
-the folder only when the game chooser is on (server/server.py).
+the folder only when the game chooser is on (server/shared/server.py).
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from pathlib import Path
 import re
 import struct
 
-from oddballz.win16 import dialog_bytes, strings_bytes
+from server.oddballz.win16 import dialog_bytes, strings_bytes
 
 from tools.petz.assets.pictures import expand, palettes
 from tools.petz.assets.kinds import state_names

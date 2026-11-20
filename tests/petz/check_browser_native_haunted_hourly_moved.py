@@ -4,8 +4,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 import argparse,hashlib,json,subprocess,threading,time,traceback
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_salon_towel import activated_start,finish_page,close_context
 from tests.petz.native_application_context import native,application_worker
 from tests.petz.check_browser_native_goto import AREA,travel
@@ -20,7 +20,7 @@ CALL="async(R,C,G,a)=>(await import('/__gift/fixture.mjs'))[a.method](R,a.value)
 class Incomplete(Exception):pass
 
 def child(a):
- out=a.out;paths=[*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('web').rglob('*.json'),*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('petz').rglob('*.py'),*ROOT.joinpath('tests').glob('*.py'),*[HERE/name for name in INPUTS]]
+ out=a.out;paths=[*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('web').rglob('*.json'),*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('server').rglob('*.py'),*ROOT.joinpath('tests').glob('*.py'),*[HERE/name for name in INPUTS]]
  pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in paths}
  served={n:v.encode()for n,v in sources().items()};served.update({route:(HERE/name).read_bytes() for route,name in SERVED_INPUTS.items()})
  proof={'before':pins(),'servedSha256':{n:hashlib.sha256(b).hexdigest()for n,b in served.items()}};e={'status':'running','scope':__doc__}

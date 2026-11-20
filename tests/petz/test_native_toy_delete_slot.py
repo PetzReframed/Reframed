@@ -11,7 +11,7 @@ AlpoSprite::PlaySoundIndex 4a8c90 (ordinal 5675) at +2a4."""
 import os, struct, unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
-from petz.import_assets import load_project_assets
+from server.petz.import_assets import load_project_assets
 
 BASE = 0x10000000
 GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')

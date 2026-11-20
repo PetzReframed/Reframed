@@ -6,7 +6,7 @@ import json
 from pathlib import Path, PurePosixPath
 
 # The tree of named asset files is resources/petz/ itself. The files the runtime reads are built from it into the
-# asset directory (petz.asset_root.ASSET_ROOT, build/resources/petz by default), never into resources/petz/.
+# asset directory (server.petz.asset_root.ASSET_ROOT, build/resources/petz by default), never into resources/petz/.
 GAME_ROOT = Path(__file__).resolve().parents[3] / "resources" / "petz"
 
 # Whole modules with a fixed place. Order = storage order for duplicates (an earlier module keeps the copy).

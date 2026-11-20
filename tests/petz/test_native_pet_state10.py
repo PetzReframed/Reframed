@@ -8,8 +8,8 @@ import unittest
 import capstone
 import pefile
 
-from petz.assets import PeFile
-from petz.scp import ScpFile, command_table
+from server.petz.assets import PeFile
+from server.petz.scp import ScpFile, command_table
 
 
 @unittest.skipUnless(os.environ.get("PETZ_GAME_DIR"), "Set PETZ_GAME_DIR for original State10 evidence")

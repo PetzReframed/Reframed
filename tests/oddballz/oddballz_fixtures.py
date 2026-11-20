@@ -8,7 +8,7 @@ import functools
 import struct
 import zlib
 
-from oddballz.installshield import DISTANCE_BITS, HEADER, LENGTH_BASE, LENGTH_BITS, LENGTH_EXTRA, LITERAL_BITS, SIGNATURE
+from server.oddballz.installshield import DISTANCE_BITS, HEADER, LENGTH_BASE, LENGTH_BITS, LENGTH_EXTRA, LITERAL_BITS, SIGNATURE
 
 
 class Bits:
@@ -136,7 +136,7 @@ def archive(files: list, split: int | None = None) -> list:
 
 
 def cabinet_checksum(data: bytes, seed: int = 0) -> int:
-    """The cabinet checksum written out the long way (a second writing of oddballz.cabinet.checksum): every whole
+    """The cabinet checksum written out the long way (a second writing of server.oddballz.cabinet.checksum): every whole
     4-byte group as a little-endian word, exclusive-or'd into seed; then the 1 to 3 bytes left over as one number, the
     first of them highest."""
     value, whole = seed, len(data) - len(data) % 4

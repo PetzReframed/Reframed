@@ -11,7 +11,7 @@ const root=fileURLToPath(new URL('../..',import.meta.url));
 function originalResources(context){
  const python=`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`,game=process.env.PETZ_GAME_DIR??'D:/Others/Petz 5';
  if(!existsSync(python)||!existsSync(`${game}/Resource/Petz 5 Rez.dll`)){context.skip('Petz 5 installation and project Python required');return null;}
- const result=spawnSync(python,['-c','import json,sys;from pathlib import Path;from petz.native_voice_resources import native_voice_resources;print(json.dumps(native_voice_resources(Path(sys.argv[1])/"Resource")))',game],{cwd:root,encoding:'utf8'});assert.equal(result.status,0,result.stderr);
+ const result=spawnSync(python,['-c','import json,sys;from pathlib import Path;from server.petz.native_voice_resources import native_voice_resources;print(json.dumps(native_voice_resources(Path(sys.argv[1])/"Resource")))',game],{cwd:root,encoding:'utf8'});assert.equal(result.status,0,result.stderr);
  return JSON.parse(result.stdout).map(r=>Uint8Array.from(Buffer.from(r.bytes,'base64')));
 }
 // The production page's stack scratch providers (as the toy soak installs them).

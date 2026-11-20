@@ -101,7 +101,7 @@ class ProjectFontPacketTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "Windows GDI required")
     def test_the_tree_raster_fonts_are_what_the_converter_makes(self):
-        from petz.native_font_resources import native_font_resource_packet
+        from server.petz.native_font_resources import native_font_resource_packet
         made = native_font_resource_packet((1,), (0, 1, 2, 3), system=True)["fonts"]
         self.assertEqual([fonts._label(font) for font in made], ["MS Sans Serif size 1", "MS Sans Serif size 1 bold", "MS Sans Serif size 1 italic",
                                                                  "MS Sans Serif size 1 bold italic", "System (stock 13)"])

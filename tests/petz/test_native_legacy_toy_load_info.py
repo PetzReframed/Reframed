@@ -8,8 +8,8 @@ import struct
 import unittest
 import pefile
 
-from petz.additional_assets import load_identity
-from petz.assets import PeFile
+from server.petz.additional_assets import load_identity
+from server.petz.assets import PeFile
 from tools.petz.assets.source import game_file
 
 

@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {createNativeSnowSceneResourcesFromPayload as create} from '../../web/petz/native-snow-scene-resources.js';
 import {createNativeResourceModuleRegistry} from '../../web/petz/native-texture-resources.js';
 const root=fileURLToPath(new URL('../..',import.meta.url));
-const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_snow_scene_resources import native_snow_scene_resource_packet;print(json.dumps(native_snow_scene_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024});
+const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from server.petz.import_assets import load_project_assets;from server.petz.native_snow_scene_resources import native_snow_scene_resource_packet;print(json.dumps(native_snow_scene_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024});
 assert.equal(result.status,0,result.stderr);const payload=JSON.parse(result.stdout);
 test('all original Snow Scene resources preserve canonical module, handles, bytes and balanced leases',async()=>{
  const moduleRegistry=createNativeResourceModuleRegistry(),first=await create({payload,moduleRegistry}),again=await create({payload,moduleRegistry});

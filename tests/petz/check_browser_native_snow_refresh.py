@@ -12,8 +12,8 @@ from pathlib import Path
 import threading
 
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_snow_inventory import STATE, RETIRED, validate
 from tests.petz.check_browser_native_options import start, EFFECTIVE_STORAGE
 from tests.petz.check_browser_native_goto import AREA, travel
@@ -93,7 +93,7 @@ def run(browser, origin, runtime, species=None):
     artifact = ROOT/'local'/f'{prefix}-attempt{attempt}'
     artifact.mkdir(parents=True, exist_ok=False)
     def source_hashes():
-        paths = sorted((ROOT/'web').glob('*.js')) + [Path(__file__),
+        paths = sorted((ROOT/'web').rglob('*.js')) + [Path(__file__),
             ROOT/'tests/petz/check_browser_native_snow_inventory.py', ROOT/'tests/petz/native_species_installation.py']
         return {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     provenance = {'before': source_hashes(), 'runtime': runtime, 'mode': mode}

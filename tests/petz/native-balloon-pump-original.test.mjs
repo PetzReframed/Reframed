@@ -17,7 +17,7 @@ const circus={container:'Area/Circus.env',sha256:'3e38b03c3bc5c99e71a8027bbc93da
 test('all original Balloon colors and actual Pump/dial films inflate, burst, detach and retire',{skip:!process.env.PETZ_GAME_DIR},context=>{
  const extracted=spawnSync('.venv/Scripts/python.exe',['-c',`import os,json,base64,hashlib
 from pathlib import Path
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 root=Path(os.environ['PETZ_GAME_DIR'])/'Resource';out={}
 for name in ['Area/Circus.env']+['Toyz/'+c+' Balloon.toy' for c in ['Red','Green','Blue']]:
  p=PeFile(root/name);out[name]={str(r.kind)+'/'+str(r.name):base64.b64encode(p.data[r.offset:r.offset+r.size]).decode() for r in p.resources if str(r.kind) in ['SPR','6']}

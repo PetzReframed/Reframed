@@ -81,7 +81,7 @@ test('DLL wrapper deletes its supplied owned library after parser return',()=>{
 test('all 32 original breed descriptors execute from unchanged RT_STRING and RCDATA bytes',{skip:!existsSync('resources/petz/index.json')},()=>{
   const rows=JSON.parse(execFileSync('.venv/Scripts/python.exe',['-c',`import json,base64
 from pathlib import PureWindowsPath
-from petz.import_assets import load_project_assets
+from server.petz.import_assets import load_project_assets
 s=load_project_assets()
 print(json.dumps([dict(path=str(PureWindowsPath('C:/Petz/Resource',path.relative_to(s.resource_root))),strings=base64.b64encode(s.pe(path).get('6','63')).decode(),data=base64.b64encode(s.pe(path).get('10','1003')).decode()) for _,path in s.breeds.values()]))`],{encoding:'utf8'}));
   assert.equal(rows.length,32);

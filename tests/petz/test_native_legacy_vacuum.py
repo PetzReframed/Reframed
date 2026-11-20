@@ -30,9 +30,9 @@ class LegacyVacuumSource(unittest.TestCase):
   self.assertEqual(p.get_data(0x12f5,3),bytes.fromhex('83ec2c'));self.assertEqual(p.get_data(0x14f5,6),bytes.fromhex('81eca0000000'))
   self.assertEqual(p.get_data(0x1a63,6),bytes.fromhex('c70600000000'))
  def test_actual_original_main_and_away_animation_groups(self):
-  from petz.import_assets import load_project_assets
-  from petz.legacy_filmstrip import legacy_filmstrip_sprite
-  from petz.ui_assets import decode_ui_sprite
+  from server.petz.import_assets import load_project_assets
+  from server.petz.legacy_filmstrip import legacy_filmstrip_sprite
+  from server.petz.ui_assets import decode_ui_sprite
   a=load_project_assets();p=a.pe(a.resource_root/'Toyz/Vacuum.toy')
   expected={'VACUUM_X1':{'DroppedA':10,'GrabbedA':10,'RestingA':1,'Cleaning':20},'VACUUM_X1_AWAY':{'AwayA':5}}
   for name,groups in expected.items():self.assertEqual({k:len(v)for k,v in decode_ui_sprite(legacy_filmstrip_sprite(p.get('FLH',name),p.get('FLM',name))).items()},groups)

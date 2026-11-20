@@ -6,8 +6,8 @@ ROOT=Path(__file__).resolve().parents[2];HERE=Path(__file__).resolve().parent;sy
 from tests.petz.native_arabia_contained_source import sources
 from tests.petz.native_arabia_contained_gameplay import run
 from playwright.sync_api import sync_playwright
-from server.server import handler_for,PetzHTTPServer
-from petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
 from tests.petz.check_browser_native_salon_towel import activated_start
 from tests.petz.check_browser_native_goto import AREA
 from tests.petz.native_back_yard_blinds_travel import travel_room
@@ -18,7 +18,7 @@ from tests.petz.check_browser_native_photo import wait_ticks
 INPUTS=[HERE/'check_browser_native_arabia_contained.py',HERE/'native_arabia_contained_gameplay.py',HERE/'native_arabia_contained_source.py',HERE/'native_arabia_contained_oracle.py',HERE/'native_arabia_contained_public_setup.py',HERE/'native_arabia_contained_case_parking.py',HERE/'native_arabia_contained_target_pickup.py',HERE/'native-arabia-contained-control.mjs',HERE/'native-arabia-contained-observer.mjs',HERE/'native-arabia-contained-persistence.mjs',HERE/'native-arabia-contained-genie-handle.mjs',HERE/'test_native_arabia_contained_candidate.py',HERE/'test_native_arabia_contained_persistence.py',HERE/'test_native_arabia_contained_public_setup.py',HERE/'test_native_arabia_contained_case_parking.py',HERE/'test_native_arabia_contained_control_source.py',HERE/'test_native_arabia_contained_target_pickup.py',HERE/'native-arabia-contained-control.test.mjs',HERE/'native-arabia-contained-observer.test.mjs',HERE/'native-arabia-contained-persistence.test.mjs',HERE/'native-arabia-contained-genie-handle.test.mjs']
 
 def pins():
-    paths=[*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('web/content').rglob('*.*'),*ROOT.joinpath('petz').rglob('*.py'),*ROOT.joinpath('tests').glob('*.py'),*INPUTS]
+    paths=[*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('web/content').rglob('*.*'),*ROOT.joinpath('server').rglob('*.py'),*ROOT.joinpath('tests').glob('*.py'),*INPUTS]
     return{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(set(paths))}
 def child(a):
     out=a.out;before=pins();(out/'pins-before.json').write_text(json.dumps(before,indent=2));body=sources();observer=(HERE/'native-arabia-contained-observer.mjs').read_text().replace("'../../web/","'/")

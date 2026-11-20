@@ -7,8 +7,8 @@ from pathlib import Path
 import struct
 import unittest
 
-from petz.assets import AssetError
-from petz.native_help_resources import (HELP_CONTENTS_FILE, HELP_FILE, HELP_FORMAT, context_hash, convert_help,
+from server.petz.assets import AssetError
+from server.petz.native_help_resources import (HELP_CONTENTS_FILE, HELP_FILE, HELP_FORMAT, context_hash, convert_help,
                                         scan_dword, scan_int, scan_long, scan_word)
 
 HLP_SHA256 = "fae8af2fe7b6dd8a9ce0d6b5569e663b052df55176c47a0dec2e3bf57cd8c548"

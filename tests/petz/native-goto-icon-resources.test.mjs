@@ -6,7 +6,7 @@ import {createNativeGotoIconResourcesFromPayload as create} from '../../web/petz
 import {createNativeResourceModuleRegistry,validateNativeResourceBitmap} from '../../web/petz/native-texture-resources.js';
 const root=fileURLToPath(new URL('../..',import.meta.url));
 const python=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;
-const run=spawnSync(python,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_goto_icon_resources import native_goto_icon_resource_packet;print(json.dumps(native_goto_icon_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8'});
+const run=spawnSync(python,['-c','import json;from server.petz.import_assets import load_project_assets;from server.petz.native_goto_icon_resources import native_goto_icon_resource_packet;print(json.dumps(native_goto_icon_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8'});
 assert.equal(run.status,0,run.stderr);const payload=JSON.parse(run.stdout);
 test('original Goto icons join the common module with exact bytes and independent leases',async()=>{
  const moduleRegistry=createNativeResourceModuleRegistry(),a=await create({payload,moduleRegistry}),b=await create({payload,moduleRegistry});

@@ -4,8 +4,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 import argparse,re,os,hashlib,json,subprocess,threading,time,traceback
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_salon_towel import activated_start,finish_page,close_context
 from tests.petz.native_application_context import application_worker
 from tests.petz.native_manual_close import request_close
@@ -39,7 +39,7 @@ def phone_style(look):
   'list':pick(look['list'],'className','fontFamily','fontWeight','color','backgroundColor','boxShadow','paddingTop','paddingRight','paddingBottom','paddingLeft','overflowY'),'link':pick(look['link'],'color','textDecorationLine','cursor'),'ok':pick(look['ok'],'className','boxShadow','backgroundColor')}
 
 def child(a):
- out=a.out;result={'status':'running','scope':__doc__,'runtime':a.runtime};paths=[*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('web/content').rglob('*.json'),*ROOT.joinpath('web/content').rglob('*.md'),*ROOT.joinpath('petz').rglob('*.py'),*ROOT.joinpath('tests').glob('*.py'),Path(__file__).resolve()]
+ out=a.out;result={'status':'running','scope':__doc__,'runtime':a.runtime};paths=[*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('web/content').rglob('*.json'),*ROOT.joinpath('web/content').rglob('*.md'),*ROOT.joinpath('server').rglob('*.py'),*ROOT.joinpath('tests').glob('*.py'),Path(__file__).resolve()]
  pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in paths};proof={'before':pins()};(out/'checker.py').write_bytes(Path(__file__).read_bytes())
  def save():
   (out/'evidence.json').write_text(json.dumps(result,indent=2,default=str),encoding='utf8');(out/'pins.json').write_text(json.dumps(proof,indent=2),encoding='utf8')

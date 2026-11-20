@@ -2,7 +2,7 @@ import os,unittest,struct
 from pathlib import Path
 from hashlib import sha256
 import pefile
-from petz.native_family_room_toy_inventory import INVENTORY
+from server.petz.native_family_room_toy_inventory import INVENTORY
 
 # Sprite_TBox 4a28b0..4a4f50, Sprite_Trea 4a4870..4a49fb and the eleven treat box
 # modules that reuse them. Bacon Treat Box and Spider Snacks Box (a newer SDK)

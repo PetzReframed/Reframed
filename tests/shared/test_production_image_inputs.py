@@ -53,7 +53,7 @@ class ImageInputsTests(unittest.TestCase):
     def test_private_image_checks_the_retail_oddballz_bundle_in_both_chooser_modes(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text()
         checkout = re.search(r'sparse-checkout:\s*\|\n((?:[ ]{12}[^\n]*\n)+)', workflow)[1].split()
-        self.assertTrue({'resources/oddballz', 'oddballz'} <= set(checkout))
+        self.assertTrue({'resources/oddballz', 'server'} <= set(checkout))
         package = workflow.index('-m tools.oddballz.assets bundle --include-food')
         export = workflow.index('--oddballz-bundle "$READY_WORK/oddballz"')
         image = workflow.index('docker buildx build')
@@ -86,8 +86,8 @@ class ImageInputsTests(unittest.TestCase):
         # The committed named asset tree is built into the files the export reads (Petz5Reframed-Docs asset-layout.md).
         self.assertIn("(root/'index.json').is_file()", workflow)
         tree = workflow.index('-m tools.petz.assets build --out "$READY_WORK/built-assets"')
-        self.assertIn('-m petz.runtime_assets --assets-dir "$READY_WORK/built-assets"', workflow)
-        export = workflow.index('-m petz.runtime_assets')
+        self.assertIn('-m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets"', workflow)
+        export = workflow.index('-m server.petz.runtime_assets')
         compress = workflow.index('-m tools.shared.prepare_http_compression')
         build = workflow.index('docker buildx build')
         smoke = workflow.index('deploy/smoke.py')
@@ -140,7 +140,7 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('workflow_dispatch:', workflow)
         self.assertIn('environment: original-assets-validation', workflow)
         self.assertIn('self-hosted', workflow)
-        export = workflow.index('-m petz.runtime_assets')
+        export = workflow.index('-m server.petz.runtime_assets')
         compress = workflow.index('-m tools.shared.prepare_http_compression')
         build = workflow.index('docker compose up --build')
         self.assertLess(export, compress)
@@ -172,7 +172,7 @@ class ImageInputsTests(unittest.TestCase):
         for source, sidecars in (('native-application', ''), ('help', '/help'), ('oddballz/bundle', '/oddballz')):
             self.assertIn(f'--root /check/assets/{source} --out /check/http-compression{sidecars} --verify', check)
         self.assertNotIn('voice', docker)
-        self.assertTrue((ROOT / 'petz' / 'voice_engine_files.py').is_file() and allowed('petz/voice_engine_files.py'))
+        self.assertTrue((ROOT / 'server' / 'petz' / 'voice_engine_files.py').is_file() and allowed('server/petz/voice_engine_files.py'))
         self.assertIn('PETZ_VOICE_ENGINE_DIR: /data/voice', (ROOT / 'compose.yaml').read_text())
         self.assertIn('COPY --from=asset-brotli-check', docker.split('AS ready', 1)[1])
         self.assertIn("CompressionIndex(Path('/app/assets/help'), Path('/app/asset-compression/help'), 'help')", docker)

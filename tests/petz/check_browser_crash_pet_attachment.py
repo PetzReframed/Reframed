@@ -5,11 +5,11 @@ from types import SimpleNamespace
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
-from server.crash_reports import CrashReportConfig
-from server.server import PetzHTTPServer,handler_for
+from server.shared.crash_reports import CrashReportConfig
+from server.shared.server import PetzHTTPServer,handler_for
 
 def child(args):
- paths=[*(p for p in ROOT.joinpath('web').rglob('*') if p.is_file() and p.suffix in ('.js','.wasm','.json')),*ROOT.joinpath('petz').rglob('*.py'),ROOT/'tests/petz/browser-file-library.test.js',Path(__file__).resolve()]
+ paths=[*(p for p in ROOT.joinpath('web').rglob('*') if p.is_file() and p.suffix in ('.js','.wasm','.json')),*ROOT.joinpath('server').rglob('*.py'),ROOT/'tests/petz/browser-file-library.test.js',Path(__file__).resolve()]
  pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
  proof={'before':pins()};result={'status':'running'}
  try:

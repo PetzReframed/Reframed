@@ -3,11 +3,11 @@ import os,re
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
-from petz.assets import AssetStore
-from petz.native_application_icon_resources import native_application_icon_sources
-from petz.native_font_resources import native_font_resource_packet
-from petz.native_application_splash_resources import native_application_splash_sources
-from petz.native_application_ui_resources import native_application_ui_sources
+from server.petz.assets import AssetStore
+from server.petz.native_application_icon_resources import native_application_icon_sources
+from server.petz.native_font_resources import native_font_resource_packet
+from server.petz.native_application_splash_resources import native_application_splash_sources
+from server.petz.native_application_ui_resources import native_application_ui_sources
 ROOT=Path(__file__).parents[2];ORIGIN='http://127.0.0.1:49331'
 def main():
  assets=AssetStore(Path(os.environ['PETZ_GAME_DIR']));packet={'icon':native_application_icon_sources(assets),'ui':native_application_ui_sources(assets),'splash':native_application_splash_sources(assets),'fonts':native_font_resource_packet(sizes=(),styles=(),splash=True)}

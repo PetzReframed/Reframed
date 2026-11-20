@@ -1,4 +1,4 @@
-// Fixed BDT layout shared by petz/assets.py animation_frames and orientation.
+// Fixed BDT layout shared by server/petz/assets.py animation_frames and orientation.
 // Native cache validation owns declared size, version and signature checks.
 const GROUP_HEADER_SIZE = 84;
 const FRAME_HEADER_SIZE = 14;

@@ -10,8 +10,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_paint import STATE as PAINT_STATE
 from tests.petz.check_browser_native_options import menu
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
@@ -283,7 +283,7 @@ def close_context(context, result, out):
 start=activated_start
 
 def pins(pet_name):
-    paths = [*ROOT.joinpath('web').rglob('*.js'), *ROOT.joinpath('petz').rglob('*.py'),
+    paths = [*ROOT.joinpath('web').rglob('*.js'), *ROOT.joinpath('server').rglob('*.py'),
              *ROOT.joinpath('tests').glob('*.py'), Path(__file__),
              ROOT / 'web/content/ui-en.json']
     from tests.petz.fixture_pets import fixture_pet_path

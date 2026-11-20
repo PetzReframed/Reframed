@@ -161,7 +161,7 @@ test("installed cat and dog Ballz Info plus Color Override rows retain their nat
     context.skip("Imported resources or project Python interpreter unavailable"); return;
   }
   const result = spawnSync(python, ["-c", [
-    "import json", "from petz.import_assets import load_project_assets", "s=load_project_assets(); result=[]; seen=set()",
+    "import json", "from server.petz.import_assets import load_project_assets", "s=load_project_assets(); result=[]; seen=set()",
     "for identity,(species,path) in s.breeds.items():",
     " if species in seen: continue", " seen.add(species)",
     " resource,sections=s.breed_definition(identity,variation_seed=0)",

@@ -9,7 +9,7 @@ import {nativeWildWestAreaTables,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web
 import * as initialization from '../../web/petz/native-wild-west-area-initialization.js';
 
 test('original Wild West pump horizon correction preserves every other authored byte and query boundary',{skip:!process.env.PETZ_GAME_DIR},()=>{
- const result=spawnSync('.venv/Scripts/python.exe',['-c',"import os,json,base64,hashlib;from pathlib import Path;from petz.assets import PeFile;p=Path(os.environ['PETZ_GAME_DIR'])/'Resource/Area/Wild West.env';before=hashlib.sha256(p.read_bytes()).hexdigest();data=PeFile(p).get('SRF','WILDWEST');print(json.dumps({'before':before,'after':hashlib.sha256(p.read_bytes()).hexdigest(),'data':base64.b64encode(data).decode()}))"],{encoding:'utf8'});
+ const result=spawnSync('.venv/Scripts/python.exe',['-c',"import os,json,base64,hashlib;from pathlib import Path;from server.petz.assets import PeFile;p=Path(os.environ['PETZ_GAME_DIR'])/'Resource/Area/Wild West.env';before=hashlib.sha256(p.read_bytes()).hexdigest();data=PeFile(p).get('SRF','WILDWEST');print(json.dumps({'before':before,'after':hashlib.sha256(p.read_bytes()).hexdigest(),'data':base64.b64encode(data).decode()}))"],{encoding:'utf8'});
  assert.equal(result.status,0,result.stderr);const source=JSON.parse(result.stdout);assert.equal(source.before,NATIVE_WILD_WEST_MODULE_SHA256);assert.equal(source.after,source.before);
  const bytes=new Uint8Array(Buffer.from(source.data,'base64')),input=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),divisor=input.getInt32(0,true),rows=input.getInt32(4,true),columns=input.getInt32(8,true);
  assert.deepEqual([divisor,rows,columns,bytes.length],[8,96,128,13324]);

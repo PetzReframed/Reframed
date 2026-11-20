@@ -21,8 +21,8 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.petz.native_checkpoint_options import checkpoint_option
@@ -295,7 +295,7 @@ def scenario_main():
 
 
 def pins():
- paths=list((ROOT/'web').glob('*.js'))+list((ROOT/'web').glob('*.wasm'))+list((ROOT/'web/content').rglob('*.json'))+list((ROOT/'petz').rglob('*.py'))+list((ROOT/'tests').glob('*.py'))+list((ROOT/'tests').glob('*.js'))+list((ROOT/'tests').glob('*.mjs'))+[HERE/n for n in OWNED.values()]+[Path(__file__),ROOT/'local/browser-family-input/native-family.pet',ROOT/'local/browser-family-input/family.json']
+ paths=list((ROOT/'web').rglob('*.js'))+list((ROOT/'web').rglob('*.wasm'))+list((ROOT/'web/content').rglob('*.json'))+list((ROOT/'server').rglob('*.py'))+list((ROOT/'tests').rglob('*.py'))+list((ROOT/'tests').rglob('*.js'))+list((ROOT/'tests').rglob('*.mjs'))+[HERE/n for n in OWNED.values()]+[Path(__file__),ROOT/'local/browser-family-input/native-family.pet',ROOT/'local/browser-family-input/family.json']
  return{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in sorted(set(paths))}
 
 def child(a):

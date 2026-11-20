@@ -123,9 +123,9 @@ class LegacySunflowerSeedsSource(unittest.TestCase):
   names=lambda pe,va:[pe.get_string_at_rva(pe.get_dword_at_rva(va-0x400000+4*k)-0x400000).decode()for k in range(18)]
   for a,b in[(0x61ffe8,0x646a4c),(0x620030,0x646a94),(0x620078,0x646adc)]:self.assertEqual(names(p3,a),names(p5,b))
   bloom=names(p3,0x620030);planted=names(p3,0x620078);self.assertEqual([bloom[0],bloom[6],bloom[12]],['BloomAA','BloomBA','BloomCA']);self.assertEqual(planted[4:6],['PlantedDE','PlantedDF'])
-  from petz.assets import PeFile
-  from petz.legacy_filmstrip import legacy_filmstrip_sprite
-  from petz.ui_assets import decode_ui_sprite
+  from server.petz.assets import PeFile
+  from server.petz.legacy_filmstrip import legacy_filmstrip_sprite
+  from server.petz.ui_assets import decode_ui_sprite
   pe=PeFile(SOURCE);film=decode_ui_sprite(legacy_filmstrip_sprite(pe.get('FLH','SEED_S1'),pe.get('FLM','SEED_S1')))
   for name in['BloomAA','BloomBA','BloomCA','PlantedDE','PlantedDF']:self.assertNotIn(name,film)
   for v in'ABC':
@@ -142,8 +142,8 @@ class LegacySunflowerSeedsSource(unittest.TestCase):
  def test_candidate_preserves_original_rows_and_derives_exact_sprites(self):
   path=ROOT/'tests/petz/fixtures/legacy-sunflower-seeds-candidate/inventory.json'
   if not path.exists():self.skipTest('Sunflower Seeds candidate inventory has not been prepared')
-  from petz.assets import PeFile
-  from petz.legacy_filmstrip import legacy_filmstrip_sprite
+  from server.petz.assets import PeFile
+  from server.petz.legacy_filmstrip import legacy_filmstrip_sprite
   row=json.loads(path.read_text())[0];pe=PeFile(SOURCE);self.assertEqual((row['container'],row['sha256'],row['size']),('Toyz/Sunflower Seeds.toy',SHA,SOURCE.stat().st_size))
   originals=[x for x in row['resources']if 'conversion'not in x];self.assertEqual(len(originals),len(pe.resources))
   self.assertEqual(sorted(x['name']for x in row['resources']if 'conversion'in x),['SBOX_S1','SBOX_S1_AWAY','SEED_S1','SEED_S1_AWAY'])

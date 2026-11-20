@@ -4,10 +4,10 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from petz.assets import AssetError, Resource
-from petz.import_assets import load_project_assets
-from petz.native_texture_resources import native_lnz_resource_packet, native_texture_resource_packet
-from petz.textures import TextureLibrary
+from server.petz.assets import AssetError, Resource
+from server.petz.import_assets import load_project_assets
+from server.petz.native_texture_resources import native_lnz_resource_packet, native_texture_resource_packet
+from server.petz.textures import TextureLibrary
 from tools.petz.assets.source import game_file
 
 
@@ -110,7 +110,7 @@ class NativeLnzResourceProviderTests(unittest.TestCase):
                 native_lnz_resource_packet(store, store.breed_id)
         for constant in ("MAX_RESOURCE_BYTES", "MAX_TOTAL_BYTES", "MAX_RESOURCES", "MAX_MODULE_BYTES"):
             store = Store()
-            with self.subTest(constant=constant), patch(f"petz.native_texture_resources.{constant}", 1):
+            with self.subTest(constant=constant), patch(f"server.petz.native_texture_resources.{constant}", 1):
                 with self.assertRaises(AssetError):
                     native_lnz_resource_packet(store, store.breed_id)
 

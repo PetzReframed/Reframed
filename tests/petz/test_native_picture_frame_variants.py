@@ -6,7 +6,7 @@ from pathlib import Path
 import struct
 import unittest
 import pefile
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 
 ROWS = {
     'Yellow': ('04e6fedf42ef597a4b1f9d95237f5afddab5c520370be30693cb40c8d468d3fb','Y1',4,'10729e73c3d372e27b1e71ee96a931cfc3c7e5a81131db0aee8806b8fe3f5657'),

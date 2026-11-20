@@ -10,7 +10,7 @@ import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-f
 import {createNativeToyUpdateVirtuals} from '../../web/petz/native-toy-update-virtuals.js';
 import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 import {createNativeFamilyRoomToyPhases} from '../../web/petz/native-family-room-toy-phases.js';
-const input=process.env.PETZ_GAME_DIR?spawnSync('.venv/Scripts/python.exe',['-c',"import os,base64;from pathlib import Path;from petz.assets import PeFile;print(base64.b64encode(PeFile(Path(os.environ['PETZ_GAME_DIR'])/'Resource/Toyz/Pirate Skull.toy').get('SPR','BALL_S3')).decode())"],{encoding:'utf8'}):null;
+const input=process.env.PETZ_GAME_DIR?spawnSync('.venv/Scripts/python.exe',['-c',"import os,base64;from pathlib import Path;from server.petz.assets import PeFile;print(base64.b64encode(PeFile(Path(os.environ['PETZ_GAME_DIR'])/'Resource/Toyz/Pirate Skull.toy').get('SPR','BALL_S3')).decode())"],{encoding:'utf8'}):null;
 function fixture(realRefresh=false){
  assert.equal(input.status,0,input.stderr);const bytes=Buffer.from(input.stdout.trim(),'base64'),count=bytes.readUInt32LE(0),base=4+count*4,groups=[];let first=0;
  for(let i=0;i<count;i++){const start=base+bytes.readUInt32LE(4+i*4),length=bytes[start],frames=bytes.readUInt32LE(start+length+6),records=start+length+10;groups.push({field14:first,field1c:frames,field18:new Uint8Array(bytes.subarray(records,records+24*frames)),field10:new Uint8Array(bytes.subarray(start+1,start+length+2))});first+=frames;}

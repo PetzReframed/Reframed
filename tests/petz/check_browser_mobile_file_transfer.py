@@ -11,8 +11,8 @@ import argparse,hashlib,io,json,threading,zipfile,subprocess,time,traceback
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
-from petz.import_assets import load_project_assets
-from server.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
 
 # Valid 2x2, 24-bit PetzPix BMP; generated fixture, no external photo.
 PHOTO=bytes([0x42,0x4d,70,0,0,0,0,0,0,0,54,0,0,0,40,0,0,0,2,0,0,0,2,0,0,0,1,0,24,0,0,0,0,0,16,0,0,0])+bytes(16)+bytes([9,8,7,6,5,4,0,0,3,2,1,0,1,2,0,0])
@@ -130,7 +130,7 @@ def failure(page,result,out,stage,error):
   except Exception as secondary:result['failure'+name.title()+'Error']=repr(secondary)
 
 def child(a):
- paths=list((ROOT/'web').glob('*.js'))+list((ROOT/'petz').glob('*.py'))+[ROOT/'web/content/ui-en.json',Path(__file__)];pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths};before=pins()
+ paths=list((ROOT/'web').rglob('*.js'))+list((ROOT/'server').rglob('*.py'))+[ROOT/'web/content/ui-en.json',Path(__file__)];pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths};before=pins()
  result=None;error=None;server=None;started=time.monotonic()
  try:
   base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False})

@@ -12,9 +12,9 @@ own unreferenced MakeHostCharacter."""
 import hashlib, os, struct, unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
-from petz.import_assets import load_project_assets
-from petz.native_back_yard_inventory import INVENTORY
-from petz.native_back_yard_resources import native_back_yard_resource_packet
+from server.petz.import_assets import load_project_assets
+from server.petz.native_back_yard_inventory import INVENTORY
+from server.petz.native_back_yard_resources import native_back_yard_resource_packet
 
 BASE = 0x10000000
 GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')

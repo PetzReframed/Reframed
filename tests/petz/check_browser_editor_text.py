@@ -6,8 +6,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
-from petz.import_assets import load_project_assets
-from petz.native_application_ui_resources import native_application_ui_sources
+from server.petz.import_assets import load_project_assets
+from server.petz.native_application_ui_resources import native_application_ui_sources
 
 ROOT = Path(__file__).parents[2]
 

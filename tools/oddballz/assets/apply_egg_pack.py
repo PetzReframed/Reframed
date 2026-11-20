@@ -3,7 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from petz.runtime_assets import ODDBALLZ_MANIFEST_LIMIT, checked_path, oddballz_manifest_records, read_json, read_json_bytes
+from server.petz.runtime_assets import ODDBALLZ_MANIFEST_LIMIT, checked_path, oddballz_manifest_records, read_json, read_json_bytes
 
 from .egg_pack import prepared_json_bytes, read_blob, reconstruct_egg_manifest
 from .tree import TreeError

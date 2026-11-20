@@ -24,7 +24,7 @@ import {createNativeTextureDrawing} from './native-texture-drawing.js';
 
 // 1000: adopted pets take IDs 3000..3999 (4ddfe0 GetUniqueID(3000)), the only pet commands the
 // Oberon prefilter 4ce4b0 passes to the Case, so no more than 1000 pets can be taken out. The
-// settings allow at most 80 (memory: MAX_PETS_LIMIT in server/runtime_config.py).
+// settings allow at most 80 (memory: MAX_PETS_LIMIT in server/shared/runtime_config.py).
 export const NATIVE_CASE_MAX_PETS_LIMIT=1000;
 // The applied value: an integer 2..1000; anything else is the original 2.
 export function nativeCaseMaxPets(value){return Number.isInteger(value)&&value>=2&&value<=NATIVE_CASE_MAX_PETS_LIMIT?value:2;}

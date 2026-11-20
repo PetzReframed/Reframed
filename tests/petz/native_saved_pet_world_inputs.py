@@ -1,20 +1,20 @@
-from petz.native_shell_media_resources import native_shell_media_sources
+from server.petz.native_shell_media_resources import native_shell_media_sources
 import ctypes
-from petz.import_assets import load_project_assets
-from petz.native_family_room_resources import native_family_room_resource_packet
-from petz.native_family_room_toy_resources import native_family_room_toy_resource_packet
-from petz.native_case_resources import native_case_resource_packet
-from petz.native_case_toy_resources import native_case_toy_resource_packet
-from petz.native_palette_resources import native_palette_sources
-from petz.native_font_transport import load_native_font_packet
-from petz.native_sound_resources import native_sound_resource_packet
+from server.petz.import_assets import load_project_assets
+from server.petz.native_family_room_resources import native_family_room_resource_packet
+from server.petz.native_family_room_toy_resources import native_family_room_toy_resource_packet
+from server.petz.native_case_resources import native_case_resource_packet
+from server.petz.native_case_toy_resources import native_case_toy_resource_packet
+from server.petz.native_palette_resources import native_palette_sources
+from server.petz.native_font_transport import load_native_font_packet
+from server.petz.native_sound_resources import native_sound_resource_packet
 from pathlib import Path
 from dataclasses import asdict
-from petz.scp import ScriptLibrary
-from petz.native_texture_resources import native_startup_resource_packet
-from petz.native_state_name_resources import native_state_name_sources
-from petz.native_adoption_resources import native_adoption_resource_packet
-from petz.native_mouse_resources import native_mouse_resource_packet
+from server.petz.scp import ScriptLibrary
+from server.petz.native_texture_resources import native_startup_resource_packet
+from server.petz.native_state_name_resources import native_state_name_sources
+from server.petz.native_adoption_resources import native_adoption_resource_packet
+from server.petz.native_mouse_resources import native_mouse_resource_packet
 
 def payload(companion=None, primary=None, mouse=False):
  a=load_project_assets()

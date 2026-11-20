@@ -16,9 +16,9 @@ test('original Globe/Away and all six particle films load/play with actual paren
  const result=spawnSync('.venv/Scripts/python.exe',['-c',String.raw`
 import base64,json
 from pathlib import Path
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 from tools.petz.assets.source import game_file
-from petz.legacy_filmstrip import legacy_filmstrip_sprite
+from server.petz.legacy_filmstrip import legacy_filmstrip_sprite
 p=PeFile(game_file('Resource/Toyz/Snow Globe.toy'));out={}
 for r in p.resources:out[r.kind+':'+r.name]=base64.b64encode(p.data[r.offset:r.offset+r.size]).decode()
 for r in p.resources:

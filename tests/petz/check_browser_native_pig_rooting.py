@@ -7,8 +7,8 @@ ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT));HERE=Path(
 import argparse,base64,hashlib,json,os,subprocess,threading,time,traceback
 from playwright.sync_api import sync_playwright
 from tests.petz.native_pig_rooting_natural_oracle import classify,final_status
-from server.server import PetzHTTPServer,handler_for
-from petz.import_assets import load_project_assets
+from server.shared.server import PetzHTTPServer,handler_for
+from server.petz.import_assets import load_project_assets
 from tests.petz import check_browser_native_scene_soak as soak
 from tests.petz.check_browser_native_pig_performance import ready,disable_autosave_public
 from tests.petz.check_browser_native_goto import AREA,travel

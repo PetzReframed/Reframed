@@ -12,8 +12,8 @@ import struct
 import threading
 import time
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import start
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.native_application_context import native, application_worker

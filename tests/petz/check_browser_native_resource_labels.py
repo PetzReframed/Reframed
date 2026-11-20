@@ -6,8 +6,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 import argparse,hashlib,json,subprocess,threading,time,traceback
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_pig_bunny_appearance import start
 from tests.petz.check_browser_native_snow_decoration import close_observed
 from tests.petz.check_browser_native_options import open_general,DIALOG,control
@@ -22,7 +22,7 @@ RADIOS={1:1272,2:1273,3:1274,0:1275}
 BYTE='R=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3ef,1)[0]'
 PROBE='/native-label-handle-observer.mjs'
 def pins():
- paths=[p for p in (ROOT/'web').rglob('*')if p.suffix in ('.js','.json','.wasm')]+list((ROOT/'petz').glob('*.py'))+list((ROOT/'tests').glob('*.py'))+[Path(__file__),HERE/'browser-native-resource-label-observer.mjs']
+ paths=[p for p in (ROOT/'web').rglob('*')if p.suffix in ('.js','.json','.wasm')]+list((ROOT/'server').rglob('*.py'))+list((ROOT/'tests').rglob('*.py'))+[Path(__file__),HERE/'browser-native-resource-label-observer.mjs']
  return{str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest()for p in sorted(set(paths))}
 def run(a):
  before=pins();e={'runtime':a.runtime,'scope':__doc__,'status':'running','episodes':[]};page=None;closed=False;installed=False

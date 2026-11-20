@@ -14,7 +14,7 @@
 // - inspectCustomBreedFile(fileName, bytes): everything above plus the breed's identity and its rules. Synchronous and
 //   self-contained (no game, no server), for a window that accepts files and for a restore.
 // - buildBreedStartupPacket(...): the packet native-texture-resources.js loads, built as the server builds it for a
-//   shipped breed (petz/native_texture_resources.py native_startup_resource_packet): the file's own rows are cut from
+//   shipped breed (server/petz/native_texture_resources.py native_startup_resource_packet): the file's own rows are cut from
 //   its bytes; the rows of the two shared Rez modules come from the shipped packets the game already holds.
 //   tests/petz/custom-breed-file.test.mjs proves the result equal to the server's packet for all 32 shipped files.
 import {NATIVE_BREED_CODE_EVIDENCE,NATIVE_PETZ4_BREED_CODE_EVIDENCE} from './native-breed-code-evidence.js';
@@ -118,7 +118,7 @@ export const matchBreedParent=(module,bytes)=>matchBreedProgram(module,bytes).pa
 const PACKET_NAME=/^[\x20-\x7e]{1,123}$/,keyOf=resource=>resource.type+':'+resource.name.toUpperCase();
 const OWN_KINDS=new Set(['BHD','BDT','SCP','TXT','SPR','BMP','WAV','LNZ']);
 const carried=resource=>OWN_KINDS.has(resource.type)||(resource.type==='6'&&resource.name==='63')||(resource.type==='10'&&resource.name==='1003');
-// A row of the packet for one resource of the file (petz/native_texture_resources.py _encoded_resource).
+// A row of the packet for one resource of the file (server/petz/native_texture_resources.py _encoded_resource).
 function checkedResource(resource){
  if(!PACKET_NAME.test(resource.name)||/[\\/]/.test(resource.name))refuse('resource-name',resource.type);
  if(!/^[0-9]{1,5}$/.test(resource.language)||Number(resource.language)>65535)refuse('resource-language',keyOf(resource));
@@ -138,7 +138,7 @@ function lnzSections(bytes){
  }
  return sections;
 }
-// petz/textures.py texture_list; a row may carry the width and height the original's reader also accepts.
+// server/petz/textures.py texture_list; a row may carry the width and height the original's reader also accepts.
 function textureList(rows){
  if(rows.length>256)refuse('lnz','texture list');
  return rows.map((row,index)=>{

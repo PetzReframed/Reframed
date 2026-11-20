@@ -2,7 +2,7 @@ import os,unittest,struct
 from pathlib import Path
 from hashlib import sha256
 import pefile
-from petz.native_family_room_toy_inventory import INVENTORY
+from server.petz.native_family_room_toy_inventory import INVENTORY
 
 # The garden toys: Sprite_SBox/Sprite_Seed (Daisy and Tulip Seeds), Sprite_WCan (the
 # Watering Can), Flowers.toy's Sprite_Bowl_F1 and Sprite_BFly_X1, the pet's Watering Can

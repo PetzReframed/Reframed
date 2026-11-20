@@ -10,8 +10,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from petz.assets import AssetError, PeFile
-from petz.scp import command_table
+from server.petz.assets import AssetError, PeFile
+from server.petz.scp import command_table
 from tests.petz.test_assets import synthetic_pe
 from tools.petz.export_sprite_inventory import (
     OUTPUT, build_inventory, class_metadata, deleting_destructor, engine_sprite_bases, export_inventory,

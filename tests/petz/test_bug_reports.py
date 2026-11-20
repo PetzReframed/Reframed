@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from server.crash_reports import CrashReportConfig, CrashReportStore, ReportRejected
+from server.shared.crash_reports import CrashReportConfig, CrashReportStore, ReportRejected
 from tests.petz.test_crash_report_attachments import archive, png
 from tests.petz.test_crash_report_security import exchange, headers, server_fixture
 

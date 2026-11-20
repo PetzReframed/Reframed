@@ -1,7 +1,7 @@
 from hashlib import sha256
 import unittest
 import pefile
-from petz.import_assets import load_project_assets
+from server.petz.import_assets import load_project_assets
 
 class EnchantedBoxPropertiesSourceTests(unittest.TestCase):
     def test_complete_property_geometry_and_unwind_bodies(self):

@@ -4,7 +4,7 @@ import struct
 import unittest
 from pathlib import Path
 from hashlib import sha256
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR')
 class SnowActColdEvidence(unittest.TestCase):

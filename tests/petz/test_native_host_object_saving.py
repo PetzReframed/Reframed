@@ -4,7 +4,7 @@ from pathlib import Path
 import struct
 import unittest
 import pefile
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original evidence')
 class NativeHostObjectSavingTests(unittest.TestCase):

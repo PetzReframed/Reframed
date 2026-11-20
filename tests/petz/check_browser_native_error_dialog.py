@@ -27,8 +27,8 @@ def original_string(payload, identifier):
 def main():
     import sys
     sys.path.insert(0, str(ROOT))
-    from petz.import_assets import load_project_assets
-    from petz.native_state_name_resources import native_state_name_sources
+    from server.petz.import_assets import load_project_assets
+    from server.petz.native_state_name_resources import native_state_name_sources
     payload = native_state_name_sources(load_project_assets())
     title, prefix, detail = (original_string(payload, identifier)
                              for identifier in (0x15a0, 0x1589, 0x1612))

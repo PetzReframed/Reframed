@@ -10,8 +10,8 @@ sys.path.insert(0,str(ROOT))
 import argparse,hashlib,io,json,threading,zipfile,subprocess,time,traceback
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
 
 
 from tests.petz.check_browser_mobile_file_transfer import TOUCH,tap,panel,failure
@@ -141,7 +141,7 @@ def run(browser,origin,out):
  result['status']='passed';save();return result
 
 def child(a):
- paths=list((ROOT/'web').glob('*.js'))+list((ROOT/'petz').glob('*.py'))+[ROOT/'web/content/ui-en.json',Path(__file__),SAVED_PET]+list((ROOT/'tests').glob('*.py'));pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths};before=pins()
+ paths=list((ROOT/'web').rglob('*.js'))+list((ROOT/'server').rglob('*.py'))+[ROOT/'web/content/ui-en.json',Path(__file__),SAVED_PET]+list((ROOT/'tests').rglob('*.py'));pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths};before=pins()
  result=None;error=None;server=None;started=time.monotonic()
  try:
   base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})

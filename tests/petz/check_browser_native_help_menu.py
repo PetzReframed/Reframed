@@ -43,13 +43,13 @@ PETZ_GAME_DIR names the original installation whose string table gives the
 expected texts. The page runs in its default worker runtime; --runtime main
 pins the main-thread runtime instead."""
 import argparse, json, os, re, threading
-from server.changelog import read_changelog
+from server.shared.changelog import read_changelog
 from pathlib import Path
 import pefile
 from playwright.sync_api import sync_playwright
-from petz.native_help_resources import HELP_CONTENTS_FILE, HELP_FILE, convert_help
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.native_help_resources import HELP_CONTENTS_FILE, HELP_FILE, convert_help
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.petz.check_browser_native_options import start

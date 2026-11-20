@@ -7,8 +7,8 @@ import unittest
 from unittest.mock import Mock
 import zlib
 
-from petz.assets import AssetError, AssetStore, PeFile, Resource, decode_foot_sprite, palette
-from petz.ui_assets import ToolboxAssets, decode_ui_sprite, sprite_png
+from server.petz.assets import AssetError, AssetStore, PeFile, Resource, decode_foot_sprite, palette
+from server.petz.ui_assets import ToolboxAssets, decode_ui_sprite, sprite_png
 
 
 def sprite_fixture(sequences=None):

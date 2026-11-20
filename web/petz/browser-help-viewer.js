@@ -7,7 +7,7 @@ import {buildHelpWordList,helpWordListCurrent,findHelpTopics} from './browser-he
 // its own movable windows inside the game container (the game keeps running,
 // as it does beside WinHelp's process), showing the help converted at import
 // time from the installation's Petz5.hlp and Petz5.cnt
-// (petz/native_help_resources.py, served at /api/native-help).
+// (server/petz/native_help_resources.py, served at /api/native-help).
 // - HELP_FORCEFILE (9) opens the file if it is not open, otherwise does
 //   nothing (WinHelpA documentation). Opening a help file that has a contents
 //   file, WinHelp 4 shows the Help Topics dialog alone, on the tab last used

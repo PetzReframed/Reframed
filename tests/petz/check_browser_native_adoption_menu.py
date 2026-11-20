@@ -7,8 +7,8 @@ after the pointer reaches it."""
 import argparse,json,threading,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,wait_native,application_worker
 
 SLOTS="""R=>{const {world,heap}=R.owners,s=world.global66aacc.execution,text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));return[s.field3cf0,s.field3d00].map(p=>p?{token:heap.token(p),breed:text(heap.bytes(p,0x3694+0x330,256))}:null);}"""

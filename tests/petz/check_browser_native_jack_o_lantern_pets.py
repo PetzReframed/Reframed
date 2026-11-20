@@ -15,8 +15,8 @@ top goals and the Jack's scare flag (+3c6c) seen.
 --minutes M (time budget, default 8)."""
 import argparse, json, threading, time
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets, ASSET_ROOT
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets, ASSET_ROOT
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_scene_soak import Session, PAIRS, centre
 from tests.petz.check_browser_native_options import menu,unlock_supported_toys

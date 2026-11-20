@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DESTINATION = ROOT / 'local/garment-candidate'
 FIXTURE = ROOT / 'tests/petz/fixtures/garment-candidate/inventory.json'
 PROTECTED = ['build/resources/petz/native-application/manifest.json', 'resources/petz/index.json', 'web/petz/native-garment-resource-inventory.js',
-             'web/petz/native-garment-resources.js', 'petz/native_garment_inventory.py', 'petz/native_garment_resources.py']
+             'web/petz/native-garment-resources.js', 'server/petz/native_garment_inventory.py', 'server/petz/native_garment_resources.py']
 
 
 def descriptors(name):
@@ -41,8 +41,8 @@ def loose_textures(assets):
 
 def generated_rows(assets):
     """Every data resource of every module, in the PE's order; a legacy FLH/FLM pair also as SPR."""
-    from petz.native_texture_resources import _encoded_resource
-    from petz.legacy_filmstrip import legacy_filmstrip_sprite
+    from server.petz.native_texture_resources import _encoded_resource
+    from server.petz.legacy_filmstrip import legacy_filmstrip_sprite
     rows = []
     for container, digest in stock_modules():
         pe = assets.pe(assets.resource_root / container)
@@ -66,7 +66,7 @@ def candidate_rows():
 
 
 def limits(rows):
-    from petz.native_garment_inventory import REZ_INVENTORY
+    from server.petz.native_garment_inventory import REZ_INVENTORY
     every = [r for m in rows + REZ_INVENTORY for r in m['resources']]
     return max(r['size'] for r in every), sum(r['size'] for r in every), len(every)
 
@@ -88,12 +88,12 @@ def module_overlays():
 
 
 def prepare(destination=DEFAULT_DESTINATION):
-    from petz.import_assets import load_project_assets
-    from petz.native_font_transport import load_native_font_packet
-    from petz.native_garment_inventory import INVENTORY, REZ_INVENTORY
-    from petz.native_fixed_resources import native_fixed_resource_packet
-    import petz.native_application_resources as resources
-    from petz.native_application_bundle import export_application_bundle
+    from server.petz.import_assets import load_project_assets
+    from server.petz.native_font_transport import load_native_font_packet
+    from server.petz.native_garment_inventory import INVENTORY, REZ_INVENTORY
+    from server.petz.native_fixed_resources import native_fixed_resource_packet
+    import server.petz.native_application_resources as resources
+    from server.petz.native_application_bundle import export_application_bundle
     from tools.petz.bundle_jxl import tree_pictures
     destination = Path(destination).resolve()
     if destination != DEFAULT_DESTINATION.resolve(): raise ValueError('Use the isolated garment-candidate destination')
@@ -138,7 +138,7 @@ def main():
     parser.add_argument('--write-fixture', action='store_true', help='regenerate the fixture from the installed modules first')
     args = parser.parse_args()
     if args.write_fixture:
-        from petz.import_assets import load_project_assets
+        from server.petz.import_assets import load_project_assets
         FIXTURE.parent.mkdir(parents=True, exist_ok=True)
         FIXTURE.write_text(json.dumps(generated_rows(load_project_assets()), indent=1) + '\n', encoding='utf8')
     print(json.dumps(prepare()), flush=True)

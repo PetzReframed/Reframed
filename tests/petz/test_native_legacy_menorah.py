@@ -3,8 +3,8 @@ import hashlib,json,struct,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
-from petz.assets import PeFile
-from petz.legacy_filmstrip import legacy_filmstrip_sprite,decode_legacy_filmstrip
+from server.petz.assets import PeFile
+from server.petz.legacy_filmstrip import legacy_filmstrip_sprite,decode_legacy_filmstrip
 from tools.petz.assets.source import game_file
 ROOT=Path(__file__).resolve().parents[2]
 SOURCE=game_file('Resource/Toyz/Menorah.toy')

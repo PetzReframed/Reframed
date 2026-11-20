@@ -17,9 +17,9 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from urllib.parse import urljoin
 
-from petz.assets import AssetError, AssetStore, animation_directory, animation_frames, animation_size_changes
-from server.server import PetzHTTPServer, handler_for, STATIC, WEB_ROOT
-from petz.textures import TextureLibrary
+from server.petz.assets import AssetError, AssetStore, animation_directory, animation_frames, animation_size_changes
+from server.shared.server import PetzHTTPServer, handler_for, STATIC, WEB_ROOT
+from server.petz.textures import TextureLibrary
 
 
 class TestStore:
@@ -168,10 +168,10 @@ class ServerTests(unittest.TestCase):
     def setUpClass(cls):
         cls.sample_directory = tempfile.TemporaryDirectory()
         cls.sample_root = Path(cls.sample_directory.name)
-        with (patch("server.server.ScriptLibrary") as library, patch("server.server.SoundLibrary") as sound_library,
-              patch("server.server.TextureLibrary") as texture_library,
-              patch("server.server.ToolboxAssets") as toolbox_library,
-              patch("server.server.CursorAssets") as cursor_library):
+        with (patch("server.shared.server.ScriptLibrary") as library, patch("server.shared.server.SoundLibrary") as sound_library,
+              patch("server.shared.server.TextureLibrary") as texture_library,
+              patch("server.shared.server.ToolboxAssets") as toolbox_library,
+              patch("server.shared.server.CursorAssets") as cursor_library):
             cls.scripts = library.return_value
             cls.sounds = sound_library.return_value
             cls.sounds.clip.return_value = ({"id": 3, "name": "TEST"}, b"RIFF-test")
@@ -219,7 +219,7 @@ class ServerTests(unittest.TestCase):
             self.assertIn("application/json", response.headers["Content-Type"])
             self.assertEqual(response.headers["Cache-Control"], "no-store")
             self.assertRegex(json.load(response)["entries"][0]["date"], r"^\d{4}-\d{2}-\d{2}$")
-        with tempfile.TemporaryDirectory() as directory, patch("server.server.WEB_ROOT", Path(directory)):
+        with tempfile.TemporaryDirectory() as directory, patch("server.shared.server.WEB_ROOT", Path(directory)):
             content = Path(directory) / "content"
             content.mkdir()
             page = content / "extra-guide.md"
@@ -618,8 +618,8 @@ class ServerTests(unittest.TestCase):
             if requested != identity:
                 raise AssetError("Unknown clothing")
             return packet
-        with patch("server.server.native_clothing_catalog", return_value=catalog) as listing, patch(
-                "server.server.native_clothing_resource_packet", side_effect=resource) as resources:
+        with patch("server.shared.server.native_clothing_catalog", return_value=catalog) as listing, patch(
+                "server.shared.server.native_clothing_resource_packet", side_effect=resource) as resources:
             for path, expected in (("/api/native-clothing-catalog", catalog),
                                    (f"/api/native-clothing-resources/{identity}", packet)):
                 with self.fetch(path) as response:
@@ -661,7 +661,7 @@ class ServerTests(unittest.TestCase):
 
     def test_native_startup_resources_contract(self):
         payload = {"scope": "breed-startup-resources", "breedModule": {"encoded": "fixture"}}
-        with patch("server.server.native_startup_resource_packet", return_value=payload) as packet:
+        with patch("server.shared.server.native_startup_resource_packet", return_value=payload) as packet:
             with self.fetch("/api/native-startup-resources/cat-test") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -675,14 +675,14 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.native_startup_resource_packet", side_effect=AssetError("Missing startup resource")):
+        with patch("server.shared.server.native_startup_resource_packet", side_effect=AssetError("Missing startup resource")):
             with self.fetch("/api/native-startup-resources/cat-test") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing startup resource"})
 
     def test_native_sound_resources_contract(self):
         payload = {"version": 1, "scope": "sound-playback-cat", "modules": []}
-        with patch("server.server.native_sound_resource_packet", return_value=payload) as packet:
+        with patch("server.shared.server.native_sound_resource_packet", return_value=payload) as packet:
             with self.fetch("/api/native-sound-resources/cat") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -694,7 +694,7 @@ class ServerTests(unittest.TestCase):
 
     def test_native_font_resources_contract(self):
         payload = {"format": "petz-gdi-font-v1", "fonts": [{"size": 1, "style": 1}]}
-        with patch("server.server.load_native_font_packet", return_value=payload) as packet:
+        with patch("server.shared.server.load_native_font_packet", return_value=payload) as packet:
             with self.fetch("/api/native-font-resources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -704,14 +704,14 @@ class ServerTests(unittest.TestCase):
                 with self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.load_native_font_packet", side_effect=AssetError("Missing converted fonts")):
+        with patch("server.shared.server.load_native_font_packet", side_effect=AssetError("Missing converted fonts")):
             with self.fetch("/api/native-font-resources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing converted fonts"})
 
     def test_native_splash_font_resources_contract(self):
         payload = {"format": "petz-gdi-font-v1", "fonts": [{"size": 1, "style": 1}]}
-        with patch("server.server.load_native_font_packet", return_value=payload) as packet:
+        with patch("server.shared.server.load_native_font_packet", return_value=payload) as packet:
             with self.fetch("/api/native-application-splash-fonts") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -721,14 +721,14 @@ class ServerTests(unittest.TestCase):
                 with self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.load_native_font_packet", side_effect=AssetError("Missing converted fonts")):
+        with patch("server.shared.server.load_native_font_packet", side_effect=AssetError("Missing converted fonts")):
             with self.fetch("/api/native-application-splash-fonts") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing converted fonts"})
 
     def test_native_shell_media_sources_contract(self):
         payload = {"format": "petz-native-shell-media-v1", "resources": []}
-        with patch("server.server.native_shell_media_sources", return_value=payload) as packet:
+        with patch("server.shared.server.native_shell_media_sources", return_value=payload) as packet:
             with self.fetch("/api/native-shell-media-sources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -738,14 +738,14 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.native_shell_media_sources", side_effect=AssetError("Missing shell bitmap")):
+        with patch("server.shared.server.native_shell_media_sources", side_effect=AssetError("Missing shell bitmap")):
             with self.fetch("/api/native-shell-media-sources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing shell bitmap"})
 
     def test_native_application_icon_sources_contract(self):
         payload = {"format": "petz-native-application-icon-v1", "resources": []}
-        with patch("server.server.native_application_icon_sources", return_value=payload) as packet:
+        with patch("server.shared.server.native_application_icon_sources", return_value=payload) as packet:
             with self.fetch("/api/native-application-icon-sources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -755,14 +755,14 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.native_application_icon_sources", side_effect=AssetError("Missing application icon")):
+        with patch("server.shared.server.native_application_icon_sources", side_effect=AssetError("Missing application icon")):
             with self.fetch("/api/native-application-icon-sources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing application icon"})
 
     def test_native_application_ui_sources_contract(self):
         payload = {"format": "petz-native-application-ui-v1", "resources": []}
-        with patch("server.server.native_application_ui_sources", return_value=payload) as packet:
+        with patch("server.shared.server.native_application_ui_sources", return_value=payload) as packet:
             with self.fetch("/api/native-application-ui-sources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -772,14 +772,14 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.native_application_ui_sources", side_effect=AssetError("Missing application UI")):
+        with patch("server.shared.server.native_application_ui_sources", side_effect=AssetError("Missing application UI")):
             with self.fetch("/api/native-application-ui-sources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing application UI"})
 
     def test_native_application_splash_sources_contract(self):
         payload = {"format": "petz-native-application-splash-v1", "resources": []}
-        with patch("server.server.native_application_splash_sources", return_value=payload) as packet:
+        with patch("server.shared.server.native_application_splash_sources", return_value=payload) as packet:
             with self.fetch("/api/native-application-splash-sources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -789,14 +789,14 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.native_application_splash_sources", side_effect=AssetError("Missing application splash")):
+        with patch("server.shared.server.native_application_splash_sources", side_effect=AssetError("Missing application splash")):
             with self.fetch("/api/native-application-splash-sources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing application splash"})
 
     def test_native_adoption_resources_contract(self):
         payload = {"version": 1, "scope": "adoption-startup-resources", "modules": []}
-        with patch("server.server.native_adoption_resource_packet", return_value=payload) as packet:
+        with patch("server.shared.server.native_adoption_resource_packet", return_value=payload) as packet:
             with self.fetch("/api/native-adoption-resources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -806,14 +806,14 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.native_adoption_resource_packet", side_effect=AssetError("Missing adoption resource")):
+        with patch("server.shared.server.native_adoption_resource_packet", side_effect=AssetError("Missing adoption resource")):
             with self.fetch("/api/native-adoption-resources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing adoption resource"})
 
     def test_native_family_room_resources_contract(self):
         payload = {"version": 1, "scope": "family-room-startup-resources", "modules": []}
-        with patch("server.server.native_family_room_resource_packet", return_value=payload) as packet:
+        with patch("server.shared.server.native_family_room_resource_packet", return_value=payload) as packet:
             with self.fetch("/api/native-family-room-resources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -823,14 +823,14 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.native_family_room_resource_packet", side_effect=AssetError("Missing Family Room resource")):
+        with patch("server.shared.server.native_family_room_resource_packet", side_effect=AssetError("Missing Family Room resource")):
             with self.fetch("/api/native-family-room-resources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing Family Room resource"})
 
     def test_native_nursery_resources_contract(self):
         payload = {"version": 1, "scope": "nursery-startup-resources", "modules": []}
-        with patch("server.server.native_nursery_resource_packet", return_value=payload) as packet:
+        with patch("server.shared.server.native_nursery_resource_packet", return_value=payload) as packet:
             with self.fetch("/api/native-nursery-resources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -840,14 +840,14 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.native_nursery_resource_packet", side_effect=AssetError("Missing Nursery resource")):
+        with patch("server.shared.server.native_nursery_resource_packet", side_effect=AssetError("Missing Nursery resource")):
             with self.fetch("/api/native-nursery-resources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing Nursery resource"})
 
     def test_native_enchanted_box_resources_contract(self):
         payload = {"version": 1, "scope": "enchanted-box-resources", "modules": []}
-        with patch("server.server.native_enchanted_box_resource_packet", return_value=payload) as packet:
+        with patch("server.shared.server.native_enchanted_box_resource_packet", return_value=payload) as packet:
             with self.fetch("/api/native-enchanted-box-resources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -857,14 +857,14 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.native_enchanted_box_resource_packet", side_effect=AssetError("Missing Enchanted Box resource")):
+        with patch("server.shared.server.native_enchanted_box_resource_packet", side_effect=AssetError("Missing Enchanted Box resource")):
             with self.fetch("/api/native-enchanted-box-resources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing Enchanted Box resource"})
 
     def test_native_family_room_toy_resources_contract(self):
         payload = {"version": 1, "scope": "family-room-toy-resources", "modules": []}
-        with patch("server.server.native_family_room_toy_resource_packet", return_value=payload) as packet:
+        with patch("server.shared.server.native_family_room_toy_resource_packet", return_value=payload) as packet:
             with self.fetch("/api/native-family-room-toy-resources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -874,14 +874,14 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.native_family_room_toy_resource_packet", side_effect=AssetError("Missing Family Room toy")):
+        with patch("server.shared.server.native_family_room_toy_resource_packet", side_effect=AssetError("Missing Family Room toy")):
             with self.fetch("/api/native-family-room-toy-resources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing Family Room toy"})
 
     def test_native_case_resources_contract(self):
         payload = {"version": 1, "scope": "case-startup-resources", "modules": [], "files": []}
-        with patch("server.server.native_case_resource_packet", return_value=payload) as packet:
+        with patch("server.shared.server.native_case_resource_packet", return_value=payload) as packet:
             with self.fetch("/api/native-case-resources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -891,14 +891,14 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.native_case_resource_packet", side_effect=AssetError("Missing suitcase resource")):
+        with patch("server.shared.server.native_case_resource_packet", side_effect=AssetError("Missing suitcase resource")):
             with self.fetch("/api/native-case-resources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing suitcase resource"})
 
     def test_native_mouse_resources_contract(self):
         payload = {"version": 1, "scope": "mouse-startup-resources", "modules": []}
-        with patch("server.server.native_mouse_resource_packet", return_value=payload) as packet:
+        with patch("server.shared.server.native_mouse_resource_packet", return_value=payload) as packet:
             with self.fetch("/api/native-mouse-resources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -908,14 +908,14 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.native_mouse_resource_packet", side_effect=AssetError("Missing MouseSprite resource")):
+        with patch("server.shared.server.native_mouse_resource_packet", side_effect=AssetError("Missing MouseSprite resource")):
             with self.fetch("/api/native-mouse-resources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing MouseSprite resource"})
 
     def test_native_intro_resources_contract(self):
         payload = {"version": 1, "scope": "intro-retail-resources", "modules": []}
-        with patch("server.server.native_intro_resource_packet", return_value=payload) as packet:
+        with patch("server.shared.server.native_intro_resource_packet", return_value=payload) as packet:
             with self.fetch("/api/native-intro-resources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -925,14 +925,14 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.native_intro_resource_packet", side_effect=AssetError("Missing Intro Retail resource")):
+        with patch("server.shared.server.native_intro_resource_packet", side_effect=AssetError("Missing Intro Retail resource")):
             with self.fetch("/api/native-intro-resources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing Intro Retail resource"})
 
     def test_native_editor_resources_contract(self):
         payload = {"version": 1, "scope": "editor-resources", "modules": []}
-        with patch("server.server.native_editor_resource_packet", return_value=payload) as packet:
+        with patch("server.shared.server.native_editor_resource_packet", return_value=payload) as packet:
             with self.fetch("/api/native-editor-resources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -942,14 +942,14 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.native_editor_resource_packet", side_effect=AssetError("Missing Editor resource")):
+        with patch("server.shared.server.native_editor_resource_packet", side_effect=AssetError("Missing Editor resource")):
             with self.fetch("/api/native-editor-resources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing Editor resource"})
 
     def test_native_case_toy_resources_contract(self):
         payload = {"version": 1, "scope": "case-toy-resources", "modules": []}
-        with patch("server.server.native_case_toy_resource_packet", return_value=payload) as packet:
+        with patch("server.shared.server.native_case_toy_resource_packet", return_value=payload) as packet:
             with self.fetch("/api/native-case-toy-resources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -959,14 +959,14 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.native_case_toy_resource_packet", side_effect=AssetError("Missing suitcase toy")):
+        with patch("server.shared.server.native_case_toy_resource_packet", side_effect=AssetError("Missing suitcase toy")):
             with self.fetch("/api/native-case-toy-resources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing suitcase toy"})
 
     def test_native_toy_resources_contract(self):
         payload = {"version": 1, "scope": "adoption-toy-resources", "modules": []}
-        with patch("server.server.native_toy_resource_packet", return_value=payload) as packet:
+        with patch("server.shared.server.native_toy_resource_packet", return_value=payload) as packet:
             with self.fetch("/api/native-toy-resources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response), payload)
@@ -976,7 +976,7 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             packet.assert_called_once()
-        with patch("server.server.native_toy_resource_packet", side_effect=AssetError("Missing starter toy resource")):
+        with patch("server.shared.server.native_toy_resource_packet", side_effect=AssetError("Missing starter toy resource")):
             with self.fetch("/api/native-toy-resources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing starter toy resource"})
@@ -1002,7 +1002,7 @@ class ServerTests(unittest.TestCase):
 
     def test_native_palette_sources_contract(self):
         payload = {"format": "petz-native-palette-v1", "resources": []}
-        with patch("server.server.native_palette_sources", return_value=payload) as sources:
+        with patch("server.shared.server.native_palette_sources", return_value=payload) as sources:
             with self.fetch("/api/native-palette-sources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(response.headers["Cache-Control"], "no-store")
@@ -1013,14 +1013,14 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             sources.assert_called_once()
-        with patch("server.server.native_palette_sources", side_effect=AssetError("Missing original palette")):
+        with patch("server.shared.server.native_palette_sources", side_effect=AssetError("Missing original palette")):
             with self.fetch("/api/native-palette-sources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing original palette"})
 
     def test_native_state_name_sources_contract(self):
         payload = {"format": "petz-native-state-names-v1", "resources": []}
-        with patch("server.server.native_state_name_sources", return_value=payload) as sources:
+        with patch("server.shared.server.native_state_name_sources", return_value=payload) as sources:
             with self.fetch("/api/native-state-name-sources") as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(response.headers["Cache-Control"], "no-store")
@@ -1030,7 +1030,7 @@ class ServerTests(unittest.TestCase):
                 with self.subTest(path=path), self.fetch(path) as response:
                     self.assertEqual(response.status, code)
             sources.assert_called_once()
-        with patch("server.server.native_state_name_sources", side_effect=AssetError("Missing original state names")):
+        with patch("server.shared.server.native_state_name_sources", side_effect=AssetError("Missing original state names")):
             with self.fetch("/api/native-state-name-sources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing original state names"})
@@ -1558,7 +1558,7 @@ class ServerTests(unittest.TestCase):
 
     def test_unknown_and_traversal(self):
         for path in ("/api/breeds/nope", "/api/scenes/nope", "/../petz/server.py",
-                     "/%2e%2e/server/server.py", "/api/scenes/../../anything", "/server/server.py",
+                     "/%2e%2e/server/shared/server.py", "/api/scenes/../../anything", "/server/shared/server.py",
                      "/api/scripts/other", "/api/motion/other", "/api/scripts/nested/cat-test"):
             with self.subTest(path=path), self.fetch(path) as response:
                 self.assertEqual(response.status, 404)

@@ -285,7 +285,7 @@ class HonkerSourceTests(unittest.TestCase):
             helper.export(fixture, include_food=True, install_egg='JE')
 
     def test_install_jester_uses_its_header_and_three_clips_with_shared_fallback(self):
-        from oddballz import ballz
+        from server.oddballz import ballz
         helper, fixture = self.downloadable_fixture(('JE',))
         self.add_stock_shared_animations(fixture)
         _, out, _, written, _ = fixture

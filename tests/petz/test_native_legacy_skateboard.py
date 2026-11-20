@@ -188,8 +188,8 @@ class LegacySkateboardSource(unittest.TestCase):
    self.assertIn('mov ebx, dword ptr [ecx + 0x24]',body);self.assertIn('mov bp, word ptr [ecx + 0x28]',body);self.assertIn('cmp bp, word ptr [edx + 0x28]',body)
  def test_candidate_inventory_retains_every_original_resource_and_exact_derived_films(self):
   import json
-  from petz.assets import PeFile
-  from petz.legacy_filmstrip import legacy_filmstrip_sprite
+  from server.petz.assets import PeFile
+  from server.petz.legacy_filmstrip import legacy_filmstrip_sprite
   row=json.loads((ROOT/'tests/petz/fixtures/legacy-skateboard-candidate/inventory.json').read_text())[0];p=PeFile(self.path);self.assertEqual(row['sha256'],SHA);self.assertEqual(len(row['resources']),22);self.assertEqual(sum(r['size']for r in row['resources']),2054255)
   self.assertEqual(len([r for r in row['resources']if 'conversion'not in r]),len(p.resources))
   for r in row['resources']:
@@ -198,9 +198,9 @@ class LegacySkateboardSource(unittest.TestCase):
  def test_constructor_tail_direction_rand_and_original_resources(self):
   t=[x for _,x in self.rows(self.pe,0x10e0,253)]
   for x in ['lea eax, [esi + 0x3c98]','mov dword ptr [esi + 0x3c90], 0xffffffff','mov byte ptr [esi + 0x3c95], 0','cmp edx, 0x32','mov byte ptr [esi + 0x3c94], dl','mov byte ptr [esi + 0x365c], bl','mov byte ptr [esi + 0x3660], bl']:self.assertIn(x,t)
-  from petz.assets import PeFile
-  from petz.legacy_filmstrip import legacy_filmstrip_sprite
-  from petz.ui_assets import decode_ui_sprite
+  from server.petz.assets import PeFile
+  from server.petz.legacy_filmstrip import legacy_filmstrip_sprite
+  from server.petz.ui_assets import decode_ui_sprite
   pe=PeFile(self.path);self.assertEqual(len(pe.resources),20)
   expected={'SKATEBOARD_X1':{'DroppedLeft':12,'GrabbedLeft':1,'RestingLeft':1,'MoveL':11,'DroppedRight':12,'GrabbedRight':1,'RestingRight':1,'MoveR':11},'SKATEBOARD_X1_AWAY':{'AwayA':5}}
   for name,groups in expected.items():self.assertEqual({k:len(v)for k,v in decode_ui_sprite(legacy_filmstrip_sprite(pe.get('FLH',name),pe.get('FLM',name))).items()},groups)

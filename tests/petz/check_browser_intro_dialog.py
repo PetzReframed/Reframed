@@ -8,8 +8,8 @@ ROOT=Path(__file__).parents[2]
 def main():
  import sys
  sys.path.insert(0,str(ROOT))
- from petz.import_assets import load_project_assets
- from petz.native_intro_resources import native_intro_resource_packet
+ from server.petz.import_assets import load_project_assets
+ from server.petz.native_intro_resources import native_intro_resource_packet
  payload=native_intro_resource_packet(load_project_assets())
  class Handler(BaseHTTPRequestHandler):
   def log_message(self,*args):pass

@@ -23,8 +23,8 @@ import tempfile
 import threading
 
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_salon_towel import activated_start as start
 from tests.petz.check_browser_native_help_menu import help_viewer, converted_help, about_area, exe_strings, menu_rows, original_help_menu, port_topic, about_box, open_link, MODAL
 from tests.petz.native_application_context import native, application_worker

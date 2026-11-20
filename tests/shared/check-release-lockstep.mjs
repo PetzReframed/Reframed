@@ -30,11 +30,11 @@ const updates=Number(process.env.PETZ_LOCKSTEP_UPDATES??300),stepMs=100;
 const python=process.env.PETZ_TEST_PYTHON??`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`;
 const primaryName='Pouncer',companionName='Jeep',companionBreed='Siamese';
 
-if(releaseDir)register('../../petz/release-lockstep-loader.mjs',import.meta.url,{data:{web:new URL('web/',repo).href,release:pathToFileURL(releaseDir.replace(/[\\/]*$/,'/')).href}});
+if(releaseDir)register('../petz/release-lockstep-loader.mjs',import.meta.url,{data:{web:new URL('web/',repo).href,release:pathToFileURL(releaseDir.replace(/[\\/]*$/,'/')).href}});
 
 // One instance's modules: '' is the checked source, '?release' the release build.
 async function modules(tag){
- const t=name=>new URL('tests/'+name,repo).href+tag,w=name=>new URL('web/petz/'+name,repo).href+tag;
+ const t=name=>new URL('tests/petz/'+name,repo).href+tag,w=name=>new URL('web/'+(name==='browser-system-time.js'?'shared/':'petz/')+name,repo).href+tag;
  return{
   saved:await import(t('native-saved-pet-world-fixture.js')),audio:await import(t('native-adoption-audio-fixture.js')),conception:await import(t('native-pet-conception-fixture.js')),
   time:await import(w('browser-system-time.js')),update:await import(w('native-world-update.js')),uuid:await import(w('browser-uuid-platform.js')),

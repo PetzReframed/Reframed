@@ -5,8 +5,8 @@ import sys
 import unittest
 from ctypes import wintypes as w
 from pathlib import Path
-from petz.assets import AssetStore
-from petz.native_application_ui_resources import extract_application_ui_resources
+from server.petz.assets import AssetStore
+from server.petz.native_application_ui_resources import extract_application_ui_resources
 
 
 @unittest.skipUnless(sys.platform == 'win32' and os.environ.get('PETZ_GAME_DIR'), 'Requires Windows and verified original assets')

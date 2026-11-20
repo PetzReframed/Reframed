@@ -14,8 +14,8 @@ import unittest
 
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 import pefile
-from petz.assets import PeFile
-from petz.native_application_ui_resources import _SOURCES
+from server.petz.assets import PeFile
+from server.petz.native_application_ui_resources import _SOURCES
 
 # Area modules: the RTTI-located Host vftable of each scene's Area class.
 MODULE_AREAS = {"Adoption Center": 0x5CC0, "Arabia": 0x45B8, "AsianTemple": 0x4FCC, "Back Yard": 0x6A20, "Beach": 0x6D3C,

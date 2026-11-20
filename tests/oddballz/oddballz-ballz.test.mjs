@@ -286,10 +286,10 @@ test('the tree: every frame of every animation, posed for each of the thirteen c
  assert.equal(digest.digest('hex'),'073181eaad1ca4d7a767cfabdfbe2d09701875ca20045bf1787a93e6d93898b9');
 });
 
-test('the tree: the frames read here are the frames oddballz/ballz.py reads',{skip:reason||(!fs.existsSync(python)&&'no project Python (.venv)')},()=>{
+test('the tree: the frames read here are the frames server/oddballz/ballz.py reads',{skip:reason||(!fs.existsSync(python)&&'no project Python (.venv)')},()=>{
  const header=odd(),file=n=>path.join(tree,fs.existsSync(path.join(tree,`common/base/animations/ODD${n}.bdt`))?'common/base':'common/retail','animations',`ODD${n}.bdt`);
  for(const n of [0,1,101,102,339]){
-  const run=spawnSync(python,['-c',`import json,sys;from oddballz import ballz;h=ballz.header(open(sys.argv[1],'rb').read());d=open(sys.argv[2],'rb').read();d=d[:ballz.frames_size(d)];print(json.dumps(ballz.frames(d,h['animations'][${n}],h['balls'])['frames']))`,path.join(tree,'common/base/animations/ODD.bhd'),file(n)],{cwd:root,encoding:'utf8',maxBuffer:64<<20,env:{...process.env,PYTHONPATH:root}});
+  const run=spawnSync(python,['-c',`import json,sys;from server.oddballz import ballz;h=ballz.header(open(sys.argv[1],'rb').read());d=open(sys.argv[2],'rb').read();d=d[:ballz.frames_size(d)];print(json.dumps(ballz.frames(d,h['animations'][${n}],h['balls'])['frames']))`,path.join(tree,'common/base/animations/ODD.bhd'),file(n)],{cwd:root,encoding:'utf8',maxBuffer:64<<20,env:{...process.env,PYTHONPATH:root}});
   assert.equal(run.status,0,run.stderr);
   const theirs=JSON.parse(run.stdout),ours=readOddballzBallzFrames(bdt(n),header,n);
   assert.deepEqual(ours.map(f=>[f.bounds,f.word,[...f.positions],f.sizeChanges]),theirs.map(f=>[f.bounds,f.word,f.balls.flat(),f.sizeChanges]),`ODD${n}`);

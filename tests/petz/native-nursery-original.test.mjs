@@ -15,9 +15,9 @@ import {createNativeWorldUpdate}from'../../web/petz/native-world-update.js';
 test('original Nursery inventory, twenty ordinary updates and two visits preserve room ownership',async context=>{
  const result=spawnSync('.venv/Scripts/python.exe',['-c',`import json
 from tests.petz.native_saved_pet_world_inputs import payload
-from petz.import_assets import load_project_assets
-from petz.native_nursery_resources import native_nursery_resource_packet
-from petz.native_enchanted_box_resources import native_enchanted_box_resource_packet, native_enchanted_box_file_sources
+from server.petz.import_assets import load_project_assets
+from server.petz.native_nursery_resources import native_nursery_resource_packet
+from server.petz.native_enchanted_box_resources import native_enchanted_box_resource_packet, native_enchanted_box_file_sources
 p=payload();p['nursery']=native_nursery_resource_packet(load_project_assets());p['box']=native_enchanted_box_resource_packet(load_project_assets());p['boxFiles']=native_enchanted_box_file_sources(load_project_assets());print(json.dumps(p))`],{encoding:'utf8',maxBuffer:256*1024*1024});assert.equal(result.status,0,result.stderr);const source=JSON.parse(result.stdout),audio=createAdoptionAudioFixture(createAdoptionTestAudioContext(),source.sounds);
  await runNativeFamilyRoomFixture({source,inputs:source,assert,digest:b=>createHash('sha256').update(b).digest('hex'),mode:1,createDisplayContext:publish=>({canvas:{width:640,height:480},createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),putImageData:image=>publish(image)}),installAudioPlatform:audio.install,afterEnter:async({world,heap,provider,libraries,shell,area,actor,names})=>{
   const routing=createNativeSharedWorldRouting(world,heap,{moduleRegistry:provider.moduleRegistry});await routing.registerStartupProvider(provider);routing.registerExistingActor(actor);routing.registerResourceProvider(names);routing.install();

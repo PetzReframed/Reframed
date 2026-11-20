@@ -10,7 +10,7 @@ import {NATIVE_RAW_MEMORY_VTABLE} from '../../web/petz/native-raw-memory.js';
 // FindResource442300 searches the base module (globals+518, Petz 5 Rez.dll)
 // before the WAV modules (+528), so KISSKISS1 must be transported in Rez.dll.
 const root=fileURLToPath(new URL('../..',import.meta.url));
-const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c',"import json;from petz.import_assets import load_project_assets;from petz.native_sound_resources import native_sound_resource_packet;print(json.dumps(native_sound_resource_packet(load_project_assets(),'common')))"],{cwd:root,encoding:'utf8',maxBuffer:64*1024*1024});
+const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c',"import json;from server.petz.import_assets import load_project_assets;from server.petz.native_sound_resources import native_sound_resource_packet;print(json.dumps(native_sound_resource_packet(load_project_assets(),'common')))"],{cwd:root,encoding:'utf8',maxBuffer:64*1024*1024});
 assert.equal(result.status,0,result.stderr);const packet=JSON.parse(result.stdout);
 
 test('cursor kisskiss1.WAV loads natively from the transported Petz 5 Rez.dll base module',async()=>{

@@ -5,10 +5,10 @@ import json
 import os
 from pathlib import Path
 import unittest
-from petz.assets import PeFile
-from petz.import_assets import load_project_assets
-from petz.native_mini_game_inventory import INVENTORY
-from petz.native_mini_game_resources import native_mini_game_resource_packet
+from server.petz.assets import PeFile
+from server.petz.import_assets import load_project_assets
+from server.petz.native_mini_game_inventory import INVENTORY
+from server.petz.native_mini_game_resources import native_mini_game_resource_packet
 
 class MiniGameResources(unittest.TestCase):
     def test_packet_carries_exact_shared_and_prairie_dog_data_resources(self):

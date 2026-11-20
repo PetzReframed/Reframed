@@ -257,7 +257,7 @@ class GarmentSpriteEvidence(unittest.TestCase):
 
     def test_clothes_model(self):
         """The \\PtzFiles\\Clothes model (Petz 5 Rez.dll LNZ CLOTHES): one ball of colour 244."""
-        from petz.native_garment_inventory import REZ_INVENTORY
+        from server.petz.native_garment_inventory import REZ_INVENTORY
         pe = pefile.PE(os.path.join(GAME, 'Resource', 'Petz 5 Rez.dll'))
         rows = {(r['type'], r['name']): r for r in REZ_INVENTORY[0]['resources']}
         self.assertEqual(sorted(rows), [('BDT', 'CLOTHES0'), ('BHD', 'CLOTHES'), ('LNZ', 'CLOTHES'), ('SCP', 'CLOTHES')])

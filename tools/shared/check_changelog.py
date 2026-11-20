@@ -11,7 +11,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from server.changelog import ChangelogError, ROOT as CHANGELOG_ROOT, read_changelog
+from server.shared.changelog import ChangelogError, ROOT as CHANGELOG_ROOT, read_changelog
 
 PREFIX = 'web/content/changelog/'
 # Oddballz is still in development; player notes wait until it is fully done.

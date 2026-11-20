@@ -16,8 +16,8 @@ def first_settled(trace):
  raise AssertionError('No settled native update after State10')
 
 from playwright.sync_api import sync_playwright
-from server.server import handler_for,PetzHTTPServer
-from petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
 from tests.petz import check_browser_native_scene_soak as soak
 from tests.petz.check_browser_native_carrying import ACTOR,SCRUFF
 from tests.petz.check_browser_native_goto import AREA,travel

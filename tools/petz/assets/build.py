@@ -128,7 +128,7 @@ def build(game: Path = GAME_ROOT, out: Path = BUILD_ROOT, *, bundle: bool = True
 
 def _build(game: Path, out: Path, index: dict, bundle: bool, media: bool, voice: bool, log) -> dict:
     expected = {}  # generated path -> sha256
-    from petz.import_assets import HELP_PACKET, check_project_file, help_packet
+    from server.petz.import_assets import HELP_PACKET, check_project_file, help_packet
     from tools.petz.assets.source import store as tree_store
     if not (game / "program" / "module.json").is_file():
         raise BuildError("program/ is missing")
@@ -163,10 +163,10 @@ def _build(game: Path, out: Path, index: dict, bundle: bool, media: bool, voice:
         raise BuildError(str(error)) from error
     write(out / HELP_PACKET, help_bytes)
     expected[HELP_PACKET] = digest(help_bytes)
-    # What python -m petz.runtime_assets copies besides the bundle and the help, so that it needs neither the tree nor
+    # What python -m server.petz.runtime_assets copies besides the bundle and the help, so that it needs neither the tree nor
     # the game's files: the vocabulary of the voice commands (two TXT resources) and the bunny sounds' notice.
-    from petz.native_voice_resources import native_voice_resources
-    from petz.runtime_assets import BUNNY_NOTICE, VOCABULARY, canonical, validate_vocabulary
+    from server.petz.native_voice_resources import native_voice_resources
+    from server.petz.runtime_assets import BUNNY_NOTICE, VOCABULARY, canonical, validate_vocabulary
     vocabulary = {"resources": native_voice_resources(store.resource_root)}
     validate_vocabulary(vocabulary)
     for name, data in ((VOCABULARY, canonical(vocabulary)), (BUNNY_NOTICE, source.read("bunny-sounds/LICENSE.md"))):
@@ -174,8 +174,8 @@ def _build(game: Path, out: Path, index: dict, bundle: bool, media: bool, voice:
         expected[name] = digest(data)
     removed = prune(out, "help", expected) + prune(out, "notices", expected)
     if media:
-        from petz.audio import AudioAssets, export_audio
-        from petz.textures import export_textures
+        from server.petz.audio import AudioAssets, export_audio
+        from server.petz.textures import export_textures
         audio = export_audio(store, AudioAssets(out / "audio"))
         textures, missing = export_textures(store, out / "textures")
         log(f"Converted {audio} WAVs and {textures} texture PNGs")
@@ -187,9 +187,9 @@ def _build(game: Path, out: Path, index: dict, bundle: bool, media: bool, voice:
             log(f"note: the import recorded {recorded[0]} WAVs, {recorded[1]} texture PNGs and "
                 f"{len(recorded[2])} missing textures; this tree converts {audio}, {textures} and {len(missing)}")
     if bundle:
-        from petz.native_application_bundle import export_application_bundle, manifest_files
-        from petz.native_application_resources import application_startup_payload
-        from petz.native_font_transport import load_native_font_packet
+        from server.petz.native_application_bundle import export_application_bundle, manifest_files
+        from server.petz.native_application_resources import application_startup_payload
+        from server.petz.native_font_transport import load_native_font_packet
         from tools.petz.bundle_jxl import tree_pictures
         payload = application_startup_payload(store, fonts=load_native_font_packet(out / "native-application-fonts.json"))
         # The byte files that hold the tree's pictures are written only as their JPEG XL forms (tools/petz/bundle_jxl.py).
@@ -203,7 +203,7 @@ def _build(game: Path, out: Path, index: dict, bundle: bool, media: bool, voice:
         log(f"Wrote the application bundle: {len(files)} files, {forms} byte files as their JPEG XL forms")
     if removed:
         log(f"Removed {len(removed)} files this build did not make: " + ", ".join(removed))
-    from petz.voice_engine import VOICE_ROOT
+    from server.petz.voice_engine import VOICE_ROOT
     if voice and (out / "voice").resolve() != VOICE_ROOT.resolve():
         # The speech engines are project files, not game assets: a copy makes out a complete asset directory.
         log(f"Mirrored {mirror(VOICE_ROOT, out / 'voice')} changed voice files from {VOICE_ROOT}")

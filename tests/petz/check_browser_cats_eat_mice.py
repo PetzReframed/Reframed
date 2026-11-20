@@ -32,8 +32,8 @@ toward one and eats none.
 import argparse, json, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import start, open_general, control, DIALOG
 from tests.petz.native_application_context import application_worker, native, wait_native
 from tests.petz.check_browser_native_goto import AREA

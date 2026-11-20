@@ -9,9 +9,9 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 
-from petz.assets import AssetStore
-from petz.cursor import CURSOR_FRAME_IDS, ORIGINAL_SHA256, CursorAssets
-from petz.import_assets import load_project_assets
+from server.petz.assets import AssetStore
+from server.petz.cursor import CURSOR_FRAME_IDS, ORIGINAL_SHA256, CursorAssets
+from server.petz.import_assets import load_project_assets
 
 ROOT = Path(__file__).parents[2]
 ORIGIN = "http://127.0.0.1:49317"

@@ -3,7 +3,7 @@ import hashlib,os,struct,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 from tools.petz.assets.source import game_file
 BODIES={0x1110:(231,'76f637bbdf878f2199811112a9cf34286afe2f5eb73211d469b568f63bb69501'),0x1200:(43,'18c29f2be81ee4c177f0c8346026b79a2e006fe4a35ef9b33bdd2b6ae278661e'),0x1230:(148,'4d4ff3665d4b42aceebf5940d1184d2e4776dacca55a78c75792cd80de7012d8'),0x12d0:(137,'d9d7ac2dde2e13d6d9976ce2675c98c59176d9967e694a9c81d0d1a40cf529d6'),0x1360:(403,'7a18540f255333c132699268169d285fd18af5caace8b5c978090ee86c2caea8'),0x1530:(158,'c779bde11be7c922dfc34c7658cf8ce89bdfd4d9d0b6acc07f274d6395adee48')}
 class FleaCircusSource(unittest.TestCase):

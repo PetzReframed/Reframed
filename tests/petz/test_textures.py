@@ -10,9 +10,9 @@ import unittest
 from unittest.mock import patch
 import zlib
 
-from petz.assets import AssetError, Resource
-from petz.import_assets import load_project_assets
-from petz.textures import (
+from server.petz.assets import AssetError, Resource
+from server.petz.import_assets import load_project_assets
+from server.petz.textures import (
     MissingTextureError, TextureLibrary, indexed_bitmap, png_image, remap_pixels, texture_list,
 )
 
@@ -291,7 +291,7 @@ class TextureLibraryTests(unittest.TestCase):
         model = {"balls": [{"texture": 0, "colorIndex": 65, "visible": True}], "attachments": {"balls": []}}
         colors = self.store.breed_palette("cat-test")
         for width, height in ((257, 1), (1, 257)):
-            with patch("petz.textures.indexed_bitmap", return_value=(width, height, bytes(width * height), colors)):
+            with patch("server.petz.textures.indexed_bitmap", return_value=(width, height, bytes(width * height), colors)):
                 with self.assertRaisesRegex(AssetError, "native tile"):
                     self.library.individual("cat-test", ["hair.bmp 1 256 256"], model)
         self.assertFalse(self.library.root.exists())

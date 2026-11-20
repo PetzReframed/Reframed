@@ -6,8 +6,8 @@ from pathlib import Path
 import struct
 import unittest
 import pefile
-from petz.assets import PeFile
-from petz.native_family_room_toy_inventory import INVENTORY
+from server.petz.assets import PeFile
+from server.petz.native_family_room_toy_inventory import INVENTORY
 
 def groups(data):
     count,=struct.unpack_from('<I',data)
@@ -60,7 +60,7 @@ class SeedAnimationFixes(unittest.TestCase):
                 self.assertIn('Planted'+variety+'A',art)
 
     def test_carrot_inherits_growth_but_fixes_variety_a_with_existing_mature_still(self):
-        from petz.ui_assets import decode_ui_sprite
+        from server.petz.ui_assets import decode_ui_sprite
 
         path=self.root/'Resource/Toyz/Carrot Seeds.toy'
         pe=pefile.PE(str(path))
@@ -84,7 +84,7 @@ class SeedAnimationFixes(unittest.TestCase):
         self.assertNotEqual(art['UsedAA'][-1],art['PlantedAA'][0])
 
     def test_tulip_bloom_is_exact_mature_still_and_missing_variants_have_that_art(self):
-        from petz.ui_assets import decode_ui_sprite
+        from server.petz.ui_assets import decode_ui_sprite
 
         def decoded(module, code):
             pe=PeFile(self.root/'Resource/Toyz'/(module+' Seeds.toy'))

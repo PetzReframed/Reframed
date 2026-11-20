@@ -7,8 +7,8 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
-from petz.assets import PeFile,AssetStore
-from petz.native_application_ui_resources import native_application_ui_sources
+from server.petz.assets import PeFile,AssetStore
+from server.petz.native_application_ui_resources import native_application_ui_sources
 FIXTURE=Path(__file__).with_name('browser-mobile-paint-popup-fixture.mjs')
 def child(a):
  original=a.game_dir/'Petz 5.exe';raw=PeFile(original).get('BMP','PALETTE');palette=list(raw[54:1078]);assert len(palette)==1024

@@ -1,9 +1,9 @@
 import os,re,hashlib,struct,unittest
 from pathlib import Path
 import pefile,capstone
-from petz.native_family_room_toy_inventory import INVENTORY
-from petz.native_enchanted_box_inventory import FILE_INVENTORY
-from petz.ballz_version_conversion import ballz_version15
+from server.petz.native_family_room_toy_inventory import INVENTORY
+from server.petz.native_enchanted_box_inventory import FILE_INVENTORY
+from server.petz.ballz_version_conversion import ballz_version15
 
 GAME=os.environ.get('PETZ_GAME_DIR')
 MD=capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32)

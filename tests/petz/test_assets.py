@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from petz.assets import (
+from server.petz.assets import (
     AssetError, AssetStore, PeFile, Resource, actor_tilt_specs, added_anatomy_specs, animation_directory, animation_frames, animation_size_changes,
     bitmap, breed_geometry, decode_foot_sprite, default_glue_ball, default_scale_specs, draw_small_balls, ear_extension_specs, extension_specs, feet_specs,
     frame_alignment, frame_composition_specs, head_specs, head_rotation_specs, leg_extension_specs, eye_specs,
@@ -297,7 +297,7 @@ class AgeAnatomyTests(unittest.TestCase):
         scales = {"species": "cat", "scope": "scales-only",
                   "adult": {"points": 110, "balls": 110}, "juvenile": {"points": 87, "balls": 96}}
         with (patch.object(store, "_age_definitions", return_value=(scales, sections, juvenile)),
-              patch.object(store, "pe"), patch("petz.assets.animation_directory", return_value=([31] * 67, []))):
+              patch.object(store, "pe"), patch("server.petz.assets.animation_directory", return_value=([31] * 67, []))):
             return store.age_anatomy("test")
 
     def test_missing_and_empty_scalars_inherit_adult_parameters(self):
@@ -586,7 +586,7 @@ class RawFrameDataTests(unittest.TestCase):
     def test_raw_frame_data_preserves_original_bytes_offsets_and_provenance(self):
         for species, container in (("cat", "Catz 5 Rez.dll"), ("dog", "Dogz 5 Rez.dll")):
             store, data = self.fixture(species)
-            with (patch("petz.assets.animation_directory", return_value=([10], [[84, 108]])),
+            with (patch("server.petz.assets.animation_directory", return_value=([10], [[84, 108]])),
                   patch.object(store, "pe") as pe):
                 pe.return_value.get.side_effect = [b"BHD", data]
                 result = store.raw_frame_data("test", 0)
@@ -643,7 +643,7 @@ class RawFrameDataTests(unittest.TestCase):
 
     def test_raw_frame_directory_bounds_binary_size_before_parsing(self):
         store, _ = self.fixture()
-        with patch.object(store, "pe") as pe, patch("petz.assets.animation_directory") as parse:
+        with patch.object(store, "pe") as pe, patch("server.petz.assets.animation_directory") as parse:
             pe.return_value.get.return_value = bytes(1024 * 1024 + 1)
             with self.assertRaisesRegex(AssetError, "1 MiB"):
                 store.raw_frame_directory("test")
@@ -651,7 +651,7 @@ class RawFrameDataTests(unittest.TestCase):
 
     def test_raw_frame_data_rejects_invalid_animation_types_and_indices(self):
         store, _ = self.fixture()
-        with (patch("petz.assets.animation_directory", return_value=([10], [[84]])),
+        with (patch("server.petz.assets.animation_directory", return_value=([10], [[84]])),
               patch.object(store, "pe")):
             for animation in (-1, 1, True, 0.5, "0"):
                 with self.subTest(animation=animation), self.assertRaisesRegex(AssetError, "outside"):
@@ -660,7 +660,7 @@ class RawFrameDataTests(unittest.TestCase):
     def test_raw_frame_data_reuses_structural_animation_validation(self):
         store, data = self.fixture()
         for malformed in (data[:-1], data[:4] + b"\x0e\0" + data[6:]):
-            with (patch("petz.assets.animation_directory", return_value=([10], [[84, 108]])),
+            with (patch("server.petz.assets.animation_directory", return_value=([10], [[84, 108]])),
                   patch.object(store, "pe") as pe):
                 pe.return_value.get.side_effect = [b"BHD", malformed]
                 with self.assertRaisesRegex(AssetError, "Unsupported or truncated"):
@@ -668,7 +668,7 @@ class RawFrameDataTests(unittest.TestCase):
 
     def test_raw_frame_data_rejects_out_of_bounds_frame_offsets(self):
         store, data = self.fixture()
-        with (patch("petz.assets.animation_directory", return_value=([10], [[130]])),
+        with (patch("server.petz.assets.animation_directory", return_value=([10], [[130]])),
               patch.object(store, "pe") as pe):
             pe.return_value.get.side_effect = [b"BHD", data]
             with self.assertRaises(AssetError):
@@ -676,7 +676,7 @@ class RawFrameDataTests(unittest.TestCase):
 
     def test_raw_frame_data_bounds_frame_count_before_reading_group(self):
         store, _ = self.fixture()
-        with (patch("petz.assets.animation_directory", return_value=([10], [[84] * 4097])),
+        with (patch("server.petz.assets.animation_directory", return_value=([10], [[84] * 4097])),
               patch.object(store, "pe") as pe):
             with self.assertRaisesRegex(AssetError, "frame inspection limit"):
                 store.raw_frame_data("test", 0)
@@ -684,7 +684,7 @@ class RawFrameDataTests(unittest.TestCase):
 
     def test_raw_frame_data_bounds_binary_size(self):
         store, _ = self.fixture()
-        with (patch("petz.assets.animation_directory", return_value=([10], [[84]])),
+        with (patch("server.petz.assets.animation_directory", return_value=([10], [[84]])),
               patch.object(store, "pe") as pe):
             pe.return_value.get.side_effect = [b"BHD", bytes(16 * 1024 * 1024 + 1)]
             with self.assertRaisesRegex(AssetError, "16 MiB"):
@@ -1703,7 +1703,7 @@ class InstalledAssetTests(unittest.TestCase):
                 (0, 25, 13, {"points": 150, "balls": 175}, {"points": 90, "balls": 95}),
                 (1, 65, 23, {"points": 200, "balls": 210}, {"points": 100, "balls": 105}),
             ):
-                with self.subTest(seed=seed), patch("petz.assets.lnz_sections", wraps=lnz_sections) as parser:
+                with self.subTest(seed=seed), patch("server.petz.assets.lnz_sections", wraps=lnz_sections) as parser:
                     model = self.store.texture_model(key, 0, variation_seed=seed)
                     master_calls = [call for call in parser.call_args_list if call.args[0] == master_data]
                     self.assertTrue(master_calls)

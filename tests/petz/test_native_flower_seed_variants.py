@@ -3,7 +3,7 @@ import hashlib,json,os,struct,unittest
 from pathlib import Path
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 ROWS={'Carnation Seeds': ('c8d3f5d4309ba7b74567cae4785998157493417d3b14906bedf473af1700233a',
                      'C2',
                      182054),

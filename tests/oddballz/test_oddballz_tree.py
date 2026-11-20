@@ -12,11 +12,11 @@ import shutil
 import struct
 import unittest
 
-from oddballz import ballz, downloads, scp, tables, win16
-from oddballz.disk import ENVIRONMENT
-from oddballz.ne import nametable_bytes
-from petz.assets import lnz_sections
-from petz.legacy_filmstrip import decode_legacy_filmstrip
+from server.oddballz import ballz, downloads, scp, tables, win16
+from server.oddballz.disk import ENVIRONMENT
+from server.oddballz.ne import nametable_bytes
+from server.petz.assets import lnz_sections
+from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from tools.petz.assets.kinds.filmstrips import blocks
 from tools.oddballz.assets.build import resources, verify
 from tools.oddballz.assets.tree import TREE_ROOT

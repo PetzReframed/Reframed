@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path, PurePosixPath
 
-from oddballz.downloads import INFO
+from server.oddballz.downloads import INFO
 from tools.petz.assets.kinds import safe_name
 
 TREE_ROOT = Path(__file__).resolve().parents[3] / "resources/oddballz"

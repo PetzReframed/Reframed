@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib,json,struct,unittest
 import pefile
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 from tools.petz.assets.source import game_file
 ROOT=Path(__file__).resolve().parents[2]
 class PaintModuleSource(unittest.TestCase):

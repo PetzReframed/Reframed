@@ -6,8 +6,8 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from petz.assets import AssetError
-from petz import native_application_resources as resources
+from server.petz.assets import AssetError
+from server.petz import native_application_resources as resources
 
 class ApplicationNurseryClosureTests(unittest.TestCase):
  def fixture(self, directory, stack):

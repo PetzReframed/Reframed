@@ -13,9 +13,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from oddballz import win16
-from oddballz.disk import Disk, DiskError
-from oddballz.ne import nametable_bytes
+from server.oddballz import win16
+from server.oddballz.disk import Disk, DiskError
+from server.oddballz.ne import nametable_bytes
 from tests.oddballz.oddballz_fixtures import archive, cabinet, ne_module
 from tests.oddballz.test_oddballz_formats import ACTIONS, FRAMES, SCRIPTS, bdt, bhd, library
 from tools.oddballz.assets.build import build, verify

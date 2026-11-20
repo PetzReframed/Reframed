@@ -26,7 +26,7 @@ def served():
  from tests.petz.native_candidate_bundle import served as decide
  return decide(DEFAULT_DESTINATION,module_overlays,'python -m tests.petz.prepare_native_prairie_dog_candidate',[*west.ROW_FILES,*REWARD_ROWS],('wildWest','miniGames'))
 def prepare(destination=DEFAULT_DESTINATION):
- from petz.native_mini_game_resources import native_mini_game_resource_packet
+ from server.petz.native_mini_game_resources import native_mini_game_resource_packet
  destination=Path(destination).resolve()
  if destination==west.DEFAULT_DESTINATION.resolve():raise ValueError('Preserve the active Wild West candidate')
  original=west.candidate_payload

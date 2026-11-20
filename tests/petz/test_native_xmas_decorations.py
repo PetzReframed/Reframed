@@ -68,7 +68,7 @@ class XmasDecorationSource(unittest.TestCase):
                     self.assertEqual(target(host,0x14),0x4c1c60)
 
     def test_all_christmas_roots_inherit_set_used_and_real_art_has_no_used_group(self):
-        from petz.assets import PeFile
+        from server.petz.assets import PeFile
         game=Path(os.environ.get('PETZ_GAME_DIR',r'D:\Others\Petz 5'))
         exe=pefile.PE(str(game/'Petz 5.exe'))
         exports={e.ordinal:e.address+0x400000 for e in exe.DIRECTORY_ENTRY_EXPORT.symbols}

@@ -69,8 +69,8 @@ class CatMouseFoodSource(unittest.TestCase):
    source=(ROOT/'web'/('shared' if (ROOT/'web'/'shared'/name).is_file() else 'petz')/name).read_text(encoding='utf-8')
    self.assertEqual(source.count(text),1,name);self.assertEqual(source.count("from './native-cat-mouse-food.js';"),1,name)
   # No other game module asks the rule: the Mouse's adjectives, the food search and the goal registry are untouched.
-  users=sorted(p.name for p in (ROOT/'web').glob('*.js') if "from './native-cat-mouse-food.js'" in p.read_text(encoding='utf-8',errors='replace'))
+  users=sorted(p.name for p in (ROOT/'web').rglob('*.js') if "from './native-cat-mouse-food.js'" in p.read_text(encoding='utf-8',errors='replace'))
   self.assertEqual(users,sorted(hooks))
-  self.assertIn('"/petz/native-cat-mouse-food.js": ("petz/native-cat-mouse-food.js", "text/javascript; charset=utf-8"),',(ROOT/'petz'/'server.py').read_text(encoding='utf-8'))
+  self.assertIn('"/petz/native-cat-mouse-food.js": ("petz/native-cat-mouse-food.js", "text/javascript; charset=utf-8"),',(ROOT/'server'/'shared'/'server.py').read_text(encoding='utf-8'))
 
 if __name__=='__main__':unittest.main()

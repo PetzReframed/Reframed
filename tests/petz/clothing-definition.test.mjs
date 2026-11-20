@@ -37,8 +37,8 @@ test('nine reviewed garments decode with their actual materials for both species
  const script=String.raw`
 import os,json
 from pathlib import Path
-from petz.assets import PeFile
-from petz.textures import indexed_bitmap
+from server.petz.assets import PeFile
+from server.petz.textures import indexed_bitmap
 names={'Bunny Sweater.clo','Desert Camouflage Sweater.clo','Jungle Camouflage Sweater.clo','Elf Hat.clo','Elf Pants.clo','Elf Sweater.clo','Winter Earmuffs.clo','Winter Pants.clo','Winter Sweater.clo'}
 from tools.petz.assets.source import game_file
 game=Path(os.environ['PETZ_GAME_DIR']);clothes=game/'Resource'/'Clothes'

@@ -15,8 +15,8 @@ import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.petz.check_browser_native_kitchen_interaction import POINT
@@ -298,7 +298,7 @@ def run_upgrade(browser, origin, runtime, species):
     while (ROOT/'local'/f'{prefix}-attempt{attempt}').exists(): attempt += 1
     out = ROOT/'local'/f'{prefix}-attempt{attempt}'; out.mkdir(parents=True)
     def hashes():
-        paths = sorted((ROOT/'web').glob('*.js')) + [Path(__file__), ROOT/'tests/petz/native_species_installation.py', ROOT/'tests/petz/check_browser_native_family_mode_upgrade.py',
+        paths = sorted((ROOT/'web').rglob('*.js')) + [Path(__file__), ROOT/'tests/petz/native_species_installation.py', ROOT/'tests/petz/check_browser_native_family_mode_upgrade.py',
             ORIGINAL, ORIGINAL.parent/'Resource/Area/Salon.env', ORIGINAL.parent/'Resource/Toyz/Wood Cat Brush.toy']
         return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     initial_hashes = hashes()

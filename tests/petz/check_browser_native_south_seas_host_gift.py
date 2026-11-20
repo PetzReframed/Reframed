@@ -7,8 +7,8 @@ rolled and selected indices are recorded. Omission preserves natural choice.
 import argparse,hashlib,json,threading,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_scene_soak import Session
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_back_yard_selected_hole import debug,close_case
@@ -280,7 +280,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--evidence-prefix',required=True);parser.add_argument('--runtime',choices=['main','worker'],default='worker');parser.add_argument('--gift-index',type=int,choices=range(7),default=None);args=parser.parse_args()
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
     def hashes():
-        files=[p for base in (ROOT/'web',ROOT/'build/resources/petz/native-application') for p in base.rglob('*') if p.is_file()]+list((ROOT/'build/resources/petz').glob('*fonts*.json'))+list((ROOT/'tests').glob('*.py'))+[ROOT/FIXTURE.lstrip('/')]+list((ROOT/'petz').glob('*.py'))+[FIXTURE_PETS/'Chip.pet']
+        files=[p for base in (ROOT/'web',ROOT/'build/resources/petz/native-application') for p in base.rglob('*') if p.is_file()]+list((ROOT/'build/resources/petz').glob('*fonts*.json'))+list((ROOT/'tests').rglob('*.py'))+[ROOT/FIXTURE.lstrip('/')]+list((ROOT/'server').rglob('*.py'))+[FIXTURE_PETS/'Chip.pet']
         return {str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     served={'/petz/native-south-seas-lifecycle.js':lifecycle_observer((ROOT/'web/petz/native-south-seas-lifecycle.js').read_text(),args.gift_index).encode(),'/petz/browser-native-application.js':checkpoint_observer((ROOT/'web/petz/browser-native-application.js').read_text()).encode(),FIXTURE:(ROOT/FIXTURE.lstrip('/')).read_text().replace("from '../../web/","from '/").encode()}
     proof={'harnessPath':str(Path(__file__).resolve()),'harnessSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'evidencePrefix':args.evidence_prefix,'requestedGiftIndex':args.gift_index,'before':hashes(),'served':{p:hashlib.sha256(b).hexdigest() for p,b in served.items()},'requests':{p:0 for p in served}}

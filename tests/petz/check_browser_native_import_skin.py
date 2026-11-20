@@ -17,8 +17,8 @@ import time
 
 import pefile
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import start
 from tests.petz.check_browser_native_goto import AREA, BUTTON, travel
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
@@ -211,7 +211,7 @@ def main():
     parser.add_argument('--evidence-prefix',required=True)
     args=parser.parse_args();out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False)
     helpers=['check_browser_native_options.py','check_browser_native_goto.py','check_browser_native_family_mode_upgrade.py','native_application_context.py','native_checkpoint_options.py']
-    paths=list((ROOT/'web').rglob('*.js'))+[Path(__file__),DEFAULT,ORIGINAL,ROOT/'server/server.py']+[ROOT/'tests'/name for name in helpers]
+    paths=list((ROOT/'web').rglob('*.js'))+[Path(__file__),DEFAULT,ORIGINAL,ROOT/'server/shared/server.py']+[ROOT/'tests'/name for name in helpers]
     hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     proof={'before':hashes()};(out/'provenance.json').write_text(json.dumps(proof,indent=2))
     assets=load_project_assets();servers=[]

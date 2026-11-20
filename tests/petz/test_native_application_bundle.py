@@ -9,8 +9,8 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from petz.native_application_bundle import export_application_bundle
-from server.server import handler_for, PetzHTTPServer
+from server.petz.native_application_bundle import export_application_bundle
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.test_server import TestStore
 
 
@@ -46,9 +46,9 @@ class NativeApplicationBundleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             manifest = export_application_bundle({'breeds': [{'encoded': base64.b64encode(bytes(300)).decode()}]}, root)
-            with patch('server.server.ScriptLibrary'), patch('server.server.SoundLibrary'), \
-                    patch('server.server.TextureLibrary'), patch('server.server.ToolboxAssets'), \
-                    patch('server.server.CursorAssets'):
+            with patch('server.shared.server.ScriptLibrary'), patch('server.shared.server.SoundLibrary'), \
+                    patch('server.shared.server.TextureLibrary'), patch('server.shared.server.ToolboxAssets'), \
+                    patch('server.shared.server.CursorAssets'):
                 server = PetzHTTPServer(('127.0.0.1', 0), handler_for(TestStore(), application_bundle_root=root))
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
@@ -190,7 +190,7 @@ class NativeApplicationBundleTests(unittest.TestCase):
                              [['Toyz', 100, 300, 1], ['Toyz', len(ball) + 7, 500, 1]])
             self.assertEqual([row['encoded']['$nativeBytes'] for row in packets['files'] if '@heads/' not in row['path']],
                              [['Toyz', 0, len(ball)], ['Toyz', len(ball), len(bone)], ['Clothes', 0, len(hat)], ['Area/Room.env', 0, len(room)]])
-            with patch('petz.native_application_bundle.GROUP_BELOW', 1200):  # the bone is now large enough for its own file
+            with patch('server.petz.native_application_bundle.GROUP_BELOW', 1200):  # the bone is now large enough for its own file
                 own = export_application_bundle(payload, root)
             self.assertEqual([row['name'] for row in own['bytes']['files']], ['Toyz', 'Toyz/Bone.toy', 'Clothes/Hat.clo', 'Area/Room.env'])
             self.assertEqual(manifest['modules']['Toyz/Bone.toy'], ['Toyz', len(ball), len(bone), sha256(bone).hexdigest()])
@@ -230,7 +230,7 @@ class NativeApplicationBundleTests(unittest.TestCase):
 
 
     def test_head_rows_are_published_again_as_files_of_one_small_start_file(self):
-        from petz.native_application_bundle import HEADS_ROOT, head_row
+        from server.petz.native_application_bundle import HEADS_ROOT, head_row
         b64 = lambda data: base64.b64encode(data).decode()
         art, surface, sounds, icon, smoke, tiny = b'room art ' * 90, b'surface ' * 40, b'Sounds root path=x\r\n' * 20, b'icon ' * 60, b'smoke ' * 90, b'x' * 12
 
@@ -268,7 +268,7 @@ class NativeApplicationBundleTests(unittest.TestCase):
             self.assertNotIn('@heads', [row['name'] for row in without['bytes']['files']])
 
 def restore(root, manifest, value):
-    from petz.native_application_bundle import read_reference
+    from server.petz.native_application_bundle import read_reference
     if isinstance(value, dict):
         if '$nativeBytes' in value:
             return read_reference(root, manifest, value['$nativeBytes'])

@@ -12,14 +12,14 @@ from types import SimpleNamespace
 import unittest
 import unittest.mock
 
-os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (server/runtime_config.py)
-from server.crash_reports import CrashReportConfig
+os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (server/shared/runtime_config.py)
+from server.shared.crash_reports import CrashReportConfig
 from tools.shared.prepare_http_compression import prepare
 
 
 from deploy import compression
-from server import server as base_module
-from petz import voice_engine
+from server.shared import server as base_module
+from server.petz import voice_engine
 from deploy import server as production
 
 
@@ -246,7 +246,7 @@ class VoiceFileTests(unittest.TestCase):
             (self.voice / name).parent.mkdir(parents=True, exist_ok=True); (self.voice / name).write_bytes(body)
         for name, body in {'engine/moonshine.mjs': self.moonshine, **{'engine/' + name: b'licence' for name in voice_engine.MOONSHINE_LICENSE_FILES}}.items():
             (self.moonshine_root / name).parent.mkdir(parents=True, exist_ok=True); (self.moonshine_root / name).write_bytes(body)
-        # The list of kept files, as petz/voice_engine_files.py holds it for the real ones.
+        # The list of kept files, as server/petz/voice_engine_files.py holds it for the real ones.
         listed = {name: (len(body), hashlib.sha256(body).hexdigest()) for name, body in kept.items()}
         patcher = unittest.mock.patch.object(voice_engine, 'kept_files', lambda: listed); patcher.start(); self.addCleanup(patcher.stop)
         self.graph = '/voice/' + model + 'graph/Gr.fst'; self.module = '/voice/vosk/engine/' + voice_engine.VOSK_ENGINE[0]

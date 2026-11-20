@@ -170,7 +170,7 @@ def to_file(data: bytes) -> tuple[dict[str, bytes], dict]:
     files = {".raw": data}
     note = {"raw": "; ".join(problems) + " (the .raw is the source; the .preview.wav is a decoded copy to listen to)"}
     try:
-        from petz.audio import decode_wave
+        from server.petz.audio import decode_wave
         files[".preview.wav"] = decode_wave(data)[1]
     except Exception as exc:
         note["preview"] = f"none: {exc}"

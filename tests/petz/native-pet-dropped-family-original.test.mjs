@@ -22,7 +22,7 @@ import {createNativeGoalManagerQueries} from '../../web/petz/native-goal-manager
 
 // Production's automatic-stack name lists; each provider takes its size as the last argument.
 const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
-const NURSERY_SOURCES=['import json','from petz.import_assets import load_project_assets','from petz.native_nursery_resources import native_nursery_resource_packet','from petz.native_enchanted_box_resources import native_enchanted_box_resource_packet,native_enchanted_box_file_sources','a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_packet(a),box=native_enchanted_box_resource_packet(a),boxFiles=native_enchanted_box_file_sources(a))))'].join('\n');
+const NURSERY_SOURCES=['import json','from server.petz.import_assets import load_project_assets','from server.petz.native_nursery_resources import native_nursery_resource_packet','from server.petz.native_enchanted_box_resources import native_enchanted_box_resource_packet,native_enchanted_box_file_sources','a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_packet(a),box=native_enchanted_box_resource_packet(a),boxFiles=native_enchanted_box_file_sources(a))))'].join('\n');
 
 // A point over the topmost projected ball among `balls` (native picker 457d00), or null.
 function pointOver(world,actor,rect,balls){

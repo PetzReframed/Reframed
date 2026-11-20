@@ -8,8 +8,8 @@ dispatch stopped at invokeUnknownNativePetEventDispatchVirtual (the window's +26
 --runtime main|worker|both (default both)."""
 import argparse, json, threading
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_adoption_flow import adopt, WORLD
 from tests.petz.check_browser_native_kitchen_interaction import POINT, centre

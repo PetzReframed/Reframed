@@ -8,9 +8,9 @@ from pathlib import Path
 import sys
 from types import SimpleNamespace
 
-from petz.assets import PeFile
-from petz.native_sound_inventory import INVENTORY
-from petz.native_sound_resources import native_sound_resource_packet
+from server.petz.assets import PeFile
+from server.petz.native_sound_inventory import INVENTORY
+from server.petz.native_sound_resources import native_sound_resource_packet
 from tools.petz.assets.build import read_file
 from tools.petz.assets.kinds.sounds import from_file
 from tools.petz.assets.pe import _section_from_headers

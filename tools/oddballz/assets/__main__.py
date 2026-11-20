@@ -9,9 +9,9 @@ from pathlib import Path
 import sys
 import time
 
-from oddballz.disk import ENVIRONMENT, DiskError
-from oddballz.downloads import ENVIRONMENT as DOWNLOADS, DownloadsError
-from oddballz.ne import NeError
+from server.oddballz.disk import ENVIRONMENT, DiskError
+from server.oddballz.downloads import ENVIRONMENT as DOWNLOADS, DownloadsError
+from server.oddballz.ne import NeError
 from tools.petz.assets.pictures import PictureError
 from tools.oddballz.assets.build import BuildError, build, verify
 from tools.oddballz.assets.bundle import BUNDLE_ROOT, INSTALLABLE_EGGS, bundle

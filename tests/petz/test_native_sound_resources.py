@@ -5,11 +5,11 @@ from pathlib import Path, PureWindowsPath
 import struct
 import unittest
 from unittest.mock import patch
-from petz.assets import AssetError, PeFile
-from petz.import_assets import load_project_assets
-from petz.native_sound_resources import native_sound_resource_packet
-from petz.native_sound_inventory import INVENTORY
-from petz.native_texture_resources import native_startup_resource_packet
+from server.petz.assets import AssetError, PeFile
+from server.petz.import_assets import load_project_assets
+from server.petz.native_sound_resources import native_sound_resource_packet
+from server.petz.native_sound_inventory import INVENTORY
+from server.petz.native_texture_resources import native_startup_resource_packet
 
 class NativeSoundResourcesTests(unittest.TestCase):
     @classmethod

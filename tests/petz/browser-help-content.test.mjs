@@ -67,7 +67,7 @@ test('menu and page loaders read current files without cache and report invalid 
  await assert.rejects(loadBrowserHelpMenu(async()=>({ok:true,json:async()=>({version:2,items:[]})})),/version 1/);
 });
 
-// A converted help file in the shape of petz/native_help_resources.py output.
+// A converted help file in the shape of server/petz/native_help_resources.py output.
 function helpFile(){
  const font=(size,extra={})=>({face:'Comic Sans MS',size,bold:false,italic:false,underline:false,strike:false,color:'#010100',...extra});
  const p=(extra,runs)=>({align:'left',spaceAbove:8,spaceBelow:0,leftIndent:12,rightIndent:13,firstIndent:0,tabs:[12],...extra,runs});

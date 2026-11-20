@@ -5,8 +5,8 @@ Adoption Center to put it away. Uses real elapsed seconds, never a clock jump.
 import argparse, hashlib, json, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz import check_browser_native_scene_soak as soak
 from tests.petz.fixture_pets import fixture_pet_path
 from tests.petz.check_browser_native_options import open_general, control, DIALOG
@@ -25,7 +25,7 @@ def main():
     parser.add_argument('--pet',type=Path,default=fixture_pet_path('Pouncer'))
     parser.add_argument('--out',type=Path,default=ROOT/'local/general-options-integrated')
     args=parser.parse_args();out=args.out/('neglect-'+args.runtime);out.mkdir(parents=True,exist_ok=True)
-    sources=sorted((ROOT/'web').glob('*.js'))+[args.pet,Path(__file__)]
+    sources=sorted((ROOT/'web').rglob('*.js'))+[args.pet,Path(__file__)]
     pin=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
     before=pin();evidence={'runtime':args.runtime,'pet':str(args.pet)}
     def record(stage,**values):

@@ -12,10 +12,10 @@ usage: python -m tests.petz.check_browser_travel_paint_determinism --updates 60 
 import argparse,json,tempfile,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parent))
-from petz.import_assets import load_project_assets
-from petz.native_application_resources import application_startup_payload
-from petz.native_font_resources import native_font_resource_packet
-from petz.native_application_bundle import export_application_bundle
+from server.petz.import_assets import load_project_assets
+from server.petz.native_application_resources import application_startup_payload
+from server.petz.native_font_resources import native_font_resource_packet
+from server.petz.native_application_bundle import export_application_bundle
 from check_browser_application_startup import run_startup
 
 

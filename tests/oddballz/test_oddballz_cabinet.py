@@ -1,4 +1,4 @@
-"""The cabinet reader (oddballz/cabinet.py) and the folder of downloadable eggs (oddballz/downloads.py), on cabinets made
+"""The cabinet reader (server/oddballz/cabinet.py) and the folder of downloadable eggs (server/oddballz/downloads.py), on cabinets made
 in the test (tests/oddballz/oddballz_fixtures.py): MSZIP blocks whose dictionary runs on through a folder, checksums, reserved
 areas, and every shape the reader refuses. Needs neither the downloadable eggs nor resources/oddballz/."""
 
@@ -11,8 +11,8 @@ import unittest
 from unittest import mock
 import zlib
 
-from oddballz.cabinet import Cabinet, CabinetError, checksum
-from oddballz.downloads import Downloads, DownloadsError, info
+from server.oddballz.cabinet import Cabinet, CabinetError, checksum
+from server.oddballz.downloads import Downloads, DownloadsError, info
 from tests.oddballz.oddballz_fixtures import cabinet, cabinet_checksum, mszip
 
 RANDOM = random.Random(1996)
@@ -167,11 +167,11 @@ class CabinetTests(unittest.TestCase):
     def test_the_bytes_a_cabinet_declares_are_bounded_before_anything_is_inflated(self):
         data = cabinet(FOLDERS)
         self.assertEqual(Cabinet(data).unpacked, len(EGG) + len(LINE))
-        with mock.patch("oddballz.cabinet.MAX_TOTAL", len(EGG) + len(LINE) - 1), \
-                mock.patch("oddballz.cabinet.zlib.decompressobj", side_effect=AssertionError("inflated")):
+        with mock.patch("server.oddballz.cabinet.MAX_TOTAL", len(EGG) + len(LINE) - 1), \
+                mock.patch("server.oddballz.cabinet.zlib.decompressobj", side_effect=AssertionError("inflated")):
             with self.assertRaisesRegex(CabinetError, "unpacks to more than this reader accepts"):
                 Cabinet(data)
-        with mock.patch("oddballz.cabinet.MAX_FILE", 55999), self.assertRaisesRegex(CabinetError, "a file is larger"):
+        with mock.patch("server.oddballz.cabinet.MAX_FILE", 55999), self.assertRaisesRegex(CabinetError, "a file is larger"):
             Cabinet(data)
 
 
@@ -208,8 +208,8 @@ class DownloadsTests(unittest.TestCase):
         # What the folder's cabinets unpack to, together, is bounded before any of them is inflated.
         for name in ("A.esp", "B.esp"):
             (self.folder / name).write_bytes(cabinet(FOLDERS))
-        with mock.patch("oddballz.downloads.MAX_UNPACKED", 2 * (len(EGG) + len(LINE)) - 1), \
-                mock.patch("oddballz.cabinet.zlib.decompressobj", side_effect=zlib.decompressobj) as inflate:
+        with mock.patch("server.oddballz.downloads.MAX_UNPACKED", 2 * (len(EGG) + len(LINE)) - 1), \
+                mock.patch("server.oddballz.cabinet.zlib.decompressobj", side_effect=zlib.decompressobj) as inflate:
             with self.assertRaisesRegex(DownloadsError, "B.esp: the folder's cabinets unpack to more"):
                 Downloads(self.folder)
         self.assertEqual(inflate.call_count, 3)  # A.esp's three blocks only

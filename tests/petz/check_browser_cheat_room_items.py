@@ -25,7 +25,7 @@ browser is launched headless with --disable-gpu.
   the drop-down and Bring are at least 44 pixels high and lie inside the game frame (the stage below the game's menu
   bar), and a touch on Bring brings the chosen item.
 - The policy key menu.options.cheat_options.room_item, on two more servers whose keys come from a .env through
-  server.runtime_config: disabled, the group shows with the drop-down and Bring off and "Disabled for this game.";
+  server.shared.runtime_config: disabled, the group shows with the drop-down and Bring off and "Disabled for this game.";
   hidden, there is no Room items group. The game refuses the request in both.
 Evidence (evidence.json, policy-evidence.json) and screenshots go to --out/<runtime> (default
 local/room-items-cheat/check). --runtime main|worker (default worker)."""
@@ -35,9 +35,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import argparse, hashlib, json, tempfile, threading, time, traceback
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.runtime_config import load_runtime_config
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.runtime_config import load_runtime_config
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import start, menu
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
@@ -95,7 +95,7 @@ def serve(config):
 
 
 def policy(line):
-    """The policy server's keys as a deployment's .env gives them (server.runtime_config)."""
+    """The policy server's keys as a deployment's .env gives them (server.shared.runtime_config)."""
     with tempfile.TemporaryDirectory() as directory:
         env = Path(directory) / '.env'; env.write_text(line + '\n', encoding='utf-8'); config = load_runtime_config(env, {})
     return {'hidden': config['hidden'], 'disabled': config['disabled']}

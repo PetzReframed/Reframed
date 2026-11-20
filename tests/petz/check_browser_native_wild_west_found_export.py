@@ -7,8 +7,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 import argparse,hashlib,json,subprocess,threading,time,traceback
 from playwright.sync_api import sync_playwright
-from server.server import handler_for,PetzHTTPServer
-from petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
 from tests.petz.check_browser_native_salon_towel import activated_start,finish_page
 from tests.petz.check_browser_native_goto import AREA,BUTTON,travel
 from tests.petz.check_browser_native_cleanup import CASE,POINT
@@ -106,7 +106,7 @@ def run(browser,origin,a):
  return e
 
 def child(a):
- paths=[*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('petz').rglob('*.py'),*ROOT.joinpath('tests').glob('*.py'),Path(__file__)]
+ paths=[*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('server').rglob('*.py'),*ROOT.joinpath('tests').glob('*.py'),Path(__file__)]
  pins=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in paths};proof={'before':pins()};served=source();(a.out/'served-room-contents.js').write_bytes(served);(a.out/'checker.py').write_bytes(Path(__file__).read_bytes());proof['servedSha256']=hashlib.sha256(served).hexdigest();result=None
  loader=observed_loader();proof['loaderSha256']=hashlib.sha256(loader).hexdigest();(a.out/'served-loader.js').write_bytes(loader)
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})

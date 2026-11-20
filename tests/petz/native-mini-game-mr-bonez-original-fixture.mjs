@@ -20,7 +20,7 @@ import {runNativeSynchronousTask} from '../../web/petz/native-runtime-continuati
 // toy-prize download and the Area's sleeping Mr Bonez are isolated endpoints.
 export const MR_BONEZ_SPRITES=['SCARBSMOKE','MRBONEZ','MRBONEZ_TILES','MRBONEZ_NOTES'];
 export function createOriginalMrBonezFixture(seed=1){
- const result=spawnSync('.venv/Scripts/python.exe',['-c',"import os,json,base64;from pathlib import Path;from petz.assets import PeFile;g=Path(os.environ['PETZ_GAME_DIR'])/'Resource';p=PeFile(g/'Petz 5 Rez.dll');print(json.dumps({n:base64.b64encode(p.get('SPR',n)).decode() for n in "+JSON.stringify(MR_BONEZ_SPRITES)+"}))"],{encoding:'utf8',maxBuffer:32*1024*1024});assert.equal(result.status,0,result.stderr);
+ const result=spawnSync('.venv/Scripts/python.exe',['-c',"import os,json,base64;from pathlib import Path;from server.petz.assets import PeFile;g=Path(os.environ['PETZ_GAME_DIR'])/'Resource';p=PeFile(g/'Petz 5 Rez.dll');print(json.dumps({n:base64.b64encode(p.get('SPR',n)).decode() for n in "+JSON.stringify(MR_BONEZ_SPRITES)+"}))"],{encoding:'utf8',maxBuffer:32*1024*1024});assert.equal(result.status,0,result.stderr);
  const resources=Object.fromEntries(Object.entries(JSON.parse(result.stdout)).map(([k,v])=>[k,new Uint8Array(Buffer.from(v,'base64'))]));
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(165)}),loads=[],shell={flag18:0,flag2d:1,field278:1,field38:'',field368:0,field518:{},field528:[],field52c:0,field51c:[],field520:0,field2ac:{field0:0,field4:0,field8:1024,fieldc:768},field2b0:0,field2b4:1024,field2b8:768,field288:0,field28c:0,field290:1024,field294:768},random=new NativeRandom(seed>>>0),sounds=[],prizes=[],shown=[];
  const zero=(_a,n)=>new Uint8Array(n);let updates=0;

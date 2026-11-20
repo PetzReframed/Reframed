@@ -1,6 +1,6 @@
 """The legacy downloads the project took in, from its tracked record of them: every module and plain file that the
 asset tree's index (resources/petz/index.json) marks as a legacy download, as rows of the import plan that added them
-(petz.additional_assets): destination, sha256 and size as imported, provenance and source. An accepted edit
+(server.petz.additional_assets): destination, sha256 and size as imported, provenance and source. An accepted edit
 (python -m tools.petz.assets accept) keeps the imported values here; the tree records them beside the edited ones.
 
 Tests that check every imported legacy file read this rather than the owner's untracked copy of the plan

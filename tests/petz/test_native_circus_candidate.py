@@ -22,7 +22,7 @@ class CircusCandidateTransport(unittest.TestCase):
         self.assertEqual(path.read_bytes(),before)
 
     def test_candidate_exposes_module_bytes_and_host_clothing_without_publishing(self):
-        import petz.native_application_resources as resources
+        import server.petz.native_application_resources as resources
         original=resources.HOST_SCENES
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);(root/'Area').mkdir()
@@ -33,7 +33,7 @@ class CircusCandidateTransport(unittest.TestCase):
                 self.assertIn('Area/Circus.env',resources.HOST_SCENES)
                 self.assertEqual(resources.HOST_SCENES.count('Area/Circus.env'),1)
                 return {'files':[], 'clothes':['selected from extended scene inventory']}
-            with patch.object(resources,'application_startup_payload',side_effect=startup), patch('petz.native_circus_resources.native_circus_resource_packet',return_value={'originalPacket':True}):
+            with patch.object(resources,'application_startup_payload',side_effect=startup), patch('server.petz.native_circus_resources.native_circus_resource_packet',return_value={'originalPacket':True}):
                 result=candidate_payload(assets, {'font':True})
             self.assertEqual(result['files'],[{'path':'C:/Petz/Resource/Area/Circus.env','encoded':base64.b64encode(raw).decode()}])
             self.assertEqual(result['circus'],{'originalPacket':True})

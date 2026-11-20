@@ -5,7 +5,7 @@ A file is made when it is first read: a module put together from its pe parts an
 the tree holds it, a picture as the bitmap its .jxl rebuilds (Node, tools/petz/picture_jxl.mjs), a packet by its recipe;
 each is checked against its record as the build checks it. What was read stays in memory for the process.
 
-store() gives a petz.assets.AssetStore over these files: its paths are SourcePath values, which answer the part of
+store() gives a server.petz.assets.AssetStore over these files: its paths are SourcePath values, which answer the part of
 pathlib.Path the store's readers use (/, name, glob, read_bytes, ...) and never name a file on disk.
 """
 
@@ -219,8 +219,8 @@ class SourcePath:
 
 
 def store(game: Path = GAME_ROOT):
-    """A petz.assets.AssetStore whose files are the tree's, made in memory when read."""
-    from petz.assets import AssetStore
+    """A server.petz.assets.AssetStore whose files are the tree's, made in memory when read."""
+    from server.petz.assets import AssetStore
     root = SourcePath(Source(game))
     AssetStore.pe.cache_clear()
     return AssetStore(root, command_file=root / "scp-commands.bin")

@@ -37,8 +37,8 @@ import argparse, json, re, sys, threading, time, traceback
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]; sys.path.insert(0, str(ROOT))
 from playwright.sync_api import sync_playwright, expect
-from server.server import handler_for, PetzHTTPServer
-from petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
 from tests.petz.check_browser_native_salon_towel import activated_start
 from tests.petz.check_browser_native_photo_formats import adopt
 from tests.petz.check_browser_native_options import open_general, control, DIALOG

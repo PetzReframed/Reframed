@@ -19,8 +19,8 @@ import threading
 import zlib
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_picture_selection import picture
 from tests.petz.check_browser_frame_picture_backup import Game, STORED
 

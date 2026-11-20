@@ -2,10 +2,10 @@ import base64
 from hashlib import sha256
 import unittest
 from unittest.mock import patch
-from petz.assets import AssetError
-from petz.import_assets import load_project_assets
-from petz.native_toy_inventory import INVENTORY
-from petz.native_toy_resources import native_toy_resource_packet
+from server.petz.assets import AssetError
+from server.petz.import_assets import load_project_assets
+from server.petz.native_toy_inventory import INVENTORY
+from server.petz.native_toy_resources import native_toy_resource_packet
 
 
 class StarterToyResourcesTests(unittest.TestCase):

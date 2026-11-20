@@ -9,8 +9,8 @@ that automatic ticks, a checkpoint and strict Close remain safe.
 import sys,pathlib,json,time,threading,hashlib,struct,zlib,argparse
 ROOT=pathlib.Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
-from server.server import handler_for,PetzHTTPServer
-from petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
 from tests.petz.check_browser_native_options import start,open_general,control,DIALOG
 from tests.petz.check_browser_native_goto import travel,AREA,SNAPSHOT
 from tests.petz.native_application_context import native
@@ -40,7 +40,7 @@ def raw_capture(name):
  save(name,**{name:result})
  return result
 
-evidence={};files=sorted((ROOT/'web').glob('*.js'))+[pathlib.Path(__file__)];pin=lambda:{str(x):hashlib.sha256(x.read_bytes()).hexdigest() for x in files};before=pin();page=None
+evidence={};files=sorted((ROOT/'web').rglob('*.js'))+[pathlib.Path(__file__)];pin=lambda:{str(x):hashlib.sha256(x.read_bytes()).hexdigest() for x in files};before=pin();page=None
 
 def save(stage,**data):
  evidence.update(data);(OUT/'evidence.json').write_text(json.dumps(evidence,indent=2));print(json.dumps({'stage':stage,**data}),flush=True)

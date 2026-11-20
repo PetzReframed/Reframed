@@ -9,7 +9,7 @@ import struct
 import subprocess
 import unittest
 
-from petz.assets import PeFile, animation_directory
+from server.petz.assets import PeFile, animation_directory
 
 
 @unittest.skipUnless(os.environ.get("PETZ_GAME_DIR"), "Set PETZ_GAME_DIR for original evidence")

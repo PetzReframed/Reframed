@@ -17,7 +17,7 @@ Its own server on a free port with skipPregame (a fresh profile starts in the Ad
   line is read twice a second) is recorded and pressed again once the line says the host is here.
 - Phone sizes 390x844 and 844x390: the Hosts drop-down and buttons are at least 44 pixels high and on the screen.
 - The Hosts group has no Most hosts at once or Hosts visit even with many pets out (they are in Hosts Options).
-- Policy keys, on a second server whose keys come from a .env through server.runtime_config: host_call hidden (no Call,
+- Policy keys, on a second server whose keys come from a .env through server.shared.runtime_config: host_call hidden (no Call,
   no drop-down) and host_send disabled ("Disabled for this game."); the game refuses both requests. The same .env
   names the two host settings by their earlier Cheat Options keys (max_hosts hidden, hosts_many_pets disabled): Hosts
   Options leaves Most hosts at once out and shows Hosts visit even with many pets out disabled.
@@ -26,9 +26,9 @@ Evidence and screenshots go to --out/<runtime> (default local/host-cheats/check)
 import argparse, hashlib, json, re, tempfile, threading, time, traceback
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.runtime_config import load_runtime_config
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.runtime_config import load_runtime_config
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_options import start, menu
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
@@ -244,7 +244,7 @@ def run_policy(browser, origin, runtime, out):
 
 
 def policy_keys():
-    """The policy server's keys as a deployment's .env gives them (server.runtime_config), the two host settings by their
+    """The policy server's keys as a deployment's .env gives them (server.shared.runtime_config), the two host settings by their
     earlier Cheat Options names."""
     with tempfile.TemporaryDirectory() as directory:
         env = Path(directory) / '.env'

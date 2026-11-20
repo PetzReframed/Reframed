@@ -12,7 +12,7 @@ import { createNativeResourceLibrary, NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE } fro
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
 test('Bunny supplementary BN BHD owns real copied header/vectors and links beside main Ballz', { skip: !process.env.PETZ_GAME_DIR }, () => {
-  const result = spawnSync(root + '.venv/Scripts/python.exe', ['-c', "import base64,os;from pathlib import Path;from petz.assets import PeFile;print(base64.b64encode(PeFile(Path(os.environ['PETZ_GAME_DIR'])/'Resource/Catz/Bunny.cat').get('BHD','BN')).decode())"], { cwd: root, encoding: 'utf8' });
+  const result = spawnSync(root + '.venv/Scripts/python.exe', ['-c', "import base64,os;from pathlib import Path;from server.petz.assets import PeFile;print(base64.b64encode(PeFile(Path(os.environ['PETZ_GAME_DIR'])/'Resource/Catz/Bunny.cat').get('BHD','BN')).decode())"], { cwd: root, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr || String(result.error));
   const bytes = new Uint8Array(Buffer.from(result.stdout.trim(), 'base64'));
   const memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n).fill(0xa5) }), module = {};
@@ -55,7 +55,7 @@ test('Bunny supplementary BN BHD owns real copied header/vectors and links besid
 // frames (_DOG_MBOX_H1) are version 14, so _LoadBallzHeader rejects them (451ae5..451aed,
 // code 9) and LoadBreedFrames' catch destroys the half-built node, library included.
 function moduleWorld(file, resourceName, type, field150) {
-  const result = spawnSync(root + '.venv/Scripts/python.exe', ['-c', `import base64,os;from pathlib import Path;from petz.assets import PeFile;print(base64.b64encode(PeFile(Path(os.environ['PETZ_GAME_DIR'])/${JSON.stringify(file)}).get('BHD',${JSON.stringify(resourceName)})).decode())`], { cwd: root, encoding: 'utf8' });
+  const result = spawnSync(root + '.venv/Scripts/python.exe', ['-c', `import base64,os;from pathlib import Path;from server.petz.assets import PeFile;print(base64.b64encode(PeFile(Path(os.environ['PETZ_GAME_DIR'])/${JSON.stringify(file)}).get('BHD',${JSON.stringify(resourceName)})).decode())`], { cwd: root, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr || String(result.error));
   const bytes = new Uint8Array(Buffer.from(result.stdout.trim(), 'base64'));
   const memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n).fill(0xa5) }), module = { toy: file }, base = {};

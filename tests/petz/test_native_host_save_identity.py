@@ -1,7 +1,7 @@
 """Original saved-ID collision changes nested Host and Paint Color read keys."""
 import hashlib,os,struct,unittest
 from pathlib import Path
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original source evidence')
 class HostSaveIdentityEvidence(unittest.TestCase):

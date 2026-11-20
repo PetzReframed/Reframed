@@ -43,7 +43,7 @@ test('original Adoption SRF loads through verified provider and native XMemory w
  const {createNativeAdoptionResourcesFromPayload}=await import('../../web/petz/native-adoption-resources.js');
  const {createNativeResourceLibrary}=await import('../../web/petz/native-resource-library.js');
  const root=fileURLToPath(new URL('../..',import.meta.url));
- const packet=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_adoption_resources import native_adoption_resource_packet;print(json.dumps(native_adoption_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:24*1024*1024});
+ const packet=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from server.petz.import_assets import load_project_assets;from server.petz.native_adoption_resources import native_adoption_resource_packet;print(json.dumps(native_adoption_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:24*1024*1024});
  assert.equal(packet.status,0,packet.stderr);const payload=JSON.parse(packet.stdout),provider=await createNativeAdoptionResourcesFromPayload({payload});
  const original=Buffer.from(payload.modules[0].resources.find(r=>r.type==='SRF').encoded,'base64');
  const marker=original.readInt32LE(0),width=original.readInt32LE(4),height=original.readInt32LE(8);

@@ -1,7 +1,7 @@
 """The port's converted font packets as one readable file per font, joined back byte for byte.
 
 assets/native-application-fonts.json, native-fonts.json and native-splash-fonts.json are not game resources:
-petz.native_font_resources makes them on Windows by rendering bytes 0-255 of every font the game requests with GDI,
+server.petz.native_font_resources makes them on Windows by rendering bytes 0-255 of every font the game requests with GDI,
 and writes json.dumps(packet, separators=(",", ":")). The smaller packets hold exact copies of fonts of the
 application packet, with the same shared tables. split stores each font once, as "<face> <request>.json" named after
 the face and size the game asks for ("MS Sans Serif size 1 bold", "SmallFonts splash -9", "System (stock 13)"), plus
@@ -80,7 +80,7 @@ def join(files: dict) -> dict:
 
 
 def take(source: Path, game: Path) -> list:
-    """Newly converted packets (the three files petz.native_font_resources wrote into `source`) become the tree's
+    """Newly converted packets (the three files server.petz.native_font_resources wrote into `source`) become the tree's
     fonts: fonts/ is written again from them (a font file no packet names any more is removed) and index.json,
     index.md and README.md record the new packets. Returns the tree files that changed."""
     from tools.petz.assets.extract import digest, put

@@ -9,7 +9,7 @@ import struct
 import unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
-from petz.native_sound_inventory import INVENTORY
+from server.petz.native_sound_inventory import INVENTORY
 
 NAMES = ['Ahh1','Ahh2','Buzz1','Clap1','Clap2','Clap3','Monkey1','Monkey2',
  'MoveCompleted1','MoveCompleted2','popout','Victory1','WW_JingleStart',

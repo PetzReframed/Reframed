@@ -1,6 +1,6 @@
 import hashlib,struct,unittest,os
 import pefile
-from petz.import_assets import load_project_assets
+from server.petz.import_assets import load_project_assets
 class NurseryInheritanceEvidence(unittest.TestCase):
  @classmethod
  def setUpClass(cls):

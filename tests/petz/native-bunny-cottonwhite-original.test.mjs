@@ -17,7 +17,7 @@ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 test('the decode reads COTTONWHITE through its own colour table',{skip:!process.env.PETZ_GAME_DIR},context=>{
  const root=fileURLToPath(new URL('../..',import.meta.url)),python=process.env.PETZ_TEST_PYTHON??join(root,'.venv','Scripts','python.exe');
  if(!existsSync(python)){context.skip('Python environment unavailable');return;}
- const result=spawnSync(python,['-c',`import base64; from petz.assets import PeFile; from pathlib import Path; p=PeFile(Path(r'${process.env.PETZ_GAME_DIR}')/'Resource/Petz 5 Rez.dll'); r=[r for r in p.resources if r.kind=='BMP' and r.name.upper()=='COTTONWHITE'][0]; print(base64.b64encode(p.data[r.offset:r.offset+r.size]).decode())`],{cwd:root,encoding:'utf8'});
+ const result=spawnSync(python,['-c',`import base64; from server.petz.assets import PeFile; from pathlib import Path; p=PeFile(Path(r'${process.env.PETZ_GAME_DIR}')/'Resource/Petz 5 Rez.dll'); r=[r for r in p.resources if r.kind=='BMP' and r.name.upper()=='COTTONWHITE'][0]; print(base64.b64encode(p.data[r.offset:r.offset+r.size]).decode())`],{cwd:root,encoding:'utf8'});
  assert.equal(result.status,0,result.stderr);
  const file=Uint8Array.from(Buffer.from(result.stdout.trim(),'base64'));
  assert.equal(hash(file),'c5f4a7296e08fef1d8e7eaf76516e0e69b12146821bad15200713f61381188e6');

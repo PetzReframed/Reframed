@@ -1,4 +1,4 @@
-"""The name check in rehoming (petz/rehoming.py with petz/name_filter.py): an upload whose pet name fails is refused
+"""The name check in rehoming (server/petz/rehoming.py with server/petz/name_filter.py): an upload whose pet name fails is refused
 and nothing is stored; the previous owner's name and comments never travel; a relative's name that fails is stored as
 "Unknown"; a stored pet that fails is kept but hidden; the settings. The pets are the synthetic ones of test_rehoming.py."""
 from dataclasses import replace
@@ -9,8 +9,8 @@ import struct
 import tempfile
 import unittest
 
-from petz.pet_file import PICTURE, UNKNOWN, read_pet, sanitize, shared_texts
-from petz.rehoming import NAME_WORK, RehomingConfig, RehomingRejected, RehomingStore, load_rehoming_config
+from server.petz.pet_file import PICTURE, UNKNOWN, read_pet, sanitize, shared_texts
+from server.petz.rehoming import NAME_WORK, RehomingConfig, RehomingRejected, RehomingStore, load_rehoming_config
 from tests.petz.test_rehoming import BREEDS, ancestry, build_pet, claim, http_server, request, reseal, store, text, upload
 
 
@@ -49,10 +49,10 @@ class UploadTests(unittest.TestCase):
     def test_blocked_pet_name_is_refused_and_nothing_is_stored(self):
         with store(uploads_per_ip=50) as (target, clock, root):
             for name in (b'Shit', b'sh1t', b'S H I T', b'Fluffyshit', b'Sh\xeft', b'\x8ahit', b'Ass2', b'Big Dick'):
-                with self.subTest(name=name), self.assertLogs('petz.rehoming', logging.INFO) as logs:
+                with self.subTest(name=name), self.assertLogs('server.petz.rehoming', logging.INFO) as logs:
                     self.assertEqual(refused(self, target, build_pet(name=name)), (422, 'name-blocked'))
                 # The log says that a name was refused, never which.
-                self.assertEqual(logs.output, ['INFO:petz.rehoming:Rehoming: an upload was refused by the name check'])
+                self.assertEqual(logs.output, ['INFO:server.petz.rehoming:Rehoming: an upload was refused by the name check'])
             self.assertEqual(list(root.rglob('*.pet')) + list(root.rglob('.pending-*')), [])
             self.assertEqual(target.list(), [])
             # The same pet under an innocent name is stored; names that only contain or resemble a blocked word pass.
@@ -161,10 +161,10 @@ class StoredPetTests(unittest.TestCase):
             good = upload(before, build_pet(name=b'Biscuit'), '1.1.1.3')
             # The same directory with the check on, as after an upgrade or a restart with a new word.
             target = RehomingStore(replace(config, name_filter=True), breeds=BREEDS)
-            with self.assertLogs('petz.rehoming', logging.WARNING) as logs:
+            with self.assertLogs('server.petz.rehoming', logging.WARNING) as logs:
                 self.assertEqual([pet['id'] for pet in target.list()], [good['id']])
-            self.assertEqual(sorted(logs.output), sorted(f'WARNING:petz.rehoming:Rehoming: stored pet {pet["id"]} is hidden by the name check' for pet in (bad, relative)))
-            with self.assertNoLogs('petz.rehoming', logging.WARNING):  # read once per pet, warned once
+            self.assertEqual(sorted(logs.output), sorted(f'WARNING:server.petz.rehoming:Rehoming: stored pet {pet["id"]} is hidden by the name check' for pet in (bad, relative)))
+            with self.assertNoLogs('server.petz.rehoming', logging.WARNING):  # read once per pet, warned once
                 self.assertEqual(len(target.list()), 1)
             for pet in (bad, relative):
                 with self.assertRaises(RehomingRejected) as caught:
@@ -187,14 +187,14 @@ class StoredPetTests(unittest.TestCase):
         import contextlib
         import io
         from unittest import mock
-        from petz import name_filter
+        from server.petz import name_filter
         with tempfile.TemporaryDirectory() as temporary:
             config = RehomingConfig(enabled=True, directory=Path(temporary) / 'rehoming', name_filter=False)
             target = RehomingStore(config, breeds=BREEDS)
             upload(target, build_pet(name=b'Shit'), '1.1.1.1')
             upload(target, build_pet(name=b'Biscuit'), '1.1.1.2')
             out = io.StringIO()
-            with mock.patch('petz.rehoming.load_rehoming_config', return_value=replace(config, name_filter=True)), contextlib.redirect_stdout(out):
+            with mock.patch('server.petz.rehoming.load_rehoming_config', return_value=replace(config, name_filter=True)), contextlib.redirect_stdout(out):
                 name_filter.main()
             self.assertIn("pet name: 'Shit'", out.getvalue())
             self.assertIn('1 stored pet(s) hidden', out.getvalue())
@@ -251,8 +251,8 @@ class HttpTests(unittest.TestCase):
     def test_filter_off_gives_the_page_no_rules(self):
         import threading
         from types import SimpleNamespace
-        from server.crash_reports import CrashReportConfig
-        from server.server import PetzHTTPServer, handler_for
+        from server.shared.crash_reports import CrashReportConfig
+        from server.shared.server import PetzHTTPServer, handler_for
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             names = root / 'web' / 'content' / 'pet-names' / 'en'

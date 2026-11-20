@@ -60,7 +60,7 @@ let packets;
 function originals() {
   if (packets) return packets;
   const result = spawnSync('.venv/Scripts/python.exe', ['-c',
-    "import json; from petz.import_assets import load_project_assets; from petz.native_texture_resources import native_startup_resource_packet; from petz.native_state_name_resources import native_state_name_sources; s=load_project_assets(); ids=[next(k for k,v in s.breeds.items() if v[1].name==name) for name in ['Alley Cat.cat','Tabby.cat']]; print(json.dumps({'breeds':[native_startup_resource_packet(s,k) for k in ids],'names':native_state_name_sources(s)}))"],
+    "import json; from server.petz.import_assets import load_project_assets; from server.petz.native_texture_resources import native_startup_resource_packet; from server.petz.native_state_name_resources import native_state_name_sources; s=load_project_assets(); ids=[next(k for k,v in s.breeds.items() if v[1].name==name) for name in ['Alley Cat.cat','Tabby.cat']]; print(json.dumps({'breeds':[native_startup_resource_packet(s,k) for k in ids],'names':native_state_name_sources(s)}))"],
   { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   assert.equal(result.status, 0, result.stderr);
   return packets = JSON.parse(result.stdout);

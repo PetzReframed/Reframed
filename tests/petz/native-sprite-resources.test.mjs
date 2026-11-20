@@ -16,7 +16,7 @@ function resources(context){
  if(!existsSync(`${root}/.venv/Scripts/python.exe`)||!existsSync(`${root}/resources/petz/index.json`)){context.skip('Imported original resources or project Python unavailable');return null;}
  const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c',String.raw`
 import json,base64,hashlib
-from petz.import_assets import load_project_assets
+from server.petz.import_assets import load_project_assets
 assets=load_project_assets();result=[]
 for name in ['Catz/Bunny.cat','Dogz/Pig.dog']:
  pe=assets.pe(assets.resource_root/name)

@@ -6,8 +6,8 @@ ROOT=Path(__file__).resolve().parents[2];HERE=Path(__file__).resolve().parent;sy
 from tests.petz.native_back_yard_leaf_source import sources
 from tests.petz.native_back_yard_leaf_oracle import episode
 from playwright.sync_api import sync_playwright
-from server.server import handler_for,PetzHTTPServer
-from petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
 from tests.petz.check_browser_native_salon_towel import activated_start
 from tests.petz.check_browser_native_goto import AREA
 from tests.petz.native_back_yard_blinds_travel import travel_room
@@ -19,7 +19,7 @@ CALL="async(R,C,G,method)=>{const p=await import('/__leaf/observer.mjs');return 
 INPUTS=[HERE/name for name in ['check_browser_native_back_yard_leaf.py', 'native_back_yard_leaf_source.py', 'native_back_yard_leaf_oracle.py', 'native-back-yard-leaf-observer.mjs', 'native-back-yard-leaf-observer.test.mjs', 'test_native_back_yard_leaf_source.py', 'test_native_back_yard_leaf_oracle.py']]
 
 def pins():
-    paths=[*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('web/content').rglob('*.*'),*ROOT.joinpath('petz').rglob('*.py'),*ROOT.joinpath('tests').glob('*.py'),*INPUTS]
+    paths=[*ROOT.joinpath('web').rglob('*.js'),*ROOT.joinpath('web').rglob('*.wasm'),*ROOT.joinpath('web/content').rglob('*.*'),*ROOT.joinpath('server').rglob('*.py'),*ROOT.joinpath('tests').glob('*.py'),*INPUTS]
     return{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(set(paths))}
 def child(a):
     out=a.out;before=pins();(out/'pins-before.json').write_text(json.dumps(before,indent=2));body=sources();observer=(HERE/'native-back-yard-leaf-observer.mjs').read_text().replace("'../../web/","'/")

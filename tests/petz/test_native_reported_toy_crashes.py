@@ -9,7 +9,7 @@ Sprite_Cloc::RunClicksDropped (called from its own +19c, which then clears word 
 import hashlib, os, struct, unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
-from petz.import_assets import load_project_assets
+from server.petz.import_assets import load_project_assets
 
 BASE = 0x10000000
 GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')

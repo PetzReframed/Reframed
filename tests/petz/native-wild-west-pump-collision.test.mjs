@@ -78,7 +78,7 @@ test('a release inside the union resolves once to an open boundary and follows t
 test('every solid band is contained in the original lower pump artwork',{skip:!process.env.PETZ_GAME_DIR},()=>{
  const py=String.raw`import os,json,struct,hashlib
 from pathlib import Path
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 p=Path(os.environ['PETZ_GAME_DIR'])/'Resource/Area/Wild West.env';b=PeFile(p).get('SPR','PUMP_X1');start=8;n=b[start];rec=start+n+10
 l,t,_,_,h,w,off,raw,mode=struct.unpack_from('<hhhhHHIII',b,rec);pos=rec+28+off;end=pos+struct.unpack_from('<I',b,pos)[0];pos+=4;mask=[]
 while pos<end:

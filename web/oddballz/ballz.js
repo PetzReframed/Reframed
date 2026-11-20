@@ -7,7 +7,7 @@ import {ODDBALLZ_RAMPS,x87Int,x87Double,x87Div,x87Store,x87Mul,x87Chop} from './
 import {remapOddballzSpeckles} from './lnz.js';
 export const ODDBALLZ_BALLZ_VERSION=11,ODDBALLZ_MAX_BALLS=350;
 const fail=message=>{throw Error(message);};
-// BHD (as oddballz/ballz.py reads it): 3,830 bytes of header, then one 32-bit offset per frame into its animation's
+// BHD (as server/oddballz/ballz.py reads it): 3,830 bytes of header, then one 32-bit offset per frame into its animation's
 // BDT. Words: 0 frame table (3830), 2 frame header size (14), 4 version (11), 6 ball count, 8 frame count, 10 bounds,
 // 28 ball sizes (350 slots), 1428 animation count, 1430 the frame each animation ends at (1,200 slots).
 export function readOddballzBallzHeader(bytes){

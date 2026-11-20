@@ -7,8 +7,8 @@ Case movement and pet drops use real mouse input. No user profile is touched.
 import sys,pathlib,json,threading,time,hashlib,argparse
 ROOT=pathlib.Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
-from server.server import handler_for,PetzHTTPServer
-from petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
 from tests.petz import check_browser_native_scene_soak as soak
 from tests.petz.fixture_pets import fixture_pet_path
 from tests.petz.native_application_context import native
@@ -25,7 +25,7 @@ const read=()=>{const a=pet(),pump=w.global66a820.fieldc88,props={pump:ref(pump)
 const constrain=w.constrainFrameUpdateRect;w.pumpProbe={read,trace:[],constraints:[],constraintHook:typeof constrain==='function',restore(){w.dispatchWorldSpriteUpdateTask=original;if(constrain)w.constrainFrameUpdateRect=constrain;}};if(constrain)w.constrainFrameUpdateRect=function(a,context,...args){const selected=a===pet(),before=selected?{...context.drawRect}:null,result=constrain.call(this,a,context,...args);if(selected&&w.pumpProbe.constraints.length<1000)w.pumpProbe.constraints.push({tick:R.snapshot().tick,before,after:{...context.drawRect},sample:read()});return result;};w.dispatchWorldSpriteUpdateTask=function*(actor,receiver,phase,...args){const selected=actor===pet();if(selected&&w.pumpProbe.trace.length<3000)w.pumpProbe.trace.push({phase,edge:'before',...read()});const value=yield* original.call(this,actor,receiver,phase,...args);if(selected&&w.pumpProbe.trace.length<3000)w.pumpProbe.trace.push({phase,edge:'after',...read()});return value;};return read();}'''
 READ='R=>R.owners.world.pumpProbe.read()'
 POINT="(R,C,G,p)=>{const c=R.owners.windows.clientElement(R.owners.world.getShlGlobals().field540),r=c.getBoundingClientRect();return{x:r.left+p[0]*r.width/c.clientWidth,y:r.top+p[1]*r.height/c.clientHeight};}"
-petpath=fixture_pet_path('Pouncer');files=sorted((ROOT/'web').glob('*.js'))+[petpath,pathlib.Path(__file__)];pin=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files};pins=pin();evidence={};session=None
+petpath=fixture_pet_path('Pouncer');files=sorted((ROOT/'web').rglob('*.js'))+[petpath,pathlib.Path(__file__)];pin=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files};pins=pin();evidence={};session=None
 def save(stage,**kw):
  evidence.update(kw);(OUT/'evidence.json').write_text(json.dumps(evidence,indent=2));print(json.dumps({'stage':stage,**kw}),flush=True)
 def capture_paused(name):

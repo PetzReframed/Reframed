@@ -2,7 +2,7 @@ import os,unittest,struct
 from pathlib import Path
 from hashlib import sha256
 import pefile
-from petz.native_family_room_toy_inventory import INVENTORY
+from server.petz.native_family_room_toy_inventory import INVENTORY
 
 # Sprite_Bowl 4947f0..49505f and the seven bowl modules that reuse it.
 MODULES=[('Blue Dog Food Bowl','Sprite_Bowl_D2'),('Gray Dog Food Bowl','Sprite_Bowl_D1'),('Green Cat Food Bowl','Sprite_Bowl_C2'),('Red Cat Food Bowl','Sprite_Bowl_C1'),('Plate of Leftovers','Sprite_Bowl_T1'),('Brown Water Bowl','Sprite_Bowl_W2'),('White Water Bowl','Sprite_Bowl_W1')]

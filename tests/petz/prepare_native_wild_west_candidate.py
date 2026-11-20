@@ -13,7 +13,7 @@ def candidate_rows():
     return [row for path in ROW_FILES for row in json.loads(path.read_text(encoding='utf8'))]
 
 def all_family_rows():
-    from petz.native_family_room_toy_inventory import INVENTORY
+    from server.petz.native_family_room_toy_inventory import INVENTORY
     rows=list(INVENTORY)
     for row in candidate_rows():
         same=next((r for r in rows if r['container']==row['container']),None)
@@ -22,7 +22,7 @@ def all_family_rows():
     return rows
 
 def family_limits():
-    from petz.native_family_room_toy_resources import COMMON_PICTURE_INVENTORY
+    from server.petz.native_family_room_toy_resources import COMMON_PICTURE_INVENTORY
     rows=all_family_rows()+[COMMON_PICTURE_INVENTORY]
     return sum(r['size'] for m in rows for r in m['resources']),sum(len(m['resources']) for m in rows)
 
@@ -42,8 +42,8 @@ def served():
     return decide(DEFAULT_DESTINATION,module_overlays,'python -m tests.petz.prepare_native_wild_west_candidate',ROW_FILES,('wildWest',))
 
 def candidate_payload(assets,fonts):
-    import petz.native_application_resources as resources
-    from petz.native_wild_west_resources import native_wild_west_resource_packet
+    import server.petz.native_application_resources as resources
+    from server.petz.native_wild_west_resources import native_wild_west_resource_packet
     original=resources.HOST_SCENES
     try:
         resources.HOST_SCENES=tuple(dict.fromkeys((*original,'Area/Wild West.env')))
@@ -54,16 +54,16 @@ def candidate_payload(assets,fonts):
     return payload
 
 def prepare(destination=DEFAULT_DESTINATION):
-    from petz.import_assets import load_project_assets
-    from petz.native_font_transport import load_native_font_packet
-    from petz.native_family_room_toy_inventory import INVENTORY
-    import petz.native_family_room_toy_resources as family
-    import petz.native_fixed_resources as fixed
-    import petz.native_application_bundle as bundle
+    from server.petz.import_assets import load_project_assets
+    from server.petz.native_font_transport import load_native_font_packet
+    from server.petz.native_family_room_toy_inventory import INVENTORY
+    import server.petz.native_family_room_toy_resources as family
+    import server.petz.native_fixed_resources as fixed
+    import server.petz.native_application_bundle as bundle
     from tools.petz.bundle_jxl import tree_pictures
     destination=Path(destination).resolve()
     if destination==ROOT/'build/resources/petz/native-application' or ROOT/'resources/petz' in destination.parents or ROOT/'build/resources/petz' in destination.parents: raise ValueError('Candidate output must be outside published assets')
-    protected=[ROOT/p for p in ['build/resources/petz/native-application/manifest.json','resources/petz/index.json','web/petz/native-family-room-toy-resource-inventory.js','petz/native_family_room_toy_inventory.py']]
+    protected=[ROOT/p for p in ['build/resources/petz/native-application/manifest.json','resources/petz/index.json','web/petz/native-family-room-toy-resource-inventory.js','server/petz/native_family_room_toy_inventory.py']]
     before={p:sha256(p.read_bytes()).hexdigest() for p in protected}
     original=list(INVENTORY);keys=bundle.BYTE_KEYS;packet=family.native_fixed_resource_packet;max_count=fixed.MAX_RESOURCES
     total,count=family_limits()

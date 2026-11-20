@@ -6,7 +6,7 @@ from pathlib import Path
 import struct
 import unittest
 
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 
 ROOT = Path(__file__).parents[2]
 

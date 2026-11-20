@@ -1,7 +1,7 @@
 import os,struct,unittest
 from pathlib import Path
 from hashlib import sha256
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'original EXE required')
 class State11ActionsEvidence(unittest.TestCase):
  def test_complete_bodies_and_root_slots(self):

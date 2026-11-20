@@ -7,8 +7,8 @@ tables, the constants and group names, the boomerang's foley jump table and the 
 constructor, SetUsed, resources and Host RunUpdate."""
 import hashlib, os, struct, unittest
 import pefile
-from petz.import_assets import load_project_assets
-from petz.native_toy_inventory import INVENTORY
+from server.petz.import_assets import load_project_assets
+from server.petz.native_toy_inventory import INVENTORY
 
 GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')
 BASE = 0x10000000

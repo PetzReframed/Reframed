@@ -8,12 +8,12 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from petz.assets import AssetError, AssetStore
-from petz.native_state_name_resources import (
+from server.petz.assets import AssetError, AssetStore
+from server.petz.native_state_name_resources import (
     STATE_NAME_BUNDLE_FILE, decode_state_name_resources, extract_state_name_resources,
     native_state_name_sources, MOUSE_STATE_NAME_SOURCES,
 )
-from petz.native_application_string_inventory import APPLICATION_STRING_SOURCES
+from server.petz.native_application_string_inventory import APPLICATION_STRING_SOURCES
 
 
 def fixture_store(root: Path) -> AssetStore:

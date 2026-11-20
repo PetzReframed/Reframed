@@ -2,7 +2,7 @@ import os,unittest,struct
 from pathlib import Path
 from hashlib import sha256
 import pefile
-from petz.native_family_room_toy_inventory import INVENTORY
+from server.petz.native_family_room_toy_inventory import INVENTORY
 
 # Sprite_HotC 49c6a0..49ca46 as built by the Hearts, Stars and Striped Mug
 # modules, its SpriteDrinkable subobject at 3c68, and State 37's two casts to it.

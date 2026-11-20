@@ -1,8 +1,8 @@
 import base64
 import unittest
-from petz.import_assets import load_project_assets
-from petz.native_case_resources import native_case_resource_packet,validate_default_case_skin
-from petz.assets import AssetError
+from server.petz.import_assets import load_project_assets
+from server.petz.native_case_resources import native_case_resource_packet,validate_default_case_skin
+from server.petz.assets import AssetError
 
 class CaseResourcesTests(unittest.TestCase):
     def test_project_imported_original_bytes(self):

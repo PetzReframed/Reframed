@@ -11,7 +11,7 @@ from pathlib import Path, PureWindowsPath
 import re
 import struct
 
-from petz.assets import AssetError, PeFile, unpack
+from server.petz.assets import AssetError, PeFile, unpack
 
 EXE_SHA256 = "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab"
 ROOT = Path(__file__).resolve().parents[2]

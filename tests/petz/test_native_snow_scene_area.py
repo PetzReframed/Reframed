@@ -14,7 +14,7 @@ import struct
 import unittest
 
 import pefile
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 BASE = 0x10000000

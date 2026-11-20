@@ -27,12 +27,12 @@ import tempfile
 import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
-from petz.import_assets import ASSET_ROOT
-from petz.native_application_bundle import export_application_bundle
-from petz.native_application_resources import application_startup_payload
-from petz.native_font_transport import load_native_font_packet
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import ASSET_ROOT
+from server.petz.native_application_bundle import export_application_bundle
+from server.petz.native_application_resources import application_startup_payload
+from server.petz.native_font_transport import load_native_font_packet
 from tools.petz.bundle_jxl import tree_pictures
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_goto import SNAPSHOT, travel, press, arrive

@@ -23,15 +23,15 @@ same tab, by click and by touch. --chooser off (the default here, whatever a loc
 everything above as stated.
 """
 import sys
-from server.changelog import read_changelog
+from server.shared.changelog import read_changelog
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
 import argparse,base64,json,struct,threading
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
-from petz.import_assets import load_project_assets
-from server.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.test_rehoming import build_pet
 from tools.shared.publish_changelog_discord import MARKS
 from datetime import date, timedelta

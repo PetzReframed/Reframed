@@ -10,8 +10,8 @@ from hashlib import sha256
 from pathlib import Path
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
-from petz.assets import PeFile
-from petz.ui_assets import decode_ui_sprite
+from server.petz.assets import PeFile
+from server.petz.ui_assets import decode_ui_sprite
 
 GAME = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
 ROWS = [

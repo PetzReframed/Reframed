@@ -1,6 +1,6 @@
 // Port addition (rehoming, browser-rehoming.js): the strict reader a pet from
 // another player passes in this browser before the game sees it. It is the
-// server's petz/pet_file.py reader, step for step: the whole file in the native
+// server's server/petz/pet_file.py reader, step for step: the whole file in the native
 // StreamIn order (native-petz-info-reading.js and the readers it composes), the
 // exact fixed counts the game's writer produces, bounded variable counts and
 // strings, the section markers, both checksums, the picture marker, one 108x80

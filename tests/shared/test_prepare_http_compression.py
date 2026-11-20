@@ -314,7 +314,7 @@ class BrotliTests(unittest.TestCase):
         self.assertIn('br', result['entries'][0])
 
     def test_voice_kind_lists_the_installed_vosk_files_and_nothing_else(self):
-        from petz import voice_engine
+        from server.petz import voice_engine
         voice = Path(self.temp.name) / 'voice'; model = 'vosk/model/' + voice_engine.VOSK_MODEL_NAME + '/'
         files = {**{model + name: (name + ' ').encode() * 300 for name in voice_engine.VOSK_MODEL_FILES}, model + 'conf/mfcc.conf': b'--low-freq=20',
                  'vosk/model/LICENSE.txt': b'licence ' * 300, 'vosk/engine/' + voice_engine.VOSK_ENGINE[0]: b'export default 1;\n' * 300,
@@ -322,10 +322,10 @@ class BrotliTests(unittest.TestCase):
                  'engine/moonshine.mjs': b'export default 2;\n' * 300, 'model/base-en/tokenizer.bin': b'tokens ' * 300}
         for name, body in files.items():
             (voice / name).parent.mkdir(parents=True, exist_ok=True); (voice / name).write_bytes(body)
-        # The files a browser keeps are the listed ones (petz/voice_engine_files.py): these stand in for them.
+        # The files a browser keeps are the listed ones (server/petz/voice_engine_files.py): these stand in for them.
         listed = {name: (len(files[name]), hashlib.sha256(files[name]).hexdigest()) for name in voice_engine.kept_file_names()}
         patcher = patch.object(voice_engine, 'kept_files', lambda: listed); patcher.start(); self.addCleanup(patcher.stop)
-        # Vosk is installed only with its licence files (petz/voice_engine.py): until then nothing is listed.
+        # Vosk is installed only with its licence files (server/petz/voice_engine.py): until then nothing is listed.
         self.assertEqual(tool.prepare(voice, self.out, 'voice')['entries'], [])
         for name in voice_engine.VOSK_LICENSE_FILES: (voice / 'vosk/engine' / name).write_bytes(b'licence ' * 300)
         result = tool.prepare(voice, self.out, 'voice', brotli='node')

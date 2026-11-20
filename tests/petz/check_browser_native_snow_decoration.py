@@ -312,7 +312,7 @@ def main():
     parser.add_argument('--mode',type=int,choices=[0,1,2],default=2,help='Installed Catz=0, Dogz=1, Both=2; no native mode writes')
     parser.add_argument('--evidence-prefix',required=True);args=parser.parse_args()
     out=ROOT/args.evidence_prefix;out.mkdir(parents=True,exist_ok=False);served=observers()
-    paths=[p for base in [ROOT/'web',ROOT/'build/resources/petz/native-application'] for p in base.rglob('*') if p.is_file()]+list((ROOT/'tests').glob('*.py'))+list((ROOT/'petz').glob('*.py'))+[Path(__file__),ORIGINAL]+[ORIGINAL.parent/'Resource'/p for p in ['Area/Snow Scene.env','Toyz/Coal Bag.toy','Toyz/Carrot Seeds.toy']]
+    paths=[p for base in [ROOT/'web',ROOT/'build/resources/petz/native-application'] for p in base.rglob('*') if p.is_file()]+list((ROOT/'tests').rglob('*.py'))+list((ROOT/'server').rglob('*.py'))+[Path(__file__),ORIGINAL]+[ORIGINAL.parent/'Resource'/p for p in ['Area/Snow Scene.env','Toyz/Coal Bag.toy','Toyz/Carrot Seeds.toy']]
     hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     proof={'before':hashes(),'served':{n:hashlib.sha256(b).hexdigest() for n,b in served.items()}}
     base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})

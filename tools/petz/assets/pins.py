@@ -2,8 +2,8 @@
 web/, tools/ and tests/. An asset whose original hash is pinned there cannot change without that code following the
 change; `accept` refuses such an edit unless forced, and `python -m tools.petz.assets pins` lists them.
 
-The places are found by the hash itself, whatever table holds it: inventories (petz/native_*_inventory.py and the
-web/native-*-resource-inventory.js copies), packet decoders (petz/native_*_resources.py), evidence tables and tests.
+The places are found by the hash itself, whatever table holds it: inventories (server/petz/native_*_inventory.py and the
+web/native-*-resource-inventory.js copies), packet decoders (server/petz/native_*_resources.py), evidence tables and tests.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from tools.petz.assets.tree import GAME_ROOT
 REPO = GAME_ROOT.parents[1]
 HASH = re.compile(rb"(?<![0-9a-fA-F])[0-9a-f]{64}(?![0-9a-fA-F])")
 # Runtime code (what the game runs) and checks (what proves fidelity to the original) are told apart in reports.
-RUNTIME = ("petz", "server", "web", "deploy")
+RUNTIME = ("server", "web", "deploy")
 CHECKS = ("tests", "tools")
 SKIP_PARTS = {"__pycache__", "node_modules", "vendor", "fixtures"}
 

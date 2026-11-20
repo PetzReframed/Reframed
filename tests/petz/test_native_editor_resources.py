@@ -4,10 +4,10 @@ import os
 import unittest
 from hashlib import sha256
 from pathlib import Path
-from petz.assets import PeFile
-from petz.import_assets import load_project_assets
-from petz.native_editor_inventory import INVENTORY
-from petz.native_editor_resources import native_editor_resource_packet
+from server.petz.assets import PeFile
+from server.petz.import_assets import load_project_assets
+from server.petz.native_editor_inventory import INVENTORY
+from server.petz.native_editor_resources import native_editor_resource_packet
 
 
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR')

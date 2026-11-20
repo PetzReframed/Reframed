@@ -9,9 +9,9 @@ module's named methods about 0x1000 above their code; the addresses here are the
 import hashlib, os, struct, unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
-from petz.import_assets import load_project_assets
-from petz.native_haunted_mansion_inventory import INVENTORY
-from petz.native_haunted_mansion_resources import native_haunted_mansion_resource_packet
+from server.petz.import_assets import load_project_assets
+from server.petz.native_haunted_mansion_inventory import INVENTORY
+from server.petz.native_haunted_mansion_resources import native_haunted_mansion_resource_packet
 
 BASE = 0x10000000
 GAME = os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5')

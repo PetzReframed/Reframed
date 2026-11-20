@@ -1,7 +1,7 @@
 """Byte evidence for Kitchen.env's window/handle and sink sprites (InitTempAlpo 10002dd0)."""
 import hashlib, os, struct, unittest
 import capstone, pefile
-from petz.import_assets import load_project_assets
+from server.petz.import_assets import load_project_assets
 
 BASE = 0x10000000
 # (rva, size, sha256) of every local body these classes reach.

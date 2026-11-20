@@ -3,7 +3,7 @@
 import struct
 import unittest
 
-from oddballz.installshield import (Archive, ArchiveError, DISTANCE_BITS, HEADER, LENGTH_BITS, LITERAL_BITS, code_table,
+from server.oddballz.installshield import (Archive, ArchiveError, DISTANCE_BITS, HEADER, LENGTH_BITS, LITERAL_BITS, code_table,
                                     explode, is_archive, safe_path)
 from tests.oddballz.oddballz_fixtures import archive, implode, pack
 

@@ -5,10 +5,10 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from petz.assets import AssetError, Resource
-from petz.import_assets import load_project_assets
-from petz.native_texture_resources import native_texture_resource_packet
-from petz.textures import MissingTextureError, TextureLibrary
+from server.petz.assets import AssetError, Resource
+from server.petz.import_assets import load_project_assets
+from server.petz.native_texture_resources import native_texture_resource_packet
+from server.petz.textures import MissingTextureError, TextureLibrary
 from tools.petz.assets.source import game_file
 
 
@@ -99,7 +99,7 @@ class NativeTextureResourcesTests(unittest.TestCase):
         store = Store()
         for constant, limit in (("MAX_RESOURCE_BYTES", 1085), ("MAX_TOTAL_BYTES", 1085),
                                 ("MAX_RESOURCES", 0), ("MAX_MODULE_BYTES", 100)):
-            with self.subTest(constant=constant), patch(f"petz.native_texture_resources.{constant}", limit):
+            with self.subTest(constant=constant), patch(f"server.petz.native_texture_resources.{constant}", limit):
                 with self.assertRaises(AssetError):
                     native_texture_resource_packet(store, store.breed_id)
         store.rows = ["a" * 124 + ".bmp 1"]

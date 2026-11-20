@@ -15,9 +15,9 @@ test('converted legacy toy art loads, plays every original frame and releases na
   const prepared = spawnSync('.venv/Scripts/python.exe', ['-c', String.raw`
 import base64,json
 from pathlib import Path
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 from tools.petz.assets.source import game_file
-from petz.legacy_filmstrip import decode_legacy_filmstrip,legacy_filmstrip_sprite
+from server.petz.legacy_filmstrip import decode_legacy_filmstrip,legacy_filmstrip_sprite
 from tests.petz.legacy_downloads import legacy_downloads
 out=[]
 for row in legacy_downloads():

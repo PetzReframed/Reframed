@@ -3,8 +3,8 @@ import argparse,hashlib,json,subprocess,sys,threading,time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
-from server.server import handler_for,PetzHTTPServer
-from petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
 from tests.petz.check_browser_native_salon_towel import activated_start
 from tests.petz.check_browser_native_editor_save import FILE,CATALOG,STORE,EDITOR
 from tests.petz.check_browser_native_editor_open import dialog,menu
@@ -16,7 +16,7 @@ TARGET='Overwrite Garden';KEEP='Survivor Garden'
 ELIGIBILITY="""async(R,C,G,name)=>{const{world,heap}=R.owners,{nativeOberonSceneReferences}=await import('/petz/native-oberon-construction.js'),m=world.global66a810,a=world.global66a820,nil=x=>x===null||x===0||x===undefined,text=x=>{if(nil(x))return null;const b=x instanceof Uint8Array?x:heap.bytes(x),n=b.indexOf(0);return String.fromCharCode(...b.subarray(0,n<0?b.length:n));},rows=nativeOberonSceneReferences(m.field34).slice(0,m.field38),describe=t=>nil(t)?null:({name:text(t.field32a),page:t.fielddd4,initialized:t.flag8,module:t.field0?.module,rva:t.field0?.rva,authoring:t===a,current:t===m.field4.fieldc,pending:t===m.field14.fieldc,previous:t===m.field24.fieldc});return{selectedName:text(heap.readPointer(a,0xdbc)),authoringIsCurrent:a===world.global66a800,authoring:describe(a),current:describe(m.field4.fieldc),pending:describe(m.field14.fieldc),previous:describe(m.field24.fieldc),targets:rows.map(r=>r.fieldc).filter(t=>!nil(t)&&text(t.field32a)===name).map(describe)};}"""
 
 def pins():
- paths=list((ROOT/'web').glob('*.js'))+list((ROOT/'web').glob('*.wasm'))+list((ROOT/'web/content').rglob('*.json'))+list((ROOT/'petz').rglob('*.py'))+list((ROOT/'tests').glob('*.py'))+[Path(__file__)]
+ paths=list((ROOT/'web').rglob('*.js'))+list((ROOT/'web').rglob('*.wasm'))+list((ROOT/'web/content').rglob('*.json'))+list((ROOT/'server').rglob('*.py'))+list((ROOT/'tests').rglob('*.py'))+[Path(__file__)]
  return{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(set(paths))}
 def child(a):
  out=a.out;before=pins();e={'status':'running','runtime':a.runtime};cleanup=[];page=None;server=None;context=None;browser=None;poll=None

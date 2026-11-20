@@ -31,9 +31,9 @@ const productionStackNames=[...readFileSync(new URL('../../web/petz/browser-nati
 test('family session: mother and newborns run ordinary updates after native birth',async context=>{let messages,outcome=null,family=null,resources=null;const jobs=new Map();try{await runNativeOriginalPregnancyReload(context,async(owners,pregnancy,parentCompletion)=>{
  const{world,heap,shell,area,filesystem,companionActor:mother}=owners,info=mother.execution.field4b64;
  const result=spawnSync('.venv/Scripts/python.exe',['-c',`import json
-from petz.import_assets import load_project_assets
-from petz.native_nursery_resources import native_nursery_resource_packet
-from petz.native_enchanted_box_resources import native_enchanted_box_resource_packet,native_enchanted_box_file_sources
+from server.petz.import_assets import load_project_assets
+from server.petz.native_nursery_resources import native_nursery_resource_packet
+from server.petz.native_enchanted_box_resources import native_enchanted_box_resource_packet,native_enchanted_box_file_sources
 a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_packet(a),box=native_enchanted_box_resource_packet(a),boxFiles=native_enchanted_box_file_sources(a))))`],{encoding:'utf8',maxBuffer:64*1024*1024});assert.equal(result.status,0,result.stderr);
  resources=JSON.parse(result.stdout);const nursery=await installOriginalNurseryFixture({...owners,source:resources,assert});
  for(const name of['PetChildFactory','PetChildRestoration','PetDelivery','PetUpdate'])world['getNative'+name+'StackBytes']??=(_actor,n)=>new Uint8Array(n).fill(0xa5);

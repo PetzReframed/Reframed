@@ -1,10 +1,10 @@
-from server.browser_i18n import browser_i18n_module
+from server.shared.browser_i18n import browser_i18n_module
 import json
 import threading
 import unittest
 from urllib.request import urlopen
 from urllib.error import HTTPError
-from server.server import PetzHTTPServer, handler_for, WEB_ROOT
+from server.shared.server import PetzHTTPServer, handler_for, WEB_ROOT
 from tests.petz.test_server import TestStore
 
 class BrowserI18nRoutesTests(unittest.TestCase):

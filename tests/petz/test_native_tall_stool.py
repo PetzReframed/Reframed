@@ -2,7 +2,7 @@
 import hashlib,json,os,struct,unittest
 from pathlib import Path
 import pefile
-from petz.ui_assets import decode_ui_sprite
+from server.petz.ui_assets import decode_ui_sprite
 from tests.petz.test_native_sprite_stool import EXE_BODIES,MODULE_BODIES
 from tools.petz.assets.source import game_file
 ROOT=Path(__file__).parents[2]

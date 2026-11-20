@@ -168,7 +168,7 @@ test("original Bowler Hat and Antlers CLZ rows compose with actual texture owner
 import os,json
 from pathlib import Path
 from hashlib import sha256
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 result=[]
 for filename,name,digest in [('Bowler Hat.clo','CLOT_HATBOWLER','3d71f4764a1b2c1b55274864bfbd39e7386f20347dfa1d2b19fda2e2c0e47213'),('Antlers.clo','CLOT_HATANTLERS','d6e94a9680a8272fa7068dbee8340f03fbe4149872163a64702dfe04e9051766')]:
  data=PeFile(Path(os.environ['PETZ_GAME_DIR'])/'Resource'/'Clothes'/filename).get('CLZ',name)

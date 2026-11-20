@@ -19,8 +19,8 @@ Family Room with real input, then travels to the Adoption Center and back,
 reporting where the cat is hosted after each move."""
 import argparse, json, struct, threading, time
 from playwright.sync_api import sync_playwright
-from petz.import_assets import ASSET_ROOT, load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import ASSET_ROOT, load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, wait_native
 from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.fixture_pets import fixture_pet_path
@@ -64,7 +64,7 @@ def published_scenes():
     entry = next(e for e in manifest['entries'] if e['key'] == 'files')
     files = [f for f in json.loads((root / entry['file']).read_text()) if f['path'].startswith('C:/Petz/Resource/Area/') and f['path'].lower().endswith('.env')]
     scenes = []
-    from petz.native_application_bundle import read_reference
+    from server.petz.native_application_bundle import read_reference
     for f in files:
         pe = pefile.PE(data=read_reference(root, manifest, f['encoded']['$nativeBytes'])); found = {}
         for kind in pe.DIRECTORY_ENTRY_RESOURCE.entries:

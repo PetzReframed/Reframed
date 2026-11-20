@@ -2,7 +2,7 @@ import os,unittest,struct
 from pathlib import Path
 from hashlib import sha256
 import pefile
-from petz.native_family_room_toy_inventory import INVENTORY
+from server.petz.native_family_room_toy_inventory import INVENTORY
 
 # Sprite_Spra 4a3890..4a3b64 and Sprite_Mist 4a3050..4a37f2 as built by the
 # Water Spray Bottle module, and the pet's spray reaction: Pet+7b4 501de0,

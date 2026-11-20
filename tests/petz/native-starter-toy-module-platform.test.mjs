@@ -6,7 +6,7 @@ import {createNativeToyResourcesFromPayload} from '../../web/petz/native-toy-res
 import {createNativeStarterToyModulePlatform} from '../../web/petz/native-starter-toy-module-platform.js';
 import {createNativeStarterToyFactory} from '../../web/petz/native-starter-toy-factory.js';
 import {nativeResourceModuleReferences} from '../../web/petz/native-texture-resources.js';
-const root=fileURLToPath(new URL('../..',import.meta.url)),result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_toy_resources import native_toy_resource_packet;print(json.dumps(native_toy_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024});assert.equal(result.status,0,result.stderr);const payload=JSON.parse(result.stdout);
+const root=fileURLToPath(new URL('../..',import.meta.url)),result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from server.petz.import_assets import load_project_assets;from server.petz.native_toy_resources import native_toy_resource_packet;print(json.dumps(native_toy_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024});assert.equal(result.status,0,result.stderr);const payload=JSON.parse(result.stdout);
 test('module acquisition shares verified canonical owners and balances real registry references',async()=>{
  const provider=await createNativeToyResourcesFromPayload({payload}),factory=createNativeStarterToyFactory({}),platform=createNativeStarterToyModulePlatform({provider,factory,resourceRoot:'C:\\Petz\\Resource'}),h=platform.hostServices;
  const module=provider.modules[0],before=nativeResourceModuleReferences(provider.moduleRegistry,module);

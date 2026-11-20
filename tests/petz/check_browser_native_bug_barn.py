@@ -12,8 +12,8 @@ import argparse,hashlib,json,threading,time
 from pathlib import Path
 from urllib.request import urlopen
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
 from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
@@ -105,7 +105,7 @@ def run(browser,origin,runtime):
 
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--runtime',choices=['main','worker'],default='worker');args=parser.parse_args()
- protected=[ROOT/'resources/petz/index.json']+[ROOT/'web/petz/native-family-room-toy-resource-inventory.js',ROOT/'petz/native_family_room_toy_inventory.py']
+ protected=[ROOT/'resources/petz/index.json']+[ROOT/'web/petz/native-family-room-toy-resource-inventory.js',ROOT/'server/petz/native_family_room_toy_inventory.py']
  hashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest()for p in protected}
  bundle,overlays=served();base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True},application_bundle_root=bundle)
  class Handler(base):

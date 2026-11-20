@@ -144,7 +144,7 @@ test("sound-name lookup retains its captured receiver across platform lock callb
   f.actor.execution=original;f.clear();
 });
 test("original Alley Cat ACSND loads all623 sound names through native resources and shared XMemory",{skip:!process.env.PETZ_GAME_DIR},()=>{
-  const script='from petz.assets import PeFile;from tools.petz.assets.source import game_file;from pathlib import Path;import os,sys;sys.stdout.buffer.write(PeFile(Path(os.environ["PETZ_GAME_DIR"])/"Resource"/"Catz"/"Alley Cat.cat").get("TXT","ACSND"))';
+  const script='from server.petz.assets import PeFile;from tools.petz.assets.source import game_file;from pathlib import Path;import os,sys;sys.stdout.buffer.write(PeFile(Path(os.environ["PETZ_GAME_DIR"])/"Resource"/"Catz"/"Alley Cat.cat").get("TXT","ACSND"))';
   const result=spawnSync(".venv/Scripts/python.exe",["-c",script]);assert.equal(result.status,0,result.stderr.toString());
   assert.equal(createHash("sha256").update(result.stdout).digest("hex"),"c1a4ff8b5388d9a496b750309a0e457f415ac066a4eaa2f63c3ebc8b9e323ea5");
   const f=fixture(new Uint8Array(result.stdout));f.api.load("ACSND.txt");assert.equal(f.actor.execution.field1c,623);
@@ -212,7 +212,7 @@ test("original Alley Cat ACSND loads all623 sound names through native resources
 
 import {createNativeAlpoEventSound} from '../../web/petz/native-alpo-event-sound.js';
 test('global event XSound retains full native prefix and loads original Sounds_Global through real startup', {skip:!process.env.PETZ_GAME_DIR},()=>{
- const script='from petz.assets import PeFile;from tools.petz.assets.source import game_file;from pathlib import Path;import os,sys;sys.stdout.buffer.write(PeFile(Path(os.environ["PETZ_GAME_DIR"])/"Resource"/"Petz 5 Rez.dll").get("TXT","SOUNDS_GLOBAL"))';
+ const script='from server.petz.assets import PeFile;from tools.petz.assets.source import game_file;from pathlib import Path;import os,sys;sys.stdout.buffer.write(PeFile(Path(os.environ["PETZ_GAME_DIR"])/"Resource"/"Petz 5 Rez.dll").get("TXT","SOUNDS_GLOBAL"))';
  const result=spawnSync('.venv/Scripts/python.exe',['-c',script]);assert.equal(result.status,0,result.stderr.toString());
  assert.equal(createHash('sha256').update(result.stdout).digest('hex'),'23f7623f005f1f1b81400e7ef5885d298ec8e5de9c9b6421815931b91774788b');
  const f=fixture(new Uint8Array(result.stdout)),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),exits=[];
@@ -244,7 +244,7 @@ test("original Editor sound-list final bird-call line survives bounded XMemory l
  const {existsSync}=await import('node:fs'),{spawnSync}=await import('node:child_process');
  if(!existsSync('resources/petz/index.json')){context.skip('Imported original Editor required');return;}
  const python=process.env.PETZ_TEST_PYTHON??(process.platform==='win32'?'.venv/Scripts/python.exe':'.venv/bin/python');
- const result=spawnSync(python,['-c',"from pathlib import Path; import base64; from petz.assets import PeFile;from tools.petz.assets.source import game_file; print(base64.b64encode(PeFile(game_file('Resource/Area/Editor.env')).get('TXT','SOUNDS_AREA_EDITOR')).decode())"],{encoding:'utf8'});
+ const result=spawnSync(python,['-c',"from pathlib import Path; import base64; from server.petz.assets import PeFile;from tools.petz.assets.source import game_file; print(base64.b64encode(PeFile(game_file('Resource/Area/Editor.env')).get('TXT','SOUNDS_AREA_EDITOR')).decode())"],{encoding:'utf8'});
  assert.equal(result.status,0,result.stderr);const original=Buffer.from(result.stdout.trim(),'base64');
  const {createHash}=await import('node:crypto');
  assert.equal(createHash('sha256').update(original).digest('hex'),'4929065b432de86b1435a90a84e37d2c059fcc75a984b3d1c511b6f0353bcefb');
@@ -260,7 +260,7 @@ test("original Editor sound-list final bird-call line survives bounded XMemory l
 
 import {createNativeMiniGameSound} from '../../web/petz/native-mini-game-sound.js';
 test('original mini-game sound list loads all43 names through native startup and lazy global ownership', {skip:!process.env.PETZ_GAME_DIR},()=>{
- const script='from petz.assets import PeFile;from tools.petz.assets.source import game_file;from pathlib import Path;import os,sys;sys.stdout.buffer.write(PeFile(Path(os.environ["PETZ_GAME_DIR"])/"Resource"/"Petz 5 Rez.dll").get("TXT","SOUNDS_MINIGAME"))';
+ const script='from server.petz.assets import PeFile;from tools.petz.assets.source import game_file;from pathlib import Path;import os,sys;sys.stdout.buffer.write(PeFile(Path(os.environ["PETZ_GAME_DIR"])/"Resource"/"Petz 5 Rez.dll").get("TXT","SOUNDS_MINIGAME"))';
  const result=spawnSync('.venv/Scripts/python.exe',['-c',script]);assert.equal(result.status,0,result.stderr.toString());assert.equal(createHash('sha256').update(result.stdout).digest('hex'),'8fc70daf6f59e943652383188807891e79c434cb1e3b5acf7aa8a4598194c851');
  const f=fixture(new Uint8Array(result.stdout)),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),exits=[];f.world.registerNativeExitHandler=fn=>exits.push(fn);
  const api=createNativeMiniGameSound(f.world),sound=api.initialize(heap.registerStaticStorage(new Uint8Array(0x144)));f.actor.execution=sound;

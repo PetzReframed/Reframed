@@ -112,7 +112,7 @@ export async function createNativeApplicationUiResources({payload,module,memory=
  const fail=detail=>{throw Error(`Native application UI requires ${detail}.`);};
  if(!module||!UI_FORMAT_COUNTS[payload?.format]||payload.source!=='Petz 5.exe'||payload.sourceSha256!=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'||payload.resources?.length!==UI_FORMAT_COUNTS[payload.format])fail('verified original resources and application module');
  const resources=new Map(),staged=stageNativeApplicationByteRows(onOwnedPacketReady);
-// A row's encoded is the bundle's bytes (a Uint8Array from a byte file, petz/native_application_bundle.py BYTE_KEYS) or canonical base64 text.
+// A row's encoded is the bundle's bytes (a Uint8Array from a byte file, server/petz/native_application_bundle.py BYTE_KEYS) or canonical base64 text.
  const inventory=NATIVE_APPLICATION_UI_INVENTORY.slice(0,UI_FORMAT_COUNTS[payload.format]);
  // The builder emits the pinned, unique identities in inventory order.
  // Only an exclusively owned packet can retain that proof across digests.

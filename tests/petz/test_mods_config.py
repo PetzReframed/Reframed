@@ -7,9 +7,9 @@ from unittest.mock import patch
 from pathlib import Path
 from urllib.request import urlopen
 
-from petz.mods import MAX_DOWNLOAD_BYTES, MAX_EXPANDED_BYTES, MAX_FILES, ModsConfig, load_mods_config
-from server.runtime_config import load_runtime_config
-from server.server import STATIC, WEB_ROOT, handler_for, PetzHTTPServer
+from server.petz.mods import MAX_DOWNLOAD_BYTES, MAX_EXPANDED_BYTES, MAX_FILES, ModsConfig, load_mods_config
+from server.shared.runtime_config import load_runtime_config
+from server.shared.server import STATIC, WEB_ROOT, handler_for, PetzHTTPServer
 from tests.petz.test_server import TestStore
 
 
@@ -23,7 +23,7 @@ class ModsConfigTests(unittest.TestCase):
                 verify_room_disable_error(message, 'fixturegallery')
 
     def test_engine_recovery_checker_opens_without_original_game_assets(self):
-        with patch('petz.import_assets.load_project_assets', side_effect=AssertionError('unexpected retail asset load')):
+        with patch('server.petz.import_assets.load_project_assets', side_effect=AssertionError('unexpected retail asset load')):
             from tests.petz.check_browser_mods import checker_store
             store = checker_store(True)
         self.assertIsInstance(store, TestStore)
@@ -115,9 +115,9 @@ class ModsConfigTests(unittest.TestCase):
         self.assertNotIn('connect-src', policy)
 
     def test_every_mods_module_is_served(self):
-        for name in sorted(p.name for p in WEB_ROOT.glob('browser-mod*.js')):
+        for name in sorted(p.name for p in WEB_ROOT.glob('petz/browser-mod*.js')):
             with self.subTest(name=name):
-                self.assertIn('/' + name, STATIC)
+                self.assertIn('/petz/' + name, STATIC)
 
 
 if __name__ == '__main__':

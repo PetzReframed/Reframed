@@ -7,8 +7,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 import argparse,hashlib,json,subprocess,threading,time,traceback
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_pig_bunny_appearance import start
 from tests.petz.check_browser_native_snow_decoration import close_observed
 from tests.petz.check_browser_native_options import open_general,DIALOG,menu
@@ -16,7 +16,7 @@ from tests.petz.native_application_context import native,application_worker
 from tests.petz.native_general_hosts_ui_acceptance import check_ui,poll
 
 def pins():
- paths=list((ROOT/'web').glob('*.js'))+list((ROOT/'web/content').rglob('*.json'))+list((ROOT/'petz').glob('*.py'))+list((ROOT/'tests').glob('*.py'))+[Path(__file__),Path(__file__).with_name('native_general_hosts_ui_acceptance.py')]
+ paths=list((ROOT/'web').rglob('*.js'))+list((ROOT/'web/content').rglob('*.json'))+list((ROOT/'server').rglob('*.py'))+list((ROOT/'tests').rglob('*.py'))+[Path(__file__),Path(__file__).with_name('native_general_hosts_ui_acceptance.py')]
  return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest()for p in sorted(set(paths))}
 class Session:
  def __init__(self,context,origin,runtime):self.page,self.errors,self.poll,self.tick=start(context,origin,runtime);self.runtime=runtime

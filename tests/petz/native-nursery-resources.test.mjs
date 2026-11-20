@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {createNativeNurseryResourcesFromPayload as create,loadNativeNurseryResources as load} from '../../web/petz/native-nursery-resources.js';
 import {createNativeResourceModuleRegistry} from '../../web/petz/native-texture-resources.js';
 const root=fileURLToPath(new URL('../..',import.meta.url));
-const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_nursery_resources import native_nursery_resource_packet;print(json.dumps(native_nursery_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024});
+const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from server.petz.import_assets import load_project_assets;from server.petz.native_nursery_resources import native_nursery_resource_packet;print(json.dumps(native_nursery_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024});
 assert.equal(result.status,0,result.stderr);const payload=JSON.parse(result.stdout);
 
 test('Nursery data registers exact original resources with shared canonical handles and balanced leases',async()=>{

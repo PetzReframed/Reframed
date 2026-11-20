@@ -6,10 +6,10 @@ import json
 from pathlib import Path
 import unittest
 
-from petz.assets import AssetError
-from petz.import_assets import load_project_assets
-from petz.native_fixed_resources import native_fixed_resource_packet
-from petz.ui_assets import decode_ui_sprite
+from server.petz.assets import AssetError
+from server.petz.import_assets import load_project_assets
+from server.petz.native_fixed_resources import native_fixed_resource_packet
+from server.petz.ui_assets import decode_ui_sprite
 
 
 class NativeLegacyToyResourceTests(unittest.TestCase):

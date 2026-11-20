@@ -1,2 +1,2 @@
-"""The web server both games are served by: the source server, its settings, the game chooser, the public address,
-crash reports, the changelog reader and the translated-text module (docs: project-overview.md, Folder layout)."""
+"""The project's Python code: shared (the web server both games use), petz (Petz 5 readers and features) and
+oddballz (Oddballz readers). Docs: project-overview.md, Folder layout by game."""

@@ -1,10 +1,10 @@
-"""16-bit version resources as JSON block trees that rebuild byte-exactly: version/<id>.json (oddballz/win16.py)."""
+"""16-bit version resources as JSON block trees that rebuild byte-exactly: version/<id>.json (server/oddballz/win16.py)."""
 
 from __future__ import annotations
 
 import json
 
-from oddballz import win16
+from server.oddballz import win16
 from tools.petz.assets.kinds import _json_or_raw
 
 KIND = "version"

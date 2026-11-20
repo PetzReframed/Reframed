@@ -2,7 +2,7 @@
 
 TAG (an egg's name and shelf place), INF and DEF (info pages and their observation forms), STB (tip strings), TXT
 (sound lists), SDB and RDB (brain tables) and OUT (the palette as resource-script text). All are Windows-1252 text
-with CR LF line ends; oddballz/tables.py reads them.
+with CR LF line ends; server/oddballz/tables.py reads them.
 """
 
 from __future__ import annotations

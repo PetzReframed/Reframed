@@ -12,7 +12,7 @@ from tools.oddballz.assets.bundle import bundle
 from tools.oddballz.assets.__main__ import main
 from tools.oddballz.assets.tree import TreeError
 from tools.petz.assets.kinds.state_names import encode
-from oddballz.win16 import dialog_bytes, strings_bytes
+from server.oddballz.win16 import dialog_bytes, strings_bytes
 
 
 class FoodBundleTests(unittest.TestCase):

@@ -2,10 +2,10 @@ import base64
 from hashlib import sha256
 import unittest
 from unittest.mock import patch
-from petz.import_assets import load_project_assets
-from petz.native_enchanted_box_resources import native_enchanted_box_resource_packet, native_enchanted_box_file_sources
-from petz.native_enchanted_box_inventory import INVENTORY, FILE_INVENTORY
-from petz.assets import AssetError
+from server.petz.import_assets import load_project_assets
+from server.petz.native_enchanted_box_resources import native_enchanted_box_resource_packet, native_enchanted_box_file_sources
+from server.petz.native_enchanted_box_inventory import INVENTORY, FILE_INVENTORY
+from server.petz.assets import AssetError
 
 class EnchantedBoxResourcesTests(unittest.TestCase):
     @classmethod

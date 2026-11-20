@@ -10,16 +10,16 @@ ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 import argparse,base64,hashlib,io,json,subprocess,tempfile,threading,time,traceback,zipfile
 from dataclasses import replace
 from playwright.sync_api import sync_playwright
-from server.crash_reports import CrashReportConfig
-from petz.import_assets import load_project_assets
-from server.server import PetzHTTPServer,handler_for
+from server.shared.crash_reports import CrashReportConfig
+from server.petz.import_assets import load_project_assets
+from server.shared.server import PetzHTTPServer,handler_for
 from tests.petz.check_browser_native_pig_bunny_appearance import start
 from tests.petz.check_browser_crash_report_upload import assert_crash_modal
 from tests.petz.native_application_context import application_worker
 from tests.petz.check_browser_mobile_file_transfer import PHOTO,SEED,READ
 
 def pins():
- paths=list((ROOT/'web').glob('*.js'))+list((ROOT/'web/content').rglob('*.json'))+list((ROOT/'petz').rglob('*.py'))+list((ROOT/'tests').glob('*.py'))+[Path(__file__)]
+ paths=list((ROOT/'web').rglob('*.js'))+list((ROOT/'web/content').rglob('*.json'))+list((ROOT/'server').rglob('*.py'))+list((ROOT/'tests').rglob('*.py'))+[Path(__file__)]
  return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(set(paths))}
 
 

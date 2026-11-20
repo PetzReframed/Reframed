@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {createNativeWildWestResourcesFromPayload as create} from '../../web/petz/native-wild-west-resources.js';
 import {createNativeResourceModuleRegistry} from '../../web/petz/native-texture-resources.js';
 const root=fileURLToPath(new URL('../..',import.meta.url));
-const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_wild_west_resources import native_wild_west_resource_packet;print(json.dumps(native_wild_west_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:32*1024*1024});
+const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from server.petz.import_assets import load_project_assets;from server.petz.native_wild_west_resources import native_wild_west_resource_packet;print(json.dumps(native_wild_west_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:32*1024*1024});
 assert.equal(result.status,0,result.stderr);const payload=JSON.parse(result.stdout);
 
 test('Wild West data keeps canonical module owners, exact original bytes and balanced leases',async()=>{

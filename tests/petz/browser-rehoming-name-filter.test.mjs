@@ -1,5 +1,5 @@
 // The browser's name check of shared pets (web/petz/browser-rehoming-name-filter.js): its verdicts on the shared sample
-// names, and its agreement with the server's check (petz/name_filter.py) on those names, on thousands of disguised
+// names, and its agreement with the server's check (server/petz/name_filter.py) on those names, on thousands of disguised
 // and random names made here, and with a deployment's own word files. The page-side loader is tested with a fake fetch.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,11 +15,11 @@ const samples=JSON.parse(readFileSync(join(root,'tests/petz/fixtures/rehoming-na
 const venv=join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python'),python=process.env.PETZ_PYTHON??(existsSync(venv)?venv:'python');
 // The server's rules and verdicts for the same names: one Python run, names in and answers out as UTF-8 JSON.
 function server(names,files={}){
- const script="import json,sys\nfrom petz.name_filter import load_name_filter\nq=json.loads(sys.stdin.buffer.read().decode('utf-8'))\nf=load_name_filter(q.get('blocked'),q.get('allowed'))\nprint(json.dumps({'rules':f.rules(),'verdicts':[f.blocked(n) for n in q['names']]}))";
+ const script="import json,sys\nfrom server.petz.name_filter import load_name_filter\nq=json.loads(sys.stdin.buffer.read().decode('utf-8'))\nf=load_name_filter(q.get('blocked'),q.get('allowed'))\nprint(json.dumps({'rules':f.rules(),'verdicts':[f.blocked(n) for n in q['names']]}))";
  const run=spawnSync(python,['-c',script],{cwd:root,input:Buffer.from(JSON.stringify({names,...files}),'utf8'),encoding:'utf8',maxBuffer:64*1024*1024,env:{...process.env,PYTHONPATH:root}});
  assert.equal(run.status,0,run.stderr);return JSON.parse(run.stdout);
 }
-// The built-in rules (petz/name_filter_words.py), as the server gives them to the page.
+// The built-in rules (server/petz/name_filter_words.py), as the server gives them to the page.
 const rules=server([]).rules;
 // Deterministic pseudo-random numbers (a linear congruential generator), so every run makes the same names.
 function random(seed){let state=seed>>>0;const next=()=>(state=(Math.imul(state,1664525)+1013904223)>>>0);return{below:n=>Math.floor(next()/0x100000000*n),pick:rows=>rows[Math.floor(next()/0x100000000*rows.length)]};}

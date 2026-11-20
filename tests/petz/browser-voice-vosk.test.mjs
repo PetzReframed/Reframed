@@ -52,7 +52,7 @@ async function worklet(){
 function vocabulary(){
  const python=`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`,game=process.env.PETZ_GAME_DIR??'D:/Others/Petz 5';
  if(!existsSync(python)||!existsSync(`${game}/Resource/Petz 5 Rez.dll`))return null;
- const result=spawnSync(python,['-c','import json,sys;from pathlib import Path;from petz.native_voice_resources import native_voice_resources;print(json.dumps(native_voice_resources(Path(sys.argv[1])/"Resource")))',game],{cwd:root,encoding:'utf8'});assert.equal(result.status,0,result.stderr);
+ const result=spawnSync(python,['-c','import json,sys;from pathlib import Path;from server.petz.native_voice_resources import native_voice_resources;print(json.dumps(native_voice_resources(Path(sys.argv[1])/"Resource")))',game],{cwd:root,encoding:'utf8'});assert.equal(result.status,0,result.stderr);
  return nativeVoiceVocabularySummary(buildNativeVoiceDictionary(JSON.parse(result.stdout).map(r=>Uint8Array.from(Buffer.from(r.bytes,'base64')))));
 }
 test('fixtures: segmentation, Vosk grammar decoding and matching to Petz 4 concepts',async context=>{
@@ -60,7 +60,7 @@ test('fixtures: segmentation, Vosk grammar decoding and matching to Petz 4 conce
  if(!words){context.skip('Vosk engine (tools.petz.fetch_voice_engine), fixtures and Petz 5 installation required');return;}
  globalThis.self??=globalThis;globalThis.location??={href:pathToFileURL(`${vosk}/engine/`).href};
  const {default:LoadVosk}=await import(pathToFileURL(`${vosk}/engine/vosk-engine.mjs`).href),engine=await LoadVosk();engine.SetLogLevel(-1);
- const {VOSK_FILES}=JSON.parse(spawnSync(`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`,['-c','import json;from petz.voice_engine import VOSK_MODEL_FILES;print(json.dumps({"VOSK_FILES":list(VOSK_MODEL_FILES)}))'],{cwd:root,encoding:'utf8'}).stdout);
+ const {VOSK_FILES}=JSON.parse(spawnSync(`${root}/.venv/${process.platform==='win32'?'Scripts/python.exe':'bin/python'}`,['-c','import json;from server.petz.voice_engine import VOSK_MODEL_FILES;print(json.dumps({"VOSK_FILES":list(VOSK_MODEL_FILES)}))'],{cwd:root,encoding:'utf8'}).stdout);
  let lexicon=null;const dictionary=installedDictionary();
  for(const name of VOSK_FILES){const bytes=new Uint8Array(readFileSync(`${model}/${name}`)),path='/model/'+name;engine.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));engine.FS.writeFile(path,bytes);if(name==='graph/Gr.fst')lexicon=createVoskLexicon(voskWordSymbols(bytes),dictionary);}
  const built=voskGrammar({words:words.words,names:[{id:1000,text:'Pouncer'},{id:1001,text:'Jeep'}]},lexicon),matcher=createBrowserVoiceMatcher({words:words.words,names:built.names,dictionary});

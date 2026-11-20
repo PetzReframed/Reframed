@@ -100,7 +100,7 @@ class SourceTest(unittest.TestCase):
         assets = store(TREE)
         self.assertEqual((len(assets.breeds), len(assets.scenes)), (32, 16))
         self.assertEqual(sorted(path.name for path in assets.scenes.values())[0], "Adoption Center.env")
-        from petz.native_voice_resources import VOICE_RESOURCES, native_voice_resources
+        from server.petz.native_voice_resources import VOICE_RESOURCES, native_voice_resources
         rows = native_voice_resources(assets.resource_root)
         self.assertEqual([(row["module"], row["resource"]) for row in rows], list(VOICE_RESOURCES)[:len(rows)])
         pe = assets.pe(assets.resource_root / "Petz 5 Snd.dll")

@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import tempfile
 
-from petz.runtime_assets import (ODDBALLZ_MANIFEST_LIMIT, checked_path, oddballz_manifest_records,
+from server.petz.runtime_assets import (ODDBALLZ_MANIFEST_LIMIT, checked_path, oddballz_manifest_records,
                                 parse_json_bytes, read_json, read_json_bytes)
 
 from .bundle import FORMAT, INSTALLABLE_EGGS

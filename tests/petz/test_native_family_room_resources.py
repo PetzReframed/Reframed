@@ -2,10 +2,10 @@ import base64
 from hashlib import sha256
 import unittest
 from unittest.mock import patch
-from petz.import_assets import load_project_assets
-from petz.native_family_room_resources import native_family_room_resource_packet
-from petz.native_family_room_inventory import INVENTORY
-from petz.assets import AssetError
+from server.petz.import_assets import load_project_assets
+from server.petz.native_family_room_resources import native_family_room_resource_packet
+from server.petz.native_family_room_inventory import INVENTORY
+from server.petz.assets import AssetError
 
 class FamilyRoomResourcesTests(unittest.TestCase):
     @classmethod

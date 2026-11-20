@@ -1,4 +1,4 @@
-// Structural packed BHD directory, matching petz/assets.py animation_directory.
+// Structural packed BHD directory, matching server/petz/assets.py animation_directory.
 // This is not the native loader: file sizes are unsigned 16-bit values, not
 // native signed 32-bit size outputs, and offsets are not runtime pointers.
 export function decodeRawFrameDirectory(bytes) {

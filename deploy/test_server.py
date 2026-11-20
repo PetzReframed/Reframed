@@ -13,11 +13,11 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import os
-os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (server/runtime_config.py)
+os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (server/shared/runtime_config.py)
 from deploy.server import GameServer, allowed_get, production_handler, proxy_client, verify_bundle
-from server.crash_reports import CrashReportConfig
-from petz.rehoming import RehomingConfig
-from server.server import handler_for
+from server.shared.crash_reports import CrashReportConfig
+from server.petz.rehoming import RehomingConfig
+from server.shared.server import handler_for
 
 
 class DeploymentTests(unittest.TestCase):
@@ -111,8 +111,8 @@ class DeploymentTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'format'):verify_bundle(root)
 
     def test_small_responses_are_not_delayed_by_nagle(self):
-        from server.server import handler_for
-        from server.crash_reports import CrashReportConfig
+        from server.shared.server import handler_for
+        from server.shared.crash_reports import CrashReportConfig
         from types import SimpleNamespace
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
@@ -167,7 +167,7 @@ class DeploymentTests(unittest.TestCase):
                 # Rehoming: the listing and a listed pet's preview pass the gate and are answered by the store (no such pet here);
                 # no other GET under the listing does.
                 with urlopen(url+'/api/rehoming/pets',timeout=5) as answer:self.assertEqual(json.load(answer),{'pets':[]})
-                # The rules of the name check of shared pets, for the page's own check (petz/name_filter.py).
+                # The rules of the name check of shared pets, for the page's own check (server/petz/name_filter.py).
                 with urlopen(url+'/api/rehoming/name-rules',timeout=5) as answer:self.assertEqual(set(json.load(answer)),{'maxLength','cp1252','letters','symbols','anywhere','word','allowed'})
                 for path,error in (('/api/rehoming/pets/'+'a1'*12+'/preview','adopted'),('/api/rehoming/pets/'+'a1'*12+'/claim','Not found'),('/api/rehoming/pets/'+'a1'*12,'Not found')):
                     with self.assertRaises(HTTPError) as result:urlopen(url+path,timeout=5)

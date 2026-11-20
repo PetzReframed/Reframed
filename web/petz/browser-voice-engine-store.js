@@ -3,7 +3,7 @@
 // are not part of the game's own files. The recognizer worker (browser-voice-recognizer-worker.js) downloads them
 // once from the server's /voice/ folder into the Cache Storage cache below and loads the engine from there, so a
 // later session downloads nothing. The server names each file with its size and SHA-256 (/api/voice-engine, from
-// petz/voice_engine_files.py): a file is written to the cache only after both matched, marked with that SHA-256,
+// server/petz/voice_engine_files.py): a file is written to the cache only after both matched, marked with that SHA-256,
 // and a marked entry of that size is used without hashing it again (the bundle loader's rule,
 // native-application-loader.js). A file that does not match is refused and nothing of it is kept.
 // File > Local Files shows what is kept and deletes it (browser-local-files-panel.js); Reset > everything removes

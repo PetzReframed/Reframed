@@ -31,10 +31,10 @@ ROOT=Path(__file__).resolve().parents[2]
 
 def small_bundle(directory):
     """A bundle of this tree's assets with two breeds (a faster export than the whole game)."""
-    from petz.import_assets import load_project_assets
-    from petz.native_application_resources import application_startup_payload
-    from petz.native_font_resources import native_font_resource_packet
-    from petz.native_application_bundle import export_application_bundle
+    from server.petz.import_assets import load_project_assets
+    from server.petz.native_application_resources import application_startup_payload
+    from server.petz.native_font_resources import native_font_resource_packet
+    from server.petz.native_application_bundle import export_application_bundle
     from tools.petz.bundle_jxl import tree_pictures
     store=load_project_assets();ids=[next(k for k,v in store.breeds.items() if v[1].name==name) for name in ['Alley Cat.cat','Dalmatian.dog']]
     # As shipped: the byte files that hold the tree's pictures as their JPEG XL forms.

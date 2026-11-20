@@ -1,13 +1,13 @@
 # Only enabled by explicit test-process PYTHONPATH.
 import json
 from pathlib import Path
-from petz.native_family_room_toy_inventory import INVENTORY
+from server.petz.native_family_room_toy_inventory import INVENTORY
 for row in json.loads((Path(__file__).parent/'inventory.json').read_text()):
  if not any(r['container']==row['container'] for r in INVENTORY):INVENTORY.append(row)
 
 # Candidate family packet exceeds the published16MiB ceiling by131961bytes.
 # Scope the exact increased bound to this test process and this provider only.
-import petz.native_family_room_toy_resources as family
+import server.petz.native_family_room_toy_resources as family
 _original_packet=family.native_fixed_resource_packet
 _limit=sum(r['size'] for m in [*INVENTORY,family.COMMON_PICTURE_INVENTORY] for r in m['resources'])
 def _candidate_packet(*args,**kwargs):

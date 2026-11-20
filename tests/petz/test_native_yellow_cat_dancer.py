@@ -132,7 +132,7 @@ class YellowCatDancerSource(unittest.TestCase):
   info=next(r for r in row['resources'] if r['type']=='10');b=self.raw[info['offset']:info['offset']+info['size']];self.assertEqual(struct.unpack('<I',b[:4])[0],2)
   entries=[(b[4+72*i:36+72*i].split(b'\0')[0],b[36+72*i:68+72*i].split(b'\0')[0],struct.unpack('<II',b[68+72*i:76+72*i])) for i in range(2)]
   self.assertEqual(entries,[(b'Sprite_Danc_Y1',b'Yellow Cat Dancer',(10028,3)),(b'Sprite_PPom_Y1',b'Pom-Pom',(10029,1))]) #only the wand has Case bit 2
-  from petz.ui_assets import decode_ui_sprite
+  from server.petz.ui_assets import decode_ui_sprite
   groups={r['name']:{k:len(v) for k,v in decode_ui_sprite(self.raw[r['offset']:r['offset']+r['size']]).items()} for r in row['resources'] if r['type']=='SPR'}
   self.assertEqual(groups,{'DANC_Y1':{'GrabbedA':1,'DroppedA':7,'RestingA':1},'DANC_Y1_AWAY':{'AwayA':5},'PPOM_Y1':{'UsedA':8}})
  def test_host_stuff_input_and_case_events(self):

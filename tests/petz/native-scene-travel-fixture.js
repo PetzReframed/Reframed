@@ -50,7 +50,7 @@ const ansi=value=>Uint8Array.from([...value].map(c=>c.charCodeAt(0)).concat(0));
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 export async function installOriginalScene(owners,key,{toys=[]}={}){
  const {world,heap,provider,libraries,shell}=owners,scene=SCENES[key];
- const result=spawnSync('.venv/Scripts/python.exe',['-c',`import json;from petz.import_assets import load_project_assets;from petz.${scene.packet};print(json.dumps(packet(load_project_assets())))`],{encoding:'utf8',maxBuffer:256*1024*1024});
+ const result=spawnSync('.venv/Scripts/python.exe',['-c',`import json;from server.petz.import_assets import load_project_assets;from server.petz.${scene.packet};print(json.dumps(packet(load_project_assets())))`],{encoding:'utf8',maxBuffer:256*1024*1024});
  assert.equal(result.status,0,result.stderr);
  const resources=await scene.resources({payload:JSON.parse(result.stdout),moduleRegistry:provider.moduleRegistry}),root=text(shell.field38);
  createNativeAreaModulePlatform({provider:resources,world,resourceRoot:root+'\\Resource'});
@@ -83,7 +83,7 @@ export async function registerToys(owners,names){
  install(createNativeFamilyRoomToyModulePlatform({provider:family,factory,resourceRoot:root}),factory);
  const rest=names.filter(name=>!register(family,factory,name));
  if(rest.length){
-  const result=spawnSync('.venv/Scripts/python.exe',['-c','import json;from petz.import_assets import load_project_assets;from petz.native_toy_resources import native_toy_resource_packet;print(json.dumps(native_toy_resource_packet(load_project_assets())))'],{encoding:'utf8',maxBuffer:256*1024*1024});assert.equal(result.status,0,result.stderr);
+  const result=spawnSync('.venv/Scripts/python.exe',['-c','import json;from server.petz.import_assets import load_project_assets;from server.petz.native_toy_resources import native_toy_resource_packet;print(json.dumps(native_toy_resource_packet(load_project_assets())))'],{encoding:'utf8',maxBuffer:256*1024*1024});assert.equal(result.status,0,result.stderr);
   const starter=await createNativeToyResourcesFromPayload({payload:JSON.parse(result.stdout),moduleRegistry:provider.moduleRegistry}),starterFactory=createNativeStarterToyFactory(world,heap);
   install(createNativeStarterToyModulePlatform({provider:starter,factory:starterFactory,resourceRoot:root}),starterFactory);
   for(const name of rest)assert.ok(register(starter,starterFactory,name),`${name} is a Family Room or starter toy module`);

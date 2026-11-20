@@ -16,7 +16,7 @@ inside the game's start.
 """
 import argparse,hashlib,json,re,threading,time,traceback
 from pathlib import Path
-from petz.import_assets import load_project_assets
+from server.petz.import_assets import load_project_assets
 ROOT=Path(__file__).parents[2]
 
 def observe_game_documents(page, evidence):
@@ -56,7 +56,7 @@ def run_hosted(browser, device, origin, out, manifest, *, force_main=False):
     """Exercise the shipped page. Observe browser allocations without substituting game assets."""
     from playwright.sync_api import expect
     from deploy.check_browser import failure_snapshot, request_start, wait_for_licence
-    from petz.cursor import CURSOR_FRAME_IDS
+    from server.petz.cursor import CURSOR_FRAME_IDS
 
     frames = manifest['frames']
     assert len(frames) == len(CURSOR_FRAME_IDS) == 98
@@ -310,7 +310,7 @@ def main():
   (out/'evidence.json').write_text(json.dumps({'engine':'webkit','status':'skipped','reason':SKIP},indent=2),encoding='utf-8');print('SKIPPED: '+SKIP);return
  from playwright.sync_api import sync_playwright
  if args.base_url:
-  from petz.cursor import CursorAssets
+  from server.petz.cursor import CursorAssets
   assets=CursorAssets(load_project_assets())
   manifest=assets.manifest()
   with sync_playwright() as pw:
@@ -325,7 +325,7 @@ def main():
    finally:browser.close()
   return
  pins={str(f.relative_to(ROOT)):hashlib.sha256(f.read_bytes()).hexdigest() for f in (ROOT/'web').rglob('*.js')};(out/'pins.json').write_text(json.dumps(pins,indent=2),encoding='utf-8')
- from server.server import handler_for,PetzHTTPServer
+ from server.shared.server import handler_for,PetzHTTPServer
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
  class Handler(base):
   def log_message(self,*args):pass

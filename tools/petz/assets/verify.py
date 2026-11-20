@@ -33,7 +33,7 @@ def compare_tree(ours: Path, theirs: Path, label: str, problems: list, *, skip=(
 
 def bundle_files(root: Path) -> list:
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-    from petz.native_application_bundle import manifest_files
+    from server.petz.native_application_bundle import manifest_files
     rows = manifest_files(manifest)
     return ["manifest.json", *(row["file"] for row in rows)]
 
@@ -43,7 +43,7 @@ def bundle_differences(ours: Path, theirs: Path) -> dict:
     def rows(root):
         manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
         found = {"strings": manifest["strings"], **{entry["key"]: entry for entry in manifest["entries"]}}
-        from petz.native_application_bundle import byte_files
+        from server.petz.native_application_bundle import byte_files
         found.update({f"bytes {part.get('name', i)}": part for i, part in enumerate(byte_files(manifest))})
         return found
     mine, today = rows(ours), rows(theirs)
@@ -57,7 +57,7 @@ def verify(out: Path | None = None, reference: Path | None = None, game_dir: Pat
     reference, file by file against another asset directory (a previous build, or the files the runtime read
     before the switch-over); with game_dir, against the original installation."""
     if out is None:
-        from petz.asset_root import ASSET_ROOT
+        from server.petz.asset_root import ASSET_ROOT
         out = ASSET_ROOT
     out, game = Path(out).resolve(), Path(game).resolve()
     problems, counts = [], {}

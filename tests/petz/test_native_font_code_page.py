@@ -4,7 +4,7 @@ import base64, ctypes, os, struct, unittest
 from ctypes import wintypes as w
 from pathlib import Path
 
-from petz.native_font_resources import CP1252, WESTERN_RASTER_FILES, native_font_resource_packet
+from server.petz.native_font_resources import CP1252, WESTERN_RASTER_FILES, native_font_resource_packet
 
 FONT_FOLDER = Path(os.environ.get('WINDIR', r'C:\Windows')) / 'Fonts'
 UNASSIGNED = (0x81, 0x8d, 0x8f, 0x90, 0x9d)

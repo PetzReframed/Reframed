@@ -6,7 +6,7 @@ import {createNativeObstacleCourseResourcesFromPayload as create} from '../../we
 import {createNativeMiniGameResourcesFromPayload as createCommon} from '../../web/petz/native-mini-game-resources.js';
 import {createNativeResourceModuleRegistry} from '../../web/petz/native-texture-resources.js';
 const root=fileURLToPath(new URL('../..',import.meta.url));
-const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets as l;from petz.native_obstacle_course_resources import native_obstacle_course_resource_packet as s;from petz.native_mini_game_resources import native_mini_game_resource_packet as m;a=l();print(json.dumps([s(a),m(a)]))'],{cwd:root,encoding:'utf8',maxBuffer:96*1024*1024});
+const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from server.petz.import_assets import load_project_assets as l;from server.petz.native_obstacle_course_resources import native_obstacle_course_resource_packet as s;from server.petz.native_mini_game_resources import native_mini_game_resource_packet as m;a=l();print(json.dumps([s(a),m(a)]))'],{cwd:root,encoding:'utf8',maxBuffer:96*1024*1024});
 assert.equal(result.status,0,result.stderr);const [payload,common]=JSON.parse(result.stdout);
 
 test('obstacle course art joins the canonical Rez module beside the common MiniGame rows with exact bytes',async()=>{

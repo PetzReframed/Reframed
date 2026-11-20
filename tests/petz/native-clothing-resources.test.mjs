@@ -154,7 +154,7 @@ test("original imported clothing and breed packets share verified CommonRez and 
   const root=fileURLToPath(new URL("../..",import.meta.url));
   const python=process.env.PETZ_TEST_PYTHON??path.join(root,".venv","Scripts","python.exe");
   if (!existsSync(path.join(root,"resources","petz","index.json")) || !existsSync(python)) {context.skip("Imported resources or Python unavailable");return;}
-  const result=spawnSync(python,["-c","import json; from petz.import_assets import load_project_assets; from petz.native_clothing_resources import native_clothing_catalog,native_clothing_resource_packet; from petz.native_texture_resources import native_texture_resource_packet; s=load_project_assets(); c=native_clothing_catalog(s)['clothes'][0]; print(json.dumps({'clothing':native_clothing_resource_packet(s,c['id']),'breed':native_texture_resource_packet(s,next(iter(s.breeds)))}))"],
+  const result=spawnSync(python,["-c","import json; from server.petz.import_assets import load_project_assets; from server.petz.native_clothing_resources import native_clothing_catalog,native_clothing_resource_packet; from server.petz.native_texture_resources import native_texture_resource_packet; s=load_project_assets(); c=native_clothing_catalog(s)['clothes'][0]; print(json.dumps({'clothing':native_clothing_resource_packet(s,c['id']),'breed':native_texture_resource_packet(s,next(iter(s.breeds)))}))"],
     {cwd:root,encoding:"utf8",maxBuffer:24*1024*1024});
   assert.equal(result.status,0,result.stderr);
   const packet=JSON.parse(result.stdout), moduleRegistry=createNativeResourceModuleRegistry();

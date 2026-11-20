@@ -45,7 +45,7 @@ To change an asset, edit its file here and run `python -m tools.petz.assets acce
 something the game reads, records it (index.json and module.json keep the original values under "edited") and the
 next build makes the game's files from it; `python -m tools.petz.assets verify --game-dir <installation>` lists the
 accepted edits. Many assets are still checked against their original bytes by the game's code; accept says so and
-refuses them (asset-layout.md, Editing an asset). Legacy downloads are added with `python -m petz.additional_assets
+refuses them (asset-layout.md, Editing an asset). Legacy downloads are added with `python -m server.petz.additional_assets
 --plan <plan.json>`. `python -m tools.petz.assets extract` writes this tree again from the original installation,
 replacing edits made here.
 """

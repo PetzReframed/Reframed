@@ -13,8 +13,8 @@ import traceback
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import PetzHTTPServer, handler_for
+from server.petz.import_assets import load_project_assets
+from server.shared.server import PetzHTTPServer, handler_for
 from tests.petz.check_browser_native_scene_soak import Session, ADOPTED
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
@@ -190,7 +190,7 @@ def main():
     args = parser.parse_args()
     out = ROOT / args.evidence_prefix; out.mkdir(parents=True, exist_ok=False)
     # Include shared Python helpers, served JS/WASM, published bundle and fonts.
-    paths = sorted(set(p for directory in ('web', 'petz', 'tests', 'resources/petz') for p in (ROOT / directory).rglob('*') if p.is_file() and '__pycache__' not in p.parts and (directory == 'assets' or p.suffix in ('.py', '.js', '.wasm'))))
+    paths = sorted(set(p for directory in ('web', 'server', 'tests', 'resources/petz') for p in (ROOT / directory).rglob('*') if p.is_file() and '__pycache__' not in p.parts and (directory == 'assets' or p.suffix in ('.py', '.js', '.wasm'))))
     paths += [ADOPTED / 'Chip.pet']
     def hashes():
         values = {}

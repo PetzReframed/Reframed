@@ -10,8 +10,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 import argparse,hashlib,json,subprocess,threading,time,traceback
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for,PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_pig_bunny_appearance import start
 from tests.petz.check_browser_native_options import menu,open_general,DIALOG
 from tests.petz.check_browser_native_goto import AREA,travel
@@ -32,7 +32,7 @@ def car_slot(case):
  matches=[i for i,path in enumerate(case['paths'])if path.replace('\\','/').rsplit('/',1)[-1]=='Red Toy Car.toy'];assert len(matches)==1,case
  return case['shown'].index(matches[0])
 def pins():
- files=[p for p in (ROOT/'web').rglob('*')if p.suffix in ('.js','.json','.wasm')]+list((ROOT/'tests').glob('*.py'))+list((ROOT/'petz').glob('*.py'))+[Path(__file__)]
+ files=[p for p in (ROOT/'web').rglob('*')if p.suffix in ('.js','.json','.wasm')]+list((ROOT/'tests').rglob('*.py'))+list((ROOT/'server').rglob('*.py'))+[Path(__file__)]
  return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest()for p in sorted(set(files))}
 def run(a):
  before=pins();served=transformed();e={'runtime':a.runtime,'status':'running','scope':__doc__,'servedInputSha256':hashlib.sha256(served).hexdigest()};page=None;closed=False

@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 import struct
 import unittest
-from petz.assets import PeFile
+from server.petz.assets import PeFile
 
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'requires original executable')
 class NativeBannerUpdateTests(unittest.TestCase):

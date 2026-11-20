@@ -536,7 +536,7 @@ def recorded(game: Path, index: dict) -> list:
     return found
 
 
-# The help (help/Petz5.hlp) holds its pictures in WinHelp's own form; the converter (petz/native_help_resources.py) makes
+# The help (help/Petz5.hlp) holds its pictures in WinHelp's own form; the converter (server/petz/native_help_resources.py) makes
 # each a BMP for the help viewer. The tree keeps each as a picture of its own, help/pictures/<name>.jxl, recorded in the
 # help file's row of index.json under "pictures" ({name, file, size, sha256, picture}); the build sends the viewer these
 # pictures (tools/petz/bundle_jxl.py help_pictures), never the BMPs.
@@ -545,7 +545,7 @@ HELP_PICTURES = "help/pictures"
 
 def help_bitmaps(game: Path, index: dict) -> list:
     """[(name, BMP bytes)] of the pictures the tree's help file converts to (none without a help file)."""
-    from petz.native_help_resources import HELP_CONTENTS_FILE, HELP_FILE, convert_help
+    from server.petz.native_help_resources import HELP_CONTENTS_FILE, HELP_FILE, convert_help
     rows = {row.get("install"): row for row in index["files"]}
     if HELP_FILE not in rows or HELP_CONTENTS_FILE not in rows:
         return []
@@ -563,7 +563,7 @@ def help_records(game: Path) -> dict:
             for row in index["files"] for item in row.get("pictures", ())}
 
 
-# The Petz 4 rows restored to the pig and the bunny (petz/native_petz4_breed_resources.py) carry their bitmaps base64 in
+# The Petz 4 rows restored to the pig and the bunny (server/petz/native_petz4_breed_resources.py) carry their bitmaps base64 in
 # "encoded": RT_BITMAP 1050 (a packed DIB, the same for both) and the bunny's BMP COTTONGREY. The tree keeps each as a
 # picture of its own, breeds/petz4-pictures/<name>.jxl, recorded in the file's row of index.json under "pictures"
 # ({name, file, size, sha256, picture}); the tree's breeds/petz4-breed-resources.json leaves those rows' "encoded" out,

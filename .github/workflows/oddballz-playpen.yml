@@ -19,7 +19,7 @@ on:
       - 'tools/oddballz/assets/**'
       - 'tools/petz/assets/**'
       - 'tools/petz/bundle_jxl.py'
-      - 'server/server.py'
+      - 'server/shared/server.py'
       - 'deploy/server.py'
       - 'deploy/check_oddballz_image.py'
       - 'tests/shared/browser_gallery_replacement.py'
@@ -51,8 +51,6 @@ jobs:
           sparse-checkout: |
             resources/oddballz
             deploy
-            oddballz
-            petz
             server
             tests
             tools

@@ -17,8 +17,8 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from petz import voice_engine
-from server.server import PetzHTTPServer, handler_for
+from server.petz import voice_engine
+from server.shared.server import PetzHTTPServer, handler_for
 
 PETZ5 = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
 MODEL = f'vosk/model/{voice_engine.VOSK_MODEL_NAME}/'
@@ -50,8 +50,8 @@ class VoiceServerTests(unittest.TestCase):
     def setUpClass(cls):
         cls.directory = tempfile.TemporaryDirectory()
         cls.voice = Path(cls.directory.name) / 'voice'
-        with (patch('server.server.ScriptLibrary'), patch('server.server.SoundLibrary'), patch('server.server.TextureLibrary'),
-              patch('server.server.ToolboxAssets'), patch('server.server.CursorAssets')):
+        with (patch('server.shared.server.ScriptLibrary'), patch('server.shared.server.SoundLibrary'), patch('server.shared.server.TextureLibrary'),
+              patch('server.shared.server.ToolboxAssets'), patch('server.shared.server.CursorAssets')):
             cls.server = PetzHTTPServer(('127.0.0.1', 0), handler_for(VoiceStore(PETZ5 / 'Resource'), voice_root=cls.voice))
         cls.listed = patch.object(voice_engine, 'kept_files', lambda: LISTED)
         cls.listed.start()
@@ -216,8 +216,8 @@ class VoiceServerTests(unittest.TestCase):
             kept, other = Path(directory) / 'kept', Path(directory) / 'other'
             write_kept(kept)
             store = VoiceStore(PETZ5 / 'Resource')
-            with (patch('server.server.ScriptLibrary'), patch('server.server.SoundLibrary'), patch('server.server.TextureLibrary'),
-                  patch('server.server.ToolboxAssets'), patch('server.server.CursorAssets')):
+            with (patch('server.shared.server.ScriptLibrary'), patch('server.shared.server.SoundLibrary'), patch('server.shared.server.TextureLibrary'),
+                  patch('server.shared.server.ToolboxAssets'), patch('server.shared.server.CursorAssets')):
                 # The setting wins over the voice root; an argument wins over the setting.
                 with patch.dict(os.environ, {'PETZ_VOICE_ENGINE_DIR': str(kept)}):
                     by_setting = handler_for(store, voice_root=other)
@@ -376,7 +376,7 @@ class FetchScriptTests(unittest.TestCase):
         self.assertEqual(voice_engine.DICTIONARY_COMMIT, '74790861f652b15e4ac49015a90074ad62a27690')
 
     def test_the_kept_file_list_names_the_pinned_files(self):
-        # petz/voice_engine_files.py (tools/petz/voice_engine_manifest.py): what the server offers and a browser keeps.
+        # server/petz/voice_engine_files.py (tools/petz/voice_engine_manifest.py): what the server offers and a browser keeps.
         listed = voice_engine.kept_files()
         self.assertEqual(list(listed), voice_engine.kept_file_names())
         self.assertEqual(listed['vosk/engine/vosk-engine.mjs'][1], voice_engine.VOSK_ENGINE[1])

@@ -13,7 +13,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from server import changelog
+from server.shared import changelog
 from tools.shared import check_changelog
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -55,8 +55,8 @@ class ChangelogTests(unittest.TestCase):
 
     def test_production_route_combines_live_files_and_rejects_invalid_history(self):
         from deploy.server import GameServer, production_handler
-        from server.crash_reports import CrashReportConfig
-        from server.server import handler_for
+        from server.shared.crash_reports import CrashReportConfig
+        from server.shared.server import handler_for
         web = self.directory/'web'
         notes = web/'content'/'changelog'
         notes.mkdir(parents=True)

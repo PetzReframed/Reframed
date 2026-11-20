@@ -42,7 +42,7 @@ export function oddballzColourLookup(rgb){
  const canon=Uint8Array.from({length:256},(_,i)=>lookup[key(i)]);
  return{lookup,canon,index:i=>canon[i===255?244:i===0?245:i===8?7:i===9?248:i]};
 }
-// A filmstrip's frame table (FLH, version 101, as petz/legacy_filmstrip.py reads it): 12 bytes, then 40 per frame:
+// A filmstrip's frame table (FLH, version 101, as server/petz/legacy_filmstrip.py reads it): 12 bytes, then 40 per frame:
 // its rectangle (four signed words, in the filmstrip's shared coordinates), 8 bytes not used here, a 16-byte name
 // (the first frame of a sequence has one), flags and the offset of its rows in the FLM.
 export function readOddballzFrameTable(bytes){

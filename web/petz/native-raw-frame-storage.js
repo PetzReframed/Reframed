@@ -1,4 +1,4 @@
-// Layout: raw-frame-data.js and petz/assets.py animation_frames; trailer:
+// Layout: raw-frame-data.js and server/petz/assets.py animation_frames; trailer:
 // raw-frame-size-data.js and animation_size_changes: i16 count, then i16/i16
 // ball/delta pairs at 14 + 10*ballCount. The 954-byte allocation is not a layout.
 //

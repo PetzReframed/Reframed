@@ -4,9 +4,9 @@ lengths of padded resources, on inputs made here (no disk, no asset tree)."""
 import struct
 import unittest
 
-from oddballz import ballz, scp, tables
-from oddballz.ne import nametable_bytes
-from oddballz.win16 import strings_bytes
+from server.oddballz import ballz, scp, tables
+from server.oddballz.ne import nametable_bytes
+from server.oddballz.win16 import strings_bytes
 from tools.oddballz.assets.kinds import true_sizes
 
 TEXT = b"(c) 1996 test\0"

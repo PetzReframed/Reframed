@@ -10,7 +10,7 @@ import {createNativeEditorAreaConstruction,nativeEditorAreaTables} from '../../w
 import {createNativeEditorAreaInitialization} from '../../web/petz/native-editor-area-initialization.js';
 import {initializeNativeFilmstripCache,getNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
 const root=fileURLToPath(new URL('../..',import.meta.url));
-const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_editor_resources import native_editor_resource_packet;print(json.dumps(native_editor_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024});
+const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from server.petz.import_assets import load_project_assets;from server.petz.native_editor_resources import native_editor_resource_packet;print(json.dumps(native_editor_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024});
 assert.equal(result.status,0,result.stderr);const payload=JSON.parse(result.stdout);
 test('all original Editor resources preserve canonical module, handles, bytes and balanced leases',async()=>{
  const moduleRegistry=createNativeResourceModuleRegistry(),first=await create({payload,moduleRegistry}),again=await create({payload,moduleRegistry});

@@ -18,9 +18,9 @@ from deploy import server as production
 from deploy.compression import CompressionIndex
 from deploy.test_web_releases import make_image
 from deploy.web_releases import WebReleases
-from server import server as development
-from server.crash_reports import CrashReportConfig
-from server.public_url import load_public_url, with_public_url
+from server.shared import server as development
+from server.shared.crash_reports import CrashReportConfig
+from server.shared.public_url import load_public_url, with_public_url
 from tools.shared.prepare_http_compression import gzip_bytes, prepare
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -231,7 +231,7 @@ class DevelopmentServerTests(Served):
         with patch.dict(os.environ, {'PETZ_PUBLIC_URL': 'https://reframed.example/game'}), \
                 patch.object(tools.petz.assets.build, 'ensure_built'), patch.object(development.logging, 'basicConfig'), \
                 patch.object(development, 'load_project_assets', return_value=SimpleNamespace(breeds={}, scenes={}, resource_root=self.root)), \
-                patch('sys.argv', ['server.server', '--assets-dir', str(self.root), '--port', '0']), \
+                patch('sys.argv', ['server.shared.server', '--assets-dir', str(self.root), '--port', '0']), \
                 contextlib.redirect_stderr(errors), self.assertRaises(SystemExit) as stopped:
             development.main()
         self.assertEqual(stopped.exception.code, 1)

@@ -34,9 +34,9 @@ import argparse, ctypes, json, sys, tempfile, threading, time
 from pathlib import Path
 sys.path.insert(0, '.')
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.runtime_config import load_runtime_config
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.runtime_config import load_runtime_config
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_many_pets import Game
 from tests.petz.check_browser_native_max_pets import PUT_BACK
 from tests.petz.check_browser_native_family_mode_upgrade import close_game

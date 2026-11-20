@@ -1,8 +1,8 @@
 import hashlib,struct,unittest
 import pefile
-from petz.import_assets import load_project_assets
-from petz.native_case_toy_inventory import INVENTORY
-from petz.native_case_toy_resources import native_case_toy_resource_packet
+from server.petz.import_assets import load_project_assets
+from server.petz.native_case_toy_inventory import INVENTORY
+from server.petz.native_case_toy_resources import native_case_toy_resource_packet
 EVIDENCE = [{'prefixes': ['Sprite_Ball_A1',
                'XDownload',
                'XDownload',

@@ -14,10 +14,10 @@ import threading
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
-from petz.assets import PeFile
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
-from petz.ui_assets import decode_ui_sprite, sprite_png
+from server.petz.assets import PeFile
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
+from server.petz.ui_assets import decode_ui_sprite, sprite_png
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_room_inventory import run as run_salon
 

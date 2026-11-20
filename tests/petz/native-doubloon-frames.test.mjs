@@ -13,7 +13,7 @@ import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 import {gameFilesAvailable,python} from './game-files.mjs';
 
 test('all three original doubloon strips lack RestingA; room entry queues their flat resting frame without random draws',{skip:!gameFilesAvailable},()=>{
- const result=spawnSync(python,['-c',"import json,base64;from tools.petz.assets.source import game_file;from petz.assets import PeFile;names=['DoubloonA','DoubloonB','DoubloonC'];paths=['Resource/Toyz/'+n+'.toy' for n in names];game_file().source.warm(paths);print(json.dumps([[name,base64.b64encode(PeFile(game_file(path)).get('SPR','SHEL_C'+str(i+1))).decode()] for i,(name,path) in enumerate(zip(names,paths))]))"],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
+ const result=spawnSync(python,['-c',"import json,base64;from tools.petz.assets.source import game_file;from server.petz.assets import PeFile;names=['DoubloonA','DoubloonB','DoubloonC'];paths=['Resource/Toyz/'+n+'.toy' for n in names];game_file().source.warm(paths);print(json.dumps([[name,base64.b64encode(PeFile(game_file(path)).get('SPR','SHEL_C'+str(i+1))).decode()] for i,(name,path) in enumerate(zip(names,paths))]))"],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
  for(const[name,encoded]of JSON.parse(result.stdout)){
   const bytes=new Uint8Array(Buffer.from(encoded,'base64')),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),resource={},world={...heap.hostServices,getShlGlobals:()=>({flag18:0,field38:'',field518:resource,field528:[],field52c:0,field51c:[],field520:0}),getRawMemoryErrorState:()=>({}),updateInitGasGuage(){},getNativeFilmstripStackBytes:n=>new Uint8Array(n).fill(0xa5),findResource:()=>({bytes}),sizeofResource:(_m,r)=>r.bytes.length,loadResource:(_m,r)=>r,lockResource:r=>r.bytes,freeResource(){},nextRandom:()=>assert.fail('no native draw on missing group')};
   initializeNativeFilmstripCache(world,heap);const films=createNativeFilmstripLoading(world),film=films.construct(world.allocateNativePetConstruction(0x150),null);assert.equal(films.load(film,name+'.spr'),true);film.field112=0; //InitToyResources4eb900 writes current frame0, not a playback queue.
@@ -50,7 +50,7 @@ test('all three original doubloon strips lack RestingA; room entry queues their 
 // holder still holds the coin (+3320) it keeps "GrabbedA": its two draws and the event stay, the strip is not
 // changed. Let go (no +3320), it plays its dropped group as in the original.
 test('a doubloon a holder still holds keeps GrabbedA when its pending drop comes; let go, it plays its dropped group',{skip:!process.env.PETZ_GAME_DIR},()=>{
- const result=spawnSync('.venv/Scripts/python.exe',['-c',"import os,base64;from pathlib import Path;from petz.assets import PeFile;print(base64.b64encode(PeFile(Path(os.environ['PETZ_GAME_DIR'])/'Resource'/'Toyz'/'DoubloonA.toy').get('SPR','SHEL_C1')).decode())"],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
+ const result=spawnSync('.venv/Scripts/python.exe',['-c',"import os,base64;from pathlib import Path;from server.petz.assets import PeFile;print(base64.b64encode(PeFile(Path(os.environ['PETZ_GAME_DIR'])/'Resource'/'Toyz'/'DoubloonA.toy').get('SPR','SHEL_C1')).decode())"],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
  const bytes=new Uint8Array(Buffer.from(result.stdout.trim(),'base64'));
  for(const held of [true,false]){
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),draws=[4*50,4*10],events=[],strip=[];

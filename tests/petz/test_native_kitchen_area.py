@@ -7,9 +7,9 @@ timers and sound indexes)."""
 import hashlib, os, struct, unittest
 import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
-from petz.import_assets import load_project_assets
-from petz.native_kitchen_inventory import INVENTORY
-from petz.native_kitchen_resources import native_kitchen_resource_packet
+from server.petz.import_assets import load_project_assets
+from server.petz.native_kitchen_inventory import INVENTORY
+from server.petz.native_kitchen_resources import native_kitchen_resource_packet
 
 BASE = 0x10000000
 BODIES = {  # rva: (length to the final ret inclusive, sha256)

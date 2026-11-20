@@ -219,7 +219,7 @@ test("real imported provider -> source construction -> pixel lock -> destruction
     context.skip("Imported resources or project interpreter unavailable"); return;
   }
   const result = spawnSync(python, ["-c",
-    "import json; from petz.import_assets import load_project_assets; from petz.native_texture_resources import native_texture_resource_packet; s=load_project_assets(); print(json.dumps(native_texture_resource_packet(s,next(iter(s.breeds)))))"],
+    "import json; from server.petz.import_assets import load_project_assets; from server.petz.native_texture_resources import native_texture_resource_packet; s=load_project_assets(); print(json.dumps(native_texture_resource_packet(s,next(iter(s.breeds)))))"],
   { cwd: root, encoding: "utf8", maxBuffer: 24 * 1024 * 1024 });
   assert.equal(result.status, 0, result.stderr);
   const payload = JSON.parse(result.stdout);

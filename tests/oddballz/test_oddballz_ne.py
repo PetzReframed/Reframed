@@ -3,8 +3,8 @@
 import struct
 import unittest
 
-from oddballz import win16
-from oddballz.ne import Module, NeError, nametable, nametable_bytes
+from server.oddballz import win16
+from server.oddballz.ne import Module, NeError, nametable, nametable_bytes
 from tests.oddballz.oddballz_fixtures import ne_module
 
 NAMES = [(0xFF01, 0x8001, "WAV", "BIRD2"), (0xFF01, 0x8002, "WAV", "AN_PAIN2"), (0xFF02, 0x03E8, "STBL", "")]

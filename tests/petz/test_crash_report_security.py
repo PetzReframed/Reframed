@@ -11,8 +11,8 @@ import time
 from types import SimpleNamespace
 import unittest
 
-from server.crash_reports import CrashReportConfig
-from server.server import PetzHTTPServer, handler_for
+from server.shared.crash_reports import CrashReportConfig
+from server.shared.server import PetzHTTPServer, handler_for
 
 
 @contextmanager
@@ -88,7 +88,7 @@ class CrashReportPreparseIntegrationTests(unittest.TestCase):
     def parse(self, raw, *, crash=True):
         import io
         from email.message import Message
-        from server.crash_reports import validate_crash_report_json
+        from server.shared.crash_reports import validate_crash_report_json
         fields = Message()
         fields['Content-Length'] = str(len(raw))
         fields['Content-Type'] = 'application/json'
@@ -100,8 +100,8 @@ class CrashReportPreparseIntegrationTests(unittest.TestCase):
 
     def test_crash_structure_is_rejected_before_real_handler_decodes_json(self):
         from unittest.mock import patch
-        from server.server import RequestError
-        with patch('server.server.json.loads') as decoder:
+        from server.shared.server import RequestError
+        with patch('server.shared.server.json.loads') as decoder:
             for raw in (b'{"report":[{},{},{}]}', b'{"report":{"a":{}}}',
                         b'{"a":0,"b":0,"c":0,"d":0,"e":0,"f":0}'):
                 with self.subTest(raw=raw), self.assertRaises(RequestError):

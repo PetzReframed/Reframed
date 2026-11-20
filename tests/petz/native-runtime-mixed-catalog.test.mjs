@@ -3,14 +3,14 @@ import {createBrowserProcessPlatform} from '../../web/petz/browser-process-platf
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';import {createNativeRuntimeModulePlatform} from '../../web/petz/native-runtime-module-platform.js';import {createNativeAreaModulePlatform} from '../../web/petz/native-area-module-platform.js';import {createNativeBreedModulePlatform} from '../../web/petz/native-breed-module-platform.js';import {createNativeRuntimeCatalogStorage} from '../../web/petz/native-runtime-catalog-storage.js';import {createNativeRuntimeInitialization} from '../../web/petz/native-runtime-initialization.js';import {createNativeCaseToyResourcesFromPayload} from '../../web/petz/native-case-toy-resources.js';import {createNativeFamilyRoomResourcesFromPayload} from '../../web/petz/native-family-room-resources.js';import {createNativeAdoptionResourcesFromPayload} from '../../web/petz/native-adoption-resources.js';import {createNativeStartupResourcesFromPayload,createNativeResourceModuleRegistry} from '../../web/petz/native-texture-resources.js';import {createNativeBreedConstruction} from '../../web/petz/native-breed-construction.js';import {createNativeCaseToyFactory} from '../../web/petz/native-case-toy-factory.js';import {createNativeToyModulePlatform} from '../../web/petz/native-starter-toy-module-platform.js';import {NATIVE_CASE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-case-toy-resource-inventory.js';import {createNativeResourceLibrary} from '../../web/petz/native-resource-library.js';import {createNativeModuleUnloading} from '../../web/petz/native-module-unloading.js';import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
 const script=`import json,base64,os
-from petz.import_assets import load_project_assets
-from petz.native_texture_resources import native_startup_resource_packet
-from petz.native_case_toy_resources import native_case_toy_resource_packet
-from petz.native_family_room_resources import native_family_room_resource_packet
-from petz.native_adoption_resources import native_adoption_resource_packet
-from petz.native_sound_resources import native_sound_resource_packet
-from petz.native_state_name_resources import native_state_name_sources
-from petz.native_shell_media_resources import native_shell_media_sources
+from server.petz.import_assets import load_project_assets
+from server.petz.native_texture_resources import native_startup_resource_packet
+from server.petz.native_case_toy_resources import native_case_toy_resource_packet
+from server.petz.native_family_room_resources import native_family_room_resource_packet
+from server.petz.native_adoption_resources import native_adoption_resource_packet
+from server.petz.native_sound_resources import native_sound_resource_packet
+from server.petz.native_state_name_resources import native_state_name_sources
+from server.petz.native_shell_media_resources import native_shell_media_sources
 s=load_project_assets();names=['Alley Cat.cat','Dalmatian.dog'];ids=[next(k for k,v in s.breeds.items() if v[1].name==n) for n in names]
 p={'breeds':[native_startup_resource_packet(s,k) for k in ids],'case':native_case_toy_resource_packet(s),'family':native_family_room_resource_packet(s),'adoption':native_adoption_resource_packet(s)}
 paths={m['container'] for m in p['case']['modules']};paths.update(['Area/Family Room.env','Area/Adoption Center.env','Catz/Alley Cat.cat','Dogz/Dalmatian.dog'])

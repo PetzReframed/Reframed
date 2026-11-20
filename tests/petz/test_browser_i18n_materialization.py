@@ -10,8 +10,8 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from server.browser_i18n import IMPORT, browser_i18n_module
-from server.server import WEB_ROOT, PetzHTTPServer, handler_for
+from server.shared.browser_i18n import IMPORT, browser_i18n_module
+from server.shared.server import WEB_ROOT, PetzHTTPServer, handler_for
 from deploy.server import production_handler
 from tests.petz.test_server import TestStore
 

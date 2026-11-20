@@ -6,8 +6,8 @@ import struct
 import unittest
 from unittest.mock import Mock, patch
 
-from petz.assets import AssetError, AssetStore, PeFile
-from petz.scp import (
+from server.petz.assets import AssetError, AssetStore, PeFile
+from server.petz.scp import (
     OPCODE_BASE, Expression, ScpFile, ScriptLibrary, command_table, motion_frames,
 )
 

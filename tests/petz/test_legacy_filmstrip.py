@@ -4,9 +4,9 @@ from pathlib import Path
 import struct
 import unittest
 
-from petz.assets import AssetError, PeFile
-from petz.legacy_filmstrip import decode_legacy_filmstrip, legacy_filmstrip_packet, legacy_filmstrip_images
-from petz.ui_assets import decode_ui_sprite
+from server.petz.assets import AssetError, PeFile
+from server.petz.legacy_filmstrip import decode_legacy_filmstrip, legacy_filmstrip_packet, legacy_filmstrip_images
+from server.petz.ui_assets import decode_ui_sprite
 from tools.petz.assets.source import game_file
 
 

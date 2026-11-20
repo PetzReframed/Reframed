@@ -5,8 +5,8 @@ from pathlib import Path
 import struct
 import unittest
 import pefile
-from petz.assets import AssetStore
-from petz.scp import ScriptLibrary
+from server.petz.assets import AssetStore
+from server.petz.scp import ScriptLibrary
 from capstone import Cs,CS_ARCH_X86,CS_MODE_32
 BODIES={
  0x49f0:(653,'c54f11272a6eca71275e0cb91d629c6904b4ae9f7d8e9dcd1d0a96617c6b4ebb'),

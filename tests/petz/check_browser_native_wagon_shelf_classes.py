@@ -16,8 +16,8 @@ empty and its Host +14 49e950 takes the brush), not into the cell. Default worke
 """
 import argparse, json, threading, time
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, BUTTON, travel
 from tests.petz.check_browser_native_options import menu,unlock_supported_toys

@@ -59,9 +59,9 @@ def check_bitmap(new: bytes, old: bytes | None, packed: bool) -> tuple[list, lis
 
 
 def check_wave(new: bytes, old: bytes | None) -> tuple[list, list]:
-    """The runtime's own decoder (petz.audio.decode_wave) reads it: RIFF/WAVE, PCM, IMA or Microsoft ADPCM."""
-    from petz.assets import AssetError
-    from petz.audio import decode_wave
+    """The runtime's own decoder (server.petz.audio.decode_wave) reads it: RIFF/WAVE, PCM, IMA or Microsoft ADPCM."""
+    from server.petz.assets import AssetError
+    from server.petz.audio import decode_wave
     try:
         info, _ = decode_wave(new)
     except (AssetError, ValueError, struct.error) as error:
@@ -95,8 +95,8 @@ def check_plain(name: str, new: bytes, old: bytes | None) -> tuple[list, list]:
     if lower.endswith(".bmp"):
         problems, notes = check_bitmap(new, old, packed=False)
         if not problems and lower.startswith("textures/"):
-            from petz.assets import AssetError
-            from petz.textures import indexed_bitmap
+            from server.petz.assets import AssetError
+            from server.petz.textures import indexed_bitmap
             try:
                 indexed_bitmap(new)  # what the clothing texture loader requires
             except AssetError as error:

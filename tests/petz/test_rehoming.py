@@ -1,4 +1,4 @@
-"""Rehoming server storage (petz/rehoming.py) and its strict pet reader (petz/pet_file.py).
+"""Rehoming server storage (server/petz/rehoming.py) and its strict pet reader (server/petz/pet_file.py).
 
 The pets are built here in the layout the game writes (native-petz-info-reading.js order), so no
 saved pet or original installation is needed; the browser check (check_browser_rehoming.py) uploads
@@ -16,11 +16,11 @@ import threading
 from types import SimpleNamespace
 import unittest
 
-from server.crash_reports import CrashReportConfig
-from petz.pet_file import PetFileError, read_pet, sanitize, STATE, FAMILY, PICTURE, LNZ_END
-from petz.rehoming import (CLAIM_MARGIN, CLAIM_SECONDS, RehomingConfig, RehomingRejected, RehomingStore, load_breeds,
+from server.shared.crash_reports import CrashReportConfig
+from server.petz.pet_file import PetFileError, read_pet, sanitize, STATE, FAMILY, PICTURE, LNZ_END
+from server.petz.rehoming import (CLAIM_MARGIN, CLAIM_SECONDS, RehomingConfig, RehomingRejected, RehomingStore, load_breeds,
                           load_rehoming_config)
-from server.server import PetzHTTPServer, handler_for
+from server.shared.server import PetzHTTPServer, handler_for
 
 BREEDS = frozenset({'Calico', 'Scottie'})
 

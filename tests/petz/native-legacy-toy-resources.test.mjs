@@ -7,7 +7,7 @@ import { createNativeResourceModuleRegistry, nativeDeferredResourceRows } from '
 
 const inventory = JSON.parse(readFileSync('tests/petz/fixtures/legacy-menorah-candidate/inventory.json', 'utf8'));
 const prepared = spawnSync('.venv/Scripts/python.exe', ['-c',
-  "import json;from pathlib import Path;from petz.import_assets import load_project_assets;from petz.native_fixed_resources import native_fixed_resource_packet;rows=json.loads(Path('tests/petz/fixtures/legacy-menorah-candidate/inventory.json').read_text());print(json.dumps(native_fixed_resource_packet(load_project_assets(),rows,'legacy-toy-candidate','Legacy toys')))"],
+  "import json;from pathlib import Path;from server.petz.import_assets import load_project_assets;from server.petz.native_fixed_resources import native_fixed_resource_packet;rows=json.loads(Path('tests/petz/fixtures/legacy-menorah-candidate/inventory.json').read_text());print(json.dumps(native_fixed_resource_packet(load_project_assets(),rows,'legacy-toy-candidate','Legacy toys')))"],
 { encoding: 'utf8', maxBuffer: 2 * 1024 * 1024 });
 assert.equal(prepared.status, 0, prepared.stderr);
 const payload = JSON.parse(prepared.stdout);

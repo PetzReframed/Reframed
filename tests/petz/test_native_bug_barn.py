@@ -37,9 +37,9 @@ class BugBarnSource(unittest.TestCase):
   for slot in [0x6c,0x70,0x74,0x1a0,0x1ac,0x1b0,0x1bc,0x1f8,0x204,0x224,0x274,0x2a4,0x2a8,0x2d8,0x2e0]:
    target=name(self.bug,new,self.bug.get_dword_at_rva(0x2490+slot));self.assertIsNotNone(target,hex(slot));self.assertIn(target,old_names,hex(slot))
  def test_retained_legacy_art_has_four_real_edge_pixels_not_a_stock_alias(self):
-  from petz.import_assets import load_project_assets
-  from petz.legacy_filmstrip import legacy_filmstrip_sprite
-  from petz.ui_assets import decode_ui_sprite
+  from server.petz.import_assets import load_project_assets
+  from server.petz.legacy_filmstrip import legacy_filmstrip_sprite
+  from server.petz.ui_assets import decode_ui_sprite
   assets=load_project_assets();old=assets.pe(assets.resource_root/'Toyz/Roach Motel.toy');new=assets.pe(assets.resource_root/'Toyz/Bug Barn.toy')
   def pixels(frame):return {(frame['left']+i%frame['width'],frame['top']+i//frame['width']):v for i,v in enumerate(frame['indices']) if v is not None}
   differences=[]

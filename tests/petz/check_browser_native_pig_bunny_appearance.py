@@ -19,8 +19,8 @@ import time
 import traceback
 
 from playwright.sync_api import sync_playwright
-from petz.import_assets import load_project_assets
-from server.server import handler_for, PetzHTTPServer
+from server.petz.import_assets import load_project_assets
+from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_pigs_bunnies import press_adoption
 from tests.petz.check_browser_native_goto import AREA
 from tests.petz.check_browser_native_pet_portrait import save_png
@@ -57,7 +57,7 @@ def start(context,origin,runtime):
  return page,errors,poll,lambda:page.evaluate(SNAPSHOT)['tick']
 
 def original_rows(game_dir):
- from petz.assets import PeFile
+ from server.petz.assets import PeFile
  b=PeFile(game_dir/'Resource/Catz/Bunny.cat')
  r=PeFile(game_dir/'Resource/Petz 5 Rez.dll')
  rows={x.name.upper():b.data[x.offset:x.offset+x.size].decode('latin1') for x in b.resources if x.kind=='LNZ'}
@@ -146,7 +146,7 @@ def main():
         (out/'terminal.json').write_text(json.dumps(terminal,indent=2),encoding='utf8')
         print(json.dumps(terminal)); raise SystemExit(code if code else int(timed))
     out.mkdir(parents=True, exist_ok=True)
-    sources = sorted((ROOT/'web').glob('*.js')) + sorted((ROOT/'web/content').rglob('*.json')) + sorted((ROOT/'petz').rglob('*.py')) + sorted((ROOT/'tests').glob('*.py')) + [Path(__file__), ROOT/FIXTURE.lstrip('/')]
+    sources = sorted((ROOT/'web').rglob('*.js')) + sorted((ROOT/'web/content').rglob('*.json')) + sorted((ROOT/'server').rglob('*.py')) + sorted((ROOT/'tests').rglob('*.py')) + [Path(__file__), ROOT/FIXTURE.lstrip('/')]
     if args.verify_palette: sources += [args.game_dir/name for name in ['Resource/Catz/Bunny.cat','Resource/Petz 5 Rez.dll','Petz 5.exe']]
     if args.baseline_evidence: sources.append(args.baseline_evidence)
     pins = lambda: {str(p.resolve()): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}

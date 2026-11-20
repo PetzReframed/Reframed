@@ -314,7 +314,7 @@ class Petz5VoiceTargets(unittest.TestCase):
                 self.assertEqual([(r[0] - 1 if r[0] in (103, 105) else r[0], *r[1:]) for r in old], new)
 
     def test_actions_exist_with_identical_scripts(self):
-        from petz.scp import ScpFile, command_table
+        from server.petz.scp import ScpFile, command_table
         ids = [27, 389, 400, 401, 402, 403, 463, 510, 525, 531, 551, 552, 553]
         specs4 = command_table((PETZ4 / 'Petz 4.exe').read_bytes())
         specs5 = command_table((PETZ5 / 'Petz 5.exe').read_bytes())
