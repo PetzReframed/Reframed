@@ -7,7 +7,7 @@ position or rendering hooks are replaced. No adopted user pet is loaded.
 import argparse,hashlib,json,pathlib,sys,threading,time,math
 ROOT=pathlib.Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 from petz.import_assets import load_project_assets
 from tests.petz.check_browser_native_options import start
 from tests.petz.check_browser_native_goto import travel,AREA,SNAPSHOT

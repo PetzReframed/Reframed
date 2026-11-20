@@ -1,7 +1,7 @@
 """Many pets out (port addition: PETZ_MAX_PETS, the default, and PETZ_MAX_PETS_CAP, the most a player may choose).
 
 Production page in headless Edge, empty browser storage, PETZ_SKIP_PREGAME. The server's runtime config is read through
-petz.runtime_config from a temporary .env (PETZ_MAX_PETS=2, PETZ_MAX_PETS_CAP=--cap). The check makes its own pets in
+server.runtime_config from a temporary .env (PETZ_MAX_PETS=2, PETZ_MAX_PETS_CAP=--cap). The check makes its own pets in
 the Adoption Center: each round goes there (the scene request a Go To row makes; noted), puts a new pet of a listed cat
 or dog breed in both preview slots through 4ddfe0 (the call the Adoption Center's Pick A Pet command 3000+row makes),
 presses Adopt Now and answers the naming dialogs and the Petz Care Alert. With --pets N (default 20; real input except
@@ -33,8 +33,8 @@ import argparse, json, os, subprocess, tempfile, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.runtime_config import load_runtime_config
-from petz.server import handler_for, PetzHTTPServer
+from server.runtime_config import load_runtime_config
+from server.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_goto import AREA, BUTTON, PETS_AT, SNAPSHOT, travel
 from tests.petz.check_browser_native_max_pets import STATE
@@ -73,7 +73,7 @@ TIMES = """(R,C,G)=>{const q=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s.le
 
 
 def runtime_config(cap, default=2):
-    """The server's config read from a .env, as a deployment's (petz.runtime_config)."""
+    """The server's config read from a .env, as a deployment's (server.runtime_config)."""
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / '.env'
         path.write_text(f'PETZ_SKIP_PREGAME=true\nPETZ_MAX_PETS={default}\nPETZ_MAX_PETS_CAP={cap}\n', encoding='utf-8')

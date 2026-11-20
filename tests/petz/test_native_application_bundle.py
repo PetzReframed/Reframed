@@ -10,7 +10,7 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 
 from petz.native_application_bundle import export_application_bundle
-from petz.server import handler_for, PetzHTTPServer
+from server.server import handler_for, PetzHTTPServer
 from tests.petz.test_server import TestStore
 
 
@@ -46,9 +46,9 @@ class NativeApplicationBundleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             manifest = export_application_bundle({'breeds': [{'encoded': base64.b64encode(bytes(300)).decode()}]}, root)
-            with patch('petz.server.ScriptLibrary'), patch('petz.server.SoundLibrary'), \
-                    patch('petz.server.TextureLibrary'), patch('petz.server.ToolboxAssets'), \
-                    patch('petz.server.CursorAssets'):
+            with patch('server.server.ScriptLibrary'), patch('server.server.SoundLibrary'), \
+                    patch('server.server.TextureLibrary'), patch('server.server.ToolboxAssets'), \
+                    patch('server.server.CursorAssets'):
                 server = PetzHTTPServer(('127.0.0.1', 0), handler_for(TestStore(), application_bundle_root=root))
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()

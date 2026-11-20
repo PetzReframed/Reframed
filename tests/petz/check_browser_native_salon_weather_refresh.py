@@ -3,7 +3,7 @@ import sys,json,time,hashlib,argparse,threading,subprocess,traceback
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT));HERE=Path(__file__).resolve().parent
 from playwright.sync_api import sync_playwright
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 from petz.import_assets import load_project_assets
 from tests.petz.check_browser_native_room_daynight import observe_media_source,settled_area_fade
 from tests.petz.check_browser_native_options import open_general,control,checked,menu

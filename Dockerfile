@@ -26,6 +26,7 @@ WORKDIR /app
 RUN groupadd --gid 10001 petz && useradd --uid 10001 --gid petz --no-create-home petz \
     && mkdir -p /data/reports /app/assets /var/log/petz && chown -R petz:petz /data /var/log/petz
 COPY petz/ petz/
+COPY server/ server/
 COPY web/ web/
 COPY deploy/server.py deploy/healthcheck.py deploy/compression.py deploy/web_releases.py deploy/
 COPY LICENSE ./

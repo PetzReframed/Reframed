@@ -12,7 +12,7 @@ from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
 from tests.petz.fixture_pets import fixture_pet_path
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 from petz.import_assets import load_project_assets
 from playwright.sync_api import sync_playwright
 

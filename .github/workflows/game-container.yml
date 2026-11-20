@@ -35,6 +35,7 @@ jobs:
           sparse-checkout: |
             web
             petz
+            server
             tools
             tests
             wasm

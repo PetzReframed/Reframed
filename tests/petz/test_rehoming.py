@@ -16,11 +16,11 @@ import threading
 from types import SimpleNamespace
 import unittest
 
-from petz.crash_reports import CrashReportConfig
+from server.crash_reports import CrashReportConfig
 from petz.pet_file import PetFileError, read_pet, sanitize, STATE, FAMILY, PICTURE, LNZ_END
 from petz.rehoming import (CLAIM_MARGIN, CLAIM_SECONDS, RehomingConfig, RehomingRejected, RehomingStore, load_breeds,
                           load_rehoming_config)
-from petz.server import PetzHTTPServer, handler_for
+from server.server import PetzHTTPServer, handler_for
 
 BREEDS = frozenset({'Calico', 'Scottie'})
 

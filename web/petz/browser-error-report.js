@@ -2,7 +2,7 @@
 export const BROWSER_ERROR_REPORT_MAX_BYTES=30000;
 // Two kinds of report share this builder, the page's Send and the server's store: a crash report, made when the game
 // fails, and a bug report (port addition), written by the player in Help > Report a Bug... while the game runs. Each
-// has its own first line and code prefix, which the server checks and names the stored file by (petz/crash_reports.py).
+// has its own first line and code prefix, which the server checks and names the stored file by (server/crash_reports.py).
 export const BROWSER_REPORT_KINDS=Object.freeze({crash:Object.freeze({prefix:'RF',title:'Petz 5 Reframed error report'}),bug:Object.freeze({prefix:'BUG',title:'Petz 5 Reframed bug report'})});
 // The most characters of each of the player's answers in a bug report.
 export const BROWSER_BUG_REPORT_LIMITS=Object.freeze({happened:2000,expected:1000,steps:2000});

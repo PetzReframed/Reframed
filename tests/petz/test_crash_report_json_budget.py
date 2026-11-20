@@ -3,7 +3,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from petz.crash_reports import validate_crash_report_json
+from server.crash_reports import validate_crash_report_json
 
 
 class CrashReportJsonBudgetTests(unittest.TestCase):

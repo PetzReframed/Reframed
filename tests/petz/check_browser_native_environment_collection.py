@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_options import start,menu
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--evidence-prefix',required=True);args=parser.parse_args()
@@ -25,7 +25,7 @@ observer=r""" (()=>{
 """
 observed=source.replace(anchor,observer+anchor)
 paths=sorted(p for d in ('web','build/resources/petz/native-application') for p in (ROOT/d).rglob('*') if p.is_file())
-paths += [ROOT/p for p in ('tests/petz/check_browser_native_options.py','tests/petz/check_browser_native_family_mode_upgrade.py','tests/petz/check_browser_native_goto.py','tests/petz/native_application_context.py','petz/server.py')]+[Path(__file__)]
+paths += [ROOT/p for p in ('tests/petz/check_browser_native_options.py','tests/petz/check_browser_native_family_mode_upgrade.py','tests/petz/check_browser_native_goto.py','tests/petz/native_application_context.py','server/server.py')]+[Path(__file__)]
 paths += [Path(m.__file__).resolve() for n,m in sys.modules.copy().items() if n.startswith('tests.') and getattr(m,'__file__',None) and Path(m.__file__).resolve().is_relative_to(ROOT/'tests')]
 paths=sorted(set(paths))
 def hashes():return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}

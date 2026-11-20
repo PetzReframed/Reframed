@@ -24,7 +24,7 @@ import argparse, json, sys, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets, ASSET_ROOT
-from petz.server import handler_for, PetzHTTPServer
+from server.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, PET, SAVED_PET, travel
 from tests.petz.native_case_admission_browser import admit_native_case_pet

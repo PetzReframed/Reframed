@@ -5,14 +5,14 @@ import threading
 import unittest
 from urllib.request import urlopen
 from urllib.error import HTTPError
-from petz.runtime_config import load_runtime_config
-from petz.server import WEB_ROOT, handler_for, PetzHTTPServer
+from server.runtime_config import load_runtime_config
+from server.server import WEB_ROOT, handler_for, PetzHTTPServer
 from tests.petz.test_server import TestStore
 
 class RuntimeConfigTests(unittest.TestCase):
  def test_env_file_setting_names_the_settings_file_and_empty_reads_none(self):
   import os, subprocess, sys
-  root=Path(__file__).resolve().parents[2];probe="import json;from petz.runtime_config import ENV_PATH,load_runtime_config;print(json.dumps([str(ENV_PATH),load_runtime_config()['fps']]))"
+  root=Path(__file__).resolve().parents[2];probe="import json;from server.runtime_config import ENV_PATH,load_runtime_config;print(json.dumps([str(ENV_PATH),load_runtime_config()['fps']]))"
   def run(value):
    env={k:v for k,v in os.environ.items() if k!='PETZ_ENV_FILE' and k!='PETZ_FPS'}
    if value is not None:env['PETZ_ENV_FILE']=value

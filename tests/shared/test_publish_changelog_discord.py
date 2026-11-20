@@ -10,7 +10,7 @@ import urllib.error
 import urllib.request
 import zipfile
 
-from petz import changelog
+from server import changelog
 from tools.shared import publish_changelog_discord as tool
 
 ROOT = Path(__file__).resolve().parents[2]

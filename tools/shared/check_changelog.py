@@ -11,7 +11,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from petz.changelog import ChangelogError, ROOT as CHANGELOG_ROOT, read_changelog
+from server.changelog import ChangelogError, ROOT as CHANGELOG_ROOT, read_changelog
 
 PREFIX = 'web/content/changelog/'
 # Oddballz is still in development; player notes wait until it is fully done.
@@ -62,7 +62,12 @@ def main(argv=None):
             # Even `show -s` can run rename detection and fetch missing blobs in a
             # partial clone. The commit object already contains the full message.
             message = git('cat-file', 'commit', head).partition('\n\n')[2]
-            check_changes(paths, message, note_paths)
+            # A push without a note is not refused (owner, 2026-11-21): the files are still checked above, and the
+            # run says that these changes carry no note, so one can be added later if they were player-visible.
+            try:
+                check_changes(paths, message, note_paths)
+            except ChangelogError as missing:
+                print(f'::notice title=No changelog note::{missing}')
         print(f'Valid changelog: {len(entries)} dates, {sum(len(e["changes"]) for e in entries)} player-facing entries.')
         return 0
     except (ChangelogError, OSError, ValueError, subprocess.CalledProcessError) as error:

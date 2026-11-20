@@ -2,6 +2,6 @@
 --disable-gpu, and a WebKit launch is refused unless a switch allows it (tests/shared/browser_launch_guard.py)."""
 import os
 # A developer's private .env never reaches the tests: they read no settings file unless one names its own
-# (petz/runtime_config.py PETZ_ENV_FILE). Set before any test imports the settings.
+# (server/runtime_config.py PETZ_ENV_FILE). Set before any test imports the settings.
 os.environ.setdefault('PETZ_ENV_FILE', '')
 from .shared import browser_launch_guard  # noqa: F401

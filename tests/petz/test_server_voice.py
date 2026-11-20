@@ -18,7 +18,7 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 
 from petz import voice_engine
-from petz.server import PetzHTTPServer, handler_for
+from server.server import PetzHTTPServer, handler_for
 
 PETZ5 = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
 MODEL = f'vosk/model/{voice_engine.VOSK_MODEL_NAME}/'
@@ -50,8 +50,8 @@ class VoiceServerTests(unittest.TestCase):
     def setUpClass(cls):
         cls.directory = tempfile.TemporaryDirectory()
         cls.voice = Path(cls.directory.name) / 'voice'
-        with (patch('petz.server.ScriptLibrary'), patch('petz.server.SoundLibrary'), patch('petz.server.TextureLibrary'),
-              patch('petz.server.ToolboxAssets'), patch('petz.server.CursorAssets')):
+        with (patch('server.server.ScriptLibrary'), patch('server.server.SoundLibrary'), patch('server.server.TextureLibrary'),
+              patch('server.server.ToolboxAssets'), patch('server.server.CursorAssets')):
             cls.server = PetzHTTPServer(('127.0.0.1', 0), handler_for(VoiceStore(PETZ5 / 'Resource'), voice_root=cls.voice))
         cls.listed = patch.object(voice_engine, 'kept_files', lambda: LISTED)
         cls.listed.start()
@@ -216,8 +216,8 @@ class VoiceServerTests(unittest.TestCase):
             kept, other = Path(directory) / 'kept', Path(directory) / 'other'
             write_kept(kept)
             store = VoiceStore(PETZ5 / 'Resource')
-            with (patch('petz.server.ScriptLibrary'), patch('petz.server.SoundLibrary'), patch('petz.server.TextureLibrary'),
-                  patch('petz.server.ToolboxAssets'), patch('petz.server.CursorAssets')):
+            with (patch('server.server.ScriptLibrary'), patch('server.server.SoundLibrary'), patch('server.server.TextureLibrary'),
+                  patch('server.server.ToolboxAssets'), patch('server.server.CursorAssets')):
                 # The setting wins over the voice root; an argument wins over the setting.
                 with patch.dict(os.environ, {'PETZ_VOICE_ENGINE_DIR': str(kept)}):
                     by_setting = handler_for(store, voice_root=other)

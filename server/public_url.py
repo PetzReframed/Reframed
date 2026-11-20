@@ -8,7 +8,7 @@ CDN it is reached under an internal name, and a Host header is the caller's to c
 import re
 from html import escape
 
-from petz.runtime_config import ENV_PATH, load_environment_values
+from server.runtime_config import ENV_PATH, load_environment_values
 
 KEYS = ('PETZ_PUBLIC_URL',)
 # scheme://host[:port]: an ASCII host name (an international one in its xn-- form) or an IPv4 address.

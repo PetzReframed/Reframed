@@ -22,7 +22,7 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from petz import changelog
+from server import changelog
 
 WORKFLOW = 'game-build.yml'
 RECEIPT_PREFIX = 'changelog-delivery-receipt-'

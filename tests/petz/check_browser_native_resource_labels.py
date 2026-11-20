@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 import argparse,hashlib,json,subprocess,threading,time,traceback
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_pig_bunny_appearance import start
 from tests.petz.check_browser_native_snow_decoration import close_observed
 from tests.petz.check_browser_native_options import open_general,DIALOG,control

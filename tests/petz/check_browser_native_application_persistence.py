@@ -8,7 +8,7 @@ import json,threading,time,base64,subprocess,os,hashlib,sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 from tests.petz.fixture_pets import fixture_pet_path
 
 def cleanup_preserving_error(operation,label):

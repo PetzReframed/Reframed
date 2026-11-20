@@ -10,9 +10,9 @@ ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 import argparse,base64,hashlib,io,json,subprocess,tempfile,threading,time,traceback,zipfile
 from dataclasses import replace
 from playwright.sync_api import sync_playwright
-from petz.crash_reports import CrashReportConfig
+from server.crash_reports import CrashReportConfig
 from petz.import_assets import load_project_assets
-from petz.server import PetzHTTPServer,handler_for
+from server.server import PetzHTTPServer,handler_for
 from tests.petz.check_browser_native_pig_bunny_appearance import start
 from tests.petz.check_browser_crash_report_upload import assert_crash_modal
 from tests.petz.native_application_context import application_worker

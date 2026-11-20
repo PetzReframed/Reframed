@@ -30,7 +30,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from petz.runtime_config import ENV_PATH, load_environment_values
+from server.runtime_config import ENV_PATH, load_environment_values
 from petz.voice_engine_files import VOICE_ENGINE_FILES
 
 VOICE_ROOT = Path(__file__).resolve().parent.parent / "resources" / "petz" / "voice"

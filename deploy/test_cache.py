@@ -10,11 +10,11 @@ import unittest
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (petz/runtime_config.py)
+os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (server/runtime_config.py)
 from deploy.server import GameServer, production_handler
-from petz.browser_i18n import IMPORT
-from petz.crash_reports import CrashReportConfig
-from petz.server import STATIC, handler_for
+from server.browser_i18n import IMPORT
+from server.crash_reports import CrashReportConfig
+from server.server import STATIC, handler_for
 
 
 FAVICON = b'\x00\x00\x01\x00synthetic icon'

@@ -12,13 +12,13 @@ from types import SimpleNamespace
 import unittest
 import unittest.mock
 
-os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (petz/runtime_config.py)
-from petz.crash_reports import CrashReportConfig
+os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (server/runtime_config.py)
+from server.crash_reports import CrashReportConfig
 from tools.shared.prepare_http_compression import prepare
 
 
 from deploy import compression
-from petz import server as base_module
+from server import server as base_module
 from petz import voice_engine
 from deploy import server as production
 

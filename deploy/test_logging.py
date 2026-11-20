@@ -13,10 +13,10 @@ from urllib.error import HTTPError
 from types import SimpleNamespace
 
 import os
-os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (petz/runtime_config.py)
+os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (server/runtime_config.py)
 from deploy.server import configure_logging, close_logging, production_handler, GameServer
-from petz.server import handler_for
-from petz.crash_reports import CrashReportConfig
+from server.server import handler_for
+from server.crash_reports import CrashReportConfig
 
 
 class LoggingTests(unittest.TestCase):

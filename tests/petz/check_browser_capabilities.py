@@ -20,7 +20,7 @@ import argparse,json,threading,time
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 from petz.import_assets import load_project_assets
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 
 STATE="()=>{const s=globalThis.entryModule?.applicationSession?.snapshot();return s?{phase:s.phase,tick:s.application?.tick??null,error:s.error?String(s.error.message??s.error):null,runtime:entryModule.applicationSession.runtime?.runtime??(entryModule.applicationSession.runtime?'main':null)}:null}"
 SHOWN="()=>{const d=document.querySelector('dialog.petz-crash-dialog'),line=document.getElementById('bootstrap-status');return{dialog:!!d&&d.hasAttribute('open'),message:d?.querySelector('.petz-crash-body p')?.textContent??null,report:d?.querySelector('textarea')?.value??null,link:d?.querySelector('a[href=\"/petz/diagnostics.html\"]')?.textContent??null,boot:line?.isConnected?{role:line.getAttribute('role'),text:line.textContent,link:line.querySelector('a')?.getAttribute('href')??null}:null}}"

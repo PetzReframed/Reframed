@@ -11,7 +11,7 @@ from tools.shared.build_game_artifact import allowed, package, committed_files, 
 
 class GameBuildArtifactTests(unittest.TestCase):
     def files(self):
-        return {name: b'fixture' for name in [*MOD_VALIDATOR_FILES, 'petz/server.py', 'petz/changelog.py', 'web/petz/native-application-page.js',
+        return {name: b'fixture' for name in [*MOD_VALIDATOR_FILES, 'server/server.py', 'server/changelog.py', 'web/petz/native-application-page.js',
                 'web/petz/native-wasm-kernels.wasm', 'web/petz/native-wasm-kernels-scalar.wasm',
                 'web/content/ui-en.json', 'web/content/changelog/2026-11-16.json', 'web/vendor/fflate.js', 'web/vendor/fflate.LICENSE',
                 'web/shared/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm', 'web/vendor/jxl_enc.wasm',
@@ -160,7 +160,7 @@ class GameBuildArtifactTests(unittest.TestCase):
                      'tools/shared/prepare_http_compression.py', 'tools/shared/http_brotli.mjs', 'tools/petz/verify-native-wasm.cjs',
                      'package.json', 'package-lock.json', 'web/shared/browser-picture-keep-worker.js', 'web/vendor/jxl_dec.wasm',
                      'web/vendor/jxl_enc.wasm', 'web/vendor/jxl.LICENSE', 'web/vendor/jxl-third-party.LICENSE',
-                     'petz/changelog.py']:
+                     'server/changelog.py']:
             with self.subTest(missing=name), tempfile.TemporaryDirectory() as tmp:
                 files = self.files()
                 del files[name]

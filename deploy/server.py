@@ -24,9 +24,9 @@ from deploy.compression import CompressionIndex, negotiate_encoding
 from deploy.web_releases import WebReleases
 from petz.import_assets import load_project_assets
 from petz.runtime_assets import load_runtime_assets
-from petz.crash_reports import load_crash_report_config, warn_crash_report_storage
-from petz.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
-from petz.server import PetzHTTPServer, STATIC, WEB_ROOT, handler_for
+from server.crash_reports import load_crash_report_config, warn_crash_report_storage
+from server.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
+from server.server import PetzHTTPServer, STATIC, WEB_ROOT, handler_for
 from petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 
 # Only routes needed by the game, not the server-side research renderers.
@@ -235,7 +235,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
 
         def send_entry_page(self, path, raw):
             """index.html. Without PETZ_PUBLIC_URL it is the prepared file. With it the page sent carries the public
-            address (petz/public_url.py), so it is no longer the bytes the offline representations were made from:
+            address (server/public_url.py), so it is no longer the bytes the offline representations were made from:
             gzip is then made here, once per content, and nothing of the release or its sidecars is rewritten."""
             page = self.entry_page(raw)
             if page == raw:

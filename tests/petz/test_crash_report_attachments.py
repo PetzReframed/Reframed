@@ -11,7 +11,7 @@ from unittest.mock import patch
 import zipfile
 import zlib
 
-from petz.crash_reports import CrashReportConfig, CrashReportStore, ReportRejected, load_crash_report_config
+from server.crash_reports import CrashReportConfig, CrashReportStore, ReportRejected, load_crash_report_config
 from tests.petz.test_crash_report_security import server_fixture, exchange, headers
 
 
@@ -99,7 +99,7 @@ class AttachmentTests(unittest.TestCase):
         with patch.object(CrashReportStore,'_write',side_effect=write):
             with self.assertLogs('petz','WARNING'),self.assertRaises(OSError):self.store.save(payload(screenshot=png(),savedData=archive()))
         self.assertEqual([p.name for p in self.config.directory.iterdir()],['.reports.lock'])
-        with patch('petz.crash_reports.secrets.token_hex',return_value='a'*24),patch('petz.crash_reports.datetime') as date:
+        with patch('server.crash_reports.secrets.token_hex',return_value='a'*24),patch('server.crash_reports.datetime') as date:
             date.now.return_value.strftime.return_value='20261107T212154.000000Z'
             receipt=self.store.save(payload(screenshot=png()))
             with self.assertLogs('petz','WARNING'),self.assertRaises(FileExistsError):self.store.save(payload(screenshot=png(2,1)))

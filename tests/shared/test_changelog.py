@@ -13,7 +13,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from petz import changelog
+from server import changelog
 from tools.shared import check_changelog
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -55,8 +55,8 @@ class ChangelogTests(unittest.TestCase):
 
     def test_production_route_combines_live_files_and_rejects_invalid_history(self):
         from deploy.server import GameServer, production_handler
-        from petz.crash_reports import CrashReportConfig
-        from petz.server import handler_for
+        from server.crash_reports import CrashReportConfig
+        from server.server import handler_for
         web = self.directory/'web'
         notes = web/'content'/'changelog'
         notes.mkdir(parents=True)
@@ -162,8 +162,11 @@ class ChangelogTests(unittest.TestCase):
             event_path = self.directory.parent / (self.directory.name + '-event.json')
             self.addCleanup(event_path.unlink, missing_ok=True)
             event_path.write_text(json.dumps(event), encoding='utf-8')
-            with patch.object(check_changelog, 'git', side_effect=['M\tweb/a.js', commit]), contextlib.redirect_stderr(io.StringIO()):
-                self.assertEqual(check_changelog.main(['--directory',str(self.directory),'--event',str(event_path)]),1)
+            # Player files without a note: said in the run's notices, and the check still passes.
+            said = io.StringIO()
+            with patch.object(check_changelog, 'git', side_effect=['M\tweb/a.js', commit]), contextlib.redirect_stdout(said):
+                self.assertEqual(check_changelog.main(['--directory',str(self.directory),'--event',str(event_path)]),0)
+            self.assertIn('::notice title=No changelog note::', said.getvalue())
             with patch.object(check_changelog, 'git', side_effect=['M\tweb/a.js\nM\tweb/content/changelog/2026-11-16.json', commit]) as git, contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(check_changelog.main(['--directory',str(self.directory),'--event',str(event_path)]),0)
                 self.assertIn('a'*40,git.call_args_list[0].args)

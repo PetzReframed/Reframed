@@ -11,7 +11,7 @@ import json, threading, time
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 from petz.import_assets import load_project_assets
-from petz.server import handler_for, PetzHTTPServer
+from server.server import handler_for, PetzHTTPServer
 
 WORLD = 'entryModule.applicationSession.runtime.owners.world'
 PETTING = (0x34, 0x35, 0x36, 0x37)

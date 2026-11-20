@@ -23,7 +23,7 @@ sys.path.insert(0,str(ROOT))
 import argparse,json,threading,time
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_rehoming import start,adopt
 from tests.petz.native_application_context import native
 

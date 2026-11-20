@@ -50,7 +50,7 @@ import argparse, hashlib, io, json, threading, time, zipfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for, PetzHTTPServer
+from server.server import handler_for, PetzHTTPServer
 from tests.shared.browser_gallery_replacement import verify_replaced_thumbnail
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_frame_picture_backup import Game

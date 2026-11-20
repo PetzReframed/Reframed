@@ -14,7 +14,7 @@ import time
 
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for, PetzHTTPServer
+from server.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_family_inventory import STATE as FAMILY_STATE, TOYS
 from tests.petz.check_browser_native_options import start
 from tests.petz.check_browser_native_goto import AREA, travel

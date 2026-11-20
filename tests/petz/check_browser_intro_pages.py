@@ -31,10 +31,10 @@ not changed. The page runs in its default worker runtime; --runtime main pins
 the main-thread runtime instead. PETZ_GAME_DIR names the original
 installation whose templates give the original texts."""
 import argparse, json, re, struct, threading, zlib
-from petz.changelog import read_changelog
+from server.changelog import read_changelog
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for, PetzHTTPServer
+from server.server import handler_for, PetzHTTPServer
 from tests.petz.native_dialog_geometry import check_dialog_geometry, template
 
 WELCOME = "d=>{const n=d.querySelector('[data-intro-changelog]');if(!n)return null;const own=e=>!('introEntry' in e.dataset),first=n.querySelector('[data-intro-entry]');return{rows:[...n.children].filter(own).map(e=>e.textContent),version:n.querySelector('[data-intro-date]')?.textContent??null,changes:first?[...first.querySelectorAll('[data-intro-change]')].map(e=>e.textContent):[],entries:n.querySelectorAll('[data-intro-entry]').length};}"

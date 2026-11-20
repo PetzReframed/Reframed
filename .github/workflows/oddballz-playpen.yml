@@ -19,7 +19,7 @@ on:
       - 'tools/oddballz/assets/**'
       - 'tools/petz/assets/**'
       - 'tools/petz/bundle_jxl.py'
-      - 'petz/server.py'
+      - 'server/server.py'
       - 'deploy/server.py'
       - 'deploy/check_oddballz_image.py'
       - 'tests/shared/browser_gallery_replacement.py'
@@ -53,6 +53,7 @@ jobs:
             deploy
             oddballz
             petz
+            server
             tests
             tools
             web

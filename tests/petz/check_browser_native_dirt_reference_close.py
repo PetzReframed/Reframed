@@ -9,7 +9,7 @@ from tests.petz.check_browser_native_back_yard_selected_hole import debug
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.native_application_context import native
 from tests.petz.fixture_pets import FIXTURE_PETS
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 from petz.import_assets import load_project_assets
 from playwright.sync_api import sync_playwright
 

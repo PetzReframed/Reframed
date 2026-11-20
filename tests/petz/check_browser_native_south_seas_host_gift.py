@@ -8,7 +8,7 @@ import argparse,hashlib,json,threading,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_scene_soak import Session
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_back_yard_selected_hole import debug,close_case

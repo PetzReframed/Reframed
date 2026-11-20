@@ -28,7 +28,7 @@ import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for, PetzHTTPServer
+from server.server import handler_for, PetzHTTPServer
 from petz.import_assets import ASSET_ROOT
 from petz.native_application_bundle import export_application_bundle
 from petz.native_application_resources import application_startup_payload

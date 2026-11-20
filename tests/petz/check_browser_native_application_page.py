@@ -16,7 +16,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 from petz.import_assets import load_project_assets
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 
 SAMPLE_PET=Path(__file__).parents[2]/'local'/'pet-samples'/'Chip.pet'
 LOADING_TEXTS="""()=>{window.loadingTexts=[];new MutationObserver(()=>{const text=document.querySelector('[aria-label="Petz game"]+div [role=status]');if(text&&!text.hidden&&loadingTexts.at(-1)!==text.textContent)loadingTexts.push(text.textContent);}).observe(document,{subtree:true,childList:true,characterData:true,attributes:true});}"""

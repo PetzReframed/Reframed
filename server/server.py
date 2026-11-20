@@ -13,13 +13,13 @@ import threading
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from petz.runtime_config import load_runtime_config
-from petz.browser_i18n import browser_i18n_module
-from petz.crash_reports import CrashReportStore, ReportRejected, load_crash_report_config, report_build_id, validate_crash_report_json, warn_crash_report_storage
+from server.runtime_config import load_runtime_config
+from server.browser_i18n import browser_i18n_module
+from server.crash_reports import CrashReportStore, ReportRejected, load_crash_report_config, report_build_id, validate_crash_report_json, warn_crash_report_storage
 from petz.rehoming import RehomingRejected, RehomingStore, load_breeds, load_rehoming_config
 from petz.mods import load_mods_config
-from petz.public_url import load_public_url, with_public_url
-from petz.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
+from server.public_url import load_public_url, with_public_url
+from server.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
 from petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
 from petz.audio import AUDIO_ROOT, SoundLibrary
 from petz.import_assets import ASSET_ROOT, load_project_assets
@@ -1905,7 +1905,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/tests/renderer": (WEB_ROOT.parent / "tests" / "petz" / "renderer.html", "text/html; charset=utf-8"),
           "/tests/petz/renderer.test.js": (WEB_ROOT.parent / "tests" / "petz" / "renderer.test.js", "text/javascript; charset=utf-8"),
           "/petz/style.css": ("petz/style.css", "text/css; charset=utf-8")}
-# The game chooser (PETZ_GAME_CHOOSER, petz/game_chooser.py; off by default): its page (web/games/) and the page of
+# The game chooser (PETZ_GAME_CHOOSER, server/game_chooser.py; off by default): its page (web/games/) and the page of
 # Oddballz, the second game (web/oddballz/). These routes are answered only when the chooser is on (do_GET); "/" is
 # Petz 5's page either way.
 CHOOSER_STATIC = {GAMES_PAGE: ("games/index.html", "text/html; charset=utf-8"),
@@ -2148,7 +2148,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     else:
         runtime_config.pop('mods', None)
     mods_connect = "connect-src 'self' " + ' '.join(mods_config.connect_sources()) + '; ' if mods_config.connect_sources() else ''
-    # The site's public address for the entry page's link-preview tags (PETZ_PUBLIC_URL, petz/public_url.py); '' is none.
+    # The site's public address for the entry page's link-preview tags (PETZ_PUBLIC_URL, server/public_url.py); '' is none.
     public_url = load_public_url() if public_url is None else public_url
     # The game chooser (off by default): on, its pages are served and the game is told (its Welcome page's Games button).
     chooser = load_game_chooser() if game_chooser is None else game_chooser
@@ -2520,7 +2520,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                         return
                     self.send_data(200, body, "text/javascript; charset=utf-8")
                 elif parsed.path == "/content/changelog.json":
-                    from petz.changelog import ChangelogError, read_changelog
+                    from server.changelog import ChangelogError, read_changelog
                     try:
                         entries = read_changelog(Path(web_root) / "content" / "changelog")
                     except (ChangelogError, OSError):

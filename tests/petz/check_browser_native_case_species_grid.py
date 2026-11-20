@@ -4,7 +4,7 @@ from pathlib import Path
 from tests.petz.check_browser_native_menu_look import sample
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 from tests.petz import check_browser_native_scene_soak as soak
 from tests.petz.check_browser_native_options import open_general,DIALOG,menu
 from tests.petz.check_browser_native_goto import AREA

@@ -13,7 +13,7 @@ import threading
 
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for, PetzHTTPServer
+from server.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_snow_inventory import STATE, RETIRED, validate
 from tests.petz.check_browser_native_options import start, EFFECTIVE_STORAGE
 from tests.petz.check_browser_native_goto import AREA, travel

@@ -3,7 +3,7 @@
 // and a stored choice above it gives the cap. Never resize a live Case.
 export const BROWSER_PET_LIMIT_KEY='petz-native.application.v1:max-pets';
 export const BROWSER_PET_LIMIT_CONTROL='menu.options.cheat_options.max_pets';
-// The most a deployment may allow (MAX_PETS_LIMIT in petz/runtime_config.py: the game's JavaScript
+// The most a deployment may allow (MAX_PETS_LIMIT in server/runtime_config.py: the game's JavaScript
 // heap, about 35 MB a pet out, nears the browser's limit well before the Case's 1000) and the cap of
 // a deployment that sets none.
 export const BROWSER_PET_LIMIT_MAXIMUM=80,BROWSER_PET_LIMIT_DEFAULT_CAP=10;

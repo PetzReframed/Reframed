@@ -19,7 +19,7 @@ from pathlib import Path
 from unittest.mock import patch
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
-from petz.server import PetzHTTPServer, handler_for
+from server.server import PetzHTTPServer, handler_for
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = r"""async phone=>{
@@ -107,8 +107,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__); parser.add_argument('--out', type=Path, default=ROOT / 'local/picture-keep'); args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as resources:
-        with (patch('petz.server.ScriptLibrary'), patch('petz.server.SoundLibrary'), patch('petz.server.TextureLibrary'),
-              patch('petz.server.ToolboxAssets'), patch('petz.server.CursorAssets')):
+        with (patch('server.server.ScriptLibrary'), patch('server.server.SoundLibrary'), patch('server.server.TextureLibrary'),
+              patch('server.server.ToolboxAssets'), patch('server.server.CursorAssets')):
             base = handler_for(Store(Path(resources)))
         class Handler(base):
             def log_message(self, *a): pass

@@ -251,8 +251,8 @@ class HttpTests(unittest.TestCase):
     def test_filter_off_gives_the_page_no_rules(self):
         import threading
         from types import SimpleNamespace
-        from petz.crash_reports import CrashReportConfig
-        from petz.server import PetzHTTPServer, handler_for
+        from server.crash_reports import CrashReportConfig
+        from server.server import PetzHTTPServer, handler_for
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             names = root / 'web' / 'content' / 'pet-names' / 'en'

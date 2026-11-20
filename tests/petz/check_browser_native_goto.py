@@ -20,7 +20,7 @@ reporting where the cat is hosted after each move."""
 import argparse, json, struct, threading, time
 from playwright.sync_api import sync_playwright
 from petz.import_assets import ASSET_ROOT, load_project_assets
-from petz.server import handler_for, PetzHTTPServer
+from server.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, wait_native
 from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.fixture_pets import fixture_pet_path

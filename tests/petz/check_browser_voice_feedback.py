@@ -24,7 +24,7 @@ import time
 
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for, PetzHTTPServer
+from server.server import handler_for, PetzHTTPServer
 from petz.voice_engine import ENGINE_FILES, MODEL_FILES, MODEL_NAME, MOONSHINE_LICENSE_FILES
 from tests.petz.check_browser_native_options import start, menu, open_general, control, DIALOG
 from tests.petz.native_application_context import native

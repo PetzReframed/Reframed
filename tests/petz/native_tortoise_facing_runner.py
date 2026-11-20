@@ -8,7 +8,7 @@ import sys,pathlib,json,time,threading,hashlib,struct,zlib,argparse
 ROOT=pathlib.Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
 from tests.petz.native_tortoise_facing_oracle import stationary_window
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 from petz.import_assets import load_project_assets
 from tests.petz.check_browser_native_options import open_general,control,DIALOG
 from tests.petz.check_browser_native_salon_towel import activated_start as start

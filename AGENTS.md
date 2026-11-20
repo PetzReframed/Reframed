@@ -100,7 +100,7 @@ For multi-step tasks, state a brief plan:
 - Source unit gates must import without an original installation or assets.
   Reusable browser helpers must not eagerly read original files at import time;
   validate these gates in a sparse, asset-free checkout.
-- When adding browser modules, register their source-server routes in `petz/server.py`
+- When adding browser modules, register their source-server routes in `server/server.py`
   and run `python -m unittest tests.petz.test_server.ServerTests.test_native_startup_import_dependencies_are_served`.
   Filesystem imports and a generic static HTTP server do not verify these routes.
 - Validate generated image files as the non-root serving user. Temporary release
@@ -121,10 +121,10 @@ For multi-step tasks, state a brief plan:
 - Do not add Oddballz player changelog entries until Oddballz is fully done.
   Its isolated `web/oddballz/` and `resources/oddballz/` development paths are exempt
   from the note requirement; Petz and shared chooser/UI changes remain gated.
-- Run `python -m tools.shared.check_changelog`. CI requires dated notes for changed
-  gameplay/UI or assets. For internal-only changes to those paths, use a
-  descriptive commit trailer `Changelog: none - <reason>` rather than adding
-  developer-only content to the player changelog.
+- Run `python -m tools.shared.check_changelog`. It validates the dated files. A push
+  that changes gameplay/UI or assets without a dated note is not refused: the run
+  prints a notice instead. Still add a note for every player-visible change; a
+  commit trailer `Changelog: none - <reason>` silences the notice for internal work.
 - Discord announcements run after successful production publication. Track
   confirmed message IDs and their exact entries in cumulative Actions receipt
   artifacts, including partial successes. A skipped or successful workflow step

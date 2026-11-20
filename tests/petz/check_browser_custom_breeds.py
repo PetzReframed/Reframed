@@ -407,7 +407,7 @@ def run(browser, origin, runtime, out, last):
 
 def main():
     from petz.import_assets import load_project_assets
-    from petz.server import handler_for, PetzHTTPServer
+    from server.server import handler_for, PetzHTTPServer
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['main', 'worker'], default='worker')
     parser.add_argument('--out', required=True)

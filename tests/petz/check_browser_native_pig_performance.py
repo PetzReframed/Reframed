@@ -55,7 +55,7 @@ def assert_autosave_unchanged(before,after):
 
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 from petz.import_assets import load_project_assets
 from tests.petz import check_browser_native_scene_soak as soak
 from tests.petz.check_browser_native_goto import AREA,travel
@@ -120,7 +120,7 @@ def source_pins(root):return{p.relative_to(root).as_posix():digest(p)for p in ro
 def child(a):
  out=a.out;out.mkdir(parents=True,exist_ok=True);web=a.web_root;before=source_pins(web)
  inputs={str(a.pet_dir/(name+'.pet')):digest(a.pet_dir/(name+'.pet'))for name in a.subjects}
- files=[Path(__file__),Path(admission.__file__),ROOT/'tests/petz/native-application-persistence-fixture.js',ROOT/'petz/server.py',ROOT/'petz/crash_reports.py'];fixture_pins={str(p):digest(p)for p in files}
+ files=[Path(__file__),Path(admission.__file__),ROOT/'tests/petz/native-application-persistence-fixture.js',ROOT/'server/server.py',ROOT/'server/crash_reports.py'];fixture_pins={str(p):digest(p)for p in files}
  result={'status':'running','label':a.label,'webRoot':str(web),'scope':'Unprofiled wall-clock cadence under natural behavior; no CPU profiler or image/mask scan during timing. Matched source/input/viewport, not fixed animation or RNG.','subjects':[],'sourceBefore':before,'inputBefore':inputs,'fixtureBefore':fixture_pins}
  def save(stage):result['stage']=stage;(out/'evidence.json').write_text(json.dumps(result,indent=2),encoding='utf-8');print(stage,flush=True)
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'pigsBunnies':True,'fps':20,'frameInterpolation':'pose'},web_root=web,content_images=web/'content/images')

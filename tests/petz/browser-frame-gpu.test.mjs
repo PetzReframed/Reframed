@@ -950,5 +950,5 @@ test('the overlay names the backend only when the counters carry a note; both ru
  assert.ok(application.includes('{interpolation:uiConfiguration.frameInterpolation,gpuDrawing}')&&application.includes('drawing:presenter.drawing?.()??null'));
  const options=application.match(/createBrowserGeneralOptionsExtension\(\{([^}]+)\}\)/)?.[1].split(',')??[];
  for(const name of ['uiConfiguration','frameRate','rateOverlay','gpuDrawing'])assert.ok(options.includes(name),'General Options receives '+name);
- assert.ok(read('petz/server.py').includes('"/petz/browser-frame-gpu.js": ("petz/browser-frame-gpu.js", "text/javascript; charset=utf-8"),')&&read('petz/server.py').includes('"/petz/browser-gpu-detection.js": ("petz/browser-gpu-detection.js", "text/javascript; charset=utf-8"),'),'the modules are served');
+ assert.ok(read('server/server.py').includes('"/petz/browser-frame-gpu.js": ("petz/browser-frame-gpu.js", "text/javascript; charset=utf-8"),')&&read('server/server.py').includes('"/petz/browser-gpu-detection.js": ("petz/browser-gpu-detection.js", "text/javascript; charset=utf-8"),'),'the modules are served');
 });

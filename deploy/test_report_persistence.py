@@ -3,8 +3,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 spec=importlib.util.spec_from_file_location('checker',Path(__file__).with_name('check_report_persistence.py'));c=importlib.util.module_from_spec(spec);spec.loader.exec_module(c)
 import os
-os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (petz/runtime_config.py)
-from petz.crash_reports import CrashReportConfig,CrashReportStore,ReportRejected
+os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (server/runtime_config.py)
+from server.crash_reports import CrashReportConfig,CrashReportStore,ReportRejected
 class Checks(unittest.TestCase):
  def config(self):return {'services':{'app':{'environment':dict(c.ENV),'volumes':[{'target':'/data','type':'volume','source':'reports_ci'}]}},'volumes':{'reports_ci':{'name':'petz-ci-12-3_reports_ci'}}}
  def test_refuses_production_or_foreign_mount_before_upload(self):
@@ -46,7 +46,7 @@ class Checks(unittest.TestCase):
   from urllib.request import Request,urlopen
   from urllib.error import HTTPError
   from deploy.server import GameServer,production_handler
-  from petz.server import handler_for
+  from server.server import handler_for
   with tempfile.TemporaryDirectory() as d:
    root=Path(d);config=CrashReportConfig(enabled=True,directory=root/'reports',max_bytes=8192,max_files=2,max_total_bytes=8192,per_ip=20,per_minute=120,screenshot_enabled=False,saved_data_enabled=False)
    base=handler_for(SimpleNamespace(breeds={},scenes={},resource_root=root),root/'audio',root/'textures',font_packet_path=root/'fonts.json',runtime_config={'hidden':[],'disabled':[]},voice_root=root/'voice',crash_report_config=config)
@@ -63,7 +63,7 @@ class Checks(unittest.TestCase):
   import threading
   from types import SimpleNamespace
   from deploy.server import GameServer,production_handler
-  from petz.server import handler_for
+  from server.server import handler_for
   with tempfile.TemporaryDirectory() as d:
    root=Path(d);(root/'reports').write_text('taken');config=CrashReportConfig(enabled=True,directory=root/'reports',screenshot_enabled=False,saved_data_enabled=False)
    base=handler_for(SimpleNamespace(breeds={},scenes={},resource_root=root),root/'audio',root/'textures',font_packet_path=root/'fonts.json',runtime_config={'hidden':[],'disabled':[]},voice_root=root/'voice',crash_report_config=config)

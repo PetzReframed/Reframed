@@ -8,7 +8,7 @@ from tests.petz.native_arabia_host_gift_oracle import GIFTS
 from tests.petz.native_arabia_host_gift_diagnostics import dumps
 from tests.petz.native_arabia_host_gift_gameplay import run
 from playwright.sync_api import sync_playwright
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 from petz.import_assets import load_project_assets
 from tests.petz.check_browser_native_salon_towel import activated_start
 from tests.petz.check_browser_native_goto import AREA

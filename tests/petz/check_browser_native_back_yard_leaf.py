@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[2];HERE=Path(__file__).resolve().parent;sy
 from tests.petz.native_back_yard_leaf_source import sources
 from tests.petz.native_back_yard_leaf_oracle import episode
 from playwright.sync_api import sync_playwright
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 from petz.import_assets import load_project_assets
 from tests.petz.check_browser_native_salon_towel import activated_start
 from tests.petz.check_browser_native_goto import AREA

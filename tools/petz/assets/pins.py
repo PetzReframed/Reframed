@@ -17,7 +17,7 @@ from tools.petz.assets.tree import GAME_ROOT
 REPO = GAME_ROOT.parents[1]
 HASH = re.compile(rb"(?<![0-9a-fA-F])[0-9a-f]{64}(?![0-9a-fA-F])")
 # Runtime code (what the game runs) and checks (what proves fidelity to the original) are told apart in reports.
-RUNTIME = ("petz", "web", "deploy")
+RUNTIME = ("petz", "server", "web", "deploy")
 CHECKS = ("tests", "tools")
 SKIP_PARTS = {"__pycache__", "node_modules", "vendor", "fixtures"}
 

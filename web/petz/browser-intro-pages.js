@@ -206,7 +206,7 @@ export function introPageLabels(labels,{entry,i18n=createBrowserI18n()}){
 // ordinary link to the chooser's page that opens in this tab; without it the page has no such button.
 export const INTRO_DISCORD_URL='https://discord.gg/6YS8SAqZsV';
 const PREVIOUS=10000,MARK_WIDTH='1.5em';
-// The chooser's address (petz/game_chooser.py GAMES_PAGE) when /api/runtime-config says the chooser is on, else null.
+// The chooser's address (server/game_chooser.py GAMES_PAGE) when /api/runtime-config says the chooser is on, else null.
 export const INTRO_GAMES_URL='/games/';
 export const introGamesAddress=config=>config?.gameChooser===true?INTRO_GAMES_URL:null;
 // What the Files button needs: open, the page's opening of Local Files; availability and keys, the deployment's

@@ -6,7 +6,7 @@ import argparse, hashlib, json, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for, PetzHTTPServer
+from server.server import handler_for, PetzHTTPServer
 from tests.petz import check_browser_native_scene_soak as soak
 from tests.petz.fixture_pets import fixture_pet_path
 from tests.petz.check_browser_native_options import open_general, control, DIALOG

@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for, PetzHTTPServer
+from server.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker, wait_native
 from tests.petz.native_case_admission_browser import admit_native_case_pet_out
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, BUTTON

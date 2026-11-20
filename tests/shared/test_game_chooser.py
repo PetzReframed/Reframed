@@ -1,4 +1,4 @@
-"""The game chooser (PETZ_GAME_CHOOSER, petz/game_chooser.py).
+"""The game chooser (PETZ_GAME_CHOOSER, server/game_chooser.py).
 
 Petz 5's page is "/" whatever the setting, answered the same on and off. Off (the default), both servers answer as
 they did before the chooser existed: the chooser's routes and the Oddballz page are answered exactly as an address that
@@ -19,16 +19,16 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (petz/runtime_config.py)
+os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (server/runtime_config.py)
 from deploy.server import GameServer, allowed_get, production_handler
 from deploy.test_web_releases import make_image
 from deploy.web_releases import WebReleases
-from petz.browser_i18n import browser_i18n_module
-from petz.crash_reports import CrashReportConfig
-from petz.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
-from petz.public_url import with_public_url
+from server.browser_i18n import browser_i18n_module
+from server.crash_reports import CrashReportConfig
+from server.game_chooser import GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
+from server.public_url import with_public_url
 from petz.runtime_assets import RuntimeAssets
-from petz.server import CHOOSER_STATIC, STATIC, WEB_ROOT, PetzHTTPServer, handler_for
+from server.server import CHOOSER_STATIC, STATIC, WEB_ROOT, PetzHTTPServer, handler_for
 
 ROOT = Path(__file__).resolve().parents[2]
 PUBLIC = 'https://reframed.example'
@@ -67,7 +67,7 @@ def served(variant, chooser, public_url=''):
         (folder / BUNDLE_ROUTES[1].rsplit('/', 1)[1]).write_bytes(BUNDLE_FILE)
         (folder / 'notes.txt').write_bytes(b'not a bundle file')
         # The build id hashes every module of web/ at each start; it is not what these tests are about.
-        with patch('petz.server.report_build_id', return_value='test-build'):
+        with patch('server.server.report_build_id', return_value='test-build'):
             if 'prepared' in variant:
                 base = handler_for(None, prepared_runtime=RuntimeAssets(root, {}, [], folder), **options)
             else:
@@ -142,7 +142,7 @@ class SettingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             def make():
-                with patch('petz.server.report_build_id', return_value='test-build'):
+                with patch('server.server.report_build_id', return_value='test-build'):
                     return handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), root / 'audio', root / 'textures',
                                        font_packet_path=root / 'fonts.json', application_bundle_root=root / 'bundle', voice_root=root / 'voice',
                                        runtime_config={}, crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'))
@@ -327,7 +327,7 @@ class OnTests(unittest.TestCase):
                 export_runtime_assets(source, prepared, oddballz_bundle=folder)
                 assets = load_runtime_assets(prepared)
                 for enabled in (False, True):
-                    with self.subTest(packaged=bool(folder), chooser=enabled), patch('petz.server.report_build_id', return_value='test-build'):
+                    with self.subTest(packaged=bool(folder), chooser=enabled), patch('server.server.report_build_id', return_value='test-build'):
                         base = handler_for(None, prepared_runtime=assets, game_chooser=enabled,
                                            crash_report_config=CrashReportConfig(enabled=False, directory=root/'reports'))
                         get = start(production_handler(base), GameServer)
@@ -387,7 +387,7 @@ class OnTests(unittest.TestCase):
     def test_a_server_without_the_bundle_answers_its_addresses_as_files_that_are_not_there(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with patch('petz.server.report_build_id', return_value='test-build'):
+            with patch('server.server.report_build_id', return_value='test-build'):
                 base = handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), root / 'audio', root / 'textures',
                                    font_packet_path=root / 'fonts.json', application_bundle_root=root / 'bundle', voice_root=root / 'voice',
                                    runtime_config={}, crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'),

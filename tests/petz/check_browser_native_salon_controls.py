@@ -14,7 +14,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import PetzHTTPServer, handler_for
+from server.server import PetzHTTPServer, handler_for
 from tests.petz.check_browser_native_scene_soak import Session, ADOPTED
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_family_mode_upgrade import close_game

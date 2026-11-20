@@ -16,7 +16,7 @@ import argparse, json, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for, PetzHTTPServer
+from server.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_salon_towel import activated_start
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_goto import AREA, travel, press

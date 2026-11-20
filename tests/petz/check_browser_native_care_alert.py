@@ -13,7 +13,7 @@ worker runtime (native state is read where the Application runs)."""
 import argparse, json, threading, time
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for, PetzHTTPServer
+from server.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
 from tests.petz.native_dialog_geometry import check_dialog_geometry
 from tests.petz.check_browser_native_goto import AREA, BUTTON

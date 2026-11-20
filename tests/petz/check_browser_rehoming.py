@@ -47,7 +47,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
 from petz.import_assets import load_project_assets
 from petz.rehoming import RehomingConfig
-from petz.server import handler_for, PetzHTTPServer
+from server.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_goto import AREA, BUTTON, PETS_AT, travel, press as press_native
 from tests.petz.check_browser_native_kitchen_cabinet_door import decode_png

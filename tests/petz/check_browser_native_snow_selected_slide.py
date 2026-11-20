@@ -6,7 +6,7 @@ sys.path.insert(0,str(ROOT))
 import argparse,base64,hashlib,json,subprocess,threading,time,traceback,copy
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_salon_towel import activated_start,finish_page,close_context
 from tests.petz.native_application_context import native,application_worker
 from tests.petz.check_browser_native_family_mode_upgrade import close_game

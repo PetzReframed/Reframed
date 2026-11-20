@@ -33,6 +33,7 @@ jobs:
           sparse-checkout: |
             web
             petz
+            server
             tools
             oddballz
             resources/oddballz

@@ -8,7 +8,7 @@ import base64,json,subprocess,sys,threading,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 from tests.petz.bounded_browser_probe import BoundedBrowserProbe
 from tests.petz.native_application_context import native,load_native_fixtures
 from tests.petz.fixture_pets import FIXTURE_PETS

@@ -11,9 +11,9 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from petz.crash_reports import CrashReportConfig
+from server.crash_reports import CrashReportConfig
 from petz.runtime_assets import RuntimeAssets
-from petz.server import PetzHTTPServer, handler_for
+from server.server import PetzHTTPServer, handler_for
 
 
 class PreparedRuntimeServerTests(unittest.TestCase):
@@ -27,7 +27,7 @@ class PreparedRuntimeServerTests(unittest.TestCase):
             vocabulary=[{'module':'Petz 5 Rez.dll','resource':'VOICEREC_GLOBAL','bytes':base64.b64encode(b'voice').decode()}]
             assets=RuntimeAssets(root,{},vocabulary)
             for library in ['ScriptLibrary','SoundLibrary','TextureLibrary','ToolboxAssets','CursorAssets','native_voice_resources']:
-                stack.enter_context(patch('petz.server.'+library,side_effect=AssertionError('Research code used: '+library)))
+                stack.enter_context(patch('server.server.'+library,side_effect=AssertionError('Research code used: '+library)))
             base=handler_for(None,prepared_runtime=assets,runtime_config={'hidden':[],'disabled':[]},
                 crash_report_config=CrashReportConfig(enabled=False,directory=root/'reports'))
             server=PetzHTTPServer(('127.0.0.1',0),base);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()

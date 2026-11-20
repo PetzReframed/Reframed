@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from petz.runtime_config import ENV_PATH, load_environment_values
+from server.runtime_config import ENV_PATH, load_environment_values
 
 KEYS = ('PETZ_MODS_ENABLED', 'PETZ_MODS_CATALOG_URL', 'PETZ_MODS_ALLOWED_ORIGINS', 'PETZ_MODS_ALLOW_LOCAL_IMPORT',
         'PETZ_MODS_MAX_DOWNLOAD_BYTES', 'PETZ_MODS_MAX_EXPANDED_BYTES', 'PETZ_MODS_MAX_FILES', 'PETZ_MODS_BREEDS_ENABLED')

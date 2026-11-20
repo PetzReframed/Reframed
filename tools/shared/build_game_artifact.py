@@ -29,7 +29,7 @@ def allowed(name):
     return ((p.parts[0] == 'web' and p.suffix in WEB_SUFFIXES)
             # The Intro pages' own pictures (web/content/images): JPEG XL files only, in that folder only.
             or (len(p.parts) == 4 and p.parts[:3] == ('web', 'content', 'images') and p.suffix == '.jxl')
-            or (p.parts[0] == 'petz' and p.suffix == '.py')
+            or (p.parts[0] in ('petz', 'server') and p.suffix == '.py')
             or name == 'wasm/native-wasm-kernels.ts'
             or name in {MOD_VALIDATOR, 'tools/shared/build_release.py', 'tools/shared/build_web_release.mjs', 'tools/shared/prepare_http_compression.py', 'tools/shared/http_brotli.mjs',
                         'tools/petz/verify-native-wasm.cjs', 'tools/shared/vendor-fflate.cjs',
@@ -42,7 +42,7 @@ def package(files, commit, out, *, with_breed_validator=False):
     if not re.fullmatch(r'[0-9a-f]{40}', commit):
         raise ValueError('Expected full source commit SHA')
     selected = {name: data for name, data in files.items() if allowed(name)}
-    required = {'petz/server.py', 'petz/changelog.py', 'deploy/server.py', 'deploy/healthcheck.py',
+    required = {'server/server.py', 'server/changelog.py', 'deploy/server.py', 'deploy/healthcheck.py',
                 'deploy/compression.py', 'deploy/web_releases.py',
                 'tools/shared/build_web_release.mjs', 'tools/shared/prepare_http_compression.py', 'tools/shared/http_brotli.mjs',
                 'tools/petz/verify-native-wasm.cjs', 'package.json', 'package-lock.json',

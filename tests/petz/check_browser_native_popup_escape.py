@@ -32,7 +32,7 @@ The page runs in its default worker runtime; --runtime main pins the main thread
 import argparse, json, threading, time
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
-from petz.server import handler_for, PetzHTTPServer
+from server.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_goto import SAVED_PET, AREA, SNAPSHOT, arrive, press
 from tests.petz.check_browser_native_menu_look import SHOWN, CASE_SLOT, ADOPTION_SLOT

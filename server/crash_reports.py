@@ -20,7 +20,7 @@ import secrets
 import threading
 import time
 
-from petz.runtime_config import ENV_PATH, load_environment_values
+from server.runtime_config import ENV_PATH, load_environment_values
 
 ROOT = ENV_PATH.parent
 LOG = logging.getLogger('petz')

@@ -193,7 +193,7 @@ export function createNativeLiveRawResources({ actor, rootKey, species, director
   });
 }
 
-// petz/assets.py raw_frame_directory/raw_frame_data and petz/server.py define
+// petz/assets.py raw_frame_directory/raw_frame_data and server/server.py define
 // these contracts. breedId selects the species owner; a saved pet (including
 // Tug) must first resolve its breed using resourceBreed, never its display name.
 // Network access is explicit and completed BEFORE constructing the sync host.

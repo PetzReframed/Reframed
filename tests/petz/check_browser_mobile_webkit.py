@@ -325,7 +325,7 @@ def main():
    finally:browser.close()
   return
  pins={str(f.relative_to(ROOT)):hashlib.sha256(f.read_bytes()).hexdigest() for f in (ROOT/'web').rglob('*.js')};(out/'pins.json').write_text(json.dumps(pins,indent=2),encoding='utf-8')
- from petz.server import handler_for,PetzHTTPServer
+ from server.server import handler_for,PetzHTTPServer
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
  class Handler(base):
   def log_message(self,*args):pass

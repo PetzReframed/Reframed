@@ -8,8 +8,8 @@ from pathlib import Path
 from urllib.request import urlopen
 
 from petz.mods import MAX_DOWNLOAD_BYTES, MAX_EXPANDED_BYTES, MAX_FILES, ModsConfig, load_mods_config
-from petz.runtime_config import load_runtime_config
-from petz.server import STATIC, WEB_ROOT, handler_for, PetzHTTPServer
+from server.runtime_config import load_runtime_config
+from server.server import STATIC, WEB_ROOT, handler_for, PetzHTTPServer
 from tests.petz.test_server import TestStore
 
 

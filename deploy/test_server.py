@@ -13,11 +13,11 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import os
-os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (petz/runtime_config.py)
+os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (server/runtime_config.py)
 from deploy.server import GameServer, allowed_get, production_handler, proxy_client, verify_bundle
-from petz.crash_reports import CrashReportConfig
+from server.crash_reports import CrashReportConfig
 from petz.rehoming import RehomingConfig
-from petz.server import handler_for
+from server.server import handler_for
 
 
 class DeploymentTests(unittest.TestCase):
@@ -111,8 +111,8 @@ class DeploymentTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'format'):verify_bundle(root)
 
     def test_small_responses_are_not_delayed_by_nagle(self):
-        from petz.server import handler_for
-        from petz.crash_reports import CrashReportConfig
+        from server.server import handler_for
+        from server.crash_reports import CrashReportConfig
         from types import SimpleNamespace
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)

@@ -7,7 +7,7 @@ Case movement and pet drops use real mouse input. No user profile is touched.
 import sys,pathlib,json,threading,time,hashlib,argparse
 ROOT=pathlib.Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
-from petz.server import handler_for,PetzHTTPServer
+from server.server import handler_for,PetzHTTPServer
 from petz.import_assets import load_project_assets
 from tests.petz import check_browser_native_scene_soak as soak
 from tests.petz.fixture_pets import fixture_pet_path

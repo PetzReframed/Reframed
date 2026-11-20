@@ -23,6 +23,7 @@ jobs:
           sparse-checkout: |
             web
             petz
+            server
             tools
             tests
             wasm
@@ -141,6 +142,7 @@ jobs:
           sparse-checkout: |
             tools
             petz
+            server
             web/content
       - name: Validate dated changelog
         run: python3 tools/shared/check_changelog.py

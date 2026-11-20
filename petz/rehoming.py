@@ -42,7 +42,7 @@ import time
 
 from petz.name_filter import load_name_filter
 from petz.pet_file import HEADER, PetFileError, read_pet, sanitize, shared_texts
-from petz.runtime_config import ENV_PATH, load_environment_values
+from server.runtime_config import ENV_PATH, load_environment_values
 
 ROOT = ENV_PATH.parent
 KEYS = ('PETZ_REHOMING_ENABLED', 'PETZ_REHOMING_DIR', 'PETZ_REHOMING_MAX_PETS', 'PETZ_REHOMING_MAX_TOTAL_BYTES',

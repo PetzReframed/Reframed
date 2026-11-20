@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 from urllib.request import urlopen
 
-from petz.server import PetzHTTPServer, handler_for, STATIC, WEB_ROOT
+from server.server import PetzHTTPServer, handler_for, STATIC, WEB_ROOT
 
 PETZ5 = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
 ROUTES = ('/petz/native-wasm-kernels.wasm', '/petz/native-wasm-kernels-scalar.wasm')
@@ -30,8 +30,8 @@ class NativeWasmKernelRouteTests(unittest.TestCase):
                 self.assertEqual((WEB_ROOT / filename).read_bytes()[:8], b'\0asm\x01\0\0\0')
 
     def test_served_with_the_wasm_type_and_page_policy(self):
-        with (patch('petz.server.ScriptLibrary'), patch('petz.server.SoundLibrary'), patch('petz.server.TextureLibrary'),
-              patch('petz.server.ToolboxAssets'), patch('petz.server.CursorAssets')):
+        with (patch('server.server.ScriptLibrary'), patch('server.server.SoundLibrary'), patch('server.server.TextureLibrary'),
+              patch('server.server.ToolboxAssets'), patch('server.server.CursorAssets')):
             server = PetzHTTPServer(('127.0.0.1', 0), handler_for(Store(PETZ5 / 'Resource')))
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()

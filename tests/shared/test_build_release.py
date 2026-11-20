@@ -114,10 +114,10 @@ class ReleaseBuildTest(unittest.TestCase):
         import threading
         from unittest.mock import patch
         from urllib.request import urlopen
-        from petz.server import PetzHTTPServer, handler_for
+        from server.server import PetzHTTPServer, handler_for
         from tests.petz.test_server import TestStore
-        with (patch("petz.server.ScriptLibrary"), patch("petz.server.SoundLibrary"), patch("petz.server.TextureLibrary"),
-              patch("petz.server.ToolboxAssets"), patch("petz.server.CursorAssets")):
+        with (patch("server.server.ScriptLibrary"), patch("server.server.SoundLibrary"), patch("server.server.TextureLibrary"),
+              patch("server.server.ToolboxAssets"), patch("server.server.CursorAssets")):
             servers = {root: PetzHTTPServer(("127.0.0.1", 0), handler_for(TestStore(), **({} if root is None else {"web_root": root})))
                        for root in (None, self.out)}
         try:
