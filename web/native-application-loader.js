@@ -401,25 +401,31 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
  // resources of different byte files are one array, as they were one range of the v1 table (readers keep what
  // they decode per array); any other reference is known by its range of its file.
  const identity=(ref,parent)=>parent!==undefined&&ref.length===4&&typeof parent.sha256==='string'?'#'+parent.sha256+':'+ref[2]:ref[1]+':'+ref[2]+':'+ref[0];
+ // Freshly parsed JSON has enumerable own fields. Ignore inherited keys,
+ // including during validation of single-property byte references.
+ function extraByteKey(value){
+  for(const key in value)if(key!=='$nativeBytes'&&Object.hasOwn(value,key))return true;
+  return false;
+ }
  function collect(value,parent){
   if(!value||typeof value!=='object')return;
   if(v2&&Object.hasOwn(value,'$nativeBytes')){
    const ref=Array.isArray(value.$nativeBytes)?value.$nativeBytes:[],[name,offset,size]=ref,file=typeof name==='string'?named.get(name):undefined;
-   if(Object.keys(value).length!==1||!(ref.length===3||(ref.length===4&&ref[3]===1))||!file||!Number.isSafeInteger(offset)||!Number.isSafeInteger(size)||offset<0||size<1||offset+size>file.size)throw Error('Missing native application resource bytes.');
+   if(extraByteKey(value)||!(ref.length===3||(ref.length===4&&ref[3]===1))||!file||!Number.isSafeInteger(offset)||!Number.isSafeInteger(size)||offset<0||size<1||offset+size>file.size)throw Error('Missing native application resource bytes.');
    const key=identity(ref,parent);let blob=wanted.get(key);if(blob)blob.count++;else wanted.set(key,blob={size,count:1,restored:0,bytes:null});
    // The array is cut from whichever of its files arrives first.
    if(!file.cuts.has(blob))file.cuts.set(blob,offset);return;
   }
   if(Object.hasOwn(value,'$nativeBytes')){
    const [offset,size]=Array.isArray(value.$nativeBytes)&&value.$nativeBytes.length===2?value.$nativeBytes:[];
-   if(Object.keys(value).length!==1||!parts.length||!Number.isSafeInteger(offset)||!Number.isSafeInteger(size)||offset<0||size<1||offset+size>tableSize)throw Error('Missing native application resource bytes.');
+   if(extraByteKey(value)||!parts.length||!Number.isSafeInteger(offset)||!Number.isSafeInteger(size)||offset<0||size<1||offset+size>tableSize)throw Error('Missing native application resource bytes.');
    const key=offset+':'+size,blob=wanted.get(key);if(blob)blob.count++;else wanted.set(key,{offset,size,count:1,restored:0,bytes:null});return;
   }
   if(Object.hasOwn(value,'$nativeString'))return;
   if(Array.isArray(value)){
    for(const child of value)collect(child);
   }else{
-   for(const key of Object.keys(value))collect(value[key],key==='encoded'?value:undefined);
+   for(const key in value)if(Object.hasOwn(value,key))collect(value[key],key==='encoded'?value:undefined);
   }
  }
  let next=0;

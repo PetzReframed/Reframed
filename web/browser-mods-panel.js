@@ -31,7 +31,7 @@ export function createBrowserModsPanel({container,service,boot,references=()=>[]
  const {t}=i18n,doc=container.ownerDocument,view=doc.defaultView;let active=null,openRequest=0;
  const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const megabytes=n=>(Math.max(0,n)/1048576).toFixed(1);
- function close(){openRequest++;const p=active;if(!p)return true;active=null;p.abort?.abort();p.unsubscribe();if(p.previewUrl)view.URL.revokeObjectURL(p.previewUrl);p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();return true;}
+ function close(){openRequest++;const p=active;if(!p)return true;active=null;p.abort?.abort();p.updateReview?.controller.abort();p.unsubscribe();if(p.previewUrl)view.URL.revokeObjectURL(p.previewUrl);p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();return true;}
  async function open(){
   close();
   const request=openRequest,mods=await service;
@@ -40,7 +40,7 @@ export function createBrowserModsPanel({container,service,boot,references=()=>[]
   overlay.dataset.browserOptions='mods';dialog.style.width='560px';
   Object.assign(overlay.style,{position:'absolute',inset:`${BROWSER_GAME_TOP}px 0 0`,zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
   dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',t('mods.title'));dialog.tabIndex=-1;
-  const p={overlay,dialog,previous,busy:false,abort:null,previewUrl:null,view:'browse',state:null,catalog:null,updates:null,selected:{browse:null,installed:null,updates:null},details:null,plan:null,unsubscribe:()=>{}};
+  const p={overlay,dialog,previous,busy:false,abort:null,previewUrl:null,view:'browse',state:null,catalog:null,updates:null,selected:{browse:null,installed:null},updateReview:null,details:null,plan:null,unsubscribe:()=>{}};
   for(const type of ['pointerdown','pointerup','pointermove','click','wheel','keyup'])overlay.addEventListener(type,e=>e.stopPropagation());
   overlay.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close();return;}if(e.key==='Tab'){const elements=[...dialog.querySelectorAll('button,input,select,textarea,[tabindex="0"]')].filter(x=>!x.disabled&&!x.hidden&&x.tabIndex!==-1&&x.offsetParent!==null);if(!elements.length){e.preventDefault();dialog.focus();return;}const first=elements[0],last=elements.at(-1);if(e.shiftKey&&(doc.activeElement===first||doc.activeElement===dialog)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(doc.activeElement===last||doc.activeElement===dialog)){e.preventDefault();first.focus();}}});
   const alive=()=>active===p,controls=[];
@@ -99,7 +99,24 @@ export function createBrowserModsPanel({container,service,boot,references=()=>[]
    catch(reason){if(!alive()||request!==catalogRequest)return;p.catalog={configured:true,projects:[],failed:true};p.details=null;fail(reason,{action:'browse'});}
    render();
   }
-  async function checkUpdates(){await run('updates',null,()=>mods.checkUpdates({signal:p.abort.signal}),result=>{p.updates=result;});}
+  function clearUpdateReview(){
+   p.updateReview?.controller.abort();
+   p.updateReview=null;
+  }
+  async function selectUpdate(release){
+   if(p.busy)return;
+   clearUpdateReview();clearError();
+   const review={release,controller:new view.AbortController(),plan:null};
+   p.updateReview=review;render();
+   try{
+    const planned=await mods.plan(release.id,release.latest,{signal:review.controller.signal});
+    if(alive()&&p.updateReview===review){review.plan=planned;render();}
+   }catch(reason){
+    if(!alive()||p.updateReview!==review)return;
+    clearUpdateReview();fail(reason,{action:'plan',key:release.id+'@'+release.latest});render();
+   }
+  }
+  async function checkUpdates(){clearUpdateReview();await run('updates',null,()=>mods.checkUpdates({signal:p.abort.signal}),result=>{p.updates=result;});}
   // The state words of the Installed view (mods.md, "Menu behavior").
   function stateOf(pack){
    const started=boot.report,mounted=started?.mounted?.some(m=>m.key===pack.key)===true,failed=started?.failed?.some(f=>f.key===pack.key)===true;
@@ -110,6 +127,7 @@ export function createBrowserModsPanel({container,service,boot,references=()=>[]
   function show(name){
    if(p.view==='installed'&&name!=='installed'){p.details=null;setPreview(null);}
    if(p.view==='browse'&&name!=='browse'){catalogRequest++;if(p.details?.loading)p.details=null;}
+   if(p.view==='updates'&&name!=='updates')clearUpdateReview();
    p.view=name;p.plan=null;p.engineRecovery=null;render();if(name==='browse'&&!p.catalog)void loadCatalog();
   }
   function option(key,label,selected,choose){const b=node('button',label);b.type='button';b.setAttribute('role','option');b.setAttribute('aria-selected',String(selected));b.dataset.modsRow=key;b.tabIndex=selected?0:-1;Object.assign(b.style,{flex:'none',font:'inherit',letterSpacing:'inherit',textAlign:'left',border:'0',borderRadius:'0',margin:'0',padding:'1px 3px',minHeight:'15px',background:selected?'#0a246a':'#fff',color:selected?'#fff':'#000',cursor:'default',whiteSpace:'pre-wrap',overflowWrap:'anywhere'});b.addEventListener('click',()=>{if(alive())choose();});return b;}
@@ -146,11 +164,18 @@ export function createBrowserModsPanel({container,service,boot,references=()=>[]
    else if(!pack.preview){p.details=null;setPreview(null);}
   }
   function install(id,version,approvedPlan){
+   const updating=p.view==='updates',key=id+'@'+version;
    p.plan=null;
-   const key=id+'@'+version;
-   return run('install',key,async()=>mods.install(id,version,{approvedPlan,signal:p.abort.signal,references:await references(),onProgress:v=>{if(!alive())return;if(v.stage==='download')progress(t('mods.progress.download',{pack:v.key,loaded:megabytes(v.loaded),total:megabytes(v.total)}),v.loaded,v.total);else progress(t('mods.progress.'+(v.stage==='verify'?'verify':'activate'),v.stage==='verify'?{pack:v.key}:{}));}}),()=>{p.plan=null;p.details=null;return t('mods.done.installed',{pack:key});});
+   if(updating)clearUpdateReview();
+   return run(updating?'update':'install',key,async()=>mods.install(id,version,{approvedPlan,signal:p.abort.signal,references:await references(),onProgress:v=>{if(!alive())return;if(v.stage==='download')progress(t('mods.progress.download',{pack:v.key,loaded:megabytes(v.loaded),total:megabytes(v.total)}),v.loaded,v.total);else progress(t('mods.progress.'+(v.stage==='verify'?'verify':'activate'),v.stage==='verify'?{pack:v.key}:{}));}}),()=>{p.plan=null;p.details=null;if(updating)p.updates=null;return t('mods.done.installed',{pack:key});});
   }
   async function plan(id,version){await run('plan',id+'@'+version,async()=>{progress(t('mods.plan.planning'));return mods.plan(id,version,{signal:p.abort.signal});},result=>{p.plan=result;});}
+  function renderPlan(planned){
+   const packs=names(planned.packs.map(x=>x.name===x.key?x.key:x.name+' ('+x.key+')'));
+   const line=fact(planned.downloadBytes?t('mods.plan.download',{size:megabytes(planned.downloadBytes),packs}):t('mods.plan.noDownload',{packs}));
+   line.dataset.modsPlan='true';line.style.fontWeight='700';
+   if(planned.replaced.length)fact(t('mods.plan.replace',{packs:names(planned.replaced)}));
+  }
   function renderCatalogDetails(id){
    const d=p.details;
    if(d?.id!==id){
@@ -177,8 +202,7 @@ export function createBrowserModsPanel({container,service,boot,references=()=>[]
    fact(d.description);
    const planned=p.plan&&p.plan.root===id+'@'+d.version?p.plan:null;
    if(planned){
-    const packs=names(planned.packs.map(x=>x.name===x.key?x.key:x.name+' ('+x.key+')')),line=fact(planned.downloadBytes?t('mods.plan.download',{size:megabytes(planned.downloadBytes),packs}):t('mods.plan.noDownload',{packs}));line.dataset.modsPlan='true';line.style.fontWeight='700';
-    if(planned.replaced.length)fact(t('mods.plan.replace',{packs:names(planned.replaced)}));
+    renderPlan(planned);
     actions.append(button(t('mods.action.confirm'),()=>install(id,d.version,planned)),button(t('mods.action.cancel'),async()=>{p.plan=null;render();}));
    }else if(release&&release.support.installable&&!release.enabled)actions.append(button(t(release.installed?'mods.action.enable':'mods.action.install'),()=>plan(id,d.version)));
   }
@@ -210,11 +234,14 @@ export function createBrowserModsPanel({container,service,boot,references=()=>[]
     setPreview(null);const u=p.updates;
     if(!p.state?.catalog)note.textContent=t('mods.updates.unconfigured');
     else if(u){
-     for(const x of u.updates)list.append(option(x.id,t('mods.updates.row',{name:x.name,installed:x.installed,latest:x.latest,size:megabytes(x.bytes)}),p.selected.updates===x.id,()=>{p.selected.updates=x.id;render();}));
+     for(const x of u.updates)list.append(option(x.id,t('mods.updates.row',{name:x.name,installed:x.installed,latest:x.latest,size:megabytes(x.bytes)}),p.updateReview?.release===x,()=>selectUpdate(x)));
      for(const n of u.notices)fact(t('mods.updates.notice.'+n.code,{pack:n.key}));
      if(!u.updates.length)note.textContent=t('mods.updates.none');
-     const chosen=u.updates.find(x=>x.id===p.selected.updates);
-     if(chosen)actions.append(button(t('mods.action.update'),()=>run('update',chosen.id+'@'+chosen.latest,async()=>mods.install(chosen.id,chosen.latest,{signal:p.abort.signal,references:await references(),onProgress:v=>{if(alive()&&v.stage==='download')progress(t('mods.progress.download',{pack:v.key,loaded:megabytes(v.loaded),total:megabytes(v.total)}),v.loaded,v.total);}}),()=>{p.updates=null;p.selected.updates=null;return t('mods.done.installed',{pack:chosen.id+'@'+chosen.latest});})));
+     const review=p.updateReview;
+     if(review?.plan){
+      renderPlan(review.plan);
+      actions.append(button(t('mods.action.update'),()=>install(review.release.id,review.release.latest,review.plan)));
+     }else if(review)fact(t('mods.plan.planning'));
     }
    }
    if(focusList)(list.querySelector('[aria-selected=true]')??list.querySelector('[role=option]'))?.focus();

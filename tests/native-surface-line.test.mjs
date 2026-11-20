@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory,nativeRuntimeByteDataView} from '../web/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {nativeDrawRecordSpan} from '../web/native-draw-spans.js';
 import {createNativeLineScanlines} from '../web/native-line-scanlines.js';
 import {createNativeSurfaceLine} from '../web/native-surface-line.js';
 import {rasterNativeLine,NativeLineFuzzLookup} from '../web/line-surface.js';
@@ -180,6 +181,22 @@ test('surface lines follow replaced scanline storage without rebuilding vector a
  finally{Object.defineProperty=define;}
  assert.ok(oldRows.every(n=>n===0x66));assert.ok(rows.slice(0,24).some(n=>n!==0x88));
  assert.equal(vectorFields,0);
+});
+test('scanline passes follow backing changes at row publication and during fuzz generation',()=>{
+ for(const useSpan of [false,true]){
+  const {heap,world,record,scan}=fixture(),polygon=record(0x34);
+  Object.assign(polygon,{field0:2,field4:0,field8:6,fieldc:0,field10:6,field14:1,field18:2,field1c:1,field2c:2,field30:2});
+  const initial=world.global663488,edges=world.allocateNativePetConstruction(16),fuzzy=world.allocateNativePetConstruction(16);
+  const values=p=>new Int32Array(heap.bytes(p).buffer,heap.bytes(p).byteOffset,4);
+  const clear=[32767,-32768,32767,-32768];
+  values(edges).set(clear);values(fuzzy).set([10,20,30,40]);
+  Object.defineProperty(world,'global665620',{set(height){assert.equal(height,2);world.global663488=edges;}});
+  let draws=0;
+  world.nextRandom=()=>{world.global663488=fuzzy;return draws++===0?8:0;};
+  if(useSpan)scan.rasterAt(nativeDrawRecordSpan(polygon,0x34),0);else scan.raster(polygon);
+  assert.equal(draws,2);assert.deepEqual([...values(initial)],clear);
+  assert.deepEqual([...values(edges)],[2,6,2,6]);assert.deepEqual([...values(fuzzy)],[11,21,29,39]);
+ }
 });
 test('fuzz draws only on lazy vector growth and reuses previous shared offsets',()=>{
  const f=fixture();f.pen.fieldc=2;let draws=0;f.world.nextRandom=()=>{draws++;return 12;};f.run();assert.equal(draws,3);f.run();assert.equal(draws,3);

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserFrameProducer} from '../web/browser-frame-producer.js';
+import {createBrowserBallzPoseLink} from '../web/browser-ballz-pose-link.js';
 import {ballzPoseStepArea} from '../web/browser-ballz-pose-frames.js';
 
 test('pausing a bound game stops idle sampling and resume starts one fresh budget clock',()=>{
@@ -124,7 +125,7 @@ test('a link that is not live is asked for after twenty publications with room, 
 // The capture itself (browser-ballz-pose-frames.js observe and drawn, browser-ballz-pose-source.js) over a heap of
 // plain byte arrays: draw(pet) is one native draw of a pet and returns whether the pet was captured for this thread
 // (true) or for the worker (false); from a pet's second draw in a row, a draw for the worker posts its job.
-function capture(copyJobs=false,onJob,endpointReuse=false){
+function capture(copyJobs=false,onJob,endpointReuse=false,externalLink){
  const posted=[],headers=[],listeners=[],bytes=n=>new Uint8Array(n),bitmap={},bits=bytes(8*8*3),shell={raw:bytes(8)};let clock=1000;
  const link={live:()=>true,reportsCopies:copyJobs,endpointReuse,listen:fn=>listeners.push(fn),post(message,transfer){
   if(message.k==='job')onJob?.(message,transfer);
@@ -134,7 +135,7 @@ function capture(copyJobs=false,onJob,endpointReuse=false){
  const heap={bytes:value=>value.raw??value,owner:value=>value.raw??value,readPointer:()=>null,resolvePointer(){throw Error('not a pointer');}};
  const surface={bitmapForSurface:()=>bitmap,describeBitmap:()=>({bitsPerPixel:24,width:8,height:8,stride:24,topDown:true}),bitmapPixels:()=>bits};
  const canvas={width:8,height:8,getContext:()=>({getImageData:(_x,_y,w,h)=>({data:new Uint8ClampedArray(w*h*4)})})};
- const producer=createBrowserFrameProducer({canvasFor:()=>canvas,now:()=>clock,snapshot(){},sendPoses:(_visible,header)=>headers.push(header),poseWorker:link,publishOnBind:false});
+ const producer=createBrowserFrameProducer({canvasFor:()=>canvas,now:()=>clock,snapshot(){},sendPoses:(_visible,header)=>headers.push(header),poseWorker:externalLink??link,publishOnBind:false});
  producer.motion({});
  const world={getShell:()=>shell};
  const poses=producer.poses({world,heap,surface});poses.setCapturing(true);
@@ -143,7 +144,7 @@ function capture(copyJobs=false,onJob,endpointReuse=false){
  // A job's buffer comes back at once, as from a worker that is at work.
  const observe=p=>poses.observe(p.actor,p.ballz,p.frame,{field0:1,field4:1,field8:3,fieldc:3},p.state,p.destination);
  const draw=(p,paint)=>{observe(p);paint?.(bits);poses.drawn(p.actor);for(const job of jobs())if(job.buffer){listeners[0]({k:'recycle',buffer:job.buffer});job.buffer=null;}return poses.current(p.actor).local;};
- return{producer,poses,world,heap,bitmap,headers,pet,observe,draw,jobs,posted,hear:message=>listeners[0](message),wait:ms=>{clock+=ms;}};
+ return{producer,link,poses,world,heap,bitmap,headers,pet,observe,draw,jobs,posted,hear:message=>listeners[0](message),wait:ms=>{clock+=ms;}};
 }
 
 test('worker pose jobs build only the outgoing transfer list and retain their borrowed coordinates',()=>{
@@ -177,6 +178,74 @@ test('worker pose jobs build only the outgoing transfer list and retain their bo
  assert.deepEqual(observed.slice(2).map(job=>job.copies),[0,0]);
  assert.deepEqual(observed.map(job=>Number(job.filtered)+Number(job.mapped)),[0,0,0,0]);
 });
+test('a real pose port sends stable private layout bytes once and resends verified or inspected layouts',{timeout:10000},async()=>{
+ for(const negotiated of [true,false]){
+  const {port1,port2}=new MessageChannel(),link=createBrowserBallzPoseLink();
+  const next=port=>new Promise(resolve=>port.addEventListener('message',event=>resolve(event.data),{once:true}));
+  const control=async message=>{const heard=next(port1);port2.postMessage(message);await heard;};
+  try{
+   link.attach(port1);port2.start();
+   await control({k:'ready',endpointReuse:true,layoutReuse:negotiated});
+   const f=capture(false,undefined,false,link),p=f.pet();
+   const draw=async paint=>{const received=next(port2);f.draw(p,paint);return received;};
+   f.draw(p);
+   const first=await draw(),size=first.layout.byteLength;assert.ok(size>=16);
+   const acknowledge=job=>control({k:'verified',pet:job.pet,sequence:job.sequence});
+   await acknowledge(first);
+   const second=await draw(),third=await draw();
+   assert.deepEqual([first,second,third].map(job=>job.layout?.byteLength??0),negotiated?[size,0,0]:[size,size,size]);
+   assert.deepEqual([second.layoutFrom,third.layoutFrom],negotiated?[first.sequence,second.sequence]:[undefined,undefined]);
+   assert.ok(second.buffer.byteLength&&third.buffer.byteLength,'each distinct captured heap packet is still transferred');
+   if(negotiated){
+    await control({k:'layoutMissing',pet:first.pet});
+    const recovery=await draw();assert.deepEqual(recovery.layout,first.layout);assert.ok(recovery.verify);
+    await acknowledge(recovery);
+    // A newly present runtime global adds an ordinary heap node and grows the layout.
+    f.world.global663328=Uint8Array.of(35,36,37);
+    const expanded=await draw();
+    assert.deepEqual(expanded.layout.slice(0,first.layout.length),first.layout);
+    assert.equal(expanded.layout.byteLength,size+16);
+    const row=expanded.layout.slice(-4);
+    assert.deepEqual([...row],[expanded.globals.global663328.node,row[1],0,3]);
+    assert.deepEqual([...new Uint8Array(expanded.buffer,row[1],3)],[35,36,37]);
+    assert.ok(expanded.verify);await acknowledge(expanded);
+    const resumed=await draw();assert.equal(resumed.layoutFrom,expanded.sequence);
+    let retained;
+    const inspected=await draw(()=>{retained=f.poses.snapshots(p.actor).current.replica.layout;});
+    assert.deepEqual(inspected.layout,expanded.layout);retained[0]+=7;
+    await draw();
+    const later=await draw();assert.deepEqual(later.layout,retained);assert.notEqual(later.layout[0],first.layout[0]);
+   }
+  }finally{link.fail();port1.close();port2.close();}
+ }
+});
+
+test('losing or exposing one worker layout leaves the other pet at the same sequence reusable',()=>{
+ const f=capture(true,undefined,true),a=f.pet(),b=f.pet();
+ f.link.layoutReuse=true;
+ b.ballz.raw=new Uint8Array(96);
+ const draw=pet=>{f.draw(pet);return f.jobs().at(-1);};
+ const acknowledge=job=>f.hear({k:'verified',pet:job.pet,sequence:job.sequence});
+ f.draw(a);f.draw(b);
+ const firstA=draw(a),firstB=draw(b);
+ assert.notEqual(firstA.pet,firstB.pet);assert.equal(firstA.sequence,firstB.sequence);
+ assert.notDeepEqual(firstA.layout,firstB.layout);
+ acknowledge(firstA);acknowledge(firstB);
+ const nextA=draw(a),nextB=draw(b);
+ assert.deepEqual([nextA.layoutFrom,nextB.layoutFrom],[firstA.sequence,firstB.sequence]);
+ f.hear({k:'layoutMissing',pet:firstA.pet});
+ const recovering=draw(a),unaffected=draw(b);
+ assert.deepEqual(recovering.layout,firstA.layout);assert.ok(recovering.verify);acknowledge(recovering);
+ assert.equal(unaffected.layoutFrom,nextB.sequence);assert.equal(unaffected.layout,undefined);
+ let escaped;
+ f.draw(a,()=>{escaped=f.poses.snapshots(a.actor).current.replica.layout;});
+ const inspected=f.jobs().at(-1);assert.deepEqual(inspected.layout,firstA.layout);
+ escaped[0]++;
+ const againB=draw(b),againA=draw(a);
+ assert.equal(againB.layoutFrom,unaffected.sequence);assert.equal(againB.layout,undefined);
+ assert.deepEqual(againA.layout,escaped);assert.notEqual(againA.layout[0],firstA.layout[0]);
+});
+
 test('consecutive worker jobs omit a copied private prior endpoint and resend an exposed or interrupted endpoint',()=>{
  const f=capture(true,undefined,true),p=f.pet(),draw=x=>{p.frame.field544[0]=x;f.draw(p);};
  draw(1);draw(2);draw(3);

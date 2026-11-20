@@ -132,7 +132,8 @@ export function createModCatalog({source,fetch:fetchImpl=globalThis.fetch?.bind(
    return current;
   }catch(error){failure=error;if(error instanceof ModPackError&&error.code==='cancelled')throw error;}
   if(request!==latestRequest&&current)return current;
-  let fallback=current,kept=null;try{kept=await cache?.read();}catch{}
+  const beforeRead=current;
+  let fallback=beforeRead,kept=null;try{kept=await cache?.read();}catch{}
   if(kept&&kept.source===source.index&&kept.bytes instanceof Uint8Array&&kept.bytes.length<=limits.indexBytes){
    try{
     const value=accept(kept.bytes),revision=await sha256(kept.bytes);
@@ -142,6 +143,8 @@ export function createModCatalog({source,fetch:fetchImpl=globalThis.fetch?.bind(
    }catch{}
   }
   if(request!==latestRequest&&current)return current;
+  // A pending Browse can publish the first verified index during the cache read or digest.
+  if(current&&current!==beforeRead&&(!fallback||current.fetchedAt>=fallback.fetchedAt))fallback=current;
   if(!fallback)throw failure;
   const stale={...fallback,stale:true,error:failure.code??'network'};
   if(request===latestRequest){

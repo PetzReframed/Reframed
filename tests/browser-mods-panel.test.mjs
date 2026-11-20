@@ -111,6 +111,39 @@ test('catalog confirmation installs the reviewed plan and offers a fresh review 
  }finally{panel.close();}
 });
 
+test('Updates shows the selected download and replacements before updating the reviewed packs',async()=>{
+ const doc=panelDocument({AbortController}),body=doc.body;
+ const updates=['first','second'].map(id=>({id,name:id,installed:'1',latest:'2',bytes:100}));
+ const plans=[],installed=[];
+ const service={
+  state:()=>({active:[],packs:[],catalog:true}),browse:()=>({configured:true,projects:[]}),
+  checkUpdates:()=>({updates,notices:[]}),
+  plan:(id,version,{signal})=>new Promise(resolve=>plans.push({id,version,signal,resolve})),
+  install:(id,version,{approvedPlan})=>installed.push({id,version,approvedPlan})
+ };
+ const panel=createBrowserModsPanel({container:body,service,boot:{subscribe:()=>()=>{},setActive(){}},
+  i18n:{t:(key,args)=>key==='mods.plan.replace'||key==='mods.plan.download'?key+' '+args.packs:key,list:items=>items.join(', ')}});
+ const button=text=>body.find(e=>e.textContent===text),choose=id=>body.find(e=>e.dataset.modsRow===id).click();
+ const settle=()=>new Promise(resolve=>setImmediate(resolve));
+ const plan=id=>({root:id+'@2',downloadBytes:100,packs:[{key:'shared@2',name:'Shared'}, {key:id+'@2',name:id}],replaced:[id+'@1']});
+ try{
+  await panel.open();body.find(e=>e.dataset.modsTab==='updates').click();
+  button('mods.action.check').click();await settle();
+  choose('first');choose('second');await settle();
+  assert.equal(Boolean(button('mods.action.update')),false,'wait for the selected plan before offering Update');
+  assert.deepEqual(plans.map(p=>p.id),['first','second']);
+  assert.equal(plans[0].signal.aborted,true);
+  const reviewed=plan('second');
+  plans[1].resolve(reviewed);await settle();plans[0].resolve(plan('first'));await settle();
+  assert.ok(button('mods.plan.download Shared (shared@2), second (second@2)'));
+  assert.ok(button('mods.plan.replace second@1'));
+  assert.deepEqual(installed,[]);
+  button('mods.action.update').click();await settle();
+  assert.deepEqual(installed,[{id:'second',version:'2',approvedPlan:reviewed}]);
+  assert.equal(Boolean(body.find(e=>e.dataset.modsPlan)),false);
+ }finally{panel.close();}
+});
+
 for(const staleOutcome of ['success','failure'])test('Mods Browse keeps the newer Refresh and Details after an older '+staleOutcome,async()=>{
  const doc=panelDocument(),body=doc.body;
  const reads=[],detailReads=[];

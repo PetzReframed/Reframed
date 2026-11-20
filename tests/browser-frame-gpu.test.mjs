@@ -289,13 +289,13 @@ test('endpoint-only motion replaces the previous base and defers its own layer p
  assert.deepEqual(uploads(second,1),[second.base.buffer]);
  assert.deepEqual(uploads(second,1),[]);
  const deferred=uploads(second,2/3),layers=second.patch.layers;
- assert.equal(deferred.length,2+3*layers.length);
- assert.equal(deferred[0],second.patch.owner.buffer);
- assert.deepEqual(deferred.slice(2),[...layers.flatMap(l=>[l.color.buffer,l.under.buffer]),...layers.map(l=>l.mask.buffer)]);
+ // The endpoint changed the base. Both frames use the same resident moving-depth lookup.
+ const layerPlanes=[second.patch.owner.buffer,...layers.flatMap(l=>[l.color.buffer,l.under.buffer]),...layers.map(l=>l.mask.buffer)];
+ assert.deepEqual(deferred,layerPlanes);
  assert.deepEqual(uploads(second,1/3),[]);
  assert.deepEqual(uploads(first,1),[first.base.buffer]);
  const restored=uploads(second,1/3);
- assert.equal(restored.length,3+3*layers.length);assert.equal(restored[0],second.base.buffer);
+ assert.deepEqual(restored,[second.base.buffer,...layerPlanes]);
  gpu.dispose();
 });
 
@@ -947,6 +947,8 @@ test('the overlay names the backend only when the counters carry a note; both ru
  assert.ok(page.includes("availability.hidden(BROWSER_GPU_DRAWING_CONTROL)?null:createBrowserGpuDrawingSetting({storage:optionStorage,detect:()=>detectBrowserGpu(view)})")&&page.includes('gpuDrawing:gpuDrawingSetting,'),'hidden: the setting is never created and nothing is detected');
  assert.ok(host.includes('createBrowserFramePresenter(view,{gpuDrawing})')&&host.includes("case 'gpuDrawing':gpuDrawing?.choose(data.v);break;")&&host.includes('gpuDrawing:gpuDrawing?{available:gpuDrawing.available===true,chosen:gpuDrawing.chosen??null}:null,')&&host.includes('drawing:bridge.presenter.drawing()'));
  assert.ok(worker.includes("createBrowserGpuDrawingSetting({detect:()=>gpu?.available===true,storage:{getItem:()=>typeof gpu?.chosen==='boolean'?String(gpu.chosen):null,setItem:(_key,value)=>post({k:'gpuDrawing',v:value==='true'}),removeItem:()=>post({k:'gpuDrawing',v:null})}})")&&worker.includes('frameRate,rateOverlay,gpuDrawing,voiceFeedback,'));
- assert.ok(application.includes('{interpolation:uiConfiguration.frameInterpolation,gpuDrawing}')&&application.includes('drawing:presenter.drawing?.()??null')&&application.includes('{uiConfiguration,frameRate,rateOverlay,gpuDrawing,'));
+ assert.ok(application.includes('{interpolation:uiConfiguration.frameInterpolation,gpuDrawing}')&&application.includes('drawing:presenter.drawing?.()??null'));
+ const options=application.match(/createBrowserGeneralOptionsExtension\(\{([^}]+)\}\)/)?.[1].split(',')??[];
+ for(const name of ['uiConfiguration','frameRate','rateOverlay','gpuDrawing'])assert.ok(options.includes(name),'General Options receives '+name);
  assert.ok(read('petz/server.py').includes('"/browser-frame-gpu.js": ("browser-frame-gpu.js", "text/javascript; charset=utf-8"),')&&read('petz/server.py').includes('"/browser-gpu-detection.js": ("browser-gpu-detection.js", "text/javascript; charset=utf-8"),'),'the modules are served');
 });

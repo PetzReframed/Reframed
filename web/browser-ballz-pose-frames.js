@@ -101,7 +101,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
  // Diagnostics can keep an entry (and its previous/current snapshots) and
  // change coordinates even after the next capture. These sets retain neither.
  const continuousPairs=new WeakSet(),privateLocalSnapshots=new WeakSet(),exposed=new WeakSet();
- let hasExposedSnapshots=false;
+ let hasExposedSnapshots=false,inspectedActors;
  let privateWorkerCoordinates,reusableCoordinates;
  const nativeSlice=Uint8Array.prototype.slice,nativeSet=Uint8Array.prototype.set,nativeSubarray=Uint8Array.prototype.subarray;
  function ordinarySlice(source){
@@ -293,7 +293,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
     let copied=false;
     try{
      if(!hasExposedSnapshots||(!missingPoints(entry.previous)&&!missingPoints(snapshot))){
-      copied=remote.drawn(actor,entry.previous,snapshot,reusableCoordinates)===true&&reportsWorkerCopies;
+      copied=remote.drawn(actor,entry.previous,snapshot,reusableCoordinates,!inspectedActors?.has(actor))===true&&reportsWorkerCopies;
      }
     }
     finally{if(!copied)expose(entry);}
@@ -403,7 +403,12 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   // the coordinates private if the worker resumes with the next observation.
   stepArea(actor){const e=poses.get(actor);return e?.previous?ballzPoseStepArea(e.previous.bounds,e.current.bounds):null;},
   // Diagnostics can retain or mutate both snapshots of an actor's last step.
-  snapshots:actor=>{const entry=poses.get(actor);expose(entry);return entry??null;},
+  snapshots:actor=>{
+   const entry=poses.get(actor);
+   // During a draw its replica layout can escape here and remain mutable on later captures.
+   if(entry)(inspectedActors??=new WeakSet()).add(actor);
+   expose(entry);return entry??null;
+  },
   continuous:actor=>{const entry=poses.get(actor);return entryContinuous(entry,entry?.previous,entry?.current);},
   // The current pose's area, underlay and native pixels (regression checks).
   current:actor=>{const c=poses.get(actor)?.current;if(!c?.area)return null;return {...c.area,under:c.under,native:c.native,destination:c.destination,ox:c.ox,oy:c.oy,local:c.ballzBefore!==null};},

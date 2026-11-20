@@ -57,7 +57,7 @@ function restorePackedRows(raw,info,line,bytes,first,last){
  return true;
 }
 
-export function createBrowserBallzPoseReplica(){
+export function createBrowserBallzPoseReplica({clonedGlobals=false}={}){
  const nodes=new Map(),numbers=new Set(),refused=new Set(),named=new Set(),blocks=new Map(),views=new Map();
  const heap=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size),firstToken:FIRST_TOKEN,unresolvedPointer(word){
   if(numbers.has(word))return word;
@@ -143,11 +143,17 @@ export function createBrowserBallzPoseReplica(){
    raw.set(view,layout[i+2]);
   }
  }
+ function applyGlobal(name,value){
+  const now=value&&typeof value==='object'?(value.node===undefined?value.value:nodes.get(value.node)?.kind==='loose'?node(value.node).raw:reference(value)):value;
+  if(!Object.hasOwn(world,name)||world[name]!==now)Object.defineProperty(world,name,{value:now,writable:true,configurable:true,enumerable:false});
+ }
  function globals(job){
-  for(const [name,value] of Object.entries(job.globals)){
-   const now=value&&typeof value==='object'?(value.node===undefined?value.value:nodes.get(value.node)?.kind==='loose'?node(value.node).raw:reference(value)):value;
-   if(!Object.hasOwn(world,name)||world[name]!==now)Object.defineProperty(world,name,{value:now,writable:true,configurable:true,enumerable:false});
-  }
+  const values=job.globals;
+  if(clonedGlobals&&values!==null&&typeof values==='object'){
+   // The worker receives structured-cloned data. Learning answers may add or
+   // replace keys between draws, so enumerate the live message on each pass.
+   for(const name in values)if(Object.hasOwn(values,name))applyGlobal(name,values[name]);
+  }else for(const [name,value] of Object.entries(values))applyGlobal(name,value);
  }
  function mapping(job){
   const destination=reference(job.destination),bytes=heap.bytes(destination),d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),ox=d.getInt32(0xc,true),oy=d.getInt32(0x10,true),info=job.bitmap;

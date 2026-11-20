@@ -98,7 +98,7 @@ export function createBrowserBallzPoseDrawer({toGame,toPage,now=()=>performance.
    const old=detach(job.pet,p);
    p.job=job;
    // An ordered game port can refer to the immediately preceding endpoint, including
-   // one whose queued draws were superseded. Keep only the two coordinate planes.
+   // one whose queued draws were superseded. Its optional layout is independent of the recycled packet.
    const prior=p.endpoint;
    let missing=false;
    if(job.aFrom!==undefined){
@@ -106,12 +106,22 @@ export function createBrowserBallzPoseDrawer({toGame,toPage,now=()=>performance.
      job.a={...job.a,frame:prior.frame,points:prior.points};
     }else missing=true;
    }
-   p.endpoint=job.keepEndpoint?{sequence:job.sequence,frame:job.b.frame,points:job.b.points}:null;
+   let missingLayout=false;
+   if(job.layoutFrom!==undefined){
+    if(prior?.layout&&prior.sequence===job.layoutFrom&&job.sequence===prior.sequence+1)job.layout=prior.layout;
+    else missingLayout=true;
+   }
+   p.endpoint=job.keepEndpoint?{sequence:job.sequence,frame:job.b.frame,points:job.b.points,
+    layout:job.keepLayout||job.layoutFrom!==undefined?job.layout:undefined}:null;
    // A copy the replica learned after this job's bytes were taken has no bytes in it: the job only teaches.
    const late=behind(p,job);
    try{learn(p,job.learned);}finally{if(old)recycle(old);}
    if(p.job!==job){recycle(job);return;}
-   if(missing){counts.dropped++;recycle(job);return;}
+   if(missing||missingLayout){
+    counts.dropped++;
+    try{if(missingLayout)toGame({k:'layoutMissing',pet:job.pet});}finally{recycle(job);}
+    return;
+   }
    if(late){counts.learning++;job.left=1;study(job.pet,p,job);return;}
    const phases=job.phases,count=phases.length;
    job.left=count+(job.verify?1:0);

@@ -393,13 +393,13 @@ test('unbinding a window releases its early pixel header while retaining another
  const {view,canvas,run}=fixture(),presenter=createBrowserFramePresenter(view),backing=canvas(40,30),visible=canvas(40,30),otherBacking=canvas(40,30),otherVisible=canvas(40,30),retired=sample(5,'1:7'),live=sample(6,'2:8');
  const originalSet=Map.prototype.set;let held;
  // Observe only the real presenter's early-header owner; all writes delegate unchanged.
- Map.prototype.set=function(key,value){if(key===visible&&value===retired.header)held=this;return originalSet.call(this,key,value);};
+ Map.prototype.set=function(key,value){if(key===visible&&value?.poses===retired.header)held=this;return originalSet.call(this,key,value);};
  try{
   presenter.bind(backing,visible);presenter.bind(otherBacking,otherVisible);run(0);
   presenter.submitPoses(visible,retired.header);presenter.submitPoses(otherVisible,live.header);
-  assert.ok(held,'header arrives before its bitmap');assert.equal(held.get(visible),retired.header);assert.equal(held.get(otherVisible),live.header);
+  assert.ok(held,'header arrives before its bitmap');assert.equal(held.get(visible).poses,retired.header);assert.equal(held.get(otherVisible).poses,live.header);
   presenter.unbind(backing);presenter.unbind(backing);
-  assert.equal(held.has(visible),false,'retired visible no longer owns its header and pixel arrays');assert.equal(held.get(otherVisible),live.header,'another window keeps its own early header');
+  assert.equal(held.has(visible),false,'retired visible no longer owns its header and pixel arrays');assert.equal(held.get(otherVisible).poses,live.header,'another window keeps its own early header');
   presenter.submit(otherVisible,canvas(40,30),null,6);run(0);
   assert.deepEqual(otherVisible.puts.map(p=>p.bytes),[hex(composeBrowserFramePoses(live.header,1/3))]);assert.equal(visible.puts.length,0);assert.equal(held.size,0);
  }finally{Map.prototype.set=originalSet;presenter.dispose();}

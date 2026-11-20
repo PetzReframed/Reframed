@@ -577,6 +577,9 @@ def run(browser, origin, runtime, out, fixtures, host, served, restore_skin_only
         assert not any('toy-box' in p or 'broken' in p for p in asked), asked
         page.screenshot(path=str(out / 'desktop-updates.png'))
         choose('Night Case')
+        update_plan = panel.locator('[data-mods-plan]').inner_text()
+        assert 'Night Case' in update_plan and key['night2'] in update_plan, update_plan
+        assert key['night'] in panel.inner_text() and key['night'] in store()['active']
         button('Update').click()
         settle(120000)
         state = store()

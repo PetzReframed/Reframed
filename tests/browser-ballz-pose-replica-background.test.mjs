@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {BallzPoseMissing} from '../web/browser-ballz-pose-replica.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createBrowserBallzPoseDrawer} from '../web/browser-ballz-pose-drawer.js';
@@ -16,9 +17,9 @@ const factory=new Function('createNativeBallzDrawing',...names,'Set','Uint8Array
  source.replace(/^import .*;\r?$/gm,'').replace(/^export /gm,'')+'\nreturn createBrowserBallzPoseReplica;');
 const colourBytes=colour=>[colour&255,colour>>8&255,colour>>16&255];
 
-function fixture(width,height,topDown,SetType=Set,onLearn=null,ByteArray=Uint8Array){
+function fixture(width,height,topDown,SetType=Set,onLearn=null,ByteArray=Uint8Array,replicaOptions){
  let draw=()=>{},active=null,next=4,constructed=0;
- const replica=factory(world=>{constructed++;return {draw:(...args)=>draw(world,...args)};},...values,SetType,ByteArray)();
+ const replica=factory(world=>{constructed++;return {draw:(...args)=>draw(world,...args)};},...values,SetType,ByteArray)(replicaOptions);
  const added=[],saved=[],palette=new Uint8Array(1024),destination=new Uint8Array(32);
  new DataView(destination.buffer).setInt32(0xc,1,true);new DataView(destination.buffer).setInt32(0x10,2,true);
  function learn(id,kind,bytes){added.push(bytes);saved.push(bytes.slice());const chunk={added:[{id,kind,length:bytes.length,bytes}],named:[]};replica.learn(chunk);onLearn?.(chunk);return {node:id,offset:0,length:bytes.length};}
@@ -54,6 +55,29 @@ function fixture(width,height,topDown,SetType=Set,onLearn=null,ByteArray=Uint8Ar
  }
  return {replica,first,bitmap,palette,render,select:shape=>{active=shape;},setDraw:fn=>{draw=fn;},job,constructed:()=>constructed};
 }
+
+test('worker-cloned pose globals avoid entry-pair arrays and still read learning updates on each draw',()=>{
+ for(const clonedGlobals of [false,true]){
+  const f=fixture(2,1,true,Set,null,Uint8Array,{clonedGlobals}),job=structuredClone(f.job());
+  for(let i=0;i<8;i++)job.globals['global'+(0x660001+i).toString(16)]=i;
+  const {globals}=job,old=Object.entries,counts=[],colours=[19,42,93],published=[];
+  f.setDraw(world=>world.global663488.set([world.global660001,2,3],0));
+  try{
+   Object.entries=function(value){
+    const entries=old(value);if(value===globals)counts.push(entries.length);
+    return entries;
+   };
+   for(const [i,t] of [1/3,2/3,1].entries()){
+    Object.assign(globals,{global660001:colours[i]});
+    const pose=f.replica.render(job,t,true);
+    published.push([[...pose.pixels.slice(0,3)],[...pose.mask]]);
+   }
+  }finally{Object.entries=old;}
+  assert.deepEqual(published,colours.map(c=>[[c,2,3],[1,0]]));
+  assert.equal(f.replica.blank(),true);
+  assert.deepEqual(counts,clonedGlobals?[]:[10,10,10]);
+ }
+});
 
 test('replica verification skips copied endpoint word writes across full and partial heap packets',()=>{
  const f=fixture(2,1,true),area={left:-1,top:-2,width:2,height:1},counts=[];
@@ -274,4 +298,55 @@ test('a bounded pose packet replays its native checkpoint on a fresh replica',as
  assert.deepEqual([result.actor,result.sequence,result.width,result.height,result.drawMilliseconds.length],[40,73,2,3,2]);
  const wrong=()=>factory(w=>({draw(){w.global663488.set([20,40,61]);}}),...values,Set,Uint8Array)();
  assert.throws(()=>replayPosePacket(text,wrong),/checkpoint mismatch/);
+});
+
+test('the native pose worker opts in when a cloned game-port job reaches its renderer',async t=>{
+ const turns=[],page=[],game=[],chunks=[],f=fixture(2,1,true,Set,c=>chunks.push(...c.added));
+ class ManualChannel{
+  constructor(){this.port1={};this.port2={postMessage:()=>turns.push(()=>this.port1.onmessage())};}
+ }
+ const worker={postMessage:m=>page.push(m)},port={postMessage:m=>game.push(m)};
+ for(const [key,value] of Object.entries({self:worker,MessageChannel:ManualChannel})){
+  const old=Object.getOwnPropertyDescriptor(globalThis,key);
+  Object.defineProperty(globalThis,key,{configurable:true,value});
+  t.after(()=>{if(old)Object.defineProperty(globalThis,key,old);else delete globalThis[key];});
+ }
+ await import('../web/browser-ballz-pose-worker.js?cloned-globals-port');
+ assert.equal(page[0].k,'ready');worker.onmessage({data:{k:'port',port}});
+ const packet=f.job();
+ // The public worker still visits globals and the heap on an offscreen pose,
+ // but this tiny packet does not need a full retail Ballz drawing receiver.
+ packet.b.bounds={field0:100,field4:100,field8:102,fieldc:101};
+ const job=structuredClone({...packet,k:'job',sequence:1,pet:3,phases:[0.5],learned:{added:chunks,named:[],upTo:[chunks.length,0]}});
+ const entries=Object.entries;let enumerations=0;
+ try{
+  Object.entries=function(value){if(value===job.globals)enumerations++;return entries(value);};
+  port.onmessage({data:job});while(turns.length)turns.shift()();
+ }finally{Object.entries=entries;}
+ assert.deepEqual(game.map(m=>m.k),['ready','recycle']);
+ assert.equal(enumerations,0);
+});
+
+test('learning answers add and replace pose globals before retry and skip inherited entries',()=>{
+ const f=fixture(2,1,true,Set,null,Uint8Array,{clonedGlobals:true}),queue=[],sent=[],seen=[],outputs=[];
+ const drawer=createBrowserBallzPoseDrawer({createReplica:()=>f.replica,now:()=>0,defer:fn=>queue.push(fn),toPage:m=>outputs.push(m),toGame:m=>sent.push(m)});
+ const job={...f.job(),k:'job',sequence:1,pet:1,phases:[0.5],learned:{added:[],named:[],upTo:[0,0]}};
+ job.globals.global660001=11;
+ Object.setPrototypeOf(job.globals,{global660005:55});
+ f.setDraw(world=>{
+  assert.equal(Object.hasOwn(world,'global660005'),false);
+  if(!Object.hasOwn(world,'global660002'))throw new BallzPoseMissing('global','global660002');
+  seen.push([world.global660001,world.global660002]);
+  world.global663488.set([world.global660001,world.global660002,3],0);
+ });
+ drawer.receive(job);while(queue.length)queue.shift()();
+ assert.deepEqual(sent,[{k:'need',pet:1,globals:['global660002']}]);
+ drawer.receive({k:'answer',pet:1,added:[],named:[],upTo:[0,0],globals:{global660001:22,global660002:33}});
+ assert.deepEqual(sent.map(m=>m.k),['need','learned','recycle']);assert.deepEqual(seen,[[22,33]]);
+ // The next packet omits both scalar globals. The existing replica keeps
+ // their learned world values; omission is not a wire-level deletion.
+ drawer.receive({...f.job(),k:'job',sequence:2,pet:1,phases:[0.5],learned:{added:[],named:[],upTo:[0,0]}});while(queue.length)queue.shift()();
+ assert.deepEqual(seen,[[22,33],[22,33]]);assert.equal(outputs.length,1);
+ assert.deepEqual([...outputs[0].pixels.slice(0,3)],[22,33,3]);assert.deepEqual([...outputs[0].mask],[1,0]);
+ assert.ok(f.replica.blank());
 });

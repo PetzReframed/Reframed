@@ -2,6 +2,14 @@
   "summary": "Custom playscenes, game display, controls and pet saves",
   "changes": [
     {
+      "type": "fix",
+      "message": "If Refresh fails while the Mods list is opening, the latest verified list stays available."
+    },
+    {
+      "type": "tweak",
+      "message": "Selecting a mod in Updates shows the full download and the packs it will replace before you click Update."
+    },
+    {
       "type": "tweak",
       "message": "The game draws room updates with fewer WebAssembly calls, including clipped updates that cover only part of the screen."
     },

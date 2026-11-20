@@ -17,9 +17,28 @@ import {createOddballzStateMachine,setOddballzState,tickOddballzState} from '../
 import {createOddballzRandom} from '../web/oddballz/raster.js';
 import {expectedWalretHatch,expectedWalretPixels} from './oddballz-walret-hatch-reference.mjs';
 import {createOddballzWorld,resizeOddballzWorld,sortOddballzSprites} from '../web/oddballz/world.js';
-import {oddballzCrateRects,takeOddballzEgg,updateOddballzFunnel,openOddballzFunnel,oddballzOnCrate} from '../web/oddballz/egg.js';
+import {oddballzCrateRects,takeOddballzEgg,updateOddballzFunnel,openOddballzFunnel,oddballzOnCrate,sampleOddballzSpriteFlags,updateOddballzEgg} from '../web/oddballz/egg.js';
 
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+
+test('loose egg handles secondary owner release and a signaled throw once per edge',()=>{
+ const stage={width:640,height:480},events=[],cursors=[];
+ const w={stage,shelf:{rect:{left:0,top:0,right:100,bottom:70}},shell:createOddballzShell(stage),
+  event:id=>events.push(id),cursor:(id,force)=>cursors.push([id,force])};
+ const egg=createOddballzSprite(14);
+ setOddballzSpriteRect(egg,{left:210,top:210,right:230,bottom:230},stage);
+ egg.friction=ODDBALLZ_SPRITE_PHYSICS.eggFriction;
+ egg.field7e35=1;sampleOddballzSpriteFlags(egg);
+ assert.equal(egg.heldRight,1);
+ egg.field7e37=1;sampleOddballzSpriteFlags(egg);
+ egg.speed=10;updateOddballzEgg(egg,w);
+ assert.deepEqual([egg.heldRight,egg.speed,events],[0,0,[40]]);
+ egg.field7e39=1;sampleOddballzSpriteFlags(egg);
+ egg.speed=60;updateOddballzEgg(egg,w);
+ assert.deepEqual(events,[40,41]);assert.equal(egg.speed,57);
+ egg.field7e39=1;sampleOddballzSpriteFlags(egg);updateOddballzEgg(egg,w);
+ assert.deepEqual(events,[40,41]);assert.deepEqual(cursors,[[0,0],[0,0]]);
+});
 
 test('Shelf depth reads only ShlfA and follows relocation and resize without changing crate slots',()=>{
  const names=[],base={left:-7,top:3,right:93,bottom:63,width:100,height:60};

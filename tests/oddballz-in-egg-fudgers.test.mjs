@@ -69,3 +69,20 @@ test('public no-body startup remains without installed controllers or scale cons
  const f=fixture();f.w.cat.being=null;delete f.w.catSprite.fudgers;enter(f);
  assert.equal(f.w.cat.being,null);assert.equal(f.w.catSprite.fudgers,undefined);assert.equal(f.w.shapePercentages[7],55);assert.equal(f.held.holder,'cat');assert.equal(f.calls(),1);
 });
+
+test('global egg re-centers a tilted hidden body after the in-egg entry and requires each used bank',()=>{
+ for(const missing of [false,true]){
+  const f=fixture(),{w,c,banks}=f;
+  // The wobble gate is read immediately after the in-egg interpreter step.
+  w.random.next=()=>{
+   c.body.state[10]=19;c.body.state[11]=-7;c.sprite.swing=1;
+   banks[2].setNow(19);banks[1].setNow(-7);
+   if(missing)delete banks[1];
+   return 100;
+  };
+  if(missing)assert.throws(()=>enter(f),TypeError);else enter(f);
+  assert.equal(w.cat.sm.state,84);assert.equal(c.sprite.swing,0);
+  assert.deepEqual([banks[2].alignmentValue,banks[2].alignmentFrames,banks[2].mode],[0,5,3]);
+  if(!missing)assert.deepEqual([banks[1].alignmentValue,banks[1].alignmentFrames,banks[1].mode],[0,5,3]);
+ }
+});

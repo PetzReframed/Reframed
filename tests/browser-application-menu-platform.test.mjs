@@ -74,6 +74,39 @@ test('original Import From and Select Skinz captions follow their MENU120 rows',
  binding.dispose();h.destroyMenu(handle);
 });
 
+test('Import From displays six localized choices and preserves native captions, commands and restrictions',async t=>{
+ const {api,handle}=await menuResourceFixture(t),h=api.hostServices,f=fixture(),hwnd={},sent=[];
+ f.binding.dispose();
+ const menu=h.getSubMenu(h.getSubMenu(handle,0),1);
+ const originals=['Dogz 1.0...','Catz 1.0...','Petz II...','Petz 3...'];
+ const ids=[20036,20037,20038,20039,61101,61100],captions=['Dogs','Cats','Two','Three','Four','Five'];
+ const keys=['dogz_1_0','catz_1_0','petz_ii','petz_3','petz_4','petz_5'].map(key=>'menu.file.import_from.'+key);
+ const messageKeys=ids.slice(0,4).map(id=>'native.main.menu.120.command.'+id).concat('menu.file.importFrom.petz4','menu.file.importFrom.petz5');
+ const messages=Object.fromEntries(messageKeys.map((key,i)=>[key,captions[i]]));
+ let imports=0;
+ function mount(uiConfiguration={}){
+  return createBrowserApplicationMenuPlatform(api,{i18n:createBrowserI18n({messages}),uiConfiguration,importPet:()=>imports++,sendMessage:(...args)=>sent.push(args)}).attachMenu(handle,f.root,hwnd);
+ }
+ function open(){
+  f.root.children.find(row=>row.dataset.uiControl==='menu.file').fire('click');
+  const panel=f.panel(),popup=panel.children.find(row=>row.dataset.uiControl==='menu.file.import_from'),index=panel.children.indexOf(popup);
+  popup.fire('click');return panel.children[index].children;
+ }
+ const binding=mount();
+ assert.deepEqual(open().map(row=>[row.textContent,row.dataset.uiControl,row.dataset.uiCommand]),ids.map((id,i)=>[captions[i],keys[i],String(id)]));
+ assert.deepEqual(api.menuItems(menu).map(row=>row.text),originals);
+ for(const [i,id] of ids.slice(0,5).entries()){open()[i].fire('click');assert.deepEqual(sent.at(-1),[hwnd,0x111,id,0]);}
+ open()[5].fire('click');assert.equal(imports,1);
+ h.modifyMenuA(menu,20036,0,20036,originals[0]);assert.equal(open()[0].textContent,originals[0]);
+ binding.dispose();
+ const restricted=mount({hidden:[keys[1],'command.61101'],disabled:['command.20039','toolbar.import_pet']});
+ const rows=open();assert.deepEqual(rows.map(row=>row.dataset.uiCommand),['20036','20038','20039','61100']);
+ assert.deepEqual(rows.map(row=>row.textContent),[originals[0],captions[2],captions[3],captions[5]]);
+ assert.deepEqual(rows.map(row=>row.disabled),[false,false,true,true]);
+ const count=sent.length;rows[2].fire('click');rows[3].fire('click');assert.equal(sent.length,count);assert.equal(imports,1);
+ restricted.dispose();h.destroyMenu(handle);
+});
+
 test('native MENU120 display rejects mismatched resource identities and leaves unauthored menus literal',{concurrency:false},async t=>{
  const {api,handle}=await menuResourceFixture(t),f=fixture(),root=f.root;f.binding.dispose();
  const mount=resources=>createBrowserApplicationMenuPlatform(resources,{i18n:createBrowserI18n({messages:menuMessages}),sendMessage:()=>{}}).attachMenu(handle,root,{});

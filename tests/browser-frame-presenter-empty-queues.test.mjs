@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from '../web/browser-frame-motion.js';
-import {createBrowserFrameProducer} from '../web/browser-frame-producer.js';
+import {createBrowserFrameProducer,carryBrowserFrameOverlays} from '../web/browser-frame-producer.js';
 import {createBrowserFrameGpu} from '../web/browser-frame-gpu.js';
 import {browserFramePhaseRate} from '../web/browser-game-speed.js';
 import {browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowserBallzPoseLink} from '../web/browser-ballz-pose-link.js';
@@ -12,10 +12,10 @@ import {browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowser
 const source=readFileSync(new URL('../web/browser-frame-presenter.js',import.meta.url),'utf8');
 const start=source.indexOf('export function createBrowserFramePresenter');
 assert.ok(start>=0);
-const marker='let gpu=null,unsubscribeGpu=null,disposed=false,ownedPoseWorker=null,ownedPoseLink=null;';
+const marker='return api;';
 assert.equal(source.split(marker).length,2);
 const body=source.slice(start).replace('export function','function').replace(marker,'observeQueues(waiters,()=>overlays,takeDirectRecords);'+marker);
-const dependencies={composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases,createBrowserFrameProducer,createBrowserFrameGpu,browserFramePhaseRate,browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowserBallzPoseLink};
+const dependencies={composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases,createBrowserFrameProducer,carryBrowserFrameOverlays,createBrowserFrameGpu,browserFramePhaseRate,browserBallzPoseWorkerAllowed,createBrowserBallzPoseWorker,createBrowserBallzPoseLink};
 const factory=new Function(...Object.keys(dependencies),'queueMicrotask','observeQueues',body+';return createBrowserFramePresenter;');
 
 function fixture(scheduleMicrotask=queueMicrotask){

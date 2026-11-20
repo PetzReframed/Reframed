@@ -625,6 +625,48 @@ function setupV2(files){
  f.replace=(entry,value)=>{const body=Buffer.from(JSON.stringify(value)),sha256=createHash('sha256').update(body).digest('hex');Object.assign(entry,{sha256,file:sha256+'.json',size:body.length});f.bodies.set('/bundle/'+entry.file,body);};
  return f;
 }
+test('opening verified startup packets indexes resource rows without allocating per-object key arrays',async()=>{
+ const name='stock.bin',f=setupV2({[name]:Buffer.from([11,22,33,44])});
+ const rows=Array.from({length:32},(_,rowIndex)=>({rowIndex,encoded:{$nativeBytes:[name,rowIndex%4,1]}}));
+ const packet={rows};f.replace(f.entries[0],packet);
+ const keys=Object.keys;let arrays=0,bundle;
+ Object.keys=function(value){
+  if(value&&(Object.hasOwn(value,'rowIndex')||Object.hasOwn(value,'$nativeBytes')))arrays++;
+  return keys(value);
+ };
+ try{bundle=await openNativeApplicationBundle(f.options);}finally{Object.keys=keys;}
+ await bundle.loadModules();
+ const restored=bundle.payload().breeds.rows;
+ for(const [index,row] of restored.entries()){
+  assert.equal(row.encoded[0],[11,22,33,44][index%4]);
+  assert.equal(row.encoded,restored[index%4].encoded);
+ }
+ assert.equal(arrays,0,'32 parsed resource rows and 32 validated reference objects');
+});
+test('startup reference collection ignores inherited enumerable fields without reading them',async()=>{
+ const f=setupV2({'room.bin':Buffer.from([73])});
+ f.replace(f.entries[0],{fixtureResource:{encoded:{$nativeBytes:['room.bin',0,1]}}});
+ const inherited={get inheritedField(){assert.fail('inherited field must not be visited');}};
+ // Limit the prototype change to this parsed row and its marker.
+ const parse=JSON.parse;
+ JSON.parse=function(...args){
+  const value=Reflect.apply(parse,this,args);
+  if(value?.fixtureResource){
+   Object.setPrototypeOf(value.fixtureResource,inherited);
+   Object.setPrototypeOf(value.fixtureResource.encoded,inherited);
+  }
+  return value;
+ };
+ let bundle;
+ try{bundle=await openNativeApplicationBundle(f.options);}finally{JSON.parse=parse;}
+ await bundle.loadModules();assert.deepEqual(bundle.payload().breeds.fixtureResource.encoded,Uint8Array.of(73));
+});
+test('startup reference collection rejects extra JSON keys including an own __proto__ property',async()=>{
+ const f=setupV2({'room.bin':Buffer.from([11])});
+ f.replace(f.entries[0],{encoded:{$nativeBytes:['room.bin',0,1],['__proto__']:null}});
+ await assert.rejects(openNativeApplicationBundle(f.options),/Missing native application resource bytes/);
+});
+
 test('startup hands off the verified Case skin only from a spent single-owner suitcase',async t=>{
  const bytes=Buffer.from([66,77,1,2,3]),sha=createHash('sha256').update(bytes).digest('hex');
  const url=new URL('../web/native-case-resources.js',import.meta.url);

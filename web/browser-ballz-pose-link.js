@@ -25,7 +25,7 @@ export function createBrowserBallzPoseWorker(view){
 // game. listen(fn,onFailure) returns an unsubscribe; onFailure is called once
 // when the link ends, or immediately if it already ended. The port stays borrowed.
 export function createBrowserBallzPoseLink({request=()=>{}}={}){
- const listeners=new Set();let port=null,ready=false,dead=false,asked=false,endpointReuse=false;
+ const listeners=new Set();let port=null,ready=false,dead=false,asked=false,endpointReuse=false,layoutReuse=false;
  function fail(){
   if(dead)return;dead=true;ready=false;
   const ended=[...listeners];listeners.clear();
@@ -34,7 +34,7 @@ export function createBrowserBallzPoseLink({request=()=>{}}={}){
  }
  function message(event){
   const data=event.data;if(!data||typeof data.k!=='string'||dead)return;
-  if(data.k==='ready'){ready=true;endpointReuse=data.endpointReuse===true;return;}
+  if(data.k==='ready'){ready=true;endpointReuse=data.endpointReuse===true;layoutReuse=data.layoutReuse===true;return;}
   if(data.k==='failed'){fail();return;}
   if(data.k!=='pose')for(const entry of listeners)entry.fn(data);
  }
@@ -53,7 +53,7 @@ export function createBrowserBallzPoseLink({request=()=>{}}={}){
   const proto=Object.getPrototypeOf(port),post=Object.getOwnPropertyDescriptor(proto??{},'postMessage')?.value;
   return Boolean(post&&((post===workerPost&&proto===globalThis.Worker?.prototype)||(post===portPost&&proto===globalThis.MessagePort?.prototype)));
  }
- const link=Object.freeze({attach,reportsCopies:true,get endpointReuse(){return canReuse();},want(){if(asked||dead)return;asked=true;try{request(link);}catch{fail();}},live:()=>ready&&!dead,
+ const link=Object.freeze({attach,reportsCopies:true,get endpointReuse(){return canReuse();},get layoutReuse(){return layoutReuse&&canReuse();},want(){if(asked||dead)return;asked=true;try{request(link);}catch{fail();}},live:()=>ready&&!dead,
   listen(fn,onFailure){if(dead){onFailure?.();return ()=>{};}const entry={fn,onFailure};listeners.add(entry);return ()=>listeners.delete(entry);},fail,
   post(message,transfer=[]){if(!ready||dead)return;try{
    const post=port.postMessage;

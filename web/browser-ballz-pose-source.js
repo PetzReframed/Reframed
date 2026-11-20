@@ -171,6 +171,8 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
  // comparison is asked for until the worker reports that job or a later one compared (a job can be replaced or
  // dropped before it is drawn).
  function sent(part){const p=byId.get(part.pet);if(!p)return;if(part.learned.upTo[0]>=p.sent[0])p.sent=part.learned.upTo;if(part.verify&&p.verify){p.verify=false;p.from=part.sequence;}}
+ // Losing an ordered layout reference schedules a complete verified job.
+ function retryLayout(id){const p=byId.get(id);if(p){p.verify=true;return p.layout;}}
  function verified(id,sequence){const p=byId.get(id);if(p&&p.from&&sequence>=p.from)p.from=0;}
  const petId=(actor,ballz)=>{const p=pets.get(actor);return p&&p.ballz===ballz&&!p.gone?p.id:undefined;};
  // The pet is learned from nothing, under a new number, at its next capture (its replica drew a pose that was not
@@ -233,5 +235,5 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
   const news=learned(p,false);
   return {pet:p.id,sequence:++p.sequence,...roots,bitmap,globals,buffer,layout,learned:news,verify:p.verify||p.from>0||p.sequence%VERIFY===0};
  }
- return {capture,settle,sent,verified,answer,recordLocks,petId,reset,expired,recycle,stats:actor=>{const p=pets.get(actor);return p?{id:p.id,copies:p.byNode.size,bytes:p.total??0,names:p.named.length}:null;}};
+ return {capture,settle,sent,verified,retryLayout,answer,recordLocks,petId,reset,expired,recycle,stats:actor=>{const p=pets.get(actor);return p?{id:p.id,copies:p.byNode.size,bytes:p.total??0,names:p.named.length}:null;}};
 }

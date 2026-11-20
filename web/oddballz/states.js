@@ -302,7 +302,7 @@ export function applyOddballzBaseResponse(w,input){
   if(cat.sm.state===ODDBALLZ_STATE.inEgg&&w.canHatch(w.egg.code)){
    cat.transformationPacket=p; // The same +9261 packet used by the transformation responses.
    clearOddballzScript(cat.being.sprite,1,cat.being.body);
-   setState(w,ODDBALLZ_STATE.exitEgg);
+   setLocalStateAndAlign(w,ODDBALLZ_STATE.exitEgg);
   }
   return;
  }
@@ -641,6 +641,12 @@ export function enterOddballzMagnetContact(w){
 }
 function setLocalStateAndAlign(w,next){
  setState(w,next);
+ // 10c0:3b0e tests the requested state after it enters. These four
+ // handlers retain their own swing and angle controls on return.
+ if(next===35||next===36||next===37||next===11)return;
+ // Filmstrip-only startup has no Cat body. Script-only stand-ins have
+ // no controller bank. A present bank still has to supply each used axis.
+ if(!w.cat.being?.sprite.fudgers)return;
  const {sprite,body}=w.cat.being;
  if(body.state[10]||body.state[11]){
   sprite.swing=0;
@@ -760,7 +766,7 @@ function globalHandler(w,state,enter,leave){
  if(state===37){if(enter)enterOddballzScary(w,next=>setLocalStateAndAlign(w,next),next=>setOddballzGlobal(w,next));return;}
  if(state===13)return stepOddballzAffectionate(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
  if(state===23)return stepOddballzJumpOnAndRide(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
- if(state===ODDBALLZ_GLOBAL.idling&&w.processCatEvents&&w.foodOwners)return stepOddballzIdle(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
+ if(state===ODDBALLZ_GLOBAL.idling&&w.processCatEvents&&w.foodOwners)return stepOddballzIdle(w,enter,leave,next=>setLocalStateAndAlign(w,next),next=>setOddballzGlobal(w,next));
  if(state===29)return stepOddballzGlobalSinging(w,enter,next=>setState(w,next));
  if(state===3)return stepOddballzEating(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
  if(state===4)return stepOddballzLollipopEating(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
@@ -795,12 +801,12 @@ function globalHandler(w,state,enter,leave){
  if(state===7)return stepOddballzGlobalNavigation(w,enter,leave);
  if(state===ODDBALLZ_GLOBAL.resting)return stepOddballzGlobalResting(w,enter,leave,next=>setState(w,next));
  // 1a22 supplies the age timer and slider read by lazyWatch at entry.
- if(state===ODDBALLZ_GLOBAL.lazy&&w.cat.ageTicks!==undefined)return stepOddballzGlobalLazy(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
+ if(state===ODDBALLZ_GLOBAL.lazy&&w.cat.ageTicks!==undefined)return stepOddballzGlobalLazy(w,enter,leave,next=>setLocalStateAndAlign(w,next),next=>setOddballzGlobal(w,next));
  if(state===15)return stepOddballzGlobalPlaying(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
  if(state===12)return stepOddballzGlobalGrooming(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
  if(state===35){if(enter)setState(w,0x5c);return;}
  if(state===26&&(enter?w.cat.field9273===243||w.cat.field9273===244||restoredActions.has(w.cat.field9273)||learnedTrickAction(w.cat.field9273)!==undefined:w.cat.sm.state===0x4f)){
-  if(enter)setState(w,0x4f);
+  if(enter)setLocalStateAndAlign(w,0x4f);
   else if(leave){
    const banks=w.cat.being.sprite.fudgers;
    resetCatBodyControllers(banks);
@@ -916,9 +922,9 @@ function stateHandler(w,state,enter,leave){
  switch(state){
   case 0:return;
   case 23:return stepOddballzNavigationSearch(w,enter,leave);
-  case 24:return stepOddballzBeginLocomotion(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
+  case 24:return stepOddballzBeginLocomotion(w,enter,leave,next=>setLocalStateAndAlign(w,next),next=>setOddballzGlobal(w,next));
   case 25:return stepOddballzLocomotion(w,enter,leave,next=>{
-   if((w.cat.gs.state===42&&(next===70||next===71))||(w.cat.gs.state===16&&next===4)||(w.cat.gs.state===20&&next===24)||(w.cat.gs.state===28&&next===85))setLocalStateAndAlign(w,next);else setState(w,next);
+   if(next===27||(w.cat.gs.state===42&&(next===70||next===71))||(w.cat.gs.state===16&&next===4)||(w.cat.gs.state===20&&next===24)||(w.cat.gs.state===28&&next===85))setLocalStateAndAlign(w,next);else setState(w,next);
   },next=>setOddballzGlobal(w,next));
   case 54:return stepOddballzSwatting(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
   case 55:return stepOddballzMayEndSwatting(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
@@ -1574,7 +1580,7 @@ function globalEgg(w,enter,leave){
  if(request!==0)return;
  if(!cat.inEgg){setLocalStateAndAlign(w,ODDBALLZ_STATE.enterEgg);return;}
  if(egg.holder===null)w.moveEgg(Math.trunc((stage.width-0)/2)+0,Math.trunc((stage.height-0)/2)+0);
- setState(w,ODDBALLZ_STATE.inEgg);
+ setLocalStateAndAlign(w,ODDBALLZ_STATE.inEgg);
 }
 
 // 10d8:0bd3..0f3c, local 85. Retry the approach if the player moved the Shelf.
@@ -1670,7 +1676,11 @@ function inEgg(w,enter,leave){
  const fear=cat.sliders===undefined?cat.fear:s16(cat.sliders[7].value);
  // (Port's limit: an egg whose creature the port cannot draw yet stays shut; w.canHatch.)
  // 10d8:05eb checks type 14 through 10c0:4cd4: physical +5b, then +100 (held).
- if(c!==0&&(fear<50||!w.retail||w.debugWord)&&!(egg.field5b&&egg.held)&&w.canHatch(egg.code))setState(w,ODDBALLZ_STATE.exitEgg);
+ if(c!==0&&(fear<50||!w.retail||w.debugWord)&&!(egg.field5b&&egg.held)&&w.canHatch(egg.code)){
+  // 10d8:0386 enters local 83 through 10c0:3b0e, which aligns the
+  // published pose after the first emergence script update.
+  setLocalStateAndAlign(w,ODDBALLZ_STATE.exitEgg);
+ }
 }
 // exitEgg (10d8:0626). Entering: the egg's creature is loaded (10c0:1408), held by nothing, z 0, its middle on the egg's,
 // action 152 (0x98) played, its STB introduction shown by the text sprite, the egg may not be taken and opens ("DroppedA"),

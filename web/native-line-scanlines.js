@@ -60,19 +60,38 @@ export function createNativeLineScanlines(world){
   p.field28=(right-left+p.field30+1)|0;p.field2c=(bottom-top+1)|0;p.field24=top;p.field20=(left-Math.trunc(p.field30/2))|0;
   return right-left>0||bottom-top>0;
  }
+ // Resolve the backing separately for each pass. Publishing the row count
+ // or calling the fuzz RNG can replace it between passes.
+ function clearRows(height){
+  let rows;
+  for(let y=height-1;y>=0;y--){
+   rows??=data(scanVector.field0);
+   rows.setInt32(y*8,32767,true);rows.setInt32(y*8+4,-32768,true);
+  }
+ }
+ function visitEdge(rows,x,y){
+  if(x<rows.getInt32(y*8,true))rows.setInt32(y*8,x,true);
+  if(x>rows.getInt32(y*8+4,true))rows.setInt32(y*8+4,x,true);
+ }
+ function applyOffsets(height,fuzzVector){
+  let rows,offsets;
+  for(let y=height-1;y>=0;y--){
+   rows??=data(scanVector.field0);
+   rows.setInt32(y*8,(rows.getInt32(y*8,true)+(offsets??=data(fuzzVector.field0)).getInt32(y*4,true))|0,true);
+   rows.setInt32(y*8+4,(rows.getInt32(y*8+4,true)+offsets.getInt32(y*4,true))|0,true);
+  }
+ }
  function raster(p){
   const v=scanVector;
   if(v.field4<p.field2c){const wanted=Math.max(p.field2c,v.field4*2|0);reserve(v,wanted,8);if(wanted>v.field4)bytes(v.field0).fill(0,v.field4*8,wanted*8);v.field4=wanted;}
-  // These scan loops make no calls or vector writes, so the live vector cannot
-  // move or be freed inside one loop: each reuses its first acquired view.
-  const once=read=>{let view=null;return ()=>view??=data(read());},cleared=once(()=>v.field0);
-  for(let y=p.field2c-1;y>=0;y--){cleared().setInt32(y*8,32767,true);cleared().setInt32(y*8+4,-32768,true);}
+  clearRows(p.field2c);
   world.global665620=p.field2c;
-  const edges=once(()=>v.field0),visit=(x,y)=>{const d=edges();if(x<d.getInt32(y*8,true))d.setInt32(y*8,x,true);if(x>d.getInt32(y*8+4,true))d.setInt32(y*8+4,x,true);};
-  for(let j=3;j>=0;j--){const other=j>0?j-1:3;let x=p[CORNER_X[j]],y=p[CORNER_Y[j]];const tx=p[CORNER_X[other]],ty=p[CORNER_Y[other]],dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;visit(x,y);
-   if(y===ty&&dx>2&&x===(x|0)&&tx===(tx|0)&&y===(y|0)&&privateHorizontalRow(edges())){visit(tx,y);continue;}
-   if(dx>dy){let error=dy-dx/2;while(x!==tx){if(error>=0){y+=sy;error-=dx;}x+=sx;error+=dy;visit(x,y);}}
-   else{let error=dx-dy/2;while(y!==ty){if(error>=0){x+=sx;error-=dy;}y+=sy;error+=dx;visit(x,y);}}
+  let edges;
+  for(let j=3;j>=0;j--){const other=j>0?j-1:3;let x=p[CORNER_X[j]],y=p[CORNER_Y[j]];const tx=p[CORNER_X[other]],ty=p[CORNER_Y[other]],dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;
+   edges??=data(v.field0);visitEdge(edges,x,y);
+   if(y===ty&&dx>2&&x===(x|0)&&tx===(tx|0)&&y===(y|0)&&privateHorizontalRow(edges)){visitEdge(edges,tx,y);continue;}
+   if(dx>dy){let error=dy-dx/2;while(x!==tx){if(error>=0){y+=sy;error-=dx;}x+=sx;error+=dy;visitEdge(edges,x,y);}}
+   else{let error=dx-dy/2;while(y!==ty){if(error>=0){x+=sx;error-=dy;}y+=sy;error+=dx;visitEdge(edges,x,y);}}
   }
   const fuzz=p.field30;if(fuzz<=0)return;
   const f=vector(global('global6634a0'),fuzz*12),oldCount=f.field4;
@@ -80,8 +99,7 @@ export function createNativeLineScanlines(world){
    const random=world.nextRandom;if(typeof random!=='function')fail('nextRandom');
    for(let j=oldCount;j<f.field4;j++){const level=p.field30,sample=random.call(world);if(!Number.isInteger(sample)||sample<0||sample>32767)fail('CRT rand');data(f.field0).setInt32(j*4,(sample>>2)%(level+1)-Math.trunc(level/2),true);}
   }
-  const rows=once(()=>v.field0),offsets=once(()=>f.field0);
-  for(let y=p.field2c-1;y>=0;y--){const d=rows();d.setInt32(y*8,(d.getInt32(y*8,true)+offsets().getInt32(y*4,true))|0,true);d.setInt32(y*8+4,(d.getInt32(y*8+4,true)+offsets().getInt32(y*4,true))|0,true);}
+  applyOffsets(p.field2c,f);
  }
  // bounds and raster for a polygon at offset base of a validated record span
  // (native-draw-spans.js): the same reads, writes and random samples in order.
@@ -96,14 +114,14 @@ export function createNativeLineScanlines(world){
   const get=o=>spanInt(span,base+o);
   const v=scanVector;
   if(v.field4<get(0x2c)){const wanted=Math.max(get(0x2c),v.field4*2|0);reserve(v,wanted,8);if(wanted>v.field4)bytes(v.field0).fill(0,v.field4*8,wanted*8);v.field4=wanted;}
-  const once=read=>{let view=null;return ()=>view??=data(read());},cleared=once(()=>v.field0);
-  for(let y=get(0x2c)-1;y>=0;y--){cleared().setInt32(y*8,32767,true);cleared().setInt32(y*8+4,-32768,true);}
+  clearRows(get(0x2c));
   world.global665620=get(0x2c);
-  const edges=once(()=>v.field0),visit=(x,y)=>{const d=edges();if(x<d.getInt32(y*8,true))d.setInt32(y*8,x,true);if(x>d.getInt32(y*8+4,true))d.setInt32(y*8+4,x,true);};
-  for(let j=3;j>=0;j--){const other=j>0?j-1:3;let x=get(CX[j]),y=get(CY[j]);const tx=get(CX[other]),ty=get(CY[other]),dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;visit(x,y);
-   if(y===ty&&dx>2&&privateHorizontalRow(edges())){visit(tx,y);continue;}
-   if(dx>dy){let error=dy-dx/2;while(x!==tx){if(error>=0){y+=sy;error-=dx;}x+=sx;error+=dy;visit(x,y);}}
-   else{let error=dx-dy/2;while(y!==ty){if(error>=0){x+=sx;error-=dy;}y+=sy;error+=dx;visit(x,y);}}
+  let edges;
+  for(let j=3;j>=0;j--){const other=j>0?j-1:3;let x=get(CX[j]),y=get(CY[j]);const tx=get(CX[other]),ty=get(CY[other]),dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;
+   edges??=data(v.field0);visitEdge(edges,x,y);
+   if(y===ty&&dx>2&&privateHorizontalRow(edges)){visitEdge(edges,tx,y);continue;}
+   if(dx>dy){let error=dy-dx/2;while(x!==tx){if(error>=0){y+=sy;error-=dx;}x+=sx;error+=dy;visitEdge(edges,x,y);}}
+   else{let error=dx-dy/2;while(y!==ty){if(error>=0){x+=sx;error-=dy;}y+=sy;error+=dx;visitEdge(edges,x,y);}}
   }
   const fuzz=get(0x30);if(fuzz<=0)return;
   const f=vector(global('global6634a0'),fuzz*12),oldCount=f.field4;
@@ -111,8 +129,7 @@ export function createNativeLineScanlines(world){
    const random=world.nextRandom;if(typeof random!=='function')fail('nextRandom');
    for(let j=oldCount;j<f.field4;j++){const level=get(0x30),sample=random.call(world);if(!Number.isInteger(sample)||sample<0||sample>32767)fail('CRT rand');data(f.field0).setInt32(j*4,(sample>>2)%(level+1)-Math.trunc(level/2),true);}
   }
-  const rows=once(()=>v.field0),offsets=once(()=>f.field0);
-  for(let y=get(0x2c)-1;y>=0;y--){const d=rows();d.setInt32(y*8,(d.getInt32(y*8,true)+offsets().getInt32(y*4,true))|0,true);d.setInt32(y*8+4,(d.getInt32(y*8+4,true)+offsets().getInt32(y*4,true))|0,true);}
+  applyOffsets(get(0x2c),f);
  }
  return {constructGlobals,initializeGlobals:(scan,fuzz)=>constructGlobals(scan,fuzz,true),destroyScanlines,destroyFuzz,bounds,raster,boundsAt,rasterAt,reserve};
 }

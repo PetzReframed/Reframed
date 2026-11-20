@@ -35,6 +35,24 @@ test('worker endpoint references survive superseded draws and recover after a mi
  assert.equal(f.game.filter(m=>m.k==='recycle').length,6);
 });
 
+test('worker layout references preserve changed and superseded layouts and return every packet after gaps or forget',()=>{
+ const f=fixture(job=>({left:0,top:0,width:1,height:1,pixels:Uint8Array.of(job.layout[0],new Uint8Array(job.buffer)[0],0),mask:Uint8Array.of(1)}));
+ const jobs=[];
+ function send(sequence,value){
+  const layout=value===undefined?{layoutFrom:sequence-1}:{keepLayout:true,layout:Int32Array.of(value,0,0,1)};
+  const job=f.job(1,sequence,{keepEndpoint:true,b:{},...layout,phases:[0.5]});
+  new Uint8Array(job.buffer)[0]=100+sequence;jobs.push(job);f.drawer.receive(job);
+ }
+ send(1,15);send(2);f.run();
+ send(3,29);send(4);f.run();
+ send(6);f.run();send(7,41);f.run();
+ f.drawer.receive({k:'forget',pet:1});
+ send(8);f.run();send(9,52);send(10);f.run();
+ assert.deepEqual(f.page.map(job=>[job.sequence,...job.pixels]),[[2,15,102,0],[4,29,104,0],[7,41,107,0],[10,52,110,0]]);
+ assert.deepEqual(f.game.filter(m=>m.k==='layoutMissing').map(m=>m.pet),[1,1]);
+ for(const job of jobs)assert.equal(released(f,job),1);
+});
+
 test('incoming pose jobs and forget avoid replacement queue arrays',()=>{
  const f=fixture(),jobs=[f.job(1,1),f.job(2,1),f.job(1,2),f.job(3,1,{phases:[]})];
  let filters=0;const filter=Array.prototype.filter;

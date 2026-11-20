@@ -583,6 +583,60 @@ function modernEggWorld(directory,code,seed=1,withTransformer=false,resolveTrans
  assert.deepEqual(w.foodOwners.map(o=>[o.type,o.sm.state]),[[9,1],[10,1],[11,1],[12,1],[13,1]]);
  return {w,pointer,step};
 }
+test('stock Walret emergence aligns a tilted first pose after the shell opens',originalWalret,()=>{
+ const {w,pointer,step}=modernEggWorld('WALRET','WA',1);
+ const {cat}=w,after=w.afterScript;
+ let sampled=false;
+ w.afterScript=()=>{
+  after();
+  if(cat.sm.entering&&cat.sm.state===83){
+   // Directed pose precondition. The tray, hatch decision, action 152 and
+   // first interpreter step are the ordinary parts of this visit.
+   const {sprite,body}=cat.being;
+   body.state[10]=19;body.state[11]=-7;sprite.swing=1;
+   sprite.fudgers[2].setNow(19);sprite.fudgers[1].setNow(-7);
+   sampled=true;
+  }
+ };
+ const slot=oddballzCrateRects(w.crate,w.place).slots[w.scene.eggs[0].slot-1];
+ pointer.moveTo((slot.left+slot.right)>>1,(slot.top+slot.bottom)>>1);
+ step();step();pointer.leftDown();step();pointer.moveTo(500,360);step();step();pointer.leftUp();step();
+ for(let i=0;i<500&&!sampled;i++)step();
+ assert.deepEqual([sampled,cat.code,cat.sm.state,w.egg.takeable],[true,'WA',83,0]);
+ const {sprite}=cat.being;
+ assert.equal(sprite.swing,0);
+ for(const index of [2,1]){
+  const bank=sprite.fudgers[index];
+  assert.deepEqual([bank.alignmentValue,bank.alignmentFrames,bank.mode],[0,5,3]);
+ }
+});
+
+test('stock Walret keeps its post-script angles on right-hand pickup and funnel release',originalWalret,async()=>{
+ const {w,pointer,step}=await hatchFirstRetailEgg('WALRET','WA',1);
+ const {cat}=w,{sprite,body}=cat.being,after=w.afterScript;
+ const snapshots=[];
+ // Arrange a nonzero pose at the final interpreter step of each entry.
+ // Keep the genuine hold, release and incoming handler's other effects.
+ w.afterScript=()=>{
+  after();
+  if(cat.sm.entering&&(cat.sm.state===35||cat.sm.state===37)){
+   const next=cat.sm.state;
+   body.state[10]=19;body.state[11]=-7;
+   sprite.fudgers[2].setNow(19);sprite.fudgers[1].setNow(-7);
+   snapshots.push(next);
+  }
+ };
+ const point=oddballzCreatureBallPoint(cat,36);
+ pointer.moveTo(point.x,point.y);step();pointer.rightDown();step();
+ assert.deepEqual([cat.sm.state,cat.held,w.held,snapshots.slice()],[35,1,1,[35]]);
+ assert.deepEqual([sprite.fudgers[2].mode,sprite.fudgers[1].mode],[0,0]);
+ pointer.moveTo(w.shelf.rect.left+40,w.shelf.rect.top-80);step();step();
+ assert.equal(w.crate.funnel,1);
+ pointer.rightUp();step();step();
+ assert.deepEqual([cat.sm.state,cat.held,w.held,snapshots],[37,0,0,[35,37]]);
+ assert.deepEqual([sprite.fudgers[2].mode,sprite.fudgers[1].mode],[0,0]);
+});
+
 test('narrowing the public playpen makes the resting stock Seismo-Ball pickable on the first resized tick',originalWalret,async()=>{
  const {createOddballzPlaypen}=await import('../web/oddballz/playpen.js');
  const {scene,random}=modernEggScene('WALRET','WA',1,true,null,[],null);
@@ -5393,7 +5447,12 @@ function bindStageTouch(w,pointer,win=new EventTarget(),surface=new EventTarget(
 }
 
 test('dropping the stock Walret egg and tapping next tray between updates leaves the egg on the floor and turns the tray',originalWalret,()=>{
- const {w,pointer,step}=modernEggWorld('WALRET','WA'),touch=bindStageTouch(w,pointer);
+ const {w,pointer,step}=modernEggWorld('WALRET','WA',1,false,null,[],scene=>{
+  const {tray,slot}=scene.eggs.find(egg=>egg.code==='WA'),key=tray+'/'+(slot-1)+'/';
+  const rows=[[20,7],...stockVisitDateRows()];
+  scene.creatureProfiles={integers:new Map(rows.map(([id,value])=>[key+id,value]))};
+ });
+ const touch=bindStageTouch(w,pointer);
  step();step();
  const slot=oddballzCrateRects(w.crate,w.place).slots[6];
  touch('pointerdown',1,(slot.left+slot.right)>>1,(slot.top+slot.bottom)>>1);step();
@@ -5408,6 +5467,10 @@ test('dropping the stock Walret egg and tapping next tray between updates leaves
  step();assert.equal(w.shelf.pressedButton,11);
  step();assert.equal(w.crate.tray,2);assert.deepEqual(w.crate.out,[{tray:1,slot:6}]);
  assert.deepEqual(w.egg.middle,at);
+ // 10d8:0626 loads the floor egg’s original slot even while the Shelf displays another tray.
+ for(let tick=0;tick<500&&w.cat.inEgg;tick++)step();
+ assert.deepEqual([w.cat.code,w.cat.inEgg,w.cat.shown,w.cat.age],['WA',0,1,7]);
+ assert.deepEqual([w.crate.tray,w.shell.eggTray,w.shell.eggSlot,w.crate.out],[2,1,6,[{tray:1,slot:6}]]);
 });
 
 test('cancelling the first stock Walret drag drops its egg before a new finger touches the tray',originalWalret,()=>{
@@ -8340,11 +8403,27 @@ test('stationary hand in a stock Lips playpen admits its original collection res
 test('direct event 21 on stock Lips selects its authored collection response',originalWalret,()=>
  exerciseStockCollectionResponse(hatchFirstRetailEgg,false));
 
-async function throwAtomicBallForWalret(seed,from,to){
+async function throwAtomicBallForWalret(seed,from,to,prepareVisit=()=>{}){
  const resolve=await loadStockOddballzTransformResolver();
- const {w,pointer,step}=hatchModernWalret(seed,true,resolve,useRetailWalretBrain);
+ // Walret's original OddLove partner is Lips. On a seven-egg retail
+ // installation the missing-partner event 172 must not interrupt Fetch.
+ const records=JSON.parse(readFileSync(new URL('index.json',tree))).creatures;
+ const stage=modernEggWorld('WALRET','WA',seed,true,resolve,otherRetailTrayEggs(records,'WA'),scene=>{useRetailWalretBrain(scene);prepareVisit(scene);});
+ const {w,pointer,step}=hatchWalretOnStage(stage);
+ assert.equal(w.cat.hasOddLovePartner,true);
  const {cat,atomicBall:ball,brain}=w;
  for(let tick=0;tick<240&&cat.gs.state===28;tick++)step();
+ // Native food polling can interrupt Fetch while a loose Grub is present.
+ // Put visible Grubs away through the funnel before offering the Atomic Ball.
+ for(const grub of w.foodOwners.filter(owner=>owner.type<=11&&owner.shown&&owner.holder===null)){
+  pointer.moveTo(grub.middle.x,grub.middle.y);pointer.leftDown();step();
+  assert.equal(grub.held,1,'pick up the loose Grub before offering the ball');
+  pointer.moveTo(w.shelf.rect.left+50,w.shelf.rect.top-80);step();step();
+  assert.equal(w.crate.funnel,1);
+  pointer.leftUp();step();
+  for(let tick=0;tick<60&&grub.sm.state!==1;tick++)step();
+  assert.deepEqual([grub.sm.state,grub.shown],[1,0]);
+ }
  assert.equal(ball.holder,w.shelf);
  pointer.moveTo(ball.middle.x,ball.middle.y);step();pointer.leftDown();step();
  assert.equal(ball.held,1);assert.equal(ball.holder,null);
@@ -8361,10 +8440,33 @@ async function throwAtomicBallForWalret(seed,from,to){
  return {w,step,pointer};
 }
 
-test('stock Walret starts Fetch after the player throws the Atomic Ball',originalWalret,async()=>{
- const {w,pointer,step}=await throwAtomicBallForWalret(1,[310,260],[385,260]);
- for(let tick=0;tick<900&&w.cat.gs.state===30;tick++)step();
- assert.deepEqual(w.cat.responsePacket.slice(0,3),[8,169,213]);
+test('stock Walret starts Fetch after the player throws the Atomic Ball and accepts a stroke after a directed affection choice',originalWalret,async()=>{
+ const {w,pointer,step}=await throwAtomicBallForWalret(1,[310,260],[385,260],scene=>{
+  const {tray,slot}=scene.eggs.find(egg=>egg.code==='WA'),prefix=tray+'/'+(slot-1)+'/';
+  const rows=[[17,100],...stockVisitDateRows()];
+  scene.creatureProfiles={integers:new Map(rows.map(([id,value])=>[prefix+id,value]))};
+ });
+ const {cat,brain}=w;
+ // Model the last protected Fetch tick just before the calendar is due.
+ // The real countdown expires, then Happiness >90 queues 169 for the next update.
+ cat.emotionCooldown=1;cat.field920f=1;
+ step();step();
+ assert.deepEqual([cat.gs.state,cat.emotionCooldown,cat.events.includes(169)],[30,0,true]);
+ // WA.RDB offers 221, 181 and 213. At 1178:0ef8 the first twenty rolls
+ // divert a happy creature into Greeting. Choose the hand-approach branch.
+ const draw=w.random.next,previous=brain.forced;
+ let choseApproach=false;
+ brain.forced=213;
+ w.random.next=function(){
+  const value=draw.call(this);
+  if(!choseApproach&&cat.gs.entering&&cat.gs.state===13){
+   choseApproach=true;return 20;
+  }
+  return value;
+ };
+ try{step();}finally{w.random.next=draw;brain.forced=previous;}
+ assert.ok(choseApproach);
+ assert.deepEqual(cat.responsePacket.slice(0,3),[8,169,213]);
  assert.deepEqual([w.cat.gs.state,w.cat.targetType],[13,5],'the affectionate response turns Walret toward the hand');
  const coat=exposedPetContact(w.cat.being,[36,4,5,30,31,7,8,9,10,11,29,2,3],[3,4,8,9],0);
  assert.ok(coat,'Walret must expose a pettable coat point while approaching the hand');
@@ -8375,7 +8477,11 @@ test('stock Walret starts Fetch after the player throws the Atomic Ball',origina
 });
 
 test('stock Walret retrieves the thrown Atomic Ball and brings it back to the hand',originalWalret,async()=>{
- const {w,step,pointer}=await throwAtomicBallForWalret(1,[525,330],[465,330]);
+ // 10f0:31dd uses slider 3 (Seriousness) when Walret reaches the hand.
+ // Restore the native per-slot row for a serious Walret on a same-day visit.
+ const {w,step,pointer}=await throwAtomicBallForWalret(1,[525,330],[465,330],scene=>{
+  scene.creatureProfiles={integers:new Map([[9,100],...stockVisitDateRows()].map(([id,value])=>['1/6/'+id,value]))};
+ });
  const {cat,atomicBall:ball}=w;
  pointer.moveTo(465,350);
  let pickedUp=false,released=false;
@@ -8425,10 +8531,10 @@ test('carrying stock Walret into the funnel releases its mouth-held Atomic Ball 
  const {w,step,pointer}=await throwAtomicBallForWalret(1,[525,330],[465,330]);
  const {cat,atomicBall:ball,shelf}=w;
  pointer.moveTo(465,350);
- // Interrupt the return animation. The earlier pickup local70 drops its
- // attachment when interrupted, whereas local71 leaves it on the mouth.
- for(let tick=0;tick<900&&cat.gs.state===30&&!(cat.sm.state===71&&cat.attachedType===19);tick++)step();
- assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,cat.attachedBall,ball.field5f],[30,71,19,7,1]);
+ // Once Walret has collected the ball, the walk back to the hand retains
+ // its mouth grip. Local 70's own leave would drop it before this point.
+ for(let tick=0;tick<900&&cat.gs.state===30&&!(cat.sm.state===25&&cat.targetType===5&&cat.attachedType===19);tick++)step();
+ assert.deepEqual([cat.gs.state,cat.sm.state,cat.targetType,cat.attachedType,cat.attachedBall,ball.field5f],[30,25,5,19,7,1]);
  const p=oddballzCreatureBallPoint(cat.being,36);
  pointer.moveTo(p.x,p.y);pointer.rightDown();step();
  assert.deepEqual([cat.held,cat.sm.state,cat.attachedType],[1,35,19]);

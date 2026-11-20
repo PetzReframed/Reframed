@@ -61,6 +61,10 @@ export function attachBrowserIdleFileMenu(container,{i18n,uiConfiguration,player
 const nativeMenuLabels=[
  ['0','menu',null,'&File','popup.0'],['1','menu',null,'&Options','popup.1'],['3','menu',null,'&Help','popup.3'],
  ['0.1','menu.file',null,'Import From','popup.0.1'],['0.2','menu.file',20114,'Select Skinz...','command.20114'],
+ ['0.1.0','menu.file.import_from',20036,'Dogz 1.0...','command.20036'],
+ ['0.1.1','menu.file.import_from',20037,'Catz 1.0...','command.20037'],
+ ['0.1.2','menu.file.import_from',20038,'Petz II...','command.20038'],
+ ['0.1.3','menu.file.import_from',20039,'Petz 3...','command.20039'],
  ['0.3','menu.file',20003,'E&xit','command.20003'],['1.0','menu.options',20010,'&General Options...','command.20010'],
  ['1.3','menu.options',20014,'&Cleanup','command.20014'],
 ];
@@ -181,7 +185,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   function importRow(parent,parentPath,anchor){
    const {id,text,parent:importParent}=BROWSER_IMPORT_PET_COMMAND,keys=browserImportPetKeys();
    if(typeof importPet!=='function'||parentPath!==importParent||keys.some(policy.hidden))return;
-   const allowed=()=>keys.every(policy.allowed),item=button({text,flags:0,id},{key:keys[0],hidden:false,allowed:allowed()});item.dataset.portCommand='import-pet';
+   const allowed=()=>keys.every(policy.allowed),item=button({text,displayText:i18n.t('menu.file.importFrom.petz5'),flags:0,id},{key:keys[0],hidden:false,allowed:allowed()});item.dataset.portCommand='import-pet';
    item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();importPet();});parent.appendChild(item);
   }
   const localFilesUsable=parentPath=>!editorFileMenu&&parentPath===BROWSER_LOCAL_FILES_COMMAND.parent&&typeof optionsPanels?.localFiles==='function'&&browserLocalFilesKeys().every(key=>!policy.hidden(key)&&policy.allowed(key));
@@ -211,7 +215,9 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
      const row=state(item,parentPath),moved=localFilesUsable(parentPath)&&(item.id===BROWSER_LOCAL_FILES_COMMAND.after||Boolean(item.children)&&row.key===BROWSER_IMPORT_FROM.key); //Select Skinz... and Import From are in Local Files
      if(row.hidden||moved){if(item.id===BROWSER_LOCAL_FILES_COMMAND.after&&localFilesRow(parent,parentPath,anchor,pendingSeparator)){pendingSeparator=false;hasRow=true;}continue;}
      if(pendingSeparator){separator(parent);pendingSeparator=false;}
-     const b=button(item,row,{menu:sourceMenu,index,parentPath});hasRow=true;
+     const b=item===BROWSER_IMPORT_PETZ_4_COMMAND
+      ?button({...item,displayText:i18n.t('menu.file.importFrom.petz4')},row)
+      :button(item,row,{menu:sourceMenu,index,parentPath});hasRow=true;
      if(item.children){b.setAttribute('aria-haspopup','menu');b.addEventListener('click',()=>{if(b.disabled||!policy.allowed(row.key))return;const children=doc.createElement('div');children.setAttribute('role','menu');Object.assign(children.style,{display:'flex',flexDirection:'column',paddingLeft:'12px'});send(hwnd,0x117,item.children,index);rows(children,resources.menuItems(item.children),row.key,item.children);b.replaceWith(children);});}
      else b.addEventListener('click',()=>{if(b.disabled||!allowsCommand(hwnd,item.id))return;close();anchor.focus();if(item.id===0x4e23&&exitPaused?.(hwnd)===true)return;send(hwnd,0x111,item.id,0);});
      parent.appendChild(b);if(item.id===BROWSER_LOCAL_FILES_COMMAND.after)localFilesRow(parent,parentPath,anchor,false);

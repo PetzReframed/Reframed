@@ -8,6 +8,14 @@ import {OddballzEggVisitDateConflict,possibleOddballzVisitDate} from './egg-prof
 export const ODDBALLZ_STORAGE_PREFIX='oddballz.';
 // The name of a cache or a settings key: "files.v1" -> "oddballz.files.v1".
 export const oddballzStorageName=name=>{if(typeof name!=='string'||!/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(name))throw TypeError('Invalid Oddballz storage name.');return ODDBALLZ_STORAGE_PREFIX+name;};
+// Keep shared panel preferences under this game's prefix. Reading localStorage
+// inside get/set also lets the panel handle a browser that denies access.
+export function oddballzLocalPreferences(win){
+ return {
+  get:key=>win.localStorage.getItem(oddballzStorageName(key)),
+  set:(key,value)=>win.localStorage.setItem(oddballzStorageName(key),value)
+ };
+}
 export const ODDBALLZ_DATABASE=oddballzStorageName('game.v1'),ODDBALLZ_STORAGE_FORMAT='oddballz-storage-v1';
 const STORE='records',VERSION_RECORD='version';
 // Brain reinforcements can replace a response ID and its strength together.

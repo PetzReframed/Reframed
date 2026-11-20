@@ -1,6 +1,7 @@
 //Cat10c0:53d5 has the same0541/0739 physical virtuals as1130:2d89.
 //Real one-ball hidden body and public world; no original assets or scripts.
 import test from 'node:test';
+import {stockPlaypenClock} from './oddballz-stock-clock-fixture.mjs';
 import assert from 'node:assert/strict';
 import {createOddballzCat,initializeOddballzCatFudgers,resetOddballzBaseEffects,resetOddballzEggScaleFudgers} from '../web/oddballz/states.js';
 import {createOddballzSprite,setOddballzSpriteRect} from '../web/oddballz/egg.js';
@@ -98,7 +99,7 @@ test('incomplete supplied Cat storage fails before attaching a body or resetting
 test('public startup and later hidden updates retain one actual Cat owner, with direct world movement using0541',()=>{
  const {header,animation}=resources(),base={left:0,top:0,right:200,bottom:100,width:200,height:100},small={left:0,top:0,right:8,bottom:8,width:8,height:8};
  let draws=0;const random={next(){draws++;return 100;}},scene={shelf:{named:name=>name==='ShlfA'?base:small},eggs:[],header,animations:()=>animation,drawing:{},creatures:new Map()};
- const w=createOddballzWorld(scene,stage,random),cat=w.cat;assert.ok(cat.being===cat,'world installs the body on its actual Cat owner');assert.ok(w.list.includes(cat));
+ const w=createOddballzWorld(scene,stage,random,{readLocalTime:stockPlaypenClock}),cat=w.cat;assert.ok(cat.being===cat,'world installs the body on its actual Cat owner');assert.ok(w.list.includes(cat));
  const r=cat.rect,p=cat.middle,clamp=cat.clampRect,banks=cat.sprite.fudgers.slice();
  assert.equal(draws,163,'150 script draws, 12 model-factor draws, then in-egg entry');
  Object.assign(clamp,{left:1,top:2,right:3,bottom:4});w.centreCat(100,100);assert.deepEqual(clamp,zero());assert.deepEqual(p,{x:100,y:100});assert.deepEqual(cat.publishedRect,r);

@@ -1,6 +1,7 @@
 //1018:1f02 only: loaded-table backend stop, then rand→shared WORD0d96.
 //Real parsed table/queue/RNG; no audio device, WAV or complete sound owner.
 import test from 'node:test';
+import {existsSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import * as sound from '../web/oddballz/sound-queue.js';
 import {createOddballzRandom} from '../web/oddballz/raster.js';
@@ -106,9 +107,29 @@ function loadedOwner(shared,platform,log){
 
 const stereoWave=()=>Uint8Array.from([82,73,70,70,40,0,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,2,0,17,43,0,0,34,86,0,0,2,0,8,0,100,97,116,97,4,0,0,0,0,255,128,64]);
 
-test('mounted Wave output reuses decoded PCM across fresh native funnel admissions',async()=>{
+function funnelPcmFixture(){
+ const names=Array(47).fill('MISSING.WAV'),bytes=new Map();
+ for(const [id,name] of [[38,'EC_CLOS1.WAV'],[43,'EC_OPEN1.WAV'],[46,'EC_SUCK1.WAV']]){
+  names[id]=name;
+  // The original Wave deadline uses file size / 22 minus 250 milliseconds.
+  // Supply enough stereo PCM for a positive duration on that clock.
+  const pcm=new Uint8Array(44+8192);
+  pcm.set(stereoWave());
+  const header=new DataView(pcm.buffer);
+  header.setUint32(4,pcm.length-8,true);
+  header.setUint32(40,pcm.length-44,true);
+  pcm[44]=id;
+  bytes.set(name,pcm);
+ }
+ return {table:new TextEncoder().encode('Sounds root path=Sounds\n'+names.join('\n')+'\n\n'),bytes};
+}
+
+const stockSoundManifest=new URL('../assets-oddballz/common/base/module.json',import.meta.url);
+for(const stock of [false,true])
+test('mounted Wave output reuses decoded PCM across fresh native funnel admissions'+(stock?' with original waves':''),
+ {skip:stock&&!existsSync(stockSoundManifest)&&'Original Oddballz assets are unavailable'},async()=>{
  const {createOddballzPlaypenWaveOutput,createOddballzShelfSound,loadOddballzShelfWaves}=await import('../web/oddballz/shelf-sound.js');
- const {bundle}=stockSharedWaveBundle([]),resources=await loadOddballzShelfWaves(bundle);
+ const resources=stock?await loadOddballzShelfWaves(stockSharedWaveBundle([]).bundle):funnelPcmFixture();
  const buffers=[],sources=[],inputs=[],listeners=new Map(),contexts=[];
  class Audio{
   state='running';destination={};

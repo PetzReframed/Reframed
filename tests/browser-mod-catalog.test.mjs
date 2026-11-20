@@ -117,6 +117,24 @@ test('the first verified catalog is kept when a newer cold refresh fails',async(
  assert.deepEqual(await catalog.index({refresh:true}),{...verified,stale:true,error:'network'});
 });
 
+for(const missing of [true,false])test('offline Refresh uses the catalog verified while its '+(missing?'empty':'older')+' cache read was pending',async()=>{
+ const reading=Promise.withResolvers(),cached=Promise.withResolvers(),online=Promise.withResolvers(),started=Promise.withResolvers();
+ const {catalog,host,files}=await fixture({cache:{read(){reading.resolve();return cached.promise;},async write(){}}});
+ const old=files.get('index.json'),oldRow={source:host.index,bytes:old,revision:await sha256(old),fetchedAt:1};
+ rewrite(files,'index.json',index=>{index.projects.pop();});
+ host.fail('index.json',()=>{started.resolve();return online.promise;});
+ const browse=catalog.index();await started.promise;
+ host.fail('index.json',()=>new Response(null,{status:404}));
+ const refresh=catalog.index({refresh:true});await reading.promise;
+ online.resolve(new Response(files.get('index.json')));
+ const verified=await browse;
+ assert.notEqual(verified.revision,oldRow.revision);
+ cached.resolve(missing?null:oldRow);
+ const offline=await refresh;
+ assert.deepEqual(offline,{...verified,stale:true,error:'http-status'});
+ assert.equal(await catalog.index(),offline);
+});
+
 test('a project request already in flight cannot cache old releases after Refresh',async()=>{
  const {catalog,host,files}=await fixture();
  await catalog.index();

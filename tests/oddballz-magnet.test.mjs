@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createOddballzSprite,createOddballzFilmstripPlayer,moveOddballzSprite} from '../web/oddballz/egg.js';
+import {createOddballzSprite,createOddballzFilmstripPlayer,moveOddballzSprite,updateOddballzSprite} from '../web/oddballz/egg.js';
 import {tickOddballzMagnet,playOddballzMagnetContact} from '../web/oddballz/magnet.js';
 
 function field(){
@@ -27,6 +27,23 @@ test('Gravitron field applies signed stock intensity, strict range and near-cent
   tick();assert.deepEqual([ball.push.active,ball.push.speed],[active,speed]);
   if(speed!==0)assert.equal(ball.push.angle,Math.fround(-3.14159265358979));
   assert.equal(magnet.field7f79,active);
+ }
+});
+
+test('Gravitron attenuation moves the loose Transformer and Flavorizer to their native screen pixels',()=>{
+ // 1158:3d05 multiplies in the x87 register before 3d09 stores the force
+ // as a float. The physical movement then truncates to screen pixels.
+ for(const [type,magnetism,distance,force,endX] of [
+  [16,.9,48,15,67],
+  [23,.65,65,7.999999523162842,42]
+ ]){
+  const {w,owners,position,tick}=field(),toy=owners[type];
+  Object.assign(toy,{holder:null,field7f45:magnetism});
+  position(-distance,toy);
+  tick();
+  assert.equal(toy.push.speed,force);
+  updateOddballzSprite(toy,w.shell,w.stage,w.random);
+  assert.deepEqual(toy.middle,{x:endX,y:100});
  }
 });
 

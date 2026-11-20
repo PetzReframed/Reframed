@@ -1117,7 +1117,8 @@ async function observingMountedPlaypen(diagnostic=false){
  return import('data:text/javascript;base64,'+Buffer.from(source+'\n'+observer).toString('base64'));
 }
 
-test('mounted playpen whistles and drains the native Cat queue without retaining its diagnostic history',async()=>{
+test('mounted playpen whistles and drains the native Cat queue without retaining its diagnostic history',async t=>{
+ let elapsed=0;t.mock.method(performance,'now',()=>elapsed);
  async function visit(diagnostic){
   const mounted=await observingMountedPlaypen(diagnostic),f=fixture(),canvasEvents=new EventTarget();
   f.canvas.addEventListener=canvasEvents.addEventListener.bind(canvasEvents);
@@ -1135,7 +1136,7 @@ test('mounted playpen whistles and drains the native Cat queue without retaining
  let whistles=0;const reset=w.cursorReset;w.cursorReset=(...args)=>{whistles++;return reset(...args);};
  player.advance(0);reference.advance(0);
  for(let i=1;i<=8;i++){
-  player.whistle();reference.whistle();player.advance(30*i);reference.advance(30*i);
+  elapsed=30*i;player.whistle();reference.whistle();player.advance(elapsed);reference.advance(elapsed);
   assert.deepEqual([...w.cat.events],Array(10).fill(-1));
  }
  assert.equal(whistles,8);

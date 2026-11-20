@@ -241,7 +241,7 @@ test('dispose unbinds the lazy producer and stops only its own requested pose wo
   const {view,canvas}=fixture();view.performance={now:()=>0};let options,starts=0,stops=0;const bound=new Map(),unbound=[],listeners=new Map();
   const worker={addEventListener(name,fn){const list=listeners.get(name)??[];list.push(fn);listeners.set(name,list);},terminate(){stops++;}};
   const create=new Function('createBrowserFrameProducer','browserBallzPoseWorkerAllowed','createBrowserBallzPoseLink','createBrowserBallzPoseWorker','browserFramePhases','browserFramePhaseRate',body+';return createBrowserFramePresenter;')(
-   value=>{options=value;return{setFrameRate(){},setGameSpeed(){},bind:(backing,visible)=>bound.set(backing,visible),unbind(backing){unbound.push(backing);bound.delete(backing);},motion(){return{};}};},
+   value=>{options=value;return{setPaused(value){assert.equal(value,false);},setFrameRate(){},setGameSpeed(){},bind:(backing,visible)=>bound.set(backing,visible),unbind(backing){unbound.push(backing);bound.delete(backing);},motion(){return{};}};},
    ()=>true,createBrowserBallzPoseLink,()=>{starts++;return worker;},()=>[],value=>value);
   const presenter=create(view),backing=canvas(4,4),visible=canvas(4,4);presenter.bind(backing,visible);presenter.motion({});
   assert.equal(bound.size,1);if(request){options.poseWorker.want();for(const fn of listeners.get('message'))fn({data:{k:'ready'}});assert.equal(options.poseWorker.live(),true);}

@@ -311,6 +311,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels}
  return {before,get beforeClip(){return active?before:null;},sprite,after,display,retireBitmap,take,offset,slide,setActive(on){active=Boolean(on);if(!active){spare=null;storageEpoch++;pending=null;for(const state of surfaces.values()){clearDepth(state);releasePixels(state.layers);state.layers=[];state.depth=0;}}}};
 }
 
+const nativeLayerFilter=Array.prototype.filter;
 function privateMotionPlane(plane,type){
  return ArrayBuffer.isView(plane)&&Object.getPrototypeOf(plane)===type.prototype&&
   !Object.hasOwn(plane,'buffer')&&plane.buffer instanceof ArrayBuffer&&!plane.buffer.resizable;
@@ -321,6 +322,12 @@ export function composeBrowserFrameMotion(patch,base,t){
  const out=new Uint8ClampedArray(base),{width,height,owner,layers}=patch,progress=Math.min(1,Math.max(0,t));
  if(progress>=1)return out;
  let firstDepth,secondDepth,movingDepths,lastFront,lastFrontMoves;
+ // Delegated collections may alter the filtered result during a depth read.
+ // Keep the original filter and reduce callbacks before any raster work.
+ const filter=layers.filter;
+ if(typeof filter==='function'&&filter!==nativeLayerFilter){
+  movingDepths=Reflect.apply(filter,layers,[l=>l.moving]).reduce((depths,l)=>depths.add(l.z),new Set());
+ }
  const put=(i,bgr,at)=>{out[i]=bgr[at+2];out[i+1]=bgr[at+1];out[i+2]=bgr[at];out[i+3]=255;};
  // Capture publishes unique depths in increasing paint order. External patches
  // can arrive unordered or with equal depths, where each sort must stay stable.
@@ -358,12 +365,12 @@ export function composeBrowserFrameMotion(patch,base,t){
    const src=y*l.width+x;if(!l.mask[src])continue;
    const dest=(top+y)*width+(left+x),front=owner[dest];
    if(front>l.z){
-    if(layers.length===1)continue;
+    if(layers.length===1&&!movingDepths)continue;
     // An actor can slide over a higher depth only when that actor moved away.
     if(front!==lastFront){
      // The first occlusion snapshots the moving depths. The common pair
      // needs two scalars; a larger group keeps constant-time Set lookup.
-     if(lastFront===undefined){
+     if(lastFront===undefined&&!movingDepths){
       let count=0;
       for(const other of layers)if(other.moving){
        const z=other.z;

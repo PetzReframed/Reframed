@@ -1,3 +1,5 @@
+import {oddballzLocalPreferences} from './storage.js';
+
 // Use the same Picture Gallery and user-activation-aware download as Petz.
 async function openPanel(options){
  const [{createBrowserPictureGalleryPanel},{startBrowserBackupDownload}]=await Promise.all([
@@ -32,10 +34,7 @@ export function bindOddballzPhotoLibrary(doc,win,t,getGallery,createPanel=openPa
    if(started!==session||!dialog.open)return;
    const next=await createPanel({container:dialog,gallery,photoAlbum:true,remove:gallery.remove,i18n:{t},
     onClose:()=>{if(started===session)dismiss();},
-    preferences:{
-     get:key=>win.localStorage.getItem('oddballz.'+key),
-     set:(key,value)=>win.localStorage.setItem('oddballz.'+key,value)
-    }});
+    preferences:oddballzLocalPreferences(win)});
    if(started!==session||!dialog.open)return;
    panel=next;status.textContent='';close.hidden=true;
    await panel.open();

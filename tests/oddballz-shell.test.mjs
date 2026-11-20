@@ -161,14 +161,19 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
  assert.ok(modules.includes('storage.js'));
  for(const name of modules.filter(name=>name!=='storage.js'))assert.doesNotMatch(read(name).replace(/^\s*\/\/.*$/gm,''),/indexedDB\.|localStorage|sessionStorage|caches\b|deleteDatabase|\.setItem|\.removeItem/,name);
  assert.doesNotMatch(read('storage.js').replace(/^\/\/.*$/gm,''),/petz/i);
- // The page shares its language catalogue, picture keeper and the Windows system colours used by TextTips.
+ // The two games share menu, gallery, codec, clock and palette modules. The
+ // Oddballz gallery passes its own database name and preference namespace.
  const imports=modules.flatMap(name=>[...read(name).matchAll(/from '([^']+)'/g)].map(match=>({name,path:match[1]})));
  for(const {name,path} of imports.filter(row=>row.path.startsWith('./'))){
   assert.match(path,/^\.\/[a-z0-9-]+\.js$/,name);assert.ok(modules.includes(path.slice(2)),`${name} imports missing ${path}`);
  }
  assert.deepEqual(imports.filter(row=>!row.path.startsWith('./')).map(row=>row.name+' '+row.path),
-  ['app.js ../browser-i18n.js','bundle.js ../browser-picture-keep.js','text-tips-canvas.js ../browser-palette-platform.js']);
- assert.deepEqual(imports.filter(row=>row.name==='storage.js').map(row=>row.path),['./pop-box-tunes.js']);
+  ['app.js ../browser-i18n.js','app.js ../browser-menubar.js','bundle.js ../browser-picture-keep.js',
+   'camera.js ../browser-photo-encoding.js','photo-gallery-data.js ../browser-native-photo-storage.js',
+   'photo-gallery-data.js ../browser-picture-gallery.js','photo-gallery-data.js ../browser-picture-keep.js',
+   'photo-gallery-data.js ../browser-system-time.js','photo-gallery-data.js ../browser-picture-jxl.js',
+   'photo-gallery-data.js ../browser-photo-encoding.js','text-tips-canvas.js ../browser-palette-platform.js']);
+ assert.deepEqual(imports.filter(row=>row.name==='storage.js').map(row=>row.path),['./pop-box-tunes.js','./brain.js','./egg-profile-import.js']);
  assert.doesNotMatch(read('storage.js'),/\bimport\s*\(/);
 });
 
@@ -418,7 +423,7 @@ test('the playpen step: the stage fills the box on the canvas and follows its si
  assert.equal(canvas.attributes['aria-label'],english['oddballz.playpen']);assert.equal(page.nodes['oddballz-playpen-note'].textContent,'');
  assert.equal(page.nodes['oddballz-playpen-note'].hidden,true,'the empty status layer must release the middle of the canvas for pointer input');
  // The pointer (milestone 6): the canvas takes the presses (mouse and touch), the page the releases and moves.
- assert.deepEqual([Object.keys(canvas.listeners).sort(),Object.keys(page.doc.listeners).sort()],[['contextmenu','lostpointercapture','mousedown','mouseleave','pointercancel','pointerdown','pointermove','pointerup'],['mousemove','mouseup','visibilitychange']]);
+ assert.deepEqual([Object.keys(canvas.listeners).sort(),Object.keys(page.doc.listeners).sort()],[['contextmenu','lostpointercapture','mousedown','mouseleave','pointercancel','pointerdown','pointermove','pointerup'],['mousemove','mouseup','pointercancel','visibilitychange']]);
  assert.deepEqual([image.width,image.height,image.data.length],[640,480,640*480*4]);
  // The background's index 5 in the palette's colour; the shelf frame's pixel (index 20) at 20 from the right and 40 from the bottom.
  assert.deepEqual([...image.data.subarray(0,4)],[5,0x80,0,255]);assert.deepEqual([...image.data.subarray((439*640+619)*4,(439*640+619)*4+4)],[20,0,0,255]);

@@ -443,7 +443,7 @@ export function updateOddballzEgg(egg,w){
   if(egg.was.field7e49||!egg.field7e49){w.cursor(5,1);w.event(0x25);}
  }else if(e.enteredHolder){
   returnOddballzEgg(w.crate,shell.eggTray,shell.eggSlot,w);w.note('sound',99);w.playEggSound?.(99);w.cursor(0,0);w.event(0x26);
- }else if(e.dropped){
+ }else if(e.dropped||e.droppedRight||(!egg.was.field7e47&&egg.field7e47)){
   w.cursor(0,0);
   if(egg.speed<=ODDBALLZ_SPRITE_PHYSICS.dropMost){
    if(!oddballzNearFunnel(currentShelfRect(w),egg.middle.x,egg.middle.y))w.event(0x28);

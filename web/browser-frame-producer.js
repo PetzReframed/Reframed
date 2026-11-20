@@ -61,7 +61,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
   const counts={jobs:0,needs:0,unsupported:0,verified:0,mismatches:0,captureOn:0,captureOff:0};
   function createRemote(owners){
    let source=createBrowserBallzPoseSource(owners),unlisten=null;
-   const endpoints=new WeakMap();
+   const endpoints=new WeakMap(),layoutSequences=new WeakMap();let privateTransport=true;
    const held=new Map(),posted=new WeakMap(),fruitless=new Map(),distrust=new WeakMap();let waiting=0,heard=now(),taught=false;
    function dispose(){source=null;held.clear();fruitless.clear();waiting=0;taught=false;const remove=unlisten;unlisten=null;if(typeof remove==='function')remove();}
    unlisten=poseWorker.listen(message=>{
@@ -78,6 +78,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
      if(actor){const record=distrust.get(actor)??{failures:0,until:0};record.failures++;record.until=now()+DISTRUST;distrust.set(actor,record);}
      poseWorker.post({k:'forget',pet:message.pet});
     }else if(message.k==='verified'){counts.verified++;source.verified(message.pet,message.sequence);}
+    else if(message.k==='layoutMissing'){layoutSequences.delete(source.retryLayout(message.pet));}
     else if(message.k==='recycle'){waiting=0;source.recycle(message.buffer);}
    },dispose);
    return {
@@ -94,7 +95,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
     },
     capture:(actor,ballz,destination)=>source?.capture(actor,ballz,destination)??null,
     recordLocks:()=>source?.recordLocks()??(()=>{}),
-    drawn(actor,previous,current,reusableCoordinates){
+    drawn(actor,previous,current,reusableCoordinates,privateActor){
      const activeSource=source;if(!activeSource)return;
      // A pose's rectangle lies in the step's two bounds.
      const area=ballzPoseStepArea(previous.bounds,current.bounds);
@@ -106,17 +107,27 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
      if(job.b.draws.byteLength)transfer.push(job.b.draws.buffer);
      for(const item of part.learned.added)if(item.bytes)transfer.push(item.bytes.buffer);
      if(part.learned.added.length)taught=true;
-     if(poseWorker.endpointReuse===true){
+     const reuseLayout=privateTransport&&privateActor&&poseWorker.layoutReuse===true;
+     if(reuseLayout||poseWorker.endpointReuse===true){
       job.keepEndpoint=true;
       const prior=endpoints.get(previous);
       if(prior?.pet===part.pet&&prior.sequence===part.sequence-1&&reusableCoordinates?.(previous)){
        job.a={bounds:job.a.bounds,count:job.a.count};
        job.aFrom=prior.sequence;
       }
-     }
+      // An uninspected replica layout belongs solely to its source and a
+      // change of node or range always constructs a different typed array.
+      if(reuseLayout){
+       if(!job.verify&&job.aFrom!==undefined&&layoutSequences.get(part.layout)===job.aFrom){
+        delete job.layout;job.layoutFrom=job.aFrom;
+       }else job.keepLayout=true;
+      }
+     }else privateTransport=false; // an adapter may have kept the full job
      // post may fail synchronously and release this remote's source owner.
      const copied=poseWorker.post(job,transfer);activeSource.sent(part);counts.jobs++;if(!source)return;if(!waiting)waiting=now();
+     if(copied!==true)privateTransport=false;
      if(copied===true&&job.keepEndpoint)endpoints.set(current,{pet:part.pet,sequence:part.sequence});
+     if(copied===true&&(job.keepLayout||job.layoutFrom!==undefined))layoutSequences.set(part.layout,part.sequence);
      posted.set(actor,{pet:part.pet,sequence:part.sequence,area});
      return copied===true;
     },
