@@ -105,7 +105,7 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
   const name=path.basename(output.path);let bytes=Buffer.from(output.contents);
   if(name.endsWith('.map')){
    const map=JSON.parse(bytes.toString('utf8'));
-   map.sources=map.sources.map(s=>'web/'+posix(path.relative(webRoot,path.resolve(path.dirname(output.path),s))));map.sourceRoot='petz-source:///';bytes=Buffer.from(json(map));
+   map.sources=map.sources.map(s=>'web/petz/'+posix(path.relative(webRoot,path.resolve(path.dirname(output.path),s))));map.sourceRoot='petz-source:///';bytes=Buffer.from(json(map));
   }
   outputs.set(name,bytes);
  }
