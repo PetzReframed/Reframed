@@ -5,7 +5,7 @@ import json
 import unittest
 from unittest.mock import Mock
 
-from tests.check_browser_mobile_webkit import observe_game_documents, served_cursor_packet
+from tests.check_browser_mobile_webkit import observe_game_documents, phone_input_profile, served_cursor_packet
 from tests.browser_packet_cache_probe import scene_fixture
 
 
@@ -21,6 +21,18 @@ class PacketCacheFixtureTests(unittest.TestCase):
         self.assertEqual(scene['bytes']['size'], 256 * 1024 + 1)
         packet = json.loads(bodies[scene['base'] + scene['packet']['file']][0])
         self.assertEqual(packet['files'][0]['encoded'], {'$nativeBytes': [0, scene['bytes']['size']]})
+
+
+class PhoneInputProfileTests(unittest.TestCase):
+    def test_touch_only_webkit_may_report_zero_touch_points(self):
+        page = Mock()
+        profile = {'coarse': True, 'fine': False, 'touches': 0}
+        page.evaluate.return_value = profile
+        self.assertEqual(phone_input_profile(page), profile)
+        for coarse, fine in ((False, False), (True, True), (False, True)):
+            with self.subTest(coarse=coarse, fine=fine), self.assertRaises(AssertionError):
+                page.evaluate.return_value = dict(profile, coarse=coarse, fine=fine)
+                phone_input_profile(page)
 
 
 class GameDocumentTests(unittest.TestCase):

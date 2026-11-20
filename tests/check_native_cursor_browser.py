@@ -50,7 +50,7 @@ def check_cursor_profile(context, name, manifest):
     page.route(f"{ORIGIN}/**", lambda route: route.fulfill(
         content_type="text/javascript", path=ROOT / "web" / "native-cursor-frame.js")
         if urlsplit(route.request.url).path == "/native-cursor-frame.js" else
-        route.fulfill(content_type="text/html", body="<main></main>"))
+        route.fulfill(content_type="text/html", body="<main><details><summary>Touch test</summary>Opened</details></main>"))
     page.goto(ORIGIN, timeout=10000)
     result = page.evaluate("""async ({manifest, desktop}) => {
               const {loadOriginalCursorFrames,createBrowserCursorFrameHost,createNativeCursorFrame} =
@@ -99,6 +99,10 @@ def check_cursor_profile(context, name, manifest):
     else:
         assert result["coarse"] and not result["fine"] and result["requested"] == 0, result
         assert result["cursor"] == "default" and result["pixel"] is None, result
+        from tests.check_browser_mobile_webkit import phone_input_profile
+        phone_input_profile(page)
+        page.locator("summary").tap()
+        page.locator("details[open]").wait_for(state="visible", timeout=5000)
     return page
 
 

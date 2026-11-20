@@ -89,6 +89,10 @@ jobs:
           npm run verify:wasm
           node --test tests/build-web-release.test.mjs
           "$READY_WORK/venv/bin/python" -m unittest tests.test_asset_checkout_bytes tests.test_runtime_assets tests.test_server_runtime_assets tests.test_private_image_destination deploy.test_container_readiness deploy.test_check_oddballz_image deploy.test_cache deploy.test_compression deploy.test_web_releases
+      - name: Verify iPhone WebKit touch, cursor and cache before preparing the image
+        run: |
+          "$READY_WORK/venv/bin/python" -m playwright install --with-deps chromium firefox webkit
+          PETZ_CHECK_WEBKIT=1 "$READY_WORK/venv/bin/python" -m tests.check_native_cursor_browser --iphone webkit --packet-cache
       - name: Export only prepared runtime files and compress offline
         run: |
           # The build writes the bundle's byte files that hold pictures only as their JPEG XL forms (Node checks each);
@@ -124,10 +128,9 @@ jobs:
             -t "$READY_IMAGE" .
           test "$(docker image inspect --format '{{.Config.User}}' "$READY_IMAGE")" = '10001:10001'
           docker run --rm --network none --entrypoint python "$READY_IMAGE" -c "from pathlib import Path; from petz.runtime_assets import load_runtime_assets; load_runtime_assets(Path('/app/assets')); assert not any(Path(p).exists() for p in ['/app/assets/source', '/app/.env', '/app/local', '/app/.git'])"
-      - name: Validate the actual image over public routes in both runtimes
+      - name: Start the image and verify Oddballz and HTTP readiness
+        id: ready
         run: |
-          "$READY_WORK/venv/bin/python" -m playwright install --with-deps chromium firefox webkit
-          PETZ_CHECK_WEBKIT=1 "$READY_WORK/venv/bin/python" -m tests.check_native_cursor_browser --iphone webkit --packet-cache
           # Headless Firefox needs an audio server to start AudioContext. This output belongs
           # to the disposable browser runner, not the game image or the deployed server.
           sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
@@ -151,9 +154,22 @@ jobs:
           start_image
           "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode disabled
           "$READY_WORK/venv/bin/python" deploy/smoke.py --url http://127.0.0.1:18080
+      # Each browser reports independently against the same running image.
+      - name: Verify the production game in iPhone WebKit
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: |
           PETZ_CHECK_WEBKIT=1 timeout --kill-after=10s 8m "$READY_WORK/venv/bin/python" -m tests.check_browser_mobile_webkit --base-url http://127.0.0.1:18080 --out "$READY_WORK/browser-mobile-webkit"
+      - name: Verify the production game in Chromium worker
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: |
           "$READY_WORK/venv/bin/python" deploy/check_browser.py --url http://127.0.0.1:18080 --runtime worker --out "$READY_WORK/browser-worker"
+      - name: Verify the production game in Chromium main
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: |
           "$READY_WORK/venv/bin/python" deploy/check_browser.py --url http://127.0.0.1:18080 --runtime main --out "$READY_WORK/browser-main"
+      - name: Verify the production game in Firefox worker
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: |
           "$READY_WORK/venv/bin/python" deploy/check_browser.py --url http://127.0.0.1:18080 --runtime worker --browser firefox --out "$READY_WORK/browser-firefox-worker"
       - name: Require a private registry destination and publish validated tags
         env:

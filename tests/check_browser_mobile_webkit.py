@@ -41,6 +41,17 @@ def observe_game_documents(page, evidence):
             raise AssertionError(f'Expected one uninterrupted game document, observed {documents!r}')
     return verify
 
+def phone_input_profile(page):
+    """The cursor uses pointer media queries. A real tap exercises input separately."""
+    profile = page.evaluate("""() => ({
+      coarse: matchMedia('(any-pointer: coarse)').matches,
+      fine: matchMedia('(any-pointer: fine)').matches, touches: navigator.maxTouchPoints,
+      userAgent: navigator.userAgent
+    })""")
+    assert profile['coarse'] and not profile['fine'], profile
+    return profile
+
+
 def run_hosted(browser, device, origin, out, manifest, *, force_main=False):
     """Exercise the shipped page. Observe browser allocations without substituting game assets."""
     from playwright.sync_api import expect
@@ -82,13 +93,7 @@ def run_hosted(browser, device, origin, out, manifest, *, force_main=False):
         evidence['buildId'] = config.json()['buildId']
         page.goto(origin + ('/?runtime=main' if force_main else '/'), wait_until='domcontentloaded')
         verify_document()
-        evidence['input'] = page.evaluate("""() => ({
-          coarse: matchMedia('(any-pointer: coarse)').matches,
-          fine: matchMedia('(any-pointer: fine)').matches, touches: navigator.maxTouchPoints,
-          userAgent: navigator.userAgent
-        })""")
-        profile = evidence['input']
-        assert profile['coarse'] and not profile['fine'] and profile['touches'] > 0, profile
+        evidence['input'] = phone_input_profile(page)
         page.evaluate("""async () => {
           const script = document.querySelector('script[type=module][src]');
           window.entryModule = await import(script.src);

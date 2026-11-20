@@ -59,7 +59,7 @@ class BrowserSelectionTests(unittest.TestCase):
 
     def test_publisher_provides_runner_audio_before_browser_acceptance(self):
         workflow=(ROOT/'.github/workflows/game-container.yml').read_text()
-        validation=workflow.split('- name: Validate the actual image over public routes in both runtimes',1)[1].split('\n      - name:',1)[0]
+        validation=workflow[workflow.index('id: ready'):workflow.index('docker push')]
         commands=['sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils',
                   'pulseaudio --start --exit-idle-time=-1',
                   'pactl load-module module-null-sink sink_name=petz_ci_output rate=48000 channels=2',
@@ -71,6 +71,18 @@ class BrowserSelectionTests(unittest.TestCase):
             line=next(line for line in validation.splitlines() if command in line)
             self.assertNotIn('|| true',line,'audio setup failures must fail the job')
         self.assertNotIn('pulseaudio',(ROOT/'Dockerfile').read_text())
+
+    def test_all_four_browser_checks_run_after_readiness_and_gate_publication(self):
+        workflow=(ROOT/'.github/workflows/game-container.yml').read_text()
+        steps=workflow.split('\n      - name: ')
+        browsers=[s for s in steps if s.startswith('Verify the production game in ')]
+        self.assertEqual(len(browsers),4)
+        for step in browsers:
+            self.assertIn("if: ${{ !cancelled() && steps.ready.outcome == 'success' }}",step)
+            self.assertNotIn('continue-on-error',step)
+        publish=next(s for s in steps if 'docker push' in s)
+        self.assertNotIn('if:',publish)  # Default success() requires every check to pass.
+        self.assertLess(workflow.index('--iphone webkit --packet-cache'),workflow.index('docker buildx build'))
 
 class PortableContracts(unittest.TestCase):
     def test_no_native_fixture_imports(self):
