@@ -118,6 +118,59 @@ class BundleJxlTests(unittest.TestCase):
                 export_application_bundle(payload, other, pictures=bundle_jxl.tree_pictures(tree))
             self.assertFalse((other / 'manifest.json').exists(), 'no manifest names a form that failed')
 
+    def test_sprites_pcm_sounds_and_animations_travel_as_packages_in_version_2_forms(self):
+        """Loose files of the test's own beside the fixture's: a wandering 16-bit sound, a sprite of one smooth 24-bit
+        frame and an animation of small steps (with its BHD, which gives the ball count), each clearly smaller as its
+        package after brotli. Their byte files become version 2 forms that rebuild exactly; the others stay as they were."""
+        from tools.petz import bundle_jxl
+        with tempfile.TemporaryDirectory() as temp:
+            tree, payload, *_ = self.fixture(Path(temp))
+            state = [7]
+
+            def step(span):
+                state[0] = (state[0] * 1103515245 + 12345) & 0xffffffff
+                return (state[0] >> 8) % span
+
+            level, samples = 0, []
+            for _ in range(4000):
+                level = max(-30000, min(30000, level + step(17) - 8))
+                samples.append(level)
+            pcm = struct.pack('<4000h', *samples)
+            wav = b'RIFF' + struct.pack('<I', 36 + len(pcm)) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 1, 1, 22050, 44100, 2, 16) + b'data' + struct.pack('<I', len(pcm)) + pcm
+            lines = b''.join(bytes((64,)) + bytes(v for x in range(64) for v in ((x * 3 + y) & 255, (x * 3 + y * 2 + 5) & 255, (x + y * 3) & 255)) for y in range(64))
+            frame = struct.pack('<I', 4 + len(lines)) + lines
+            sprite = struct.pack('<II', 1, 0) + b'\0' + struct.pack('<II', 0, 1) + struct.pack('<8xHHI4xI', 64, 64, 0, 2) + struct.pack('<I', len(frame)) + frame
+            balls, values, body = 20, [step(65536) for _ in range(100)], b'test\0'
+            for _ in range(60):
+                values = [(value + step(7) - 3) & 65535 for value in values]
+                body += bytes(14) + struct.pack('<100H', *values) + struct.pack('<h', 0)
+            bdt = struct.pack('<IH', 6 + len(body), 15) + body
+            bhd = struct.pack('<4H', 40, 0, 15, balls) + bytes(192)
+            payload['files'] += [{'path': 'C:/Petz/Resource/Songz/b.wav', 'encoded': enc(wav)}, {'path': 'C:/Petz/Resource/Spritez/s.spr', 'encoded': enc(sprite)},
+                                 {'path': 'C:/Petz/Resource/Animz/T.bhd', 'encoded': enc(bhd)}, {'path': 'C:/Petz/Resource/Animz/T0.bdt', 'encoded': enc(bdt)}]
+            plain, bundle = Path(temp) / 'plain', Path(temp) / 'bundle'
+            plain.mkdir(); bundle.mkdir()
+            before = {row['name']: row for row in export_application_bundle(payload, plain)['bytes']['files']}
+            manifest = export_application_bundle(payload, bundle, pictures=bundle_jxl.tree_pictures(tree))
+            rows = {row['name']: row for row in manifest['bytes']['files']}
+            self.assertEqual(set(rows), set(before))
+            for name, kind, magic, original in (('Songz', 2, b'PZSF', wav), ('Spritez', 1, b'PZSP', sprite), ('Animz', 3, b'PZAN', bdt)):
+                row, data = rows[name], (plain / before[name]['file']).read_bytes()
+                self.assertEqual(set(row), {'name', 'size', 'sha256', 'jxl'}, name)
+                self.assertEqual((row['size'], row['sha256']), (len(data), sha(data)), name)
+                form = (bundle / row['jxl']['file']).read_bytes()
+                self.assertEqual(form[:16], b'PZJF\x02\0\0\0' + struct.pack('<II', 1, 1), name)
+                self.assertEqual(struct.unpack_from('<III', form, 16), (data.index(original), len(original), 0), name)
+                length = struct.unpack_from('<I', form, 28)[0]
+                self.assertEqual(form[32], kind, name)
+                self.assertEqual(form[33:33 + len(data) - len(original)], data[:data.index(original)] + data[data.index(original) + len(original):], name)
+                self.assertEqual((form[-length:][:4], len(form)), (magic, 33 + len(data) - len(original) + length), name)
+                self.assertEqual(byte_file(bundle, row), data, 'rebuilt in memory, exactly')
+            self.assertEqual(rows['@heads'], before['@heads'], 'nothing to convert: a plain file as before')
+            for name in ('@breeds', 'Wallpaper'):
+                self.assertEqual((bundle / rows[name]['jxl']['file']).read_bytes()[:8], b'PZJF\x01\0\0\0', 'pictures only: version 1')
+            self.assertEqual({row['file'] for row in manifest_files(manifest)}, {path.name for path in bundle.iterdir()} - {'manifest.json'})
+
     def test_the_help_packet_sends_the_trees_pictures_of_its_bitmaps(self):
         from tools.petz import bundle_jxl
         from tools.petz.assets.pictures import compact, pack, unpack

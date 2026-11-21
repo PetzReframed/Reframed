@@ -29,6 +29,13 @@ import {BROWSER_PICTURE_PNG_FORMAT,loadBrowserPictureJxl,browserPictureJxlPack,b
 //   pictures...), and rejects with the reader's Error.reason for a file it does not take.
 // - photo makes a JPEG XL photo's file (browserPictureJxlPhotoTurns: a photo taken in the JPEG XL format is kept as
 //   its own .jxl file, not as a package), with its thumbnail and whether it has transparent pixels.
+// - Sounds (browser-sound-flac.js) go through the same keeper, told by their content: pack takes a RIFF/WAVE file and
+//   answers its sound package (PZSF) only where that is smaller than the file and rebuilds it byte for byte, else
+//   {reason: 'sound' (not PCM the packer takes), 'larger' or 'rebuild'}: such a sound stays as its bytes, which is no
+//   failure. unpack and unpackNow rebuild a sound package's WAV, checked against its recipe's SHA-256. A kept sound has
+//   the kept form of a picture ({jxl, sum, size}: jxl is the package, whatever its mark). No picture codec is loaded
+//   for a sound.
+import {packBrowserSound,unpackBrowserSound,readBrowserSoundFlacPackage} from './browser-sound-flac.js';
 import {browserPictureKeepSlots} from './browser-picture-codec-slots.js';
 export {BROWSER_PICTURE_KEEP_SLOTS,browserPictureKeepSlots} from './browser-picture-codec-slots.js';
 export const BROWSER_PICTURE_KEEP_LOCK='petz-picture-codec',BROWSER_PICTURE_KEEP_QUIET_MS=20000,BROWSER_PICTURE_KEEP_WARM_BYTES=48*1024*1024;
@@ -45,24 +52,36 @@ const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('
 const turn=()=>new Promise(resolve=>setTimeout(resolve,0));
 const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 const unavailable=cause=>Object.assign(Error('The picture codec is unavailable.'+(cause?' '+String(cause?.message??cause):'')),{unavailable:true});
+const marks=(bytes,at,text)=>bytes instanceof Uint8Array&&bytes.length>=at+text.length&&[...text].every((c,i)=>bytes[at+i]===c.charCodeAt(0));
+// A RIFF/WAVE file; a sound package.
+export const browserSoundFile=bytes=>marks(bytes,0,'RIFF')&&marks(bytes,8,'WAVE'),browserSoundKept=bytes=>marks(bytes,0,'PZSF');
+// A sound file's package, {packed, thumb: null}, kept only where it is smaller and rebuilds the file; else {reason}.
+export function packBrowserSoundNow(bytes){
+ const packed=packBrowserSound(bytes);if(!packed)return{reason:'sound'};if(packed.length>=bytes.length)return{reason:'larger'};
+ let back;try{back=unpackBrowserSound(packed);}catch(error){if(error?.reason)return{reason:'rebuild'};throw error;}
+ if(back.length!==bytes.length)return{reason:'rebuild'};for(let i=0;i<back.length;i++)if(back[i]!==bytes[i])return{reason:'rebuild'};
+ return{packed,thumb:null};
+}
 export function packBrowserPictureNow(bytes){
  try{const parts=browserPictureJxlPack(bytes);if(!parts)return null;const packed=writeBrowserPictureJxlPackage(parts);return same(browserPictureJxlUnpack(readBrowserPictureJxlPackage(packed)),bytes)?packed:null;}
  catch(error){if(error?.reason)return null;throw error;}
 }
 export async function packBrowserPictureTurns(bytes,{thumb=0}={}){
+ if(browserSoundFile(bytes))return packBrowserSoundNow(bytes);
  const made=await browserPictureJxlPackTurns(bytes,{thumb});if(made.reason)return{reason:made.reason};
  const packed=writeBrowserPictureJxlPackage(made);let back;try{back=await browserPictureJxlUnpackTurns(readBrowserPictureJxlPackage(packed));}catch(error){if(error?.reason)return{reason:'rebuild'};throw error;}
  return same(back,bytes)?{packed,thumb:made.thumb??null}:{reason:'rebuild'};
 }
-export const unpackBrowserPictureNow=packed=>browserPictureJxlUnpack(readBrowserPictureJxlPackage(packed));
-export const unpackBrowserPictureTurns=packed=>browserPictureJxlUnpackTurns(readBrowserPictureJxlPackage(packed));
+export const unpackBrowserPictureNow=packed=>browserSoundKept(packed)?unpackBrowserSound(packed):browserPictureJxlUnpack(readBrowserPictureJxlPackage(packed));
+export const unpackBrowserPictureTurns=async packed=>browserSoundKept(packed)?unpackBrowserSound(packed):browserPictureJxlUnpackTurns(readBrowserPictureJxlPackage(packed));
 // A package's thumbnail, made from its picture (a package stored before thumbnails were).
 export const thumbBrowserPictureTurns=(packed,side=BROWSER_PICTURE_JXL_THUMB)=>browserPictureJxlThumbTurns(readBrowserPictureJxlPackage(packed),side);
 // What a package says of its bitmap without decoding it: {sha256, size, width, height, bits, head (the bytes before
 // the first pixel row), alpha (whether the picture has an alpha channel: a Transparent photo's PNG, a 32-bit bitmap
-// whose fourth byte varies)}; throws (Error.reason) on a package that is not one.
+// whose fourth byte varies)}; throws (Error.reason) on a package that is not one. Of a sound package: {sha256, size,
+// head (the bytes before the first sample)}.
 export function browserPictureKeptInfo(packed){
- const {recipe}=readBrowserPictureJxlPackage(packed),{sha256,size,width,height,bits,head}=recipe??{};
+ const {recipe}=browserSoundKept(packed)?readBrowserSoundFlacPackage(packed):readBrowserPictureJxlPackage(packed),{sha256,size,width,height,bits,head}=recipe??{};
  if(typeof sha256!=='string'||!/^[0-9a-f]{64}$/.test(sha256)||!Number.isSafeInteger(size)||size<1||typeof head!=='string'||head.length%2||!/^[0-9a-f]*$/.test(head))throw Object.assign(Error('Unusable picture (recipe).'),{reason:'recipe'});
  const bytes=Uint8Array.from({length:head.length/2},(_,i)=>parseInt(head.slice(i*2,i*2+2),16));
  return{sha256,size,width,height,bits,head:bytes,alpha:recipe.alpha===true||recipe.format===BROWSER_PICTURE_PNG_FORMAT&&bytes[25]===6};
@@ -119,7 +138,7 @@ export function createBrowserPictureKeeper({Worker=globalThis.Worker,locks=globa
   if(signal.aborted)throw pictureAbort(signal);
   if(!workerless)try{return await run(op,bytes,side,signal);}catch(error){if(!error.unavailable||!workerless)throw error;}
   if(signal.aborted)throw pictureAbort(signal);
-  await loadBrowserPictureJxl({encoder:op==='pack'||op==='thumb'||op==='photo'});await turn();
+  if(!browserSoundFile(bytes)&&!browserSoundKept(bytes))await loadBrowserPictureJxl({encoder:op==='pack'||op==='thumb'||op==='photo'});await turn();
   if(signal.aborted)throw pictureAbort(signal);
   try{
    if(op==='pack'){const made=await packBrowserPictureTurns(bytes,{thumb:side});return answer(op,made.packed?{bytes:made.packed,thumb:made.thumb}:made);}
@@ -178,13 +197,14 @@ export function createBrowserPictureKeeper({Worker=globalThis.Worker,locks=globa
 // readable: the old bytes go only once their package has been rebuilt and compared byte for byte. The function it
 // answers works on the given tokens, or every pending one, after whatever it was asked before; it never rejects. A
 // picture the packer cannot describe exactly stays as it is and is reported through refused(token, reason); one that
-// cannot be packed now (no codec) is left for the next start.
-export function createBrowserPictureConversion({keeper,pending,read,write,stopped=()=>false,thumb=0,refused=(token,reason)=>console.warn('A stored picture cannot be kept as JPEG XL and stays as it is: '+token+' ('+reason+').')}){
+// cannot be packed now (no codec) is left for the next start. A sound whose package is not kept (not PCM, not smaller)
+// stays as its bytes, which is no failure: plain(token, value) lets the store mark it, so that it is not tried again.
+export function createBrowserPictureConversion({keeper,pending,read,write,stopped=()=>false,thumb=0,plain=()=>{},refused=(token,reason)=>console.warn('A stored picture cannot be kept as JPEG XL and stays as it is: '+token+' ('+reason+').')}){
  let running=Promise.resolve();
  async function one(token){
   if(stopped())return;const value=await read(token);if(!value)return;
   const side=typeof thumb==='function'?thumb(token):thumb;
-  if(value.bytes){const made=await keeper.pack(value.bytes,{background:true,thumb:side});if(made===undefined||stopped())return;if(made.reason){refused(token,made.reason);return;}await write(token,value,{...await browserPictureKeptForm(made.packed),...(made.thumb?{thumb:made.thumb}:{})});}
+  if(value.bytes){const made=await keeper.pack(value.bytes,{background:true,thumb:side});if(made===undefined||stopped())return;if(made.reason){if(browserSoundFile(value.bytes))await plain(token,value);else refused(token,made.reason);return;}await write(token,value,{...await browserPictureKeptForm(made.packed),...(made.thumb?{thumb:made.thumb}:{})});}
   else if(value.jxl&&side){const small=await keeper.thumb(value.jxl,{side});if(!small||stopped())return;await write(token,value,{thumb:small});}
  }
  return tokens=>running=running.then(async()=>{try{for(const token of tokens??await pending())await one(token);}catch{}});

@@ -42,10 +42,9 @@ def parse_day(name, text):
         data = json.loads(text, object_pairs_hook=unique_object)
     except (ValueError, UnicodeError) as error:
         raise ChangelogError(f'{name}: invalid JSON ({error}).') from error
-    if not isinstance(data, dict) or set(data) != {'summary', 'changes'}:
-        raise ChangelogError(f'{name}: needs exactly summary and changes; no version or bump.')
-    if not isinstance(data['summary'], str) or len(data['summary'].strip()) > MAX_TEXT:
-        raise ChangelogError(f'{name}: summary must be text of at most {MAX_TEXT} characters.')
+    # A day's file is its changes and nothing else: no summary (the owner dropped it on 2026-11-21), version or bump.
+    if not isinstance(data, dict) or set(data) != {'changes'}:
+        raise ChangelogError(f'{name}: needs exactly changes; no summary, version or bump.')
     if not isinstance(data['changes'], list) or not data['changes']:
         raise ChangelogError(f'{name}: needs at least one player-facing change.')
     changes, seen = [], set()
@@ -60,7 +59,7 @@ def parse_day(name, text):
             raise ChangelogError(f'{name}: duplicate change {i}.')
         seen.add(key)
         changes.append(item)
-    return {'date': name[:-5], 'summary': data['summary'].strip(), 'changes': changes}
+    return {'date': name[:-5], 'changes': changes}
 
 
 def read_changelog(directory=ROOT):
@@ -84,5 +83,5 @@ def read_changelog(directory=ROOT):
 
 
 def render_day(entry):
-    return json.dumps({'summary': entry['summary'], 'changes': entry['changes']}, ensure_ascii=False, indent=2) + '\n'
+    return json.dumps({'changes': entry['changes']}, ensure_ascii=False, indent=2) + '\n'
 

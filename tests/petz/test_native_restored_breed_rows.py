@@ -13,9 +13,9 @@ import unittest
 
 from server.petz.assets import AssetError, PeFile
 from server.petz.import_assets import load_project_assets
-from server.petz.native_petz4_breed_resources import (
-    PETZ4_BREED_BUNDLE_FILE, PETZ4_BREED_SOURCES, decode_petz4_breed_resources,
-    extract_petz4_breed_resources, petz4_restored_rows,
+from server.petz.native_restored_breed_rows import (
+    RESTORED_BREED_ROW_FILES, RESTORED_BREED_SOURCES, decode_restored_breed_rows,
+    extract_restored_breed_rows, restored_breed_rows,
 )
 from server.petz.native_texture_resources import native_startup_resource_packet, native_texture_resource_packet
 from tools.petz.assets.source import game_file
@@ -35,13 +35,15 @@ def strings(block, data):
 
 
 @unittest.skipUnless((PETZ4 / "Resource").is_dir() and (PETZ5 / "Resource").is_dir(), "Petz 4 and Petz 5 installs required")
-class Petz4BreedResources(unittest.TestCase):
+class RestoredBreedRows(unittest.TestCase):
     def test_petz5_modules_lack_the_rows_and_petz4_supplies_the_pinned_bytes(self):
-        rows = decode_petz4_breed_resources(extract_petz4_breed_resources(PETZ4))
+        files = extract_restored_breed_rows(PETZ4)
+        self.assertEqual(sorted(files), sorted(RESTORED_BREED_ROW_FILES.values()))  # one file per animal
+        rows = [row for key, data in files.items() for row in decode_restored_breed_rows(key, data)]
         self.assertEqual(sorted((r["container"], r["type"], r["name"]) for r in rows), [
             ("Catz/Bunny.cat", "2", "1050"), ("Catz/Bunny.cat", "6", "69"), ("Catz/Bunny.cat", "BMP", "COTTONGREY"),
             ("Dogz/Pig.dog", "2", "1050"), ("Dogz/Pig.dog", "6", "69")])
-        for container, (_, _, petz5_sha, pins) in PETZ4_BREED_SOURCES.items():
+        for container, (_, _, petz5_sha, pins) in RESTORED_BREED_SOURCES.items():
             pe = PeFile(PETZ5 / "Resource" / container)
             self.assertEqual(sha256(pe.data).hexdigest(), petz5_sha)
             present = {(r.kind, r.name.upper()) for r in pe.resources}
@@ -54,27 +56,32 @@ class Petz4BreedResources(unittest.TestCase):
         self.assertNotIn("COTTONWHITE", {r["name"] for r in rows})
 
     def test_bundle_rejects_unpinned_or_changed_rows(self):
-        data = json.loads(extract_petz4_breed_resources(PETZ4))
+        key = RESTORED_BREED_ROW_FILES["Catz/Bunny.cat"]
+        data = json.loads(extract_restored_breed_rows(PETZ4)[key])
         for change in (lambda d: d["rows"].pop(), lambda d: d["rows"][0].update(sha256="0" * 64),
                        lambda d: d["rows"].append(dict(d["rows"][0], name="COTTONWHITE")), lambda d: d.update(version=2)):
             copy = json.loads(json.dumps(data)); change(copy)
             with self.subTest(change=change), self.assertRaises(AssetError):
-                decode_petz4_breed_resources(json.dumps(copy).encode())
+                decode_restored_breed_rows(key, json.dumps(copy).encode())
+        with self.assertRaises(AssetError):  # an animal's file holds that animal's rows only
+            decode_restored_breed_rows(RESTORED_BREED_ROW_FILES["Dogz/Pig.dog"], json.dumps(data).encode())
 
     def test_rows_need_the_bundle_and_the_unchanged_module(self):
         class Store:
             root = None
         with tempfile.TemporaryDirectory() as directory:
             store = Store(); store.root = directory
-            pin = PETZ4_BREED_SOURCES["Catz/Bunny.cat"][2]
-            self.assertEqual(petz4_restored_rows(store, "Catz/Bunny.cat", pin), [])
-            (Path(directory) / PETZ4_BREED_BUNDLE_FILE).write_bytes(extract_petz4_breed_resources(PETZ4))
-            self.assertEqual(len(petz4_restored_rows(store, "Catz/Bunny.cat", pin)), 3)
-            self.assertEqual(petz4_restored_rows(store, "Catz/Bunny.cat", "0" * 64), [])
-            self.assertEqual(petz4_restored_rows(store, "Catz/Alley Cat.cat", pin), [])
+            pin = RESTORED_BREED_SOURCES["Catz/Bunny.cat"][2]
+            self.assertEqual(restored_breed_rows(store, "Catz/Bunny.cat", pin), [])
+            for key, data in extract_restored_breed_rows(PETZ4).items():
+                (Path(directory) / key).parent.mkdir(exist_ok=True)
+                (Path(directory) / key).write_bytes(data)
+            self.assertEqual(len(restored_breed_rows(store, "Catz/Bunny.cat", pin)), 3)
+            self.assertEqual(restored_breed_rows(store, "Catz/Bunny.cat", "0" * 64), [])
+            self.assertEqual(restored_breed_rows(store, "Catz/Alley Cat.cat", pin), [])
 
 
-@unittest.skipUnless(game_file(PETZ4_BREED_BUNDLE_FILE).is_file(), "imported Petz 4 breed rows required")
+@unittest.skipUnless(all(game_file(key).is_file() for key in RESTORED_BREED_ROW_FILES.values()), "imported Petz 4 breed rows required")
 class RestoredPackets(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

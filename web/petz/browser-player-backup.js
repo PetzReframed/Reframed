@@ -98,7 +98,7 @@ export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=
  // member, so no file's bytes are held whole. A file deleted meanwhile is not in the backup.
  const local=[];
  for(const row of localFiles?await localFiles.list():[]){
-  signal?.throwIfAborted();let file;try{file=await localFiles.backupEntry(row.key);}catch{throw Error('A local file is damaged: '+row.name+'. Delete it in File > Local Files..., then back up again.');}
+  signal?.throwIfAborted();let file;try{file=await localFiles.backupEntry(row.key);}catch(error){if(error?.code==='store')throw Error('A local file could not be read just now: '+row.name+'. Nothing was changed. Back up again.');throw Error('A local file is damaged: '+row.name+'. Delete it in File > Local Files..., then back up again.');} //store: the browser's storage or the codec, not the file
   if(!file)continue;local.push({id:file.id,path:browserLocalFileBackupPath(file.folder,file.name),size:file.size,ctime:file.stat.ctime,mtime:file.stat.mtime});add(localMember(file.folder,file.name),{blob:file.blob,size:file.size,crc:file.crc});
  }
  // The frame pictures one at a time too (backupEntry: checked, with its CRC-32, as a Blob), newest first. The store has

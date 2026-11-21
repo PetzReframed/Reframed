@@ -64,6 +64,8 @@ export function initializeOddballzTrayVoices(w){
   }
  }
  w.crate.newEggCount=newEggSlots.length;
+ // The manager keeps the pairs themselves at +4a beside this count (+48); 11b8:0152 reads them for dialog 615.
+ w.crate.newEggSlots=newEggSlots;
  if(newEggSlots.length)w.scene.writeCreatureProfile?.({newEggSlots});
  // 10c0:0fcf sets all three words only on hidden startup.
  w.cat.field9259=0;w.cat.field925b=0;w.cat.field925d=0;

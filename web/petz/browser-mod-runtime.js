@@ -15,6 +15,7 @@ import {ModPackError,modPlaysceneFileName} from './browser-mod-content-types.js'
 import {modPackLimits} from './browser-mod-pack.js';
 import {MOD_ENGINE_VERSION} from './browser-mod-engine.js';
 import {BROWSER_MODS_CHANNEL} from './browser-mod-boot.js';
+import {browserPictureKeeper} from '../shared/browser-picture-keep.js';
 export const MOD_MOUNT_FOLDERS=Object.freeze({music:'C:\\Petz\\Resource\\Songz',skins:'C:\\Petz\\Skinz',playscenes:'C:\\Petz\\Resource\\Area'});
 const ENDING=Object.freeze({music:'.wav',skins:'.bmp'});
 export const modMountedLockName=key=>'petz-mods.mounted.'+key;
@@ -151,6 +152,8 @@ export async function startBrowserModRuntime({filesystem,configuration={},refere
   runtime=await openBrowserModRuntime({engineVersion:mods.engineVersion??MOD_ENGINE_VERSION,indexedDB,locks,allowBreedPacks:mods.allowBreedPacks===true,limits:modPackLimits({archiveBytes:mods.maxDownloadBytes,expandedBytes:mods.maxExpandedBytes,files:mods.maxFiles})});
   report=runtime?await runtime.mount(filesystem,bindBreeds):Object.freeze({generation:0,revision:0,mounted:[],failed:[],skins:[],tracks:[],playscenes:[],breeds:[]});
  }catch(error){report=Object.freeze({generation:null,revision:null,mounted:[],failed:[{key:'',code:error instanceof ModPackError?error.code:'store',detail:String(error?.detail??error?.message??'').slice(0,160)}],skins:[],tracks:[],playscenes:[],breeds:[]});}
+ // The versions stored before converted forms are packed in the background, after the start (the backend's convert).
+ browserPictureKeeper().later(async()=>{let backend=null;try{backend=await openModPackBackend({indexedDB});await backend.convert();}catch{}finally{try{backend?.close();}catch{}}});
  try{
   if(typeof Channel==='function'){
    const port=new Channel(BROWSER_MODS_CHANNEL);let closed=false;

@@ -8,7 +8,7 @@ import re
 
 from server.petz.assets import AssetError, AssetStore
 from server.petz.textures import MissingTextureError, indexed_bitmap, texture_list
-from server.petz.native_petz4_breed_resources import petz4_restored_rows
+from server.petz.native_restored_breed_rows import restored_breed_rows
 from server.petz.native_bunny_sounds import bunny_sound_rows
 
 MAX_RESOURCE_BYTES = 4 * 1024 * 1024
@@ -87,8 +87,8 @@ def native_texture_resource_packet(assets: AssetStore, breed_id: str, *, allow_m
         modules.append({"container": container, "size": len(pe.data),
                         "sha256": sha256(pe.data).hexdigest(), "resources": resources})
     # Owner-approved restoration: Petz 4's Bunny COTTONGREY travels beside the
-    # unchanged module (native_petz4_breed_resources.py); absent without the bundle.
-    restored = [row for row in petz4_restored_rows(assets, modules[0]["container"], modules[0]["sha256"])
+    # unchanged module (native_restored_breed_rows.py); absent without its file.
+    restored = [row for row in restored_breed_rows(assets, modules[0]["container"], modules[0]["sha256"])
                 if row["type"] == "BMP" and row["name"].upper() in names and row["name"].upper() not in found]
     for row in restored:
         indexed_bitmap(base64.b64decode(row["encoded"]))
@@ -280,7 +280,7 @@ def native_startup_resource_packet(assets: AssetStore, breed_id: str) -> dict:
                 raise AssetError("Native startup packet exceeds resource budget")
             module["resources"].append(encoded)
     # The Petz 4 life-stage strings and icon the special-breed cache 4d6950 reads.
-    restored = packet.get("restored", []) + [row for row in petz4_restored_rows(
+    restored = packet.get("restored", []) + [row for row in restored_breed_rows(
         assets, packet["modules"][0]["container"], packet["modules"][0]["sha256"]) if row["type"] in ("6", "2")]
     if restored:
         packet["restored"] = restored

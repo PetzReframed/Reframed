@@ -9,7 +9,9 @@ default the asset directory's native-application); it is skipped when either is 
 Two things changed after v1 and are compared as what they are. The pictures of TEXT_IN_V1's packets were base64 text
 in the strings and are byte references since 2026-11-14: their bytes must be the bytes of that text. A v1 bundle kept
 before the Windows-1252 font packets (2026-11-13) holds the fonts of the older conversion: the v2 `fonts` packet must
-then be the font packet its build took (native-application-fonts.json beside the bundle).
+then be the font packet its build took (native-application-fonts.json beside the bundle). The `ui` packet has grown
+at its end since the v1 bundle was kept (its format names the row count): the v1 rows must be its first rows,
+unchanged, and each row after them the bytes of the SHA-256 it states.
 """
 import base64
 from hashlib import sha256
@@ -175,7 +177,14 @@ def compare(test, old, new, apart=()):
             heads = [row for row in packet if str(row.get('path', '')).startswith(root)]
             packet = game_files(packet)
             files = {row['path']: row['encoded'] for row in packet}
-        differences(old, new, old.packet(entry['key']), packet, entry['key'], found, arrays)
+        before = old.packet(entry['key'])
+        if entry['key'] == 'ui' and isinstance(packet.get('resources'), list) and len(packet['resources']) > len(before['resources']):
+            # The ui packet grows only at its end and its format names the row count: rows added after the v1 bundle
+            # was kept must be their own sha256, and the rest is what v1 carried.
+            for row in packet['resources'][len(before['resources']):]:
+                test.assertEqual(sha256(raw(row['encoded'])).hexdigest(), row['sha256'], row['name'])
+            packet = {**packet, 'format': before['format'], 'resources': packet['resources'][:len(before['resources'])]}
+        differences(old, new, before, packet, entry['key'], found, arrays)
     test.assertEqual(found, [])
     for row in heads:
         container, kind, name = row['path'][len(root):].split('|')

@@ -68,37 +68,52 @@ export function createNativeSpriteShel(world,virtual){
  function runUpdate(actor,base){const s=actor.execution;base(actor);const stack=s.field3c24.field114;
   if((stack.field90|0)<=(stack.field98|0)&&(Number(v(actor,0x2b8,1))&255)&&(Number(v(actor,0x2b8,10))&255))createNativeFilmstripPlayback(world).selectNamed(s.field3c24,'HiLiteA');
   v(actor,0x1f8);}
- // Port activation of unused BALL_S3 RollA/RollB artwork, not a recovered
- // native speed policy. One authored frame per native update; no extra RNG.
- // Only the frame shown is queued, so a skull that stops rolling keeps lying
- // on it (no return to RestingA) and rolls on from it when pushed the same
- // way. The ordinary held, scripted, airborne and DroppedA paths remain
- // unchanged, except that a native strip entered from a roll frame (a
- // pickup) keeps the centre instead of the source-canvas displacement.
+ // Port activation of unused BALL_S3 RollA artwork, not a recovered native
+ // speed policy; no extra RNG. RollA is one clockwise turn, but an uneven
+ // one: frames 0..13 turn 270 degrees and 13..24 only 66, and RollB (the
+ // same pictures backwards) starts with those 66. A floor slide lasts about
+ // 7 to 11 updates under the Skull's friction, so one authored frame per
+ // update showed a leftward throw, or a second rightward one, as a Skull
+ // that barely turns. SIDES are the eight RollA pictures nearest each eighth
+ // of a turn from RestingA (356, 42, 84, 131, 182, 234, 259 and about 315
+ // degrees): one side per native update, forwards when the heading points
+ // right (cos >= 0), backwards when it points left, so either direction
+ // shows every side in eight updates. Only the side shown is queued: a Skull
+ // that stops keeps lying on it and turns on from it in either direction; a
+ // standing Skull counts as side 0. The gate is Sprite_Ball::RunUpdate
+ // 492e80's: loose (+21c null), in the Area, speed > 0; like the Ball it has
+ // no floor test, so the Skull turns in flight and on the pseudo-depth hop
+ // of an upward throw too. The Ball's Reset(false) above speed 3 (5abc50) is
+ // applied without its GetBounced test: a release queues DroppedA (six frames
+ // here, one in a Ball) and RestingA, which would outlast the slide of a
+ // throw. The held and scripted paths and a put-down at speed <= 3 remain
+ // unchanged, except that a native strip entered from a side (a pickup)
+ // keeps the centre instead of the source-canvas displacement.
+ const SIDES=[17,23,1,4,6,8,10,12];
  const anchor=(rect,cx,bottom)=>{const dx=cx-Math.trunc(((rect.field0+rect.field8)|0)/2),dy=bottom-rect.fieldc;
   rect.field0=(rect.field0+dx)|0;rect.field8=(rect.field8+dx)|0;rect.field4=(rect.field4+dy)|0;rect.fieldc=bottom;return rect;};
  function runRollingUpdate(actor,base){
   base(actor);const s=actor.execution,film=s.field3c24;
   if(!film)return v(actor,0x1f8);
   const f=film instanceof Uint8Array?createNativeTextureBitmapStorage(film):film,stack=nativeStackStorage(f.field114);
-  const nameBytes=f.field10,current=String.fromCharCode(...nameBytes.subarray(0,nameBytes.indexOf(0))),rolling=current==='RollA'||current==='RollB',queued=stack.field98<stack.field90;
+  const first=createNativeFilmstripFrames(world).find(f,'RollA'),side=SIDES.indexOf(f.field112-first),rolling=side>=0;let queued=stack.field98<stack.field90;
   if(s.field3b64!==world.global66a820||s.field3b64===null||s.field3b64===0||
-     !(s.field3c10===1||s.field3c10===2)||!([null,0].includes(v(actor,0x21c)))||
+     !([null,0].includes(v(actor,0x21c)))||
      v(actor,0x18c,4)!==-1||v(actor,0x18c,5)!==-1){if(rolling&&queued)f.field118=0;return v(actor,0x1f8);}
-  if(!rolling&&queued)return v(actor,0x1f8);
   const bytes=nativeRuntimeMemoryFor(actor).bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),speed=data.getFloat64(0x3bd0,true),angle=data.getFloat64(0x3bd8,true);
-  const next=speed>0&&Number.isFinite(speed)&&Number.isFinite(angle)?(Math.cos(angle)>=0?'RollA':'RollB'):null;
-  if(!next&&!queued)return v(actor,0x1f8);
-  if(!s.flag3690)return;s.flag3690=0;
+  const turn=speed>0&&Number.isFinite(speed)&&Number.isFinite(angle)?(Math.cos(angle)>=0?1:7):0;
   const playback=createNativeFilmstripPlayback(world);
-  if(!queued){const at=current===next?f.field112-createNativeFilmstripFrames(world).find(f,next)+1:0;playback.reset(film,0);playback.selectNamed(film,next);if(at>0&&at<stack.field90)stack.field98=at;}
+  if(queued&&turn&&speed>3){playback.reset(film,0);queued=false;}
+  if(!rolling&&queued)return v(actor,0x1f8);
+  if(!turn&&!queued)return v(actor,0x1f8);
+  if(!s.flag3690)return;s.flag3690=0;
+  if(!queued){playback.reset(film,0);stack.words[0]=first+SIDES[((rolling?side:0)+turn)%8];stack.field90=1;}
   // Roll frames use origins about 30px below RestingA. Keep the physical
   // bottom-center, instead of inheriting that source-canvas displacement.
   // This mirrors scene-owned ToySprite refresh, anchoring before SetDrawRect
   // so neither damage publication nor FixRects sees an intermediate jump.
   const r=v(actor,0x28),rect={field0:r.field0,field4:r.field4,field8:r.field8,fieldc:r.fieldc},cx=Math.trunc(((rect.field0+rect.field8)|0)/2),bottom=rect.fieldc;
   if(playback.step(film,rect))v(actor,0x2c,anchor(rect,cx,bottom));
-  if(!queued)stack.field90=stack.field98;
   return v(actor,0x1ac,0);
  }
  // Saved rows keep bounds but no animation frame. A skull saved lying on a

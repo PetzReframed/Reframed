@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {unzipSync} from '../../web/vendor/fflate.js';
 import {encodeBackupArchive} from '../../web/shared/browser-file-backup.js';
 import {loadBrowserPictureJxl,browserPictureJxlPixels,BROWSER_PICTURE_JXL_THUMB} from '../../web/shared/browser-picture-jxl.js';
-import {createBrowserPictureKeeper,createBrowserPictureFiles,createBrowserPictureConversion,browserPictureKeepSlots,packBrowserPictureNow,packBrowserPictureTurns,unpackBrowserPictureNow,browserPictureKeptInfo,browserPictureKeptForm,browserPictureKeptCheck,browserPictureKeptBytes,browserPictureKeptSize,BROWSER_PICTURE_KEEP_SLOTS} from '../../web/shared/browser-picture-keep.js';
+import {createBrowserPictureKeeper,createBrowserPictureFiles,createBrowserPictureConversion,browserPictureKeepSlots,browserSoundKept,packBrowserSoundNow,packBrowserPictureNow,packBrowserPictureTurns,unpackBrowserPictureNow,browserPictureKeptInfo,browserPictureKeptForm,browserPictureKeptCheck,browserPictureKeptBytes,browserPictureKeptSize,BROWSER_PICTURE_KEEP_SLOTS} from '../../web/shared/browser-picture-keep.js';
 import {openBrowserPictureStorage,validateBrowserPicture,browserPictureBackupEntries,browserPictureBackupPath,browserPictureBackupMember,browserPictureUploadMember,browserPictureUploadName,BROWSER_PICTURE_ROOT} from '../../web/petz/browser-picture-storage.js';
 import {openBrowserNativePhotoStorage,createBrowserNativePhotoPersistence,BROWSER_PHOTO_DIRECTORY} from '../../web/shared/browser-native-photo-storage.js';
 import {openBrowserNativeUploadStorage,createBrowserNativeUploadPersistence} from '../../web/petz/browser-native-upload-storage.js';
@@ -147,7 +147,7 @@ for(const kind of ['photos','uploads'])test(kind+' backup restore accounts for a
 const plain={format:BROWSER_PLAYER_BACKUP_FORMAT,version:BROWSER_PLAYER_BACKUP_VERSION,pets:[],playscenes:[],photos:[]};
 const none={async loadFiles(){return[];},async restoreFiles(entries){return{imported:entries.length,duplicates:0,kept:0,total:entries.length};}},others=()=>({pets:none,playscenes:none,photos:none});
 const members=async file=>unzipSync(new Uint8Array(await file.arrayBuffer())),manifestOf=zip=>JSON.parse(new TextDecoder().decode(zip['backup.json']));
-const noPackages=zip=>{for(const [name,bytes]of Object.entries(zip))assert.ok(!(bytes[0]===0x50&&bytes[1]===0x5a&&bytes[2]===0x4a&&bytes[3]===0x58)&&!(bytes[0]===0xff&&bytes[1]===0x0a)&&!/jxl/i.test(name),name+' is an old-format file');};
+const noPackages=zip=>{for(const [name,bytes]of Object.entries(zip))assert.ok(!(bytes[0]===0x50&&bytes[1]===0x5a&&(bytes[2]===0x4a&&bytes[3]===0x58||bytes[2]===0x53&&bytes[3]===0x46))&&!(bytes[0]===0xff&&bytes[1]===0x0a)&&!/jxl/i.test(name),name+' is an old-format file');};
 // No record holds an old-format file: a BMP, PNG or GIF signature anywhere in its values.
 const noOldForms=rows=>{const old=v=>v instanceof Uint8Array&&(v[0]===0x42&&v[1]===0x4d||v[0]===0x89&&v[1]===0x50||v[0]===0x47&&v[1]===0x49);for(const row of rows){assert.ok(!old(row.bytes),'bytes');assert.ok(!old(row.upload?.bytes),'upload bytes');assert.equal(row.plain,undefined);}};
 const thumbOf=row=>browserPictureJxlPixels(row.thumb);
@@ -470,11 +470,11 @@ test('photos stored before this form, BMP, PNG and GIF, are packed after a start
  assert.ok(other.rows('files')[0].bytes);assert.equal(warned.length,1);assert.match(warned[0],/cannot be kept as JPEG XL/);
 });
 
-test('uploads: a bitmap in C:\\Uploads is packed before it is written and returned exactly; other files and the Editor\'s sounds stay as they are',async()=>{
+test('uploads: a bitmap in C:\\Uploads is packed before it is written and returned exactly, and so is the Editor\'s PCM sound; other files stay as they are',async()=>{
  const keeper=inline(),model=memoryIndexedDB(),store=await openBrowserNativeUploadStorage({name:'t',indexedDB:model.indexedDB,keeper});
  const picture=bmp8(96,64),pet=Uint8Array.from({length:600},(_,i)=>i*7&255),sound=wav({seconds:0.05}),stat={ctime:3,mtime:4};
  const head=await store.commit({folder:'Uploads',name:'Backdrop.bmp',bytes:picture,stat,expectedId:null});await store.commit({folder:'Uploads',name:'Friend.pet',bytes:pet,stat,expectedId:null});await store.commit({folder:'Playscene Editor',name:'Bark.wav',bytes:sound,stat,expectedId:null});
- assert.equal(head.id,await sha(picture));assert.deepEqual(model.rows('files').map(r=>[r.name,r.jxl?'package':'bytes']),[['Backdrop.bmp','package'],['Friend.pet','bytes'],['Bark.wav','bytes']]);
+ assert.equal(head.id,await sha(picture));assert.deepEqual(model.rows('files').map(r=>[r.name,r.jxl?'package':'bytes']),[['Backdrop.bmp','package'],['Friend.pet','bytes'],['Bark.wav','package']]);
  const files=await store.loadFiles();assert.ok(same(files[0].bytes,picture)&&same(files[1].bytes,pet)&&same(files[2].bytes,sound));
  const fs=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz','C:\\Uploads','C:\\Petz\\Resource\\Playscene Editor'],currentDirectory:'C:\\Petz'}),kept=await createBrowserNativeUploadPersistence({store,filesystem:fs});
  assert.ok(same(fs.fileBytes('C:\\Uploads\\Backdrop.bmp'),picture),'the Editor opens the bitmap as it was chosen');assert.ok(same(fs.fileBytes('C:\\Uploads\\Friend.pet'),pet));
@@ -527,7 +527,7 @@ test('Local Files: a Case skin is packed before it is written; the window, the g
  const keeper=inline(),model=memoryIndexedDB(),store=await openBrowserLocalFilesStore({name:'t',indexedDB:model.indexedDB,keeper}),stat={mtime:1,ctime:1};
  const skin=skinBmp([220,120,40],{trailing:2}),song=wav({seconds:0.05}),key=localFileKey('skinz','Sunset.bmp');
  await store.put({folder:'skinz',name:'Sunset.bmp',bytes:skin,stat});const stored=await store.put({folder:'songz',name:'Tune.wav',bytes:song,stat});
- assert.equal(model.store('files').get(key).packed,true);assert.ok(model.store('bytes').get(key).size<skin.length/4,'the store holds the package from the start');assert.equal(model.store('files').get(stored.key).packed,undefined);assert.equal(model.store('bytes').get(stored.key).size,stored.size);
+ assert.equal(model.store('files').get(key).packed,true);assert.ok(model.store('bytes').get(key).size<skin.length/4,'the store holds the package from the start');assert.equal(model.store('files').get(stored.key).packed,true,'a song is kept as its sound package');assert.ok(model.store('bytes').get(stored.key).size<stored.size);
  // The list and the bounds still count the BMP.
  assert.deepEqual((await store.list()).map(r=>[r.name,r.size,r.id===undefined]),[['Sunset.bmp',skin.length,false],['Tune.wav',stored.size,false]]);
  const read=await store.read(key);assert.ok(same(read.bytes,skin),'a download is the file that was added');assert.equal(read.id,await sha(skin));
@@ -561,4 +561,106 @@ test('the conversion runner takes one picture after the other, never rejects, gi
  const convert=createBrowserPictureConversion({keeper,thumb:token=>token==='a'?16:32,refused:(token,reason)=>log.push('refused '+token+' '+reason),pending:async()=>Object.keys(values),read:async token=>values[token],write:async(token,value,form)=>{log.push('write '+token+' '+Object.keys(form).join(','));}});
  await convert();assert.deepEqual(log,['pack 16','write a jxl,sum,size,thumb','pack 32','pack 32','refused d corrupt','thumb 32','write e thumb']);
  log.length=0;await convert(['c','a']);assert.deepEqual(log,['pack 32','pack 16','write a jxl,sum,size,thumb']);
+});
+
+// Sounds (browser-sound-flac.js) take the same keeper and the same stores. Every sound is made here: a tone packs
+// smaller, noise does not, and a file whose format tag is not PCM is not packed at all.
+const noisy=(seconds=0.05)=>{const out=wav({seconds});let seed=9;for(let i=44;i<out.length;i++)out[i]=(seed=(seed*1103515245+12345)>>>0)>>>24;return out;};
+const blobBytes=async blob=>new Uint8Array(await blob.arrayBuffer());
+
+test('sounds go through the same keeper: a PCM WAV becomes a smaller sound package and comes back exactly; one that is not smaller or not PCM gives a reason; a damaged package is refused',async()=>{
+ const keeper=inline(),tone=wav({seconds:0.2});
+ for(const bytes of [tone,wav({rate:44100,channels:2,bits:16,seconds:0.1,extra:true})]){
+  const made=await keeper.pack(bytes),id=await sha(bytes);assert.ok(browserSoundKept(made.packed)&&made.packed.length<bytes.length);assert.equal(made.thumb,null);
+  assert.ok(same(await keeper.unpack(made.packed),bytes));assert.ok(same(keeper.unpackNow(made.packed),bytes));
+  const form=await browserPictureKeptForm(made.packed),info=browserPictureKeptInfo(made.packed);assert.deepEqual(Object.keys(form),['jxl','sum','size']);assert.equal(browserPictureKeptSize(form),bytes.length);
+  assert.deepEqual([info.sha256,info.size],[id,bytes.length]);assert.ok(info.head.length>=44&&same(info.head,bytes.subarray(0,info.head.length)));
+  assert.equal(await browserPictureKeptCheck(form,id),true);assert.equal(await browserPictureKeptCheck(form,'0'.repeat(64)),false);assert.ok(same(await browserPictureKeptBytes(form,id,keeper),bytes));
+ }
+ assert.deepEqual(packBrowserSoundNow(noisy()),{reason:'larger'});assert.deepEqual(await keeper.pack(noisy()),{reason:'larger'});assert.deepEqual(await keeper.pack(wav({seconds:0.05,tag:17})),{reason:'sound'});
+ const {packed}=await keeper.pack(tone),flipped=packed.slice();flipped[flipped.length-2]^=1;
+ for(const bad of [flipped,packed.slice(0,packed.length-3),packed.slice(0,40)]){await assert.rejects(keeper.unpack(bad),e=>typeof e.reason==='string');assert.throws(()=>keeper.unpackNow(bad),e=>typeof e.reason==='string');}
+ // The conversion runner marks a sound that stays as its bytes instead of reporting it.
+ const log=[],values={a:{id:'a',bytes:tone},b:{id:'b',bytes:noisy()}},convert=createBrowserPictureConversion({keeper,pending:async()=>Object.keys(values),read:async token=>values[token],write:async(token,_value,form)=>{log.push('write '+token+' '+Object.keys(form).join(','));},plain:async token=>{log.push('plain '+token);},refused:token=>log.push('refused '+token)});
+ await convert();assert.deepEqual(log,['write a jxl,sum,size','plain b']);
+});
+
+test('Local Files: a song is kept as its sound package where that is smaller; the window, the game on either runtime, a download, a backup and a restore get the WAV; a song stored before is packed after a start; a damaged package is refused',async()=>{
+ const keeper=inline(),model=memoryIndexedDB(),open=()=>openBrowserLocalFilesStore({name:'t',indexedDB:model.indexedDB,keeper}),store=await open(),stat={mtime:1,ctime:1};
+ const song=wav({seconds:0.2}),noise=noisy(),key=localFileKey('songz','Tune.wav'),loud=localFileKey('songz','Hiss.wav'),both=[[key,song],[loud,noise]];
+ const put=await store.put({folder:'songz',name:'Tune.wav',bytes:song,stat});await store.put({folder:'songz',name:'Hiss.wav',bytes:noise,stat});
+ assert.deepEqual([put.size,put.id,put.packed],[song.length,await sha(song),true]);
+ const kept=await blobBytes(model.store('bytes').get(key));assert.ok(browserSoundKept(kept)&&kept.length<song.length,'no row holds the WAV');
+ assert.deepEqual([model.store('files').get(loud).packed,model.store('files').get(loud).plain],[undefined,true]);assert.ok(same(await blobBytes(model.store('bytes').get(loud)),noise),'a package that is not smaller is not kept');
+ // The list and the bounds count the WAV; a download and Back Up's entry are the WAV.
+ assert.deepEqual((await store.list()).map(r=>[r.name,r.size]),[['Hiss.wav',noise.length],['Tune.wav',song.length]]);
+ for(const [k,bytes]of both){assert.ok(same((await store.read(k)).bytes,bytes));const entry=await store.backupEntry(k);assert.equal(entry.size,bytes.length);assert.ok(same(await blobBytes(entry.blob),bytes));}
+ const backup=await exportBrowserPlayerBackup({...others(),localFiles:store}),zip=await members(backup.file);noPackages(zip);assert.ok(same(zip['Local Files/Songz/Tune.wav'],song)&&same(zip['Local Files/Songz/Hiss.wav'],noise));
+ const target=memoryIndexedDB(),restored=await openBrowserLocalFilesStore({name:'r',indexedDB:target.indexedDB,keeper});assert.equal((await restoreBrowserPlayerBackup({...others(),localFiles:restored,file:backup.file})).localFiles.imported,2);
+ assert.equal(target.store('files').get(key).packed,true);assert.ok(browserSoundKept(await blobBytes(target.store('bytes').get(key))));assert.equal(target.store('files').get(loud).plain,true);
+ for(const [k,bytes]of both)assert.ok(same((await restored.read(k)).bytes,bytes));
+ // The game, in a worker (read and rebuilt when first opened) and on the page (read at the start); no picture decoder is asked for.
+ const blobs=new Map();for(const [,blob]of model.store('bytes'))blobs.set(blob,await blob.arrayBuffer());
+ const folders=()=>createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz','C:\\Petz\\Skinz','C:\\Petz\\Resource\\Songz'],currentDirectory:'C:\\Petz'}),SONGZ='C:\\Petz\\Resource\\Songz\\';
+ for(const readSync of [blob=>blobs.get(blob),null]){
+  const fs=folders(),runtime=createBrowserLocalFilesRuntime({filesystem:fs,open,readSync,keeper:{...keeper,ready:async()=>assert.fail('a song needs no picture decoder')}});
+  assert.deepEqual((await runtime.start()).failed,[]);assert.ok(same(fs.fileBytes(SONGZ+'Tune.wav'),song)&&same(fs.fileBytes(SONGZ+'Hiss.wav'),noise),readSync?'worker':'page');assert.deepEqual(runtime.snapshot().failed,[]);
+ }
+ // Songs stored as their WAV before this form: read as before, packed after a start; one that does not pack smaller is marked and not tried again.
+ const old=localFileKey('songz','Old.wav'),raw=localFileKey('songz','Raw.wav');
+ for(const [k,name,bytes]of [[old,'Old.wav',song],[raw,'Raw.wav',noise]]){model.store('files').set(k,{key:k,folder:'songz',name,id:await sha(bytes),size:bytes.length,stat});model.store('bytes').set(k,new Blob([bytes]));}
+ assert.ok(same((await store.read(old)).bytes,song));
+ let packs=0;const later=await openBrowserLocalFilesStore({name:'t',indexedDB:model.indexedDB,keeper:{...keeper,pack:(bytes,options)=>{packs++;return keeper.pack(bytes,options);}}});
+ await later.convert();assert.equal(packs,2);assert.equal(model.store('files').get(old).packed,true);assert.ok(browserSoundKept(await blobBytes(model.store('bytes').get(old))));assert.equal(model.store('files').get(raw).plain,true);
+ await later.convert();assert.equal(packs,2,'nothing is tried twice');assert.ok(same((await later.read(old)).bytes,song)&&same((await later.read(raw)).bytes,noise));
+ // A damaged package is a damaged file: refused by a read and by Back Up, opened as a missing file and named; a package of another song is found at the start.
+ const whole=await blobBytes(model.store('bytes').get(key));whole[whole.length-2]^=1;model.store('bytes').set(key,new Blob([whole]));
+ await assert.rejects(store.read(key),e=>e.code==='stored');await assert.rejects(store.backupEntry(key),e=>e.code==='stored');
+ const fs=folders(),runtime=createBrowserLocalFilesRuntime({filesystem:fs,open,readSync:()=>whole.buffer,keeper});
+ await runtime.start();assert.equal(fs.fileBytes(SONGZ+'Tune.wav'),null);assert.ok(runtime.snapshot().failed.map(f=>f.name).includes('Tune.wav'));
+ model.store('bytes').set(key,new Blob([(await keeper.pack(wav({seconds:0.2,hertz:300}))).packed]));assert.deepEqual((await store.handles([key])).damaged.map(d=>d.name),['Tune.wav']);
+});
+
+test('uploads: the Editor\'s PCM sound is kept as its sound package and returned exactly; ADPCM and a sound that does not pack smaller stay as their bytes; a row stored before is packed after a start; a damaged package is refused',async()=>{
+ const keeper=inline(),model=memoryIndexedDB(),store=await openBrowserNativeUploadStorage({name:'t',indexedDB:model.indexedDB,keeper}),stat={ctime:3,mtime:4},stores={pets:none,playscenes:none,photos:none};
+ const bark=wav({seconds:0.2}),coded=wav({seconds:0.05,tag:17}),noise=noisy(),sounds=[['Bark.wav',bark],['Coded.wav',coded],['Hiss.wav',noise]],FOLDER='C:\\Petz\\Resource\\Playscene Editor';
+ for(const [name,bytes]of sounds)assert.equal((await store.commit({folder:'Playscene Editor',name,bytes,stat,expectedId:null})).id,await sha(bytes));
+ const rows=model.rows('files');assert.deepEqual(rows.map(r=>[r.name,r.jxl?'package':'bytes',r.plain]),[['Bark.wav','package',undefined],['Coded.wav','bytes',true],['Hiss.wav','bytes',true]]);
+ assert.ok(browserSoundKept(rows[0].jxl)&&rows[0].jxl.length<bark.length);assert.equal(rows[0].size,bark.length);
+ assert.deepEqual((await store.loadFiles()).map(f=>same(f.bytes,sounds.find(([name])=>name===f.name)[1])),[true,true,true]);
+ // The game: the Editor's open rebuilds the WAV; no picture decoder is asked for.
+ const fs=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz','C:\\Uploads',FOLDER],currentDirectory:'C:\\Petz'});
+ const game=await openBrowserNativeUploadStorage({name:'t',indexedDB:model.indexedDB,keeper:{...keeper,ready:async()=>assert.fail('a sound needs no picture decoder')}}),kept=await createBrowserNativeUploadPersistence({store:game,filesystem:fs});
+ for(const [name,bytes]of sounds)assert.ok(same(fs.fileBytes(FOLDER+'\\'+name),bytes),name);kept.dispose();
+ // Back Up carries the WAV files; Restore packs them again.
+ const backup=await exportBrowserPlayerBackup({...stores,uploads:store}),zip=await members(backup.file);noPackages(zip);for(const [name,bytes]of sounds)assert.ok(same(zip['Playscene Editor/'+name],bytes),name);
+ const target=memoryIndexedDB(),restored=await openBrowserNativeUploadStorage({name:'r',indexedDB:target.indexedDB,keeper});
+ assert.deepEqual((await restoreBrowserPlayerBackup({...stores,uploads:restored,file:backup.file})).uploads,{imported:3,duplicates:0,kept:0,total:3});
+ assert.deepEqual(target.rows('files').map(r=>[r.name,r.jxl?'package':'bytes']),[['Bark.wav','package'],['Coded.wav','bytes'],['Hiss.wav','bytes']]);assert.ok(same((await restored.loadFiles())[0].bytes,bark));
+ // Rows stored before this form: read as before, each tried once after a start.
+ const old=memoryIndexedDB();(await openBrowserNativeUploadStorage({name:'o',indexedDB:old.indexedDB,keeper})).close();
+ for(const [ordinal,name,bytes]of [[1,'Old.wav',bark],[2,'Older.wav',coded]])old.store('files').set(ordinal,{ordinal,key:'Playscene Editor\\'+name.toLowerCase(),folder:'Playscene Editor',name,id:await sha(bytes),bytes,stat});
+ let packs=0;const after=await openBrowserNativeUploadStorage({name:'o',indexedDB:old.indexedDB,keeper:{...keeper,pack:(bytes,options)=>{packs++;return keeper.pack(bytes,options);}}});
+ assert.ok(same((await after.loadFiles())[0].bytes,bark));await after.convert();await after.convert();assert.equal(packs,2,'each is tried once');
+ assert.deepEqual(old.rows('files').map(r=>[r.jxl?'package':'bytes',r.plain]),[['package',undefined],['bytes',true]]);
+ const back=await after.loadFiles();assert.ok(same(back[0].bytes,bark)&&same(back[1].bytes,coded));
+ old.rows('files')[0].jxl[30]^=1;await assert.rejects(after.loadFiles(),/Stored upload checksum mismatch\./);
+});
+
+test('Local Files: a packed file the codec cannot rebuild now (its deadline, a closed keeper) is not called damaged; Back Up says to try again and nothing stored changes',async()=>{
+ const keeper=inline(),model=memoryIndexedDB(),stat={mtime:1,ctime:1},song=wav({seconds:0.2}),key=localFileKey('songz','Tune.wav');
+ const store=await openBrowserLocalFilesStore({name:'t',indexedDB:model.indexedDB,keeper});await store.put({folder:'songz',name:'Tune.wav',bytes:song,stat});
+ const kept=await blobBytes(model.store('bytes').get(key));assert.ok(browserSoundKept(kept));
+ for(const failure of [new DOMException('Picture work timed out after 120 seconds.','TimeoutError'),new DOMException('The picture keeper is closed.','AbortError'),Object.assign(Error('The picture codec is unavailable.'),{unavailable:true})]){
+  const late=await openBrowserLocalFilesStore({name:'t',indexedDB:model.indexedDB,keeper:{...keeper,unpack:async()=>{throw failure;}}}),codec=e=>e.code==='store'&&e.detail==='codec';
+  await assert.rejects(late.read(key),codec);await assert.rejects(late.backupEntry(key),codec);
+  assert.deepEqual(await late.loadFiles(),{files:[],damaged:[{folder:'songz',name:'Tune.wav',code:'store'}]});
+  await assert.rejects(exportBrowserPlayerBackup({...others(),localFiles:late}),error=>/could not be read just now: Tune\.wav/.test(error.message)&&!/damaged|Delete/.test(error.message));
+  late.close();
+ }
+ assert.ok(same(await blobBytes(model.store('bytes').get(key)),kept),'nothing stored changed');assert.ok(same((await store.read(key)).bytes,song));
+ // A package that is not the file's is still a damaged file, and Back Up names it so.
+ const torn=kept.slice();torn[torn.length-2]^=1;model.store('bytes').set(key,new Blob([torn]));
+ await assert.rejects(store.read(key),e=>e.code==='stored'&&e.detail==='checksum');await assert.rejects(exportBrowserPlayerBackup({...others(),localFiles:store}),/damaged: Tune\.wav/);
+ store.close();
 });

@@ -250,7 +250,9 @@ def export_application_bundle(payload, destination, plan=None, pictures=None):
 
     pictures: the asset tree's pictures (tools/petz/bundle_jxl.py tree_pictures). Every byte file that holds one of them is
     published only as its JPEG XL form, checked by rebuilding it in Node first: its row is {name, size, sha256, jxl:
-    {file, size, sha256}}, the size and SHA-256 of the byte file the form rebuilds, and no plain file is written.
+    {file, size, sha256}}, the size and SHA-256 of the byte file the form rebuilds, and no plain file is written. With
+    pictures given, a sprite, PCM sound or body animation that is smaller as a package travels in its byte file's form
+    too (tools/petz/bundle_jxl.py converted_places), and such a byte file is published as its form in the same way.
     """
     destination = Path(destination)
     segments = (DELIVERY if plan is None else plan).get('segments', {})
@@ -351,17 +353,20 @@ def export_application_bundle(payload, destination, plan=None, pictures=None):
     if reserved is not None:
         manifest['reservedRoomTranslations'] = reserved
     if files:
-        found = {}
+        found, converted = {}, {}
         if pictures:
-            from tools.petz.bundle_jxl import picture_places
-            found = picture_places(files, references, modules, pictures)
+            from tools.petz.bundle_jxl import FormError, converted_places, picture_places
+            try:
+                found, converted = converted_places(files, references, modules, picture_places(files, references, modules, pictures))
+            except FormError as error:
+                raise AssetError(str(error)) from error
 
         def byte_row(name):
             data = bytes(files[name])
             if name not in found:
                 return {'name': name, **publish(data, '.bin')}
             from tools.petz.bundle_jxl import form
-            return {'name': name, 'size': len(data), 'sha256': sha256(data).hexdigest(), 'jxl': publish(form(data, found[name], pictures), '.bin')}
+            return {'name': name, 'size': len(data), 'sha256': sha256(data).hexdigest(), 'jxl': publish(form(data, found[name], pictures, converted), '.bin')}
 
         rows = [byte_row(name) for name in order]
         if found:

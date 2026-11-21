@@ -152,7 +152,7 @@ ${G} [data-gallery-controls]{display:grid;grid-template-columns:repeat(3,82px);a
 export function createBrowserPictureGalleryPanel({container,gallery,game=()=>null,running=()=>false,references=()=>[],remove=null,download=()=>false,normalize=null,decode=null,add=null,preferences=null,notify=()=>{},i18n=createBrowserI18n(),onError=()=>{},onClose=()=>{},photoAlbum=false}={}){
  if(!container?.ownerDocument)throw TypeError('Picture Gallery requires a DOM container.');
  const {t}=i18n,doc=container.ownerDocument,view=doc.defaultView;let active=null,serial=0;
- const downloadFormats=photoAlbum?BROWSER_PICTURE_GALLERY_FORMATS.filter(value=>value!=='bmp'):BROWSER_PICTURE_GALLERY_FORMATS;
+ const downloadFormats=BROWSER_PICTURE_GALLERY_FORMATS;
  const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const size=n=>n<1048576?t('pictureGallery.size.kb',{size:Math.max(1,Math.round(n/1024))}):t('pictureGallery.size.mb',{size:(n/1048576).toFixed(1)});
  const when=seconds=>{try{return new Date(seconds*1000).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});}catch{return'';}};

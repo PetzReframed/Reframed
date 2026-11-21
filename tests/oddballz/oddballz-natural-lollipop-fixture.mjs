@@ -6,7 +6,8 @@ import {loadStockOddballzTransformResolver} from './oddballz-stock-transform-fix
 // AE.lnz names the Lollipop as Modvark's favorite toy. Leave it on the
 // shelf for the swat and catch it at its new position on the next update.
 export async function exerciseFavoriteLollipopCatch(hatchFirstRetailEgg){
- const {w,pointer,step}=await hatchFirstRetailEgg('MODVARK','AE',2),{cat,lollipop}=w;
+ // Srand 11 is the first swept visit (shift 9 of 0..15) on which Modvark chooses this by itself within the limit.
+ const {w,pointer,step}=await hatchFirstRetailEgg('MODVARK','AE',11),{cat,lollipop}=w;
  assert.equal(cat.field9221,25);assert.equal(lollipop.holder,w.shelf);
  let swatting=false;
  for(let tick=0;tick<2200;tick++){

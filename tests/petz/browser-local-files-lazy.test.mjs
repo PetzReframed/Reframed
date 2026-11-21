@@ -83,7 +83,7 @@ test('a start in a worker lists the skins and songs that are on and reads none o
  assert.deepEqual(listLocalFilesFolder(fs,SONGZ),[{name:'Blinky.wav',size:1},{name:'Rain.wav',size:files[0][2].length},{name:'Wind.wav',size:files[2][2].length}]);
  assert.deepEqual(report.mounted.map(m=>m.name),['Sunset.bmp','Rain.wav','Wind.wav']);assert.deepEqual(report.hidden.map(h=>h.name),['Off.wav']);assert.deepEqual(report.failed,[]);
  // The game's first open reads the file, once; the bytes are the player's.
- assert.deepEqual(fs.fileBytes(SONGZ+'\\Rain.wav'),files[0][2]);assert.deepEqual(fs.fileBytes(SONGZ+'\\Rain.wav'),files[0][2]);assert.deepEqual(reads,[files[0][2].length]);
+ assert.deepEqual(fs.fileBytes(SONGZ+'\\Rain.wav'),files[0][2]);assert.deepEqual(fs.fileBytes(SONGZ+'\\Rain.wav'),files[0][2]);assert.equal(reads.length,1,'one read: the song\'s stored form, its sound package');
  // On the page (no synchronous read) every file that is on is read at the start instead: the game finds the same.
  const page=gameFolders(),eager=await createBrowserLocalFilesRuntime({filesystem:page,open:player.open,off:['songz\\off.wav'],readSync:null}).start();
  assert.deepEqual(listLocalFilesFolder(page,SONGZ),listLocalFilesFolder(fs,SONGZ));assert.deepEqual(eager.mounted,report.mounted);
@@ -93,6 +93,7 @@ test('a start in a worker lists the skins and songs that are on and reads none o
 test('a start leaves out a file whose record, size or header is wrong, and turns bytes stored as an array into a Blob',async()=>{
  const files=library(),player=await playerStore(files),bytes=player.data.bytes;
  // Rain: stored as an array, as before files were kept as Blobs. Wind: its header changed. Sunset: its Blob a byte short.
+ for(const key of ['songz\\rain.wav','songz\\wind.wav'])delete player.data.files.get(key).packed; //rows as they were before songs were kept as sound packages
  bytes.set('songz\\rain.wav',files[0][2].slice());const wind=files[2][2].slice();wind[22]=6;bytes.set('songz\\wind.wav',new Blob([wind]));bytes.set('skinz\\sunset.bmp',new Blob([files[3][2].subarray(1)]));
  for(const value of bytes.values())if(value instanceof Blob)player.bytesOf.set(value,await value.arrayBuffer());
  const fs=gameFolders(),report=await createBrowserLocalFilesRuntime({filesystem:fs,open:player.open,readSync:blob=>player.bytesOf.get(blob)??null}).start();

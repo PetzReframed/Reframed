@@ -1,0 +1,28 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "A thrown Pirate Skull now tumbles the way it is going, left or right, as soon as you let go: in the air, up or down the floor and on a shelf. Before, it slid upright for most of a throw and only turned when it rolled down the floor."
+    },
+    {
+      "type": "fix",
+      "message": "The game no longer stops when a pet tumbles across the room while the Case is out, for example a cat just after being sprayed with the Water Bottle."
+    },
+    {
+      "type": "fix",
+      "message": "The game no longer stops when a cat thinks about picking a fight while a toy, such as the Auto-Rolling Ball, has its attention."
+    },
+    {
+      "type": "add",
+      "message": "The Welcome page has a Games button. It opens a second game, Oddballz, which is still being built."
+    },
+    {
+      "type": "fix",
+      "message": "A Pirate Skull sliding along the floor now turns all the way round, through eight sides, whether you throw it to the left or to the right, and turns back the same way when it changes direction. Before, a throw to the left hardly turned it."
+    },
+    {
+      "type": "tweak",
+      "message": "Your petz are saved right away when you switch away from the game's tab or app, if autosave is on."
+    }
+  ]
+}

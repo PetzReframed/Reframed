@@ -189,11 +189,11 @@ export function bindOddballzEggInfo(doc,world,t,loadData,createBook=createOddbal
   void load(ticket,code??null,openCode);
  }
  // Menu 102 calls the same first-out slot lookup and dialog directly (11b0:3c0a).
- const menu=doc.getElementById('oddballz-get-info'),help=doc.getElementById('oddballz-help-menu');
- if(menu&&help){
-  menu.addEventListener('click',()=>show(undefined,help.querySelector('summary')));
+ // The opener is the menu bar's Help heading (app.js bindOddballzMenubar): the command's own button is never shown.
+ const menu=doc.getElementById('oddballz-get-info'),bar=doc.getElementById('oddballz-menubar');
+ if(menu&&bar){
+  menu.addEventListener('click',()=>show(undefined,bar.querySelector('[data-ui-control="menu.help"]')));
   menu.hidden=false;
-  help.hidden=false;
  }
  return openCode=>{
   if(world.shell.field4===15){

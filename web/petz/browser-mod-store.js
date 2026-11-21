@@ -103,6 +103,8 @@ export function createModPackStore(backend,{maxBytes=MOD_STORE_LIMITS.installedB
  // Checks a stored record again in full (every hash and header) against this build and its summary.
  async function verify(record,summary,engine,admitStoredBreed=false){
   if(!record||record.key!==summary.key)reject('missing-pack',summary.key);
+  // A file kept as a package is rebuilt first; one that does not unpack is a file that is not the manifest's.
+  try{record=await backend.restore(record);}catch(error){if(error?.path===undefined)throw error;reject('file-hash',error.path);}
   const pack=await validateModPack({manifestBytes:record.manifestBytes,files:new Map(record.files),expectedManifestSha256:summary.manifestSha256,engineVersion:engine,limits,
    allowBreedPacks:allowBreedPacks||(admitStoredBreed&&summary.origin.source==='local')});
   pack.origin=originOf(record.origin);if(pack.key!==summary.key||JSON.stringify(modPackSummary(pack))!==JSON.stringify(summary))reject('stored-summary',summary.key);
@@ -113,7 +115,8 @@ export function createModPackStore(backend,{maxBytes=MOD_STORE_LIMITS.installedB
   if(closed||signal?.aborted)reject('cancelled');
   pack.origin=originOf(origin);checkSummary(modPackSummary(pack),pack.key);
   if(expectedKey!==undefined&&pack.key!==expectedKey)reject('package-identity',expectedKey);
-  const meta=await backend.change(pack.key,expectedRevision,(current,old)=>{if(signal?.aborted)reject('cancelled');if(old)reject('already-installed',pack.key);const total=current.bytes+pack.storedBytes;if(total>maxBytes||current.count>=MOD_STORE_LIMITS.packs)reject('store-quota');return{record:pack,meta:{revision:current.revision+1,bytes:total,count:current.count+1}};});
+  const record=await backend.keep(pack);
+  const meta=await backend.change(pack.key,expectedRevision,(current,old)=>{if(signal?.aborted)reject('cancelled');if(old)reject('already-installed',pack.key);const total=current.bytes+pack.storedBytes;if(total>maxBytes||current.count>=MOD_STORE_LIMITS.packs)reject('store-quota');return{record,meta:{revision:current.revision+1,bytes:total,count:current.count+1}};});
   return{key:pack.key,revision:meta.revision};
  }
  function stage(input,commit={}){return guarded(async()=>commitPack(await validateModPack({...input,limits,allowBreedPacks}),commit));}

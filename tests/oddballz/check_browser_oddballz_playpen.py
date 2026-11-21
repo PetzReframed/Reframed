@@ -153,12 +153,13 @@ def serve(root, folder, production):
 def paused(page):
     """Pause the page's (Playwright) clock where it is now: no timer and no animation frame runs until it is run on."""
     try:
-        page.clock.pause_at(page.evaluate('()=>Date.now()') + 1)
+        # An ISO string: Playwright's Python API reads a number as Unix seconds, not the page's milliseconds.
+        page.clock.pause_at(page.evaluate('()=>new Date(Date.now()+1).toISOString()'))
     except Exception as error:
         if 'Cannot fast-forward to the past' not in str(error):
             raise
         # Playwright freezes the clock before rejecting a target that passed in transit.
-        page.clock.pause_at(page.evaluate('()=>Date.now()'))
+        page.clock.pause_at(page.evaluate('()=>new Date().toISOString()'))
 
 
 def settle(page, size, timeout=30):
@@ -180,6 +181,25 @@ def one_update(page):
             assert current == before + 1, 'more than one update in a frame'
             return
     raise AssertionError(('playpen update stopped', before, page.evaluate(DATA)))
+
+
+def page_state(page):
+    """For a failure's message: what the page publishes, the open dialogs and whether a menu is open."""
+    return dict(data=page.evaluate(DATA), menu=menu_open(page),
+                dialogs=page.evaluate("()=>[...document.querySelectorAll('dialog[open]')].map(d=>d.id)"))
+
+
+def touch_arrived(page, look, contact, timeout=2):
+    """Wait until the page's pointer is where a touch contact (CSS place) was sent. The browser hands touch input to
+    the page on its own time, not when the command returns; an update run before that would not see it."""
+    left, top, css_w, css_h = look['rect']; width, height = look['size']
+    want = f"{math.floor((contact['x'] - left) * width / css_w)},{math.floor((contact['y'] - top) * height / css_h)}"
+    end = time.monotonic() + timeout
+    while page.evaluate(DATA).get('pointer') != want:
+        if time.monotonic() >= end:
+            return False
+        time.sleep(0.01)
+    return True
 
 
 def shown(look, name):
@@ -219,6 +239,12 @@ def hands(page, name, inputs, looks, out):
         else:
             kind = {'move': 'touchMove', 'leftDown': 'touchStart', 'leftUp': 'touchEnd'}[what]
             send_touch(session, kind, *client(x, y))
+            if what == 'move':
+                # The browser hands a touch move to the page on its own time, not when the command returns: read the
+                # page's pointer once the move is there. (A first move inside the browser's touch slop may not come.)
+                end = time.monotonic() + 2
+                while page.evaluate(DATA).get('pointer') != f'{x},{y}' and time.monotonic() < end:
+                    time.sleep(0.01)
         data = page.evaluate(DATA)
         if what == 'move': x, y = map(int, data['pointer'].split(',')); inputs.append([n, 'move', x, y])
         elif name != 'desktop' and what == 'leftDown': x, y = map(int, data['pointer'].split(',')); inputs.append([n, 'move', x, y]); inputs.append([n, what])
@@ -235,19 +261,31 @@ def hands(page, name, inputs, looks, out):
     else: x, y = place; one_update(page)
     give('leftDown', x, y); one_update(page)
     egg = look('egg-out'); assert egg['egg'] == 'WA' and egg['cursor'] == '1000', egg
-    dx, dy = CARRY[name]
+    # Each move goes to its own place from where the egg was taken, whatever the page had read of the one before
+    # (read back too early, a finger's move was repeated and the egg was let go short, over the funnel).
+    dx, dy = CARRY[name]; sx0, sy0 = x, y
     for i in range(20):
-        x, y = give('move', x + dx, y + dy); one_update(page)
+        x, y = give('move', sx0 + dx * (i + 1), sy0 + dy * (i + 1)); one_update(page)
         if i == 9: look('carried')
+    assert (x, y) == (sx0 + 20 * dx, sy0 + 20 * dy), ('the carry ended elsewhere', (x, y), (sx0, sy0), page.evaluate(DATA))
     assert page.evaluate(DATA)['cursor'] == '1005', page.evaluate(DATA)
     give('leftUp', x, y); one_update(page)
     for _ in range(5): one_update(page)
     dropped = look('dropped'); assert dropped['cursor'] == '1000' and dropped['egg'] == 'WA', dropped
+    # Kept for a failure: each change of what the page publishes while the egg lies out, with its update.
+    waited = []
     for _ in range(6000):
-        if page.evaluate(DATA)['states'] == '28,83': break
+        data = page.evaluate(DATA)
+        if data['states'] == '28,83': break
+        row = [data['states'], data.get('egg') or '', data.get('creature') or '', data.get('cursor') or '', data.get('pointer') or '', data.get('stage') or '', data.get('shelf') or '']
+        if not waited or waited[-1][1:] != row:
+            waited.append([data.get('updates'), *row])
         page.clock.run_for(30)
     else:
-        raise AssertionError('the egg did not hatch')
+        raise AssertionError(('the egg did not hatch', dict(
+            dropped=[dropped[key] for key in ('updates', 'states', 'egg', 'creature', 'cursor', 'pointer', 'size', 'shelf')],
+            changes=waited[:40], last=waited[-1], end=page.evaluate(DATA),
+            dialogs=page.evaluate("()=>[...document.querySelectorAll('dialog[open]')].map(d=>d.id)"))))
     one_update(page); one_update(page); look('hatching')
     # Cue zero puts the egg away and enters lazyWatch (1178:152e) on the remaining birth script.
     for _ in range(600):
@@ -275,6 +313,10 @@ def funnel(page, folder, inputs, looks, out):
     def touch(kind, x, y):
         n = page.evaluate(UPDATES)
         send_touch(session, {'pointerdown': 'touchStart', 'pointermove': 'touchMove', 'pointerup': 'touchEnd'}[kind], left + x + 0.5, top + y + 0.5)
+        if kind == 'pointermove':  # as in hands(): the page gets a touch move on the browser's own time
+            end = time.monotonic() + 2
+            while page.evaluate(DATA).get('pointer') != f'{x},{y}' and time.monotonic() < end:
+                time.sleep(0.01)
         px, py = map(int, page.evaluate(DATA)['pointer'].split(','))
         inputs.append([n, 'move', px, py])
         if kind == 'pointerdown': inputs.append([n, 'leftDown'])
@@ -298,9 +340,7 @@ def funnel(page, folder, inputs, looks, out):
         one_update(page)
     back = look('returned'); assert back['egg'] is None and back['states'] == '28,84', back
     def expected(stem):
-        with wave.open(str(TREE_ROOT / 'sounds/base/sounds' / (stem + '.wav')), 'rb') as clip:
-            assert (clip.getsampwidth(), clip.getnchannels()) == (1, 1)
-            return [clip.getframerate(), sha256(clip.readframes(clip.getnframes())).hexdigest()]
+        return pickup_wave_signature(TREE_ROOT / 'sounds/base/sounds' / (stem + '.wav'))
     heard = page.evaluate('()=>Promise.all(window.shelfAudio.started)')
     assert heard[0] == expected('EC_OPEN1') and heard[-1] == expected('EC_CLOS1'), heard
     assert heard[1:-1] and all(row == expected('EC_SUCK1') for row in heard[1:-1]), heard
@@ -384,9 +424,30 @@ def verify_about_credits(rendered, strings):
     return {'rows': len(rows), 'first': rows[0], 'last': rows[-1]}
 
 
+# The page's menu bar is Petz 5 Reframed's shared one (app.js bindOddballzMenubar): its headings are the bar's buttons, an
+# open menu is a child of the bar, and a row carries its original MENU 1000 command number (the port's File additions
+# 61600 Saved Photos, 61601 Import Egg Profile, 61602 Install Egg). The commands' own buttons are never shown.
+def menu_heading(page, name):
+    return page.locator(f'#oddballz-menubar > button[data-ui-control="menu.{name}"]')
+
+
+def menu_row(page, command):
+    return page.locator(f'#oddballz-menubar [role=menu] [data-ui-command="{command}"]')
+
+
+def menu_open(page):
+    return page.locator('#oddballz-menubar > [role=menu]').count() > 0
+
+
+def choose_menu_command(page, name, command):
+    """Open a heading's menu and choose a row with the keyboard, as a focused Enter does."""
+    menu_heading(page, name).press('Enter')
+    menu_row(page, command).press('Enter')
+
+
 def open_playpen_about(page, manifest, origin):
-    menu = page.locator('#oddballz-help-menu')
-    menu.locator('summary').click(timeout=5000)
+    menu = page.locator('#oddballz-menubar')
+    menu_heading(page, 'help').click(timeout=5000)
     about = menu.get_by_role('menuitem', name='About...', exact=True)
     expected = {origin + '/api/oddballz/bundle/' + manifest['files'][f'about/strings/{i}']['file'] for i in range(88, 96)}
     received = set()
@@ -404,18 +465,18 @@ def open_playpen_about(page, manifest, origin):
         dialog.locator('#oddballz-about-ok:focus').wait_for(state='visible', timeout=5000)
         page.keyboard.press('Escape')
         dialog.wait_for(state='hidden', timeout=5000)
-        menu.locator('summary:focus').wait_for(state='visible', timeout=5000)
-        assert not menu.evaluate('node=>node.open')
+        menu.locator('button[data-ui-control="menu.help"]:focus').wait_for(state='visible', timeout=5000)
+        assert not menu_open(page)
         return report
     finally:
         page.remove_listener('response', response)
 
 
 def open_playpen_manual(page, manifest, origin):
-    menu = page.locator('#oddballz-help-menu')
-    trigger = menu.locator('#oddballz-help-topics')
+    menu = page.locator('#oddballz-menubar')
+    trigger = menu_row(page, 108)
     if not trigger.is_visible():
-        menu.locator('summary').click(timeout=5000)
+        menu_heading(page, 'help').click(timeout=5000)
     url = origin + '/api/oddballz/bundle/' + manifest['files']['help/ODDZHELP.HLP']['file']
     with page.expect_response(lambda response: response.url == url, timeout=10000) as loaded:
         trigger.click(timeout=5000)
@@ -470,14 +531,14 @@ def open_playpen_manual(page, manifest, origin):
     assert picker.locator('option:checked').inner_text() == 'Oddballz Incubator & Toy Module'
     page.keyboard.press('Escape')
     dialog.wait_for(state='hidden', timeout=5000)
-    menu.locator('summary:focus').wait_for(state='visible', timeout=5000)
-    assert not menu.evaluate('node=>node.open')
+    menu.locator('button[data-ui-control="menu.help"]:focus').wait_for(state='visible', timeout=5000)
+    assert not menu_open(page)
     return {'topics': count, 'definition': 'Liqui-Food', 'linkedTopic': 'Training', 'diagramSha256':digest, 'diagramPopup':tab_title}
 
 
 def open_playpen_startup_screens(page):
-    menu = page.locator('#oddballz-help-menu')
-    menu.locator('summary').click(timeout=5000)
+    menu = page.locator('#oddballz-menubar')
+    menu_heading(page, 'help').click(timeout=5000)
     menu.get_by_role('menuitem', name='Startup Screens...', exact=True).click(timeout=5000)
     dialog = page.locator('#oddballz-startup-dialog')
     dialog.get_by_role('heading', name='Welcome to Oddballz', exact=True).wait_for(state='visible', timeout=10000)
@@ -491,7 +552,7 @@ def open_playpen_startup_screens(page):
     assert page.evaluate(UPDATES) == tick, 'The playpen advanced behind the modal walkthrough'
     dialog.get_by_role('button', name='Done', exact=True).click(timeout=5000)
     dialog.wait_for(state='hidden', timeout=5000)
-    menu.locator('summary:focus').wait_for(state='visible', timeout=5000)
+    menu.locator('button[data-ui-control="menu.help"]:focus').wait_for(state='visible', timeout=5000)
     page.wait_for_function("tick=>Number(document.querySelector('#oddballz-playpen').dataset.updates)>tick", arg=tick, timeout=5000)
     return {'page':'Oddballz Characters', 'imageDimensions':dimensions, 'resumed':True}
 
@@ -686,7 +747,7 @@ def modern_grub(browser, origin, folder, manifest, out):
 # stage. Compare the public canvas's actual creature crop to the indexed surface.
 # Compare each pose with its textures disabled, then with Dynaroo's two added
 # balls hidden or Honker's body hidden to measure its visible contribution.
-HATCH_ORACLE = """async ({code,width,height,inputs,moments,times,materials,startupSeed})=>{
+HATCH_ORACLE = """async ({code,width,height,inputs,moments,times,materials,startupSeed,trace={}})=>{
  if(!Number.isInteger(startupSeed)||startupSeed<0||startupSeed>0xffff)throw Error('A hatch replay needs its original startup seed');
  const {measureHatchMaterials,hatchBaseFrameRecord}=await import('/__hatch_materials__.mjs');
  const {oddballzPoseState}=await import('/oddballz/creature.js');
@@ -724,6 +785,15 @@ HATCH_ORACLE = """async ({code,width,height,inputs,moments,times,materials,start
   // draw must see the same pending label as the unmodified reference surface.
   const popupBefore=moment&&game.world.shelfPopup?{...game.world.shelfPopup}:null;
   const whiskerPhase=game.world.whiskerPhase;game.draw(surface);
+  // What the page published after this update (app.js paint): name the first update at which the replay leaves it.
+  const published=trace[next];
+  if(published){
+   const w=game.world,at=game.creature,replayed=[w.cat.gs.state+','+w.cat.sm.state,at?[at.left,at.top,at.right,at.bottom].join(','):'',
+    at?String(game.being.state[0]):'',w.crate.out.length?w.egg.code:''];
+   if(replayed.join('|')!==published.join('|'))throw Error('Hatch replay first leaves the public stage at update '+next+
+    ' (states, creature, frame, egg): public '+JSON.stringify(published)+', replay '+JSON.stringify(replayed)+
+    ', previous public '+JSON.stringify(trace[next-1]??null)+', replay random state '+w.random.state);
+  }
   if(!moment)continue;
   const c=game.being,r=game.creature;
   if(game.world.cat.code!==code||!r||[r.left,r.top,r.right,r.bottom].join(',')!==moment.rect||c.state[0]!==moment.frame)
@@ -830,9 +900,16 @@ def verify_hatch_render(moments, observed, feature):
 
 
 def pickup_wave_signature(path):
+    """The rate and samples the playpen's mixer plays of a Wave file. The HMI sample loader (11c8:057e, decompiled.c
+    109930 to 109948; web/oddballz/shelf-sound.js loadSample) starts at file offset 0x2c and takes the DWORD at 0x28
+    less 0x2c bytes, held to the file size less 0x36: a file with one 44-byte header loses its last 44 samples."""
     with wave.open(str(path), 'rb') as clip:
         assert (clip.getsampwidth(), clip.getnchannels()) == (1, 1), path
-        return [clip.getframerate(), sha256(clip.readframes(clip.getnframes())).hexdigest()]
+        rate = clip.getframerate()
+    data = Path(path).read_bytes()
+    length = min((struct.unpack_from('<I', data, 0x28)[0] - 0x2c) & 0xffffffff, len(data) - 0x36)
+    assert 0 < length <= len(data) - 0x2c, (path, length)
+    return [rate, sha256(data[0x2c:0x2c + length]).hexdigest()]
 
 
 def verify_pickup_waves(heard, voices, pull):
@@ -905,10 +982,7 @@ def phone_toy_options(page, ball_middle):
     dialog.wait_for(state='hidden', timeout=10000)
 
     def open_from_options():
-        menu = page.locator('#odd-options-menu')
-        if not menu.evaluate('d=>d.open'):
-            menu.locator(':scope > summary').press('Enter')
-        menu.locator('#oddballz-toys').press('Enter')
+        choose_menu_command(page, 'options', 112)
         dialog.wait_for(state='visible', timeout=10000)
 
     open_from_options()
@@ -936,9 +1010,7 @@ def phone_toy_options(page, ball_middle):
     assert restored == '2', ('reopened Robo Pogo should follow Nobody', restored)
     dialog.locator('#toy-cancel').press('Enter')
     dialog.wait_for(state='hidden', timeout=10000)
-    menu = page.locator('#odd-options-menu')
-    if menu.evaluate('d=>d.open'):
-        menu.locator(':scope > summary').press('Enter')
+    assert not menu_open(page), 'choosing Toy Options closes the Options menu'
     return {'saved':saved, 'restored':int(restored)}
 
 
@@ -993,12 +1065,12 @@ def phone_info_tap(browser, origin, middle, cursor_file, label, out=None, ball_m
         page.wait_for_function("key=>document.getElementById('oddballz-order').dataset.uiControl===key", arg=control_key)
         assert order.evaluate('el=>[el.hidden,el.disabled]') == [order_policy == 'hidden', True], order_policy
         page.keyboard.press('Alt+h')
-        help_menu = page.locator('#oddballz-help-menu')
-        assert help_menu.evaluate('menu=>menu.open && menu.contains(document.activeElement)'), order_policy
+        help_menu = page.locator('#oddballz-menubar')
+        assert help_menu.evaluate("bar=>Boolean(bar.querySelector(':scope > [role=menu]')) && bar.contains(document.activeElement)"), order_policy
         page.keyboard.press('o')
         assert not page.locator('#oddballz-order-dialog').evaluate('dialog=>dialog.open'), order_policy
         page.keyboard.press('Escape')
-        assert not help_menu.evaluate('menu=>menu.open'), order_policy
+        assert not menu_open(page), order_policy
         paused(page)
         one_update(page)
         look = page.evaluate(LOOK)
@@ -1069,28 +1141,33 @@ def phone_menu_geometry(page):
         page.clock.run_for(400)  # Deliver the native disclosure click on browsers with a touch delay.
         return point
 
-    def tap_heading(details, opening):
-        point = tap_control(details.locator(':scope > summary'))
-        assert details.evaluate('d=>d.open') == opening, (details, opening, point)
+    # The bar is the shared one: a tap on a heading opens its menu (again, if it is open); a tap outside closes it.
+    def tap_heading(name):
+        point = tap_control(menu_heading(page, name))
+        assert menu_open(page), (name, point)
+
+    def close_menu():
+        tap_control(page.locator('header h1'))
+        assert not menu_open(page)
 
     results = []
     for width, height in [(390, 844), (320, 240)]:
         page.set_viewport_size({'width': width, 'height': height})
         result = {}
-        for name, last in [('odd-file-menu','odd-file-exit'), ('odd-options-menu','odd-restore-lollipop'),
-                           ('oddballz-help-menu','oddballz-about')]:
-            menu = page.locator('#' + name)
-            tap_heading(menu, True)
-            if name == 'odd-options-menu':
-                # Reveal the nested heading using only the dropdown's own scroll area.
-                menu.locator(':scope > div').evaluate('list=>list.scrollTop=list.scrollHeight')
-                tap_heading(page.locator('#odd-restore-colors'), True)
-            state = menu.evaluate("""(menu, last) => {
-            const header = document.querySelector('header').getBoundingClientRect(), list = menu.querySelector(':scope > div');
-            const button = document.getElementById(last);
+        # Each menu's last row: Exit, Restore Original Colors > Locopop, About (MENU 1000 commands).
+        for name, last in [('file', 109), ('options', 116), ('help', 107)]:
+            tap_heading(name)
+            menu = page.locator('#oddballz-menubar > [role=menu]')
+            if name == 'options':
+                # Reveal the submenu's row using only the dropdown's own scroll area; it opens in place.
+                menu.evaluate('list=>list.scrollTop=list.scrollHeight')
+                tap_control(menu.locator(':scope > [aria-haspopup=menu]'))
+            state = menu.evaluate("""(list, last) => {
+            const bar = document.getElementById('oddballz-menubar').getBoundingClientRect();
+            const button = list.querySelector(`[data-ui-command="${last}"]`);
             list.scrollTop = list.scrollHeight;
             const rect = button.getBoundingClientRect(), panel = list.getBoundingClientRect();
-            return {open:menu.open, below:panel.top >= header.bottom - 1, room:innerHeight - header.bottom,
+            return {open:list.isConnected, below:panel.top >= bar.bottom - 1, room:innerHeight - bar.bottom,
               inside:panel.left >= 0 && panel.right <= innerWidth + 1 && panel.bottom <= innerHeight + 1,
               reachable:rect.width > 0 && rect.height > 0 && rect.top >= panel.top - 1 && rect.bottom <= panel.bottom + 1 &&
                 document.elementFromPoint((rect.left + rect.right)/2, (rect.top + rect.bottom)/2) === button,
@@ -1098,14 +1175,14 @@ def phone_menu_geometry(page):
             }""", last)
             assert all(state[key] for key in ('open','below','inside','reachable')), (width,height,name,state)
             result[name] = state
-            tap_heading(menu, False)
+            close_menu()
         reader = page.locator('#oddballz-help-dialog')
-        tap_heading(page.locator('#oddballz-help-menu'), True)
-        tap_control(page.locator('#oddballz-help-topics'))
+        tap_heading('help')
+        tap_control(menu_row(page, 108))
         reader.locator('#oddballz-help-topic:enabled').wait_for(state='visible', timeout=10000)
         assert reader.evaluate("d=>d.open && !d.matches(':modal')")
-        tap_heading(page.locator('#odd-options-menu'), True)
-        result['cleanupAboveReader'] = tap_control(page.locator('#oddballz-cleanup'), above_reader=True)
+        tap_heading('options')
+        result['cleanupAboveReader'] = tap_control(menu_row(page, 106), above_reader=True)
         assert page.locator('#oddballz-cleanup-dialog').evaluate("d=>d.matches(':modal')")
         tap_control(page.locator('#oddballz-cleanup-cancel'))
         assert reader.evaluate("d=>d.open && !d.matches(':modal')")
@@ -1168,20 +1245,30 @@ def verify_phone_zott_name(slots, name):
 
 
 def phone_zott_return(page, dispatch, look, middle):
+    # The page was paused at its first drawing (update 0). As a player's would, the finger comes once the playpen
+    # runs: two updates, then the shelf's place is read again (every other pickup of this check follows an update).
+    one_update(page); one_update(page)
+    look = page.evaluate(LOOK)
+    assert look['states'] == '28,84' and not look['egg'] and not look['creature'], ('reopened playpen before Zott', page_state(page))
     sx, sy = map(int, look['shelf'].split(','))
     def contacts(x, y):
         return walret_touch_points(look, (x, y))
     slot = contacts(sx + middle[0], sy + middle[1])[:1]
     dispatch('touchStart', slot)
+    arrived = touch_arrived(page, look, slot[0])
     one_update(page)
-    assert page.evaluate(DATA)['egg'] == 'AN', 'the original Zott slot must supply the held egg'
+    assert page.evaluate(DATA).get('egg') == 'AN', ('the original Zott slot must supply the held egg',
+        dict(arrived=arrived, slot=slot, middle=middle, look=[look[key] for key in ('updates', 'shelf', 'size', 'rect', 'pointer')], **page_state(page)))
     dx, dy = CARRY['phone']
     end = (SLOT7[0] + 20*dx, SLOT7[1] + 20*dy)
     for part in range(1, 21):
         x = sx + middle[0] + (end[0]-middle[0])*part/20
         y = sy + middle[1] + (end[1]-middle[1])*part/20
-        dispatch('touchMove', contacts(round(x), round(y))[:1])
+        moved = contacts(round(x), round(y))[:1]
+        dispatch('touchMove', moved)
+        arrived = touch_arrived(page, look, moved[0])
         one_update(page)
+    assert arrived, ('the last move of the Zott carry did not reach the page', moved, page_state(page))
     one_update(page)
     dispatch('touchEnd', [])
     for _ in range(500):
@@ -1190,7 +1277,7 @@ def phone_zott_return(page, dispatch, look, middle):
         if point:
             break
     else:
-        raise AssertionError(('Zott did not visibly hatch', page.evaluate(DATA)))
+        raise AssertionError(('Zott did not visibly hatch', page_state(page)))
     pair = contacts(*point)
     dispatch('touchStart', pair[:1])
     for tick in range(120):
@@ -1205,16 +1292,18 @@ def phone_zott_return(page, dispatch, look, middle):
     else:
         raise AssertionError(('one continuous finger did not reach active Zott petting', stroke))
     point = page.evaluate(VISIBLE_CAT_POINT, -1)
-    assert point, stroke
+    assert point, (stroke, page_state(page))
     pair = contacts(*point)
     dispatch('touchMove', pair[:1])
+    touch_arrived(page, look, pair[0])
     dispatch('touchStart', pair[1:])
     one_update(page)
     one_update(page)
     held = page.evaluate(DATA)
-    assert held['states'].endswith(',35'), held
+    assert held['states'].endswith(',35'), ('two fingers did not lift Zott', page_state(page))
     primary = contacts(sx + 40, max(0, sy - 80))[0]
     dispatch('touchMove', [primary, pair[1]])
+    touch_arrived(page, look, primary)
     one_update(page)
     one_update(page)
     dispatch('touchEnd', [pair[1]])
@@ -1225,7 +1314,7 @@ def phone_zott_return(page, dispatch, look, middle):
         if home['states'] == '28,84' and not home['egg'] and not home['creature']:
             break
     else:
-        raise AssertionError(('Zott did not return under the remaining finger', home))
+        raise AssertionError(('Zott did not return under the remaining finger', page_state(page)))
     page.clock.run_for(64)
     naming = page.locator('#egg-name-dialog')
     naming.wait_for(state='visible', timeout=10000)
@@ -1301,11 +1390,12 @@ def phone_walret_return(browser, origin, out, zott_middle):
                 dispatch('touchEnd', [])
             one_update(page)
         else:
-            raise AssertionError(('two-finger grab missed Walret', page.evaluate(DATA)))
+            raise AssertionError(('two-finger grab missed Walret', page_state(page)))
         sx, sy = map(int, page.evaluate(DATA)['shelf'].split(','))
         target = (sx + 40, max(0, sy - 80))
         primary, _ = walret_touch_points(first, target)
         dispatch('touchMove', [primary, contacts[1]])
+        touch_arrived(page, first, primary)  # the place is checked below, after the updates
         one_update(page)
         one_update(page)
         held = page.evaluate(DATA)
@@ -1322,7 +1412,7 @@ def phone_walret_return(browser, origin, out, zott_middle):
                 break
             one_update(page)
         else:
-            raise AssertionError(('Walret stayed out after releasing over the funnel', page.evaluate(DATA)))
+            raise AssertionError(('Walret stayed out after releasing over the funnel', page_state(page)))
         naming = page.locator('#egg-name-dialog')
         naming.wait_for(state='visible', timeout=10000)
         verify_phone_funnel_handoff(released, page.evaluate('()=>window.funnelContacts()'))
@@ -1343,7 +1433,7 @@ def phone_walret_return(browser, origin, out, zott_middle):
                 if recalled['egg'] == 'WA' and recalled['states'] == '28,84' and not recalled['creature']:
                     break
             else:
-                raise AssertionError(('fresh touch missed the returned egg', recalled))
+                raise AssertionError(('fresh touch missed the returned egg', page_state(page)))
         finally:
             dispatch('touchEnd', [])
         page.clock.resume()
@@ -1358,18 +1448,26 @@ def phone_walret_return(browser, origin, out, zott_middle):
         stored = page.evaluate(WALRET_STORED_PROFILE)
         page.evaluate(contacts_script)
         zott = phone_zott_return(page, dispatch, home, zott_middle)
-        sx, sy = map(int, home['shelf'].split(','))
+        # The shelf's place as it is now, not as it was at the reopened page's first drawing.
+        now = page.evaluate(LOOK)
+        sx, sy = map(int, now['shelf'].split(','))
         start = (sx + SLOT7[0], sy + SLOT7[1])
         dx, dy = CARRY['phone']
-        send_touch(session, 'touchStart', *playpen_client_point(home, *start))
+        def finger(kind, x, y):
+            cx, cy = playpen_client_point(now, x, y)
+            send_touch(session, kind, cx, cy)
+            return touch_arrived(page, now, dict(x=cx, y=cy))
+        finger('touchStart', *start)
         try:
             one_update(page)
             second_held = page.evaluate(DATA)
+            assert second_held.get('egg') == 'WA', ('the second pickup missed the returned Walret egg', start, page_state(page))
             for distance in range(1, 21):
-                send_touch(session, 'touchMove', *playpen_client_point(home, start[0]+dx*distance, start[1]+dy*distance))
+                arrived = finger('touchMove', start[0]+dx*distance, start[1]+dy*distance)
                 one_update(page)
+            assert arrived, ('the second carry did not reach the page', page_state(page))
         finally:
-            send_touch(session, 'touchEnd', *playpen_client_point(home, start[0]+20*dx, start[1]+20*dy))
+            send_touch(session, 'touchEnd', *playpen_client_point(now, start[0]+20*dx, start[1]+20*dy))
         hatching = None
         for _ in range(800):
             one_update(page)
@@ -1381,11 +1479,32 @@ def phone_walret_return(browser, origin, out, zott_middle):
                 if active['visiblePoint']:
                     break
         else:
-            raise AssertionError(('touch-recalled Walret did not emerge', hatching, active))
+            raise AssertionError(('touch-recalled Walret did not emerge', hatching, page_state(page)))
         if out:
             page.screenshot(path=str(out / 'phone-walret-second-hatch.png'))
         # Leaving the playpen checkpoints the live age. Read the committed
         # slot from the chooser on the same origin without loading a third room.
+        # For a failure only: what the leaving page did with Walret's slot row. localStorage is written at once and
+        # is read from the chooser on the same origin.
+        page.evaluate("""()=>{
+          const log=entry=>{try{const rows=JSON.parse(localStorage.getItem('oddballzLeaveLog')||'[]');rows.push(entry);
+            localStorage.setItem('oddballzLeaveLog',JSON.stringify(rows));}catch{}};
+          localStorage.removeItem('oddballzLeaveLog');
+          const age=row=>row?.values?.find?.(pair=>pair[0]===20)?.[1]??null;
+          const put=IDBObjectStore.prototype.put,get=IDBObjectStore.prototype.get;
+          IDBObjectStore.prototype.put=function(row,...rest){
+            if(row?.id==='slider/1/6')log(['put',age(row),document.visibilityState]);
+            return put.call(this,row,...rest);
+          };
+          IDBObjectStore.prototype.get=function(key,...rest){
+            const request=get.call(this,key,...rest);
+            if(key==='slider/1/6'){log(['get']);request.addEventListener('success',()=>log(['got',age(request.result)]));
+              this.transaction.addEventListener('complete',()=>log(['complete']));this.transaction.addEventListener('abort',()=>log(['abort']));}
+            return request;
+          };
+          addEventListener('pagehide',event=>log(['pagehide',event.persisted]),true);
+          document.addEventListener('visibilitychange',()=>log(['visibility',document.visibilityState]),true);
+        }""")
         page.clock.resume()
         page.goto(origin + '/games/', wait_until='domcontentloaded')
         deadline = time.monotonic() + 10
@@ -1394,7 +1513,8 @@ def phone_walret_return(browser, origin, out, zott_middle):
             if (saved['age'], saved['day']) == (7, 19):
                 break
             if time.monotonic() >= deadline:
-                raise AssertionError(('phone second visit did not commit Walret age', stored, saved))
+                raise AssertionError(('phone second visit did not commit Walret age', stored, saved,
+                    dict(leaving=page.evaluate("()=>JSON.parse(localStorage.getItem('oddballzLeaveLog')||'[]')"), active=active, hatching=hatching)))
             time.sleep(.05)
         verify_phone_walret_second_hatch(stored, home, second_held, hatching, active, saved)
         assert not errors, errors
@@ -1517,13 +1637,17 @@ def dynaroo_album_photo(page, folder, out):
     dialog = page.locator('#odd-photo-dialog')
     dialog.wait_for(state='visible', timeout=10000)
     canvas = dialog.locator('#odd-photo-preview')
-    # Starting a swipe on the photograph must allow the dialog to scroll down
-    # to Save on short screens. Gameplay drags belong to the stage canvas.
-    touch_actions = canvas.evaluate("""photo=>[
-      getComputedStyle(photo).touchAction, getComputedStyle(photo.closest('dialog')).overflowY,
-      getComputedStyle(document.getElementById('oddballz-playpen')).touchAction
-    ]""")
-    assert touch_actions == ['auto', 'auto', 'none'], ('photo preview scrolling', touch_actions)
+    # The dialog is a classic window (classic-dialogs.js): it does not scroll, it is made smaller to fit the page
+    # (browser-classic-dialog-layout.js), so the whole window and its Reshoot button are inside the page. The
+    # photograph takes no gameplay drag; those belong to the stage canvas.
+    fit = canvas.evaluate("""photo=>{
+      const inside=node=>{const r=node.getBoundingClientRect();
+        return r.width>0&&r.height>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1;};
+      return [getComputedStyle(photo).touchAction, inside(photo.closest('dialog')), inside(photo),
+        inside(document.getElementById('odd-photo-reshoot')),
+        getComputedStyle(document.getElementById('oddballz-playpen')).touchAction];
+    }""")
+    assert fit == ['auto', True, True, True, 'none'], ('photo dialog inside the page', fit)
     def preview(surface=canvas):
         return surface.evaluate("""async c=>{
           const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
@@ -1531,15 +1655,20 @@ def dynaroo_album_photo(page, folder, out):
           return {size:[c.width,c.height],rgbaSha256:Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('')};
         }""")
     first = preview()
+    # Every photo is kept as it is taken, as in Petz 5: the dialog has no Save, Cancel or Auto Save Photos, General
+    # Options has no Auto Save Photos row, and Petz 5's Toyz box and Gallery button stand in the dialog.
+    assert page.locator('#odd-photo-save, #odd-photo-cancel, #odd-photo-auto, #odd-general-photo').count() == 0
+    gallery = dialog.locator('[data-photo-control="gallery"]')
+    assert dialog.locator('[data-photo-control="toys"] input').is_checked() and gallery.is_visible()
+    line = dialog.locator('#odd-photo-message')
+    def kept():
+        for _ in range(200):
+            if (line.text_content() or '').startswith('This photo is in your Picture Gallery.'):
+                return
+            time.sleep(0.05)
+        raise AssertionError(('the photo was not kept', line.text_content()))
+    kept()  # the first photo is oddz0
     frame = page.evaluate(DATA)['frame']
-    page.locator('#odd-options-menu > summary').press('Enter')
-    page.locator('#oddballz-general').press('Enter')
-    auto = page.locator('#odd-general-photo')
-    assert auto.is_visible() and not auto.is_checked()
-    auto.press('Space')
-    page.locator('#odd-general-dialog button[type=submit]').press('Enter')
-    assert dialog.is_visible()
-    assert dialog.locator('#odd-photo-auto').is_checked()
     for _ in range(30):
         one_update(page)
         if page.evaluate(DATA)['frame'] != frame:
@@ -1547,18 +1676,17 @@ def dynaroo_album_photo(page, folder, out):
     dialog.locator('#odd-photo-reshoot').press('Enter')
     shot = preview()
     shot_pixels = canvas.evaluate_handle("c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data")
-    dialog.locator('#odd-photo-cancel').press('Enter')
-    page.locator('#odd-file-menu > summary').press('Enter')
-    page.locator('#oddballz-photos-open').press('Enter')
+    kept()  # the reshoot is oddz1
+    gallery.press('Enter')  # the Picture Gallery opens over the Photo dialog, which stays
     album = page.locator('#oddballz-photos')
-    name = 'oddz0.jxl'
-    album.get_by_role('searchbox').fill('oddz0')
+    name = 'oddz1.jxl'
+    album.get_by_role('searchbox').fill('oddz1')
     album.locator(f'[data-gallery-cell="photo:{name}"]').wait_for(state='visible', timeout=10000)
     grid = album.locator('[data-gallery-grid]')
     grid.press('Home')
     grid.press('Space')
     grid.press('Enter')
-    assert album.locator('[data-gallery-name]').inner_text() == 'oddz0'
+    assert album.locator('[data-gallery-name]').inner_text() == 'oddz1'
     width, height = shot['size']
     full = album.locator(f'[data-gallery-big] canvas[width="{width}"][height="{height}"]')
     full.wait_for(state='visible', timeout=10000)
@@ -1603,21 +1731,9 @@ def dynaroo_album_photo(page, folder, out):
     album.locator('[data-gallery-foot]').get_by_role('button', name='Close', exact=True).press('Enter')
     assert not album.is_visible()
     verify_replaced_thumbnail(page)
-    # Exercise the real focused-button Enter default after a manual write
-    # fails. Only the next open of this disposable tab's album is refused.
-    page.locator('#odd-options-menu > summary').press('Enter')
-    page.locator('#oddballz-general').press('Enter')
-    assert auto.is_checked()
-    auto.press('Space')
-    page.locator('#odd-general-dialog button[type=submit]').press('Enter')
-    stage = page.evaluate(LOOK)
-    sx, sy = map(int, stage['shelf'].split(','))
-    page.mouse.move(*playpen_client_point(stage, sx + dx, sy + dy))
-    one_update(page)
-    page.mouse.down(); one_update(page)
-    page.mouse.up(); one_update(page)
-    dialog.wait_for(state='visible', timeout=10000)
-    retry_shot = preview()
+    # A failed album write is told by the camera notice; the dialog stays with the photo and the next Reshoot
+    # is kept. Only the next open of this disposable tab's album is refused.
+    assert dialog.is_visible()
     page.evaluate("""async () => {
       const {ODDBALLZ_GALLERY_DATABASE}=await import('/oddballz/storage.js');
       const factory=indexedDB,original=factory.open;
@@ -1627,13 +1743,12 @@ def dynaroo_album_photo(page, folder, out):
         throw new DOMException('Test album write unavailable','QuotaExceededError');
       }});
     }""")
-    save = dialog.locator('#odd-photo-save')
-    assert dialog.locator('#odd-photo-reshoot').evaluate('button=>button===document.activeElement')
-    save.press('Enter')
-    dialog.wait_for(state='visible', timeout=10000)
-    assert page.evaluate("!Object.hasOwn(indexedDB,'open')"), 'manual Save did not reach the album'
+    reshoot = dialog.locator('#odd-photo-reshoot')
+    reshoot.press('Enter')
+    retry_shot = preview()
     notice = page.get_by_role('alertdialog', name='Oddballz Photo')
     notice.wait_for(state='visible', timeout=10000)
+    assert page.evaluate("!Object.hasOwn(indexedDB,'open')"), 'the photo did not reach the album'
     assert notice.locator('#odd-camera-notice-text').inner_text() == 'Oddballz could not save this photo. Check the available space and try again.'
     acknowledge = notice.get_by_role('button', name='OK', exact=True)
     assert acknowledge.evaluate('button=>button===document.activeElement')
@@ -1641,14 +1756,16 @@ def dynaroo_album_photo(page, folder, out):
     assert acknowledge.evaluate('button=>button===document.activeElement')
     page.keyboard.press('Escape')
     notice.wait_for(state='hidden', timeout=10000)
-    assert save.evaluate('button=>button===document.activeElement'), 'manual write failure lost retry focus'
-    assert preview() == retry_shot
-    page.keyboard.press('Enter')  # Do not focus Save on behalf of the player.
+    assert reshoot.evaluate('button=>button===document.activeElement'), 'album write failure lost the Reshoot focus'
+    assert dialog.is_visible() and preview() == retry_shot
+    assert (line.text_content() or '') == '', 'a photo that was not kept must not say it is'
+    page.keyboard.press('Enter')  # Reshoot is still focused: this photo is kept as oddz2.
+    kept()
+    page.keyboard.press('Escape')  # the close box and Escape close the dialog; the photos stay kept
     dialog.wait_for(state='hidden', timeout=10000)
-    page.locator('#odd-file-menu > summary').press('Enter')
-    page.locator('#oddballz-photos-open').press('Enter')
-    album.get_by_role('searchbox').fill('oddz1')
-    album.locator('[data-gallery-cell="photo:oddz1.jxl"]').wait_for(state='visible', timeout=10000)
+    choose_menu_command(page, 'file', 61600)
+    album.get_by_role('searchbox').fill('oddz2')
+    album.locator('[data-gallery-cell="photo:oddz2.jxl"]').wait_for(state='visible', timeout=10000)
     album.locator('[data-gallery-foot]').get_by_role('button', name='Close', exact=True).press('Enter')
     one_update(page)
     return dict(filename=name, firstPreview=first, poseChanged=(shot != first), width=width,
@@ -1682,12 +1799,13 @@ def modern_hatch(browser, origin, folder, manifest, out, code, grinnz_install=No
     try:
         page = context.new_page()
         received, problems, inputs, moments = set(), [], [], []
+        trace, tracing = {}, True  # what the page published after each update, until the last sampled pose
         page.on('pageerror', lambda error: problems.append(str(error)))
         page.on('response', lambda reply: received.add(reply.url.rsplit('/', 1)[-1])
                 if reply.ok and reply.url.startswith(origin + '/api/oddballz/bundle/') else None)
         page.clock.install(time=civil_time)
-        # The shared Wave slot interrupts the voice when PULL1 starts on the
-        # same update. Observe starts, preserving both original buffers.
+        # The egg's voice and PULL1 are admitted on the same update and the mixer
+        # sounds both. Observe starts, preserving both original buffers.
         page.add_init_script("""(()=>{
           const probe=window.pickupAudio={context:null,armed:false,started:[]};
           window.AudioContext=class extends AudioContext{
@@ -1732,6 +1850,10 @@ def modern_hatch(browser, origin, folder, manifest, out, code, grinnz_install=No
                 if actual != update:
                     assert actual == update + 1, (actual, update)
                     update = actual
+                    if tracing:
+                        seen = page.evaluate(DATA)
+                        if seen.get('updates') == str(update):
+                            trace[str(update)] = [seen.get(key) or '' for key in ('states', 'creature', 'frame', 'egg')]
                     return
             raise AssertionError((name + ' update stopped', update, problems))
 
@@ -1788,6 +1910,7 @@ def modern_hatch(browser, origin, folder, manifest, out, code, grinnz_install=No
                 rgba = b64decode(moment.pop('rgba'), validate=True)
                 moment['image'] = write_hatch_crop(out, slug, moment, rgba)
             moments.append(moment)
+        tracing = False
         assert not problems, problems
         times = page.evaluate('()=>window.hatchUpdateTimes')
         assert len(times) > update and times[0] is not None and times[update] is not None
@@ -1819,7 +1942,8 @@ def modern_hatch(browser, origin, folder, manifest, out, code, grinnz_install=No
         oracle.clock.set_fixed_time(civil_time)
         materials = sorted(textures) if code == 'DI' else []
         observed = oracle.evaluate(HATCH_ORACLE, dict(code=code, width=width, height=height, inputs=inputs,
-                                                      moments=moments, times=times, materials=materials, startupSeed=first['startupSeed']))
+                                                      moments=moments, times=times, materials=materials, startupSeed=first['startupSeed'],
+                                                      trace=trace))
         if out:
             (out / f'{slug}-replay.json').write_text(json.dumps(observed, indent=2) + '\n', encoding='utf-8')
         visible, texture_pixels = verify_hatch_render(moments, observed, feature)
@@ -2099,12 +2223,18 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
     problems = []
     page.on('pageerror', lambda error: problems.append(str(error)))
 
+    # Kept for a failure: each change of states, egg out and cursor the waits saw, with its update.
+    history = []
+
     def until(predicate, description, limit=320):
         for _ in range(limit):
             data = page.evaluate(DATA)
+            row = [data.get('states'), data.get('egg') or '', data.get('cursor')]
+            if not history or history[-1][1:] != row:
+                history.append([data.get('updates'), *row])
             if predicate(data): return data
             page.clock.run_for(30)
-        raise AssertionError((description, page.evaluate(DATA), problems))
+        raise AssertionError((description, page_state(page), dict(day=day, history=history[-40:]), problems))
 
     def open_walret_info(stored_name, age_label):
         look = page.evaluate(LOOK)
@@ -2158,8 +2288,13 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
                 page.mouse.down(); until(lambda d: d['egg'] == 'WA', 'Walret pickup', 10)
                 move(500, 360); page.clock.run_for(80); page.mouse.up()
                 until(lambda d: d['states'] == '28,83', 'Walret exitEgg')
-                until(lambda d: d['creature'] and d['states'].split(',')[0] == ('9' if day == 18 else '5'),
-                      'Walret first or returning hatch')
+                # 10d8:0626: at cue 0 a creature of age 0 goes to lazy (9) with its birth script still running; an
+                # older one stays in the egg's global state until that script ends, then takes a hatch response
+                # (emotional, 26) or idling (5). Idling chooses on entering (10b8:18a8) and may change the global
+                # state in the same update (feeding 3, resting 8, ...), so 5 itself need never be published.
+                emerged = until(lambda d: d['creature'] and not d['states'].startswith('28,'), 'Walret out of its egg')
+                assert (emerged['states'].split(',')[0] == '9') == (day == 18), (
+                    'a first hatch goes to lazyWatch, a returning one does not', day, emerged, history[-10:])
                 training = False
                 if day == 19:
                     move(sx + jar_middle[0], sy + jar_middle[1]); page.clock.run_for(80)
@@ -2242,13 +2377,21 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
         note = 'Walret came back to the Grub Jar.\nSecond-day playpen notes.'
         book = open_walret_info(expected_name, 'Baby')
         portrait = book.locator('#egg-info-portrait')
-        for _ in range(40):
+        # The frames are made (or read from their cache) on the browser's own time, not the page's paused clock.
+        deadline = time.monotonic() + 20
+        while not portrait.is_visible() and time.monotonic() < deadline:
             page.clock.run_for(30)
-            if portrait.is_visible():
-                break
-        assert portrait.is_visible(), 'Walret portrait did not appear'
-        assert portrait.evaluate("""c => c.width===177 && c.height===175 &&
-            c.getBoundingClientRect().bottom<=document.querySelector('#egg-info-identity').getBoundingClientRect().top"""), 'portrait overlaps the egg fields'
+            time.sleep(.05)
+        assert portrait.is_visible(), ('Walret portrait did not appear', page_state(page), problems)
+        # The classic window places each control itself (#egg-info-identity makes no box of its own).
+        assert portrait.evaluate("""c => {
+            const p=c.getBoundingClientRect();
+            return c.width===177 && c.height===175 && p.width>0 && p.height>0 &&
+              ['#egg-info-name','#egg-info-age','#egg-info-breed','#egg-info-notes'].every(id=>{
+                const r=document.querySelector(id).getBoundingClientRect();
+                return r.width>0 && r.height>0 && (r.left>=p.right || r.right<=p.left || r.top>=p.bottom || r.bottom<=p.top);
+              });
+        }"""), 'portrait overlaps the egg fields'
         page.clock.run_for(30)
         first = portrait.evaluate_handle("c => c.getContext('2d').getImageData(0,0,c.width,c.height).data")
         try:

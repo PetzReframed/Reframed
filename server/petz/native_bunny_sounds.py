@@ -3,7 +3,7 @@
 Petz 5's Bunny.cat, like Petz 4's, ships no WAV of its own: its sound list BNSND names
 shared adult cat and kitten recordings. Under the pigs and bunnies option the port plays
 these real rabbit recordings instead (web/petz/native-pig-bunny-sounds.js). They are CC0 port
-assets (resources/petz/sounds/bunny/LICENSE.md), not installation files, so they are
+assets (resources/petz/sounds/bunnyz/LICENSE.md), not installation files, so they are
 pinned here rather than in the import manifest. They travel as "port" WAV rows of the
 unchanged Bunny.cat startup packet, where XLoad's resource search (FindResource 442300,
 by file stem) finds them in the breed's own module like Pig.dog's PG_* recordings.
@@ -20,7 +20,7 @@ BUNNY_SOUND_FOLDER = "bunny-sounds"
 BUNNY_SOUND_CONTAINER = "Catz/Bunny.cat"
 BUNNY_SOUND_MODULE_SHA256 = "8b41c1f2082bd1412e63945f289c2eca797df7cdf7fcb602faab90c3efdb243a"
 # A label in the bundle's breeds packet, kept byte for byte: it names where the notice was when the recordings were
-# pinned (the tree keeps it as sounds/bunny/LICENSE.md). server.petz.runtime_assets serves the notice when a packet carries
+# pinned (the tree keeps it as sounds/bunnyz/LICENSE.md). server.petz.runtime_assets serves the notice when a packet carries
 # "bunny-sounds/LICENSE.md"; a new label would change that packet, its address and every player's download of it.
 BUNNY_SOUND_SOURCE = "port: CC0 rabbit recording (assets/source/bunny-sounds/LICENSE.md)"
 # (resource name = file stem, size, SHA-256); 16-bit PCM mono 22,050 Hz.

@@ -1,6 +1,8 @@
 import {canEncodeStorageName,nativeStorageName as nativeName,browserStorageName} from '../shared/browser-storage-filename.js';
 import {nativeUnixTime} from '../shared/browser-system-time.js';
 import {NATIVE_RUNTIME_AREA_SIGNATURE} from './native-runtime-area-file-filter.js';
+import {browserPictureKeeper,restoreBrowserPictureFiles} from '../shared/browser-picture-keep.js';
+import {browserContainerKeptForm,browserContainerKeptCheck,unpackBrowserContainer,packBrowserPlaysceneFile,createBrowserContainerConversion} from './browser-container-form.js';
 // Browser-saved Editor playscenes (C:\Petz\Resource\Area\<name>.env), kept
 // apart from the native pet store. Each record holds one file's current bytes,
 // SHA-256 content ID and signed 32-bit file times; ordinals keep the order the
@@ -9,6 +11,12 @@ import {NATIVE_RUNTIME_AREA_SIGNATURE} from './native-runtime-area-file-filter.j
 // overwrite each other's newer copy; a failed or conflicting commit keeps the
 // prior record. The ZIP backup uses the file library's container
 // (browser-file-backup.js), loaded only when a backup is made or restored.
+// A playscene holds its pictures and sounds inside it. Where that is smaller by the form's margin it is kept as its
+// form (browser-container-form.js: {jxl, sum, size} in place of bytes: the form, its SHA-256 and the file's length),
+// rebuilt and checked against its content ID for the game, a backup and every other reader. An Editor save is written
+// as its bytes at once, so that it never waits for the codec, and exchanged for its form after the keeper's quiet
+// time; a restored backup's playscene is packed before it is written. A playscene with too little to gain stays as
+// its bytes, marked plain once it was tried; one stored before this form is tried after a start.
 export const BROWSER_PLAYSCENE_DATABASE='petz-native.playscenes.v1';
 export const BROWSER_PLAYSCENE_DIRECTORY='C:\\Petz\\Resource\\Area';
 export const BROWSER_PLAYSCENE_MAX_BYTES=64*1024*1024;
@@ -22,8 +30,15 @@ function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger
 // begins with 0x05000000 and the Playscene Editor signature string.
 function playscene(bytes){const sig=NATIVE_RUNTIME_AREA_SIGNATURE;if(!(bytes instanceof Uint8Array)||bytes.length<8+sig.length||bytes.length>BROWSER_PLAYSCENE_MAX_BYTES)throw Error('Playscene storage requires a saved Editor playscene of at most 64 MiB.');const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);if(d.getUint32(0,true)!==0x05000000||d.getInt32(4,true)!==sig.length||[...sig].some((c,i)=>bytes[8+i]!==c.charCodeAt(0)))throw Error('Playscene storage requires a saved Editor playscene.');}
 function record(row){if(!row||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||filename(row.name)!==row.key||!hash(row.id))throw Error('Invalid playscene storage record.');return{ordinal:row.ordinal,key:row.key,name:row.name,id:row.id,stat:timestamps(row.stat),path:BROWSER_PLAYSCENE_DIRECTORY+'\\'+nativeName(row.name)};}
-async function verified(row,forMount=false){
- const entry=record(row),bytes=row.bytes;playscene(bytes);
+const waits=row=>row?.bytes instanceof Uint8Array&&row.plain!==true;
+async function verified(row,keeper,forMount=false){
+ const entry=record(row);
+ if(row.jxl!==undefined){
+  if(!await browserContainerKeptCheck(row))throw Error('Stored playscene checksum mismatch.');
+  let rebuilt;try{rebuilt=await unpackBrowserContainer(row.jxl,row.size,keeper,entry.id);}catch(error){if(!error?.reason)throw error;throw Error('Stored playscene checksum mismatch.');}
+  playscene(rebuilt);return{...entry,bytes:rebuilt,...(forMount?{owned:true}:{})};
+ }
+ const bytes=row.bytes;playscene(bytes);
  if(await digest(bytes)!==entry.id)throw Error('Stored playscene checksum mismatch.');
  if(!forMount)return {...entry,bytes:new Uint8Array(bytes)};
  // IndexedDB deserializes a private copy. Compact older subviews before retaining them for the session.
@@ -63,7 +78,8 @@ export async function browserPlaysceneBackupEntries(list,files){
  }
  return{entries,skipped};
 }
-export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_DATABASE,indexedDB=globalThis.indexedDB}={}){
+// keeper: the codec service that packs and unpacks (browser-picture-keep.js).
+export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_DATABASE,indexedDB=globalThis.indexedDB,keeper=browserPictureKeeper()}={}){
  if(!indexedDB||typeof name!=='string'||!name)throw Error('Playscene storage requires IndexedDB and a database name.');
  const db=await new Promise((resolve,reject)=>{const request=indexedDB.open(name,1);let failed=false;
   const fail=e=>{failed=true;reject(e);};request.onblocked=()=>fail(Error('Playscene storage is blocked by another tab.'));request.onerror=()=>fail(request.error);
@@ -87,17 +103,30 @@ export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_
   });
  });}
  const rows=()=>transaction('readonly',(store,done,observe)=>observe(store.getAll(),done));
- async function loadFiles({budget=null}={}){if(budget){const records=await transaction('readonly',(store,done,observe)=>{const out=[];observe(store.openCursor(),function next(cursor){if(!cursor){done(out);return;}budget.count();budget.reserve(cursor.value.bytes?.byteLength);out.push(cursor.value);cursor.continue();});});const files=[];for(const row of records)files.push(await verified(row));return files;}return Promise.all((await rows()).map(row=>verified(row)));}
- async function mountFiles(){return Promise.all((await rows()).map(row=>verified(row,true)));}
+ async function loadFiles({budget=null}={}){if(budget){const records=await transaction('readonly',(store,done,observe)=>{const out=[];observe(store.openCursor(),function next(cursor){if(!cursor){done(out);return;}budget.count();budget.reserve(cursor.value.jxl===undefined?cursor.value.bytes?.byteLength:cursor.value.size);out.push(cursor.value);cursor.continue();});});const files=[];for(const row of records)files.push(await verified(row,keeper));return files;}return Promise.all((await rows()).map(row=>verified(row,keeper)));}
+ // The stored files as a starting game mounts them, each form rebuilt; those still kept as their bytes and not tried
+ // yet are packed afterwards.
+ async function mountFiles(){const all=await rows(),legacy=all.filter(waits).map(row=>row.ordinal);if(legacy.length)keeper.later(()=>convert(legacy));return Promise.all(all.map(row=>verified(row,keeper,true)));}
+ // A playscene as a row keeps it: its form, or its bytes (plain: it was tried and gains too little).
+ async function kept(bytes){const form=await packBrowserPlaysceneFile(bytes,keeper);return form?browserContainerKeptForm(form,bytes.length):{bytes,...(form===null?{plain:true}:{})};}
+ // convert() packs every playscene still kept as its bytes that was not tried yet, convert([ordinal, ...]) those
+ // (createBrowserContainerConversion): the row changes in one transaction, only while it is still that file.
+ const convert=createBrowserContainerConversion({stopped:()=>closed,pack:bytes=>packBrowserPlaysceneFile(bytes,keeper,{background:true}),
+  pending:()=>transaction('readonly',(store,done,observe)=>observe(store.getAll(),all=>done(all.filter(waits).map(row=>row.ordinal)))),
+  read:async ordinal=>{const row=await transaction('readonly',(store,done,observe)=>observe(store.get(ordinal),done));return waits(row)?{id:row.id,bytes:row.bytes}:null;},
+  plain:(ordinal,value)=>transaction('readwrite',(store,_done,observe)=>observe(store.get(ordinal),now=>{if(waits(now)&&now.id===value.id)store.put({...now,plain:true});})),
+  write:async(ordinal,value,form)=>{const made=await browserContainerKeptForm(form,value.bytes.length);return transaction('readwrite',(store,_done,observe)=>observe(store.get(ordinal),now=>{if(!waits(now)||now.id!==value.id)return;const {bytes:_bytes,plain:_plain,...rest}=now;store.put({...rest,...made});}));}});
  async function commit({name,bytes,stat,expectedId}){
   if(closed)throw Error('Playscene storage is closed.');
   const key=filename(name),times=timestamps(stat);if(expectedId!==null&&!hash(expectedId))throw Error('Playscene commit requires its expected prior content ID.');playscene(bytes);
   const owned=bytes.slice(),id=await digest(owned);
-  return transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),previous=>{
+  const entry=await transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),previous=>{
    const old=previous===undefined?null:record(previous);if((old?.id??null)!==expectedId)throw Error('Playscene save conflicts with a newer browser copy.');
    const next={key,name,id,bytes:owned,stat:times};if(old)next.ordinal=old.ordinal;
    observe(store.put(next),ordinal=>done(record({...next,ordinal})));
   }));
+  keeper.later(()=>convert([entry.ordinal])); //the save is stored; its form takes its place after the quiet time
+  return entry;
  }
  async function remove({name,expectedId}){
   const key=filename(name);if(!hash(expectedId))throw Error('Playscene removal requires its expected prior content ID.');
@@ -138,15 +167,11 @@ export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_
   const restored=await restoreFiles(entries);
   return skipped.length?{...restored,skipped:skipped.map(({name,reason})=>({name,reason}))}:restored;
  }
- // Adds every checked entry whose name is not stored yet, in one transaction.
+ // Adds every checked entry whose name is not stored yet, in one transaction, each packed first (kept).
  function restoreFiles(entries){
-  return transaction('readwrite',(store,done,observe)=>{let index=0,imported=0,duplicates=0,kept=0;
-   const next=()=>{if(index===entries.length){done({imported,duplicates,kept,total:entries.length});return;}const entry=entries[index++];
-    observe(store.index('key').get(entry.key),previous=>{if(previous===undefined){store.put(entry);imported++;}else if(record(previous).id===entry.id)duplicates++;else kept++;next();});};
-   next();
-  });
+  return restoreBrowserPictureFiles(entries,transaction,record,async({key,name,id,stat,bytes})=>({key,name,id,stat,...await kept(bytes)}));
  }
- return{loadFiles,mountFiles,listNames,commit,remove,rename,exportBackup,restoreBackup,restoreFiles,close};
+ return{loadFiles,mountFiles,listNames,convert,commit,remove,rename,exportBackup,restoreBackup,restoreFiles,close};
 }
 // Startup restore and the Editor's ofstream close. Stored playscenes enter the
 // virtual Resource\Area folder before native startup, after the shipped

@@ -15,12 +15,14 @@ function union(a,b){
 
 // 11b8:5607..5916. These are the two separate RECTs and the optional
 // sprites passed to the hatched Cat's Ballz capture (+3c at 59fd).
-export function prepareOddballzCatPhoto(world){
+// toys (port addition, the Toyz box of the Petz Photo dialog, shared/browser-photo-options.js): false leaves the
+// overlapping shelf toy out, so the photo is the Cat's own rectangle with what it holds.
+export function prepareOddballzCatPhoto(world,{toys=true}={}){
  const cat=world.cat,catRect={...cat.rect};
  let bounds={...catRect},behind=null,inFront=null;
  if(cat.attachedType)bounds=union(catRect,world.resolveSprite(cat.attachedType).rect);
  const type=cat.field94b3;
- if(type>=16&&type<=26){
+ if(toys&&type>=16&&type<=26){
   const toy=world.resolveSprite(type),rect=toy.rect;
   if(Math.max(bounds.left,rect.left)<Math.min(bounds.right,rect.right)&&
      Math.max(bounds.top,rect.top)<Math.min(bounds.bottom,rect.bottom)&&toy.shown){
@@ -39,7 +41,7 @@ export function prepareOddballzCatPhoto(world){
 
 // Working 8-bit surface before 1010:469c packages the DIB. The Egg
 // filmstrip and Ballz draw into a new surface with their own origins.
-export function renderOddballzPhoto(world){
+export function renderOddballzPhoto(world,options){
  const {cat,scene}=world,clear=scene.colours.index(253),background=scene.colours.index(245);
  if(cat.sm.state===0x54){
   const player=world.resolveSprite(14).player,frame=player.strip.frames[player.current];
@@ -47,7 +49,7 @@ export function renderOddballzPhoto(world){
   surface.pixels.fill(background);drawOddballzFrame(surface,frame,0,0,clear);
   return surface;
  }
- const {catRect,bounds,behind,inFront}=prepareOddballzCatPhoto(world);
+ const {catRect,bounds,behind,inFront}=prepareOddballzCatPhoto(world,options);
  world.shell.field424=100; // 1030:9c8b sets the shell's scale before capture.
  const surface=createOddballzBallzCaptureSurface(bounds.right-bounds.left,bounds.bottom-bounds.top,background);
  const lightsOn=world.lightsOn??true;
@@ -77,11 +79,11 @@ export function renderOddballzPhoto(world){
 
 // 11b8:55fa sends the hint and shutter for both the loose egg and the
 // hatched creature. Event 9 follows capture on either branch.
-export function captureOddballzPhoto(world){
+export function captureOddballzPhoto(world,options){
  if(!world.crate.out.length)return null;
  world.shelfSound?.camera();
  world.resolveSprite(30)?.showTip?.(world.retail?9034:9045);
- const surface=renderOddballzPhoto(world);
+ const surface=renderOddballzPhoto(world,options);
  world.event(9);
  return surface;
 }

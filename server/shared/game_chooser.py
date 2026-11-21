@@ -1,4 +1,4 @@
-"""The game chooser (PETZ_GAME_CHOOSER), off by default.
+"""The game chooser (PETZ_GAME_CHOOSER), on by default since 2026-11-21.
 
 Petz 5's page is "/" whatever the setting. Off, the site is Petz 5 alone: nothing of the chooser or of Oddballz, the
 second game, is served. On, the chooser (web/games/) is at GAMES_PAGE and the Oddballz page at ODDBALLZ_PAGE
@@ -17,7 +17,7 @@ ODDBALLZ_BUNDLE = re.compile(r'/api/oddballz/bundle/(manifest\.json|[a-f0-9]{64}
 
 
 def load_game_chooser(path=ENV_PATH, environ=None):
-    value = load_environment_values(KEYS, path, environ).get('PETZ_GAME_CHOOSER', 'false').lower()
+    value = load_environment_values(KEYS, path, environ).get('PETZ_GAME_CHOOSER', 'true').lower()
     if value not in ('true', 'false'):
         raise ValueError('PETZ_GAME_CHOOSER must be true or false')
     return value == 'true'

@@ -11,7 +11,9 @@ but three resources the Petz 5 code still reads were left out:
 The importer copies only these rows, by exact SHA-256, from a read-only Petz 4
 installation. Petz 4's COTTONWHITE is not copied: Petz 5 Rez.dll has its own,
 with a different colour table. The breed modules themselves stay byte-identical;
-the rows travel beside them as "restored" packet rows.
+the rows travel beside them as "restored" packet rows. Each animal's rows are a
+file of their own, restored-breed-rows/<species>.json (in the asset tree
+breeds/<species>/restored-rows.json).
 """
 from __future__ import annotations
 
@@ -22,10 +24,14 @@ from pathlib import Path
 
 from server.petz.assets import AssetError, PeFile
 
-PETZ4_BREED_BUNDLE_FILE = "petz4-breed-resources.json"
+# Petz 5 container -> the file of its rows among the game's files.
+RESTORED_BREED_ROW_FILES = {
+    "Dogz/Pig.dog": "restored-breed-rows/pigz.json",
+    "Catz/Bunny.cat": "restored-breed-rows/bunnyz.json",
+}
 # Petz 5 container -> (Petz 4 container, Petz 4 module SHA-256, Petz 5 module SHA-256, rows).
 # Each row: (type, name, language, size, SHA-256 of the resource bytes).
-PETZ4_BREED_SOURCES = {
+RESTORED_BREED_SOURCES = {
     "Dogz/Pig.dog": ("Dogz/Pig.dog", "be2d9981eb53bd46b1d655c55ca7d25859bba4ef3f54742646c62f70a3dc5cf8",
                      "be9ef0311d2a7bea351b88704f6e7d54b755f94a323e281e4751ae8589ccd6e8", (
         ("6", "69", "1033", 86, "ae90f7c527560afbc944bb9d2b0029144209cbc9e46a2b2825c195c5a201a048"),
@@ -38,12 +44,12 @@ PETZ4_BREED_SOURCES = {
 }
 
 
-def extract_petz4_breed_resources(petz4_dir: Path) -> bytes:
-    """Read the pinned rows from a Petz 4 installation (read-only)."""
-    rows = []
-    for container, (source, module_sha, _petz5, pins) in PETZ4_BREED_SOURCES.items():
+def extract_restored_breed_rows(petz4_dir: Path) -> dict[str, bytes]:
+    """Read the pinned rows from a Petz 4 installation (read-only): {file: its bytes}, one file per animal."""
+    files = {}
+    for container, (source, module_sha, _petz5, pins) in RESTORED_BREED_SOURCES.items():
         path = Path(petz4_dir) / "Resource" / Path(*source.split("/"))
-        pe = PeFile(path)
+        pe, rows = PeFile(path), []
         if sha256(pe.data).hexdigest() != module_sha:
             raise AssetError(f"Unexpected Petz 4 module: {source}")
         for kind, name, language, size, digest in pins:
@@ -56,40 +62,43 @@ def extract_petz4_breed_resources(petz4_dir: Path) -> bytes:
             rows.append({"container": container, "type": kind, "name": name, "language": language,
                          "size": size, "sha256": digest, "source": f"Petz 4 {source}",
                          "encoded": base64.b64encode(data).decode("ascii")})
-    return json.dumps({"version": 1, "rows": rows}, indent=1, sort_keys=True).encode("utf-8")
+        files[RESTORED_BREED_ROW_FILES[container]] = json.dumps({"version": 1, "rows": rows}, indent=1, sort_keys=True).encode("utf-8")
+    return files
 
 
-def decode_petz4_breed_resources(data: bytes) -> list[dict]:
+def decode_restored_breed_rows(key: str, data: bytes) -> list[dict]:
+    """The rows of one animal's file (key: its name among the game's files), each checked against its pin."""
     try:
         saved = json.loads(data.decode("utf-8"))
     except (ValueError, UnicodeError) as exc:
-        raise AssetError("Invalid Petz 4 breed resource bundle") from exc
+        raise AssetError("Invalid restored breed rows file") from exc
     if not isinstance(saved, dict) or saved.get("version") != 1 or not isinstance(saved.get("rows"), list):
-        raise AssetError("Unsupported Petz 4 breed resource bundle")
-    expected = {(c, k, n, l, s, d) for c, (_, _, _, pins) in PETZ4_BREED_SOURCES.items() for k, n, l, s, d in pins}
+        raise AssetError("Unsupported restored breed rows file")
+    expected = {(c, k, n, l, s, d) for c, (_, _, _, pins) in RESTORED_BREED_SOURCES.items()
+                if RESTORED_BREED_ROW_FILES[c] == key for k, n, l, s, d in pins}
     seen = set()
     for row in saved["rows"]:
         if not isinstance(row, dict) or not isinstance(row.get("encoded"), str):
-            raise AssetError("Invalid Petz 4 breed resource row")
+            raise AssetError("Invalid restored breed row")
         identity = (row.get("container"), row.get("type"), row.get("name"), row.get("language"), row.get("size"), row.get("sha256"))
         if identity not in expected or identity in seen:
-            raise AssetError("Unpinned Petz 4 breed resource row")
+            raise AssetError("Unpinned restored breed row")
         data = base64.b64decode(row["encoded"], validate=True)
         if len(data) != row["size"] or sha256(data).hexdigest() != row["sha256"]:
-            raise AssetError("Petz 4 breed resource row checksum mismatch")
+            raise AssetError("Restored breed row checksum mismatch")
         seen.add(identity)
     if seen != expected:
-        raise AssetError("Incomplete Petz 4 breed resource bundle")
+        raise AssetError("Incomplete restored breed rows file")
     return saved["rows"]
 
 
-def petz4_restored_rows(assets, container: str, module_sha256: str) -> list[dict]:
-    """The restored rows for one installed breed module; empty without the bundle."""
-    pin = PETZ4_BREED_SOURCES.get(container)
+def restored_breed_rows(assets, container: str, module_sha256: str) -> list[dict]:
+    """The restored rows for one installed breed module; empty without its file."""
+    pin = RESTORED_BREED_SOURCES.get(container)
     if pin is None or pin[2] != module_sha256 or getattr(assets, "root", None) is None:
         return []
-    path = (Path(assets.root) if isinstance(assets.root, str) else assets.root) / PETZ4_BREED_BUNDLE_FILE
+    path = (Path(assets.root) if isinstance(assets.root, str) else assets.root) / RESTORED_BREED_ROW_FILES[container]
     if not path.is_file():
         return []
     return [{key: row[key] for key in ("type", "name", "language", "size", "sha256", "encoded", "source")}
-            for row in decode_petz4_breed_resources(path.read_bytes()) if row["container"] == container]
+            for row in decode_restored_breed_rows(RESTORED_BREED_ROW_FILES[container], path.read_bytes())]

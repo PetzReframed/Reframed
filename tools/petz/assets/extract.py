@@ -11,7 +11,7 @@ from tools.petz.assets import fonts, packets, pictures, tables
 from tools.petz.assets.index import write_index
 from tools.petz.assets.kinds import is_preview, kind_for, kinds as registered_kinds, owns
 from tools.petz.assets.pe import read_pe, split
-from tools.petz.assets.tree import FONTS, GAME_ROOT, indexed_files, order_key, tree_files, tree_path
+from tools.petz.assets.tree import FONTS, GAME_ROOT, RESTORED_ROWS, indexed_files, order_key, tree_files, tree_path
 
 PROGRAM = "Petz 5.exe"
 FORMAT = "petz-module-v1"
@@ -135,14 +135,14 @@ class Placer:
             files = {tree: data}
             picture = pictures.store(files, {tree}, self.palettes)[tree]
             stored = files[tree]
-        if tree == pictures.PETZ4_FILE:  # the bitmaps its rows carry are pictures of their own
-            stored, held, files = pictures.petz4_store(data, self.palettes)
+        if pictures.restored_rows(tree):  # the bitmaps its rows carry are pictures of their own
+            stored, held, files = pictures.restored_store(data, self.palettes, tree)
             for path, jxl in files.items():
                 put(self.out / path, jxl, self.written)
         same, _ = self.store(tree, stored, "file")
         entry = {"tree": tree, "install": key, "target": target(key), "origin": origin,
                  "size": len(data), "sha256": digest(data)}
-        if key.startswith("bunny-sounds/") or key == "petz4-breed-resources.json":
+        if key.startswith(("bunny-sounds/", RESTORED_ROWS + "/")):
             entry.pop("install")
         if row:
             entry["manifest"] = row

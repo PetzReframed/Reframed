@@ -228,11 +228,13 @@ function indoorWalkingAction(w,distance,local,global){
   if(slider(6)>90&&roll(w)<50){global(12);return;}
   return 0x21e;
  }
- if(groupedCatPredicate(w,19)&&w.retail&&roll(w)<Math.trunc(slider(1)/6)&&active&&targetPositionClass(w,8)===1)return 0x22b;
+ // The action 0x22b test in 10f0:05e6 excludes global 42 after the roll.
+ if(groupedCatPredicate(w,19)&&w.retail&&roll(w)<Math.trunc(slider(1)/6)&&active&&cat.gs.state!==42&&targetPositionClass(w,8)===1)return 0x22b;
  if((distance>word(cat.baseSize.width*4)||cat.gs.state===1||cat.gs.state===16)&&slider(1)>=50){
   const chance=roll(w);
   if(!Number.isInteger(cat.field9227))throw Error('Walking requires the Cat’s authored Clumsiness.');
-  if((chance<Math.trunc(cat.field9227/20)||roll(w)<5-Math.trunc(slider(14)/20))&&active&&w.retail&&targetPositionClass(w,8)===1){
+  // 10f0:3998: a blind Cat (global 27) never trips.
+  if((chance<Math.trunc(cat.field9227/20)||roll(w)<5-Math.trunc(slider(14)/20))&&active&&cat.gs.state!==27&&w.retail&&targetPositionClass(w,8)===1){
    local(27);return;
   }
   const gait=chooseGait(w,13);cat.field94bd=gait;
@@ -313,33 +315,47 @@ export function stepOddballzAlignWalk(w,enter,leave,local,global){
  }
 }
 
+// 10f0:05e6, the table jump at 0f52 on the movement WORD [bp-12]: the Cat's
+// global state, or zero once the walk has timed out. Every value outside the
+// listed cases takes the default: the Cat's own size, divisor 4, yaw within
+// 96 and the Cat inside the stage. The target type matters only for the Grub
+// Jar under attack (15) and the Shelf under fear (1). Sizes are [multiplier,
+// divisor] of the captured width and height. bounds names the contact test
+// [bp-0e]: 'inside' is the +240 class 1 read before the table, 'notOutside'
+// the case's second +240 read (not class 3), 'chase' the distance and heading
+// test of global 16. Global 33 replaces the yaw limit by its site afterwards.
+export function oddballzWalkApproach(movement,target,{retail,fear,site,runAcross}){
+ const jar=movement===1&&target===15,fixedEscape=movement===17&&(target===1||Boolean(fear));
+ const scale=(movement===1&&!jar)||[3,16,17,20,21,28,32].includes(movement)?[2,1]:movement===15?[3,2]:[1,1];
+ const grooming=movement===12&&retail;
+ const divisor=grooming?10:movement===16?1:movement===17&&!fixedEscape?5:jar||[13,14,15,39,40].includes(movement)?3:4;
+ const limit=(movement===1&&!jar)||[16,17,21,24,28,30,31,39,40,41,42].includes(movement)||(movement===36&&site===75)?128:96;
+ const bounds=movement===16?'chase':movement===36&&site===75?'never':
+  [24,30,31,33,42].includes(movement)||fixedEscape||(movement===21&&runAcross===1)?'always':
+  [1,3,15,17,32,41].includes(movement)?'notOutside':'inside';
+ return {width:grooming?[1,2]:scale,height:scale,divisor,limit,bounds};
+}
+
 function completeWalkingScript(w,type,result,local,global){
  const {cat,stage}=w,{sprite,body}=cat.being,{width,height}=cat.baseSize;
  const clampedTarget=type!==cat.field94b5;
  cat.field93a3=1;
  const position=targetPositionClass(w,8);
  const state=cat.gs.state,grub=cat.targetType>=9&&cat.targetType<=11;
- const pursuingEye=(state===1||state===16)&&(cat.targetType===12||cat.targetType===13);
- const cursorAttack=(state===1||state===15||state===16)&&cat.targetType===5;
- const affectionate=(state===13||state===14)&&cat.targetType===5;
- // At 10f0:2b2b every non-hand greeting goes directly to local 53.
- // The hand alone goes through the cursor alignment test at arrival.
- const magnetAttack=(state===2||state===15||state===16)&&cat.targetType===18;
- // 10f0:12ad selects a separate rectangle for type 15. The retail pickup
- // targets Transformer through Lollipop use 130b and the arrival at 2ebe.
+ // Arrival case 0d takes every affectionate target. At 10f0:2b2b every
+ // non-hand greeting goes directly to local 53. The hand alone goes through
+ // the cursor alignment test at arrival.
+ const affectionate=state===13||(state===14&&cat.targetType===5);
+ // 10f0:12ad selects a separate rectangle for type 15.
  const jarAttack=state===1&&cat.targetType===15;
- const physicalAttack=state===1&&cat.targetType>=15&&cat.targetType<=25;
- // 10f0:0f64 uses the same approach dimensions for the Shelf and its toys.
- const playingWithToy=state===15&&(cat.targetType===1||(cat.targetType>=15&&cat.targetType<=26));
- const toyChaseOrCarry=(state===16||state===2)&&cat.targetType>=16&&cat.targetType<=25;
- // Every physical toy from Transformer through Lollipop is an authored
- // response-194 source. Local 25 distinguishes the Tube and Lollipop below.
- const eating=state===3&&cat.targetType>=16&&cat.targetType<=25||state===4&&cat.targetType===25;
  const gathering=isOddballzCollectionActivity(state);
  const flight=state===39||state===40;
- if(!pursuingEye&&!cursorAttack&&!magnetAttack&&!physicalAttack&&!toyChaseOrCarry&&!affectionate&&!gathering&&state!==14&&state!==20&&state!==28&&state!==33&&state!==36&&!flight&&state!==5&&state!==7&&state!==17&&state!==10&&state!==12&&!eating&&!playingWithToy&&!(grub&&(state===1||state===2||state===15||state===16||state===41)))
+ // The original takes its default branches for every global state and target
+ // type. The state machine's table has globals 1 to 43 only.
+ if(!Number.isInteger(state)||state<1||state>43)
   throw Error('Walking requires the movement selector for global '+state+' and target '+cat.targetType+'.');
- const timeout=state!==16&&state!==17&&cat.field93e7>(flight?200:gathering||state===36?60:20);
+ // The default timeout case exempts globals 21, 17 and 16.
+ const timeout=state!==16&&state!==17&&state!==21&&cat.field93e7>(flight?200:gathering||state===36?60:20);
  if(timeout&&state!==33){
   cat.field94b5=6;moveOddballzSprite(w.resolveSprite(6),Math.trunc(stage.width/2),Math.trunc(stage.height/2),stage);
   resetNullLook(sprite,body);(cat.approach??={}).mode=1;
@@ -372,26 +388,32 @@ function completeWalkingScript(w,type,result,local,global){
   cat.field93a5=oddballzFunnelX(shelf);cat.field93a7=shelf.top;
   moveOddballzSprite(w.resolveSprite(cat.field94b5),cat.field93a5,cat.field93a7,stage);
  }
- const jarApproach=movement===1&&jarAttack,ordinaryAttack=movement===1&&!jarAttack;
- const scale=size=>ordinaryAttack||movement===3||movement===16||movement===17||movement===20||movement===28||movement===32?word(size*2):movement===15?Math.trunc(word(size*3)/2):size;
- const grooming=movement===12&&w.retail;
- const divisor=grooming?10:movement===16?1:movement===17&&!fixedEscape?5:jarApproach||movement===13||movement===14||movement===15||movement===39||movement===40?3:4;
- pushOddballzScript(sprite,[OP.targetSprite,type,grooming?Math.trunc(width/2):scale(width),scale(height),divisor],body);
+ const approach=oddballzWalkApproach(movement,cat.targetType,{retail:w.retail,fear:cat.field94f5,site:cat.field94f9,runAcross:cat.field94f3});
+ const scaled=(size,[multiplier,divisor])=>Math.trunc(word(size*multiplier)/divisor);
+ pushOddballzScript(sprite,[OP.targetSprite,type,scaled(width,approach.width),scaled(height,approach.height),approach.divisor],body);
  let inBounds;
- if(movement===16){
+ if(approach.bounds==='chase'){
   const target=w.resolveSprite(cat.targetType).middle;
   const distance=walkingDistance(cat.middle,target),delta=word(walkingHeading(cat.middle,target)-body.state[9]);
   const relative=delta>128?delta-256:delta< -128?-delta-256:delta;
   inBounds=distance<200||(distance<600&&relative>=-39&&relative<=39);
- }else if(movement===36)inBounds=cat.field94f9!==75&&position===1;
- else if(movement===20||movement===28||movement===39||movement===40)inBounds=position===1;
- else inBounds=movement===24||movement===30||movement===31||movement===42||movement===33||fixedEscape||((movement===0||movement===2||movement===4||movement===5||movement===7||movement===10||movement===12||movement===13||movement===14)?position===1:targetPositionClass(w,8)!==3);
- if(movement===15&&cat.targetType!==5&&!grub&&sprite.current===0xa9){
+ }else if(approach.bounds==='notOutside')inBounds=targetPositionClass(w,8)!==3;
+ else inBounds=approach.bounds==='always'||(approach.bounds==='inside'&&position===1);
+ // Case 0f, 10f0:100b..10e7: the hand, the Grubs, the detached eyes, a Robo
+ // Pogo charged above 41 (1064 pushes the constant 21 to +40; its +1f4 is the
+ // 1158:c8c8 read of +7f73) and the Shelf (1098) are not tracked. The point
+ // and the +12c clear take the working target (10a3 and 10e7 push SI).
+ if(movement===15&&sprite.current===0xa9&&cat.targetType!==5&&!grub&&cat.targetType!==12&&cat.targetType!==13&&
+    !(cat.targetType===21&&w.resolveSprite(21).field7f73>41)&&cat.targetType!==1){
   const point=w.resolveSprite(type).middle;
   cat.field94a3=point.x;cat.field94a5=point.y;cat.field94a1=1;w.resolveSprite(type).field7e67=0;
  }
+ // Case 15h (global 21): a screen-saver runner (+94f3 = 1) whose rectangle has left the
+ // stage arrives without contact [bp-0c], and without the contact roll.
+ const forced=movement===21&&cat.field94f3===1&&
+  !(Math.max(0,rect.left)<Math.min(stage.width,rect.right)&&Math.max(0,rect.top)<Math.min(stage.height,rect.bottom));
  const shelved=onShelf(cat.field94b5);
- const yaw=body.state[9],limit=movement===41||ordinaryAttack||movement===16||movement===17||movement===24||movement===28||movement===30||movement===31||movement===42||movement===39||movement===40||(movement===36&&cat.field94f9===75)?128:96;
+ const yaw=body.state[9],limit=approach.limit;
  let facing=shelved?yaw<=-64||yaw>=64:yaw>=-limit&&yaw<=limit;
  if(movement===33){
   if(cat.field94f9===87){
@@ -401,8 +423,7 @@ function completeWalkingScript(w,type,result,local,global){
  }
  // 10f0: local 25 gives the ordinary idle walk a 20-percent contact roll.
  const touched=(result&2)!==0;
- const contact=touched||roll(w)<(movement===5||movement===7?20:0);
- if(contact&&facing&&inBounds){
+ if(forced||((touched||roll(w)<(movement===5||movement===7?20:0))&&facing&&inBounds)){
   if(state===16){local(4);return;}
   if(!cat.field94b9&&!timeout){
    cat.field94b9=1;
@@ -448,6 +469,7 @@ function completeWalkingScript(w,type,result,local,global){
   if(state===12){finishGroomingWalk(w,local);return;}
   if(state===17){finishOddballzFearWalk(w,local,global);return;}
   if(state===41){
+   if(!grub)return; // Case 29h does nothing for any other target.
    const target=cat.targetType;
    w.resolveSprite(target).field823b=100;
    queueOddballzEvent(cat,25+(target-9)*5);return;
@@ -463,6 +485,9 @@ function completeWalkingScript(w,type,result,local,global){
    }
    return;
   }
+  // Cases 1bh and 15h ignore a clamped working target.
+  if(state===27){local(80);return;}
+  if(state===21){if(cat.field94f3===1)local(64);return;}
   if(clampedTarget){setupOddballzTargetAction(w,5,0x93,0);global(7);return;}
   if(state===32){ // 10f0:278e..28a7: shelved and held targets abort the eating approach.
    if(shelved||oddballzFoodTargetHeld(w,cat.field94b5))global(5);else local(39);
@@ -491,7 +516,10 @@ function completeWalkingScript(w,type,result,local,global){
    local(38);return;
   }
   if(state===1){local(jarAttack?13:cat.field94b1&&w.retail?1:2);return;}
-  local(0x36);return;
+  // Case 0f, 10f0:22b7: a Tube on the Shelf faced within 32 restarts the walk (local 24).
+  if(state===15){local(yaw>=-32&&yaw<=32&&cat.field94b5===24&&shelved?24:0x36);return;}
+  // The default case (10f0:334d): the hand moment, as for a clamped target.
+  setupOddballzTargetAction(w,5,0x93,0);global(7);return;
  }
  cat.field94b9=0;
  // 10f0:3377 obtains both points before the +400(22) test on slider zero.
@@ -504,7 +532,10 @@ function completeWalkingScript(w,type,result,local,global){
   cat.field94bd=lateral?0:5;play(cat.field94bd);return;
  }
  const outside=targetPositionClass(w,8)===3;
- if(state===30&&!outside){ // 10f0:361d..364b precedes the touched-target gait.
+ // 10f0:35cf..364b precedes the touched-target gait (364e) and every indoor
+ // roll: target type 21 in global 15 (35d2, 35f9), or global 30 (361d), sets
+ // rate 500 (3622) and gait 5 (3644).
+ if((state===30||(state===15&&cat.targetType===21))&&!outside){
   sprite.fudgers[0].setRate(500);cat.field94bd=5;play(5);return;
  }
  if(!flight&&(outside||state===17||touched)){

@@ -8,7 +8,7 @@
 // - Pig adult rows that name dog voices (sharedsnd\low bd_/gd_/ad recordings) play
 //   the closest Pig.dog recording at its own pitch.
 // - Bunny.cat ships no recordings (nor does Petz 4's). Owner decision 2026-11-07: real
-//   CC0 rabbit recordings (resources/petz/sounds/bunny/LICENSE.md, server/petz/native_bunny_sounds.py)
+//   CC0 rabbit recordings (resources/petz/sounds/bunnyz/LICENSE.md, server/petz/native_bunny_sounds.py)
 //   travel as pinned port WAV rows of its startup packet (native-texture-resources.js).
 //   Its cat-voice rows and its eating, drinking and sneezing rows play the closest one
 //   ({file}: the row's own name with that recording's file stem, which XLoad's

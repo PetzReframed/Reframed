@@ -119,7 +119,7 @@ test('moving the desktop window while the photo album is open leaves the playpen
 });
 
 test('hovering and releasing over an open playpen menu keeps its coordinates out of the game',()=>{
- const f=fixture(()=>{}),menuButton={closest:selector=>selector.includes('oddballz-main-menu')?{}:null};
+ const f=fixture(()=>{}),menuButton={closest:selector=>selector.includes('#oddballz-menubar')?{}:null};
  f.canvas.emit('mousedown');assert.deepEqual(f.sample(),[1,0,0]);
  const menuHit={target:menuButton,clientX:125,clientY:55,buttons:1};
  f.canvas.emit('mouseleave',{...menuHit,relatedTarget:menuButton});
@@ -130,10 +130,10 @@ test('hovering and releasing over an open playpen menu keeps its coordinates out
 });
 
 for(const second of [false,true])test('a captured '+(second?'two-finger':'one-finger')+' egg drag releases at the last stage point over an open control',()=>{
- const overlay={open:false},f=fixture(undefined,undefined,undefined,{[second?'oddballz-help-dialog':'odd-file-menu']:overlay}),egg=createOddballzSprite(14);
+ const overlay={open:false,get children(){return this.open?[{getAttribute:()=>'menu'}]:[];}},f=fixture(undefined,undefined,undefined,{[second?'oddballz-help-dialog':'oddballz-menubar']:overlay}),egg=createOddballzSprite(14);
  egg.rect={left:30,top:30,right:60,bottom:60};
  Object.assign(f.world,{shell:f.shell,held:0,shelf:{field7f73:0}});
- const control={closest:s=>s.includes(second?'dialog[open]':'oddballz-main-menu')?control:null};
+ const control={closest:s=>s.includes(second?'dialog[open]':'#oddballz-menubar')?control:null};
  let hitTests=0;
  f.doc.elementFromPoint=x=>{hitTests++;return overlay.open&&x>=100?control:f.canvas;};
  const tick=()=>{f.sample();pointOddballzEgg(egg,f.world);};

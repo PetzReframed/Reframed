@@ -303,6 +303,11 @@ async function playpenFrom(stage){
  const {createBrowserPictureKeeper}=await import('../../web/shared/browser-picture-keep.js'),keeper=createBrowserPictureKeeper({Worker:null});
  const fetch=async url=>{const bytes=fs.readFileSync(path.join(bundleDir,url.slice(ODDBALLZ_BUNDLE_ROUTE.length)));return{ok:true,status:200,json:async()=>JSON.parse(bytes.toString('utf8')),arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};};
  const bundle=await openOddballzBundle({fetch,unpack:p=>keeper.unpack(p)}),scene=await loadOddballzPlaypen(bundle);Object.assign(scene,await loadOddballzHatching(bundle,scene));
+ // As the page does (app.js, after loadOddballzHatching): a bundle with shelf waves gets its shelf sound, which
+ // the Cat's sound owner shares (cat-sound.js, 1068:13d3). The current bundle carries cat-sounds, so the world
+ // sets that owner up. Silent output and a fixed tick, as in the world tests.
+ const {loadOddballzShelfWaves,createOddballzShelfSound}=await import('../../web/oddballz/shelf-sound.js'),waves=await loadOddballzShelfWaves(bundle);
+ if(waves)scene.createShelfSound=random=>createOddballzShelfSound(waves,{running:false,playWave:()=>1},random,()=>100);
  return{scene,playpen:createOddballzPlaypen(scene,stage,{readLocalTime:()=>new Date(2026,10,18,12,5)}),close:()=>keeper.close?.()};
 }
 test('the tree\'s bundle: Walret\'s egg taken out, carried, let go, wobbling and hatching, the hand as it goes; then another egg back through the funnel',{skip:reason,timeout:300000},async()=>{

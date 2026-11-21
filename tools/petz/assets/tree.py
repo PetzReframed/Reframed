@@ -13,24 +13,31 @@ GAME_ROOT = Path(__file__).resolve().parents[3] / "resources" / "petz"
 MODULES = {
     "Petz 5.exe": "program",
     "Resource/Petz 5 Rez.dll": "common",
-    "Resource/Catz 5 Rez.dll": "species/catz",
-    "Resource/Dogz 5 Rez.dll": "species/dogz",
     "Resource/Petz 5 Snd.dll": "sounds/common",
-    "Resource/Catz 5 Snd.dll": "sounds/catz",
-    "Resource/Dogz 5 Snd.dll": "sounds/dogz",
     "Resource/Intro Retail.dll": "intro",
     "Resource/Area/Editor.env": "editor",
-    # The pig and the bunny: original modules of the Dogz and Catz engines that the port makes adoptable.
-    "Resource/Dogz/Pig.dog": "breeds/pigz/Pig",
-    "Resource/Catz/Bunny.cat": "breeds/bunnyz/Bunny",
+}
+# The species, one row each. A species' folders are species/<name>/ (what its breeds share), sounds/<name>/ (its
+# sounds) and breeds/<name>/<breed>/ (one module folder per breed file); a new species is a row here and its folders.
+# install, suffix: the installation folder of its breed files and their ending. shared, library: the installation
+# modules of species/<name> and sounds/<name>. breeds: its breed files, for a species the installation keeps in
+# another's folder (the pig is a breed file of the Dogz engine, the bunny of the Catz engine; the port makes them
+# adoptable). sounds: the project's folder of loose sounds of its own. A species' restored rows
+# (restored-breed-rows/<name>.json, server/petz/native_restored_breed_rows.py) are breeds/<name>/restored-rows.json.
+RESTORED_ROWS = "restored-breed-rows"
+SPECIES = {
+    "catz": {"install": "Resource/Catz", "suffix": ".cat", "shared": "Resource/Catz 5 Rez.dll",
+             "library": "Resource/Catz 5 Snd.dll"},
+    "dogz": {"install": "Resource/Dogz", "suffix": ".dog", "shared": "Resource/Dogz 5 Rez.dll",
+             "library": "Resource/Dogz 5 Snd.dll"},
+    "pigz": {"install": "Resource/Dogz", "suffix": ".dog", "breeds": ("Pig",)},
+    "bunnyz": {"install": "Resource/Catz", "suffix": ".cat", "breeds": ("Bunny",), "sounds": "bunny-sounds"},
 }
 # Folders of modules: one module folder per file, named after the file without its extension.
 MODULE_FOLDERS = {
     "Resource/Area": ("rooms", ".env"),
     "Resource/Toyz": ("toys", ".toy"),
     "Resource/Clothes": ("clothes", ".clo"),
-    "Resource/Catz": ("breeds/catz", ".cat"),
-    "Resource/Dogz": ("breeds/dogz", ".dog"),
 }
 # Folders of plain files, kept under their own names.
 PLAIN_FOLDERS = {
@@ -40,12 +47,10 @@ PLAIN_FOLDERS = {
     "Resource/Downloaded_Textures": "textures",
     "Resource/Online": "links",
     "Skinz": "skins",
-    "bunny-sounds": "sounds/bunny",
 }
 PLAIN_FILES = {
     "Petz5.hlp": "help/Petz5.hlp",
     "Petz5.cnt": "help/Petz5.cnt",
-    "petz4-breed-resources.json": "breeds/petz4-breed-resources.json",
 }
 TEXT_FOLDER = "text"  # loose Resource/*.txt
 # Converted font packets (the bundle reads native-application-fonts.json), stored in fonts/ one file per font by
@@ -57,12 +62,33 @@ TOP = ("program", "common", "species", "breeds", "sounds", "intro", "rooms", "ed
        "songs", "wallpaper", "skins", "help", "text", "links", "fonts", "README.md", "index.json", "index.md")
 
 
+def species_path(install: str) -> str | None:
+    """The tree path of a species' file by the SPECIES table (None: not a species' file)."""
+    path = PurePosixPath(install)
+    parent = path.parent.as_posix()
+    for name, row in sorted(SPECIES.items(), key=lambda item: "breeds" not in item[1]):  # named breed files first
+        if install == row.get("shared"):
+            return f"species/{name}"
+        if install == row.get("library"):
+            return f"sounds/{name}"
+        if parent == row.get("sounds"):
+            return f"sounds/{name}/{path.name}"
+        if install == f"{RESTORED_ROWS}/{name}.json":
+            return f"breeds/{name}/restored-rows.json"
+        if parent == row["install"] and path.suffix.lower() == row["suffix"] and path.stem in row.get("breeds", (path.stem,)):
+            return f"breeds/{name}/{path.stem}"
+    return None
+
+
 def tree_path(install: str) -> str:
     """The tree path of an installation (or project source) path: a module folder or a plain file."""
     if install in MODULES:
         return MODULES[install]
     if install in PLAIN_FILES:
         return PLAIN_FILES[install]
+    species = species_path(install)
+    if species:
+        return species
     path = PurePosixPath(install)
     parent = path.parent.as_posix()
     if parent in MODULE_FOLDERS:

@@ -188,3 +188,25 @@ test('the summary carries display data bounded for the listing',async()=>{
  const pack=await skin('long.name',{name:'N'.repeat(500),description:'D'.repeat(3900)}),{store}=await fixture();await stage(store,pack);const [s]=(await store.overview()).packs;
  assert.equal(s.name.length,200);assert.equal(s.description.length,2000);assert.deepEqual(Object.keys(s),Object.keys(modPackSummary({...pack,manifest:pack.manifest,storedBytes:1,decodedBytes:0,content:[],origin:LOCAL})));
 });
+test('a pack\'s PCM track is stored as its sound package and its skin as its JPEG XL package, read, selected and started as the exact file; a version stored before is packed by convert(); a damaged package fails as a changed file',async()=>{
+ const {store,model,backend}=await fixture(),track=tone(0.2),path='assets/music/rain.wav',key='song.pack@1.0.0',art='assets/skins/a.bmp',pack=await buildPack({id:'song.pack',files:{[path]:track,[art]:skinBmp(),'notices/LICENSE.txt':notice}});
+ await stage(store,pack);
+ const row=model.rows.get('pack:'+key),kept=new Map(row.files).get(path);
+ assert.deepEqual(row.packed.map(([name,sum])=>[name,/^[0-9a-f]{64}$/.test(sum)]),[[path,true],[art,true]]);assert.ok(kept.length<track.length&&String.fromCharCode(...kept.subarray(0,4))==='PZSF','the row holds no WAV');
+ const picture=new Map(row.files).get(art);assert.ok(picture.length<skinBmp().length&&String.fromCharCode(...picture.subarray(0,4))==='PZJX','the row holds no BMP');assert.deepEqual(new Map(row.files).get('notices/LICENSE.txt'),notice);
+ assert.ok((await store.overview()).bytes>track.length,'the quota counts the files\' own sizes');
+ const read=await store.read(key,{currentEngineVersion:ENGINE});assert.deepEqual(new Map(read.files).get(path),track);assert.deepEqual(new Map(read.files).get(art),skinBmp());assert.equal(read.packed,undefined);
+ await store.select([key],{expectedRevision:1,currentEngineVersion:ENGINE});
+ const snap=await store.activeSnapshot({currentEngineVersion:ENGINE});assert.deepEqual(snap.failed,[]);assert.deepEqual(new Map(snap.packs[0].files).get(path),track);
+ // A version stored before this form (its files as they are, no packed list) reads as before, then convert() packs it.
+ const {packed:_packed,...before}=row;model.rows.set('pack:'+key,{...before,files:row.files.map(([name])=>[name,pack.files.get(name)])});
+ assert.deepEqual(new Map((await store.read(key,{currentEngineVersion:ENGINE})).files).get(path),track);
+ await backend.convert();assert.deepEqual(model.rows.get('pack:'+key).packed,row.packed);assert.deepEqual(model.rows.get('pack:'+key).files,row.files,'the same package');
+ assert.deepEqual(new Map((await store.read(key,{currentEngineVersion:ENGINE})).files).get(path),track);
+ // One changed byte of a package, the picture's last one too (found by the package's SHA-256): the file is not the manifest's.
+ const last=new Map(model.rows.get('pack:'+key).files).get(art);last[last.length-1]^=1;
+ await assert.rejects(store.read(key,{currentEngineVersion:ENGINE}),error=>code('file-hash')(error)&&error.detail===art);last[last.length-1]^=1;
+ const bad=new Map(model.rows.get('pack:'+key).files).get(path);bad[bad.length-2]^=1;
+ await assert.rejects(store.read(key,{currentEngineVersion:ENGINE}),code('file-hash'));
+ assert.deepEqual((await store.activeSnapshot({currentEngineVersion:ENGINE})).failed.map(f=>[f.key,f.code]),[[key,'file-hash']]);
+});

@@ -18,8 +18,8 @@ startup when this tree changed. `python -m tools.petz.assets verify` proves it. 
 | `common/` | Art and data the whole game shares (Petz 5 Rez.dll): sprites, textures, animations, scripts, mini-games |
 | `species/catz/`, `species/dogz/` | What every cat or dog breed shares: animations, behaviour scripts, base looks |
 | `breeds/catz/<breed>/`, `breeds/dogz/<breed>/` | One folder per breed |
-| `breeds/pigz/Pig/`, `breeds/bunnyz/Bunny/` | The pig and the bunny (port addition: the port makes them adoptable); `breeds/petz4-breed-resources.json` restores their Petz 4 rows (their bitmaps: `breeds/petz4-pictures/`) |
-| `sounds/` | The sound libraries (`common`, `catz`, `dogz`), the Editor's loose sounds, the bunny's own sounds (`bunny/`, port addition) |
+| `breeds/pigz/Pig/`, `breeds/bunnyz/Bunny/` | The pig and the bunny (port addition: the port makes them adoptable); `restored-rows.json` in each one's species folder restores its Petz 4 rows (their bitmaps: `restored-rows/`) |
+| `sounds/` | The sound libraries (`common`, `catz`, `dogz`), the Editor's loose sounds, the bunny's own sounds (`bunnyz/`, port addition) |
 | `intro/`, `editor/` | The intro; the Playscene Editor's area |
 | `rooms/<room>/`, `toys/<toy>/`, `clothes/<garment>/` | One folder per room, toy and garment |
 | `songs/`, `wallpaper/`, `textures/`, `skins/`, `help/`, `text/`, `links/` | Plain files as the game reads them |

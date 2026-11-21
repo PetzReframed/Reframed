@@ -12,6 +12,7 @@ import {createNativeSnowSceneWatchSnowman,isNativeSnowSceneWatchSnowmanTable} fr
 import {createNativeSnowballGoal,isNativeSnowballGoalTable} from './native-snowball-goal.js';
 import {createNativeSnowSceneActCold,isNativeSnowSceneActColdTable} from './native-snow-scene-act-cold.js';
 import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
+import {isNativeAlpoSpriteTable} from './native-alpo-sprite-tables.js';
 import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {isNativeEnchantedBoxBehaviorTable} from './native-enchanted-box-behavior-registration.js';
@@ -125,6 +126,11 @@ export function createNativeGoalCandidateFilters(world){
    }
    if(slot===0x810)return createNativePetGoalSocialFilter(world).invoke(actor,table,slot,...args);
   }
+  // GoalCatFight::Filter 5386b0 asks the request's second target, any AlpoSprite, for +14. Every AlpoSprite class but
+  // PetSprite, CatSprite, DogSprite and the Catz/Dogz breed classes keeps XSprite::GetIsCatz/GetIsDogz 4b2670 (xor al,al;ret)
+  // at +14 and +18: 113 EXE classes directly, each Area, Toyz and Clothes class through import ordinals 4539 and 4550.
+  // The Cursor 5b64c8 and the Mouse 5b7124 keep their identity routes above: a foreign object carrying their address still stops.
+  if((slot===0x14||slot===0x18)&&!known(table)&&table?.address!==0x5b64c8&&table?.address!==0x5b7124&&isNativeAlpoSpriteTable(table)&&!/^(Catz|Dogz)\//.test(table.module?.container??''))return 0;
   if(world.invokeUnknownNativeGoalCandidateOwnerVirtual===undefined)fail(`invokeUnknownNativeGoalCandidateOwnerVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
   return call('invokeUnknownNativeGoalCandidateOwnerVirtual',actor,table,slot,...args);
  }

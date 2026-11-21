@@ -28,11 +28,11 @@ import {existsSync,readFileSync} from 'node:fs';
 // backing moved.
 // The coordinator over the kernel before the typed-array push (Ballz drawing)
 // (native-ballz-draw-kernel-typed-push-reference.js), every other module current.
-const web=new URL('../../web/',import.meta.url).href,reference=new URL('./native-ballz-draw-kernel-typed-push-reference.js',import.meta.url).href;
+const web=new URL('../../web/petz/',import.meta.url).href,reference=new URL('./native-ballz-draw-kernel-typed-push-reference.js',import.meta.url).href;
 const moduleUrl=src=>'data:text/javascript;base64,'+Buffer.from(src).toString('base64');
-const localSource=name=>readFileSync(new URL(name,web),'utf8').replace(/from '\.\/([^']+)'/g,(_,file)=>`from '${web+file}'`);
+const localSource=name=>readFileSync(new URL(name,web),'utf8').replace(/from '(\.\.?\/[^']+)'/g,(_,file)=>`from '${new URL(file,web).href}'`);
 const {createNativeBallzDrawing:createReferenceBallzDrawing}=await import('data:text/javascript;base64,'+Buffer.from(readFileSync(new URL('../../web/petz/native-ballz-drawing.js',import.meta.url),'utf8')
- .replace(/from '\.\/([^']+)'/g,(_,file)=>`from '${file==='native-ballz-draw-kernel.js'?reference:web+file}'`)).toString('base64'));
+ .replace(/from '(\.\.?\/[^']+)'/g,(_,file)=>`from '${file==='./native-ballz-draw-kernel.js'?reference:new URL(file,web).href}'`)).toString('base64'));
 function generator(seed){return ()=>{seed=(seed+0x6d2b79f5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return ((t^(t>>>14))>>>0)/4294967296;};}
 const int=(random,low,high)=>low+Math.floor(random()*(high-low+1));
 const W=96,H=80,BALLS=12,LINES=8;
@@ -426,9 +426,10 @@ test('horizontal Ballz line edges publish only their endpoints to each scanline'
  const draw=drawScanlineFixture;
  for(const reverse of [false,true]){
   const checked=draw('checked',reverse),kernel=draw('kernel',reverse);
-  assert.ok(checked.stores>=50,'checked raster traverses the wide edges');
+  // The checked raster (native-line-scanlines.js privateHorizontalRow) publishes only the endpoints of a horizontal
+  // edge on private rows too, so neither run walks the two 50-pixel edges; the rows they leave must be the same.
   assert.deepEqual(kernel.state,checked.state);
-  assert.ok(kernel.stores<=checked.stores-48,`ordinary scan rows used ${kernel.stores} stores, checked ${checked.stores}`);
+  for(const [name,run] of [['kernel',kernel],['checked',checked]])assert.ok(run.stores<50,`${name} scan rows used ${run.stores} stores`);
  }
  const sharedChecked=draw('checked',false,true),sharedKernel=draw('kernel',false,true);
  assert.deepEqual(sharedKernel,sharedChecked,'shared scan rows retain the checked per-pixel stores');

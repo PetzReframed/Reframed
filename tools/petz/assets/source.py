@@ -117,7 +117,7 @@ class Source:
                 row = self.files[name]
                 if "picture" in row:
                     items.append(((self.game / row.get("storedAt", row["tree"])).read_bytes(), pictures.expand(row["picture"], table)))
-                if row["tree"] == pictures.PETZ4_FILE:
+                if pictures.restored_rows(row["tree"]):
                     items += [((self.game / item["file"]).read_bytes(), pictures.expand(item["picture"], table))
                               for item in row.get("pictures", ())]
             elif name in self.packets and not program:  # a packet's pictures are Petz 5.exe's (program/)

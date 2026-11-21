@@ -3,13 +3,16 @@
 // (bundle.js, playpen.js, world.js) over the whole space the page gives it: the eggs in their crate, one taken out
 // with the pointer, hatching, its creature moving as its scripts move it (milestones 5 and 6), the hand as the cursor.
 import {createBrowserI18n} from '../shared/browser-i18n.js';
-import {presentBrowserMenubar,presentBrowserMenuItem,presentBrowserMenuPanel,bindBrowserMenuDismissal} from '../shared/browser-menubar.js';
+import {createBrowserApplicationMenuPlatform} from '../shared/browser-application-menu-platform.js';
+import {installBrowserBackUpNowStyle} from '../shared/browser-back-up-now.js';
+import {menuControlKey} from '../shared/ui-availability.js';
 import {openOddballzEggPackStorage,openOddballzStorage,ODDBALLZ_STORAGE_FORMAT} from './storage.js';
 import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,loadOddballzCursors,loadOddballzFood,loadOddballzShelfResources,loadOddballzTextTips,loadOddballzPopupStrings,loadOddballzEggTipTables,loadOddballzBrainDefaults,hasOddballzEggInfo,loadOddballzEggInfo,hasOddballzAbout,loadOddballzAbout} from './bundle.js';
 import {bindOddballzEggProfileImport,guardPendingEggWrite} from './egg-profile-page.js';
 import {bindOddballzEggInfo,bindOddballzEggName} from './egg-info-page.js';
 import {hasOddballzHelp,loadOddballzHelp,hasOddballzOrder,loadOddballzOrder,hasOddballzStartupScreens,loadOddballzStartupScreens} from './bundle.js';
 import {bindOddballzBackgroundOptions,restoreOddballzBackground} from './background-options.js';
+import {dressOddballzDialogs,redressOddballzDialog} from './classic-dialogs.js';
 import {enableLegacyShelfButton,refreshOddballzShelfFlavor,refreshOddballzShelfLollipop} from './shelf-contents.js';
 import {resetOddballzPaint} from './ballz.js';
 import {createOddballzPlaypen,createOddballzSurface,oddballzStageLayout,oddballzPackedPalette} from './playpen.js';
@@ -18,7 +21,7 @@ import {ODDBALLZ_UPDATE_MS} from './creature.js';
 import {oddballzOnCrate} from './egg.js';
 import {ODDBALLZ_CURSOR_RESOURCE} from './cursor.js';
 import {loadOddballzShelfWaves,createOddballzPlaypenWaveOutput,createOddballzShelfSound} from './shelf-sound.js';
-import {bindOddballzCameraNotice,bindOddballzPhotoPreview} from './photo-page.js';
+import {bindOddballzCameraNotice,bindOddballzPhotoPreview,oddballzPhotoOptions} from './photo-page.js';
 import {hasOddballzPhotoResources} from './camera.js';
 import {bindOddballzPhotoLibrary} from './photo-library.js';
 import {createOddballzTextCanvas} from './text-tips-canvas.js';
@@ -86,16 +89,20 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
   };
   const p=playpen.pointer;let mouse=null,screenMouse=null,touchPoint=null;
   // Menus and modeless dialogs can cover an interactive part of the stage.
-  const overControl=target=>Boolean(target?.closest?.('dialog[open], details[name="oddballz-main-menu"]'));
+  const overControl=target=>Boolean(target?.closest?.('dialog[open], #oddballz-menubar'));
   const modals=[eggInfoDialog,generalDialog,eggNameDialog,doc?.getElementById?.('egg-import-dialog'),doc?.getElementById?.('egg-install-dialog'),doc?.getElementById?.('oddballz-about-dialog'),doc?.getElementById?.('oddballz-order-dialog'),doc?.getElementById?.('oddballz-startup-dialog'),doc?.getElementById?.('oddballz-cleanup-dialog'),doc?.getElementById?.('oddballz-photos'),doc?.getElementById?.('toy-tunes-dialog')].filter(Boolean);
   const cameraNotice=doc?.getElementById?.('odd-camera-notice');
   if(cameraNotice)modals.push(cameraNotice);
   const demoEgg=doc?.getElementById?.('demo-egg-dialog');
   if(demoEgg)modals.push(demoEgg);
+  const newEgg=doc?.getElementById?.('new-egg-dialog');
+  if(newEgg)modals.push(newEgg);
   const isOpen=dialog=>dialog.open;
   const modalOpen=()=>modals.some(isOpen);
-  const touchOverlays=['odd-file-menu','odd-options-menu','oddballz-help-menu','oddballz-help-dialog',
+  const menubar=doc?.getElementById?.('oddballz-menubar');
+  const touchOverlays=['oddballz-help-dialog',
    'odd-photo-dialog','oddballz-toy-dialog'].map(id=>doc?.getElementById?.(id)).filter(Boolean);
+  if(menubar)touchOverlays.push({get open(){return oddballzMenuOpen(menubar);}});
   // The browser can move or scale the playpen underneath a stationary hand.
   // Recheck at layout changes and button messages, without creating button edges.
   const sampleLayout=()=>{
@@ -364,6 +371,10 @@ function remainingCreatureProfile(previous,next,replacesVisitDate=false){
 }
 export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,openStorage=openOddballzStorage,onFailure,checkpoint}){
  let storage,retired=false,suspended=false,resumes=0;
+ // While the page is being hidden or left, a write must put its rows itself and commit at once (storage.js
+ // writeCreatureProfile, immediate): a page that is torn down runs no later task, so a row put from a read's
+ // answer never reached storage and the visit's age was lost.
+ let leaving=false;
  const unfinished=new Set();
  function retire(){
   retired=true;unfinished.clear();storage?.close();storage=null;
@@ -373,11 +384,13 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
  }
  function suspend(){
   if(retired||!scene.writeCreatureProfile||!storage)return;
+  leaving=true;
   try{
    if(!suspended){checkpoint({continuing:true});suspended=true;}
    retryFailed();
   }
   catch(error){onFailure('oddballz.profileSaveFailed',error);}
+  finally{leaving=false;}
  }
  function resume(){
   if(!suspended||retired)return;
@@ -390,9 +403,10 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
  function hide(event){
   if(event.persisted===true){suspend();return;}
   if(event.persisted!==false||retired)return;
+  leaving=true;
   try{if(storage&&scene.writeCreatureProfile){checkpoint();retryFailed();}}
   catch(error){onFailure('oddballz.profileSaveFailed',error);}
-  finally{retire();}
+  finally{leaving=false;retire();}
  }
  win?.addEventListener?.('pagehide',hide);
  win?.addEventListener?.('pageshow',resume);
@@ -400,7 +414,7 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
  async function submit(entry){
   entry.startedAtResume=resumes;
   entry.failed=false;
-  try{await storage.writeCreatureProfile(entry.delta);unfinished.delete(entry);}
+  try{await storage.writeCreatureProfile(entry.delta,{immediate:leaving});unfinished.delete(entry);}
   catch(error){
    entry.failed=true;onFailure('oddballz.profileSaveFailed',error);
    // The failed transaction may be delivered after pageshow. Give that
@@ -459,7 +473,7 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
    if(retired)return false;
    try{
     const guard=retryOrGuard===true?{key:46,expected:savedBackground}:retryOrGuard||undefined;
-    const previous=await storage.writeToyOptions(changes,guard);
+    const previous=await storage.writeToyOptions(changes,guard,{immediate:leaving});
     if(changes.has(46)){
      savedBackground=guard?.key===46&&previous?.value!==guard.expected?previous?.value:changes.get(46);
     }
@@ -777,7 +791,7 @@ export function bindOddballzHelp(doc,t,loadBook,retail=true){
   startupHelp?.addEventListener('click',()=>show(startupHelp,true));
   // Retail command 10 opens HELP_CONTENTS (Select Tunes: 11b8:1a6c).
   // Keep the manual above its invoking window, including the first-return Name prompt.
-  if(retail)for(const [id,modal] of [['odd-photo-help',false],['toy-help',false],['toy-tunes-help',true],['odd-general-help',true],['egg-name-help',true],['egg-info-help',true],['demo-egg-help',true]]){
+  if(retail)for(const [id,modal] of [['odd-photo-help',false],['toy-help',false],['toy-tunes-help',true],['odd-general-help',true],['egg-name-help',true],['egg-info-help',true],['demo-egg-help',true],['new-egg-help',true]]){
     const trigger=doc.getElementById(id);
     if(trigger){trigger.hidden=false;trigger.addEventListener('click',()=>show(trigger,modal));}
   }
@@ -789,7 +803,7 @@ export function bindOddballzHelp(doc,t,loadBook,retail=true){
   });
   dialog.addEventListener('cancel',event=>{event.preventDefault();if(popupTrigger)dismissPopup(true);else dialog.close();});
   dialog.addEventListener('close',()=>{if(!dialog.open){dismissPopup(false);article.replaceChildren();opening++;focusMenuControl(helpTrigger);}});
-  menu.hidden=false;get('menu').hidden=false;
+  menu.hidden=false;syncOddballzMenubar(doc);
   return dialog;
 }
 
@@ -817,7 +831,7 @@ export function bindOddballzStartupScreens(doc,t,loadBook,policy,urls=globalThis
  if(!menu||!dialog)return;
  policy.apply(menu,'menu.help.startup_screens');
  if(menu.hidden)return;
- doc.getElementById('oddballz-help-menu').hidden=false;
+ syncOddballzMenubar(doc);
  if(menu.disabled)return;
  const next=node('-next'),prev=node('-prev'),done=node('-done'),help=node('-help'),order=node('-order');
  const buttons=[next,prev,done,help,order],menuOrder='menu.help.how_to_order',introOrder='intro.how_to_order';
@@ -897,15 +911,14 @@ export async function prepareOddballzOrder(doc,bundle,t,fetch){
  const key='menu.help.how_to_order';
  policy.apply(control,key);
  if(control.hidden)return null;
- if(control.disabled){doc.getElementById('oddballz-help-menu').hidden=false;return null;}
+ if(control.disabled){syncOddballzMenubar(doc);return null;}
  return bindOddballzOrder(doc,t,()=>loadOddballzOrder(bundle));
 }
 
 function bindRetailTextDialog(doc,t,node,kind,load,display){
   const menu=node(''),dialog=node('-dialog'),ok=node('-ok'),status=node('-status');
   if(!menu||!dialog||!ok||!status)return null;
-  doc.getElementById('oddballz-help-menu').hidden=false;
-  menu.hidden=false;
+  menu.hidden=false;syncOddballzMenubar(doc);
   let content=null,opening=0;
   menu.addEventListener('click',async()=>{
     if(dialog.open)return;
@@ -927,83 +940,124 @@ function bindRetailTextDialog(doc,t,node,kind,load,display){
   return dialog;
 }
 
-function focusMenuControl(control){
- const parent=control.closest?.('details[name="oddballz-main-menu"]');
- (parent&&!parent.open?parent.querySelector('summary'):control).focus();
-}
-
-function bindPlaypenMenu(doc,menu,mnemonic,main,restore=null,pending=false){
- if(!menu)return;
- const available=Object.values(main).some(item=>item&&!item.hidden);
- if(!available&&!pending)return;
- const get=id=>doc.getElementById(id);
- const colors={e:'everything',o:'oddball',g:'grubz',f:'tube',l:'lollipop'};
- const summary=menu.querySelector('summary'),subSummary=restore?.querySelector('summary');
- const bar=doc.getElementById('oddballz-menubar');
- if(bar){
-  presentBrowserMenubar(bar);
-  for(const item of menu.querySelectorAll('summary,button'))presentBrowserMenuItem(item);
-  for(const heading of menu.querySelectorAll('summary'))heading.setAttribute('aria-haspopup','menu');
-  for(const panel of menu.querySelectorAll('details > div'))presentBrowserMenuPanel(panel);
+// The page's menu bar is Petz 5 Reframed's own (shared/browser-application-menu-platform.js: the bar, its headings, the
+// drop-down menus, their dismissal and Escape, and the full screen icon at its right end), attached as that game's main
+// window attaches it. Its content is Oddballz's: the rows of the original's MENU 1000 that the port has, with their
+// captions, order and separators ([0] is a separator), and the port's three File additions before Exit (commands 61600 to
+// 61602, the port's own numbers; their captions are their buttons'). Each row's command is a button of the page's
+// #oddballz-commands, which is never shown: the row is in its menu while its button is shown (its binder decides), greyed
+// while the button is disabled (a deployment's restriction), and choosing the row clicks the button. A heading is on the
+// bar while its menu has a row. Oddballz has no backup or save, so the bar has neither of those icons.
+export const ODDBALLZ_MENU=Object.freeze([
+ {text:'&File',rows:[[61600,'Saved &Photos','oddballz-photos-open'],[61601,'&Import Egg Profile...','odd-file-import'],[61602,'Install &Egg...','odd-file-install'],[109,'E&xit','odd-file-exit']]},
+ {text:'&Options',rows:[[111,'&General Options...','oddballz-general'],[112,'&Toy Options...','oddballz-toys'],[0],[106,'&Cleanup Playpen','oddballz-cleanup'],
+  {text:'&Restore Original Colors',group:'odd-restore-colors',rows:[[117,'&Everything','odd-restore-everything'],[0],[113,'&Oddballz','odd-restore-oddball'],[114,'&Grubz','odd-restore-grubz'],[115,'Liqui-&Food','odd-restore-tube'],[116,'&Locopop','odd-restore-lollipop']]}]},
+ {text:'&Help',rows:[[108,'&Help...','oddballz-help-topics'],[0],[100,'How To &Order...','oddballz-order'],[101,'&Startup Screens...','oddballz-startup'],[0],[102,'&Get Oddballz Info...','oddballz-get-info'],[107,'&About...','oddballz-about']]}]);
+const menuChildren=node=>Array.from(node.children??[]);
+const isOddballzMenu=node=>node.getAttribute?.('role')==='menu';
+// Whether one of the bar's menus is open (the menu platform keeps an open menu as a child of its bar).
+export const oddballzMenuOpen=bar=>menuChildren(bar).some(isOddballzMenu);
+// The menu resource the platform reads: every heading, and each menu's rows as its buttons stand now.
+function createOddballzMenuResources(doc){
+ const menus=new Map(),sources=new Map(),letters=new Map(),headings=new Map();
+ function add(rows,parent){
+  const handle={};
+  menus.set(handle,rows.map(row=>{
+   const text=Array.isArray(row)?row[1]:row.text;
+   if(!text)return row;
+   const key=menuControlKey(parent,text);letters.set(key,text[text.indexOf('&')+1].toLowerCase());
+   if(Array.isArray(row)){sources.set(row[0],row[2]);headings.set(row[2],parent.split('.').slice(0,2).join('.'));return row;}
+   return {...row,children:add(row.rows,key)};
+  }));
+  return handle;
  }
- const dismiss=()=>{if(restore)restore.open=false;menu.open=false;};
- menu.hidden=!available;
- menu.addEventListener('toggle',()=>{if(restore&&!menu.open)restore.open=false;});
- menu.addEventListener('focusout',event=>{if(event.relatedTarget&&!menu.contains(event.relatedTarget))dismiss();});
- menu.addEventListener('click',event=>{
-  if(event.target.closest('button')){dismiss();summary.focus();}
+ const root=add(ODDBALLZ_MENU,'menu');
+ function menuItems(handle){
+  return (menus.get(handle)??[]).flatMap(row=>{
+   if(!Array.isArray(row)){
+    const group=row.group&&doc.getElementById(row.group);
+    return row.group&&(!group||group.hidden)?[]:[{text:row.text,id:0,flags:0,children:row.children}];
+   }
+   const [id,text,source]=row;
+   if(!id)return [{text:'',id:0,flags:0}];
+   const button=doc.getElementById(source);
+   if(!button||button.hidden)return [];
+   return [{text,id,flags:button.disabled?1:0,...(id>=61600?{displayText:button.textContent}:{})}];
+  });
+ }
+ return {root,menuItems,letters,headings,source:id=>doc.getElementById(sources.get(id))};
+}
+const oddballzMenubars=new WeakMap();
+// A command's button was shown or hidden after the bar was made: its heading follows.
+export function syncOddballzMenubar(doc){oddballzMenubars.get(doc)?.sync();}
+// The bar's heading over a command's button (a dialog closing gives it the focus, as the button itself is not shown).
+function focusMenuControl(control){
+ const heading=oddballzMenubars.get(control.ownerDocument)?.heading(control.id);
+ (heading&&!heading.hidden?heading:control).focus();
+}
+export function bindOddballzMenubar(doc,t=createBrowserI18n().t){
+ const bar=doc.getElementById('oddballz-menubar');
+ if(!bar)return null;
+ const exit=doc.getElementById('odd-file-exit'),back=doc.getElementById('oddballz-back'),stage=doc.getElementById('oddballz-playpen');
+ // MENU 1000 command 109 at 11b0:3c5d posts WM_CLOSE, as does Shelf Quit.
+ if(exit&&typeof back?.click==='function')exit.addEventListener('click',()=>back.click());
+ else if(exit)exit.hidden=true;
+ // The press that dismisses an open menu belongs to the menu, including its mouse compatibility event: it does nothing
+ // in the playpen. Bound before the bar, whose own listener then closes the menu.
+ doc.addEventListener('pointerdown',event=>{
+  if(stage&&event.target===stage&&oddballzMenuOpen(bar)){event.preventDefault();event.stopPropagation();stage.focus({preventScroll:true});}
  },true);
- bindBrowserMenuDismissal(doc,{isOpen:()=>menu.open,contains:target=>menu.contains(target),dismiss:event=>{
-  dismiss();
-  const stage=get('oddballz-playpen');
-  if(event?.type==='pointerdown'&&stage&&event.target===stage){
-   // The dismissing press belongs to the open menu, including its mouse compatibility event.
-   event.preventDefault();event.stopPropagation();stage.focus({preventScroll:true});
-  }
+ const resources=createOddballzMenuResources(doc),{letters}=resources;
+ const platform=createBrowserApplicationMenuPlatform(resources,{i18n:{t},sendMessage:(_hwnd,message,id)=>{
+  if(message===0x111)resources.source(id)?.click();
+  return 0;
  }});
+ installBrowserBackUpNowStyle(doc);
+ const binding=platform.attachMenu(resources.root,bar,bar,{main:true,originalOrder:true});
+ const tops=resources.menuItems(resources.root),headings=menuChildren(bar).slice(0,tops.length);
+ let current=null;
+ for(const heading of headings)heading.addEventListener('click',()=>{current=heading;});
+ const sync=()=>{for(const [index,heading] of headings.entries())heading.hidden=!resources.menuItems(tops[index].children).some(item=>item.text);};
+ const rowsOf=menu=>menuChildren(menu).filter(node=>node.dataset?.uiControl&&!node.disabled);
+ // Oddballz's own keys on that bar, as on the original's Windows menu: Alt with a heading's underlined letter opens its
+ // menu; in an open menu the up and down arrows move along its rows, left and right open the next heading's menu, and a
+ // row's underlined letter chooses it. Escape, Tab and Enter are the bar's own.
  doc.addEventListener('keydown',event=>{
   const focus=doc.activeElement,key=event.key.toLowerCase();
-  if(menu.hidden||event.defaultPrevented||event.isComposing||event.ctrlKey||event.metaKey||
-     focus?.closest?.('dialog,input,select,textarea,[contenteditable]')||doc.querySelector('dialog:modal'))return;
-  if(event.altKey&&key===mnemonic){
-   event.preventDefault();if(event.repeat)return;
-   if(restore)restore.open=false;menu.open=true;summary.focus();return;
-  }
-  if(event.altKey||!menu.open||!menu.contains(focus))return;
-  if(event.shiftKey&&key.startsWith('arrow'))return;
-  if(key==='arrowleft'&&restore?.open){
-   event.preventDefault();restore.open=false;subSummary.focus();return;
-  }
-  const enterSubmenu=key==='arrowright'&&restore&&!restore.open&&focus===subSummary;
-  if(enterSubmenu||key==='arrowdown'||key==='arrowup'){
-   const items=enterSubmenu||restore?.open?Object.values(colors).map(id=>get('odd-restore-'+id)):Object.values(main);
-   const choices=items.filter(item=>item&&!item.hidden&&!item.disabled).map(item=>item===restore?subSummary:item);
-   if(!choices.length)return;
-   event.preventDefault();
-   if(enterSubmenu){restore.open=true;choices[0].focus();return;}
-   const current=choices.indexOf(focus);
-   const next=key==='arrowup'?(current<0?choices.length-1:current-1):current+1;
-   choices[(next+choices.length)%choices.length].focus();return;
-  }
-  if(key==='arrowleft'||key==='arrowright'){
-   const menus=Array.from(doc.querySelectorAll('details[name="oddballz-main-menu"]')).filter(candidate=>!candidate.hidden);
-   if(menus.length<2)return;
-   const step=key==='arrowright'?1:-1;
-   const next=menus[(menus.indexOf(menu)+step+menus.length)%menus.length];
-   event.preventDefault();dismiss();next.open=true;
-   const first=next.querySelector(':scope > div > button:not([hidden]):enabled, :scope > div > details:not([hidden]) > summary');
-   (first??next.querySelector('summary')).focus();return;
-  }
-  if(key==='escape'){
-   event.preventDefault();if(event.repeat)return;
-   if(restore?.open){restore.open=false;subSummary.focus();}else{dismiss();summary.focus();}
+  if(event.defaultPrevented||event.isComposing||event.ctrlKey||event.metaKey||
+     focus?.closest?.('dialog,input,select,textarea,[contenteditable]')||doc.querySelector?.('dialog:modal'))return;
+  const shown=headings.filter(heading=>!heading.hidden&&!heading.disabled);
+  if(event.altKey){
+   const heading=shown.find(candidate=>letters.get(candidate.dataset.uiControl)===key);
+   if(heading){event.preventDefault();if(!event.repeat)heading.click();}
    return;
   }
-  const item=restore?.open?(Object.hasOwn(colors,key)?get('odd-restore-'+colors[key]):null):(Object.hasOwn(main,key)?main[key]:null);
-  if(!item||item.hidden||item.disabled)return;
+  const panel=menuChildren(bar).find(isOddballzMenu);
+  if(!panel||event.shiftKey&&key.startsWith('arrow'))return;
+  const nested=menuChildren(panel).find(isOddballzMenu);
+  const rows=rowsOf(nested&&(nested.contains(focus)||!bar.contains(focus))?nested:panel);
+  if(key==='arrowdown'||key==='arrowup'){
+   if(!rows.length)return;
+   event.preventDefault();
+   const at=rows.indexOf(focus),next=key==='arrowup'?(at<0?rows.length-1:at-1):at+1;
+   rows[(next+rows.length)%rows.length].focus();return;
+  }
+  if(key==='arrowleft'||key==='arrowright'){
+   if(shown.length<2)return;
+   event.preventDefault();
+   shown[(shown.indexOf(current)+(key==='arrowright'?1:-1)+shown.length)%shown.length].click();return;
+  }
+  const row=rows.find(candidate=>letters.get(candidate.dataset.uiControl)===key);
+  if(!row)return;
   event.preventDefault();if(event.repeat)return;
-  if(item===restore){restore.open=true;subSummary.focus();}else item.click();
+  const submenu=Boolean(row.getAttribute?.('aria-haspopup'));
+  row.click();
+  // A submenu opens in place of its row (the bar's own way): its first row takes the focus.
+  if(submenu)rowsOf(menuChildren(panel).find(isOddballzMenu)??panel)[0]?.focus();
  });
+ sync();bar.hidden=false;
+ oddballzMenubars.set(doc,{sync,heading:id=>headings.find(heading=>heading.dataset.uiControl===resources.headings.get(id))});
+ return binding;
 }
 
 export function bindOddballzEggPackInstall(doc,installEggPack,t,downloads){
@@ -1043,29 +1097,9 @@ export function bindOddballzEggPackInstall(doc,installEggPack,t,downloads){
  dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
  close.addEventListener('click',()=>{if(!busy)dialog.close();});
  dialog.addEventListener('close',()=>{
-  if(!dialog.open)focusMenuControl(trigger.hidden?doc.getElementById('odd-file-menu').querySelector('summary'):trigger);
+  if(!dialog.open)focusMenuControl(trigger);
  });
  return dialog;
-}
-
-// MENU 1000 command 109 at 11b0:3c5d posts WM_CLOSE, as does Shelf Quit.
-export function bindOddballzFileMenu(doc){
- const menu=doc.getElementById('odd-file-menu'),exit=doc.getElementById('odd-file-exit');
- const back=doc.getElementById('oddballz-back');
- if(!menu||!exit||typeof back?.click!=='function')return;
- exit.addEventListener('click',()=>back.click());
- bindPlaypenMenu(doc,menu,'f',{p:doc.getElementById('oddballz-photos-open'),i:doc.getElementById('odd-file-import'),e:doc.getElementById('odd-file-install'),x:exit});
-}
-
-export function bindOddballzOptionsMenu(doc){
- const get=id=>doc.getElementById(id),restore=get('odd-restore-colors');
- bindPlaypenMenu(doc,get('odd-options-menu'),'o',{g:get('oddballz-general'),t:get('oddballz-toys'),c:get('oddballz-cleanup'),r:restore},restore);
-}
-
-export function bindOddballzHelpMenu(doc,pendingOrder=false){
- const get=id=>doc.getElementById(id);
- // MENU 1000: &Help... (108), How To &Order (100), &Get Oddballz Info (102), &About (107).
- bindPlaypenMenu(doc,get('oddballz-help-menu'),'h',{h:get('oddballz-help-topics'),o:get('oddballz-order'),s:get('oddballz-startup'),g:get('oddballz-get-info'),a:get('oddballz-about')},null,pendingOrder);
 }
 
 export function bindOddballzCleanup(doc,world,redraw){
@@ -1117,32 +1151,22 @@ export function bindOddballzRestoreColors(doc,world,redraw){
   button.hidden=id!=='oddball'&&!foodControls;
   if(button.hidden)continue;
   button.addEventListener('click',()=>{
-   restore();menu.open=false;focusMenuControl(menu.querySelector('summary'));redraw();
+   restore();redraw();
   });
  }
- menu.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&menu.open){
-   event.preventDefault();if(event.repeat)return;
-   menu.open=false;menu.querySelector('summary').focus();
-  }
- });
- doc.addEventListener('pointerdown',event=>{if(menu.open&&!menu.contains(event.target))menu.open=false;});
 }
 
 // Dialog 613 publishes checkbox values on OK. Retail control 14 reads
 // shell+43a at 11b8:685b and saves it to profile row 0x30 at 6b65.
 export function bindOddballzGeneralOptions(doc,world,redraw){
  const button=doc.getElementById('oddballz-general'),dialog=doc.getElementById('odd-general-dialog');
- const hasCamera=world.retail&&world.scene.cameraAvailable;
  if(!button||!dialog)return;
  const background=world.retail&&world.scene.stageContents&&world.scene.backgroundNames?.length>1&&bindOddballzBackgroundOptions(doc,dialog,world.scene,redraw);
  const sound=world.shelfSound&&doc.getElementById('odd-general-sound');
  const popup=world.shelfPopup&&doc.getElementById('odd-general-popup');
- if(!world.textTips&&!world.foodOwners&&!hasCamera&&!background&&!sound&&!popup)return;
+ if(!world.textTips&&!world.foodOwners&&!background&&!sound&&!popup)return;
  if(popup)doc.getElementById('odd-general-popup-row').hidden=false;
  if(sound)doc.getElementById('odd-general-sound-row').hidden=false;
- const photo=hasCamera&&doc.getElementById('odd-general-photo');
- if(photo)doc.getElementById('odd-general-photo-row').hidden=false;
  const tips=world.textTips&&doc.getElementById('odd-general-tips');
  if(!tips)doc.getElementById('odd-general-tips-row').hidden=true;
  const grub=world.foodOwners&&doc.getElementById('odd-general-grub');
@@ -1150,7 +1174,7 @@ export function bindOddballzGeneralOptions(doc,world,redraw){
  const feed=world.retail&&world.slimeFood&&doc.getElementById('odd-general-feed');
  if(feed)doc.getElementById('odd-general-feed-row').hidden=false;
  const checkboxes=[[feed,'field43a',0x30],[popup,'field440',0x3a],[tips,'field442',0x60],
-  [sound,'field432',0x2b],[grub,'field436',0x2f],[photo,'field42c',0x28]].filter(([input])=>input);
+  [sound,'field432',0x2b],[grub,'field436',0x2f]].filter(([input])=>input);
  const opening=new Map(),pending=new Map();
  button.hidden=false;
  button.addEventListener('click',()=>{
@@ -1158,18 +1182,18 @@ export function bindOddballzGeneralOptions(doc,world,redraw){
   for(const [input,field,id] of checkboxes){
    input.checked=Boolean(world.shell[field]);opening.set(id,input.checked);
   }
-  dialog.showModal();if(background)background.open();(grub||feed||popup||tips||sound||photo||background.control).focus();
+  dialog.showModal();if(background)background.open();(grub||feed||popup||tips||sound||background.control).focus();
  });
  doc.getElementById('odd-general-cancel').addEventListener('click',()=>dialog.close());
  const form=dialog.querySelector('form');
  // The original dialog uses Alt plus its underlined letter. Browser
  // accesskey modifiers vary, so handle that exact chord while the form owns it.
  form.addEventListener('keydown',event=>{
-  if(dialog.open&&event.key==='Enter'&&[grub,feed,popup,tips,sound,photo,background?.control].includes(event.target)){
+  if(dialog.open&&event.key==='Enter'&&[grub,feed,popup,tips,sound,background?.control].includes(event.target)){
    submitOptionOnEnter(event,form);return;
   }
   if(!dialog.open||event.defaultPrevented||event.isComposing||!event.altKey||event.shiftKey||event.ctrlKey||event.metaKey)return;
-  const key=event.key.toLowerCase(),control=[grub,feed,popup,tips,sound,photo].find(input=>input&&input.accessKey===key);
+  const key=event.key.toLowerCase(),control=[grub,feed,popup,tips,sound].find(input=>input&&input.accessKey===key);
   if(!control||control.disabled)return;
   event.preventDefault();
   if(!event.repeat){control.focus();control.click();}
@@ -1188,14 +1212,10 @@ export function bindOddballzGeneralOptions(doc,world,redraw){
   for(const [input,field,id] of checkboxes){
    const enabled=Number(input.checked);
    if(opening.get(id)===input.checked){
-    // An unchanged dialog can retry its own failed edit. A later change made
-    // through the Photo dialog owns the shared Auto Save row instead.
+    // An unchanged dialog can retry its own failed edit.
     const last=pending.get(id);
     if(last?.failed&&last.changes.get(id)===world.shell[field])changes.set(id,world.shell[field]);
     continue;
-   }
-   if(input===photo&&enabled!==world.shell.field42c&&doc.getElementById('odd-photo-dialog')?.open){
-    doc.getElementById('odd-photo-auto').checked=photo.checked;
    }
    world.shell[field]=enabled;changes.set(id,enabled);
   }
@@ -1367,6 +1387,56 @@ export async function bindOddballzDemoEgg(doc,world,bundle){
  return ()=>{
   if(world.shell.field4===19){world.shell.field4=0;dialog.showModal();ok.focus();}
   return dialog.open;
+ };
+}
+
+// Dialog 615, New Egg. The timer handler (11b0:36f1) counts its updates in DS:8354; when the count is 2, the "Num Times
+// Run" the program read at start (profile integer 138, shell +3e8) is not zero and the egg manager counted new eggs
+// (+48, cat-sound.js), it calls 11b8:0068 (11b0:38a6 to 38c5). That routine shows the dialog once for each new egg,
+// from the last one registered to the first. 11b8:0152 writes the egg's breed name into Static 10006, 11b8:01d2
+// paints the first picture of the egg's filmstrip unscaled in the middle of frame 10002, two pixels in, with the clear
+// colour 253 as the button face; OK, Help (after opening the manual) and the close box all end the dialog. The
+// original adds one to "Num Times Run" when it exits (11a0:0cce); a page cannot count on its closing, so the port
+// writes it at that second update (port's choice). The picture being the strip's first is read from the argument 0
+// passed to 1048:3c7c, whose body was not read.
+export function bindOddballzNewEggs(doc,world){
+ const dialog=doc.getElementById('new-egg-dialog');if(!dialog)return null;
+ const options=world.scene.creatureProfiles?.toyOptions,runs=options?.get(138)??0;
+ const ok=doc.getElementById('new-egg-ok'),help=doc.getElementById('new-egg-help');
+ let queue=null;
+ const draw=code=>{
+  const canvas=doc.getElementById('new-egg-picture'),context=canvas?.getContext?.('2d');if(!context)return;
+  context.clearRect(0,0,canvas.width,canvas.height);
+  const frame=world.scene.eggs.find(egg=>egg.code===code)?.filmstrip?.frames?.[0];if(!frame)return;
+  const image=context.createImageData(frame.width,frame.height),words=new Uint32Array(image.data.buffer);
+  const palette=oddballzPackedPalette(world.scene.rgb),clear=world.scene.colours.index(253);
+  for(let row=0;row<frame.height;row++)for(let column=0;column<frame.width;column++){
+   const index=frame.pixels[(frame.height-1-row)*frame.stride+column];
+   words[row*frame.width+column]=index===clear?0:palette[index];
+  }
+  // 11b8:70b0: the smaller of picture and frame is centred in the other, along each axis.
+  const place=(room,size)=>size<room?[2+Math.trunc((room-size)/2),0,size]:[2,Math.trunc((size-room)/2),room];
+  const [x,left,width]=place(canvas.width-4,frame.width),[y,top,height]=place(canvas.height-4,frame.height);
+  context.putImageData(image,x-left,y-top,left,top,width,height);
+ };
+ const show=()=>{
+  const {tray,slot}=queue.pop(),egg=world.crate.eggs.find(row=>row.tray===tray&&row.slot===slot+1);
+  doc.getElementById('new-egg-breed').textContent=egg?.name??world.scene.creatures?.get(egg?.code)?.name??'';
+  if(egg)draw(egg.code);
+  dialog.showModal();ok?.focus();
+ };
+ ok?.addEventListener('click',()=>dialog.close());
+ help?.addEventListener('click',()=>dialog.close());
+ dialog.addEventListener('close',()=>{if(queue?.length)show();});
+ return ()=>{
+  // Called after every update, so the count is seen at 2 exactly as the original tests it.
+  if(queue===null&&world.updates>=2){
+   options?.set(138,runs+1);
+   Promise.resolve().then(()=>world.scene.writeToyOptions?.(new Map([[138,runs+1]]))).catch(error=>console.warn('Oddballz could not save its run count:',error));
+   queue=runs!==0&&world.crate.newEggCount?world.crate.newEggSlots.slice():[];
+   if(queue.length)show();
+  }
+  return Boolean(dialog.open);
  };
 }
 
@@ -1559,6 +1629,10 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
     paint(playpen.draw(indexedSurface));drawn=size;
    }
   };
+  // The menu bar takes its height from the game window before the playpen is made: the window's client area has its
+  // final size when 11a0:1bbb places the shelf (1150:07a1, 40 pixels above the stage's bottom). Shown afterwards, the
+  // bar made the stage shorter under a shelf placed for the taller one, and every start was a window resize (event 1).
+  bindOddballzMenubar(doc,t);
   show();
   bindOddballzPlaypenTitle(doc,playpen.world,t);
   let album;
@@ -1570,13 +1644,16 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   const hasManual=hasOddballzHelp(bundle);
   const cameraNotice=doc.getElementById('odd-camera-notice');
   playpen.world.scene.showCameraNotice=bindOddballzCameraNotice(doc,win);
-  const takePhoto=cameraReady?bindOddballzPhotoPreview(doc,win,playpen.world,t,refreshPhotos,{hasManual,gallery:{save:async(...args)=>(await getAlbum()).save(...args)}}):null;
+  const takePhoto=cameraReady?bindOddballzPhotoPreview(doc,win,playpen.world,t,refreshPhotos,{hasManual,photoOptions:oddballzPhotoOptions(win),openGallery:refreshPhotos.open,gallery:{save:async(...args)=>(await getAlbum()).save(...args)}}):null;
+  // The binder made the dialog's Toyz box and Gallery button: the dressed dialog gives them their places.
+  if(takePhoto)redressOddballzDialog(doc,614);
   const dispatchCamera=bindOddballzCameraCommand(playpen.world,win,t,takePhoto);
   const dispatchCameraKey=bindOddballzCameraKey(doc,canvas,playpen.world,takePhoto);
   const dispatchQuit=bindOddballzQuitCommand(playpen.world,doc.getElementById('oddballz-back'));
   const dispatchDemoEgg=scene.eggs.some(row=>row.demoEggOnly)&&playpen.world.retail
    ?await bindOddballzDemoEgg(doc,playpen.world,bundle):null;
   if(stopped)return;
+  const dispatchNewEggs=bindOddballzNewEggs(doc,playpen.world);
   const dispatchToyOptions=bindOddballzToyOptions(doc,playpen.world,t);
   bindOddballzRestoreColors(doc,playpen.world,()=>paint(playpen.draw(indexedSurface)));
   const aboutDialog=hasOddballzAbout(bundle)?bindOddballzAbout(doc,t,()=>loadOddballzAbout(bundle)):null;
@@ -1600,9 +1677,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   const dispatchEggName=bindOddballzEggName(doc,playpen.world,t,dispatchEggInfo);
   const importDialog=bindOddballzEggProfileImport(doc,playpen.world,t);
   const installDialog=bindOddballzEggPackInstall(doc,scene.stageContents&&bundle.installEggPack?.bind(bundle),t,bundle.manifest.downloads);
-  bindOddballzFileMenu(doc);
-  bindOddballzOptionsMenu(doc);
-  bindOddballzHelpMenu(doc,pendingOrder);
+  syncOddballzMenubar(doc); // the commands bound above are shown: their headings follow
   mouseDisplaced=bindOddballzPlaypenPointer({canvas,playpen,doc,win,signal:lifetime.signal,onPhysicalMove:hand.clear,eggInfoDialog:doc.getElementById('egg-info-dialog'),generalDialog,eggNameDialog:doc.getElementById('egg-name-dialog')});
   canvas.setAttribute('aria-label',t(scene.creatures?'oddballz.playpenEggs':'oddballz.playpen'));canvas.dataset.background=scene.background;canvas.hidden=false;note.hidden=true;note.textContent='';
   if(bundleStatus){
@@ -1628,7 +1703,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   if(scene.creatures&&requestFrame){
    let last=null,owed=0;
    const tick=whilePlaying(time=>{
-    if(cameraNotice?.open||importDialog?.open||installDialog?.open||aboutDialog?.open||orderDialog?.open||startupDialog?.open||cleanupDialog?.open||generalDialog?.open||dispatchDemoEgg?.()||dispatchEggName()||dispatchEggInfo()){owed=0;last=time;requestFrame(tick);return;}
+    if(cameraNotice?.open||importDialog?.open||installDialog?.open||aboutDialog?.open||orderDialog?.open||startupDialog?.open||cleanupDialog?.open||generalDialog?.open||doc.getElementById('new-egg-dialog')?.open||dispatchDemoEgg?.()||dispatchEggName()||dispatchEggInfo()){owed=0;last=time;requestFrame(tick);return;}
     if(last!==null){
      owed+=time-last;let latest=null;
      for(let n=0;owed>=ODDBALLZ_UPDATE_MS&&n<ODDBALLZ_UPDATES_A_FRAME;n++){
@@ -1636,7 +1711,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
       latest=playpen.draw(indexedSurface);dispatchToyOptions?.();
       dispatchCamera?.();if(cameraNotice?.open){owed=0;break;}dispatchHelp?.();
       if(dispatchQuit?.()){owed=0;break;}
-      if(dispatchDemoEgg?.()||dispatchEggName()||dispatchEggInfo()){owed=0;break;}
+      if(dispatchNewEggs?.()||dispatchDemoEgg?.()||dispatchEggName()||dispatchEggInfo()){owed=0;break;}
      }
      if(owed>=ODDBALLZ_UPDATE_MS)owed%=ODDBALLZ_UPDATE_MS;
      if(latest)paint(latest);
@@ -1648,6 +1723,8 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
  }catch(error){stop(error);}
 }
 export async function mountOddballzPage(doc,options){
+ // The dialogs take their classic windows before anything opens one; the elements and their listeners are unchanged.
+ dressOddballzDialogs(doc,options?.t??createBrowserI18n().t);
  await Promise.all([mountOddballzShell(doc,options),mountOddballzPlaypen(doc,options)]);
 }
 if(globalThis.document)await mountOddballzPage(document);

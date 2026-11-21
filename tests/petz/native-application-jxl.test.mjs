@@ -5,6 +5,9 @@ import {getEventListeners} from 'node:events';
 import {loadBrowserPictureJxl,browserPictureJxlPack,writeBrowserPictureJxlPackage} from '../../web/shared/browser-picture-jxl.js';
 import {createBrowserPictureKeeper} from '../../web/shared/browser-picture-keep.js';
 import {readNativeApplicationJxl,rebuildNativeApplicationJxl} from '../../web/petz/native-application-jxl.js';
+import {packBrowserSprite} from '../../web/shared/browser-sprite-package.js';
+import {packBrowserSound} from '../../web/shared/browser-sound-flac.js';
+import {packBrowserAnimation} from '../../web/shared/browser-animation-package.js';
 import {loadNativeApplicationPayload,openNativeApplicationBundle} from '../../web/petz/native-application-loader.js';
 
 // JPEG XL forms of the bundle's byte files (docs jpeg-xl-pictures.md, "Shipped pictures"): the form, the loader's
@@ -28,10 +31,12 @@ const filler=(length,seed)=>Uint8Array.from({length},(_,i)=>(i*seed+3)&255);
 const concat=parts=>{const out=new Uint8Array(parts.reduce((sum,part)=>sum+part.length,0));let at=0;for(const part of parts){out.set(part,at);at+=part.length;}return out;};
 // The form of data whose pictures lie at places [{offset, length, package}], package being a package's bytes (equal
 // pictures pass the same package and share it).
-function writeForm(data,places){
+// Version 2 adds a kind byte a package (a place's kind: 1 sprite, 2 sound, 3 animation; a picture's is 0).
+function writeForm(data,places,version=1){
  const packages=[...new Set(places.map(place=>place.package))],u32=values=>new Uint8Array(new Uint32Array(values).buffer);
  const rest=[];let at=0;for(const place of places){rest.push(data.subarray(at,place.offset));at=place.offset+place.length;}rest.push(data.subarray(at));
- return concat([Uint8Array.of(0x50,0x5a,0x4a,0x46,1,0,0,0),u32([places.length,packages.length]),...places.map(place=>u32([place.offset,place.length,packages.indexOf(place.package)])),u32(packages.map(p=>p.length)),...rest,...packages]);
+ const kinds=version===2?[Uint8Array.from(packages,p=>places.find(place=>place.package===p).kind??0)]:[];
+ return concat([Uint8Array.of(0x50,0x5a,0x4a,0x46,version,0,0,0),u32([places.length,packages.length]),...places.map(place=>u32([place.offset,place.length,packages.indexOf(place.package)])),u32(packages.map(p=>p.length)),...kinds,...rest,...packages]);
 }
 let made=null;
 async function fixture(){
@@ -126,6 +131,52 @@ test('a picture that does not unpack, or unpacks to another length, fails the re
  await assert.rejects(rebuildNativeApplicationJxl(form,data.length,{slots:1,unpack:async()=>{calls++;throw Object.assign(Error('Unusable picture (checksum).'),{reason:'checksum'});}}),error=>error.reason==='checksum');
  assert.equal(calls,1,'with one slot the second package is never decoded');
  await assert.rejects(rebuildNativeApplicationJxl(form,data.length,{slots:2,unpack:async packed=>(await keeper.unpack(packed)).subarray(1)}),error=>error.reason==='picture');
+});
+
+// A sprite of one 4 x 2 frame of 24-bit pixels, a 16-bit mono WAV of 64 samples and a version 15 BDT of three frames
+// of two balls: the smallest files their packers take.
+const le=(...values)=>values.flatMap(x=>[x&255,x>>>8&255,x>>>16&255,x>>>24&255]);
+function sprite(){
+ const frame=[...le(29),8,...Array.from({length:24},(_,i)=>(i*37+11)&255)],record=new Uint8Array(24),v=new DataView(record.buffer);
+ v.setUint16(8,2,true);v.setUint16(10,4,true);v.setUint32(20,2,true);
+ return Uint8Array.from([...le(1,0),0,...le(0,1),...record,...le(frame.length),...frame]);
+}
+function wav(){
+ const n=64,out=new Uint8Array(44+2*n),v=new DataView(out.buffer);
+ out.set(Buffer.from('RIFF'));v.setUint32(4,36+2*n,true);out.set(Buffer.from('WAVEfmt '),8);v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+ v.setUint32(24,22050,true);v.setUint32(28,44100,true);v.setUint16(32,2,true);v.setUint16(34,16,true);out.set(Buffer.from('data'),36);v.setUint32(40,2*n,true);
+ for(let i=0;i<n;i++)v.setInt16(44+2*i,i*i-900,true);return out;
+}
+function bdt(){
+ const out=new Uint8Array(116),v=new DataView(out.buffer);v.setUint32(0,116,true);v.setUint16(4,15,true);out[6]=0x78;
+ for(let i=8;i<116;i++)out[i]=(i*29+5)&255;for(let f=0;f<3;f++)v.setInt16(8+f*36+34,0,true);return out;
+}
+test('a version 2 form rebuilds sprites, sounds and animations here and pictures through the keeper',async()=>{
+ const {packA}=await fixture(),a=bmp24(33,17,5),s=sprite(),w=wav(),b=bdt(),packS=packBrowserSprite(s),packW=packBrowserSound(w),packB=packBrowserAnimation(b,2);
+ assert.ok(packS&&packW&&packB);
+ const parts=[filler(40,7),s,filler(9,3),a,w,filler(5,9),b,s],data=concat(parts),at=i=>parts.slice(0,i).reduce((sum,part)=>sum+part.length,0);
+ const places=[{offset:at(1),length:s.length,package:packS,kind:1},{offset:at(3),length:a.length,package:packA},{offset:at(4),length:w.length,package:packW,kind:2},{offset:at(6),length:b.length,package:packB,kind:3},{offset:at(7),length:s.length,package:packS,kind:1}];
+ const form=writeForm(data,places,2),layout=readNativeApplicationJxl(form,data.length);
+ assert.equal(form[4],2);assert.deepEqual(layout.packages.map(range=>range.kind),[1,0,2,3]);assert.deepEqual(layout.places.map(place=>place.package),[0,1,2,3,0]);
+ const keeper=inline(),unpacked=[],progress=[],spy={slots:keeper.slots,unpack:packed=>{unpacked.push(packed.length);return keeper.unpack(packed);}};
+ const out=await rebuildNativeApplicationJxl(form,data.length,spy,{onProgress:p=>progress.push(p)});
+ assert.deepEqual(out,data);assert.deepEqual(unpacked,[packA.length],'only the picture goes to the keeper');
+ assert.deepEqual(progress,[0,1,2,3,4].map(done=>({done,count:4})));
+ // Without a picture no keeper is asked; pictures alone may travel in a version 2 form too.
+ const plain=concat([s,filler(3,5),w]),own=writeForm(plain,[{offset:0,length:s.length,package:packS,kind:1},{offset:s.length+3,length:w.length,package:packW,kind:2}],2);
+ assert.deepEqual(await rebuildNativeApplicationJxl(own,plain.length,{slots:1,unpack:()=>assert.fail('no picture')}),plain);
+ const {data:old,places:pictures}=await fixture();
+ assert.equal(sha(await rebuildNativeApplicationJxl(writeForm(old,pictures,2),old.length,inline())),sha(old));
+ // Refused before anything is unpacked: an unknown kind, a package that is not of its kind, a form cut short.
+ const kinds=16+12*5+4*4,changed=edit=>{const copy=form.slice();edit(copy);return copy;};
+ assert.deepEqual([...form.subarray(kinds,kinds+4)],[1,0,2,3]);
+ for(const bad of[changed(c=>{c[kinds]=4;}),changed(c=>{c[kinds]=2;}),changed(c=>{c[kinds+1]=1;}),changed(c=>{c[kinds+3]=1;}),changed(c=>{c[4]=1;}),form.subarray(0,form.length-1)])
+  assert.throws(()=>readNativeApplicationJxl(bad,data.length),error=>error.reason==='form');
+ // A package that does not unpack, or unpacks to another length, fails the rebuild.
+ const first=layout.packages[0].start;
+ await assert.rejects(rebuildNativeApplicationJxl(changed(c=>{c[first+8]^=1;}),data.length,inline()),error=>error.reason==='corrupt');
+ const shorter=writeForm(data,places.map(place=>place.kind===2?{...place,package:packB,kind:3}:place),2);
+ await assert.rejects(rebuildNativeApplicationJxl(shorter,data.length,inline()),error=>error.reason==='picture');
 });
 
 /// A v2 bundle of one byte file that travels only as its form, its packets naming the whole file. plain is the identity

@@ -1,0 +1,44 @@
+// Sprite, sound and animation packages of the bundle's byte files for tools/petz/bundle_jxl.py (converted_places), made
+// with the browser's own modules (web/shared/browser-sprite-package.js, browser-sound-flac.js,
+// browser-animation-package.js): Python is too slow for the transforms, and one code packs and unpacks.
+//
+//   node tools/petz/bundle_formats.mjs JOB.json
+//
+// JOB.json is {"balls": [ball counts of the BHDs], "tasks": [{"file": a byte file, "out": FILE, "ranges": [[offset,
+// length], ...]}, ...]}. Each range is told by its bytes: RIFF/WAVE is packed as a sound (kind 2), a version 15 BDT
+// (its size, then 15) as an animation (kind 3) with the first ball count that tiles it, anything else as a sprite
+// (kind 1). A package is answered only when it unpacks to the range's bytes and is smaller after brotli (quality 5)
+// than those bytes after brotli; everything else stays in the byte file as it is. The packages of a task are written
+// one after the other to its "out" file; the answer, one JSON line on stdout, is {"results": [...]} in the tasks'
+// order, each a list of [index of the range, kind, start in the out file, length].
+import {readFileSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import zlib from 'node:zlib';
+import {packBrowserSprite,unpackBrowserSprite} from '../../web/shared/browser-sprite-package.js';
+import {packBrowserSound,unpackBrowserSound} from '../../web/shared/browser-sound-flac.js';
+import {packBrowserAnimation,unpackBrowserAnimation} from '../../web/shared/browser-animation-package.js';
+
+const job=JSON.parse(readFileSync(process.argv[2],'utf8')),results=[],seen=new Map();
+const brotli=bytes=>zlib.brotliCompressSync(bytes,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:5,[zlib.constants.BROTLI_PARAM_SIZE_HINT]:bytes.length}}).length;
+const ascii=(bytes,at,text)=>bytes.length>=at+text.length&&[...text].every((c,i)=>bytes[at+i]===c.charCodeAt(0));
+// [kind, package] of a range's bytes, or null.
+function convert(bytes){
+ let kind,packed=null,unpack;
+ if(ascii(bytes,0,'RIFF')&&ascii(bytes,8,'WAVE')){kind=2;unpack=unpackBrowserSound;packed=packBrowserSound(bytes);}
+ else if(bytes.length>=6&&(bytes[0]|bytes[1]<<8|bytes[2]<<16|bytes[3]<<24)>>>0===bytes.length&&bytes[4]===15&&bytes[5]===0){
+  kind=3;unpack=unpackBrowserAnimation;for(const balls of job.balls){packed=packBrowserAnimation(bytes,balls);if(packed)break;}
+ }else{kind=1;unpack=unpackBrowserSprite;packed=packBrowserSprite(bytes);}
+ if(!packed||Buffer.compare(unpack(packed),bytes)||brotli(packed)>=brotli(bytes))return null;
+ return[kind,packed];
+}
+for(const task of job.tasks){
+ const data=new Uint8Array(readFileSync(task.file)),rows=[],parts=[];let at=0;
+ task.ranges.forEach(([offset,length],index)=>{
+  const bytes=data.subarray(offset,offset+length),key=createHash('sha256').update(bytes).digest('hex');
+  if(!seen.has(key))seen.set(key,convert(bytes));
+  const made=seen.get(key);if(!made)return;
+  rows.push([index,made[0],at,made[1].length]);parts.push(made[1]);at+=made[1].length;
+ });
+ writeFileSync(task.out,Buffer.concat(parts));results.push(rows);
+}
+process.stdout.write(JSON.stringify({results})+'\n');

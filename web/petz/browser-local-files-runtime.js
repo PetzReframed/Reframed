@@ -31,6 +31,8 @@
 // - A skin the store keeps as its JPEG XL package (packed) reaches the game as its BMP: on the page the store unpacks
 //   it as it reads it; in a worker its package is read and unpacked when the game first opens it (keeper.unpackNow).
 //   After a start, the skins and palettes a browser stored as BMP before are packed in the background (store.convert).
+//   A song the store keeps as its sound package reaches the game as its WAV the same way (the picture decoder is not
+//   needed for it), and the songs stored as WAV before are packed in that same pass.
 // Loaded only when the settings key says the store holds files, or when File > Local Files... is opened.
 import {LOCAL_FILE_FOLDERS,LocalFileError,checkStoredLocalFile,localFileFolder,localFilesOff,localFileOffKey,localFileKept} from './browser-local-files-types.js';
 import {localFileKey,openBrowserLocalFilesStore} from './browser-local-files-store.js';
@@ -82,7 +84,7 @@ export function createBrowserLocalFilesRuntime({filesystem,open=()=>openBrowserL
    // A breed or palette file was handed to the breed loader when the game started (breeds() says what became of it).
    const {rows,damaged}=await store.records();failed.push(...damaged);
    for(const row of rows){if(isOff(row.folder,row.name))hidden.push({folder:row.folder,name:row.name,size:row.size});else if(localFileFolder(row.folder)?.prepared){if(breeds()!==null)mounted.set(row.key,{key:row.key,folder:row.folder,name:row.name,id:row.id,size:row.size});}else wanted.push(row);}
-   if(readSync){const {files,damaged}=await store.handles(wanted.map(row=>row.key));failed.push(...damaged);if(files.some(file=>file.packed))try{await keeper.ready();}catch{} /*without the decoder a packed skin opens as a missing file and is named in failed*/for(const file of files)placed(file,true);}
+   if(readSync){const {files,damaged}=await store.handles(wanted.map(row=>row.key));failed.push(...damaged);if(files.some(file=>file.packed&&localFileFolder(file.folder)?.accepts!=='music'))try{await keeper.ready();}catch{} /*without the decoder a packed skin opens as a missing file and is named in failed*/for(const file of files)placed(file,true);}
    else for(const row of wanted){let file=null;try{file=await store.read(row.key);}catch(error){failed.push({folder:row.folder,name:row.name,code:error?.code??'stored'});}if(file)placed(file,false);}
   }catch(error){failed.push({folder:'',name:'',code:error instanceof LocalFileError?error.code:'store'});}
   finally{try{store?.close();}catch{}}

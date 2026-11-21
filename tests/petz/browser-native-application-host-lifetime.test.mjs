@@ -201,6 +201,21 @@ test('confirmed Close settles pending commands and ignores later callbacks and f
  assert.deepEqual(f.reported,[]);assert.equal(f.worker.terminations,1);
 });
 
+test('leave save crosses to the worker as one unawaited command and is not sent after Close',async()=>{
+ const f=fixture(),app=await f.factory(f.options),calls=[];
+ const workerSource=readFileSync(new URL('../../web/petz/browser-native-application-worker.js',import.meta.url),'utf8');
+ const handler=workerSource.slice(workerSource.indexOf('const commands='),workerSource.indexOf("self.addEventListener('error'"));
+ const receive=new Function('application','post','const create=()=>{},bridge=null,self={},publishSnapshot=()=>{},failure=e=>({m:e.message});'+handler+';return self.onmessage;')(
+  {saveOnLeave:hidden=>{calls.push(hidden);return true;}},message=>f.receive(message));
+ for(const [args,expected] of [[[],true],[[true],true],[[false],false]]){
+  const sent=f.messages.length;assert.equal(app.saveOnLeave(...args),undefined);assert.equal(f.messages.length,sent+1);
+  const message=f.messages.at(-1);assert.equal(message.k,'command');assert.equal(message.name,'saveOnLeave');assert.deepEqual(message.args,[expected]);
+  await receive({data:message});
+ }
+ assert.deepEqual(calls,[true,true,false]);assert.deepEqual(f.reported,[]);
+ assert.equal(await app.close(),true);const before=f.messages.length;app.saveOnLeave();app.saveOnLeave(false);assert.equal(f.messages.length,before);
+});
+
 test('page bridge disposal removes only its audio listener and terminates its pose worker once',()=>{
  const connectBody=source.slice(source.indexOf('export function connectBrowserPageWorker'),source.indexOf('export async function createBrowserNativeApplicationWorker')).replace('export function','function');
  let ids=0,poseStops=0,writes=0,forwarded=0,poseSubmissions=0,poseListener;const listeners=new Set(),callerListener=()=>{};listeners.add(callerListener);

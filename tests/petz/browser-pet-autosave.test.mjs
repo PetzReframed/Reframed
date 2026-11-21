@@ -42,3 +42,35 @@ test('manual success resets the deadline and settings changes do not create time
  f.settings.update({intervalSeconds:30});f.at(89999);assert.equal(f.owner.poll(),null);f.at(90000);await f.owner.poll();assert.equal(f.calls,1);
  f.owner.dispose();f.at(1000000);assert.equal(f.owner.poll(),null);
 });
+test('a leave request makes the save due at once and the next poll runs it at the safe boundary',async()=>{
+ const f=fixture();f.owner.poll();f.at(20000);assert.equal(f.owner.poll(),null);
+ assert.equal(f.owner.requestNow(),true);assert.equal(f.owner.snapshot().nextDueAt,20000);assert.equal(f.calls,0,'the request itself saves nothing');
+ await f.owner.poll();assert.equal(f.calls,1);assert.equal(f.owner.snapshot().state,'saved');
+ assert.equal(f.owner.snapshot().nextDueAt,80000,'the ordinary interval follows the leave save');
+ f.at(79999);assert.equal(f.owner.poll(),null);f.at(80000);await f.owner.poll();assert.equal(f.calls,2);f.owner.dispose();
+});
+test('a hidden and shown flicker saves once: a running save, a waiting request and a recent save refuse another',async()=>{
+ let done;const f=fixture({save:()=>new Promise(resolve=>{done=resolve;})});f.owner.poll();f.at(30000);
+ assert.equal(f.owner.requestNow(),true);assert.equal(f.owner.requestNow(),false,'one request waits');
+ const pending=f.owner.poll();assert.equal(f.owner.requestNow(),false,'a save is running');assert.equal(f.owner.requestNow(false),false);
+ f.at(30010);done({saved:1,failed:0,error:null});await pending;assert.equal(f.owner.snapshot().attempts,1);
+ for(const at of[30011,32000,35009]){f.at(at);assert.equal(f.owner.requestNow(false),false);assert.equal(f.owner.requestNow(),false,'within the gap after a save');assert.equal(f.owner.poll(),null);}
+ assert.equal(f.owner.snapshot().nextDueAt,90010);assert.equal(f.owner.snapshot().attempts,1);
+ f.at(35010);assert.equal(f.owner.requestNow(),true);f.owner.dispose();
+});
+test('a leave request waits for a safe point while hidden and is withdrawn when the page is shown again',async()=>{
+ const f=fixture();f.owner.poll();f.at(20000);f.safe(false);
+ assert.equal(f.owner.requestNow(),true);for(let i=0;i<5;i++)assert.equal(f.owner.poll(),null);assert.equal(f.calls,0);
+ assert.equal(f.owner.requestNow(false),false);assert.equal(f.owner.snapshot().nextDueAt,60000,'the deadline it replaced is back');
+ f.safe(true);assert.equal(f.owner.poll(),null);assert.equal(f.calls,0,'shown again: the ordinary interval');
+ f.at(25000);f.safe(false);assert.equal(f.owner.requestNow(),true);f.at(26000);f.safe(true);await f.owner.poll();assert.equal(f.calls,1,'still hidden: saved at the first safe point');
+ assert.equal(f.owner.requestNow(false),false);assert.equal(f.owner.snapshot().nextDueAt,86000,'a served request leaves nothing to withdraw');f.owner.dispose();
+});
+test('a leave request is refused while autosaving is off, after disposal, and gives a failed save one new attempt',async()=>{
+ const off=fixture();off.settings.update({enabled:false});off.at(20000);assert.equal(off.owner.requestNow(),false);assert.equal(off.owner.poll(),null);assert.equal(off.calls,0);
+ off.owner.dispose();off.settings.update({enabled:true});assert.equal(off.owner.requestNow(),false);
+ let fail=true;const f=fixture({save:async()=>fail?{saved:0,failed:1,error:'quota'}:{saved:1,failed:0,error:null}});f.owner.poll();f.at(60000);await f.owner.poll();
+ assert.equal(f.owner.snapshot().state,'failed');f.at(200000);assert.equal(f.owner.poll(),null,'no unattended retry');
+ assert.equal(f.owner.requestNow(),true);assert.equal(f.owner.requestNow(false),false);assert.equal(f.owner.poll(),null,'withdrawn: still held back');
+ fail=false;assert.equal(f.owner.requestNow(),true);await f.owner.poll();assert.equal(f.owner.snapshot().state,'saved');assert.equal(f.owner.snapshot().attempts,2);f.owner.dispose();
+});

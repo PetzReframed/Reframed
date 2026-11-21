@@ -6,7 +6,7 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 import {NATIVE_BEHAVIOR_REGISTRY_DATA} from '../../web/petz/native-behavior-registry-data.js';
 // Petz 4 HandleEvents/HandleVoiceRecognition/ReactToVoiceInterpretation rules
-// with hooked GoalManager and pet virtuals (tests/petz/test_native_voice_petz4.py pins
+// with hooked GoalManager and pet virtuals (tests/petz/test_native_voice_evidence.py pins
 // the bytes). Goals record [id, first, second, +28, +2c, +30].
 const vocabulary=['sit','rollover','playDead','hold','speak','up','down','hide','beg','comeHere','positiveFeedback','negativeFeedback','ball','shell','chewMan','clothes','userName'];
 function dictionary(){const d=createNativeVoiceDictionary();parseNativeVoiceVocabulary(d,nativeVoiceResourceText(Uint8Array.from(vocabulary.map(c=>`eWordConceptIndex_${c} "${c}" ""`).join('\n'),c=>c.charCodeAt(0))));return d;}

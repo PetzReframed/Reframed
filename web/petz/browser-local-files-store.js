@@ -13,13 +13,24 @@
 // - A Case skin and a palette bitmap are kept only as their JPEG XL package (browser-picture-keep.js), packed before
 //   they are written: the record says packed, "bytes" holds the package, and id and size stay the BMP's, so the bounds,
 //   the window, a download and a backup see the BMP. One stored as its BMP before this form is packed after a start
-//   (plain marked a skin that did not pack then; it is tried again). Songs and breed files stay as they are.
+//   (plain marked a skin that did not pack then; it is tried again).
+// - A song is kept as its sound package (PZSF, browser-sound-flac.js; the same keeper) where that is smaller than its
+//   WAV, in the same way: packed, id and size the WAV's, rebuilt for the game, a download and a backup. A song whose
+//   package is not smaller stays as its WAV (plain marks one that was tried, so a start does not try it again), and
+//   one stored before this form is packed after a start.
+// - A breed file is kept as its form (browser-container-form.js: the module with its bitmaps and PCM sounds as
+//   packages) where that is smaller by the form's margin, in the same way: packed, id and size the file's, rebuilt and
+//   checked against its content ID for the breed loader at a start, a download and a backup. Most breed files gain too
+//   little (their sounds are ADPCM) and stay as their bytes, marked plain; one stored before is tried after a start.
 // One settings key says whether the store holds anything: a game start reads it and loads no Local Files module
 // without it (browser-local-files-runtime.js). It is not a player setting, so its name is outside the prefixes
 // Back Up, Restore and the resets carry.
 import {browserPictureKeeper,browserPictureKeptInfo,createBrowserPictureConversion} from '../shared/browser-picture-keep.js';
+import {browserContainerKept,unpackBrowserContainer,packBrowserBreedFile,createBrowserContainerConversion} from './browser-container-form.js';
 // The folders whose files are pictures, kept as packages.
 const pictured=folder=>['skin','palette'].includes(localFileFolder(folder)?.accepts);
+// The folder whose files are sounds, kept as packages where those are smaller.
+const sounded=folder=>localFileFolder(folder)?.accepts==='music';
 import {LOCAL_FILE_FOLDERS,LOCAL_FILE_LIMITS,LOCAL_FILE_HEAD_BYTES,localFileLimits,LocalFileError,checkLocalFile,checkLocalFileHead,checkStoredLocalFile,identifyLocalFile,localFileFolder,localFilesOff,localFileOffKey,loadLocalBreedTools,localFolderNeedsBreedTools} from './browser-local-files-types.js';
 export const BROWSER_LOCAL_FILES_DATABASE='petz-local-files.v1',BROWSER_LOCAL_FILES_ACTIVE_KEY='petz-local-files.active';
 const FILES='files',BYTES='bytes';
@@ -112,7 +123,10 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
  // A stored value (a Blob, or bytes stored before) as checked bytes, with the Blob a backup can take as it is.
  // A packed skin's package must name this record's file and unpack to it.
  async function verified(row,value,breedIdentityOnly=false){const entry=record(row);let bytes=await asBytes(value);
-  if(entry.packed){try{const info=browserPictureKeptInfo(bytes);if(info.sha256!==entry.id||info.size!==entry.size)throw Error('record');bytes=await keeper.unpack(bytes);}catch{reject('stored','checksum');}}
+  if(entry.packed){try{if(browserContainerKept(bytes))bytes=await unpackBrowserContainer(bytes,entry.size,keeper);else{const info=browserPictureKeptInfo(bytes);if(info.sha256!==entry.id||info.size!==entry.size)throw Object.assign(Error('record'),{reason:'record'});bytes=await keeper.unpack(bytes);}}
+   // A package that is not the file's has a reason (the readers' and unpackers' Error.reason). Any other failure is the
+   // codec's (its deadline, a closed keeper, a decoder that did not load): the file may be whole, so it is not called damaged.
+   catch(error){if(error?.reason)reject('stored','checksum');reject('store','codec');}} //a breed file's form: the check below admits the rebuilt file
   if(!(bytes instanceof Uint8Array)||bytes.length!==entry.size||await digest(bytes)!==entry.id)reject('stored','checksum');
   const found=checkStoredLocalFile(entry.folder,entry.name,bytes);
   if(breedIdentityOnly){const {fileName,id,listedName}=found.info;return{fileName,id,listedName};}
@@ -174,11 +188,15 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
  const bounded=(rows,adding)=>{if(!adding.length)return;const kept=rows.filter(row=>!adding.some(a=>a.key===row.key)),held=kept.reduce((n,row)=>n+row.size,0),total=String(limits.totalBytes/1048576);if(kept.length+adding.length>limits.files)reject(kept.length>limits.files?'store-count-over':'store-count',String(limits.files));if(adding.some(a=>a.size>limits.totalBytes))reject('too-large',total);if(held+adding.reduce((n,a)=>n+a.size,0)>limits.totalBytes)reject(held>limits.totalBytes?'store-over':'store-quota',total);};
  // A picture's package as the Blob it is kept as; a picture the packer cannot describe exactly is refused ('store').
  async function packedBlob(bytes){const made=await keeper.pack(bytes);if(made===undefined)reject('store','codec');if(made.reason)reject('store','picture');return new Blob([made.packed]);}
- // Adds a file, or with replace takes the place of the stored file of that name (whatever its capitals). A picture is
- // packed first.
+ // A song's package as the Blob it is kept as; null for one that stays as its WAV (plain: it was tried).
+ async function soundBlob(bytes){const made=await keeper.pack(bytes);return{blob:made?.packed?new Blob([made.packed]):null,plain:Boolean(made?.reason)};}
+ // A breed file's form as the Blob it is kept as; null for one that stays as its bytes (plain: it was tried).
+ async function breedBlob(bytes){const form=await packBrowserBreedFile(bytes,keeper);return{blob:form?new Blob([form]):null,plain:form===null};}
+ // Adds a file, or with replace takes the place of the stored file of that name (whatever its capitals). A picture, a
+ // song or a breed file is packed first.
  async function put({folder,name,bytes,stat,replace=false}){
-  await toolsFor([folder]);checkLocalFile(folder,name,bytes);const times=timestamps(stat),owned=bytes.slice(),id=await digest(owned),key=localFileKey(folder,name),packed=pictured(folder),next={key,folder,name,id,size:owned.length,stat:times,...(packed?{packed:true}:{})};
-  const value=packed?await packedBlob(owned):asBlob(owned);
+  await toolsFor([folder]);checkLocalFile(folder,name,bytes);const times=timestamps(stat),owned=bytes.slice(),id=await digest(owned),key=localFileKey(folder,name),tried=sounded(folder)?await soundBlob(owned):breedFolder(folder)?await breedBlob(owned):null,packed=pictured(folder)||Boolean(tried?.blob),next={key,folder,name,id,size:owned.length,stat:times,...(packed?{packed:true}:{}),...(tried?.plain?{plain:true}:{})};
+  const value=tried?tried.blob??asBlob(owned):packed?await packedBlob(owned):asBlob(owned);
   return transaction('readwrite',(files,data,done,observe)=>observe(files.getAll(),rows=>{
    if(!replace&&rows.some(row=>row.key===key))reject('exists',name);bounded(rows,[next]);
    files.put(next);observe(data.put(value,key),()=>done(record(next)));
@@ -202,7 +220,8 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
  // Player-backup restore of checked entries: every name not stored yet is added in one transaction; a stored name is
  // kept, whatever its content. Nothing is added when the additions would not fit the store. An entry carries its
  // bytes as a Blob (a slice of the backup file), which the browser copies into the store without this page reading it;
- // a picture (a skin, a palette) is read and packed first.
+ // a picture (a skin, a palette), a song and a breed file are read and packed first (a song or a breed file that does
+ // not pack smaller is copied).
  async function restoreFiles(entries){
   const packed=new Map();
   for(;;){
@@ -211,7 +230,7 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
     const have=new Map();
     for(const row of rows)have.set(row.key,record(row));
     const adding=entries.filter(entry=>!have.has(entry.key));
-    for(const entry of adding)if(pictured(entry.folder)&&!packed.has(entry.key))missing.push(entry);
+    for(const entry of adding)if((pictured(entry.folder)||sounded(entry.folder)||breedFolder(entry.folder))&&!packed.has(entry.key))missing.push(entry);
     // A codec operation yields to other tabs. Publish nothing until every
     // picture missing in this transaction has its package ready.
     if(missing.length)return;
@@ -220,25 +239,31 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
     for(const entry of entries){
      const old=have.get(entry.key);
      if(old){if(old.id===entry.id)duplicates++;else kept++;continue;}
-     const value=packed.get(entry.key);
-     files.put({key:entry.key,folder:entry.folder,name:entry.name,id:entry.id,size:entry.size,stat:entry.stat,...(value?{packed:true}:{})});
+     const value=packed.get(entry.key)?.blob;
+     files.put({key:entry.key,folder:entry.folder,name:entry.name,id:entry.id,size:entry.size,stat:entry.stat,...(value?{packed:true}:{}),...(packed.get(entry.key)?.plain?{plain:true}:{})});
      data.put(value??asBlob(entry.blob??entry.bytes),entry.key);
     }
     done({imported:adding.length,duplicates,kept,total:entries.length});
    }));
    if(!missing.length)return result;
-   for(const entry of missing)packed.set(entry.key,await packedBlob(await asBytes(entry.blob??entry.bytes)));
+   for(const entry of missing){const bytes=await asBytes(entry.blob??entry.bytes);packed.set(entry.key,sounded(entry.folder)?await soundBlob(bytes):breedFolder(entry.folder)?await breedBlob(bytes):{blob:await packedBlob(bytes)});}
   }
  }
  // convert() packs every skin and palette a start finds still kept as its BMP, convert([key, ...]) those
  // (createBrowserPictureConversion): the record and the bytes change in one transaction, only while the record is still
- // that file, and the BMP goes only once its package has been rebuilt exactly.
- const waits=row=>pictured(row?.folder)&&row.packed!==true;
- const convert=createBrowserPictureConversion({keeper,stopped:()=>closed,
+ // that file, and the BMP goes only once its package has been rebuilt exactly. The same for every song still kept as
+ // its WAV that was not tried yet; one whose package is not smaller is marked plain and stays.
+ // The same for every breed file still kept as its bytes that was not tried yet, with its form
+ // (createBrowserContainerConversion).
+ const breedFolder=folder=>folder==='catz'||folder==='dogz';
+ const converting=waits=>({keeper,stopped:()=>closed,
+  plain:(key,value)=>transaction('readwrite',(files,_data,_done,observe)=>observe(files.get(key),now=>{if(waits(now)&&now.id===value.id)files.put({...now,plain:true});})),
   pending:()=>transaction('readonly',(files,_bytes,done,observe)=>observe(files.getAll(),rows=>done(rows.filter(waits).map(row=>row.key)))),
   read:async key=>{const pair=await transaction('readonly',(files,bytes,done,observe)=>observe(files.get(key),row=>{if(!waits(row)){done(null);return;}observe(bytes.get(key),data=>done([row,data]));}));if(!pair)return null;const bytes=await asBytes(pair[1]);return bytes instanceof Uint8Array?{id:pair[0].id,bytes}:null;},
   write:(key,value,form)=>transaction('readwrite',(files,data,done,observe)=>observe(files.get(key),now=>{if(!waits(now)||now.id!==value.id||!form.jxl)return;const {plain:_plain,...rest}=now;files.put({...rest,packed:true});data.put(new Blob([form.jxl]),key);}))});
- const breedFolder=folder=>folder==='catz'||folder==='dogz';
+ const convertPictures=createBrowserPictureConversion(converting(row=>(pictured(row?.folder)||sounded(row?.folder)&&row.plain!==true)&&row.packed!==true));
+ const breeds=converting(row=>breedFolder(row?.folder)&&row.plain!==true&&row.packed!==true),convertBreeds=createBrowserContainerConversion({...breeds,pack:bytes=>packBrowserBreedFile(bytes,keeper,{background:true}),write:(key,value,form)=>breeds.write(key,value,{jxl:form})});
+ const convert=async keys=>{await convertPictures(keys);await convertBreeds(keys);};
  // A previously selected pack still supplies saved pets when new imports are disabled.
  const protectBreedOwners=allowBreedPacks||configuration?.mods?.enabled===true;
  async function incomingBreedInventory(entries){

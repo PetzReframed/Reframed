@@ -64,6 +64,7 @@ function reactToToy(w,type){
 
 // 1110:1af4, +588, through the local-state gates. The caller continues its
 // ordinary post-response checks even when this virtual returns immediately.
+export function applyOddballzSpecialResponse(w,packet){return specialResponse(w,packet);}
 function specialResponse(w,packet){
  const {cat}=w,local=cat.sm.state;
  if(packet[2]===181||!oddballzCatOut(cat)||local===37||(local===35&&packet[1]!==18))return;
@@ -77,8 +78,9 @@ function specialResponse(w,packet){
  const trick=id>=252&&id<=281,collection=collectionResponses.get(id);
  const playWithLightSwitch=id===226||id===227||id===228;
  const strongMood=id===192||id===243; // 1110:1e34, cases c0 and f3.
- const emotionOnly=isOddballzActionOnlyResponse(id)||[203,230,231,241,244,250].includes(id);
- if(collection!==undefined||trick||emotionOnly||playWithLightSwitch||id===220||id===219||(id>=182&&id<=189)||id===191||strongMood||id===193||id===194||id===196||id===197||id===198||id===200||id===201||id===202||id===204||id===207||id===209||id===211||id===212||id===213||id===214||id===215||id===216||id===217||id===225||id===224||id===236||id===239||id===237||id===238||id===251){
+ const emotionOnly=isOddballzActionOnlyResponse(id)||[203,205,230,231,241,244,250].includes(id); // 1110:1e34 case cd joins 1f6e.
+ // 1110:1e34 (decompiled.c 68935 to 69325) has a case for every response from 182 to 301, so nothing is refused here.
+ {
   const ignoreLearning=(source===22&&[140,142,143,144,147,148,149].includes(event))||
    (source===21&&[121,123,124,125,126,133,134,139].includes(event))||
    (source===17&&[67,69,74].includes(event))||
@@ -173,6 +175,10 @@ function specialResponse(w,packet){
    next=9;
   }else if(id===217){
    clearOddballzScript(cat.being.sprite,0,cat.being.body);next=19;
+  }else if(id===199||id===218){
+   // 1110:1e34 cases c7 and da (decompiled.c 69043 and 69207): finish the script, then ignore (global 11) or
+   // blind (global 27) through the shared source tail.
+   clearOddballzScript(cat.being.sprite,0,cat.being.body);next=id===199?11:27;
   }else if(emotionOnly){
    next=26;
   }else if(id===219){
@@ -192,7 +198,6 @@ function specialResponse(w,packet){
   if(target!==0){cat.field94b3=target;setOddballzGlobal(w,next);}
   return;
  }
- throw Error('Cat event response '+packet[2]+' requires the special response receiver +588.');
 }
 
 // 2e6c..3063. Clear the live queue before Brain calls; those calls update

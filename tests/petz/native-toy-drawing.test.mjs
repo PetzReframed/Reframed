@@ -41,7 +41,7 @@ test('Star reaches actual indexed Filmstrip pixels through the shared texture ow
 
 test('Alpo filmstrip dispatch reuses the texture renderer across actors and observes live nested drawing',async()=>{
  const url=new URL('../../web/petz/native-toy-drawing.js',import.meta.url);
- const source=readFileSync(url,'utf8').replace(/from (['"])(\.\/[^'"]+)\1/g,(_,q,path)=>'from '+JSON.stringify(new URL(path,url).href))
+ const source=readFileSync(url,'utf8').replace(/from (['"])(\.\.?\/[^'"]+)\1/g,(_,q,path)=>'from '+JSON.stringify(new URL(path,url).href))
   .replace('import {createNativeTextureDrawing}','import {createNativeTextureDrawing as makeTextureDrawing}')
   .replace('import {createNativePetDrawing}','import {createNativePetDrawing as makePetDrawing}');
  const traced=source+'\nexport const built=[],petRenderers=[];function createNativeTextureDrawing(world){built.push(world);return makeTextureDrawing(world);}'

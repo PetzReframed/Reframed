@@ -12,7 +12,7 @@ export function bindOddballzPhotoLibrary(doc,win,t,getGallery,createPanel=openPa
  const opener=doc.getElementById('oddballz-photos-open'),dialog=doc.getElementById('oddballz-photos');
  if(!opener||!dialog||!win)return ()=>{};
  const status=doc.getElementById('oddballz-photos-status'),close=doc.getElementById('oddballz-photos-close');
- let panel,session=0;
+ let panel,session=0,returnTo=null;
  function dismiss(){
   if(dialog.open)dialog.close();
  }
@@ -20,11 +20,13 @@ export function bindOddballzPhotoLibrary(doc,win,t,getGallery,createPanel=openPa
  dialog.addEventListener('close',()=>{
   if(dialog.open)return;
   session++;panel?.close();panel=null;
-  const menu=opener.closest?.('details');
-  (menu&&!menu.open?menu.querySelector('summary'):opener).focus();
+  const menu=opener.closest?.('details'),back=returnTo;returnTo=null;
+  (back??(menu&&!menu.open?menu.querySelector('summary'):opener)).focus();
  });
- opener.addEventListener('click',async()=>{
+ // from: the control that asked (the Photo dialog's Gallery button); it gets the focus back at the close.
+ async function open(from=null){
   if(dialog.open)return;
+  returnTo=from;
   const started=++session;
   // A native close event may still be queued when the album is opened again.
   panel?.close();panel=null;
@@ -41,7 +43,8 @@ export function bindOddballzPhotoLibrary(doc,win,t,getGallery,createPanel=openPa
   }catch(error){
    if(started===session&&dialog.open){status.textContent=t('pictureGallery.failed',{message:String(error?.message??error)});close.hidden=false;}
   }
- });
+ }
+ opener.addEventListener('click',()=>open());
  opener.hidden=false;
- return ()=>panel?.refresh();
+ return Object.assign(()=>panel?.refresh(),{open});
 }

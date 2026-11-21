@@ -84,7 +84,7 @@ test('the page start does not wait for a JPEG XL picture: its place holds null u
  const fetch=async url=>{seen.push(url);const body=files[url];return body===null?{ok:false,status:404}:{ok:true,status:200,text:async()=>body,blob:async()=>new Blob([body])};};
  const decode=async(blob,src)=>src.endsWith('.png')?{width:1,height:1,rgba:new Uint8ClampedArray(4)}:decodeIntroPicture(blob,src);
  const pages=await loadIntroPages(fetch,decode,(...a)=>warnings.push(a[0]),{later:work=>later.push(work)});
- assert.deepEqual(Object.keys(pages).sort(),['2006','2007'],'a page with only a JPEG XL picture is kept');assert.deepEqual(pages[2006],{title:null,texts:[],paragraphs:[],pictures:[null],changelog:[{date:'2026-11-16',summary:'S',changes:[{type:'fix',message:'C'}]}]});
+ assert.deepEqual(Object.keys(pages).sort(),['2006','2007'],'a page with only a JPEG XL picture is kept');assert.deepEqual(pages[2006],{title:null,texts:[],paragraphs:[],pictures:[null],changelog:[{date:'2026-11-16',changes:[{type:'fix',message:'C'}]}]});
  assert.deepEqual(pages[2007].pictures.map(p=>p&&p.width),[1,null]);assert.equal(later.length,2);assert.ok(!seen.some(url=>url.endsWith('.jxl')),'nothing of it is fetched before the page runs the work');
  await Promise.all(later.map(work=>work()));
  assert.deepEqual([pages[2006].pictures[0].width,pages[2006].pictures[0].height],[24,10]);assert.equal(pages[2007].pictures[1],null);
@@ -181,8 +181,8 @@ test('live changelog: newest dates first, invalid or duplicate dates rejected, n
  const entry=(date,more={})=>({date,summary:' S '+date+' ',changes:[{type:'add',message:'One'},{type:'fix',message:'  Two  '},{type:'tweak',message:''}],...more}),text=value=>JSON.stringify(value);
  const said=[],kept=parseIntroChangelog(text({entries:[entry('2026-11-14'),entry('2026-11-16'),entry('2026-11-15')]}),(...a)=>said.push(a[0]));
  assert.deepEqual(kept.map(e=>e.date),['2026-11-16','2026-11-15','2026-11-14']);
- assert.deepEqual(kept[0],{date:'2026-11-16',summary:'S 2026-11-16',changes:[{type:'add',message:'One'},{type:'fix',message:'Two'}]});assert.deepEqual(said,[]);
- assert.equal(introDateLine({date:'2026-11-16',summary:'Welcome page fixes.'}),'2026-11-16 - Welcome page fixes.');
+ assert.deepEqual(kept[0],{date:'2026-11-16',changes:[{type:'add',message:'One'},{type:'fix',message:'Two'}]});assert.deepEqual(said,[]);
+ assert.equal(introDateLine({date:'2026-11-16',summary:'Welcome page fixes.'}),'2026-11-16'); //a day has no summary since 2026-11-21: an old one is not shown
  assert.equal(introDateLine({date:'2026-11-15',summary:''}),'2026-11-15');
  const bad=['1.1.0','2026-2-01','2026-02-30','0000-01-01','2026-13-01','',7,null],warned=[];
  const left=parseIntroChangelog(text({entries:[...bad.map(date=>entry(date)),entry('2026-11-16',{summary:3}),entry('2026-11-16',{changes:'x'}),entry('2026-11-16',{changes:[1]}),null,entry('2026-11-16'),entry('2026-11-16')]}),(...a)=>warned.push(a[0]));
@@ -206,7 +206,7 @@ test('changelog lines are typed and shown after their mark, as on Discord; a pla
  const text=entries=>JSON.stringify({entries}),said=[],bad=(date,change)=>({date,summary:'S',changes:[{type:'fix',message:'Fine.'},change]});
  const kept=parseIntroChangelog(text([{date:'2026-11-15',summary:'S',changes:[{type:'remove',message:' Gone. '},' Old form. ',{type:'tweak',message:'Changed.'},{type:'add',message:' '}]},
   bad('2026-11-14',{type:'feature',message:'x'}),bad('2026-11-13',{type:'fix'}),bad('2026-11-12',{type:'fix',message:3}),bad('2026-11-11',null),bad('2026-11-10',['fix','x'])]),(...a)=>said.push(a[0]));
- assert.deepEqual(kept,[{date:'2026-11-15',summary:'S',changes:[{type:'remove',message:'Gone.'},{type:'tweak',message:'Old form.'},{type:'tweak',message:'Changed.'}]}]);
+ assert.deepEqual(kept,[{date:'2026-11-15',changes:[{type:'remove',message:'Gone.'},{type:'tweak',message:'Old form.'},{type:'tweak',message:'Changed.'}]}]);
  assert.equal(said.length,5);assert.ok(said.every(w=>w.includes('unique date (YYYY-MM-DD)')));
  // Every shipped line is typed and contains player-facing text.
  for(const entry of JSON.parse(content(INTRO_CHANGELOG_FILE)).entries)for(const change of entry.changes)assert.ok(INTRO_CHANGE_TYPES.includes(change?.type)&&typeof change.message==='string'&&change.message.trim(),`${entry.date}: ${JSON.stringify(change)}`);
@@ -215,7 +215,7 @@ test('changelog lines are typed and shown after their mark, as on Discord; a pla
  const panel=createIntroWelcomeExtension({createElement:element},{page:{paragraphs:[],pictures:[],changelog:kept}});panel.parentElement={querySelector:()=>({style:{width:'708px'}})};
  panel.mount({control:id=>id===9?{style:{left:'306px',top:'374px',width:'75px',height:'23px'}}:null});
  const [version,...rows]=panel.children.find(c=>c.dataset.introChangelog).children[0].children;
- assert.equal(version.textContent,'2026-11-15 - S');
+ assert.equal(version.textContent,'2026-11-15');
  assert.deepEqual(rows.map(r=>[r.dataset.introChange,r.dataset.introChangeType,r.children.map(c=>c.textContent)]),[['true','remove',['❌ ','Gone.']],['true','tweak',['⚒️ ','Old form.']],['true','tweak',['⚒️ ','Changed.']]]);
  for(const r of rows){assert.deepEqual([r.style.paddingLeft,r.style.textIndent,r.style.whiteSpace],['1.5em','-1.5em','pre-wrap']);assert.deepEqual([r.children[0].tag,r.children[0].style.display,r.children[0].style.width,r.children[0].style.textIndent,r.children[1].tag],['span','inline-block','1.5em','0','span']);}
 });
@@ -251,7 +251,7 @@ test('the Welcome page: Files and then Discord in the button row after Play, the
  assert.equal(notes.dataset.introChangelog,'true');assert.equal(notes.className,'nd-scroll');assert.equal(notes.tabIndex,0);assert.deepEqual([notes.style.overflowY,notes.style.overflowX,notes.style.touchAction],['scroll','hidden','pan-y']);
  assert.deepEqual([notes.style.left,notes.style.top,notes.style.width,notes.style.height],['16px','172px','676px','194px'],'16 pixels in from each side of the client, 8 below the logo and 8 above the row');
  const [paragraph,...groups]=notes.children;assert.equal(paragraph.textContent,'Hello');assert.deepEqual(groups.map(g=>g.dataset.introEntry),['2026-11-16','2026-11-15']);
- assert.deepEqual(groups.map(g=>g.children.map(shown)),[['2026-11-16 - Summary 2','\u{1F195} Change a of 2','\u{1F41B} Change b of 2'],['2026-11-15 - Summary 1','\u{1F195} Change a of 1','\u{1F41B} Change b of 1']]);
+ assert.deepEqual(groups.map(g=>g.children.map(shown)),[['2026-11-16','\u{1F195} Change a of 2','\u{1F41B} Change b of 2'],['2026-11-15','\u{1F195} Change a of 1','\u{1F41B} Change b of 1']]);
  assert.deepEqual([groups[0].style.marginTop,groups[1].style.marginTop],[undefined,'8px'],'space between entries');assert.equal(groups[0].children[0].dataset.introDate,'true');assert.equal(groups[0].children[1].dataset.introChange,'true');
  // A long history (the fixture's 40 entries): every entry in the box, which keeps its size and scrolls.
  const long=mount(createIntroWelcomeExtension(doc,{page:{paragraphs:[],pictures:[null],changelog:entries(40)},files:files(true)}),controls()).children[2];

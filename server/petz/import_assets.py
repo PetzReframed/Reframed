@@ -31,7 +31,7 @@ from server.petz.native_application_ui_resources import (
     APPLICATION_UI_BUNDLE_FILE, decode_application_ui_resources, extract_application_ui_resources,
 )
 from server.petz.native_help_resources import HELP_CONTENTS_FILE, HELP_FILE, HELP_PACKET, convert_help
-from server.petz.native_petz4_breed_resources import PETZ4_BREED_BUNDLE_FILE, decode_petz4_breed_resources
+from server.petz.native_restored_breed_rows import RESTORED_BREED_ROW_FILES, decode_restored_breed_rows
 
 
 def digest(data: bytes) -> str:
@@ -70,8 +70,8 @@ def check_project_file(key: str, data: bytes) -> None:
         decode_application_ui_resources(data)
     if key == DEFAULT_CASE_SKIN:
         validate_default_case_skin(data)
-    if key == PETZ4_BREED_BUNDLE_FILE:
-        decode_petz4_breed_resources(data)
+    if key in RESTORED_BREED_ROW_FILES.values():
+        decode_restored_breed_rows(key, data)
 
 
 def load_project_assets(root: Path = ASSET_ROOT) -> AssetStore:

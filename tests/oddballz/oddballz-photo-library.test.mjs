@@ -34,6 +34,16 @@ test('Oddballz opens the shared photo-only Picture Gallery on demand and retains
  await f.refresh();assert.equal(refreshes,1);
 });
 
+test('the Photo dialog’s Gallery button opens the same gallery and gets the focus back when it closes',async()=>{
+ let options,opens=0;const gallery={remove(){}},button={focus(){this.focused=true;}};
+ const f=fixture(opts=>{options=opts;return{open(){opens++;},close(){},refresh(){}};},()=>gallery);
+ await f.refresh.open(button);
+ assert.equal(f.dialog.open,true);assert.equal(opens,1);assert.equal(options.gallery,gallery);assert.equal(options.photoAlbum,true);
+ await f.refresh.open(button);assert.equal(opens,1,'an open gallery is not opened twice');
+ options.onClose();assert.equal(f.dialog.open,false);assert.equal(button.focused,true);assert.equal(f.opener.focused,undefined);
+ await f.opener.fire('click');f.dialog.close();assert.equal(f.opener.focused,true,'the menu row takes the focus after its own opening');
+});
+
 test('reopening before the native close event retires the previous gallery panel',async()=>{
  const panels=[];
  const f=fixture(options=>{

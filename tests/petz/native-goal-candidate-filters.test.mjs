@@ -6,6 +6,7 @@ import {createNativeGoalChaseFilter} from '../../web/petz/native-goal-chase-filt
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {createNativeAdoptionStarterToyConstruction} from '../../web/petz/native-adoption-starter-toy-construction.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=n=>heap.hostServices.allocateNativePetConstruction(n);
  const actor=createNativeActorStorage(heap,alloc(0x4be4),'pet'),descriptor=createNativeHeapRecordViews(heap,alloc(0x2c)).record(0,0x2c);
@@ -106,3 +107,20 @@ test('canonical species and live subtype slots drive the original cat/dog-only g
 
 test('social cat-only peer gate rejects canonical Cursor through original IsCat and preserves unknown RTTI',()=>{const f=fixture();delete f.world.invokeNativeGoalCandidateOwnerVirtual;const cursor={execution:{field0:NATIVE_CURSOR_TABLES.root}};assert.equal(f.api.child(cursor,NATIVE_CURSOR_TABLES.root,0x14),0);assert.throws(()=>f.api.child(cursor,{...NATIVE_CURSOR_TABLES.root},0x14),/invokeUnknownNativeGoalCandidateOwnerVirtual/);});
 test('social cat-only peer gate rejects a canonical Mouse through original IsCat and IsDog and preserves unknown RTTI',()=>{const f=fixture();delete f.world.invokeNativeGoalCandidateOwnerVirtual;const mouse={execution:{field0:NATIVE_MOUSE_SPRITE_TABLES.root}};assert.equal(f.api.child(mouse,NATIVE_MOUSE_SPRITE_TABLES.root,0x14),0);assert.equal(f.api.child(mouse,NATIVE_MOUSE_SPRITE_TABLES.root,0x18),0);assert.throws(()=>f.api.child(mouse,{...NATIVE_MOUSE_SPRITE_TABLES.root},0x14),/invokeUnknownNativeGoalCandidateOwnerVirtual/);assert.throws(()=>f.api.child(mouse,NATIVE_MOUSE_SPRITE_TABLES.root,0x1c),/invokeUnknownNativeGoalCandidateOwnerVirtual/);});
+// Report RF-83FE1357: a cat's goal request had an Auto-Rolling Ball (AlpoSprite table rva 4530) as its second
+// target; GoalCatFight::Filter 5386b0 asks that target's +14, XSprite::GetIsCatz 4b2670 in every class but the pets'.
+test('cat fight filter asks a toy second target whether it is a cat and gets no (XSprite::GetIsCatz 4b2670)',()=>{
+ const f=fixture();delete f.world.invokeNativeGoalCandidateOwnerVirtual;
+ const raw=f.alloc(9*0x2c),traits=nativePetzInfoTraits(raw);traits[8].field0={address:0x5a95bc};traits[8].field4=12;f.actor.execution.field4b64={field9b0:{field0:raw}};
+ const module={container:'Toyz/Auto-Rolling Ball.toy',sha256:'6a20731506cbcf6009b419d76918a159bf1fc8fe7f5ca40e1f4eb0cf1f116516'};
+ const toyWorld={...f.heap.hostServices,nextUnixTime:()=>1,nextRandom:()=>0,getNativeNullSprite:()=>null};
+ const ball=createNativeAdoptionStarterToyConstruction(toyWorld).construct(f.alloc(0x3d1c),'autoroll',module),table=ball.execution.field0;
+ assert.deepEqual([table.module,table.rva],[module,0x4530]);
+ f.descriptor.field0={address:0x5be36c};f.parameters[4].fieldc=ball;
+ assert.equal(f.run(),0);assert.equal(f.parameters[5].field0,-1);assert.equal(f.heap.stackDiagnostics().frames,0);
+ assert.equal(f.api.child(ball,table,0x14),0);assert.equal(f.api.child(ball,table,0x18),0);
+ assert.equal(f.api.child({execution:{field0:{address:0x5b0e28}}},{address:0x5b0e28},0x14),0); // an EXE toy class (Milk Bottle) keeps the same body
+ assert.throws(()=>f.api.child(ball,table,0x1c),/invokeUnknownNativeGoalCandidateOwnerVirtual \(slot0x1c, Toyz\/Auto-Rolling Ball\.toy:rva0x4530\)/);
+ assert.throws(()=>f.api.child(ball,{module,rva:0x44fc},0x14),/invokeUnknownNativeGoalCandidateOwnerVirtual/); // its Host table is not the AlpoSprite table
+ assert.throws(()=>f.api.child(ball,{module:{container:'Catz/Calico.cat',sha256:'c7f1e52fb3a67a7388667b59614c87ebb804228fddd84609f7f8f4f09a763d30'},rva:0x3b80},0x14),/invokeUnknownNativeGoalCandidateOwnerVirtual/); // an unbound breed table has its own IsCat
+});

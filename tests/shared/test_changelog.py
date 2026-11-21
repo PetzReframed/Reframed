@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def day(message='The Case closes correctly.'):
-    return {'summary': 'Toy Case fixes.', 'changes': [{'type': 'fix', 'message': message}]}
+    return {'changes': [{'type': 'fix', 'message': message}]}
 
 
 class ChangelogTests(unittest.TestCase):
@@ -41,7 +41,7 @@ class ChangelogTests(unittest.TestCase):
         entries = changelog.read_changelog(self.directory)
         self.assertEqual([e['date'] for e in entries], ['2026-11-16', '2026-11-15'])
         self.assertEqual(entries[0]['changes'], day('Second.')['changes'])
-        self.assertTrue(all(set(e) == {'date', 'summary', 'changes'} for e in entries))
+        self.assertTrue(all(set(e) == {'date', 'changes'} for e in entries))
         self.assertEqual(before, {p.name: p.read_bytes() for p in self.directory.iterdir()})
         second.write_text(json.dumps(day('Updated.')), encoding='utf-8')
         self.assertEqual(changelog.read_changelog(self.directory)[0]['changes'], day('Updated.')['changes'])
@@ -93,14 +93,13 @@ class ChangelogTests(unittest.TestCase):
         self.assertFalse(thread.is_alive())
 
     def test_empty_malformed_duplicate_or_versioned_notes_fail(self):
-        bad = ['{', '[]', '{}', '{"summary":"a","summary":"b","changes":[]}',
+        bad = ['{', '[]', '{}', '{"changes":[],"changes":[]}', '{"summary":"a","changes":[{"type":"fix","message":"x"}]}',
                json.dumps({**day(), 'version': '1.0.0'}), json.dumps({**day(), 'bump': 'minor'}),
                json.dumps({**day(), 'date': '2026-11-16'}), json.dumps({**day(), 'changes': []}),
                json.dumps({**day(), 'changes': day()['changes'] * 2}),
                json.dumps({**day(), 'changes': [{'type': 'dev', 'message': 'x'}]}),
                json.dumps({**day(), 'changes': [{'type': 'fix', 'message': ' '}]}),
-               json.dumps({**day(), 'summary': 'x' * 1001}),
-               json.dumps(day('x' * 1001))]
+                  json.dumps(day('x' * 1001))]
         for text in bad:
             with self.subTest(text=text[:80]), self.assertRaises(changelog.ChangelogError):
                 changelog.parse_day('2026-11-16.json', text)

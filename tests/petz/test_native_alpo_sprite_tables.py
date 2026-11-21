@@ -32,7 +32,7 @@ BODIES = {  # [start, end) SHA256
 }
 
 
-def alpo_tables(path, label, exe_ordinals):
+def alpo_tables(path, label, exe_ordinals, slots=SHARED):
     """{class: (AlpoSprite table: EXE address or module rva, {slot: EXE target or 'rva0x..'})}."""
     pe = pefile.PE(str(path), fast_load=True)
     base, image = pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image()
@@ -50,7 +50,7 @@ def alpo_tables(path, label, exe_ordinals):
         table = [va for va, offset in tables if offset == displacements['AlpoSprite']]
         assert len(table) == 1, (label, name)
         targets = {}
-        for slot in SHARED:
+        for slot in slots:
             target = struct.unpack_from('<I', image, table[0] - base + slot)[0]
             if label == 'EXE':
                 targets[slot] = target
@@ -102,6 +102,31 @@ class NativeAlpoSpriteTablesTests(unittest.TestCase):
                 audited.setdefault(label, (self.digests[label], []))[1].append(row[0])
         self.assertEqual(modules, {label: (digest, sorted(rvas)) for label, (digest, rvas) in audited.items()})
         self.assertEqual((len(exe), len(modules), sum(len(r) for _, r in modules.values())), (116, 392, 496))
+
+    def test_only_pets_answer_is_cat_or_is_dog(self):
+        """Report RF-83FE1357: GoalCatFight::Filter 5386b0 asks the request's second target for +14.
+
+        It was an Auto-Rolling Ball (AlpoSprite table rva 4530). Outside PetSprite, CatSprite,
+        DogSprite and the Catz/Dogz breed classes, +14 and +18 are XSprite::GetIsCatz/GetIsDogz
+        4b2670 (xor al,al; ret)."""
+        ordinals = {s.ordinal: self.exe.OPTIONAL_HEADER.ImageBase + s.address for s in self.exe.DIRECTORY_ENTRY_EXPORT.symbols}
+        rows = {('EXE', n): row for n, row in alpo_tables(GAME / 'Petz 5.exe', 'EXE', ordinals, (0x14, 0x18)).items()}
+        for folder, pattern in (('Area', '*.env'), ('Toyz', '*.toy'), ('Clothes', '*.clo'), ('Catz', '*.cat'), ('Dogz', '*.dog')):
+            for path in sorted((GAME / 'Resource' / folder).glob(pattern)):
+                label = f'{folder}/{path.name}'
+                rows.update({(label, n): row for n, row in alpo_tables(path, label, ordinals, (0x14, 0x18)).items()})
+        pets = {key: row for key, row in rows.items()
+                if key[0].startswith(('Catz/', 'Dogz/')) or row[0] in (0x5b7e28, 0x5b88c0, 0x5b92d8)}
+        others = {key: row for key, row in rows.items() if key not in pets}
+        self.assertEqual((len(rows), len(pets), len(others)), (612, 35, 577))
+        self.assertEqual({(row[1][0x14], row[1][0x18]) for row in others.values()}, {(0x4b2670, 0x4b2670)})
+        self.assertEqual(self.exe.get_data(0xb2670, 3).hex(), '32c0c3')
+        self.assertTrue(all(row[1] != {0x14: 0x4b2670, 0x18: 0x4b2670} for row in pets.values()))
+        ball = {name: row[0] for (label, name), row in rows.items() if label == 'Toyz/Auto-Rolling Ball.toy'}
+        self.assertEqual(ball, {'Sprite_Ball_A1': 0x4530})
+        self.assertEqual(self.digests['Toyz/Auto-Rolling Ball.toy'], '6a20731506cbcf6009b419d76918a159bf1fc8fe7f5ca40e1f4eb0cf1f116516')
+        text = (ROOT / 'web' / 'petz' / 'native-goal-candidate-filters.js').read_text(encoding='utf-8')
+        self.assertEqual(text.count("isNativeAlpoSpriteTable(table)&&!/^(Catz|Dogz)\\//.test(table.module?.container??''))return 0;"), 1)
 
     def test_the_reported_family_room_table_is_the_window(self):
         rows = {name: row[0] for (label, name), row in self.classes.items() if label == 'Area/Family Room.env'}

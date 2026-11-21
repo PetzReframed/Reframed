@@ -52,7 +52,7 @@ def key(entry):
 
 def date_cards(entry, link=None):
     """Keep each card's exact entries beside its display text for per-message receipts."""
-    cards, text, changes = [], entry['summary'], []
+    cards, text, changes = [], '', []
     for change in entry['changes']:
         block = f'{MARKS[change["type"]]} {change["message"]}'
         joined = text + ('\n\n' if not changes and not cards else '\n') + block if text else block
@@ -92,10 +92,7 @@ def build_messages(entries, link=None):
 
 def choose(shown, state):
     known = {key(line) for receipt in state['deliveries'] for line in receipt['entries']}
-    # A date's summary heads only the post that carries all of its lines. Lines added to a date already announced are
-    # posted without it: the summary describes the earlier lines, not the new ones.
-    return [{**entry, 'changes': remaining, 'summary': entry['summary'] if len(remaining) == len(entry['changes']) else ''}
-            for entry in reversed(shown)
+    return [{**entry, 'changes': remaining} for entry in reversed(shown)
             if (remaining := [line for line in entry['changes'] if key({'date': entry['date'], **line}) not in known])]
 
 

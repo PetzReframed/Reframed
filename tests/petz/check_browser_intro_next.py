@@ -7,7 +7,7 @@ opens the invitation in a new tab by click and by touch, and the Files button, w
 and lists a pet and a song stored before Run, as in the game (closed again, the page goes on); the page is larger than
 its template, centred in the game area, its row centred; its logo is drawn two thirds as large and the box below it,
 16 pixels in from the sides and 8 above the row, shows the changelog
-(combined from web/content/changelog/), every entry "<date> - <summary>" with its change lines, with a classic
+(combined from web/content/changelog/), every entry headed by its date with its change lines, with a classic
 scroll bar; each line after its type's mark, the Discord announcement's (tools/shared/publish_changelog_discord.py), in a
 column of its own: the shipped lines with their own types, the fixture's plain-string lines as tweaks. A 40-entry
 changelog (a fixture, given through a browser route) scrolls inside the box by the wheel, the
@@ -66,7 +66,7 @@ def wav(samples=400):
  data=bytes(128+(i*7)%64 for i in range(samples))
  return b'RIFF'+struct.pack('<I',36+len(data))+b'WAVEfmt '+struct.pack('<IHHIIHH',16,1,1,8000,8000,1,8)+b'data'+struct.pack('<I',len(data))+data
 # A changelog of 40 entries (a fixture, not the shipped file), newest first.
-HISTORY=json.dumps({'entries':[{'date':(date(2026,11,16)-timedelta(days=i)).isoformat(),'summary':f'Summary of day {40-i}','changes':[f'Change {k} of day {40-i}' for k in range(1,4)]} for i in range(40)]})
+HISTORY=json.dumps({'entries':[{'date':(date(2026,11,16)-timedelta(days=i)).isoformat(),'changes':[f'Change {k} of day {40-i}' for k in range(1,4)]} for i in range(40)]})
 
 PHONE="""d=>{const box=e=>{const r=e.getBoundingClientRect();return[Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)];},client=d.querySelector('canvas').parentElement,marker=d.querySelector('[data-native-control-id="6000"]'),canvas=client.querySelector(':scope > canvas'),progress=document.querySelector('p[role=status][aria-live=polite]:not([data-game-status])');
  let picture=null;if(marker){const c=canvas.getBoundingClientRect(),k=c.width/parseFloat(canvas.width),x=parseFloat(marker.style.left),y=parseFloat(marker.style.top);picture=[Math.round(c.left+x*k),Math.round(c.top+y*k),Math.round(parseFloat(marker.style.width)*k),Math.round(parseFloat(marker.style.height)*k)];}
@@ -165,7 +165,7 @@ def history(browser,runtime,out):
    if name=='phone':page.wait_for_timeout(400)
    row=dialog.evaluate(READ);notes=row['notes'];box=dialog.locator('[data-intro-changelog]');top=lambda:box.evaluate('n=>n.scrollTop')
    assert notes and len(notes['entries'])==40 and notes['entries'][0]=='0.40.0' and notes['entries'][-1]=='0.1.0' and notes['overflowY']=='scroll' and notes['className']=='nd-scroll' and notes['bar']>=12,notes
-   assert notes['scroll'][0]>3*notes['scroll'][1] and row['version']['text']=='2026-11-16 - Summary of day 40',row
+   assert notes['scroll'][0]>3*notes['scroll'][1] and row['version']['text']=='2026-11-16',row
    typed=typed_lines(dialog,[('tweak',f'Change {k} of day {40-i}') for i in range(40) for k in range(1,4)])  # plain strings: tweaks
    d=row['dialog'];assert notes['box'][1]+notes['box'][3]<=min(b['box'][1] for b in row['buttons'].values() if b['shown'])+1 and d[1]+d[3]<=options.get('viewport',{'height':900})['height'],row
    steps={};b=box.bounding_box()

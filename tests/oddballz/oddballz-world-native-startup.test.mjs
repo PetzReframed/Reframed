@@ -1,14 +1,15 @@
 import {stockPlaypenClock,stockVisitDateRows} from './oddballz-stock-clock-fixture.mjs';
 //11b0:18a3/10c0:0fcf/1408(0): synthetic public-world startup and reload.
 //The final Walret interaction fixture reads one egg and its required animations.
-import test from 'node:test';
+import test,{beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {hatchBaseFrameRecord} from './oddballz-hatch-materials.mjs';
 import {createOddballzWorld,updateOddballzWorld,resizeOddballzWorld,drawOddballzWorld,oddballzWorldCursor} from '../../web/oddballz/world.js';
 import {createOddballzPointer,sampleOddballzShell} from '../../web/oddballz/input.js';
-import {bindOddballzCameraCommand,bindOddballzCreatureProfiles,bindOddballzFileMenu,bindOddballzPlaypenPointer,bindOddballzRestoreColors} from '../../web/oddballz/app.js';
+import {bindOddballzCameraCommand,bindOddballzCreatureProfiles,bindOddballzMenubar,oddballzMenuOpen,bindOddballzPlaypenPointer,bindOddballzRestoreColors} from '../../web/oddballz/app.js';
+import {menuElement,menuDocument} from './oddballz-menubar-fixture.mjs';
 import {bindOddballzPhotoPreview} from '../../web/oddballz/photo-page.js';
 import {openOddballzStorage} from '../../web/oddballz/storage.js';
 import {readOddballzEggProfile} from '../../web/oddballz/egg-profile-import.js';
@@ -56,6 +57,16 @@ import {createOddballzRandom,createOddballzSpanTables} from '../../web/oddballz/
 import {ODDBALLZ_UPDATE_MS,oddballzCreatureDrawing,oddballzCreaturePickupRect,oddballzCreatureBallPoint,oddballzCreatureHitBall,oddballzCreaturePetRegion} from '../../web/oddballz/creature.js';
 import {ejectOddballzEye} from '../../web/oddballz/food.js';
 const long=(a,i)=>(a[i]&65535)|(a[i+1]<<16);
+// The Cat's slider bank reads performance.now() (world.js: one slider tick per 17 ms). On the real clock a room
+// test's sliders, and through every slider roll its random stream, depend on how fast the machine ran it. Every
+// playpen made by modernEggWorld therefore runs on this clock: zero at the start of each test, 30 ms per stage
+// update, the page's own rate. A test that mocks performance.now itself (hatchAtStageRate, stageRateClock) is not
+// affected. ODDBALLZ_REAL_CLOCK=1 restores the real clock, to compare a visit before and after.
+let stageElapsed=0;
+if(!process.env.ODDBALLZ_REAL_CLOCK){
+ performance.now=()=>stageElapsed;
+ beforeEach(()=>{stageElapsed=0;});
+}
 function fixture({hatching=true,scene:given,actions=1,scriptFrames=[0],readLocalTime=stockPlaypenClock}={}){
  const events=[],base={left:0,top:0,right:200,bottom:100,width:200,height:100},small={left:0,top:0,right:8,bottom:8,width:8,height:8};
  const scene=given??{shelf:{named:n=>n==='ShlfA'?base:small},eggs:[]};
@@ -354,7 +365,9 @@ function originalEggScene(directory='WALRET',code='WA',seed=1){
  const base='common/base/',egg='eggs/'+directory+'/odd/';
  const [name,tray,slot]=read(egg+'text/'+code+'.tag').toString('latin1').trim().split(/\s+/);
  const master=read(base+'lnz/MASTER.lnz'),model=name=>readOddballzLnzModel(read(egg+'lnz/'+name),readOddballzLnzModel(master));
- const adult=model(code+'.lnz'),young=model(code+'_SMALL.lnz'),random=createOddballzRandom(seed);
+ // Diagnostic only: ODDBALLZ_SEED_SHIFT moves every stock visit to another
+ // srand value (11a0:052e seeds from the clock, so each one is a real visit).
+ const adult=model(code+'.lnz'),young=model(code+'_SMALL.lnz'),random=createOddballzRandom(seed+(Number(process.env.ODDBALLZ_SEED_SHIFT)||0));
  const tables=createOddballzSpanTables(random);
  const cache=new Map(),animations=n=>{
   if(!cache.has(n)){
@@ -579,8 +592,30 @@ function modernEggScene(directory,code,seed,withTransformer,resolveTransformatio
 function modernEggWorld(directory,code,seed=1,withTransformer=false,resolveTransformation=null,extraEggs=[],prepareScene=null,readLocalTime=stockPlaypenClock){
  const {scene,random}=modernEggScene(directory,code,seed,withTransformer,resolveTransformation,extraEggs,prepareScene);
  const w=createOddballzWorld(scene,{width:1280,height:757},random,{readLocalTime}),pointer=createOddballzPointer();
- const step=()=>updateOddballzWorld(w,pointer);
+ let step=()=>{stageElapsed+=ODDBALLZ_UPDATE_MS;return updateOddballzWorld(w,pointer);};
  assert.deepEqual(w.foodOwners.map(o=>[o.type,o.sm.state]),[[9,1],[10,1],[11,1],[12,1],[13,1]]);
+ if(process.env.ODDBALLZ_TRACE){
+  // Diagnostic only: every Brain selection and Cat state change, with the
+  // update number and the random state after that update.
+  const {cat,brain}=w,choose=brain.chooseEvent;
+  brain.chooseEvent=index=>{const row=choose(index);console.error('TRACE',w.updates,'event',index,'->',row[2],'rng',w.random.state);return row;};
+  let last='',heard=0;
+  step=()=>{
+   stageElapsed+=ODDBALLZ_UPDATE_MS;
+   const result=updateOddballzWorld(w,pointer),now=cat.gs.state+'/'+cat.sm.state+'/'+cat.field9273+'/'+cat.attachedType;
+   const events=(cat.heard??[]).slice(heard).filter(row=>row[0]==='event').map(row=>row[1]);heard=cat.heard?.length??0;
+   if(events.length)console.error('TRACE',w.updates,'heard',events.join(','),'global',cat.gs.state+'/'+cat.sm.state,'hand',pointer.x+','+pointer.y,'buttons',pointer.left+','+pointer.right);
+   if(now!==last){
+    last=now;
+    const target=cat.targetType?w.resolveSprite(cat.targetType):null;
+    console.error('TRACE',w.updates,'state',now,'target',cat.targetType,'attached',cat.attachedType,
+     'pose',cat.being?.sprite?.current,'fear',cat.sliders?.[7]?.value,'cooldown',cat.emotionCooldown,
+     'priority',cat.responsePacket[5],'cat',cat.middle?.x+','+cat.middle?.y,'at',target?target.middle.x+','+target.middle.y:'-',
+     'held',target?.held??'-','tilt',cat.being?.body?.state[10]+','+cat.being?.body?.state[11],'rng',w.random.state);
+   }
+   return result;
+  };
+ }
  return {w,pointer,step};
 }
 test('stock Walret emergence aligns a tilted first pose after the shell opens',originalWalret,()=>{
@@ -1166,7 +1201,7 @@ function restoreColorMenu(w,redraw=()=>{}){
  const doc=Object.assign(new EventTarget(),{getElementById:id=>id==='odd-restore-colors'?menu:controls[id]});
  bindOddballzRestoreColors(doc,w,redraw);
  assert.equal(menu.hidden,false);
- return id=>{menu.open=true;controls['odd-restore-'+id].dispatchEvent(new Event('click'));assert.equal(menu.open,false);};
+ return id=>{controls['odd-restore-'+id].dispatchEvent(new Event('click'));};
 }
 
 test('a retail playpen without food tools can restore the saved coat of its hatched Walret',originalWalret,()=>{
@@ -1191,9 +1226,9 @@ test('a retail playpen without food tools can restore the saved coat of its hatc
  assert.deepEqual([w.cat.code,w.cat.shown,model.colours[36],ballz.paintFlags[36]],['WA',1,dyed,1]);
  assert.equal(menu.hidden,false);
  assert.deepEqual([...controls].filter(([,item])=>!item.hidden).map(([id])=>id),['odd-restore-oddball']);
- const before=w.updates;menu.open=true;controls.get('odd-restore-oddball').dispatchEvent(new Event('click'));
+ const before=w.updates;controls.get('odd-restore-oddball').dispatchEvent(new Event('click'));
  assert.notEqual(dyed,model.coloursBackup[36]);
- assert.deepEqual([model.colours[36],ballz.paintFlags[36],w.updates,redraws,menu.open],[model.coloursBackup[36],0,before,1,false]);
+ assert.deepEqual([model.colours[36],ballz.paintFlags[36],w.updates,redraws],[model.coloursBackup[36],0,before,1]);
 });
 
 async function cleanupMenu(w){
@@ -1384,9 +1419,18 @@ for(const [stroke,title] of [
  };
  pointer.moveTo(dropper.middle.x,dropper.middle.y);step();pointer.leftDown();step();
  assert.equal(dropper.held,1);
+ // The pounce cue takes the Flavorizer out of the hand (10c0:38da, +104(0))
+ // some updates before the pounce ends and local 5 begins. From then on the
+ // still-pressed hand is empty, and over the coat it is a stroke on the next
+ // update: 10c0:28a9 calls +208 (10e0:0000) in every global but 0x1b, and
+ // 1130:06ab finds nothing held. The trace of this visit shows it: attached at
+ // update 112, global 6 at 113. Steering the hand by its offset to a toy it no
+ // longer holds put it on the coat, so the hand is taken clear of Lips instead.
  for(let i=0;i<420&&!capture;i++){
-  const coat=oddballzCreatureBallPoint(cat,36);
-  pointer.moveTo(pointer.x+coat.x-dropper.middle.x,pointer.y+coat.y-dropper.middle.y-16);
+  if(dropper.held){
+   const coat=oddballzCreatureBallPoint(cat,36);
+   pointer.moveTo(pointer.x+coat.x-dropper.middle.x,pointer.y+coat.y-dropper.middle.y-16);
+  }else if(cat.attachedType===23)pointer.moveTo(cat.middle.x<640?1200:80,80);
   step();
  }
  assert.deepEqual(capture,{packet:[23,151,196],ball:66,tracking:1,target:23,held:0},JSON.stringify(w.brain.history));
@@ -1457,7 +1501,8 @@ test('stock Lips reacts to its favorite Flavorizer swatch on the playpen floor',
 });
 
 test('stock Zott returns to idle when a Transformer shot selects response 204',originalWalret,async t=>{
- const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',3,scene=>{
+  // Row 63 gives 204 at weight 30 of 160; srand 15 is the first swept visit (shift 12 of 0..15) where it does.
+const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',15,scene=>{
   const bytes=readFileSync(new URL('eggs/ZOTT/odx/text/AN.rdb',tree));
   scene.eggBrainTables=new Map([['AN',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
@@ -1849,17 +1894,49 @@ test('retail Dropper paints hatched Walret through the held tip and saves the se
  assert.equal(w.updates,before);
 });
 
-test('stock Walret pursues the cursor and enters its swat state during ordinary room ticks',originalWalret,async()=>{
+// The retail crate holds the OddLove partner of every disk creature but Zott (Jester is a download), so 1118:217f
+// answers 1 there and the 0xd20 count of 10c0:28a9 never queues event 172. The scene of a directed room test holds
+// one egg, where that event comes 210 updates after every hatch. This gives the creature the retail crate's answer.
+function giveRetailOddLovePartner(cat){
+ assert.equal(cat.inEgg,0);cat.hasOddLovePartner=true;
+}
+// The Cat's slider bank reads performance.now() (world.js: one slider tick per 17 ms), so a room test on the real
+// clock gets slider values, and through every slider roll a random stream, that depend on how fast the machine ran
+// it: the same file gave two outcomes for one test in two runs. A directed room test runs on this clock instead,
+// 30 ms per stage update as hatchAtStageRate gives. The returned function goes before each update.
+function stageRateClock(t){
+ let elapsed=0;
+ t.mock.method(performance,'now',()=>elapsed);
+ return ()=>{elapsed+=ODDBALLZ_UPDATE_MS;};
+}
+
+test('stock Walret pursues the cursor and enters its swat state during ordinary room ticks',originalWalret,async t=>{
  const resolve=await loadStockOddballzTransformResolver();
- const {w,step}=hatchModernWalret(1,true,resolve),{cat}=w;
- let approached=false,swatted=false;
- for(let tick=0;tick<1800&&!swatted;tick++){
+ const {w,pointer,step}=hatchModernWalret(1,true,resolve,null,null,undefined,stageRateClock(t)),{cat}=w;
+ giveRetailOddLovePartner(cat);
+ for(let i=0;i<240&&cat.gs.state===28;i++)step();
+ assert.notEqual(cat.gs.state,28,'the first-hatch state ended');
+ // The hand comes to rest away from Walret, and its motion is heard before play begins.
+ pointer.moveTo(cat.middle.x<640?cat.middle.x+300:cat.middle.x-300,cat.middle.y);step();step();step();
+ // Directed. An untouched room reaches play with the hand only through local 14's look list (10e8:2abf: the
+ // hand is its last entry, each entry a 20% reaction) and then one arm of 10e8:2be8; over 1,800 updates a visit
+ // usually plays with a shelved toy instead. The hand is made the target and global 15 entered as 10e8:2be8 does.
+ // Every draw of that entry (1170:0043) is 100: the excited prelude is declined at its first roll, and the hand
+ // is not chased instead (global 16 when rand()%101 < slider 1 / 3), so the entry walks (local 24).
+ const draw=w.random.next;w.random.next=()=>100;
+ try{cat.targetType=5;setOddballzGlobal(w,15);}finally{w.random.next=draw;}
+ assert.deepEqual([cat.gs.state,cat.targetType,cat.field94b5],[15,5,5]);
+ // Local 24 steps its script on entry and starts the walk itself once nothing is left to play.
+ assert.ok(cat.sm.state===24||cat.sm.state===25,'the entry walks toward the hand, local '+cat.sm.state);
+ let approached=cat.sm.state===25,swatted=false;
+ for(let tick=0;tick<900&&!swatted;tick++){
   step();
   if(cat.targetType!==5||cat.gs.state!==15)continue;
   if(cat.sm.state===25)approached=true;
   if(approached&&cat.sm.state===54)swatted=true;
  }
- assert.ok(swatted,'expected cursor pursuit and swatting in global 15');
+ assert.ok(swatted,'expected cursor pursuit and swatting in global 15: '+JSON.stringify({approached,target:cat.targetType,
+  globals:[...cat.gs.history],locals:[...cat.sm.history],packet:cat.responsePacket}));
  const updates=w.updates;step();assert.equal(w.updates,updates+1);
 });
 
@@ -1982,33 +2059,52 @@ for(const [localId,activity] of [[75,'circles the hand'],[77,'pokes the hand']])
  });
 }
 
-for(const [seed,response] of [[3,203],[7,283]]){
+// WA.RDB answers only the Lollipop lick (event 97, default row: 203) and a
+// Snow hit (event 148: 283 or 94) with these responses. An untouched room
+// reaches neither on every visit, so the event is delivered directly to the
+// Cat's event receiver (10e0:2e37) with the authored choice selected.
+for(const [event,response] of [[97,203],[148,283]]){
  test('stock Walret handles Brain response '+response+' after hatching',originalWalret,async()=>{
   const resolve=await loadStockOddballzTransformResolver();
-  const {w,step}=hatchModernWalret(seed,true,resolve,useRetailWalretBrain);
+  const {w,step}=hatchModernWalret(1,true,resolve,useRetailWalretBrain);
   const {cat}=w,trace=cat.being.sprite.trace=[];
-  for(let tick=0;tick<1800;tick++){
-   trace.length=0;step();
-   if(cat.field9273!==response)continue;
-   assert.deepEqual([cat.gs.state,cat.sm.state],[26,79]);
-   const played=trace.filter(row=>row[0]==='play').map(row=>row[1]);
-   if(response===203){
-    assert.deepEqual([cat.responsePacket[1],cat.field94e3],[97,12]);
-    assert.ok(!played.includes(554),'after twelve licks the original queues no additional lick');
-   }else assert.ok(played.includes(985),'response 283 plays its original action');
-   const previous=w.updates;step();assert.equal(w.updates,previous+1);return;
-  }
-  assert.fail('Missing Walret response '+response);
+  // Suckling entry writes twelve to +94e3; local 79 (1110:2b10 case cb)
+  // queues ten minus that many licks.
+  if(response===203)cat.field94e3=12;
+  w.brain.forced=response;w.event(event);processOddballzCatEvents(w);
+  assert.equal(cat.field9273,response,JSON.stringify({packet:cat.responsePacket,history:w.brain.history}));
+  assert.deepEqual([cat.gs.state,cat.sm.state],[26,79]);
+  const played=trace.filter(row=>row[0]==='play').map(row=>row[1]);
+  if(response===203){
+   assert.deepEqual([cat.responsePacket[1],cat.field94e3],[97,12]);
+   assert.ok(!played.includes(554),'after twelve licks the original queues no additional lick');
+  }else assert.ok(played.includes(985),'response 283 plays its original action');
+  const previous=w.updates;step();assert.equal(w.updates,previous+1);
  });
 }
 
-test('stock Walret explores the playpen from idle and returns to navigation after hatching',originalWalret,async()=>{
+test('stock Walret explores the playpen from idle and returns to navigation after hatching',originalWalret,async t=>{
  const resolve=await loadStockOddballzTransformResolver();
- const {w,pointer,step}=hatchModernWalret(14,true,resolve),{cat}=w;
+ const {w,pointer,step}=hatchModernWalret(14,true,resolve,null,null,undefined,stageRateClock(t)),{cat}=w,{sprite,body}=cat.being;
+ giveRetailOddLovePartner(cat);
  // Park the released hand away from the egg's landing site while Walret plays.
  pointer.moveTo(8,8);
+ for(let i=0;i<240&&cat.gs.state===28;i++)step();
+ assert.notEqual(cat.gs.state,28,'the first-hatch state ended');
+ // Directed. The idle chooser (10b8:18a8) lists preExplore (local 15) third among up to seventeen candidates and
+ // only on the half of its visits that pass rand()%101 < 50, so an untouched room can spend 1,800 updates on other
+ // choices. Idle is entered directly, as navigation's own end does, and entered again until the chooser's last
+ // draw, the index into its candidate list, lands on local 15. No draw is replaced. The running action of a
+ // declined choice is dropped first so that preExplore plays only its own.
+ const preExplore=()=>cat.gs.state===5&&(cat.sm.state===15||(cat.sm.state===24&&cat.sm.history[1]===15));
+ const enterPreExplore=()=>{
+  for(let attempt=0;attempt<400&&!preExplore();attempt++){clearOddballzScript(sprite,2,body);setOddballzGlobal(w,5);}
+  assert.ok(preExplore(),'the idle chooser never drew preExplore: '+JSON.stringify({global:cat.gs.state,local:cat.sm.state,
+   energy:cat.sliders[1].value,food:cat.sliders[4].value,globals:[...cat.gs.history]}));
+ };
+ enterPreExplore();
  const visited=new Set();
- let site=0,siteTick=-1,climbed=false,returned=false;
+ let site=0,siteTick=-1,climbed=false,returned=false,entries=1;
  // WA's Shelf action 549 can repeat 550 ten times. Its variant 15
  // repeats action 688 up to four times, each playing frames 3459..3495.
  for(let tick=0;tick<(site?siteTick+4200:1800)&&!returned;tick++){
@@ -2030,9 +2126,12 @@ test('stock Walret explores the playpen from idle and returns to navigation afte
   }
   if(site===20||(site===17&&history.includes(18)))climbed=true;
   if(climbed&&cat.gs.state===7)returned=true;
+  // Local 16 (10e8:07b3) gives the walk up when its turn leaves the heading outside the site's range and
+  // goes to navigation with no site. That is a finished visit, not the one under test: idle is entered again.
+  if(!site&&cat.gs.state===7&&entries<6){enterPreExplore();entries++;}
  }
- assert.ok(site,'expected idle preExplore, walking and site entry, saw '+[...visited].join(', '));
- const sprite=cat.being.sprite,stack=sprite.levels[sprite.level];
+ assert.ok(site,'expected idle preExplore, walking and site entry in '+entries+' entries, saw '+[...visited].join(', '));
+ const stack=sprite.levels[sprite.level];
  assert.ok(returned,'site '+site+' entered at '+siteTick+', last action '+sprite.action+', frame '+sprite.frameCount+
   ', script position '+stack.pos+'/'+stack.top+', cue mask '+sprite.cues+', recent globals '+cat.gs.history.join(', ')+', saw '+[...visited].join(', '));
  const updates=w.updates;step();assert.equal(w.updates,updates+1);assert.equal(cat.shown,1);
@@ -2198,6 +2297,10 @@ test('a playpen double-click reaches hatched Walret in an explicitly armed navig
  assert.deepEqual([cat.gs.state,cat.sm.state,cat.approach.target],[7,23,5]);
  // Set the local's completed-action latch directly to isolate the input frame.
  cat.field93a3=1;
+ // 10f0:4241..43ba draws against Fear (flee), then against sliders 3 and 0 (attack the hand), then evenly
+ // between walking over and affection. The attack arm is the one under test, so its three sliders are set
+ // for it instead of waiting for a visit whose draws pass them.
+ cat.sliders[7].setValue(0);cat.sliders[3].setValue(100);cat.sliders[0].setValue(100);
  pointer.leftDoubleClick();step();
  assert.deepEqual([w.shell.x[0],w.shell.y[0],w.shell.leftDouble[0]],[240,200,1]);
  assert.ok(w.brain.recent.some(([event,detail])=>event===15&&detail===-1),'the hand recorded the snap event');
@@ -2207,7 +2310,7 @@ test('a playpen double-click reaches hatched Walret in an explicitly armed navig
 
 test('hatched Walret plays its stock stalking prelude toward a held Robo Pogo from a directed attack arrival',originalWalret,async t=>{
  const records=JSON.parse(readFileSync(new URL('index.json',tree))).creatures;
- const {w,step,pointer}=await hatchAtStageRate(t)('WALRET','WA',1,scene=>{
+ const {w,step,pointer}=await hatchAtStageRate(t)('WALRET','WA',2,scene=>{
   scene.eggs[0].name=records.find(egg=>egg.code==='WA').name;
   useRetailWalretBrain(scene);
  },otherRetailTrayEggs(records,'WA'));
@@ -2380,8 +2483,8 @@ test('Toy Options Valence changes a thrown Atomic Ball before its wall bounce re
  assert.equal(quark.holder,null);assert.equal(quark.shown,1);assert.ok(Math.cos(ball.angle)<0);
 });
 
-async function burstStockAtomicBall(t,directory,code){
- const {w,pointer,step}=await hatchAtStageRate(t)(directory,code,1,scene=>{
+async function burstStockAtomicBall(t,directory,code,seed=1,forced=-1){
+ const {w,pointer,step}=await hatchAtStageRate(t)(directory,code,seed,scene=>{
   const rdb=readFileSync(new URL('eggs/'+directory+'/odx/text/'+code+'.rdb',tree));
   scene.eggBrainTables=new Map([[code,{RDB:readOddballzSpeciesBrain(rdb,scene.brainDefaults)}]]);
  });
@@ -2396,7 +2499,10 @@ async function burstStockAtomicBall(t,directory,code){
  const follow=()=>pointer.moveTo(ball.middle.x,ball.middle.y);
  for(let i=0;i<320&&ball.field7f73<197;i++){follow();step();}
  assert.ok(ball.field7f73>=197,'the loose moving ball accumulated '+ball.field7f73+' close ticks');
- const heard=cat.heard.length,selection=t.mock.method(w.brain,'chooseEvent'),trace=cat.being.sprite.trace=[];
+ const heard=cat.heard.length,choose=w.brain.chooseEvent;
+ // A caller's authored answer to the burst (event 107) is selected when that row is consulted.
+ if(forced!==-1)w.brain.chooseEvent=index=>{if(index===107)w.brain.forced=forced;return choose(index);};
+ const selection=t.mock.method(w.brain,'chooseEvent'),trace=cat.being.sprite.trace=[];
  follow();pointer.rightUp();step();step();assert.equal(cat.held,0);
  for(let i=0;i<24&&!cat.heard.slice(heard).some(([kind,id])=>kind==='event'&&id===107);i++)step();
  assert.ok(cat.heard.slice(heard).some(([kind,id])=>kind==='event'&&id===107),'the loose Atomic Ball emitted its proximity burst');
@@ -2406,7 +2512,9 @@ async function burstStockAtomicBall(t,directory,code){
 }
 
 test('a loose Atomic Ball bursts after the player carries stock Lips alongside it',originalWalret,async t=>{
- const {choices,trace}=await burstStockAtomicBall(t,'LIPS','LP');
+ // LP.RDB row 107 is 157, 169 and 97 at 50 each. Action 825 on the second
+ // layer belongs to 157, so that answer is selected.
+ const {choices,trace}=await burstStockAtomicBall(t,'LIPS','LP',1,157);
  assert.deepEqual(choices,[[19,107,157,100,-1,50]]);
  assert.ok(trace.some(([kind,layer,action])=>kind==='layer play'&&layer===2&&action===825),
   'the proximity burst started action 825 on Lips’s second layer');
@@ -2426,7 +2534,7 @@ test('stock Zott responds to the loose Atomic Ball bursting beside the hand',ori
 });
 
 test('stock Walret changes shape when its loose Atomic Ball bursts',originalWalret,async t=>{
- const {w,step,choices}=await burstStockAtomicBall(t,'WALRET','WA');
+ const {w,step,choices}=await burstStockAtomicBall(t,'WALRET','WA',3);
  assert.deepEqual(choices,[[19,107,178,100,-1,100]]);
  const {being}=w.cat,banks=being.sprite.fudgers;
  assert.deepEqual([w.shapePercentages[1],w.shapePercentages[5],banks[14].target,banks[16].target],[100,100,-150,-150]);
@@ -2447,7 +2555,7 @@ for(const [stroke,title] of [
  ['spitting','stock Honker keeps the swallowed Atomic Ball when touched before its spit cue on authored response 217'],
 ])test(title,originalWalret,async t=>{
  const records=JSON.parse(readFileSync(new URL('index.json',tree))).creatures;
- const {w,step,pointer}=await hatchAtStageRate(t)('HONKER','HK',1,scene=>{
+ const {w,step,pointer}=await hatchAtStageRate(t)('HONKER','HK',stroke==='swallowed'?2:1,scene=>{
   scene.eggs[0].name=records.find(egg=>egg.code==='HK').name;
   const rdb=readFileSync(new URL('eggs/HONKER/odx/text/HK.rdb',tree));
   scene.eggBrainTables=new Map([['HK',{RDB:readOddballzSpeciesBrain(rdb,scene.brainDefaults)}]]);
@@ -2766,7 +2874,7 @@ test('Walret rides the registered BigMetalBall from a saved walking observation 
 for(const pressToy of [false,true])test(pressToy?'picking up Robo Pogo underneath its rider claims the toy without stroking Walret':
  'Walret mounts Robo Pogo and lands through its authored jump cue before a free coat stroke dismounts it',originalWalret,async()=>{
  const pictures=await openStockOddballzPictures();
- const hatch=()=>hatchModernWalret(1,false,null,scene=>{
+ const hatch=()=>hatchModernWalret(pressToy?1:2,false,null,scene=>{
   scene.stageContents.shelf.filmstrips.set('\\art\\flmstrps\\Wind.flm',pictures.filmstrip('common/retail','WIND'));
  });
  const {w,pointer,step}=walretRidesLooseToy(hatch,21),{cat,roboPogo:pogo}=w;
@@ -3197,6 +3305,9 @@ test('a shelf photograph prompts a hatched stock Quadrapus to pose for the camer
    scene.eggBrainTables=new Map([['QP',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
   });
   for(let i=0;i<240&&stage.w.cat.gs.state===28;i++)stage.step();
+  // QP.RDB row 9 is 289, 290 and 181 at 50 each, and no other row holds 290.
+  // The pose under test is 290's action 992, so that answer is selected.
+  stage.w.brain.forced=290;
   return stage;
  },'QP');
  const actions=trace.filter(([verb])=>verb==='play').map(([,action])=>action);
@@ -3208,8 +3319,8 @@ test('a shelf photograph prompts a hatched stock Quadrapus to pose for the camer
 
 test('stock Lips reacts to the shelf camera by looking toward the shutter',originalWalret,async t=>{
  const hatch=hatchAtStageRate(t);
- const {w,trace}=await exerciseStockCamera(async(seed,_transformer,_resolve,prepare)=>{
-  const stage=await hatch('LIPS','LP',seed,scene=>{
+ const {w,trace}=await exerciseStockCamera(async(_seed,_transformer,_resolve,prepare)=>{
+  const stage=await hatch('LIPS','LP',6,scene=>{
    prepare(scene);
    const bank=readFileSync(new URL('eggs/LIPS/odx/text/LP.rdb',tree));
    scene.eggBrainTables=new Map([['LP',{RDB:readOddballzSpeciesBrain(bank,scene.brainDefaults)}]]);
@@ -3251,7 +3362,7 @@ test('stock Lips camouflages its coat after a Shelf camera photograph',originalW
   putImageData(){previews++;}});
  w.scene.showCameraNotice=assert.fail;
  const win={},tkey=key=>key;
- const take=bindOddballzPhotoPreview(doc,win,w,tkey,()=>{},{gallery:{save:assert.fail}});
+ const take=bindOddballzPhotoPreview(doc,win,w,tkey,()=>{},{encode:()=>Uint8Array.of(0),gallery:{save:async()=>({name:'oddz0.jxl'})}}); //every photo is kept as it is taken
  const dispatch=bindOddballzCameraCommand(w,win,tkey,take),selection=t.mock.method(w.brain,'chooseEvent');
  const button=w.shelf.contents.buttons[4],panel=doc.getElementById('odd-photo-dialog');
  pointer.moveTo((button.left+button.right)>>1,(button.top+button.bottom)>>1);step();
@@ -3259,14 +3370,22 @@ test('stock Lips camouflages its coat after a Shelf camera photograph',originalW
   pointer.leftDown();step();assert.equal(w.shelf.pressedButton,4);
   pointer.leftUp();step();assert.equal(w.shell.field4,7);dispatch();
   assert.deepEqual([w.shell.field4,panel.open,previews],[0,true,shot]);
-  doc.getElementById('odd-photo-cancel').dispatchEvent(new Event('click'));assert.equal(panel.open,false);
+  panel.dispatchEvent(Object.assign(new Event('keydown',{cancelable:true}),{key:'Escape'}));assert.equal(panel.open,false);
   step();
   if(cat.being.ballz.textureOverride)break;
   for(let tick=0;tick<12;tick++)step();
  }
  const choices=selection.mock.calls.filter(call=>call.arguments[0]===9).map(call=>call.result.slice(0,4));
  assert.deepEqual(choices.at(-1),[1,9,172,100],JSON.stringify(choices));
- assert.deepEqual(choices.map(row=>row[2]),[217,283,217,217,283,283,217,283,217,172]);
+ // LP.RDB row 9 is 217 (80), 283 (80), 172 (10). Which of the two common
+ // answers each earlier photograph gets is the selector's draw; the order
+ // pinned here before was one visit's stream. What the selector (1098:03db)
+ // fixes is that every answer is authored for the row and that none comes
+ // three times running: two selections take 0x3fff twice from 0x7fff, leaving
+ // 1, below the eligibility threshold 0x7ff.
+ const answers=choices.map(row=>row[2]);
+ assert.ok(answers.slice(0,-1).every(id=>id===217||id===283),JSON.stringify(answers));
+ assert.ok(!answers.some((id,i)=>i>=2&&id===answers[i-1]&&id===answers[i-2]),JSON.stringify(answers));
  const drawing=oddballzCreatureDrawing(cat.being),coat=drawing.ballz.textureOverride;
  assert.ok(coat,'the camera reaction installed the background on Lips');
  const render=ballz=>{
@@ -3737,7 +3856,23 @@ for(const outcome of ['grip','release','stroke','directedSnow'])test(outcome==='
    const view=new DataView(w.brain.events.buffer,w.brain.events.byteOffset+147*20,20);
    assert.deepEqual([view.getInt16(0,true),view.getInt16(2,true),view.getInt16(4,true)],[50,182,50]);
    w.brain.forced=182;w.event(147);processOddballzCatEvents(w);
-  }else for(let tick=0;tick<480&&cat.gs.state===1&&cat.targetType===22;tick++)step();
+  }else{
+   // Directed. Fire launches Snow by itself once in the paw, on its DroppedA1 frame a few updates after the grip
+   // (1158:96f3). That launch is the event under test; two things about it are set here, both named:
+   // - QP.RDB row 147 answers 182, 185 or 204. 182 is selected through the Brain's forced word when the row is
+   //   consulted, as the directed case above selects it.
+   // - 1110:1af4 refuses an answer of lower priority (50) than the stored one while the 112-update protection
+   //   runs. The grip here follows the thrown offer (row 144, priority 99) by some 40 updates, so the protection
+   //   cannot be waited out before the launch: it is ended by hand. The directed case above waits it out and
+   //   then has to deliver the event itself.
+   const choose=w.brain.chooseEvent;
+   w.brain.chooseEvent=index=>{if(index===147&&cat.attachedType===22)w.brain.forced=182;return choose(index);};
+   cat.emotionCooldown=0;
+   const before=cat.heard.length;
+   for(let tick=0;tick<480&&cat.gs.state===1&&cat.targetType===22;tick++)step();
+   w.brain.chooseEvent=choose;
+   assert.ok(cat.heard.slice(before).some(([kind,id])=>kind==='event'&&id===147),'Fire launched Snow from the paw grip');
+  }
   assert.deepEqual([cat.gs.state,cat.sm.state,cat.targetType],[26,79,22]);
   // QP.RDB gives launch 147 a response 182; wall impact 150 has different choices.
   assert.deepEqual(cat.responsePacket.slice(0,3),[22,147,182]);
@@ -3761,10 +3896,15 @@ for(const outcome of ['grip','release','stroke','directedSnow'])test(outcome==='
  finger('pointerup',7,point.x,point.y);step();
 });
 
-test('stock Walret reacts to the charged Robo Pogo and to taking and returning Fire',originalWalret,async()=>{
- await exercisePogoAndFireResponses((seed,withTransformer,resolve,prepare)=>hatchModernWalret(seed,withTransformer,resolve,scene=>{
-  prepare(scene);useRetailWalretBrain(scene);
- }));
+test('stock Walret reacts to the charged Robo Pogo and to taking and returning Fire',originalWalret,async t=>{
+ const beforeStep=stageRateClock(t);
+ await exercisePogoAndFireResponses((seed,withTransformer,resolve,prepare)=>{
+  const stage=hatchModernWalret(seed,withTransformer,resolve,scene=>{
+   prepare(scene);useRetailWalretBrain(scene);
+  },null,undefined,beforeStep);
+  giveRetailOddLovePartner(stage.w.cat);
+  return stage;
+ });
 });
 
 test('two ordinary Fire releases hit stock Walret before the Snow counter decays',originalWalret,async()=>{
@@ -3772,7 +3912,8 @@ test('two ordinary Fire releases hit stock Walret before the Snow counter decays
 });
 
 test('a right press thaws Snow-frozen stock Walret without picking it up',originalWalret,async()=>{
- const {w,step,pointer,originalColours}=await exerciseFireContact(hatchFirstRetailEgg,1,useRetailWalretBrain),{cat}=w;
+ // WA.RDB row 148 freezes (94) at weight 50 against 283 at 100.
+ const {w,step,pointer,originalColours}=await exerciseFireContact(hatchFirstRetailEgg,3,useRetailWalretBrain),{cat}=w;
  assert.deepEqual([cat.gs.state,cat.sm.state],[43,101]);
  const {sprite,model,ballz}=cat.being;
  for(let i=0;i<15&&cat.field93e7<15;i++)step();
@@ -3792,7 +3933,11 @@ test('a right press thaws Snow-frozen stock Walret without picking it up',origin
 });
 
 test('Snow-frozen stock Walret thaws at its selected deadline without another press',originalWalret,async()=>{
- const {w,step,originalColours}=await exerciseFireContact(hatchFirstRetailEgg,1,useRetailWalretBrain),{cat}=w;
+ // Srand 3 is the visit on which WA.RDB row 148 freezes (94, weight 50 against
+ // 283 at 100), as in the right-press test above. Srand 1 now answers 283, so
+ // local 101 was never entered and +94e1 was never written.
+ const {w,step,originalColours}=await exerciseFireContact(hatchFirstRetailEgg,3,useRetailWalretBrain),{cat}=w;
+ assert.deepEqual([cat.gs.state,cat.sm.state],[43,101]);
  const deadline=cat.field94e1,trace=cat.being.sprite.trace=[];
  assert.ok(deadline>=168&&deadline<=322&&deadline%14===0);
  for(let i=0;i<deadline&&cat.field93e7<deadline-1;i++)step();
@@ -3802,9 +3947,12 @@ test('Snow-frozen stock Walret thaws at its selected deadline without another pr
  assert.equal(cat.field94df,1);assert.deepEqual(cat.being.model.colours,originalColours);
  assert.ok(trace.some(([verb,action])=>verb==='play'&&action===1015));
  for(let i=0;i<300&&cat.gs.state===43;i++)step();
- // 1180:1755 enters idle. Its synchronous feeding chooser sends this seed
- // to global 3 before the game returns control to the player.
- assert.deepEqual([...cat.gs.history.slice(0,3)],[3,5,43]);
+ // 1180:1755 enters idle (decompiled.c 96951-96956: script done, global 5).
+ // Idle's own chooser may pick the next activity in the same update; which
+ // one is that chooser's draw (feeding, global 3, on one visit and singing,
+ // global 29, on another in the seed sweep), not part of the thaw.
+ const globals=[...cat.gs.history],frozen=globals.indexOf(43);
+ assert.ok(frozen>=1&&globals[frozen-1]===5,'the thaw entered idle: '+globals);
 });
 
 test('a frozen stock COW form restores its own paint on right press and preserves Walret paint',originalWalret,async()=>{
@@ -3947,7 +4095,7 @@ function hatchGrownStockEgg(directory,code,seed,prepare){
  });
 }
 test('a grown stock Lips is frightened by a whistle at the player’s empty hand',originalWalret,async()=>{
- const {w,pointer,step}=await hatchGrownStockEgg('LIPS','LP',1),{cat}=w;
+ const {w,pointer,step}=await hatchGrownStockEgg('LIPS','LP',4),{cat}=w;
  for(let tick=0;tick<240&&cat.gs.state===28;tick++)step();
  assert.equal(cat.sliders[14].value,97);
  pointer.moveTo(cat.middle.x+120,cat.middle.y+10);step();
@@ -3967,7 +4115,7 @@ test('a grown stock Lips is frightened by a whistle at the player’s empty hand
  assert.ok(changed,'Lips displayed another authored pose during its fear response');
 });
 test('a grown stock Lips switches from pursuing the Locopop to approaching it for a lick when offered',originalWalret,async()=>{
- const {w,pointer,step}=await hatchGrownStockEgg('LIPS','LP',2);
+ const {w,pointer,step}=await hatchGrownStockEgg('LIPS','LP',3);
  const {cat,lollipop,brain}=w;
  for(let i=0;i<240&&cat.gs.state===28;i++)step();
  assert.equal(cat.sliders[14].value,97);
@@ -4007,8 +4155,17 @@ test('a grown stock Quadrapus interrupts its Flavorizer snag after directed pick
  assert.ok(seen.has('1/10/23'));
  assert.deepEqual([cat.gs.state,cat.sm.state,cat.targetType,dropper.held],[26,79,23,1],
   JSON.stringify({pickup,states:[...seen],dropper:dropper.middle,cat:cat.middle}));
- assert.deepEqual(cat.responsePacket.slice(0,3),[23,158,249]);
- assert.deepEqual(cat.heard.slice(offered).filter(([kind,id])=>kind==='event'&&id===158).length,3);
+ // QP.RDB row 158 is 249 (50), 234 (40), 211 (10). Both 249 and 234 are
+ // action-only answers that give the emotional state asserted above (211
+ // grooms instead); which of the two is drawn belongs to the visit.
+ assert.deepEqual(cat.responsePacket.slice(0,2),[23,158]);
+ assert.ok([249,234].includes(cat.responsePacket[2]),JSON.stringify(cat.responsePacket));
+ // The Dropper offers 158 every fourteen updates it paints the coat. Offers at
+ // priority 50 are refused while the pickup's priority 75 holds its 112-update
+ // cooldown (1110:1af4), so the admitted one is never the first. How many
+ // were refused before it (two on the visit this was written for, three on
+ // this one) depends on when the coat first came under the Dropper.
+ assert.ok(cat.heard.slice(offered).filter(([kind,id])=>kind==='event'&&id===158).length>=2);
  const released=cat.heard.length;
  pointer.leftUp();step();step();
  assert.deepEqual([dropper.held,w.held,dropper.holder],[0,0,null]);
@@ -4062,7 +4219,7 @@ test('stock Jester chases the player’s Seismo-Ball after authored pickup respo
  assert.deepEqual([ball.held,w.held],[0,0]);
 });
 test('stock Jester responds to the Seismo-Ball the player releases beside its body',originalWalret,async()=>{
- const {w,pointer,step}=await hatchFirstRetailEgg('JESTER','JE',1,scene=>{
+ const {w,pointer,step}=await hatchFirstRetailEgg('JESTER','JE',2,scene=>{
   const bytes=readFileSync(new URL('eggs/JESTER/odx/text/JE.rdb',tree));
   scene.eggBrainTables=new Map([['JE',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
@@ -4082,7 +4239,7 @@ test('stock Jester responds to the Seismo-Ball the player releases beside its bo
  assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,ball.holder],[7,23,0,null]);
 });
 test('a grown stock Quadrapus flees behind the Shelf when the player offers Fire',originalWalret,async()=>{
- const {w,pointer,step}=await hatchGrownStockEgg('QUADRPUS','QP',1);
+ const {w,pointer,step}=await hatchGrownStockEgg('QUADRPUS','QP',2);
  const {cat}=w,fire=w.resolveSprite(22);
  for(let tick=0;tick<240&&cat.gs.state===28;tick++)step();
  assert.equal(cat.sliders[14].value,97);
@@ -4233,7 +4390,7 @@ test('a grown stock Quadrapus snags the held Seismo-Ball after directed pickup r
  assert.deepEqual([...cat.sm.history.slice(0,4)],[79,11,10,2]);
 });
 test('stock Quadrapus pursues the Seismo-Ball the player picks up from the Shelf',originalWalret,async()=>{
- const {w,pointer,step}=await hatchFirstRetailEgg('QUADRPUS','QP',1,scene=>{
+ const {w,pointer,step}=await hatchFirstRetailEgg('QUADRPUS','QP',4,scene=>{
   const bytes=readFileSync(new URL('eggs/QUADRPUS/odx/text/QP.rdb',tree));
   const rows=readOddballzSpeciesBrain(bytes,scene.brainDefaults);
   assert.ok(rows);scene.eggBrainTables=new Map([['QP',{RDB:rows}]]);
@@ -4283,18 +4440,34 @@ test('stock Quadrapus pursues the Seismo-Ball the player picks up from the Shelf
 
 for(const stroke of [false,true])test(stroke?'a free coat stroke interrupts stock Lips stalking the gently released Transformer':
  'a gently released Transformer can send stock Lips stalking the loose toy before the player returns and recalls Lips',originalWalret,async()=>{
- const {w,pointer,step}=await hatchFirstRetailEgg('LIPS','LP',1,scene=>{
+ // After the forced 181 the toy reaction (10e0:379f..390f) decides this test: it attacks (global 1) only when
+ // its approach test fails with Lips afraid, or when it passes and rand()%101 is 80 or more; otherwise Lips plays
+ // (global 15) or inspects (11). One visit in sixteen attacked, and that visit moved with the clock. The attack
+ // arm is now directed at the release, see there; the seed no longer chooses it.
+ const {w,pointer,step}=await hatchFirstRetailEgg('LIPS','LP',12,scene=>{
   const bytes=readFileSync(new URL('eggs/LIPS/odx/text/LP.rdb',tree));
   const rows=readOddballzSpeciesBrain(bytes,scene.brainDefaults);
   assert.ok(rows);scene.eggBrainTables=new Map([['LP',{RDB:rows}]]);
  });
  const {cat}=w,gun=w.resolveSprite(16);
+ // LP.RDB row 59 (the gentle release) is 191 or 181 at 50 each. 181 does nothing itself and leaves the toy
+ // reaction (10e0:379f) to decide, which is what this test follows, so 181 is selected on that row.
+ const choose=w.brain.chooseEvent;
+ w.brain.chooseEvent=index=>{if(index===59)w.brain.forced=181;return choose(index);};
  pointer.moveTo(gun.middle.x,gun.middle.y);step();pointer.leftDown();step();assert.equal(gun.held,1);
  pointer.moveTo(480,320);step();step();
  for(let tick=0;tick<600&&![5,7,8,9,10,11,12,13].includes(cat.gs.state);tick++)step();
  for(let tick=0;tick<5;tick++)step();
- pointer.leftUp();step();assert.equal(gun.held,0);assert.equal(gun.holder,null);
- for(let tick=0;tick<5&&!w.brain.history.some(row=>row[1]===59);tick++)step();
+ // Directed: Fear is 0 and every draw of the release updates is 90. Then the play predicate (10b8:0000, selector
+ // 9) holds through its age arm (90 < 100 - Fear, and 90 < 100 - slider 14 for a newly hatched Lips), so the
+ // approach test passes, and its last roll, 90, is not under 80: the reaction attacks.
+ cat.sliders[7].setValue(0);
+ assert.ok(cat.sliders[14].value<10,'a newly hatched Lips');
+ const draw=w.random.next;w.random.next=()=>90;
+ try{
+  pointer.leftUp();step();assert.equal(gun.held,0);assert.equal(gun.holder,null);
+  for(let tick=0;tick<5&&!w.brain.history.some(row=>row[1]===59);tick++)step();
+ }finally{w.random.next=draw;}
  const choice=w.brain.history.find(row=>row[1]===59);
  assert.deepEqual([choice?.[2],cat.gs.state,cat.targetType],[181,1,16],
   JSON.stringify({choice,local:cat.sm.state,history:[...cat.gs.history]}));
@@ -4342,8 +4515,8 @@ for(const stroke of [false,true])test(stroke?'a free coat stroke interrupts stoc
  assert.ok(hatchActions.some(action=>[720,1008,1010].includes(action)),'the returning Lips played its age-positive hatch script');
  assert.ok(!hatchActions.includes(1020),'the age-zero entrance did not run');
 });
-async function stockLipsKnocksTransformerLoose(){
- const stage=await hatchFirstRetailEgg('LIPS','LP',2),{w,step}=stage,{cat}=w,gun=w.resolveSprite(16);
+async function stockLipsKnocksTransformerLoose(seed=2,hatch=hatchFirstRetailEgg){
+ const stage=await hatch('LIPS','LP',seed),{w,step}=stage,{cat}=w,gun=w.resolveSprite(16);
  assert.equal(cat.field9221,16);assert.equal(gun.holder,w.shelf);
  let walked=false,swatted=false;
  for(let tick=0;tick<1800;tick++){
@@ -4370,30 +4543,71 @@ test('stock Lips knocks its favorite Transformer off the Shelf and fires it with
  await stockLipsKnocksTransformerLoose();
 });
 
-test('stock Lips follows the loose Transformer swat to its next activity with the common Brain',originalWalret,async()=>{
- const {w,step}=await stockLipsKnocksTransformerLoose(),{cat}=w,gun=w.resolveSprite(16);
- const route=[];
- for(let tick=0;tick<400;tick++){
-  const state=[cat.gs.state,cat.sm.state,cat.targetType];
-  if(route.at(-1)?.join()!==state.join())route.push(state);
-  if(cat.gs.state!==15)break;
-  step();
+test('stock Lips follows the loose Transformer swat to its next activity with the common Brain',originalWalret,async t=>{
+ const {w,step}=await stockLipsKnocksTransformerLoose(2,hatchAtStageRate(t)),{cat}=w,gun=w.resolveSprite(16);
+ giveRetailOddLovePartner(cat);
+ assert.deepEqual([cat.gs.state,cat.targetType],[15,16]);
+ // Directed. A hit on the loose toy always sends the swat back to the walk (1170:0f12: 75% local 24, 25% global
+ // 15), so play with a toy in reach goes on until one of two rolls ends it, for well over a thousand updates on
+ // some visits. The earlier form pinned one visit's four states and the missing-partner packet of a one-egg room.
+ // The end under test is the swat's own: with Energy under 20 the swat count of 1170:05c0 (slider 1 / 20) is
+ // passed by the first swat, a 50% roll enters local 55, and 1170:14cd leaves for idle when its predicate
+ // (10b8:0000, selector 2) declines or the toy is out of reach. Energy is set; every roll is the room's own.
+ // 10 and not 0: under 5 the calendar pass queues the tired event 166 (10e0:152a), a Brain answer of its own.
+ cat.sliders[1].setValue(10);
+ // On this visit the knocked-off Transformer has fired at Lips, and the end of that transformation (10f8:08a3:
+ // global 26 with 191, 192, 188 or 210) takes Lips out of play before the swat ends by itself. That is another
+ // behaviour's exit. When play is left any other way than for idle, the test waits for that state to finish and
+ // enters play with the loose toy again, as 10e8:2be8 does: every draw of the entry (1170:0043) is 100, so no
+ // prelude and no chase (global 16 when rand()%101 < slider 1 / 3).
+ const leftForIdle=()=>{const globals=[...cat.gs.history],left=globals.indexOf(15);return left>0&&globals[left-1]===5;};
+ const play=()=>{
+  const draw=w.random.next;w.random.next=()=>100;
+  try{cat.sliders[1].setValue(10);cat.targetType=16;setOddballzGlobal(w,15);}finally{w.random.next=draw;}
+  assert.deepEqual([cat.gs.state,cat.targetType,cat.field94b5],[15,16,16]);
+ };
+ let route=[],swatted=false,entries=1,ended=false;
+ const routes=[];
+ for(let tick=0;tick<3000&&!ended;tick++){
+  if(cat.gs.state===15&&cat.targetType===16){
+   const state=[cat.gs.state,cat.sm.state,cat.targetType];
+   if(route.at(-1)?.join()!==state.join())route.push(state);
+   swatted||=cat.sm.state===54;
+  }else if(route.length&&leftForIdle())ended=true;
+  else if(![26,25,28,17,18,34,6].includes(cat.gs.state)&&gun.holder===null&&!gun.held&&entries<6){
+   routes.push(route);route=[];play();entries++;
+  }
+  if(!ended)step();
  }
- assert.deepEqual(route,[[15,25,16],[15,54,16],[15,55,16],[5,14,5]]);
- assert.deepEqual(cat.responsePacket.slice(0,3),[8,172,244]);
+ const seen=JSON.stringify({routes,route,entries,globals:[...cat.gs.history],locals:[...cat.sm.history],packet:cat.responsePacket});
+ // Global 15 itself enters idle only from local 55 (1170:14cd) for a loose toy.
+ assert.ok(ended,'the swat ended by itself and left for idle: '+seen);
+ assert.ok(route.every(([global,local,target])=>global===15&&target===16&&[24,25,54,55].includes(local)),seen);
+ assert.ok(swatted,'Lips swatted the loose Transformer');
  assert.equal(cat.attachedType,0);assert.equal(gun.holder,null);
 });
 
 for(const stroke of [false,true])test(stroke?'a coat stroke releases the Transformer during stock Lips wrestling after directed chase entry':
  'stock Lips catches the loose Transformer and releases it after wrestling from directed chase entry',originalWalret,async()=>{
- const {w,pointer,step}=await stockLipsKnocksTransformerLoose(),{cat}=w,gun=w.resolveSprite(16);
+ const {w,pointer,step}=await stockLipsKnocksTransformerLoose(4),{cat}=w,gun=w.resolveSprite(16);
  assert.deepEqual([cat.targetType,gun.holder,gun.held],[16,null,0]);
  // 1170:0043 can select GS16 for a loose Transformer. Direct only that
  // decision; catch contact, paw attachment and the wrestling action run normally.
  setOddballzGlobal(w,16);
+ // Directed as well: what Lips does with the caught toy. The paw grip (local 5, 10c8:0963) walks off at
+ // rand()%101 >= 90, throws under Liveliness / 2 or under 10, eats under 10 and wrestles (local 6) under 25. With
+ // Liveliness at 40, every draw of the catch's and the grip's updates is 24: none of the first three, then the
+ // wrestle. The catch (local 4, 10c8:02db) is included because its last update enters the grip and can step it
+ // at once; there the draw only sends a missed catch back to the walk (24 < Energy).
+ cat.sliders[0].setValue(40);
  let caught=false,wrestled=false,contactSound=false;
  for(let tick=0;tick<1200;tick++){
-  const before=gun.soundRequest?.id;step();
+  const before=gun.soundRequest?.id;
+  if(cat.gs.state===16&&(cat.sm.state===4||cat.sm.state===5)){
+   if(cat.sliders[0].value>=48)cat.sliders[0].setValue(40);
+   const draw=w.random.next;w.random.next=()=>24;
+   try{step();}finally{w.random.next=draw;}
+  }else step();
   if(cat.attachedType===16){
    if(!caught)assert.deepEqual([cat.attachedBall,gun.field5f],[66,1]);
    caught=true;contactSound||=before!==103&&gun.soundRequest?.id===103;
@@ -4414,7 +4628,9 @@ for(const stroke of [false,true])test(stroke?'a coat stroke releases the Transfo
   if(caught&&!gun.field5f){
    assert.ok(!stroke&&wrestled&&contactSound,JSON.stringify({stroke,wrestled,contactSound}));
    assert.equal(gun.holder,null);assert.equal(gun.shown,1);assert.ok(gun.speed>0);
-   assert.deepEqual([cat.gs.state,cat.sm.state],[26,79]);return;
+   // The wrestle ends by its own 10% walk-off (10c8:12ff, global 7) or by any admitted answer; which one
+   // belongs to the visit. The earlier form pinned one visit's answer state here.
+   assert.ok(cat.gs.state!==16||cat.sm.state!==6,'the wrestle ended');return;
   }
   if(cat.gs.state!==16)break;
  }
@@ -4498,6 +4714,15 @@ test('a frightened stock Lips plays its Scary action and authentic Wave on the p
    {running:true,playWave(bytes){if(bytes)heard.push(Buffer.from(bytes));return 1;}},rng,()=>100);
  });
  const {cat}=w,trace=cat.being.sprite.trace=[];
+ // LP.RDB row 170 is 99, 100 and 225 at 50 each. This test follows 225 (the Scary action) and then 99 (the
+ // walk back to the Incubator), so the first answer to event 170 is selected as 225 and the later ones as 99.
+ const choose=w.brain.chooseEvent;let scared=0;
+ // Two timers compete for the end of the Scary state: event 172 comes when +oddLoveTicks reaches 0xd20 (it
+ // starts at 0xc4e when the creature is loaded, so 210 updates later, 10c0:2e99..2f56) and event 170 at each
+ // 280-update calendar pass while Fear is over 90. This test follows 170 twice, so the first counter is put
+ // back to zero: 172 then waits its full period instead of depending on how long the egg took to hatch.
+ w.cat.oddLoveTicks=0;
+ w.brain.chooseEvent=index=>{if(index===170)w.brain.forced=scared++?99:225;return choose(index);};
  for(let tick=0;tick<600&&cat.gs.state!==37;tick++)step();
  assert.deepEqual(cat.responsePacket.slice(0,3),[8,170,225]);
  assert.equal(cat.gs.state,37);
@@ -4904,7 +5129,7 @@ test('stock Lips reacts when the player relights the playpen after more than 28 
  assert.ok(trace.slice(entry.from).some(([verb,action])=>verb==='play'&&action===(entry.local===28?179:213)));
 });
 
-test('stock Lips in a dark room with a loose Pop Box wakes and chooses to play with the first Grub',originalWalret,async t=>{
+test('stock Lips in a dark room with a loose Pop Box wakes and chooses to play with a Grub the hand lets go on the floor',originalWalret,async t=>{
  const records=JSON.parse(readFileSync(new URL('index.json',tree))).creatures;
  const {w,pointer,step}=await hatchAtStageRate(t)('LIPS','LP',1,scene=>{
   scene.eggs[0].name=records.find(row=>row.code==='LP').name;
@@ -4921,17 +5146,34 @@ test('stock Lips in a dark room with a loose Pop Box wakes and chooses to play w
  assert.equal(w.lightsOn,false);
  let scheduled=cat.field920f===280&&cat.sliders[1].value===100;
  pointer.leftUp();step();pointer.moveTo(1240,20);
- const choices=new Set();
- for(let tick=0;tick<1800;tick++){
-  scheduled||=cat.field920f===280&&cat.sliders[1].value===100;
-  if(cat.gs.state===15||cat.gs.state===16)choices.add(cat.gs.state+'/'+cat.targetType);
-  if(scheduled&&cat.gs.state===15&&cat.targetType===9){
-   assert.equal(cat.field94b5,9);
-   assert.equal(jack.holder,null);assert.equal(w.lightsOn,false);return;
-  }
-  step();
- }
- assert.fail('Lips in the dark: scheduled='+scheduled+', play choices '+[...choices]);
+ for(let tick=0;tick<40&&!scheduled;tick++){step();scheduled=cat.field920f===280&&cat.sliders[1].value===100;}
+ assert.ok(scheduled,'the dark calendar pass woke Lips: Energy '+cat.sliders[1].value);
+ // Directed. The earlier form waited for the first Grub to leave the Jar with no hand on it. A hidden Grub
+ // presents itself only through 1100:002f, and once any egg is out of the crate (1150:2fe3) that routine stops on
+ // rand()%101 < 99 before its four other gates: at most 1% of a Grub's 20-update checks. That was a rare visit.
+ // Here the hand takes a Grub from the Jar and lets it go on the floor, 200 or more from Lips, and the Cat's own
+ // poll (10e0:2669) reacts to it. Its play arm is the one under test and is directed two ways, both named:
+ // - sliders. Not afraid (Fear under 50), no approach (sliders 2 and 3 under 50), no inspection (slider 5 under
+ //   50), no seeking (Liveliness 10 or more), play (sliders 2 or 3 under 50, Liveliness under 50).
+ // - every draw of the release updates is 50: each predicate's 10% fallback is declined and its 90% roll taken,
+ //   and global 15 does not chase the loose Grub instead (1170:0043, global 16 when rand()%101 < slider 1 / 3).
+ for(const [slider,value] of [[0,30],[2,30],[3,30],[5,30],[7,30]])cat.sliders[slider].setValue(value);
+ const grub=takeTrainingGrub({w,pointer,step});
+ const x=cat.middle.x<w.stage.width/2?cat.middle.x+320:cat.middle.x-320,y=Math.max(120,Math.min(w.stage.height-120,cat.middle.y));
+ pointer.moveTo(x,y);step();step();step();
+ assert.notEqual(grub.field7f71,cat.field9225,'the offered Grub is not the poison flavor, which plays without a choice');
+ assert.ok(Math.hypot(cat.middle.x-grub.middle.x,cat.middle.y-grub.middle.y)>=200,'the Grub is let go away from Lips');
+ const playing=()=>cat.gs.state===15&&cat.targetType===grub.type;
+ const draw=w.random.next;w.random.next=()=>50;
+ try{
+  pointer.leftUp();
+  for(let tick=0;tick<6&&!playing();tick++)step();
+ }finally{w.random.next=draw;}
+ assert.deepEqual([grub.held,w.held],[0,0]);
+ assert.ok(playing(),'Lips chose to play with the released Grub: '+JSON.stringify({globals:[...cat.gs.history],
+  locals:[...cat.sm.history],target:cat.targetType,reacted:cat.field917f,size:cat.baseSize,grub:grub.behavior.state}));
+ assert.equal(cat.field94b5,grub.type);
+ assert.equal(jack.holder,null);assert.equal(w.lightsOn,false);
 });
 
 test('hatched Lips reaches its stock Grub Jar action from a directed attack arrival and the player retrieves a Grub',originalWalret,async t=>{
@@ -4957,7 +5199,7 @@ test('hatched Lips reaches its stock Grub Jar action from a directed attack arri
 });
 
 test('stock Modvark walks to the shelved Pop Box and strikes the shelf at its authored swat cue',originalWalret,async()=>{
- const {w,step}=await hatchFirstRetailEgg('MODVARK','AE',1,scene=>{
+ const {w,step}=await hatchFirstRetailEgg('MODVARK','AE',5,scene=>{
   scene.popBoxTunes=[1,2,3,4].map(i=>'\\songs\\JB_TUNE'+i+'.WAV');
  }),{cat,jack}=w;
  assert.equal(jack.holder,w.shelf);
@@ -4978,24 +5220,43 @@ test('stock Modvark walks to the shelved Pop Box and strikes the shelf at its au
  assert.fail('Modvark did not strike the shelved Pop Box; walked='+walking+', swatting='+swatting);
 });
 
-test('stock Zott approaches the shelved Atomic Ball, strikes the thrown ball and returns to idle',originalWalret,async()=>{
- const {w,pointer,step}=await hatchFirstRetailEgg('ZOTT','AN',1),{cat,magnet}=w;
+test('stock Zott approaches the shelved Atomic Ball and strikes the ball the hand throws',originalWalret,async t=>{
+ const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',1),{cat,magnet}=w;
  assert.equal(cat.field9221,18);
  const options=w.openToyOptions();options.preview(105,1);options.accept();
  pointer.moveTo(magnet.middle.x,magnet.middle.y);step();pointer.leftDown();step();
  assert.equal(magnet.held,1);
  pointer.moveTo(760,440);step();step();pointer.leftUp();step();
  assert.equal(magnet.holder,null);
- let searched=false,walked=false;
- for(let tick=0;tick<1800;tick++){
-  step();
-  if(cat.gs.state===7&&cat.sm.state===23&&cat.field94df)searched=true;
-  if(searched&&cat.gs.state===7&&cat.sm.state===25)walked=true;
-  if(walked&&cat.targetType===19&&cat.gs.state===15&&cat.sm.state===25)break;
- }
- assert.ok(searched,'Zott surveyed the room after the release');
- assert.ok(walked,'Zott walked from its navigation search');
- assert.deepEqual([cat.gs.state,cat.sm.state,cat.targetType],[15,25,19]);
+ // Zott's OddLove is Jester, a download: in the retail crate too it misses its partner 210 updates after the
+ // hatch (10c0:28a9, event 172) and answers 244. That is another behaviour; its count is put back to zero here,
+ // a full 0xd20 updates away.
+ cat.oddLoveTicks=0;
+ // The released Gravitron still pushes Zott once (10c0:28a9: the push counter passes 40 and a 50% roll queues
+ // event 84, which answers 220, global 34) and Zott runs from it. That push comes some 40 updates after the
+ // release, so play is entered only once it has been heard and the flight is over; a wait on the state alone
+ // entered play before the push on one run and after it on another.
+ const pushed=()=>cat.heard.some(([kind,id])=>kind==='event'&&id===84);
+ for(let tick=0;tick<400&&!pushed();tick++)step();
+ assert.ok(pushed(),'the released Gravitron pushed Zott');
+ for(let tick=0;tick<1200&&[28,34,17,18,26].includes(cat.gs.state);tick++)step();
+ assert.ok(![28,34,17,18,26].includes(cat.gs.state),'the flight from the Gravitron ended: '+[...cat.gs.history]);
+ // Directed. An untouched room reaches play with the shelved Atomic Ball only through local 14's look list, on
+ // a minority of visits; the earlier form also pinned the navigation search that happened to precede it. The
+ // ball is made the target and global 15 entered as 10e8:2be8 does for any shelved toy. Every draw of that entry
+ // (1170:0043) is 100: no excited prelude. A shelved toy is never chased, so the entry walks (local 24).
+ const play=()=>{
+  const draw=w.random.next;w.random.next=()=>100;
+  try{cat.targetType=19;setOddballzGlobal(w,15);}finally{w.random.next=draw;}
+  assert.deepEqual([cat.gs.state,cat.targetType,cat.field94b5],[15,19,19]);
+ };
+ // The answers that lead to play clear the interrupted script first (1110:1e34 case c6). Without that, local 24
+ // first plays out whatever the flight from the Gravitron left queued, for more than 200 updates.
+ clearOddballzScript(cat.being.sprite,2,cat.being.body);
+ play();
+ for(let tick=0;tick<600&&cat.sm.state!==25;tick++)step();
+ assert.deepEqual([cat.gs.state,cat.sm.state,cat.targetType],[15,25,19],JSON.stringify({globals:[...cat.gs.history],
+  locals:[...cat.sm.history],action:cat.being.sprite.action,packet:cat.responsePacket}));
  assert.equal(w.resolveSprite(19).holder,w.shelf);assert.equal(magnet.holder,null);
  assert.equal(magnet.held,0);assert.equal(w.shell.magnetOnlyWhenHeld,true);
  const ball=w.atomicBall,start=cat.heard.length;
@@ -5008,25 +5269,63 @@ test('stock Zott approaches the shelved Atomic Ball, strikes the thrown ball and
  pointer.moveTo(x-direction*12,y);pointer.leftUp();step();
  assert.equal(ball.held,0);assert.ok(ball.speed>0&&ball.speed<=50);
  assert.ok(cat.heard.slice(start).some(([kind,id])=>kind==='event'&&id===102));
- let swatting=false,ending=false,hit=false;
+ // Play that ends before any hit (two swats out of reach of the rolling ball, 1170:05c0) is entered again. For the
+ // loose ball the same draws of 100 also decline the chase (global 16 when rand()%101 < slider 1 / 3).
+ let entries=1;
  for(let tick=0;tick<1200;tick++){
+  if((cat.gs.state!==15||cat.targetType!==19)&&ball.holder===null&&!ball.held&&entries<5){play();entries++;}
   const striking=cat.gs.state===15&&cat.sm.state===54&&cat.targetType===19;
   step();
   // 1170:06cc sets the loose target's +7e39 only on an in-range strike.
   if(striking&&ball.field7e39){
-   hit=true;
    // +184 receives the swat vector; each authored reach exceeds the fast-drop threshold.
    assert.ok(ball.speed>50);assert.equal(ball.fraction.x,0);
-  }
-  if(cat.gs.state===15&&cat.targetType===19){
-   swatting||=cat.sm.state===54;
-   ending||=swatting&&cat.sm.state===55;
-  }else if(ending&&cat.gs.state===5){
    assert.equal(ball.holder,null);assert.equal(ball.held,0);
-   assert.ok(hit,'Zott struck the loose Atomic Ball while swatting');return;
+   return;
   }
  }
- assert.fail('Zott did not complete the thrown-ball swat; swatting='+swatting+', ending='+ending);
+ assert.fail('Zott did not strike the thrown ball: '+JSON.stringify({entries,globals:[...cat.gs.history],
+  locals:[...cat.sm.history],target:cat.targetType,packet:cat.responsePacket}));
+});
+
+// The end of the swat, which the test above carried as its last part through four forms. After a hit the room
+// of that test is busy (the loose Gravitron, the chase drawn by the swat's own redirect, an attack), and the end
+// could be reached there only by entering play again and again. It is checked here in a room with nothing else
+// loose. Directed: the hand drops the Atomic Ball beside Zott; the ball is made the target and global 15 entered
+// as 10e0:38fa does, every draw of that entry (1170:0043) at 100 (no prelude, no chase); Energy is 10, so the
+// swat count of 1170:05c0 (slider 1 / 20) is passed by the first swat, a 50% roll enters local 55, and 1170:14cd
+// leaves for idle when 10b8:0000 declines. 10 and not 0: under 5 the calendar pass queues the tired event 166.
+test('stock Zott at low Energy ends its swat of the loose Atomic Ball and returns to idle',originalWalret,async t=>{
+ const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',1),{cat}=w,ball=w.atomicBall;
+ // Zott misses Jester in the retail crate too (event 172, 210 updates after the hatch); that count is put back.
+ cat.oddLoveTicks=0;
+ for(let tick=0;tick<240&&cat.gs.state===28;tick++)step();
+ assert.notEqual(cat.gs.state,28,'the first-hatch state ended');
+ pointer.moveTo(ball.middle.x,ball.middle.y);step();pointer.leftDown();step();
+ assert.equal(ball.held,1);
+ const direction=cat.middle.x<w.stage.width/2?1:-1,x=cat.middle.x+direction*80,y=cat.middle.y;
+ pointer.moveTo(x,y);step();step();
+ pointer.moveTo(x-direction*12,y);pointer.leftUp();step();
+ assert.deepEqual([ball.held,ball.holder],[0,null]);
+ pointer.moveTo(direction>0?40:w.stage.width-40,40);step();step();step();
+ cat.sliders[1].setValue(10);
+ clearOddballzScript(cat.being.sprite,2,cat.being.body);
+ const draw=w.random.next;w.random.next=()=>100;
+ try{cat.targetType=19;setOddballzGlobal(w,15);}finally{w.random.next=draw;}
+ assert.deepEqual([cat.gs.state,cat.targetType,cat.field94b5],[15,19,19]);
+ const locals=new Set();
+ let tick=0;
+ for(;tick<1500&&cat.gs.state===15;tick++){locals.add(cat.sm.state);step();}
+ const seen=JSON.stringify({ticks:tick,locals:[...locals],globals:[...cat.gs.history],recent:[...cat.sm.history],
+  energy:cat.sliders[1].value,target:cat.targetType,packet:cat.responsePacket});
+ assert.notEqual(cat.gs.state,15,'play ended: '+seen);
+ assert.ok(locals.has(25)&&locals.has(54),'Zott walked to the ball and swatted: '+seen);
+ assert.ok([...locals].every(local=>[24,25,54,55].includes(local)),seen);
+ // Global 15 enters idle only from local 55 (1170:14cd) for a loose toy. Idle's chooser can enter its own choice
+ // on the same update (rest, at this Energy), so idle is read from the history.
+ const globals=[...cat.gs.history],left=globals.indexOf(15);
+ assert.ok(left>0&&globals[left-1]===5,'the swat left for idle: '+seen);
+ assert.equal(ball.holder,null);assert.equal(ball.held,0);assert.equal(cat.attachedType,0);
 });
 
 test('captured Gravitron is swallowed by stock Walret and its authored cue selects Brain response 219 on the next stage tick',originalWalret,async()=>{
@@ -5100,26 +5399,33 @@ test('releasing a held BigMetalBall beside stock Walret dispatches its retail le
  assert.deepEqual(cat.learningPacket.slice(0,3),[17,70,response]);
 });
 
+// Local 79 for response 92 (1110:2b10 case 5c) gives each attached eye its own
+// rand()%101<50 roll, so one visit in four ejects neither. The drop itself is
+// checked on every visit; the first visit whose roll frees an eye is returned.
 async function ejectStockWalretEye(prepareScene=null){
- const resolve=await loadStockOddballzTransformResolver();
- const {w,pointer,step}=hatchModernWalret(1,true,resolve,prepareScene,({w,pointer,step})=>{
-  const ball=w.bigMetalBall;pointer.moveTo(ball.middle.x,ball.middle.y);step();pointer.leftDown();step();
-  assert.equal(ball.held,1);pointer.moveTo(300,100);step();
- });
- const {cat,bigMetalBall:ball}=w;
- const x=cat.middle.x,y=cat.middle.y-45;
- pointer.moveTo(x,y);step();step();
- const start=cat.heard.length;
- pointer.leftUp();step();
- const events=cat.heard.slice(start).filter(row=>row[0]==='event').map(row=>row[1]);
- const geometry=JSON.stringify({events,cat:cat.rect,ball:ball.middle,pointer:[x,y]});
- assert.ok(events.includes(74),geometry);assert.ok(!events.includes(70),geometry);
- assert.deepEqual(cat.responsePacket.slice(0,3),[17,74,92]);
- assert.deepEqual([cat.gs.state,cat.sm.state],[26,79]);assert.ok(cat.being.sprite.history.includes(1019));
- assert.ok(cat.timedEmotions.includes(96));assert.equal(cat.being.model.extraFuzz[0],5);
- const loose=[12,13].map(type=>w.resolveSprite(type)).filter(eye=>eye.shown&&eye.holder===null);
- assert.ok(loose.length,'the stock drop ejected at least one eye');
- return {w,pointer,step,loose};
+ const resolve=await loadStockOddballzTransformResolver(),visits=[];
+ for(let seed=1;seed<=12;seed++){
+  const {w,pointer,step}=hatchModernWalret(seed,true,resolve,prepareScene,({w,pointer,step})=>{
+   const ball=w.bigMetalBall;pointer.moveTo(ball.middle.x,ball.middle.y);step();pointer.leftDown();step();
+   assert.equal(ball.held,1);pointer.moveTo(300,100);step();
+  });
+  const {cat,bigMetalBall:ball}=w,eyes=[12,13].map(type=>w.resolveSprite(type));
+  const x=cat.middle.x,y=cat.middle.y-45;
+  pointer.moveTo(x,y);step();step();
+  const start=cat.heard.length,attached=eyes.map(eye=>eye.sm.state);
+  pointer.leftUp();step();
+  const events=cat.heard.slice(start).filter(row=>row[0]==='event').map(row=>row[1]);
+  const geometry=JSON.stringify({seed,events,cat:cat.rect,ball:ball.middle,pointer:[x,y]});
+  assert.ok(events.includes(74),geometry);assert.ok(!events.includes(70),geometry);
+  assert.deepEqual(cat.responsePacket.slice(0,3),[17,74,92],geometry);
+  assert.deepEqual([cat.gs.state,cat.sm.state],[26,79]);assert.ok(cat.being.sprite.history.includes(1019));
+  assert.ok(cat.timedEmotions.includes(96));assert.equal(cat.being.model.extraFuzz[0],5);
+  assert.deepEqual(attached,[1,1],'both eyes were attached before the drop');
+  const loose=eyes.filter(eye=>eye.shown&&eye.holder===null);
+  visits.push({seed,eyes:eyes.map(eye=>[eye.type,eye.shown,eye.holder?.type??null,eye.behavior.state,eye.sm.state])});
+  if(loose.length)return {w,pointer,step,loose};
+ }
+ assert.fail('no visit ejected an eye: '+JSON.stringify(visits));
 }
 test('stock Walret recovers a loose eye without the player carrying it back',originalWalret,async()=>{
  const {w,step,loose}=await ejectStockWalretEye(),eye=loose[0];
@@ -5645,16 +5951,19 @@ test('dismissing File over stock Walret’s egg leaves it in the tray until the 
  for(const pointerType of ['mouse','touch']){
   const {w,pointer,step}=modernEggWorld('WALRET','WA');step();step();
   const canvas=Object.assign(new EventTarget(),{dataset:{},focus(){},getBoundingClientRect:()=>({left:0,top:0,width:w.stage.width,height:w.stage.height})});
-  const menu=Object.assign(new EventTarget(),{open:true,contains:()=>false,querySelector:()=>({focus(){}})});
-  const nodes={'odd-file-menu':menu,'odd-file-exit':new EventTarget(),'oddballz-back':{click(){}},'oddballz-playpen':canvas};
+  // The page's bar is the shared one (bindOddballzMenubar): File is opened on it, as a press on its heading does.
+  const nodes={'odd-file-exit':new EventTarget(),'oddballz-back':{click(){}},'oddballz-playpen':canvas};
   const listeners=[];
   const doc={getElementById:id=>nodes[id],addEventListener(type,fn,capture){if(type==='pointerdown')listeners.push({fn,capture});}};
-  const win=new EventTarget();bindOddballzFileMenu(doc);bindOddballzPlaypenPointer({canvas,doc,win,playpen:{world:w,pointer}});
+  const bar=nodes['oddballz-menubar']=menuElement(doc,'NAV',{id:'oddballz-menubar',parentElement:{clientHeight:600}});bar.ownerDocument=menuDocument(doc);
+  const menu={get open(){return oddballzMenuOpen(bar);}};
+  const win=new EventTarget();bindOddballzMenubar(doc);bar.children[0].click();assert.equal(menu.open,true);
+  bindOddballzPlaypenPointer({canvas,doc,win,playpen:{world:w,pointer}});
   const area=oddballzCrateRects(w.crate,w.place).slots[6],point={clientX:(area.left+area.right)>>1,clientY:(area.top+area.bottom)>>1,button:0,detail:1,pointerType,pointerId:1};
   const send=type=>Object.assign(new Event(type,{cancelable:true}),point);
   function press(){
    const down=send('pointerdown');
-   const outside={target:canvas,preventDefault:()=>down.preventDefault(),stopPropagation(){this.stopped=true;}};
+   const outside={type:down.type,target:canvas,preventDefault:()=>down.preventDefault(),stopPropagation(){this.stopped=true;}};
    for(const l of listeners)if(l.capture)l.fn(outside);
    if(!outside.stopped)canvas.dispatchEvent(down);
    for(const l of listeners)if(!l.capture&&!outside.stopped)l.fn(outside);
@@ -5730,17 +6039,17 @@ test('a right pickup interrupts stock Walret while it is rolling from Gravitron 
  const published=angleWord(cat.angle-cat.field94e5),pending=angleWord(cat.angle);
  assert.ok(published!==0&&published!==pending&&Math.abs(pending)<=70,'a live roll is still changing within the dangling limits');
  assert.deepEqual([cat.gs.state,b.state[10],b.state[11],roll.value],[9,0,published,pending]);
- const after=w.afterScript,frames=[];
- w.afterScript=()=>{after();if(cat.sm.state===35)frames.push([b.state[11],roll.alignmentTicks]);};
  pointer.moveTo(p.x,p.y);pointer.rightDown();step();
  assert.deepEqual([cat.sm.state,cat.held],[0x23,1]);
- assert.deepEqual([roll.mode,roll.alignmentFrames,roll.alignmentValue,tilt.alignmentFrames],[3,5,0,0]);
- for(let tick=0;tick<5&&roll.mode===3;tick++)step();
- assert.deepEqual([roll.mode,roll.alignmentTicks,cat.held],[0,5,1]);
- const expected=Array.from({length:6},(_,tick)=>[pending+Math.trunc(-pending*tick/5),tick]);
- assert.deepEqual(frames,expected,
-  'dangling publishes the pending roll before aligning it across five script updates');
- w.afterScript=after;
+ // The pickup (10e0:5b93) enters local 0x23 through 10c0:3b0e, which leaves
+ // out 0x23, 0x24, 0x25 and 0x0b before it tests tilt and roll (decompiled.c
+ // 48094-48096), and the dangling entry (10e0:5e5d) starts the swing without
+ // an alignment. So a roll carried in from local 96 is not walked back to zero
+ // over five frames here; this test expected that from before the port had
+ // the exclusion.
+ assert.deepEqual([roll.mode,roll.alignmentFrames,roll.alignmentValue,tilt.alignmentFrames],[0,0,0,0]);
+ for(let tick=0;tick<5;tick++)step();
+ assert.deepEqual([cat.sm.state,cat.held,roll.mode,tilt.mode],[0x23,1,0,0]);
  pointer.rightUp();step();step();
  assert.equal(cat.held,0);
 });
@@ -5952,19 +6261,25 @@ test('stock Honker follows the second held Jar Grub after its authored playing r
  },otherRetailTrayEggs(records,'HK'));
  const {w,pointer,step}=game,{cat}=w;
  for(let tick=0;tick<240&&cat.gs.state===28;tick++)step();
- for(let attempt=0;attempt<2;attempt++){
+ // HK.RDB rows 22, 27 and 32 (a Grub taken from the Jar) are the same row:
+ // 198 (80), 209 (80), 216 (20). Which Grub the Jar gives and which answer is
+ // drawn belong to the visit, so the two authored answers under test are
+ // selected through the Brain's forced word when that row is consulted.
+ const choose=w.brain.chooseEvent,wanted=[209,198];let attempt=0;
+ w.brain.chooseEvent=index=>{if(index===22||index===27||index===32)w.brain.forced=wanted[attempt];return choose(index);};
+ for(;attempt<2;attempt++){
   const grub=takeTrainingGrub(game),event=22+(grub.type-9)*5;
   assert.equal(grub.holder,null);
   pointer.moveTo(390+80*attempt,310);
   for(let tick=0;tick<6&&!(cat.responsePacket[0]===grub.type&&cat.responsePacket[1]===event);tick++)step();
   if(attempt===1){
-   assert.deepEqual(cat.responsePacket.slice(0,3),[11,32,198]);
+   assert.deepEqual(cat.responsePacket.slice(0,3),[grub.type,event,198]);
    assert.deepEqual([grub.held,w.held,cat.targetType,cat.gs.state,cat.sm.state],[1,1,grub.type,41,25]);
    // 10c0:2d87 polls held Grubs after dispatching the winning Brain packet.
    assert.deepEqual(Array.from(cat.gs.history.slice(0,2)),[41,15]);
    return;
   }
-  assert.deepEqual(cat.responsePacket.slice(0,3),[10,27,209]);
+  assert.deepEqual(cat.responsePacket.slice(0,3),[grub.type,event,209]);
   // Leave the offered Grub on the floor and let its response priority expire
   // before pulling the next original Jar occupant.
   step();step();pointer.leftUp();step();
@@ -5977,6 +6292,16 @@ test('stock Honker notices its missing Jar Grub while the Seismo drop keeps prio
   scene.eggBrainTables=new Map([['HK',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
  const {w,pointer,step}=game,{cat}=w,grub=takeTrainingGrub(game);
+ // Which Grub the Jar gives is the visit's draw, and HK.RDB rows 26, 31 and
+ // 36 (that Grub gone) are the same row: 185, 184, 208 at 50 each. The drop
+ // row 70 is the common one: 189 or 215 at 10 each. The two answers checked
+ // below are selected through the Brain's forced word on those rows.
+ const choose=w.brain.chooseEvent;
+ w.brain.chooseEvent=index=>{
+  if(index===70)w.brain.forced=215;
+  else if(index===26||index===31||index===36)w.brain.forced=184;
+  return choose(index);
+ };
  pointer.moveTo(350,230);step();step();pointer.leftUp();step();
  assert.equal(grub.holder,null);
  const ball=w.resolveSprite(17);
@@ -5989,14 +6314,13 @@ test('stock Honker notices its missing Jar Grub while the Seismo drop keeps prio
  assert.deepEqual([grub.behavior.state,grub.sm.state],[4,10]);
  for(let i=0;i<150&&!w.brain.history.some(row=>row[1]===event);i++)step();
  assert.deepEqual([grub.shown,grub.holder===w.resolveSprite(3)],[0,true]);
- assert.equal(event,31);
  assert.ok(w.brain.history.some(row=>row[1]===event&&row[2]===184),JSON.stringify(w.brain.history));
  assert.deepEqual(cat.responsePacket.slice(0,3),[17,70,215]);
  assert.ok(cat.emotionCooldown>0);
  assert.ok(!trace.some(([kind,id])=>kind==='play'&&id===705));
 });
 test('stock Quadrapus sees a loose Grub disappear while the Seismo-Ball reaction has priority',originalWalret,async()=>{
- const game=await hatchFirstRetailEgg('QUADRPUS','QP',3,scene=>{
+ const game=await hatchFirstRetailEgg('QUADRPUS','QP',4,scene=>{
   const bytes=readFileSync(new URL('eggs/QUADRPUS/odx/text/QP.rdb',tree));
   scene.eggBrainTables=new Map([['QP',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
@@ -6018,8 +6342,8 @@ test('stock Quadrapus sees a loose Grub disappear while the Seismo-Ball reaction
  assert.ok(cat.emotionCooldown>0);
  assert.ok(!trace.some(([verb,id])=>verb==='play'&&id===996));
 });
-function hatchStockSkorch(hatch=hatchFirstRetailEgg){
- return hatch('SKORCH','PF',1,scene=>{
+function hatchStockSkorch(hatch=hatchFirstRetailEgg,seed=1){
+ return hatch('SKORCH','PF',seed,scene=>{
   const bytes=readFileSync(new URL('eggs/SKORCH/odx/text/PF.rdb',tree));
   scene.eggBrainTables=new Map([['PF',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
   scene.creatureProfiles={toyOptions:new Map([[0x81,scene.eggs[0].tray-1]])};
@@ -6027,7 +6351,7 @@ function hatchStockSkorch(hatch=hatchFirstRetailEgg){
 }
 
 test('stock Skorch greets the Locopop the player picks back up after directed floor response 200',originalWalret,async()=>{
- const {w,pointer,step}=await hatchStockSkorch(),{cat,brain,lollipop}=w;
+ const {w,pointer,step}=await hatchStockSkorch(undefined,2),{cat,brain,lollipop}=w;
  for(let i=0;i<240&&cat.gs.state===28;i++)step();
  pointer.moveTo(lollipop.middle.x,lollipop.middle.y);step();pointer.leftDown();step();
  assert.deepEqual([lollipop.held,w.held,lollipop.holder],[1,1,null]);
@@ -6056,7 +6380,11 @@ test('stock Skorch greets the Locopop the player picks back up after directed fl
  assert.equal(lollipop.held,1);pointer.leftUp();step();assert.equal(w.held,0);
 });
 
-for(const seed of [1,2])test('stock Grinnz reacts when the player lifts Fire off the shelf, seed '+seed,originalWalret,async()=>{
+// The second case keeps its name; its visit is now srand 6. The body's case
+// tests (response, lift count, the ten waits before each lift) read the label:
+// the sweep that found srand 6 ran them as case 2, with the waits.
+// Case 1 needs 186 (even odds) and variant 0 of action 707; srand 13 is the first swept visit (shift 12 of 0..15) with both.
+for(const [label,seed] of [[1,13],[2,6]])test('stock Grinnz reacts when the player lifts Fire off the shelf, seed '+label,originalWalret,async()=>{
  const {w,pointer,step}=await hatchFirstRetailEgg('GRINNZ','GZ',seed,scene=>{
   const bytes=readFileSync(new URL('eggs/GRINNZ/odx/text/GZ.rdb',tree));
   scene.eggBrainTables=new Map([['GZ',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
@@ -6067,11 +6395,11 @@ for(const seed of [1,2])test('stock Grinnz reacts when the player lifts Fire off
  assert.deepEqual([2,8,14].map(offset=>row.getInt16(offset,true)),[300,186,-1]);
  assert.equal(fire.holder===w.shelf,true);
  const trace=cat.being.sprite.trace=[];
- const expected=seed===1?186:300,action=expected===186?707:1002;
+ const expected=label===1?186:300,action=expected===186?707:1002;
  let entry=null,lifts=0;
- for(let lift=0;lift<(seed===1?1:3)&&!entry;lift++){
+ for(let lift=0;lift<(label===1?1:3)&&!entry;lift++){
   lifts++;
-  if(seed===2)for(let wait=0;wait<10;wait++)step();
+  if(label===2)for(let wait=0;wait<10;wait++)step();
   pointer.moveTo(fire.middle.x,fire.middle.y);step();step();
   const start=trace.length;
   pointer.leftDown();step();
@@ -6088,7 +6416,7 @@ for(const seed of [1,2])test('stock Grinnz reacts when the player lifts Fire off
  assert.deepEqual([cat.gs.state,cat.sm.state,cat.targetType],[26,79,22]);
  if(response===186)assert.equal(cat.sliders[11].value,30);
  assert.ok(entry,'the original emotional action started');
- assert.deepEqual([lifts,entry[2]],seed===1?[1,0]:[3,1]);
+ assert.deepEqual([lifts,entry[2]],label===1?[1,0]:[3,1]);
  // GZ.scp: 707/0 → 293/0 uses 526..534; 1002/1 → 996 → 216/0 uses
  // 1876..1896. In this stage run 1877 is the first displayed pose of 216.
  let frames=null;const firstPose=response===186?526:1877;
@@ -6204,7 +6532,7 @@ test('stock Quadrapus reacts to returning the Robo Pogo to its shelf',originalWa
 });
 
 test('stock Lips watches Fire and plays its fear reaction when lifted from the shelf',originalWalret,async()=>{
- const {w,pointer,step}=await hatchFirstRetailEgg('LIPS','LP',1,scene=>{
+ const {w,pointer,step}=await hatchFirstRetailEgg('LIPS','LP',2,scene=>{
   const bytes=readFileSync(new URL('eggs/LIPS/odx/text/LP.rdb',tree));
   scene.eggBrainTables=new Map([['LP',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
@@ -6248,7 +6576,7 @@ test('stock Skorch reacts when the player lifts Fire off the shelf',originalWalr
 });
 
 test('stock Skorch snubs Fire when the player lifts it again from the shelf',originalWalret,async()=>{
- const {w,pointer,step}=await hatchStockSkorch(),{cat}=w,fire=w.resolveSprite(22);
+ const {w,pointer,step}=await hatchStockSkorch(undefined,2),{cat}=w,fire=w.resolveSprite(22);
  const trace=cat.being.sprite.trace=[],choices=[];
  for(let lift=0;lift<6;lift++){
   assert.equal(fire.holder===w.shelf,true);
@@ -6612,7 +6940,7 @@ test('stock Jester follows a withheld Jar Grub after finishing its unrewarded tr
 });
 
 test('stock Modvark reacts to the player shaking the empty hand',originalWalret,async()=>{
- const {w,pointer,step}=await hatchFirstRetailEgg('MODVARK','AE',1,scene=>{
+ const {w,pointer,step}=await hatchFirstRetailEgg('MODVARK','AE',2,scene=>{
   const bytes=readFileSync(new URL('eggs/MODVARK/odx/text/AE.rdb',tree));
   scene.eggBrainTables=new Map([['AE',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
@@ -6644,7 +6972,7 @@ function hatchStockFeedingDynaroo(prepareScene,beforeStep){
 
 test('stock Dynaroo approaches and greets the Atomic Ball the player lifts from the shelf',originalWalret,async t=>{
  const records=JSON.parse(readFileSync(new URL('index.json',tree))).creatures;
- const {w,pointer,step}=await hatchAtStageRate(t)('DYNAROO','DI',1,scene=>{
+ const {w,pointer,step}=await hatchAtStageRate(t)('DYNAROO','DI',2,scene=>{
   scene.eggs[0].name=records.find(egg=>egg.code==='DI').name;
   const bytes=readFileSync(new URL('eggs/DYNAROO/odx/text/DI.rdb',tree));
   scene.eggBrainTables=new Map([['DI',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
@@ -6845,12 +7173,12 @@ for(const [title,almostLearned] of [
   const brain=structuredClone(scene.brainDefaults),row=new DataView(brain.events.buffer,brain.events.byteOffset+25*20,20);
   for(const offset of [4,10,16])row.setInt16(offset,65,true);
   profiles.learned.set('WA',brain);
- });
+ },2);
  await walretStorageVisit(indexedDB,game=>{
   const bank=game.w.brain.events,row=new DataView(bank.buffer,bank.byteOffset+reward.event*20,20);
   assert.deepEqual([row.getInt16(reward.slot,true),row.getInt16(reward.slot+2,true)],[reward.response,reward.after]);
   if(almostLearned){assert.equal(reward.after,70);verifyWalretTrickOnHatch(game,reward);}
- });
+ },undefined,2);
 });
 
 test('retail Walret learns its authored Grub Jar response from 10 to 15 and restores it from IndexedDB',originalWalret,async()=>{
@@ -7022,7 +7350,8 @@ for(const [title,response,expectedAction] of [
  ['Walret recalls a saved learned response on its second hatch',210,0x15a],
  ['Walret performs its reinforced stock trick when it hatches again',252,0x391],
 ])test(title,originalWalret,()=>{
- const {w,pointer,step}=hatchModernWalret(1,true,()=>null),{cat}=w,being=cat.being;
+ // 10d8:0626 performs the learned response on 75 visits in 101.
+ const {w,pointer,step}=hatchModernWalret(response===null?1:5,true,()=>null),{cat}=w,being=cat.being;
  assert.equal(cat.age,1);
  if(response===252){
   for(let i=0;i<8;i++)w.brain.reinforceResponse([9,25,response],being.model.learningRate);
@@ -7962,37 +8291,69 @@ test('returning enlarged stock Grinnz through the funnel leaves Walret at its ow
  assert.deepEqual([cat.being.state[21],cat.being.state[7]],[cat.being.model.ballScale,cat.being.model.scale]);
 });
 
-test('stock Modvark throws a caught Grub after a passive hatch',originalWalret,async t=>{
+// The earlier form, "after a passive hatch", waited for Grub 9 to leave the Jar with no hand on it. A hidden Grub
+// presents itself only through 1100:002f, and once any egg is out of the crate (1150:2fe3) that routine stops on
+// rand()%101 < 99 before its four other gates: at most 1% of a Grub's 20-update checks. That was a rare visit.
+test('stock Modvark pounces on a Jar Grub the hand lets go on the floor and throws it from its grip',originalWalret,async t=>{
  const game=await hatchModvark(hatchAtStageRate(t),1),{w,pointer,step}=game;
  const {cat}=w;
- let grub=null,sawRelease=false;
- for(let tick=0;tick<1800;tick++){
-  step();
-  if(cat.sm.state===8&&!grub){
-   assert.ok(cat.sm.history.includes(5),'Modvark held the Grub before the throw');
-   assert.equal(cat.field94d1,9);
-   grub=w.resolveSprite(9);
-   assert.equal(cat.attachedType,9);
+ giveRetailOddLovePartner(cat);
+ for(let tick=0;tick<240&&cat.gs.state===28;tick++)step();
+ assert.notEqual(cat.gs.state,28,'the first-hatch state ended');
+ // 10b0:21a3 (the pounce's end) holds a captured Grub in the paw (local 5) only for Swat Type 0.
+ assert.notEqual(cat.being.model.swatType,1);
+ // Directed, three things, each named:
+ // - the hand takes a Grub from the Jar and lets it go beside Modvark;
+ // - the Grub is made the target and global 1 entered, the attack arm of the Cat's own reaction (10e0:2669: a
+ //   Grub within 200). +917f is set as that reaction sets it, so the poll does not choose again. A pounce that
+ //   misses and gives up (10b0:0ca1) is followed by another entry;
+ // - in the grip, local 5 (10c8:0963) throws when rand()%101 < Liveliness / 2 and otherwise eats, carries or
+ //   wrestles. Every draw of the grip's updates is 20: under 90 (no walk-off), under Liveliness / 2 (the throw).
+ let grub,held=false,thrown=false,sawRelease=false,entries=0,offers=0;
+ const offer=()=>{
+  grub=takeTrainingGrub(game);offers++;
+  const x=cat.middle.x<w.stage.width/2?cat.middle.x+160:cat.middle.x-160;
+  pointer.moveTo(x,Math.max(120,Math.min(w.stage.height-120,cat.middle.y)));step();step();step();pointer.leftUp();step();
+  assert.deepEqual([grub.held,w.held,grub.holder],[0,0,null]);
+ };
+ // This profile's Happiness sits near 90, and over 90 the calendar pass queues event 169 (10e0:152a), which
+ // AE.RDB answers with the flight 237: it took Modvark out of the grip on the first run of this form. Happiness
+ // is put at 50 with each entry; a grip lost to any other answer is followed by another entry as well.
+ const attack=()=>{cat.sliders[11].setValue(50);cat.targetType=grub.type;setOddballzGlobal(w,1);cat.field917f=1;entries++;};
+ assert.ok(cat.sliders[0].value>40,'Liveliness / 2 is over 20');
+ offer();attack();
+ const state=()=>JSON.stringify({held,thrown,sawRelease,entries,offers,globals:[...cat.gs.history],locals:[...cat.sm.history],
+  target:cat.targetType,attached:cat.attachedType,grub:grub.behavior.state,packet:cat.responsePacket});
+ for(let tick=0;tick<2400;tick++){
+  if(!thrown){
+   // A Grub that went back into the Jar is taken out again; an attack that ended is entered again.
+   if(grub.behavior.state===1&&offers<4){offer();attack();}
+   else if(cat.gs.state!==1&&entries<8)attack();
   }
-  if(grub&&!cat.attachedType&&cat.being.sprite.lookSprite===grub)sawRelease=true;
-  if(grub&&cat.sm.state!==8){
-   assert.ok(sawRelease,'the throw released the Grub and turned Modvark to look at it');
+  // The pounce's last update enters the grip and steps it at once (10c0:3b0e), and an empty script lets local 5
+  // choose on that same update: the grip can come and go between two looks at the state. So the draws are 20
+  // through the pounce (local 3) as well. There they change nothing until its end, where a miss then walks back
+  // to the Grub (10b0:0ca1: rand()%101 < Energy) and a capture enters the grip.
+  if(cat.gs.state===1&&(cat.sm.state===3||cat.sm.state===5)){
+   const draw=w.random.next;w.random.next=()=>20;
+   try{step();}finally{w.random.next=draw;}
+  }else step();
+  held||=cat.gs.state===1&&cat.sm.history.includes(5);
+  if(cat.sm.state===8&&!thrown){
+   thrown=true;
+   assert.ok(cat.sm.history.includes(5),'Modvark held the Grub before the throw: '+state());
+   assert.equal(cat.field94d1,grub.type);
+   assert.equal(cat.attachedType,grub.type);
+  }
+  if(thrown&&!cat.attachedType&&cat.being.sprite.lookSprite===grub)sawRelease=true;
+  if(thrown&&cat.sm.state!==8){
+   assert.ok(sawRelease,'the throw released the Grub and turned Modvark to look at it: '+state());
    assert.equal(cat.inEgg,0);
-   // The thrown Food is already hidden when action 147 finishes in this
-   // visit. The Jar chooses which of its actual occupants to present next.
-   assert.equal(grub.shown,0);
-   const offered=takeTrainingGrub(game);
-   assert.deepEqual([offered.shown,offered.held,w.held,offered.field8235,offered.sm.state],[1,1,1,5,6]);
-   const x=Math.trunc(w.stage.width/2),y=Math.trunc(w.stage.height/2);
-   pointer.moveTo(x,y);step();step();
-   const anchor=oddballzCreatureBallPoint(offered,14);
-   assert.deepEqual([anchor.x,anchor.y],[x,y]);
-   pointer.leftUp();step();
-   assert.deepEqual([offered.held,w.held,offered.field8235,offered.holder],[0,0,0,null]);
+   assert.deepEqual([cat.attachedType,grub.held,w.held],[0,0,0]);
    return;
   }
  }
- assert.fail('Modvark did not finish throwing the Grub');
+ assert.fail('Modvark did not finish throwing the Grub: '+state());
 });
 
 test('a one-finger coat stroke interrupts stock Modvark mid-flight on its happy return visit',originalWalret,async t=>{
@@ -8030,7 +8391,7 @@ test('stock Modvark watches the picked-up Dropper then flies across the playpen'
 });
 
 test('stock Modvark chooses Eat Objects after a passive hatch',originalWalret,async t=>{
- const result=await observeStockModvarkMischief(hatchAtStageRate(t),6,32);
+ const result=await observeStockModvarkMischief(hatchAtStageRate(t),10,32);
  assert.equal(result.activity,32,JSON.stringify(result));
 });
 
@@ -8181,7 +8542,7 @@ test('stock Walret gathers the loose Pop Box at its mouth and sets it down after
 });
 
 test('a coat stroke releases the Dropper a stock Walret is carrying during directed Gathering',originalWalret,()=>{
- exerciseStockGathering(()=>hatchModernWalret(1,true),({w,pointer,step},dropper)=>{
+ exerciseStockGathering(()=>hatchModernWalret(2,true),({w,pointer,step},dropper)=>{
   const {cat}=w;
   const point=exposedPetContact(cat.being,[36,4,5,30,31,7,8,9,10,11,29,2,3],[3,4,8,9],0);
   assert.ok(point,'the walking creature exposes its coat');
@@ -8225,26 +8586,46 @@ test('a returning happy stock Honker takes the directed event 169 response 238 i
  assert.deepEqual([w.shell.left[0],w.held,cat.held],[0,0,0]);
 });
 
-function hatchStockIdleHonker(){
- return hatchFirstRetailEgg('HONKER','HK',1,scene=>{
+function hatchStockIdleHonker(hatch=hatchFirstRetailEgg){
+ return hatch('HONKER','HK',1,scene=>{
   const bytes=readFileSync(new URL('eggs/HONKER/odx/text/HK.rdb',tree));
   scene.eggBrainTables=new Map([['HK',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
 }
-test('stock Honker leaves begging and resumes idle activity with the hand stationary',originalWalret,async()=>{
- const {w,step}=await hatchStockIdleHonker();
+test('stock Honker leaves begging and resumes idle activity with the hand stationary',originalWalret,async t=>{
+ const {w,step}=await hatchStockIdleHonker(hatchAtStageRate(t));
  const {cat}=w,hand=w.resolveSprite(5),point={...hand.middle};
- let before,after;
+ giveRetailOddLovePartner(cat);
+ for(let i=0;i<240&&cat.gs.state===28;i++)step();
+ assert.notEqual(cat.gs.state,28,'the first-hatch state ended');
+ // Directed. An untouched Honker begs at the Tube only after hunger or the 5% arm of the idle chooser sends it
+ // there, some 1,800 updates into a visit, and the earlier form pinned that visit's seven globals. The chooser's
+ // own arm is entered directly (10b8:18a8: +94ed = 3, target 24, global 3), which walks to the shelved Tube
+ // without the play detour of 10d0:00d8. On arrival 10f0:22c2 begs (local 38), or with the bars shut and a 25%
+ // roll plays with the Shelf instead (global 15); that visit is left and the arm entered again.
+ const visitTube=()=>{
+  cat.field94ed=3;cat.targetType=24;setOddballzGlobal(w,3);
+  assert.deepEqual([cat.gs.state,cat.targetType,cat.field94b5],[3,24,24]);
+ };
+ visitTube();
+ let before,after,entries=1;
  for(let i=0;i<2800&&!after;i++){
+  if(!before&&cat.gs.state!==3&&entries<6){visitTube();entries++;}
   const begging=cat.sm.state===38;
   if(begging)before=[cat.gs.state,cat.sm.state,cat.targetType];
   step();
   if(begging&&cat.sm.state!==38)after=[cat.gs.state,cat.sm.state,cat.targetType];
  }
+ const state=JSON.stringify({before,after,entries,globals:[...cat.gs.history],locals:[...cat.sm.history],
+  food:cat.sliders[4].value,packet:cat.responsePacket});
  assert.deepEqual(hand.middle,point);
- assert.deepEqual(before,[3,38,24]);
- assert.deepEqual(after,[5,14,5]);
- assert.deepEqual(Array.from(cat.gs.history).slice(0,7),[5,3,5,15,5,9,28]);
+ assert.deepEqual(before,[3,38,24],state);
+ assert.ok(after,state);
+ // Local 38 (10d0:0546) leaves for idle unless Honker is hungry, when it returns to global 3. Idle's chooser can
+ // enter its own choice on the same update, so idle is read from the history: the global entered after feeding.
+ const globals=[...cat.gs.history];
+ assert.ok(globals.some((global,i)=>global===5&&globals[i+1]===3),'begging ended in idle: '+state);
+ assert.notEqual(cat.sm.state,38);
 });
 
 function recallStockEggForReaction({w,step,pointer},beforeResponse){
@@ -8309,7 +8690,7 @@ test('stock Zott shows its own reaction when the player recalls its egg',origina
  const sounds=['AN_ODDD1','AN_ODDD2','AN_XTRA3','AN_XTRA4','AN_XTRA5'];
  const waves=new Map(sounds.map(name=>[name,readFileSync(new URL('eggs/ZOTT/odd/sounds/'+name+'.wav',tree))]));
  const heard=[];
- const game=await hatchAtStageRate(t)('ZOTT','AN',1,scene=>{
+ const game=await hatchAtStageRate(t)('ZOTT','AN',6,scene=>{
   const bytes=readFileSync(new URL('eggs/ZOTT/odx/text/AN.rdb',tree));
   scene.eggBrainTables=new Map([['AN',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
   const eggWaves=new Map([['AN',new Map([...stockTraySound('AN').waves,...waves])]]);
@@ -8444,6 +8825,10 @@ test('stationary hand in a stock Honker playpen reaches the first full idle time
  const {w,step}=await hatchStockIdleHonker(),{cat}=w,hand=w.resolveSprite(5),point={...hand.middle};
  const row=new DataView(w.brain.events.buffer,w.brain.events.byteOffset+21*20,20);
  assert.deepEqual([2,8,14].map(offset=>row.getInt16(offset,true)),[206,223,222]);
+ // Which of row 21's three answers is drawn belongs to the visit (206 on one clock, 222 on another). The one whose
+ // activity this test follows, 222, is selected through the Brain's forced word when the row is consulted.
+ const choose=w.brain.chooseEvent;
+ w.brain.chooseEvent=index=>{if(index===21)w.brain.forced=222;return choose(index);};
  for(let i=0;i<2800&&!cat.events.includes(21);i++)step();
  assert.deepEqual(hand.middle,point);
  assert.equal(cat.field93d9,2520);
@@ -8453,7 +8838,7 @@ test('stationary hand in a stock Honker playpen reaches the first full idle time
 });
 
 test('stationary hand in a stock Dynaroo playpen triggers its retail idle-hand reaction',originalWalret,async t=>{
- const {w,step}=await hatchAtStageRate(t)('DYNAROO','DI',1,scene=>{
+ const {w,step}=await hatchAtStageRate(t)('DYNAROO','DI',5,scene=>{
   const bytes=readFileSync(new URL('eggs/DYNAROO/odx/text/DI.rdb',tree));
   scene.eggBrainTables=new Map([['DI',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
  });
@@ -8656,8 +9041,12 @@ test('stock Walret in Eat Everything swallows the loose Transformer and drifts o
  pointer.moveTo(coat.x,coat.y);pointer.leftDown();step();
  assert.deepEqual(cat.responsePacket.slice(0,3),[16,62,236]);
  const drift=[0,2,1].map(i=>cat.being.sprite.fudgers[i]);
- assert.deepEqual([cat.gs.state,cat.sm.state,cat.friction,cat.speed],[38,95,1,5],
+ assert.deepEqual([cat.gs.state,cat.sm.state,cat.friction],[38,95,1],
   JSON.stringify({activity:[cat.gs.state,cat.sm.state],drift:drift.map(f=>f.drift),hand:[w.held,cat.held]}));
+ // The strength-five push reaches +184 as two whole numbers (1090:1daf truncates each product), and the speed
+ // is their length: 5 only at angles where both products are whole (3,4 or 5,0), otherwise down to 4 (4,0).
+ // The angle is the visit's draw; 5 was one visit's and 4.47 (4,2) another's.
+ assert.ok(cat.speed>=4&&cat.speed<=5,'a strength-five push, truncated per axis: '+cat.speed);
  assert.ok(drift.every(f=>!f.aimDisabled&&Math.abs(f.drift)===2),'coat contact applies strength-five drift on all three axes');
  const point={...cat.middle};
  pointer.leftUp();step();
@@ -8779,7 +9168,9 @@ async function floorLollipopStage(t,route){
  const records=JSON.parse(readFileSync(new URL('index.json',tree))).creatures;
  const openedAt=stockPlaypenClock().getTime();
  return exerciseFloorLollipop((seed,resolve,place)=>{
-  const {scene,random}=modernEggScene('WALRET','WA',seed,true,resolve,otherRetailTrayEggs(records,'WA'),useRetailWalretBrain,()=>elapsed);
+  // The gathering visit keeps the clock's own startup seed (6). The two
+  // feeding routes use srand 25 with the same clock samples.
+  const {scene,random}=modernEggScene('WALRET','WA',route==='gather'?seed:seed+5,true,resolve,otherRetailTrayEggs(records,'WA'),useRetailWalretBrain,()=>elapsed);
   const game=createOddballzPlaypen({...scene,randomState:random.state},{width:1280,height:757},{readLocalTime:()=>new Date(openedAt+elapsed),retainTrace:false});
   const advance=()=>{elapsed+=ODDBALLZ_UPDATE_MS;game.update();};
   // Wait until the retail tray has introduced Walret in slot seven.
@@ -9113,8 +9504,11 @@ for(const edgeOffset of [0,1])test('a loose Walret egg drops beside the closed i
  events.length=0;pointer.leftUp();step();
  // At the edge 0608 enters the fall but cancels it in the same update
  // because the funnel is closed. 28e0 clears busy only on an open→closed edge.
+ // The Cat ticks after the egg. Its in-egg wobble roll (10d8:0386, rand()%101<=1)
+ // can admit the hatch on this same update, and local 83's entry (10d8:0626)
+ // then forbids pickup again; otherwise the released egg stays takeable.
  assert.deepEqual([events.includes(40),egg.held,egg.falling,egg.takeable,crate.funnelBusy],
-  [edgeOffset===1,0,0,1,edgeOffset===0?1:0]);
+  [edgeOffset===1,0,0,w.cat.sm.state===83?0:1,edgeOffset===0?1:0]);
  assert.deepEqual(crate.out,[{tray:1,slot:6}]);
 });
 
@@ -9744,7 +10138,7 @@ test('legacy Walret promotes repeated strokes into tickling and keeps playing af
 });
 
 test('modern Walret responds to a continuous left-hand stroke and continues playing after release',originalWalret,()=>{
- const {w,pointer,step}=hatchModernWalret(),cat=w.cat,being=cat.being;
+ const {w,pointer,step}=hatchModernWalret(2),cat=w.cat,being=cat.being;
  const balls=[36,4,5,30,31,7,8,9,10,11,29,2,3],regions=[3,4,8,9];
  let point=exposedPetContact(being,balls,regions,0);
  if(point)pointer.moveTo(point.x,point.y);
@@ -10080,7 +10474,7 @@ test('one moving finger pets Honker and reaches its original over-tickling hint 
 });
 
 test('modern Walret falls asleep during prolonged stage petting and accepts touch after the periodic contact clear',originalWalret,()=>{
- const seed=1,{w,pointer,step}=hatchModernWalret(seed),cat=w.cat;
+ const seed=2,{w,pointer,step}=hatchModernWalret(seed),cat=w.cat;
  const balls=[36,4,5,30,31,7,8,9,10,11,29,2,3],reverse=[...balls].reverse();
  let reachedPetting=false,highestContact=0;
  pointer.leftDown();

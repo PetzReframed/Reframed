@@ -43,7 +43,7 @@ export function bindOddballzEggProfileImport(doc,world,t){
  dialog.addEventListener('close',()=>{
   if(dialog.open)return;
   generation++;profile=null;
-  (doc.getElementById('odd-file-menu')?.querySelector('summary')??launch).focus();
+  (doc.getElementById('oddballz-menubar')?.querySelector('[data-ui-control="menu.file"]')??launch).focus();
  });
  target.addEventListener('change',controls);
  file.addEventListener('change',async()=>{

@@ -1,33 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
-import {bindOddballzCreatureProfiles,bindOddballzHelpMenu} from '../../web/oddballz/app.js';
+import {bindOddballzCreatureProfiles,bindOddballzMenubar,oddballzMenuOpen} from '../../web/oddballz/app.js';
+import {menuElement,menuDocument} from './oddballz-menubar-fixture.mjs';
 import {openOddballzStorage} from '../../web/oddballz/storage.js';
 import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 import {bindOddballzEggInfo,bindOddballzEggName} from '../../web/oddballz/egg-info-page.js';
 import {createOddballzEggInfo} from '../../web/oddballz/egg-info.js';
 
 const html=readFileSync(new URL('../../web/oddballz/index.html',import.meta.url),'utf8');
-function wireHelpMenu(doc,nodes,pendingOrder=false){
- const menu=nodes.get('oddballz-help-menu'),summary={focus(){doc.activeElement=this;}};
- const controls=['oddballz-help-topics','oddballz-order','oddballz-startup','oddballz-get-info','oddballz-about'].map(id=>nodes.get(id));
- const panel={};
- for(const item of [nodes.get('oddballz-menubar'),summary,panel,...controls]){
-  item.style??={};item.setAttribute??=function(name,value){this[name]=value;};
- }
- menu.querySelectorAll=selector=>({'summary,button':[summary,...controls],summary:[summary],'details > div':[panel]})[selector]??[];
- menu.querySelector=()=>summary;menu.contains=n=>n===summary||controls.includes(n);
- for(const control of controls){
-  control.closest=selector=>selector==='button'?control:selector==='details[name="oddballz-main-menu"]'?menu:null;
-  control.click=()=>{
-   const capture=new Event('click');Object.defineProperty(capture,'target',{value:control});menu.dispatchEvent(capture);
-   control.dispatchEvent(new Event('click'));
-  };
+// The page's menu bar is Petz 5 Reframed's shared one (app.js bindOddballzMenubar), no longer <details> menus of the
+// page's own: run the real bar on the test's document. menu.open: a menu is open; summary: the Help heading, which
+// takes the focus back when a dialog opened from the menu closes.
+function wireHelpMenu(doc,nodes){
+ const bar=menuElement(doc,'NAV',{id:'oddballz-menubar',hidden:true},nodes.get('oddballz-menubar'));
+ bar.ownerDocument=menuDocument(doc);bar.parentElement={clientHeight:600};
+ for(const [id,node] of nodes){
+  // As on the page: a command's button knows its document and its id (the bar finds its heading by them).
+  if(node!==bar){node.ownerDocument??=doc;node.id??=id;}
+  node.click??=function(){this.dispatchEvent(new Event('click'));};
  }
  doc.querySelector=()=>[nodes.get('egg-info-dialog'),nodes.get('oddballz-about-dialog'),nodes.get('oddballz-order-dialog'),nodes.get('oddballz-startup-dialog')].find(d=>d.open)??null;
- bindOddballzHelpMenu(doc,pendingOrder);
- return {menu,summary,key(key,props={}){
-  const event=Object.assign(new Event('keydown',{cancelable:true}),{key,...props});doc.dispatchEvent(event);return event.defaultPrevented;
+ bindOddballzMenubar(doc,key=>key);
+ const summary=bar.children[2];assert.equal(summary.dataset.uiControl,'menu.help');
+ return {menu:{get open(){return oddballzMenuOpen(bar);}},summary,key(key,props={}){
+  const make=()=>Object.assign(new Event('keydown',{cancelable:true}),{key,...props}),event=make();doc.dispatchEvent(event);
+  if(event.defaultPrevented||!bar.contains(doc.activeElement))return event.defaultPrevented;
+  // A key pressed in the bar reaches the bar's own listener as well (Escape is the shared bar's).
+  const own=make();bar.dispatchEvent(own);return own.defaultPrevented;
  }};
 }
 
@@ -148,7 +148,6 @@ test('File Install Egg accepts a flat pack, preserves a failed selection for ret
  doc.defaultView=Object.assign(new EventTarget(),doc.defaultView);
  const get=id=>doc.getElementById('egg-install-'+id),menu=doc.getElementById('odd-file-install');
  const dialog=get('dialog'),files=get('files'),ok=get('ok'),close=get('close'),status=get('status'),form=new EventTarget();
- const summary=doc.createElement('summary');doc.getElementById('odd-file-menu').querySelector=()=>summary;
  const submits=[],attempts=[];
  dialog.querySelector=()=>form;dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new Event('close'));};
  const t=(key,fields)=>fields?key+' '+fields.reason:key;
@@ -175,7 +174,8 @@ test('File Install Egg accepts a flat pack, preserves a failed selection for ret
  assert.ok(dialog.open);assert.equal(ok.disabled,true);assert.equal(files.value,'');assert.equal(menu.hidden,true);
  assert.equal(status.textContent,'oddballz.install.done');assert.equal(doc.activeElement,close);
  assert.ok(canLeave(doc.defaultView));
- click(close);assert.equal(dialog.open,false);assert.equal(doc.activeElement,summary);click(menu);assert.equal(dialog.open,false);
+ // Without a bar on this document the command's own button takes the focus (on the page it is File's heading: oddballz-menubar.test.mjs).
+ click(close);assert.equal(dialog.open,false);assert.equal(doc.activeElement,menu);click(menu);assert.equal(dialog.open,false);
 });
 
 test('Demo Egg Only keeps the retail egg paused while Help is open and resumes on OK',async()=>{
@@ -456,8 +456,8 @@ function fixture({view,createBook}={}){
  const world={scene:{eggInfoAvailable:true,creatureProfiles:{integers:new Map(),eggNames:new Map(),eggNotes:new Map()}},shell:{field4:15},crate:{out:[{tray:1,slot:0}],eggs:[{tray:1,slot:1,code:'HK'}]},cat:{sliders:Array(15).fill({value:4})}};
  world.scene.writeEggInfo=()=>assert.fail('Unexpected Egg Info write');
  const pending=[],dispatch=bindOddballzEggInfo(doc,world,key=>key,()=>new Promise((resolve,reject)=>pending.push({resolve,reject})),createBook);
- wireHelpMenu(doc,nodes);
- return{world,doc,dialog,form,get,nodes,pending,dispatch};
+ const helpMenu=wireHelpMenu(doc,nodes);
+ return{world,doc,dialog,form,get,nodes,pending,dispatch,helpMenu};
 }
 
 test('Egg Info claims the shelf command once, snapshots the out egg and navigates the modal with real session pages',async()=>{
@@ -589,15 +589,13 @@ test('Egg Info Enter on the scrollable description accepts the draft while Notes
 });
 
 test('Alt H then G opens Get Oddballz Info from its menu without stealing ordinary typing or other commands',async()=>{
- const {world,doc,dialog,get,nodes,pending}=fixture(),help=nodes.get('oddballz-help-menu'),summary=help.querySelector('summary');
- const key=(key,options={})=>{
-  const event=Object.assign(new Event('keydown',{cancelable:true}),{key,...options});doc.dispatchEvent(event);return event.defaultPrevented;
- };
+ const {world,doc,dialog,get,pending,helpMenu:{menu:help,summary,key}}=fixture();
  world.shell.field4=7;
  assert.equal(key('g'),false);assert.equal(key('h',{altKey:true,ctrlKey:true}),false);
  const editor={closest:()=>true};doc.activeElement=editor;assert.equal(key('h',{altKey:true}),false);
  doc.activeElement=doc.body;assert.equal(key('H',{altKey:true}),true);
- assert.equal(help.open,true);assert.equal(doc.activeElement,summary);
+ // The shared bar opens its menu with the focus on the first row (the page's old menu left it on the heading).
+ assert.equal(help.open,true);assert.equal(doc.activeElement.textContent,'Get Oddballz Info...');
  assert.equal(key('g',{metaKey:true}),false);assert.equal(pending.length,0);
  assert.equal(key('Escape'),true);assert.equal(help.open,false);assert.equal(key('G'),false);
  assert.ok(key('h',{altKey:true}));assert.ok(key('G'));assert.equal(help.open,false);
@@ -607,10 +605,10 @@ test('Alt H then G opens Get Oddballz Info from its menu without stealing ordina
 });
 
 test('Get Oddballz Info menu opens the first out egg or the welcome page without consuming another shell command',async()=>{
- const {world,doc,dialog,get,nodes,pending,dispatch}=fixture();
+ const {world,doc,dialog,get,nodes,pending,dispatch,helpMenu}=fixture();
  const menu=nodes.get('oddballz-get-info');
  assert.ok(menu,'the player can open Get Oddballz Info from the playpen menu');
- assert.equal(nodes.get('oddballz-help-menu').hidden,false);
+ assert.equal(helpMenu.summary.hidden,false);
  world.shell.field4=7;
  for(const [out,description] of [[[{tray:1,slot:0}],'HK info'],[[],'Welcome']]){
   world.crate.out=out;menu.focus();menu.click();
@@ -618,7 +616,7 @@ test('Get Oddballz Info menu opens the first out egg or the welcome page without
   assert.equal(world.shell.field4,7);
   pending.at(-1).resolve(info);await Promise.resolve();
   assert.equal(get('description').textContent,description);
-  get('cancel').click();assert.equal(dispatch(),false);assert.equal(doc.activeElement,nodes.get('oddballz-help-menu').querySelector('summary'));
+  get('cancel').click();assert.equal(dispatch(),false);assert.equal(doc.activeElement,helpMenu.summary);
  }
 });
 

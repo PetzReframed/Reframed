@@ -88,14 +88,19 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
   };
   request.onerror=()=>reject(request.error);
  });
- const run=(mode,work)=>new Promise((resolve,reject)=>{
+ // commitNow: every request was issued by work itself, so the transaction is asked to commit at once instead of
+ // after its requests' callbacks (a page that is leaving runs no later task).
+ const run=(mode,work,commitNow=false)=>new Promise((resolve,reject)=>{
   const tx=db.transaction(STORE,mode);let request;
   tx.oncomplete=()=>resolve(request?.result);tx.onabort=()=>reject(tx.error??Error('Oddballz storage transaction aborted.'));tx.onerror=()=>{};
-  try{request=work(tx.objectStore(STORE));}catch(error){tx.abort();reject(error);}
+  try{request=work(tx.objectStore(STORE));if(commitNow)tx.commit?.();}catch(error){tx.abort();reject(error);}
  });
  // What this playpen last saw or successfully submitted, independently of
  // what other connections may have committed since. Never alias the live Cat.
  const seenIntegers=new Map(),brains=new Map(),coats=new Map(),paintLayouts=new Map();
+ // Each slot's row as this connection last read or wrote it ('slider/<tray>/<slot>' to its values): what a write
+ // made while the page leaves is merged into, since it cannot wait for a read.
+ const slotRows=new Map();
  let committedShelf,committedTray;
  let loaded=false;
  function remember({tray,slot,values,code,brain,paintStem,paint,paintBallIds},defaults=false){
@@ -115,10 +120,13 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
    else if(known&&!samePaintLayout(known,paintBallIds))paintLayouts.set(paintStem,null);
   }
  }
- function mergeSlotRows(store,tray,slot,rows,checkpoint=false,acceptMerged){
-  const id='slider/'+tray+'/'+slot,read=store.get(id);
-  read.onsuccess=()=>{
-   const merged=new Map(read.result?.values),changes=new Map(rows),prefix=tray+'/'+slot+'/';
+ // immediate (a write made while the page leaves): the row is put by this call, merged into the row this connection
+ // last read or wrote. A request's success handler is a later task, which a page being torn down never runs: a put
+ // issued there is lost, and with it the visit's age. Rows another tab wrote to the same slot since are not seen.
+ function mergeSlotRows(store,tray,slot,rows,checkpoint=false,acceptMerged,immediate=false){
+  const id='slider/'+tray+'/'+slot;
+  const merge=stored=>{
+   const merged=new Map(stored),changes=new Map(rows),prefix=tray+'/'+slot+'/';
    const changed=key=>!merged.has(key)||seenIntegers.get(prefix+key)!==changes.get(key);
    const date=[55,56,57],wholeDate=date.every(key=>changes.has(key));
    const changedDate=wholeDate&&date.some(changed);
@@ -128,8 +136,12 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
     if(!merged.has(key)||merged.get(key)!==value){merged.set(key,value);dirty=true;}
    }
    if(acceptMerged&&!acceptMerged(merged))return;
+   slotRows.set(id,merged);
    if(dirty)store.put({id,values:[...merged]});
   };
+  if(immediate){merge(slotRows.get(id));return;}
+  const read=store.get(id);
+  read.onsuccess=()=>merge(read.result?.values);
  }
  return Object.freeze({
   // The version record says what wrote this database: the storage format and the milestone of the page.
@@ -142,10 +154,11 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
    for(const row of records){
     if(row.id.startsWith('slider/')){
      const slot=row.id.slice(7);
+     slotRows.set(row.id,new Map(row.values));
      for(const [id,value] of row.values)integers.set(slot+'/'+id,value);
     }else if(row.id.startsWith('brain/'))learned.set(row.id.slice(6),row.brain);
     else if(row.id.startsWith('paint/'))paint.set(row.id.slice(6),row.paint);
-    else if(/^toy\/(?:1|40|43|46|47|48|50|58|68|96|10[0-8]|129)$/.test(row.id))toyOptions.set(Number(row.id.slice(4)),row.value);
+    else if(/^toy\/(?:1|40|43|46|47|48|50|58|68|96|10[0-8]|129|138)$/.test(row.id))toyOptions.set(Number(row.id.slice(4)),row.value);
     else if(row.id==='pop-box/imports')profiles.popBoxFiles=row.files;
     else if(row.id==='pop-box/excluded')profiles.excludedPopBoxTunes=row.names;
     else if(row.id.startsWith('egg-name/'))(profiles.eggNames??=new Map()).set(row.id.slice(9),row.text);
@@ -173,8 +186,12 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
     if(notes!==undefined)store.put({id:'egg-notes/'+notesKey,text:notes});
    });
   },
-  async writeToyOptions(changes,guard){
+  // immediate: the page is leaving (app.js, as for writeCreatureProfile). Rows put by this call are then committed at
+  // once, so a tray or Shelf move made just before leaving is kept. A guarded row still waits for its read (the guard
+  // exists to consult what another tab stored), so on a page that is torn down it is not written.
+  async writeToyOptions(changes,guard,{immediate=false}={}){
    let shelfWrite,trayWrite;
+   const commitNow=immediate&&!(guard&&changes.has(guard.key??46));
    const result=await run('readwrite',store=>{
     let read;
     for(const [id,value] of changes){
@@ -197,7 +214,7 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
      }else put();
     }
     return read;
-   });
+   },commitNow);
    // Publish our Shelf and tray baselines only after IndexedDB commits the write.
    // A rejected transaction or a comparison that observed a peer owns none.
    if(shelfWrite)committedShelf=shelfWrite;
@@ -272,33 +289,42 @@ export async function openOddballzStorage({indexedDB=globalThis.indexedDB,onVers
     return {visitDate};
    }
   },
-  async writeCreatureProfile({tray,slot,values,code,brain,paintStem,paint,newEggSlots=[]}){
+  // immediate: the page is leaving (app.js, pagehide and a hidden page). Every row is then put by this call, from
+  // what this connection last saw, and the transaction is committed at once: nothing waits for a read.
+  async writeCreatureProfile({tray,slot,values,code,brain,paintStem,paint,newEggSlots=[]},{immediate=false}={}){
    const changes=new Map(values);
    if(!changes.size&&brain==null&&paint==null&&!newEggSlots.length)return;
    if(brain)brain=structuredClone(brain); // Owned while the transaction waits for an earlier writer.
    await run('readwrite',store=>{
     if(brain!=null){
-     const id='brain/'+code,read=store.get(id);
-     read.onsuccess=()=>{
-      const updated=changedBrainRows(read.result?.brain,brains.get(code),brain);
+     const id='brain/'+code;
+     const merge=stored=>{
+      const updated=changedBrainRows(stored,brains.get(code),brain);
       if(updated)store.put({id,brain:updated});
      };
+     if(immediate){const seen=brains.get(code);merge(seen&&structuredClone(seen));}
+     else{const read=store.get(id);read.onsuccess=()=>merge(read.result?.brain);}
     }
     if(paint!=null){
-     const id='paint/'+paintStem,read=store.get(id);
-     read.onsuccess=()=>{
-      const row=read.result,previous=coats.get(paintStem);
-      if(row&&previous===paint)return;
-      const ids=paintLayouts.get(paintStem),merged=mergeCoat(row,previous,paint,ids);
-      if(!row||row.paint!==merged)store.put({id,paint:merged,...(ids&&{paintBallIds:ids})});
-     };
+     const id='paint/'+paintStem,ids=paintLayouts.get(paintStem);
+     if(immediate){
+      if(coats.get(paintStem)!==paint)store.put({id,paint,...(ids&&{paintBallIds:ids})});
+     }else{
+      const read=store.get(id);
+      read.onsuccess=()=>{
+       const row=read.result,previous=coats.get(paintStem);
+       if(row&&previous===paint)return;
+       const merged=mergeCoat(row,previous,paint,ids);
+       if(!row||row.paint!==merged)store.put({id,paint:merged,...(ids&&{paintBallIds:ids})});
+      };
+     }
     }
     for(const egg of newEggSlots){
      if(egg.tray===tray&&egg.slot===slot)changes.set(137,0);
-     else mergeSlotRows(store,egg.tray,egg.slot,[[137,0]]);
+     else mergeSlotRows(store,egg.tray,egg.slot,[[137,0]],false,undefined,immediate);
     }
-    if(changes.size)mergeSlotRows(store,tray,slot,changes,true);
-   });
+    if(changes.size)mergeSlotRows(store,tray,slot,changes,true,undefined,immediate);
+   },immediate);
    remember({tray,slot,values:changes,code,brain,paintStem,paint});
    for(const egg of newEggSlots)remember({...egg,values:[[137,0]]});
   },

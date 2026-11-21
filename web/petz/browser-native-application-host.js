@@ -137,6 +137,8 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   start:()=>{void command('start').catch(fail);},
   stop:()=>command('stop').catch(fail),
   savePets:()=>command('savePets'),
+  // Leave save: the page was hidden (true) or is shown again (false). Nothing waits for the answer; a worker that has ended is not asked.
+  saveOnLeave:(hidden=true)=>{if(!terminated)void command('saveOnLeave',hidden===true).catch(()=>{});},
   setTouchArrow:(code,held)=>command('setTouchArrow',code,held),
   jukebox:{snapshot:id=>command('jukeboxSnapshot',id),command:(id,action,index)=>command('jukeboxCommand',id,action,index)},
   soundOptions:{snapshot:()=>command('soundSnapshot'),apply:value=>command('soundApply',value)},

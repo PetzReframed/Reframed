@@ -10,6 +10,12 @@ every whole module the manifest lists) by its size and SHA-256, against the tree
 its byte file by Node through the browser's own code (tools/petz/bundle_jxl.mjs) before the manifest names it; a form that
 does not give the byte file back exactly stops the bundle's export. The browser rebuilds the byte file from its form
 when the game needs it (web/petz/native-application-loader.js); a reader on this machine takes rebuilt(), in memory.
+
+Version 2 of the form (docs converted-formats.md) also carries sprites, PCM sounds and body animations as packages of
+web/shared/browser-sprite-package.js, browser-sound-flac.js and browser-animation-package.js: converted_places finds
+them in the byte files and has Node make the packages with those modules (tools/petz/bundle_formats.mjs), each kept
+only where it rebuilds its bytes and is smaller after brotli than they are. A sound's stream is the project's own
+encoder's for now: the tree does not hold FLAC streams yet. A form without such a package is version 1, as before.
 """
 
 from __future__ import annotations
@@ -27,6 +33,8 @@ MAGIC = b"PZJF"
 VERSION = 1
 PACKAGE = b"PZJX"
 BRIDGE = Path(__file__).resolve().parent / "bundle_jxl.mjs"
+FORMATS_BRIDGE = Path(__file__).resolve().parent / "bundle_formats.mjs"
+CONVERTED_TYPES = ("SPR", "WAV", "BDT")  # resources of a whole module that may travel as a package of kind 1, 2, 3
 PICTURE_TYPES = (2, "BMP")  # RT_BITMAP (a packed DIB) and the game's BMP resources (a .bmp file)
 
 
@@ -113,22 +121,114 @@ def package(recipe: dict, jxl: bytes) -> bytes:
     return PACKAGE + bytes((1, 0, 0, 0)) + struct.pack("<I", len(text)) + text + jxl
 
 
-def form(data: bytes, places: list, pictures: dict) -> bytes:
-    """The JPEG XL form of a byte file whose pictures lie at places [(offset, length, SHA-256)]."""
-    order, packages, table = {}, [], []
+def form(data: bytes, places: list, pictures: dict, converted: dict | None = None) -> bytes:
+    """The form of a byte file whose pictures lie at places [(offset, length, SHA-256)]. A place whose SHA-256 is in
+    converted ({SHA-256: (kind, package)}, from converted_places) is a sprite, sound or animation instead; with one
+    such package the form is version 2 and names each package's kind."""
+    order, packages, kinds, table = {}, [], [], []
     for offset, length, identity in places:
         if identity not in order:
-            _, recipe, path = pictures[identity]
             order[identity] = len(packages)
-            packages.append(package(recipe, Path(path).read_bytes()))
+            if converted and identity in converted:
+                kind, made = converted[identity]
+            else:
+                _, recipe, path = pictures[identity]
+                kind, made = 0, package(recipe, Path(path).read_bytes())
+            packages.append(made)
+            kinds.append(kind)
         table.append(struct.pack("<III", offset, length, order[identity]))
     rest, at = bytearray(), 0
     for offset, length, _ in places:
         rest += data[at:offset]
         at = offset + length
     rest += data[at:]
-    head = MAGIC + bytes((VERSION, 0, 0, 0)) + struct.pack("<II", len(places), len(packages))
-    return head + b"".join(table) + b"".join(struct.pack("<I", len(p)) for p in packages) + bytes(rest) + b"".join(packages)
+    version = 2 if any(kinds) else VERSION
+    head = MAGIC + bytes((version, 0, 0, 0)) + struct.pack("<II", len(places), len(packages))
+    lengths = b"".join(struct.pack("<I", len(p)) for p in packages) + (bytes(kinds) if version == 2 else b"")
+    return head + b"".join(table) + lengths + bytes(rest) + b"".join(packages)
+
+
+def converted_places(files: dict, references: dict, modules: dict, found: dict) -> tuple[dict, dict]:
+    """The sprites, PCM sounds and body animations of the byte files, beside their pictures: (found with their places
+    added, {SHA-256: (kind, package)}). found is picture_places' answer and is not changed.
+
+    Candidates are the packets' references and the SPR, WAV and BDT resources of every whole module, without those
+    that touch a picture's place or one another (the shorter one stays). Node tells what each is by its bytes and
+    packs it with the browser's own modules (tools/petz/bundle_formats.mjs): a RIFF/WAVE file as a sound, a version
+    15 BDT as an animation of one of the ball counts the byte files' BHDs give, anything else as a sprite. It answers
+    only packages that rebuild their bytes and are smaller after brotli (quality 5) than those bytes after brotli, so
+    most candidates (text, ADPCM sounds, 8-bit sprites) stay where they are. A byte file with no picture and no
+    package stays a plain file."""
+    from bisect import bisect_left
+    from tools.petz.assets.pe import PeError, read_pe
+    ranges, balls = {name: set(spans) for name, spans in references.items()}, set()
+    for target, base, size, _ in modules.values():
+        try:
+            module = read_pe(bytes(files[target][base:base + size]))
+        except PeError:
+            continue
+        if module.resource_section is None:
+            continue
+        section = module.sections[module.resource_section]
+        for entry in module.entries:
+            if entry.type in CONVERTED_TYPES or entry.type == "BHD":
+                ranges.setdefault(target, set()).add((base + section.offset + entry.rva - section.rva, entry.size))
+    chosen = {}
+    for name, spans in ranges.items():
+        data = files.get(name)
+        if data is None:
+            continue
+        taken = sorted((offset, offset + length) for offset, length, _ in found.get(name, ()))
+        kept = []
+        for offset, length in sorted(spans, key=lambda span: (span[1], span[0])):
+            end = offset + length
+            if length < 8 or end > len(data):
+                continue
+            count = data[offset + 6] + 256 * data[offset + 7]
+            if length >= 40 and data[offset + 4] == 15 and data[offset + 5] == 0 and 1 <= count <= 256 and data[offset:offset + 4] != b"RIFF":
+                balls.add(count)  # a BHD (version 15): the ball count of its animations
+                continue
+            at = bisect_left(taken, (offset, offset))
+            if (at and taken[at - 1][1] > offset) or (at < len(taken) and taken[at][0] < end):
+                continue
+            taken.insert(at, (offset, end))
+            kept.append((offset, length))
+        if kept:
+            chosen[name] = sorted(kept)
+    if not chosen:
+        return found, {}
+    node, names = _node(), sorted(chosen, key=lambda name: -len(files[name]))
+    count = _workers(len(names))
+    shares, running, converted, result = [names[worker::count] for worker in range(count)], [], {}, dict(found)
+    with tempfile.TemporaryDirectory(prefix="petz-bundle-formats-") as temp:
+        for number, share in enumerate(shares):
+            tasks = []
+            for at, name in enumerate(share):
+                source = Path(temp) / f"{number}-{at}.bin"
+                source.write_bytes(files[name])
+                tasks.append({"file": str(source), "out": str(source) + ".packages", "ranges": chosen[name]})
+            job = Path(temp) / f"job-{number}.json"
+            job.write_text(json.dumps({"balls": sorted(balls), "tasks": tasks}), encoding="utf-8")
+            running.append((tasks, subprocess.Popen([node, str(FORMATS_BRIDGE), str(job)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)))
+        failures = []
+        for share, (tasks, process) in zip(shares, running):
+            out, err = process.communicate()
+            if process.returncode:
+                failures.append(f"tools/petz/bundle_formats.mjs failed: {err.decode('utf-8', 'replace').strip()[-400:]}")
+                continue
+            for name, task, rows in zip(share, tasks, json.loads(out)["results"]):
+                if not rows:
+                    continue
+                data, packed, places = files[name], Path(task["out"]).read_bytes(), list(found.get(name, ()))
+                for index, kind, start, size in rows:
+                    offset, length = task["ranges"][index]
+                    identity = digest(bytes(data[offset:offset + length]))
+                    converted.setdefault(identity, (kind, packed[start:start + size]))
+                    places.append((offset, length, identity))
+                result[name] = sorted(places)
+        if failures:
+            raise FormError("; ".join(failures))
+    return result, converted
 
 
 def _node() -> str:

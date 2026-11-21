@@ -432,32 +432,32 @@ Written by `python -m tools.assets extract`. Paths are relative to `resources/pe
 
 | File | Installation path | Origin | Bytes |
 | --- | --- | --- | ---: |
-| `sounds/bunny/BN_CHEW01.wav` | project addition | port addition | 18964 |
-| `sounds/bunny/BN_CHEW02.wav` | project addition | port addition | 22094 |
-| `sounds/bunny/BN_CHEW03.wav` | project addition | port addition | 19890 |
-| `sounds/bunny/BN_CHEW04.wav` | project addition | port addition | 28710 |
-| `sounds/bunny/BN_DRINK01.wav` | project addition | port addition | 22094 |
-| `sounds/bunny/BN_DRINK02.wav` | project addition | port addition | 11070 |
-| `sounds/bunny/BN_DRINK03.wav` | project addition | port addition | 11068 |
-| `sounds/bunny/BN_DRINK04.wav` | project addition | port addition | 8864 |
-| `sounds/bunny/BN_GRUNT01.wav` | project addition | port addition | 22976 |
-| `sounds/bunny/BN_GRUNT02.wav` | project addition | port addition | 7980 |
-| `sounds/bunny/BN_OINK01.wav` | project addition | port addition | 33120 |
-| `sounds/bunny/BN_OINK02.wav` | project addition | port addition | 17684 |
-| `sounds/bunny/BN_OINK03.wav` | project addition | port addition | 19888 |
-| `sounds/bunny/BN_OINK04.wav` | project addition | port addition | 22094 |
-| `sounds/bunny/BN_PURR01.wav` | project addition | port addition | 26504 |
-| `sounds/bunny/BN_PURR02.wav` | project addition | port addition | 26502 |
-| `sounds/bunny/BN_PURR03.wav` | project addition | port addition | 24298 |
-| `sounds/bunny/BN_PURR04.wav` | project addition | port addition | 22094 |
-| `sounds/bunny/BN_SNEEZE01.wav` | project addition | port addition | 17684 |
-| `sounds/bunny/BN_SQUEAK01.wav` | project addition | port addition | 19890 |
-| `sounds/bunny/BN_SQUEAK02.wav` | project addition | port addition | 13904 |
-| `sounds/bunny/BN_SQUEAK03.wav` | project addition | port addition | 23584 |
-| `sounds/bunny/BN_SQUEAK04.wav` | project addition | port addition | 18964 |
-| `sounds/bunny/BN_THUMP01.wav` | project addition | port addition | 15004 |
-| `sounds/bunny/BN_THUMP02.wav` | project addition | port addition | 18964 |
-| `sounds/bunny/LICENSE.md` | project addition | port addition | 3426 |
+| `sounds/bunnyz/BN_CHEW01.wav` | project addition | port addition | 18964 |
+| `sounds/bunnyz/BN_CHEW02.wav` | project addition | port addition | 22094 |
+| `sounds/bunnyz/BN_CHEW03.wav` | project addition | port addition | 19890 |
+| `sounds/bunnyz/BN_CHEW04.wav` | project addition | port addition | 28710 |
+| `sounds/bunnyz/BN_DRINK01.wav` | project addition | port addition | 22094 |
+| `sounds/bunnyz/BN_DRINK02.wav` | project addition | port addition | 11070 |
+| `sounds/bunnyz/BN_DRINK03.wav` | project addition | port addition | 11068 |
+| `sounds/bunnyz/BN_DRINK04.wav` | project addition | port addition | 8864 |
+| `sounds/bunnyz/BN_GRUNT01.wav` | project addition | port addition | 22976 |
+| `sounds/bunnyz/BN_GRUNT02.wav` | project addition | port addition | 7980 |
+| `sounds/bunnyz/BN_OINK01.wav` | project addition | port addition | 33120 |
+| `sounds/bunnyz/BN_OINK02.wav` | project addition | port addition | 17684 |
+| `sounds/bunnyz/BN_OINK03.wav` | project addition | port addition | 19888 |
+| `sounds/bunnyz/BN_OINK04.wav` | project addition | port addition | 22094 |
+| `sounds/bunnyz/BN_PURR01.wav` | project addition | port addition | 26504 |
+| `sounds/bunnyz/BN_PURR02.wav` | project addition | port addition | 26502 |
+| `sounds/bunnyz/BN_PURR03.wav` | project addition | port addition | 24298 |
+| `sounds/bunnyz/BN_PURR04.wav` | project addition | port addition | 22094 |
+| `sounds/bunnyz/BN_SNEEZE01.wav` | project addition | port addition | 17684 |
+| `sounds/bunnyz/BN_SQUEAK01.wav` | project addition | port addition | 19890 |
+| `sounds/bunnyz/BN_SQUEAK02.wav` | project addition | port addition | 13904 |
+| `sounds/bunnyz/BN_SQUEAK03.wav` | project addition | port addition | 23584 |
+| `sounds/bunnyz/BN_SQUEAK04.wav` | project addition | port addition | 18964 |
+| `sounds/bunnyz/BN_THUMP01.wav` | project addition | port addition | 15004 |
+| `sounds/bunnyz/BN_THUMP02.wav` | project addition | port addition | 18964 |
+| `sounds/bunnyz/LICENSE.md` | project addition | port addition | 3426 |
 | `sounds/editor/Bird1.wav` | `Resource/Playscene Editor/Bird1.wav` | installation | 70604 |
 | `sounds/editor/Bird2.wav` | `Resource/Playscene Editor/Bird2.wav` | installation | 22424 |
 | `sounds/editor/Bird3.wav` | `Resource/Playscene Editor/Bird3.wav` | installation | 17684 |
@@ -501,7 +501,8 @@ Written by `python -m tools.assets extract`. Paths are relative to `resources/pe
 | `sounds/editor/Wind1.wav` | `Resource/Playscene Editor/Wind1.wav` | installation | 442280 |
 | `sounds/editor/Wind2.wav` | `Resource/Playscene Editor/Wind2.wav` | installation | 98508 |
 | `sounds/editor/Wind3.wav` | `Resource/Playscene Editor/Wind3.wav` | installation | 324904 |
-| `breeds/petz4-breed-resources.json` | project addition | port addition | 8137 |
+| `breeds/bunnyz/restored-rows.json` | project addition | port addition | 5625 |
+| `breeds/pigz/restored-rows.json` | project addition | port addition | 2543 |
 | `help/Petz5.cnt` | `Petz5.cnt` | installation | 2933 |
 | `help/Petz5.hlp` | `Petz5.hlp` | installation | 206830 |
 | `links/pfmadopt.url` | `Resource/Online/pfmadopt.url` | installation | 53 |

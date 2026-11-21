@@ -19,11 +19,14 @@ import { createNativeScreenSurface } from '../../web/petz/native-screen-surface.
 import { createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
 import { NATIVE_TEXTURE_VTABLE } from '../../web/petz/native-texture-images.js';
 
-const web = new URL('../../web/', import.meta.url).href;
 async function kernelOf(url, countFills = false) {
-  let source = readFileSync(new URL(url, import.meta.url), 'utf8').replace(/from '(?:\.\.\/web\/|\.\/)([^']+)'/g, (_, f) => `from '${web}${f}'`);
+  const file = new URL(url, import.meta.url);
+  let source = readFileSync(file, 'utf8').replace(/from '(\.\.?\/[^']+)'/g, (_, f) => `from '${new URL(f, file).href}'`);
   if (countFills) {
-    source = source.replace('import {fillNativePaletteSpan,', 'import {fillNativePaletteSpan as actualFill,');
+    // The kernel's import of native-palette-spans.js names other functions before this one (drawNativeBgrEdge).
+    const renamed = source.replace(/(import \{[^}]*?)fillNativePaletteSpan,/, '$1fillNativePaletteSpan as actualFill,');
+    assert.notEqual(renamed, source, 'fillNativePaletteSpan import anchor');
+    source = renamed;
     source += `\nexport const fills = [], fillIndices = [];
       function fillNativePaletteSpan(pixels, colors, at, count, index) {
         fills.push([at, count]);

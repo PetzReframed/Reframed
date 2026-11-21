@@ -442,7 +442,7 @@ class Session:
     # --- plain files, fonts, tables -------------------------------------------------------------------------------
     def plain(self, row: dict) -> None:
         data, name, repack = (self.game / row["tree"]).read_bytes(), row["tree"], False
-        if row["tree"] == pictures.PETZ4_FILE and "pictures" in row:  # the file with its bitmaps put back
+        if pictures.restored_rows(row["tree"]) and "pictures" in row:  # the file with its bitmaps put back
             data = pictures.plain(self.game, row)
         if "picture" in row:  # the bitmap the picture rebuilds; djxl reads one a paint program saved
             name = name[:-len(pictures.SUFFIX)] + ".bmp"

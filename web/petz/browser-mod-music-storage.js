@@ -115,7 +115,17 @@ export function createMusicPackStore(backend,{maxBytes=MUSIC_PACK_LIMITS.install
 // summary kept beside each pack. The default profile is the music subset's.
 const MUSIC_PROFILE=Object.freeze({installedBytes:MUSIC_PACK_LIMITS.installedBytes,packs:MUSIC_PACK_LIMITS.packs,selected:8,summaryOf,checkSummary,checkSummaryBudget});
 export {contract as checkModManifestSchema,path as modPortablePath,parseManifest as parseModManifest};
-export async function openMusicPackBackend({indexedDB=globalThis.indexedDB,name='petz-mods.music-candidate.v1',profile=MUSIC_PROFILE}={}){
+// A stored version keeps its files in converted forms where those are smaller (keeper: browser-picture-keep.js, the
+// one place that packs and unpacks): a PCM track as its sound package, a Windows bitmap (a skin) as its JPEG XL
+// package. record.packed lists [path, the package's SHA-256] for the files whose bytes are a package (an empty list:
+// tried, nothing was smaller); a record without it was stored before this form and is packed by convert(). A package
+// is checked against its SHA-256 before it is unpacked, so damage is found whatever the decoder would make of it. keep(record) answers the record to store, each package rebuilt and compared before it takes its file's
+// place; restore(record) answers the record with every file as its own bytes, which the pack's validation then checks
+// against the manifest's sizes and hashes, and throws 'file hash' (path: the file) for a package that does not unpack.
+// The manifest, the summaries and the quota count the files' own sizes, as before. The general Mods store
+// (browser-mod-store.js) is what keeps and restores; the music-only store above stores records as they are. The
+// keeper's module is fetched when a pack is first kept or restored: this module's helpers are imported widely.
+export async function openMusicPackBackend({indexedDB=globalThis.indexedDB,name='petz-mods.music-candidate.v1',profile=MUSIC_PROFILE,keeper=null}={}){
  const db=await new Promise((resolve,reject)=>{const q=indexedDB.open(name,2);let failed=false;q.onupgradeneeded=event=>{if(failed)q.transaction.abort();else if(event.oldVersion===0)q.result.createObjectStore('records');};q.onerror=()=>reject(q.error);q.onblocked=()=>{failed=true;reject(Error('Music store blocked'));};q.onsuccess=()=>{if(failed)q.result.close();else resolve(q.result);};});
  let closed=false;const active=new Set();const close=()=>{closed=true;for(const tx of active)try{tx.abort();}catch{}db.close();};db.onversionchange=close;
  function tx(mode,work,signal){
@@ -134,12 +144,50 @@ export async function openMusicPackBackend({indexedDB=globalThis.indexedDB,name=
    try{work(t.objectStore('records'),observe,x=>{result=x;});}catch(e){abort(e);}
   });
  }
+ let codec=null;const keeping=()=>codec??=Promise.all([import('../shared/browser-picture-keep.js'),import('./browser-container-form.js')]).then(([m,forms])=>({keeper:keeper??m.browserPictureKeeper(),packable:bytes=>m.browserSoundFile(bytes)||bytes[0]===0x42&&bytes[1]===0x4d,forms,containers:{breeds:forms.packBrowserBreedFile,playscenes:forms.packBrowserPlaysceneFile}}));
+ // A package takes its file's place only where it is smaller (the keeper has rebuilt and compared it). A breed file or
+ // a playscene (by its manifest row's type) is kept as its form where that is smaller by the form's margin
+ // (browser-container-form.js); its entry in packed is the form's SHA-256, and its size is the manifest row's. A file
+ // the record already lists as packed is left as it is, so a record kept before containers had forms (packed, no
+ // forms: 1) is kept again for its containers only.
+ async function keep(record,background=false){
+  const packed=[],files=[],{keeper,packable,containers}=await keeping(),before=new Map((record.packed??[]).filter(Array.isArray)),types=new Map((record.manifest?.files??[]).map(row=>[row.path,row.type]));let asked=true;
+  for(const [path,bytes]of record.files){
+   if(before.has(path)){packed.push([path,before.get(path)]);files.push([path,bytes]);continue;}
+   const container=containers[types.get(path)],made=container?await container(bytes,keeper,{background}):packable(bytes)?await keeper.pack(bytes,{background}):null,kept=container?made:made?.packed?.length<bytes.length?made.packed:null;
+   if(made===undefined)asked=false;if(kept)packed.push([path,await sha256(kept)]);files.push([path,kept||bytes]);
+  }
+  return{...record,files,...(asked||packed.length?{packed}:{}),...(asked?{forms:1}:{})}; //not asked (no codec now): convert() tries again
+ }
+ async function restore(record){
+  if(!record||!Array.isArray(record.packed)||!Array.isArray(record.files))return record;
+  const {packed,forms:_forms,...rest}=record,sums=new Map(packed.filter(Array.isArray));if(!packed.length)return rest;
+  const {keeper,forms}=await keeping(),damaged=path=>Object.assign(Error('Music pack: file hash'),{path});
+  return{...rest,files:await Promise.all(record.files.map(async([path,bytes])=>{
+   if(!sums.has(path))return[path,bytes];
+   if(!(bytes instanceof Uint8Array)||await sha256(bytes)!==sums.get(path))throw damaged(path);
+   try{return[path,forms.browserContainerKept(bytes)?await forms.unpackBrowserContainer(bytes,record.manifest?.files?.find(row=>row.path===path)?.bytes,keeper):await keeper.unpack(bytes)];}catch(error){if(!error?.reason)throw error;throw damaged(path);}
+  }))};
+ }
+ // Packs the versions stored before this form, one after the other, in the background: a version is replaced in one
+ // transaction, only while it is still the record that was read, and each package was rebuilt and compared first.
+ async function convert(){
+  try{
+   const keys=(await tx('readonly',(s,observe,done)=>observe(s.getAllKeys(),done))).filter(k=>typeof k==='string'&&k.startsWith('pack:'));
+   for(const key of keys){
+    const record=await tx('readonly',(s,observe,done)=>observe(s.get(key),done));const done=row=>row.packed!==undefined&&row.forms===1; //forms: 1 marks a record whose containers were tried too
+    if(!record||done(record)||!Array.isArray(record.files))continue;
+    const kept=await keep(record,true);if(closed)return;if(!done(kept))continue;
+    await tx('readwrite',(s,observe)=>observe(s.get(key),now=>{if(now&&!done(now)&&now.manifestSha256===record.manifestSha256)s.put(kept,key);}));
+   }
+  }catch{} //left for the next start
+ }
  const initial=()=>({revision:0,bytes:0,count:0});
  function metaValue(m){const value=m??initial();if(!['revision','bytes','count'].every(k=>Number.isSafeInteger(value[k])&&value[k]>=0)||value.bytes>profile.installedBytes||value.count>profile.packs)fail('stored quota metadata');return value;}
  const checkSelection=a=>selectionOf(a,profile.selected),selectionKeys=keys=>keysOf(keys,profile.selected),retainedFor=(active,value)=>retainedOf(active,value,profile.packs),{summaryOf,checkSummary,checkSummaryBudget}=profile;
  function revision(meta,expected){if(!Number.isSafeInteger(expected)||expected<0||meta.revision!==expected||meta.revision===Number.MAX_SAFE_INTEGER)fail('revision conflict');}
  function many(s,observe,keys,done){const result=[];let index=0;function next(){if(index===keys.length){done(result);return;}const key=keys[index++];observe(s.get(key),value=>{result.push(value);next();});}next();}
- return {close,read:key=>tx('readonly',(s,observe,done)=>observe(s.get('pack:'+key),done)),metadata:()=>tx('readonly',(s,observe,done)=>observe(s.get('meta'),m=>done(metaValue(m)))),
+ return {close,keep,restore,convert,read:key=>tx('readonly',(s,observe,done)=>observe(s.get('pack:'+key),done)),metadata:()=>tx('readonly',(s,observe,done)=>observe(s.get('meta'),m=>done(metaValue(m)))),
   change:(key,expected,mutate)=>tx('readwrite',(s,observe,done)=>many(s,observe,['meta','active','retained','pack:'+key,'previous-active'],([m,a,r,old,previous])=>{
    const meta=metaValue(m);revision(meta,expected);const active=checkSelection(a??emptySelection()),retained=retainedFor(active,r),next=mutate(meta,old);
    if(next.record===null){if(active.entries.some(x=>x.key===key)||(retained.includes(key)&&next.release!==true))fail('version retained by selection');if(retained.includes(key)){s.put(retained.filter(k=>k!==key),'retained');if(previous?.entries?.some?.(x=>x.key===key))s.delete('previous-active');}s.delete('pack:'+key);s.delete('summary:'+key);}

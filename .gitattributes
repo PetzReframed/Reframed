@@ -17,3 +17,6 @@ web/vendor/jxl* -text
 # The project's own pictures are JPEG XL files and keep their exact bytes.
 resources/shared/branding/** -text
 web/content/images/** -text
+
+# Reference FLAC streams and the sample hashes recorded for them.
+tests/shared/fixtures/flac/** -text

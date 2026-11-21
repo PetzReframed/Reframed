@@ -1,0 +1,273 @@
+[
+ {
+  "file": "sweep-mono-16.flac",
+  "rate": 22050,
+  "channels": 1,
+  "bits": 16,
+  "samples": 6000,
+  "sha256": "0ee777cec2ce14053d2b11429ec807d547b1a1889116fec8737b7437cd1560e1",
+  "features": {
+   "channel_assignment": {
+    "INDEPENDENT": 2
+   },
+   "wasted_bits": {
+    "0": 2
+   },
+   "type": {
+    "LPC": 2
+   },
+   "order": {
+    "3": 2
+   },
+   "residual_type": {
+    "RICE": 2
+   },
+   "partition_order": {
+    "0": 1,
+    "2": 1
+   }
+  }
+ },
+ {
+  "file": "sweep-odd-length-8.flac",
+  "rate": 11025,
+  "channels": 1,
+  "bits": 8,
+  "samples": 4219,
+  "sha256": "51c48078ff86752beb8931da1f550df13c8c6fb9c66045e9990a27ad190fda4b",
+  "features": {
+   "channel_assignment": {
+    "INDEPENDENT": 2
+   },
+   "wasted_bits": {
+    "0": 2
+   },
+   "type": {
+    "FIXED": 2
+   },
+   "order": {
+    "2": 2
+   },
+   "residual_type": {
+    "RICE": 2
+   },
+   "partition_order": {
+    "0": 2
+   }
+  }
+ },
+ {
+  "file": "stereo-near-16.flac",
+  "rate": 22050,
+  "channels": 2,
+  "bits": 16,
+  "samples": 6000,
+  "sha256": "aa93a96935a81d0279f33a02ba6fa37e340be22757e2d3680f576b7f14163625",
+  "features": {
+   "channel_assignment": {
+    "LEFT_SIDE": 2
+   },
+   "wasted_bits": {
+    "0": 4
+   },
+   "type": {
+    "LPC": 2,
+    "FIXED": 2
+   },
+   "order": {
+    "0": 2,
+    "3": 2
+   },
+   "residual_type": {
+    "RICE": 4
+   },
+   "partition_order": {
+    "0": 3,
+    "2": 1
+   }
+  }
+ },
+ {
+  "file": "stereo-left-quiet-16.flac",
+  "rate": 44100,
+  "channels": 2,
+  "bits": 16,
+  "samples": 6000,
+  "sha256": "716de875e3f89eb41f249ce0be59846cff0aa9aa3de8bf5c2959c0a97f2cc515",
+  "features": {
+   "channel_assignment": {
+    "LEFT_SIDE": 2
+   },
+   "wasted_bits": {
+    "0": 4
+   },
+   "type": {
+    "FIXED": 1,
+    "LPC": 3
+   },
+   "order": {
+    "2": 2,
+    "3": 2
+   },
+   "residual_type": {
+    "RICE": 4
+   },
+   "partition_order": {
+    "0": 2,
+    "1": 1,
+    "4": 1
+   }
+  }
+ },
+ {
+  "file": "stereo-apart-16.flac",
+  "rate": 22050,
+  "channels": 2,
+  "bits": 16,
+  "samples": 6000,
+  "sha256": "29975cf7d42fe0b8bcd51f57a6565d7704a6cd57eae9d2ebe6debbdebb623fbf",
+  "features": {
+   "channel_assignment": {
+    "INDEPENDENT": 2
+   },
+   "wasted_bits": {
+    "0": 4
+   },
+   "type": {
+    "LPC": 2,
+    "FIXED": 2
+   },
+   "order": {
+    "0": 2,
+    "3": 2
+   },
+   "residual_type": {
+    "RICE": 4
+   },
+   "partition_order": {
+    "0": 3,
+    "2": 1
+   }
+  }
+ },
+ {
+  "file": "stereo-opposite-8.flac",
+  "rate": 22255,
+  "channels": 2,
+  "bits": 8,
+  "samples": 6000,
+  "sha256": "76daa0f91f0e6c92963134f17c17197aa2e6408c210a87b91f014239e7d256d6",
+  "features": {
+   "channel_assignment": {
+    "MID_SIDE": 2
+   },
+   "wasted_bits": {
+    "0": 4
+   },
+   "type": {
+    "FIXED": 2,
+    "LPC": 2
+   },
+   "order": {
+    "0": 2,
+    "4": 1,
+    "10": 1
+   },
+   "residual_type": {
+    "RICE": 4
+   },
+   "partition_order": {
+    "0": 3,
+    "1": 1
+   }
+  }
+ },
+ {
+  "file": "wasted-bits-16.flac",
+  "rate": 22050,
+  "channels": 1,
+  "bits": 16,
+  "samples": 6000,
+  "sha256": "39cbe9751e5600d3e279bd757869210b3263496ab2811bd47289dc369f7d54b8",
+  "features": {
+   "channel_assignment": {
+    "INDEPENDENT": 2
+   },
+   "wasted_bits": {
+    "4": 2
+   },
+   "type": {
+    "LPC": 2
+   },
+   "order": {
+    "2": 2
+   },
+   "residual_type": {
+    "RICE": 2
+   },
+   "partition_order": {
+    "2": 1,
+    "5": 1
+   }
+  }
+ },
+ {
+  "file": "steps-silence-noise-16.flac",
+  "rate": 22050,
+  "channels": 1,
+  "bits": 16,
+  "samples": 12288,
+  "sha256": "4eed4cb7d48ce7f89da8a1b90f1641d0368bb7ac53c0cd7d5beae5d929ad6681",
+  "features": {
+   "channel_assignment": {
+    "INDEPENDENT": 3
+   },
+   "wasted_bits": {
+    "0": 2,
+    "2": 1
+   },
+   "type": {
+    "CONSTANT": 1,
+    "FIXED": 1,
+    "VERBATIM": 1
+   },
+   "order": {
+    "1": 1
+   },
+   "residual_type": {
+    "RICE": 1
+   },
+   "partition_order": {
+    "6": 1
+   }
+  }
+ },
+ {
+  "file": "bursts-16.flac",
+  "rate": 22050,
+  "channels": 1,
+  "bits": 16,
+  "samples": 8192,
+  "sha256": "56b4204a86a6dda207b6afe135e61fb277c65e90192cabb4922d727b31af434c",
+  "features": {
+   "channel_assignment": {
+    "INDEPENDENT": 2
+   },
+   "wasted_bits": {
+    "0": 2
+   },
+   "type": {
+    "LPC": 2
+   },
+   "order": {
+    "1": 2
+   },
+   "residual_type": {
+    "RICE": 2
+   },
+   "partition_order": {
+    "4": 2
+   }
+  }
+ }
+]

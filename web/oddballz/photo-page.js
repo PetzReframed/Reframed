@@ -1,5 +1,12 @@
 import {captureOddballzPhoto,oddballzPhotoPng} from './camera.js';
 import {oddballzSurfaceRgba} from './playpen.js';
+import {oddballzLocalPreferences} from './storage.js';
+import {createBrowserPhotoFormatSettings,createBrowserPhotoDialogControls,BROWSER_PHOTO_TRANSPARENT_CONTROL} from '../shared/browser-photo-options.js';
+// The camera's kept choices: the settings Petz 5's camera uses, under Oddballz's own names in the browser.
+export function oddballzPhotoOptions(win){
+ const kept=oddballzLocalPreferences(win);
+ return createBrowserPhotoFormatSettings({storage:{getItem:kept.get,setItem:kept.set}});
+}
 export function bindOddballzCameraNotice(doc,win){
  const panel=doc.getElementById('odd-camera-notice');
  if(!panel?.showModal)return;
@@ -33,103 +40,75 @@ export function bindOddballzCameraNotice(doc,win){
  };
 }
 // Retail camera command 7 and modeless dialog 614 (11b8:55fa, 11b8:60a0).
+// Port change (owner, 2026-11-21), as in Petz 5's Petz Photo dialog (petz/native-photo-dialog.js): every photo is kept.
+// Auto Save Photos (toy option 0x28, shell +42c) is no longer read, shown or written: each photo taken is put in the
+// album at once (the original's Auto Save step, up to the photo limit, option 0x44) and the dialog shows it, as it did
+// with Auto Save off, with Petz 5's line saying that it is in the Picture Gallery. The dialog has no Save or Cancel
+// (both stay in the template, not shown: classic-dialogs.js); its close box or Escape closes it and the photo stays
+// kept. A full album or a failed write is told by the camera notice. The Starter keeps nothing (its Save answered
+// that photos cannot be saved until the purchase): its dialog says so under each photo.
+// Toyz and Gallery are Petz 5's own controls, built by the code its dialog uses
+// (shared/browser-photo-options.js's createBrowserPhotoDialogControls): Toyz is kept at once by the shared settings
+// and applies to the next photo; Gallery opens the Picture Gallery over this dialog, which stays. Their places, in
+// dialog units, are those of Auto Save Photos and Cancel (the dressed dialog gives them the same: classic-dialogs.js).
+const ODDBALLZ_PHOTO_PLACES=Object.freeze({toys:[79,194,72,12],gallery:[118,176,40,14]});
 export function bindOddballzPhotoPreview(doc,win,world,t,refreshLibrary,{
- capture=captureOddballzPhoto,encode=oddballzPhotoPng,gallery,hasManual=false
+ capture=captureOddballzPhoto,encode=oddballzPhotoPng,gallery,hasManual=false,photoOptions=null,openGallery=null
 }={}){
  const byId=id=>doc.getElementById(id),panel=byId('odd-photo-dialog');
  if(!panel||!win)return;
- const canvas=byId('odd-photo-preview'),message=byId('odd-photo-message'),auto=byId('odd-photo-auto');
- const reshoot=byId('odd-photo-reshoot'),save=byId('odd-photo-save'),prefs=world.scene.creatureProfiles?.toyOptions;
- auto.disabled=!world.retail;
- world.shell.field42c=Number(!!prefs?.get(0x28));
- let current=null,latest=0,writes=0,pendingAuto=null;
+ const canvas=byId('odd-photo-preview'),message=byId('odd-photo-message');
+ const reshoot=byId('odd-photo-reshoot'),prefs=world.scene.creatureProfiles?.toyOptions;
+ // The Oddballz photo is a picture on its background colour without a mask, so there is no Transparent box.
+ const controls=createBrowserPhotoDialogControls({photoFormat:photoOptions,i18n:{t},gallery:openGallery,
+  uiConfiguration:{hidden:[BROWSER_PHOTO_TRANSPARENT_CONTROL]},places:ODDBALLZ_PHOTO_PLACES})(doc);
+ if(controls)canvas.parentNode.append(controls);
+ let current=null,writes=0;
  function pendingPhoto(event){event.preventDefault();event.returnValue=true;}
  function notice(key){world.scene.showCameraNotice?.(t(key));}
- function close(){latest++;current=null;if(panel.open)panel.close();}
- function savePhoto(photo){
-  if(photo.write)return photo.write;
-  photo.png??=encode(photo.surface,photo.palette);
-  // Reshoot can start Auto Save while this same preview is still open.
-  // Manual Save joins that album write; a failed write stays retryable.
-  const write=gallery.save(photo.png,{limit:prefs?.get(0x44)??258});
-  photo.write=write;
+ function close(){current=null;if(panel.open)panel.close();}
+ function keep(photo){
+  const write=gallery.save(encode(photo.surface,photo.palette),{limit:prefs?.get(0x44)??258});
   if(++writes===1)win.addEventListener?.('beforeunload',pendingPhoto);
-  function settled(saved){
-   if(--writes===0)win.removeEventListener?.('beforeunload',pendingPhoto);
-   if(saved)refreshLibrary?.();else photo.write=null;
-  }
-  write.then(settled,()=>settled(null));
+  const settled=()=>{if(--writes===0)win.removeEventListener?.('beforeunload',pendingPhoto);};
+  write.then(settled,settled);
   return write;
  }
- function preview(photo,focus=reshoot){
+ function preview(photo){
   current=photo;
   const {surface}=photo,ctx=canvas.getContext('2d');
   canvas.width=surface.width;canvas.height=surface.height;
   const image=ctx.createImageData(surface.width,surface.height);
   oddballzSurfaceRgba(surface,photo.palette,image.data);ctx.putImageData(image,0,0);
-  message.textContent=t('oddballz.photo.prompt');
-  save.disabled=false;
-  if(!panel.open){auto.checked=Boolean(world.shell.field42c);panel.show();}
-  focus.focus();
+  message.textContent='';
+  if(!panel.open)panel.show();
+  reshoot.focus();
  }
  async function take(){
   if(!world.crate.out.length){notice('oddballz.cameraEmpty');return;}
-  const request=++latest;
+  let photo;
   try{
-   const photo={surface:capture(world),palette:world.scene.rgb.slice()};
-   if(!world.shell.field42c||!world.retail){preview(photo);return;}
-   // Reshoot (11b8:628b) replaces DS:838a, the bitmap used by Paint and Save.
-   // An already-open dialog can save this shot while the album write is pending.
-   const alreadyOpen=panel.open;
-   if(alreadyOpen)preview(photo);
-   let failure;
-   try{
-    const saved=await savePhoto(photo);
-    if(saved)return;
-    failure='oddballz.photo.full';
-   }catch{failure='oddballz.photo.writeError';}
-   if(request===latest){if(!alreadyOpen)preview(photo);notice(failure);}
-  }catch{notice('oddballz.photo.captureError');}
+   // Reshoot (11b8:628b) replaces DS:838a, the bitmap the dialog paints.
+   photo={surface:capture(world,{toys:photoOptions?.toys!==false}),palette:world.scene.rgb.slice()};
+   preview(photo);
+  }catch{notice('oddballz.photo.captureError');return;}
+  if(!world.retail){message.textContent=t('oddballz.photo.starter');return;}
+  let failure;
+  try{
+   if(await keep(photo)){
+    refreshLibrary?.();
+    // A newer photo, or a closed dialog, has its own line.
+    if(current===photo)message.textContent=t('photo.kept');
+    return;
+   }
+   failure='oddballz.photo.full';
+  }catch{failure='oddballz.photo.writeError';}
+  notice(failure);
  }
  reshoot.addEventListener('click',take);
- byId('odd-photo-cancel').addEventListener('click',close);
  panel.addEventListener('keydown',event=>{
-  if(event.key==='Escape'){event.preventDefault();close();return;}
-  // Dialog 614's default pushbutton is Reshoot (10009). Windows routes
-  // Enter there from the checkbox; HTML only activates the checkbox on Space.
-  if(panel.open&&event.target===auto&&event.key==='Enter'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){
-   event.preventDefault();reshoot.click();return;
-  }
-  // Dialog 614 names control 10063 "&Auto Save Photos".
-  if(panel.open&&!auto.disabled&&event.altKey&&!event.ctrlKey&&!event.metaKey&&event.key.toLowerCase()==='a'){
-   event.preventDefault();
-   if(!event.repeat){auto.focus();auto.click();}
-  }
+  if(event.key==='Escape'){event.preventDefault();close();}
  });
  if(!hasManual||!world.retail)byId('odd-photo-help').addEventListener('click',()=>notice('oddballz.photo.helpText'));
- async function commitAutoChoice(value){
-  // A manual photo from an older playpen must not reset another tab's choice.
-  if(value===world.shell.field42c&&!(pendingAuto?.failed&&pendingAuto.value===value))return;
-  const edit=pendingAuto={value,failed:false};
-  world.shell.field42c=value;prefs?.set(0x28,value);
-  try{edit.failed=(await world.scene.writeToyOptions?.(new Map([[0x28,value]])))===false;}
-  catch{edit.failed=true;}
-  if(!edit.failed&&pendingAuto===edit)pendingAuto=null;
- }
- save.addEventListener('click',async()=>{
-  const photo=current;if(!photo||save.disabled)return;
-  void commitAutoChoice(Number(auto.checked));
-  close();
-  const session=latest;
-  if(!world.retail){notice('oddballz.photo.starter');return;}
-  try{
-   if(await savePhoto(photo))return;
-   if(latest===session)preview(photo,save);
-   notice('oddballz.photo.full');
-  }catch{
-   if(latest===session)preview(photo,save);
-   notice('oddballz.photo.writeError');
-  }
- });
  return take;
 }

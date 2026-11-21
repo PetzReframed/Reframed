@@ -428,7 +428,8 @@ test('a second missed swat cue compares Walret’s striking ball to the live tar
 const soundNames=new URL('../../resources/oddballz/common/base/text/ODDSND.txt',import.meta.url);
 test('a cue-five hit pushes a released Grub, BigMetalBall or Slime tube and selects its native continuation',async()=>{
  const {stepOddballzSwatting}=await import('../../web/oddballz/playing.js');
- for(const [type,active] of [[5,true],[5,false],[9,true],[10,true],[11,true],[17,true],[21,true],[23,true],[24,true],[25,true]]){
+ // Types 8 (the creature's own), 12 and 13 (the eyes) take the same inherited +184 (1130:0b58).
+ for(const [type,active] of [[5,true],[5,false],[8,true],[9,true],[10,true],[11,true],[12,true],[13,true],[17,true],[21,true],[23,true],[24,true],[25,true]]){
   const draws=[0,type===11?75:74],{w,cat,sprite,owners}=fixture(type,draws),target=owners.get(type);
   const c=cat.being,states=[];
   Object.assign(c,{ballz:{balls:67,added:0},rect:cat.rect,state:c.body.state,
@@ -462,6 +463,24 @@ for(const [type,name] of [[22,'Fire'],[16,'Transformer'],[15,'Grub Jar']])test('
   stepOddballzSwatting(w,0,0,id=>states.push(id),assert.fail);
   assert.deepEqual([toy.speed,toy.field7e39,toy.field7e3b,toy.held],[hit?100:0,Number(!shelved),Number(shelved&&hit),Number(where==='hand')]);
   assert.deepEqual([shelf.speed,heard,states,draws],[shelved?25:0,shelved?[136]:[],[24],[]]);
+ }
+});
+
+test('a swat at a detached eye on the open Shelf ends in idling before the Shelf is struck (1170:0c3e)',async()=>{
+ const {stepOddballzSwatting}=await import('../../web/oddballz/playing.js');
+ for(const type of [12,13]){
+  const draws=[0],{w,cat,owners,sprite}=fixture(type,draws);
+  const eye=owners.get(type),shelf=owners.get(1),creature=cat.being,states=[];
+  Object.assign(creature,{ballz:{balls:67,added:0},rect:cat.rect,state:creature.body.state,
+   poseOf:()=>({positions:new Int16Array(67*3),bounds:{left:0,top:0}})});
+  creature.model.swatType=0;creature.body.state[9]=64;cat.field9497=0;cat.field94bb=0;
+  Object.assign(creature.body,{endOfUpdate(){},lookPoint:()=>eye.middle});
+  eye.holder=shelf;shelf.field7f73=1;w.afterScript=()=>{};w.shell={};
+  cat.sound={requestDefaults:{field3a:0,field3c:0,field40:100,field44:100},admit:()=>assert.fail('the Shelf is not struck')};
+  pushOddballzScript(sprite,[OP.cueCode,5,0,1],creature.body);
+  stepOddballzSwatting(w,0,0,id=>states.push(['local',id]),id=>states.push(['global',id]));
+  assert.deepEqual([eye.speed,eye.field7e39,eye.field7e3b,shelf.speed,shelf.field7e39,cat.field94bb],[0,0,0,0,0,0]);
+  assert.deepEqual([states,draws],[[['global',5]],[]]);
  }
 });
 
@@ -658,7 +677,11 @@ test('walking projects a moving toy and selects jumpOnAndRide only within twice 
 
 test('playing with Robo Pogo arms the walk prediction and mounts it on the following step',async()=>{
  const {stepOddballzLocomotion,stepOddballzJumpOnAndRide}=await import('../../web/oddballz/locomotion.js');
- const draws=[99,99,0,99],{cat,sprite,w,owners}=fixture(21,draws),pogo=owners.get(21);
+ // 10f0:35cf..364b: playing with Robo Pogo takes gait 5 at rate 500 before
+ // any indoor roll, so the walk draws only the navigation and contact rolls.
+ // (This test used to feed two more draws to the grooming-walk roll of 0x21e,
+ // which the original never reaches for target type 21 in global 15.)
+ const draws=[99,99],{cat,sprite,w,owners}=fixture(21,draws),pogo=owners.get(21);
  Object.assign(cat,{baseSize:{width:21,height:15},field94b1:0,field94b5:21});
  cat.rect={left:105,top:93,right:126,bottom:108};cat.middle={x:115,y:100};
  cat.sliders[6].value=100;sprite.current=0xa9;
@@ -672,6 +695,7 @@ test('playing with Robo Pogo arms the walk prediction and mounts it on the follo
  };
  stepOddballzLocomotion(w,1,0,local,global);
  assert.deepEqual([cat.field94a1,cat.field94a3,cat.field94a5,pogo.field7e67,states],[1,101,100,0,[]]);
+ assert.deepEqual([cat.field94bd,sprite.history[0],draws],[5,5,[]]);
  pogo.middle.x=100;pogo.rect.left--;pogo.rect.right--;
  stepOddballzLocomotion(w,0,0,local,global);
  assert.deepEqual([cat.field94a1,cat.field94a3,cat.field94a5,cat.field973b,states,draws],[0,91,100,15,[23,68],[]]);

@@ -16,7 +16,7 @@ import pefile
 
 PETZ4 = Path(os.environ.get('PETZ4_GAME_DIR', r'D:\Others\Petz 4'))
 PETZ5 = Path(os.environ.get('PETZ_GAME_DIR', r'D:\Others\Petz 5'))
-WEB = Path(__file__).resolve().parents[2] / 'web'
+WEB = Path(__file__).resolve().parents[2] / 'web' / 'petz'
 CONCEPTS = ['generalSound', 'myName', 'otherName', 'positiveFeedback', 'negativeFeedback',
             'getAttention', 'beQuiet', 'comeHere', 'fetchPrefix', 'sit', 'rollover', 'playDead',
             'hold', 'speak', 'up', 'down', 'hide', 'beg', 'userName', 'ball', 'stick',

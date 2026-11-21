@@ -18,7 +18,7 @@ TOKEN = 'Zz9-' * 17
 HOOK = f'https://discord.com/api/webhooks/123456789012345678/{TOKEN}'
 API = 'https://api.github.test/repos/o/r/'
 LINE = lambda text, kind='fix': {'type': kind, 'message': text}
-DAY = lambda date, *lines: {'date': date, 'summary': 'Changes.', 'changes': list(lines)}
+DAY = lambda date, *lines: {'date': date, 'changes': list(lines)}
 EMPTY = {'version': 1, 'deliveries': []}
 
 
@@ -131,7 +131,7 @@ class PublishChangelogDiscordTests(unittest.TestCase):
         self.write(DAY('2026-11-16',first,second))
         fake=Fake({'version':1,'deliveries':[receipt({'date':'2026-11-16',**first})]})
         self.assertEqual(self.run_tool(fake)[0],0)
-        self.assertEqual(fake.posts(),tool.build_messages([{**DAY('2026-11-16',second),'summary':''}]))  # no summary: it headed the day's first post
+        self.assertEqual(fake.posts(),tool.build_messages([DAY('2026-11-16',second)]))
         self.assertEqual(len(self.state()['deliveries']),2)
 
     def test_partial_failure_retains_confirmed_messages_and_retry_resumes(self):
@@ -146,7 +146,7 @@ class PublishChangelogDiscordTests(unittest.TestCase):
         retry=Fake(saved)
         self.assertEqual(self.run_tool(retry)[0],0)
         remaining=day['changes'][len(batches[0]['entries']):]
-        self.assertEqual(retry.posts(),tool.build_messages([{**day,'changes':remaining,'summary':''}]))
+        self.assertEqual(retry.posts(),tool.build_messages([{**day,'changes':remaining}]))
         delivered=[tool.key(line) for r in self.state()['deliveries'] for line in r['entries']]
         self.assertEqual(len(delivered),30);self.assertEqual(len(set(delivered)),30)
 

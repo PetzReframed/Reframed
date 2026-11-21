@@ -108,6 +108,7 @@ const commands={
  start:()=>application.start(),
  stop:()=>application.stop(),
  savePets:()=>application.savePets(),
+ saveOnLeave:hidden=>application.saveOnLeave(hidden),
  setTouchArrow:(code,held)=>application.setTouchArrow(code,held),
  jukeboxSnapshot:id=>application.jukebox.snapshot(id),
  jukeboxCommand:(id,action,index)=>application.jukebox.command(id,action,index),

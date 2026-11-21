@@ -318,7 +318,7 @@ class CodecTests(unittest.TestCase):
         from tools.petz.assets.tree import indexed_files
         self.assertIn(root / "help/pictures/bm1.jxl", indexed_files(root))
 
-    def test_the_petz4_rows_keep_their_bitmaps_as_pictures(self):
+    def test_the_restored_rows_keep_their_bitmaps_as_pictures(self):
         import base64
         from tools.petz.assets.add import add
         from tools.petz.assets.edit import accept
@@ -335,35 +335,37 @@ class CodecTests(unittest.TestCase):
                 row("Catz/Bunny.cat", "2", "1050", dib), row("Catz/Bunny.cat", "BMP", "COTTONGREY", cotton)]
         data = json.dumps({"version": 1, "rows": rows}, indent=1, sort_keys=True).encode("utf-8")  # as the importer writes it
         root = self.tree()  # a tree whose file still carries the bitmaps
-        (root / "breeds").mkdir()
-        (root / pictures.PETZ4_FILE).write_bytes(data)
-        entry = {"tree": pictures.PETZ4_FILE, "target": "source/petz4-breed-resources.json", "origin": "port addition",
+        file = "breeds/bunnyz/restored-rows.json"  # a species' file (tools/petz/assets/tree.py species_path)
+        self.assertTrue(pictures.restored_rows(file))
+        (root / "breeds/bunnyz").mkdir(parents=True)
+        (root / file).write_bytes(data)
+        entry = {"tree": file, "target": "source/restored-breed-rows/bunnyz.json", "origin": "port addition",
                  "size": len(data), "sha256": pictures.digest(data)}
         (root / "index.json").write_text(json.dumps(EMPTY_INDEX | {"files": [entry]}), encoding="utf-8")
         self.assertEqual(pictures.convert(root, log=lambda *_: None), 2)
         self.assertEqual(pictures.convert(root, log=lambda *_: None), 0)  # held already
         entry = json.loads((root / "index.json").read_text(encoding="utf-8"))["files"][0]
         self.assertEqual([(i["name"], i["file"], i["size"], i["sha256"]) for i in entry["pictures"]],
-                         [("1050", "breeds/petz4-pictures/1050.jxl", len(dib), pictures.digest(dib)),
-                          ("COTTONGREY", "breeds/petz4-pictures/COTTONGREY.jxl", len(cotton), pictures.digest(cotton))])
-        stored = (root / pictures.PETZ4_FILE).read_bytes()
+                         [("1050", "breeds/bunnyz/restored-rows/1050.jxl", len(dib), pictures.digest(dib)),
+                          ("COTTONGREY", "breeds/bunnyz/restored-rows/COTTONGREY.jxl", len(cotton), pictures.digest(cotton))])
+        stored = (root / file).read_bytes()
         self.assertEqual(["encoded" in r for r in json.loads(stored)["rows"]], [True, False, False, False], "no bitmap stays in it")
         self.assertEqual(pictures.plain(root, entry), data)
         problems = []
         self.assertEqual((pictures.check(root, problems), problems), (2, []))
         self.assertEqual({key: value[0] for key, value in tree_pictures(root).items()},
                          {pictures.digest(dib): len(dib), pictures.digest(cotton): len(cotton)})  # the DIB as the bundle holds it
-        self.assertIn(root / "breeds/petz4-pictures/1050.jxl", indexed_files(root))
-        self.assertEqual(accept([root / pictures.PETZ4_FILE], root, log=lambda *_: None), [])  # unchanged
+        self.assertIn(root / "breeds/bunnyz/restored-rows/1050.jxl", indexed_files(root))
+        self.assertEqual(accept([root / file], root, log=lambda *_: None), [])  # unchanged
         other = self.tree()  # add (and extract) store the file the importer writes the same way
         (other / "index.json").write_text(json.dumps(EMPTY_INDEX), encoding="utf-8")
-        add([("petz4-breed-resources.json", data, "port addition", None)], other, log=lambda *_: None)
+        add([("restored-breed-rows/bunnyz.json", data, "port addition", None)], other, log=lambda *_: None)
         added = json.loads((other / "index.json").read_text(encoding="utf-8"))["files"][0]
-        self.assertEqual(((other / pictures.PETZ4_FILE).read_bytes(), added["pictures"]), (stored, entry["pictures"]))
+        self.assertEqual(((other / file).read_bytes(), added["pictures"]), (stored, entry["pictures"]))
         self.assertEqual(pictures.plain(other, added), data)
-        (other / "breeds/petz4-pictures/COTTONGREY.jxl").write_bytes((root / "breeds/petz4-pictures/1050.jxl").read_bytes())
+        (other / "breeds/bunnyz/restored-rows/COTTONGREY.jxl").write_bytes((root / "breeds/bunnyz/restored-rows/1050.jxl").read_bytes())
         pictures.forget()
-        with self.assertRaisesRegex(pictures.PictureError, "petz4-breed-resources.json: a picture does not rebuild"):
+        with self.assertRaisesRegex(pictures.PictureError, "restored-rows.json: a picture does not rebuild"):
             pictures.plain(other, added)
 
     def test_convert_stores_a_bmp_tree_as_pictures(self):

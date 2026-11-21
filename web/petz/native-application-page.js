@@ -310,6 +310,12 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const rehomingPanel=createBrowserRehoming({container:workspace,runtime:()=>phase==='playing'&&!saving&&!importing?application?.rehoming??null:null,uiConfiguration,i18n,fetch:(...args)=>view.fetch(...args),storage:optionStorage,notify:(text,role='status')=>text===null?gameStatus.hide():gameStatus.show(text,role,{duration:role==='alert'?0:9000}),setInterval:(...args)=>view.setInterval(...args),clearInterval:id=>view.clearInterval(id)});
  view.addEventListener?.('pagehide',()=>rehomingPanel.endVisit({keepalive:true})); //a visitor's claim is released as the page goes
  view.addEventListener?.('pagehide',()=>startRecord?.leave()); //a page the player leaves or reloads did not end by itself
+ // Leave save (port addition): a hidden page may be frozen or discarded with no further event (a phone's app switch), so the
+ // pet autosave is made due as the page is hidden, and its waiting request is withdrawn when the page is shown again
+ // (browser-pet-autosave.js requestNow). pagehide asks too: a save already under way may still be written.
+ const saveOnLeave=hidden=>{if(phase==='playing')try{application?.saveOnLeave?.(hidden);}catch(error){console.error(error);}};
+ doc.addEventListener?.('visibilitychange',()=>saveOnLeave(doc.visibilityState==='hidden'));
+ view.addEventListener?.('pagehide',()=>saveOnLeave(true));
  // Vase send (port addition): the room list for a right-clicked Marble Vase with flowers.
  const vaseSendPanel=createBrowserVaseSend({container:workspace,runtime:()=>phase==='playing'&&!saving&&!importing?application?.vaseSend??null:null,i18n,notify:text=>gameStatus.show(text,'status',{duration:6000})});
  // Help > Report a Bug... (port addition, browser-bug-report-dialog.js): the crash report's content, taken as it opens, with

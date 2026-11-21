@@ -50,6 +50,7 @@ import {stepOddballzGlobalPlaying,stepOddballzSwatting,stepOddballzMayEndSwattin
 import {stepOddballzAlignWalk,stepOddballzBeginLocomotion,stepOddballzJumpOnAndRide,stepOddballzJumpOnSprite,stepOddballzLocomotion,stepOddballzTripAndSkid} from './locomotion.js';
 import {stepOddballzLollipopAlignment,stepOddballzLollipopApproach} from './lollipop-approach.js';
 import {stepOddballzSucklingUser,stepOddballzSucklingSelf} from './suckling.js';
+import {applyOddballzSpecialResponse} from './cat-events.js';
 const fail=message=>{throw Error(message);};
 const s16=value=>(value<<16)>>16;
 export const ODDBALLZ_GLOBAL=Object.freeze({idling:5,petting:6,resting:8,lazy:9,emotional:0x1a,egg:0x1c});
@@ -372,7 +373,8 @@ function finishBaseResponse(w,p,id){
   if(secondary===id)secondary=-1;
   const next=p.slice();next[2]=secondary;next[4]=-1;
   if(secondary>=0&&secondary<=178)applyOddballzBaseResponse(w,next);
-  else if(secondary>=181&&secondary<302)fail(`Special response ${secondary} is not ported.`);
+  // 1110:10e2 (decompiled.c 68296 to 68301): a secondary from 181 to 301 goes to +588 in the same copied packet.
+  else if(secondary>=181&&secondary<302)applyOddballzSpecialResponse(w,next);
  }
 }
 //1110:010d: negative dispatch completes before removal of the original ID.
@@ -469,11 +471,12 @@ function stepOddballzTransformation(w,enter,leave){
 // entries pass only an action and variant -1 to Cat +94.
 const actionOnlyResponses=new Map([
  [190,709],[206,932],[208,930],[210,346],[229,864],[232,885],[233,701],[234,570],[235,545],[240,1018],[242,941],[247,943],[248,1035],[249,1039],
+ [245,1006],[246,910],[301,1003], // 1110:2b10 cases f5, f6 and 12d (decompiled.c 70023, 70027, 70169).
  [282,984],[283,985],[284,986],[285,987],[286,988],[287,989],[288,990],[289,991],[290,992],
  [291,993],[292,994],[293,995],[294,996],[295,997],[296,998],[297,999],[298,1000],[299,1001],[300,1002],
 ]);
 export function isOddballzActionOnlyResponse(id){return actionOnlyResponses.has(id);}
-const restoredActions=new Map([...actionOnlyResponses,[91,0x2cc],[92,0x3fb],[93,0x3f8],[95,0x3ff],[97,0x3f6],[98,0x2de],[182,0x2c0],[184,0x2c1],[185,0x2c2],[186,0x2c3],[191,0x2c6],[192,0x2c7],[193,0x3ef],[188,0x35e],[189,0x2c4],[203,0x22a],[207,0x3a5],[230,0x3fe],[231,0x3ab],[239,0x3ed],[241,0x3f9],[250,0x3c2]]);
+const restoredActions=new Map([...actionOnlyResponses,[91,0x2cc],[92,0x3fb],[93,0x3f8],[95,0x3ff],[97,0x3f6],[98,0x2de],[182,0x2c0],[183,0x3fd],[184,0x2c1],[185,0x2c2],[186,0x2c3],[191,0x2c6],[192,0x2c7],[193,0x3ef],[188,0x35e],[189,0x2c4],[203,0x22a],[205,0x3a3],[207,0x3a5],[230,0x3fe],[231,0x3ab],[239,0x3ed],[241,0x3f9],[250,0x3c2]]);
 // 1180:17f2/189b chooses one Cat-held item in type order, then ejects it
 // from ball 7. Missing type numbers resolve to the original type-12 fallback.
 const resolveHeldItem=(w,type)=>w.list.find(s=>s.type===type)??w.secondarySprites.find(s=>s.type===type)??w.resolveSprite(12);
@@ -559,7 +562,10 @@ function stepRestoredEmotion(w,enter,leave){
  if(enter){
   clearOddballzScript(sprite,0,body);
   const id=cat.field9273;
-  if(id===91||id===93||id===95){
+  // 1110:2b10's switch has a default (decompiled.c 69716): a reason without a case plays nothing and looks nowhere.
+  const known=restoredActions.has(id)||id===243||id===244||learnedTrickAction(id)!==undefined;
+  if(!known);
+  else if(id===91||id===93||id===95){
    const choice=s16(w.random.next())%3;
    playOddballzEmotionAnimation(cat,choice===1?32:choice===2?30:41,w);
    throwCatHeldItem(w);
@@ -578,7 +584,7 @@ function stepRestoredEmotion(w,enter,leave){
     playOddballzEmotionAnimation(cat,[41,32,38,30,24][index],w);
    }
    throwCatHeldItem(w);
-  }else if(!isOddballzActionOnlyResponse(id)&&![97,98,186,203,207,230,241,243,244].includes(id)&&learnedTrickAction(id)===undefined){
+  }else if(!isOddballzActionOnlyResponse(id)&&![97,98,183,186,203,207,230,241,243,244].includes(id)&&learnedTrickAction(id)===undefined){
    // 1110:2b10 case fa shows the singing tip before looking toward the source.
    if(id===250&&w.resolveSprite(30).field7f73)w.resolveSprite(30).showTip(9100);
    // A first transformation can expire before any special response writes
@@ -588,7 +594,7 @@ function stepRestoredEmotion(w,enter,leave){
     w.secondarySprites.find(owner=>owner.type===n)??w.resolveSprite(12));
    if(id===231)cat.sliders[1].setValue(10); // 1110:2b10 case e7, after +c0 and before +94.
   }
-  const variant=(id===185||id===188||id===189||id===207||id===208||id===241)&&s16(w.random.next())%101<baseAgeResistance(cat)?0:-1;
+  const variant=(id===185||id===188||id===189||id===205||id===207||id===208||id===241)&&s16(w.random.next())%101<baseAgeResistance(cat)?0:-1;
   if(id===243||id===244){
    playOddballzMissingPartnerAction(w,id===243?944:1024);
   }else if(id===203){
@@ -598,7 +604,7 @@ function stepRestoredEmotion(w,enter,leave){
     for(let i=0;i<count;i++)playOddballzAction(sprite,restoredActions.get(id),-1,body);
     playOddballzPhysicalSound(cat,64,w.shell);
    }
-  }else{
+  }else if(known){
    let action=restoredActions.get(id)??learnedTrickAction(id);
    if(!w.retail&&id===193)action=0x24f;
    if(!w.retail&&id===230)action=0x412;
@@ -633,20 +639,25 @@ export function tickOddballzEmotionTimers(w){
 }
 // The world these take: {cat, egg, crate, shell, stage, random, cursor(base, reset), loadCreature(code) (10c0:1408: the
 // egg's creature made into cat.being, at the egg's middle), screenSaver: false, retail: true, note(...)}.
-function setState(w,next){setOddballzState(w.cat.sm,next,(state,enter,leave)=>stateHandler(w,state,enter,leave));}
+// 10c0:3b0e is the only caller of the local machine's +14 (decompiled.c
+// 48092; the handlers' other uses of Cat +7f73 are the getters +8 and +c).
+// Every handler's local change, at all 125 call sites, therefore takes the
+// alignment below, not only the ones wired to setLocalStateAndAlign by name.
+function setState(w,next){setLocalStateAndAlign(w,next);}
 // 1158:3ee2/418b call 10c0:3b0e. The state change, including the first
 // script tick, precedes both BallState reads and the five-frame alignments.
 export function enterOddballzMagnetContact(w){
  setLocalStateAndAlign(w,96);
 }
 function setLocalStateAndAlign(w,next){
- setState(w,next);
+ setOddballzState(w.cat.sm,next,(state,enter,leave)=>stateHandler(w,state,enter,leave));
  // 10c0:3b0e tests the requested state after it enters. These four
  // handlers retain their own swing and angle controls on return.
  if(next===35||next===36||next===37||next===11)return;
- // Filmstrip-only startup has no Cat body. Script-only stand-ins have
- // no controller bank. A present bank still has to supply each used axis.
- if(!w.cat.being?.sprite.fudgers)return;
+ // Filmstrip-only startup has no Cat body. Bounds-only stand-ins have no
+ // sprite and script-only ones no controller bank. A present bank still has
+ // to supply each used axis.
+ if(!w.cat.being?.sprite?.fudgers)return;
  const {sprite,body}=w.cat.being;
  if(body.state[10]||body.state[11]){
   sprite.swing=0;
@@ -809,7 +820,9 @@ function globalHandler(w,state,enter,leave){
  if(state===15)return stepOddballzGlobalPlaying(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
  if(state===12)return stepOddballzGlobalGrooming(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
  if(state===35){if(enter)setState(w,0x5c);return;}
- if(state===26&&(enter?w.cat.field9273===243||w.cat.field9273===244||restoredActions.has(w.cat.field9273)||learnedTrickAction(w.cat.field9273)!==undefined:w.cat.sm.state===0x4f)){
+ // Global 26, emotional (1110:29c4, decompiled.c 69578): entering goes to local 79 whatever the stored reason;
+ // leaving runs +254 and resets seven controllers; an update is the outside-stage check +3fc.
+ if(state===26){
   if(enter)setLocalStateAndAlign(w,0x4f);
   else if(leave){
    const banks=w.cat.being.sprite.fudgers;
@@ -819,8 +832,8 @@ function globalHandler(w,state,enter,leave){
   return;
  }
  if(state===ODDBALLZ_GLOBAL.idling&&leave&&w.cat.being?.sprite?.fudgers)leaveOddballzIdle(w);
- // What is left: the screen saver's global 21 (1188:0000, out of scope), idling (5) and lazy (9) in a world built
- // without their owners, and emotional (26) with a reason not listed above. These take the passTheTime stand-in.
+ // What is left: the screen saver's global 21 (1188:0000, out of scope), and idling (5) and lazy (9) in a world built
+ // without their owners. These take the passTheTime stand-in.
  if(enter)setState(w,ODDBALLZ_STATE.passTheTime);
 }
 function stateHandler(w,state,enter,leave){

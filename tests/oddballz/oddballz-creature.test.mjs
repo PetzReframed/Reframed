@@ -174,9 +174,13 @@ test('the tree\'s bundle: the stages the browser check compares, replayed with a
   const [desktop]=JSON.parse(pins.stdout);
   // Update 0 is the first start of milestones 3 and 4 (the same canvas); the egg out at update 2, the hand closing; carried;
   // let go (the hand open again); then the fifth update after exitEgg begins.
+  // That rectangle is the creature growing out of the egg (10d8:0626, decompiled.c 52459 to 52511): scale controllers
+  // 17 and 18 at -100 on the second and third updates (+5b4), then +560(9,-100,1500,90,0) and +560(7,...) on the
+  // fourth, 15 a step: -55 here, model scale 25, 40 by 42 pixels. The earlier pin (479,388,554,472, 75 by 84) is no
+  // step of that growth (27x29, 40x42, 54x60, 63x78, 97x111) and predates these controllers on the hatching creature.
   assert.deepEqual(desktop.steps.slice(0,5).map(s=>[s.updates,s.egg,s.states.join(','),s.cursor,s.creature&&s.creature.join(','),s.frame]),[
    [0,null,'28,84',1000,null,null],[3,'WA','28,84',1040,null,null],[12,'WA','28,84',1005,null,null],
-   [28,'WA','28,84',1000,null,null],[hatch+5,'WA','28,83',1000,'479,388,554,472',126]]);
+   [28,'WA','28,84',1000,null,null],[hatch+5,'WA','28,83',1000,'494,409,534,451',126]]);
   for(const step of desktop.steps){
    assert.equal(step.sha256,step.reference,`full stage pixels at update ${step.updates}`);
    assert.deepEqual(step.shelf,step.stage[0]===1280?[922,440]:[562,440]);

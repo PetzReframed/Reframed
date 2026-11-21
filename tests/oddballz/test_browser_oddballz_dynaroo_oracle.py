@@ -241,20 +241,22 @@ class HostedBrowserScopeTests(unittest.TestCase):
 class PlaypenClockTests(unittest.TestCase):
     def test_pausing_a_busy_runner_uses_the_current_virtual_time_after_a_late_request(self):
         page = Mock()
-        page.evaluate.side_effect = [1000, 1008]
+        # ISO strings: Playwright's Python clock reads a number as Unix seconds, not the page's milliseconds.
+        times = ['2026-11-18T12:05:01.001Z', '2026-11-18T12:05:01.008Z']
+        page.evaluate.side_effect = times
         page.clock.pause_at.side_effect = [RuntimeError('Clock.pause_at: Cannot fast-forward to the past'), None]
         checker.paused(page)
-        self.assertEqual([call.args[0] for call in page.clock.pause_at.call_args_list], [1001, 1008])
+        self.assertEqual([call.args[0] for call in page.clock.pause_at.call_args_list], times)
 
     def test_unrelated_clock_failure_is_preserved(self):
         page = Mock()
-        page.evaluate.return_value = 1000
+        page.evaluate.return_value = '2026-11-18T12:05:01.001Z'
         problem = RuntimeError('Target page closed')
         page.clock.pause_at.side_effect = problem
         with self.assertRaises(RuntimeError) as caught:
             checker.paused(page)
         self.assertIs(caught.exception, problem)
-        page.clock.pause_at.assert_called_once_with(1001)
+        page.clock.pause_at.assert_called_once_with('2026-11-18T12:05:01.001Z')
 
 
 class PhoneWalretInputTests(unittest.TestCase):

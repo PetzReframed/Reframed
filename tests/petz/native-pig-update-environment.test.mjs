@@ -34,7 +34,7 @@ test('Pig environment builds reference operations only for an admitted emotion',
  const observed=url(`import {createNativeReferenceLink as make} from ${links};
   export * from ${links};
   export function createNativeReferenceLink(world){world.countTestLinks();return make(world);}`);
- const source=readFileSync(module,'utf8').replace(/from (['"])(\.\/[^'"]+)\1/g,(_,quote,path)=>
+ const source=readFileSync(module,'utf8').replace(/from (['"])(\.\.?\/[^'"]+)\1/g,(_,quote,path)=>
   'from '+JSON.stringify(path==='./native-reference-link.js'?observed:new URL(path,module).href));
  const {createNativePetUpdateEnvironment:environment}=await import(url(source));
  const f=await fixture(4);let builds=0;f.world.countTestLinks=()=>builds++;

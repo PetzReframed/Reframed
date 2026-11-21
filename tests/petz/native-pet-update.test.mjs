@@ -42,7 +42,7 @@ const names = f => f.events.map(([name]) => name);
 
 test('unheld pet updates reuse the native tugging dispatcher while sampling the live held pointer',async()=>{
  const url=new URL('../../web/petz/native-pet-update.js',import.meta.url);
- const source=readFileSync(url,'utf8').replace(/from (['"])(\.\/[^'"]+)\1/g,(_,q,path)=>'from '+JSON.stringify(new URL(path,url).href))
+ const source=readFileSync(url,'utf8').replace(/from (['"])(\.\.?\/[^'"]+)\1/g,(_,q,path)=>'from '+JSON.stringify(new URL(path,url).href))
   .replace('import { createNativePetUserTugging }','import { createNativePetUserTugging as makeTugging }');
  const instrumented=source+`
   export const owners=[];
@@ -82,7 +82,7 @@ test('unheld pet updates reuse the native tugging dispatcher while sampling the 
 test('pet update builds one default environment per world across ticks and nested actors',async()=>{
  // Count the real factory without exposing mutable service objects to the game.
  const url=new URL('../../web/petz/native-pet-update.js',import.meta.url);
- const source=readFileSync(url,'utf8').replace(/from (['"])(\.\/[^'"]+)\1/g,(_,quote,path)=>'from '+JSON.stringify(new URL(path,url).href))
+ const source=readFileSync(url,'utf8').replace(/from (['"])(\.\.?\/[^'"]+)\1/g,(_,quote,path)=>'from '+JSON.stringify(new URL(path,url).href))
   .replace('import { createNativePetUpdateEnvironment }','import { createNativePetUpdateEnvironment as makeEnvironment }');
  const instrumented=source+`
   export const constructions=[];

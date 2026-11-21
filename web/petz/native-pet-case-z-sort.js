@@ -55,6 +55,9 @@ export function createNativePetCaseZSort(world) {
         if(slot===0x47c)return createNativePetGoalPause(world).child(actor,table,slot,...args);
         if(slot===0x480||slot===0x72c||slot===0x18c)return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
         if(slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args);
+        // AlpoSprite::GetGrabbing 420960 is Pet +21c in 5b7e28/5b88c0/5b92d8 (5b8044/5b8adc/5b94f4)
+        // and the breed tables; CaseZSort asks it only in state 65 (RF-7FDA7E3F).
+        if(slot===0x21c)return actor.execution.field3c38;
       }
       if (slot === 0x354) return createNativePetCasePosition(world).test(actor, ...args);
       if (slot === 0xec) return createNativeFrameConstraints(world).invoke(actor, table, slot, ...args);

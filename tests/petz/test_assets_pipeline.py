@@ -107,7 +107,10 @@ class TreeTests(unittest.TestCase):
         self.assertEqual(tree_path("Resource/Catz/Bunny.cat"), "breeds/bunnyz/Bunny")
         self.assertEqual(tree_path("Resource/Dogz/Bulldog.dog"), "breeds/dogz/Bulldog")
         self.assertEqual(tree_path("Resource/Songz/Blinky.wav"), "songs/Blinky.wav")
-        self.assertEqual(tree_path("bunny-sounds/LICENSE.md"), "sounds/bunny/LICENSE.md")
+        self.assertEqual(tree_path("bunny-sounds/LICENSE.md"), "sounds/bunnyz/LICENSE.md")
+        self.assertEqual(tree_path("Resource/Catz 5 Rez.dll"), "species/catz")
+        self.assertEqual(tree_path("restored-breed-rows/pigz.json"), "breeds/pigz/restored-rows.json")
+        self.assertEqual(tree_path("Resource/Dogz 5 Snd.dll"), "sounds/dogz")
         with self.assertRaises(ValueError):
             tree_path("Resource/Keys/Case NameInfo.lkv")
 

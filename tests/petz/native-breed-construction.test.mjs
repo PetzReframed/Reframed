@@ -31,7 +31,7 @@ async function fixture(name = 'Alley Cat.cat', allocateBytes = size => new Uint8
 }
 async function countedBreedConstruction(){
   const file=new URL('../../web/petz/native-breed-construction.js',import.meta.url);
-  const source=readFileSync(file,'utf8').replace(/from (['"])(\.\/[^'"]+)\1/g,(_,quote,path)=>`from '${new URL(path,file).href}'`);
+  const source=readFileSync(file,'utf8').replace(/from (['"])(\.\.?\/[^'"]+)\1/g,(_,quote,path)=>`from '${new URL(path,file).href}'`);
   const observed=source.replace('import { createNativeWorldUpdate }','import { createNativeWorldUpdate as realWorldUpdate }');
   assert.notEqual(observed,source);
   const wrapper='\nexport let constructed=0;function createNativeWorldUpdate(...args){constructed++;return realWorldUpdate(...args);}';
@@ -78,7 +78,7 @@ function load(mode = 0) {
 }
 test('stock Pig and Bunny keep one pet draw service through two clips and native retirement',original,async()=>{
   const file=new URL('../../web/petz/native-world-frame-actor-drawing.js',import.meta.url);
-  const source=readFileSync(file,'utf8').replace(/from (['"])(\.\/[^'"]+)\1/g,(_,q,path)=>`from '${new URL(path,file).href}'`);
+  const source=readFileSync(file,'utf8').replace(/from (['"])(\.\.?\/[^'"]+)\1/g,(_,q,path)=>`from '${new URL(path,file).href}'`);
   const observed=source.replace('import { createNativePetDrawing }','import { createNativePetDrawing as realPetDrawing }');
   assert.notEqual(observed,source);
   const wrapper='\nexport let constructed=0;function createNativePetDrawing(world){constructed++;return realPetDrawing(world);}';

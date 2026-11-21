@@ -90,8 +90,8 @@ export function parseIntroChangelog(text,warn=()=>{}){
  if(!Array.isArray(entries))throw Error(`${INTRO_CHANGELOG_FILE} needs "entries", newest first.`);
  entries.forEach((entry,i)=>{
   const changes=Array.isArray(entry?.changes)?entry.changes.map(changeLine):[null];
-  if(!changelogDate(entry?.date)||typeof entry.summary!=='string'||changes.includes(null)||seen.has(entry.date)){warn(`${INTRO_CHANGELOG_FILE}: entry ${i+1} is left out: it needs a unique date (YYYY-MM-DD), a summary and a list of changes.`);return;}
-  seen.add(entry.date);kept.push({date:entry.date,summary:entry.summary.trim(),changes:changes.filter(change=>change.message)});
+  if(!changelogDate(entry?.date)||changes.includes(null)||seen.has(entry.date)){warn(`${INTRO_CHANGELOG_FILE}: entry ${i+1} is left out: it needs a unique date (YYYY-MM-DD), a summary and a list of changes.`);return;}
+  seen.add(entry.date);kept.push({date:entry.date,changes:changes.filter(change=>change.message)});
  });
  return kept.sort((a,b)=>b.date.localeCompare(a.date));
 }
@@ -101,8 +101,8 @@ export async function loadIntroChangelog(fetchImpl=globalThis.fetch,warn=(...a)=
  try{const response=await fetchImpl('/content/'+INTRO_CHANGELOG_FILE,{cache:'no-store'});if(!response.ok)throw Error(`HTTP ${response.status}`);return parseIntroChangelog(await response.text(),warn);}
  catch(error){warn(`${INTRO_CHANGELOG_FILE}: cannot read it, so the Welcome page shows no changelog.`,error);return null;}
 }
-// An entry's heading: "YYYY-MM-DD - <summary>".
-export const introDateLine=entry=>`${entry.date}${entry.summary?` - ${entry.summary}`:''}`;
+// An entry's heading: its date (a day has no summary since 2026-11-21).
+export const introDateLine=entry=>entry.date;
 // A 24-bit bottom-up DIB of a picture for a box: a larger picture shrinks to
 // fit inside it, keeping its aspect ratio (each pixel averages the pixels it
 // covers); a smaller one keeps its size. Transparency shows the face colour

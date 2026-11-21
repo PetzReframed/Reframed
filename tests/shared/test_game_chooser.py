@@ -120,11 +120,12 @@ class SettingTests(unittest.TestCase):
             path.write_text(text, encoding='utf-8')
             return load_game_chooser(path, {} if env is None else env)
 
-    def test_off_unless_set_to_true(self):
+    def test_on_unless_set_to_false(self):
+        # On by default since 2026-11-21 (the owner's decision); false turns it off.
         with tempfile.TemporaryDirectory() as directory:
-            self.assertIs(load_game_chooser(Path(directory) / 'missing', {}), False)
-        for text, expected in (('', False), ('PETZ_GAME_CHOOSER=false', False), ('PETZ_GAME_CHOOSER=true', True),
-                               ('PETZ_GAME_CHOOSER=TRUE', True), ('PETZ_GAME_CHOOSER="true" # on', True), ('OTHER=true', False)):
+            self.assertIs(load_game_chooser(Path(directory) / 'missing', {}), True)
+        for text, expected in (('', True), ('PETZ_GAME_CHOOSER=false', False), ('PETZ_GAME_CHOOSER=FALSE', False), ('PETZ_GAME_CHOOSER=true', True),
+                               ('PETZ_GAME_CHOOSER=TRUE', True), ('PETZ_GAME_CHOOSER="true" # on', True), ('OTHER=false', True)):
             with self.subTest(text=text):
                 self.assertIs(self.load(text), expected)
         self.assertIs(self.load('PETZ_GAME_CHOOSER=false', {'PETZ_GAME_CHOOSER': 'true'}), True)
@@ -133,10 +134,10 @@ class SettingTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'PETZ_GAME_CHOOSER must be true or false'):
                 self.load('PETZ_GAME_CHOOSER=' + value)
 
-    def test_the_example_file_leaves_it_off(self):
+    def test_the_example_file_leaves_it_on(self):
         lines = [line for line in (ROOT / '.env.example').read_text(encoding='utf-8').splitlines() if line.startswith('PETZ_GAME_CHOOSER=')]
-        self.assertEqual(lines, ['PETZ_GAME_CHOOSER=false'])
-        self.assertIs(self.load(lines[0]), False)
+        self.assertEqual(lines, ['PETZ_GAME_CHOOSER=true'])
+        self.assertIs(self.load(lines[0]), True)
 
     def test_a_server_reads_the_setting_and_refuses_an_invalid_one(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -153,8 +154,8 @@ class SettingTests(unittest.TestCase):
             environment = {key: value for key, value in os.environ.items() if key != 'PETZ_GAME_CHOOSER'}
             with patch.dict(os.environ, environment, clear=True):
                 unset = start(make())
-            self.assertEqual([get(GAMES_PAGE)[0] for get in (on, off, unset)], [200, 404, 404])
-            self.assertEqual([json.loads(get('/api/runtime-config')[2]).get('gameChooser') for get in (on, off, unset)], [True, None, None])
+            self.assertEqual([get(GAMES_PAGE)[0] for get in (on, off, unset)], [200, 404, 200])
+            self.assertEqual([json.loads(get('/api/runtime-config')[2]).get('gameChooser') for get in (on, off, unset)], [True, None, True])
             with patch.dict(os.environ, {'PETZ_GAME_CHOOSER': 'maybe'}), self.assertRaisesRegex(ValueError, 'PETZ_GAME_CHOOSER'):
                 make()
 

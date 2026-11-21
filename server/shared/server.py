@@ -164,6 +164,9 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/shared/browser-picture-jxl.js": ("shared/browser-picture-jxl.js", "text/javascript; charset=utf-8"),
           "/shared/browser-picture-keep.js": ("shared/browser-picture-keep.js", "text/javascript; charset=utf-8"),
           "/shared/browser-picture-codec-slots.js": ("shared/browser-picture-codec-slots.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-sprite-package.js": ("shared/browser-sprite-package.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-sound-flac.js": ("shared/browser-sound-flac.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-animation-package.js": ("shared/browser-animation-package.js", "text/javascript; charset=utf-8"),
           "/shared/browser-picture-keep-worker.js": ("shared/browser-picture-keep-worker.js", "text/javascript; charset=utf-8"),
           "/shared/browser-picture-gallery.js": ("shared/browser-picture-gallery.js", "text/javascript; charset=utf-8"),
           "/shared/browser-picture-gallery-panel.js": ("shared/browser-picture-gallery-panel.js", "text/javascript; charset=utf-8"),
@@ -767,6 +770,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-language-settings.js": ("petz/browser-language-settings.js", "text/javascript; charset=utf-8"),
           "/petz/browser-keybind-settings.js": ("petz/browser-keybind-settings.js", "text/javascript; charset=utf-8"),
           "/petz/browser-photo-format-settings.js": ("petz/browser-photo-format-settings.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-photo-options.js": ("shared/browser-photo-options.js", "text/javascript; charset=utf-8"),
           "/shared/browser-photo-encoding.js": ("shared/browser-photo-encoding.js", "text/javascript; charset=utf-8"),
           "/petz/browser-pet-autosave-settings.js": ("petz/browser-pet-autosave-settings.js", "text/javascript; charset=utf-8"),
           "/petz/browser-native-playscene-storage.js": ("petz/browser-native-playscene-storage.js", "text/javascript; charset=utf-8"),
@@ -777,6 +781,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-native-application.js": ("petz/browser-native-application.js", "text/javascript; charset=utf-8"),
           "/petz/native-application-loader.js": ("petz/native-application-loader.js", "text/javascript; charset=utf-8"),
           "/petz/native-application-jxl.js": ("petz/native-application-jxl.js", "text/javascript; charset=utf-8"),
+          "/petz/browser-container-form.js": ("petz/browser-container-form.js", "text/javascript; charset=utf-8"),
           "/petz/native-asset-store.js": ("petz/native-asset-store.js", "text/javascript; charset=utf-8"),
           "/petz/native-application-activation.js": ("petz/native-application-activation.js", "text/javascript; charset=utf-8"),
           "/petz/browser-application-input-platform.js": ("petz/browser-application-input-platform.js", "text/javascript; charset=utf-8"),
@@ -1517,6 +1522,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/petz/browser-intro-dialog-platform.js": ("petz/browser-intro-dialog-platform.js", "text/javascript; charset=utf-8"),
           "/petz/browser-intro-pages.js": ("petz/browser-intro-pages.js", "text/javascript; charset=utf-8"),
           "/shared/browser-classic-dialog-style.js": ("shared/browser-classic-dialog-style.js", "text/javascript; charset=utf-8"),
+          "/shared/browser-classic-dialog-layout.js": ("shared/browser-classic-dialog-layout.js", "text/javascript; charset=utf-8"),
           "/shared/browser-caption-drag.js": ("shared/browser-caption-drag.js", "text/javascript; charset=utf-8"),
           "/shared/browser-game-area.js": ("shared/browser-game-area.js", "text/javascript; charset=utf-8"),
           "/petz/native-dialog-template.js": ("petz/native-dialog-template.js", "text/javascript; charset=utf-8"),
@@ -1905,7 +1911,7 @@ STATIC = {"/shared/ui-availability.js": ("shared/ui-availability.js", "text/java
           "/tests/renderer": (WEB_ROOT.parent / "tests" / "petz" / "renderer.html", "text/html; charset=utf-8"),
           "/tests/petz/renderer.test.js": (WEB_ROOT.parent / "tests" / "petz" / "renderer.test.js", "text/javascript; charset=utf-8"),
           "/petz/style.css": ("petz/style.css", "text/css; charset=utf-8")}
-# The game chooser (PETZ_GAME_CHOOSER, server/shared/game_chooser.py; off by default): its page (web/games/) and the page of
+# The game chooser (PETZ_GAME_CHOOSER, server/shared/game_chooser.py; on by default): its page (web/games/) and the page of
 # Oddballz, the second game (web/oddballz/). These routes are answered only when the chooser is on (do_GET); "/" is
 # Petz 5's page either way.
 CHOOSER_STATIC = {GAMES_PAGE: ("games/index.html", "text/html; charset=utf-8"),
@@ -1925,6 +1931,8 @@ CHOOSER_STATIC = {GAMES_PAGE: ("games/index.html", "text/html; charset=utf-8"),
                   "/oddballz/input.js": ("oddballz/input.js", "text/javascript; charset=utf-8"),
                   "/oddballz/lnz.js": ("oddballz/lnz.js", "text/javascript; charset=utf-8"),
                   "/oddballz/background-options.js": ("oddballz/background-options.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/classic-dialogs.js": ("oddballz/classic-dialogs.js", "text/javascript; charset=utf-8"),
+                  "/oddballz/dialog-templates.js": ("oddballz/dialog-templates.js", "text/javascript; charset=utf-8"),
                   "/oddballz/playpen.js": ("oddballz/playpen.js", "text/javascript; charset=utf-8"),
                   "/oddballz/pointer.js": ("oddballz/pointer.js", "text/javascript; charset=utf-8"),
                   "/oddballz/raster.js": ("oddballz/raster.js", "text/javascript; charset=utf-8"),

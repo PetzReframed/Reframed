@@ -171,6 +171,7 @@ class RuntimeConfigTests(unittest.TestCase):
     with urlopen(base+'/api/runtime-config') as response:
      public=json.load(response)
      self.assertRegex(public.pop('buildId'),r'^[0-9a-f]{20}$')
+     self.assertIs(public.pop('gameChooser'),True)  # the game chooser is on by default since 2026-11-21 (server/shared/game_chooser.py)
      self.assertEqual(public,config);self.assertEqual(response.headers['Cache-Control'],'no-store')
     with self.assertRaises(HTTPError) as error:urlopen(base+'/.env')
     self.assertEqual(error.exception.code,404)

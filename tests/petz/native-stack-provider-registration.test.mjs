@@ -6,8 +6,7 @@ import {readdirSync,readFileSync} from 'node:fs';
 // the production page. Worker and main runtimes both compose their world in
 // createBrowserNativeApplication, so browser-native-application.js is the one
 // registration site.
-const web=new URL('../../web/',import.meta.url);
-const sources=readdirSync(web).filter(f=>f.endsWith('.js')).map(f=>[f,readFileSync(new URL(f,web),'utf8')]);
+const sources=['petz/','shared/'].map(folder=>new URL('../../web/'+folder,import.meta.url)).flatMap(web=>readdirSync(web).filter(f=>f.endsWith('.js')).map(f=>[f,readFileSync(new URL(f,web),'utf8')]));
 const application=new Map(sources).get('browser-native-application.js');
 const providerLoop=/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]=/g;
 

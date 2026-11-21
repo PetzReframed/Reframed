@@ -300,14 +300,17 @@ test('missing actual age is rejected after its source RNG draw without percentag
  assert.equal(f.draws,1);assert.equal(f.w.shapePercentages[27],77);assert.equal(f.cat.timedEmotions[0],27);
 });
 
-test('secondary gaps skip recursion while special endpoints fail after the completed primary',()=>{
+test('secondary gaps skip recursion while special endpoints reach the special receiver after the completed primary',()=>{
  for(const secondary of [-32768,-2,179,180,302]){
   const f=fixture();apply(f,packet(0,30,secondary));
   assert.equal(f.cat.field946d,1);assert.equal(f.banks[14].target,60);assert.equal(f.draws,2);assert.deepEqual(f.sounds,[128]);
  }
+ // 1110:10e2 hands a secondary from 181 to 301 to +588 in the copied packet. 181 returns at once there; 301 is
+ // stored as the emotion reason, and with source 0 the shared tail changes no state.
  for(const secondary of [181,301]){
-  const f=fixture();assert.throws(()=>apply(f,packet(0,30,secondary)),error=>error.name==='Error'&&/Special response/.test(error.message));
+  const f=fixture();apply(f,packet(0,30,secondary));
   assert.equal(f.cat.field946d,1);assert.equal(f.banks[14].target,60);assert.equal(f.cat.timedEmotions[0],0);assert.deepEqual(f.sounds,[128]);
+  assert.deepEqual([f.cat.field9273,f.cat.emotionCooldown,f.cat.gs.state],secondary===301?[301,112,5]:[-1,0,5]);
  }
  const f=fixture();f.cat.field9273=91;f.cat.gs.state=26;
  assert.doesNotThrow(()=>apply(f,packet(91,30)));assert.equal(f.cat.field946d,1,'known stored-request gate precedes unsupported switch');

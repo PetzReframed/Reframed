@@ -86,7 +86,8 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   function visit(menu,parent,ancestors){for(const item of resources.menuItems(menu)){const row=state(item,parent),enabled=ancestors&&row.allowed;if(item.children)visit(item.children,row.key,enabled);else if(item.id===id&&!enabled)allowed=false;}}
   visit(handle,'menu',true);for(const item of helpMenu?.items??[])if(item.command===id&&!policy.allowed('menu.help.'+item.key))allowed=false;return allowed;
  }
- function attachMenu(handle,container,hwnd,{nativeMenuLoop=false,editorFileMenu=false,main=false}={}){
+ // originalOrder (Oddballz's bar): the Options menu keeps its resource's rows and separators as they are (no organizeOptions).
+ function attachMenu(handle,container,hwnd,{nativeMenuLoop=false,editorFileMenu=false,main=false,originalOrder=false}={}){
   const doc=container.ownerDocument,bindings=[],panels=new Set(),headers=[];
   // Resolve visible header text before taking ownership or changing the DOM;
   // a catalog failure must not leave a partially attached menu behind.
@@ -175,7 +176,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   // Group only the rendered rows: native menu positions, command IDs and
   // deployment keys still belong to their original owners.
   function organizeOptions(parent,path){
-   if(path!=='menu.options')return;
+   if(path!=='menu.options'||originalOrder)return;
    const items=[...parent.children].filter(node=>node.dataset.uiControl),placed=new Set();
    const groups=[
     ['general_options','sound_options','keybind_options','voice_commands'],

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {mountOddballzShell,mountOddballzPlaypen,bindOddballzRestoreColors,bindOddballzOptionsMenu,bindOddballzFileMenu,bindOddballzHelpMenu,bindOddballzCleanup} from '../../web/oddballz/app.js';
+import {mountOddballzShell,mountOddballzPlaypen,bindOddballzRestoreColors} from '../../web/oddballz/app.js';
 import {ODDBALLZ_DATABASE,ODDBALLZ_STORAGE_FORMAT,ODDBALLZ_STORAGE_PREFIX,oddballzStorageName,openOddballzStorage,resetOddballzStorage} from '../../web/oddballz/storage.js';
 import {resetBrowserGame} from '../../web/petz/browser-game-reset.js';
 import {browserSettingsBackupKey} from '../../web/petz/browser-player-backup.js';
@@ -168,11 +168,13 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
   assert.match(path,/^\.\/[a-z0-9-]+\.js$/,name);assert.ok(modules.includes(path.slice(2)),`${name} imports missing ${path}`);
  }
  assert.deepEqual(imports.filter(row=>!row.path.startsWith('./')).map(row=>row.name+' '+row.path),
-  ['app.js ../shared/browser-i18n.js','app.js ../shared/browser-menubar.js','bundle.js ../shared/browser-picture-keep.js',
-   'camera.js ../shared/browser-photo-encoding.js','photo-gallery-data.js ../shared/browser-native-photo-storage.js',
+  ['app.js ../shared/browser-i18n.js','app.js ../shared/browser-application-menu-platform.js','app.js ../shared/browser-back-up-now.js',
+   'app.js ../shared/ui-availability.js','bundle.js ../shared/browser-picture-keep.js',
+   'camera.js ../shared/browser-photo-encoding.js','classic-dialogs.js ../shared/browser-classic-dialog-layout.js',
+   'photo-gallery-data.js ../shared/browser-native-photo-storage.js',
    'photo-gallery-data.js ../shared/browser-picture-gallery.js','photo-gallery-data.js ../shared/browser-picture-keep.js',
    'photo-gallery-data.js ../shared/browser-system-time.js','photo-gallery-data.js ../shared/browser-picture-jxl.js',
-   'photo-gallery-data.js ../shared/browser-photo-encoding.js','text-tips-canvas.js ../shared/browser-palette-platform.js']);
+   'photo-gallery-data.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-photo-options.js','text-tips-canvas.js ../shared/browser-palette-platform.js']);
  assert.deepEqual(imports.filter(row=>row.name==='storage.js').map(row=>row.path),['./pop-box-tunes.js','./brain.js','./egg-profile-import.js']);
  assert.doesNotMatch(read('storage.js'),/\bimport\s*\(/);
 });
@@ -256,129 +258,18 @@ test('a page that cannot read its status or keep its record says so and claims n
  assert.equal(seen.length,cases.length);assert.match(String(seen.at(-1)),/did not keep its version record/);
 });
 
-test('File Exit and its original mnemonics leave using the playpen Games link',()=>{
- const {elements,html}=page(),styleNode=()=>({style:{},setAttribute(key,value){this[key]=value;}});
- const bar=styleNode(),panel=styleNode(),summary=Object.assign(styleNode(),{focus(){doc.activeElement=this;}});
- assert.match(html,/<nav id="oddballz-menubar"[^>]*>\s*<details id="odd-file-menu"[^>]*>[\s\S]*?<div>\s*<button[^>]*id="oddballz-photos-open"/);
- assert.equal(t(elements.find(e=>e.id==='odd-file-exit').dataset.i18n),'Exit');
- let departures=0,modal=false;
- const photos=Object.assign(styleNode(),{click(){this.opened=true;}});
- const menu=Object.assign(new EventTarget(),{hidden:true,querySelector:()=>summary,contains:n=>[summary,exit,photos].includes(n),
-  querySelectorAll:selector=>selector==='summary,button'?[summary,photos,exit]:selector==='summary'?[summary]:[panel]});
- const exit=Object.assign(new EventTarget(),styleNode(),{click(){this.dispatchEvent(new Event('click'));}});
- const nodes={'oddballz-menubar':bar,'odd-file-menu':menu,'odd-file-exit':exit,'oddballz-photos-open':photos,'oddballz-back':{click(){departures++;}}};
- const doc=Object.assign(new EventTarget(),{getElementById:id=>nodes[id],querySelector:()=>modal?{}:null});
- bindOddballzFileMenu(doc);assert.equal(menu.hidden,false);
- assert.deepEqual([bar.role,panel.role,summary.role,photos.role],['menubar','menu','menuitem','menuitem']);
- assert.equal(photos.style.background,'ButtonFace');
- const key=(key,props={})=>!doc.dispatchEvent(Object.assign(new Event('keydown',{cancelable:true}),{key,...props}));
- assert.equal(key('x'),false);assert.ok(key('f',{altKey:true}));assert.equal(doc.activeElement,summary);
- assert.ok(key('Escape'));assert.equal(departures,0);
- assert.ok(key('F',{altKey:true}));assert.ok(key('p'));assert.equal(photos.opened,true);
- assert.ok(key('Escape'));
- modal=true;assert.equal(key('f',{altKey:true}),false);modal=false;
- assert.ok(key('F',{altKey:true}));assert.ok(key('X',{repeat:true}));assert.equal(departures,0);
- assert.ok(key('x'));assert.equal(departures,1);exit.click();assert.equal(departures,2);
-});
-
-test('Options menu mnemonics and arrow keys route available original commands without activating skipped items',()=>{
- const ids=new Map(),clicked=[];
- const doc=Object.assign(new EventTarget(),{getElementById:id=>ids.get(id),querySelector:()=>dialog.open?dialog:null});
- function node(id,parent,button=false){
-  const n=Object.assign(new EventTarget(),{id,parent,hidden:false,open:false,focus(){doc.activeElement=this;},
-   contains(child){for(;child;child=child.parent)if(child===this)return true;return false;},
-   closest(selector){if(selector==='button')return button?this:null;if(selector==='details[name="oddballz-main-menu"]')return menu.contains(this)?menu:null;return null;},
-   click(){
-    if(menu.contains(this)){
-     const event=new Event('click');Object.defineProperty(event,'target',{value:this});menu.dispatchEvent(event);
-    }
-    clicked.push(id);this.dispatchEvent(new Event('click'));
-   }});
-  ids.set(id,n);return n;
- }
- const menu=node('odd-options-menu'),restore=node('odd-restore-colors',menu),top=node('summary',menu),sub=node('color-summary',restore);
- menu.querySelector=()=>top;restore.querySelector=()=>sub;
- for(const id of ['general','toys','cleanup'])node('oddballz-'+id,menu,true);
- for(const id of ['everything','oddball','grubz','tube','lollipop'])node('odd-restore-'+id,restore,true);
- const dialog=node('oddballz-cleanup-dialog'),cancel=node('oddballz-cleanup-cancel',dialog,true);
- node('oddballz-cleanup-yes',dialog,true);
- dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};
- let cleanups=0;bindOddballzCleanup(doc,{cleanupPlaypen:()=>cleanups++},()=>{});
- menu.hidden=true;bindOddballzOptionsMenu(doc);assert.equal(menu.hidden,false);
- function key(key,props={}){
-  const event=Object.assign(new Event('keydown',{cancelable:true}),{key,...props});
-  doc.dispatchEvent(event);return event.defaultPrevented;
- }
- const open=()=>{assert.ok(key('O',{altKey:true}));assert.equal(doc.activeElement,top);};
- assert.equal(key('ArrowDown'),false);
- open();assert.equal(key('ArrowDown',{ctrlKey:true}),false);assert.equal(key('ArrowDown',{shiftKey:true}),false);
- assert.ok(key('ArrowDown'));assert.equal(doc.activeElement.id,'oddballz-general');
- assert.ok(key('ArrowDown'));assert.equal(doc.activeElement.id,'oddballz-toys');
- ids.get('oddballz-cleanup').disabled=true;
- assert.ok(key('ArrowDown'));assert.equal(doc.activeElement,sub);
- assert.ok(key('ArrowRight'));assert.ok(restore.open);assert.equal(doc.activeElement.id,'odd-restore-everything');
- assert.ok(key('ArrowUp'));assert.equal(doc.activeElement.id,'odd-restore-lollipop');
- assert.ok(key('ArrowLeft'));assert.equal(restore.open,false);assert.equal(doc.activeElement,sub);
- assert.ok(key('ArrowDown'));assert.equal(doc.activeElement.id,'oddballz-general');assert.deepEqual(clicked,[]);
- assert.ok(key('Escape'));ids.get('oddballz-cleanup').disabled=false;
- assert.equal(key('g'),false);assert.equal(key('O',{ctrlKey:true,altKey:true}),false);
- open();assert.equal(key('S'),false);assert.ok(key('g',{repeat:true}));assert.deepEqual(clicked,[]);
- assert.ok(key('G'));assert.equal(clicked.at(-1),'oddballz-general');assert.equal(menu.open,false);
- open();const toys=ids.get('oddballz-toys');toys.hidden=true;assert.equal(key('T'),false);
- toys.hidden=false;assert.ok(key('T'));assert.equal(clicked.at(-1),toys.id);
- open();assert.ok(key('C'));assert.equal(dialog.open,true);assert.equal(doc.activeElement,cancel);
- assert.equal(key('O',{altKey:true}),false);cancel.click();assert.equal(cleanups,0);assert.equal(doc.activeElement,top);
- open();assert.ok(key('r'));assert.equal(doc.activeElement,sub);assert.ok(key('Escape',{repeat:true}));assert.equal(restore.open,true);
- assert.ok(key('Escape'));assert.equal(restore.open,false);assert.equal(menu.open,true);
- assert.ok(key('Escape'));assert.equal(menu.open,false);assert.equal(doc.activeElement,top);
- for(const [letter,id] of [['e','everything'],['o','oddball'],['g','grubz'],['f','tube'],['l','lollipop']]){
-  open();assert.ok(key('r'));assert.ok(key(letter));assert.equal(clicked.at(-1),'odd-restore-'+id);
-  assert.equal(menu.open,false);assert.equal(restore.open,false);
- }
- open();doc.dispatchEvent(new Event('pointerdown'));assert.equal(menu.open,false);
- doc.activeElement={closest:()=>true};assert.equal(key('O',{altKey:true}),false);
-});
-
-test('left and right arrows switch open playpen menus and skip unavailable menus',()=>{
- const ids=new Map(),menus=[];
- const doc=Object.assign(new EventTarget(),{getElementById:id=>ids.get(id),querySelector:()=>null,querySelectorAll:()=>menus});
- function make(menuId,buttonId){
-  const summary={focus(){doc.activeElement=this;}},first=Object.assign(new EventTarget(),{focus(){doc.activeElement=this;}});
-  const menu=Object.assign(new EventTarget(),{hidden:true,open:false,contains:n=>n===summary||n===first,
-   querySelector:selector=>selector==='summary'?summary:first});
-  ids.set(menuId,menu);ids.set(buttonId,first);menus.push(menu);
-  return {menu,summary,first};
- }
- const file=make('odd-file-menu','odd-file-exit'),options=make('odd-options-menu','oddballz-general'),
-  help=make('oddballz-help-menu','oddballz-help-topics');
- ids.set('oddballz-back',{click(){assert.fail('switching menus exited the game');}});
- bindOddballzFileMenu(doc);bindOddballzOptionsMenu(doc);bindOddballzHelpMenu(doc);
- const key=(key,extra)=>doc.dispatchEvent(Object.assign(new Event('keydown',{cancelable:true}),{key,...extra}));
- key('f',{altKey:true});assert.equal(doc.activeElement,file.summary);
- assert.equal(key('ArrowRight'),false);assert.equal(file.menu.open,false);
- assert.equal(options.menu.open,true);assert.equal(doc.activeElement,options.first);
- key('ArrowLeft');assert.equal(file.menu.open,true);assert.equal(doc.activeElement,file.first);
- options.menu.hidden=true;
- key('ArrowRight');assert.equal(help.menu.open,true);assert.equal(doc.activeElement,help.first);
- key('ArrowRight');assert.equal(file.menu.open,true);assert.equal(doc.activeElement,file.first);
- key('Escape');assert.equal(file.menu.open,false);assert.equal(key('ArrowLeft'),true);
-});
-
-test('the retail Restore Original Colors submenu uses the authored command order and dismisses without painting',()=>{
- const {html,elements}=page(),group=html.match(/<details id="odd-restore-colors" hidden>([\s\S]*?)<\/details>/)[1];
+// The File, Options and Help menus, their keys and their commands are tested on the bar itself in oddballz-menubar.test.mjs:
+// the page's own <details> menus that three tests here pinned are gone (the bar is Petz 5 Reframed's shared one).
+test('the retail Restore Original Colors commands keep the authored order and are shown without painting',()=>{
+ const {html,elements}=page(),group=html.match(/<div id="odd-restore-colors" hidden>([\s\S]*?)<\/div>/)[1];
  const ids=[...group.matchAll(/<button id="([^"]+)"/g)].map(match=>match[1]);
  assert.deepEqual(ids.map(id=>t(elements.find(e=>e.id===id).dataset.i18n)),['Everything','Oddballz','Grubz','Liqui-Food','Locopop']);
- const controls=new Map(ids.map(id=>[id,new EventTarget()]));let focused=0;
- const menu=Object.assign(new EventTarget(),{hidden:true,contains:()=>false,querySelector:s=>{
-  assert.equal(s,'summary');return {focus:()=>focused++};
- }});
- const doc=Object.assign(new EventTarget(),{getElementById:id=>id==='odd-restore-colors'?menu:controls.get(id)});
- const world={retail:false,shelf:{player:{}},slimeFood:{},lollipop:{}},redraw=()=>assert.fail('cancelled menu repainted');
+ const controls=new Map(ids.map(id=>[id,new EventTarget()])),menu={hidden:true};
+ const doc={getElementById:id=>id==='odd-restore-colors'?menu:controls.get(id)};
+ const world={retail:false,shelf:{player:{}},slimeFood:{},lollipop:{}},redraw=()=>assert.fail('showing the commands repainted');
  bindOddballzRestoreColors(doc,world,redraw);assert.equal(menu.hidden,true);
  world.retail=true;bindOddballzRestoreColors(doc,world,redraw);assert.equal(menu.hidden,false);
- menu.open=true;const key=Object.assign(new Event('keydown',{cancelable:true}),{key:'Escape'});
- menu.dispatchEvent(key);assert.ok(key.defaultPrevented);assert.equal(menu.open,false);assert.equal(focused,1);
- menu.open=true;doc.dispatchEvent(new Event('pointerdown'));assert.equal(menu.open,false);assert.equal(focused,1);
+ assert.deepEqual(ids.map(id=>controls.get(id).hidden),[false,false,false,false,false]);
 });
 
 test('the page is a plain frame: its own files, the way back, texts from the catalogue',()=>{
@@ -397,6 +288,9 @@ test('the page is a plain frame: its own files, the way back, texts from the cat
  const texts=elements.filter(e=>e.dataset.i18n).map(e=>[e.dataset.i18n,e.textContent]);
  for(const key of ['oddballz.back','oddballz.loading','oddballz.photosTitle','oddballz.photo.title','oddballz.toys.title'])assert.ok(texts.some(([id])=>id===key),key);
  for(const [key,text] of texts)assert.equal(english[key],text);
+ // Every photo is kept as it is taken, as in Petz 5: no Save, Cancel or Auto Save Photos control or text is left.
+ assert.doesNotMatch(html,/odd-photo-(save|cancel|auto)|odd-general-photo/);for(const key of ['oddballz.photo.save','oddballz.photo.auto','oddballz.photo.prompt'])assert.equal(english[key],undefined,key);
+ for(const key of ['photo.toys','photo.gallery','photo.kept'])assert.equal(typeof english[key],'string',key);
  for(const key of ['oddballz.building','oddballz.milestone','oddballz.storageReady','oddballz.profilesUnavailable','oddballz.profileSaveFailed','oddballz.error'])assert.equal(typeof english[key],'string',key);
  const css=read('style.css');assert.doesNotMatch(css,/url\(|@import|https?:/);assert.match(css,/a:focus-visible\{outline:/);
 });

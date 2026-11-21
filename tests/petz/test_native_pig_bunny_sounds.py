@@ -5,7 +5,7 @@ and the puppy/kitten bands, which name sharedsnd puppy, kitten, high and med
 recordings) and the pig's dog-voice rows (sharedsnd\\low) to rows of its own list.
 Every source row must name such a recording, every target row a Pig.dog recording
 (pig), and no never-shipped row is mapped. A bunny's rows play its port rabbit
-recordings (resources/petz/sounds/bunny, pinned in server/petz/native_bunny_sounds.py) or,
+recordings (resources/petz/sounds/bunnyz, pinned in server/petz/native_bunny_sounds.py) or,
 for burp and hiccup, an adult row of Bunny.cat's list.
 """
 import json

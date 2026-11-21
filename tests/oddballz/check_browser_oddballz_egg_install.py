@@ -34,11 +34,30 @@ def ready(page, ui, errors):
     assert result.get('ready'), ('Oddballz startup failed', result, errors)
 
 
+def dismiss_new_eggs(page, allowed=()):
+    """Answer dialog 615, New Egg (app.js bindOddballzNewEggs). On a run after the first the program shows it at its
+    second update, once for each egg registered since the last run (11b0:38a6, 11b8:0068); the modal dialog holds the
+    playpen and the pointer until each is answered. ready() has waited for that update (the frame that runs it opens
+    the dialog before it publishes the count). Returns the breed names."""
+    dialog, names = page.locator('#new-egg-dialog'), []
+    more = dialog.evaluate('d=>d.open')
+    while more:
+        assert len(names) < 12, ('New Egg dialog did not close', names)
+        names.append(dialog.locator('#new-egg-breed').inner_text())
+        # The next egg's dialog is opened by the page's own close listener, in a later task than the click. This
+        # listener is added after it, so it reads whether the dialog was opened again.
+        page.evaluate("""()=>{const d=document.getElementById('new-egg-dialog');
+          window.newEggAnswered=new Promise(done=>d.addEventListener('close',()=>done(d.open),{once:true}));}""")
+        dialog.locator('#new-egg-ok').click()
+        more = page.evaluate('()=>window.newEggAnswered')
+    assert len(set(names)) == len(names) and set(names) <= set(allowed), ('unexpected New Egg dialogs', names, allowed)
+    return names
+
+
 def install(page, folder, expected_status):
-    menu = page.locator('#odd-file-menu')
-    if not menu.evaluate('menu=>menu.open'):
-        menu.locator('summary').click()
-    page.locator('#odd-file-install').click()
+    # The shared menu bar (app.js bindOddballzMenubar): File's heading, then the port's Install Egg row (command 61602).
+    page.locator('#oddballz-menubar > button[data-ui-control="menu.file"]').click()
+    page.locator('#oddballz-menubar [role=menu] [data-ui-command="61602"]').click()
     with page.expect_file_chooser() as picker:
         page.locator('#egg-install-files').click()
     picker.value.set_files([str(folder / 'pack.json'), *map(str, sorted(folder.glob('*.bin')))])
@@ -143,20 +162,25 @@ def check(browser_type, fixtures, root):
     try:
         with browser_type.launch_persistent_context(profile, **options) as context:
             page, errors = open_game(context, origin, ui)
+            dismiss_new_eggs(page)  # a first run announces nothing
             for code in ('PF', 'JE'):
                 install(page, fixtures / code, ui['oddballz.install.done'])
             page.reload()
             ready(page, ui, errors)
+            # The second run: only the two eggs installed since the first may be announced.
+            evidence['newEggDialogs'] = dismiss_new_eggs(page, [DOWNLOAD_SLOTS[code][0] for code in ('PF', 'JE')])
             evidence['reload'] = try_slot(page, base, 'JE', True, recall_name='Jester Five')
             assert not errors, errors
         with browser_type.launch_persistent_context(profile, **options) as context:
             page, errors = open_game(context, origin, ui)
+            dismiss_new_eggs(page)  # already announced before the restart
             evidence['namesAfterRestart'] = check_saved_names(page, 'Jester Five', None)
             evidence['coldProfile'] = try_slot(page, base, 'PF', True, recall_name='Skorch Eleven')
             evidence['namesAfterSkorchReturn'] = check_saved_names(page, 'Jester Five', 'Skorch Eleven')
             assert not errors, errors
         with browser_type.launch_persistent_context(root / 'fresh-profile', **options) as context:
             page, errors = open_game(context, origin, ui)
+            dismiss_new_eggs(page)
             evidence['freshNames'] = check_saved_names(page, None, None)
             evidence['freshProfile'] = try_slot(page, base, 'PF', False)
             assert not errors, errors

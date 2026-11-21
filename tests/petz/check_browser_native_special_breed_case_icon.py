@@ -6,7 +6,7 @@ the breed module and asks it for bitmap 0x41a (LoadAnIcon 4d6bf0) and strings
 0x44c/0x44d. Petz 5's modules lack those resources (the original then falls
 back to the species icon and text); the port restores Petz 4's bitmap 1050 and
 life-stage string 1100 beside them (owner-approved, always on, from the tree's
-breeds/petz4-breed-resources.json). An isolated profile with no
+breeds/<species>/restored-rows.json). An isolated profile with no
 pets, with the pigs and bunnies switch off, imports read-only
 copies of a Petz 4 Bunny cat and a Petz 4 Pig dog from local/import-from/pets
 by uploading each in File > Local Files... (the Petz folder: identified as a Petz 3

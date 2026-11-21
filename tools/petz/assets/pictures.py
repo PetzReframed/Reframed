@@ -504,15 +504,15 @@ def bitmaps(game: Path, folder: str, rows: list, files: dict, strict: bool = Tru
 
 def plain(game: Path, row: dict) -> bytes:
     """A plain file of the tree as the build copies it: the file's bytes, for a picture the bitmap it rebuilds, and for
-    the Petz 4 rows' file the file with its bitmaps put back (petz4_store)."""
+    a restored rows' file the file with its bitmaps put back (restored_store)."""
     data = (Path(game) / row.get("storedAt", row["tree"])).read_bytes()
-    if row["tree"] == PETZ4_FILE and "pictures" in row:
+    if restored_rows(row["tree"]) and "pictures" in row:
         items, table = row["pictures"], palettes(game)
         try:
             made = unpack([((Path(game) / item["file"]).read_bytes(), expand(item["picture"], table)) for item in items])
         except PictureError as error:
             raise PictureError(f"{row['tree']}: a picture does not rebuild its recorded bitmap ({error})") from error
-        return petz4_join(data, {item["sha256"]: bitmap for item, bitmap in zip(items, made)})
+        return restored_join(data, {item["sha256"]: bitmap for item, bitmap in zip(items, made)}, row["tree"])
     if "picture" not in row:
         return data
     try:
@@ -531,7 +531,7 @@ def recorded(game: Path, index: dict) -> list:
     for row in index["files"]:
         if "picture" in row:
             found.append((row["tree"], (game / row["tree"]).read_bytes(), expand(row["picture"], table)))
-        for item in row.get("pictures", ()):  # the help file's pictures (help_records), the Petz 4 rows' (petz4_store)
+        for item in row.get("pictures", ()):  # the help file's pictures (help_records), the restored rows' (restored_store)
             found.append((item["file"], (game / item["file"]).read_bytes(), expand(item["picture"], table)))
     return found
 
@@ -555,7 +555,7 @@ def help_bitmaps(game: Path, index: dict) -> list:
 
 def help_records(game: Path) -> dict:
     """{SHA-256 of a picture's bitmap: (its full recipe, the .jxl path)} for the pictures recorded under "pictures" in
-    the rows of index.json (the help file's; the Petz 4 rows' file's)."""
+    the rows of index.json (the help file's; the restored rows' files')."""
     game = Path(game)
     index = json.loads((game / "index.json").read_text(encoding="utf-8"))
     table = index.get("pictures", {}).get("palettes", {})
@@ -563,33 +563,41 @@ def help_records(game: Path) -> dict:
             for row in index["files"] for item in row.get("pictures", ())}
 
 
-# The Petz 4 rows restored to the pig and the bunny (server/petz/native_petz4_breed_resources.py) carry their bitmaps base64 in
-# "encoded": RT_BITMAP 1050 (a packed DIB, the same for both) and the bunny's BMP COTTONGREY. The tree keeps each as a
-# picture of its own, breeds/petz4-pictures/<name>.jxl, recorded in the file's row of index.json under "pictures"
-# ({name, file, size, sha256, picture}); the tree's breeds/petz4-breed-resources.json leaves those rows' "encoded" out,
-# and plain() puts the rebuilt bitmaps back (the file's recorded SHA-256 checks the whole).
-PETZ4_FILE, PETZ4_PICTURES = "breeds/petz4-breed-resources.json", "breeds/petz4-pictures"
+# The Petz 4 rows restored to the pig and the bunny (server/petz/native_restored_breed_rows.py), one file per species
+# (breeds/<species>/restored-rows.json), carry their bitmaps base64 in "encoded": RT_BITMAP 1050 (a packed DIB, the same
+# for both) and the bunny's BMP COTTONGREY. The tree keeps each as a picture of its own beside the file,
+# breeds/<species>/restored-rows/<name>.jxl, recorded in the file's row of index.json under "pictures" ({name, file,
+# size, sha256, picture}); the tree's file leaves those rows' "encoded" out, and plain() puts the rebuilt bitmaps back
+# (the file's recorded SHA-256 checks the whole).
+RESTORED_NAME = "restored-rows.json"
 
 
-def _petz4_text(value: dict) -> bytes:
+def restored_rows(tree: str) -> bool:
+    """Whether a tree path is a species' restored rows' file (tools/petz/assets/tree.py species_path)."""
+    parts = tree.split("/")
+    return len(parts) == 3 and parts[0] == "breeds" and parts[2] == RESTORED_NAME
+
+
+def _restored_text(value: dict) -> bytes:
     return json.dumps(value, indent=1, sort_keys=True).encode("utf-8")  # as the importer writes the file
 
 
-def petz4_join(data: bytes, bitmaps: dict) -> bytes:
-    """The Petz 4 rows' file that the tree's file (data) stands for, with the bitmaps {SHA-256: bitmap} put back."""
+def restored_join(data: bytes, bitmaps: dict, tree: str) -> bytes:
+    """The restored rows' file that the tree's file (data, at tree) stands for, with the bitmaps {SHA-256: bitmap} put
+    back."""
     value = json.loads(data)
     for row in value["rows"]:
         if "encoded" not in row:
             if row.get("sha256") not in bitmaps:
-                raise PictureError(f"{PETZ4_FILE}: no picture holds the bitmap of row {row.get('type')}/{row.get('name')}")
+                raise PictureError(f"{tree}: no picture holds the bitmap of row {row.get('type')}/{row.get('name')}")
             row["encoded"] = base64.b64encode(bitmaps[row["sha256"]]).decode("ascii")
-    return _petz4_text(value)
+    return _restored_text(value)
 
 
-def petz4_store(data: bytes, table: dict) -> tuple[bytes, list, dict]:
-    """The Petz 4 rows' file as the tree keeps it: (the file without the bitmaps its rows carry, the records of its
-    row's "pictures", {tree path: .jxl bytes}); data itself when it carries none. PictureError when the parts would not
-    give the file back exactly."""
+def restored_store(data: bytes, table: dict, tree: str) -> tuple[bytes, list, dict]:
+    """A restored rows' file (tree: its tree path) as the tree keeps it: (the file without the bitmaps its rows carry,
+    the records of its row's "pictures", {tree path: .jxl bytes}); data itself when it carries none. PictureError when
+    the parts would not give the file back exactly."""
     value, found = json.loads(data), {}
     for row in value["rows"]:
         bitmap = base64.b64decode(row["encoded"]) if "encoded" in row and row.get("type") in ("2", "BMP") else b""
@@ -598,14 +606,14 @@ def petz4_store(data: bytes, table: dict) -> tuple[bytes, list, dict]:
             del row["encoded"]
     if not found:
         return data, [], {}
-    stripped = _petz4_text(value)
-    if petz4_join(stripped, {key: bitmap for key, (_, bitmap) in found.items()}) != data:
-        raise PictureError(f"{PETZ4_FILE} is not written as the importer writes it; its bitmaps stay in it")
+    stripped = _restored_text(value)
+    if restored_join(stripped, {key: bitmap for key, (_, bitmap) in found.items()}, tree) != data:
+        raise PictureError(f"{tree} is not written as the importer writes it; its bitmaps stay in it")
     items, files = [], {}
     for (name, bitmap), (recipe, jxl) in zip(found.values(), pack([bitmap for _, bitmap in found.values()])):
-        target = f"{PETZ4_PICTURES}/{name}{SUFFIX}"
+        target = f"{tree[:-len('.json')]}/{name}{SUFFIX}"
         if target in files:
-            raise PictureError(f"two bitmaps of {PETZ4_FILE} would both be {target}")
+            raise PictureError(f"two bitmaps of {tree} would both be {target}")
         files[target] = jxl
         items.append({"name": name, "file": target, "size": len(bitmap), "sha256": digest(bitmap), "picture": compact(recipe, table)})
     return stripped, sorted(items, key=lambda item: item["name"]), files
@@ -632,8 +640,8 @@ def check(game: Path, problems: list) -> int:
 def convert(game: Path, log=print) -> int:
     """python -m tools.petz.assets pictures: store every bitmap the tree still holds as a .bmp file as <stem>.jxl with its
     recipe in the records, and remove the .bmp; each picture of the help file the tree does not hold yet as
-    help/pictures/<name>.jxl (help_bitmaps); and the bitmaps the Petz 4 rows' file still carries as
-    breeds/petz4-pictures/<name>.jxl (petz4_store). Returns the number of pictures stored. Every picture is unpacked
+    help/pictures/<name>.jxl (help_bitmaps); and the bitmaps a restored rows' file still carries as
+    breeds/<species>/restored-rows/<name>.jxl (restored_store). Returns the number of pictures stored. Every picture is unpacked
     and compared with its bitmap before anything in the tree changes."""
     from tools.petz.assets.add import mark_same
     from tools.petz.assets.edit import edits
@@ -656,8 +664,8 @@ def convert(game: Path, log=print) -> int:
             jobs.append((row["tree"], row, "tree", None))
     data = {path: (game / path).read_bytes() for path, *_ in jobs}
     jobs = [job for job in jobs if packs(data[job[0]])]
-    petz4_row = next((row for row in index["files"] if row["tree"] == PETZ4_FILE), None)
-    petz4 = petz4_store((game / PETZ4_FILE).read_bytes(), table) if petz4_row is not None else (b"", [], {})
+    restored = [(row, *restored_store((game / row["tree"]).read_bytes(), table, row["tree"]))
+                for row in index["files"] if restored_rows(row["tree"])]
     # The help file's pictures the tree does not hold yet (help_bitmaps): stored as help/pictures/<name>.jxl.
     help_row = next((row for row in index["files"] if row["tree"].lower().endswith(".hlp")), None)
     known = {item["sha256"] for item in (help_row or {}).get("pictures", ())}
@@ -670,12 +678,14 @@ def convert(game: Path, log=print) -> int:
         items = [item for item in help_row.get("pictures", ()) if item["name"] != name]
         items.append({"name": name, "file": target, "size": len(bitmap), "sha256": digest(bitmap), "picture": compact(recipe, table)})
         help_row["pictures"] = sorted(items, key=lambda item: item["name"])
-    stripped, petz4_items, petz4_files = petz4
-    for path, jxl in petz4_files.items():
-        put(game / path, jxl, set())
-    if petz4_items:
-        petz4_row["pictures"] = petz4_items
-        put(game / PETZ4_FILE, stripped, set())
+    restored_items = 0
+    for row, stripped, items, files in restored:
+        for path, jxl in files.items():
+            put(game / path, jxl, set())
+        if items:
+            row["pictures"] = items
+            put(game / row["tree"], stripped, set())
+            restored_items += len(items)
     assets = {row["path"]: row for row in index["assets"]}
     changed = set()
     for path, record, key, tree in jobs:
@@ -699,5 +709,5 @@ def convert(game: Path, log=print) -> int:
     log(f"Stored {len(jobs)} bitmaps as JPEG XL ({len({digest(data[job[0]]) for job in jobs})} different pictures, "
         f"{sum(len(data[job[0]]) for job in jobs)} -> {sum(len(packed[job[0]][1]) for job in jobs)} bytes)"
         + (f" and {len(helps)} pictures of the help" if helps else "")
-        + (f" and {len(petz4_items)} bitmaps of the Petz 4 rows" if petz4_items else ""))
-    return len(jobs) + len(helps) + len(petz4_items)
+        + (f" and {restored_items} bitmaps of the restored rows" if restored_items else ""))
+    return len(jobs) + len(helps) + restored_items

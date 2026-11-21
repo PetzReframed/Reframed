@@ -557,3 +557,17 @@ tests/oddballz/oddballz-state-coverage.test.mjs
 tests/oddballz/oddballz-response-sweep.test.mjs
 tests/oddballz/oddballz-sweep-fixes.test.mjs
 tests/oddballz/oddballz-download-toys.test.mjs
+tests/oddballz/oddballz-walk-selector.test.mjs
+tests/oddballz/oddballz-soak.test.mjs
+tests/oddballz/oddballz-gaps-specials-swat.test.mjs
+tests/oddballz/oddballz-gaps-food-eye.test.mjs
+tests/oddballz/oddballz-gaps-growth-ladder.test.mjs
+tests/oddballz/oddballz-gaps-new-egg.test.mjs
+tests/petz/native-pet-case-z-sort-state65.test.mjs
+tests/petz/native-goal-candidate-filters.test.mjs
+tests/shared/browser-animation-package.test.mjs
+tests/shared/browser-sound-flac.test.mjs
+tests/shared/browser-sprite-package.test.mjs
+tests/petz/browser-container-form.test.mjs
+tests/oddballz/oddballz-leave-checkpoint-storage.test.mjs
+tests/oddballz/oddballz-sound-output-independence.test.mjs

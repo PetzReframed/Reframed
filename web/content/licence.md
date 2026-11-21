@@ -32,7 +32,7 @@ The 25 added Bunny clips use six recordings dedicated under [CC0 1.0 Universal](
 - **lucyve** — [bunny left ear](https://freesound.org/people/lucyve/sounds/205574/) and [bunny sneeze](https://freesound.org/people/lucyve/sounds/205576/).
 - **BeeProductive** — [Rabbit drinking.wav](https://freesound.org/people/BeeProductive/sounds/376187/) and [rabbit eating.wav](https://freesound.org/people/BeeProductive/sounds/380890/).
 
-Downloaded on 2026-11-07, edited into excerpts and converted to mono 22,050 Hz WAV. Five sources used public MP3 previews. The [recording and conversion record](https://github.com/PetzReframed/Petz5Reframed/blob/main/assets/sounds/bunny/LICENSE.md) retains authors, source hashes and exact excerpt windows. These are added recordings, not original Petz audio.
+Downloaded on 2026-11-07, edited into excerpts and converted to mono 22,050 Hz WAV. Five sources used public MP3 previews. The [recording and conversion record](https://github.com/PetzReframed/Petz5Reframed/blob/main/resources/petz/sounds/bunnyz/LICENSE.md) retains authors, source hashes and exact excerpt windows. These are added recordings, not original Petz audio.
 
 ## Development and server tools
 

@@ -580,12 +580,23 @@ function secondary(owner,context,state,enter,leave,world){
  if(state===4){if(enter)setPrimary(owner,context,10,world);return;}
  if(state===5){if(enter)setPrimary(owner,context,11,world);return;}
  if(state===6){if(enter)pulledFromJar(owner,context,world);return;}
- if(state===3&&owner.type<=11){
-  // 1100:0af9. A regular Grub's +228 returns zero. The Cat's +8235
-  // claim takes precedence over looking for the anchor again.
+ if(state===3){
+  // 1100:0af9 (decompiled.c 64518). +228 is 1100:31ae: zero for a Grub; for an eye it
+  // ends in secondary 5 when the Shelf egg is in, the debug flag is set or the Cat is in
+  // its egg. An eye then takes its stored point while +825b counts down, as in state 2;
+  // only a Grub has the +823d limit. The Cat's +8235 claim takes precedence over looking
+  // for the anchor again.
   if(leave)return;
   const {sprite,body}=owner;
-  if(owner.field823d>0x3138){clearOddballzScript(sprite,2,body);setSecondary(owner,context,5,world);return;}
+  if(owner.type===12||owner.type===13){
+   resolve(context,1);
+   if(!oddballzEggOut(world.crate)||world.debugWord!==0||world.cat.sm.state===0x54){
+    clearOddballzScript(sprite,2,body);setSecondary(owner,context,5,world);return;
+   }
+   if(owner.field825b>0){
+    moveOddballzSprite(owner,owner.field825d,owner.field825f,context.stage);owner.field825b--;
+   }
+  }else if(owner.field823d>0x3138){clearOddballzScript(sprite,2,body);setSecondary(owner,context,5,world);return;}
   if([9,6,7,8].includes(owner.sm.state))return;
   const carried=owner.field8235===8;
   if(!carried){
@@ -702,5 +713,7 @@ export function tickOddballzFood(owner,world){
  if(owner.field823b>0&&randomWord(context)%101<5)owner.field823b=s16(owner.field823b-1);
  tickOddballzState(owner.behavior,(state,enter,leave)=>secondary(owner,context,state,enter,leave,world));
  tickOddballzState(owner.sm,(state,enter,leave)=>primary(owner,context,state,enter,leave,world));
+ // 1188:1293 refreshes the debug Sliders dialog. +8121 is cleared by the constructor (decompiled.c 66214) and no
+ // instruction in the program stores another value, so this never runs.
  if(owner.field8121!==null)fail('Food auxiliary 1188:1293 update is not ported.');
 }

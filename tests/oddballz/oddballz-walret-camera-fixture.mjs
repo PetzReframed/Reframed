@@ -24,7 +24,7 @@ export async function exerciseStockCamera(hatch,code='WA',input='shelf'){
  });
  assert.equal(w.cat.inEgg,0);assert.notEqual(w.cat.sm.state,0x54);
  const nodes=new Map();let image=null,saved=null;
- for(const id of ['dialog','preview','message','auto','reshoot','save','cancel','help']){
+ for(const id of ['dialog','preview','message','reshoot','help']){
   const listeners=new Map();
   nodes.set('odd-photo-'+id,{addEventListener:(type,fn)=>listeners.set(type,fn),click:()=>listeners.get('click')(),
    focus(){},show(){this.open=true;},close(){this.open=false;}});
@@ -39,7 +39,9 @@ export async function exerciseStockCamera(hatch,code='WA',input='shelf'){
   const result=await browserPictureJxlPhotoTurns(png);
   assert.ok(result.jxl,result.reason);saved=result.jxl;return {name:'oddz0.jxl',file:saved};
  }};
- const text=key=>key,take=bindOddballzPhotoPreview(doc,win,w,text,()=>{},{gallery});
+ // Every photo is kept as it is taken: the camera's own promise ends when the album has it.
+ let shot=null;
+ const text=key=>key,keep=bindOddballzPhotoPreview(doc,win,w,text,()=>{},{gallery}),take=()=>(shot=keep());
  const dispatch=bindOddballzCameraCommand(w,win,text,take);
  if(input==='space'){
   const stage=new EventTarget();doc.body=doc;
@@ -56,7 +58,8 @@ export async function exerciseStockCamera(hatch,code='WA',input='shelf'){
  }
  assert.equal(nodes.get('odd-photo-dialog').open,true);
  assert.ok(image.width>1&&image.height>1);assert.deepEqual([canvas.width,canvas.height],[image.width,image.height]);
- const save=nodes.get('odd-photo-save');assert.equal(save.disabled,false);await save.click();
+ assert.equal(saved,null);await shot;
+ assert.ok(saved,'the photo is in the album without a Save button');assert.equal(nodes.get('odd-photo-message').textContent,'photo.kept');
  const decoded=browserPictureJxlPixels(saved);
  assert.deepEqual([decoded.width,decoded.height],[image.width,image.height]);
  const distinct=new Set();

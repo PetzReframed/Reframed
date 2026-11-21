@@ -134,7 +134,17 @@ function swatContact(w,local,global){
   else if(groupedCatPredicate(w,3))playOddballzAction(sprite,0x142,-1,body);
   return false;
  }
- if(type!==1&&type!==5&&(type<15||type>26)&&(type<9||type>11))throw Error('Swat contact requires this toy’s native hit response.');
+ // The routine has no test of the target's kind: it writes +7e39 or +7e3b
+ // and calls the target's +184. All 29 tables of the physical class keep
+ // +184 at 1130:0b58, the creature's own (10c0:53d5, slot 5559) and the one
+ // shared by the Grubs and both eyes (1108, slot 2678) among them. The type
+ // byte +5a is written only by 1080:0228 (decompiled.c 37377), which is called
+ // only from the three setups 10c0:0fcf, 1108:0719 and 1130:030e, and the
+ // stage setup 11a0:1bbb (decompiled.c 100248 to 101240) builds every sprite
+ // with one of 28 constructors: the creature's, the Food's, nine in 1140, six
+ // in 1150 and eleven in 1158. With the base that is the same 29 tables, so
+ // every target type takes this path. A type with no sprite resolves to the
+ // left eye (1080:17dc, decompiled.c 38471).
  const held=()=>w.resolveSprite(type).holder;
  const shelved=type===1||(held()!=null&&(held()===w.resolveSprite(1)||held()===w.resolveSprite(3)));
  const blocked=shelved&&(w.resolveSprite(1).field7f73===0||(type===24&&w.shell.field43c===0));
@@ -156,6 +166,8 @@ function swatContact(w,local,global){
   if(type===26)return !oddballzCatWantsToPlay(cat);
   // Only a toy on the Shelf can be knocked loose on a second roll.
   const strikeThroughShelf=shelved&&type!==1;
+  // 1170:0c3e..0c68: an eye on the Shelf ends the swat in idling, before the Shelf is struck.
+  if(strikeThroughShelf&&(type===12||type===13)){global(5);return true;}
   if(strikeThroughShelf)hitShelf(w,angle,25);
   if(!strikeThroughShelf||roll(w)<50){
    const target=w.resolveSprite(type);
