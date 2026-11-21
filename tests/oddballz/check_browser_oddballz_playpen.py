@@ -559,22 +559,28 @@ def open_playpen_startup_screens(page):
     menu.get_by_role('menuitem', name='Startup Screens...', exact=True).click(timeout=5000)
     dialog = page.locator('#oddballz-startup-dialog')
     dialog.get_by_role('heading', name='Welcome to Oddballz', exact=True).wait_for(state='visible', timeout=10000)
-    tick = page.evaluate(UPDATES)
     dialog.get_by_role('button', name='Next', exact=True).click(timeout=5000)
     characters = dialog.get_by_role('heading', name='Oddballz Characters', exact=True)
     characters.wait_for(state='visible', timeout=10000)
     image = dialog.get_by_role('img', name='Oddballz Characters', exact=True)
     dimensions = image.evaluate('async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}')
     assert dimensions == [462, 300], ('original RT_BITMAP 2100', dimensions)
-    # No dialog stops the playpen (owner, 2026-11-21): on the check's own clock one more update runs behind the walkthrough.
-    assert not dialog.evaluate("d=>d.matches(':modal')")
-    one_update(page)
-    assert page.evaluate(UPDATES) == tick + 1, 'The playpen stopped behind the startup walkthrough'
+    # No dialog stops the playpen (owner, 2026-11-21). The caller has let the page's clock run (as for About and the
+    # manual), so updates come on the browser's own time: with the walkthrough open and not modal, the count goes on.
+    # (Counting exactly one update from a count read before Next was wrong: every update of the page turn ran between.)
+    assert dialog.evaluate("d=>d.open&&!d.matches(':modal')"), ('the walkthrough is not a window over the game', page_state(page))
+    tick = page.evaluate(UPDATES)
+    try:
+        page.wait_for_function("""tick=>{const d=document.getElementById('oddballz-startup-dialog');
+          if(!d.open)throw Error('the walkthrough closed');
+          return Number(document.getElementById('oddballz-playpen').dataset.updates)>tick;}""", arg=tick, timeout=5000)
+    except Exception as error:
+        raise AssertionError(('The playpen stopped behind the startup walkthrough', tick, page_state(page), str(error))) from error
+    behind = page.evaluate(UPDATES) - tick
     dialog.get_by_role('button', name='Done', exact=True).click(timeout=5000)
     dialog.wait_for(state='hidden', timeout=5000)
     menu.locator('button[data-ui-control="menu.help"]:focus').wait_for(state='visible', timeout=5000)
-    page.wait_for_function("tick=>Number(document.querySelector('#oddballz-playpen').dataset.updates)>tick", arg=tick, timeout=5000)
-    return {'page':'Oddballz Characters', 'imageDimensions':dimensions, 'resumed':True}
+    return {'page':'Oddballz Characters', 'imageDimensions':dimensions, 'updatesBehindWalkthrough':behind}
 
 
 def modern_grub(browser, origin, folder, manifest, out):
@@ -1167,8 +1173,20 @@ def phone_menu_geometry(page):
         assert menu_open(page), (name, point)
 
     def close_menu():
-        tap_control(page.locator('#oddballz-playpen'))  # a press on the playpen with a menu open only dismisses the menu
-        assert not menu_open(page)
+        # A press on the playpen with a menu open only dismisses the menu. The playpen fills the window under the bar,
+        # so in a small window an open menu can lie over its middle: press a place of it that shows.
+        point = page.evaluate("""()=>{
+          const c=document.getElementById('oddballz-playpen'),r=c.getBoundingClientRect();
+          for(let row=7;row>=0;row--)for(let column=7;column>=0;column--){
+            const x=Math.floor(r.left+(column+.5)*r.width/8),y=Math.floor(r.top+(row+.5)*r.height/8);
+            if(x>=0&&y>=0&&x<innerWidth&&y<innerHeight&&document.elementFromPoint(x,y)===c)return {x,y};
+          }
+          return null;
+        }""")
+        assert point, ('an open menu leaves no place of the playpen to press', page_state(page))
+        page.touchscreen.tap(point['x'], point['y'])
+        page.clock.run_for(400)
+        assert not menu_open(page), ('a press on the playpen did not dismiss the menu', point, page_state(page))
 
     results = []
     for width, height in [(390, 844), (320, 240)]:
@@ -1649,8 +1667,9 @@ def sound_options(page):
     """Options > Sound Options... follows General Options, as in Petz 5, and opens Petz 5's panel with the levels
     Oddballz's sounds have. A change is kept at once under Oddballz's own name; the levels are put back afterwards."""
     menu_heading(page, 'options').press('Enter')
+    menu_row(page, 61603).wait_for(state='visible', timeout=10000)
     rows = page.locator('#oddballz-menubar [role=menu] [data-ui-command]').evaluate_all('list=>list.slice(0,3).map(row=>row.dataset.uiCommand)')
-    assert rows == ['111', '61603', '112'], rows
+    assert rows == ['111', '61603', '112'], (rows, page_state(page))
     assert menu_row(page, 61603).text_content() == 'Sound Options...'
     menu_row(page, 61603).press('Enter')
     panel = page.locator('[data-browser-options="sound"]')
@@ -1658,13 +1677,13 @@ def sound_options(page):
     controls = panel.locator('input').evaluate_all("list=>list.map(i=>[i.type,i.getAttribute('aria-label')])")
     assert page.locator('#odd-general-sound, #odd-general-sound-row').count() == 0  # Play Sound Effects is no box of the port
     assert controls == [['range', 'Master volume'], ['range', 'Oddballz volume'], ['range', 'Toys and effects volume'], ['range', 'Music volume'],
-                        ['checkbox', 'Mute'], ['checkbox', 'Mute when the game is in the background']], controls
+                        ['checkbox', 'Mute'], ['checkbox', 'Mute when the game is in the background']], (controls, page_state(page))
     kept = "()=>JSON.parse(localStorage.getItem('oddballz.sound-output'))"
     for value in ('40', '100'):
         panel.get_by_label('Music volume').fill(value)
         deadline = time.monotonic() + 10
         while (saved := page.evaluate(kept)) != {'version': 2, 'volume': 100, 'muted': False, 'petsVolume': 100, 'effectsVolume': 100, 'musicVolume': int(value)}:
-            assert time.monotonic() < deadline, ('the sound level was not kept', saved)
+            assert time.monotonic() < deadline, ('the sound level was not kept', value, saved, panel.locator('[role=alert]').all_inner_texts())
             time.sleep(.05)
     panel.get_by_role('button', name='Close', exact=True).click()
     panel.wait_for(state='detached', timeout=10000)
@@ -1673,7 +1692,7 @@ def sound_options(page):
 
 def dynaroo_album_photo(page, folder, out):
     stage = page.evaluate(LOOK)
-    assert stage['egg'] == 'DI' and stage['creature']
+    assert stage['egg'] == 'DI' and stage['creature'], ('Dynaroo is not out for its photo', page_state(page))
     sx, sy = map(int, stage['shelf'].split(','))
     dx, dy = shelf_frame_middle(folder, 'Shlf_Button4A')
     page.mouse.move(*playpen_client_point(stage, sx + dx, sy + dy))
@@ -1705,8 +1724,10 @@ def dynaroo_album_photo(page, folder, out):
     # General Options has no Auto Save Photos row, and Petz 5's Background, Toyz and Transparent boxes and Gallery
     # button stand in the dialog: the boxes in one row, in that order, as kept at first (the original photo: toys,
     # the plain colour, nothing clear).
-    assert page.locator('#odd-photo-save, #odd-photo-cancel, #odd-photo-help, #odd-photo-auto, #odd-general-photo').count() == 0
-    assert dialog.get_by_role('button').evaluate_all("list=>list.filter(b=>b.offsetParent&&!b.classList.contains('nd-close')).map(b=>b.textContent)") == ['Reshoot', 'Gallery']
+    removed = page.locator('#odd-photo-save, #odd-photo-cancel, #odd-photo-help, #odd-photo-auto, #odd-general-photo').evaluate_all('list=>list.map(node=>node.id)')
+    assert removed == [], ('controls the Photo dialog and General Options no longer have', removed)
+    buttons = dialog.get_by_role('button').evaluate_all("list=>list.filter(b=>b.offsetParent&&!b.classList.contains('nd-close')).map(b=>b.textContent)")
+    assert buttons == ['Reshoot', 'Gallery'], ('Photo dialog buttons', buttons)
     gallery = dialog.locator('[data-photo-control="gallery"]')
     boxes = dialog.evaluate("""d=>['background','toys','transparent'].map(name=>{const label=d.querySelector(`[data-photo-control="${name}"]`),
       box=label.querySelector('input'),r=label.getBoundingClientRect();return [label.textContent,box.checked,box.disabled,Math.round(r.left),Math.round(r.top),r.width>0&&r.height>0];})""")
@@ -1718,7 +1739,7 @@ def dynaroo_album_photo(page, folder, out):
             if (line.text_content() or '').startswith('This photo is in your Picture Gallery.'):
                 return
             time.sleep(0.05)
-        raise AssertionError(('the photo was not kept', line.text_content()))
+        raise AssertionError(('the photo was not kept', line.text_content(), page_state(page)))
     kept()  # the first photo is oddz0
     frame = page.evaluate(DATA)['frame']
     for _ in range(30):
@@ -1738,7 +1759,8 @@ def dynaroo_album_photo(page, folder, out):
     grid.press('Home')
     grid.press('Space')
     grid.press('Enter')
-    assert album.locator('[data-gallery-name]').inner_text() == 'oddz1'
+    shown_name = album.locator('[data-gallery-name]').inner_text()
+    assert shown_name == 'oddz1', ('the gallery opened another photo', shown_name)
     width, height = shot['size']
     full = album.locator(f'[data-gallery-big] canvas[width="{width}"][height="{height}"]')
     full.wait_for(state='visible', timeout=10000)
@@ -1781,11 +1803,11 @@ def dynaroo_album_photo(page, folder, out):
     if out:
         (out / 'dynaroo-reshoot.jxl').write_bytes(jxl)
     album.locator('[data-gallery-foot]').get_by_role('button', name='Close', exact=True).press('Enter')
-    assert not album.is_visible()
+    assert not album.is_visible(), ('the Picture Gallery did not close', page_state(page))
     verify_replaced_thumbnail(page)
     # A failed album write is told by the camera notice; the dialog stays with the photo and the next Reshoot
     # is kept. Only the next open of this disposable tab's album is refused.
-    assert dialog.is_visible()
+    assert dialog.is_visible(), ('the Photo dialog did not stay under the Picture Gallery', page_state(page))
     page.evaluate("""async () => {
       const {ODDBALLZ_GALLERY_DATABASE}=await import('/oddballz/storage.js');
       const factory=indexedDB,original=factory.open;
@@ -1803,13 +1825,14 @@ def dynaroo_album_photo(page, folder, out):
     assert page.evaluate("!Object.hasOwn(indexedDB,'open')"), 'the photo did not reach the album'
     assert notice.locator('#odd-camera-notice-text').inner_text() == 'Oddballz could not save this photo. Check the available space and try again.'
     acknowledge = notice.get_by_role('button', name='OK', exact=True)
-    assert acknowledge.evaluate('button=>button===document.activeElement')
+    focused = "()=>document.activeElement?.id||document.activeElement?.tagName"
+    assert acknowledge.evaluate('button=>button===document.activeElement'), ('the camera notice did not take the keyboard', page.evaluate(focused))
     page.keyboard.press('Tab')
-    assert acknowledge.evaluate('button=>button===document.activeElement')
+    assert acknowledge.evaluate('button=>button===document.activeElement'), ('Tab left the camera notice', page.evaluate(focused))
     page.keyboard.press('Escape')
     notice.wait_for(state='hidden', timeout=10000)
-    assert reshoot.evaluate('button=>button===document.activeElement'), 'album write failure lost the Reshoot focus'
-    assert dialog.is_visible() and preview() == retry_shot
+    assert reshoot.evaluate('button=>button===document.activeElement'), ('album write failure lost the Reshoot focus', page.evaluate(focused), page_state(page))
+    assert dialog.is_visible() and preview() == retry_shot, ('the photo changed behind the camera notice', page_state(page))
     assert (line.text_content() or '') == '', 'a photo that was not kept must not say it is'
     page.keyboard.press('Enter')  # Reshoot is still focused: this photo is kept as oddz2.
     kept()
@@ -1918,16 +1941,19 @@ def modern_hatch(browser, origin, folder, manifest, out, code, grinnz_install=No
             inputs.append([update, 'move', x, y])
 
         move(x, y); tick(); tick()
-        assert page.evaluate('()=>window.pickupAudio.context===null')
+        # The sound output is made and woken by the press of the start button (app.js mountOddballzPlaypen, gesture;
+        # it used to be made by the first press on the stage, and this line required none before it).
+        assert page.evaluate('()=>window.pickupAudio.context!==null'), ('the start button made no sound output', page_state(page))
         page.mouse.down(); inputs.append([update, 'leftDown'])
         # Wait on the audio thread while virtual playpen time stays paused.
         for _ in range(100):
             if page.evaluate("()=>window.pickupAudio.context?.state==='running'"): break
             time.sleep(.01)
-        assert page.evaluate("()=>window.pickupAudio.context?.state==='running'")
+        assert page.evaluate("()=>window.pickupAudio.context?.state==='running'"), (
+            'the sound output is not running', page.evaluate('()=>window.pickupAudio.context?.state??null'), page_state(page))
         page.evaluate('()=>{window.pickupAudio.armed=true}')
         tick()
-        assert page.evaluate(DATA)['egg'] == code
+        assert page.evaluate(DATA)['egg'] == code, (code, page_state(page), problems)
         heard = page.evaluate('()=>{const p=window.pickupAudio;p.armed=false;return Promise.all(p.started)}')
         directory, variants = {'HK': ('HONKER', (2, 3)), 'DI': ('DYNAROO', (1, 2))}[code]
         voices = [pickup_wave_signature(TREE_ROOT / 'eggs' / directory / 'odd/sounds' / f'{code}_EGGG{i}.wav')

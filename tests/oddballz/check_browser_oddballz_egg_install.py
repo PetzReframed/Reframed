@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 
 from tests.oddballz.check_browser_oddballz_playpen import (
-    DATA, DOWNLOAD_SLOTS, LOOK, ROOT, SIZES, one_update, paused, playpen_client_point, serve,
+    DATA, DOWNLOAD_SLOTS, LOOK, ROOT, SIZES, one_update, page_state, paused, playpen_client_point, serve,
     recall_stock_egg, shelf_frame_middle, shown, verify_installed_eggs,
 )
 
@@ -52,7 +52,7 @@ def dismiss_new_eggs(page, allowed=()):
           window.newEggAnswered=new Promise(done=>d.addEventListener('close',()=>done(d.open),{once:true}));}""")
         dialog.locator('#new-egg-ok').click()
         more = page.evaluate('()=>window.newEggAnswered')
-    assert len(set(names)) == len(names) and set(names) <= set(allowed), ('unexpected New Egg dialogs', names, allowed)
+    assert len(set(names)) == len(names) and set(names) <= set(allowed), ('unexpected New Egg dialogs', names, allowed, page_state(page))
     return names
 
 
@@ -66,7 +66,8 @@ def install(page, folder, expected_status):
     page.locator('#egg-install-ok').click()
     page.wait_for_function("""done=>{const text=document.querySelector('#egg-install-status').textContent;
       return text===done || !document.querySelector('#egg-install-ok').disabled}""", arg=expected_status, timeout=120000)
-    assert page.locator('#egg-install-status').inner_text() == expected_status
+    status = page.locator('#egg-install-status').inner_text()
+    assert status == expected_status, ('Install Egg did not finish', folder.name, status, page_state(page))
     page.locator('#egg-install-close').click()
 
 
@@ -74,7 +75,7 @@ def try_slot(page, base, code, installed, *, recall_name=None):
     paused(page)
     look = page.evaluate(LOOK)
     width, height = shown(look, code)
-    assert not look['creature'] and not look['egg'], look
+    assert not look['creature'] and not look['egg'], (look, page_state(page))
     name, tray, slot = DOWNLOAD_SLOTS[code]
     assert tray == 1
     sx, sy = map(int, look['shelf'].split(','))
@@ -86,7 +87,7 @@ def try_slot(page, base, code, installed, *, recall_name=None):
 
     def move(x, y):
         page.mouse.move(*playpen_client_point(look, x, y))
-        assert page.evaluate(DATA).get('pointer') == f'{x},{y}', ('stage missed pointer', x, y)
+        assert page.evaluate(DATA).get('pointer') == f'{x},{y}', ('stage missed pointer', x, y, page_state(page))
 
     def press_slot(number):
         dx, dy = shelf_frame_middle(base, 'Egg' + 'ABCDEFGHIJKL'[number - 1])
@@ -100,7 +101,7 @@ def try_slot(page, base, code, installed, *, recall_name=None):
     if not installed:
         page.mouse.up()
         one_update(page)
-        assert not picked, (name, picked)
+        assert not picked, (name, picked, page_state(page))
         assert page.locator('#odd-file-install').evaluate('button=>!button.hidden'), 'fresh profile lost Install Egg'
         try:
             control = press_slot(7)  # Stock Walret occupies tray 1 slot 7 in this same crate.
@@ -109,7 +110,7 @@ def try_slot(page, base, code, installed, *, recall_name=None):
             page.mouse.up()
             one_update(page)
         return {'code': code, 'slot': slot, 'picked': False, 'controlPicked': control}
-    assert picked == code, (name, picked)
+    assert picked == code, (name, picked, page_state(page))
     move(500, 360)
     one_update(page)
     one_update(page)
@@ -118,7 +119,7 @@ def try_slot(page, base, code, installed, *, recall_name=None):
     released = page.evaluate(DATA)
     for _ in range(500):
         state = page.evaluate(DATA)
-        assert state.get('egg') == code, state
+        assert state.get('egg') == code, (state, page_state(page))
         if state.get('creature') and state['states'].split(',')[0] != '28':
             break
         one_update(page)
@@ -151,7 +152,7 @@ def check_saved_names(page, jester, skorch):
     return names
 
 
-def check(browser_type, fixtures, root):
+def check(browser_type, fixtures, root, channel=None):
     base = fixtures / 'base'
     manifest = json.loads((base / 'manifest.json').read_bytes())
     verify_installed_eggs(manifest, ['GZ', 'NV', 'SM', 'DA'])
@@ -159,6 +160,8 @@ def check(browser_type, fixtures, root):
     server = serve(root, base, True)
     origin = f'http://127.0.0.1:{server.server_port}'
     options = dict(**SIZES['desktop'], timezone_id='UTC', locale='en-US', headless=True)
+    if channel:
+        options['channel'] = channel  # an installed browser (Microsoft Edge) in place of Playwright's Chromium
     profile = root / 'installed-profile'
     evidence = {}
     try:
@@ -197,9 +200,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fixtures', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--browser', choices=['chromium', 'msedge'], default='chromium',
+                        help='use Playwright Chromium (default) or Microsoft Edge')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as root, sync_playwright() as p:
-        result = check(p.chromium, args.fixtures, Path(root))
+        result = check(p.chromium, args.fixtures, Path(root), None if args.browser == 'chromium' else args.browser)
     args.out.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(result), flush=True)
 
