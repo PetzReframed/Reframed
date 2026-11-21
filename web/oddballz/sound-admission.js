@@ -81,9 +81,9 @@ export function admitOddballzSound(owner,shared,request,shell,platform,readTicks
   if(voice)owner.primaryDeadline=(start+duration)>>>0;else owner.secondaryDeadline=(start+duration)>>>0;
   return 0;
  }
- // Only the HMI sample cache stores the basename in a 16-byte slot.
- // Browser Wave playback opens the selected Songs path directly.
- if(key!==undefined&&key.length>=16)fail('Unsupported native sound filename-key overflow.');
+ // The HMI sample cache stores the basename in the row at +18. The 16-bit
+ // program only meets 8.3 names there. A Pop Box song added in the browser
+ // can have a longer name; its whole basename is the row's key.
  //1972: retirement observes the initial captured clock but live callback counts.
  for(let i=0;i<40;i++){
   const row=shared.cache[i];

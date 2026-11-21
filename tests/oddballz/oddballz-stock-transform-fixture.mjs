@@ -32,13 +32,22 @@ export async function loadStockOddballzTransformResolver(folders={HK:'HONKER',WA
  await loadBrowserPictureJxl();
  for(const [code,folder] of Object.entries(folders)){
   const sources=[[code+'/odx','eggs/'+folder+'/odx'],[code+'/odd','eggs/'+folder+'/odd'],['retail','common/retail'],['base','common/base']];
+  // The exporter (tools/oddballz/assets/bundle.py, _texture_stems) adds each
+  // file named by a form's first [Texture List], up to its first empty line.
+  const materials=new Set(['ANT4','ELFANT10','HAIR10','SUEDE10','DALMAT1','DALMAT2','FEATHERS','LEOPARD2','SNAKE1','COW2','COW3']);
   for(let id=9200;id<=9250;id++){
    const name=names[id].split('\\').pop().slice(0,-4).toUpperCase(),hit=sources.find(([,module])=>record(module,'LNZ',name));
    if(!hit)continue;
    const [scope,module]=hit,key='transforms/'+scope+'/'+name;
    if(!files[key]){const {row,bytes}=lnz(module,name);add(key,module,row,bytes);}
+   const lines=Buffer.from(data.get(key)).toString('latin1').split('\n'),start=lines.findIndex(line=>line.startsWith('[Texture List]'));
+   for(let i=start+1;start>=0&&i<lines.length;i++){
+    const text=lines[i].split(';')[0].trim();
+    if(!text)break;
+    materials.add(text.split(/\s+/)[0].replaceAll('/','\\').split('\\').pop().replace(/\.[^.]*$/,'').toUpperCase());
+   }
   }
-  for(const name of ['ANT4','ELFANT10','HAIR10','SUEDE10','DALMAT1','DALMAT2','FEATHERS','LEOPARD2','SNAKE1','COW2','COW3']){
+  for(const name of materials){
    const hit=sources.find(([,module])=>record(module,'BMP',name));if(!hit)continue;
    const [scope,module]=hit,key='transforms/textures/'+scope+'/'+name;if(files[key])continue;
    const row=record(module,'BMP',name),{palette,...recipe}=row.picture;

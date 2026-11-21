@@ -82,7 +82,7 @@ For multi-step tasks, state a brief plan:
 - Imported assets are byte-exact inputs: keep `resources/petz/** -text` in Git attributes.
   Validate packaging from committed blobs or a fresh checkout; a Windows working
   copy can hide newline conversion. Do not rewrite manifest hashes to accept it.
-- Oddballz, the second game, has its own readers (`oddballz/`), asset tool
+- Oddballz, the second game, has its own readers (`server/oddballz/`), asset tool
   (`tools/oddballz/assets`) and tracked tree (`resources/oddballz/**`, also `-text`,
   under the same byte-exact rule; docs `oddballz.md`). No Petz 5 path moves for it.
 - `.github/workflows/game-build.yml` owns source gates and invokes the reusable

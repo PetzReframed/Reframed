@@ -50,7 +50,7 @@ CLOTHING = """async(R,C,G,slot)=>{
 
 
 def inspect_with_editor(encoded):
-    script = ("import * as p from '../Petz5OnlineEditor/web/petz/pet-save.js';import fs from 'node:fs';"
+    script = ("import * as p from '../Petz5OnlineEditor/web/pet-save.js';import fs from 'node:fs';"
               "const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),h=p.inspectPetHeader(b),a=p.inspectPetAppearance(b);"
               # Saved clothing descriptors (4577a0 -> 4c7870): after the juvenile LnZ, its
               # terminator, sentinel and one DWORD, slots 1..17 of 0xc4 bytes each hold a

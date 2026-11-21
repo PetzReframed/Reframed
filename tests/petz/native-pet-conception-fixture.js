@@ -1,7 +1,7 @@
 import {createBrowserUuidPlatform}from'../../web/petz/browser-uuid-platform.js';
 import {fixturePetPath} from './native-fixture-pets.js';
 import {createNativeApplicationInitialization}from'../../web/petz/native-application-initialization.js';
-import {readFileSync}from'node:fs';import {createHash}from'node:crypto';import {inspectPetState}from'../../../Petz5OnlineEditor/web/petz/pet-save.js';
+import {readFileSync}from'node:fs';import {createHash}from'node:crypto';import {inspectPetState}from'../../../Petz5OnlineEditor/web/pet-save.js';
 import assert from 'node:assert/strict';import {mkdtemp,mkdir,writeFile,readFile,rm}from'node:fs/promises';import path from'node:path';import {tmpdir}from'node:os';
 import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 import {createNativePetMating} from '../../web/petz/native-pet-mating.js';

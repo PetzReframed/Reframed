@@ -24,11 +24,11 @@ jobs:
       READY_CONTAINER: petz-ready-${{ github.run_id }}-${{ github.run_attempt }}
       READY_IMAGE: petz-ready-ci:${{ github.run_id }}-${{ github.run_attempt }}
       # Matches the Python package in the source checks. CI only.
-      BROWSER_IMAGE: mcr.microsoft.com/playwright/python:v1.63.0-noble@sha256:96b39581c89131729a7ecb8d532314af54c7f9bcc7a61fe15c7a9e77602acf59
+      BROWSER_IMAGE: mcr.microsoft.com/playwright/python:v1.65.2-noble@sha256:38dd67fc654b56b3cba611e4c8eb71cd33750e1cd29eea2a5dc00b484817a75f
       APPROVED_ASSETS: ${{ github.workspace }}/resources/petz
       OWNER_KIND: ${{ github.event.repository.owner.type }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           filter: blob:none
@@ -43,10 +43,10 @@ jobs:
             resources/oddballz
       - name: Validate dated player changelog
         run: python3 tools/shared/check_changelog.py
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24'
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+          node-version: '26'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Select the production package and channel
@@ -84,7 +84,7 @@ jobs:
       - name: Source checks in a clean environment
         run: |
           python -m venv "$READY_WORK/venv"
-          "$READY_WORK/venv/bin/python" -m pip install 'playwright==1.63.0' 'pefile==2024.8.26'
+          "$READY_WORK/venv/bin/python" -m pip install 'playwright==1.65.2' 'pefile==2024.8.26'
           npm ci --ignore-scripts
           npm run verify:wasm
           node --test tests/shared/build-web-release.test.mjs

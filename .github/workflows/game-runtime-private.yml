@@ -26,7 +26,7 @@ jobs:
       COMPOSE_PROJECT_NAME: petz-ci-${{ github.run_id }}-${{ github.run_attempt }}
       PETZ_HTTP_PORT: '18080'
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           filter: blob:none
@@ -112,7 +112,7 @@ jobs:
         run: |
           test ! -e "$RUNNER_TEMP/petz-browser-venv"
           python3 -m venv "$RUNNER_TEMP/petz-browser-venv"
-          "$RUNNER_TEMP/petz-browser-venv/bin/python" -m pip install 'playwright==1.63.0'
+          "$RUNNER_TEMP/petz-browser-venv/bin/python" -m pip install 'playwright==1.65.2'
           "$RUNNER_TEMP/petz-browser-venv/bin/python" -m playwright install chromium
       - run: docker compose up --build -d --wait app
       - run: python3 deploy/smoke.py --url http://127.0.0.1:18080
@@ -140,10 +140,10 @@ jobs:
       - name: Public MAIN startup, Licence and Exit
         if: inputs.browser_acceptance
         run: '"$RUNNER_TEMP/petz-browser-venv/bin/python" -X utf8 deploy/check_browser.py --url http://127.0.0.1:18080 --expected-build-id "$BROWSER_BUILD_ID" --runtime main --out "$RUNNER_TEMP/petz-browser-main-${{ github.run_id }}-${{ github.run_attempt }}"'
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: inputs.packed_breed
         with:
-          node-version: '24'
+          node-version: '26'
           package-manager-cache: false
       - name: Adopt, reopen and transfer a private packed Cat between Chromium profiles
         if: inputs.packed_breed

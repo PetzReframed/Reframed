@@ -54,6 +54,16 @@ class HonkerSourceTests(unittest.TestCase):
         with self.assertRaisesRegex(TreeError, 'differs from the original'):
             helper.export(fixture, include_food=True)
 
+    def add_odx(self, fixture, stock, index, egg):
+        # A complete egg is two modules: the ODD (with its standard rows, SDB) and the ODX (with its retail rows, RDB).
+        # Without the ODX the bundle marks the egg Demo Egg Only.
+        tree, _, contents, _, _ = fixture
+        folder = egg['egg'] + '/odx'
+        index['modules'].append(next(row for row in stock['modules'] if row['tree'] == folder))
+        contents[tree / folder / 'module.json'] = (TREE_ROOT / folder / 'module.json').read_bytes()
+        path = f"text/{egg['code']}.rdb"
+        contents[tree / folder / path] = (TREE_ROOT / folder / path).read_bytes()
+
     def grinnz_fixture(self):
         from tests.oddballz.test_oddballz_food_bundle import FoodBundleTests
         helper = FoodBundleTests()
@@ -86,6 +96,7 @@ class HonkerSourceTests(unittest.TestCase):
                 path = Path('common/base') / row['file']
                 contents[tree/path] = (TREE_ROOT/path).read_bytes()
         contents[tree/'common/base/module.json'] = json.dumps({'entries':modules['common/base']}).encode()
+        self.add_odx(fixture, stock, index, egg)
         contents[tree/'index.json'] = json.dumps(index).encode()
         return helper, fixture
 
@@ -140,7 +151,7 @@ class HonkerSourceTests(unittest.TestCase):
         self.assertEqual(installed['eggs'], [*available['eggs'], *available['downloads']])
         self.assertEqual((installed['eggs'][-1]['tray'], installed['eggs'][-1]['slot']), (2,1))
         self.assertEqual(installed['hatchable'][-1], {'code':'GZ','name':'Grinnz','textures':['SUEDE10','PURP'],
-            'littleOne':{'name':'gz_small.lnz','file':'creatures/GZ/little_one'}, 'brainTables': {'SDB': 'brain/eggs/GZ/sdb'}})
+            'littleOne':{'name':'gz_small.lnz','file':'creatures/GZ/little_one'}, 'brainTables': {'SDB': 'brain/eggs/GZ/sdb', 'RDB': 'brain/eggs/GZ/rdb'}})
         files = installed['files']
         self.assertEqual(files['creature/header'], available['files']['creature/header'])
         self.assertEqual(files['creature/animations'], available['files']['creature/animations'])
@@ -177,6 +188,7 @@ class HonkerSourceTests(unittest.TestCase):
             folder = egg['egg'] + '/odd'
             index['creatures'].append(egg)
             index['modules'].append(next(row for row in stock['modules'] if row['tree'] == folder))
+            self.add_odx(fixture, stock, index, egg)
             contents[tree / folder / 'module.json'] = (TREE_ROOT / folder / 'module.json').read_bytes()
             for entry in json.loads(contents[tree / folder / 'module.json'])['entries']:
                 path = entry.get('file', '')
@@ -418,12 +430,13 @@ class HonkerSourceTests(unittest.TestCase):
         folder = selected['egg'] + '/odd'
         index = json.loads(contents[tree / 'index.json'])
         index['creatures'].append(selected)
+        self.add_odx(fixture, stock, index, selected)
         index['modules'].append(next(row for row in stock['modules'] if row['tree'] == folder))
         doc = (TREE_ROOT / folder / 'module.json').read_bytes()
         contents[tree / folder / 'module.json'] = doc
         entries = {r['file']: r for r in json.loads(doc)['entries'] if 'file' in r}
         for path in ['filmstrips/HK.flh', 'filmstrips/HK.jxl', 'lnz/HK.lnz', 'lnz/HK_SMALL.lnz', 'scripts/HK.scp',
-                     'text/HK.stb', 'text/HK_SND.txt', 'sounds/COW.wav', 'sounds/HK_EGOT1.wav', 'sounds/HK_EGOT2.wav',
+                     'text/HK.stb', 'text/HK.sdb', 'text/HK_SND.txt', 'sounds/COW.wav', 'sounds/HK_EGOT1.wav', 'sounds/HK_EGOT2.wav',
                      'sounds/HK_ROAR1.wav', 'sounds/HK_ROAR2.wav', 'sounds/HK_EGGG2.wav', 'sounds/HK_EGGG3.wav',
                      *(f'sounds/HK_LAFF{n}.wav' for n in range(1, 7)),
                      *(f'sounds/HK_SING{n}.wav' for n in range(1, 8))]:

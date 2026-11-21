@@ -53,6 +53,14 @@ function rayScene(){
  scene.brainDefaults={events:new Uint8Array(3960),responses:new Uint8Array(716),groups:new Uint8Array(600)};
  return scene;
 }
+// 1130:0000 zeroes the Shelf's optional press rectangle (+7e4b..+7e51) and only
+// its tick 1150:1cf4 publishes the 30-pixel drag strip. On the first timer tick
+// 1130:0ed6 therefore tests the whole Shelf (+2c) and the Shelf takes the press.
+// A press meant for a shelved toy follows one update.
+function publishShelfStrip(game){
+ game.update();
+ assert.notDeepEqual(game.world.shelf.clampRect,{left:0,top:0,right:0,bottom:0});
+}
 
 test('retail Transformer fires its original visible beam from the dropped gun and returns it to Limbo at the edge',original,()=>{
  const scene=rayScene(),heard=[],cues=new Map();
@@ -63,6 +71,7 @@ test('retail Transformer fires its original visible beam from the dropped gun an
  const game=createOddballzPlaypen(scene,stage),w=game.world,gun=w.resolveSprite(16),bullet=w.resolveSprite(27);
  const surface=createOddballzSurface(stage.width,stage.height);
  game.draw(surface);assert.equal(bullet.holder,w.limboSprite);
+ publishShelfStrip(game);
  game.pointer.moveTo(gun.middle.x,gun.middle.y);game.pointer.leftDown();game.update();
  assert.equal(gun.held,1);assert.equal(gun.holder,null);
  game.pointer.moveTo(300,100);game.update();game.update();game.pointer.leftUp();game.update();
@@ -153,6 +162,7 @@ test('an already-fired Transformer beam advances and draws through the normal pl
 
 test('a ray hit on a released Grub runs its original action and returns its model scale and hidden state',original,()=>{
  const game=createOddballzPlaypen(rayScene(),stage),w=game.world,bullet=w.rayBullet;
+ publishShelfStrip(game);
  pressJar(game);const grub=w.foodOwners.find(s=>s.held===1);
  game.pointer.moveTo(200,150);game.update();game.pointer.leftUp();game.update();
  assert.equal(grub.sm.state,7);
@@ -219,7 +229,7 @@ test('retail Slime paints the selected flavor at the hand and plays its recorded
  for(const frame of strip.frames)frame.pixels=new Uint8Array(frame.height*frame.stride).fill(250);
  const game=createOddballzPlaypen(scene,stage),w=game.world,tube=w.slimeFood;
  const surface=createOddballzSurface(stage.width,stage.height);
- game.draw(surface);game.pointer.moveTo(tube.middle.x,tube.middle.y);
+ game.draw(surface);publishShelfStrip(game);game.pointer.moveTo(tube.middle.x,tube.middle.y);
  game.pointer.leftDown();game.update();
  assert.equal(tube.held,1);assert.ok([111,112].includes(tube.soundRequest.id));
  assert.ok(waves.get(tube.sound.table.names[tube.soundRequest.id]).equals(heard.at(-1)));
@@ -250,6 +260,7 @@ test('retail Fire comes off its authored shelf slot, draws at the hand and relea
  const game=createOddballzPlaypen(scene,stage),w=game.world,fire=w.resolveSprite(22),snow=w.resolveSprite(29);
  const surface=createOddballzSurface(stage.width,stage.height);
  game.draw(surface);assert.ok(fire.holder===w.shelf);
+ publishShelfStrip(game);
  game.pointer.moveTo(fire.middle.x,fire.middle.y);game.pointer.leftDown();game.update();
  assert.ok(fire.holder===null,'the press detached Fire');assert.equal(fire.held,1);assert.ok(cues.get('PULL1.WAV').equals(heard[0]));
  game.pointer.leftUp();game.update();game.draw(surface);
@@ -285,7 +296,7 @@ test('pressing the shelf LightSwitch toggles once per press and reports quick an
  const game=createOddballzPlaypen(scene,stage),w=game.world,owner=w.resolveSprite(26);
  const press=()=>{game.pointer.moveTo(owner.middle.x,owner.middle.y);game.pointer.leftDown();game.update();};
  const release=()=>{game.pointer.leftUp();game.update();};
- game.draw();press();
+ game.draw();publishShelfStrip(game);press();
  assert.equal(w.lightsOn,false);assert.equal(owner.soundRequest.id,65);assert.equal(owner.field7f75,0);
  assert.ok(owner.holder===w.shelf);assert.deepEqual([owner.held,w.held],[0,0]);
  assert.deepEqual(w.brain.recent[0],[162,-1]);
@@ -422,6 +433,7 @@ test('modern first-start playpen registers the Grubs, picks one from the authore
  assert.deepEqual(jar.rect,jarBounds(game));assert.equal(jar.holder,w.shelf);
  assert.equal(game.draw(surface).surface,surface);assert.ok(surface.pixels.every(p=>p===212));
 
+ publishShelfStrip(game);
  pressJar(game);
  const visible=foods.filter(o=>o.shown);assert.equal(visible.length,1);
  const grub=visible[0];assert.ok(grub.type>=9&&grub.type<=11);

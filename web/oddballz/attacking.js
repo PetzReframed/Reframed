@@ -313,7 +313,8 @@ export function stepOddballzWrestleHeldTarget(w,enter,leave,local,global){
  const food=type>=9&&type<=13;
  const target=()=>w.resolveSprite(type);
  if(enter){
-  if(!w.retail||(target().holder!=null&&(target().holder===w.resolveSprite(1)||target().holder===w.resolveSprite(3)))||
+  // 10c8:12ff..1487. The Shelf itself (type 1) idles before any holder is read, as in local 5.
+  if(!w.retail||type===1||(target().holder!=null&&(target().holder===w.resolveSprite(1)||target().holder===w.resolveSprite(3)))||
      (target().holder!=null&&target().holder===w.resolveSprite(4))){global(5);return;}
   attachOddballzCatTarget(w,type,66);trackOddballzCatTarget(w,1);resetOddballzCatEyelids(sprite.fudgers);
   if(food)target().sliders[1].setValue(100);

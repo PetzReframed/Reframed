@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           filter: blob:none
@@ -30,10 +30,10 @@ jobs:
             .github
       - name: Validate dated player changelog and missing entries
         run: python3 tools/shared/check_changelog.py --event "$GITHUB_EVENT_PATH"
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24'
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+          node-version: '26'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Build and reproduce committed runtime dependencies
@@ -44,7 +44,7 @@ jobs:
           git diff --exit-code -- web/vendor/fflate.js web/vendor/fflate.LICENSE
       - name: Install Python test dependencies
         # Diagnostics tests exercise Playwright's real Error type; no browser download is needed.
-        run: python -m pip install 'playwright==1.63.0' 'pefile==2024.8.26'
+        run: python -m pip install 'playwright==1.65.2' 'pefile==2024.8.26'
       - name: Asset-free unit gates
         env:
           PETZ_CRASH_REPORTS_ENABLED: 'false'
@@ -93,7 +93,7 @@ jobs:
           docker build --target runtime -t petz5reframed:local .
           docker run --rm --network none --entrypoint python petz5reframed:local -m deploy.server --help
       # PR outputs are test results only, never a trusted downstream engine artifact.
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'pull_request'
         with:
           name: game-build-${{ github.sha }}
@@ -133,7 +133,7 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           filter: blob:none
@@ -152,7 +152,7 @@ jobs:
         run: python3 tools/shared/publish_changelog_discord.py --receipt "$RUNNER_TEMP/changelog-delivery-receipt.json"
       - name: Preserve confirmed delivery receipts
         if: always() && steps.post.outputs.receipt == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: changelog-delivery-receipt-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/changelog-delivery-receipt.json

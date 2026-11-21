@@ -1,4 +1,4 @@
-import {inspectPetAssociations} from '../../../Petz5OnlineEditor/web/petz/pet-save.js';
+import {inspectPetAssociations} from '../../../Petz5OnlineEditor/web/pet-save.js';
 import {fixturePetPath} from './native-fixture-pets.js';
 import {createNativePetzInfoWriting} from '../../web/petz/native-petz-info-writing.js';
 import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';

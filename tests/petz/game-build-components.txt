@@ -552,3 +552,8 @@ tests/oddballz/oddballz-honker-model.test.mjs
 tests/oddballz/oddballz-raster.test.mjs
 tests/oddballz/oddballz-script.test.mjs
 tests/oddballz/oddballz-creature.test.mjs
+tests/oddballz/oddballz-sound-mixer.test.mjs
+tests/oddballz/oddballz-state-coverage.test.mjs
+tests/oddballz/oddballz-response-sweep.test.mjs
+tests/oddballz/oddballz-sweep-fixes.test.mjs
+tests/oddballz/oddballz-download-toys.test.mjs

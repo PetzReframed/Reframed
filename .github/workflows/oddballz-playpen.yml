@@ -5,7 +5,7 @@ on:
     paths:
       - '.github/workflows/oddballz-playpen.yml'
       - 'resources/oddballz/**'
-      - 'oddballz/**'
+      - 'server/oddballz/**'
       - 'web/oddballz/**'
       - 'web/shared/browser-menubar.js'
       - 'web/shared/browser-application-menu-platform.js'
@@ -44,7 +44,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 42
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           filter: blob:none
@@ -55,18 +55,18 @@ jobs:
             tests
             tools
             web
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24'
+          node-version: '26'
       - name: Verify retail playpen interactions and profile reload
         run: |
           source tests/oddballz/oddballz-playpen-ci.sh
       - name: Install the pinned browser runner
         run: |
-          python -m pip install 'playwright==1.63.0' 'pefile==2024.8.26'
+          python -m pip install 'playwright==1.65.2' 'pefile==2024.8.26'
           python -m playwright install --with-deps chromium webkit
       - name: Check hatch rendering and Scary roar bundle provenance
         run: python -m unittest tests.oddballz.test_oddballz_egg_pack tests.oddballz.test_browser_oddballz_dynaroo_oracle tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_install_grinnz_registers_original_tag_models_scripts_transforms_and_present_voices tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_scary_roar_slots_export_egg_owned_waves_with_retail_extension_and_silent_missing_files tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_original_zott_recall_resolves_five_egg_local_waves tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_order_dialog_preserves_verified_retail_template_and_omits_absent_module tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_startup_walkthrough_exports_four_dialogs_and_five_program_bitmap_recipes tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_help_exports_the_authenticated_disk_file_only_for_the_prepared_playpen tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_advertised_egg_info_portrait_preserves_common_model_and_texture_identity tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_stage_contents_exports_existing_eye_action_21_waves
@@ -95,7 +95,7 @@ jobs:
         run: python -u -m tests.oddballz.check_browser_oddballz_egg_install --fixtures "$RUNNER_TEMP/oddballz-install-fixtures" --out "$RUNNER_TEMP/oddballz-playpen/local-egg-install.json"
       - name: Retain browser results and screenshots
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: oddballz-playpen-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/oddballz-playpen/

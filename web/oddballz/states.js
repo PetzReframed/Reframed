@@ -33,7 +33,7 @@ import {createOddballzGatheringMemory,stepOddballzTransformerGathering,stepOddba
 import {stepOddballzEatingObject} from './eating-object.js';
 import {stepOddballzGatheringPickup} from './gathering-pickup.js';
 import {stepOddballzFetch,stepOddballzFetchReturn} from './fetch.js';
-import {detachOddballzCatTarget,isOddballzWrestleTarget} from './cat-attachment.js';
+import {detachOddballzCatTarget} from './cat-attachment.js';
 import {oddballzFunnelX} from './egg.js';
 import {stepOddballzGatheringReturn,stepOddballzGatheringFling} from './gathering-return.js';
 import {stepOddballzCuriousAction} from './curious-actions.js';
@@ -724,9 +724,6 @@ export function setOddballzGlobal(w,next){
 // The global machine constructed at 10c0:5360 overrides +1c with
 // 10c0:0000. Its +14 runs the common leave/enter machinery afterward.
 export {setOddballzGlobal as changeOddballzGlobalMachine};
-const physicalToy=type=>type>=16&&type<=25;
-const carryTarget=type=>(type>=9&&type<=11)||physicalToy(type);
-const chaseTarget=type=>type===5||type===12||type===13||carryTarget(type);
 function globalHandler(w,state,enter,leave){
  if(state===20){
   if(!enter)return;
@@ -753,11 +750,18 @@ function globalHandler(w,state,enter,leave){
   if(enter)enterOddballzFlying(w,state,next=>setLocalStateAndAlign(w,next),next=>setOddballzGlobal(w,next));
   return;
  }
- // 10c8:0043 redirects a chase of the Shelf itself to playing on entry.
- if(state===16&&(w.cat.targetType===1||chaseTarget(w.cat.targetType)))
+ // 10c0:0158 selects each global handler by the state alone; no target type is tested there.
+ // 10c8:0043 redirects a chase of the Shelf itself to playing on entry. Every other target goes through
+ // 1080:17dc and its holder, whatever its type.
+ if(state===16)
   return stepOddballzChasing(w,enter,next=>setLocalStateAndAlign(w,next),next=>setOddballzGlobal(w,next));
- if(state===2&&(carryTarget(w.cat.targetType)||carryTarget(w.cat.attachedType)))
+ // 1198:0596 reads the target type only through +23c (10e0:7412: the three Grubs) on leaving.
+ if(state===2)
   return stepOddballzCarrying(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
+ // Global 22, failSafe (10a8:0000): entering goes to local 65 through 10c0:3b0e; nothing on update or leave.
+ // The program enters it at one place, 11a0:5451: the Starter Kit shell's handler for error 7 (a BDT file
+ // that could not be loaded, set only at 1030:45a5), which tries this change up to ten times.
+ if(state===22){if(enter)setLocalStateAndAlign(w,65);return;}
  if(state===18){if(enter){if(w.retail)setState(w,61);else setOddballzGlobal(w,5);}return;}
  if(state===24)return stepOddballzGathering(w,enter,leave,next=>setState(w,next));
  if(state===30)return stepOddballzFetch(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
@@ -815,7 +819,8 @@ function globalHandler(w,state,enter,leave){
   return;
  }
  if(state===ODDBALLZ_GLOBAL.idling&&leave&&w.cat.being?.sprite?.fudgers)leaveOddballzIdle(w);
- // The brain's global states (milestone 7): the stand-in.
+ // What is left: the screen saver's global 21 (1188:0000, out of scope), idling (5) and lazy (9) in a world built
+ // without their owners, and emotional (26) with a reason not listed above. These take the passTheTime stand-in.
  if(enter)setState(w,ODDBALLZ_STATE.passTheTime);
 }
 function stateHandler(w,state,enter,leave){
@@ -834,16 +839,19 @@ function stateHandler(w,state,enter,leave){
  }
  if(state===97||state===98)return stepOddballzFlying(w,leave,next=>setLocalStateAndAlign(w,next),next=>setOddballzGlobal(w,next));
  if(state===93||state===94)return stepOddballzScary(w,state,enter,leave,next=>setLocalStateAndAlign(w,next),next=>setOddballzGlobal(w,next));
+ // 10c0:3c0b selects each local handler by the state alone. The handlers below read the target themselves:
+ // its sprite through 1080:17dc, +58c (1110:16e2: Grubs and eyes), +23c (10e0:7412: Grubs) and the target's
+ // own +120, which only the ten toy classes 16 to 25 override (every other class has the diagnostic 10c0:5af8).
  // 10c8:02db tests the live target's held flag on exit, then detaches
  // the actual paw attachment unless the next local inherits it.
- if(state===4&&(leave||chaseTarget(w.cat.targetType)))
+ if(state===4)
   return stepOddballzCatchMagnet(w,enter,leave,next=>setLocalStateAndAlign(w,next),next=>setOddballzGlobal(w,next));
  if(state>=87&&state<=90)return stepOddballzSwallowedMagnetLocal(w,state,enter,leave,next=>setLocalStateAndAlign(w,next),next=>setOddballzGlobal(w,next));
  // 1198:06f8 leaves without reading the target or advancing the carry script.
- if(state===9&&(leave||(w.cat.gs.state===2&&carryTarget(w.cat.targetType))))
+ if(state===9)
   return stepOddballzCarryToPoint(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
  // 10c8:1561 releases the saved wrestling partner before checking the live target.
- if(state===6&&(leave||isOddballzWrestleTarget(w.cat.targetType)))return stepOddballzWrestleMagnet(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
+ if(state===6)return stepOddballzWrestleMagnet(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
  if(state===8)return stepOddballzThrowHeldTarget(w,enter,leave,next=>setOddballzGlobal(w,next));
  if(state===95)return stepOddballzDrifting(w,enter,leave,next=>setLocalStateAndAlign(w,next),next=>setOddballzGlobal(w,next),showNavigationEmotion);
  if(state===96)return stepOddballzMagnetReaction(w,enter,leave,next=>setOddballzGlobal(w,next));
@@ -859,20 +867,20 @@ function stateHandler(w,state,enter,leave){
  if(state===80)return stepOddballzReturnEye(w,enter,leave,next=>setOddballzGlobal(w,next));
  // 10c8:0bcf throws the saved actor on exit even if a new response has
  // already replaced the live target before changing the local state.
- if(state===5&&(leave||physicalToy(w.cat.targetType)||(w.cat.targetType>=9&&w.cat.targetType<=13)))return stepOddballzHoldFood(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
+ if(state===5)return stepOddballzHoldFood(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
  // 10b0:1480 restores the swing controllers on every leave, even when
  // the incoming response has already replaced the toy as the live target.
- if(state===11&&(leave||w.cat.targetType===5||physicalToy(w.cat.targetType)||(w.cat.targetType>=9&&w.cat.targetType<=13)))return stepOddballzHangFromTarget(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
+ if(state===11)return stepOddballzHangFromTarget(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
  // 10b0:19b5 returns immediately on leave. The target may already be
  // the whistle's cursor while the released Slime Tube remains attached.
- if(state===12&&(leave||w.cat.targetType===24))return stepOddballzReleasedTube(w,enter,leave,next=>setOddballzGlobal(w,next));
+ if(state===12)return stepOddballzReleasedTube(w,enter,leave,next=>setOddballzGlobal(w,next));
  if(state===13)return stepOddballzGrubJarInteraction(w,enter,leave,next=>setOddballzGlobal(w,next));
  if(state===33||state===34)return stepOddballzGroomingLocal(w,state,enter,leave,next=>setOddballzGlobal(w,next));
  if(state===26)return stepOddballzAlignWalk(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
  if(state===10)return stepOddballzSnagPounce(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
  // 10d0:0546 exits on the leave flag before consulting the current target.
  // The idle chooser can already have selected the cursor as the next target.
- if(state===38&&(leave||w.cat.targetType>=16&&w.cat.targetType<=25))return stepOddballzBegForTube(w,enter,leave,next=>setOddballzGlobal(w,next),next=>setState(w,next));
+ if(state===38)return stepOddballzBegForTube(w,enter,leave,next=>setOddballzGlobal(w,next),next=>setState(w,next));
  if(state===39)return stepOddballzAlignToEat(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
  if(state===40)return stepOddballzEatingObject(w,enter,leave,next=>setState(w,next),next=>setOddballzGlobal(w,next));
  if(state===41)return stepOddballzEatFromBowl(w,enter,leave,next=>setOddballzGlobal(w,next),baseAgeResistance);
@@ -915,6 +923,29 @@ function stateHandler(w,state,enter,leave){
   else if(result&1){setupOddballzTargetAction(w,5,147,0);setOddballzGlobal(w,7);}
   return;
  }
+ if(state===65){
+  // 10a8:002f, failSafeState. Entering: +70(2), +9c for layers 0, 1 and 2, then action 373. The same call goes on to
+  // the script; when the action is done the creature idles. No random number is drawn.
+  const {sprite,body}=w.cat.being;
+  if(enter){
+   clearOddballzScript(sprite,2,body);
+   for(const layer of [0,1,2])clearOddballzScriptLayer(sprite,layer,body);
+   playOddballzAction(sprite,373,-1,body);
+  }
+  if(leave)return;
+  const result=stepOddballzScript(sprite,body);w.afterScript();
+  if(result&1)setOddballzGlobal(w,5);
+  return;
+ }
+ if(state===100){
+  // 1198:1389, shootGrubs. The Starter Kit idles on entry; the retail handler only advances the script and never
+  // changes state. No instruction in the program asks for local 100 (see oddballz.md, "The state table").
+  if(enter&&!w.retail){setOddballzGlobal(w,5);return;}
+  if(leave)return;
+  const {sprite,body}=w.cat.being;
+  stepOddballzScript(sprite,body);w.afterScript();
+  return;
+ }
  if(state===62)return stepOddballzThrowItemReaction(w,enter,leave);
  if(state===91)return stepOddballzPushedReaction(w,enter,leave);
  if(state>=28&&state<=31)return stepOddballzRestingLocal(w,state,enter,leave,next=>setState(w,next));
@@ -940,7 +971,9 @@ function stateHandler(w,state,enter,leave){
   case ODDBALLZ_STATE.enterEgg:return enterEgg(w,enter,leave);
   case ODDBALLZ_STATE.exitEgg:return exitEgg(w,enter,leave);
   case ODDBALLZ_STATE.passTheTime:return passTheTime(w,enter,leave);
-  default:fail(`The creature's state ${state} is not ported.`);
+  // 10c0:3c0b has cases 0 to 101 and does nothing for any other value. All are dispatched above except the
+  // screen saver's two, 63 ssPokeHeadsOut (1188:012b) and 64 ssRunAcross (1188:03d7), which are out of scope.
+  default:fail(state===63||state===64?`The creature's screen saver state ${state} is out of scope.`:`The creature's state ${state} is outside the original table (0 to 101).`);
  }
 }
 const pettingStates=[stepOddballzBeginPetting,stepOddballzActivePetting,stepOddballzMayEndPetting,stepOddballzAfterPetting,stepOddballzUpsetPetting];

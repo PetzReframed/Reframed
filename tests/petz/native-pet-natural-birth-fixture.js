@@ -17,7 +17,7 @@ import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construct
 import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
-import {inspectPetAppearance} from '../../../Petz5OnlineEditor/web/petz/pet-save.js';
+import {inspectPetAppearance} from '../../../Petz5OnlineEditor/web/pet-save.js';
 import {evolveNaturalFamily} from './native-pet-natural-family-evolution-fixture.js';
 
 // pair names the saved parents (primary male, companion female) and their breed files, as runSavedPetWorldOriginal takes them.

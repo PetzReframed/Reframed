@@ -11,7 +11,7 @@ import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js
 import {readFileSync} from 'node:fs';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
-import {inspectPetAppearance,inspectPetHeader,inspectPetState} from '../../../Petz5OnlineEditor/web/petz/pet-save.js';
+import {inspectPetAppearance,inspectPetHeader,inspectPetState} from '../../../Petz5OnlineEditor/web/pet-save.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
 import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
 import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';

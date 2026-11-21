@@ -24,8 +24,9 @@ export function readOddballzWaveFormat(bytes){
 }
 function decodeWave(context,bytes){
  const format=readOddballzWaveFormat(bytes);
- if(!format)return null;
- const {channels,rate,bits,data,align,frames}=format;
+ return format?decodePcm(context,bytes,format):null;
+}
+function decodePcm(context,bytes,{channels,rate,bits,data,align,frames}){
  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
  let buffer,playbackRate=1;
  try{buffer=context.createBuffer(channels,frames,rate);}
@@ -60,8 +61,71 @@ function sameWave(a,b){
  for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
  return true;
 }
-// One SNDPLAYSOUND playback slot is shared by all owners on the device. The
-// three native shared.channels retain file memory independently of playback.
+// The HMI digital driver as 1018:1580 and 1018:1f02 call it: SOSDIGISTARTSAMPLE
+// adds a sample to those already sounding, SOSDIGISAMPLESPLAYING counts them
+// and SOSDIGISTOPALLSAMPLES silences them all. The limits (7 samples, 26 and
+// 40 rows) belong to the program, not to this device. SOSLIBOD.DLL was not
+// read. Chosen here: every sample is its own source at the file's rate, added
+// to the others by the audio graph at full level; a sample handle is the
+// lowest unused number; the sample's completion callback runs once when its
+// last repeat ends, and also when a stop silences it (otherwise the program
+// could never release that sample's cache row).
+function decodeHmiSample(context,sample){
+ // 11c8:057e points the sample at file offset 0x2c for field10 bytes.
+ const {bytes,channels,field3c:bits,field38:rate}=sample;
+ if((channels!==1&&channels!==2)||(bits!==8&&bits!==16)||!rate)return null;
+ const align=channels*bits/8,frames=Math.floor(Math.min(sample.field10,bytes.length-0x2c)/align);
+ if(!(frames>0))return null;
+ return {...decodePcm(context,bytes,{channels,rate,bits,data:0x2c,align,frames}),seconds:frames/rate};
+}
+export function createOddballzMixerDevice(context){
+ if(typeof context?.createBuffer!=='function'||typeof context.createBufferSource!=='function'||!context.destination)
+  throw Error('Oddballz sound mixing requires an AudioContext with an output destination.');
+ const playing=new Map(),decoded=new WeakMap();
+ function finish(handle){
+  const {source,done}=playing.get(handle);
+  playing.delete(handle);source.onended=null;source.disconnect();done();
+ }
+ return {
+  samplesPlaying:()=>playing.size,
+  // Returns the new sample handle, or -1 when the sample did not start.
+  startSample(sample,done){
+   let pcm=decoded.get(sample);
+   if(pcm===undefined){pcm=decodeHmiSample(context,sample);decoded.set(sample,pcm);}
+   if(!pcm)return -1;
+   let handle=0;while(playing.has(handle))handle++;
+   const source=context.createBufferSource();
+   source.buffer=pcm.buffer;
+   if(pcm.playbackRate!==1)source.playbackRate.value=pcm.playbackRate;
+   source.connect(context.destination);
+   source.onended=()=>{if(playing.get(handle)?.source===source)finish(handle);};
+   playing.set(handle,{source,done});
+   try{
+    // field34 is the loop count 1580 writes: that many repeats after the
+    // first playing, as its own end-time arithmetic (loop+1) assumes.
+    const repeats=sample.field34;
+    if(repeats>0)source.loop=true;
+    source.start();
+    if(repeats>0)source.stop(context.currentTime+(repeats+1)*pcm.seconds);
+   }catch{
+    // 1580 treats a sample without a handle as not started (status 5).
+    playing.delete(handle);source.onended=null;source.disconnect();return -1;
+   }
+   return handle;
+  },
+  stopAllSamples(){
+   for(const handle of [...playing.keys()]){
+    try{playing.get(handle).source.stop();}catch{/* A closed context can refuse; the sample is released all the same. */}
+    finish(handle);
+   }
+  }
+ };
+}
+
+// One SNDPLAYSOUND playback slot is shared by all owners on the device: the
+// output of the screen saver, and of the playpen when mixing is off or the
+// mixer did not open. The three native shared.channels are a ring that keeps
+// the last three files in memory; they are not three playback channels.
 export function createOddballzWaveDevice(context,{cacheSmallPcm=false}={}){
  if(typeof context?.createBuffer!=='function'||typeof context.createBufferSource!=='function'||!context.destination)
   throw Error('Oddballz Wave playback requires an AudioContext with an output destination.');

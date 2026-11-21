@@ -25,7 +25,7 @@ jobs:
         run: |
           base=$(gh api "repos/PetzReframed/Petz5Reframed-Mods/compare/${MODS_COMMIT}...main?per_page=1" --jq '.merge_base_commit.sha')
           test "$base" = "$MODS_COMMIT"
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: game
           ref: ${{ github.sha }}
@@ -34,7 +34,7 @@ jobs:
             web
             tools
             tests
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: PetzReframed/Petz5Reframed-Mods
           path: mods
@@ -50,11 +50,11 @@ jobs:
           MODS_COMMIT: ${{ inputs.mods_commit }}
         run: |
           test "$(git rev-parse HEAD)" = "$MODS_COMMIT"
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24'
+          node-version: '26'
           package-manager-cache: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Validate, install and reopen the synthetic room

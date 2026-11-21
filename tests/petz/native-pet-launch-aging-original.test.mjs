@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {inspectPetState} from '../../../Petz5OnlineEditor/web/petz/pet-save.js';
+import {inspectPetState} from '../../../Petz5OnlineEditor/web/pet-save.js';
 import {runSavedPetWorldOriginal} from './native-saved-pet-world-runner.js';
 import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 // A male cat the test adopts through the port's code at age 33 (native-built-pet-fixture.js); no saved pet file is read.

@@ -51,8 +51,11 @@ function walret(stage={width:1280,height:757}){
  const header=readOddballzBallzHeader(fs.readFileSync(path.join(tree,'common/base/animations/ODD.bhd')));
  // The page's random numbers: seed 1, the span tables' 65,024 first (bundle.js loadOddballzCreature).
  const random=createOddballzRandom(1);for(let i=0;i<65024;i++)random.next();
+ // 1030:1dd2 (ballz.js realizeOddballzMaterials) loads every material at construction. These cases pose and move the
+ // creature without drawing it, so one flat 128x64 image stands for each texture.
+ const texture=new Uint8Array(128*64);
  return createOddballzCreature({model,ballz:createOddballzBallz(header,model),header,animations:animation,library:readOddballzScripts(fs.readFileSync(path.join(tree,'eggs/WALRET/odd/scripts/WA.scp'))),
-  random,stage,frame:header.animations[1].first,scene:null});
+  random,stage,frame:header.animations[1].first,scene:{textures:()=>texture}});
 }
 
 test('the tree: Walret\'s glue ball and layer list, and the pose cache: four poses keyed by the first 0x3a words only',{skip:!hasTree&&'no resources/oddballz/ tree'},()=>{

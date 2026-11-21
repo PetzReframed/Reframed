@@ -1,7 +1,7 @@
 import {namedResource,oddballzEggSoundModule} from './bundle.js';
 import {createOddballzSoundOwner,createOddballzSoundSharedState} from './sound-queue.js';
 import {readOddballzSoundTable} from './sound-table.js';
-import {createOddballzWaveDevice} from './sound-wave.js';
+import {createOddballzMixerDevice,createOddballzWaveDevice} from './sound-wave.js';
 
 const cues=[[0x26,'EC_CLOS1'],[0x2b,'EC_OPEN1'],[0x2e,'EC_SUCK1']];
 const irisCues=[[0x28,'EC_IRSO1'],[0x27,'EC_IRSC1']];
@@ -171,17 +171,25 @@ export async function loadOddballzShelfWaves(bundle){
 }
 
 // Browser sound is optional. Construction and resume occur in an activating
-// event, and requests missed before activation never play later.
+// event, and requests missed before activation never play later. One audio
+// context carries both original outputs: the HMI mixer the playpen uses by
+// default and the single SNDPLAYSOUND slot it falls back to.
 export function createOddballzPlaypenWaveOutput(win){
  const Audio=win?.AudioContext??win?.webkitAudioContext;
- let context=null,device=null,pending=null,disposed=false;
+ let context=null,device=null,mixer=null,pending=null,disposed=false;
  const gestures=['pointerdown','pointerup','keydown'];
+ function silence(){
+  try{device?.playWave(null,0);}finally{mixer?.stopAllSamples();}
+ }
  function activate(event){
   if(disposed||!event.isTrusted||win.navigator?.userActivation?.isActive===false)return;
   if(!win.navigator?.userActivation&&event.type==='pointerdown'&&event.pointerType!=='mouse')return;
   try{
    if(!context||context.state==='closed'){
-    context=new Audio();device=createOddballzWaveDevice(context,{cacheSmallPcm:true});pending=null;
+    // Samples of a closed context never end; release them for the program.
+    mixer?.stopAllSamples();
+    context=new Audio();device=createOddballzWaveDevice(context,{cacheSmallPcm:true});
+    mixer=createOddballzMixerDevice(context);pending=null;
    }
    if(context.state==='running'||pending)return;
    const resume=Promise.resolve(context.resume());
@@ -197,15 +205,15 @@ export function createOddballzPlaypenWaveOutput(win){
    for(const type of gestures)win.removeEventListener(type,activate,true);
    win.removeEventListener('pagehide',hide);
   }
-  const closing=context,output=device;
-  device=null;context=null;pending=null;
-  try{output?.playWave(null,0);}catch{/* A device already interrupted by the browser can no longer stop the source. */}
+  const closing=context;
+  try{silence();}catch{/* A device already interrupted by the browser can no longer stop the source. */}
+  device=null;mixer=null;context=null;pending=null;
   if(closing&&closing.state!=='closed'){
    try{void closing.close().catch(()=>{});}catch{/* The stage can still finish closing. */}
   }
  }
  function hide(event){
-  if(event.persisted)device?.playWave(null,0);
+  if(event.persisted)silence();
   else dispose();
  }
  if(typeof Audio==='function'){
@@ -216,16 +224,62 @@ export function createOddballzPlaypenWaveOutput(win){
   playWave(bytes,flags){
    if(bytes===null){return device?device.playWave(null,flags):1;}
    return this.running?device.playWave(bytes,flags):0;
-  }};
+  },
+  samplesPlaying:()=>mixer?mixer.samplesPlaying():0,
+  startSample:(sample,done)=>mixer?mixer.startSample(sample,done):-1,
+  stopAllSamples(){mixer?.stopAllSamples();}};
 }
 
-// Verified in-memory files back the Wave branch's two synchronous opens and
-// three rotating locked allocations. Sound bytes stay owned by the bundle.
-function resourcePlatform(readFileBytes,output,readShell){
- const opened=new Map(),allocations=new WeakMap();
+// Verified in-memory files back both outputs of 1018:1580: the HMI sample
+// loader, and the Wave branch's two synchronous opens and three rotating
+// locked allocations. Sound bytes stay owned by the bundle.
+function resourcePlatform(readFileBytes,output,readShell,callbacks){
+ const opened=new Map(),allocations=new WeakMap(),blocks=new Map();
+ let driver=0,lastError=0;
  return {
-  // DS:210a is zero in the playpen; mode 1 selects the screen saver.
+  // DS:210a is zero in the playpen, where 1580 may mix through HMI. Mode 1 is
+  // the screen saver, which always plays through SNDPLAYSOUND.
   readMode:()=>0,readShell,
+  // 11c8:0015 called as (1,-1,window,0) opens the digital driver only. An
+  // output without mixing services is a machine whose driver does not open:
+  // 1018:1167 then disables mixing for the session (any error but 0x320004).
+  hmiInitialize(){
+   if(typeof output.startSample!=='function'){lastError=1;return 1;}
+   driver=1;return 0;
+  },
+  hmiDriverReady:()=>driver,hmiLastError:()=>lastError,hmiDriverHandle:()=>0,
+  samplesPlaying:()=>output.samplesPlaying(),
+  getCallbackCount:callbacks.getCallbackCount,incrementCallbackCount:callbacks.incrementCallbackCount,
+  decrementCallbackCount:callbacks.decrementCallbackCount,sampleCallback:callbacks.sampleCallback,
+  // 11c8:057e. The file is taken as a RIFF Wave with one 44-byte header: the
+  // samples start at 0x2c and the length is the DWORD at 0x28 less 0x2c,
+  // held to the file size less 0x36. So a plain file loses its last 44
+  // bytes, and one with an extra chunk before "data" plays that chunk too.
+  loadSample(path,row){
+   const bytes=readFileBytes(path);if(!bytes)return 1;
+   const header=new Uint8Array(0x2c);header.set(bytes.subarray(0,0x2c));
+   const view=new DataView(header.buffer);
+   if(view.getUint32(0,true)!==0x46464952)return 2;
+   if(view.getUint16(0x14,true)!==1)return 3;
+   let length=(view.getUint32(0x28,true)-0x2c)>>>0;
+   const limit=(bytes.length-0x36)>>>0;if(limit<=length)length=limit;
+   const bits=view.getUint16(0x22,true),channels=view.getUint16(0x16,true);
+   let handle=1;while(blocks.has(handle))handle++;
+   blocks.set(handle,bytes.length+0xfe);
+   // 1580 overwrites field40 with 1 before every start, so the device reads
+   // the file's channel count from its own copy.
+   row.sample={bytes,channels,field10:length,field38:view.getUint32(0x18,true),field3c:bits,field40:channels,
+    field44:bits===8?0x8000:0,fieldfc:handle};
+   return 0;
+  },
+  freeSample(sample){blocks.delete(sample.fieldfc);},
+  sampleMemorySize:handle=>blocks.get(handle),
+  // SOSDIGISTARTSAMPLE leaves the sample handle in the row's first word.
+  startSample(row,sample){
+   const handle=output.startSample(sample,()=>sample.callback(sample));
+   if(handle>=0)row.field0=handle;
+  },
+  stopAllSamples(){output.stopAllSamples();},
   openFile(path,mode,size){
    const bytes=readFileBytes(path);if(!bytes)return -1;
    let handle=0;while(opened.has(handle))handle++;
@@ -244,18 +298,22 @@ function resourcePlatform(readFileBytes,output,readShell){
 
 export function createOddballzShelfSound(resources,output,random,readTicks=()=>Math.floor(performance.now())>>>0){
  const shared=createOddballzSoundSharedState();
- // This host has the Wave device only. The browser activation state gates
- // admission at +214 and the Wave path resolves files in its bundle.
- shared.field0d92=1;
+ // DS:0d92 (mixing disabled), DS:0d94 (failed driver opens) and DS:6a74
+ // (driver opened by 1580) start at zero: the first admitted sound opens the
+ // mixer, or disables it when the output has none. The browser activation
+ // state gates admission at +214, and both outputs resolve files in the bundle.
+ shared.field0d92=0;shared.field0d94=0;shared.field6a74=0;
  let shell;
  function bindShell(target){
   Object.defineProperty(target,'field214',{configurable:true,get:()=>Number(!!target.active&&output.running)});
-  target.field216??=0;target.field432??=1;target.field444??=1;target.field2da??=1;target.field2d8??=0;target.field982??=0;target.field54e??='';
+  // +444 is the INI key "Want Sound Mixing" (default 1). No dialog of the
+  // original writes it. +870 is the window handed to the driver.
+  target.field216??=0;target.field432??=1;target.field444??=1;target.field2da??=1;target.field2d8??=0;target.field982??=0;target.field54e??='';target.field870??=0;
   shell=target;
   return shell;
  }
  bindShell({active:true});
- const files=new Map(),eggFiles=new Map(),platform=resourcePlatform(path=>eggFiles.get(path)??files.get(path),output,()=>shell);
+ const files=new Map(),eggFiles=new Map(),platform=resourcePlatform(path=>eggFiles.get(path)??files.get(path),output,()=>shell,shared.callbacks);
  const soundContext={shared,platform,readTicks,onOverflow(){throw Error('Sound queue full.');}};
  const owner=createOddballzSoundOwner(shared,{...soundContext,random});
  owner.setup(resources.table,'');

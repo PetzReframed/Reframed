@@ -23,7 +23,7 @@ def check(url):
     assert "'unsafe-eval'" not in headers['Content-Security-Policy']
     get('/petz/browser-native-application-worker.js')
     for name in ('native-wasm-kernels.wasm','native-wasm-kernels-scalar.wasm'):
-        body,headers=get('/'+name)
+        body,headers=get('/petz/'+name)
         assert body[:8]==b'\x00asm\x01\x00\x00\x00' and headers.get_content_type()=='application/wasm'
     body,_=get('/api/native-application/manifest.json')
     manifest=json.loads(body);assert manifest['format'] in ('petz-native-application-v1','petz-native-application-v2')
